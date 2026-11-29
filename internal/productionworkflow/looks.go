@@ -191,7 +191,12 @@ func applySavedLooks(ctx context.Context, c *Context, media *providers.PaidMedia
 			return errors.New(textLookShared(names[owner], names[code], state.Name))
 		}
 		owners[state.Look] = code
-		uses[index] = mediaapi.SavedLookUse{Code: code, Entity: names[code], Look: state.Look, Name: state.Name}
+		// Вид образа (из снимков или из видео) знает только сам образ: список аккаунта его не сообщает.
+		details, err := looks.GetSavedLook(ctx, state.Look, looksTimeout)
+		if err != nil {
+			return fmt.Errorf(textLooksUnavailable, strings.TrimRight(err.Error(), ".")+".")
+		}
+		uses[index] = mediaapi.SavedLookUse{Code: code, Entity: names[code], Look: state.Look, Name: state.Name, Video: details.Video}
 		mentions[code] = looks.SavedLookMention(state.Look)
 	}
 	name, value := looks.SavedLookArgument(uses)

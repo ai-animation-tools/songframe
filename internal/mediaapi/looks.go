@@ -141,6 +141,11 @@ type SavedLookUse struct {
 	Entity string `json:"entity"`
 	Look   string `json:"look"`
 	Name   string `json:"name"`
+	// Video — образ сделан из видео (SavedLookDetails.Video): провайдер может требовать вид образа
+	// в аргументе запроса (SavedLookArgument). Список аккаунта вида не сообщает, поэтому сборка
+	// запроса спрашивает каждый образ отдельно. В saved_looks запроса не замораживается: вид уже в
+	// аргументе модели.
+	Video bool `json:"-"`
 }
 
 // Тексты проверки нового образа.

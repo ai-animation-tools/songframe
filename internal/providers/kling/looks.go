@@ -15,7 +15,7 @@ import (
 
 // Сохранённые образы Kling — элементы библиотеки аккаунта (element_list, element_get,
 // element_create, element_delete). Создание и удаление кредитов не тратят. Запрос видео
-// ссылается на элемент аргументом elements (JSON-строка массива {id, bindName}), а промпт —
+// ссылается на элемент аргументом elements (JSON-строка массива {id, bindName, type}), а промпт —
 // разметкой <<<id>>> у каждого упоминания героя: строка-привязка в начале промпта вместо разметки
 // у упоминаний раздваивает героя в кадре.
 
@@ -293,18 +293,25 @@ func (a *Adapter) DeleteLook(ctx context.Context, id string, timeout time.Durati
 // LookMention — упоминание элемента в промпте Kling.
 func LookMention(id string) string { return "<<<" + id + ">>>" }
 
-// lookBinding — элемент в аргументе elements: ID и имя привязки (код сущности кастинга).
+// lookBinding — элемент в аргументе elements: ID, имя привязки (код сущности кастинга) и вид
+// элемента. Вид сервис требует у каждого элемента и сверяет с element_get: image — из снимков,
+// video — из видео; без него запрос отклоняется до оплаты.
 type lookBinding struct {
 	ID       string `json:"id"`
 	BindName string `json:"bindName"`
+	Type     string `json:"type"`
 }
 
-// LookArgument — аргумент elements: компактная JSON-строка массива {id, bindName}, как его
+// LookArgument — аргумент elements: компактная JSON-строка массива {id, bindName, type}, как его
 // объявляет who_am_i.
 func LookArgument(uses []mediaapi.SavedLookUse) (string, any) {
 	items := make([]lookBinding, len(uses))
 	for index, use := range uses {
-		items[index] = lookBinding{ID: use.Look, BindName: use.Code}
+		kind := "image"
+		if use.Video {
+			kind = "video"
+		}
+		items[index] = lookBinding{ID: use.Look, BindName: use.Code, Type: kind}
 	}
 	text, _ := json.Marshal(items)
 	return "elements", string(text)

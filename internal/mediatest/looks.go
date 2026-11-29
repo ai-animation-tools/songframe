@@ -110,6 +110,7 @@ func (s *Service) GetSavedLook(_ context.Context, id string, _ time.Duration) (m
 			details.Name, _ = entry.Value("name").(string)
 			details.Description, _ = entry.Value("description").(string)
 			details.Kind, _ = entry.Value("kind").(string)
+			details.Video = toolrt.Truthy(entry.Value("video"))
 			if images, ok := entry.Value("images").(toolrt.Int); ok {
 				count, _ := images.Int64()
 				details.Images = int(count)
@@ -180,11 +181,15 @@ var (
 // SavedLookMention — разметка образа в промпте тестового сервиса.
 func (s *Service) SavedLookMention(id string) string { return "{look:" + id + "}" }
 
-// SavedLookArgument — аргумент looks: массив ID образов по порядку.
+// SavedLookArgument — аргумент looks: массив ID образов по порядку; образ из видео — с суффиксом
+// «:video», как вид образа в аргументе запроса у провайдера, которому он нужен.
 func (s *Service) SavedLookArgument(uses []mediaapi.SavedLookUse) (string, any) {
 	ids := make([]string, len(uses))
 	for index, use := range uses {
 		ids[index] = use.Look
+		if use.Video {
+			ids[index] += ":video"
+		}
 	}
 	return LookArgument, ids
 }

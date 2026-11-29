@@ -121,6 +121,35 @@ func requestPrompt(t *testing.T, dir, name string) string {
 	return string(data)
 }
 
+// Вид образа узнаётся у самого образа (список аккаунта его не сообщает) и доходит до аргумента
+// образов модели: тестовый сервис отмечает образ из видео суффиксом «:video».
+func TestPrepareRequestSavedLookVideo(t *testing.T) {
+	run := ownRun(t)
+	workflow, service, store := looksWorkflow(t, run, looksCaps)
+	dir := promptReady(t, run, 2)
+	markedPrompt(t, dir, "Лодка [@boat] плывёт к причалу [@pier].\n")
+	bindLook(t, run, service, store, "pier", "look-7", "Причал", true)
+	bindLook(t, run, service, store, "boat", "look-3", "Лодка", true)
+	library, _ := service.Config().Value("saved_looks").([]any)
+	for _, item := range library {
+		if entry := item.(*toolrt.Dict); toolrt.Equal(entry.Value("id"), "look-7") {
+			entry.Set("video", true)
+		}
+	}
+	values := toolrt.NewDict()
+	values.Set("saved_looks", library)
+	if err := service.Configure(values); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := workflow.PrepareRequest(context.Background(), run.project, "M01", dir, nil); err != nil {
+		t.Fatal(err)
+	}
+	request := requestFile(t, dir, "request-01")
+	if got := dynvalue.Stringify(dynvalue.Get(request.Value("parameters"), "looks")); got != `["look-3","look-7:video"]` {
+		t.Fatalf("аргумент образов: %s", got)
+	}
+}
+
 // Модель с образами: метки становятся разметкой провайдера у каждого упоминания, образы —
 // аргументом модели и списком saved_looks в request.json (в порядке первого упоминания); файл
 // промпта попытки сохраняет метки.

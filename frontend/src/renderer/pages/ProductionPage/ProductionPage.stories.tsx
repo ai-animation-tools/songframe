@@ -1896,14 +1896,14 @@ function translatedPromptShots(): ShotProduction[] {
   });
 }
 
-/** Переключатель варианта видеопромпта шага: на согласовании показанный вариант и есть отправляемый. */
+/** Переключатель варианта видеопромпта шага: только для чтения, в запрос уходит оригинал. */
 function variantToggle(step: ReturnType<typeof within>): ReturnType<typeof within> {
   return within(step.getByRole('group', { name: texts.promptVariants.view }));
 }
 
 export const PromptTranslation: Story = {
   tags: ['ci'],
-  name: 'Видеопромпт с переводом · один переключатель: показанный вариант уходит в утверждение',
+  name: 'Видеопромпт с переводом · переключатель только для чтения, утверждается оригинал',
   parameters: { songframe: options({ shots: translatedPromptShots }) },
   play: async (context) => {
     const variants = texts.promptVariants;
@@ -1914,34 +1914,29 @@ export const PromptTranslation: Story = {
         return found;
       }, POLL_TIMEOUT)
     );
-    // По умолчанию показан и выбран к отправке оригинал; второго выбора отправки нет.
+    // По умолчанию показан оригинал; отметки «К отправке» нет: выбора отправки нет.
     await expect(variantToggle(step).getByRole('button', { name: variants.original })).toHaveAttribute('aria-pressed', 'true');
-    await expect(step.getByText(variants.selected({ translation: false }))).toBeInTheDocument();
-    await expect(step.queryByRole('radiogroup')).not.toBeInTheDocument();
-    // Переключатель показывает перевод, и отметка «К отправке» следует за ним.
+    await expect(step.queryByText(variants.selected({ translation: false }))).not.toBeInTheDocument();
+    // Переключатель показывает перевод, отметки по-прежнему нет.
     await userEvent.click(variantToggle(step).getByRole('button', { name: variants.translation }));
     await expect(step.getByText(STORY_PROMPT_TRANSLATION)).toBeInTheDocument();
     await expect(step.queryByText(STORY_PROMPT_ORIGINAL)).not.toBeInTheDocument();
-    await expect(step.getByText(variants.selected({ translation: true }))).toBeInTheDocument();
-    // Обратно к оригиналу и снова к переводу: утверждается показанный вариант.
-    await userEvent.click(variantToggle(step).getByRole('button', { name: variants.original }));
-    await expect(step.getByText(variants.selected({ translation: false }))).toBeInTheDocument();
-    await userEvent.click(variantToggle(step).getByRole('button', { name: variants.translation }));
+    await expect(step.queryByText(variants.selected({ translation: true }))).not.toBeInTheDocument();
+    // Утверждение при показанном переводе всё равно утверждает оригинал.
     await userEvent.click(step.getByRole('button', { name: texts.verdictLabels.approve }));
-    await waitFor(() => expect(counts(context)).toHaveTextContent('Вариантов промпта к отправке: translation.'), POLL_TIMEOUT);
-    // Пройденный шаг свёрнут: открытый, он помнит выбранный вариант; переключатель остаётся только для просмотра.
     const done = within(planStep(context, 'prompt')!);
     await userEvent.click(await done.findByRole('button', { name: new RegExp(steps.titles.prompt) }, POLL_TIMEOUT));
-    await expect(await done.findByText(variants.selected({ translation: true }), {}, POLL_TIMEOUT)).toBeInTheDocument();
-    await userEvent.click(variantToggle(done).getByRole('button', { name: variants.original }));
-    await expect(done.getByText(STORY_PROMPT_ORIGINAL)).toBeInTheDocument();
-    await expect(done.getByText(variants.selected({ translation: true }))).toBeInTheDocument();
+    await expect(await done.findByText(STORY_PROMPT_ORIGINAL, {}, POLL_TIMEOUT)).toBeInTheDocument();
+    await expect(done.queryByText(variants.selected({ translation: true }))).not.toBeInTheDocument();
+    await userEvent.click(variantToggle(done).getByRole('button', { name: variants.translation }));
+    await expect(done.getByText(STORY_PROMPT_TRANSLATION)).toBeInTheDocument();
+    await expect(done.queryByText(variants.selected({ translation: true }))).not.toBeInTheDocument();
   }
 };
 
 export const PromptTranslationOverLimit: Story = {
   tags: ['ci'],
-  name: 'Видеопромпт с переводом · предел провайдера для выбранного варианта',
+  name: 'Видеопромпт с переводом · предел провайдера проверяется у оригинала',
   parameters: { songframe: options({ shots: translatedPromptShots, promptMaxChars: STORY_PROMPT_LIMIT }) },
   play: async (context) => {
     const screen = screenOf(context);
@@ -1956,18 +1951,48 @@ export const PromptTranslationOverLimit: Story = {
     // Оригинал в пределе: предупреждения нет, утвердить можно.
     await expect(screen.queryByText(texts.promptLimit.title)).not.toBeInTheDocument();
     await expect(step.getByRole('button', { name: texts.verdictLabels.approve })).toBeEnabled();
-    // Перевод длиннее предела: показанный и выбранный к отправке, он не утверждается.
+    // Перевод длиннее предела, но он только для чтения: предупреждения нет, утвердить можно.
     await userEvent.click(variantToggle(step).getByRole('button', { name: variants.translation }));
-    await expect(await screen.findByText(texts.promptLimit.title)).toBeInTheDocument();
-    const over = { chars: Array.from(STORY_PROMPT_TRANSLATION).length, limit: STORY_PROMPT_LIMIT };
-    await expect(step.getByText(texts.promptLimit.description({ ...over, provider: testProviderInfo.title }))).toBeInTheDocument();
-    await waitFor(() => expect(step.getByRole('button', { name: texts.verdictLabels.approve })).toBeDisabled());
-    // Снова оригинал: предупреждение уходит, утверждение отправляет оригинал.
-    await userEvent.click(variantToggle(step).getByRole('button', { name: variants.original }));
-    await waitFor(() => expect(screen.queryByText(texts.promptLimit.title)).not.toBeInTheDocument());
-    await waitFor(() => expect(step.getByRole('button', { name: texts.verdictLabels.approve })).toBeEnabled());
-    await userEvent.click(step.getByRole('button', { name: texts.verdictLabels.approve }));
-    await waitFor(() => expect(counts(context)).toHaveTextContent('Вариантов промпта к отправке: original.'), POLL_TIMEOUT);
+    await expect(step.getByText(STORY_PROMPT_TRANSLATION)).toBeInTheDocument();
+    await expect(screen.queryByText(texts.promptLimit.title)).not.toBeInTheDocument();
+    await expect(step.getByRole('button', { name: texts.verdictLabels.approve })).toBeEnabled();
+  }
+};
+
+/** Попытка, утверждённая раньше с переводом к отправке: отметка предупреждает, что уйдёт перевод. */
+function approvedTranslationShots(): ShotProduction[] {
+  return translatedPromptShots().map((shot) => {
+    const [review] = shot.packages;
+    if (!review?.prompt?.variants) return shot;
+    const prompt = {
+      ...review.prompt,
+      approved: true,
+      text: STORY_PROMPT_TRANSLATION,
+      variants: { ...review.prompt.variants, selected: 'translation' as const }
+    };
+    const approved = { ...review, stageLabel: texts.main.package.promptApproved, prompt, pendingDecision: null };
+    return { ...shot, stageLabel: approved.stageLabel, attention: null, packages: [approved] };
+  });
+}
+
+export const PromptTranslationApprovedEarlier: Story = {
+  tags: ['ci'],
+  name: 'Видеопромпт утверждён раньше с переводом · отметка «К отправке: перевод»',
+  parameters: { songframe: options({ shots: approvedTranslationShots }) },
+  play: async (context) => {
+    const variants = texts.promptVariants;
+    const step = within(
+      await waitFor(() => {
+        const found = planStep(context, 'prompt');
+        if (!found) throw new Error('Шаг видеопромпта ещё не показан.');
+        return found;
+      }, POLL_TIMEOUT)
+    );
+    await userEvent.click(await step.findByRole('button', { name: new RegExp(steps.titles.prompt) }, POLL_TIMEOUT));
+    await expect(await step.findByText(variants.selected({ translation: true }), {}, POLL_TIMEOUT)).toBeInTheDocument();
+    await expect(step.getByRole('button', { name: texts.promptReopenDialog.confirm })).toBeEnabled();
+    // Раскрытый шаг прокрутил страницу под закреплённую панель: итог axe проверяет с начала страницы.
+    context.canvasElement.ownerDocument.defaultView?.scrollTo({ top: 0 });
   }
 };
 

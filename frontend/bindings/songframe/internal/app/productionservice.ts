@@ -111,11 +111,10 @@ export function CutPreview(project: string, packageDir: string, options: product
 }
 
 /**
- * Decide — ответ на вопрос пакета (кроме send); promptVariant — вариант видеопромпта к отправке
- * при его утверждении (original, translation или пусто).
+ * Decide — ответ на вопрос пакета (кроме send).
  */
-export function Decide(project: string, packageDir: string, verdict: string, note: string, decisionToken: string, noteScope: string, promptVariant: string): $CancellablePromise<void> {
-    return $Call.ByID(1469446007, project, packageDir, verdict, note, decisionToken, noteScope, promptVariant);
+export function Decide(project: string, packageDir: string, verdict: string, note: string, decisionToken: string, noteScope: string): $CancellablePromise<void> {
+    return $Call.ByID(1469446007, project, packageDir, verdict, note, decisionToken, noteScope);
 }
 
 /**

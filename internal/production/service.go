@@ -450,10 +450,10 @@ func (s *Service) askNextFrame(project, directory string) error {
 }
 
 // Decide — ответ пользователя на вопрос пакета через shot_workflow decide. send отклоняется:
-// отправка требует отдельного подтверждения со стоимостью (Submit). promptVariant (original или
-// translation) при утверждении видеопромпта выбирает вариант к отправке; пусто — оригинал или
-// уже выбранный в записи prompt.
-func (s *Service) Decide(project, packageDir, verdict, note, decisionToken, noteScope, promptVariant string) error {
+// отправка требует отдельного подтверждения со стоимостью (Submit). Утверждённый видеопромпт
+// уходит в запрос оригиналом на языке провайдера: перевод агента только для чтения, иначе вкладка,
+// на которой человек читал промпт, незаметно становилась вариантом к отправке.
+func (s *Service) Decide(project, packageDir, verdict, note, decisionToken, noteScope string) error {
 	directory, err := s.available(project, packageDir)
 	if err != nil {
 		return err
@@ -489,9 +489,6 @@ func (s *Service) Decide(project, packageDir, verdict, note, decisionToken, note
 			scope = "frame"
 		}
 		args = append(args, "--note-scope", scope)
-	}
-	if verdict == "approve" && pending != nil && pending.Stage == "prompt_review" && promptVariant != "" {
-		args = append(args, "--prompt-variant", promptVariant)
 	}
 	result, err := s.run(project, "shot_workflow", args...)
 	if err != nil {

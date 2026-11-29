@@ -132,7 +132,7 @@ const translatedPrompt = (): ProductionProposal =>
   });
 export const PromptTranslation: Story = {
   tags: ['ci'],
-  name: 'Видеопромпт с переводом · показанный вариант и есть отправляемый, принять с переводом',
+  name: 'Видеопромпт с переводом · переключатель только для чтения, отметки отправки нет',
   args: { initialProposal: translatedPrompt(), dialog: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -143,18 +143,16 @@ export const PromptTranslation: Story = {
     await userEvent.click(canvas.getByRole('button', { name: dialogLabels.open }));
     const dialog = within(await body.findByRole('dialog'));
     const proposed = within(dialog.getByRole('region', { name: labels.proposed }));
-    // По умолчанию показан и выбран к отправке оригинал; отдельного выбора отправки нет.
+    // По умолчанию показан оригинал; выбора отправки нет: в запрос уходит оригинал.
     await expect(proposed.getByText(after.prompt)).toBeInTheDocument();
-    await expect(proposed.getByText(variants.selected({ translation: false }))).toBeInTheDocument();
-    await expect(proposed.queryByRole('radiogroup')).not.toBeInTheDocument();
-    // Переключатель показа меняет и текст, и отметку «К отправке».
+    await expect(proposed.queryByText(variants.selected({ translation: false }))).not.toBeInTheDocument();
+    // Переключатель меняет только показанный текст, отметки «К отправке» не появляется.
     await userEvent.click(proposed.getByRole('button', { name: variants.translation }));
     await expect(proposed.getByText(after.translation)).toBeInTheDocument();
     await expect(proposed.queryByText(after.prompt)).not.toBeInTheDocument();
-    await expect(proposed.getByText(variants.selected({ translation: true }))).toBeInTheDocument();
+    await expect(proposed.queryByText(variants.selected({ translation: true }))).not.toBeInTheDocument();
     await userEvent.click(dialog.getByRole('button', { name: labels.apply }));
     await waitFor(() => expect(body.queryByRole('dialog')).not.toBeInTheDocument());
-    await expect(canvas.getByTestId('send-variant')).toHaveTextContent('Вариант видеопромпта к отправке: translation.');
   }
 };
 export const PromptTranslationPreview: Story = {

@@ -1,9 +1,9 @@
 /**
  * Видеопромпт попытки или принятого комплекта. Если агент предложил к промпту на языке провайдера русский перевод,
  * оба текста показываются одним блоком с переключателем «Оригинал / Перевод»: заголовок и число символов относятся к
- * показанному варианту, отметка рядом говорит, какой вариант выбран к отправке или отправлен. Без перевода — обычный
- * текст пакета. На согласовании переключатель и есть выбор отправки: родитель передаёт shown и onShownChange,
- * а показанный вариант уходит в утверждение. В утверждённом промпте и принятом комплекте он только для просмотра.
+ * показанному варианту. Переключатель только для чтения: утверждается и уходит в запрос оригинал. Отметка рядом
+ * говорит, какой вариант отправлен (принятый комплект) или что к отправке выбран перевод (попытка, утверждённая так
+ * раньше); warning — отметка-предупреждение. Без перевода — обычный текст пакета.
  */
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { Box, Chip, Stack, ToggleButton, ToggleButtonGroup } from '@mui/material';
@@ -31,6 +31,7 @@ export function PromptVariantsText({
   title,
   status,
   statusHint,
+  warning = false,
   shown,
   onShownChange,
   maxHeight,
@@ -43,8 +44,10 @@ export function PromptVariantsText({
   title(characters: number): string;
   /** Отметка выбранного или отправленного варианта; без неё отметки нет. */
   status?: string;
-  /** Подсказка отметки: например, что показанный вариант уйдёт в запрос видео. */
+  /** Подсказка отметки: например, как вернуть к отправке оригинал. */
   statusHint?: string;
+  /** Отметка предупреждает: к отправке выбран перевод. */
+  warning?: boolean;
   /** Показанный вариант, если им управляет родитель; иначе блок помнит его сам, начиная с оригинала. */
   shown?: PromptVariant;
   onShownChange?(variant: PromptVariant): void;
@@ -80,7 +83,7 @@ export function PromptVariantsText({
               {texts.translation}
             </ToggleButton>
           </ToggleButtonGroup>
-          {status ? <Chip size="small" color="info" label={status} title={statusHint} /> : null}
+          {status ? <Chip size="small" color={warning ? 'warning' : 'info'} label={status} title={statusHint} /> : null}
         </Stack>
       ) : null}
       <PackageTextSection title={title(visible.length)} text={visible} maxHeight={maxHeight} />

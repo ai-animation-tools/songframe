@@ -130,13 +130,12 @@ func (s *ProductionService) View(project string) (production.View, error) {
 	return wire.Done(view, nil)
 }
 
-// Decide — ответ на вопрос пакета (кроме send); promptVariant — вариант видеопромпта к отправке
-// при его утверждении (original, translation или пусто).
-func (s *ProductionService) Decide(project, packageDir, verdict, note, decisionToken, noteScope, promptVariant string) error {
+// Decide — ответ на вопрос пакета (кроме send).
+func (s *ProductionService) Decide(project, packageDir, verdict, note, decisionToken, noteScope string) error {
 	if err := s.idle(project, packageDir); err != nil {
 		return err
 	}
-	return s.production.Decide(project, packageDir, verdict, note, decisionToken, noteScope, promptVariant)
+	return s.production.Decide(project, packageDir, verdict, note, decisionToken, noteScope)
 }
 
 // ReopenFrame — вернуть утверждённую опору на доработку.

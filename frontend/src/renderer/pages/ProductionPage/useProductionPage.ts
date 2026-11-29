@@ -3,7 +3,7 @@ import { commonTexts } from '@shared/texts/common';
 /** Состояние производства и действия выбранного пакета; платная отправка требует подтверждения снимка. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import type { AcceptOptions, BrokenPackage, JobInfo, KeyframeNoteScope, PackageView, ProductionView, PromptVariant, ShotProduction } from '@shared/types';
+import type { AcceptOptions, BrokenPackage, JobInfo, KeyframeNoteScope, PackageView, ProductionView, ShotProduction } from '@shared/types';
 import { useApp } from '../../state';
 import { VERDICT_LABELS, type ProductionFilter } from './constants';
 import { defaultAttempt } from './planPath';
@@ -307,21 +307,18 @@ export function useProductionPage() {
 
   const noteFor = (pkg: PackageView): string => notes[decisionNoteKey(pkg)] ?? '';
   const setNoteFor = (pkg: PackageView, value: string): void => setNotes((current) => ({ ...current, [decisionNoteKey(pkg)]: value }));
-  /** Вопрос задан применением предложения: токен берётся из свежего снимка попытки; promptVariant — вариант видеопромпта к отправке. */
+  /** Вопрос задан применением предложения: токен берётся из свежего снимка попытки. */
   const answerApplied = useCallback(
-    async (dir: string, verdict: 'approve' | 'revise', note: string, promptVariant?: PromptVariant): Promise<void> => {
+    async (dir: string, verdict: 'approve' | 'revise', note: string): Promise<void> => {
       const next = await window.api.production.view(project);
       const pkg = next.shots.flatMap((item) => item.packages).find((item) => item.dir === dir);
-      if (pkg?.pendingDecision) await window.api.production.decide(project, dir, verdict, note, pkg.decisionToken, undefined, promptVariant);
+      if (pkg?.pendingDecision) await window.api.production.decide(project, dir, verdict, note, pkg.decisionToken);
     },
     [project]
   );
 
-  /**
-   * after выполняется после записи ответа в той же операции: так доработка сразу запускает агента. promptVariant —
-   * вариант видеопромпта к отправке при его утверждении.
-   */
-  const decide = (pkg: PackageView, verdict: string, noteScope?: KeyframeNoteScope, after?: () => Promise<void>, promptVariant?: PromptVariant): void => {
+  /** after выполняется после записи ответа в той же операции: так доработка сразу запускает агента. */
+  const decide = (pkg: PackageView, verdict: string, noteScope?: KeyframeNoteScope, after?: () => Promise<void>): void => {
     const note = noteFor(pkg).trim();
     const frame = pkg.pendingDecision?.frame;
     if (verdict === 'revise' && !note) {
@@ -361,7 +358,7 @@ export function useProductionPage() {
         const token = pkg.pendingDecision
           ? pkg.decisionToken
           : (await window.api.production.view(project)).shots.flatMap((item) => item.packages).find((item) => item.dir === pkg.dir)?.decisionToken;
-        await window.api.production.decide(project, pkg.dir, verdict, note, token, frame && verdict === 'revise' ? noteScope : undefined, promptVariant);
+        await window.api.production.decide(project, pkg.dir, verdict, note, token, frame && verdict === 'revise' ? noteScope : undefined);
         if (verdict === 'park') {
           await window.api.production.park(project, pkg.dir);
           if (!current()) return;

@@ -14,7 +14,7 @@ import EditNoteIcon from '@mui/icons-material/EditNote';
 import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
 import VideoFileOutlinedIcon from '@mui/icons-material/VideoFileOutlined';
 import type { ProductionPass, ProductionWorkflowStart } from '@shared/production-workflow';
-import type { PackageView, PromptVariant } from '@shared/types';
+import type { PackageView } from '@shared/types';
 import { DEFAULT_KEYFRAME_LIMIT, keyframeLimit, mediaProviderInfo } from '@shared/media-providers';
 import { AgentButton } from '../../../components';
 import { ActionButton } from '../../../components/ActionButton';
@@ -73,7 +73,7 @@ export function ProductionWorkflowPanel({
   reviseOpen: boolean;
   onReviseOpen(open: boolean): void;
   /** Принять предложение; у видеопромпта с переводом — с вариантом, выбранным к отправке. */
-  onAcceptProposal(promptVariant?: PromptVariant): Promise<boolean>;
+  onAcceptProposal(): Promise<boolean>;
   onReviseProposal(note: string): Promise<boolean>;
   /**
    * Свой текст без агента: описание для плана без попытки (рядом с «Подготовить описание») или видеопромпт,

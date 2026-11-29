@@ -43,7 +43,6 @@ import type { UpdatesApi } from './updates';
 import type { ComponentsApi } from './components';
 import type {
   KeyframeNoteScope,
-  PromptVariant,
   AcceptOptions,
   PackageView,
   SpeechPlan,
@@ -320,18 +319,10 @@ export interface Api {
   production: {
     view(project: string): Promise<ProductionView>;
     /**
-     * Ответ пользователя на вопрос пакета: пишется через shot_workflow decide. promptVariant при утверждении
-     * видеопромпта выбирает вариант к отправке (оригинал или перевод); без него — оригинал.
+     * Ответ пользователя на вопрос пакета: пишется через shot_workflow decide. Утверждённый видеопромпт уходит в
+     * запрос оригиналом, перевод агента только для чтения.
      */
-    decide(
-      project: string,
-      packageDir: string,
-      verdict: string,
-      note?: string,
-      decisionToken?: string,
-      noteScope?: KeyframeNoteScope,
-      promptVariant?: PromptVariant
-    ): Promise<void>;
+    decide(project: string, packageDir: string, verdict: string, note?: string, decisionToken?: string, noteScope?: KeyframeNoteScope): Promise<void>;
     /** Вернуть утверждённую опору на доработку с замечанием, пока видеопромпт не утверждён. */
     reopenFrame(project: string, packageDir: string, frame: string, note: string, noteScope: KeyframeNoteScope): Promise<void>;
     /** Прежний вариант опоры (имя из variants опоры пакета) снова становится её кандидатом; текущий файл уходит в прежние. */

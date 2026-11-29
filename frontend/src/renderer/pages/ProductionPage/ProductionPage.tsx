@@ -238,9 +238,7 @@ export function ProductionPage(): ReactElement {
                         }}
                         onPath={(value) => setPath({ key: pathKey, value })}
                         answerApplied={answerApplied}
-                        onDecide={(verdict, noteScope, after, promptVariant) =>
-                          selectedPackage && decide(selectedPackage, verdict, noteScope, after, promptVariant)
-                        }
+                        onDecide={(verdict, noteScope, after) => selectedPackage && decide(selectedPackage, verdict, noteScope, after)}
                         onReopenFrame={(frame, note, scope) => selectedPackage && reopenFrame(selectedPackage, frame, note, scope)}
                         onRestoreFrame={(frame, variant) => selectedPackage && restoreFrame(selectedPackage, frame, variant)}
                         onReplaceFrame={(frame) => selectedPackage && void replaceFrame(selectedPackage, frame)}

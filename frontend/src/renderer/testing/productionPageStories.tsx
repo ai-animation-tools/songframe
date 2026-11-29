@@ -297,8 +297,6 @@ interface PageModel {
   compositionSaves: number[];
   /** Запросы, собранные приложением без агента: модель и выбранные параметры каждого. */
   requestBuilds: string[];
-  /** Варианты видеопромпта, утверждённые к отправке (production.decide с promptVariant), по порядку. */
-  promptVariants: string[];
   /** Папки, открытые в файловом менеджере (shell.openPath), по порядку. */
   openedPaths: string[];
   /** Сборок предпросмотра из опор (production.buildStatic). */
@@ -485,7 +483,6 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
         compositionChanges: [],
         compositionSaves: [],
         requestBuilds: [],
-        promptVariants: [],
         openedPaths: [],
         subscribe(listener) {
           listeners.add(listener);
@@ -783,7 +780,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
               shots: model.view.shots.map((shot) => ({ ...shot, spend: shot.derivedFrom ? null : spends.badge(shot.id) }))
             });
           },
-          decide: async (project, dir, verdict, note, decisionToken, _noteScope, promptVariant) => {
+          decide: async (project, dir, verdict, note, decisionToken) => {
             const { shot, pkg } = find(project, dir);
             const pending = pkg.pendingDecision;
             if (!pending?.options.includes(verdict)) throw new Error('Этот ответ отсутствует в показанном вопросе.');
@@ -798,17 +795,15 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             // Как Go: принятое описание переводит попытку к опорам, первая из них становится следующей.
             // Как approve-prompt: утверждённый промпт ведёт к запросу; предел провайдера Go проверяет и здесь, кроме ручной попытки.
             if (pending.stage === 'prompt_review' && verdict === 'approve' && pkg.prompt) {
-              // Как decide --prompt-variant: к отправке выбирается оригинал или перевод, path и text — выбранного.
+              // Как decide без варианта: утверждается и уходит в запрос оригинал, перевод только для чтения.
               const variants = pkg.prompt.variants;
-              if (promptVariant === 'translation' && !variants) throw new Error('У видеопромпта попытки нет перевода.');
-              const selected = promptVariant ?? variants?.selected ?? 'original';
-              const text = variants ? (selected === 'translation' ? variants.translation : variants.original) : pkg.prompt.text;
+              const selected = 'original' as const;
+              const text = variants ? variants.original : pkg.prompt.text;
               if (options.promptMaxChars && !manualMethods.has(pkg.dir) && Array.from(text).length > options.promptMaxChars)
                 throw new Error('Промпт длиннее предела провайдера: верните его на доработку.');
               pkg.decision = { stage: pending.stage, verdict, note, at: DATE };
-              const path = variants && selected === 'translation' ? pkg.prompt.path.replace(/video-prompt\.txt$/, 'video-prompt.ru.txt') : pkg.prompt.path;
+              const path = pkg.prompt.path.replace(/video-prompt\.ru\.txt$/, 'video-prompt.txt');
               pkg.prompt = { ...pkg.prompt, approved: true, path, text, ...(variants ? { variants: { ...variants, selected } } : {}) };
-              if (promptVariant) model.promptVariants.push(promptVariant);
               ask(shot, pkg, null);
               pkg.stageLabel = 'Видеопромпт утверждён';
               shot.stageLabel = pkg.stageLabel;
@@ -1622,9 +1617,8 @@ export function ProductionPageStory({ links = [] }: { links?: StoryLink[] }): Re
             {model.ownSaves.join(', ') || 'нет'}. Способов генерации: {model.methodChanges.join(', ') || 'нет'}. Запусков агента:{' '}
             {model.attemptStarts.join(', ') || 'нет'}. Действий с референсами: {model.referenceActions.join(', ') || 'нет'}. Правок:{' '}
             {model.edits.join('; ') || 'нет'}. Схема композиции: {model.compositionChanges.map((enabled) => (enabled ? 'вкл' : 'выкл')).join(', ') || 'нет'}.
-            Снимков: {model.compositionSaves.length}. Запросов приложения: {model.requestBuilds.join(', ') || 'нет'}. Вариантов промпта к отправке:{' '}
-            {model.promptVariants.join(', ') || 'нет'}. Открытых папок: {model.openedPaths.join(', ') || 'нет'}. Сборок из опор: {model.staticBuilds}. Новых
-            участков: {model.recuts}
+            Снимков: {model.compositionSaves.length}. Запросов приложения: {model.requestBuilds.join(', ') || 'нет'}. Открытых папок:{' '}
+            {model.openedPaths.join(', ') || 'нет'}. Сборок из опор: {model.staticBuilds}. Новых участков: {model.recuts}
             {model.recutOptions ? ` (${JSON.stringify(model.recutOptions)})` : ''}. Взятых кадров: {model.takenFrames.join(', ') || 'нет'}.
           </Typography>
           <Typography variant="caption" color="text.secondary" data-testid="production-review-model">

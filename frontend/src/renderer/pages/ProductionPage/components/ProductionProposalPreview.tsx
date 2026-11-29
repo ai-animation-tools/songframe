@@ -14,7 +14,6 @@ import EditIcon from '@mui/icons-material/Edit';
 import { BUSY_REASON, PRODUCTION_PASS_LABELS, PRODUCTION_PROPOSAL_LABELS } from '../constants';
 import { Prose } from '../../../components/Prose';
 import { ReadableValue } from '../../../components/ReadableValue';
-import type { PromptVariant } from '@shared/types';
 import { PromptVariantsText } from './PromptVariantsText';
 import { referenceName } from './PackageReferences';
 
@@ -236,18 +235,10 @@ function ScenarioProblem({ problem }: { problem: ProductionScenarioProblem }): R
 }
 
 /**
- * Предложенный текст этапа. Видеопромпт с переводом показывается переключателем «Оригинал / Перевод»; при
- * onSendVariant показанный вариант и есть выбранный к отправке, с ним окно примет предложение.
+ * Предложенный текст этапа. Видеопромпт с переводом показывается переключателем «Оригинал / Перевод» только для
+ * чтения: принимается и уходит в запрос оригинал.
  */
-function Proposed({
-  proposal,
-  sendVariant = 'original',
-  onSendVariant
-}: {
-  proposal: ProductionProposal;
-  sendVariant?: PromptVariant;
-  onSendVariant?(variant: PromptVariant): void;
-}): ReactElement {
+function Proposed({ proposal }: { proposal: ProductionProposal }): ReactElement {
   const after = proposal.after;
   if (!after && proposal.refused && proposal.problems?.length)
     // Отказ со списком противоречий: итог агента и по каждому противоречию — было, почему и что станет.
@@ -340,10 +331,6 @@ function Proposed({
           text={after.prompt}
           variants={{ original: after.prompt, translation: after.translation }}
           title={(characters) => productionTexts.productionProposalPreview.promptTitle({ characters })}
-          status={onSendVariant ? productionTexts.promptVariants.selected({ translation: sendVariant === 'translation' }) : undefined}
-          statusHint={onSendVariant ? productionTexts.promptVariants.sendHint : undefined}
-          shown={onSendVariant ? sendVariant : undefined}
-          onShownChange={onSendVariant}
         />
       );
     default:
@@ -481,9 +468,7 @@ export function ProductionProposalPreview({
   onApply,
   onDiscard,
   actions = true,
-  fill = false,
-  sendVariant,
-  onSendVariant
+  fill = false
 }: {
   proposal: ProductionProposal;
   provider?: AgentSettings['provider'] | null;
@@ -494,9 +479,6 @@ export function ProductionProposalPreview({
   actions?: boolean;
   /** Занять всю высоту контейнера: колонки прокручиваются внутри себя. */
   fill?: boolean;
-  /** Вариант видеопромпта с переводом к отправке и его выбор переключателем показа; без обработчика переключатель только для просмотра. */
-  sendVariant?: PromptVariant;
-  onSendVariant?(variant: PromptVariant): void;
 }): ReactElement {
   const after = proposal.after;
   return (
@@ -529,7 +511,7 @@ export function ProductionProposalPreview({
             <Current proposal={proposal} />
           </Column>
           <Column title={productionTexts.productionProposalPreview.proposed} hint={productionTexts.productionProposalPreview.proposedHint}>
-            <Proposed proposal={proposal} sendVariant={sendVariant} onSendVariant={onSendVariant} />
+            <Proposed proposal={proposal} />
           </Column>
         </Box>
       )}

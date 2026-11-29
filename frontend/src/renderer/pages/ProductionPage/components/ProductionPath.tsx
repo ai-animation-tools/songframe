@@ -8,7 +8,7 @@ import { savedLooksTexts } from '@shared/texts/saved-looks';
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Box, Chip, LinearProgress, Paper, Stack, Step, StepButton, StepContent, StepLabel, Stepper, Typography } from '@mui/material';
 import { DEFAULT_KEYFRAME_LIMIT, keyframeLimit, mediaProviderInfo, normalizeMediaProvider } from '@shared/media-providers';
-import type { KeyframeNoteScope, ManualVideo, PackageView, PromptVariant, ShotProduction } from '@shared/types';
+import type { KeyframeNoteScope, ManualVideo, PackageView, ShotProduction } from '@shared/types';
 import type { ProductionPass } from '@shared/production-workflow';
 import { BUSY_REASON } from '../constants';
 import { editAttempt, manualGeneration, planPath, questionStep, referencesAttempt, REQUEST_IN_FLIGHT, type PlanPath, type PlanStepKey } from '../planPath';
@@ -135,12 +135,9 @@ export function ProductionPath({
   /** Шапка плана показывает фразу «Сейчас»: путь сообщает её наверх. */
   onPath(path: PlanPath): void;
   /** Ответ на вопрос, который задало применение предложения: токен берётся из свежего снимка попытки. */
-  answerApplied(packageDir: string, verdict: 'approve' | 'revise', note: string, promptVariant?: PromptVariant): Promise<void>;
-  /**
-   * after выполняется после записи ответа: доработка запускает агента той же кнопкой. promptVariant — вариант
-   * видеопромпта к отправке при его утверждении.
-   */
-  onDecide(verdict: string, noteScope?: KeyframeNoteScope, after?: () => Promise<void>, promptVariant?: PromptVariant): void;
+  answerApplied(packageDir: string, verdict: 'approve' | 'revise', note: string): Promise<void>;
+  /** after выполняется после записи ответа: доработка запускает агента той же кнопкой. */
+  onDecide(verdict: string, noteScope?: KeyframeNoteScope, after?: () => Promise<void>): void;
   onSubmit(): void;
   onAccept(): void;
   /** «Изменить участок» принятого плана: окно приёмки с прежним участком комплекта. */
@@ -204,29 +201,13 @@ export function ProductionPath({
   const looksApply = !(view?.staticShot ?? shot.staticShot) && !view?.manual;
   const beforeDescription = (proceed: (looks?: string[]) => void, agent: boolean, references = false): void =>
     looksApply ? looksCheck.check(proceed, agent, references) : proceed();
-  // Видеопромпт с переводом: к отправке выбирается оригинал или перевод, выбор относится к показанным текстам.
+  // Видеопромпт с переводом: переключатель «Оригинал / Перевод» только для чтения, утверждается и уходит
+  // в запрос оригинал. Перевод к отправке бывает лишь у попытки, утверждённой так раньше: его отмечает Chip.
   const variants = pkg?.prompt?.variants;
-  const variantsKey = `${pkg?.dir ?? ''}\0${variants?.original ?? ''}\0${variants?.translation ?? ''}`;
-  const [sendChoice, setSendChoice] = useState<{ key: string; variant: PromptVariant }>({ key: variantsKey, variant: 'original' });
-  const sendVariant: PromptVariant = !variants
-    ? 'original'
-    : pkg?.prompt?.approved
-      ? variants.selected
-      : sendChoice.key === variantsKey
-        ? sendChoice.variant
-        : 'original';
-  // Пока промпт не утверждён, показанный вариант и есть выбранный к отправке: переключатель меняет оба.
-  // Утверждённый промпт переключается только для просмотра, отправляемым остаётся сохранённый вариант.
-  const [shownChoice, setShownChoice] = useState<{ key: string; variant: PromptVariant } | null>(null);
-  const promptApproved = !!pkg?.prompt?.approved;
-  const shownVariant = !promptApproved ? sendVariant : shownChoice?.key === variantsKey ? shownChoice.variant : sendVariant;
-  const showVariant = (variant: PromptVariant): void => {
-    if (promptApproved) setShownChoice({ key: variantsKey, variant });
-    else setSendChoice({ key: variantsKey, variant });
-  };
-  // Промпт на согласовании длиннее предела провайдера: утвердить нельзя, только вернуть агенту. Предел — для выбранного варианта.
+  const sentTranslation = !!pkg?.prompt?.approved && variants?.selected === 'translation';
+  // Промпт на согласовании длиннее предела провайдера: утвердить нельзя, только вернуть агенту. Предел — для оригинала.
   const overLimit =
-    pkg?.prompt && !pkg.prompt.approved ? promptOverLimit(promptVariantText(pkg.prompt.text, variants, sendVariant), view?.promptMaxChars) : null;
+    pkg?.prompt && !pkg.prompt.approved ? promptOverLimit(promptVariantText(pkg.prompt.text, variants, 'original'), view?.promptMaxChars) : null;
   const reportBusy = useRef(onBusyChange);
   reportBusy.current = onBusyChange;
   useEffect(() => reportBusy.current(workflow.busy), [workflow.busy]);
@@ -238,12 +219,10 @@ export function ProductionPath({
   useEffect(() => reportPath.current(path), [pathKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const stageOfProposal = view?.proposal?.stage;
-  const acceptProposal = (promptVariant?: PromptVariant): Promise<boolean> =>
+  const acceptProposal = (): Promise<boolean> =>
     workflow.apply(async (applied) => {
       // Описание и видеопромпт, принятые в окне предложения, утверждаются сразу; опоры решаются на своём вопросе.
-      // Видеопромпт утверждается с вариантом, выбранным к отправке в окне предложения.
-      if (applied.packageDir && (stageOfProposal === 'description' || stageOfProposal === 'prompt'))
-        await answerApplied(applied.packageDir, 'approve', '', stageOfProposal === 'prompt' ? promptVariant : undefined);
+      if (applied.packageDir && (stageOfProposal === 'description' || stageOfProposal === 'prompt')) await answerApplied(applied.packageDir, 'approve', '');
     });
   const reviseProposal = (text: string): Promise<boolean> =>
     workflow.apply(async (applied) => {
@@ -445,8 +424,7 @@ export function ProductionPath({
           if (!pending && verdict === 'retry') return onRegenerate();
           const agentRevision = verdict === 'revise' && !shown.frame && shown.stage !== 'image_request_choice';
           const text = note.trim();
-          const promptVariant = shown.stage === 'prompt_review' && verdict === 'approve' && variants ? sendVariant : undefined;
-          onDecide(verdict, scope, agentRevision ? () => workflow.start('revise', text).then(() => undefined) : undefined, promptVariant);
+          onDecide(verdict, scope, agentRevision ? () => workflow.start('revise', text).then(() => undefined) : undefined);
         }}
       />
     );
@@ -623,10 +601,9 @@ export function ProductionPath({
                 text={pkg.prompt.text}
                 variants={variants}
                 title={(characters) => productionTexts.packageCard.promptTitle({ approved: !!pkg.prompt?.approved, characters })}
-                status={variants ? productionTexts.promptVariants.selected({ translation: sendVariant === 'translation' }) : undefined}
-                statusHint={variants && !promptApproved ? productionTexts.promptVariants.sendHint : undefined}
-                shown={shownVariant}
-                onShownChange={showVariant}
+                status={sentTranslation ? productionTexts.promptVariants.selected({ translation: true }) : undefined}
+                statusHint={sentTranslation ? productionTexts.promptVariants.sentTranslationHint : undefined}
+                warning={sentTranslation}
                 maxHeight={220}
               />
             ) : null}

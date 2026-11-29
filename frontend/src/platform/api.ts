@@ -892,12 +892,8 @@ export function createApi(b: Bindings): Api {
   // получение, приёмка и повтор ждут оценку и сервис провайдера: без срока ожидания оболочки.
   const production = async () => b.production();
   api.production.view = (project) => call('production.view', async () => (await (await production()).View(project)) as unknown as ProductionView);
-  api.production.decide = (project, packageDir, verdict, note, decisionToken, noteScope, promptVariant) =>
-    call(
-      'production.decide',
-      async () => (await production()).Decide(project, packageDir, verdict, note ?? '', decisionToken ?? '', noteScope ?? '', promptVariant ?? ''),
-      false
-    );
+  api.production.decide = (project, packageDir, verdict, note, decisionToken, noteScope) =>
+    call('production.decide', async () => (await production()).Decide(project, packageDir, verdict, note ?? '', decisionToken ?? '', noteScope ?? ''), false);
   api.production.reopenFrame = (project, packageDir, frame, note, noteScope) =>
     call('production.reopenFrame', async () => (await production()).ReopenFrame(project, packageDir, frame, note, noteScope), false);
   api.production.restoreFrame = (project, packageDir, frame, variant) =>

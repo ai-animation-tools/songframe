@@ -201,7 +201,7 @@ func decideApprove(t *testing.T, run *goldenRun, dir string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := production.New(production.Options{}).Decide(run.project, dir, "approve", "", pkg.DecisionToken, "", ""); err != nil {
+	if err := production.New(production.Options{}).Decide(run.project, dir, "approve", "", pkg.DecisionToken, ""); err != nil {
 		t.Fatalf("утверждение описания: %v", err)
 	}
 }

@@ -8,7 +8,9 @@
 //
 // Платная граница: бесплатные команды сервиса вызываются только из явного списка freeTools,
 // любая другая команда идёт через submit и уходит в сервис лишь с флагом --send. Без флага submit
-// показывает конверт запроса и ничего не загружает и не отправляет.
+// показывает конверт запроса и ничего не загружает и не отправляет. С флагом файл пробы сначала
+// сверяется с объявлением модели (who_am_i), а папка пробы — с прежними отправками: одна папка —
+// одна платная отправка, исход каждой отправки записывается до и после вызова.
 package main
 
 import (
@@ -38,8 +40,26 @@ var freeTools = map[string]bool{
 	"motion_library_list":          true,
 }
 
-// pollInterval — пауза между опросами задания в wait.
-const pollInterval = 10 * time.Second
+// Исходы отправки в response.json. notSent и rejected — задание не создано, папку можно
+// отправить снова; unknown — запрос мог создать оплаченное задание, повтор запрещён.
+const (
+	outcomeSubmitted = "submitted"
+	outcomeNotSent   = "not_sent"
+	outcomeRejected  = "rejected"
+	outcomeUnknown   = "unknown"
+)
+
+// Ожидание в wait: пауза между опросами, общий предел и число подряд идущих сбоев опроса,
+// после которого wait сдаётся (повторный запуск wait безопасен: он ничего не оплачивает).
+const (
+	pollInterval    = 10 * time.Second
+	waitLimit       = 40 * time.Minute
+	pollFailuresMax = 5
+)
+
+// probeKeys — допустимые ключи файла пробы: опечатка в ключе иначе молча дала бы запрос с
+// умолчаниями сервера.
+var probeKeys = map[string]bool{"tool": true, "model": true, "prompt_file": true, "arguments": true, "inputs": true}
 
 // usage — справка по командам.
 const usage = `klingprobe — пробы генерации вне приложения (вход — как у приложения)
@@ -47,15 +67,18 @@ const usage = `klingprobe — пробы генерации вне прилож�
   whoami [файл]             объявления моделей (who_am_i) без блока user
   credits                   тариф и остаток кредитов
   tools [файл]              объявления команд (tools/list)
-  call <команда> [JSON]     бесплатная команда: ` + "who_am_i, query_membership_and_credits, query_tasks, element_list, element_get, motion_library_list" + `
+  call <команда> [JSON]     бесплатная команда: who_am_i, query_membership_and_credits, query_tasks,
+                            element_list, element_get, motion_library_list
   upload <файл>             загрузка файла, печатает адрес
   submit <probe.json> [--send]
-                            без --send — только конверт запроса; с --send — загрузка входов,
-                            request.json, отправка, response.json рядом с файлом пробы
+                            без --send — только конверт запроса; с --send — сверка с объявлением
+                            модели, загрузка входов, request.json, отправка, response.json.
+                            Одна папка пробы — одна отправка
   wait <папка пробы | generationId> [папка]
-                            опрос до завершения, query.json и результаты result-N.<расширение>
+                            опрос до завершения, query.json, результаты result-N.<расширение>
+                            (видео — только без логотипа) и списание по разнице остатков
 
-Файл пробы (пути — от его папки):
+Файл пробы (пути — от его папки; значения аргументов — строки, true/false или целые числа):
   {"tool": "omni_ref_video", "model": "kling-video-v3_0_omni", "prompt_file": "prompt.txt",
    "arguments": {"resolution": "720p"}, "inputs": {"video_1": "source.mp4", "image_1": "ref.png"}}
 `
@@ -180,18 +203,38 @@ func freeCallArguments(name, text string) (*toolrt.Dict, error) {
 	return values, nil
 }
 
-// probe — разобранный файл пробы: команда, модель, промпт, аргументы и входы с путями от папки пробы.
+// probe — разобранный файл пробы: команда, модель, промпт, аргументы строками (по возрастанию
+// имени) и входы с путями от папки пробы (по возрастанию слота).
 type probe struct {
 	dir       string
 	tool      string
 	model     string
 	prompt    string
-	arguments *toolrt.Dict
-	inputs    [][2]string // слот и локальный путь или https-адрес, по возрастанию слота
+	arguments [][2]string // имя и значение строкой
+	inputs    [][2]string // слот и локальный путь или https-адрес
 }
 
-// loadProbe читает файл пробы; промпт берётся из prompt_file (обязателен), чтобы рядом всегда
-// лежал отправленный текст.
+// argumentText — значение аргумента строкой, как его ждёт сервер: строка как есть, логическое —
+// true/false, целое — десятичной записью. Дробные числа, списки и объекты отклоняются: сервер
+// объявляет допустимые значения строками («9», а не «9.0»).
+func argumentText(name string, value any) (string, error) {
+	switch item := value.(type) {
+	case string:
+		return item, nil
+	case bool:
+		if item {
+			return "true", nil
+		}
+		return "false", nil
+	case toolrt.Int:
+		return item.String(), nil
+	}
+	return "", fmt.Errorf("аргумент %s: значение — строка, true/false или целое число", name)
+}
+
+// loadProbe читает и проверяет файл пробы: только известные ключи, объекты arguments и inputs,
+// непустой промпт из prompt_file (рядом всегда лежит отправленный текст), без prompt среди
+// аргументов, локальные входы существуют.
 func loadProbe(path string) (*probe, error) {
 	value, err := toolrt.LoadJSONFile(path)
 	if err != nil {
@@ -201,11 +244,16 @@ func loadProbe(path string) (*probe, error) {
 	if !ok {
 		return nil, errors.New("файл пробы — JSON-объект")
 	}
+	for _, key := range values.Keys() {
+		if !probeKeys[key] {
+			return nil, fmt.Errorf("неизвестный ключ файла пробы %q", key)
+		}
+	}
 	text := func(key string) string {
 		item, _ := values.Value(key).(string)
 		return item
 	}
-	result := &probe{dir: filepath.Dir(path), tool: text("tool"), model: text("model"), arguments: toolrt.NewDict()}
+	result := &probe{dir: filepath.Dir(path), tool: text("tool"), model: text("model")}
 	if result.tool == "" || result.model == "" || text("prompt_file") == "" {
 		return nil, errors.New("в файле пробы нужны tool, model и prompt_file")
 	}
@@ -216,53 +264,143 @@ func loadProbe(path string) (*probe, error) {
 	if err != nil {
 		return nil, err
 	}
-	result.prompt = strings.TrimSpace(string(data))
-	if arguments, ok := values.Value("arguments").(*toolrt.Dict); ok {
-		result.arguments = arguments
+	if result.prompt = strings.TrimSpace(string(data)); result.prompt == "" {
+		return nil, errors.New("пустой промпт")
 	}
-	if inputs, ok := values.Value("inputs").(*toolrt.Dict); ok {
-		slots := inputs.Keys()
-		sort.Strings(slots)
-		for _, slot := range slots {
-			source, _ := inputs.Value(slot).(string)
-			if source == "" {
-				return nil, fmt.Errorf("пустой вход %s", slot)
-			}
-			if !strings.HasPrefix(source, "https://") {
-				source = filepath.Join(result.dir, source)
-				if _, err := os.Stat(source); err != nil {
-					return nil, err
-				}
-			}
-			result.inputs = append(result.inputs, [2]string{slot, source})
+	object := func(key string) (*toolrt.Dict, error) {
+		item, found := values.Get(key)
+		if !found {
+			return toolrt.NewDict(), nil
 		}
+		dict, ok := item.(*toolrt.Dict)
+		if !ok {
+			return nil, fmt.Errorf("%s — JSON-объект", key)
+		}
+		return dict, nil
+	}
+	arguments, err := object("arguments")
+	if err != nil {
+		return nil, err
+	}
+	names := arguments.Keys()
+	sort.Strings(names)
+	for _, name := range names {
+		if name == "prompt" {
+			return nil, errors.New("промпт задаётся prompt_file, а не в arguments")
+		}
+		text, err := argumentText(name, arguments.Value(name))
+		if err != nil {
+			return nil, err
+		}
+		result.arguments = append(result.arguments, [2]string{name, text})
+	}
+	inputs, err := object("inputs")
+	if err != nil {
+		return nil, err
+	}
+	slots := inputs.Keys()
+	sort.Strings(slots)
+	for _, slot := range slots {
+		source, _ := inputs.Value(slot).(string)
+		if source == "" {
+			return nil, fmt.Errorf("пустой вход %s", slot)
+		}
+		if !strings.HasPrefix(source, "https://") {
+			source = filepath.Join(result.dir, source)
+			if _, err := os.Stat(source); err != nil {
+				return nil, err
+			}
+		}
+		result.inputs = append(result.inputs, [2]string{slot, source})
 	}
 	return result, nil
 }
 
+// checkDeclaration сверяет пробу с объявлением модели из who_am_i (availableModels.<команда>.models):
+// модель объявлена у команды, каждое имя аргумента и слот входа объявлены, значения входят в
+// allowedValues, обязательные аргументы, кроме prompt, заданы. Ограничения медиа (длительность,
+// размер, число входов) сервер проверяет сам при приёме — они здесь не повторяются.
+func checkDeclaration(p *probe, whoami any) error {
+	root, _ := whoami.(*toolrt.Dict)
+	if root == nil {
+		return errors.New("who_am_i вернул неверный ответ")
+	}
+	available, _ := root.Value("availableModels").(*toolrt.Dict)
+	var tool *toolrt.Dict
+	if available != nil {
+		tool, _ = available.Value(p.tool).(*toolrt.Dict)
+	}
+	if tool == nil {
+		return fmt.Errorf("команда %q не объявлена в who_am_i", p.tool)
+	}
+	var declared *toolrt.Dict
+	models, _ := tool.Value("models").([]any)
+	for _, item := range models {
+		if model, ok := item.(*toolrt.Dict); ok && model.Value("model") == p.model {
+			declared = model
+		}
+	}
+	if declared == nil {
+		return fmt.Errorf("модель %q не объявлена у команды %q", p.model, p.tool)
+	}
+	given := map[string]string{}
+	for _, argument := range p.arguments {
+		given[argument[0]] = argument[1]
+	}
+	known := map[string]bool{}
+	list, _ := declared.Value("arguments").([]any)
+	for _, item := range list {
+		argument, _ := item.(*toolrt.Dict)
+		if argument == nil {
+			continue
+		}
+		name, _ := argument.Value("name").(string)
+		known[name] = true
+		value, set := given[name]
+		if argument.Value("required") == true && name != "prompt" && !set {
+			return fmt.Errorf("обязательный аргумент %s не задан", name)
+		}
+		if allowed, ok := argument.Value("allowedValues").([]any); ok && set && len(allowed) > 0 {
+			match := false
+			for _, option := range allowed {
+				match = match || option == value
+			}
+			if !match {
+				return fmt.Errorf("аргумент %s=%q не входит в допустимые %v", name, value, allowed)
+			}
+		}
+	}
+	for _, argument := range p.arguments {
+		if !known[argument[0]] {
+			return fmt.Errorf("аргумент %s не объявлен у модели %s", argument[0], p.model)
+		}
+	}
+	slots := map[string]bool{}
+	inputs, _ := declared.Value("inputs").([]any)
+	for _, item := range inputs {
+		if input, ok := item.(*toolrt.Dict); ok {
+			name, _ := input.Value("name").(string)
+			slots[name] = true
+		}
+	}
+	for _, input := range p.inputs {
+		if !slots[input[0]] {
+			return fmt.Errorf("вход %s не объявлен у модели %s", input[0], p.model)
+		}
+	}
+	return nil
+}
+
 // envelope — конверт команды генерации в форме адаптера приложения: промпт первым аргументом,
-// остальные по возрастанию имени строками (не строки — компактным JSON), rationale и входы по URL.
-// urls — адреса входов в порядке p.inputs.
-func (p *probe) envelope(urls []string) (*toolrt.Dict, error) {
+// остальные по возрастанию имени строками, rationale и входы по URL. urls — адреса входов в
+// порядке p.inputs.
+func (p *probe) envelope(urls []string) *toolrt.Dict {
 	first := toolrt.NewDict()
 	first.Set("name", "prompt")
 	first.Set("value", p.prompt)
 	arguments := []any{first}
-	names := p.arguments.Keys()
-	sort.Strings(names)
-	for _, name := range names {
-		value := p.arguments.Value(name)
-		text, ok := value.(string)
-		if !ok {
-			var err error
-			if text, err = toolrt.DumpsJSON(value, toolrt.DumpOptions{Compact: true, RejectNaN: true}); err != nil {
-				return nil, err
-			}
-		}
-		item := toolrt.NewDict()
-		item.Set("name", name)
-		item.Set("value", text)
-		arguments = append(arguments, item)
+	for _, argument := range p.arguments {
+		arguments = append(arguments, record("name", argument[0], "value", argument[1]))
 	}
 	result := toolrt.NewDict()
 	result.Set("model", p.model)
@@ -271,20 +409,63 @@ func (p *probe) envelope(urls []string) (*toolrt.Dict, error) {
 	if len(p.inputs) > 0 {
 		list := make([]any, len(p.inputs))
 		for index, input := range p.inputs {
-			item := toolrt.NewDict()
-			item.Set("name", input[0])
-			item.Set("inputType", "URL")
-			item.Set("url", urls[index])
-			list[index] = item
+			list[index] = record("name", input[0], "inputType", "URL", "url", urls[index])
 		}
 		result.Set("inputs", list)
 	}
-	return result, nil
+	return result
 }
 
-// submit — без send печатает конверт с локальными путями и выходит; с send загружает локальные
-// входы, сохраняет точный конверт в request.json до вызова, отправляет и пишет response.json
-// с generationId и остатком кредитов до отправки (для расчёта цены в wait).
+// sendAllowed — можно ли отправлять из папки пробы: нет прежнего request.json, либо прежняя
+// отправка записала исход «не отправлено» или «отклонено» (задание не создано). Любой иной
+// случай — успешная или неизвестная отправка — запрещает повтор: новая отправка — новая папка.
+func sendAllowed(dir string) error {
+	if _, err := os.Stat(filepath.Join(dir, "request.json")); errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	value, err := toolrt.LoadJSONFile(filepath.Join(dir, "response.json"))
+	if err == nil {
+		if response, ok := value.(*toolrt.Dict); ok {
+			switch response.Value("outcome") {
+			case outcomeNotSent, outcomeRejected:
+				return nil
+			}
+		}
+	}
+	return errors.New("из этой папки проба уже отправлялась (или исход неизвестен); новая отправка — новая папка")
+}
+
+// outcomeOf — исход отправки по ошибке вызова, как у адаптера приложения: вход или передача не
+// начались — not_sent; явный отказ сервера без задания — rejected; иное (таймаут, обрыв, неверный
+// ответ после отправки) — unknown.
+func outcomeOf(err error) string {
+	switch {
+	case mcp.IsAuthRequired(err), mcp.IsNotSent(err):
+		return outcomeNotSent
+	case mcp.IsToolError(err):
+		return outcomeRejected
+	}
+	return outcomeUnknown
+}
+
+// generationID — идентификатор задания из ответа сервиса (оба написания ключа, как у адаптера).
+func generationID(body any) string {
+	values, _ := body.(*toolrt.Dict)
+	if values == nil {
+		return ""
+	}
+	for _, key := range []string{"generationId", "generation_id"} {
+		if text, ok := values.Value(key).(string); ok && text != "" {
+			return text
+		}
+	}
+	return ""
+}
+
+// submit — без send печатает конверт с локальными путями и выходит. С send: проверка папки на
+// прежние отправки, сверка с объявлением модели, загрузка локальных входов, request.json (конверт,
+// taskTraceId сеанса, остаток до отправки) до вызова, один вызов и response.json с исходом при
+// любом результате.
 func submit(ctx context.Context, session *mcp.Session, path string, send bool) error {
 	p, err := loadProbe(path)
 	if err != nil {
@@ -295,18 +476,24 @@ func submit(ctx context.Context, session *mcp.Session, path string, send bool) e
 		for index, input := range p.inputs {
 			sources[index] = input[1]
 		}
-		call, err := p.envelope(sources)
-		if err != nil {
-			return err
-		}
-		if err := output(record("tool", p.tool, "envelope", call), ""); err != nil {
+		if err := output(record("tool", p.tool, "envelope", p.envelope(sources)), ""); err != nil {
 			return err
 		}
 		fmt.Fprintln(os.Stderr, "Не отправлено: платная отправка — только с --send.")
 		return nil
 	}
+	if err := sendAllowed(p.dir); err != nil {
+		return err
+	}
 	if _, err := session.Initialize(ctx); err != nil {
 		return err
+	}
+	whoami, err := session.Call(ctx, "who_am_i", toolrt.NewDict(), 0, nil)
+	if err != nil {
+		return err
+	}
+	if err := checkDeclaration(p, whoami); err != nil {
+		return fmt.Errorf("%w (отправка не начиналась)", err)
 	}
 	before, err := remainCredits(ctx, session)
 	if err != nil {
@@ -322,20 +509,32 @@ func submit(ctx context.Context, session *mcp.Session, path string, send bool) e
 			return fmt.Errorf("загрузка %s: %w (отправка не начиналась)", input[0], err)
 		}
 	}
-	call, err := p.envelope(urls)
-	if err != nil {
-		return err
-	}
-	request := record("tool", p.tool, "envelope", call)
+	call := p.envelope(urls)
+	request := record("tool", p.tool, "envelope", call, "task_trace_id", session.TraceID, "credits_before", before)
 	if err := output(request, filepath.Join(p.dir, "request.json")); err != nil {
 		return err
 	}
-	body, err := session.Call(ctx, p.tool, call, mcp.SubmitTimeout, nil)
-	if err != nil {
+	responsePath := filepath.Join(p.dir, "response.json")
+	body, callErr := session.Call(ctx, p.tool, call, mcp.SubmitTimeout, nil)
+	if callErr != nil {
+		outcome := outcomeOf(callErr)
+		if err := output(record("outcome", outcome, "error", callErr.Error(), "credits_before", before), responsePath); err != nil {
+			fmt.Fprintln(os.Stderr, "не удалось записать response.json:", err)
+		}
+		if outcome == outcomeUnknown {
+			return fmt.Errorf("исход отправки неизвестен: %w. Повтор не отправлять; сверить остаток (credits) с %v и задания на сайте", callErr, before)
+		}
+		return fmt.Errorf("задание не создано (%s): %w", outcome, callErr)
+	}
+	if err := output(record("outcome", outcomeSubmitted, "body", body, "credits_before", before), responsePath); err != nil {
 		return err
 	}
-	response := record("body", body, "credits_before", before)
-	return output(response, filepath.Join(p.dir, "response.json"))
+	id := generationID(body)
+	if id == "" {
+		return errors.New("ответ без generationId: задание могло быть создано, повтор не отправлять; ответ — в response.json")
+	}
+	fmt.Println("generationId:", id)
+	return nil
 }
 
 // remainCredits — остаток кредитов аккаунта (availableRemainCredits).
@@ -351,11 +550,50 @@ func remainCredits(ctx context.Context, session *mcp.Session) (any, error) {
 	return values.Value("availableRemainCredits"), nil
 }
 
-// wait — опрос query_tasks до завершённого или неудачного статуса. Цель — папка пробы с
-// response.json (результаты и query.json кладутся туда же, в выводе — списание по остатку) или
-// generationId (тогда нужна папка для результатов вторым аргументом, иначе только печать).
+// workURL — адрес результата для скачивания: адрес без логотипа (оба написания ключа); обычный
+// адрес допустим только у изображения. Пустая строка — результат ещё не готов к скачиванию:
+// у видео адрес без логотипа может появиться позже статуса завершения, адаптер в этом случае ждёт.
+func workURL(work *toolrt.Dict) string {
+	for _, key := range []string{"urlWithoutWatermark", "url_without_watermark"} {
+		if text, ok := work.Value(key).(string); ok && text != "" {
+			return text
+		}
+	}
+	kind, _ := work.Value("contentType").(string)
+	if kind == "" {
+		kind, _ = work.Value("content_type").(string)
+	}
+	if kind == "image" {
+		text, _ := work.Value("url").(string)
+		return text
+	}
+	return ""
+}
+
+// readyWorks — работы завершённого задания с адресами для скачивания; ok=false, если хотя бы у
+// одной работы адреса ещё нет (опрос продолжается) или работ нет.
+func readyWorks(body *toolrt.Dict) (urls []string, ok bool) {
+	works, _ := body.Value("works").([]any)
+	for _, item := range works {
+		work, _ := item.(*toolrt.Dict)
+		if work == nil {
+			continue
+		}
+		url := workURL(work)
+		if url == "" {
+			return nil, false
+		}
+		urls = append(urls, url)
+	}
+	return urls, len(urls) > 0
+}
+
+// wait — опрос query_tasks до неудачи или завершения с адресами без логотипа, не дольше
+// waitLimit. Цель — папка пробы с response.json (результаты и query.json — туда же, в выводе —
+// списание по разнице остатков) или generationId (тогда папка результатов — вторым аргументом,
+// иначе адреса только печатаются). Неудача задания — ненулевой код и остаток кредитов.
 func wait(ctx context.Context, adapter *kling.Adapter, session *mcp.Session, target, outDir string) error {
-	generationID := target
+	id := target
 	var before any
 	if info, err := os.Stat(target); err == nil && info.IsDir() {
 		outDir = target
@@ -364,54 +602,61 @@ func wait(ctx context.Context, adapter *kling.Adapter, session *mcp.Session, tar
 			return err
 		}
 		response, _ := value.(*toolrt.Dict)
-		body, _ := response.Value("body").(*toolrt.Dict)
-		if body == nil {
-			return errors.New("в response.json нет ответа сервиса")
+		if response == nil {
+			return errors.New("response.json — не объект")
 		}
-		generationID, _ = body.Value("generationId").(string)
+		if outcome, _ := response.Value("outcome").(string); outcome != outcomeSubmitted {
+			return fmt.Errorf("в response.json исход %q: ждать нечего", outcome)
+		}
+		id = generationID(response.Value("body"))
 		before = response.Value("credits_before")
 	}
-	if generationID == "" {
+	if id == "" {
 		return errors.New("нет generationId")
 	}
 	if _, err := session.Initialize(ctx); err != nil {
 		return err
 	}
 	arguments := toolrt.NewDict()
-	arguments.Set("generationId", generationID)
+	arguments.Set("generationId", id)
+	deadline := time.Now().Add(waitLimit)
+	failures := 0
 	for {
 		body, err := session.Call(ctx, "query_tasks", arguments, 0, nil)
 		if err != nil {
-			return err
-		}
-		values, _ := body.(*toolrt.Dict)
-		if values == nil {
-			return errors.New("query_tasks вернул неверный ответ")
-		}
-		status := strings.ToLower(toolrt.Str(values.Value("status")))
-		fmt.Fprintln(os.Stderr, time.Now().Format("15:04:05"), "статус:", status)
-		if done, failed := finished(status); done || failed {
-			if outDir != "" {
-				if err := output(body, filepath.Join(outDir, "query.json")); err != nil {
-					return err
-				}
+			if failures++; failures >= pollFailuresMax {
+				return fmt.Errorf("опрос не удался %d раз подряд: %w (повторный wait безопасен)", failures, err)
 			}
+			fmt.Fprintln(os.Stderr, "сбой опроса:", err)
+		} else {
+			failures = 0
+			values, _ := body.(*toolrt.Dict)
+			if values == nil {
+				return errors.New("query_tasks вернул неверный ответ")
+			}
+			status := strings.ToLower(toolrt.Str(values.Value("status")))
+			fmt.Fprintln(os.Stderr, time.Now().Format("15:04:05"), "статус:", status)
+			done, failed := finished(status)
 			if failed {
-				return output(body, "")
+				saveQuery(body, outDir)
+				printCredits(ctx, session, before)
+				return fmt.Errorf("задание завершилось неудачей: %s", status)
 			}
-			if err := download(ctx, adapter, values, outDir); err != nil {
-				return err
+			if done {
+				if urls, ok := readyWorks(values); ok {
+					saveQuery(body, outDir)
+					if err := download(ctx, adapter, urls, outDir); err != nil {
+						return err
+					}
+					printCredits(ctx, session, before)
+					return nil
+				}
+				fmt.Fprintln(os.Stderr, "задание готово, адреса без логотипа ещё нет — жду")
 			}
-			after, err := remainCredits(ctx, session)
-			if err != nil {
-				return err
-			}
-			fmt.Printf("Остаток кредитов: %v", after)
-			if spent, ok := difference(before, after); ok {
-				fmt.Printf(", списано: %v", spent)
-			}
-			fmt.Println()
-			return nil
+		}
+		if time.Now().After(deadline) {
+			saveQuery(body, outDir)
+			return fmt.Errorf("результат не готов за %v; повторный wait безопасен", waitLimit)
 		}
 		select {
 		case <-ctx.Done():
@@ -419,6 +664,30 @@ func wait(ctx context.Context, adapter *kling.Adapter, session *mcp.Session, tar
 		case <-time.After(pollInterval):
 		}
 	}
+}
+
+// saveQuery — последний ответ query_tasks в query.json папки результатов (если она задана).
+func saveQuery(body any, outDir string) {
+	if outDir == "" || body == nil {
+		return
+	}
+	if err := output(body, filepath.Join(outDir, "query.json")); err != nil {
+		fmt.Fprintln(os.Stderr, "не удалось записать query.json:", err)
+	}
+}
+
+// printCredits — остаток после задания и списание по разнице с остатком до отправки.
+func printCredits(ctx context.Context, session *mcp.Session, before any) {
+	after, err := remainCredits(ctx, session)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "остаток не получен:", err)
+		return
+	}
+	fmt.Printf("Остаток кредитов: %v", after)
+	if spent, ok := difference(before, after); ok {
+		fmt.Printf(", списано: %v", spent)
+	}
+	fmt.Println()
 }
 
 // finished — завершён ли статус query_tasks успехом или неудачей (те же наборы, что у адаптера).
@@ -432,22 +701,10 @@ func finished(status string) (done, failed bool) {
 	return false, false
 }
 
-// download — скачивание каждого результата (адрес без логотипа, иначе обычный) в outDir как
-// result-N с расширением адреса; без outDir адреса только печатаются.
-func download(ctx context.Context, adapter *kling.Adapter, body *toolrt.Dict, outDir string) error {
-	works, _ := body.Value("works").([]any)
-	for index, item := range works {
-		work, _ := item.(*toolrt.Dict)
-		if work == nil {
-			continue
-		}
-		url, _ := work.Value("urlWithoutWatermark").(string)
-		if url == "" {
-			url, _ = work.Value("url").(string)
-		}
-		if url == "" {
-			continue
-		}
+// download — скачивание каждого адреса в outDir как result-N с расширением адреса; без outDir
+// адреса только печатаются.
+func download(ctx context.Context, adapter *kling.Adapter, urls []string, outDir string) error {
+	for index, url := range urls {
 		if outDir == "" {
 			fmt.Println(url)
 			continue

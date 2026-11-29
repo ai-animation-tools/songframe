@@ -116,6 +116,8 @@ export function apiSkeleton(): Api {
       prepareRequest: stub('productionWorkflow.prepareRequest'),
       requestOptions: stub('productionWorkflow.requestOptions'),
       setGenerationMethod: stub('productionWorkflow.setGenerationMethod'),
+      editOptions: stub('productionWorkflow.editOptions'),
+      createEdit: stub('productionWorkflow.createEdit'),
       approveReferences: stub('productionWorkflow.approveReferences'),
       removeReference: stub('productionWorkflow.removeReference'),
       replaceReference: stub('productionWorkflow.replaceReference'),

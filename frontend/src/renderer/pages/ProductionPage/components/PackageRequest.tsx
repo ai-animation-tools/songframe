@@ -133,12 +133,18 @@ export function PackageRequest({
             </AccordionDetails>
           </Accordion>
           {pkg.request.promptText ? <RequestPrompt text={pkg.request.promptText} looks={pkg.request.savedLooks} lostLooks={pkg.request.lostLooks} /> : null}
-          {pkg.request.attemptStatus === 'prepared' && pkg.request.kind !== 'image' && probeAdvised(pkg.request.parameters) ? (
-            <Alert severity="warning" sx={{ mt: 1.5 }}>
-              <AlertTitle>{productionTexts.packageRequest.probeTitle({ resolution: PROBE_VIDEO_RESOLUTION })}</AlertTitle>
-              <LinkedText text={productionTexts.packageRequest.probeAdvice({ resolution: PROBE_VIDEO_RESOLUTION })} />
-            </Alert>
-          ) : null}
+          {
+            // Правка идёт по готовому видео в параметрах режима правки: проба в 720p к ней не относится.
+            pkg.generationMethod !== 'edit' &&
+            pkg.request.attemptStatus === 'prepared' &&
+            pkg.request.kind !== 'image' &&
+            probeAdvised(pkg.request.parameters) ? (
+              <Alert severity="warning" sx={{ mt: 1.5 }}>
+                <AlertTitle>{productionTexts.packageRequest.probeTitle({ resolution: PROBE_VIDEO_RESOLUTION })}</AlertTitle>
+                <LinkedText text={productionTexts.packageRequest.probeAdvice({ resolution: PROBE_VIDEO_RESOLUTION })} />
+              </Alert>
+            ) : null
+          }
           {canSubmit ? (
             <AiButton
               aiKind={pkg.request?.kind === 'image' ? 'image' : 'video'}

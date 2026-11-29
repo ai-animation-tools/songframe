@@ -735,13 +735,13 @@ func TestPrepareReferencesRequest(t *testing.T) {
 func TestExpectedLookModelReferences(t *testing.T) {
 	run := ownRun(t)
 	workflow := refsWorkflow(t, run)
-	for references, want := range map[bool]string{true: "test-refs", false: "test-cheap"} {
+	for references, want := range map[string]string{"references": "test-refs", "": "test-cheap"} {
 		got, err := workflow.ExpectedLookModel(context.Background(), run.project, references)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if got.Model != want {
-			t.Fatalf("references=%v: модель %q, нужно %q", references, got.Model, want)
+			t.Fatalf("способ %q: модель %q, нужно %q", references, got.Model, want)
 		}
 	}
 }

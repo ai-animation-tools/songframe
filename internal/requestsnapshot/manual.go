@@ -8,15 +8,15 @@ import (
 	"songframe/internal/toolrt"
 )
 
-// ManualInput — файл пакета ручной генерации: абсолютный путь источника, слот (image или audio)
-// и роль для человека («Опора K01», «Срез речи»).
+// ManualInput — файл пакета ручной генерации: абсолютный путь источника, слот
+// (image, audio или video у исходного видео правки своего видео) и роль для человека («Опора K01», «Срез речи»).
 type ManualInput struct {
 	Path, Slot, Role string
 }
 
 // ManualSpec — пакет ручной генерации: план, провайдер видео проекта, длительность запроса,
 // текст утверждённого видеопромпта и входы. OwnVideo — своё видео плана без описания и опор
-// попытки: длительности нет, request.json получает own_video: true; входы (только изображения) и
+// попытки: длительности нет, request.json получает own_video: true; входы (изображения и исходное видео правки в слоте video) и
 // промпт — необязательные сведения пользователя о том, как видео сделано, без них prompt.txt пуст.
 type ManualSpec struct {
 	Shot, Provider string
@@ -36,7 +36,7 @@ func PrepareManual(directory string, spec ManualSpec) (*toolrt.Dict, error) {
 	if toolrt.Exists(directory) {
 		return nil, toolrt.New(toolrt.ValueError, textDirectoryExists)
 	}
-	if spec.OwnVideo && slices.ContainsFunc(spec.Inputs, func(input ManualInput) bool { return input.Slot != "image" }) {
+	if spec.OwnVideo && slices.ContainsFunc(spec.Inputs, func(input ManualInput) bool { return input.Slot != "image" && input.Slot != "video" }) {
 		return nil, toolrt.New(toolrt.ValueError, textOwnVideoInputs)
 	}
 	if !spec.OwnVideo && toolrt.Strip(spec.Prompt) == "" {

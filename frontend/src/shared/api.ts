@@ -6,6 +6,8 @@ import type { VocalModelId, VocalPreparationView } from './vocals';
 import type { SongModelSetup } from './song-models';
 import type { AgentAccountResult, AgentCheckResult, AgentEvent, AgentJob, AgentModelsResult, AgentSettings, AgentStartInput } from './agents';
 import type {
+  ProductionEditInput,
+  ProductionEditOptions,
   ProductionFrameCandidate,
   ProductionGenerationMethod,
   ProductionOwnInput,
@@ -176,6 +178,10 @@ export interface Api {
     saveOwn(input: ProductionOwnInput): Promise<ProductionWorkflowView>;
     /** Изображения, которые может назвать опора своего плана (разрешённые входы плана). */
     referenceImages(project: string, shot: string): Promise<string[]>;
+    /** Пределы правки видео и исходники: результат попытки packageDir или, при пустом, принятый комплект плана. */
+    editOptions(project: string, shot: string, packageDir: string): Promise<ProductionEditOptions>;
+    /** Новая попытка правки готового видео по окну «Исправить видео»; платной отправки нет, вид — новой попытки. */
+    createEdit(input: ProductionEditInput): Promise<ProductionWorkflowView>;
   };
   scenarioWorkflow: {
     view(project: string): Promise<ScenarioWorkflowView>;
@@ -263,10 +269,11 @@ export interface Api {
     /** Удаляет образ из аккаунта необратимо: вызывать только после отдельного подтверждения пользователя. */
     remove(project: string, look: string): Promise<SavedLooksView>;
     /**
-     * Герои «В кадре» плана со статусами образов одним бесплатным списком; сбой списка — в error. references — для
-     * новой попытки «По референсам»: модель и предел образов берутся из режима по референсам.
+     * Герои «В кадре» плана со статусами образов одним бесплатным списком; сбой списка — в error. method — способ новой
+     * попытки: 'references' («По референсам») или 'edit' (правка видео) — модель и предел образов берутся из его режима;
+     * без способа — по опорам.
      */
-    shot(project: string, shot: string, references?: boolean): Promise<ShotLooksView>;
+    shot(project: string, shot: string, method?: 'references' | 'edit'): Promise<ShotLooksView>;
   };
   timing: {
     vocalsView(project: string): Promise<VocalPreparationView>;

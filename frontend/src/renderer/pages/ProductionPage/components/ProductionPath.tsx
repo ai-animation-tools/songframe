@@ -11,7 +11,7 @@ import { DEFAULT_KEYFRAME_LIMIT, keyframeLimit, mediaProviderInfo, normalizeMedi
 import type { KeyframeNoteScope, ManualVideo, PackageView, PromptVariant, ShotProduction } from '@shared/types';
 import type { ProductionPass } from '@shared/production-workflow';
 import { BUSY_REASON } from '../constants';
-import { manualGeneration, planPath, questionStep, referencesAttempt, REQUEST_IN_FLIGHT, type PlanPath, type PlanStepKey } from '../planPath';
+import { editAttempt, manualGeneration, planPath, questionStep, referencesAttempt, REQUEST_IN_FLIGHT, type PlanPath, type PlanStepKey } from '../planPath';
 import { useProductionWorkflow, type ProductionWorkflow } from '../useProductionWorkflow';
 import { AcceptedAsset } from './AcceptedAsset';
 import { AcceptedKitPanel } from './AcceptedKitPanel';
@@ -21,7 +21,8 @@ import UploadFileIcon from '@mui/icons-material/UploadFile';
 import { ManualGeneration, ManualGenerationInfo } from './ManualGeneration';
 import { PackageDecision } from './PackageDecision';
 import { PackageKeyframes } from './PackageKeyframes';
-import { PackageReferences } from './PackageReferences';
+import { PackageEditView } from './PackageEditView';
+import { PackageReferences, referenceName } from './PackageReferences';
 import { CompositionPanel } from './CompositionPanel';
 import { PackageNotices } from './PackageNotices';
 import { PackageRequest } from './PackageRequest';
@@ -35,6 +36,7 @@ import { RequestChangeDialog } from './RequestChangeDialog';
 import { ActionButton } from '../../../components/ActionButton';
 import { promptOverLimit } from '../promptLimit';
 import ReplayIcon from '@mui/icons-material/Replay';
+import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
 import EditNoteIcon from '@mui/icons-material/EditNote';
 import { initialDraft, ownText, type OwnDescriptionDraft } from '../ownDescription';
 import { OwnDescriptionDialog } from './OwnDescriptionDialog';
@@ -58,8 +60,14 @@ function resultQuestion(pkg: PackageView): NonNullable<PackageView['pendingDecis
 
 /** Своё видео не повторяется по запросу и не дорабатывается агентом: у результата остаются приёмка и проба стыков. */
 const OWN_VIDEO_EXCLUDED = ['retry', 'revise'];
+/**
+ * У результата попытки правки нет описания, которое доработал бы агент: «Доработать» на вопросе о результате не
+ * предлагается (видеопромпт дорабатывается на его шаге, а другая правка — кнопкой «Исправить видео»).
+ */
 function withoutAgentOptions(question: NonNullable<PackageView['pendingDecision']>, pkg: PackageView): NonNullable<PackageView['pendingDecision']> {
-  return pkg.request?.ownVideo ? { ...question, options: question.options.filter((option) => !OWN_VIDEO_EXCLUDED.includes(option)) } : question;
+  if (pkg.request?.ownVideo) return { ...question, options: question.options.filter((option) => !OWN_VIDEO_EXCLUDED.includes(option)) };
+  if (editAttempt(pkg) && questionStep(question.stage) === 'result') return { ...question, options: question.options.filter((option) => option !== 'revise') };
+  return question;
 }
 
 /** Этапы, на которых Go принимает возврат утверждённого видеопромпта (shot_workflow reopen-prompt). */
@@ -105,7 +113,8 @@ export function ProductionPath({
   onSetKeyframeNote,
   onSpeechPrepared,
   onOwnVideo,
-  onReplaceVideo
+  onReplaceVideo,
+  onEditVideo
 }: {
   project: string;
   shot: ShotProduction;
@@ -164,6 +173,8 @@ export function ProductionPath({
   onOwnVideo?(): void;
   /** Заменить видео, загруженное вручную в попытку, пока результат не принят. */
   onReplaceVideo?(): void;
+  /** Открыть окно «Исправить видео»: packageDir — попытка с результатом, пустая строка — принятый комплект плана. */
+  onEditVideo?(packageDir: string): void;
 }): ReactElement {
   const packageDir = pkg?.dir;
   const workflow: ProductionWorkflow = useProductionWorkflow(project, shot.id, packageDir, onApplied);
@@ -305,7 +316,8 @@ export function ProductionPath({
   // У способа видео проекта без сервиса все попытки ручные: выбирать нечего.
   const projectManual = !!mediaProviderInfo(view?.videoProvider, 'video')?.manual;
   const byReferences = referencesAttempt(pkg);
-  const methodShown = !!pkg && !!view && !view.singleFrame && !projectManual && !view.paid && !pkg.request && !byReferences;
+  const byEdit = editAttempt(pkg);
+  const methodShown = !!pkg && !!view && !view.singleFrame && !projectManual && !view.paid && !pkg.request && !byReferences && !byEdit;
   // Имена сущностей кастинга для подписей референсов; пока кастинг не прочитан или без сущности — её код.
   const [entityNames, setEntityNames] = useState<Record<string, string>>({});
   const hasReferences = !!pkg?.references?.length;
@@ -320,6 +332,28 @@ export function ProductionPath({
       active = false;
     };
   }, [project, hasReferences]);
+  // Метки входов видеопромпта: исходное видео правки [#V01] и картинки [#R01]…; героев предлагает окно само.
+  const inputMarks = [
+    ...(byEdit
+      ? [
+          {
+            mark: '[#V01]',
+            label: productionTexts.ownPromptDialog.marks.video,
+            hint: productionTexts.ownPromptDialog.marks.videoHint
+          }
+        ]
+      : []),
+    ...(byEdit || byReferences
+      ? (pkg?.references ?? []).map((reference) => ({
+          mark: `[#${reference.id}]`,
+          label: productionTexts.ownPromptDialog.marks.picture({
+            id: reference.id,
+            name: byEdit && !reference.entity ? productionTexts.editVideo.inputs.picture : referenceName(reference, entityNames)
+          }),
+          hint: productionTexts.ownPromptDialog.marks.pictureHint({ id: reference.id })
+        }))
+      : [])
+  ];
   const methodReason = view?.derivedFrom ? view.reasons.continue : promptReason;
   const methodChoice = (
     <GenerationMethodChoice
@@ -431,6 +465,23 @@ export function ProductionPath({
       onNotCreated={onNotCreated}
     />
   ) : null;
+  // «Исправить видео» у результата попытки: нужен полученный оригинал; причину недоступности даёт Go (reasons.edit).
+  const hasOriginal = !!pkg && pkg.request?.kind !== 'image' && !!pkg.request?.downloads.length;
+  const editReason = blocked ? busyReason : (view?.reasons.edit ?? (view ? null : productionTexts.productionWorkflowPanel.loadingReason));
+  const editOpen =
+    pkg && onEditVideo && view?.editAvailable && hasOriginal ? (
+      <ActionButton
+        size="small"
+        startIcon={<AutoFixHighIcon />}
+        sx={{ alignSelf: 'flex-start' }}
+        title={productionTexts.editVideo.openHint}
+        disabled={!!editReason}
+        disabledReason={editReason}
+        onClick={() => onEditVideo(pkg.dir)}
+      >
+        {productionTexts.editVideo.open}
+      </ActionButton>
+    ) : null;
   const result = pkg ? <PackageResult pkg={pkg} busy={blocked} busyReason={busyReason} onContactSheet={onContactSheet} onSelectImage={onSelectImage} /> : null;
 
   // Заметная индикация ожидания сервиса: и для видео, и для платной опоры.
@@ -536,6 +587,8 @@ export function ProductionPath({
             {current ? decision(key) : null}
           </>
         );
+      case 'edit':
+        return pkg ? <PackageEditView pkg={pkg} entityNames={entityNames} /> : null;
       case 'references':
         return (
           <>
@@ -673,6 +726,7 @@ export function ProductionPath({
             {pkg?.request?.manualGeneration ? <ManualGenerationInfo record={pkg.request.manualGeneration} /> : null}
             {/* Решение о результате — сразу под ним: прежний принятый комплект ниже лишь для сравнения. */}
             {current ? decision(key) : null}
+            {editOpen}
             {pkg?.request?.manualResult && pkg.stage !== 'accepted' && onReplaceVideo ? (
               <ActionButton
                 size="small"
@@ -726,6 +780,8 @@ export function ProductionPath({
           shot={shot.id}
           initial={ownPrompt}
           limit={view?.promptMaxChars}
+          inputMarks={inputMarks}
+          looksMethod={byEdit ? 'edit' : undefined}
           busy={workflow.busy}
           error={ownError}
           onClose={() => setOwnPrompt(null)}
@@ -745,7 +801,15 @@ export function ProductionPath({
       ) : null}
       {/* Приёмка удалила пакет попытки: шаги считались бы по пустоте, поэтому показывается принятый комплект. */}
       {!pkg && shot.asset && !newAttempt ? (
-        <AcceptedKitPanel project={project} shot={shot} busy={busy} busyReason={busyReason} onRecut={onRecut} />
+        <AcceptedKitPanel
+          project={project}
+          shot={shot}
+          busy={busy}
+          busyReason={busyReason}
+          onRecut={onRecut}
+          onEditVideo={view?.editAvailable && onEditVideo ? () => onEditVideo('') : undefined}
+          editReason={view?.reasons.edit ?? (view ? null : productionTexts.productionWorkflowPanel.loadingReason)}
+        />
       ) : (
         <Paper variant="outlined" sx={{ p: 2 }}>
           <Stepper orientation="vertical" nonLinear activeStep={path.steps.findIndex((step) => step.key === path.current)}>

@@ -2,7 +2,7 @@
  * Принятый план без рабочей попытки: вместо пути шагов — один блок «Принятый комплект». Приёмка удаляет пакет
  * попытки, и шаги пути считались бы по пустоте («опор 0»), поэтому показывается то, что сохранено в комплекте
  * assets/shots/Mxx: принятое видео, как оно получено (сервис или ручная генерация с источником и примечанием),
- * опоры в порядке входов генерации с ролью по позиции (как роли по умолчанию у своего видео), видеопромпт
+ * исходное видео правки своего видео (плеер), опоры в порядке входов генерации с ролью по позиции (как роли по умолчанию у своего видео), видеопромпт
  * (с переводом — оба варианта переключателем, «Скопировать» копирует показанный) и срез речи. Сведения читает Go
  * (production.acceptedKit) при показе; новая попытка возвращает обычный путь шагов. У своего видео опоры и промпт есть, только если их указали при загрузке; тогда они
  * показываются так же, как у генерации, а пустой промпт не показывается. «Открыть папку» показывает папку комплекта
@@ -14,6 +14,7 @@
  */
 import { useEffect, useState, type ReactElement } from 'react';
 import { Alert, Box, Button, Paper, Stack, Typography } from '@mui/material';
+import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import ContentCutIcon from '@mui/icons-material/ContentCut';
 import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
@@ -28,6 +29,7 @@ import { ActionButton } from '../../../components/ActionButton';
 import { AudioPlayer } from '../../../components/AudioPlayer';
 import { ImageGallery } from '../../../components/ImageGallery';
 import { ImageThumbnail } from '../../../components/ImageThumbnail';
+import { VideoPlayer } from '../../../components/VideoPlayer';
 import { ShotPageButton } from '../../../components/ShotPageButton';
 import { AcceptedAsset } from './AcceptedAsset';
 import { ManualGenerationInfo } from './ManualGeneration';
@@ -49,7 +51,9 @@ export function AcceptedKitPanel({
   shot,
   busy = false,
   busyReason,
-  onRecut
+  onRecut,
+  onEditVideo,
+  editReason = null
 }: {
   project: string;
   shot: ShotProduction;
@@ -57,6 +61,10 @@ export function AcceptedKitPanel({
   busy?: boolean;
   busyReason?: string;
   onRecut?(): void;
+  /** «Исправить видео» принятого комплекта; без обработчика (у плана нет режима правки) кнопки нет. */
+  onEditVideo?(): void;
+  /** Почему правка сейчас недоступна (причина Go или ожидание вида плана); null — доступна. */
+  editReason?: string | null;
 }): ReactElement | null {
   const { notify, describeError } = useApp();
   // Вне маршрутизатора (изолированная история панели) переходить некуда: кнопки «Эффекты» нет.
@@ -144,6 +152,21 @@ export function AcceptedKitPanel({
     </ActionButton>
   ) : null;
 
+  // Правке нужен оригинал генерации или своего видео: у комплекта без него исправлять нечего.
+  const editButton =
+    onEditVideo && shot.asset.original ? (
+      <ActionButton
+        size="small"
+        startIcon={<AutoFixHighIcon />}
+        title={productionTexts.editVideo.openHint}
+        disabled={busy || !!editReason}
+        disabledReason={busy ? (busyReason ?? null) : editReason}
+        onClick={onEditVideo}
+      >
+        {productionTexts.editVideo.open}
+      </ActionButton>
+    ) : null;
+
   return (
     <Paper variant="outlined" sx={{ p: 2 }}>
       <Stack spacing={2}>
@@ -167,12 +190,18 @@ export function AcceptedKitPanel({
                 {texts.takeFrame}
               </ActionButton>
               {recutButton}
+              {editButton}
               {routed ? <ShotPageButton page="effects" shot={shot.id} /> : null}
             </>
           }
         />
         {/* Без принятого видео нет плеера: «Изменить участок» остаётся способом собрать его заново из оригинала. */}
-        {shot.asset.video || !recutButton ? null : <Box>{recutButton}</Box>}
+        {shot.asset.video || !(recutButton || editButton) ? null : (
+          <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+            {recutButton}
+            {editButton}
+          </Stack>
+        )}
         {shownFrame ? (
           <Alert
             severity="success"
@@ -198,9 +227,23 @@ export function AcceptedKitPanel({
             <Stack spacing={0.5}>
               <Typography variant="subtitle2">{texts.source}</Typography>
               {/* Своё видео показывает опоры и промпт, как обычная генерация, только если их указали при загрузке. */}
-              {kit.ownVideo ? <Typography variant="body2">{kit.images.length || kit.prompt ? texts.ownVideoGenerated : texts.ownVideo}</Typography> : null}
+              {kit.ownVideo ? (
+                <Typography variant="body2">{kit.images.length || kit.prompt || kit.editSource ? texts.ownVideoGenerated : texts.ownVideo}</Typography>
+              ) : null}
               <KitSource kit={kit} />
             </Stack>
+            {kit.editSource ? (
+              <Stack spacing={1}>
+                <Typography variant="subtitle2">{texts.editSource}</Typography>
+                {/* Видео, которое правили в сервисе: компактный плеер (≤640 px) с подписью роли. */}
+                <Box sx={{ maxWidth: 640 }}>
+                  <VideoPlayer path={kit.editSource.path} label={kit.editSource.role ?? texts.editSource} />
+                </Box>
+                <Typography variant="caption" color="text.secondary">
+                  {texts.editSourceHint}
+                </Typography>
+              </Stack>
+            ) : null}
             {kit.images.length ? (
               <Stack spacing={1}>
                 <Typography variant="subtitle2">{texts.images}</Typography>

@@ -157,11 +157,16 @@ func shotFrames(project, shot string) ([]ShotFrame, []string, error) {
 // extractFrame — кадр position принятого монтажа video в файл target (формат по расширению: PNG
 // без потерь или JPEG). side > 0 — уменьшение до этой наибольшей стороны без увеличения.
 // Последний кадр берётся с конца файла: FFmpeg перезаписывает target каждым кадром последней
-// секунды, и остаётся последний.
+// секунды, и остаётся последний. Иное position — время кадра в секундах («2.5»): поиск до входа
+// берёт ближайший кадр к этому времени.
 func extractFrame(ctx context.Context, video, position, target string, side int) error {
 	args := []string{"-v", "error", "-nostdin", "-y"}
-	if position == "last" {
+	switch position {
+	case "first":
+	case "last":
 		args = append(args, "-sseof", "-1")
+	default:
+		args = append(args, "-ss", position)
 	}
 	args = append(args, "-i", video)
 	if side > 0 {

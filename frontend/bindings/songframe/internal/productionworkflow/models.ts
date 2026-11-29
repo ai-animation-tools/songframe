@@ -52,6 +52,74 @@ export interface CompositionView {
 }
 
 /**
+ * EditHero — сущность «В кадре» плана для окна правки: код кастинга и имя.
+ */
+export interface EditHero {
+    "code": string;
+    "name": string;
+}
+
+/**
+ * EditImage — картинка правки из окна: абсолютный путь файла и, если это изображение сущности
+ * кастинга плана, её код (подпись входа); Entity "" — свой файл или взятый кадр.
+ */
+export interface EditImage {
+    "path": string;
+    "entity"?: string;
+}
+
+/**
+ * EditInput — ProductionEditInput: новая попытка правки плана Shot. PackageDir — попытка с
+ * полученным результатом (исходник — её оригинал, Video пусто); "" — принятый комплект плана,
+ * тогда Video обязательно: original (участок оригинала) или accepted (принятый ролик). Start и End
+ * — участок исходника в секундах; Request — что исправить, по-русски; Images — картинки по
+ * порядку; Looks — коды героев, чей облик держит сохранённый образ.
+ */
+export interface EditInput {
+    "project": string;
+    "shot": string;
+    "packageDir"?: string;
+    "video"?: string;
+    "start": number;
+    "end": number;
+    "request": string;
+    "images": EditImage[];
+    "looks": string[];
+}
+
+/**
+ * EditOptions — ProductionEditOptions: пределы режима правки и исходники, которые можно
+ * исправить. У результата попытки исходник один — её оригинал; у комплекта — оригинал (с
+ * принятым участком) и принятый ролик, выбор за пользователем.
+ */
+export interface EditOptions {
+    "minSeconds": number;
+    "maxSeconds": number;
+    "maxInputs": number;
+    "sources": EditSourceOption[];
+
+    /**
+     * Heroes — сущности «В кадре» плана: окно предлагает их изображения из кастинга картинками
+     * правки и не зависит от того, хранит ли провайдер образы.
+     */
+    "heroes": EditHero[];
+}
+
+/**
+ * EditSourceOption — исходник правки: Video original или accepted, абсолютный путь файла для
+ * просмотра, длина и частота кадров по ffprobe. AcceptedStart и AcceptedEnd — принятый участок
+ * оригинала комплекта в секундах оригинала; nil — нет (оригинал попытки, принятый ролик).
+ */
+export interface EditSourceOption {
+    "video": string;
+    "path": string;
+    "seconds": number;
+    "frameRate": string;
+    "acceptedStart"?: number | null;
+    "acceptedEnd"?: number | null;
+}
+
+/**
  * FrameCandidate — ProductionFrameCandidate: кандидат опоры id в файле path (реальный путь).
  */
 export interface FrameCandidate {
@@ -103,6 +171,13 @@ export interface Reasons {
      * когда можно или попытка по опорам.
      */
     "references"?: string | null;
+
+    /**
+     * Edit — почему «Исправить видео» сейчас недоступно, когда режим правки у плана есть
+     * (EditAvailable): занятость, предложение, вопрос, сценарий, настройки; поле опускается, когда
+     * можно.
+     */
+    "edit"?: string | null;
 }
 
 /**
@@ -250,6 +325,13 @@ export interface View {
      */
     "referencesAvailable"?: boolean;
     "canEditReferences"?: boolean;
+
+    /**
+     * EditAvailable — у плана есть правка готового видео: адаптер объявляет режим, план не
+     * речевой, не из опор и не производный. Есть ли что править (результат попытки, принятый
+     * комплект), интерфейс знает сам; почему нельзя сейчас — Reasons.Edit.
+     */
+    "editAvailable"?: boolean;
 
     /**
      * StaticShot — план из опор (Context.StaticShot): опор от одной (K01 и необязательные

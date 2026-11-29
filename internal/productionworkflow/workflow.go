@@ -31,7 +31,6 @@ import (
 	"songframe/internal/agents"
 	"songframe/internal/derivedshot"
 	"songframe/internal/dynvalue"
-	"songframe/internal/mediaapi"
 	"songframe/internal/mediafile"
 	"songframe/internal/mediaproviders"
 	"songframe/internal/providers"
@@ -87,10 +86,15 @@ type Options struct {
 	// подготовкой запроса: выбранный
 	// провайдер и вход в него; nil — без проверки (тесты).
 	RequireVideoAccess func(ctx context.Context, project string) error
-	// ExtractFrame — кадр position (first или last) видео video в файл target, при side > 0 —
+	// ExtractFrame — кадр position (first, last или время в секундах) видео video в файл target, при side > 0 —
 	// уменьшенный до этой наибольшей стороны; nil — FFmpeg (extractFrame). Тесты подменяют его,
 	// чтобы не зависеть от FFmpeg окружения.
 	ExtractFrame func(ctx context.Context, video, position, target string, side int) error
+	// ProbeVideo — длина, частота и число кадров исходника правки; nil — ffprobe (probeVideo).
+	// CutVideo — участок source с кадра first до last (не включая) в target; nil — FFmpeg
+	// (cutVideo). Тесты подменяют их, чтобы не зависеть от FFmpeg окружения.
+	ProbeVideo func(ctx context.Context, path string) (EditProbe, error)
+	CutVideo   func(ctx context.Context, source, target string, first, last int) error
 }
 
 // Workflow — проход агента производства. Методы безопасны для конкурентного вызова из сервисов
@@ -165,6 +169,10 @@ type Reasons struct {
 	// References — почему референсы попытки по референсам сейчас не меняются; поле опускается,
 	// когда можно или попытка по опорам.
 	References *string `json:"references,omitempty"`
+	// Edit — почему «Исправить видео» сейчас недоступно, когда режим правки у плана есть
+	// (EditAvailable): занятость, предложение, вопрос, сценарий, настройки; поле опускается, когда
+	// можно.
+	Edit *string `json:"edit,omitempty"`
 }
 
 // View — ProductionWorkflowView: состояние прохода плана и доступность действий панели
@@ -204,6 +212,10 @@ type View struct {
 	// референсам можно утвердить, убрать или заменить сейчас (иначе причина в Reasons.References).
 	ReferencesAvailable bool `json:"referencesAvailable,omitempty"`
 	CanEditReferences   bool `json:"canEditReferences,omitempty"`
+	// EditAvailable — у плана есть правка готового видео: адаптер объявляет режим, план не
+	// речевой, не из опор и не производный. Есть ли что править (результат попытки, принятый
+	// комплект), интерфейс знает сам; почему нельзя сейчас — Reasons.Edit.
+	EditAvailable bool `json:"editAvailable,omitempty"`
 	// StaticShot — план из опор (Context.StaticShot): опор от одной (K01 и необязательные
 	// состояния), предел провайдера видео к выбору их числа не относится.
 	StaticShot bool `json:"staticShot,omitempty"`
@@ -352,6 +364,20 @@ func (w *Workflow) view(project, shot, packageDir string) (View, error) {
 		ApprovedFrameIDs: dynvalue.Raw(&dynvalue.Array{Items: c.ApprovedFrameIDs()}), Problems: c.Problems, Proposal: json.RawMessage("null"), Job: job,
 	}
 	view.ReferencesAvailable = w.referencesReason(c) == ""
+	if view.EditAvailable = w.editReason(c) == ""; view.EditAvailable {
+		reason := ""
+		switch {
+		case busy:
+			reason = textOperationBusy
+		case proposalPending:
+			reason = textResolveProposalFirst
+		case !scenarioApproved:
+			reason = textApproveScenarioFirst
+		case len(c.Problems) > 0:
+			reason = c.Problems[0]
+		}
+		view.Reasons.Edit = optional(reason)
+	}
 	if c.ReferencesMethod {
 		if reason := referencesEditReason(c, busy, proposalPending); reason != "" {
 			view.Reasons.References = &reason
@@ -427,6 +453,9 @@ func continueReason(c *Context, derived, common string, imagePhase bool, nextSta
 	case nextStage == "request" && speechMismatch != "":
 		return speechMismatch
 	case nextStage == "" || nextStage == "description":
+		if c.EditMethod && !framesApproved {
+			return textEditSourceChanged
+		}
 		if framesApproved {
 			return textFramesAcceptedPromptNext
 		}
@@ -713,10 +742,24 @@ func (w *Workflow) prepare(input StartInput) (*preparedStart, error) {
 	if c.StaticShot && prepared.stage == "prompt" {
 		return nil, errors.New(textStaticNoVideoStage)
 	}
+	// У попытки правки описания и опор нет: доработка переделывает только видеопромпт, а новое
+	// описание — новая попытка плана.
+	// Новая попытка с описания правкой не бывает, какую бы попытку ни показывала страница.
+	if input.Action == "prepare" {
+		c.EditMethod = false
+	}
+	if c.EditMethod && (prepared.newPackage || prepared.stage == "description") {
+		return nil, errors.New(textEditNoDescription)
+	}
 	if c.ReferencesMethod, err = w.methodChoice(c, input); err != nil {
 		return nil, err
 	}
-	if c.ReferencesMethod {
+	if c.EditMethod {
+		c.Manual = false
+		if input.Keyframes != nil && *input.Keyframes != 0 {
+			return nil, errors.New(textEditKeyframes)
+		}
+	} else if c.ReferencesMethod {
 		// Попытку по референсам делает провайдер проекта: ручного способа прежней попытки у неё
 		// нет, а число опор не выбирается.
 		c.Manual = false
@@ -805,6 +848,10 @@ func (c *Context) reviseStage(next string) (string, error) {
 		return "", err
 	}
 	switch {
+	case c.EditMethod:
+		// У попытки правки описания нет: доработка — всегда видеопромпт; изменённый исходник
+		// отказывает в причине продолжения.
+		return "prompt", nil
 	case (prompt || frames) && !c.StaticShot:
 		return "prompt", nil
 	default:
@@ -922,7 +969,7 @@ func (w *Workflow) launch(ctx context.Context, input StartInput, prepared *prepa
 	if err != nil {
 		return err
 	}
-	prompt := agentPrompt(stage, c.Settings.Value("provider"), dynvalue.Get(dynvalue.Get(generation, "image"), "provider"), c.ReferencesMethod)
+	prompt := agentPrompt(stage, c.Settings.Value("provider"), dynvalue.Get(dynvalue.Get(generation, "image"), "provider"), c.method())
 	contextInput := contextInput{stage: stage, briefs: briefs, description: nil, prompt: nil, lipSync: rules.LipSync, manual: rules.Manual,
 		manualVideo: c.Manual && !c.SingleFrame, capabilities: capabilities,
 		capabilitiesProblem: capabilitiesProblem}
@@ -964,7 +1011,9 @@ func (w *Workflow) launch(ctx context.Context, input StartInput, prepared *prepa
 		images = attachments
 		contextInput.shotFrames = shotFramesTree(c.Project, prepared.target, prepared.shotFrames, attached, prepared.missingFrames, problem)
 	}
-	if stage == "prompt" && c.PackageDir != "" {
+	if stage == "prompt" && c.PackageDir != "" && c.EditMethod {
+		images, contextInput.editVideo, contextInput.attachedReferences = w.editAttachments(ctx, c, input.Shot)
+	} else if stage == "prompt" && c.PackageDir != "" {
 		images, contextInput.attachedFrames, contextInput.materials, contextInput.attachedReferences = w.promptAttachments(ctx, c, input.Shot)
 	}
 	task := agents.StartInput{
@@ -1015,10 +1064,15 @@ func (w *Workflow) capabilities(ctx context.Context, c *Context) ([]providers.Ca
 	}
 	// Попытке по референсам нужен только режим по референсам и только его модели: запрос соберётся
 	// моделью режима, и другие модели команды не должны попадать в совет агента о модели.
-	var modes *mediaapi.ReferenceRules
+	var modeModels []string
 	if c.ReferencesMethod && adapter.Rules.Video != nil && adapter.Rules.Video.References != nil {
-		modes = adapter.Rules.Video.References
-		draft = []string{modes.Command}
+		modeModels = adapter.Rules.Video.References.Models
+		draft = []string{adapter.Rules.Video.References.Command}
+	}
+	// Попытке правки — только режим правки и его модели, по той же причине.
+	if c.EditMethod && adapter.Rules.Video != nil && adapter.Rules.Video.Edit != nil {
+		modeModels = adapter.Rules.Video.Edit.Models
+		draft = []string{adapter.Rules.Video.Edit.Command}
 	}
 	visible := func(command string) bool { return draft == nil || slices.Contains(draft, command) }
 	catalog, err := w.options.Catalog.Read(ctx, c.Project, adapter.ID, mediaproviders.Video)
@@ -1029,9 +1083,9 @@ func (w *Workflow) capabilities(ctx context.Context, c *Context) ([]providers.Ca
 		if !visible(report.Command) {
 			continue
 		}
-		if modes != nil && report.Models != nil {
+		if modeModels != nil && report.Models != nil {
 			models := dynvalue.NewObject()
-			for _, id := range modes.Models {
+			for _, id := range modeModels {
 				if value, ok := report.Models.Get(id); ok {
 					models.Set(id, value)
 				}

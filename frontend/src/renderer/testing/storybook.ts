@@ -241,6 +241,8 @@ export function createStoryApi(overrides: ApiOverrides = {}): StoryApiSession {
       prepareRequest: guardedAsync(merged.productionWorkflow.prepareRequest),
       requestOptions: guardedAsync(merged.productionWorkflow.requestOptions),
       setGenerationMethod: guardedAsync(merged.productionWorkflow.setGenerationMethod),
+      editOptions: guardedAsync(merged.productionWorkflow.editOptions),
+      createEdit: guardedAsync(merged.productionWorkflow.createEdit),
       approveReferences: guardedAsync(merged.productionWorkflow.approveReferences),
       removeReference: guardedAsync(merged.productionWorkflow.removeReference),
       replaceReference: guardedAsync(merged.productionWorkflow.replaceReference),

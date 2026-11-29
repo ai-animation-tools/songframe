@@ -467,3 +467,44 @@ func TestCreateOwnVideoInputs(t *testing.T) {
 		t.Fatalf("промпт своего видео: %q", prompt)
 	}
 }
+
+// TestCreateOwnVideoEditSource — исходное видео правки идёт первым входом пакета (слот video, роль
+// edit_source), за ним изображения со своими ролями, включая референс; видео не MP4 отклоняется до папки попытки.
+func TestCreateOwnVideoEditSource(t *testing.T) {
+	run := ownRun(t)
+	files := t.TempDir()
+	frame := filepath.Join(files, "K01.png")
+	file, err := os.Create(frame)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := png.Encode(file, image.NewRGBA(image.Rect(0, 0, 4, 4))); err != nil {
+		t.Fatal(err)
+	}
+	file.Close()
+	source := filepath.Join(files, "edit.mp4")
+	if err := os.WriteFile(source, []byte("\x00\x00\x00\x14ftypisom\x00\x00\x00\x00"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	notVideo := filepath.Join(files, "edit.txt")
+	if err := os.WriteFile(notVideo, []byte("текст"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run.workflow.CreateOwnVideo(context.Background(), run.project, "M01", production.OwnVideoGeneration{EditSource: notVideo}); err == nil {
+		t.Fatal("исходное видео правки не MP4 принято")
+	}
+	generation := production.OwnVideoGeneration{EditSource: source, Inputs: []production.OwnVideoInput{{File: frame, Role: "reference"}, {File: frame, Role: "first"}}}
+	dir, err := run.workflow.CreateOwnVideo(context.Background(), run.project, "M01", generation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request, err := readJSON(filepath.Join(dir, "request-01", "request.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	inputs, _ := dynvalue.AsArray(dynvalue.Get(request, "inputs"))
+	if len(inputs) != 3 || dynvalue.Get(inputs[0], "slot") != "video" || dynvalue.Get(inputs[0], "role") != "edit_source" ||
+		dynvalue.Get(inputs[1], "slot") != "image" || dynvalue.Get(inputs[1], "role") != "reference" || dynvalue.Get(inputs[2], "role") != "first" {
+		t.Fatalf("входы своего видео в request.json: %s", dynvalue.Stringify(request))
+	}
+}

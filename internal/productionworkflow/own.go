@@ -107,6 +107,9 @@ func (w *Workflow) prepareOwn(input OwnInput) (string, string, error) {
 	if input.Stage == "description" && c.ReferencesMethod {
 		return "", "", errors.New(textReferencesOwnDescription)
 	}
+	if input.Stage == "description" && c.EditMethod {
+		return "", "", errors.New(textEditNoDescription)
+	}
 	rules := c.RulesFor(input.Stage)
 	rules.Own = true
 	if input.Stage == "description" {

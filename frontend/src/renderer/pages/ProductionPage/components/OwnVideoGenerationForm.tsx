@@ -1,17 +1,18 @@
 /**
- * Необязательный раздел окна своего видео «Как сделано видео»: изображения-входы генерации по порядку с ролями и промпт,
+ * Необязательный раздел окна своего видео «Как сделано видео»: изображения-входы генерации по порядку с ролями (кадры и референсы), необязательное исходное видео правки (MP4) и промпт,
  * по которым видео сделано вне приложения (например, на сайте сервиса по одной опоре). Комплект плана сохраняет их как у
  * обычной генерации; пустой раздел ничего не меняет. Раздел свёрнут: видео с телефона он не нужен, а указанное видно
  * заметным статусом в заголовке. Файлы выбираются диалогом или перетаскиванием; формат и роли окончательно проверяет Go,
  * здесь — только причина недоступности загрузки, которую окно показывает у своей кнопки (onChange).
  */
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { Accordion, AccordionDetails, AccordionSummary, Box, Chip, MenuItem, Stack, TextField, Typography } from '@mui/material';
+import { Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Chip, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import AddPhotoAlternateOutlinedIcon from '@mui/icons-material/AddPhotoAlternateOutlined';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import VideoFileOutlinedIcon from '@mui/icons-material/VideoFileOutlined';
 import { componentsTexts } from '@shared/texts/components';
 import { productionTexts } from '@shared/texts/production';
 import type { OwnVideoGeneration, OwnVideoInputRole } from '@shared/types';
@@ -20,7 +21,7 @@ import { ActionIconButton } from '../../../components/ActionIconButton';
 import { FileDropZone } from '../../../components/FileDropZone';
 import { ImageGallery } from '../../../components/ImageGallery';
 import { ImageThumbnail } from '../../../components/ImageThumbnail';
-import { IMAGE_FILTER } from '../../../file-filters';
+import { IMAGE_FILTER, VIDEO_FILTER } from '../../../file-filters';
 import {
   generationOf,
   generationProblem,
@@ -32,7 +33,7 @@ import {
 } from '../ownVideoGeneration';
 
 const texts = productionTexts.ownVideo.generation;
-const ROLES: OwnVideoInputRole[] = ['first', 'middle', 'last'];
+const ROLES: OwnVideoInputRole[] = ['first', 'middle', 'last', 'reference'];
 
 /** Имя файла без папок: так файл виден в проводнике. */
 const fileName = (path: string): string => path.split(/[\\/]/).pop() ?? path;
@@ -49,11 +50,12 @@ export function OwnVideoGenerationForm({
 }): ReactElement {
   const [inputs, setInputs] = useState<OwnVideoDraftInput[]>([]);
   const [prompt, setPrompt] = useState('');
+  const [editSource, setEditSource] = useState<string | null>(null);
   const [gallery, setGallery] = useState<number | null>(null);
   // Счётчик id строк: один файл может стоять в списке дважды (первым и последним кадром).
   const nextId = useRef(0);
   const problem = generationProblem(inputs);
-  const generation = generationOf(inputs, prompt);
+  const generation = generationOf(inputs, prompt, editSource);
   const generationKey = JSON.stringify(generation);
   useEffect(() => {
     onChange(generation, problem);
@@ -71,7 +73,11 @@ export function OwnVideoGenerationForm({
   const pick = async (): Promise<void> => {
     add(await window.api.dialog.pickFiles({ title: texts.add, filters: IMAGE_FILTER, multiple: true }));
   };
-  const filled = inputs.length > 0 || prompt.trim() !== '';
+  const pickEditSource = async (): Promise<void> => {
+    const [picked] = await window.api.dialog.pickFiles({ title: texts.editSource.label, filters: VIDEO_FILTER, multiple: false });
+    if (picked) setEditSource(picked);
+  };
+  const filled = inputs.length > 0 || prompt.trim() !== '' || editSource !== null;
   const images = inputs.map((input, index) => ({ imagePath: input.file, label: texts.input({ index: index + 1 }) }));
 
   return (
@@ -81,7 +87,7 @@ export function OwnVideoGenerationForm({
           <Typography variant="subtitle2">{texts.heading}</Typography>
           {/* Указанное — заметный статус, видимый и в свёрнутом разделе. */}
           {filled ? (
-            <Chip size="small" color="success" label={texts.filled({ inputs: inputs.length, prompt: prompt.trim() !== '' })} />
+            <Chip size="small" color="success" label={texts.filled({ inputs: inputs.length, prompt: prompt.trim() !== '', editSource: editSource !== null })} />
           ) : (
             <Typography variant="body2" color="text.secondary">
               {texts.optional}
@@ -99,7 +105,7 @@ export function OwnVideoGenerationForm({
               {inputs.map((input, index) => {
                 const name = fileName(input.file);
                 const label = texts.input({ index: index + 1 });
-                const error = roleProblem(input.role, index, inputs.length);
+                const error = roleProblem(inputs, index);
                 return (
                   <Box key={input.id} role="listitem" aria-label={`${label}: ${name}`} sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start' }}>
                     <Box sx={{ width: 96, flexShrink: 0 }}>
@@ -189,6 +195,45 @@ export function OwnVideoGenerationForm({
               onPick={busy ? undefined : pick}
             />
           )}
+          {/* Исходное видео правки: один MP4, который правили в сервисе; идёт первым входом комплекта. */}
+          <Stack spacing={0.5}>
+            <Typography variant="subtitle2">{texts.editSource.label}</Typography>
+            {editSource ? (
+              <Alert
+                severity="success"
+                icon={<VideoFileOutlinedIcon fontSize="inherit" />}
+                action={
+                  <Stack direction="row" spacing={0.5}>
+                    <Button color="inherit" size="small" disabled={busy} onClick={() => void pickEditSource()}>
+                      {texts.editSource.replace}
+                    </Button>
+                    <Button color="inherit" size="small" disabled={busy} onClick={() => setEditSource(null)}>
+                      {texts.editSource.remove}
+                    </Button>
+                  </Stack>
+                }
+              >
+                <Typography variant="body2" fontWeight={600} sx={{ overflowWrap: 'anywhere' }} title={editSource}>
+                  {texts.editSource.chosen({ name: fileName(editSource) })}
+                </Typography>
+              </Alert>
+            ) : (
+              <Stack direction="row">
+                <ActionButton
+                  variant="outlined"
+                  startIcon={<VideoFileOutlinedIcon />}
+                  disabled={busy}
+                  disabledReason={busyReason}
+                  onClick={() => void pickEditSource()}
+                >
+                  {texts.editSource.add}
+                </ActionButton>
+              </Stack>
+            )}
+            <Typography variant="caption" color="text.secondary">
+              {texts.editSource.hint}
+            </Typography>
+          </Stack>
           <TextField
             label={texts.prompt}
             multiline

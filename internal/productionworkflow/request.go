@@ -73,6 +73,10 @@ const (
 	// начинается план; rolePlaceReference — картинка места. Остальные подписаны именем сущности.
 	roleStartReference = "Начало"
 	rolePlaceReference = "Место"
+	// roleEditSource и roleEditImage — входы запроса правки: исходное видео и картинка того, что
+	// добавляется; те же подписи получают входы своего видео (acceptshot roleLabels).
+	roleEditSource = "Исходное видео правки"
+	roleEditImage  = "Референс"
 )
 
 // PrepareRequest — productionWorkflow.prepareRequest: приложение готовит запрос видео попытки
@@ -285,6 +289,9 @@ func requestInputs(c *Context, rules *mediaapi.VideoRules, lipSync bool) ([]prov
 	if c.ReferencesMethod {
 		return referenceInputs(c, rules.References)
 	}
+	if c.EditMethod {
+		return editInputs(c, rules.Edit)
+	}
 	paths := []string{}
 	for _, frame := range keyframes(c.Workflow) {
 		if !dynvalue.Truthy(dynvalue.Get(frame, "approved")) {
@@ -386,6 +393,16 @@ func requestSelection(c *Context, paid providers.Paid, settings *dynvalue.Object
 			return providers.PaidInput{}, caps, nil, err
 		}
 	}
+	if c.EditMethod {
+		// Правку делает модель режима правки; модель проекта выбрана для запроса по опорам.
+		if rules.Edit == nil {
+			return providers.PaidInput{}, caps, nil, errors.New(textEditUnavailable)
+		}
+		command, models, preferred = rules.Edit.Command, rules.Edit.Models, ""
+		if prompt, err = editPrompt(c, rules.Edit, prompt); err != nil {
+			return providers.PaidInput{}, caps, nil, err
+		}
+	}
 	if change != nil {
 		preferred = dynvalue.Trim(change.Model)
 	}
@@ -394,7 +411,9 @@ func requestSelection(c *Context, paid providers.Paid, settings *dynvalue.Object
 	ordered := caps
 	ordered.Models = []mediaapi.Model{}
 	for _, item := range caps.Models {
-		if change == nil && (!c.ReferencesMethod || slices.Contains(models, item.ID)) || change != nil && item.ID == preferred {
+		// У правки и в «Изменить» только модели режима: другая модель берёт видео лишь образцом.
+		inMode := slices.Contains(models, item.ID)
+		if change == nil && (!c.ReferencesMethod && !c.EditMethod || inMode) || change != nil && item.ID == preferred && (!c.EditMethod || inMode) {
 			ordered.Models = append(ordered.Models, item)
 		}
 	}
@@ -406,9 +425,16 @@ func requestSelection(c *Context, paid providers.Paid, settings *dynvalue.Object
 	}
 	required := dynvalue.NewObject()
 	required.Set("resolution", settings.Value("resolution"))
-	required.Set("aspect_ratio", settings.Value("aspect_ratio"))
 	options, _ := settings.Value("options").(*dynvalue.Object)
 	requestSeconds := dynvalue.Get(c.workflowValue("timing"), "request_seconds")
+	if c.EditMethod {
+		// Пропорции и длину правки задаёт исходник: настройка пропорций проекта и правило
+		// длительности окна к ней не относятся, длительность — длина исходника.
+		constraint = nil
+		requestSeconds = editDuration(editSeconds(c), rules.Edit)
+	} else {
+		required.Set("aspect_ratio", settings.Value("aspect_ratio"))
+	}
 	input := providers.PaidInput{
 		Project: c.Project, Shot: c.Shot, Kind: mediaproviders.Video, Command: command, PreferredModel: &preferred,
 		DurationConstraint: constraint, RequiredParameters: required, ProjectOptions: options, Inputs: inputs, Outputs: 1, Prompt: prompt,
@@ -417,6 +443,9 @@ func requestSelection(c *Context, paid providers.Paid, settings *dynvalue.Object
 		defaults := rules.Defaults
 		if c.ReferencesMethod {
 			defaults = rules.References.Defaults
+		}
+		if c.EditMethod {
+			defaults = rules.Edit.Defaults
 		}
 		parameters := videoParameters(paid.Rules, defaults, item, settings, requestSeconds, inputs)
 		if change != nil {
@@ -519,7 +548,8 @@ func (w *Workflow) RequestOptions(ctx context.Context, project, shot, packageDir
 	_, looksSupported := media.SavedLooks()
 	result.Marked = len(savedlooks.Codes(input.Prompt)) > 0
 	for _, item := range caps.Models {
-		if item.Command != input.Command {
+		// Правку делают только модели режима правки: остальные модели команды в выбор не входят.
+		if item.Command != input.Command || c.EditMethod && rules.Video.Edit != nil && !slices.Contains(rules.Video.Edit.Models, item.ID) {
 			continue
 		}
 		arguments := modelArguments(item)

@@ -111,6 +111,8 @@ export function unconfiguredStoryApi(): Api {
       prepareRequest: async () => unconfigured('productionWorkflow.prepareRequest'),
       requestOptions: async () => unconfigured('productionWorkflow.requestOptions'),
       setGenerationMethod: async () => unconfigured('productionWorkflow.setGenerationMethod'),
+      editOptions: async () => unconfigured('productionWorkflow.editOptions'),
+      createEdit: async () => unconfigured('productionWorkflow.createEdit'),
       approveReferences: async () => unconfigured('productionWorkflow.approveReferences'),
       removeReference: async () => unconfigured('productionWorkflow.removeReference'),
       replaceReference: async () => unconfigured('productionWorkflow.replaceReference'),
@@ -193,9 +195,9 @@ export function unconfiguredStoryApi(): Api {
       bind: async () => unconfigured('savedLooks.bind'),
       unbind: async () => unconfigured('savedLooks.unbind'),
       remove: async () => unconfigured('savedLooks.remove'),
-      shot: async (_project: string, _shot: string, references = false) => ({
+      shot: async (_project: string, _shot: string, method?: 'references' | 'edit') => ({
         supported: false,
-        references,
+        references: method === 'references',
         model: '',
         limit: 0,
         kinds: [],

@@ -37,7 +37,7 @@ const (
 	textSelectionReason  = "reason должен быть непустой строкой с причиной выбора модели."
 	textDirectoryExists  = "Нужна новая папка попытки; существующая не перезаписывается."
 	textEmptyPrompt      = "Промпт пуст."
-	textOwnVideoInputs   = "Входы своего видео плана — только изображения."
+	textOwnVideoInputs   = "Входы своего видео плана — только изображения и исходное видео правки."
 	textInputHashChanged = "Хеш входа отличается от указанного в запросе."
 	textInputChanged     = "Вход изменился при подготовке."
 	textSavedLooks       = "saved_looks должен быть непустым списком образов с полями code, entity, look и name."

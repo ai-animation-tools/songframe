@@ -16,6 +16,8 @@ export type {
     Bundle,
     CutPreview,
     CutPreviewLine,
+    Edit,
+    EditLook,
     Keyframe,
     ManualResult,
     OwnVideoGeneration,

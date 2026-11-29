@@ -35,8 +35,12 @@ type AcceptedKit struct {
 	// текст (generation.prompt) и второй вариант (generation.prompt_translation или
 	// prompt_original); без второго варианта поля нет.
 	PromptVariants *PromptVariants `json:"promptVariants,omitempty"`
-	// Images — изображения, переданные в генерацию (опоры), в порядке входов.
+	// Images — изображения, переданные в генерацию (опоры и референсы), в порядке входов.
 	Images []AcceptedImage `json:"images"`
+	// EditSource — исходное видео правки: видео-вход комплекта с ролью «Исходное видео правки» (путь и
+	// роль) у попытки правки готового видео и у своего видео, сделанного правкой; nil, если видео не
+	// правилось.
+	EditSource *AcceptedImage `json:"editSource,omitempty"`
 	// Speech — срез речи речевого плана; null без него.
 	Speech *AcceptedSpeech `json:"speech"`
 }
@@ -105,6 +109,18 @@ func AcceptedKitFor(project, shot string) (*AcceptedKit, error) {
 		// Имена слотов изображений задаёт провайдер (image, first_image, tail_image…), поэтому
 		// опору отличают от звукового и других входов по типу файла, а не по слоту.
 		name, _ := dynvalue.Get(input, "path").(string)
+		if isVideoFile(name) {
+			if role, ok := dynvalue.Get(input, "role").(string); ok && role == roleEditSource && kit.EditSource == nil {
+				path, err := existingAssetFile(dir, name)
+				if err != nil {
+					return nil, err
+				}
+				if path != nil {
+					kit.EditSource = &AcceptedImage{Path: *path, Role: &role}
+				}
+			}
+			continue
+		}
 		if !isImageFile(name) {
 			continue
 		}
@@ -183,6 +199,19 @@ func acceptedPromptVariants(dir string, generation any, sent string) (*PromptVar
 		return &PromptVariants{Original: string(data), Translation: sent, Selected: "translation"}, nil
 	}
 	return nil, nil
+}
+
+// roleEditSource — подпись роли исходного видео правки во входах манифеста комплекта: её пишет
+// запрос попытки правки, а у своего видео ставит приёмка по роли edit_source.
+const roleEditSource = "Исходное видео правки"
+
+// isVideoFile — вход комплекта является видео по расширению файла.
+func isVideoFile(name string) bool {
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".mp4", ".mov", ".webm":
+		return true
+	}
+	return false
 }
 
 // isImageFile — вход комплекта является изображением-опорой по расширению файла.

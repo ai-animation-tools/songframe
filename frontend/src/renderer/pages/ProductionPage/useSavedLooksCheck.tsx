@@ -44,7 +44,7 @@ export function useSavedLooksCheck(project: string, shot: string, attempt: strin
       if (question) setPending({ question, proceed, agent });
       else proceed();
     };
-    window.api.savedLooks.shot(project, shot, references).then(
+    window.api.savedLooks.shot(project, shot, references ? 'references' : undefined).then(
       (view) => finish(descriptionLooksQuestion(view)),
       () => finish(null)
     );

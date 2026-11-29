@@ -66,7 +66,7 @@ import type {
   ScenarioWorkflowView
 } from '@shared/scenario-workflow';
 import type * as productionworkflow from '../../bindings/songframe/internal/productionworkflow/models';
-import type { ProductionFramePrompt, ProductionPass, ProductionProposal, ProductionWorkflowView } from '@shared/production-workflow';
+import type { ProductionEditOptions, ProductionFramePrompt, ProductionPass, ProductionProposal, ProductionWorkflowView } from '@shared/production-workflow';
 import type { VocalModelId, VocalPreparationView } from '@shared/vocals';
 import type { NotificationTarget } from '@shared/notifications';
 import type { MontageWindowEvent } from '@shared/montage-window';
@@ -337,7 +337,7 @@ function toProductionWorkflowView({
       : {}),
     ...(nextStage ? { nextStage: nextStage as ProductionPass } : {}),
     ...(reviseStage ? { reviseStage: reviseStage as NonNullable<ProductionWorkflowView['reviseStage']> } : {}),
-    ...(generationMethod === 'manual' || generationMethod === 'references' ? { generationMethod } : {}),
+    ...(generationMethod === 'manual' || generationMethod === 'references' || generationMethod === 'edit' ? { generationMethod } : {}),
     ...(imageProvider === undefined ? {} : { imageProvider: imageProvider as string }),
     ...(videoProvider === undefined ? {} : { videoProvider: videoProvider as string }),
     framePrompts: framePrompts as ProductionFramePrompt[],
@@ -606,8 +606,8 @@ export function createApi(b: Bindings): Api {
     call('savedLooks.unbind', async () => (await (await b.savedLooks()).Unbind(project, reference)) as SavedLooksView, false);
   api.savedLooks.remove = (project, look) =>
     call('savedLooks.remove', async () => (await (await b.savedLooks()).Remove(project, look)) as SavedLooksView, false);
-  api.savedLooks.shot = (project, shot, references = false) =>
-    call('savedLooks.shot', async () => (await (await b.savedLooks()).Shot(project, shot, references)) as ShotLooksView, false);
+  api.savedLooks.shot = (project, shot, method) =>
+    call('savedLooks.shot', async () => (await (await b.savedLooks()).Shot(project, shot, method ?? '')) as ShotLooksView, false);
 
   api.timing.view = (project) =>
     call('timing.view', async () => {
@@ -1043,6 +1043,15 @@ export function createApi(b: Bindings): Api {
     call('productionWorkflow.setGenerationMethod', async () =>
       productionWorkflow((await b.productionWorkflow()).SetGenerationMethod(project, shot, packageDir, method))
     );
+  // Окно «Исправить видео» читает пределы режима и длину исходников (ffprobe), а создание вырезает участок ffmpeg: срока ожидания оболочки нет.
+  api.productionWorkflow.editOptions = (project, shot, packageDir) =>
+    call(
+      'productionWorkflow.editOptions',
+      async () => (await (await b.productionWorkflow()).EditOptions(project, shot, packageDir)) as ProductionEditOptions,
+      false
+    );
+  api.productionWorkflow.createEdit = (input) =>
+    call('productionWorkflow.createEdit', async () => productionWorkflow((await b.productionWorkflow()).CreateEdit(input)), false);
   api.productionWorkflow.approveReferences = (project, shot, packageDir) =>
     call('productionWorkflow.approveReferences', async () => productionWorkflow((await b.productionWorkflow()).ApproveReferences(project, shot, packageDir)));
   api.productionWorkflow.removeReference = (project, shot, packageDir, id) =>

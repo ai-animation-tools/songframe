@@ -564,8 +564,11 @@ export interface ManualVideo {
   note: string;
 }
 
-/** Роль изображения во входах генерации: первый кадр, промежуточный или последний. */
-export type OwnVideoInputRole = 'first' | 'middle' | 'last';
+/**
+ * Роль изображения во входах генерации: первый кадр, промежуточный, последний или референс. Референс стоит
+ * в любом месте списка и не считается кадром при проверке «первый — только первым, последний — только последним».
+ */
+export type OwnVideoInputRole = 'first' | 'middle' | 'last' | 'reference';
 
 /** Изображение, по которому своё видео сделано вне приложения: абсолютный путь файла и роль во входах. */
 export interface OwnVideoInput {
@@ -575,11 +578,13 @@ export interface OwnVideoInput {
 
 /**
  * Как своё видео плана получено вне приложения: входы генерации по порядку и промпт. Комплект хранит их как у
- * обычной генерации; видео без них (снятое на телефон) передаёт пустой список и пустой промпт.
+ * обычной генерации; видео без них (снятое на телефон) передаёт пустой список и пустой промпт. editSource — абсолютный
+ * путь MP4, которое правили в сервисе; без правки поля нет.
  */
 export interface OwnVideoGeneration {
   inputs: OwnVideoInput[];
   prompt: string;
+  editSource?: string;
 }
 
 /** attempt.json manual_generation: откуда видео ручной генерации и что о нём записал пользователь. */
@@ -622,6 +627,8 @@ export interface AcceptedKit {
   promptVariants?: PromptVariants;
   /** Изображения, переданные в генерацию (опоры), по порядку входов; role — роль входа из комплекта, null — не записана. */
   images: { path: string; role: string | null }[];
+  /** Исходное видео правки своего видео (роль «Исходное видео правки»); поля нет, если видео не правилось. */
+  editSource?: { path: string; role: string | null } | null;
   /** Срез речи речевого плана и его границы в песне. */
   speech: { path: string; start: number | null; end: number | null } | null;
 }
@@ -860,9 +867,15 @@ export interface PackageView {
   batch: string | null;
   timing: { frames?: number; window_seconds?: number; request_seconds?: number | null } | null;
   keyframes: PackageKeyframe[];
-  /** Попытка по референсам: опор нет, видео строится по картинкам места и героев; у попытки по опорам поля нет. */
-  generationMethod?: 'references';
+  /**
+   * Попытка по референсам (опор нет, видео строится по картинкам места и героев) или правка готового видео (описания и опор
+   * нет, видео строится по исходному ролику и картинкам); у попытки по опорам поля нет.
+   */
+  generationMethod?: 'references' | 'edit';
+  /** Картинки попытки: референсы или, у правки, картинки того, что добавляется (role entity, всегда утверждены). */
   references?: PackageReference[];
+  /** Исходник попытки правки; у остальных попыток нет. */
+  edit?: PackageEdit | null;
   /** Описание этапа 1 из description.md пакета, если агент его записал. */
   description: string | null;
   /** Видеопромпт попытки: path и text — вариант, выбранный к отправке; variants — оригинал и перевод, если агент предложил перевод. */
@@ -926,6 +939,25 @@ export interface PackageReference {
   /** SHA-256 копии: ключ кэша картинки — замена пишет тот же файл. */
   version: string;
   approved: boolean;
+}
+
+/**
+ * Исходник попытки правки: from — результат попытки (attempt) или принятый комплект (kit); video — оригинал или принятый ролик;
+ * source — файл исходника от проекта; startSeconds и endSeconds — участок исходника, seconds — его длина; path — абсолютный
+ * путь вырезанного участка в попытке (нет, если файла нет); request — что исправить, словами пользователя.
+ */
+export interface PackageEdit {
+  from: 'attempt' | 'kit';
+  package: string | null;
+  video: 'original' | 'accepted';
+  source: string;
+  startSeconds: number;
+  endSeconds: number;
+  seconds: number;
+  path: string | null;
+  request: string;
+  /** Герои, чей облик в правке держит сохранённый образ (выбор окна «Исправить видео»). */
+  looks: { code: string; name: string }[];
 }
 
 /** Рецепт принятого участка комплекта (manifest.json accepted_edit): подпись под видео принятого участка. */

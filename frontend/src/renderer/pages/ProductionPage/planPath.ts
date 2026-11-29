@@ -6,8 +6,9 @@ import { productionTexts } from '@shared/texts/production';
 import type { ProductionPass, ProductionWorkflowView } from '@shared/production-workflow';
 import type { PackageView, ShotProduction } from '@shared/types';
 import { formatClock } from '../../format';
+import { formatEditSeconds } from './editVideo';
 
-export type PlanStepKey = 'description' | 'frames' | 'references' | 'prompt' | 'speech' | 'request' | 'generation' | 'assemble' | 'result';
+export type PlanStepKey = 'edit' | 'description' | 'frames' | 'references' | 'prompt' | 'speech' | 'request' | 'generation' | 'assemble' | 'result';
 export type PlanStepStatus = 'done' | 'current' | 'future';
 /** action — ход пользователя, wait — ждём агента или сервис, done — план принят. */
 export type PlanTone = 'action' | 'wait' | 'done';
@@ -30,6 +31,11 @@ export interface PlanPath {
 /** Попытка по референсам: видео строится по картинкам места и героев, опор Codex нет. */
 export function referencesAttempt(pkg: PackageView | null): boolean {
   return pkg?.generationMethod === 'references';
+}
+
+/** Попытка правки готового видео: описания и опор нет, сервис меняет исходный ролик по просьбе пользователя. */
+export function editAttempt(pkg: PackageView | null): boolean {
+  return pkg?.generationMethod === 'edit';
 }
 
 /** Попытка отправлена и ещё не завершена: повторная оплата и удаление запрещены. */
@@ -56,6 +62,7 @@ export const FRAME_REOPEN_STAGES = ['keyframes_review', 'prompt_review', 'image_
 export function canRetryWithFrames(pkg: PackageView): boolean {
   return (
     !referencesAttempt(pkg) &&
+    !editAttempt(pkg) &&
     !pkg.request?.ownVideo &&
     pkg.stage !== 'description_review' &&
     !FRAME_REOPEN_STAGES.includes(pkg.stage) &&
@@ -75,6 +82,7 @@ export function canRetryWithFrames(pkg: PackageView): boolean {
 export function canRetryFirstFrame(pkg: PackageView): boolean {
   return (
     !referencesAttempt(pkg) &&
+    !editAttempt(pkg) &&
     !pkg.request?.ownVideo &&
     pkg.stage !== 'description_review' &&
     pkg.keyframes.length >= 2 &&
@@ -113,7 +121,8 @@ function currentStep(shot: ShotProduction, pkg: PackageView | null, workflow: Pr
   if (proposal && proposal.status !== 'applied') return PROPOSAL_STEPS[proposal.stage];
   if (!pkg) return shot.asset && !newAttempt ? 'result' : 'description';
   const asked = pkg.pendingDecision ? questionStep(pkg.pendingDecision.stage) : null;
-  if (asked) return asked;
+  // У правки нет шагов описания и опор: их вопросы относятся к видеопромпту.
+  if (asked) return editAttempt(pkg) && (asked === 'description' || asked === 'frames') ? 'prompt' : asked;
   const { stage, request } = pkg;
   if (stage.startsWith('image_')) return 'frames';
   if (stage === 'downloaded' || stage === 'edit_review' || stage === 'accepted') return 'result';
@@ -127,6 +136,8 @@ function currentStep(shot: ShotProduction, pkg: PackageView | null, workflow: Pr
   if (returned) return returned;
   // Принятое описание оставляет этап прежним до первой опоры: путь идёт дальше по ответу.
   const descriptionAccepted = pkg.decision?.stage === 'description_review' && pkg.decision.verdict === 'approve';
+  // Правка начинается с видеопромпта: «Правка» — окно, из которого попытка создана, и на шаге только просмотр.
+  if (editAttempt(pkg)) return pkg.prompt?.approved ? 'request' : 'prompt';
   if (referencesAttempt(pkg)) {
     const references = pkg.references ?? [];
     if ((stage === 'description_review' && !descriptionAccepted) || !references.length) return 'description';
@@ -143,11 +154,32 @@ function currentStep(shot: ShotProduction, pkg: PackageView | null, workflow: Pr
   return 'request';
 }
 
+/** Итог шага «Правка»: длина участка, откуда он взят, число картинок и образов. */
+function editSummary(pkg: PackageView | null): string | null {
+  const edit = pkg?.edit;
+  if (!edit) return null;
+  const attemptNumber = /attempt-(\d+)$/.exec((edit.package ?? '').replaceAll('\\', '/'))?.[1];
+  const from =
+    edit.from === 'attempt'
+      ? texts.editFromAttempt({ number: attemptNumber ? String(Number(attemptNumber)) : null })
+      : edit.video === 'accepted'
+        ? texts.editFromAccepted
+        : texts.editFromOriginal;
+  return texts.editSummary({
+    seconds: formatEditSeconds(edit.seconds),
+    from,
+    images: pkg?.references?.length ?? 0,
+    looks: edit.looks.length
+  });
+}
+
 /** Итог шага в его свёрнутой строке. */
 function stepSummary(key: PlanStepKey, pkg: PackageView | null, manual: boolean): string | null {
   const frames = pkg?.keyframes.length ?? 0;
   const approved = pkg?.keyframes.filter((frame) => frame.approved).length ?? 0;
   switch (key) {
+    case 'edit':
+      return editSummary(pkg);
     case 'description':
       return referencesAttempt(pkg)
         ? texts.descriptionReferencesSummary({ references: pkg?.references?.length ?? 0, seconds: pkg?.timing?.request_seconds })
@@ -203,6 +235,8 @@ function nowState(
       return action(texts.prepareDescription);
     case 'frames':
       return action(workflow?.nextFrame ? texts.chooseFrame({ frame: workflow.nextFrame }) : texts.questionOpen);
+    case 'edit':
+      return action(texts.preparePrompt);
     case 'references':
       return action(texts.approveReferences);
     case 'prompt':
@@ -247,21 +281,24 @@ export function planPath(
   const manual = manualGeneration(pkg, workflow);
   const own = ownVideoAttempt(pkg);
   const byReferences = referencesAttempt(pkg);
+  const byEdit = editAttempt(pkg);
   const keys: PlanStepKey[] = own
     ? ['request', 'result']
-    : byReferences
-      ? ['description', 'references', 'prompt', 'request', 'generation', 'result']
-      : shot.staticShot
-        ? ['description', 'frames', 'assemble', 'result']
-        : [
-            'description',
-            'frames',
-            'prompt',
-            ...(shot.lipsync ? (['speech'] as const) : []),
-            'request',
-            ...(manual ? [] : (['generation'] as const)),
-            'result'
-          ];
+    : byEdit
+      ? ['edit', 'prompt', 'request', 'generation', 'result']
+      : byReferences
+        ? ['description', 'references', 'prompt', 'request', 'generation', 'result']
+        : shot.staticShot
+          ? ['description', 'frames', 'assemble', 'result']
+          : [
+              'description',
+              'frames',
+              'prompt',
+              ...(shot.lipsync ? (['speech'] as const) : []),
+              'request',
+              ...(manual ? [] : (['generation'] as const)),
+              'result'
+            ];
   const current = currentStep(shot, pkg, workflow, newAttempt);
   const index = keys.indexOf(current);
   const finished = current === 'result' && (pkg ? pkg.stage === 'accepted' : !!shot.asset);
@@ -279,7 +316,9 @@ export function planPath(
               ? texts.after.staticResult
               : byReferences && key === 'prompt'
                 ? texts.after.promptByReferences
-                : texts.after[key]
+                : byEdit && key === 'prompt'
+                  ? texts.after.promptByEdit
+                  : texts.after[key]
           : status === 'done' || (key === 'frames' && !!pkg?.keyframes.length) || (key === 'references' && !!pkg?.references?.length)
             ? stepSummary(key, pkg, manual)
             : null

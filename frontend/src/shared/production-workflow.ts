@@ -30,6 +30,53 @@ export type ProductionOwnInput = { project: string; shot: string; packageDir?: s
 /** Свой текст этапа: описание с планом опор или видеопромпт. */
 export type ProductionOwnText =
   { stage: 'description'; description: string; requestSeconds: number; keyframes: ProductionFramePrompt[] } | { stage: 'prompt'; prompt: string };
+/** Исходник правки: original — оригинал генерации плана, accepted — принятый ролик комплекта. */
+export type ProductionEditVideo = 'original' | 'accepted';
+/**
+ * Видео, которое можно исправить: path — абсолютный путь для плеера, seconds и frameRate — длина и частота кадров по ffprobe;
+ * acceptedStart и acceptedEnd — принятый участок оригинала комплекта в секундах оригинала (нет у оригинала попытки и принятого ролика).
+ */
+export interface ProductionEditSource {
+  video: ProductionEditVideo;
+  path: string;
+  seconds: number;
+  frameRate: string;
+  acceptedStart?: number | null;
+  acceptedEnd?: number | null;
+}
+/**
+ * Пределы режима правки и исходники: у результата попытки один — её оригинал, у принятого комплекта два — оригинал с
+ * принятым участком и принятый ролик. maxInputs — сколько картинок и образов вместе принимает режим.
+ */
+export interface ProductionEditOptions {
+  minSeconds: number;
+  maxSeconds: number;
+  maxInputs: number;
+  sources: ProductionEditSource[];
+  /** Сущности «В кадре» плана: их изображения из кастинга окно предлагает картинками правки. */
+  heroes: { code: string; name: string }[];
+}
+/** Картинка правки: абсолютный путь и код сущности кастинга, если это её изображение. */
+export interface ProductionEditImage {
+  path: string;
+  entity?: string;
+}
+/**
+ * Новая попытка правки готового видео. packageDir — попытка с результатом (video не передаётся: исходник — её оригинал);
+ * без него — принятый комплект плана, video обязательно. start и end — участок исходника в секундах; looks — коды героев,
+ * чей облик держит сохранённый образ.
+ */
+export interface ProductionEditInput {
+  project: string;
+  shot: string;
+  packageDir?: string;
+  video?: ProductionEditVideo;
+  start: number;
+  end: number;
+  request: string;
+  images: ProductionEditImage[];
+  looks: string[];
+}
 export interface ProductionFrameCandidate {
   id: string;
   path: string;
@@ -180,15 +227,20 @@ export interface ProductionWorkflowView {
   /** Попытка пакета уже оплачена: подготовка продолжается только новой попыткой или возвратом с замечанием. */
   paid: boolean;
   /** Почему действие подготовки недоступно; пусто, когда оно доступно. */
-  reasons: { prepare: string | null; continue: string | null; frames: string | null; manual?: string | null; references?: string | null };
+  reasons: { prepare: string | null; continue: string | null; frames: string | null; manual?: string | null; references?: string | null; edit?: string | null };
   /** Видео создаётся вне приложения по пакету ручной генерации: речевой план без липсинка (singleFrame) или выбранный способ попытки. */
   manual?: boolean;
   /** Речевой план у провайдера без липсинка: всегда вручную и по одной опоре K01. */
   singleFrame?: boolean;
   /** План из опор: опор от одной (база и необязательные состояния), предел провайдера видео к выбору их числа не относится. */
   staticShot?: boolean;
-  /** Способ генерации, выбранный для попытки: вручную вне приложения или по референсам (без опор); нет — по опорам провайдером проекта. */
-  generationMethod?: 'manual' | 'references';
+  /**
+   * Способ генерации, выбранный для попытки: вручную вне приложения, по референсам (без опор) или правка готового видео;
+   * нет — по опорам провайдером проекта.
+   */
+  generationMethod?: 'manual' | 'references' | 'edit';
+  /** У плана есть правка готового видео («Исправить видео»); почему сейчас нельзя — reasons.edit. */
+  editAvailable?: boolean;
   /** Новую попытку плана можно сделать по референсам. */
   referencesAvailable?: boolean;
   /** Референсы попытки по референсам можно утвердить, убрать или заменить сейчас; иначе причина — reasons.references. */

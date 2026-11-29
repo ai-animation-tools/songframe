@@ -92,6 +92,9 @@ type Context struct {
 	// ReferencesMethod — попытка по референсам (workflow generation_method references, а для новой
 	// попытки — выбор запуска): опор нет, запрос получает картинки и образы (references.go).
 	ReferencesMethod bool
+	// EditMethod — попытка правки готового видео (workflow generation_method edit): описания и опор
+	// нет, их место занимают исходник правки и картинки (edit.go).
+	EditMethod bool
 	// SingleFrame — речевой план у провайдера без липсинка: видео всегда создаётся вручную по
 	// одной опоре K01, срезу речи и видеопромпту; число опор не выбирается.
 	SingleFrame bool
@@ -204,6 +207,7 @@ func ReadContext(path, shot, requested string) (*Context, error) {
 			context.Manual = true
 		}
 		context.ReferencesMethod = workflow.Value("generation_method") == methodReferences
+		context.EditMethod = workflow.Value("generation_method") == methodEdit
 	}
 	// Тот же отпечаток, что пишет shot_workflow init: пакет, подготовленный по прежней постановке,
 	// дальше не продолжается молча.
@@ -332,6 +336,19 @@ func ReadContext(path, shot, requested string) (*Context, error) {
 				allowed[rel(project, full)] = true
 			}
 		}
+		// Исходник попытки правки — вход видеопромпта и запроса, как опоры: его изменение снимок
+		// входов заметит.
+		if context.EditMethod {
+			if path := dynvalue.Get(workflowRecord(context.Workflow, "edit"), "path"); dynvalue.Truthy(path) {
+				full, err := packageFile(context, path)
+				if err != nil {
+					return nil, err
+				}
+				if dynvalue.Exists(full) {
+					allowed[rel(project, full)] = true
+				}
+			}
+		}
 		raw, err := readJSON(filepath.Join(context.PackageDir, "keyframe-prompts.json"))
 		if err != nil {
 			return nil, err
@@ -444,6 +461,15 @@ func (c *Context) FramesApproved() (bool, error) {
 	// У попытки по референсам опор нет: их место в пути занимают утверждённые референсы.
 	if c.ReferencesMethod {
 		result, err := c.referencesApproved()
+		if err != nil {
+			return false, err
+		}
+		c.framesApproved = &result
+		return result, nil
+	}
+	// У попытки правки опор нет: их место — исходник правки и её картинки.
+	if c.EditMethod {
+		result, err := c.editApproved()
 		if err != nil {
 			return false, err
 		}
@@ -676,6 +702,8 @@ func generationMethod(c *Context) string {
 		return "manual"
 	case methodReferences:
 		return methodReferences
+	case methodEdit:
+		return methodEdit
 	}
 	return ""
 }

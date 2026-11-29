@@ -16,7 +16,9 @@ import {
   RegenerateDialog,
   SendRequestDialog
 } from './components';
+import { EditVideoDialog } from './components/EditVideoDialog';
 import { OwnVideoDialog } from './components/OwnVideoDialog';
+import type { ProductionEditInput } from '@shared/production-workflow';
 import type { ManualVideo, OwnVideoGeneration } from '@shared/types';
 import { useApp } from '../../state';
 import { useProductionPage } from './useProductionPage';
@@ -36,7 +38,9 @@ export function ProductionPage(): ReactElement {
   // Окно своего видео плана: план, идёт ли запуск загрузки и отказ Go при последней попытке.
   // replaceDir — замена видео, загруженного вручную в эту попытку, а не новая попытка своего видео.
   const [ownVideo, setOwnVideo] = useState<{ shot: string; busy: boolean; error: string | null; replaceDir?: string } | null>(null);
-  const { describeError } = useApp();
+  // Окно «Исправить видео»: план, попытка с результатом (пусто — принятый комплект), запуск создания и отказ Go.
+  const [editVideo, setEditVideo] = useState<{ shot: string; packageDir: string; busy: boolean; error: string | null } | null>(null);
+  const { describeError, notify } = useApp();
   const {
     project,
     view,
@@ -125,6 +129,25 @@ export function ProductionPage(): ReactElement {
       await act(productionTexts.ownVideo.started, async () => started.job, started.packageDir, target);
     } catch (error) {
       setOwnVideo({ shot: target, busy: false, error: describeError(error), replaceDir });
+    }
+  };
+
+  /**
+   * Правка готового видео: Go вырезает участок и создаёт новую попытку; отказ остаётся в окне, после успеха страница
+   * открывает новую попытку на шаге «Видеопромпт».
+   */
+  const createEdit = async (input: ProductionEditInput): Promise<void> => {
+    if (!editVideo) return;
+    const target = editVideo;
+    setEditVideo({ ...target, busy: true, error: null });
+    try {
+      const created = await window.api.productionWorkflow.createEdit(input);
+      setEditVideo(null);
+      if (created.packageDir) selectPackage(created.packageDir);
+      await load();
+      notify(productionTexts.editVideo.started, 'success');
+    } catch (error) {
+      setEditVideo({ ...target, busy: false, error: describeError(error) });
     }
   };
 
@@ -280,6 +303,7 @@ export function ProductionPage(): ReactElement {
                         }
                         onSpeechPrepared={load}
                         onOwnVideo={() => setOwnVideo({ shot: shot.id, busy: false, error: null })}
+                        onEditVideo={(packageDir) => setEditVideo({ shot: shot.id, packageDir, busy: false, error: null })}
                         onReplaceVideo={() => selectedPackage && setOwnVideo({ shot: shot.id, busy: false, error: null, replaceDir: selectedPackage.dir })}
                       />
                     </Box>
@@ -306,6 +330,20 @@ export function ProductionPage(): ReactElement {
           error={ownVideo.error}
           onClose={() => setOwnVideo(null)}
           onUpload={(video, generation) => void uploadOwnVideo(video, generation)}
+        />
+      ) : null}
+
+      {editVideo ? (
+        <EditVideoDialog
+          key={`${project}:${editVideo.shot}:${editVideo.packageDir}`}
+          project={project}
+          shot={editVideo.shot}
+          packageDir={editVideo.packageDir}
+          shotFrames={shotFrameSource(project, view.shots, editVideo.shot)}
+          busy={editVideo.busy}
+          error={editVideo.error}
+          onClose={() => setEditVideo(null)}
+          onCreate={(input) => void createEdit(input)}
         />
       ) : null}
 

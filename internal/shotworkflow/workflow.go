@@ -181,6 +181,35 @@ func pendingReferences(data *toolrt.Dict) []string {
 	return result
 }
 
+// editSourceReady — у правки видео исходник edit.path совпадает с edit.sha256, а все картинки
+// references приняты; иначе ошибка с причиной.
+func editSourceReady(directory string, data *toolrt.Dict) error {
+	edit, ok := data.Value("edit").(*toolrt.Dict)
+	if !ok || !toolrt.Truthy(edit.Value("path")) {
+		return valueError("У правки видео нет исходного видео.")
+	}
+	file, err := pathPart(directory, edit.Value("path"))
+	if err != nil {
+		return err
+	}
+	if same, err := sameDigest(file, edit.Value("sha256")); err != nil || !same {
+		if err != nil {
+			return err
+		}
+		return valueError("Исходное видео правки отсутствует или изменено.")
+	}
+	items, err := toolrt.Iter(data.Value("references"))
+	if err != nil {
+		return nil
+	}
+	for _, entry := range items {
+		if reference, ok := entry.(*toolrt.Dict); !ok || !toolrt.Truthy(reference.Value("approved")) {
+			return valueError("Сначала примите все картинки правки.")
+		}
+	}
+	return nil
+}
+
 // save записывает workflow.json: current_keyframe — первая непринятая опора; запись атомарная
 // (права 0600, зафиксированы эталоном).
 func save(directory string, data *toolrt.Dict) (*toolrt.Dict, error) {
@@ -706,8 +735,16 @@ func (t *workflowTool) approvePromptData(directory string, data *toolrt.Dict, fi
 		return nil, err
 	}
 	items, _ := keyframes(data)
-	// У видео по референсам опор нет: промпт утверждается после того, как приняты все референсы.
-	if toolrt.Equal(data.Value("generation_method"), "references") {
+	// У правки готового видео опор нет: промпт утверждается, когда исходник правки на месте и не
+	// изменён, а картинки правки (их может и не быть) приняты.
+	if toolrt.Equal(data.Value("generation_method"), "edit") {
+		if err := editSourceReady(directory, data); err != nil {
+			return nil, err
+		}
+		if len(items) > 0 {
+			return nil, valueError("У правки видео нет опор.")
+		}
+	} else if toolrt.Equal(data.Value("generation_method"), "references") {
 		if waiting := pendingReferences(data); len(waiting) > 0 || len(items) > 0 {
 			if len(waiting) == 0 {
 				return nil, valueError("У видео по референсам нет опор.")

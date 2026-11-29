@@ -243,10 +243,14 @@ func (w *Workflow) applyStage(ctx context.Context, plan *applyPlan) error {
 			return errors.New(textAcceptedFramesChanged)
 		}
 		// Метки картинок попытки по референсам должны называть её референсы — в обоих текстах.
-		if plan.context.ReferencesMethod {
+		if plan.context.ReferencesMethod || plan.context.EditMethod {
+			check := checkReferenceMarks
+			if plan.context.EditMethod {
+				check = checkEditMarks
+			}
 			for _, key := range []string{"prompt", "translation"} {
 				if text, ok := plan.after.Value(key).(string); ok {
-					if err := checkReferenceMarks(plan.context, text); err != nil {
+					if err := check(plan.context, text); err != nil {
 						return err
 					}
 				}

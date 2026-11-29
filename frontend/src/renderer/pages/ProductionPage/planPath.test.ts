@@ -257,3 +257,54 @@ describe('новая попытка только с первой опорой', 
     });
   });
 });
+
+describe('попытка правки готового видео', () => {
+  const edit = (overrides: Partial<NonNullable<PackageView['edit']>> = {}): NonNullable<PackageView['edit']> => ({
+    from: 'kit',
+    package: null,
+    video: 'original',
+    source: 'assets/shots/M07/original.mp4',
+    startSeconds: 2,
+    endSeconds: 8,
+    seconds: 6,
+    path: '/p/edit/source.mp4',
+    request: 'Убрать куртку',
+    looks: [],
+    ...overrides
+  });
+  const byEdit = (overrides: Partial<PackageView> = {}): PackageView =>
+    pkg({ generationMethod: 'edit', stage: 'keyframes_review', edit: edit(), ...overrides });
+
+  it('идёт Правка, Видеопромпт, Запрос, Генерация, Результат и начинается с видеопромпта', () => {
+    const path = planPath(shot(), byEdit(), view());
+    expect(path.steps.map((step) => step.key)).toEqual(['edit', 'prompt', 'request', 'generation', 'result']);
+    expect(path.steps.map((step) => step.title)).toEqual(['Правка', 'Видеопромпт', 'Запрос', 'Генерация', 'Результат']);
+    expect(path.current).toBe('prompt');
+    expect(path.steps[0].status).toBe('done');
+    expect(path.steps[2].summary).toBe('После видеопромпта');
+    expect(path.now).toBe('Сейчас: подготовьте видеопромпт с агентом');
+  });
+
+  it('с утверждённым видеопромптом идёт к запросу', () => {
+    const approved = byEdit({ prompt: { path: 'p', approved: true, text: 'x' } });
+    expect(planPath(shot(), approved, view()).current).toBe('request');
+  });
+
+  it('итог правки называет участок, источник и число картинок и образов', () => {
+    const image = { id: 'R01', role: 'entity', entity: null, source: null, imagePath: '/p/R01.png', approved: true } as NonNullable<
+      PackageView['references']
+    >[number];
+    expect(planPath(shot(), byEdit({ references: [image, image] }), view()).steps[0].summary).toBe('Участок 6 с из оригинала комплекта, картинок: 2');
+    expect(planPath(shot(), byEdit({ edit: edit({ video: 'accepted', seconds: 4.5 }) }), view()).steps[0].summary).toBe('Участок 4,5 с из принятого ролика');
+    const fromAttempt = byEdit({ edit: edit({ from: 'attempt', package: 'plan/batches/M07-attempt-03' }) });
+    expect(planPath(shot(), fromAttempt, view()).steps[0].summary).toBe('Участок 6 с из попытки 3');
+  });
+
+  it('вопросы описания и опор относит к видеопромпту, повтор с опорами не предлагает', () => {
+    const asked = byEdit({ pendingDecision: { stage: 'keyframes_review', question: 'Q', options: ['approve'] } });
+    expect(planPath(shot(), asked, view()).current).toBe('prompt');
+    const attempt = byEdit({ stage: 'prompt_review', keyframes: [frame('K01', true), frame('K02', true)] });
+    expect(canRetryWithFrames(attempt)).toBe(false);
+    expect(canRetryFirstFrame(attempt)).toBe(false);
+  });
+});

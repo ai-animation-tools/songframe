@@ -20,6 +20,7 @@ import { STORY_IMAGE_PATH, STORY_TRACK_PATH, STORY_VIDEO_PATH } from '../../test
 import { preparedPackage, queuedPackage } from '../../testing/productionQueueStories';
 import { receivingPackage, receivedPackage } from '../../testing/resultStories';
 import {
+  editPackage,
   longPageShots,
   PAGE_ACTION_ERROR,
   PAGE_READ_ERROR,
@@ -1578,6 +1579,37 @@ export const AcceptedOwnVideoGenerated: Story = {
     await expect(screen.getByRole('button', { name: kit.copy })).toBeInTheDocument();
   }
 };
+export const AcceptedOwnVideoEdit: Story = {
+  tags: ['ci'],
+  name: 'Принятый план · своё видео после правки: исходное видео правки и референс',
+  parameters: {
+    songframe: acceptedOptions({
+      acceptedKit: () => ({
+        provider: 'manual',
+        generationId: null,
+        ownVideo: true,
+        manualGeneration: { source: 'Сайт сервиса', original_name: 'edit.mp4', attached_at: '2026-11-12T19:00:00Z', cost: null, description: null },
+        prompt: 'Поменять погоду за окном',
+        editSource: { path: STORY_VIDEO_PATH, role: texts.inputRoles.edit_source },
+        images: [{ path: STORY_IMAGE_PATH, role: texts.inputRoles.reference }],
+        speech: null
+      })
+    })
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    const kit = texts.acceptedKit;
+    await expect(await screen.findByText(kit.heading, {}, POLL_TIMEOUT)).toBeInTheDocument();
+    await expect(await screen.findByText(kit.ownVideoGenerated)).toBeInTheDocument();
+    // Исходное видео правки — отдельный плеер с подписью роли; референс остаётся среди опор со своей ролью.
+    await expect(screen.getByText(kit.editSource)).toBeInTheDocument();
+    await expect(screen.getByLabelText(texts.inputRoles.edit_source)).toBeInTheDocument();
+    await expect(screen.getByText(kit.images)).toBeInTheDocument();
+    await expect(
+      screen.getByRole('button', { name: componentsTexts.gallery.openLarge({ label: kit.image({ index: 1, role: texts.inputRoles.reference }) }) })
+    ).toBeInTheDocument();
+  }
+};
 export const Empty: Story = {
   name: 'Планов ещё нет · переход к сценарию',
   parameters: { songframe: options({ shots: () => [], problems: ['Планов пока нет: утвердите сценарий на странице «Сценарий».'] }) },
@@ -2323,5 +2355,164 @@ export const ReferencesRequest: Story = {
     await expect(await step.findByText('Начало (Изображение 1): references/R01.png', {}, POLL_TIMEOUT)).toBeInTheDocument();
     await expect(step.getByText('Артём (Изображение 2): references/R02.png')).toBeInTheDocument();
     await expect(step.getByText('Место: Старые ворота (Изображение 3): references/R03.png')).toBeInTheDocument();
+  }
+};
+
+// Правка готового видео: провайдер правит ролики (options.edit), попытка правки идёт путём «Правка» → «Видеопромпт» → «Запрос» → «Генерация» → «Результат».
+const editOptions = (model: Partial<ProductionPageModelOptions> = {}) =>
+  options({
+    edit: {},
+    savedLooks: { heroes: [{ code: 'hero', name: 'Артём' }], looks: [{ id: '7', name: 'Артём в куртке' }], bindings: { hero: { look: '7' } } },
+    ...model
+  });
+const editShots = (attempt: ReturnType<typeof editPackage>): ShotProduction[] =>
+  baseShots({ stageLabel: attempt.stageLabel, attention: attempt.pendingDecision?.question ?? null, packages: [attempt] });
+
+/** Попытка правки до видеопромпта: итог шага «Правка», просмотр участка и просьбы, «Подготовить видеопромпт» и метки входов своего промпта. */
+export const EditPromptStep: Story = {
+  tags: ['ci'],
+  name: 'Правка видео · путь попытки: шаг «Правка» для чтения, видеопромпт со своими метками',
+  parameters: { songframe: editOptions({ shots: () => editShots(editPackage()) }) },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await shotHeading(context, 'M02');
+    await expect(await screen.findByText(steps.now({ text: steps.preparePrompt }), {}, POLL_TIMEOUT)).toBeInTheDocument();
+    // Нет шагов описания и опор; у шага «Правка» итог — участок, источник и число картинок.
+    await expect(planStep(context, 'description')).toBeNull();
+    await expect(planStep(context, 'frames')).toBeNull();
+    const edit = within(planStep(context, 'edit'));
+    await expect(edit.getByText(steps.editSummary({ seconds: '6', from: steps.editFromOriginal, images: 1, looks: 0 }))).toBeVisible();
+    await userEvent.click(edit.getByRole('button', { name: new RegExp(steps.titles.edit) }));
+    await expect(await edit.findByText(texts.packageEdit.segment({ start: '1', end: '7', seconds: '6' }))).toBeVisible();
+    await expect(edit.getByText('Убрать шарф с героя')).toBeVisible();
+    await expect(edit.getByLabelText(texts.packageEdit.player)).toBeInTheDocument();
+    // Картинка героя подписана его именем из кастинга.
+    await expect(await edit.findByText(texts.packageEdit.imageTitle({ id: 'R01', name: 'Артём' }), {}, POLL_TIMEOUT)).toBeInTheDocument();
+    // Описание, подготовленное агентом, к правке не относится: способа генерации тоже не предлагается.
+    await expect(screen.queryByText(texts.generationMethod.heading)).not.toBeInTheDocument();
+    const prompt = within(planStep(context, 'prompt'));
+    await expect(await prompt.findByRole('button', { name: texts.productionWorkflowPanel.continuePrompt }, POLL_TIMEOUT)).toBeEnabled();
+    await userEvent.click(prompt.getByRole('button', { name: texts.ownDescriptionDialog.writeOwn }));
+    const own = within(await screen.findByRole('dialog', { name: texts.ownPromptDialog.title({ shot: 'M02' }) }));
+    // Метки: исходное видео, картинка правки и герой с образом; метка встаёт в позицию курсора.
+    await userEvent.click(own.getByRole('button', { name: texts.ownPromptDialog.marks.video }));
+    await userEvent.click(own.getByRole('button', { name: texts.ownPromptDialog.marks.picture({ id: 'R01', name: 'Артём' }) }));
+    await expect(own.getByRole('textbox', { name: texts.ownPromptDialog.prompt })).toHaveValue('[#V01] [#R01]');
+    await userEvent.click(await own.findByRole('button', { name: savedLooksTexts.markLabel({ name: 'Артём' }) }, POLL_TIMEOUT));
+    await expect(own.getByRole('textbox', { name: texts.ownPromptDialog.prompt })).toHaveValue('[#V01] [#R01] [@hero]');
+  }
+};
+
+/** Запрос попытки правки: первый вход — исходное видео, плашки пробы в 720p нет. */
+export const EditRequest: Story = {
+  tags: ['ci'],
+  name: 'Правка видео · запрос: исходное видео первым входом, без совета о пробе в 720p',
+  parameters: {
+    songframe: editOptions({
+      shots: () => {
+        const source = preparedPackage();
+        return editShots(
+          editPackage({
+            stage: 'request_choice',
+            stageLabel: 'Запрос подготовлен',
+            prompt: { ...source.prompt!, text: 'В [#V01] убрать шарф с героя из [#R01].', approved: true },
+            request: {
+              ...source.request!,
+              inputs: [
+                { slot: 'video_1', role: 'Исходное видео правки', path: 'inputs/01.mp4', imagePath: STORY_VIDEO_PATH },
+                { slot: 'image_1', role: 'Референс', path: 'inputs/02.png', imagePath: STORY_IMAGE_PATH }
+              ]
+            },
+            pendingDecision: source.pendingDecision,
+            decision: { stage: 'prompt_review', verdict: 'approve' }
+          })
+        );
+      }
+    })
+  },
+  play: async (context) => {
+    await shotHeading(context, 'M02');
+    const step = within(planStep(context, 'request'));
+    await expect(await step.findByText(/Исходное видео правки.*: inputs\/01\.mp4/, {}, POLL_TIMEOUT)).toBeInTheDocument();
+    await expect(step.queryByText(texts.packageRequest.probeTitle({ resolution: '720p' }))).not.toBeInTheDocument();
+    await expect(step.queryByText(/720p/)).not.toBeInTheDocument();
+  }
+};
+
+/** Результат попытки правки: «Исправить видео» остаётся, «Доработать» и проверка видео агентом не предлагаются; правка из правки. */
+export const EditResultFix: Story = {
+  tags: ['ci'],
+  name: 'Правка видео · результат: «Исправить видео» из результата, без «Доработать» и проверки агентом',
+  parameters: {
+    songframe: editOptions({
+      shots: () =>
+        editShots({
+          ...receivedPackage('video'),
+          ...editPackage(),
+          request: receivedPackage('video').request,
+          stage: 'downloaded',
+          stageLabel: 'Результат получен'
+        })
+    })
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await shotHeading(context, 'M02');
+    const result = within(planStep(context, 'result'));
+    await expect(await result.findByRole('button', { name: texts.verdictLabels.accept }, POLL_TIMEOUT)).toBeEnabled();
+    await expect(result.getByRole('button', { name: texts.verdictLabels.retry })).toBeInTheDocument();
+    await expect(result.queryByRole('button', { name: texts.verdictLabels.revise })).not.toBeInTheDocument();
+    await expect(screen.queryByRole('region', { name: videoReviewTexts.heading })).not.toBeInTheDocument();
+    await userEvent.click(result.getByRole('button', { name: texts.editVideo.open }));
+    const dialog = within(await screen.findByRole('dialog', { name: texts.editVideo.title({ shot: 'M02' }) }));
+    // У результата исходник один: выбора видео нет, участок — весь оригинал попытки.
+    await expect(await dialog.findByText(texts.editVideo.attemptSource)).toBeVisible();
+    await expect(dialog.queryByRole('radio')).not.toBeInTheDocument();
+    await waitFor(() => expect(dialog.getByRole('spinbutton', { name: texts.editVideo.segment.end })).toHaveValue(8));
+    await userEvent.type(dialog.getByRole('textbox', { name: new RegExp(texts.editVideo.request.label) }), 'Сделать небо пасмурным');
+    await userEvent.click(dialog.getByRole('button', { name: texts.editVideo.start }));
+    // Новая попытка открывается на видеопромпте; прежняя не меняется.
+    await waitFor(() => expect(counts(context)).toHaveTextContent('Правок: попытка 0–8 с, картинок 0, образов 0: Сделать небо пасмурным.'), POLL_TIMEOUT);
+    await expect(await screen.findByText(texts.editVideo.started)).toBeInTheDocument();
+    await expect(await screen.findByText(steps.now({ text: steps.preparePrompt }), {}, POLL_TIMEOUT)).toBeInTheDocument();
+    const summary = within(planStep(context, 'edit'));
+    await expect(
+      await summary.findByText(steps.editSummary({ seconds: '8', from: steps.editFromAttempt({ number: '1' }), images: 0, looks: 0 }))
+    ).toBeVisible();
+  }
+};
+
+/** Принятый комплект: «Исправить видео» рядом с «Изменить участок», выбор видео без значения по умолчанию, новая попытка правки. */
+export const EditFromKit: Story = {
+  tags: ['ci'],
+  name: 'Правка видео · принятый комплект: выбор видео и новая попытка',
+  parameters: { songframe: acceptedOptions({ edit: {} }) },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await expect(await screen.findByText(texts.acceptedKit.heading, {}, POLL_TIMEOUT)).toBeInTheDocument();
+    await expect(screen.getByRole('button', { name: texts.acceptedKit.recut })).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: texts.editVideo.open }));
+    const dialog = within(await screen.findByRole('dialog', { name: texts.editVideo.title({ shot: 'M01' }) }));
+    for (const radio of await dialog.findAllByRole('radio')) await expect(radio).not.toBeChecked();
+    await userEvent.click(dialog.getByRole('radio', { name: new RegExp(texts.editVideo.choice.accepted) }));
+    await userEvent.type(dialog.getByRole('textbox', { name: new RegExp(texts.editVideo.request.label) }), 'Убрать шарф');
+    await userEvent.click(dialog.getByRole('button', { name: texts.editVideo.start }));
+    await waitFor(() => expect(counts(context)).toHaveTextContent('Правок: accepted 0–6.5 с, картинок 0, образов 0: Убрать шарф.'), POLL_TIMEOUT);
+    await expect(await screen.findByText(steps.now({ text: steps.preparePrompt }), {}, POLL_TIMEOUT)).toBeInTheDocument();
+    await expect(
+      within(planStep(context, 'edit')).getByText(steps.editSummary({ seconds: '6,5', from: steps.editFromAccepted, images: 0, looks: 0 }))
+    ).toBeVisible();
+  }
+};
+
+/** Провайдер видео не правит ролики: кнопки «Исправить видео» нет ни у комплекта, ни у результата. */
+export const EditUnavailable: Story = {
+  name: 'Правка видео · у провайдера нет режима правки: кнопки нет',
+  parameters: { songframe: acceptedOptions() },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await expect(await screen.findByText(texts.acceptedKit.heading, {}, POLL_TIMEOUT)).toBeInTheDocument();
+    await expect(screen.getByRole('button', { name: texts.acceptedKit.recut })).toBeInTheDocument();
+    await expect(screen.queryByRole('button', { name: texts.editVideo.open })).not.toBeInTheDocument();
   }
 };

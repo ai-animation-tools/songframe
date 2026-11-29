@@ -11,20 +11,31 @@ import { savedLooksTexts } from '@shared/texts/saved-looks';
 import { LinkedText } from '../../../components/LinkedText';
 import { useApp } from '../../../state';
 
-export function SavedLookMarks({ project, shot, onInsert }: { project: string; shot: string; onInsert(code: string): void }): ReactElement | null {
+export function SavedLookMarks({
+  project,
+  shot,
+  method,
+  onInsert
+}: {
+  project: string;
+  shot: string;
+  /** Способ попытки, по модели которого считаются статусы; нет — по опорам. */
+  method?: 'references' | 'edit';
+  onInsert(code: string): void;
+}): ReactElement | null {
   const { describeError } = useApp();
   const [view, setView] = useState<ShotLooksView | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let current = true;
-    window.api.savedLooks.shot(project, shot).then(
+    window.api.savedLooks.shot(project, shot, method).then(
       (result) => current && setView(result),
       (reason: unknown) => current && setError(describeError(reason))
     );
     return () => {
       current = false;
     };
-  }, [project, shot, describeError]);
+  }, [project, shot, method, describeError]);
   if (error) return <Alert severity="warning">{savedLooksTexts.unknownStatuses({ reason: error })}</Alert>;
   if (!view)
     return (

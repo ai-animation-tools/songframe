@@ -1366,41 +1366,56 @@ func CheckManualResult(result ManualResult) error {
 }
 
 // OwnVideoInput — изображение, по которому своё видео сделано вне приложения: абсолютный путь файла и
-// роль во входах генерации (first — первый кадр, middle — промежуточный, last — последний).
+// роль во входах генерации (first — первый кадр, middle — промежуточный, last — последний, reference —
+// референс: он стоит в любом месте списка и не считается кадром).
 type OwnVideoInput struct {
 	File string `json:"file"`
 	Role string `json:"role"`
 }
 
 // OwnVideoGeneration — необязательные сведения о том, как своё видео плана получено: входы генерации
-// по порядку и промпт. Комплект хранит их как у обычной генерации (generation-input-N с ролями и
-// generation-prompt.txt); видео без входов и промпта (снятое на телефон) их не указывает.
+// по порядку, промпт и исходное видео правки. Комплект хранит их как у обычной генерации
+// (generation-input-N с ролями и generation-prompt.txt); видео без входов и промпта (снятое на телефон)
+// их не указывает. EditSource — абсолютный путь MP4, которое правили в сервисе: оно идёт первым входом
+// пакета с ролью edit_source; пустая строка — видео не правилось.
 type OwnVideoGeneration struct {
-	Inputs []OwnVideoInput `json:"inputs"`
-	Prompt string          `json:"prompt"`
+	Inputs     []OwnVideoInput `json:"inputs"`
+	Prompt     string          `json:"prompt"`
+	EditSource string          `json:"editSource,omitempty"`
 }
 
-// CheckOwnVideoGeneration — проверка входов и промпта своего видео до любых записей: каждый вход —
-// обычный файл изображения по абсолютному пути, роль из first/middle/last, первый кадр только первым,
-// последний только последним, не больше mediaproviders.DefaultKeyframeLimit входов; в промпте нет
-// нулевых символов.
+// CheckOwnVideoGeneration — проверка входов, промпта и исходного видео правки своего видео до любых
+// записей: каждый вход — обычный файл изображения по абсолютному пути, роль из first/middle/last/reference;
+// первый кадр только первым, а последний только последним среди входов с ролями кадров (референсы стоят где
+// угодно и в подсчёт не входят); не больше mediaproviders.DefaultKeyframeLimit входов; в промпте нет
+// нулевых символов; исходное видео правки, если указано, — обычный файл MP4 по абсолютному пути.
 func CheckOwnVideoGeneration(generation OwnVideoGeneration) error {
 	if len(generation.Inputs) > mediaproviders.DefaultKeyframeLimit {
 		return errors.New(textOwnVideoInputsLimit(mediaproviders.DefaultKeyframeLimit))
 	}
-	last := len(generation.Inputs) - 1
+	frames := 0
+	for _, input := range generation.Inputs {
+		if input.Role != "reference" {
+			frames++
+		}
+	}
+	frame := -1
 	for index, input := range generation.Inputs {
 		info, err := os.Stat(input.File)
 		if !filepath.IsAbs(input.File) || err != nil || !info.Mode().IsRegular() || !mediafile.IsImage(input.File) {
 			return errors.New(textOwnVideoInputImage(index + 1))
 		}
+		if input.Role == "reference" {
+			continue
+		}
+		frame++
 		switch input.Role {
 		case "first":
-			if index != 0 {
+			if frame != 0 {
 				return errors.New(textOwnVideoFirstRole)
 			}
 		case "last":
-			if index != last {
+			if frame != frames-1 {
 				return errors.New(textOwnVideoLastRole)
 			}
 		case "middle":
@@ -1410,6 +1425,15 @@ func CheckOwnVideoGeneration(generation OwnVideoGeneration) error {
 	}
 	if strings.Contains(generation.Prompt, "\x00") {
 		return errors.New(textOwnVideoPromptInvalid)
+	}
+	if generation.EditSource != "" {
+		info, err := os.Stat(generation.EditSource)
+		if !filepath.IsAbs(generation.EditSource) || err != nil || !info.Mode().IsRegular() {
+			return errors.New(textOwnVideoEditSourceMissing)
+		}
+		if !isMP4(generation.EditSource) {
+			return errors.New(textOwnVideoEditSourceFormat)
+		}
 	}
 	return nil
 }

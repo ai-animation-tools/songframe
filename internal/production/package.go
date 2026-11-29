@@ -49,6 +49,31 @@ type Reference struct {
 	Approved  bool    `json:"approved"`
 }
 
+// Edit — PackageEdit: исходник попытки правки готового видео из workflow.edit. From — attempt
+// (результат попытки Package) или kit (принятый комплект плана); Video — original или accepted;
+// Source — исходный файл от проекта; StartSeconds и EndSeconds — взятый участок в секундах
+// источника, Seconds — его длина; Path — абсолютный путь вырезанного участка в попытке, если файл
+// есть; Request — что исправить, словами пользователя.
+type Edit struct {
+	From         string  `json:"from"`
+	Package      *string `json:"package"`
+	Video        string  `json:"video"`
+	Source       string  `json:"source"`
+	StartSeconds float64 `json:"startSeconds"`
+	EndSeconds   float64 `json:"endSeconds"`
+	Seconds      float64 `json:"seconds"`
+	Path         *string `json:"path"`
+	Request      string  `json:"request"`
+	// Looks — герои, чей облик в правке держит сохранённый образ (код и имя), в порядке окна.
+	Looks []EditLook `json:"looks"`
+}
+
+// EditLook — герой с сохранённым образом в попытке правки.
+type EditLook struct {
+	Code string `json:"code"`
+	Name string `json:"name"`
+}
+
 // Prompt — редактируемый видеопромпт пакета и его утверждение. Path и Text — файл, выбранный к
 // отправке (prompt.path, обычно video-prompt.txt).
 type Prompt struct {
@@ -134,10 +159,11 @@ type PackageView struct {
 	Batch         json.RawMessage `json:"batch"`
 	Timing        json.RawMessage `json:"timing"`
 	Keyframes     []Keyframe      `json:"keyframes"`
-	// GenerationMethod и References — попытка по референсам: способ "references" и её картинки;
-	// у попытки по опорам полей нет.
+	// GenerationMethod и References — попытка по референсам или правка видео: способ
+	// "references" или "edit" и её картинки; у попытки по опорам полей нет. Edit — исходник правки.
 	GenerationMethod string          `json:"generationMethod,omitempty"`
 	References       []Reference     `json:"references,omitempty"`
+	Edit             *Edit           `json:"edit,omitempty"`
 	Description      *string         `json:"description"`
 	Prompt           *Prompt         `json:"prompt"`
 	Request          *Request        `json:"request"`
@@ -313,18 +339,57 @@ func projectFingerprint(project string) fingerprintFunc {
 	}
 }
 
-// referencesMethod — PackageView.GenerationMethod: "references" у попытки по референсам.
-func referencesMethod(references bool) string {
-	if references {
-		return "references"
+// generationMethod — PackageView.GenerationMethod: "references" у попытки по референсам, "edit" у
+// правки видео, иначе "".
+func generationMethod(parsed any) string {
+	switch method := dynvalue.Get(parsed, "generation_method"); method {
+	case "references", "edit":
+		return method.(string)
 	}
 	return ""
+}
+
+// readEdit — исходник попытки правки (workflow.edit); у остальных попыток nil. Путь участка вне
+// папки попытки — ошибка вызова, как у опор.
+func readEdit(dir string, parsed any) (*Edit, error) {
+	record := dynvalue.Get(parsed, "edit")
+	if dynvalue.Get(parsed, "generation_method") != "edit" || !dynvalue.IsRecord(record) {
+		return nil, nil
+	}
+	text := func(key string) string { return dynvalue.ToString(dynvalue.Coalesce(dynvalue.Get(record, key), "")) }
+	edit := &Edit{
+		From: text("from"), Video: text("video"), Source: text("source"), Request: text("request"),
+		StartSeconds: dynvalue.ToNumber(dynvalue.Get(record, "start_seconds")), EndSeconds: dynvalue.ToNumber(dynvalue.Get(record, "end_seconds")),
+		Seconds: dynvalue.ToNumber(dynvalue.Get(record, "seconds")),
+	}
+	if value, ok := dynvalue.Get(record, "package").(string); ok {
+		edit.Package = &value
+	}
+	edit.Looks = []EditLook{}
+	looks, _ := dynvalue.AsArray(dynvalue.Get(record, "looks"))
+	for _, look := range looks {
+		code, _ := dynvalue.Get(look, "code").(string)
+		name, _ := dynvalue.Get(look, "name").(string)
+		if code != "" {
+			edit.Looks = append(edit.Looks, EditLook{Code: code, Name: name})
+		}
+	}
+	if path := dynvalue.Get(record, "path"); dynvalue.Truthy(path) {
+		file, err := joinArg(dir, path)
+		if err != nil {
+			return nil, err
+		}
+		if dynvalue.Exists(file) {
+			edit.Path = &file
+		}
+	}
+	return edit, nil
 }
 
 // readReferences — картинки попытки по референсам (workflow references); у попытки по опорам —
 // nil. Путь копии вне папки попытки — ошибка вызова, как у опор.
 func readReferences(dir string, parsed any) ([]Reference, error) {
-	if dynvalue.Get(parsed, "generation_method") != "references" {
+	if method := dynvalue.Get(parsed, "generation_method"); method != "references" && method != "edit" {
 		return nil, nil
 	}
 	list, _ := dynvalue.AsArray(dynvalue.Get(parsed, "references"))
@@ -402,6 +467,10 @@ func readPackage(project, dir string, fingerprint fingerprintFunc) (*PackageView
 		keyframes = append(keyframes, item)
 	}
 	references, err := readReferences(dir, parsed)
+	if err != nil {
+		return nil, err
+	}
+	edit, err := readEdit(dir, parsed)
 	if err != nil {
 		return nil, err
 	}
@@ -485,8 +554,8 @@ func readPackage(project, dir string, fingerprint fingerprintFunc) (*PackageView
 		WaitReason: rawOrNull(dynvalue.Get(parsed, "wait_reason")), Mode: rawOrNull(dynvalue.Get(parsed, "mode")),
 		RetryOf: rawOrNull(dynvalue.Get(parsed, "retry_of")), Batch: rawOrNull(dynvalue.Get(parsed, "batch")),
 		Timing: rawOrNull(dynvalue.Get(parsed, "timing")), Keyframes: keyframes, Description: description, References: references,
-		GenerationMethod: referencesMethod(references != nil),
-		Prompt:           prompt, Request: request, Speech: speech.ReadPackage(dir),
+		GenerationMethod: generationMethod(parsed), Edit: edit,
+		Prompt: prompt, Request: request, Speech: speech.ReadPackage(dir),
 		PendingDecision: rawOrNull(dynvalue.Get(parsed, "pending_decision")),
 		Decision:        rawOrNull(dynvalue.Get(parsed, "decision")),
 		KeyframeNotes:   dynvalue.Raw(dynvalue.Coalesce(dynvalue.Get(parsed, "keyframe_notes"), &dynvalue.Array{})),

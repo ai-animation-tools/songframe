@@ -1,6 +1,7 @@
 package kling
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 )
@@ -44,5 +45,32 @@ func TestReferenceRules(t *testing.T) {
 	}
 	if !slices.Equal(names, []string{"prefer_multi_shots", "enable_audio", "keepOriginalSound"}) {
 		t.Fatalf("параметры режима: %v", names)
+	}
+}
+
+// Режим правки: только v3_0_omni (v4_0 берёт видео образцом, а не правит исходник), исходник в
+// video_1 с обозначением 视频1, картинки image_N / 图片N, исходник 3–10 с, четыре картинки и образа
+// вместе, пропорции auto, без склеек, звука генератора и исходного звука.
+func TestEditRules(t *testing.T) {
+	rules := RequestRules().Video.Edit
+	if rules == nil {
+		t.Fatal("режима правки нет")
+	}
+	if rules.Command != "omni_ref_video" || !slices.Equal(rules.Models, []string{"kling-video-v3_0_omni"}) {
+		t.Fatalf("команда и модели: %s %v", rules.Command, rules.Models)
+	}
+	if rules.VideoSlot != "video_1" || rules.VideoMention != "视频1" || rules.ImageSlot(1) != "image_2" || rules.Mention(3) != "图片4" {
+		t.Fatalf("слоты и обозначения: %s %s %s %s", rules.VideoSlot, rules.VideoMention, rules.ImageSlot(1), rules.Mention(3))
+	}
+	if rules.MinSeconds != 3 || rules.MaxSeconds != 10 || rules.MaxInputs != 4 {
+		t.Fatalf("пределы: %v–%v с, %d", rules.MinSeconds, rules.MaxSeconds, rules.MaxInputs)
+	}
+	values := map[string]any{}
+	for _, preference := range rules.Defaults {
+		values[preference.Name] = preference.Values
+	}
+	want := map[string]any{"aspect_ratio": []any{"auto"}, "prefer_multi_shots": []any{false}, "enable_audio": []any{false}, "keepOriginalSound": []any{false}}
+	if fmt.Sprint(values) != fmt.Sprint(want) {
+		t.Fatalf("параметры режима: %v", values)
 	}
 }

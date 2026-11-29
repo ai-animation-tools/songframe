@@ -432,6 +432,7 @@ export const productionTexts = {
     middle: 'Промежуточный кадр',
     last: labels.lastFrame,
     reference: 'Референс',
+    edit_source: 'Исходное видео правки',
     audio: labels.audio,
     video: labels.video
   },
@@ -450,6 +451,7 @@ export const productionTexts = {
   },
   planPath: {
     titles: {
+      edit: 'Правка',
       description: 'Описание',
       frames: 'Опоры',
       references: 'Референсы',
@@ -463,11 +465,13 @@ export const productionTexts = {
       result: 'Результат'
     },
     after: {
+      edit: 'Откроется первым',
       description: 'Откроется первым',
       frames: 'После описания',
       references: 'После описания',
       prompt: 'После опор',
       promptByReferences: 'После референсов',
+      promptByEdit: 'После правки',
       speech: 'После видеопромпта',
       request: 'После видеопромпта',
       manual: 'После среза речи',
@@ -478,6 +482,12 @@ export const productionTexts = {
     },
     framesSummary: ({ approved, frames }: { approved: number; frames: number }) => `Утверждено ${approved} из ${frames}`,
     referencesSummary: ({ approved, references }: { approved: number; references: number }) => `Утверждено ${approved} из ${references}`,
+    /** Итог шага «Правка»: участок и откуда он взят, число картинок и образов (нет — не упоминаются). */
+    editSummary: ({ seconds, from, images, looks }: { seconds: string; from: string; images: number; looks: number }) =>
+      `Участок ${seconds} с ${from}${images ? `, картинок: ${images}` : ''}${looks ? `, образов: ${looks}` : ''}`,
+    editFromOriginal: 'из оригинала комплекта',
+    editFromAccepted: 'из принятого ролика',
+    editFromAttempt: ({ number }: { number: string | null }) => (number ? `из попытки ${number}` : 'из попытки'),
     descriptionReferencesSummary: ({ references, seconds }: { references: number; seconds: number | null | undefined }) =>
       `Принято: референсов ${references}${seconds ? `, запрос на ${seconds} с` : ''}`,
     descriptionSummary: ({ frames, seconds }: { frames: number; seconds: number | null | undefined }) =>
@@ -790,6 +800,10 @@ export const productionTexts = {
     open: 'Взять кадр',
     openHint: ({ id }: { id: string }) => `Поставить кандидатом ${id} кадр принятого плана, например последний кадр предыдущего для непрерывного стыка`,
     noShots: 'В клипе ещё нет принятых планов с видео: кадр взять не из чего.',
+    /** Кадр для окна «Исправить видео»: он становится картинкой правки, а не кандидатом опоры. */
+    openHintEdit: 'Добавить картинкой правки кадр принятого плана, например соседнего',
+    titleEdit: 'Кадр принятого плана для правки',
+    introEdit: 'Кадр берётся из принятого участка без эффектов и добавляется картинкой правки видео.',
     title: ({ id }: { id: string }) => `Кадр принятого плана для ${id}`,
     intro: ({ id }: { id: string }) =>
       `Кадр берётся из принятого участка без эффектов и становится кандидатом ${id}, как свой файл: его нужно утвердить. Прежняя опора уходит в прежние варианты.`,
@@ -1244,6 +1258,8 @@ export const productionTexts = {
     /** Своё видео, для которого при загрузке указаны входы генерации или промпт. */
     ownVideoGenerated: 'Своё видео плана: сделано вне приложения; опоры и видеопромпт указаны при загрузке.',
     images: 'Опоры',
+    editSource: 'Исходное видео правки',
+    editSourceHint: 'Видео, которое правили в сервисе, чтобы получить это видео',
     image: ({ index, role }: { index: number; role: string }) => `Опора ${index} · ${role}`,
     prompt: 'Видеопромпт',
     copy: 'Скопировать',
@@ -1369,14 +1385,16 @@ export const productionTexts = {
       heading: 'Как сделано видео',
       optional: 'необязательно',
       intro:
-        'Если видео сделано по изображениям, например на сайте сервиса генерации, укажите их по порядку и промпт: комплект плана сохранит их как у обычной генерации. Для видео, снятого на телефон, раздел не нужен.',
+        'Если видео сделано по изображениям, например на сайте сервиса генерации, укажите их по порядку и промпт: комплект плана сохранит их как у обычной генерации. Референсы можно ставить в любое место списка, а видео, которое правили в сервисе, указать отдельно. Для видео, снятого на телефон, раздел не нужен.',
       /** Заметный статус в заголовке раздела: что уже указано. */
-      filled: ({ inputs, prompt }: { inputs: number; prompt: boolean }) =>
-        [inputs ? countLabel(inputs, 'изображение', 'изображения', 'изображений') : '', prompt ? 'промпт' : ''].filter(Boolean).join(' и '),
+      filled: ({ inputs, prompt, editSource = false }: { inputs: number; prompt: boolean; editSource?: boolean }) =>
+        [editSource ? 'исходное видео' : '', inputs ? countLabel(inputs, 'изображение', 'изображения', 'изображений') : '', prompt ? 'промпт' : '']
+          .filter(Boolean)
+          .join(' и '),
       inputs: 'Входы генерации',
       input: ({ index }: { index: number }) => `Вход ${index}`,
       role: 'Роль',
-      roles: { first: 'Первый кадр', middle: 'Промежуточный', last: 'Последний кадр' },
+      roles: { first: 'Первый кадр', middle: 'Промежуточный', last: 'Последний кадр', reference: 'Референс' },
       add: 'Добавить изображение',
       addHint: 'Изображения PNG, JPG или WebP, по которым сделано видео; новые встают в конец списка',
       zone: 'Добавить изображение',
@@ -1386,8 +1404,17 @@ export const productionTexts = {
       alreadyLast: 'Вход уже последний',
       remove: ({ name }: { name: string }) => `Убрать ${name}`,
       limit: ({ limit }: { limit: number }) => `Входов генерации не больше ${limit}`,
-      firstNotFirst: '«Первый кадр» может быть только у первого входа: поменяйте роль или порядок',
-      lastNotLast: '«Последний кадр» может быть только у последнего входа: поменяйте роль или порядок',
+      firstNotFirst: '«Первый кадр» может быть только у первого кадра (референсы не считаются): поменяйте роль или порядок',
+      lastNotLast: '«Последний кадр» может быть только у последнего кадра (референсы не считаются): поменяйте роль или порядок',
+      /** Необязательное исходное видео правки: то, что правили в сервисе. */
+      editSource: {
+        label: 'Исходное видео правки',
+        hint: 'Если видео получено правкой другого видео в сервисе, выберите то видео, которое правили: MP4, один файл',
+        add: 'Выбрать видео',
+        chosen: ({ name }: { name: string }) => `Выбрано: ${name}`,
+        replace: 'Заменить',
+        remove: 'Убрать'
+      },
       prompt: 'Промпт',
       promptHint: 'Текст, по которому сделано видео; можно оставить пустым'
     }
@@ -1493,6 +1520,96 @@ export const productionTexts = {
     saved: 'Способ генерации сохранён.',
     chosenManual: 'Видео этой попытки создаётся вручную вне приложения'
   },
+  editVideo: {
+    open: 'Исправить видео',
+    openHint:
+      'Начать новую попытку: сервис изменит в готовом видео то, что вы назовёте, а героев, движение и камеру оставит. Эта попытка и принятое видео не меняются',
+    title: ({ shot }: { shot: string }) => `Исправить видео ${shot}`,
+    intro:
+      'Сервис изменит в готовом видео только то, что вы опишете, а остальное оставит. Результат станет новой попыткой плана: видеопромпт и запрос вы проверите, как обычно, и отправите сами.',
+    start: 'Начать правку',
+    started: 'Создана новая попытка правки: подготовьте видеопромпт.',
+    loading: 'Читаем сведения о видео.',
+    loadFailed: ({ reason }: { reason: string }) => `Не удалось прочитать видео для правки: ${reason}`,
+    noSources: 'Исправлять нечего: готового видео у этого плана нет.',
+    busyReason: 'Дождитесь окончания операции.',
+    choice: {
+      heading: 'Какое видео исправить',
+      original: 'Участок оригинала',
+      originalHint: 'Оригинал генерации, из которого принят участок комплекта. Скорость и удержания принятого участка в него не входят.',
+      accepted: 'Принятый ролик',
+      acceptedHint:
+        'Скорость и удержания уже в видео: сервис дорисует их по замедленным и застывшим кадрам, и принятый участок потом из оригинала не пересобрать.',
+      required: 'Выберите, какое видео исправить.'
+    },
+    attemptSource: 'Исправляется оригинал этой попытки: полученное видео без обрезки и скорости.',
+    source: {
+      heading: 'Исходное видео',
+      player: ({ shot }: { shot: string }) => `Исходное видео правки ${shot}`,
+      length: ({ seconds }: { seconds: string }) => `Длина ролика: ${seconds} с`
+    },
+    segment: {
+      heading: 'Участок для правки',
+      start: 'Начало, с',
+      end: 'Конец, с',
+      setStart: 'Начало — здесь',
+      setStartHint: 'Поставить начало участка на текущее время плеера',
+      setEnd: 'Конец — здесь',
+      setEndHint: 'Поставить конец участка на текущее время плеера',
+      summary: ({ seconds, min, max }: { seconds: string; min: string; max: string }) => `Участок: ${seconds} с. Допустимо от ${min} до ${max} с.`,
+      invalid: 'Укажите начало и конец участка: начало раньше конца, оба в пределах ролика.',
+      short: ({ min, max }: { min: string; max: string }) => `Участок короче допустимого: нужно от ${min} до ${max} с.`,
+      long: ({ min, max }: { min: string; max: string }) => `Участок длиннее допустимого: нужно от ${min} до ${max} с.`
+    },
+    request: {
+      label: 'Что исправить',
+      hint: 'По-русски, одно-два изменения. Что сохранить, писать не нужно: героев, движение и камеру сервис оставит.',
+      required: 'Опишите, что исправить.'
+    },
+    inputs: {
+      heading: 'Картинки и образы',
+      hint: 'Необязательно. Картинка показывает сервису, что добавить или как это должно выглядеть; образ героя держит его облик.',
+      counter: ({ count, max }: { count: number; max: number }) => `Картинок и образов: ${count} из ${max}`,
+      limit: ({ max }: { max: number }) => `Больше ${max} картинок и образов режим правки не принимает.`,
+      cast: 'Из кастинга плана',
+      castNone: 'У героев «В кадре» нет изображений в кастинге: добавьте свой файл или возьмите кадр.',
+      looksLoading: 'Образы героев читаются.',
+      looksFailed: ({ reason }: { reason: string }) => `Статусы образов не прочитаны: ${reason}`,
+      add: 'Добавить',
+      addLook: 'Добавить образ',
+      addHint: ({ name }: { name: string }) => `Добавить изображение «${name}» картинкой правки`,
+      addLookHint: ({ name }: { name: string }) => `Добавить сохранённый образ «${name}»: он держит облик героя в правке`,
+      look: 'Образ',
+      picture: 'Картинка',
+      remove: 'Убрать',
+      removeHint: ({ name }: { name: string }) => `Убрать «${name}» из правки`,
+      own: 'Свой файл',
+      ownHint: 'Добавить картинку правки из своего файла',
+      pickTitle: 'Картинки правки',
+      added: 'Добавлено',
+      empty: 'Ничего не добавлено.',
+      castImage: ({ name, index }: { name: string; index: number }) => `${name} · изображение ${index}`,
+      ownImage: ({ name }: { name: string }) => `Свой файл · ${name}`,
+      frameImage: 'Взятый кадр'
+    }
+  },
+  packageEdit: {
+    heading: 'Что исправляем',
+    from: ({ source }: { source: string }) => `Исходное видео: ${source}.`,
+    fromKitOriginal: 'оригинал принятого комплекта',
+    fromKitAccepted: 'принятый ролик комплекта',
+    fromAttempt: ({ number }: { number: string | null }) => (number ? `оригинал попытки ${number}` : 'оригинал попытки'),
+    segment: ({ start, end, seconds }: { start: string; end: string; seconds: string }) => `Участок: ${start}–${end} с (${seconds} с)`,
+    player: 'Участок исходного видео правки',
+    cutMissing: 'Файла участка исходного видео нет.',
+    request: 'Что исправить',
+    images: 'Картинки правки',
+    looks: 'Образы героев',
+    imageTitle: ({ id, name }: { id: string; name: string }) => `${id} · ${name}`,
+    galleryKind: 'Картинка правки',
+    help: 'Справка «Исправить видео»',
+    marks: 'Метки в видеопромпте: исходное видео — [#V01], картинки — [#R01]…, герои — [@код].'
+  },
   ownPromptDialog: {
     writeOwnHint: 'Видеопромпт без агента: текст пишете вы, сохранение сразу утверждает его',
     editHint: 'Исправить видеопромпт вручную. Сохранение сразу утверждает его; подготовленный запрос придётся собрать заново',
@@ -1500,7 +1617,15 @@ export const productionTexts = {
     prompt: 'Видеопромпт',
     chars: ({ chars, limit }: { chars: number; limit: number | null | undefined }) => (limit ? `Символов: ${chars} из ${limit}` : `Символов: ${chars}`),
     saveHint: 'Опишите движение и события плана по утверждённым опорам. Приложение запишет промпт в попытку и утвердит его',
-    required: 'Напишите видеопромпт.'
+    required: 'Напишите видеопромпт.',
+    marks: {
+      heading: 'Метки входов',
+      hint: 'Метка вставляется в позицию курсора; при сборке запроса приложение заменит её обозначением сервиса.',
+      video: 'Исходное видео',
+      videoHint: 'Вставить метку [#V01] исходного видео правки',
+      picture: ({ id, name }: { id: string; name: string }) => `${id} · ${name}`,
+      pictureHint: ({ id }: { id: string }) => `Вставить метку [#${id}] картинки`
+    }
   },
   productionWorkflowPanel: {
     noteReason: 'Опишите в поле выше, что агенту нужно исправить.',

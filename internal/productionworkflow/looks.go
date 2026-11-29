@@ -316,17 +316,18 @@ type LookModel struct {
 }
 
 // ExpectedLookModel — LookModel проекта project по свежим объявлениям моделей провайдера видео;
-// references — для попытки по референсам (модель режима по референсам). Без выбранного
-// провайдера видео или его моделей — пустая модель с Limit 0.
-func (w *Workflow) ExpectedLookModel(ctx context.Context, project string, references bool) (LookModel, error) {
-	model, _, err := w.expectedLookModel(ctx, project, references)
+// method — способ попытки: "references" (модель режима по референсам), "edit" (модель режима
+// правки) или "" (по опорам). Без выбранного провайдера видео или его моделей — пустая модель с
+// Limit 0.
+func (w *Workflow) ExpectedLookModel(ctx context.Context, project string, method string) (LookModel, error) {
+	model, _, err := w.expectedLookModel(ctx, project, method)
 	return model, err
 }
 
 // expectedLookModel — ExpectedLookModel и провайдер видео, по которому она выбрана; провайдер
-// nil, если модель образы не примет. references — попытка по референсам: модель — первая модель
-// режима по референсам, предпочтение проекта (модель запроса по опорам) не действует.
-func (w *Workflow) expectedLookModel(ctx context.Context, project string, references bool) (LookModel, *providers.PaidMedia, error) {
+// nil, если модель образы не примет. У попытки по референсам и правки модель — первая модель
+// режима, предпочтение проекта (модель запроса по опорам) не действует.
+func (w *Workflow) expectedLookModel(ctx context.Context, project string, method string) (LookModel, *providers.PaidMedia, error) {
 	empty := LookModel{Kinds: []string{}}
 	settings, err := videoSettings(project)
 	if err != nil {
@@ -344,16 +345,23 @@ func (w *Workflow) expectedLookModel(ctx context.Context, project string, refere
 	command, models := rules.Command, rules.Models
 	preferred, _ := settings.Value("model").(string)
 	preferred = dynvalue.Trim(preferred)
-	if references {
+	mode := method == methodReferences || method == methodEdit
+	switch method {
+	case methodReferences:
 		if rules.References == nil {
 			return empty, nil, nil
 		}
 		command, models, preferred = rules.References.Command, rules.References.Models, ""
+	case methodEdit:
+		if rules.Edit == nil {
+			return empty, nil, nil
+		}
+		command, models, preferred = rules.Edit.Command, rules.Edit.Models, ""
 	}
 	caps := media.Capabilities(ctx, project)
 	candidates := []mediaapi.Model{}
 	for _, item := range caps.Models {
-		if item.Command == command && (!references || slices.Contains(models, item.ID)) {
+		if item.Command == command && (!mode || slices.Contains(models, item.ID)) {
 			candidates = append(candidates, item)
 		}
 	}

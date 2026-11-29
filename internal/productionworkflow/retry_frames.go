@@ -104,6 +104,9 @@ func retryFramesAllowed(c *Context, firstOnly bool) error {
 	if c.Workflow == nil || c.workflowValue("own_video") == true || c.DerivedFrom != "" {
 		return errors.New(unavailableText(firstOnly))
 	}
+	if c.EditMethod {
+		return errors.New(textEditRetryUnavailable)
+	}
 	if firstOnly && (c.SingleFrame || len(keyframes(c.Workflow)) < 2) {
 		return errors.New(textRetryFirstFrameUnavailable)
 	}

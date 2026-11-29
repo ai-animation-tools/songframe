@@ -325,9 +325,12 @@ const (
 
 // Входы своего видео: изображения, по которым видео сделано вне приложения.
 const (
-	textOwnVideoFirstRole     = "Первый кадр — только первым входом."
-	textOwnVideoLastRole      = "Последний кадр — только последним входом."
+	textOwnVideoFirstRole     = "Первый кадр — только первым среди кадров (референсы не считаются)."
+	textOwnVideoLastRole      = "Последний кадр — только последним среди кадров (референсы не считаются)."
 	textOwnVideoPromptInvalid = "Промпт содержит недопустимые символы."
+	// Исходное видео правки — MP4, которое правили в сервисе.
+	textOwnVideoEditSourceMissing = "Исходное видео правки не найдено: выберите файл заново."
+	textOwnVideoEditSourceFormat  = "Исходное видео правки должно быть в формате MP4."
 )
 
 // textOwnVideoInputsLimit — входов больше предела.
@@ -342,7 +345,7 @@ func textOwnVideoInputImage(number int) string {
 
 // textOwnVideoInputRole — у входа number неизвестная роль.
 func textOwnVideoInputRole(number int) string {
-	return fmt.Sprintf("У входа %d укажите роль: первый, промежуточный или последний кадр.", number)
+	return fmt.Sprintf("У входа %d укажите роль: первый, промежуточный или последний кадр либо референс.", number)
 }
 
 // number — число в кратчайшей десятичной записи без экспоненты и лишних нулей.

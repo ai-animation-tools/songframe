@@ -84,7 +84,7 @@ export function createSavedLooksModel(options: SavedLooksStoryOptions, reference
   };
   return {
     view: async () => view(),
-    shot: async (_project: string, _shot: string, references?: boolean) => shot(references),
+    shot: async (_project: string, _shot: string, method?: 'references' | 'edit') => shot(method === 'references'),
     create: async (_project: string, reference: string, input: SavedLookInput) => {
       calls.push(['create', reference, structuredClone(input)]);
       if (failCreate) {

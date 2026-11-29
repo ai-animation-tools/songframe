@@ -22,8 +22,10 @@ const MOV_PATH = '/mock/phone.mov';
 const IMAGE_PATHS = ['/mock/first/story-image.png', '/mock/middle/story-image.png', '/mock/last/story-image.png'];
 
 /** Сведения о генерации одной строкой для проверки: «роль:папка» через запятую и промпт после « · ». */
-const generationLine = ({ inputs, prompt }: OwnVideoGeneration): string =>
-  `${inputs.map((input) => `${input.role}:${input.file.split('/').at(-2)}`).join(', ') || 'входов нет'} · ${prompt || 'без промпта'}`;
+const generationLine = ({ inputs, prompt, editSource }: OwnVideoGeneration): string =>
+  `${inputs.map((input) => `${input.role}:${input.file.split('/').at(-2)}`).join(', ') || 'входов нет'} · ${prompt || 'без промпта'}${
+    editSource ? ` · правка ${editSource.split('/').pop()}` : ''
+  }`;
 
 /** Модель страницы: Go отклоняет не MP4 до создания попытки, MP4 с источником — загружает. */
 function OwnVideoStory({ file, unaccepted = null }: { file: string; unaccepted?: string | null }) {
@@ -216,5 +218,57 @@ export const GenerationRoleError: Story = {
     await expect(inputRow(body, 2).getByRole('combobox')).toHaveTextContent(generationTexts.roles.middle);
     await expect(body.queryByText(generationTexts.lastNotLast)).not.toBeInTheDocument();
     await waitFor(() => expect(body.getByRole('button', { name: manual.upload })).toBeEnabled());
+  }
+};
+
+export const GenerationReferenceAndEditSource: Story = {
+  name: 'Как сделано видео · референс в середине и исходное видео правки',
+  tags: ['ci'],
+  parameters: { songframe: options(STORY_VIDEO_PATH, IMAGE_PATHS) },
+  play: async (context) => {
+    const screen = screenOf(context);
+    const body = await addImages(context);
+    await expect(await body.findAllByRole('listitem')).toHaveLength(3);
+    const section = body.getByRole('button', { name: new RegExp(generationTexts.heading) });
+    // Второй вход — референс: кадры остаются первым и последним, ошибок нет.
+    await userEvent.click(inputRow(body, 2).getByRole('combobox'));
+    await userEvent.click(await screen.findByRole('option', { name: generationTexts.roles.reference }));
+    await expect(inputRow(body, 2).getByRole('combobox')).toHaveTextContent(generationTexts.roles.reference);
+    await expect(inputRow(body, 1).getByRole('combobox')).toHaveTextContent(generationTexts.roles.first);
+    await expect(inputRow(body, 3).getByRole('combobox')).toHaveTextContent(generationTexts.roles.last);
+    await expect(body.queryByText(generationTexts.firstNotFirst)).not.toBeInTheDocument();
+    await expect(body.queryByText(generationTexts.lastNotLast)).not.toBeInTheDocument();
+    // Исходное видео правки выбирается диалогом, видно плашкой и статусом раздела; его можно убрать.
+    await userEvent.click(body.getByRole('button', { name: generationTexts.editSource.add }));
+    await expect(await body.findByText(generationTexts.editSource.chosen({ name: 'story-video.mp4' }))).toBeVisible();
+    await expect(within(section).getByText(generationTexts.filled({ inputs: 3, prompt: false, editSource: true }))).toBeVisible();
+    await fill(context, 'Правка на сайте сервиса');
+    await waitFor(() => expect(body.getByRole('button', { name: manual.upload })).toBeEnabled());
+    await userEvent.click(body.getByRole('button', { name: manual.upload }));
+    await waitFor(() =>
+      expect(screen.getByTestId('own-video-result')).toHaveTextContent(
+        'story-video.mp4 · Правка на сайте сервиса · без стоимости · first:first, reference:middle, last:last · без промпта · правка story-video.mp4'
+      )
+    );
+  }
+};
+
+export const GenerationReferenceKeepsFrames: Story = {
+  name: 'Как сделано видео · первый кадр после референса допустим, убрать исходное видео можно',
+  parameters: { songframe: options(STORY_VIDEO_PATH, IMAGE_PATHS.slice(0, 2)) },
+  play: async (context) => {
+    const screen = screenOf(context);
+    const body = await addImages(context);
+    await expect(await body.findAllByRole('listitem')).toHaveLength(2);
+    // Первый вход становится референсом: «Первый кадр» второго входа остаётся единственным первым кадром.
+    await userEvent.click(inputRow(body, 1).getByRole('combobox'));
+    await userEvent.click(await screen.findByRole('option', { name: generationTexts.roles.reference }));
+    await userEvent.click(inputRow(body, 2).getByRole('combobox'));
+    await userEvent.click(await screen.findByRole('option', { name: generationTexts.roles.first }));
+    await expect(body.queryByText(generationTexts.firstNotFirst)).not.toBeInTheDocument();
+    await userEvent.click(body.getByRole('button', { name: generationTexts.editSource.add }));
+    await body.findByText(generationTexts.editSource.chosen({ name: 'story-video.mp4' }));
+    await userEvent.click(body.getByRole('button', { name: generationTexts.editSource.remove }));
+    await expect(body.getByRole('button', { name: generationTexts.editSource.add })).toBeVisible();
   }
 };

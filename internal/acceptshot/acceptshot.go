@@ -56,8 +56,9 @@ func textCutMissing(fps int64) string {
 		strconv.FormatInt(fps, 10) + " " + plural.Word(int(fps), "кадр", "кадра", "кадров") + "/с."
 }
 
-// roleLabels — подписи ролей опорных кадров в манифесте комплекта.
-var roleLabels = map[string]string{"first": "Первый кадр", "last": "Последний кадр", "middle": "Промежуточный кадр"}
+// roleLabels — подписи ролей входов (опорные кадры, референсы, исходное видео правки) в манифесте комплекта.
+var roleLabels = map[string]string{"first": "Первый кадр", "last": "Последний кадр", "middle": "Промежуточный кадр",
+	"reference": "Референс", "edit_source": "Исходное видео правки"}
 
 // Parser — разбор аргументов accept_shot общим toolrt.ArgParser. Он знает одну
 // необязательную группу: ею служит группа режима (--review | --cut | --full); группа источника,

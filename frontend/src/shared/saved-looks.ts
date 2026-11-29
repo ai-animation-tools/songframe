@@ -116,12 +116,17 @@ export function savedLookMark(code: string): string {
  * Возвращает новый текст и позицию курсора сразу после метки.
  */
 export function insertSavedLookMark(text: string, start: number, end: number, code: string): { text: string; caret: number } {
+  return insertPromptMark(text, start, end, savedLookMark(code));
+}
+
+/** Вставка готовой метки видеопромпта ([@код], [#R01], [#V01]) по тем же правилам пробелов, что у метки героя. */
+export function insertPromptMark(text: string, start: number, end: number, mark: string): { text: string; caret: number } {
   const position = Math.max(start, end);
   const before = text.slice(0, position);
   const after = text.slice(position);
-  const mark = (before === '' || /\s$/.test(before) ? '' : ' ') + savedLookMark(code);
+  const prefixed = (before === '' || /\s$/.test(before) ? '' : ' ') + mark;
   const gap = /^[\p{L}\p{N}]/u.test(after) ? ' ' : '';
-  return { text: before + mark + gap + after, caret: before.length + mark.length };
+  return { text: before + prefixed + gap + after, caret: before.length + prefixed.length };
 }
 
 /** Виды образа, которые общий код знает; костюм — отдельный образ одежды для переодевания героя. */

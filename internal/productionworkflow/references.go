@@ -556,7 +556,8 @@ func referenceLabel(c *Context, item any) string {
 	if role == referenceStart {
 		return roleStartReference
 	}
-	code := dynvalue.ToString(dynvalue.Get(item, "entity"))
+	// Без сущности entity — null: ToString дал бы «null» вместо пустого кода.
+	code, _ := dynvalue.Get(item, "entity").(string)
 	name := code
 	for _, entity := range shotEntities(c) {
 		if entity.Code == code {
@@ -568,6 +569,10 @@ func referenceLabel(c *Context, item any) string {
 			return rolePlaceReference
 		}
 		return rolePlaceReference + ": " + name
+	}
+	// Картинка правки без сущности — свой файл или взятый кадр.
+	if code == "" {
+		return roleEditImage
 	}
 	return name
 }

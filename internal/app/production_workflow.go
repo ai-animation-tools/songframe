@@ -130,6 +130,19 @@ func (s *ProductionWorkflowService) FixScenario(ctx context.Context, project, sh
 	return wire.Done(s.workflow.FixScenario(project, shot, packageDir, id))
 }
 
+// EditOptions — productionWorkflow.editOptions: пределы режима правки видео и исходники, которые
+// можно исправить (результат попытки packageDir или, при пустом, принятый комплект плана).
+func (s *ProductionWorkflowService) EditOptions(ctx context.Context, project, shot, packageDir string) (productionworkflow.EditOptions, error) {
+	return wire.Done(s.workflow.EditOptionsFor(ctx, project, shot, packageDir))
+}
+
+// CreateEdit — productionWorkflow.createEdit: новая попытка правки готового видео по окну
+// «Исправить видео». Платной отправки здесь нет — она после видеопромпта и запроса; попытки
+// лежат вне Git, поэтому точка истории проекта не нужна.
+func (s *ProductionWorkflowService) CreateEdit(ctx context.Context, input productionworkflow.EditInput) (productionworkflow.View, error) {
+	return wire.Done(s.workflow.CreateEdit(ctx, input))
+}
+
 // RetryWithFrames — productionWorkflow.retryWithFrames: новая попытка плана с описанием, опорами и
 // срезом речи выбранной попытки и неутверждённым промптом. Попытки лежат вне Git, поэтому точка
 // истории проекта не нужна.

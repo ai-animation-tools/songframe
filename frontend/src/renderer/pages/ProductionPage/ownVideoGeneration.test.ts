@@ -31,6 +31,22 @@ describe('входы генерации своего видео', () => {
     expect(generationProblem(many)).toBe(texts.limit({ limit: OWN_VIDEO_INPUT_LIMIT }));
   });
 
+  it('референсы не считаются кадрами: роли кадров и ошибки считаются без них', () => {
+    expect(roles(withDefaultRoles([input('/a.png'), input('/r.png', 'reference', true), input('/b.png')]))).toEqual(['first', 'reference', 'last']);
+    expect(
+      generationProblem([input('/r.png', 'reference', true), input('/a.png', 'first'), input('/b.png', 'last'), input('/r2.png', 'reference', true)])
+    ).toBeNull();
+    expect(generationProblem([input('/a.png', 'middle'), input('/r.png', 'reference', true), input('/b.png', 'first')])).toBe(texts.firstNotFirst);
+    expect(generationProblem([input('/a.png', 'last'), input('/r.png', 'reference', true), input('/b.png', 'middle')])).toBe(texts.lastNotLast);
+    expect(generationProblem([input('/r.png', 'reference', true), input('/r2.png', 'reference', true)])).toBeNull();
+  });
+
+  it('исходное видео правки попадает в сведения для Go, только если выбрано', () => {
+    expect(generationOf([], '', null)).toEqual({ inputs: [], prompt: '' });
+    expect(generationOf([], '', '/edit.mp4')).toEqual({ inputs: [], prompt: '', editSource: '/edit.mp4' });
+    expect(texts.filled({ inputs: 1, prompt: false, editSource: true })).toBe('исходное видео и 1 изображение');
+  });
+
   it('пустой раздел даёт пустые входы и промпт, промпт без крайних пробелов', () => {
     expect(generationOf([], '  ')).toEqual({ inputs: [], prompt: '' });
     expect(generationOf([input('/a.png', 'first')], ' Камера наезжает \n')).toEqual({ inputs: [{ file: '/a.png', role: 'first' }], prompt: 'Камера наезжает' });

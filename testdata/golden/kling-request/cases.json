@@ -1528,6 +1528,19 @@
     }
   },
   {
+    "name": "normalize_inputs edit-video",
+    "call": "normalize_inputs",
+    "description": "Правка готового видео: исходник в video_1 и картинка в image_1 режима omni_ref_video проходят именованными входами.",
+    "args": {
+      "spec": "{\"command\": \"omni_ref_video\", \"model\": \"kling-video-v3_0_omni\", \"inputs\": [{\"flag\": \"input\", \"slot\": \"video_1\", \"path\": \"edit/source.mp4\"}, {\"flag\": \"input\", \"slot\": \"image_1\", \"path\": \"references/R01.png\"}]}"
+    },
+    "expected": {
+      "result": "{\"command\": \"omni_ref_video\", \"model\": \"kling-video-v3_0_omni\", \"inputs\": [{\"flag\": \"input\", \"slot\": \"video_1\", \"path\": \"edit/source.mp4\"}, {\"flag\": \"input\", \"slot\": \"image_1\", \"path\": \"references/R01.png\"}]}",
+      "spec": "{\"command\": \"omni_ref_video\", \"model\": \"kling-video-v3_0_omni\", \"inputs\": [{\"flag\": \"input\", \"slot\": \"video_1\", \"path\": \"edit/source.mp4\"}, {\"flag\": \"input\", \"slot\": \"image_1\", \"path\": \"references/R01.png\"}]}",
+      "catalog": "[]"
+    }
+  },
+  {
     "name": "argument str",
     "call": "argument",
     "description": "",
@@ -1707,6 +1720,19 @@
     },
     "expected": {
       "result": "{\"model\": \"kling-video-v3_0\", \"arguments\": [{\"name\": \"prompt\", \"value\": \"The man <<<1001>>> walks to the gull <<<1002>>>; the man <<<1001>>> stops.\\n\"}, {\"name\": \"duration\", \"value\": \"6\"}, {\"name\": \"elements\", \"value\": \"[{\\\"id\\\":\\\"1001\\\",\\\"bindName\\\":\\\"hero\\\"},{\\\"id\\\":\\\"1002\\\",\\\"bindName\\\":\\\"gull\\\"}]\"}, {\"name\": \"enable_audio\", \"value\": \"false\"}, {\"name\": \"resolution\", \"value\": \"720p\"}], \"rationale\": \"\", \"inputs\": [{\"name\": \"first_image\", \"inputType\": \"URL\", \"url\": \"https://cdn.test/a.png\"}]}"
+    }
+  },
+  {
+    "name": "envelope edit-video",
+    "call": "envelope",
+    "description": "Правка готового видео: исходник и картинка — URL-входы video_1 и image_1, пропорции auto, без склеек и звука.",
+    "args": {
+      "request": "{\"model\": \"kling-video-v3_0_omni\", \"parameters\": {\"duration\": 6, \"resolution\": \"1080p\", \"aspect_ratio\": \"auto\", \"prefer_multi_shots\": false, \"enable_audio\": false, \"keepOriginalSound\": false}}",
+      "prompt": "\"Keep 视频1 as it is. Replace the van with the bus from 图片1.\"",
+      "inputs": "[[\"video_1\", \"https://cdn.test/source.mp4\"], [\"image_1\", \"https://cdn.test/bus.png\"]]"
+    },
+    "expected": {
+      "result": "{\"model\": \"kling-video-v3_0_omni\", \"arguments\": [{\"name\": \"prompt\", \"value\": \"Keep 视频1 as it is. Replace the van with the bus from 图片1.\"}, {\"name\": \"aspect_ratio\", \"value\": \"auto\"}, {\"name\": \"duration\", \"value\": \"6\"}, {\"name\": \"enable_audio\", \"value\": \"false\"}, {\"name\": \"keepOriginalSound\", \"value\": \"false\"}, {\"name\": \"prefer_multi_shots\", \"value\": \"false\"}, {\"name\": \"resolution\", \"value\": \"1080p\"}], \"rationale\": \"\", \"inputs\": [{\"name\": \"video_1\", \"inputType\": \"URL\", \"url\": \"https://cdn.test/source.mp4\"}, {\"name\": \"image_1\", \"inputType\": \"URL\", \"url\": \"https://cdn.test/bus.png\"}]}"
     }
   },
   {

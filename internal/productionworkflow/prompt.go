@@ -27,6 +27,12 @@ const promptContract = "" +
 	"Если scene.static_shot=true, план — «Сборка из опор»: видео не генерируется, приложение собирает его сменой изображений опор и само добавляет медленный наезд или отъезд, этапа prompt нет. На этапе description K01 — role first на 0, каждая следующая опора — состояние с role middle и временем начала строго внутри windowSeconds, last нет; если постановка не называет смен состояния, опора одна — K01. requestSeconds — windowSeconds, округлённое вверх до целого. Наезд, отъезд или неподвижная камера в постановке этому не противоречат: все опоры одного ракурса и крупности, наезд и отъезд делает сборка. С keyframeCount — ровно столько опор с теми же ролями. " +
 	"На этапе description противоречие сценария, из-за которого непротиворечивые опоры не подготовить, — не текст, а отказ blocked={\"schemaVersion\":1,\"stage\":\"blocked\",\"reason\":\"итог одной фразой\",\"problems\":[{\"phase\":\"before|after\",\"entity\":\"ID сущности\",\"property\":\"ключ свойства\",\"conflict\":\"текущее значение и его источник из stateSources, с чем и почему оно расходится\",\"fix\":\"новое значение свойства или null\"},{\"field\":\"action|camera|continuity|references|viewpoint\",\"conflict\":\"...\"}]} по разделу «Противоречия сценария»."
 
+// editContract — дополнение контракта задания попытки правки готового видео (editVideo в
+// контексте). Пишется только в такие задания: промпты остальных попыток и их эталоны не меняются.
+const editContract = " " +
+	"Если передан editVideo, попытка исправляет готовый ролик плана по просьбе editVideo.request: описания, опор, длительности и выбора модели нет, этап только prompt. " +
+	"Верни prompt и translation по правилам «Правка готового видео»: исходник — метка [#V01], картинки — метки [#R01] с ID из attachedReferences, герои с образом — метки из savedLooks; обозначения провайдера не пиши, приложение заменит метки по месту входа в запросе."
+
 // referencesContract — дополнение контракта задания попытки по референсам (referencesVideo в
 // контексте). Пишется только в такие задания: промпты и эталоны попыток по опорам не меняются.
 const referencesContract = " " +
@@ -37,18 +43,22 @@ const referencesContract = " " +
 // skillText — скилл ai-clip-scene и указания провайдеров, выбранных в проекте: SKILL.md,
 // references/app-proposal.md, references/prompt-template.md, на этапе prompt — примеры принятых
 // видеопромптов (описанию они не нужны и только удлинили бы его задание), раздел «Указания агенту»
-// документа провайдера видео и изображений, у попытки по референсам — references/references-video.md.
-// Пустые части пропускаются, части разделены пустой
+// документа провайдера видео и изображений, у попытки по референсам — references/references-video.md,
+// у попытки правки — references/video-edit.md вместо примеров (они о новой генерации, а не о
+// правке). Пустые части пропускаются, части разделены пустой
 // строкой. Файлы встроены в бинарник вместо чтения из корня комплекса.
-func skillText(stage string, videoProvider, imageProvider any, references bool) string {
+func skillText(stage string, videoProvider, imageProvider any, method string) string {
 	parts := []string{}
 	files := []string{"SKILL.md", "references/app-proposal.md", "references/prompt-template.md"}
-	if stage == "prompt" {
+	if stage == "prompt" && method != methodEdit {
 		files = append(files, "references/video-prompt-examples.md")
 	}
-	// Правила попытки по референсам — отдельной частью только для неё.
-	if references {
+	// Правила попытки по референсам и попытки правки — отдельной частью только для них.
+	switch method {
+	case methodReferences:
 		files = append(files, "references/references-video.md")
+	case methodEdit:
+		files = append(files, "references/video-edit.md")
 	}
 	for _, file := range files {
 		if text, err := resources.SkillFile(resources.SkillScene, file); err == nil && text != "" {
@@ -66,12 +76,15 @@ func skillText(stage string, videoProvider, imageProvider any, references bool) 
 }
 
 // agentPrompt — промпт задания этапа stage: скилл и режим приложения output=proposal; у попытки
-// по референсам (references) — с её частью скилла и контракта.
-func agentPrompt(stage string, videoProvider, imageProvider any, references bool) string {
-	text := skillText(stage, videoProvider, imageProvider, references) + "\n\nРежим приложения: output=proposal, stage=" + stage +
+// по референсам и попытки правки (method) — с их частью скилла и контракта.
+func agentPrompt(stage string, videoProvider, imageProvider any, method string) string {
+	text := skillText(stage, videoProvider, imageProvider, method) + "\n\nРежим приложения: output=proposal, stage=" + stage +
 		". Верни ровно один JSON без Markdown. Файлы не записывай; материалы клипа по путям из контекста можно открывать и смотреть. " + promptContract
-	if references {
+	switch method {
+	case methodReferences:
 		text += referencesContract
+	case methodEdit:
+		text += editContract
 	}
 	return text
 }
@@ -122,6 +135,9 @@ type contextInput struct {
 	// утверждённые референсы этапа prompt (referenceAttachments). nil — ключ не пишется.
 	referencesVideo    *dynvalue.Object
 	attachedReferences *dynvalue.Array
+	// editVideo — попытка правки: просьба, длина и кадры исходника (editVideoTree); nil — ключ не
+	// пишется.
+	editVideo *dynvalue.Object
 }
 
 // referencesVideoTree — ключ referencesVideo контекста: предел картинок модели режима.
@@ -215,6 +231,10 @@ func agentContext(c *Context, input contextInput) string {
 	}
 	if input.attachedReferences != nil {
 		value.Set("attachedReferences", input.attachedReferences)
+	}
+	// Правка готового видео — только у такой попытки: контекст остальных не меняется.
+	if input.editVideo != nil {
+		value.Set("editVideo", input.editVideo)
 	}
 	return dynvalue.Stringify(value)
 }

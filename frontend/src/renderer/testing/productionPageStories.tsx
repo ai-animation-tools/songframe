@@ -21,7 +21,13 @@ import type {
   ShotProduction,
   StaticShotView
 } from '@shared/types';
-import type { ProductionFramePrompt, ProductionProposal, ProductionRequestOptions, ProductionWorkflowView } from '@shared/production-workflow';
+import type {
+  ProductionEditOptions,
+  ProductionFramePrompt,
+  ProductionProposal,
+  ProductionRequestOptions,
+  ProductionWorkflowView
+} from '@shared/production-workflow';
 import { registerMediaProviderForTests } from '@shared/media-providers';
 import { productionTexts } from '@shared/texts/production';
 import { TEST_PROVIDER, testProviderInfo } from '@shared/testing/media-provider';
@@ -90,6 +96,70 @@ export function referencesPackage(approved = false, overrides: Partial<PackageVi
     pendingDecision: null,
     decision: { stage: 'description_review', verdict: 'approve', at: DATE },
     ...overrides
+  };
+}
+
+/**
+ * Попытка правки готового видео: описания и опор нет, исходник — участок оригинала принятого комплекта, к правке добавлены
+ * картинка героя (R01) и просьба. По умолчанию видеопромпт ещё не подготовлен (следующий шаг — «Видеопромпт»).
+ */
+export function editPackage(overrides: Partial<PackageView> = {}): PackageView {
+  const base = packageForShot(keyframePackage(), 'M02');
+  return {
+    ...base,
+    stage: 'keyframes_review',
+    stageLabel: 'Правка создана: ждёт видеопромпт',
+    keyframes: [],
+    keyframeNotes: [],
+    generationMethod: 'edit',
+    references: [
+      {
+        id: 'R01',
+        role: 'entity',
+        entity: 'hero',
+        source: 'source/hero.png',
+        imagePath: `${STORY_IMAGE_PATH}?reference=R01`,
+        version: 'sha-R01',
+        approved: true
+      }
+    ],
+    edit: {
+      from: 'kit',
+      package: null,
+      video: 'original',
+      source: 'assets/shots/M02/original.mp4',
+      startSeconds: 1,
+      endSeconds: 7,
+      seconds: 6,
+      path: STORY_VIDEO_PATH,
+      request: 'Убрать шарф с героя',
+      looks: []
+    },
+    description: null,
+    prompt: null,
+    request: null,
+    pendingDecision: null,
+    decision: null,
+    ...overrides
+  };
+}
+
+/**
+ * Пределы режима правки истории, исходники и герои «В кадре»: у комплекта оригинал с принятым участком и принятый ролик, у попытки —
+ * её оригинал.
+ */
+export function storyEditOptions(kit: boolean, maxInputs = 3, heroes: { code: string; name: string }[] = []): ProductionEditOptions {
+  return {
+    minSeconds: 3,
+    maxSeconds: 10,
+    maxInputs,
+    sources: kit
+      ? [
+          { video: 'original', path: STORY_VIDEO_PATH, seconds: 15, frameRate: '30/1', acceptedStart: 4, acceptedEnd: 8 },
+          { video: 'accepted', path: STORY_VIDEO_PATH, seconds: 6.5, frameRate: '30/1' }
+        ]
+      : [{ video: 'original', path: STORY_VIDEO_PATH, seconds: 8, frameRate: '30/1' }],
+    heroes: heroes.map(({ code, name }) => ({ code, name }))
   };
 }
 
@@ -176,6 +246,8 @@ export interface ProductionPageModelOptions {
   savedLooks?: SavedLooksStoryOptions;
   /** Провайдер видео делает видео по референсам: новую попытку можно начать этим способом, у попыток по референсам редактируются картинки. */
   references?: boolean;
+  /** Провайдер видео правит готовое видео: у планов есть «Исправить видео», окно получает пределы режима и создаёт попытки правки. */
+  edit?: { maxInputs?: number };
 }
 
 interface PageModel {
@@ -215,6 +287,8 @@ interface PageModel {
   methodChanges: string[];
   /** Запуски агента productionWorkflow.start: действие и способ новой попытки («prepare:references»). */
   attemptStarts: string[];
+  /** Созданные правки по порядку: исходник, участок, число картинок и образов и просьба (productionWorkflow.createEdit). */
+  edits: string[];
   /** Действия над референсами попытки по порядку: «утвердить», «убрать R02», «заменить R01». */
   referenceActions: string[];
   /** Положения выключателя «Схема композиции» по порядку (productionWorkflow.setComposition). */
@@ -406,6 +480,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
         ownSaves: [],
         methodChanges: [],
         attemptStarts: [],
+        edits: [],
         referenceActions: [],
         compositionChanges: [],
         compositionSaves: [],
@@ -538,6 +613,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
         const manual = !!options.manual || chosen;
         // Как Go: после утверждённых опор и промпта следующий шаг — запрос, его собирает приложение без агента.
         const byReferences = pkg?.generationMethod === 'references';
+        const byEdit = pkg?.generationMethod === 'edit';
         const refsApproved = !!pkg?.references?.length && pkg.references.every((reference) => reference.approved);
         const requestNext =
           !!pkg &&
@@ -545,10 +621,12 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
           !pkg.request &&
           !pkg.pendingDecision &&
           !!pkg.prompt?.approved &&
-          (byReferences ? refsApproved : pkg.keyframes.length > 0 && pkg.keyframes.every((frame) => frame.approved));
+          (byEdit ? true : byReferences ? refsApproved : pkg.keyframes.length > 0 && pkg.keyframes.every((frame) => frame.approved));
         // Как Go: референсы меняются после утверждения описания и до видеопромпта.
         const referencesEditable = byReferences && !pkg?.pendingDecision && !pkg?.prompt?.approved && !pkg?.request;
-        const promptNext = byReferences && !pkg?.pendingDecision && refsApproved && !pkg?.prompt?.approved;
+        const promptNext = (byReferences ? refsApproved : byEdit) && !pkg?.pendingDecision && !pkg?.prompt?.approved && !pkg?.request;
+        // Как Go: правка недоступна, пока у плана идёт операция или ждёт вопрос; у комплекта без попытки — всегда доступна.
+        const editReason = !pkg ? null : pkg.pendingDecision && pkg.pendingDecision.stage !== 'downloaded' ? 'Сначала ответьте на вопрос попытки.' : null;
         return workflowView({
           ...(options.references ? { referencesAvailable: true } : {}),
           ...(byReferences
@@ -558,6 +636,14 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
                 ...(promptNext ? { nextStage: 'prompt' as const, canContinue: true } : {})
               }
             : {}),
+          ...(byEdit
+            ? {
+                generationMethod: 'edit' as const,
+                ...(promptNext ? { nextStage: 'prompt' as const, canContinue: true } : {}),
+                canRevise: !!pkg?.prompt && !pkg.request
+              }
+            : {}),
+          ...(options.edit ? { editAvailable: true } : {}),
           ...(requestNext ? { nextStage: 'request' as const, canContinue: true } : {}),
           ...(manual ? { manual: true, canBuildManual: !!pkg && !manualReason, videoProvider: TEST_PROVIDER } : {}),
           ...(options.manual ? { singleFrame: true } : {}),
@@ -585,6 +671,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
                 continue: requestNext || promptNext ? null : 'Сначала ответьте на вопрос пакета.',
                 frames: nextFrame ? null : 'Сначала ответьте на вопрос пакета.',
                 ...(manual ? { manual: manualReason } : {}),
+                ...(options.edit && editReason ? { edit: editReason } : {}),
                 ...(byReferences && !referencesEditable
                   ? { references: 'Референсы меняются после утверждения описания и до видеопромпта; дальше — доработка описания или новая попытка.' }
                   : {})
@@ -599,20 +686,41 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
       const session = createStoryApi({
         animatic: fragment.overrides.animatic,
         // Имена сущностей на карточках референсов берутся из кастинга проекта.
-        ...(options.references
+        ...(options.references || options.edit
           ? {
               cast: {
                 view: async () => ({
                   cast: {
                     schema_version: 1 as const,
                     entities: [
-                      { id: 'hero', kind: 'character', name: 'Артём', short_name: 'Артём', role: '', appearance: '', images: [], initial_state: {} },
+                      {
+                        id: 'hero',
+                        kind: 'character',
+                        name: 'Артём',
+                        short_name: 'Артём',
+                        role: '',
+                        appearance: '',
+                        images: options.edit ? ['source/hero.png'] : [],
+                        initial_state: {}
+                      },
+                      {
+                        id: 'friend',
+                        kind: 'character',
+                        name: 'Игорь',
+                        short_name: 'Игорь',
+                        role: '',
+                        appearance: '',
+                        images: options.edit ? ['source/friend.png'] : [],
+                        initial_state: {}
+                      },
                       { id: 'gate', kind: 'location', name: 'Старые ворота', short_name: 'Ворота', role: '', appearance: '', images: [], initial_state: {} }
                     ],
                     properties: {}
                   },
                   manifest: null,
-                  imagePaths: {},
+                  imagePaths: (options.edit
+                    ? { 'source/hero.png': `${STORY_IMAGE_PATH}?cast=hero`, 'source/friend.png': `${STORY_IMAGE_PATH}?cast=friend` }
+                    : {}) as Record<string, string>,
                   problems: []
                 })
               }
@@ -944,7 +1052,11 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             if (!video.source.trim()) throw new Error('Укажите источник видео.');
             model.ownVideos++;
             model.ownVideoGenerations.push(
-              [generation.inputs.map((input) => `${input.role}:${input.file.split('/').pop()}`).join(', '), generation.prompt ? 'промпт' : '']
+              [
+                generation.editSource ? `edit_source:${generation.editSource.split('/').pop()}` : '',
+                generation.inputs.map((input) => `${input.role}:${input.file.split('/').pop()}`).join(', '),
+                generation.prompt ? 'промпт' : ''
+              ]
                 .filter(Boolean)
                 .join(' + ') || 'нет'
             );
@@ -1059,6 +1171,63 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             model.attemptStarts = [...model.attemptStarts, `${input.action}:${input.method ?? 'по умолчанию'}`];
             publish();
             return workflowSnapshot(input.project, input.shot, input.packageDir);
+          },
+          // Как Go: пределы режима правки и исходники — оригинал попытки или оригинал с принятым участком и принятый ролик комплекта.
+          editOptions: async (project, _shot, dir) => {
+            checked(project);
+            if (!options.edit) throw new Error('Правка видео недоступна: провайдер видео проекта не правит готовые ролики.');
+            return structuredClone(storyEditOptions(!dir, options.edit.maxInputs, options.savedLooks?.heroes));
+          },
+          createEdit: async (input) => {
+            const { shot } = (() => {
+              checked(input.project);
+              const found = model.view.shots.find((item) => item.id === input.shot);
+              if (!found) throw new Error('План не найден: обновите страницу.');
+              return { shot: found };
+            })();
+            const limits = storyEditOptions(!input.packageDir, options.edit?.maxInputs);
+            const length = input.end - input.start;
+            if (length < limits.minSeconds || length > limits.maxSeconds)
+              throw new Error(`Участок исходного видео должен быть от ${limits.minSeconds} до ${limits.maxSeconds} с, а выбрано ${length.toFixed(1)} с.`);
+            if (input.images.length + input.looks.length > limits.maxInputs)
+              throw new Error(`Режим правки принимает не больше ${limits.maxInputs} картинок и образов вместе.`);
+            if (!input.packageDir && !input.video) throw new Error('Выберите, какое видео исправлять: участок оригинала или принятый ролик.');
+            const relative = `plan/batches/${shot.id}-attempt-0${shot.packages.length + 1}`;
+            const created = editPackage({
+              dir: `${PAGE_PROJECT}/${relative}`,
+              relative,
+              shot: shot.id,
+              references: input.images.map((image, index) => ({
+                id: `R0${index + 1}`,
+                role: 'entity' as const,
+                entity: image.entity ?? null,
+                source: image.path,
+                imagePath: `${STORY_IMAGE_PATH}?edit=${index + 1}`,
+                version: `sha-edit-${index + 1}`,
+                approved: true
+              })),
+              edit: {
+                from: input.packageDir ? 'attempt' : 'kit',
+                package: input.packageDir ? (shot.packages.find((item) => item.dir === input.packageDir)?.relative ?? null) : null,
+                video: input.video ?? 'original',
+                source: `assets/shots/${shot.id}/original.mp4`,
+                startSeconds: input.start,
+                endSeconds: input.end,
+                seconds: length,
+                path: STORY_VIDEO_PATH,
+                request: input.request,
+                looks: input.looks.map((code) => ({ code, name: code }))
+              }
+            });
+            shot.packages = [...shot.packages, created];
+            shot.stageLabel = created.stageLabel;
+            touch(created);
+            model.edits = [
+              ...model.edits,
+              `${input.video ?? 'попытка'} ${input.start}–${input.end} с, картинок ${input.images.length}, образов ${input.looks.length}: ${input.request}`
+            ];
+            publish();
+            return workflowSnapshot(input.project, input.shot, created.dir);
           },
           // Как Go: референсы попытки по референсам — утвердить все, убрать (кроме последнего) или заменить файлом; замена утверждена.
           approveReferences: async (project, shot, dir) => {
@@ -1208,12 +1377,23 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
               sha256: String(number).repeat(64),
               model: chosen,
               parameters: { duration: pkg.timing?.request_seconds ?? 5, ...parameters },
-              inputs: pkg.keyframes.map((frame, index) => ({
-                slot: index ? 'last_frame' : 'first_frame',
-                role: index ? 'Последний кадр' : 'Первый кадр',
-                path: `inputs/0${index + 1}.png`,
-                imagePath: `${STORY_IMAGE_PATH}?frame=${frame.id}`
-              })),
+              inputs:
+                pkg.generationMethod === 'edit'
+                  ? [
+                      { slot: 'video_1', role: 'Исходное видео правки', path: 'inputs/01.mp4', imagePath: STORY_VIDEO_PATH },
+                      ...(pkg.references ?? []).map((reference, index) => ({
+                        slot: `image_${index + 1}`,
+                        role: 'Референс',
+                        path: `inputs/0${index + 2}.png`,
+                        imagePath: reference.imagePath ?? STORY_IMAGE_PATH
+                      }))
+                    ]
+                  : pkg.keyframes.map((frame, index) => ({
+                      slot: index ? 'last_frame' : 'first_frame',
+                      role: index ? 'Последний кадр' : 'Первый кадр',
+                      path: `inputs/0${index + 1}.png`,
+                      imagePath: `${STORY_IMAGE_PATH}?frame=${frame.id}`
+                    })),
               attemptStatus: 'prepared',
               promptText: pkg.prompt?.text ?? null,
               generationId: null,
@@ -1440,10 +1620,11 @@ export function ProductionPageStory({ links = [] }: { links?: StoryLink[] }): Re
             {model.manualUploads}. Замен видео: {model.manualReplacements}. Своих видео: {model.ownVideos}. Входов своих видео:{' '}
             {model.ownVideoGenerations.join('; ') || 'нет'}. Возвратов промпта: {model.promptReopens.join(', ') || 'нет'}. Своих описаний:{' '}
             {model.ownSaves.join(', ') || 'нет'}. Способов генерации: {model.methodChanges.join(', ') || 'нет'}. Запусков агента:{' '}
-            {model.attemptStarts.join(', ') || 'нет'}. Действий с референсами: {model.referenceActions.join(', ') || 'нет'}. Схема композиции:{' '}
-            {model.compositionChanges.map((enabled) => (enabled ? 'вкл' : 'выкл')).join(', ') || 'нет'}. Снимков: {model.compositionSaves.length}. Запросов
-            приложения: {model.requestBuilds.join(', ') || 'нет'}. Вариантов промпта к отправке: {model.promptVariants.join(', ') || 'нет'}. Открытых папок:{' '}
-            {model.openedPaths.join(', ') || 'нет'}. Сборок из опор: {model.staticBuilds}. Новых участков: {model.recuts}
+            {model.attemptStarts.join(', ') || 'нет'}. Действий с референсами: {model.referenceActions.join(', ') || 'нет'}. Правок:{' '}
+            {model.edits.join('; ') || 'нет'}. Схема композиции: {model.compositionChanges.map((enabled) => (enabled ? 'вкл' : 'выкл')).join(', ') || 'нет'}.
+            Снимков: {model.compositionSaves.length}. Запросов приложения: {model.requestBuilds.join(', ') || 'нет'}. Вариантов промпта к отправке:{' '}
+            {model.promptVariants.join(', ') || 'нет'}. Открытых папок: {model.openedPaths.join(', ') || 'нет'}. Сборок из опор: {model.staticBuilds}. Новых
+            участков: {model.recuts}
             {model.recutOptions ? ` (${JSON.stringify(model.recutOptions)})` : ''}. Взятых кадров: {model.takenFrames.join(', ') || 'нет'}.
           </Typography>
           <Typography variant="caption" color="text.secondary" data-testid="production-review-model">

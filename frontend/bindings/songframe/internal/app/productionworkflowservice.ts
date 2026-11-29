@@ -45,10 +45,27 @@ export function BuildManual(project: string, shot: string, packageDir: string): 
 }
 
 /**
+ * CreateEdit — productionWorkflow.createEdit: новая попытка правки готового видео по окну
+ * «Исправить видео». Платной отправки здесь нет — она после видеопромпта и запроса; попытки
+ * лежат вне Git, поэтому точка истории проекта не нужна.
+ */
+export function CreateEdit(input: productionworkflow$0.EditInput): $CancellablePromise<productionworkflow$0.View> {
+    return $Call.ByID(1657388070, input);
+}
+
+/**
  * Discard — productionWorkflow.discard: отклонение непринятого предложения.
  */
 export function Discard(project: string, shot: string, packageDir: string, id: string): $CancellablePromise<productionworkflow$0.View> {
     return $Call.ByID(1956258760, project, shot, packageDir, id);
+}
+
+/**
+ * EditOptions — productionWorkflow.editOptions: пределы режима правки видео и исходники, которые
+ * можно исправить (результат попытки packageDir или, при пустом, принятый комплект плана).
+ */
+export function EditOptions(project: string, shot: string, packageDir: string): $CancellablePromise<productionworkflow$0.EditOptions> {
+    return $Call.ByID(3350759548, project, shot, packageDir);
 }
 
 /**

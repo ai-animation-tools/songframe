@@ -6,12 +6,12 @@
  * образами (SavedLookMarks): кнопка вставляет [@код] в позицию курсора.
  */
 import { useRef, useState, type ReactElement } from 'react';
-import { Alert, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Stack, TextField, Typography } from '@mui/material';
 import CheckIcon from '@mui/icons-material/Check';
 import { productionTexts } from '@shared/texts/production';
 import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
 import { LinkedText } from '../../../components/LinkedText';
-import { insertSavedLookMark } from '@shared/saved-looks';
+import { insertPromptMark, insertSavedLookMark } from '@shared/saved-looks';
 import { promptOverLimit } from '../promptLimit';
 import { SavedLookMarks } from './SavedLookMarks';
 
@@ -29,6 +29,8 @@ export function OwnPromptDialog({
   shot,
   initial,
   limit,
+  inputMarks,
+  looksMethod,
   busy,
   error,
   onClose,
@@ -40,7 +42,11 @@ export function OwnPromptDialog({
   initial: string;
   /** Предел длины провайдера видео (ProductionWorkflowView.promptMaxChars); нет — длина не ограничена. */
   limit: number | null | undefined;
+  /** Метки входов попытки по референсам или правки: исходное видео [#V01] и картинки [#R01]…; кнопка вставляет метку в позицию курсора. */
+  inputMarks?: { mark: string; label: string; hint: string }[];
   busy: boolean;
+  /** Способ попытки для статусов образов героев: у правки — 'edit'; без него — по опорам. */
+  looksMethod?: 'references' | 'edit';
   /** Отказ Go последней попытки сохранения: окно остаётся открытым для исправления. */
   error: string | null;
   onClose(): void;
@@ -52,6 +58,15 @@ export function OwnPromptDialog({
   const insertMark = (code: string): void => {
     const input = field.current;
     const next = insertSavedLookMark(text, input?.selectionStart ?? text.length, input?.selectionEnd ?? text.length, code);
+    setText(next.text);
+    requestAnimationFrame(() => {
+      input?.focus();
+      input?.setSelectionRange(next.caret, next.caret);
+    });
+  };
+  const insertInput = (mark: string): void => {
+    const input = field.current;
+    const next = insertPromptMark(text, input?.selectionStart ?? text.length, input?.selectionEnd ?? text.length, mark);
     setText(next.text);
     requestAnimationFrame(() => {
       input?.focus();
@@ -84,7 +99,22 @@ export function OwnPromptDialog({
             <LinkedText text={error} />
           </Alert>
         ) : null}
-        <SavedLookMarks project={project} shot={shot} onInsert={insertMark} />
+        {inputMarks?.length ? (
+          <Stack spacing={1} component="section" aria-label={texts.marks.heading}>
+            <Typography variant="subtitle2">{texts.marks.heading}</Typography>
+            <Typography variant="body2" color="text.secondary">
+              {texts.marks.hint}
+            </Typography>
+            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+              {inputMarks.map((item) => (
+                <Button key={item.mark} size="small" variant="outlined" title={item.hint} onClick={() => insertInput(item.mark)}>
+                  {item.label}
+                </Button>
+              ))}
+            </Box>
+          </Stack>
+        ) : null}
+        <SavedLookMarks project={project} shot={shot} onInsert={insertMark} method={looksMethod} />
         <TextField
           inputRef={field}
           label={texts.prompt}

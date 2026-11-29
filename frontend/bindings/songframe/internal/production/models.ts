@@ -116,9 +116,16 @@ export interface AcceptedKit {
     "promptVariants"?: PromptVariants | null;
 
     /**
-     * Images — изображения, переданные в генерацию (опоры), в порядке входов.
+     * Images — изображения, переданные в генерацию (опоры и референсы), в порядке входов.
      */
     "images": AcceptedImage[];
+
+    /**
+     * EditSource — исходное видео правки: видео-вход комплекта с ролью «Исходное видео правки» (путь и
+     * роль) у попытки правки готового видео и у своего видео, сделанного правкой; nil, если видео не
+     * правилось.
+     */
+    "editSource"?: AcceptedImage | null;
 
     /**
      * Speech — срез речи речевого плана; null без него.
@@ -263,6 +270,38 @@ export interface CutPreviewLine {
 }
 
 /**
+ * Edit — PackageEdit: исходник попытки правки готового видео из workflow.edit. From — attempt
+ * (результат попытки Package) или kit (принятый комплект плана); Video — original или accepted;
+ * Source — исходный файл от проекта; StartSeconds и EndSeconds — взятый участок в секундах
+ * источника, Seconds — его длина; Path — абсолютный путь вырезанного участка в попытке, если файл
+ * есть; Request — что исправить, словами пользователя.
+ */
+export interface Edit {
+    "from": string;
+    "package": string | null;
+    "video": string;
+    "source": string;
+    "startSeconds": number;
+    "endSeconds": number;
+    "seconds": number;
+    "path": string | null;
+    "request": string;
+
+    /**
+     * Looks — герои, чей облик в правке держит сохранённый образ (код и имя), в порядке окна.
+     */
+    "looks": EditLook[];
+}
+
+/**
+ * EditLook — герой с сохранённым образом в попытке правки.
+ */
+export interface EditLook {
+    "code": string;
+    "name": string;
+}
+
+/**
  * Keyframe — PackageKeyframe: опора пакета из workflow.json. ImagePath — абсолютный путь
  * существующего изображения кандидата или принятой опоры; Variants — её прежние варианты. Note — значение workflow.json как есть
  * (отсутствует, null или строка).
@@ -295,17 +334,21 @@ export interface ManualResult {
 
 /**
  * OwnVideoGeneration — необязательные сведения о том, как своё видео плана получено: входы генерации
- * по порядку и промпт. Комплект хранит их как у обычной генерации (generation-input-N с ролями и
- * generation-prompt.txt); видео без входов и промпта (снятое на телефон) их не указывает.
+ * по порядку, промпт и исходное видео правки. Комплект хранит их как у обычной генерации
+ * (generation-input-N с ролями и generation-prompt.txt); видео без входов и промпта (снятое на телефон)
+ * их не указывает. EditSource — абсолютный путь MP4, которое правили в сервисе: оно идёт первым входом
+ * пакета с ролью edit_source; пустая строка — видео не правилось.
  */
 export interface OwnVideoGeneration {
     "inputs": OwnVideoInput[];
     "prompt": string;
+    "editSource"?: string;
 }
 
 /**
  * OwnVideoInput — изображение, по которому своё видео сделано вне приложения: абсолютный путь файла и
- * роль во входах генерации (first — первый кадр, middle — промежуточный, last — последний).
+ * роль во входах генерации (first — первый кадр, middle — промежуточный, last — последний, reference —
+ * референс: он стоит в любом месте списка и не считается кадром).
  */
 export interface OwnVideoInput {
     "file": string;
@@ -339,11 +382,12 @@ export interface PackageView {
     "keyframes": Keyframe[];
 
     /**
-     * GenerationMethod и References — попытка по референсам: способ "references" и её картинки;
-     * у попытки по опорам полей нет.
+     * GenerationMethod и References — попытка по референсам или правка видео: способ
+     * "references" или "edit" и её картинки; у попытки по опорам полей нет. Edit — исходник правки.
      */
     "generationMethod"?: string;
     "references"?: Reference[];
+    "edit"?: Edit | null;
     "description": string | null;
     "prompt": Prompt | null;
     "request": Request | null;

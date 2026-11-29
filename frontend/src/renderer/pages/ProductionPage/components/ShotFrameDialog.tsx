@@ -44,9 +44,12 @@ export function ShotFrameButton({
   source,
   disabled,
   disabledReason,
+  forEdit = false,
   onPicked
 }: {
   frame: string;
+  /** Кадр нужен окну «Исправить видео»: тексты говорят о картинке правки, а не о кандидате опоры. */
+  forEdit?: boolean;
   source: ShotFrameSource;
   disabled: boolean;
   disabledReason: string | null;
@@ -60,14 +63,14 @@ export function ShotFrameButton({
         size="small"
         startIcon={<PhotoCameraIcon />}
         sx={{ mt: 0.5 }}
-        title={texts.openHint({ id: frame })}
+        title={forEdit ? texts.openHintEdit : texts.openHint({ id: frame })}
         disabled={disabled || empty}
         disabledReason={disabled ? disabledReason : texts.noShots}
         onClick={() => setOpen(true)}
       >
         {texts.open}
       </ActionButton>
-      {open ? <ShotFrameDialog frame={frame} source={source} onPicked={onPicked} onClose={() => setOpen(false)} /> : null}
+      {open ? <ShotFrameDialog frame={frame} source={source} forEdit={forEdit} onPicked={onPicked} onClose={() => setOpen(false)} /> : null}
     </>
   );
 }
@@ -75,10 +78,12 @@ export function ShotFrameButton({
 export function ShotFrameDialog({
   frame,
   source,
+  forEdit = false,
   onPicked,
   onClose
 }: {
   frame: string;
+  forEdit?: boolean;
   source: ShotFrameSource;
   onPicked(path: string): Promise<boolean | void>;
   onClose(): void;
@@ -130,11 +135,11 @@ export function ShotFrameDialog({
   // Выбор плана и кадра — черновик: Escape и клик по фону окно не закрывают, только «Отмена».
   return (
     <Dialog open fullWidth maxWidth="md" aria-labelledby={titleId}>
-      <DialogTitle id={titleId}>{texts.title({ id: frame })}</DialogTitle>
+      <DialogTitle id={titleId}>{forEdit ? texts.titleEdit : texts.title({ id: frame })}</DialogTitle>
       <DialogContent>
         <Stack spacing={2}>
           <Typography variant="body2" color="text.secondary">
-            {texts.intro({ id: frame })}
+            {forEdit ? texts.introEdit : texts.intro({ id: frame })}
           </Typography>
           <TextField select label={texts.shot} value={shotId} disabled={saving} onChange={(event) => chooseShot(event.target.value)} sx={{ maxWidth: 420 }}>
             {source.shots.map((item) => (

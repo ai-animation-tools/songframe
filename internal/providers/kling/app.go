@@ -86,6 +86,26 @@ func RequestRules() mediaapi.RequestRules {
 					{Name: "keepOriginalSound", Values: []any{false}},
 				},
 			},
+			// Правит исходник только v3_0_omni: v4_0 берёт видео образцом и делает новый ролик по
+			// мотивам. С видео — до четырёх картинок и образов вместе, исходник 3–10 с, пропорции
+			// задаёт исходник (auto), склеек и звука генератора нет.
+			Edit: &mediaapi.EditRules{
+				Command:      "omni_ref_video",
+				Models:       []string{"kling-video-v3_0_omni"},
+				VideoSlot:    "video_1",
+				VideoMention: "视频1",
+				ImageSlot:    func(index int) string { return fmt.Sprintf("image_%d", index+1) },
+				Mention:      func(index int) string { return fmt.Sprintf("图片%d", index+1) },
+				MinSeconds:   3,
+				MaxSeconds:   10,
+				MaxInputs:    4,
+				Defaults: []mediaapi.ParameterDefault{
+					{Name: "aspect_ratio", Values: []any{"auto"}},
+					{Name: "prefer_multi_shots", Values: []any{false}},
+					{Name: "enable_audio", Values: []any{false}},
+					{Name: "keepOriginalSound", Values: []any{false}},
+				},
+			},
 		},
 	}
 }

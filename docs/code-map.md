@@ -213,6 +213,7 @@
 | [`internal/providers/codex`](../internal/providers/codex) | Адаптер провайдера изображений Codex: опоры и обложки рисует программа-агент из реестра (internal/agents), отдельной программы провайдера нет. |
 | [`internal/providers/kling`](../internal/providers/kling) | Адаптер провайдера генерации Kling: правила и проверка запроса, каталог возможностей моделей, оценка цены, остаток кредитов и вход, отправка, опрос задания и скачивание оригинала через MCP-клиент internal/providers/kling/mcp. |
 | [`internal/providers/kling/mcp`](../internal/providers/kling/mcp) | Клиент MCP-сервера Kling на стандартной библиотеке Go: вход OAuth, хранение и обновление токенов, вызовы инструментов и загрузка файлов. |
+| [`internal/providers/kling/cmd/klingprobe`](../internal/providers/kling/cmd/klingprobe) | Klingprobe — инструмент разработчика для проб сервиса генерации вне производства приложения: объявления моделей, остаток кредитов, загрузка файлов, отправка одного запроса по файлу пробы и ожидание результата со скачиванием. |
 | [`internal/mediaproviders`](../internal/mediaproviders) | Go-часть реестра провайдеров медиа (frontend/src/shared/media-providers.ts). |
 | [`internal/mediaadapters`](../internal/mediaadapters) | Ведёт таблицу адаптеров провайдеров генерации: id провайдера → адаптер. |
 | [`internal/mediaapi`](../internal/mediaapi) | Контракт адаптера провайдера генерации: необязательные возможности, их результаты и ошибки отправки. |

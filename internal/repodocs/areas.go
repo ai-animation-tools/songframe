@@ -130,6 +130,7 @@ var Areas = []Area{
 		Packages: []string{
 			"internal/agents", "internal/promptlog", "internal/providers", "internal/providers/agentexec",
 			"internal/providers/codex", "internal/providers/kling", "internal/providers/kling/mcp",
+			"internal/providers/kling/cmd/klingprobe",
 			"internal/mediaproviders", "internal/mediaadapters", "internal/mediaapi",
 			"internal/mediarequest", "internal/mediatest", "internal/mediatest/scenario",
 			"internal/mediafile", "internal/mediacmd", "internal/savedlooks",

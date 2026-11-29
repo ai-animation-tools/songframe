@@ -78,7 +78,7 @@ export function PackageResume({
       <Typography variant="body2">
         {kind === 'image' ? productionTexts.packageResume.receivingImage({ frameId: request.frameId }) : productionTexts.packageResume.receivingVideo}
         {request.provider ? ` · ${title}` : ''}
-        {request.command ? ` · ${request.command}` : ''}
+        {request.model ? ` · ${request.model}` : ''}
       </Typography>
       {unknown ? (
         <>

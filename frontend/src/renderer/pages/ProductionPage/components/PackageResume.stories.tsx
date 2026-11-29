@@ -18,6 +18,9 @@ export const ExistingId: Story = {
   name: 'Сохранённый ID · продолжение без новой отправки',
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    // Строка получения называет модель запроса, а не служебную команду провайдера.
+    await expect(canvas.getByText(`${productionTexts.packageResume.receivingVideo}`, { exact: false })).toHaveTextContent('Демонстрационная модель');
+    await expect(canvas.getByText(`${productionTexts.packageResume.receivingVideo}`, { exact: false })).not.toHaveTextContent('image_to_video');
     await userEvent.click(canvas.getByRole('button', { name: 'Продолжить получение' }));
     await expect(canvas.getByRole('button', { name: 'Продолжить получение' })).toBeDisabled();
     await canvas.findByText('Получение продолжено по ID: demo-video-01');

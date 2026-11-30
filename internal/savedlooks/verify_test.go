@@ -12,7 +12,7 @@ import (
 // образ при изменившихся снимках — stale; имя образа — из библиотеки.
 func TestVerify(t *testing.T) {
 	report := Report{
-		Looks: []mediaapi.SavedLook{{ID: "l-1", Name: "Лодка"}, {ID: "l-2", Name: "Причал (новое имя)"}, {ID: "l-3", Name: "Маяк"}, {ID: "l-9", Name: "Новый"}},
+		Looks: []AccountLook{{ID: "l-1", Name: "Лодка"}, {ID: "l-2", Name: "Причал (новое имя)"}, {ID: "l-3", Name: "Маяк"}, {ID: "l-9", Name: "Новый"}},
 		States: []State{
 			{Reference: "boat", Status: StatusReady, Look: "l-1", Name: "Лодка"},
 			{Reference: "pier", Status: StatusStale, Look: "l-2", Name: "Причал (новое имя)"},

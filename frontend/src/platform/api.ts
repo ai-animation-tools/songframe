@@ -600,8 +600,8 @@ export function createApi(b: Bindings): Api {
   api.savedLooks.view = (project) => call('savedLooks.view', async () => (await (await b.savedLooks()).View(project)) as SavedLooksView, false);
   api.savedLooks.create = (project, reference, input) =>
     call('savedLooks.create', async () => (await (await b.savedLooks()).Create(project, reference, input)) as SavedLooksView, false);
-  api.savedLooks.bind = (project, reference, look) =>
-    call('savedLooks.bind', async () => (await (await b.savedLooks()).Bind(project, reference, look)) as SavedLooksView, false);
+  api.savedLooks.bind = (project, reference, look, other) =>
+    call('savedLooks.bind', async () => (await (await b.savedLooks()).Bind(project, reference, look, other)) as SavedLooksView, false);
   api.savedLooks.unbind = (project, reference) =>
     call('savedLooks.unbind', async () => (await (await b.savedLooks()).Unbind(project, reference)) as SavedLooksView, false);
   api.savedLooks.remove = (project, look) =>

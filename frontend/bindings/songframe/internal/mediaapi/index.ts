@@ -7,7 +7,6 @@ export type {
     EnvironmentCheck,
     Model,
     ReferenceImage,
-    SavedLook,
     SavedLookRules,
     SavedLookUse
 } from "./models.js";

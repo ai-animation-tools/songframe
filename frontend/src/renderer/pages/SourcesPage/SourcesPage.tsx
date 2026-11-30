@@ -190,7 +190,7 @@ export function SourcesPage(): ReactElement {
             fileUrl={(path) => form.referencesProps.fileUrl(path)}
             onClose={() => setLookReference(null)}
             onCreate={(input) => looks.run((project) => window.api.savedLooks.create(project, reference.id, input))}
-            onBind={(look) => looks.run((project) => window.api.savedLooks.bind(project, reference.id, look))}
+            onBind={(look, other) => looks.run((project) => window.api.savedLooks.bind(project, reference.id, look, other))}
             onUnbind={() => looks.run((project) => window.api.savedLooks.unbind(project, reference.id))}
             onRemove={(look) => looks.run((project) => window.api.savedLooks.remove(project, look))}
           />

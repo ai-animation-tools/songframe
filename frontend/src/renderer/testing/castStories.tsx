@@ -258,7 +258,7 @@ export function CastStory({ variant = 'regular', mode = 'entities', collapsed = 
               imageOptions={imageOptions}
               expanded={expanded === entity.id}
               onExpandedChange={(open) => setExpanded(open ? entity.id : null)}
-              savedLook={savedLook ? { reference: entity.id, status: savedLook, look: '7', name: 'Образ с очень длинным именем' } : undefined}
+              savedLook={savedLook ? { reference: entity.id, status: savedLook, look: '7', name: 'Образ с очень длинным именем', matches: ['7'] } : undefined}
               onOpenSavedLook={savedLook ? () => setNotice({ text: 'Переход к референсу на «Исходниках»' }) : undefined}
               onUpdate={(patch) => update(entity.id, patch)}
               onRename={(id) => {

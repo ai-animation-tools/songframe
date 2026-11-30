@@ -261,8 +261,11 @@ export interface Api {
     view(project: string): Promise<SavedLooksView>;
     /** Создаёт образ из сохранённых снимков референса и привязывает его. */
     create(project: string, reference: string, input: SavedLookInput): Promise<SavedLooksView>;
-    /** Привязывает к референсу готовый образ аккаунта. */
-    bind(project: string, reference: string, look: string): Promise<SavedLooksView>;
+    /**
+     * Привязывает к референсу готовый образ аккаунта. other — пользователь подтвердил образ другого героя (группа other
+     * groupAccountLooks): без подтверждения Go такой образ не привязывает.
+     */
+    bind(project: string, reference: string, look: string, other: boolean): Promise<SavedLooksView>;
     /** Убирает привязку; образ остаётся в аккаунте. */
     unbind(project: string, reference: string): Promise<SavedLooksView>;
     /** Удаляет образ из аккаунта необратимо: вызывать только после отдельного подтверждения пользователя. */

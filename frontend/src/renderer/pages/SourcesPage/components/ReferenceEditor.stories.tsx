@@ -92,7 +92,11 @@ export const CheckingUsage: Story = {
 export const SavedLookStatus: Story = {
   name: 'Статус сохранённого образа в шапке и кнопка окна — сначала сохранить новые снимки',
   args: {
-    savedLook: { state: { reference: 'hero', status: 'stale', look: '7', name: 'Герой' }, disabledReason: savedLooksTexts.saveFirst, onOpen: () => undefined }
+    savedLook: {
+      state: { reference: 'hero', status: 'stale', look: '7', name: 'Герой', matches: ['7'] },
+      disabledReason: savedLooksTexts.saveFirst,
+      onOpen: () => undefined
+    }
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

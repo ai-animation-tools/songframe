@@ -1,11 +1,16 @@
 /**
  * Окно сохранённого образа референса: создать образ из сохранённых снимков, привязать готовый образ аккаунта,
- * отвязать или удалить из аккаунта (только после отдельного подтверждения). Все действия бесплатные; их
+ * отвязать или удалить из аккаунта (только после отдельного подтверждения). Библиотека аккаунта общая для всех клипов,
+ * поэтому выбор делит её на подходящие референсу образы, неизвестные приложению и свёрнутые образы других героев;
+ * привязка образа другого героя — только после подтверждения. Все действия бесплатные; их
  * итог — новое состояние, которое окно сразу показывает. Закрывается только кнопкой: Escape и щелчок по фону
  * потеряли бы набранное описание.
  */
 import { useMemo, useState, type ReactElement } from 'react';
 import {
+  Accordion,
+  AccordionDetails,
+  AccordionSummary,
   Alert,
   Box,
   Button,
@@ -30,6 +35,7 @@ import {
   Typography
 } from '@mui/material';
 import CancelOutlinedIcon from '@mui/icons-material/CancelOutlined';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import AddPhotoAlternateOutlinedIcon from '@mui/icons-material/AddPhotoAlternateOutlined';
 import LinkIcon from '@mui/icons-material/Link';
 import LinkOffIcon from '@mui/icons-material/LinkOff';
@@ -38,8 +44,9 @@ import { REFERENCE_VIEW_LABELS, type SourceReference } from '@shared/types';
 import {
   defaultSavedLookKind,
   defaultSavedLookName,
+  groupAccountLooks,
   savedLookNameLength,
-  type SavedLook,
+  type AccountLook,
   type SavedLookInput,
   type SavedLookRules,
   type SavedLookState
@@ -47,6 +54,7 @@ import {
 import { commonTexts } from '@shared/texts/common';
 import { savedLooksTexts } from '@shared/texts/saved-looks';
 import { ActionButton } from '../../../components/ActionButton';
+import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
 import { DestructiveButton } from '../../../components/DestructiveButton';
 import { LinkedText } from '../../../components/LinkedText';
 import { SavedLookChip } from '../../../components/SavedLookChip';
@@ -56,14 +64,19 @@ export interface SavedLookDialogProps {
   reference: SourceReference;
   rules: SavedLookRules;
   state: SavedLookState;
-  looks: SavedLook[];
+  looks: AccountLook[];
   fileUrl: (path: string) => string;
   onClose: () => void;
-  /** Действия возвращают текст ошибки или null. */
+  /** Действия возвращают текст ошибки или null. other — подтверждена привязка образа другого героя. */
   onCreate: (input: SavedLookInput) => Promise<string | null>;
-  onBind: (look: string) => Promise<string | null>;
+  onBind: (look: string, other: boolean) => Promise<string | null>;
   onUnbind: () => Promise<string | null>;
   onRemove: (look: string) => Promise<string | null>;
+}
+
+/** Подпись владельцев образа другого героя: клип и герой, у текущего клипа — «этот клип». */
+function ownersLabel(look: AccountLook): string {
+  return look.owners.map((owner) => savedLooksTexts.owner({ clip: owner.current ? savedLooksTexts.ownerCurrent : owner.clip, hero: owner.hero })).join(', ');
 }
 
 /** Главный снимок по умолчанию — самый полный вид: в полный рост, затем спереди, затем первый. */
@@ -96,6 +109,9 @@ export function SavedLookDialog({
   const [kind, setKind] = useState(() => defaultSavedLookKind(reference.kind, rules));
   const [description, setDescription] = useState('');
   const [chosen, setChosen] = useState('');
+  const [confirmOther, setConfirmOther] = useState(false);
+  const groups = useMemo(() => groupAccountLooks(looks, state), [looks, state]);
+  const chosenOther = groups.other.find((look) => look.id === chosen);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -136,6 +152,42 @@ export function SavedLookDialog({
       />
       <Typography variant="body2">{view}</Typography>
     </Stack>
+  );
+
+  /** Группа образов для выбора: общий выбранный образ на все группы; caption — подпись под именем образа. */
+  const lookGroup = (id: string, label: string | null, hint: string, items: AccountLook[], caption?: (look: AccountLook) => string): ReactElement => (
+    <FormControl>
+      {label ? <FormLabel id={`saved-look-${id}`}>{label}</FormLabel> : null}
+      <Typography id={`saved-look-${id}-hint`} variant="caption" color="text.secondary">
+        {hint}
+      </Typography>
+      <RadioGroup
+        aria-labelledby={label ? `saved-look-${id}` : 'saved-look-other-summary'}
+        aria-describedby={`saved-look-${id}-hint`}
+        value={items.some((look) => look.id === chosen) ? chosen : ''}
+        onChange={(event) => setChosen(event.target.value)}
+      >
+        {items.map((look) => (
+          <FormControlLabel
+            key={look.id}
+            value={look.id}
+            control={<Radio />}
+            label={
+              caption ? (
+                <Stack>
+                  <Typography variant="body2">{look.name || look.id}</Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {caption(look)}
+                  </Typography>
+                </Stack>
+              ) : (
+                look.name || look.id
+              )
+            }
+          />
+        ))}
+      </RadioGroup>
+    </FormControl>
   );
 
   const notice =
@@ -235,14 +287,20 @@ export function SavedLookDialog({
               ) : (
                 <Stack spacing={2}>
                   {looks.length ? (
-                    <FormControl>
-                      <FormLabel id="saved-look-choose">{savedLooksTexts.chooseLabel}</FormLabel>
-                      <RadioGroup aria-labelledby="saved-look-choose" value={chosen} onChange={(event) => setChosen(event.target.value)}>
-                        {looks.map((look) => (
-                          <FormControlLabel key={look.id} value={look.id} control={<Radio />} label={look.name || look.id} />
-                        ))}
-                      </RadioGroup>
-                    </FormControl>
+                    <>
+                      {groups.matching.length ? lookGroup('matching', savedLooksTexts.matchingLabel, savedLooksTexts.matchingHint, groups.matching) : null}
+                      {groups.free.length ? lookGroup('free', savedLooksTexts.freeLabel, savedLooksTexts.freeHint, groups.free) : null}
+                      {groups.other.length ? (
+                        <Accordion disableGutters variant="outlined" defaultExpanded={!!chosenOther}>
+                          <AccordionSummary expandIcon={<ExpandMoreIcon />} aria-controls="saved-look-other" id="saved-look-other-summary">
+                            <Typography>{savedLooksTexts.otherLabel({ count: groups.other.length })}</Typography>
+                          </AccordionSummary>
+                          <AccordionDetails id="saved-look-other">
+                            {lookGroup('other', null, savedLooksTexts.otherHint, groups.other, ownersLabel)}
+                          </AccordionDetails>
+                        </Accordion>
+                      ) : null}
+                    </>
                   ) : (
                     <Typography color="text.secondary">{savedLooksTexts.chooseEmpty}</Typography>
                   )}
@@ -296,13 +354,30 @@ export function SavedLookDialog({
             variant="contained"
             startIcon={<LinkIcon />}
             disabled={busy || !chosen}
-            disabledReason={looks.length ? savedLooksTexts.chooseLabel : savedLooksTexts.chooseEmpty}
-            onClick={() => void act(() => onBind(chosen))}
+            disabledReason={looks.length ? savedLooksTexts.chooseHint : savedLooksTexts.chooseEmpty}
+            onClick={() => (chosenOther ? setConfirmOther(true) : void act(() => onBind(chosen, false)))}
           >
             {savedLooksTexts.bind}
           </ActionButton>
         )}
       </DialogActions>
+      <ConfirmationDialog
+        open={confirmOther && !!chosenOther}
+        title={savedLooksTexts.foreignTitle}
+        description={
+          chosenOther
+            ? savedLooksTexts.foreignDescription({ look: chosenOther.name || chosenOther.id, owners: ownersLabel(chosenOther), name: reference.name })
+            : null
+        }
+        confirmLabel={savedLooksTexts.bind}
+        confirmIcon={<LinkIcon />}
+        confirmColor="warning"
+        onClose={() => setConfirmOther(false)}
+        onConfirm={() => {
+          setConfirmOther(false);
+          void act(() => onBind(chosen, true));
+        }}
+      />
     </Dialog>
   );
 }

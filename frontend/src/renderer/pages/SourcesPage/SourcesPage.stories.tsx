@@ -637,8 +637,47 @@ export const SavedLookStaleAndBind: Story = {
     await expect(await panel.findByText(savedLooksTexts.readyNotice({ name: 'Механик с сайта' }))).toBeVisible();
     await expect(savedLooksStoryCalls()).toEqual([
       ['unbind', 'hero'],
-      ['bind', 'hero', '8']
+      ['bind', 'hero', '8', false]
     ]);
+  }
+};
+
+export const SavedLookOtherHero: Story = {
+  name: 'Сохранённый образ — выбор по группам, образ другого героя только после подтверждения',
+  tags: ['ci'],
+  parameters: {
+    songframe: referencePageOptions('sources', {
+      multipleImages: true,
+      savedLooks: {
+        looks: [
+          { id: '7', name: 'Механик' },
+          { id: '8', name: 'С сайта' },
+          { id: '9', name: 'Рыбак', owners: [{ clip: 'prichal', hero: 'Рыбак', current: false }] }
+        ],
+        matches: { hero: ['7'] }
+      }
+    })
+  },
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement.ownerDocument.body);
+    const dialog = await openSavedLook(canvasElement);
+    const panel = within(dialog);
+    await userEvent.click(panel.getByRole('tab', { name: savedLooksTexts.tabChoose }));
+    await expect(panel.getByRole('radiogroup', { name: savedLooksTexts.matchingLabel })).toHaveTextContent('Механик');
+    await expect(panel.getByRole('radiogroup', { name: savedLooksTexts.freeLabel })).toHaveTextContent('С сайта');
+    await expect(panel.queryByRole('radio', { name: /Рыбак/ })).not.toBeInTheDocument();
+    await userEvent.click(panel.getByRole('button', { name: savedLooksTexts.otherLabel({ count: 1 }) }));
+    await userEvent.click(await panel.findByRole('radio', { name: /Рыбак/ }));
+    await expect(panel.getByText(savedLooksTexts.owner({ clip: 'prichal', hero: 'Рыбак' }))).toBeVisible();
+    await userEvent.click(panel.getByRole('button', { name: savedLooksTexts.bind }));
+    const confirmation = await screen.findByRole('dialog', { name: savedLooksTexts.foreignTitle });
+    await expect(confirmation).toHaveTextContent(
+      savedLooksTexts.foreignDescription({ look: 'Рыбак', owners: savedLooksTexts.owner({ clip: 'prichal', hero: 'Рыбак' }), name: REFERENCE_PAGE_NAME })
+    );
+    await expect(savedLooksStoryCalls()).toEqual([]);
+    await userEvent.click(within(confirmation).getByRole('button', { name: savedLooksTexts.bind }));
+    await expect(await panel.findByText(savedLooksTexts.readyNotice({ name: 'Рыбак' }))).toBeVisible();
+    await expect(savedLooksStoryCalls()).toEqual([['bind', 'hero', '9', true]]);
   }
 };
 

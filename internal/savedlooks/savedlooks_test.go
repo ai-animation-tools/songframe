@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -129,11 +130,11 @@ func TestStatuses(t *testing.T) {
 	library := mediaapi.SavedLookLibrary{Account: "acc", Looks: []mediaapi.SavedLook{{ID: "1", Name: "Герой (переименован)"}, {ID: "2", Name: "Чашка"}, {ID: "8", Name: "Чужой"}}}
 	report := Statuses(bindings, library, references)
 	want := []State{
-		{Reference: "hero", Status: StatusReady, Look: "1", Name: "Герой (переименован)"},
-		{Reference: "cup", Status: StatusStale, Look: "2", Name: "Чашка"},
-		{Reference: "gone", Status: StatusMissing, Look: "3", Name: "Ушедший"},
-		{Reference: "plain", Status: StatusNone},
-		{Reference: "elsewhere", Status: StatusNone},
+		{Reference: "hero", Status: StatusReady, Look: "1", Name: "Герой (переименован)", Matches: []string{}},
+		{Reference: "cup", Status: StatusStale, Look: "2", Name: "Чашка", Matches: []string{}},
+		{Reference: "gone", Status: StatusMissing, Look: "3", Name: "Ушедший", Matches: []string{}},
+		{Reference: "plain", Status: StatusNone, Matches: []string{}},
+		{Reference: "elsewhere", Status: StatusNone, Matches: []string{}},
 	}
 	if !reflect.DeepEqual(report.States, want) || report.Count != 3 || report.Account != "acc" {
 		t.Fatalf("статусы %+v", report)
@@ -206,6 +207,87 @@ func TestCheck(t *testing.T) {
 	}
 	if _, err := store.Check(ctx, service, mediatest.ID, project, 0); err == nil || err.Error() != "Сервис недоступен." {
 		t.Fatalf("сбой списка: %v", err)
+	}
+}
+
+// TestOrigins — происхождение образов в общей библиотеке аккаунта: тот же герой в другом клипе
+// (общий снимок) получает образ в подходящие, образ героя другого клипа подписан клипом и
+// героем и требует подтверждения, неизвестный приложению образ — без владельцев. «Отвязать»
+// происхождение не стирает, удаление образа стирает; привязка из файла без происхождений тоже
+// считается происхождением.
+func TestOrigins(t *testing.T) {
+	root := t.TempDir()
+	first, second, garden := filepath.Join(root, "01_klip"), filepath.Join(root, "02_klip"), filepath.Join(root, "ogorod")
+	writeManifest(t, first, map[string][]string{"artem": {"a1", "a2"}, "boy": {"b1"}})
+	writeManifest(t, second, map[string][]string{"artem": {"a1", "a9"}, "mira": {"m1"}})
+	writeManifest(t, garden, map[string][]string{"ivan": {"i1"}})
+	store := Store{Dir: t.TempDir()}
+	bind := func(project, reference, look string, images ...string) {
+		t.Helper()
+		if err := store.Bind("test", Binding{Account: "acc", Project: project, Reference: reference, Look: look, Name: look, Images: images}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bind(first, "artem", "L-artem", "a1", "a2")
+	bind(first, "boy", "L-boy", "b1")
+	bind(garden, "ivan", "L-ivan", "i1")
+	library := mediaapi.SavedLookLibrary{Account: "acc", Looks: []mediaapi.SavedLook{{ID: "L-artem"}, {ID: "L-boy"}, {ID: "L-ivan"}, {ID: "L-site"}}}
+	report := func(project string) Report {
+		t.Helper()
+		references, err := References(project)
+		if err != nil {
+			t.Fatal(err)
+		}
+		result, err := store.Report("test", project, library, references)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	matches := func(r Report, reference string) []string {
+		t.Helper()
+		return r.States[slices.IndexFunc(r.States, func(item State) bool { return item.Reference == reference })].Matches
+	}
+	owners := func(r Report, look string) []Owner {
+		t.Helper()
+		return r.Looks[slices.IndexFunc(r.Looks, func(item AccountLook) bool { return item.ID == look })].Owners
+	}
+
+	got := report(second)
+	if !reflect.DeepEqual(matches(got, "artem"), []string{"L-artem"}) || len(matches(got, "mira")) != 0 {
+		t.Fatalf("подходящие во втором клипе: %+v", got.States)
+	}
+	if !reflect.DeepEqual(owners(got, "L-ivan"), []Owner{{Clip: "ogorod", Hero: "ivan"}}) || len(owners(got, "L-site")) != 0 {
+		t.Fatalf("владельцы: %+v", got.Looks)
+	}
+	if !got.Foreign("artem", "L-ivan") || !got.Foreign("artem", "L-boy") || got.Foreign("artem", "L-artem") || got.Foreign("artem", "L-site") {
+		t.Fatal("чужим считается только образ другого героя")
+	}
+	if !reflect.DeepEqual(owners(report(first), "L-boy"), []Owner{{Hero: "boy", Current: true}}) {
+		t.Fatalf("владелец в своём клипе: %+v", owners(report(first), "L-boy"))
+	}
+
+	if err := store.Unbind("test", "acc", first, "artem"); err != nil {
+		t.Fatal(err)
+	}
+	if got := report(first); !reflect.DeepEqual(matches(got, "artem"), []string{"L-artem"}) || got.States[0].Status != StatusNone {
+		t.Fatalf("после «Отвязать»: %+v", got.States)
+	}
+	if err := store.ForgetLook("test", "acc", "L-artem"); err != nil {
+		t.Fatal(err)
+	}
+	if got := report(second); len(matches(got, "artem")) != 0 || len(owners(got, "L-artem")) != 0 {
+		t.Fatalf("после удаления образа: %+v", got)
+	}
+
+	path := filepath.Join(store.Dir, "providers", "test", "saved-looks.json")
+	legacy := `{"schema_version": 1, "bindings": [{"account": "acc", "project": "` + ProjectKey(garden) + `", "reference": "ivan", "look": "L-old", "name": "", "images": ["i1"], "created": false}]}`
+	if err := os.WriteFile(path, []byte(legacy), 0o666); err != nil {
+		t.Fatal(err)
+	}
+	known, err := store.Known("test", "acc")
+	if err != nil || len(known) != 1 || known[0].Look != "L-old" {
+		t.Fatalf("привязка без происхождений: %+v %v", known, err)
 	}
 }
 

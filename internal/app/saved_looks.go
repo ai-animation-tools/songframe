@@ -105,6 +105,7 @@ var (
 	errLookReference    = errors.New("Референса нет в сохранённых исходниках: сохраните исходники и повторите.")
 	errLookFile         = errors.New("Снимок не принадлежит референсу или ещё не сохранён.")
 	errLookNotInAccount = errors.New("Образа нет в аккаунте: откройте «Исходники» заново.")
+	errLookForeign      = errors.New("Образ сделан для другого героя: подтвердите привязку в окне образа.")
 )
 
 // store — привязки в каталоге состояния.
@@ -261,7 +262,9 @@ func (s *SavedLooksService) Create(ctx context.Context, project, reference strin
 
 // Bind — savedLooks.bind: привязка готового образа аккаунта (например, сделанного на сайте
 // провайдера) к референсу. SHA — все снимки референса сейчас: их смена сделает образ устаревшим.
-func (s *SavedLooksService) Bind(ctx context.Context, project, reference, look string) (SavedLooksView, error) {
+// Образ, известный только по другим героям (savedlooks.Report.Foreign), привязывается лишь с
+// other=true — после подтверждения в окне образа: библиотека аккаунта общая для всех клипов.
+func (s *SavedLooksService) Bind(ctx context.Context, project, reference, look string, other bool) (SavedLooksView, error) {
 	ctx, cancel := context.WithTimeout(ctx, savedLooksTimeout)
 	defer cancel()
 	provider, _, store, found, library, err := s.prepare(ctx, project, reference)
@@ -271,6 +274,19 @@ func (s *SavedLooksService) Bind(ctx context.Context, project, reference, look s
 	index := slices.IndexFunc(library.Looks, func(item mediaapi.SavedLook) bool { return item.ID == look })
 	if index < 0 {
 		return wire.Done(SavedLooksView{}, errLookNotInAccount)
+	}
+	if !other {
+		references, err := savedlooks.References(project)
+		if err != nil {
+			return wire.Done(SavedLooksView{}, err)
+		}
+		report, err := store.Report(provider, project, library, references)
+		if err != nil {
+			return wire.Done(SavedLooksView{}, err)
+		}
+		if report.Foreign(found.ID, look) {
+			return wire.Done(SavedLooksView{}, errLookForeign)
+		}
 	}
 	binding := savedlooks.Binding{Account: library.Account, Project: project, Reference: found.ID, Look: look, Name: library.Looks[index].Name, Images: found.Images}
 	if err := store.Bind(provider, binding); err != nil {

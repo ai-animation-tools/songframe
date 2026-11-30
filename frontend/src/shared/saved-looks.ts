@@ -26,6 +26,8 @@ export interface SavedLookState {
   status: SavedLookStatus;
   look?: string;
   name?: string;
+  /** ID образов аккаунта, которые подходят референсу: известны по нему самому или по референсу с общим снимком. */
+  matches: string[];
 }
 
 export interface SavedLook {
@@ -33,12 +35,24 @@ export interface SavedLook {
   name: string;
 }
 
+/** Референс, по которому образ известен приложению: clip — имя папки проекта ('' у текущего), hero — имя референса. */
+export interface SavedLookOwner {
+  clip: string;
+  hero: string;
+  current: boolean;
+}
+
+/** Образ библиотеки аккаунта; owners пуст — образ сделан вне приложения или в другой установке. */
+export interface AccountLook extends SavedLook {
+  owners: SavedLookOwner[];
+}
+
 export interface SavedLooksReport {
   account: string;
   /** Образов в аккаунте: место в пределе библиотеки провайдера. */
   count: number;
   states: SavedLookState[];
-  looks: SavedLook[];
+  looks: AccountLook[];
 }
 
 export interface SavedLooksView {
@@ -135,7 +149,7 @@ export const SAVED_LOOK_KINDS = ['character', 'vehicle', 'location', 'prop', 'co
 /** Статус образа референса; провайдер без образов или неизвестные статусы — null. */
 export function savedLookState(view: SavedLooksView | null, reference: string): SavedLookState | null {
   if (!view?.supported || !view.report) return null;
-  return view.report.states.find((state) => state.reference === reference) ?? { reference, status: 'none' };
+  return view.report.states.find((state) => state.reference === reference) ?? { reference, status: 'none', matches: [] };
 }
 
 /** Вид нового образа по виду референса: свой вид референса, если провайдер его хранит, иначе первый доступный. */
@@ -183,4 +197,15 @@ export function descriptionLooksQuestion(view: ShotLooksView): DescriptionLooksQ
   const ordered = [...withLook.filter((hero) => hero.kind === 'character'), ...withLook.filter((hero) => hero.kind !== 'character')];
   const choose = ordered.length > view.limit ? ordered : [];
   return without.length || choose.length ? { model: view.model, references: view.references, limit: view.limit, without, choose } : null;
+}
+
+/**
+ * Образы аккаунта для выбора готового образа референса: matching — подходят ему (общий снимок, тот же герой в другом
+ * клипе), free — приложению неизвестны (сделаны на сайте провайдера), other — известны только по другим героям; их
+ * привязка требует подтверждения, ту же проверку повторяет Go. Порядок внутри групп — порядок библиотеки.
+ */
+export function groupAccountLooks(looks: AccountLook[], state: SavedLookState): { matching: AccountLook[]; free: AccountLook[]; other: AccountLook[] } {
+  const matching = looks.filter((look) => state.matches.includes(look.id));
+  const rest = looks.filter((look) => !state.matches.includes(look.id));
+  return { matching, free: rest.filter((look) => !look.owners.length), other: rest.filter((look) => look.owners.length > 0) };
 }

@@ -73,10 +73,10 @@ func TestSavedLooksService(t *testing.T) {
 	if view, err = looks.Unbind(ctx, project, "hero"); err != nil || view.Report.States[0].Status != savedlooks.StatusNone || len(view.Report.Looks) != 1 {
 		t.Fatalf("после отвязки %+v %v", view, err)
 	}
-	if _, err := looks.Bind(ctx, project, "hero", "look-404"); err != errLookNotInAccount {
+	if _, err := looks.Bind(ctx, project, "hero", "look-404", false); err != errLookNotInAccount {
 		t.Fatalf("чужой образ: %v", err)
 	}
-	if view, err = looks.Bind(ctx, project, "hero", "look-1"); err != nil || view.Report.States[0].Status != savedlooks.StatusReady {
+	if view, err = looks.Bind(ctx, project, "hero", "look-1", false); err != nil || view.Report.States[0].Status != savedlooks.StatusReady {
 		t.Fatalf("после привязки %+v %v", view, err)
 	}
 	if view, err = looks.Remove(ctx, project, "look-1"); err != nil || view.Report.States[0].Status != savedlooks.StatusNone || len(view.Report.Looks) != 0 {
@@ -93,6 +93,48 @@ func TestSavedLooksService(t *testing.T) {
 	}
 	if view, err = looks.View(ctx, project); err != nil || view.Report != nil || view.Error != "Войдите в тестовый сервис." {
 		t.Fatalf("сбой списка %+v %v", view, err)
+	}
+}
+
+// TestSavedLooksForeign — образ героя другого клипа: виден с владельцем, без подтверждения не
+// привязывается, с подтверждением привязывается и становится подходящим этому референсу.
+func TestSavedLooksForeign(t *testing.T) {
+	ctx := context.Background()
+	service, err := mediatest.New(t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(service.Register())
+	state := t.TempDir()
+	looks := &SavedLooksService{stateDir: func() (string, error) { return state, nil }}
+	project := looksProject(t, mediatest.ID)
+	garden := filepath.Join(t.TempDir(), "ogorod")
+	if err := os.Rename(looksProject(t, mediatest.ID), garden); err != nil {
+		t.Fatal(err)
+	}
+	manifest := `{"schema_version": 1, "track": null, "lyrics": null, "idea": null, "cover": null, "references": [
+		{"id": "ivan", "kind": "character", "name": "Иван", "short_name": "Иван", "description": "", "prompt": null, "files": [
+			{"path": "heroes/ivan.png", "sha256": "i1", "bytes": 1, "view": "front", "note": ""},
+			{"path": "heroes/ivan-2.png", "sha256": "i2", "bytes": 1, "view": "side", "note": ""}]}], "updated_at": ""}`
+	if err := os.WriteFile(filepath.Join(garden, "source", "manifest.json"), []byte(manifest), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := looks.Create(ctx, garden, "ivan", SavedLookInput{Name: "Иван", Kind: "character", Cover: "heroes/ivan.png", Extra: []string{"heroes/ivan-2.png"}}); err != nil {
+		t.Fatal(err)
+	}
+	view, err := looks.View(ctx, project)
+	if err != nil || len(view.Report.Looks) != 1 || len(view.Report.Looks[0].Owners) != 1 || view.Report.Looks[0].Owners[0] != (savedlooks.Owner{Clip: "ogorod", Hero: "Иван"}) {
+		t.Fatalf("образ другого клипа %+v %v", view.Report, err)
+	}
+	if len(view.Report.States[0].Matches) != 0 {
+		t.Fatalf("образ Ивана подходит Герою: %+v", view.Report.States[0])
+	}
+	look := view.Report.Looks[0].ID
+	if _, err := looks.Bind(ctx, project, "hero", look, false); err != errLookForeign {
+		t.Fatalf("привязка без подтверждения: %v", err)
+	}
+	if view, err = looks.Bind(ctx, project, "hero", look, true); err != nil || view.Report.States[0].Status != savedlooks.StatusReady || len(view.Report.States[0].Matches) != 1 {
+		t.Fatalf("привязка с подтверждением %+v %v", view.Report, err)
 	}
 }
 
@@ -161,7 +203,7 @@ func TestSavedLooksShot(t *testing.T) {
 	if err := service.Configure(values); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := looks.Bind(ctx, project, "boat", "look-9"); err != nil {
+	if _, err := looks.Bind(ctx, project, "boat", "look-9", false); err != nil {
 		t.Fatal(err)
 	}
 	view, err := looks.Shot(ctx, project, "M01", "")

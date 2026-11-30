@@ -100,14 +100,6 @@ export interface ReferenceImage {
 }
 
 /**
- * SavedLook — сохранённый образ в аккаунте провайдера: ID действителен только в этом аккаунте.
- */
-export interface SavedLook {
-    "id": string;
-    "name": string;
-}
-
-/**
  * SavedLookRules — ограничения образа у провайдера, по которым интерфейс строит окно создания.
  */
 export interface SavedLookRules {

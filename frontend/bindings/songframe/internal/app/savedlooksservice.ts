@@ -20,9 +20,11 @@ import * as $models from "./models.js";
 /**
  * Bind — savedLooks.bind: привязка готового образа аккаунта (например, сделанного на сайте
  * провайдера) к референсу. SHA — все снимки референса сейчас: их смена сделает образ устаревшим.
+ * Образ, известный только по другим героям (savedlooks.Report.Foreign), привязывается лишь с
+ * other=true — после подтверждения в окне образа: библиотека аккаунта общая для всех клипов.
  */
-export function Bind(project: string, reference: string, look: string): $CancellablePromise<$models.SavedLooksView> {
-    return $Call.ByID(3980261426, project, reference, look);
+export function Bind(project: string, reference: string, look: string, other: boolean): $CancellablePromise<$models.SavedLooksView> {
+    return $Call.ByID(3980261426, project, reference, look, other);
 }
 
 /**

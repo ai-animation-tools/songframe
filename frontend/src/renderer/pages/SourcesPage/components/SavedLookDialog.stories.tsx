@@ -1,6 +1,6 @@
 /** Окно образа отдельно: состояния, которые страница показывает редко, — образ удалён в аккаунте и мало снимков. */
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 import type { SourceReference } from '@shared/types';
 import { savedLooksTexts } from '@shared/texts/saved-looks';
 import { SAVED_LOOKS_STORY_RULES } from '../../../testing/savedLooksStories';
@@ -26,7 +26,7 @@ function Preview(props: Partial<SavedLookDialogProps>) {
     <SavedLookDialog
       reference={reference}
       rules={SAVED_LOOKS_STORY_RULES}
-      state={{ reference: 'hero', status: 'none' }}
+      state={{ reference: 'hero', status: 'none', matches: [] }}
       looks={[]}
       fileUrl={(path) => window.api.shell.fileUrl(`/mock/${path}`)}
       onClose={() => undefined}
@@ -45,7 +45,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Missing: Story = {
   name: 'Образ удалён в аккаунте · создать новый или выбрать другой',
-  args: { state: { reference: 'hero', status: 'missing', look: '7', name: 'Герой' } },
+  args: { state: { reference: 'hero', status: 'missing', look: '7', name: 'Герой', matches: [] } },
   play: async ({ canvasElement }) => {
     const screen = within(canvasElement.ownerDocument.body);
     await expect(await screen.findByText(savedLooksTexts.missingNotice({ name: 'Герой' }))).toBeVisible();
@@ -67,4 +67,25 @@ export const TooFewFiles: Story = {
 export const ChooseEmpty: Story = {
   name: 'Выбор из пустого аккаунта',
   args: { looks: [] }
+};
+
+export const ChooseGroups: Story = {
+  name: 'Выбор из аккаунта по группам · образы других героев свёрнуты',
+  args: {
+    state: { reference: 'hero', status: 'none', matches: ['1'] },
+    looks: [
+      { id: '1', name: 'Герой', owners: [{ clip: 'zavod', hero: 'Герой', current: false }] },
+      { id: '2', name: 'С сайта', owners: [] },
+      { id: '3', name: 'Рыбак', owners: [{ clip: 'prichal', hero: 'Рыбак', current: false }] },
+      { id: '4', name: 'Сторож', owners: [{ clip: '', hero: 'Сторож', current: true }] }
+    ]
+  },
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await screen.findByRole('tab', { name: savedLooksTexts.tabChoose }));
+    await expect(screen.getByRole('radiogroup', { name: savedLooksTexts.matchingLabel })).toHaveTextContent('Герой');
+    await expect(screen.getByRole('button', { name: savedLooksTexts.otherLabel({ count: 2 }) })).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(screen.getByRole('button', { name: savedLooksTexts.otherLabel({ count: 2 }) }));
+    await expect(await screen.findByText(savedLooksTexts.owner({ clip: savedLooksTexts.ownerCurrent, hero: 'Сторож' }))).toBeVisible();
+  }
 };

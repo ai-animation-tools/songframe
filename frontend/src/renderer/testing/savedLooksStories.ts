@@ -4,7 +4,7 @@
  * через savedLooksStoryCalls().
  */
 import type { Api } from '@shared/api';
-import type { SavedLook, SavedLookInput, SavedLookRules, SavedLookStatus, SavedLooksView, ShotLooksView } from '@shared/saved-looks';
+import type { AccountLook, SavedLookInput, SavedLookOwner, SavedLookRules, SavedLookStatus, SavedLooksView, ShotLooksView } from '@shared/saved-looks';
 
 export const SAVED_LOOKS_STORY_RULES: SavedLookRules = {
   nameMaxChars: 20,
@@ -20,7 +20,10 @@ export interface SavedLooksStoryOptions {
   provider?: string;
   /** Сбой списка аккаунта (например, нет входа). */
   listError?: string;
-  looks?: SavedLook[];
+  /** Образы аккаунта; owners — владельцы по другим героям (образ другого героя), по умолчанию нет. */
+  looks?: { id: string; name: string; owners?: SavedLookOwner[] }[];
+  /** Код референса → подходящие ему образы (общий снимок); привязанный образ подходит всегда. */
+  matches?: Record<string, string[]>;
   /** Код референса → образ и признак «снимки изменились». */
   bindings?: Record<string, { look: string; stale?: boolean }>;
   /** Ошибка одного создания. */
@@ -43,7 +46,8 @@ export function savedLooksStoryCalls(): SavedLooksStoryCall[] {
 /** Группа window.api.savedLooks над состоянием в памяти; references — коды референсов описи в её порядке. */
 export function createSavedLooksModel(options: SavedLooksStoryOptions, references: () => string[]): Api['savedLooks'] {
   calls = [];
-  const looks: SavedLook[] = structuredClone(options.looks ?? []);
+  const looks: AccountLook[] = structuredClone(options.looks ?? []).map((look) => ({ ...look, owners: look.owners ?? [] }));
+  const matches = new Map(Object.entries(structuredClone(options.matches ?? {})));
   const bindings = new Map(Object.entries(structuredClone(options.bindings ?? {})));
   let failCreate = options.failCreateOnce;
   let next = 100;
@@ -53,10 +57,17 @@ export function createSavedLooksModel(options: SavedLooksStoryOptions, reference
       return { supported: true, provider: options.provider ?? 'test', rules: SAVED_LOOKS_STORY_RULES, report: null, error: options.listError };
     const states = references().map((reference) => {
       const binding = bindings.get(reference);
-      if (!binding) return { reference, status: 'none' as SavedLookStatus };
+      const known = matches.get(reference) ?? [];
+      if (!binding) return { reference, status: 'none' as SavedLookStatus, matches: known };
       const look = looks.find((item) => item.id === binding.look);
       const status: SavedLookStatus = !look ? 'missing' : binding.stale ? 'stale' : 'ready';
-      return { reference, status, look: binding.look, name: look?.name ?? binding.look };
+      return {
+        reference,
+        status,
+        look: binding.look,
+        name: look?.name ?? binding.look,
+        matches: known.includes(binding.look) ? known : [...known, binding.look]
+      };
     });
     return {
       supported: true,
@@ -93,13 +104,18 @@ export function createSavedLooksModel(options: SavedLooksStoryOptions, reference
         throw new Error(message);
       }
       const id = String(next++);
-      looks.push({ id, name: input.name });
+      looks.push({ id, name: input.name, owners: [{ clip: '', hero: reference, current: true }] });
+      matches.set(reference, [...(matches.get(reference) ?? []), id]);
       bindings.set(reference, { look: id });
       return view();
     },
-    bind: async (_project: string, reference: string, look: string) => {
-      calls.push(['bind', reference, look]);
+    bind: async (_project: string, reference: string, look: string, other: boolean) => {
+      calls.push(['bind', reference, look, other]);
+      const known = matches.get(reference) ?? [];
+      if (!other && !known.includes(look) && looks.find((item) => item.id === look)?.owners.length)
+        throw new Error('Образ сделан для другого героя: подтвердите привязку в окне образа.');
       bindings.set(reference, { look });
+      if (!known.includes(look)) matches.set(reference, [...known, look]);
       return view();
     },
     unbind: async (_project: string, reference: string) => {

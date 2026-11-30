@@ -4,6 +4,7 @@ import {
   defaultSavedLookKind,
   insertSavedLookMark,
   defaultSavedLookName,
+  groupAccountLooks,
   savedLookNameLength,
   savedLookState,
   type SavedLookRules,
@@ -14,16 +15,30 @@ import {
 const rules: SavedLookRules = { nameMaxChars: 5, extraMin: 1, extraMax: 3, kinds: ['character', 'prop', 'costume'], coverFixed: true };
 
 describe('сохранённые образы', () => {
+  it('делит образы аккаунта на подходящие, неизвестные и образы других героев', () => {
+    const owner = { clip: 'prichal', hero: 'Рыбак', current: false };
+    const looks = [
+      { id: '1', name: 'Свой', owners: [{ clip: '', hero: 'Герой', current: true }] },
+      { id: '2', name: 'С сайта', owners: [] },
+      { id: '3', name: 'Рыбак', owners: [owner] },
+      { id: '4', name: 'Тот же герой', owners: [owner] }
+    ];
+    const groups = groupAccountLooks(looks, { reference: 'hero', status: 'none', matches: ['1', '4'] });
+    expect(groups.matching.map((look) => look.id)).toEqual(['1', '4']);
+    expect(groups.free.map((look) => look.id)).toEqual(['2']);
+    expect(groups.other.map((look) => look.id)).toEqual(['3']);
+  });
+
   it('берёт статус референса из отчёта, без отчёта или поддержки — null', () => {
     const view: SavedLooksView = {
       supported: true,
       provider: 'test',
       rules,
-      report: { account: 'a', count: 1, states: [{ reference: 'hero', status: 'ready', look: '1', name: 'Герой' }], looks: [] },
+      report: { account: 'a', count: 1, states: [{ reference: 'hero', status: 'ready', look: '1', name: 'Герой', matches: ['1'] }], looks: [] },
       error: ''
     };
     expect(savedLookState(view, 'hero')?.status).toBe('ready');
-    expect(savedLookState(view, 'cup')).toEqual({ reference: 'cup', status: 'none' });
+    expect(savedLookState(view, 'cup')).toEqual({ reference: 'cup', status: 'none', matches: [] });
     expect(savedLookState({ ...view, report: null, error: 'Нет входа.' }, 'hero')).toBeNull();
     expect(savedLookState({ ...view, supported: false }, 'hero')).toBeNull();
     expect(savedLookState(null, 'hero')).toBeNull();

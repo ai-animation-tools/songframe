@@ -100,10 +100,10 @@ export function WindCompass({
       >
         <circle cx={CENTER} cy={CENTER} r={RADIUS} fill={theme.palette.action.hover} stroke={theme.palette.divider} />
         {sector ? <path d={sector} fill={theme.palette.info.main} fillOpacity={0.25} stroke={theme.palette.info.main} strokeOpacity={0.6} /> : null}
-        {label('С', 90)}
-        {label('В', 0)}
-        {label('Ю', 270)}
-        {label('З', 180)}
+        {label(texts.wind.sides.north, 90)}
+        {label(texts.wind.sides.east, 0)}
+        {label(texts.wind.sides.south, 270)}
+        {label(texts.wind.sides.west, 180)}
         <line x1={tailX} y1={tailY} x2={tipX} y2={tipY} stroke={arrow} strokeWidth={3} strokeLinecap="round" />
         <polygon
           points={`${tipX},${tipY} ${tipX + (leftX - CENTER)},${tipY + (leftY - CENTER)} ${tipX + (rightX - CENTER)},${tipY + (rightY - CENTER)}`}

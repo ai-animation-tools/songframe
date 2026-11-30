@@ -35,6 +35,7 @@ export function useSavedLooks(project: string | null, revision?: string) {
       });
     return () => {
       // Поздний ответ после смены проекта или размонтирования не перекрывает новое состояние.
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- счётчик поколений ответов, а не узел DOM: увеличивается его текущее значение.
       generation.current++;
     };
   }, [project, revision, describeError]);

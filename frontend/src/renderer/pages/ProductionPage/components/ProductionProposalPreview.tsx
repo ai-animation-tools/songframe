@@ -152,7 +152,7 @@ function Current({ proposal }: { proposal: ProductionProposal }): ReactElement {
 /** Опоры попытки до предложения: Go присылает поле keyframes пакета JSON-строкой, человеку — строка на опору. */
 function CurrentFrames({ before }: { before: string }): ReactElement {
   const texts = productionTexts.productionProposalPreview;
-  let frames: { id?: unknown; role?: unknown; time_seconds?: unknown; path?: unknown; approved?: unknown }[] = [];
+  let frames: { id?: unknown; role?: unknown; time_seconds?: unknown; path?: unknown; approved?: unknown }[];
   try {
     const parsed: unknown = JSON.parse(before);
     frames = Array.isArray(parsed) ? parsed : [];

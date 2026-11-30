@@ -120,13 +120,13 @@ export const InspectAndApply: Story = {
   name: 'Просмотр, Escape, отмена и применение · согласование отдельно',
   parameters: { songframe: workflowPanelOptions('ready') },
   play: async (context) => {
-    let dialog = await openProposal(context);
+    const dialog = await openProposal(context);
     await expect(dialog.getByText(WORKFLOW_STORY_DESCRIPTION)).toBeInTheDocument();
     screenOf(context).getByRole('dialog').focus();
     await userEvent.keyboard('{Escape}');
     await closed(context);
     await expect(counts(context)).toHaveTextContent('Применений: 0.');
-    dialog = await openProposal(context);
+    await openProposal(context);
     await confirm(context, 'apply');
     await closed(context);
     await waitFor(() => expect(counts(context)).toHaveTextContent('Применений: 1. Отклонений: 0. Обновлений пакета: 1.'));

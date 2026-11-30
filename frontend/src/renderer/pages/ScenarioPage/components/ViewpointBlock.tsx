@@ -707,7 +707,8 @@ export function ViewpointBlock({
     if (expanded || fullscreen) requestSchemes();
   }, [expanded, fullscreen, requestSchemes]);
 
-  const entities = cast?.entities ?? [];
+  // Пустой список без кастинга — тот же массив между рендерами, иначе мемо ниже пересчитывались бы каждый раз.
+  const entities = useMemo(() => cast?.entities ?? [], [cast]);
   const locations = entities.filter((entity) => entity.kind === 'location');
   // Герои для схемы: референсы плана, кроме локаций и мира.
   const heroes = references

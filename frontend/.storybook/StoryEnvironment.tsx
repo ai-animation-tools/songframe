@@ -12,7 +12,6 @@ import { LinkedText } from '@renderer/components/LinkedText';
 import { BASE_HEADER_HEIGHT, HeaderHeightContext } from '@renderer/components/headerHeight';
 import { anchorHighlightStyles, useAnchorTarget } from '@renderer/hooks/useAnchorTarget';
 import type { StoryOptions } from '@renderer/testing/storybook';
-import { platformTexts } from '@shared/texts/platform';
 
 const styles = createCache({ key: 'css', speedy: true });
 const noAction = (): void => undefined;

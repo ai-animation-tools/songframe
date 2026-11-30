@@ -77,6 +77,7 @@ export function BeamEditor({
   const gradient = `beam-light-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const spec = (name: string): EffectParamSpec => {
     const found = specs.find((item) => item.name === name);
+    // eslint-disable-next-line no-restricted-syntax -- нарушение инварианта разработки: параметры луча объявлены в коде эффекта.
     if (!found) throw new Error(`нет параметра ${name}`);
     return found;
   };

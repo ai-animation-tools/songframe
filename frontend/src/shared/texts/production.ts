@@ -1455,6 +1455,7 @@ export const productionTexts = {
     refresh: commonTexts.refresh
   },
   ownDescriptionDialog: {
+    frameTime: ({ seconds }: { seconds: string | number }) => `${seconds} с`,
     writeOwn: 'Написать самому',
     writeOwnHint: 'Описание и опоры без агента: текст, длительность запроса и план опор задаёте вы',
     writeOwnReferencesHint: 'Описание без агента: текст, длительность запроса и картинки запроса задаёте вы',

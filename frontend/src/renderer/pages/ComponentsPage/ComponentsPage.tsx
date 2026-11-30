@@ -87,7 +87,9 @@ export function ComponentsPage() {
     const interval = setInterval(update, 750);
     return () => {
       mounted.current = false;
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- счётчики поколений, а не узлы DOM: увеличиваются их текущие значения.
       readSequence.current++;
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- то же для действий.
       actionSequence.current++;
       clearInterval(interval);
     };

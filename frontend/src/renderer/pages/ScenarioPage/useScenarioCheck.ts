@@ -61,6 +61,7 @@ export function useScenarioCheck(project: string, onFixed: () => Promise<void>) 
     tick();
     const timer = setInterval(tick, POLL_MS);
     return () => {
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- счётчик поколений ответов, а не узел DOM: увеличивается его текущее значение.
       generation.current++;
       clearInterval(timer);
     };

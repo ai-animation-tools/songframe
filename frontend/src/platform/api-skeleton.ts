@@ -13,6 +13,7 @@ const stubs = new WeakSet<object>();
 /** Заглушка метода: вызов означает пропуск в createApi, а не отказ работающего Go-сервиса. */
 function stub(method: ApiMethod): () => never {
   const fn = (): never => {
+    // eslint-disable-next-line no-restricted-syntax -- ошибка разработки: метод контракта без реализации ловит тест адаптера, пользователю она не показывается.
     throw new Error(`Метод window.api ${method} не подключён к binding Wails.`);
   };
   stubs.add(fn);

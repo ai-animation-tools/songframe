@@ -164,7 +164,7 @@ export function OwnDescriptionDialog({
                       onChange={(event) => setFrame(index, { time: event.target.value })}
                     />
                   ) : (
-                    <Chip size="small" label={`${role === 'first' ? 0 : draft.requestSeconds || '—'} с`} />
+                    <Chip size="small" label={texts.frameTime({ seconds: role === 'first' ? 0 : draft.requestSeconds || '—' })} />
                   )}
                   {count > 1 ? (
                     <Tooltip title={texts.removeFrame({ id })}>

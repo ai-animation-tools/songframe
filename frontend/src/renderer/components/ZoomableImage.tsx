@@ -91,14 +91,17 @@ export function ZoomableImage({
   const aspectMismatch =
     size && overlaySize ? Math.abs(size.width / size.height - overlaySize.width / overlaySize.height) > ASPECT_TOLERANCE * (size.width / size.height) : false;
 
+  // Объект display пересоздаётся на каждом рендере: эффект зависит только от его размеров.
+  const displayWidth = display?.width;
+  const displayHeight = display?.height;
   useLayoutEffect(() => {
     const point = anchor.current;
     const box = boxRef.current;
-    if (!point || !box || !viewport || !display) return;
+    if (!point || !box || !viewport || displayWidth === undefined || displayHeight === undefined) return;
     anchor.current = null;
-    viewport.scrollLeft = box.offsetLeft + point.x * display.width - viewport.clientWidth / 2;
-    viewport.scrollTop = box.offsetTop + point.y * display.height - viewport.clientHeight / 2;
-  }, [display?.width, display?.height, viewport]);
+    viewport.scrollLeft = box.offsetLeft + point.x * displayWidth - viewport.clientWidth / 2;
+    viewport.scrollTop = box.offsetTop + point.y * displayHeight - viewport.clientHeight / 2;
+  }, [displayWidth, displayHeight, viewport]);
 
   /** next — масштаб в процентах; не больше вписанного — вписать. */
   const changeZoom = (next: number): void => {

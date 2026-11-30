@@ -187,7 +187,7 @@ export function PlanTimeline({
           </Typography>
         ) : null}
         <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-          {formatSeconds(duration)} с
+          {texts.time.duration({ seconds: formatSeconds(duration) })}
         </Typography>
       </Box>
     </Box>

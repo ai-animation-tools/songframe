@@ -105,10 +105,11 @@ tasks:
     cmds:
       - yarn test src/platform/contracts.test.ts
   check:frontend:
-    desc: Проверить TypeScript и контрактные тесты frontend
+    desc: Проверить TypeScript, ESLint и контрактные тесты frontend
     dir: frontend
     cmds:
       - yarn typecheck
+      - yarn lint
       - yarn test
   storybook:
     desc: Собрать автономную статическую витрину
@@ -165,6 +166,7 @@ tasks:
     # Порядок внутри ветви исключает обход старой витрины.
     cmds:
       - yarn typecheck
+      - yarn lint
       - yarn test
       - yarn format:check
       - yarn build-storybook

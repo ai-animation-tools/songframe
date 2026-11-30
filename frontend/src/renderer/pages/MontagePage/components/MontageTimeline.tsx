@@ -138,7 +138,7 @@ export function MontageTimeline({
       context.fillRect(x, 17, 1, 5);
     }
     // Курсор расположен отдельным слоем: движение плеера не пересоздаёт canvas и звуковую волну.
-  }, [active.audio, peaks, pps, scroll, theme, width]);
+  }, [active.audio, fps, peaks, pps, scroll, theme, width]);
 
   const begin = (event: PointerEvent, mode: Gesture['mode'], id?: string): void => {
     if (event.button !== 0) return;

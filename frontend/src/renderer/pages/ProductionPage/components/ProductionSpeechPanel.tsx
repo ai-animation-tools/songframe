@@ -59,7 +59,7 @@ function useSegmentPlayback(track: string | null, onError: (reason: unknown) => 
   };
 
   // Смена трека и уход со страницы останавливают звук.
-  useEffect(() => stop, [track]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => stop, [track]);
 
   const play = (start: number, end: number): void => {
     const element = audio.current;

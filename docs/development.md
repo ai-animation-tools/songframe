@@ -176,7 +176,7 @@ FFmpeg/ffprobe, ONNX Runtime CPU и модели (выделение вокал�
 | `wails3 task run` | Запустить собранный бинарник |
 | `wails3 task check` | `check:go` и `check:frontend` |
 | `wails3 task check:go` | Bindings, `go test ./...`, `go vet ./...` |
-| `wails3 task check:frontend` | `yarn typecheck` и все Vitest-тесты |
+| `wails3 task check:frontend` | `yarn typecheck`, `yarn lint` (ESLint) и все Vitest-тесты |
 | `wails3 task check:contracts` | Go-тесты `-run Contract` и `src/platform/contracts.test.ts` |
 | `wails3 task check:components` | Тесты закреплённого manifest компонентов без загрузки и ML |
 | `wails3 task check:race` | `go test -race ./internal/...` |
@@ -190,7 +190,7 @@ FFmpeg/ffprobe, ONNX Runtime CPU и модели (выделение вокал�
 | `wails3 task check:all` | Все проверки перед коммитом с пониженным приоритетом (`nice`, `ionice`) на половине физических ядер (`taskset`): bindings, затем параллельно Go-ветвь (`gofmt`, `go vet`, `check:go:outside`, `check:race`) и frontend-ветвь (типы, Vitest, Prettier, сборка и обход витрины) |
 | `wails3 task check:all:steps` | Те же шаги без понижения приоритета |
 
-Из `frontend/` (`frontend/package.json`): `yarn typecheck`, `yarn test [файл]`, `yarn build-storybook`, `yarn test:storybook [--grep группа]`, `yarn storybook` (dev-сервер на порту 6106, в приёмку не входит), `yarn format` (переформатирование — только отдельным поручением).
+Из `frontend/` (`frontend/package.json`): `yarn typecheck`, `yarn lint` (`yarn lint:fix` исправляет то, что ESLint умеет сам), `yarn test [файл]`, `yarn build-storybook`, `yarn test:storybook [--grep группа]`, `yarn storybook` (dev-сервер на порту 6106, в приёмку не входит), `yarn format` (переформатирование — только отдельным поручением).
 
 ### Как проверять
 

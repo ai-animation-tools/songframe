@@ -278,7 +278,8 @@ export function PackageDecision({
             </Typography>
           ) : null}
           <Typography fontWeight={600} gutterBottom>
-            {pending.question}
+            {/* У решения о результате вопрос свой: попытки, спрошенные раньше, хранят в файле прежнюю формулировку. */}
+            {result ? productionTexts.planPath.resultQuestion : pending.question}
           </Typography>
           {frame ? (
             <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>

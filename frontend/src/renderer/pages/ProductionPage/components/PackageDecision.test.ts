@@ -98,9 +98,12 @@ describe('Замечание при согласовании пакета', () =
 
   it('решение о результате: «Принять» отдельно, «Что не так?» — три варианта с последствием, проба стыков не среди ответов', () => {
     const html = render({
-      pending: { stage: 'downloaded', question: 'Что делаем с результатом?', options: ['accept', 'retry', 'revise'] },
+      // Попытка спрошена прежней формулировкой: показывается текущий вопрос результата.
+      pending: { stage: 'downloaded', question: 'Принять результат, исправить или собрать пробу?', options: ['accept', 'retry', 'revise'] },
       result: { inputs: 'references', onEdit: vi.fn(), editReason: null }
     });
+    expect(html).toContain('Что делаем с результатом?');
+    expect(html).not.toContain('Принять результат, исправить или собрать пробу?');
     expect(html).toContain('Что не так?');
     expect(button(html, 'Принять')).toContain('MuiButton-contained');
     expect(button(html, 'Исправить деталь')).not.toContain('disabled=""');

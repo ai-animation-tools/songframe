@@ -57,7 +57,8 @@
           "holdLast": 0,
           "note": ""
         },
-        "frame": "<project>/assets/shots/M02/generation-input-1.png"
+        "frame": "<project>/assets/shots/M02/generation-input-1.png",
+        "frameVersion": "44d251ca77fb39c884dd7513fa3a330617381697616a1cee29ca0a46b2e1e5a2"
       },
       "packages": [],
       "spend": {

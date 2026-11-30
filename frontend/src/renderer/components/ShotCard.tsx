@@ -1,6 +1,6 @@
 /**
- * Карточка плана в сетке: одинаковая на страницах «Сцены» и «Производство». Показывает изображение (обычно первую опору
- * плана), а не видео: на странице десятки карточек, и видео в каждой держало бы декодер WebKit, от чего страница
+ * Карточка плана в сетке: одинаковая на страницах «Сцены» и «Производство». Показывает изображение (первую опору
+ * принятого плана, без опор — кадр его видео), а не видео: на странице десятки карточек, и видео в каждой держало бы декодер WebKit, от чего страница
  * зависала. Видео смотрят в плеере выбранного плана.
  */
 import { componentsTexts } from '@shared/texts/components';
@@ -22,15 +22,19 @@ export interface ShotCardShot {
 }
 
 /** Изображение плана; без него — заглушка той же формы. */
-function ShotPreview({ id, imagePath }: { id: string; imagePath: string | null }): ReactElement {
+function ShotPreview({ id, imagePath, version }: { id: string; imagePath: string | null; version?: string | null }): ReactElement {
   const style = { width: '100%', aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 4, display: 'block' } as const;
-  if (imagePath) return <img src={window.api.shell.fileUrl(imagePath)} alt={id} style={style} />;
+  if (imagePath) {
+    const url = window.api.shell.fileUrl(imagePath);
+    return <img src={version ? `${url}?v=${encodeURIComponent(version)}` : url} alt={id} style={style} />;
+  }
   return <Box sx={{ aspectRatio: '16 / 9', bgcolor: 'action.hover', borderRadius: 1 }} />;
 }
 
 export function ShotCard({
   shot,
   imagePath,
+  imageVersion,
   chips,
   caption,
   captionColor = 'text.secondary',
@@ -39,8 +43,10 @@ export function ShotCard({
   onSelect
 }: {
   shot: ShotCardShot;
-  /** Изображение плана: первая опора принятого комплекта или попытки; null — заглушка. */
+  /** Изображение плана: первая опора принятого комплекта или кадр его видео, без комплекта — опора попытки; null — заглушка. */
   imagePath: string | null;
+  /** Метка содержимого в адресе: файл по тому же пути заменён (новый комплект), и WebView не покажет прежний. */
+  imageVersion?: string | null;
   /** Дополнительные чипы после состояния, например «Видео отсутствует». */
   chips?: ReactNode;
   /** Нижняя строка; по умолчанию текущий этап плана. */
@@ -107,7 +113,7 @@ export function ShotCard({
           {formatClock(shot.start)}–{formatClock(shot.end)}
         </Typography>
       </Box>
-      <ShotPreview id={shot.id} imagePath={imagePath} />
+      <ShotPreview id={shot.id} imagePath={imagePath} version={imageVersion} />
       <Typography variant="body2" noWrap title={shot.title} sx={{ mt: 0.5 }}>
         {shot.title}
       </Typography>

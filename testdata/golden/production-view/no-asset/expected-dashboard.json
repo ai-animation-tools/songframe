@@ -32,6 +32,7 @@
       "package": null,
       "packagesCount": 0,
       "thumbnail": null,
+      "thumbnailVersion": null,
       "keyframes": [],
       "cardPath": null,
       "animaticMedia": "video",
@@ -169,6 +170,7 @@
       "package": null,
       "packagesCount": 0,
       "thumbnail": "<project>/assets/shots/M02/generation-input-1.png",
+      "thumbnailVersion": "44d251ca77fb39c884dd7513fa3a330617381697616a1cee29ca0a46b2e1e5a2",
       "keyframes": [
         {
           "imagePath": "<project>/assets/shots/M02/generation-input-1.png",
@@ -285,6 +287,7 @@
       },
       "packagesCount": 1,
       "thumbnail": "<project>/plan/batches/M03-attempt-01/frames/K01.png",
+      "thumbnailVersion": null,
       "keyframes": [
         {
           "imagePath": "<project>/plan/batches/M03-attempt-01/frames/K01.png",
@@ -395,6 +398,7 @@
       "package": null,
       "packagesCount": 0,
       "thumbnail": "<project>/plan/animatic/cards/M04.png",
+      "thumbnailVersion": null,
       "keyframes": [],
       "cardPath": "<project>/plan/animatic/cards/M04.png",
       "animaticMedia": "card",
@@ -504,6 +508,7 @@
       "package": null,
       "packagesCount": 0,
       "thumbnail": "<project>/plan/animatic/cards/M05.png",
+      "thumbnailVersion": null,
       "keyframes": [],
       "cardPath": "<project>/plan/animatic/cards/M05.png",
       "animaticMedia": "card",

@@ -1,6 +1,6 @@
 {
   "code": 0,
-  "stdout": "Вопрос записан для приложения: Принять результат, исправить или собрать пробу? (accept, retry, review, revise).\n",
+  "stdout": "Вопрос записан для приложения: Что делаем с результатом? (accept, retry, review, revise).\n",
   "stderr": "",
   "unhandled": false,
   "files": {

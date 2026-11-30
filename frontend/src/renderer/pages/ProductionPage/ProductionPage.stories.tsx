@@ -2389,6 +2389,71 @@ export const ReferencesApproved: Story = {
   }
 };
 
+/**
+ * Решение о полученном видео попытки по опорам: «Принять» отдельно, «Что не так?» — три варианта с последствием под
+ * каждым; правка у провайдера без режима правки выключена с причиной, а «Собрать пробу стыков» стоит у видео, вне решения.
+ */
+export const ResultDecision: Story = {
+  tags: ['ci'],
+  name: 'Результат · «Принять» отдельно, «Что не так?» с последствиями, правка выключена с причиной',
+  parameters: {
+    songframe: options({
+      shots: () => {
+        const attempt = { ...receivedPackage('video', { question: true }), relative: 'plan/batches/M02-attempt-01' };
+        return baseShots({ stageLabel: attempt.stageLabel, attention: attempt.pendingDecision?.question ?? null, packages: [attempt] });
+      }
+    })
+  },
+  play: async (context) => {
+    await shotHeading(context, 'M02');
+    const result = within(planStep(context, 'result'));
+    const decision = within(await result.findByRole('alert', {}, POLL_TIMEOUT));
+    await expect(decision.getByRole('button', { name: texts.verdictLabels.accept })).toBeEnabled();
+    await expect(decision.getByText(texts.resultDecision.wrong)).toBeVisible();
+    await expect(decision.getByRole('button', { name: texts.resultDecision.edit })).toBeDisabled();
+    await expect(decision.getByText(texts.resultDecision.editEffect)).toBeVisible();
+    await expect(decision.getByRole('button', { name: texts.resultDecision.retry })).toBeEnabled();
+    await expect(decision.getByText(texts.resultDecision.retryEffect({ inputs: 'frames' }))).toBeVisible();
+    await expect(decision.getByText(texts.resultDecision.reviseEffect({ references: false }))).toBeVisible();
+    await expect(decision.queryByRole('button', { name: texts.verdictLabels.review })).not.toBeInTheDocument();
+    await expect(result.getByRole('button', { name: texts.verdictLabels.review })).toBeEnabled();
+    // «Переписать постановку» открывает замечание с подсказкой про «Исправить деталь».
+    await userEvent.click(decision.getByRole('button', { name: texts.resultDecision.revise }));
+    await expect(await decision.findByText(texts.resultDecision.noteHint)).toBeVisible();
+  }
+};
+
+/** Результат попытки по референсам: повтор называет картинки, а не опоры; проверки видео агентом нет — сравнивать не с чем. */
+export const ReferencesResult: Story = {
+  tags: ['ci'],
+  name: 'По референсам · результат: повтор «те же картинки», без проверки видео агентом',
+  parameters: {
+    songframe: options({
+      references: true,
+      shots: () => {
+        const received = receivedPackage('video', { question: true });
+        const attempt = referencesPackage(true, {
+          stage: received.stage,
+          stageLabel: received.stageLabel,
+          request: received.request,
+          pendingDecision: received.pendingDecision,
+          resultToken: received.resultToken,
+          preview: received.preview
+        });
+        return baseShots({ stageLabel: attempt.stageLabel, attention: attempt.pendingDecision?.question ?? null, packages: [attempt] });
+      }
+    })
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await shotHeading(context, 'M02');
+    const result = within(planStep(context, 'result'));
+    await expect(await result.findByText(texts.resultDecision.retryEffect({ inputs: 'references' }), {}, POLL_TIMEOUT)).toBeVisible();
+    await expect(result.getByText(texts.resultDecision.reviseEffect({ references: true }))).toBeVisible();
+    await expect(screen.queryByRole('region', { name: videoReviewTexts.heading })).not.toBeInTheDocument();
+  }
+};
+
 /** Запрос попытки по референсам: входы image_N подписаны ролью — «Начало» и именем героя или места. */
 export const ReferencesRequest: Story = {
   tags: ['ci'],
@@ -2507,10 +2572,10 @@ export const EditRequest: Story = {
   }
 };
 
-/** Результат попытки правки: «Исправить видео» остаётся, «Доработать» и проверка видео агентом не предлагаются; правка из правки. */
+/** Результат попытки правки: «Исправить деталь» остаётся, «Доработать» и проверка видео агентом не предлагаются; правка из правки. */
 export const EditResultFix: Story = {
   tags: ['ci'],
-  name: 'Правка видео · результат: «Исправить видео» из результата, без «Доработать» и проверки агентом',
+  name: 'Правка видео · результат: «Исправить деталь» из результата, без «Доработать» и проверки агентом',
   parameters: {
     songframe: editOptions({
       shots: () =>
@@ -2529,8 +2594,11 @@ export const EditResultFix: Story = {
     const result = within(planStep(context, 'result'));
     await expect(await result.findByRole('button', { name: texts.verdictLabels.accept }, POLL_TIMEOUT)).toBeEnabled();
     await expect(result.getByRole('button', { name: texts.verdictLabels.retry })).toBeInTheDocument();
-    await expect(result.queryByRole('button', { name: texts.verdictLabels.revise })).not.toBeInTheDocument();
+    await expect(result.getByText(texts.resultDecision.retryEffect({ inputs: 'edit' }))).toBeVisible();
+    await expect(result.queryByRole('button', { name: texts.resultDecision.revise })).not.toBeInTheDocument();
     await expect(screen.queryByRole('region', { name: videoReviewTexts.heading })).not.toBeInTheDocument();
+    // Правка — вариант ряда «Что не так?»; отдельной кнопки под решением нет.
+    await expect(result.getAllByRole('button', { name: texts.resultDecision.edit })).toHaveLength(1);
     await userEvent.click(result.getByRole('button', { name: texts.editVideo.open }));
     const dialog = within(await screen.findByRole('dialog', { name: texts.editVideo.title({ shot: 'M02' }) }));
     // У результата исходник один: выбора видео нет, участок — весь оригинал попытки.
@@ -2550,7 +2618,7 @@ export const EditResultFix: Story = {
   }
 };
 
-/** Принятый комплект: «Исправить видео» рядом с «Изменить участок», выбор видео без значения по умолчанию, новая попытка правки. */
+/** Принятый комплект: «Исправить деталь» рядом с «Изменить участок», выбор видео без значения по умолчанию, новая попытка правки. */
 export const EditFromKit: Story = {
   tags: ['ci'],
   name: 'Правка видео · принятый комплект: выбор видео и новая попытка',
@@ -2573,7 +2641,7 @@ export const EditFromKit: Story = {
   }
 };
 
-/** Провайдер видео не правит ролики: кнопки «Исправить видео» нет ни у комплекта, ни у результата. */
+/** Провайдер видео не правит ролики: у принятого комплекта кнопки «Исправить деталь» нет (в решении о результате она выключена с причиной). */
 export const EditUnavailable: Story = {
   name: 'Правка видео · у провайдера нет режима правки: кнопки нет',
   parameters: { songframe: acceptedOptions() },

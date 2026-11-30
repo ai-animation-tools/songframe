@@ -1039,7 +1039,7 @@ export function createApi(b: Bindings): Api {
     call('productionWorkflow.setGenerationMethod', async () =>
       productionWorkflow((await b.productionWorkflow()).SetGenerationMethod(project, shot, packageDir, method))
     );
-  // Окно «Исправить видео» читает пределы режима и длину исходников (ffprobe), а создание вырезает участок ffmpeg: срока ожидания оболочки нет.
+  // Окно «Исправить деталь» читает пределы режима и длину исходников (ffprobe), а создание вырезает участок ffmpeg: срока ожидания оболочки нет.
   api.productionWorkflow.editOptions = (project, shot, packageDir) =>
     call(
       'productionWorkflow.editOptions',

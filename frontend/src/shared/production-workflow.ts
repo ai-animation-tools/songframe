@@ -245,7 +245,7 @@ export interface ProductionWorkflowView {
    * нет — по опорам провайдером проекта.
    */
   generationMethod?: 'manual' | 'references' | 'edit';
-  /** У плана есть правка готового видео («Исправить видео»); почему сейчас нельзя — reasons.edit. */
+  /** У плана есть правка готового видео («Исправить деталь»); почему сейчас нельзя — reasons.edit. */
   editAvailable?: boolean;
   /** Новую попытку плана можно сделать по референсам. */
   referencesAvailable?: boolean;

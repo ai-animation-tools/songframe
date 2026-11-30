@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"sync"
 
@@ -55,13 +54,14 @@ type EffectLine struct {
 }
 
 // EffectShot — принятый план страницы с идущим заданием рендера ("" — задания нет),
-// изображением карточки — первой опорой принятого комплекта, как на «Производстве» ("" — опор
-// нет), — и строками песни в окне плана для шкалы моментов эффекта; LyricProblem — почему строк
+// изображением карточки — как на «Производстве» (первая опора принятого комплекта, без опор —
+// кадр видео; "" — картинки нет) с меткой версии FrameVersion — и строками песни в окне плана для шкалы моментов эффекта; LyricProblem — почему строк
 // нет (разметки нет, трек сменился).
 type EffectShot struct {
 	shoteffects.Shot
 	JobID        string       `json:"jobId"`
 	Frame        string       `json:"frame"`
+	FrameVersion string       `json:"frameVersion"`
 	Lines        []EffectLine `json:"lines"`
 	LyricProblem *string      `json:"lyricProblem"`
 }
@@ -113,7 +113,8 @@ func (s *EffectsService) View(project string) (EffectsView, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, shot := range shots {
-		item := EffectShot{Shot: shot, JobID: s.busyLocked(s.key(project, shot.State.Shot)), Frame: acceptedFrame(project, shot.State.Shot), Lines: []EffectLine{}}
+		item := EffectShot{Shot: shot, JobID: s.busyLocked(s.key(project, shot.State.Shot)), Lines: []EffectLine{}}
+		item.Frame, item.FrameVersion = acceptedFrame(project, shot.State.Shot)
 		if fps := shot.State.FPS; fps > 0 && shot.Problem == "" {
 			found, ok := lyrics[fps]
 			if !ok {
@@ -150,24 +151,19 @@ func planLines(lines []montage.LyricLine, start, end, fps float64) []EffectLine 
 	return result
 }
 
-// acceptedFrame — абсолютный путь первой опоры принятого комплекта плана для карточки списка;
-// "" — у комплекта нет изображений-входов (своё видео, производный план) или файла нет. Карточка
-// показывает изображение, а не видео: десятки видео в сетке держали бы по декодеру на каждое.
-func acceptedFrame(project, shot string) string {
+// acceptedFrame — абсолютный путь и метка версии картинки карточки принятого комплекта плана
+// (production.CardFrameFor); "" — картинки нет (комплекта нет, у него нет опор и кадра видео).
+func acceptedFrame(project, shot string) (string, string) {
 	dir := filepath.Join(project, "assets", "shots", shot)
 	manifest, found := dynvalue.ReadJSONFile(filepath.Join(dir, "manifest.json"))
 	if !found {
-		return ""
+		return "", ""
 	}
-	path, ok := dynvalue.Get(production.FirstFrameInput(manifest), "path").(string)
-	if !ok || !filepath.IsLocal(filepath.FromSlash(path)) {
-		return ""
+	card, ok := production.CardFrameFor(project, dir, manifest)
+	if !ok {
+		return "", ""
 	}
-	full := filepath.Join(dir, filepath.FromSlash(path))
-	if info, err := os.Stat(full); err != nil || !info.Mode().IsRegular() {
-		return ""
-	}
-	return full
+	return card.Path, card.Version
 }
 
 // Preview — effects:preview: кадр frame принятого видео плана с цепочкой steps, JPEG data: URL

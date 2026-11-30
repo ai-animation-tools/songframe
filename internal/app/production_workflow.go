@@ -137,7 +137,7 @@ func (s *ProductionWorkflowService) EditOptions(ctx context.Context, project, sh
 }
 
 // CreateEdit — productionWorkflow.createEdit: новая попытка правки готового видео по окну
-// «Исправить видео». Платной отправки здесь нет — она после видеопромпта и запроса; попытки
+// «Исправить деталь». Платной отправки здесь нет — она после видеопромпта и запроса; попытки
 // лежат вне Git, поэтому точка истории проекта не нужна.
 func (s *ProductionWorkflowService) CreateEdit(ctx context.Context, input productionworkflow.EditInput) (productionworkflow.View, error) {
 	return wire.Done(s.workflow.CreateEdit(ctx, input))

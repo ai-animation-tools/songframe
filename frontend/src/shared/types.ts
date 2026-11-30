@@ -631,6 +631,8 @@ export interface AcceptedKit {
   editSource?: { path: string; role: string | null } | null;
   /** Срез речи речевого плана и его границы в песне. */
   speech: { path: string; start: number | null; end: number | null } | null;
+  /** Метка версии комплекта (sha256 принятого видео) для адресов его картинок; нет — манифест её не хранит. */
+  version?: string;
 }
 
 /**
@@ -956,7 +958,7 @@ export interface PackageEdit {
   seconds: number;
   path: string | null;
   request: string;
-  /** Герои, чей облик в правке держит сохранённый образ (выбор окна «Исправить видео»). */
+  /** Герои, чей облик в правке держит сохранённый образ (выбор окна «Исправить деталь»). */
   looks: { code: string; name: string }[];
 }
 
@@ -997,8 +999,9 @@ export interface ShotProduction {
   attention: string | null;
   /**
    * Принятые материалы в assets: пути только к существующим файлам видео и оригинала. originalMedia и
-   * edit Go отдаёт всегда — подписи под плеерами; frame — первая опора из папки комплекта, изображение
-   * карточки плана. Все три необязательны для коротких фикстур тестов.
+   * edit Go отдаёт всегда — подписи под плеерами; frame — изображение карточки плана: первая опора из папки
+   * комплекта, без опор — первый кадр принятого видео; frameVersion — метка версии этой картинки для адреса.
+   * Все четыре необязательны для коротких фикстур тестов.
    */
   asset: {
     dir: string;
@@ -1007,6 +1010,7 @@ export interface ShotProduction {
     originalMedia?: string | null;
     edit?: AssetEdit;
     frame?: string | null;
+    frameVersion?: string | null;
   } | null;
   packages: PackageView[];
   /** Предложение агента, которое ещё не применено и не отклонено; null — такого нет. */
@@ -1332,7 +1336,10 @@ export interface DashboardShot {
     preview: string[];
   } | null;
   packagesCount: number;
+  /** Картинка карточки: опора или кадр видео принятого комплекта, без комплекта — опора попытки или карточка аниматика. */
   thumbnail: string | null;
+  /** Метка версии картинки комплекта для адреса; null у опоры попытки и карточки аниматика. */
+  thumbnailVersion?: string | null;
   /** Опоры: входы принятого запроса или кандидаты и принятые опоры последнего пакета. */
   keyframes: { imagePath: string; label: string; approved: boolean }[];
   cardPath: string | null;

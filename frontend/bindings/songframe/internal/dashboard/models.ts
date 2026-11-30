@@ -117,6 +117,12 @@ export interface Shot {
     "package": Package | null;
     "packagesCount": number;
     "thumbnail": string | null;
+
+    /**
+     * ThumbnailVersion — метка версии миниатюры для адреса: sha256 опоры или видео у картинки
+     * принятого комплекта; null у опоры текущей попытки и карточки аниматика (их файлы без sha256).
+     */
+    "thumbnailVersion": string | null;
     "keyframes": Keyframe[];
     "cardPath": string | null;
     "animaticMedia": json$0.RawMessage;

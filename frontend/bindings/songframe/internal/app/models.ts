@@ -61,8 +61,8 @@ export interface EffectLine {
 
 /**
  * EffectShot — принятый план страницы с идущим заданием рендера ("" — задания нет),
- * изображением карточки — первой опорой принятого комплекта, как на «Производстве» ("" — опор
- * нет), — и строками песни в окне плана для шкалы моментов эффекта; LyricProblem — почему строк
+ * изображением карточки — как на «Производстве» (первая опора принятого комплекта, без опор —
+ * кадр видео; "" — картинки нет) с меткой версии FrameVersion — и строками песни в окне плана для шкалы моментов эффекта; LyricProblem — почему строк
  * нет (разметки нет, трек сменился).
  */
 export interface EffectShot {
@@ -84,6 +84,7 @@ export interface EffectShot {
     "problem": string;
     "jobId": string;
     "frame": string;
+    "frameVersion": string;
     "lines": EffectLine[];
     "lyricProblem": string | null;
 }

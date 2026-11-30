@@ -246,7 +246,7 @@ export interface ProductionPageModelOptions {
   savedLooks?: SavedLooksStoryOptions;
   /** Провайдер видео делает видео по референсам: новую попытку можно начать этим способом, у попыток по референсам редактируются картинки. */
   references?: boolean;
-  /** Провайдер видео правит готовое видео: у планов есть «Исправить видео», окно получает пределы режима и создаёт попытки правки. */
+  /** Провайдер видео правит готовое видео: у планов есть «Исправить деталь», окно получает пределы режима и создаёт попытки правки. */
   edit?: { maxInputs?: number };
 }
 
@@ -668,7 +668,12 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
                 continue: requestNext || promptNext ? null : 'Сначала ответьте на вопрос пакета.',
                 frames: nextFrame ? null : 'Сначала ответьте на вопрос пакета.',
                 ...(manual ? { manual: manualReason } : {}),
-                ...(options.edit && editReason ? { edit: editReason } : {}),
+                // Как Go: без режима правки причина тоже есть — в решении о результате кнопка выключена с ней.
+                ...(options.edit
+                  ? editReason
+                    ? { edit: editReason }
+                    : {}
+                  : { edit: 'Правка видео недоступна: провайдер видео проекта не правит готовые ролики.' }),
                 ...(byReferences && !referencesEditable
                   ? { references: 'Референсы меняются после утверждения описания и до видеопромпта; дальше — доработка описания или новая попытка.' }
                   : {})

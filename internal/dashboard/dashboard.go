@@ -67,9 +67,10 @@ type Asset struct {
 	Inputs        []Input       `json:"inputs"`
 	Lipsync       bool          `json:"lipsync"`
 	Audio         *string       `json:"audio"`
-	// frame — первая опора принятого запроса (production.FirstFrameInput) для миниатюры плана; в
-	// JSON не входит: у вида плана для неё есть Thumbnail.
-	frame *string
+	// frame — картинка карточки принятого плана (production.CardFrameFor): первая опора или кадр
+	// видео; в JSON не входит: у вида плана для неё есть Thumbnail. frameVersion — её метка версии.
+	frame        *string
+	frameVersion *string
 }
 
 // PackageRequest — запрос последнего пакета.
@@ -124,11 +125,14 @@ type Shot struct {
 	Package       *Package        `json:"package"`
 	PackagesCount int             `json:"packagesCount"`
 	Thumbnail     *string         `json:"thumbnail"`
-	Keyframes     []Keyframe      `json:"keyframes"`
-	CardPath      *string         `json:"cardPath"`
-	AnimaticMedia json.RawMessage `json:"animaticMedia"`
-	Before        *Phase          `json:"before"`
-	After         *Phase          `json:"after"`
+	// ThumbnailVersion — метка версии миниатюры для адреса: sha256 опоры или видео у картинки
+	// принятого комплекта; null у опоры текущей попытки и карточки аниматика (их файлы без sha256).
+	ThumbnailVersion *string         `json:"thumbnailVersion"`
+	Keyframes        []Keyframe      `json:"keyframes"`
+	CardPath         *string         `json:"cardPath"`
+	AnimaticMedia    json.RawMessage `json:"animaticMedia"`
+	Before           *Phase          `json:"before"`
+	After            *Phase          `json:"after"`
 }
 
 // Summary — сводка готовности.
@@ -244,7 +248,12 @@ func readAsset(project, sid string, fps float64) *Asset {
 		Prompt: readText(descriptorPath(project, dir, dynvalue.Get(generation, "prompt"))),
 		Inputs: inputs, Lipsync: dynvalue.Truthy(dynvalue.Get(generation, "lipsync")),
 		Audio: descriptorPath(project, dir, dynvalue.Get(generation, "audio")),
-		frame: descriptorPath(project, dir, production.FirstFrameInput(manifest)),
+	}
+	if card, found := production.CardFrameFor(project, dir, manifest); found {
+		asset.frame = &card.Path
+		if card.Version != "" {
+			asset.frameVersion = &card.Version
+		}
 	}
 	if dynvalue.Truthy(request) {
 		asset.Request = &AssetRequest{
@@ -404,10 +413,10 @@ func ViewDashboard(project string) (View, error) {
 			}
 			shot.Package = pkg
 		}
-		// Миниатюра — первая опора из папки принятого комплекта, без него — первая опора текущей
-		// попытки, иначе карточка аниматика.
+		// Миниатюра — картинка принятого комплекта (первая опора, без опор — кадр видео), без комплекта —
+		// первая опора текущей попытки, иначе карточка аниматика.
 		if asset != nil && asset.frame != nil {
-			shot.Thumbnail = asset.frame
+			shot.Thumbnail, shot.ThumbnailVersion = asset.frame, asset.frameVersion
 		} else if len(keyframes) > 0 {
 			thumbnail := keyframes[0].ImagePath
 			shot.Thumbnail = &thumbnail

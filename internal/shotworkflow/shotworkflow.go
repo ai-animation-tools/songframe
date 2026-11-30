@@ -49,7 +49,7 @@ var defaultQuestions = map[string]struct {
 	"prompt_review":        {"Утвердить видеопромпт?", []string{"approve", "revise"}},
 	"request_choice":       {"Отправить запрос или сохранить пакет в очередь?", []string{"send", "park", "revise"}},
 	"image_request_choice": {"Отправить запрос изображения или сохранить его на потом?", []string{"send", "park", "revise"}},
-	"downloaded":           {"Принять результат, исправить или собрать пробу?", []string{"accept", "retry", "review", "revise"}},
+	"downloaded":           {"Что делаем с результатом?", []string{"accept", "retry", "review", "revise"}},
 	"edit_review":          {"Принять этот монтажный участок?", []string{"accept", "revise"}},
 }
 

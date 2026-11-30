@@ -47,7 +47,7 @@
   "current_keyframe": "K01",
   "pending_decision": {
     "stage": "downloaded",
-    "question": "Принять результат, исправить или собрать пробу?",
+    "question": "Что делаем с результатом?",
     "options": [
       "accept",
       "retry",

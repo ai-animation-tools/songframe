@@ -8,7 +8,7 @@ import NotificationImportantIcon from '@mui/icons-material/NotificationImportant
 import type { ShotProduction } from '@shared/types';
 import { ShotCard } from '../../../components/ShotCard';
 import { FILTER_EMPTY_HINTS, FILTER_LABELS, type ProductionFilter } from '../constants';
-import { shotImage } from '../preview';
+import { shotImage, shotImageVersion } from '../preview';
 import { LinkedText } from '../../../components/LinkedText';
 import { SpendChips } from '../../../components/SpendChips';
 
@@ -58,6 +58,7 @@ export function ProductionShotList({
             key={shot.id}
             shot={shot}
             imagePath={shotImage(shot)}
+            imageVersion={shotImageVersion(shot)}
             chips={
               <>
                 {shot.derivedFrom ? (

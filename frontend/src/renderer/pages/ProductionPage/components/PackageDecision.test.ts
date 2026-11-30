@@ -86,14 +86,43 @@ describe('Замечание при согласовании пакета', () =
     expect(html).not.toContain('<textarea');
     expect(html).not.toContain('Что нужно исправить');
     expect(button(html, 'Принять')).not.toContain('disabled=""');
-    expect(button(html, 'Новая генерация')).not.toContain('disabled=""');
+    expect(button(html, 'Сгенерировать заново')).not.toContain('disabled=""');
   });
 
   it('объясняет последствия каждого ответа подсказкой кнопки', () => {
     const html = render({ pending: { stage: 'downloaded', question: 'Принять результат?', options: ['accept', 'retry', 'review', 'revise'] } });
     expect(button(html, 'Собрать пробу стыков')).toContain('Открывает «Монтаж пробы» с соседними планами');
     expect(button(html, 'Принять')).toContain('Переносит результат в assets');
-    expect(button(html, 'Новая генерация')).toContain('title="Готовит новую попытку');
+    expect(button(html, 'Сгенерировать заново')).toContain('title="Готовит новую попытку');
+  });
+
+  it('решение о результате: «Принять» отдельно, «Что не так?» — три варианта с последствием, проба стыков не среди ответов', () => {
+    const html = render({
+      pending: { stage: 'downloaded', question: 'Что делаем с результатом?', options: ['accept', 'retry', 'revise'] },
+      result: { inputs: 'references', onEdit: vi.fn(), editReason: null }
+    });
+    expect(html).toContain('Что не так?');
+    expect(button(html, 'Принять')).toContain('MuiButton-contained');
+    expect(button(html, 'Исправить деталь')).not.toContain('disabled=""');
+    expect(button(html, 'Сгенерировать заново')).not.toContain('disabled=""');
+    expect(button(html, 'Переписать постановку')).not.toContain('disabled=""');
+    expect(html).toContain('Сервис изменит в этом видео только то, что вы назовёте');
+    // У попытки по референсам повтор берёт те же картинки, а не опоры.
+    expect(html).toContain('Тот же запрос ещё раз: те же картинки и видеопромпт');
+    expect(html).not.toContain('те же опоры');
+    expect(html).toContain('видео создаётся с нуля');
+    expect(html).not.toContain('Собрать пробу стыков');
+  });
+
+  it('недоступная правка в решении о результате выключена с причиной, а не скрыта', () => {
+    const reason = 'Правка видео недоступна: провайдер видео проекта не правит готовые ролики.';
+    const html = render({
+      pending: { stage: 'downloaded', question: 'Что делаем с результатом?', options: ['accept', 'retry', 'revise'] },
+      result: { inputs: 'frames', onEdit: vi.fn(), editReason: reason }
+    });
+    expect(button(html, 'Исправить деталь')).toContain('disabled=""');
+    expect(html).toContain(reason);
+    expect(html).toContain('те же опоры и видеопромпт');
   });
 
   it('для вопроса об опоре показывает её код, обязательное замечание и охват «для следующих» по умолчанию', () => {

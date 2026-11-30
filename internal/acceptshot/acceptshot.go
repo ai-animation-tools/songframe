@@ -60,6 +60,13 @@ func textCutMissing(fps int64) string {
 var roleLabels = map[string]string{"first": "Первый кадр", "last": "Последний кадр", "middle": "Промежуточный кадр",
 	"reference": "Референс", "edit_source": "Исходное видео правки"}
 
+// SupportRoleLabels — подписи ролей входов-опор (первый, промежуточный и последний кадр) в
+// манифесте комплекта. Ими приложение отличает опору от референса и исходного видео правки,
+// когда слот входа не говорит об этом (у провайдеров с одним слотом image).
+func SupportRoleLabels() []string {
+	return []string{roleLabels["first"], roleLabels["middle"], roleLabels["last"]}
+}
+
 // Parser — разбор аргументов accept_shot общим toolrt.ArgParser. Он знает одну
 // необязательную группу: ею служит группа режима (--review | --cut | --full); группа источника,
 // обязательность обеих групп и type=int удержаний проверяются в Run, usage и справка заданы

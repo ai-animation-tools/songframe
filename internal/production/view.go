@@ -25,9 +25,12 @@ type Asset struct {
 	Original      *string   `json:"original"`
 	OriginalMedia *string   `json:"originalMedia"`
 	Edit          AssetEdit `json:"edit"`
-	// Frame — первая опора принятого запроса (FirstFrameInput): изображение карточки плана; nil —
-	// у комплекта нет изображений-входов.
+	// Frame — изображение карточки плана (CardFrameFor): первая опора принятого запроса, без опор —
+	// первый кадр принятого видео из кэша; nil — картинки нет.
 	Frame *string `json:"frame"`
+	// FrameVersion — метка версии картинки Frame для адреса (sha256 опоры или видео); nil без Frame
+	// или без sha256 в манифесте.
+	FrameVersion *string `json:"frameVersion"`
 }
 
 // ShotProduction — план реестра на странице «Производство»: состояние, подпись этапа, причина
@@ -506,12 +509,12 @@ func shotProduction(project string, scene any, id string, packages []*PackageVie
 		if err != nil {
 			return nil, err
 		}
-		frame, err := existingAssetFile(assetDir, dynvalue.Get(FirstFrameInput(manifest), "path"))
-		if err != nil {
-			return nil, err
-		}
 		originalMedia, edit := AssetMedia(manifest, fps)
-		shot.Asset = &Asset{Dir: assetDir, Video: video, Original: original, OriginalMedia: originalMedia, Edit: edit, Frame: frame}
+		shot.Asset = &Asset{Dir: assetDir, Video: video, Original: original, OriginalMedia: originalMedia, Edit: edit}
+		if card, found := CardFrameFor(project, assetDir, manifest); found {
+			shot.Asset.Frame = &card.Path
+			shot.Asset.FrameVersion = optional(card.Version)
+		}
 	}
 	return shot, nil
 }

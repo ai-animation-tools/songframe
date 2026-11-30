@@ -37,6 +37,7 @@ import { ActionButton } from '../../../components/ActionButton';
 import { promptOverLimit } from '../promptLimit';
 import ReplayIcon from '@mui/icons-material/Replay';
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
+import MovieIcon from '@mui/icons-material/Movie';
 import EditNoteIcon from '@mui/icons-material/EditNote';
 import { initialDraft, ownText, type OwnDescriptionDraft } from '../ownDescription';
 import { OwnDescriptionDialog } from './OwnDescriptionDialog';
@@ -63,7 +64,7 @@ function resultQuestion(pkg: PackageView): NonNullable<PackageView['pendingDecis
 const OWN_VIDEO_EXCLUDED = ['retry', 'revise'];
 /**
  * У результата попытки правки нет описания, которое доработал бы агент: «Доработать» на вопросе о результате не
- * предлагается (видеопромпт дорабатывается на его шаге, а другая правка — кнопкой «Исправить видео»).
+ * предлагается (видеопромпт дорабатывается на его шаге, а другая правка — кнопкой «Исправить деталь»).
  */
 function withoutAgentOptions(question: NonNullable<PackageView['pendingDecision']>, pkg: PackageView): NonNullable<PackageView['pendingDecision']> {
   if (pkg.request?.ownVideo) return { ...question, options: question.options.filter((option) => !OWN_VIDEO_EXCLUDED.includes(option)) };
@@ -171,7 +172,7 @@ export function ProductionPath({
   onOwnVideo?(): void;
   /** Заменить видео, загруженное вручную в попытку, пока результат не принят. */
   onReplaceVideo?(): void;
-  /** Открыть окно «Исправить видео»: packageDir — попытка с результатом, пустая строка — принятый комплект плана. */
+  /** Открыть окно «Исправить деталь»: packageDir — попытка с результатом, пустая строка — принятый комплект плана. */
   onEditVideo?(packageDir: string): void;
 }): ReactElement {
   const packageDir = pkg?.dir;
@@ -410,12 +411,33 @@ export function ProductionPath({
 
   const providerAvailable = providers[normalizeMediaProvider(pkg?.request?.provider) ?? ''] === true;
   const aiKind = pkg?.request?.kind === 'image' ? 'image' : 'video';
+  // «Исправить деталь» у результата попытки: нужен полученный оригинал; причину недоступности даёт Go (reasons.edit),
+  // в том числе когда правки у плана нет вовсе — тогда в решении о результате кнопка выключена, а не скрыта.
+  const hasOriginal = !!pkg && pkg.request?.kind !== 'image' && !!pkg.request?.downloads.length;
+  const editReason = blocked ? busyReason : (view?.reasons.edit ?? (view ? null : productionTexts.productionWorkflowPanel.loadingReason));
+  const editOpen =
+    pkg && onEditVideo && view?.editAvailable && hasOriginal ? (
+      <ActionButton
+        size="small"
+        startIcon={<AutoFixHighIcon />}
+        sx={{ alignSelf: 'flex-start' }}
+        title={productionTexts.editVideo.openHint}
+        disabled={!!editReason}
+        disabledReason={editReason}
+        onClick={() => onEditVideo(pkg.dir)}
+      >
+        {productionTexts.editVideo.open}
+      </ActionButton>
+    ) : null;
   const decision = (key: PlanStepKey): ReactNode => {
     if (!pkg) return null;
     const pending = pkg.pendingDecision && questionStep(pkg.pendingDecision.stage) === key ? pkg.pendingDecision : null;
     const asked = pending ?? (key === 'result' ? resultQuestion(pkg) : null);
     if (!asked) return null;
-    const shown = withoutAgentOptions(asked, pkg);
+    const withAgent = withoutAgentOptions(asked, pkg);
+    // Решение о полученном видео: «Собрать пробу стыков» стоит у просмотра результата, а не среди ответов.
+    const resultStep = key === 'result' && withAgent.stage === 'downloaded';
+    const shown = resultStep ? { ...withAgent, options: withAgent.options.filter((option) => option !== 'review') } : withAgent;
     // Подготовленный запрос видео собирает приложение: доработка на его вопросе меняет модель и параметры без агента.
     const requestChange = shown.stage === 'request_choice' && !manual && pkg.request?.kind !== 'image';
     return (
@@ -433,6 +455,15 @@ export function ProductionPath({
         approveLabel={byReferences && shown.stage === 'description_review' ? productionTexts.packageDecision.approveDescription : undefined}
         approveHint={byReferences && shown.stage === 'description_review' ? productionTexts.packageDecision.approveDescriptionHint : undefined}
         onChangeRequest={requestChange ? () => setChangingRequest(true) : undefined}
+        result={
+          resultStep
+            ? {
+                inputs: byReferences ? 'references' : byEdit ? 'edit' : 'frames',
+                onEdit: onEditVideo && hasOriginal ? () => onEditVideo(pkg.dir) : undefined,
+                editReason
+              }
+            : undefined
+        }
         onDecide={(verdict, scope) => {
           // Без открытого вопроса приёмка и повтор не нуждаются в ответе: открываются сразу.
           if (!pending && verdict === 'accept') return onAccept();
@@ -458,23 +489,6 @@ export function ProductionPath({
       onNotCreated={onNotCreated}
     />
   ) : null;
-  // «Исправить видео» у результата попытки: нужен полученный оригинал; причину недоступности даёт Go (reasons.edit).
-  const hasOriginal = !!pkg && pkg.request?.kind !== 'image' && !!pkg.request?.downloads.length;
-  const editReason = blocked ? busyReason : (view?.reasons.edit ?? (view ? null : productionTexts.productionWorkflowPanel.loadingReason));
-  const editOpen =
-    pkg && onEditVideo && view?.editAvailable && hasOriginal ? (
-      <ActionButton
-        size="small"
-        startIcon={<AutoFixHighIcon />}
-        sx={{ alignSelf: 'flex-start' }}
-        title={productionTexts.editVideo.openHint}
-        disabled={!!editReason}
-        disabledReason={editReason}
-        onClick={() => onEditVideo(pkg.dir)}
-      >
-        {productionTexts.editVideo.open}
-      </ActionButton>
-    ) : null;
   const result = pkg ? <PackageResult pkg={pkg} busy={blocked} busyReason={busyReason} onContactSheet={onContactSheet} onSelectImage={onSelectImage} /> : null;
 
   // Заметная индикация ожидания сервиса: и для видео, и для платной опоры.
@@ -711,14 +725,31 @@ export function ProductionPath({
         );
       case 'assemble':
         return pkg ? <StaticShotPanel key={pkg.dir} project={project} packageDir={pkg.dir} hasAsset={!!shot.asset} onApplied={() => onApplied(null)} /> : null;
-      case 'result':
+      case 'result': {
+        const decided = current ? decision(key) : null;
+        // У полученного видео правка — один из ответов решения; отдельная кнопка нужна, только когда решения нет.
+        const videoDecision = !!decided && pkg?.stage === 'downloaded';
         return (
           <>
             {pkg?.request?.kind !== 'image' ? result : null}
+            {/* Проба стыков сопровождает просмотр результата: вопрос она не закрывает. */}
+            {current && pkg?.stage === 'downloaded' && pkg.request?.kind !== 'image' ? (
+              <ActionButton
+                size="small"
+                startIcon={<MovieIcon />}
+                sx={{ alignSelf: 'flex-start' }}
+                title={productionTexts.resultDecision.reviewHint}
+                disabled={blocked}
+                disabledReason={blocked ? busyReason : null}
+                onClick={() => onDecide('review')}
+              >
+                {productionTexts.verdictLabels.review}
+              </ActionButton>
+            ) : null}
             {pkg?.request?.manualGeneration ? <ManualGenerationInfo record={pkg.request.manualGeneration} /> : null}
             {/* Решение о результате — сразу под ним: прежний принятый комплект ниже лишь для сравнения. */}
-            {current ? decision(key) : null}
-            {editOpen}
+            {decided}
+            {videoDecision ? null : editOpen}
             {pkg?.request?.manualResult && pkg.stage !== 'accepted' && onReplaceVideo ? (
               <ActionButton
                 size="small"
@@ -735,6 +766,7 @@ export function ProductionPath({
             {shot.asset ? <AcceptedAsset asset={shot.asset} /> : null}
           </>
         );
+      }
     }
   };
 

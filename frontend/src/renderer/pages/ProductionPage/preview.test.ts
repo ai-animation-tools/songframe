@@ -1,7 +1,7 @@
 /** Изображение карточки плана: первая опора комплекта, иначе материалы последнего пакета; видео не показывается. */
 import { describe, expect, it } from 'vitest';
 import type { PackageView, ShotProduction } from '@shared/types';
-import { shotImage } from './preview';
+import { shotImage, shotImageVersion } from './preview';
 
 function pkg(overrides: Partial<PackageView>): PackageView {
   return {
@@ -63,5 +63,19 @@ describe('shotImage', () => {
 
   it('без материалов возвращает заглушку', () => {
     expect(shotImage(shot({}))).toBeNull();
+  });
+});
+
+describe('shotImageVersion', () => {
+  const pkgWithFrame = pkg({ keyframes: [{ id: 'K01', role: 'first', time_seconds: 0, imagePath: '/new.png', approved: false }] });
+
+  it('у картинки комплекта берёт её версию', () => {
+    expect(shotImageVersion(shot({ asset: { dir: '/a', video: null, original: null, frame: '/a/f.png', frameVersion: 'abc' } }))).toBe('abc');
+  });
+
+  it('у опоры попытки версии нет', () => {
+    expect(
+      shotImageVersion(shot({ asset: { dir: '/a', video: null, original: null, frame: null, frameVersion: 'abc' }, packages: [pkgWithFrame] }))
+    ).toBeNull();
   });
 });

@@ -38,7 +38,7 @@ export function ProductionPage(): ReactElement {
   // Окно своего видео плана: план, идёт ли запуск загрузки и отказ Go при последней попытке.
   // replaceDir — замена видео, загруженного вручную в эту попытку, а не новая попытка своего видео.
   const [ownVideo, setOwnVideo] = useState<{ shot: string; busy: boolean; error: string | null; replaceDir?: string } | null>(null);
-  // Окно «Исправить видео»: план, попытка с результатом (пусто — принятый комплект), запуск создания и отказ Go.
+  // Окно «Исправить деталь»: план, попытка с результатом (пусто — принятый комплект), запуск создания и отказ Go.
   const [editVideo, setEditVideo] = useState<{ shot: string; packageDir: string; busy: boolean; error: string | null } | null>(null);
   const { describeError, notify } = useApp();
   const {

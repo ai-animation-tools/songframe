@@ -179,7 +179,7 @@ export interface Api {
     referenceImages(project: string, shot: string): Promise<string[]>;
     /** Пределы правки видео и исходники: результат попытки packageDir или, при пустом, принятый комплект плана. */
     editOptions(project: string, shot: string, packageDir: string): Promise<ProductionEditOptions>;
-    /** Новая попытка правки готового видео по окну «Исправить видео»; платной отправки нет, вид — новой попытки. */
+    /** Новая попытка правки готового видео по окну «Исправить деталь»; платной отправки нет, вид — новой попытки. */
     createEdit(input: ProductionEditInput): Promise<ProductionWorkflowView>;
   };
   scenarioWorkflow: {

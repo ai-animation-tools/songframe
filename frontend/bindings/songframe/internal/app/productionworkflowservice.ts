@@ -46,7 +46,7 @@ export function BuildManual(project: string, shot: string, packageDir: string): 
 
 /**
  * CreateEdit — productionWorkflow.createEdit: новая попытка правки готового видео по окну
- * «Исправить видео». Платной отправки здесь нет — она после видеопромпта и запроса; попытки
+ * «Исправить деталь». Платной отправки здесь нет — она после видеопромпта и запроса; попытки
  * лежат вне Git, поэтому точка истории проекта не нужна.
  */
 export function CreateEdit(input: productionworkflow$0.EditInput): $CancellablePromise<productionworkflow$0.View> {

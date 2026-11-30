@@ -48,7 +48,7 @@ export function ShotFrameButton({
   onPicked
 }: {
   frame: string;
-  /** Кадр нужен окну «Исправить видео»: тексты говорят о картинке правки, а не о кандидате опоры. */
+  /** Кадр нужен окну «Исправить деталь»: тексты говорят о картинке правки, а не о кандидате опоры. */
   forEdit?: boolean;
   source: ShotFrameSource;
   disabled: boolean;

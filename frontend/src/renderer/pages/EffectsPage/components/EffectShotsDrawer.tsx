@@ -87,6 +87,7 @@ export function EffectShotsDrawer({
                   stageLabel: shotCaption(shot, kinds)
                 }}
                 imagePath={shot.frame || null}
+                imageVersion={shot.frameVersion || null}
                 chips={<ShotChips shot={shot} unapplied={dirtyShots.has(shot.shot)} />}
                 selected={shot.shot === selected}
                 onSelect={onSelect}

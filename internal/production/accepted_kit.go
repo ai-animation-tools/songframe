@@ -43,6 +43,10 @@ type AcceptedKit struct {
 	EditSource *AcceptedImage `json:"editSource,omitempty"`
 	// Speech — срез речи речевого плана; null без него.
 	Speech *AcceptedSpeech `json:"speech"`
+	// Version — метка версии комплекта для адресов его картинок (sha256 принятого видео): после
+	// замены комплекта файлы лежат под прежними именами, и метка не даёт показать старые. Пусто —
+	// манифест её не хранит.
+	Version string `json:"version,omitempty"`
 }
 
 // AcceptedImage — опора принятого комплекта: путь к файлу и роль входа так, как она записана
@@ -75,7 +79,7 @@ func AcceptedKitFor(project, shot string) (*AcceptedKit, error) {
 	if !dynvalue.IsRecord(generation) {
 		return nil, nil
 	}
-	kit := &AcceptedKit{Images: []AcceptedImage{}, OwnVideo: dynvalue.StrictEqual(dynvalue.Get(generation, "own_video"), true),
+	kit := &AcceptedKit{Images: []AcceptedImage{}, Version: kitVersion(manifest), OwnVideo: dynvalue.StrictEqual(dynvalue.Get(generation, "own_video"), true),
 		Static: dynvalue.IsRecord(dynvalue.Get(generation, "static"))}
 	if path, err := existingAssetFile(dir, dynvalue.GetPath(generation, "request", "path")); err != nil {
 		return nil, err

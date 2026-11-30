@@ -169,9 +169,9 @@ type Reasons struct {
 	// References — почему референсы попытки по референсам сейчас не меняются; поле опускается,
 	// когда можно или попытка по опорам.
 	References *string `json:"references,omitempty"`
-	// Edit — почему «Исправить видео» сейчас недоступно, когда режим правки у плана есть
-	// (EditAvailable): занятость, предложение, вопрос, сценарий, настройки; поле опускается, когда
-	// можно.
+	// Edit — почему «Исправить деталь» сейчас недоступно: у плана нет режима правки (EditAvailable
+	// false — вид плана или провайдер), занятость, предложение, сценарий, настройки; поле
+	// опускается, когда можно.
 	Edit *string `json:"edit,omitempty"`
 }
 
@@ -364,7 +364,11 @@ func (w *Workflow) view(project, shot, packageDir string) (View, error) {
 		ApprovedFrameIDs: dynvalue.Raw(&dynvalue.Array{Items: c.ApprovedFrameIDs()}), Problems: c.Problems, Proposal: json.RawMessage("null"), Job: job,
 	}
 	view.ReferencesAvailable = w.referencesReason(c) == ""
-	if view.EditAvailable = w.editReason(c) == ""; view.EditAvailable {
+	// Без режима правки причина тоже отдаётся: в решении о результате «Исправить деталь» выключена с ней, а не скрыта.
+	if reason := w.editReason(c); reason != "" {
+		view.Reasons.Edit = &reason
+	} else {
+		view.EditAvailable = true
 		reason := ""
 		switch {
 		case busy:

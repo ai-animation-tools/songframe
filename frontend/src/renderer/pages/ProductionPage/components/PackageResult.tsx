@@ -123,8 +123,12 @@ export function PackageResult({
               {productionTexts.packageResult.createSummary}
             </ActionButton>
           )}
-          {/* Проверке нужны утверждённые опоры и описание: у своего видео и правки готового видео их нет. */}
-          {!image && !pkg.request?.ownVideo && pkg.generationMethod !== 'edit' && ['downloaded', 'edit_review', 'accepted'].includes(pkg.stage) ? (
+          {/* Проверке нужны утверждённые опоры и описание: у своего видео, правки готового видео и попытки по референсам опор нет. */}
+          {!image &&
+          !pkg.request?.ownVideo &&
+          pkg.generationMethod !== 'edit' &&
+          pkg.generationMethod !== 'references' &&
+          ['downloaded', 'edit_review', 'accepted'].includes(pkg.stage) ? (
             <VideoReviewPanel
               key={pkg.dir}
               packageDir={pkg.dir}

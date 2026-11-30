@@ -61,7 +61,7 @@ export function AcceptedKitPanel({
   busy?: boolean;
   busyReason?: string;
   onRecut?(): void;
-  /** «Исправить видео» принятого комплекта; без обработчика (у плана нет режима правки) кнопки нет. */
+  /** «Исправить деталь» принятого комплекта; без обработчика (у плана нет режима правки) кнопки нет. */
   onEditVideo?(): void;
   /** Почему правка сейчас недоступна (причина Go или ожидание вида плана); null — доступна. */
   editReason?: string | null;
@@ -115,6 +115,7 @@ export function AcceptedKitPanel({
   const images = kit?.images ?? [];
   const gallery = images.map((image, index) => ({
     imagePath: image.path,
+    version: kit?.version,
     label: texts.image({ index: index + 1, role: image.role ?? productionTexts.inputRoles[defaultRole(index, images.length)] })
   }));
   const openFolder = (dir: string): void => {
@@ -251,7 +252,14 @@ export function AcceptedKitPanel({
                 <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
                   {gallery.map((image, index) => (
                     <Box key={`${index}:${image.imagePath}`} sx={{ width: 220, minWidth: 0 }}>
-                      <ImageThumbnail path={image.imagePath} label={image.label} title={image.imagePath} fit="cover" onOpen={() => setActive(index)} />
+                      <ImageThumbnail
+                        path={image.imagePath}
+                        label={image.label}
+                        title={image.imagePath}
+                        fit="cover"
+                        version={kit?.version}
+                        onOpen={() => setActive(index)}
+                      />
                       <Typography variant="caption" display="block" sx={{ mt: 0.5 }}>
                         {image.label}
                       </Typography>

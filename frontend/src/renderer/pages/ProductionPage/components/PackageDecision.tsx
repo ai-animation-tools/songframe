@@ -3,14 +3,15 @@ import { productionTexts } from '@shared/texts/production';
  * Вопрос пакета и варианты ответа; ответ сразу выполняет приложение. На вопросе «Отправить» доработка
  * подготовленного запроса — «Изменить» (onChangeRequest): окно выбора модели и параметров, без агента.
  */
-import { useState, type ReactElement } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import EditIcon from '@mui/icons-material/Edit';
 import SendIcon from '@mui/icons-material/Send';
 import SaveIcon from '@mui/icons-material/Save';
 import MovieIcon from '@mui/icons-material/Movie';
 import ReplayIcon from '@mui/icons-material/Replay';
-import { Alert, Box, TextField, Typography } from '@mui/material';
+import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
+import { Alert, Box, Paper, TextField, Typography } from '@mui/material';
 import type { KeyframeNoteScope, PackageView } from '@shared/types';
 import { BUSY_REASON, VERDICT_HINTS, VERDICT_LABELS } from '../constants';
 import { useApp } from '../../../state';
@@ -23,6 +24,20 @@ import { KeyframeNoteScopeField } from './KeyframeNoteScopeField';
 
 /** Пример относится к текущему согласованию и помогает описать конкретное изменение. */
 const REVISION_EXAMPLES: Record<string, string> = productionTexts.revisionExamples;
+
+/**
+ * Решение о полученном видео (шаг «Результат»): «Принять» отдельно, а ответы «Что не так?» — равными карточками с
+ * последствием под каждой. «Исправить деталь» на вопрос не отвечает: оно открывает окно правки, которое создаёт
+ * новую попытку; недоступная правка остаётся видимой с причиной.
+ */
+export interface ResultDecisionProps {
+  /** Способ попытки: от него зависят последствия повтора и доработки. */
+  inputs: 'frames' | 'references' | 'edit';
+  /** Открыть окно правки готового видео; без обработчика карточки нет (у результата нечего править). */
+  onEdit?(): void;
+  /** Почему правка сейчас недоступна; null — доступна. */
+  editReason?: string | null;
+}
 
 /** Вопрос об одной опоре: ответы касаются только её, замечание уходит в следующее создание опоры. */
 function frameHints(frame: string): Record<string, string> {
@@ -46,6 +61,7 @@ export function PackageDecision({
   onChangeRequest,
   verdictReasons,
   suggestedNote,
+  result,
   onDecide
 }: {
   pending: PackageView['pendingDecision'];
@@ -67,6 +83,8 @@ export function PackageDecision({
   verdictReasons?: Partial<Record<string, string>>;
   /** Замечание, которым заполняется пустое поле при открытии доработки; пользователь может его изменить. */
   suggestedNote?: string;
+  /** Раскладка решения о полученном видео; без неё ответы идут одним рядом. */
+  result?: ResultDecisionProps;
   /** Для вопроса об опоре передаётся охват замечания: только эта опора или и следующие. */
   onDecide(verdict: string, noteScope?: KeyframeNoteScope): void;
 }): ReactElement {
@@ -94,7 +112,162 @@ export function PackageDecision({
         ? productionTexts.packageDecision.revise({ frame })
         : verdict === 'approve' && approveLabel
           ? approveLabel
-          : (VERDICT_LABELS[verdict]?.label ?? verdict);
+          : result && verdict === 'revise'
+            ? productionTexts.resultDecision.revise
+            : (VERDICT_LABELS[verdict]?.label ?? verdict);
+  /** Кнопка одного ответа на вопрос: доработка с замечанием становится кнопкой агента. */
+  const button = (verdict: string): ReactNode => {
+    const paid = ['send', 'retry'].includes(verdict);
+    const reason = paid ? problem : (verdictReasons?.[verdict] ?? null);
+    const noteBlocks = noteFilled && verdict !== 'revise' && verdict !== 'review';
+    const disabledReason =
+      reason ??
+      (busy
+        ? busyReason
+        : sendingBlocked && paid
+          ? productionTexts.packageDecision.submissionUnknown
+          : noteBlocks
+            ? productionTexts.packageDecision.noteFilled
+            : verdict === 'revise' && revising && !note.trim()
+              ? frame
+                ? productionTexts.packageDecision.frameNoteRequired({ frame })
+                : productionTexts.packageDecision.noteRequired
+              : null);
+    if (verdict === 'revise' && onChangeRequest)
+      return (
+        <ActionButton
+          key={verdict}
+          size="small"
+          variant="outlined"
+          color={VERDICT_LABELS[verdict]?.color ?? 'inherit'}
+          startIcon={<EditIcon />}
+          title={productionTexts.requestChangeDialog.openHint}
+          disabled={busy}
+          disabledReason={busy ? busyReason : null}
+          onClick={onChangeRequest}
+        >
+          {productionTexts.requestChangeDialog.open}
+        </ActionButton>
+      );
+    if (verdict === 'revise' && revising && revisionByAgent)
+      return (
+        <AgentButton
+          key={verdict}
+          size="small"
+          disabled={!!reason || busy || !note.trim()}
+          disabledReason={disabledReason}
+          onClick={() => setConfirmRevise(true)}
+        >
+          {result ? productionTexts.resultDecision.reviseNow : productionTexts.productionWorkflowPanel.reviseNow}
+        </AgentButton>
+      );
+    return (
+      <ActionButton
+        key={verdict}
+        title={hints[verdict]}
+        disabledReason={disabledReason}
+        size="small"
+        variant={verdict === options[0] ? 'contained' : 'outlined'}
+        color={VERDICT_LABELS[verdict]?.color ?? 'inherit'}
+        disabled={
+          !!reason || busy || noteBlocks || (sendingBlocked && ['send', 'retry'].includes(verdict)) || (verdict === 'revise' && revising && !note.trim())
+        }
+        onClick={() => {
+          if (verdict !== 'revise' || revising) return onDecide(verdict, frame && verdict === 'revise' ? scope : undefined);
+          setRevisingKey(questionKey);
+          if (suggestedNote && !note.trim()) setNote(suggestedNote);
+        }}
+        startIcon={
+          verdict === 'send' ? (
+            <SendIcon />
+          ) : verdict === 'park' ? (
+            <SaveIcon />
+          ) : verdict === 'review' ? (
+            <MovieIcon />
+          ) : verdict === 'retry' ? (
+            <ReplayIcon />
+          ) : verdict === 'revise' ? (
+            <EditIcon />
+          ) : (
+            <CheckCircleIcon />
+          )
+        }
+      >
+        {label(verdict)}
+      </ActionButton>
+    );
+  };
+  const texts = productionTexts.resultDecision;
+  /** Поле замечания доработки: у решения о результате — под карточками, иначе над ответами. */
+  const noteField =
+    pending && options.includes('revise') && revising ? (
+      <TextField
+        size="small"
+        fullWidth
+        multiline
+        autoFocus
+        minRows={3}
+        maxRows={8}
+        label={frame ? productionTexts.packageDecision.frameNote({ frame }) : productionTexts.packageDecision.note}
+        placeholder={frame ? productionTexts.packageDecision.frameExample : (REVISION_EXAMPLES[pending.stage] ?? productionTexts.packageDecision.example)}
+        helperText={
+          frame
+            ? productionTexts.packageDecision.frameNoteHint({ frame })
+            : result
+              ? productionTexts.resultDecision.noteHint
+              : productionTexts.packageDecision.noteHint
+        }
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        sx={{ mb: 1, ...(result ? { mt: 1.5 } : {}) }}
+      />
+    ) : null;
+  /** Карточка ответа «Что не так?»: кнопка и последствие под ней. */
+  const consequence = (key: string, action: ReactNode, effect: string): ReactNode => (
+    <Paper key={key} variant="outlined" sx={{ p: 1.5, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 1 }}>
+      {action}
+      <Typography variant="caption" color="text.secondary">
+        {effect}
+      </Typography>
+    </Paper>
+  );
+  const resultLayout = (decision: ResultDecisionProps): ReactNode => {
+    const wrong = [
+      decision.onEdit
+        ? consequence(
+            'edit',
+            <ActionButton
+              size="small"
+              variant="outlined"
+              startIcon={<AutoFixHighIcon />}
+              title={productionTexts.editVideo.openHint}
+              disabled={busy || !!decision.editReason}
+              disabledReason={busy ? busyReason : (decision.editReason ?? null)}
+              onClick={decision.onEdit}
+            >
+              {texts.edit}
+            </ActionButton>,
+            texts.editEffect
+          )
+        : null,
+      options.includes('retry') ? consequence('retry', button('retry'), texts.retryEffect({ inputs: decision.inputs })) : null,
+      options.includes('revise') ? consequence('revise', button('revise'), texts.reviseEffect({ references: decision.inputs === 'references' })) : null
+    ].filter(Boolean);
+    return (
+      <>
+        {options.includes('accept') ? <Box sx={{ mb: wrong.length ? 2 : 0 }}>{button('accept')}</Box> : null}
+        {wrong.length ? (
+          <>
+            <Typography variant="subtitle2" gutterBottom>
+              {texts.wrong}
+            </Typography>
+            <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${wrong.length}, minmax(0, 1fr))`, gap: 1.5 }}>{wrong}</Box>
+          </>
+        ) : null}
+        {noteField}
+      </>
+    );
+  };
   return (
     <>
       {pending ? (
@@ -113,125 +286,24 @@ export function PackageDecision({
             </Typography>
           ) : (
             <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
-              {productionTexts.packageDecision.workflowHint}
+              {result ? productionTexts.resultDecision.hint : productionTexts.packageDecision.workflowHint}
             </Typography>
           )}
-          {options.includes('revise') && revising ? (
-            <TextField
-              size="small"
-              fullWidth
-              multiline
-              autoFocus
-              minRows={3}
-              maxRows={8}
-              label={frame ? productionTexts.packageDecision.frameNote({ frame }) : productionTexts.packageDecision.note}
-              placeholder={frame ? productionTexts.packageDecision.frameExample : (REVISION_EXAMPLES[pending.stage] ?? productionTexts.packageDecision.example)}
-              helperText={frame ? productionTexts.packageDecision.frameNoteHint({ frame }) : productionTexts.packageDecision.noteHint}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              sx={{ mb: 1 }}
-            />
-          ) : null}
+          {result ? null : noteField}
           {frame && options.includes('revise') && revising ? (
             <Box sx={{ mb: 1 }}>
               <KeyframeNoteScopeField scope={scope} onChange={(next) => setScopeDraft({ key: questionKey, scope: next })} />
             </Box>
           ) : null}
-          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-            {options.map((verdict) => {
-              const paid = ['send', 'retry'].includes(verdict);
-              const reason = paid ? problem : (verdictReasons?.[verdict] ?? null);
-              const noteBlocks = noteFilled && verdict !== 'revise' && verdict !== 'review';
-              const disabledReason =
-                reason ??
-                (busy
-                  ? busyReason
-                  : sendingBlocked && paid
-                    ? productionTexts.packageDecision.submissionUnknown
-                    : noteBlocks
-                      ? productionTexts.packageDecision.noteFilled
-                      : verdict === 'revise' && revising && !note.trim()
-                        ? frame
-                          ? productionTexts.packageDecision.frameNoteRequired({ frame })
-                          : productionTexts.packageDecision.noteRequired
-                        : null);
-              if (verdict === 'revise' && onChangeRequest)
-                return (
-                  <ActionButton
-                    key={verdict}
-                    size="small"
-                    variant="outlined"
-                    color={VERDICT_LABELS[verdict]?.color ?? 'inherit'}
-                    startIcon={<EditIcon />}
-                    title={productionTexts.requestChangeDialog.openHint}
-                    disabled={busy}
-                    disabledReason={busy ? busyReason : null}
-                    onClick={onChangeRequest}
-                  >
-                    {productionTexts.requestChangeDialog.open}
-                  </ActionButton>
-                );
-              if (verdict === 'revise' && revising && revisionByAgent)
-                return (
-                  <AgentButton
-                    key={verdict}
-                    size="small"
-                    disabled={!!reason || busy || !note.trim()}
-                    disabledReason={disabledReason}
-                    onClick={() => setConfirmRevise(true)}
-                  >
-                    {productionTexts.productionWorkflowPanel.reviseNow}
-                  </AgentButton>
-                );
-              return (
-                <ActionButton
-                  key={verdict}
-                  title={hints[verdict]}
-                  disabledReason={disabledReason}
-                  size="small"
-                  variant={verdict === options[0] ? 'contained' : 'outlined'}
-                  color={VERDICT_LABELS[verdict]?.color ?? 'inherit'}
-                  disabled={
-                    !!reason ||
-                    busy ||
-                    noteBlocks ||
-                    (sendingBlocked && ['send', 'retry'].includes(verdict)) ||
-                    (verdict === 'revise' && revising && !note.trim())
-                  }
-                  onClick={() => {
-                    if (verdict !== 'revise' || revising) return onDecide(verdict, frame && verdict === 'revise' ? scope : undefined);
-                    setRevisingKey(questionKey);
-                    if (suggestedNote && !note.trim()) setNote(suggestedNote);
-                  }}
-                  startIcon={
-                    verdict === 'send' ? (
-                      <SendIcon />
-                    ) : verdict === 'park' ? (
-                      <SaveIcon />
-                    ) : verdict === 'review' ? (
-                      <MovieIcon />
-                    ) : verdict === 'retry' ? (
-                      <ReplayIcon />
-                    ) : verdict === 'revise' ? (
-                      <EditIcon />
-                    ) : (
-                      <CheckCircleIcon />
-                    )
-                  }
-                >
-                  {label(verdict)}
-                </ActionButton>
-              );
-            })}
-          </Box>
+          {result ? resultLayout(result) : <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>{options.map((verdict) => button(verdict))}</Box>}
         </Alert>
       ) : null}
       {/* Окно принадлежит кнопке «Доработать с агентом» и есть только вместе с ней. */}
       {revising && revisionByAgent ? (
         <ConfirmationDialog
           open={confirmRevise}
-          title={productionTexts.packageDecision.reviseConfirmTitle}
-          description={productionTexts.packageDecision.reviseConfirmDescription}
+          title={result ? productionTexts.resultDecision.reviseConfirmTitle : productionTexts.packageDecision.reviseConfirmTitle}
+          description={result ? productionTexts.resultDecision.reviseConfirmDescription : productionTexts.packageDecision.reviseConfirmDescription}
           confirmLabel={productionTexts.packageDecision.reviseConfirm}
           confirmAgent={{}}
           confirmDisabled={busy || !note.trim()}

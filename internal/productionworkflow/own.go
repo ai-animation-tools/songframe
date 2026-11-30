@@ -3,6 +3,7 @@ package productionworkflow
 import (
 	"context"
 	"errors"
+	"path"
 	"path/filepath"
 
 	"songframe/internal/dynvalue"
@@ -10,8 +11,8 @@ import (
 	"songframe/internal/toolrt"
 )
 
-// Свой текст пользователя вместо прохода агента: описание с планом опор или
-// видеопромпт, написанные или исправленные вручную. Текст становится предложением без задания
+// Свой текст пользователя вместо прохода агента: описание с планом опор, описание с картинками
+// попытки по референсам или видеопромпт, написанные или исправленные вручную. Текст становится предложением без задания
 // агента и применяется тем же Apply: те же проверки ответа, снимок входов, журнал замены пакета и
 // запись файлов попытки. Принятие (ответ approve на вопрос этапа) делает интерфейс сразу после
 // применения, как и для принятого предложения агента: автор своего текста — сам пользователь.
@@ -25,21 +26,27 @@ type OwnKeyframe struct {
 	ReferencePaths []string `json:"referencePaths"`
 }
 
-// OwnInput — свой текст этапа: Stage description (Description, RequestSeconds, Keyframes) или
-// prompt (Prompt). PackageDir — выбранная попытка; пусто — новая попытка с описанием.
+// OwnInput — свой текст этапа: Stage description (Description, RequestSeconds и Keyframes у
+// попытки по опорам или References у попытки по референсам) или prompt (Prompt). PackageDir —
+// выбранная попытка; пусто — новая попытка с описанием, её способ — Method (как у запуска агента).
 type OwnInput struct {
 	Project        string        `json:"project"`
 	Shot           string        `json:"shot"`
 	PackageDir     string        `json:"packageDir,omitempty"`
+	Method         string        `json:"method,omitempty"`
 	Stage          string        `json:"stage"`
 	Description    string        `json:"description,omitempty"`
 	RequestSeconds float64       `json:"requestSeconds,omitempty"`
 	Keyframes      []OwnKeyframe `json:"keyframes,omitempty"`
-	Prompt         string        `json:"prompt,omitempty"`
+	// References — пути картинок попытки по референсам от проекта (из разрешённых входов плана) в
+	// порядке R01, R02…; роль и сущность каждой выводит ownReferences.
+	References []string `json:"references,omitempty"`
+	Prompt     string   `json:"prompt,omitempty"`
 }
 
 // ownDocument — свой текст в форме ответа агента этапа: его разбирает и проверяет ParseProposal.
-func ownDocument(input OwnInput) string {
+// references — картинки описания по референсам (ownReferences); nil — описание с планом опор.
+func ownDocument(input OwnInput, references []any) string {
 	document := dynvalue.NewObject()
 	document.Set("schemaVersion", float64(1))
 	document.Set("stage", input.Stage)
@@ -49,6 +56,10 @@ func ownDocument(input OwnInput) string {
 	}
 	document.Set("description", input.Description)
 	document.Set("requestSeconds", input.RequestSeconds)
+	if references != nil {
+		document.Set("references", &dynvalue.Array{Items: references})
+		return dynvalue.Stringify(document)
+	}
 	frames := make([]any, 0, len(input.Keyframes))
 	for _, frame := range input.Keyframes {
 		item := dynvalue.NewObject()
@@ -65,6 +76,37 @@ func ownDocument(input OwnInput) string {
 	}
 	document.Set("keyframes", &dynvalue.Array{Items: frames})
 	return dynvalue.Stringify(document)
+}
+
+// ownReferences — картинки своего описания по референсам в форме ответа агента: ID по порядку
+// (R01, R02…), роль и сущность — по пути, как их выбрал бы агент описания. Кадр принятого плана
+// первым — «Начало» (start), дальше — место без сущности; изображение локации кастинга плана —
+// место (place) с кодом локации, изображение другой сущности — entity с её кодом. Путь, которого
+// нет среди изображений кастинга плана, становится местом без сущности: такую картинку
+// отклонит parseReferences с общим текстом о правилах референсов.
+func ownReferences(c *Context, paths []string) []any {
+	entities := referenceEntities(c.Cast)
+	items := make([]any, 0, len(paths))
+	for index, file := range paths {
+		item := dynvalue.NewObject()
+		item.Set("id", "R"+twoDigits(index+1))
+		entity, known := entities[path.Clean(file)]
+		switch {
+		case isShotFramePath(file) && index == 0:
+			item.Set("role", referenceStart)
+		case isShotFramePath(file) || !known:
+			item.Set("role", referencePlace)
+		case entity.Kind == "location":
+			item.Set("role", referencePlace)
+			item.Set("entity", entity.ID)
+		default:
+			item.Set("role", referenceEntity)
+			item.Set("entity", entity.ID)
+		}
+		item.Set("path", file)
+		items = append(items, item)
+	}
+	return items
 }
 
 // SaveOwn записывает свой текст этапа description или prompt и применяет его к попытке. Этап
@@ -91,7 +133,7 @@ func (w *Workflow) SaveOwn(ctx context.Context, input OwnInput) (View, error) {
 // и запись готового предложения без задания агента. Возвращает номер предложения и пакет, к
 // которому его применит Apply.
 func (w *Workflow) prepareOwn(input OwnInput) (string, string, error) {
-	start := StartInput{Project: input.Project, Shot: input.Shot, PackageDir: input.PackageDir, Action: "revise", Stage: &input.Stage, own: true}
+	start := StartInput{Project: input.Project, Shot: input.Shot, PackageDir: input.PackageDir, Method: input.Method, Action: "revise", Stage: &input.Stage, own: true}
 	if input.PackageDir == "" {
 		start.Action, start.Stage = "prepare", nil
 	}
@@ -103,16 +145,16 @@ func (w *Workflow) prepareOwn(input OwnInput) (string, string, error) {
 	if prepared.stage != input.Stage {
 		return "", "", errors.New(textStageUnavailable)
 	}
-	// Своё описание задаёт план опор; картинки попытки по референсам предлагает агент описания.
-	if input.Stage == "description" && c.ReferencesMethod {
-		return "", "", errors.New(textReferencesOwnDescription)
-	}
 	if input.Stage == "description" && c.EditMethod {
 		return "", "", errors.New(textEditNoDescription)
 	}
 	rules := c.RulesFor(input.Stage)
 	rules.Own = true
-	if input.Stage == "description" {
+	var references []any
+	if input.Stage == "description" && c.ReferencesMethod {
+		// Описание по референсам — текст, длительность и картинки; плана опор у него нет.
+		references = ownReferences(c, input.References)
+	} else if input.Stage == "description" {
 		// Число опор своего плана выбрал сам пользователь: применение соблюдает его точно, а одна
 		// опора допустима и вне ручного режима.
 		count := len(input.Keyframes)
@@ -137,7 +179,7 @@ func (w *Workflow) prepareOwn(input OwnInput) (string, string, error) {
 			return "", "", errors.New(textOwnPromptOverLimit(chars, limit))
 		}
 	}
-	after, err := ParseProposal(ownDocument(input), rules)
+	after, err := ParseProposal(ownDocument(input, references), rules)
 	if err != nil {
 		return "", "", err
 	}

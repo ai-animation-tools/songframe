@@ -1,5 +1,5 @@
 /**
- * Своё описание плана без агента: текст, длительность запроса и план опор. «Сохранить и принять» отдаёт текст Go: он проверяет его
+ * Своё описание плана без агента: текст, длительность запроса и план опор, у попытки по референсам — картинки запроса по порядку. «Сохранить и принять» отдаёт текст Go: он проверяет его
  * правилами ответа агента, записывает в попытку, а интерфейс сразу принимает:
  * автор своего текста — сам пользователь. Черновик закрывается только кнопкой отмены.
  */
@@ -109,12 +109,40 @@ export function OwnDescriptionDialog({
             onChange={(event) => setDraft({ ...draft, requestSeconds: event.target.value })}
           />
         ) : null}
-        <Box>
-          <Typography variant="subtitle2">{texts.frames}</Typography>
-          <Typography variant="body2" color="text.secondary">
-            {manual ? texts.manualSingle : draft.staticShot ? `${texts.staticFramesHint}.` : `${texts.framesHint}. ${texts.limit({ limit })}.`}
-          </Typography>
-        </Box>
+        {draft.references ? (
+          <Stack spacing={1}>
+            <Autocomplete
+              multiple
+              options={images}
+              value={draft.references}
+              onChange={(_, value) => setDraft({ ...draft, references: value })}
+              renderInput={(params) => <TextField {...params} label={texts.images} helperText={texts.imagesHint} />}
+            />
+            {draft.references.length ? (
+              <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+                {draft.references.map((path, at) => (
+                  <Box key={path} sx={{ width: 120 }}>
+                    <ImageThumbnail
+                      path={joinPath(project, path)}
+                      label={`R${String(at + 1).padStart(2, '0')} · ${path.split('/').at(-1) ?? path}`}
+                      title={path}
+                      onOpen={() => setGallery({ paths: draft.references ?? [], index: at })}
+                    />
+                  </Box>
+                ))}
+              </Stack>
+            ) : null}
+          </Stack>
+        ) : null}
+        {/* У попытки по референсам плана опор нет: frames пуст, заголовок опор не показывается. */}
+        {draft.references ? null : (
+          <Box>
+            <Typography variant="subtitle2">{texts.frames}</Typography>
+            <Typography variant="body2" color="text.secondary">
+              {manual ? texts.manualSingle : draft.staticShot ? `${texts.staticFramesHint}.` : `${texts.framesHint}. ${texts.limit({ limit })}.`}
+            </Typography>
+          </Box>
+        )}
         {draft.frames.map((frame, index) => {
           const id = frameId(index);
           const role = frameRole(index, count, draft.staticShot);
@@ -188,7 +216,7 @@ export function OwnDescriptionDialog({
             </Paper>
           );
         })}
-        {!manual ? (
+        {!manual && !draft.references ? (
           <ActionButton
             size="small"
             startIcon={<AddIcon />}

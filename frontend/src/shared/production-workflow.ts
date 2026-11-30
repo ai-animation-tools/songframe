@@ -23,13 +23,19 @@ export function copyShotFrame(copyOf: string): { shot: string; position: 'first'
   return match ? { shot: match[1], position: match[2] as 'first' | 'last' } : null;
 }
 /**
- * Свой текст этапа без агента: описание с планом опор или видеопромпт. Go проверяет его теми же правилами, что ответ агента,
- * и применяет к попытке; packageDir не задан — новая попытка с описанием.
+ * Свой текст этапа без агента: описание с планом опор, описание с картинками попытки по референсам или видеопромпт. Go проверяет
+ * его теми же правилами, что ответ агента, и применяет к попытке; packageDir не задан — новая попытка с описанием, её способ —
+ * method (как у запуска агента).
  */
-export type ProductionOwnInput = { project: string; shot: string; packageDir?: string } & ProductionOwnText;
-/** Свой текст этапа: описание с планом опор или видеопромпт. */
+export type ProductionOwnInput = { project: string; shot: string; packageDir?: string; method?: 'keyframes' | 'references' } & ProductionOwnText;
+/**
+ * Свой текст этапа: описание с планом опор, описание по референсам (references — пути картинок от проекта в порядке R01, R02…;
+ * роль и сущность каждой Go выводит из пути) или видеопромпт.
+ */
 export type ProductionOwnText =
-  { stage: 'description'; description: string; requestSeconds: number; keyframes: ProductionFramePrompt[] } | { stage: 'prompt'; prompt: string };
+  | { stage: 'description'; description: string; requestSeconds: number; keyframes: ProductionFramePrompt[] }
+  | { stage: 'description'; description: string; requestSeconds: number; references: string[] }
+  | { stage: 'prompt'; prompt: string };
 /** Исходник правки: original — оригинал генерации плана, accepted — принятый ролик комплекта. */
 export type ProductionEditVideo = 'original' | 'accepted';
 /**

@@ -81,7 +81,6 @@ const (
 	textReferencesManualNotAllow = "Попытка по референсам делается провайдером проекта: ручного пакета у неё нет."
 	textReferencesKeyframes      = "У попытки по референсам нет опор: число опор не выбирается."
 	textApproveReferencesFirst   = "сначала утвердите референсы"
-	textReferencesOwnDescription = "Своё описание пишется с планом опор: картинки попытки по референсам предлагает агент описания."
 )
 
 func textReferenceMarkUnknown(code string, known []string) string {

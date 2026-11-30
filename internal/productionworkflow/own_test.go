@@ -508,3 +508,46 @@ func TestCreateOwnVideoEditSource(t *testing.T) {
 		t.Fatalf("входы своего видео в request.json: %s", dynvalue.Stringify(request))
 	}
 }
+
+// TestSaveOwnReferencesDescription — своё описание новой попытки по референсам: картинки по
+// порядку получают ID R01…, изображение локации — роль места с её кодом, другой сущности — роль
+// entity; без картинки места текст отклоняется до записи. Попытка получает способ по референсам и
+// копии картинок, как после ответа агента описания.
+func TestSaveOwnReferencesDescription(t *testing.T) {
+	run := ownRun(t)
+	workflow := refsWorkflow(t, run)
+	input := OwnInput{Project: run.project, Shot: "M01", Method: "references", Stage: "description", Description: "Лодка у причала в тумане.", RequestSeconds: 9}
+	noPlace := input
+	noPlace.References = []string{"source/vehicles/boat.png"}
+	if _, err := workflow.SaveOwn(context.Background(), noPlace); err == nil || err.Error() != textReferencesPlace {
+		t.Fatalf("без картинки места: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(run.project, "plan", "batches", "M01-attempt-01")); !os.IsNotExist(err) {
+		t.Fatalf("отклонённый текст создал попытку: %v", err)
+	}
+	input.References = []string{"source/locations/pier.png", "source/vehicles/boat.png"}
+	view, err := workflow.SaveOwn(context.Background(), input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(run.agents.starts) != 0 {
+		t.Fatalf("своё описание запустило агента: %d", len(run.agents.starts))
+	}
+	document := workflowOf(t, run, attemptDir(run, view))
+	if document.Value("generation_method") != "references" || document.Value("stage") != "description_review" {
+		t.Fatalf("workflow.json: %s", dynvalue.Stringify(document))
+	}
+	references, _ := dynvalue.AsArray(document.Value("references"))
+	want := [][3]any{{"R01", "place", "pier"}, {"R02", "entity", "boat"}}
+	if len(references) != len(want) {
+		t.Fatalf("references: %s", dynvalue.Stringify(document.Value("references")))
+	}
+	for index, item := range references {
+		if dynvalue.Get(item, "id") != want[index][0] || dynvalue.Get(item, "role") != want[index][1] || dynvalue.Get(item, "entity") != want[index][2] {
+			t.Fatalf("референс %d: %s", index, dynvalue.Stringify(item))
+		}
+		if _, err := os.Stat(filepath.Join(attemptDir(run, view), "references", want[index][0].(string)+".png")); err != nil {
+			t.Fatalf("копия референса %d: %v", index, err)
+		}
+	}
+}

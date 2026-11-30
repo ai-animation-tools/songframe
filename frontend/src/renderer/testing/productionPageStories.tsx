@@ -1489,6 +1489,40 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
               return workflowSnapshot(input.project, input.shot, pkg.dir);
             }
             if (!shot) throw new Error('Своё описание этого плана в витрине не моделируется.');
+            if ('references' in input) {
+              // Как Go: картинки по порядку становятся R01…, картинка места — место; без неё текст отклоняется.
+              if (!input.references.some((path) => path.includes('/places/')))
+                throw new Error(
+                  'Среди картинок нет места: нужен кадр «Начало» или картинка места (изображение локации из кастинга или кадр принятого плана того же места).'
+                );
+              const existing = input.packageDir ? shot.packages.find((item) => item.dir === input.packageDir) : undefined;
+              const relative = `plan/batches/${shot.id}-attempt-0${shot.packages.length + 1}`;
+              const pkg = existing ?? { ...referencesPackage(), dir: `${PAGE_PROJECT}/${relative}`, relative };
+              pkg.stage = 'description_review';
+              pkg.stageLabel = 'Описание на согласовании';
+              pkg.description = input.description;
+              pkg.timing = pkg.timing ? { ...pkg.timing, request_seconds: input.requestSeconds } : pkg.timing;
+              pkg.references = input.references.map((path, index) => ({
+                id: `R0${index + 1}`,
+                role: path.includes('/places/') ? ('place' as const) : ('entity' as const),
+                entity:
+                  path
+                    .split('/')
+                    .at(-1)
+                    ?.replace(/\.png$/, '') ?? null,
+                source: path,
+                imagePath: `${STORY_IMAGE_PATH}?reference=R0${index + 1}`,
+                version: `sha-own-${index}`,
+                approved: false
+              }));
+              if (!existing) shot.packages = [...shot.packages, pkg];
+              shot.state = 'progress';
+              ask(shot, pkg, { stage: 'description_review', question: 'Утвердить описание?', options: ['approve', 'revise'], asked_at: DATE });
+              shot.stageLabel = pkg.stageLabel;
+              model.ownSaves = [...model.ownSaves, `${input.description} (${input.method ?? 'попытка'}: ${input.references.join(', ')})`];
+              publish();
+              return workflowSnapshot(input.project, input.shot, pkg.dir);
+            }
             if (input.keyframes.at(-1)?.timeSeconds !== input.requestSeconds) throw new Error('Последняя опора должна стоять в конце запроса.');
             const existing = input.packageDir ? shot.packages.find((item) => item.dir === input.packageDir) : undefined;
             const relative = `plan/batches/${shot.id}-attempt-0${shot.packages.length + 1}`;

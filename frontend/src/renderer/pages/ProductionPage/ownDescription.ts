@@ -1,5 +1,6 @@
 /**
- * Черновик своего описания плана: текст, длительность запроса и план опор. Роли и ID опор выводятся из их порядка (K01 — начало,
+ * Черновик своего описания плана: текст, длительность запроса и план опор, а у попытки по референсам вместо плана опор —
+ * картинки запроса по порядку (R01, R02…; роль и сущность каждой Go выводит из пути). Роли и ID опор выводятся из их порядка (K01 — начало,
  * последняя — конец запроса), поэтому пользователь задаёт только время промежуточных опор, промпты и референсы. Промпт
  * опоры необязателен: опору без промпта нельзя создать, её загружают своим файлом. У плана из опор конечной опоры нет:
  * K01 — первое состояние на 0 с, каждая следующая — состояние со своим временем строго внутри окна плана, а длительность
@@ -25,6 +26,8 @@ export interface OwnDescriptionDraft {
   staticShot?: boolean;
   /** Окно плана, секунды: граница времени состояния у плана из опор. */
   windowSeconds?: number;
+  /** Попытка по референсам: пути картинок от проекта по порядку; план опор (frames) тогда не используется. */
+  references?: string[];
 }
 
 /** ID опоры по позиции: K01, K02… */
@@ -53,7 +56,13 @@ export function initialDraft(input: {
   window: number;
   manual: boolean;
   staticShot?: boolean;
+  /** Попытка по референсам: текущие картинки попытки (их исходные пути) или пустой список новой попытки. */
+  references?: string[] | null;
 }): OwnDescriptionDraft {
+  if (input.references) {
+    const seconds = input.requestSeconds ?? defaultRequestSeconds(input.window);
+    return { description: input.description ?? '', requestSeconds: String(seconds), frames: [], references: [...input.references] };
+  }
   const staticShot = !!input.staticShot;
   const seconds = input.requestSeconds ?? (staticShot ? Math.ceil(input.window) : defaultRequestSeconds(input.window));
   const frames = input.framePrompts.length
@@ -94,6 +103,7 @@ export function draftProblem(draft: OwnDescriptionDraft, limit: number): string 
   if (!draft.description.trim()) return texts.descriptionRequired;
   const seconds = Number(draft.requestSeconds);
   if (!Number.isInteger(seconds) || seconds <= 0) return texts.secondsInvalid;
+  if (draft.references) return draft.references.length ? null : texts.referencesRequired;
   if (draft.frames.length < 1 || draft.frames.length > limit) return texts.limit({ limit });
   for (let index = 0; index < draft.frames.length; index++) {
     const id = frameId(index);
@@ -108,8 +118,10 @@ export function draftProblem(draft: OwnDescriptionDraft, limit: number): string 
   return null;
 }
 
-/** Свой текст для Go: ID и роли по порядку, время начала и конца — границы запроса. */
+/** Свой текст для Go: ID и роли по порядку, время начала и конца — границы запроса; у попытки по референсам — картинки. */
 export function ownText(draft: OwnDescriptionDraft): Extract<ProductionOwnText, { stage: 'description' }> {
+  if (draft.references)
+    return { stage: 'description', description: draft.description.trim(), requestSeconds: Number(draft.requestSeconds), references: draft.references };
   return {
     stage: 'description',
     description: draft.description.trim(),

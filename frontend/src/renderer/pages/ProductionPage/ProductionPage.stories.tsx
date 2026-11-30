@@ -2200,10 +2200,10 @@ export const SavedLooksAllReady: Story = {
   }
 };
 
-/** Описание попытки по референсам: способ выбирается до описания, у попытки без опор нет выбора числа опор и своего описания. */
+/** Описание попытки по референсам: способ выбирается до описания, у попытки без опор нет выбора числа опор. */
 export const ReferencesMethodChoice: Story = {
   tags: ['ci'],
-  name: 'По референсам · выбор способа перед описанием: без числа опор и своего описания, запуск уходит со способом',
+  name: 'По референсам · выбор способа перед описанием: без числа опор, запуск уходит со способом',
   parameters: { songframe: options({ references: true }, '/project/production?shot=M04') },
   play: async (context) => {
     const choice = texts.referencesMethod;
@@ -2219,9 +2219,52 @@ export const ReferencesMethodChoice: Story = {
     await userEvent.click(step().getByRole('radio', { name: new RegExp(choice.references) }));
     await expect(step().getByRole('radio', { name: new RegExp(choice.references) })).toBeChecked();
     await expect(step().queryByRole('combobox', { name: texts.productionWorkflowPanel.keyframes })).not.toBeInTheDocument();
-    await expect(step().queryByRole('button', { name: texts.ownDescriptionDialog.writeOwn })).not.toBeInTheDocument();
+    await expect(step().getByRole('button', { name: texts.ownDescriptionDialog.writeOwn })).toBeEnabled();
     await userEvent.click(step().getByRole('button', { name: texts.productionWorkflowPanel.prepare }));
     await waitFor(() => expect(counts(context)).toHaveTextContent('Запусков агента: prepare:references.'), POLL_TIMEOUT);
+  }
+};
+
+/** Своё описание по референсам: вместо плана опор — картинки запроса; попытка создаётся способом «По референсам». */
+export const ReferencesOwnDescription: Story = {
+  tags: ['ci'],
+  name: 'По референсам · своё описание с картинками запроса создаёт попытку этого способа',
+  parameters: { songframe: options({ references: true }, '/project/production?shot=M04') },
+  play: async (context) => {
+    const screen = screenOf(context);
+    const own = texts.ownDescriptionDialog;
+    await shotHeading(context, 'M04');
+    const step = () => within(planStep(context, 'description'));
+    await userEvent.click(await step().findByRole('radio', { name: new RegExp(texts.referencesMethod.references) }, POLL_TIMEOUT));
+    const write = step().getByRole('button', { name: own.writeOwn });
+    await expect(write).toHaveAttribute('title', own.writeOwnReferencesHint);
+    await userEvent.click(write);
+    const dialog = within(await screen.findByRole('dialog', { name: own.title({ shot: 'M04' }) }));
+    await expect(dialog.queryByText(own.frames)).not.toBeInTheDocument();
+    await userEvent.type(dialog.getByLabelText(own.description), 'Герой проходит через двор к воротам.');
+    // Без картинки места Go отклоняет описание: окно остаётся открытым с причиной.
+    await userEvent.click(dialog.getByLabelText(own.images));
+    await userEvent.click(await screen.findByRole('option', { name: 'source/heroes/story-image.png' }));
+    await userEvent.click(dialog.getByRole('button', { name: own.save }));
+    await expect(await dialog.findByText(/Среди картинок нет места/, {}, POLL_TIMEOUT)).toBeInTheDocument();
+    await userEvent.click(dialog.getByLabelText(own.images));
+    await userEvent.click(await screen.findByRole('option', { name: 'source/places/story-image.png' }));
+    await userEvent.click(dialog.getByRole('button', { name: own.save }));
+    await waitFor(
+      () =>
+        expect(counts(context)).toHaveTextContent(
+          'Своих описаний: Герой проходит через двор к воротам. (references: source/heroes/story-image.png, source/places/story-image.png).'
+        ),
+      POLL_TIMEOUT
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), POLL_TIMEOUT);
+    // Принятое описание попытки по референсам тоже исправляется вручную.
+    const description = within(planStep(context, 'description'));
+    await userEvent.click(await description.findByRole('button', { name: new RegExp(steps.titles.description) }, POLL_TIMEOUT));
+    await userEvent.click(await description.findByRole('button', { name: own.edit }));
+    const edit = within(await screen.findByRole('dialog', { name: own.title({ shot: 'M04' }) }));
+    await expect(edit.getByLabelText(own.description)).toHaveValue('Герой проходит через двор к воротам.');
+    await expect(edit.getByAltText(/^R02 · /)).toBeInTheDocument();
   }
 };
 

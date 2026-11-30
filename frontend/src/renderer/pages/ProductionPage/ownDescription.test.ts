@@ -4,6 +4,8 @@ import { productionTexts } from '@shared/texts/production';
 import { addFrame, draftProblem, initialDraft, ownText, type OwnDescriptionDraft } from './ownDescription';
 
 const texts = productionTexts.ownDescriptionDialog;
+/** План опор своего текста; у описания по референсам его нет. */
+const keyframesOf = (text: ReturnType<typeof ownText>) => ('keyframes' in text ? text.keyframes : []);
 const draft = (frames: string[], seconds = '6'): OwnDescriptionDraft => ({
   description: 'Герой идёт к воротам.',
   requestSeconds: seconds,
@@ -30,7 +32,7 @@ describe('своё описание плана', () => {
         { id: 'K03', role: 'last', timeSeconds: 6, prompt: 'Кадр', referencePaths: [] }
       ]
     });
-    expect(ownText(draft([''])).keyframes).toEqual([{ id: 'K01', role: 'first', timeSeconds: 0, prompt: 'Кадр', referencePaths: [] }]);
+    expect(keyframesOf(ownText(draft([''])))).toEqual([{ id: 'K01', role: 'first', timeSeconds: 0, prompt: 'Кадр', referencePaths: [] }]);
   });
 
   it('добавляет промежуточную опору перед последней, а к одной — конец', () => {
@@ -56,12 +58,26 @@ describe('своё описание плана', () => {
     const two = addFrame(start);
     expect(two.frames.map((frame) => frame.time)).toEqual(['', '2.2']);
     expect(draftProblem(two, 20)).toBeNull();
-    expect(ownText({ ...two, frames: [two.frames[0], { ...two.frames[1], time: '2.1' }] }).keyframes).toEqual([
+    expect(keyframesOf(ownText({ ...two, frames: [two.frames[0], { ...two.frames[1], time: '2.1' }] }))).toEqual([
       { id: 'K01', role: 'first', timeSeconds: 0, prompt: '', referencePaths: [] },
       { id: 'K02', role: 'middle', timeSeconds: 2.1, prompt: '', referencePaths: [] }
     ]);
     // Состояние не позже конца окна, даже если запрос длиннее.
     expect(draftProblem({ ...two, frames: [two.frames[0], { ...two.frames[1], time: '4.5' }] }, 20)).toBe(texts.stateTimeInvalid({ id: 'K02' }));
     expect(draftProblem({ ...two, frames: [two.frames[0], { ...two.frames[1], time: '' }] }, 20)).toBe(texts.stateTimeInvalid({ id: 'K02' }));
+  });
+
+  it('у попытки по референсам вместо плана опор — картинки по порядку', () => {
+    const own = initialDraft({ description: null, requestSeconds: null, framePrompts: [], window: 8.27, manual: false, references: [] });
+    expect(own).toEqual({ description: '', requestSeconds: '9', frames: [], references: [] });
+    expect(draftProblem({ ...own, description: 'Герой у верстака.' }, 4)).toBe(texts.referencesRequired);
+    const ready = { ...own, description: 'Герой у верстака.', references: ['source/locations/workshop.png', 'source/heroes/hero.png'] };
+    expect(draftProblem(ready, 4)).toBeNull();
+    expect(ownText(ready)).toEqual({
+      stage: 'description',
+      description: 'Герой у верстака.',
+      requestSeconds: 9,
+      references: ['source/locations/workshop.png', 'source/heroes/hero.png']
+    });
   });
 });

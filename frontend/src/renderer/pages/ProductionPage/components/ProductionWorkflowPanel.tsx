@@ -76,10 +76,10 @@ export function ProductionWorkflowPanel({
   onAcceptProposal(): Promise<boolean>;
   onReviseProposal(note: string): Promise<boolean>;
   /**
-   * Свой текст без агента: описание для плана без попытки (рядом с «Подготовить описание») или видеопромпт,
-   * когда следующий этап попытки — промпт (рядом с его подготовкой агентом).
+   * Свой текст без агента: описание для плана без попытки (рядом с «Подготовить описание»; method — выбранный способ новой
+   * попытки) или видеопромпт, когда следующий этап попытки — промпт (рядом с его подготовкой агентом).
    */
-  onWriteOwn?(): void;
+  onWriteOwn?(method?: AttemptMethod): void;
   /** Своё готовое видео плана без описания, опор и промпта: рядом с подготовкой описания у плана без попытки. */
   onOwnVideo?(): void;
   /**
@@ -255,7 +255,7 @@ export function ProductionWorkflowPanel({
                   title={productionTexts.ownPromptDialog.writeOwnHint}
                   disabled={busy || !view?.canContinue}
                   disabledReason={busy ? BUSY_REASON : (view?.reasons.continue ?? productionTexts.productionWorkflowPanel.loadingReason)}
-                  onClick={onWriteOwn}
+                  onClick={() => onWriteOwn()}
                 >
                   {productionTexts.ownDescriptionDialog.writeOwn}
                 </ActionButton>
@@ -298,14 +298,14 @@ export function ProductionWorkflowPanel({
                 >
                   {productionTexts.productionWorkflowPanel.prepare}
                 </AgentButton>
-                {onWriteOwn && !byReferences ? (
+                {onWriteOwn ? (
                   // Своё описание не требует агента: доступно при той же готовности плана, что и подготовка.
                   <ActionButton
                     startIcon={<EditNoteIcon />}
-                    title={productionTexts.ownDescriptionDialog.writeOwnHint}
+                    title={byReferences ? productionTexts.ownDescriptionDialog.writeOwnReferencesHint : productionTexts.ownDescriptionDialog.writeOwnHint}
                     disabled={busy || !view?.canPrepare || !!descriptionReason}
                     disabledReason={busy ? BUSY_REASON : (descriptionReason ?? view?.reasons.prepare ?? productionTexts.productionWorkflowPanel.loadingReason)}
-                    onClick={onWriteOwn}
+                    onClick={() => onWriteOwn(method)}
                   >
                     {productionTexts.ownDescriptionDialog.writeOwn}
                   </ActionButton>

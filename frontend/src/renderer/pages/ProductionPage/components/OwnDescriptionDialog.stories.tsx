@@ -26,10 +26,14 @@ interface OwnStoryProps {
   initial?: OwnDescriptionDraft;
   /** План из опор: K01 и состояния со своим временем, без конечной опоры и длительности запроса. */
   staticShot?: boolean;
+  /** Попытка по референсам: вместо плана опор — картинки запроса. */
+  byReferences?: boolean;
 }
 
-function OwnDescriptionStory({ manual = false, limit = 4, rejectFirst = false, initial, staticShot = false }: OwnStoryProps) {
-  const start = initial ?? initialDraft({ description: null, requestSeconds: null, framePrompts: [], window: 5.5, manual, staticShot });
+function OwnDescriptionStory({ manual = false, limit = 4, rejectFirst = false, initial, staticShot = false, byReferences = false }: OwnStoryProps) {
+  const start =
+    initial ??
+    initialDraft({ description: null, requestSeconds: null, framePrompts: [], window: 5.5, manual, staticShot, references: byReferences ? [] : null });
   const [open, setOpen] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -75,7 +79,11 @@ function OwnDescriptionStory({ manual = false, limit = 4, rejectFirst = false, i
             }
             const text = ownText(draft);
             setSaved(
-              `${text.description} | ${text.requestSeconds} с | ${text.keyframes.map((frame) => `${frame.id}/${frame.role}/${frame.timeSeconds}/${frame.referencePaths.length}`).join(', ')}`
+              `${text.description} | ${text.requestSeconds} с | ${
+                'keyframes' in text
+                  ? text.keyframes.map((frame) => `${frame.id}/${frame.role}/${frame.timeSeconds}/${frame.referencePaths.length}`).join(', ')
+                  : text.references.join(', ')
+              }`
             );
             setOpen(false);
           }}
@@ -226,5 +234,32 @@ export const Limit: Story = {
     await expect(body.queryByText(texts.frameTitle({ id: 'K02', role: 'last' }))).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: commonTexts.cancel }));
     await expect(await screen.findByText(CANCELLED)).toBeVisible();
+  }
+};
+
+export const References: Story = {
+  name: 'По референсам · картинки запроса вместо плана опор',
+  tags: ['ci'],
+  args: { byReferences: true },
+  play: async (context) => {
+    const screen = screenOf(context);
+    const body = within(await dialog(context));
+    // Плана опор нет: ни опор, ни кнопки добавления.
+    await expect(body.queryByText(texts.frames)).not.toBeInTheDocument();
+    await expect(body.queryByRole('button', { name: texts.addFrame })).not.toBeInTheDocument();
+    await expect(body.getByText(texts.imagesHint)).toBeVisible();
+    await userEvent.type(body.getByLabelText(texts.description), 'Герой подходит к воротам.');
+    await userEvent.hover(save(context).parentElement!);
+    await expect(await screen.findByRole('tooltip')).toHaveTextContent(texts.referencesRequired);
+    // Картинки по порядку получают R01, R02 — так их называет видеопромпт.
+    await userEvent.click(body.getByLabelText(texts.images));
+    await userEvent.click(await screen.findByRole('option', { name: REFERENCES[1] }));
+    await userEvent.click(body.getByLabelText(texts.images));
+    await userEvent.click(await screen.findByRole('option', { name: REFERENCES[0] }));
+    await expect(body.getAllByAltText('R01 · story-image.png')).toHaveLength(1);
+    await expect(body.getAllByAltText('R02 · story-image.png')).toHaveLength(1);
+    await waitFor(() => expect(save(context)).toBeEnabled());
+    await userEvent.click(save(context));
+    await waitFor(() => expect(screen.getByTestId('own-saved')).toHaveTextContent(`Герой подходит к воротам. | 6 с | ${REFERENCES[1]}, ${REFERENCES[0]}`));
   }
 };

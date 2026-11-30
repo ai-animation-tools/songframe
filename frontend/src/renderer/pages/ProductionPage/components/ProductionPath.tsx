@@ -44,6 +44,7 @@ import { OwnPromptDialog } from './OwnPromptDialog';
 import { GenerationMethodChoice } from './GenerationMethodChoice';
 import { ProductionSpeechPanel, SpeechSlice } from './ProductionSpeechPanel';
 import { ProductionWorkflowPanel } from './ProductionWorkflowPanel';
+import type { AttemptMethod } from './ReferencesMethodChoice';
 import { StaticShotPanel } from './StaticShotPanel';
 import type { ShotFrameSource } from './ShotFrameDialog';
 import { useSavedLooksCheck } from '../useSavedLooksCheck';
@@ -192,6 +193,8 @@ export function ProductionPath({
   const [changingRequest, setChangingRequest] = useState(false);
   // Своё описание: черновик открытого редактора; null — редактор закрыт.
   const [ownDescription, setOwnDescription] = useState<OwnDescriptionDraft | null>(null);
+  // Способ новой попытки, которую создаст своё описание; у описания существующей попытки способ уже задан.
+  const [ownMethod, setOwnMethod] = useState<AttemptMethod | undefined>(undefined);
   // Свой видеопромпт: текст открытого редактора; null — редактор закрыт.
   const [ownPrompt, setOwnPrompt] = useState<string | null>(null);
   const [ownError, setOwnError] = useState<string | null>(null);
@@ -231,14 +234,20 @@ export function ProductionPath({
       await window.api.productionWorkflow.start({ project, shot: shot.id, packageDir: applied.packageDir, action: 'revise', note: text });
     });
 
-  /** Редактор своего описания: текущее описание и план опор попытки либо пустой черновик новой попытки. */
-  const openOwnDescription = (): void => {
+  /**
+   * Редактор своего описания: текущее описание и план опор (или картинки запроса) попытки либо пустой черновик новой
+   * попытки выбранного способа.
+   */
+  const openOwnDescription = (method?: AttemptMethod): void => {
     setOwnError(null);
+    const references = pkg ? byReferences : method === 'references';
+    setOwnMethod(pkg ? undefined : method);
     setOwnDescription(
       initialDraft({
         description: pkg?.description,
         requestSeconds: pkg?.timing?.request_seconds,
         framePrompts: pkg ? (view?.framePrompts ?? []) : [],
+        references: references ? (pkg?.references ?? []).flatMap((reference) => (reference.source ? [reference.source] : [])) : null,
         window: pkg?.timing?.window_seconds ?? shot.end - shot.start,
         manual: !!view?.singleFrame,
         staticShot: !!(view?.staticShot ?? shot.staticShot)
@@ -248,7 +257,7 @@ export function ProductionPath({
   // Сохранение сразу принимает описание: автор своего текста — сам пользователь.
   const saveOwnDescription = async (draft: OwnDescriptionDraft): Promise<void> => {
     setOwnError(null);
-    const saved = await workflow.saveOwn(ownText(draft), async (applied) => {
+    const saved = await workflow.saveOwn({ ...ownText(draft), method: ownMethod }, async (applied) => {
       if (applied.packageDir) await answerApplied(applied.packageDir, 'approve', '');
     });
     if (saved) setOwnDescription(null);
@@ -383,7 +392,13 @@ export function ProductionPath({
       onReviseOpen={setReviseOpen}
       onAcceptProposal={acceptProposal}
       onReviseProposal={reviseProposal}
-      onWriteOwn={!pkg ? () => beforeDescription(openOwnDescription, false) : view?.nextStage === 'prompt' ? openOwnPrompt : undefined}
+      onWriteOwn={
+        !pkg
+          ? (method) => beforeDescription(() => openOwnDescription(method), false, method === 'references')
+          : view?.nextStage === 'prompt'
+            ? openOwnPrompt
+            : undefined
+      }
       defaultMethod={defaultMethod}
       onBeforePrepare={(proceed, references) => beforeDescription(proceed, true, references)}
       descriptionReason={looksCheck.checking ? savedLooksTexts.beforeChecking : null}
@@ -494,15 +509,15 @@ export function ProductionPath({
         return (
           <>
             {pkg?.description ? <PackageTextSection title={productionTexts.packageCard.description} text={pkg.description} maxHeight={260} /> : null}
-            {pkg?.description && view && !byReferences ? (
+            {pkg?.description && view ? (
               <ActionButton
                 size="small"
                 startIcon={<EditNoteIcon />}
                 sx={{ alignSelf: 'flex-start' }}
-                title={productionTexts.ownDescriptionDialog.editHint}
+                title={byReferences ? productionTexts.ownDescriptionDialog.editReferencesHint : productionTexts.ownDescriptionDialog.editHint}
                 disabled={!!ownReason}
                 disabledReason={ownReason}
-                onClick={openOwnDescription}
+                onClick={() => openOwnDescription()}
               >
                 {productionTexts.ownDescriptionDialog.edit}
               </ActionButton>

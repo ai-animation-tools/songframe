@@ -128,17 +128,25 @@ export interface FrameCandidate {
 }
 
 /**
- * OwnInput — свой текст этапа: Stage description (Description, RequestSeconds, Keyframes) или
- * prompt (Prompt). PackageDir — выбранная попытка; пусто — новая попытка с описанием.
+ * OwnInput — свой текст этапа: Stage description (Description, RequestSeconds и Keyframes у
+ * попытки по опорам или References у попытки по референсам) или prompt (Prompt). PackageDir —
+ * выбранная попытка; пусто — новая попытка с описанием, её способ — Method (как у запуска агента).
  */
 export interface OwnInput {
     "project": string;
     "shot": string;
     "packageDir"?: string;
+    "method"?: string;
     "stage": string;
     "description"?: string;
     "requestSeconds"?: number;
     "keyframes"?: OwnKeyframe[];
+
+    /**
+     * References — пути картинок попытки по референсам от проекта (из разрешённых входов плана) в
+     * порядке R01, R02…; роль и сущность каждой выводит ownReferences.
+     */
+    "references"?: string[];
     "prompt"?: string;
 }
 

@@ -233,6 +233,38 @@ export const AcceptedShotLocked: Story = {
   }
 };
 
+export const AcceptedShotUnlock: Story = {
+  name: 'Принятый M02 · «Снимать заново» открывает постановку после подтверждения',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ route: '/project/scenario?shot=M02', accepted: ['M02'] }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    await editorHeading(screen, 'M02');
+    await userEvent.click(await screen.findByRole('button', { name: scenarioTexts.accepted.unlock }));
+    const dialog = await screen.findByRole('dialog', { name: scenarioTexts.accepted.unlockTitle({ shot: 'M02' }) });
+    await expect(dialog).toHaveTextContent(scenarioTexts.accepted.unlockDescription);
+    // Отказ ничего не открывает.
+    await userEvent.click(within(dialog).getByRole('button', { name: commonTexts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(field(screen, scenarioTexts.fields.action)).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: scenarioTexts.accepted.unlock }));
+    await userEvent.click(
+      within(await screen.findByRole('dialog', { name: scenarioTexts.accepted.unlockTitle({ shot: 'M02' }) })).getByRole('button', {
+        name: scenarioTexts.accepted.unlock
+      })
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText(scenarioTexts.accepted.lockedHint)).not.toBeInTheDocument());
+    await expect(field(screen, scenarioTexts.fields.action)).toBeEnabled();
+    await expect(screen.getByRole('button', { name: scenarioTexts.shot.split })).toBeEnabled();
+    // Само открытие черновик не меняет: правок ещё нет.
+    await expect(unsavedChip(screen)).not.toBeInTheDocument();
+    // Граница M01 больше не закрыта открытым M02.
+    await selectByKeyboard(context, 'M01');
+    await expect(screen.queryByText(scenarioTexts.accepted.boundaryReason({ shot: 'M02' }))).not.toBeInTheDocument();
+  }
+};
+
 const viewpointTexts = scenarioTexts.viewpoint;
 const viewpointBlock = (screen: Screen) => screen.getByRole('button', { name: new RegExp(viewpointTexts.title) });
 

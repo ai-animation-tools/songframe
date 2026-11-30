@@ -1,8 +1,23 @@
 import { scenarioTexts } from '@shared/texts/scenario';
 import { useState, type ReactElement, type ReactNode } from 'react';
-import { Alert, AlertTitle, Autocomplete, Box, Checkbox, FormControlLabel, MenuItem, Paper, Stack, TextField, Tooltip, Typography } from '@mui/material';
+import {
+  Alert,
+  AlertTitle,
+  Autocomplete,
+  Button,
+  Box,
+  Checkbox,
+  FormControlLabel,
+  MenuItem,
+  Paper,
+  Stack,
+  TextField,
+  Tooltip,
+  Typography
+} from '@mui/material';
 import CallMergeIcon from '@mui/icons-material/CallMerge';
 import CallSplitIcon from '@mui/icons-material/CallSplit';
+import LockOpenOutlinedIcon from '@mui/icons-material/LockOpenOutlined';
 import type { CastFile, LyricsLine, SceneShot, ScenesFile, TimingLine } from '@shared/types';
 import type { SchemesFile } from '@shared/schemes';
 import { hasFillMarker, nextShotId, splitPlan, type SplitPlan } from '@shared/scene-editing';
@@ -19,7 +34,8 @@ const noop = (): void => undefined;
 
 /**
  * Редактирует постановку плана, референсы и границу с соседним планом. Принятый в производстве план
- * (locked) показывается только для чтения; граница и объединение закрыты и тогда, когда сдвигают
+ * (locked) показывается только для чтения, пока автор не откроет его кнопкой «Снимать заново» (onUnlock, после
+ * подтверждения); граница и объединение закрыты и тогда, когда сдвигают
  * следующий принятый план (nextLocked). Деление и объединение подтверждаются окном с итогом: где режется план и какие
  * строки песни достаются половинам, какие коды исчезают и не длиннее ли объединённый план предела запроса видео.
  */
@@ -32,6 +48,7 @@ export function SceneShotEditor({
   saveButton,
   locked = false,
   nextLocked = null,
+  onUnlock,
   updateShot,
   setBoundary,
   split,
@@ -55,6 +72,8 @@ export function SceneShotEditor({
   locked?: boolean;
   /** ID следующего плана, если он принят: граница и объединение изменили бы его. */
   nextLocked?: string | null;
+  /** Открыть принятый план для правки в черновике; последствия решает окно сохранения. Нет — кнопки нет. */
+  onUnlock?: () => void;
   updateShot(patch: Partial<SceneShot>): void;
   setBoundary(frames: number): void;
   split(plan: SplitPlan | null): void;
@@ -71,7 +90,7 @@ export function SceneShotEditor({
   /** Схемы локаций для мини-схемы точки съёмки; читаются при первом раскрытии блока. */
   schemes?: { schemes: SchemesFile | null; error: string | null; request(): void } | null;
 }): ReactElement {
-  const [dialog, setDialog] = useState<'split' | 'merge' | null>(null);
+  const [dialog, setDialog] = useState<'split' | 'merge' | 'unlock' | null>(null);
   const plan = splitPlan(shot, lines, lyrics, scenes.fps);
   // Код новой половины тот же, что даст splitShot.
   const splitId = nextShotId(scenes.scenes, shot.id);
@@ -91,11 +110,34 @@ export function SceneShotEditor({
   return (
     <Paper variant="outlined" sx={{ p: 2, minWidth: 0 }}>
       {locked ? (
-        <Alert severity="info" sx={{ mb: 1.5 }}>
+        <Alert
+          severity="info"
+          sx={{ mb: 1.5 }}
+          action={
+            onUnlock ? (
+              <Button color="inherit" size="small" startIcon={<LockOpenOutlinedIcon />} onClick={() => setDialog('unlock')} sx={{ whiteSpace: 'nowrap' }}>
+                {scenarioTexts.accepted.unlock}
+              </Button>
+            ) : undefined
+          }
+        >
           <AlertTitle>{scenarioTexts.accepted.lockedTitle({ shot: shot.id })}</AlertTitle>
           {scenarioTexts.accepted.lockedHint}
         </Alert>
       ) : null}
+      <ConfirmationDialog
+        open={dialog === 'unlock' && locked && !!onUnlock}
+        title={scenarioTexts.accepted.unlockTitle({ shot: shot.id })}
+        description={scenarioTexts.accepted.unlockDescription}
+        confirmLabel={scenarioTexts.accepted.unlock}
+        confirmIcon={<LockOpenOutlinedIcon />}
+        confirmColor="warning"
+        onClose={() => setDialog(null)}
+        onConfirm={() => {
+          setDialog(null);
+          onUnlock?.();
+        }}
+      />
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', mb: 1.5 }}>
         <Typography variant="h6">{shot.id}</Typography>
         <Typography variant="body2" color="text.secondary">

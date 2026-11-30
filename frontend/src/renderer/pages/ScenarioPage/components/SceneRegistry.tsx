@@ -1,5 +1,5 @@
 import { scenarioTexts } from '@shared/texts/scenario';
-import { useEffect, useRef, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { Alert, Box, Paper, Stack, Typography } from '@mui/material';
 import type { CastFile, CastProperty, LyricsLine, ScenesFile, TimingLine } from '@shared/types';
@@ -76,12 +76,17 @@ export function SceneRegistry({
   maxVideoSeconds?: number | null;
 }): ReactElement {
   const { shot, shotIndex, updateShot, setBoundary, split, merge, setDelta } = useSceneDraft(scenes, selected, setScenes, setSelected, notify);
-  const locked = !!shot && acceptedShots.includes(shot.id);
+  // Принятые планы, которые автор открыл кнопкой «Снимать заново»: снятие блокировки живёт только в черновике и
+  // сбрасывается вместе с ним (resetKey). Последствия для принятого видео решает окно сохранения.
+  const [unlocked, setUnlocked] = useState<{ key: object | null | undefined; shots: string[] }>({ key: resetKey, shots: [] });
+  const opened = unlocked.key === resetKey ? unlocked.shots : [];
+  const isLocked = (id: string): boolean => acceptedShots.includes(id) && !opened.includes(id);
+  const locked = !!shot && isLocked(shot.id);
   const states = useShotStates();
   const schemes = useSchemesOnDemand();
   // Граница и слияние меняют и следующий план, поэтому его принятие тоже закрывает эти правки.
   const nextId = shotIndex >= 0 ? scenes.scenes[shotIndex + 1]?.id : undefined;
-  const nextLocked = nextId && acceptedShots.includes(nextId) ? nextId : null;
+  const nextLocked = nextId && isLocked(nextId) ? nextId : null;
   const listRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
   const stateRef = useRef<HTMLDivElement>(null);
@@ -143,6 +148,7 @@ export function SceneRegistry({
                 maxVideoSeconds={maxVideoSeconds}
                 locked={locked}
                 nextLocked={nextLocked}
+                onUnlock={() => shot && setUnlocked({ key: resetKey, shots: [...opened, shot.id] })}
                 cast={cast}
                 schemes={schemes}
               />

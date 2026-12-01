@@ -56,13 +56,13 @@ type CoverManager interface {
 	ShutdownAndWait(ctx context.Context) error
 }
 
-// CoverRunner — исполнитель обложки и референса Codex: встроенный image_gen агента в отдельном
-// временном проекте.
+// CoverRunner — исполнитель обложки и референса Codex: встроенный image_gen агента со своим
+// временным каталогом состояния вне проекта.
 type CoverRunner struct {
 	// Config — программа-агент и модель, закреплённые при подготовке.
 	Config agents.Settings
-	// NewManager — менеджер заданий временного проекта; nil — agents.NewManager на настройках
-	// этого проекта. Тесты подменяют его.
+	// NewManager — менеджер заданий во временном каталоге состояния; nil — agents.NewManager на
+	// его настройках с журналом отправок проекта. Тесты подменяют его.
 	NewManager func(settings *agents.SettingsStore) CoverManager
 }
 
@@ -138,7 +138,7 @@ func Prompt(purpose string, references bool) string {
 // Run создаёт одно изображение и возвращает путь результата из финального ответа агента
 // ({"path": …} относительно рабочей папки). Даже при прямом вызове агент получает только
 // проверенные копии опор внутри своей папки (только для чтения). Отмена ctx останавливает
-// менеджер временного проекта; менеджер закрывается в любом исходе.
+// менеджер временного каталога; менеджер закрывается, а каталог удаляется в любом исходе.
 func (r CoverRunner) Run(ctx context.Context, input CoverInput) (string, error) {
 	texts := textsFor(input)
 	if ctx.Err() != nil {
@@ -168,14 +168,26 @@ func (r CoverRunner) Run(ctx context.Context, input CoverInput) (string, error) 
 	if _, err := mediafile.CheckedReferences(copies); err != nil {
 		return "", err
 	}
-	root := filepath.Dir(filepath.Dir(input.WorkDir))
-	settings := agents.NewSettingsStore(root)
-	if err := os.MkdirAll(filepath.Join(root, "plan"), 0o777); err != nil {
+	// Каталог состояния агента — временный и вне проекта: история заданий (jobs/) и настройки
+	// менеджера не попадают в архив референса plan/reference-images/<ID>, который входит в Git
+	// клипа. Задание ведётся от имени самого проекта, поэтому отправка попадает в его журнал
+	// (страница «Отправки»). Агент работает в копии папки попытки; в архив возвращается только
+	// результат.
+	state, err := os.MkdirTemp("", "songframe-image-agent-")
+	if err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(filepath.Join(root, "plan", "project.json"), []byte("{}"), 0o666); err != nil {
+	defer func() { _ = os.RemoveAll(state) }()
+	agentDir := filepath.Join(state, "image-jobs", filepath.Base(input.WorkDir))
+	for index, image := range images {
+		if err := copyReadOnly(copies[index].Path, filepath.Join(agentDir, image.Path)); err != nil {
+			return "", err
+		}
+	}
+	if err := os.MkdirAll(agentDir, 0o777); err != nil {
 		return "", err
 	}
+	settings := agents.NewSettingsStore(state)
 	var manager CoverManager
 	if r.NewManager != nil {
 		manager = r.NewManager(settings)
@@ -209,8 +221,8 @@ func (r CoverRunner) Run(ctx context.Context, input CoverInput) (string, error) 
 		place = &agents.Place{Page: "cast"}
 	}
 	job, err := manager.StartImages(agents.StartInput{
-		Project: root, Task: texts.title, Prompt: Prompt(input.Purpose, len(images) > 0), Context: encoded, Place: place,
-	}, input.WorkDir, r.Config)
+		Project: input.Project, Task: texts.title, Prompt: Prompt(input.Purpose, len(images) > 0), Context: encoded, Place: place,
+	}, agentDir, r.Config)
 	if err != nil {
 		return "", err
 	}
@@ -241,7 +253,33 @@ func (r CoverRunner) Run(ctx context.Context, input CoverInput) (string, error) 
 	if !ok || response.Len() != 1 || !isString {
 		return "", errors.New(texts.resultInvalid)
 	}
+	if err := returnResult(agentDir, input.WorkDir, path); err != nil {
+		return "", err
+	}
 	return path, nil
+}
+
+// returnResult копирует созданный агентом файл path из его временной папки в папку попытки.
+// Путь вне папки или отсутствующий файл не копируются: проверку результата и понятную ошибку
+// даёт вызывающий (covergen) по пути внутри папки попытки.
+func returnResult(agentDir, workDir, path string) error {
+	if !filepath.IsLocal(path) {
+		return nil
+	}
+	source := filepath.Join(agentDir, path)
+	info, err := os.Stat(source)
+	if err != nil || !info.Mode().IsRegular() {
+		return nil
+	}
+	data, err := os.ReadFile(source)
+	if err != nil {
+		return err
+	}
+	target := filepath.Join(workDir, path)
+	if err := os.MkdirAll(filepath.Dir(target), 0o777); err != nil {
+		return err
+	}
+	return os.WriteFile(target, data, 0o666)
 }
 
 // waitFinished ждёт завершения задания после остановки менеджера (не дольше 10 с).

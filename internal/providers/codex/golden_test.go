@@ -43,9 +43,8 @@ type codexCases struct {
 			WorkDir string            `json:"workDir"`
 			Config  agents.Settings   `json:"config"`
 		} `json:"starts"`
-		Copied      []string `json:"copied"`
-		ProjectJSON string   `json:"projectJson"`
-		Result      *struct {
+		Copied []string `json:"copied"`
+		Result *struct {
 			Path string `json:"path"`
 		} `json:"result"`
 		Error string `json:"error"`
@@ -123,7 +122,8 @@ func TestPrepareGolden(t *testing.T) {
 	}
 }
 
-// fakeManager — менеджер временного проекта: запоминает запуск и сразу отдаёт итог задания.
+// fakeManager — менеджер временного каталога состояния: запоминает запуск, создаёт в рабочей
+// папке файл из ответа задания (как агент) и сразу отдаёт итог.
 type fakeManager struct {
 	job    agents.Job
 	starts []agents.StartInput
@@ -133,6 +133,10 @@ type fakeManager struct {
 
 func (m *fakeManager) StartImages(input agents.StartInput, workDir string, config agents.Settings) (agents.Job, error) {
 	m.starts, m.dirs, m.config = append(m.starts, input), append(m.dirs, workDir), append(m.config, config)
+	var result struct{ Path string }
+	if json.Unmarshal([]byte(m.job.Result), &result) == nil && result.Path != "" {
+		_ = os.WriteFile(filepath.Join(workDir, result.Path), []byte("image"), 0o666)
+	}
 	return agents.Job{ID: m.job.ID, Status: agents.StatusRunning}, nil
 }
 func (m *fakeManager) Get(string) (agents.Job, bool)         { return m.job, true }
@@ -161,7 +165,11 @@ func TestCoverRunnerGolden(t *testing.T) {
 			}
 			code := item.Job.ExitCode
 			manager := &fakeManager{job: agents.Job{ID: "job-1", Status: item.Job.Status, ExitCode: &code, Result: item.Job.Result, Message: item.Job.Message}}
-			runner := CoverRunner{Config: agents.Settings{Provider: "codex", Model: "gpt-image"}, NewManager: func(*agents.SettingsStore) CoverManager { return manager }}
+			var state string
+			runner := CoverRunner{Config: agents.Settings{Provider: "codex", Model: "gpt-image"}, NewManager: func(settings *agents.SettingsStore) CoverManager {
+				state = settings.LocalDir()
+				return manager
+			}}
 			prompt := "Солнечная обложка."
 			if item.Prompt != nil {
 				prompt = *item.Prompt
@@ -182,7 +190,7 @@ func TestCoverRunnerGolden(t *testing.T) {
 			if got, expected := jsonOf(start), jsonOf(want.Input); got != expected {
 				t.Fatalf("запуск\n%s\nожидался\n%s", got, expected)
 			}
-			if strings.ReplaceAll(manager.dirs[0], base, "<project>") != want.WorkDir || manager.config[0] != want.Config {
+			if strings.ReplaceAll(manager.dirs[0], state, "<state>") != want.WorkDir || manager.config[0] != want.Config {
 				t.Fatalf("папка %s настройки %+v", manager.dirs[0], manager.config[0])
 			}
 			entries, _ := os.ReadDir(filepath.Join(workDir, "references"))
@@ -193,8 +201,16 @@ func TestCoverRunnerGolden(t *testing.T) {
 			if strings.Join(copied, ",") != strings.Join(item.Copied, ",") {
 				t.Fatalf("копии %v, ожидались %v", copied, item.Copied)
 			}
-			if data, _ := os.ReadFile(filepath.Join(base, "catalog", "plan", "project.json")); string(data) != item.ProjectJSON {
-				t.Fatalf("project.json %q", data)
+			// Служебное агента не остаётся ни в проекте, ни в архиве попыток, временный каталог удалён.
+			for _, path := range []string{filepath.Join(base, "catalog", "plan"), filepath.Join(base, "catalog", "jobs"), filepath.Join(base, "jobs"), state} {
+				if _, err := os.Stat(path); !os.IsNotExist(err) {
+					t.Fatalf("осталось %s", path)
+				}
+			}
+			if item.Result != nil {
+				if data, err := os.ReadFile(filepath.Join(workDir, item.Result.Path)); err != nil || string(data) != "image" {
+					t.Fatalf("результат не вернулся в папку попытки: %v", err)
+				}
 			}
 		})
 	}

@@ -426,7 +426,7 @@ func adviceContext(input *inputs, looks AdviceLooks) (string, []string, error) {
 // parseAdviceReport — проверка ответа агента целиком: один неверный пункт отклоняет весь ответ,
 // как у проверки сценария, — частичный совет вводил бы в заблуждение.
 func parseAdviceReport(result string, entities []string) (AdviceReport, error) {
-	value, err := dynvalue.Parse([]byte(strings.TrimSpace(result)))
+	value, err := dynvalue.Parse([]byte(strings.TrimSpace(agents.AnswerJSON(result))))
 	object, ok := dynvalue.AsObject(value)
 	if err != nil || !ok {
 		return AdviceReport{}, errors.New(textAdviceNotObject)

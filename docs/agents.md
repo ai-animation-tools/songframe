@@ -37,6 +37,8 @@
 
 Менеджер ставит перед задачей штатный префикс режима: для предложений — не изменять файлы проекта, не выполнять commit/push, не удалять исходники и не отправлять платные запросы. Сценарные, производственные предложения и разбор видео применяются отдельными доменными действиями после просмотра: [internal/scenarioworkflow](../internal/scenarioworkflow/workflow.go), [internal/productionworkflow](../internal/productionworkflow/workflow.go), [internal/videoreview](../internal/videoreview/review.go). Агент возвращает JSON по контракту промпта; проверки и Apply выполняет приложение.
 
+**Ответ.** Задания просят финальным ответом один JSON без Markdown. Если весь ответ после обрезки пробелов — ровно один блок кода с языком `json` или без языка, приложение разбирает его содержимое так же строго, как голый JSON ([answer.go](../internal/agents/answer.go), `AnswerJSON`): модели оборачивают ответ по привычке. JSON внутри текста с пояснениями не ищется — такой ответ отклоняется; обычный текст вместо JSON у производства считается отказом агента. Правило общее для производства, сценария, проверки видео и картинки Codex.
+
 ### Промпты
 
 Тексты промптов режима предложения встроены в бинарник из [resources/skills](../resources/skills/README.md) (`resources.Skill`, `resources.SkillFile`): `ai-clip-scenario` — сценарный проход, `ai-clip-scene` с `references/` — производство, `ai-clip-video-review` — проверка видео. В промпт производства добавляется раздел «Указания агенту» документов провайдеров, выбранных в проекте (`providers.Guide`, документы в [resources/providers](../resources/providers/README.md)). Правка этих файлов меняет промпт агента; байты промптов сверяют эталоны в [testdata/golden](../testdata/golden/README.md).

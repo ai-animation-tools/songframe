@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"songframe/internal/agents"
 	"songframe/internal/cast"
 	"songframe/internal/dynvalue"
 	"songframe/internal/projectfile"
@@ -377,7 +378,7 @@ func checkReadyScenes(scenes, castValue any, duration, fps float64) error {
 // Ответ, который не разбирается как JSON, отклоняется понятным пользователю текстом
 // proposalInvalidDocument, а не сообщением разборщика.
 func proposalDocuments(raw, pass string, before Documents, scaffold any, selected []string, duration, fps float64) (Documents, error) {
-	parsed, err := dynvalue.Parse([]byte(raw))
+	parsed, err := dynvalue.Parse([]byte(agents.AnswerJSON(raw)))
 	if err != nil {
 		return Documents{}, errors.New(textProposalInvalidDocument)
 	}

@@ -34,3 +34,26 @@ func TestManualDescriptionSingleFrame(t *testing.T) {
 		t.Fatal("признак ручного режима в записи правил")
 	}
 }
+
+// TestParseProposalCodeFence — предложение, которое агент вернул одним блоком кода ```json, разбирается и
+// проверяется как голый JSON; блок внутри текста с пояснением отклоняется, а не угадывается; блок кода не отказ.
+func TestParseProposalCodeFence(t *testing.T) {
+	rules := Rules{Stage: "prompt"}
+	answer := `{"schemaVersion":1,"stage":"prompt","prompt":"A man walks.","translation":"Мужчина идёт."}`
+	value, err := ParseProposal("```json\n"+answer+"\n```\n", rules)
+	if err != nil || value.Value("prompt") != "A man walks." {
+		t.Fatalf("ответ в блоке кода: %v %v", value, err)
+	}
+	if _, err := ParseProposal("```json\n{\"schemaVersion\":1,\"stage\":\"prompt\"}\n```", rules); err == nil || err.Error() != textVideoPromptRequired {
+		t.Fatalf("содержимое блока проверяется строго: %v", err)
+	}
+	if _, err := ParseProposal("Готово:\n```json\n"+answer+"\n```", rules); err == nil || err.Error() != textProposalNotJSON {
+		t.Fatalf("блок внутри текста: %v", err)
+	}
+	if IsAgentRefusal("```json\n" + answer + "\n```") {
+		t.Fatal("блок кода принят за отказ")
+	}
+	if got := AgentResponseText("```json\n"+answer+"\n```", "prompt"); got != "A man walks." {
+		t.Fatalf("показанный ответ: %q", got)
+	}
+}

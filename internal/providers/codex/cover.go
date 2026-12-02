@@ -244,7 +244,7 @@ func (r CoverRunner) Run(ctx context.Context, input CoverInput) (string, error) 
 		}
 		return "", errors.New(textImageGenUnavailable)
 	}
-	value, err := dynvalue.Parse([]byte(completed.Result))
+	value, err := dynvalue.Parse([]byte(agents.AnswerJSON(completed.Result)))
 	if err != nil {
 		return "", errors.New(texts.pathMissing)
 	}

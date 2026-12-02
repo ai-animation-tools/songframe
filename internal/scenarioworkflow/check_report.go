@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode/utf16"
 
+	"songframe/internal/agents"
 	"songframe/internal/dynvalue"
 )
 
@@ -92,7 +93,7 @@ var (
 // промпта, ID планов, сущностей и свойств — только из проверенного сценария (known). Любое нарушение
 // отклоняет весь ответ: текст отказа называет первое нарушенное правило и номер проблемы.
 func parseCheckReport(result string, known checkKnown) (CheckReport, error) {
-	value, err := dynvalue.Parse([]byte(strings.TrimSpace(result)))
+	value, err := dynvalue.Parse([]byte(strings.TrimSpace(agents.AnswerJSON(result))))
 	object, ok := dynvalue.AsObject(value)
 	if err != nil || !ok {
 		return CheckReport{}, errors.New(textCheckNotObject)

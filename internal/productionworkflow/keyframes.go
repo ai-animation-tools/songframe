@@ -439,7 +439,7 @@ func (k *KeyframeImages) Collect(job agents.Job) ([]mediaapi.FrameCandidate, err
 			return nil, errors.New(textImagesReferencesChanged)
 		}
 	}
-	parsed, err := dynvalue.Parse([]byte(job.Result))
+	parsed, err := dynvalue.Parse([]byte(agents.AnswerJSON(job.Result)))
 	if err != nil {
 		return nil, errors.New(fileListMissingMessage(title, job.Result))
 	}
@@ -505,7 +505,7 @@ func (k *KeyframeImages) Collect(job agents.Job) ([]mediaapi.FrameCandidate, err
 // запрос по правилам содержания: об этом исполнитель сообщает полем moderation (формат задан
 // заданием опор), а в обычном тексте причины узнаётся по словам об модерации и правилах содержания.
 func executorReason(raw string) (reason string, moderated bool) {
-	parsed, err := dynvalue.Parse([]byte(raw))
+	parsed, err := dynvalue.Parse([]byte(agents.AnswerJSON(raw)))
 	if err != nil {
 		reason = AgentResponseText(raw, "frames")
 	} else {
@@ -550,7 +550,7 @@ func framesIncompleteMessage(title, raw string) string {
 // generatorPrompts — промпты генератора из ответа задания опор raw (поле prompt элементов images)
 // по ID опоры, без пустых. Ответ к этому моменту проверен Collect. nil — промптов в ответе нет.
 func generatorPrompts(raw string) *dynvalue.Object {
-	parsed, _ := dynvalue.Parse([]byte(raw))
+	parsed, _ := dynvalue.Parse([]byte(agents.AnswerJSON(raw)))
 	images, _ := dynvalue.AsArray(dynvalue.Get(parsed, "images"))
 	prompts := dynvalue.NewObject()
 	for _, image := range images {

@@ -39,7 +39,9 @@ func TestParseCheckReport(t *testing.T) {
 		strings.Replace(issue(""), `"title":"Т"`, `"title":"`+strings.Repeat("а", checkTitleMaxLength+1)+`"`, 1): "title: 161 знаков при пределе 160",
 		`{"schemaVersion":2,"summary":"Итог.","issues":[]}`:                                                      "Отчёт агента не того вида",
 		`{"schemaVersion":1,"summary":"","issues":[]}`:                                                           "Итог отчёта агента не принят: пустой текст",
-		"```json\n{}\n```": "не в формате JSON",
+		"```json\n{}\n```": "Отчёт агента не того вида",
+		"```json\n{\"schemaVersion\":1,\"summary\":\"Итог.\",\"issues\":[]}\n```":         "",
+		"Отчёт:\n```json\n{\"schemaVersion\":1,\"summary\":\"Итог.\",\"issues\":[]}\n```": "не в формате JSON",
 	}
 	known := checkKnown{shots: []string{"M01", "M02"}, entities: []string{"mira"}, properties: map[string][]string{"mira": {"position", "facing"}}}
 	for input, want := range cases {

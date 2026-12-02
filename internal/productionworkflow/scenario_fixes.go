@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"songframe/internal/agents"
 	"songframe/internal/cast"
 	"songframe/internal/dynvalue"
 	"songframe/internal/production"
@@ -152,7 +153,7 @@ func text(value any, key string) (string, bool) {
 // parseBlocked разбирает отказ описания со списком противоречий. ok=false — ответ не такого вида
 // (обычный разбор продолжается); ошибка — документ stage=blocked нарушает контракт.
 func parseBlocked(project, shot, raw string) (*refusalError, bool, error) {
-	parsed, err := dynvalue.Parse([]byte(raw))
+	parsed, err := dynvalue.Parse([]byte(agents.AnswerJSON(raw)))
 	if err != nil {
 		return nil, false, nil
 	}

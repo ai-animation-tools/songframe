@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode/utf16"
 
+	"songframe/internal/agents"
 	"songframe/internal/dynvalue"
 )
 
@@ -110,7 +111,7 @@ func number(value any) (float64, bool) {
 // Результат — нормализованный объект с порядком ключей latest.json, готовый к записи.
 func ParseReport(value any, frames []Frame, duration float64) (*dynvalue.Object, error) {
 	if text, ok := value.(string); ok {
-		parsed, err := dynvalue.Parse([]byte(text))
+		parsed, err := dynvalue.Parse([]byte(agents.AnswerJSON(text)))
 		if err != nil {
 			return nil, errors.New(textReportNotObject())
 		}

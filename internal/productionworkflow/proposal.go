@@ -269,7 +269,7 @@ const agentTextLimit = 4000
 // проверку, — текст основного поля этапа (description, prompt) либо сам ответ, без NUL и
 // распознаваемых секретов, не длиннее agentTextLimit. "" — показывать нечего.
 func AgentResponseText(raw, stage string) string {
-	value, _ := dynvalue.Parse([]byte(raw))
+	value, _ := dynvalue.Parse([]byte(agents.AnswerJSON(raw)))
 	chosen := raw
 	if field := map[string]string{"description": "description", "prompt": "prompt"}[stage]; field != "" {
 		if own, ok := dynvalue.Get(value, field).(string); ok && dynvalue.IsRecord(value) && dynvalue.Trim(own) != "" {
@@ -310,7 +310,7 @@ func IsAgentRefusal(raw string) bool {
 // заменяются разыменованными путями. Возвращает документ предложения (ProductionStageProposal)
 // деревом dynvalue в порядке ключей ответа.
 func ParseProposal(raw string, rules Rules) (*dynvalue.Object, error) {
-	parsed, err := dynvalue.Parse([]byte(raw))
+	parsed, err := dynvalue.Parse([]byte(agents.AnswerJSON(raw)))
 	if err != nil {
 		return nil, errors.New(textProposalNotJSON)
 	}

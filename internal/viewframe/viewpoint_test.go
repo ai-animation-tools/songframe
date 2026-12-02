@@ -8,7 +8,7 @@ import (
 
 // TestCameraMoves — камера «движется», если последний кадр снят с другого места, высоты, направления или наклона,
 // в том числе когда без своего направления она следит за идущим героем; движение одного героя при камере со своим
-// направлением — нет.
+// направлением — нет. Неподвижна (CameraStill) только камера с местом и не сверху, которая не движется.
 func TestCameraMoves(t *testing.T) {
 	end := func(x, y float64) *Point { return &Point{x, y} }
 	value := func(v float64) *float64 { return &v }
@@ -19,20 +19,24 @@ func TestCameraMoves(t *testing.T) {
 		name      string
 		viewpoint Viewpoint
 		want      bool
+		still     bool
 	}{
-		{"неподвижная", Viewpoint{Side: "south", Camera: &still, Subjects: []Subject{hero}}, false},
-		{"наезд", Viewpoint{Side: "south", Camera: &Path{Start: Point{0, 0}, End: end(2, 0)}, Subjects: []Subject{hero}}, true},
-		{"ниже", Viewpoint{Side: "south", Camera: &still, CameraHeight: &Pair{Start: 1.6, End: value(1.2)}, Heading: &Pair{Start: 0}}, true},
-		{"поворот", Viewpoint{Side: "south", Camera: &still, Heading: &Pair{Start: 0, End: value(20)}}, true},
-		{"наклон", Viewpoint{Side: "south", Camera: &still, Heading: &Pair{Start: 0}, Tilt: &Pair{Start: 0, End: value(-3)}}, true},
-		{"слежение за героем", Viewpoint{Side: "south", Camera: &still, Subjects: []Subject{walking}}, true},
-		{"герой идёт мимо неподвижной камеры", Viewpoint{Side: "south", Camera: &still, Heading: &Pair{Start: 0}, Subjects: []Subject{walking}}, false},
-		{"без места камеры", Viewpoint{Side: "south", Subjects: []Subject{walking}}, false},
-		{"сверху", Viewpoint{Side: "top", Camera: &Path{Start: Point{0, 0}, End: end(2, 0)}}, false},
+		{"неподвижная", Viewpoint{Side: "south", Camera: &still, Subjects: []Subject{hero}}, false, true},
+		{"наезд", Viewpoint{Side: "south", Camera: &Path{Start: Point{0, 0}, End: end(2, 0)}, Subjects: []Subject{hero}}, true, false},
+		{"ниже", Viewpoint{Side: "south", Camera: &still, CameraHeight: &Pair{Start: 1.6, End: value(1.2)}, Heading: &Pair{Start: 0}}, true, false},
+		{"поворот", Viewpoint{Side: "south", Camera: &still, Heading: &Pair{Start: 0, End: value(20)}}, true, false},
+		{"наклон", Viewpoint{Side: "south", Camera: &still, Heading: &Pair{Start: 0}, Tilt: &Pair{Start: 0, End: value(-3)}}, true, false},
+		{"слежение за героем", Viewpoint{Side: "south", Camera: &still, Subjects: []Subject{walking}}, true, false},
+		{"герой идёт мимо неподвижной камеры", Viewpoint{Side: "south", Camera: &still, Heading: &Pair{Start: 0}, Subjects: []Subject{walking}}, false, true},
+		{"без места камеры", Viewpoint{Side: "south", Subjects: []Subject{walking}}, false, false},
+		{"сверху", Viewpoint{Side: "top", Camera: &Path{Start: Point{0, 0}, End: end(2, 0)}}, false, false},
 	}
 	for _, item := range cases {
 		if got := item.viewpoint.CameraMoves(Cast{}); got != item.want {
 			t.Errorf("%s: CameraMoves = %v, want %v", item.name, got, item.want)
+		}
+		if got := item.viewpoint.CameraStill(Cast{}); got != item.still {
+			t.Errorf("%s: CameraStill = %v, want %v", item.name, got, item.still)
 		}
 	}
 }

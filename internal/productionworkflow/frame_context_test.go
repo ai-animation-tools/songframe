@@ -101,16 +101,20 @@ func TestAgentContextFrame(t *testing.T) {
 	if _, ok := objects[0].(map[string]any)["color"]; ok {
 		t.Fatalf("цвет в схеме: %+v", objects[0])
 	}
-	// Признак движения камеры для задания опор: у неподвижной камеры его нет, наезд его даёт.
-	if c, err := ReadContext(run.project, shot, ""); err != nil || c.CameraMoves {
-		t.Fatalf("неподвижная камера: %v %v", c.CameraMoves, err)
+	// Признак движения камеры для задания опор: у неподвижной камеры его нет, наезд его даёт. Неподвижность
+	// известна только у плана с точкой съёмки.
+	if c, err := ReadContext(run.project, shot, ""); err != nil || c.CameraMoves || !c.CameraStill {
+		t.Fatalf("неподвижная камера: %v %v %v", c.CameraMoves, c.CameraStill, err)
+	}
+	if other, _ := dynvalue.Get(list[1], "id").(string); func() bool { c, err := ReadContext(run.project, other, ""); return err != nil || c.CameraStill }() {
+		t.Fatalf("%s без точки съёмки отмечен неподвижной камерой", other)
 	}
 	camera, _ := dynvalue.Parse([]byte(`{"start":[0,0],"end":[0,4]}`))
 	viewpoint.(*dynvalue.Object).Set("camera", camera)
 	if err := os.WriteFile(scenesPath, []byte(dynvalue.Stringify(scenes)), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if c, err := ReadContext(run.project, shot, ""); err != nil || !c.CameraMoves {
+	if c, err := ReadContext(run.project, shot, ""); err != nil || !c.CameraMoves || c.CameraStill {
 		t.Fatalf("наезд не отмечен: %v", err)
 	}
 }

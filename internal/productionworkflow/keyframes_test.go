@@ -508,6 +508,90 @@ func TestImagesPromptMovingCamera(t *testing.T) {
 	}
 }
 
+// TestImagesPromptStillCamera — при неподвижной камере с основой editBase опора — правка этой основы первым
+// входом, а схема композиции задаёт только места изменившихся фигур; у опоры-состояния плана из опор и без
+// основы текст прежний.
+func TestImagesPromptStillCamera(t *testing.T) {
+	still := textImagesPrompt(imagesPrompt{approved: true, layout: true, editBase: true, composition: &compositionLegend{characters: 2}})
+	for _, want := range []string{"Камера плана неподвижна", "editBase — ближайшая по времени", "если previousFrames нет, передай её генератору первым входом и редактируй её",
+		"сохрани как на editBase", "повтор после проверки — тоже правка editBase", "с frame и scheme сверяй только места изменившихся", "Ракурс, горизонт и фон уже заданы editBase", "фон по ней не перестраивай", "Оранжевая фигура — главная"} {
+		if !strings.Contains(still, want) {
+			t.Fatalf("нет %q: %s", want, still)
+		}
+	}
+	for _, absent := range []string{"основа создаваемой опоры: передай их", "возьми из неё ракурс", "с другой точки"} {
+		if strings.Contains(still, absent) {
+			t.Fatalf("лишнее %q: %s", absent, still)
+		}
+	}
+	for name, in := range map[string]imagesPrompt{
+		"без основы":      {approved: true, layout: true, composition: &compositionLegend{characters: 1}},
+		"опора-состояние": {approved: true, layout: true, editBase: true, stateBase: true, composition: &compositionLegend{}},
+	} {
+		if text := textImagesPrompt(in); strings.Contains(text, "editBase") || !strings.Contains(text, "возьми из неё ракурс") {
+			t.Fatalf("%s: %s", name, text)
+		}
+	}
+}
+
+// TestNearestApproved — основа правки — утверждённая опора, ближайшая по времени к создаваемой; при равенстве —
+// более ранняя; опора без строки в плане опор не выбирается.
+func TestNearestApproved(t *testing.T) {
+	value, err := dynvalue.Parse([]byte(`[{"id":"K01","timeSeconds":0},{"id":"K02","timeSeconds":2},{"id":"K03","timeSeconds":4},{"id":"K04","timeSeconds":5}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, _ := dynvalue.AsArray(value)
+	c := &Context{FramePrompts: &dynvalue.Array{Items: items}}
+	approved := []mediaapi.ApprovedFrame{{ID: "K03", Role: "middle", Path: "K03.png"}, {ID: "K01", Role: "first", Path: "K01.png"}}
+	for _, test := range []struct {
+		frame string
+		at    float64
+		want  string
+	}{{"K02", 2, "K01"}, {"K04", 5, "K03"}} {
+		if base := nearestApproved(c, mediaapi.FramePrompt{ID: test.frame, TimeSeconds: test.at}, approved); base == nil || base.ID != test.want {
+			t.Fatalf("%s: основа %v, ожидалась %s", test.frame, base, test.want)
+		}
+	}
+	if base := nearestApproved(c, mediaapi.FramePrompt{ID: "K02", TimeSeconds: 2}, []mediaapi.ApprovedFrame{{ID: "K09", Path: "K09.png"}}); base != nil {
+		t.Fatalf("опора без плана выбрана основой: %v", base)
+	}
+}
+
+// TestKeyframeImagesEditBase — основа правки называет в контексте копию утверждённой опоры, а не новую копию;
+// основа не из утверждённых в контекст не попадает.
+func TestKeyframeImagesEditBase(t *testing.T) {
+	images, manager, input := keyframesFixture(t)
+	approvedPath := filepath.Join(input.Project, "plan", "batches", "M01-attempt-01", "frames", "K01.png")
+	if err := os.MkdirAll(filepath.Dir(approvedPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(approvedPath, tinyPNG, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	input.Frames = []mediaapi.FramePrompt{{ID: "K02", Role: "last", TimeSeconds: 3, Prompt: "Лодка отошла", ReferencePaths: []string{"source/boat.png"}}}
+	input.ApprovedFrames = &[]mediaapi.ApprovedFrame{{ID: "K01", Role: "first", Path: approvedPath}}
+	input.EditBase = &mediaapi.ApprovedFrame{ID: "K01", Role: "first", Path: approvedPath}
+	if _, err := images.Start(input, agentexec.ImagesRequest{Provider: "test-agent", RequestSha: "sha", Agent: agents.Settings{Provider: "codex"}}); err != nil {
+		t.Fatal(err)
+	}
+	start := manager.images[0]
+	context, _ := dynvalue.Parse([]byte(start.input.Context))
+	if base := dynvalue.Get(context, "editBase"); dynvalue.Get(base, "id") != "K01" || dynvalue.Get(base, "path") != "approved-K01.png" {
+		t.Fatalf("editBase в контексте: %s", start.input.Context)
+	}
+	if !strings.Contains(start.input.Prompt, "editBase — ближайшая по времени") {
+		t.Fatalf("инструкция не говорит об основе правки: %s", start.input.Prompt)
+	}
+	input.EditBase = &mediaapi.ApprovedFrame{ID: "K05", Role: "last", Path: approvedPath}
+	if _, err := images.Start(input, agentexec.ImagesRequest{Provider: "test-agent", RequestSha: "sha2", Agent: agents.Settings{Provider: "codex"}}); err != nil {
+		t.Fatal(err)
+	}
+	if other := manager.images[1]; strings.Contains(other.input.Context, "editBase") || strings.Contains(other.input.Prompt, "editBase") {
+		t.Fatalf("основа не из утверждённых: %s", other.input.Context)
+	}
+}
+
 // TestImagesPromptStateBase — абзац о базовой опоре плана из опор есть только у опоры-состояния.
 func TestImagesPromptStateBase(t *testing.T) {
 	state := textImagesPrompt(imagesPrompt{approved: true, stateBase: true})
@@ -578,7 +662,7 @@ func TestCompositionPromptLegend(t *testing.T) {
 			"Оранжевая фигура — главная"}, nil},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			prompt := textCompositionPrompt(test.legend)
+			prompt := textCompositionPrompt(test.legend, false)
 			for _, want := range test.want {
 				if !strings.Contains(prompt, want) {
 					t.Errorf("нет %q: %s", want, prompt)

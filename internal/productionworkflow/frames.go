@@ -3,6 +3,7 @@ package productionworkflow
 import (
 	"context"
 	"errors"
+	"math"
 	"os"
 	"path"
 	"slices"
@@ -147,6 +148,36 @@ func framePrompt(value any) mediaapi.FramePrompt {
 	return frame
 }
 
+// nearestApproved — утверждённая опора, ближайшая по времени к создаваемой frame: у неё поза и расстановка
+// ближе всего к новому кадру, поэтому правка меняет меньше. Время — из плана опор пакета; при равенстве
+// берётся более ранняя. nil — утверждённых нет или ни у одной нет строки в плане опор.
+func nearestApproved(c *Context, frame mediaapi.FramePrompt, approved []mediaapi.ApprovedFrame) *mediaapi.ApprovedFrame {
+	times := map[string]float64{}
+	for _, item := range c.FramePrompts.Items {
+		id, _ := dynvalue.Get(item, "id").(string)
+		if seconds, ok := dynvalue.Get(item, "timeSeconds").(float64); ok && id != "" {
+			times[id] = seconds
+		}
+	}
+	var nearest *mediaapi.ApprovedFrame
+	best := math.Inf(1)
+	for index := range approved {
+		seconds, ok := times[approved[index].ID]
+		if !ok {
+			continue
+		}
+		gap := math.Abs(seconds - frame.TimeSeconds)
+		if gap < best || (nearest != nil && gap == best && seconds < times[nearest.ID]) {
+			nearest, best = &approved[index], gap
+		}
+	}
+	if nearest == nil {
+		return nil
+	}
+	base := *nearest
+	return &base
+}
+
 // GenerateFrames создаёт следующую по плану неутверждённую опору пакета.
 // Провайдер-агент создаёт её заданием программы-агента (утверждённые опоры пакета — референсы
 // согласованности, действующие замечания — исправления), запись предложения frames ждёт его
@@ -217,6 +248,10 @@ func (w *Workflow) GenerateFrames(ctx context.Context, project, shot, packageDir
 				input.StateBase = &mediaapi.ApprovedFrame{ID: base.ID, Role: base.Role, Path: base.Path}
 			}
 		}
+	}
+	// Неподвижная камера: фон у всех опор плана один, и следующая опора — правка утверждённой, а не новый кадр.
+	if c.CameraStill && !c.StaticShot {
+		input.EditBase = nearestApproved(c, frame, approved)
 	}
 	// Снимок вида из камеры — схема композиции опоры; включённый, но устаревший снимок останавливает генерацию:
 	// интерфейс снимет новый по текущей точке съёмки.

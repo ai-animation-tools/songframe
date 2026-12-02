@@ -186,6 +186,7 @@ func (k *KeyframeImages) Start(input mediaapi.ImagesInput, request agentexec.Ima
 	}
 	// Утверждённые опоры пакета копируются рядом с референсами: следующий кадр согласуется с ними.
 	approved := []any{}
+	approvedCopies := map[string]string{}
 	if input.ApprovedFrames != nil {
 		for _, frame := range *input.ApprovedFrames {
 			if !frameID.MatchString(frame.ID) || !mediafile.IsImage(frame.Path) {
@@ -196,6 +197,7 @@ func (k *KeyframeImages) Start(input mediaapi.ImagesInput, request agentexec.Ima
 			if err != nil {
 				return agents.Job{}, err
 			}
+			approvedCopies[frame.ID] = name
 			inputs = append(inputs, imagesInput{Path: frame.Path, Copy: name, SHA256: digest})
 			item := dynvalue.NewObject()
 			item.Set("id", frame.ID)
@@ -248,6 +250,13 @@ func (k *KeyframeImages) Start(input mediaapi.ImagesInput, request agentexec.Ima
 		composition.Set("id", snapshot.ID)
 		composition.Set("path", name)
 	}
+	// Основа правки при неподвижной камере — одна из утверждённых: отдельной копии нет, контекст называет её копию.
+	var editBase *dynvalue.Object
+	if base := input.EditBase; base != nil && approvedCopies[base.ID] != "" {
+		editBase = dynvalue.NewObject()
+		editBase.Set("id", base.ID)
+		editBase.Set("path", approvedCopies[base.ID])
+	}
 	notes := []any{}
 	if input.Notes != nil {
 		for _, note := range *input.Notes {
@@ -276,6 +285,9 @@ func (k *KeyframeImages) Start(input mediaapi.ImagesInput, request agentexec.Ima
 	if stateBase != nil {
 		context.Set("stateBase", stateBase)
 	}
+	if editBase != nil {
+		context.Set("editBase", editBase)
+	}
 	if composition != nil {
 		context.Set("composition", composition)
 	}
@@ -294,7 +306,7 @@ func (k *KeyframeImages) Start(input mediaapi.ImagesInput, request agentexec.Ima
 		Task:    textImagesJobTitle(input.Shot, strings.Join(ids, ", "), providers.Title(request.Provider, generationProviderFallback)),
 		Prompt: textImagesPrompt(imagesPrompt{
 			approved: len(approved) > 0, notes: len(notes) > 0, shotFrames: shotFrameCopies, previous: len(previous) > 0, layout: layout,
-			stateBase: stateBase != nil, cameraMoves: input.CameraMoves, composition: compositionFigures(composition, input.Composition),
+			stateBase: stateBase != nil, editBase: editBase != nil, cameraMoves: input.CameraMoves, composition: compositionFigures(composition, input.Composition),
 		}),
 		Context: dynvalue.Stringify(context),
 		Place:   &agents.Place{Page: "production", Shot: input.Shot},

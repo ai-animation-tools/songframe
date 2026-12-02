@@ -275,6 +275,13 @@ func (v Viewpoint) CameraMoves(cast Cast) bool {
 		turn > 0.5 || math.Abs(v.Pitch(PhaseEnd, cast)-v.Pitch(PhaseStart, cast)) > 0.5
 }
 
+// CameraStill — известно ли, что камера за план стоит на месте: место камеры на схеме есть, вид не сверху, и
+// CameraMoves ложно. Угол обзора у точки один на весь план, поэтому у такой камеры фон, ракурс и крупность у
+// всех опор плана одинаковые. Камера сверху или без места — false: о её движении судить не по чему.
+func (v Viewpoint) CameraStill(cast Cast) bool {
+	return v.Side != "top" && v.Camera != nil && !v.CameraMoves(cast)
+}
+
 // InFrame — входит ли место point в кадр на кадре phase по горизонтали: угол от направления взгляда не больше
 // половины угла обзора. Без камеры или у камеры сверху судить не по чему — второе значение false.
 func (v Viewpoint) InFrame(phase string, point Point) (inFrame, known bool) {

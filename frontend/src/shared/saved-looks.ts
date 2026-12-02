@@ -174,7 +174,10 @@ export interface DescriptionLooksQuestion {
   /** Попытка «По референсам»: облик героев без образа держат картинки шага «Референсы». */
   references: boolean;
   limit: number;
-  /** Сущности видов, которые принимает модель, без образа или с образом, которого нет в аккаунте. */
+  /**
+   * Сущности видов, которые принимает модель, без образа или с образом, которого нет в аккаунте. У попытки «По опорам» —
+   * только движущиеся виды (MOVING_LOOK_KINDS): остальное держат опоры.
+   */
   without: ShotLook[];
   /**
    * Сущности принимаемых видов с образом, если их больше предела модели: из них пользователь выбирает, чей облик держать
@@ -182,6 +185,13 @@ export interface DescriptionLooksQuestion {
    */
   choose: ShotLook[];
 }
+
+/**
+ * Виды, о которых попытка «По опорам» спрашивает без образа: персонаж и транспорт поворачиваются и движутся между
+ * опорами, и модель видео рисует их сама — облик там держит образ. Место, предметы и костюм видны на опорах, и
+ * вопрос о них только останавливал бы описание.
+ */
+const MOVING_LOOK_KINDS = ['character', 'vehicle'];
 
 /**
  * Нужен ли вопрос перед описанием плана: модель плана принимает сохранённые образы, а у части сущностей в кадре
@@ -192,7 +202,8 @@ export interface DescriptionLooksQuestion {
 export function descriptionLooksQuestion(view: ShotLooksView): DescriptionLooksQuestion | null {
   if (!view.supported || view.limit <= 0 || view.error) return null;
   const eligible = view.heroes.filter((hero) => view.kinds.includes(hero.kind));
-  const without = eligible.filter((hero) => hero.status === 'none' || hero.status === 'missing');
+  const asked = view.references ? eligible : eligible.filter((hero) => MOVING_LOOK_KINDS.includes(hero.kind));
+  const without = asked.filter((hero) => hero.status === 'none' || hero.status === 'missing');
   const withLook = eligible.filter((hero) => hero.status === 'ready' || hero.status === 'stale');
   const ordered = [...withLook.filter((hero) => hero.kind === 'character'), ...withLook.filter((hero) => hero.kind !== 'character')];
   const choose = ordered.length > view.limit ? ordered : [];

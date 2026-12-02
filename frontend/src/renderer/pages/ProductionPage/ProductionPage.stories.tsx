@@ -2181,13 +2181,14 @@ export const OwnDescription: Story = {
 
 export const SavedLooksBeforeDescription: Story = {
   tags: ['ci'],
-  name: 'Образы героев · вопрос перед описанием, если у сущности в кадре нет образа; отмена не открывает редактор',
+  name: 'Образы героев · вопрос перед описанием «По опорам» о транспорте без образа, предмет держит опора; отмена не открывает редактор',
   parameters: {
     songframe: options(
       {
         savedLooks: {
           heroes: [
             { code: 'hero', name: 'Герой' },
+            { code: 'taxi', name: 'Такси', kind: 'vehicle' },
             { code: 'lamp', name: 'Фонарь', kind: 'prop' }
           ],
           looks: [{ id: 'look-1', name: 'Герой' }],
@@ -2202,11 +2203,12 @@ export const SavedLooksBeforeDescription: Story = {
     await waitFor(() => expect(planStep(context, 'description')).not.toBeNull(), POLL_TIMEOUT);
     const step = () => within(planStep(context, 'description'));
     await userEvent.click(await step().findByRole('button', { name: texts.ownDescriptionDialog.writeOwn }, POLL_TIMEOUT));
-    // Спрашивают только о сущности без образа; у героя образ есть.
+    // Спрашивают только о движущейся сущности без образа: у героя образ есть, предмет без образа держит опора.
     let dialog = within(await screen.findByRole('dialog', { name: savedLooksTexts.beforeTitle }));
-    await expect(dialog.getByText(`Фонарь — ${savedLooksTexts.status.none}`)).toBeInTheDocument();
+    await expect(dialog.getByText(`Такси — ${savedLooksTexts.status.none}`)).toBeInTheDocument();
     await expect(dialog.queryByText(/^Герой —/)).not.toBeInTheDocument();
-    await expect(dialog.getByRole('button', { name: `${savedLooksTexts.openFromCast}: Фонарь` })).toBeEnabled();
+    await expect(dialog.queryByText(/^Фонарь —/)).not.toBeInTheDocument();
+    await expect(dialog.getByRole('button', { name: `${savedLooksTexts.openFromCast}: Такси` })).toBeEnabled();
     await userEvent.click(dialog.getByRole('button', { name: commonTexts.cancel }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     // Продолжение без образа открывает своё описание.

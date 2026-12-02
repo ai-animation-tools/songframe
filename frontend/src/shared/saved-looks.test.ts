@@ -82,12 +82,39 @@ describe('вопрос об образах перед описанием пла�
   });
   const hero = (code: string, kind: string, status: ShotLooksView['heroes'][number]['status']) => ({ code, name: code, kind, status });
 
-  it('спрашивает о сущностях принимаемых видов без образа или с удалённым образом', () => {
+  it('у попытки «По референсам» спрашивает о сущностях принимаемых видов без образа или с удалённым образом', () => {
     const question = descriptionLooksQuestion(
-      view([hero('mira', 'character', 'none'), hero('lamp', 'prop', 'missing'), hero('pier', 'location', 'none'), hero('lev', 'character', 'ready')])
+      view([hero('mira', 'character', 'none'), hero('lamp', 'prop', 'missing'), hero('pier', 'location', 'none'), hero('lev', 'character', 'ready')], {
+        references: true
+      })
     );
     expect(question?.without.map((item) => item.code)).toEqual(['mira', 'lamp']);
     expect(question?.choose).toEqual([]);
+  });
+
+  it('у попытки «По опорам» спрашивает без образа только о персонажах и транспорте: место, предметы и костюм держат опоры', () => {
+    const kinds = ['character', 'vehicle', 'location', 'prop', 'costume'];
+    const question = descriptionLooksQuestion(
+      view(
+        [
+          hero('mira', 'character', 'none'),
+          hero('taxi', 'vehicle', 'missing'),
+          hero('square', 'location', 'none'),
+          hero('lamp', 'prop', 'none'),
+          hero('coat', 'costume', 'none')
+        ],
+        { kinds }
+      )
+    );
+    expect(question?.without.map((item) => item.code)).toEqual(['mira', 'taxi']);
+    // Место без образа при персонажах с образами вопроса не даёт.
+    expect(descriptionLooksQuestion(view([hero('square', 'location', 'none'), hero('lev', 'character', 'ready')], { kinds }))).toBeNull();
+    // Выбор при избытке образов остаётся: в нём и место с образом.
+    const over = descriptionLooksQuestion(
+      view([hero('square', 'location', 'ready'), hero('lev', 'character', 'ready'), hero('lamp', 'prop', 'none'), hero('kim', 'character', 'ready')], { kinds })
+    );
+    expect(over?.without).toEqual([]);
+    expect(over?.choose.map((item) => item.code)).toEqual(['lev', 'kim', 'square']);
   });
 
   it('предлагает выбор, если образов принимаемых видов больше предела модели: персонажи первыми, устаревший образ — тоже образ', () => {

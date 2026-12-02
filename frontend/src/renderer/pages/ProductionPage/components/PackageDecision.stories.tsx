@@ -2,7 +2,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { productionTexts } from '@shared/texts/production';
-import { KeyframeReviewStory, keyframePackage } from '../../../testing/keyframeStories';
+import { KeyframeReviewStory, keyframePackage, keyframeQuestion } from '../../../testing/keyframeStories';
+import { STORY_IMAGE_PATH } from '../../../testing/storybook';
 
 const texts = productionTexts.packageDecision;
 const SCOPE = productionTexts.keyframeNoteScopeField.following;
@@ -114,6 +115,29 @@ export const ReviseSingle: Story = {
     await openRevision(canvas);
     await expect(await canvas.findByRole('checkbox', { name: SCOPE })).toBeChecked();
     await expect(canvas.getByRole('textbox', noteField)).toHaveValue('');
+  }
+};
+export const ReviseLastFrame: Story = {
+  name: 'Доработка последней опоры · отметка «и следующие» недоступна',
+  tags: ['ci'],
+  args: {
+    initialPackage: keyframePackage({
+      pendingDecision: keyframeQuestion('K04'),
+      keyframes: keyframePackage().keyframes.map((frame) =>
+        frame.id === 'K04' ? { ...frame, imagePath: `${STORY_IMAGE_PATH}?frame=K04` } : { ...frame, approved: true }
+      )
+    })
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: texts.revise({ frame: 'K04' }) }));
+    const scope = await canvas.findByRole('checkbox', { name: SCOPE });
+    await expect(scope).not.toBeChecked();
+    await expect(scope).toBeDisabled();
+    await expect(canvas.getByText(productionTexts.keyframeNoteScopeField.lastHint)).toBeInTheDocument();
+    await userEvent.type(canvas.getByRole('textbox', { name: texts.frameNote({ frame: 'K04' }) }), 'Свет справа.');
+    await userEvent.click(canvas.getByRole('button', { name: texts.revise({ frame: 'K04' }) }));
+    await expect(await canvas.findByText(/^только K04(?: ·|$)/)).toBeInTheDocument();
   }
 };
 export const ScopeReset: Story = {

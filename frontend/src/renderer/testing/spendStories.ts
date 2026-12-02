@@ -42,6 +42,7 @@ export function spendEntry(shot: string, overrides: Partial<Omit<SpendEntry, 're
     userAmount: false,
     estimated: false,
     editable: false,
+    at: '',
     ...rest,
     ref: {
       shot,

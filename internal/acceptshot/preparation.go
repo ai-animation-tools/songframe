@@ -3,6 +3,7 @@ package acceptshot
 import (
 	"strings"
 
+	"songframe/internal/shotworkflow"
 	"songframe/internal/toolcli"
 	"songframe/internal/toolrt"
 )
@@ -53,12 +54,14 @@ func collectPreparation(root string, data attemptData, staging string) (framePre
 	}
 	frames, _ := value.([]any)
 	keyframes := map[string]*toolrt.Dict{}
+	order := []string{}
 	var notes []any
 	if data.workflow != nil {
 		items, _ := data.workflow.Value("keyframes").([]any)
 		for _, item := range items {
 			if frame := dict(item); frame != nil {
 				keyframes[toolrt.Str(frame.Value("id"))] = frame
+				order = append(order, toolrt.Str(frame.Value("id")))
 			}
 		}
 		notes, _ = data.workflow.Value("keyframe_notes").([]any)
@@ -101,7 +104,7 @@ func collectPreparation(root string, data attemptData, staging string) (framePre
 			pairs = append(pairs, "copy_of", frame.Value("copyOf"))
 		}
 		pairs = append(pairs, "prompt", frame.Value("prompt"), "generator_prompt", generatorPrompt,
-			"reference_paths", referencePaths(paths), "notes", frameNotes(notes, id), "sha256", sha)
+			"reference_paths", referencePaths(paths), "notes", frameNotes(notes, id, order), "sha256", sha)
 		result.prompts = append(result.prompts, toolcli.Record(pairs...))
 	}
 	return result, nil
@@ -120,8 +123,9 @@ func referencePaths(paths []any) []any {
 }
 
 // frameNotes — действующие замечания пользователя к опоре id: её собственные и сквозные (scope
-// following), кроме снятых, — тот же отбор, что у задания опор (productionworkflow FrameNotes).
-func frameNotes(notes []any, id string) []any {
+// following) к ней и более ранним опорам по порядку order, кроме снятых, — тот же отбор, что у
+// задания опор (shotworkflow.NoteApplies).
+func frameNotes(notes []any, id string, order []string) []any {
 	result := []any{}
 	for _, item := range notes {
 		note := dict(item)
@@ -133,7 +137,9 @@ func frameNotes(notes []any, id string) []any {
 		if text == "" || !toolrt.Truthy(note.Value("active")) {
 			continue
 		}
-		if toolrt.Equal(note.Value("scope"), "following") || toolrt.Equal(note.Value("frame"), id) {
+		scope, _ := note.Value("scope").(string)
+		frame, _ := note.Value("frame").(string)
+		if shotworkflow.NoteApplies(frame, scope, id, order) {
 			result = append(result, text)
 		}
 	}

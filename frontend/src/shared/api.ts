@@ -79,6 +79,9 @@ import type {
   CastView,
   CreateProjectInput,
   DashboardView,
+  SpendOutside,
+  SpendPage,
+  SpendPurchase,
   EnvironmentCheck,
   JobInfo,
   ManualVideo,
@@ -425,6 +428,23 @@ export interface Api {
   };
   dashboard: {
     view(project: string): Promise<DashboardView>;
+  };
+  /** Страница «Расход» клипа и покупки по месяцам для курса в долларах (каталог состояния, общий для проектов). */
+  spend: {
+    /** Записи журнала расходов со статусом, частью сценария и суммой в $ по курсу месяца записи. Только чтение. */
+    page(project: string): Promise<SpendPage>;
+    /** День записи без даты (ГГГГ-ММ-ДД); дату, поставленную приложением, не меняет. */
+    setDate(project: string, ref: SpendRef, date: string): Promise<void>;
+    /** Строка расхода вне приложения; возвращает её ID. */
+    addOutside(project: string, value: SpendOutside): Promise<string>;
+    updateOutside(project: string, id: string, value: SpendOutside): Promise<void>;
+    deleteOutside(project: string, id: string): Promise<void>;
+    /** Строки ids в показанном порядке — в CSV через системный диалог; null — выбор файла отменён. */
+    exportCsv(project: string, ids: string[]): Promise<string | null>;
+    /** Покупки по месяцам. */
+    purchases(): Promise<SpendPurchase[]>;
+    /** Список покупок целиком; возвращает сохранённый с назначенными ID. */
+    savePurchases(list: SpendPurchase[]): Promise<SpendPurchase[]>;
   };
   projectHistory: {
     /** Git проекта: несохранённое по разделам и последняя точка; без Git — available=false. */

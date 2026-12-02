@@ -54,6 +54,7 @@ function bindings(
     media: missing,
     production: missing,
     dashboard: missing,
+    spend: missing,
     animatic: overrides.animatic ? service(overrides.animatic) : missing,
     promptLog: missing,
     projectHistory: missing,

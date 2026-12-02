@@ -26,6 +26,8 @@ import type {
   BriefResult,
   CheckId,
   DashboardView,
+  SpendPage,
+  SpendPurchase,
   EnvironmentCheck,
   GenerationSettings,
   JobInfo,
@@ -182,6 +184,7 @@ export interface Bindings {
   media: () => Promise<typeof import('../../bindings/songframe/internal/app/mediaservice')>;
   production: () => Promise<typeof import('../../bindings/songframe/internal/app/productionservice')>;
   dashboard: () => Promise<typeof import('../../bindings/songframe/internal/app/dashboardservice')>;
+  spend: () => Promise<typeof import('../../bindings/songframe/internal/app/spendservice')>;
   animatic: () => Promise<typeof import('../../bindings/songframe/internal/app/animaticservice')>;
   promptLog: () => Promise<typeof import('../../bindings/songframe/internal/app/promptlogservice')>;
   projectHistory: () => Promise<typeof import('../../bindings/songframe/internal/app/projecthistoryservice')>;
@@ -220,6 +223,7 @@ export const nativeBindings: Bindings = {
   media: () => import('../../bindings/songframe/internal/app/mediaservice'),
   production: () => import('../../bindings/songframe/internal/app/productionservice'),
   dashboard: () => import('../../bindings/songframe/internal/app/dashboardservice'),
+  spend: () => import('../../bindings/songframe/internal/app/spendservice'),
   animatic: () => import('../../bindings/songframe/internal/app/animaticservice'),
   promptLog: () => import('../../bindings/songframe/internal/app/promptlogservice'),
   projectHistory: () => import('../../bindings/songframe/internal/app/projecthistoryservice'),
@@ -1076,6 +1080,15 @@ export function createApi(b: Bindings): Api {
   api.productionWorkflow.referenceImages = (project, shot) =>
     call('productionWorkflow.referenceImages', async () => (await b.productionWorkflow()).ReferenceImages(project, shot));
   api.dashboard.view = (project) => call('dashboard.view', async () => (await (await b.dashboard()).View(project)) as unknown as DashboardView);
+  api.spend.page = (project) => call('spend.page', async () => (await (await b.spend()).Page(project)) as unknown as SpendPage);
+  api.spend.setDate = (project, ref, date) => call('spend.setDate', async () => (await b.spend()).SetDate(project, ref, date), true);
+  api.spend.addOutside = (project, value) => call('spend.addOutside', async () => (await b.spend()).AddOutside(project, value), true);
+  api.spend.updateOutside = (project, id, value) => call('spend.updateOutside', async () => (await b.spend()).UpdateOutside(project, id, value), true);
+  api.spend.deleteOutside = (project, id) => call('spend.deleteOutside', async () => (await b.spend()).DeleteOutside(project, id), true);
+  // Системный диалог сохранения ждёт пользователя: срок оболочки не ставится.
+  api.spend.exportCsv = (project, ids) => call('spend.exportCsv', async () => (await b.spend()).ExportCSV(project, ids), false);
+  api.spend.purchases = () => call('spend.purchases', async () => (await (await b.spend()).Purchases()) as SpendPurchase[]);
+  api.spend.savePurchases = (list) => call('spend.savePurchases', async () => (await (await b.spend()).SavePurchases(list)) as SpendPurchase[], true);
 
   api.notifications.onOpen = (listener) => subscribe<NotificationTarget>(b.events, 'notifications:open', listener);
 

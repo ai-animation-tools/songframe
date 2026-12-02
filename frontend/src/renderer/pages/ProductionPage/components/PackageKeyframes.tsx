@@ -268,6 +268,7 @@ export function PackageKeyframes({
       {reopening ? (
         <KeyframeReopenDialog
           frame={reopening}
+          last={pkg.keyframes.find((k) => k.id === reopening)?.role === 'last'}
           onClose={() => setReopening(null)}
           onConfirm={(note, scope) => {
             setReopening(null);

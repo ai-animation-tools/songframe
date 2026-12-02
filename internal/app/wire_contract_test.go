@@ -16,7 +16,7 @@ import (
 var boundServices = []any{
 	&AppService{}, &ShellService{}, &ProjectService{}, &NativeService{}, &ComponentsService{}, &NativeCheckService{}, &JobsService{}, &TimingService{}, &SourcesService{},
 	&CastService{}, &ScenarioService{}, &ToolsService{}, &ChecksService{},
-	&AgentsService{}, &AIService{}, &VideoReviewService{},
+	&AgentsService{}, &AIService{}, &VideoReviewService{}, &SpendService{},
 	&ScenarioWorkflowService{}, &EnvironmentService{}, &MediaService{}, &CoverService{}, &ReferenceImagesService{},
 	&ProductionService{}, &DashboardService{}, &AnimaticService{}, &MontageWindowService{}, &CameraWindowService{}, &MontageService{}, &DerivedShotService{},
 }

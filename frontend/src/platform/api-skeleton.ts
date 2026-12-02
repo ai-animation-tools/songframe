@@ -267,6 +267,16 @@ export function apiSkeleton(): Api {
       listBundles: stub('production.listBundles'),
       removeBundle: stub('production.removeBundle')
     },
+    spend: {
+      page: stub('spend.page'),
+      setDate: stub('spend.setDate'),
+      addOutside: stub('spend.addOutside'),
+      updateOutside: stub('spend.updateOutside'),
+      deleteOutside: stub('spend.deleteOutside'),
+      exportCsv: stub('spend.exportCsv'),
+      purchases: stub('spend.purchases'),
+      savePurchases: stub('spend.savePurchases')
+    },
     dashboard: {
       view: stub('dashboard.view')
     },

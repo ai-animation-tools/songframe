@@ -10,6 +10,7 @@ export const navigationTexts = {
     schemes: 'Схемы',
     scenario: 'Сценарий',
     production: 'Производство',
+    spend: 'Расход',
     scenes: 'Планы',
     montage: 'Монтаж пробы',
     effects: 'Эффекты',

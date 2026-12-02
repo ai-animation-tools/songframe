@@ -186,7 +186,7 @@ func writeSpec(t *testing.T, base string, spec fileSpec, root string) {
 	}
 }
 
-var textFile = regexp.MustCompile(`(^|/)session\.json$|^source/manifest\.json$|^plan/cast\.json$|\.prompt\.txt$`)
+var textFile = regexp.MustCompile(`(^|/)session\.json$|^source/manifest\.json$|^plan/cast\.json$|^plan/spend\.json$|\.prompt\.txt$`)
 var requestFile = regexp.MustCompile(`(^|/)request/`)
 
 // tree — дерево папки в формате эталона; nil — папки нет.

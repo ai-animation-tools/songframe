@@ -19,6 +19,7 @@ import (
 	"songframe/internal/projectfile"
 	"songframe/internal/scenario"
 	"songframe/internal/schemes"
+	"songframe/internal/shotworkflow"
 	"songframe/internal/sources"
 	"songframe/internal/speech"
 	"songframe/internal/viewframe"
@@ -632,17 +633,25 @@ func (c *Context) NextFrame() any {
 }
 
 // FrameNotes возвращает действующие замечания к создаваемой опоре frame — её
-// собственные и сквозные (scope following), кроме снятых пользователем.
+// собственные и сквозные (scope following) к ней и более ранним опорам по порядку плана, кроме
+// снятых пользователем; правило отбора — shotworkflow.NoteApplies.
 func (c *Context) FrameNotes(frame any) []string {
 	notes := []string{}
 	if c.Workflow == nil {
 		return notes
 	}
+	order := []string{}
+	for _, keyframe := range keyframes(c.Workflow) {
+		id, _ := dynvalue.Get(keyframe, "id").(string)
+		order = append(order, id)
+	}
+	target, _ := frame.(string)
 	items, _ := dynvalue.AsArray(c.Workflow.Value("keyframe_notes"))
 	for _, note := range items {
 		text, _ := dynvalue.Get(note, "note").(string)
-		scope := dynvalue.Get(note, "scope")
-		if dynvalue.Truthy(dynvalue.Get(note, "active")) && dynvalue.Trim(text) != "" && (scope == "following" || dynvalue.Get(note, "frame") == frame) {
+		scope, _ := dynvalue.Get(note, "scope").(string)
+		noteFrame, _ := dynvalue.Get(note, "frame").(string)
+		if dynvalue.Truthy(dynvalue.Get(note, "active")) && dynvalue.Trim(text) != "" && shotworkflow.NoteApplies(noteFrame, scope, target, order) {
 			notes = append(notes, dynvalue.Trim(text))
 		}
 	}

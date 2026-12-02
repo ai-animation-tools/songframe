@@ -37,6 +37,7 @@ function bindings(tools: Record<string, unknown>): Bindings {
     media: missing,
     production: missing,
     dashboard: missing,
+    spend: missing,
     animatic: missing,
     promptLog: missing,
     projectHistory: missing,

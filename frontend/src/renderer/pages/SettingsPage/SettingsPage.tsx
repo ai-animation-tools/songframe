@@ -6,7 +6,7 @@ import type { ReactElement } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { Button, Paper, Stack, Typography } from '@mui/material';
 import ExtensionIcon from '@mui/icons-material/Extension';
-import { AgentSettingsSection, AppUpdates } from './components';
+import { AgentSettingsSection, AppUpdates, PurchasesSection } from './components';
 import { PageActionBar } from '../../components/PageActionBar';
 
 /**
@@ -31,6 +31,7 @@ export function SettingsPage(): ReactElement {
         </Stack>
       </Paper>
       <AgentSettingsSection />
+      <PurchasesSection />
       <AppUpdates />
     </Stack>
   );

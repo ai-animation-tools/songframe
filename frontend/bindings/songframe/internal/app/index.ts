@@ -32,6 +32,7 @@ import * as ScenarioWorkflowService from "./scenarioworkflowservice.js";
 import * as SchemesService from "./schemesservice.js";
 import * as ShellService from "./shellservice.js";
 import * as SourcesService from "./sourcesservice.js";
+import * as SpendService from "./spendservice.js";
 import * as TimingService from "./timingservice.js";
 import * as ToolsService from "./toolsservice.js";
 import * as UpdatesService from "./updatesservice.js";
@@ -68,6 +69,7 @@ export {
     SchemesService,
     ShellService,
     SourcesService,
+    SpendService,
     TimingService,
     ToolsService,
     UpdatesService,

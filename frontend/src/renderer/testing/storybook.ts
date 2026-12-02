@@ -139,6 +139,7 @@ export function createStoryApi(overrides: ApiOverrides = {}): StoryApiSession {
     scenario: { ...defaults.scenario, ...overrides.scenario },
     production: { ...defaults.production, ...overrides.production },
     dashboard: { ...defaults.dashboard, ...overrides.dashboard },
+    spend: { ...defaults.spend, ...overrides.spend },
     animatic: { ...defaults.animatic, ...overrides.animatic },
     promptLog: { ...defaults.promptLog, ...overrides.promptLog },
     projectHistory: { ...defaults.projectHistory, ...overrides.projectHistory },
@@ -393,6 +394,16 @@ export function createStoryApi(overrides: ApiOverrides = {}): StoryApiSession {
     },
     dashboard: {
       view: guardedAsync(merged.dashboard.view)
+    },
+    spend: {
+      page: guardedAsync(merged.spend.page),
+      setDate: guardedAsync(merged.spend.setDate),
+      addOutside: guardedAsync(merged.spend.addOutside),
+      updateOutside: guardedAsync(merged.spend.updateOutside),
+      deleteOutside: guardedAsync(merged.spend.deleteOutside),
+      exportCsv: guardedAsync(merged.spend.exportCsv),
+      purchases: guardedAsync(merged.spend.purchases),
+      savePurchases: guardedAsync(merged.spend.savePurchases)
     },
     projectHistory: {
       status: guardedAsync(merged.projectHistory.status),

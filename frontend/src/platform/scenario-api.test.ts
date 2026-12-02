@@ -37,6 +37,7 @@ function bindings(scenario: Record<string, unknown>, cast: Record<string, unknow
     media: missing,
     production: missing,
     dashboard: missing,
+    spend: missing,
     animatic: missing,
     promptLog: missing,
     projectHistory: missing,

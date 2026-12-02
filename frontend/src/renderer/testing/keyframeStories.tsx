@@ -252,6 +252,7 @@ export function KeyframeReviewStory({
           <PackageDecision
             key={`decision:${resetEpoch}`}
             pending={pkg.pendingDecision}
+            lastFrame={pkg.keyframes.find((frame) => frame.id === pkg.pendingDecision?.frame)?.role === 'last'}
             aiKind="image"
             note={note}
             setNote={setNote}

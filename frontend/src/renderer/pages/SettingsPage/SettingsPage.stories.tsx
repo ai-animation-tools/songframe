@@ -10,6 +10,8 @@ import { componentTexts } from '@shared/texts/component-manager';
 import { settingsTexts } from '@shared/texts/settings';
 import { technicalTexts } from '@shared/texts/technical';
 import { updatesTexts } from '@shared/texts/updates';
+import { purchasesTexts } from '@shared/texts/purchases';
+import { purchasesStoryApi, STORY_PURCHASES } from '../../testing/purchasesStories';
 import { SETTINGS_STORY_EMAIL, settingsStoryApi, type SettingsStoryModel } from '../../testing/settingsStories';
 import { updatesStoryApi, type UpdatesStoryModel, type UpdatesStorySession } from '../../testing/updatesStories';
 import { SettingsPage } from './SettingsPage';
@@ -171,5 +173,56 @@ export const UpdateCorrupted: Story = {
     await expect(await canvas.findByText(updatesTexts.hashMismatch, {}, { timeout: 3000 })).toBeVisible();
     await expect(canvas.getByRole('button', { name: updatesTexts.download })).toBeEnabled();
     await expect(canvas.queryByRole('button', { name: updatesTexts.install })).not.toBeInTheDocument();
+  }
+};
+
+export const PurchasesEmpty: Story = {
+  name: 'Покупки · пусто, добавление и удаление на странице',
+  parameters: {
+    songframe: {
+      shell: 'page',
+      route: '/settings',
+      createApi: () => ({ ...withUpdates(CONFIGURED)(), ...purchasesStoryApi().api })
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const screen = within(canvasElement.ownerDocument.body);
+    await expect(await canvas.findByText(purchasesTexts.title)).toBeVisible();
+    await expect(await canvas.findByText(purchasesTexts.empty)).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: purchasesTexts.add }));
+    const form = within(await screen.findByRole('dialog', { name: purchasesTexts.dialog.addTitle }));
+    await userEvent.type(form.getByRole('textbox', { name: purchasesTexts.dialog.usd }), '20');
+    await userEvent.type(form.getByRole('textbox', { name: purchasesTexts.dialog.unitsCredits }), '400');
+    await userEvent.click(form.getByRole('button', { name: commonTexts.save }));
+    await expect(await canvas.findByText(purchasesTexts.amount({ usd: 20, units: 400, unit: 'credits' }))).toBeVisible();
+    await expect(canvas.queryByText(purchasesTexts.empty)).not.toBeInTheDocument();
+
+    await userEvent.click(canvas.getByRole('button', { name: new RegExp(`^${purchasesTexts.deletePurchase('')}`) }));
+    const confirm = within(await screen.findByRole('dialog', { name: purchasesTexts.deleteTitle }));
+    await userEvent.click(confirm.getByRole('button', { name: purchasesTexts.delete }));
+    await expect(await canvas.findByText(purchasesTexts.empty)).toBeVisible();
+  }
+};
+
+export const PurchasesList: Story = {
+  name: 'Покупки · список на странице, изменение суммы',
+  parameters: {
+    songframe: {
+      shell: 'page',
+      route: '/settings',
+      createApi: () => ({ ...withUpdates(CONFIGURED)(), ...purchasesStoryApi({ purchases: STORY_PURCHASES }).api })
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const screen = within(canvasElement.ownerDocument.body);
+    await expect(await canvas.findByText(purchasesTexts.amount({ usd: 120, units: 3600, unit: 'credits' }))).toBeVisible();
+    await userEvent.click(canvas.getAllByRole('button', { name: new RegExp(`^${purchasesTexts.editPurchase('')}`) })[0]);
+    const form = within(await screen.findByRole('dialog', { name: purchasesTexts.dialog.editTitle }));
+    await userEvent.clear(form.getByRole('textbox', { name: purchasesTexts.dialog.usd }));
+    await userEvent.type(form.getByRole('textbox', { name: purchasesTexts.dialog.usd }), '55');
+    await userEvent.click(form.getByRole('button', { name: commonTexts.save }));
+    await expect(await canvas.findByText(purchasesTexts.amount({ usd: 55, units: 4500, unit: 'RUB' }))).toBeVisible();
   }
 };

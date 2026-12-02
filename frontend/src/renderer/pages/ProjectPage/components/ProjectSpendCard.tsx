@@ -1,14 +1,16 @@
 /**
  * Расход клипа на странице «Проект»: суммы по всем планам в единицах своего источника с числом
  * планов, заметные списки планов без цены и с неизвестным списанием (ссылки на план на
- * «Производстве», где цену указывают в окне «Расход») и счётчики видео и опор. Данные —
- * production.projectSpend по журналу расхода; перечитываются при обновлении состояния проекта.
+ * «Производстве», где цену указывают в окне «Расход») и счётчики видео и опор. Подробная таблица — на странице
+ * «Расход», кнопка «Открыть расход» ведёт к ней. Данные — production.projectSpend по журналу расхода;
+ * перечитываются при обновлении состояния проекта.
  */
 import { type ReactElement, useEffect, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
-import { Alert, Box, Link, Paper, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, Link, Paper, Stack, Typography } from '@mui/material';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import { projectTexts } from '@shared/texts/project';
+import { spendTexts } from '@shared/texts/spend';
 import type { ProjectSpend } from '@shared/types';
 import { shotPageRoute } from '../../../components/shotRoutes';
 import { spendAmount, spendSource } from '../../../components/SpendChips';
@@ -97,6 +99,11 @@ export function ProjectSpendCard({ project, version }: { project: string; versio
           </Typography>
         </Stack>
       ) : null}
+      <Box sx={{ mt: 1.5 }}>
+        <Button component={RouterLink} to="/project/spend" size="small" variant="outlined" startIcon={<ReceiptLongIcon />} title={spendTexts.openPageHint}>
+          {spendTexts.openPage}
+        </Button>
+      </Box>
     </Paper>
   );
 }

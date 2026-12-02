@@ -35,6 +35,9 @@ export type {
     ResultMedia,
     ShotProduction,
     ShotSpendBadge,
+    SpendPage,
+    SpendPart,
+    SpendRow,
     Tools,
     View
 } from "./models.js";

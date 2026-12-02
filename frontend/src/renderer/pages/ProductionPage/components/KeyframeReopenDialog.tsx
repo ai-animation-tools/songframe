@@ -9,19 +9,22 @@ import { KeyframeNoteScopeField } from './KeyframeNoteScopeField';
 
 export function KeyframeReopenDialog({
   frame,
+  last = false,
   onClose,
   onConfirm
 }: {
   frame: string;
+  /** Опора последняя в попытке: замечание только к ней. */
+  last?: boolean;
   onClose(): void;
   onConfirm(note: string, scope: KeyframeNoteScope): void;
 }): ReactElement {
   const [note, setNote] = useState('');
-  const [scope, setScope] = useState<KeyframeNoteScope>('following');
+  const [scope, setScope] = useState<KeyframeNoteScope>(last ? 'frame' : 'following');
   return (
     <ConfirmationDialog
       open
-      explicitCancelOnly={!!note || scope !== 'following'}
+      explicitCancelOnly={!!note || (!last && scope !== 'following')}
       title={productionTexts.keyframeReopenDialog.title({ frame })}
       description={productionTexts.keyframeReopenDialog.description({ frame })}
       confirmLabel={productionTexts.keyframeReopenDialog.confirm}
@@ -43,7 +46,7 @@ export function KeyframeReopenDialog({
         onChange={(event) => setNote(event.target.value)}
         sx={{ mt: 2, mb: 1 }}
       />
-      <KeyframeNoteScopeField scope={scope} onChange={setScope} />
+      <KeyframeNoteScopeField scope={scope} onChange={setScope} last={last} />
     </ConfirmationDialog>
   );
 }

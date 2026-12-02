@@ -305,6 +305,16 @@ export function unconfiguredStoryApi(): Api {
     dashboard: {
       view: async () => unconfigured('dashboard.view')
     },
+    spend: {
+      page: async () => ({ rows: [], parts: [], hasPurchases: false }),
+      setDate: async () => unconfigured('spend.setDate'),
+      addOutside: async () => unconfigured('spend.addOutside'),
+      updateOutside: async () => unconfigured('spend.updateOutside'),
+      deleteOutside: async () => unconfigured('spend.deleteOutside'),
+      exportCsv: async () => unconfigured('spend.exportCsv'),
+      purchases: async () => [],
+      savePurchases: async () => unconfigured('spend.savePurchases')
+    },
     projectHistory: {
       status: async () => ({ available: false, sections: [], changedFiles: 0, head: null, autoError: '' }),
       save: async () => unconfigured('projectHistory.save'),

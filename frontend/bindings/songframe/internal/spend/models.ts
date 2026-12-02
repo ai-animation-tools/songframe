@@ -59,6 +59,38 @@ export interface EntryView {
      * Editable — стоимость можно указать или исправить: всё, что не сообщил сервис, включая оценку.
      */
     "editable": boolean;
+
+    /**
+     * At — дата возникновения расхода (RFC 3339); пусто — неизвестна.
+     */
+    "at": string;
+}
+
+/**
+ * Outside — строка расхода вне приложения, как её вводит пользователь.
+ */
+export interface Outside {
+    /**
+     * Date — день расхода ГГГГ-ММ-ДД.
+     */
+    "date": string;
+
+    /**
+     * Kind — video или image.
+     */
+    "kind": string;
+    "amount": number;
+
+    /**
+     * Unit — credits, RUB или USD.
+     */
+    "unit": string;
+
+    /**
+     * Provider — сервис, чьи это кредиты; обязателен для credits, иначе может быть пустым.
+     */
+    "provider": string;
+    "note": string;
 }
 
 /**

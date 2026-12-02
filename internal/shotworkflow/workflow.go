@@ -890,10 +890,14 @@ func (t *workflowTool) lipsync(shot any) bool {
 	return false
 }
 
-// addNote — непустое замечание к опоре с номером подряд с 1 в пакете; пустое — нет.
+// addNote — непустое замечание к опоре с номером подряд с 1 в пакете; пустое — нет. У последней
+// опоры попытки следующих опор нет: её замечание записывается с охватом frame при любом scope.
 func addNote(data *toolrt.Dict, frame any, note, scope string) (*toolrt.Dict, error) {
 	if !contains(noteScopes, scope) {
 		return nil, valueError("Область замечания: " + strings.Join(noteScopes, ", "))
+	}
+	if isLastFrame(data, frame) {
+		scope = "frame"
 	}
 	text := toolrt.Strip(note)
 	if text == "" {

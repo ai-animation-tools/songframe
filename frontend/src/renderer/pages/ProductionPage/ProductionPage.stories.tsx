@@ -800,6 +800,36 @@ export const FrameInstruction: Story = {
   }
 };
 
+export const LastFrameInstruction: Story = {
+  tags: ['ci'],
+  name: 'Указание к последней опоре · только к ней, отметка «и следующие» недоступна',
+  parameters: {
+    songframe: options({
+      shots: () =>
+        baseShots({
+          attention: null,
+          packages: [
+            keyframePackage({
+              keyframeNotes: [],
+              pendingDecision: null,
+              keyframes: keyframePackage().keyframes.map((frame) => (frame.role === 'last' ? { ...frame, imagePath: null } : { ...frame, approved: true }))
+            })
+          ]
+        })
+    })
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await expect(await screen.findByText(steps.now({ text: steps.chooseFrame({ frame: 'K04' }) }), {}, POLL_TIMEOUT)).toBeInTheDocument();
+    const frames = within(planStep(context, 'frames'));
+    await userEvent.click(await frames.findByRole('button', { name: texts.frameActions.instructionOpen }));
+    const scope = await frames.findByRole('checkbox', { name: texts.keyframeNoteScopeField.following });
+    await expect(scope).not.toBeChecked();
+    await expect(scope).toBeDisabled();
+    await expect(frames.getByText(texts.keyframeNoteScopeField.lastHint)).toBeInTheDocument();
+  }
+};
+
 export const CompositionSnapshot: Story = {
   tags: ['ci'],
   name: 'Схема композиции · снимок вида из камеры в шаге опор, выключатель попытки',

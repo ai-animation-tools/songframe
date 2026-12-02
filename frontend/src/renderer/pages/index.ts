@@ -15,6 +15,7 @@ export { SchemesPage } from './SchemesPage';
 export { ScenesPage } from './ScenesPage';
 export { SettingsPage } from './SettingsPage';
 export { SourcesPage } from './SourcesPage';
+export { SpendPage } from './SpendPage';
 export { TimingPage } from './TimingPage';
 export { MontagePage } from './MontagePage';
 export { EffectsPage } from './EffectsPage';

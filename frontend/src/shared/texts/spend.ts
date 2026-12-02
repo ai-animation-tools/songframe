@@ -1,0 +1,145 @@
+import { countLabel } from '../plural';
+import { commonTexts } from './common';
+import { navigationTexts } from './navigation';
+
+/** Тексты страницы «Расход» клипа; владельцы исключений описаны в @link ../../../docs/ui/texts.md. */
+export const spendTexts = {
+  heading: navigationTexts.pages.spend,
+  loadFailed: ({ reason }: { reason: string }) => `Не удалось прочитать расход клипа: ${reason}`,
+  count: ({ shown, total }: { shown: number; total: number }) => `Записей: ${shown} из ${total}`,
+  /** Кнопка на карточке «Расход клипа» страницы «Проект». */
+  openPage: 'Открыть расход',
+  openPageHint: 'Таблица расхода по планам, фильтры по датам и расход вне приложения',
+  add: 'Добавить расход',
+  addHint: 'Внести расход, который сделан вне приложения: например, видео, сгенерированное в кабинете сервиса',
+  exportCsv: 'Экспорт CSV',
+  exportHint: 'Сохранить показанные записи в файл CSV в том порядке, в котором они показаны в таблице',
+  exportEmpty: 'Нет записей для экспорта: измените фильтры.',
+  exported: ({ path }: { path: string }) => `Расход сохранён в файл: ${path}`,
+  empty: 'Расхода пока нет: платных отправок не было, расход вне приложения не добавлен.',
+  emptyFiltered: 'По выбранным фильтрам записей нет.',
+  filters: {
+    title: 'Фильтры',
+    month: 'Месяц',
+    from: 'С даты',
+    to: 'По дату',
+    part: 'Часть сценария',
+    kind: 'Вид',
+    source: 'Источник',
+    status: 'Статус',
+    all: 'Все',
+    anyMonth: 'Любой',
+    reset: 'Сбросить фильтры',
+    kinds: { video: 'Видео', image: 'Изображения' },
+    sources: { plan: 'Планы', casting: 'Кастинг', outside: 'Вне приложения' },
+    statuses: {
+      accepted: 'Принято',
+      lost: 'Потеряно',
+      working: 'В работе',
+      casting: 'Кастинг',
+      outside: 'Вне приложения'
+    },
+    statusHints: {
+      accepted: 'Видео и опоры принятого результата плана',
+      lost: 'Отклонённые и удалённые попытки: деньги потрачены, результата нет',
+      working: 'Попытки плана, который ещё в работе',
+      casting: 'Генерация референсов на странице «Кастинг»',
+      outside: 'Расход, который внесён вручную'
+    },
+    /** При фильтре по дате записи без даты в таблицу не попадают: это видно рядом с фильтрами. */
+    undatedHidden: ({ count }: { count: number }) =>
+      `Записи без даты не показаны: ${count}. Фильтр по дате их исключает; даты можно указать в разделе «Записи без даты».`
+  },
+  summary: {
+    title: 'Итог по показанным записям',
+    unit: 'Единица',
+    accepted: 'Принято',
+    lost: 'Потеряно',
+    other: 'Остальное',
+    otherHint: 'В работе, кастинг и расход вне приложения',
+    total: 'Всего',
+    usdRow: 'Всего в долларах',
+    usdHint: 'Сумма по записям, у которых есть сумма и дата не раньше первой покупки: по средней цене купленного на дату записи',
+    none: '—',
+    noUsd: ({ count }: { count: number }) => `без $: ${countLabel(count, 'запись', 'записи', 'записей')}`,
+    noUsdHint: 'У этих записей нет даты или суммы либо они раньше первой покупки: в сумму в долларах они не входят',
+    unknown: ({ count }: { count: number }) =>
+      `Сумма неизвестна: ${countLabel(count, 'запись', 'записи', 'записей')}. Неизвестная сумма не ноль: расход больше показанного.`,
+    noPurchases: 'Покупок нет, поэтому суммы в долларах не считаются. Покупки вводятся в «Настройках».',
+    openSettings: 'Открыть настройки'
+  },
+  table: {
+    title: 'Расход по планам',
+    shot: 'План',
+    part: 'Часть сценария',
+    accepted: 'Принято',
+    lost: 'Потеряно',
+    working: 'В работе',
+    total: 'Итого',
+    usd: 'Итого, $',
+    actions: 'Действия',
+    casting: 'Кастинг',
+    outside: 'Вне приложения',
+    noPart: '—',
+    noUsd: '—',
+    unknown: ({ count }: { count: number }) => `неизвестно: ${count}`,
+    unknownHint: 'У этих записей сумма неизвестна: она не равна нулю и в итог не входит',
+    noUsdChip: ({ count }: { count: number }) => `без $: ${count}`,
+    openSpend: ({ shot }: { shot: string }) => `Расход ${shot}`,
+    openSpendHint: ({ shot }: { shot: string }) => `Из чего сложилась стоимость плана ${shot}: окно «Расход ${shot}»`,
+    openPlan: ({ shot }: { shot: string }) => `Открыть план ${shot} на странице «${navigationTexts.pages.production}»`,
+    sortBy: ({ column }: { column: string }) => `Сортировать: ${column}`
+  },
+  undated: {
+    title: 'Записи без даты',
+    hint: 'Дата нужна, чтобы запись попала в фильтр по датам и получила сумму в долларах. Здесь показаны все такие записи клипа: фильтры на них не действуют.',
+    record: 'Запись',
+    kind: 'Вид',
+    amount: 'Сумма',
+    date: 'Дата',
+    save: commonTexts.save,
+    saveRow: ({ record }: { record: string }) => `Сохранить дату: ${record}`,
+    dateLabel: ({ record }: { record: string }) => `Дата: ${record}`,
+    saved: 'Дата сохранена',
+    unknownAmount: 'Сумма неизвестна',
+    casting: 'Кастинг'
+  },
+  outside: {
+    title: 'Расход вне приложения',
+    hint: 'Строки, которые внесены вручную. Они входят в итоги наравне с остальными записями.',
+    empty: 'Расход вне приложения не внесён.',
+    date: 'Дата',
+    kind: 'Вид',
+    amount: 'Сумма',
+    provider: 'Сервис',
+    note: 'Примечание',
+    actions: 'Действия',
+    edit: 'Изменить',
+    editRow: ({ note }: { note: string }) => `Изменить: ${note}`,
+    delete: commonTexts.delete,
+    deleteRow: ({ note }: { note: string }) => `Удалить: ${note}`,
+    deleteTitle: 'Удалить расход вне приложения?',
+    deleteDescription: ({ note }: { note: string }) => `Строка «${note}» исчезнет из расхода клипа. Вернуть её можно только внеся заново.`,
+    deleted: 'Расход удалён'
+  },
+  dialog: {
+    addTitle: 'Добавить расход вне приложения',
+    editTitle: 'Изменить расход вне приложения',
+    date: 'Дата',
+    dateRequired: 'Укажите дату.',
+    kind: 'Вид',
+    kinds: { video: 'Видео', image: 'Изображение' },
+    amount: 'Сумма',
+    amountInvalid: 'Введите целое число больше нуля.',
+    unit: 'Единица',
+    units: { credits: 'кредиты', RUB: '₽', USD: '$' },
+    provider: 'Сервис',
+    providerRequired: 'Для кредитов выберите сервис.',
+    note: 'Примечание',
+    noteRequired: 'Опишите, на что потрачено.',
+    save: commonTexts.save,
+    cancel: commonTexts.cancel,
+    added: 'Расход добавлен',
+    saved: 'Расход сохранён'
+  }
+} as const;

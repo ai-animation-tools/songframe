@@ -34,6 +34,7 @@ import HistoryIcon from '@mui/icons-material/History';
 import LibraryMusicIcon from '@mui/icons-material/LibraryMusic';
 import LightModeIcon from '@mui/icons-material/LightMode';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import MovieIcon from '@mui/icons-material/Movie';
 import SettingsSuggestIcon from '@mui/icons-material/SettingsSuggest';
 import SettingsIcon from '@mui/icons-material/Settings';
@@ -65,6 +66,7 @@ const ICONS: Record<string, ReactElement> = {
   '/project/schemes': <MapIcon />,
   '/project/scenario': <TheatersIcon />,
   '/project/production': <BuildIcon />,
+  '/project/spend': <ReceiptLongIcon />,
   '/project/scenes': <GridViewIcon />,
   '/project/montage': <MovieIcon />,
   '/project/effects': <AutoAwesomeIcon />,

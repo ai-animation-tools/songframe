@@ -22,6 +22,7 @@ const CANCELLED = 'Диалог закрыт без сохранения.';
 
 interface ReopenStoryProps {
   frame: string;
+  last?: boolean;
 }
 
 interface SavedDecision {
@@ -29,7 +30,7 @@ interface SavedDecision {
   scope: KeyframeNoteScope;
 }
 
-function ReopenStory({ frame }: ReopenStoryProps) {
+function ReopenStory({ frame, last = false }: ReopenStoryProps) {
   const [open, setOpen] = useState(true);
   const [saved, setSaved] = useState<SavedDecision | null>(null);
   const [cancelled, setCancelled] = useState(false);
@@ -66,6 +67,7 @@ function ReopenStory({ frame }: ReopenStoryProps) {
       {open && (
         <KeyframeReopenDialog
           frame={frame}
+          last={last}
           onClose={() => {
             setCancelled(true);
             setOpen(false);
@@ -209,5 +211,22 @@ export const LongFrameAndNote: Story = {
     // Роль появляется до завершения Fade: проверка доступных действий ждёт видимый диалог.
     await waitFor(() => expect(dialog.getByRole('button', { name: commonTexts.cancel })).toBeVisible());
     await expect(dialog.getByRole('button', { name: productionTexts.keyframeReopenDialog.confirm })).toBeEnabled();
+  }
+};
+
+export const LastFrame: Story = {
+  name: 'Последняя опора — отметка «и следующие» снята и недоступна',
+  tags: ['ci'],
+  args: { frame: 'K03', last: true },
+  play: async (context) => {
+    const dialog = await dialogOf(context);
+    const following = dialog.getByRole('checkbox', { name: productionTexts.keyframeNoteScopeField.following });
+    await expect(following).not.toBeChecked();
+    await expect(following).toBeDisabled();
+    await expect(dialog.getByText(productionTexts.keyframeNoteScopeField.lastHint)).toBeInTheDocument();
+    await userEvent.type(dialog.getByRole('textbox', { name: productionTexts.keyframeReopenDialog.note }), NOTE);
+    await userEvent.click(dialog.getByRole('button', { name: productionTexts.keyframeReopenDialog.confirm }));
+    const result = await within(context.canvasElement).findByRole('status');
+    await expect(result).toHaveTextContent(productionTexts.keyframeNotes.singleFrame({ frame: 'K03' }));
   }
 };

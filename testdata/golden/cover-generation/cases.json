@@ -9569,6 +9569,10 @@
        "text": "{\n  \"id\": \"<id1>\",\n  \"prompt\": \"Лодка у причала\",\n  \"referenceImages\": [\n    {\n      \"path\": \"references/R001.png\",\n      \"label\": \"Олег\",\n      \"sha256\": \"660a85555a5840ef7c1ff394f1068d6b183e8c765a1f15cf59027c89afe1911c\",\n      \"bytes\": 122\n    },\n    {\n      \"path\": \"references/R002.png\",\n      \"label\": \"Лодка\",\n      \"sha256\": \"79be5dc63628843e0d8df97a842bde6029aaa1a7c27380673dc0aeff97f253c1\",\n      \"bytes\": 122\n    }\n  ],\n  \"status\": \"ready\",\n  \"image\": {\n    \"path\": \"image-jobs/<id3>/request/original.png\",\n    \"width\": 1,\n    \"height\": 1\n  },\n  \"error\": null,\n  \"provider\": \"test\",\n  \"model\": \"test-image\",\n  \"preparing\": false,\n  \"requestSha\": null,\n  \"approvalToken\": null,\n  \"quote\": {\n    \"credits\": 3,\n    \"balance\": 100,\n    \"verdict\": \"ok\"\n  }\n}\n"
       },
       {
+       "path": "plan/spend.json",
+       "text": "{\n  \"schema_version\": 1,\n  \"entries\": [\n    {\n      \"shot\": \"\",\n      \"attempt\": \"plan/reference-images/<id1>/image-jobs/<id3>/request\",\n      \"kind\": \"image\",\n      \"provider\": \"test\",\n      \"request_sha256\": \"<request1>\",\n      \"generation_id\": \"test-generation-1\",\n      \"status\": \"sent\",\n      \"amount\": null,\n      \"unit\": \"credits\",\n      \"at\": \"<time>\",\n      \"source\": \"casting\",\n      \"note\": \"Лодка у причала\"\n    }\n  ]\n}\n"
+      },
+      {
        "path": "source/"
       },
       {
@@ -9761,6 +9765,10 @@
       {
        "path": "plan/reference-images/<id1>/session.json",
        "text": "{\n  \"id\": \"<id1>\",\n  \"prompt\": \"Лодка у причала\",\n  \"referenceImages\": [\n    {\n      \"path\": \"references/R001.png\",\n      \"label\": \"Олег\",\n      \"sha256\": \"660a85555a5840ef7c1ff394f1068d6b183e8c765a1f15cf59027c89afe1911c\",\n      \"bytes\": 122\n    },\n    {\n      \"path\": \"references/R002.png\",\n      \"label\": \"Лодка\",\n      \"sha256\": \"79be5dc63628843e0d8df97a842bde6029aaa1a7c27380673dc0aeff97f253c1\",\n      \"bytes\": 122\n    }\n  ],\n  \"status\": \"accepted\",\n  \"image\": {\n    \"path\": \"image-jobs/<id3>/request/original.png\",\n    \"width\": 1,\n    \"height\": 1\n  },\n  \"error\": null,\n  \"provider\": \"test\",\n  \"model\": \"test-image\",\n  \"preparing\": false,\n  \"requestSha\": null,\n  \"approvalToken\": null,\n  \"quote\": {\n    \"credits\": 3,\n    \"balance\": 100,\n    \"verdict\": \"ok\"\n  }\n}\n"
+      },
+      {
+       "path": "plan/spend.json",
+       "text": "{\n  \"schema_version\": 1,\n  \"entries\": [\n    {\n      \"shot\": \"\",\n      \"attempt\": \"plan/reference-images/<id1>/image-jobs/<id3>/request\",\n      \"kind\": \"image\",\n      \"provider\": \"test\",\n      \"request_sha256\": \"<request1>\",\n      \"generation_id\": \"test-generation-1\",\n      \"status\": \"sent\",\n      \"amount\": null,\n      \"unit\": \"credits\",\n      \"at\": \"<time>\",\n      \"source\": \"casting\",\n      \"note\": \"Лодка у причала\"\n    }\n  ]\n}\n"
       },
       {
        "path": "source/"

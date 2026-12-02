@@ -16,6 +16,7 @@ import (
 	"songframe/internal/promptlog"
 	"songframe/internal/providers"
 	"songframe/internal/providers/agentexec"
+	"songframe/internal/spend"
 	"songframe/internal/tools"
 )
 
@@ -57,6 +58,9 @@ type paidAttempt struct {
 	used     bool
 	// place — страница проекта для журнала отправок: обложка — «Проект», референс — «Кастинг».
 	place *promptlog.Place
+	// spendNote — подпись генерации референса в журнале расходов (начало описания); пусто у
+	// обложки: её расход журнал не ведёт.
+	spendNote string
 }
 
 // stopped — отказ после отмены: до отправки — «отправка не выполнялась», после начала отправки —
@@ -187,6 +191,8 @@ func PreparePaid(ctx context.Context, input CandidateInput, options PaidOptions)
 	attempt := &paidAttempt{options: options, texts: textsFor(reference), title: info.Title, project: input.Project, place: &promptlog.Place{Page: "project"}}
 	if reference {
 		attempt.place = &promptlog.Place{Page: "cast"}
+		// Пустого описания нет: его отклоняет создание сессии.
+		attempt.spendNote = input.Prompt
 	}
 	t := attempt.texts
 	if err := attempt.stopped(ctx, false); err != nil {
@@ -352,6 +358,13 @@ func (p *paidAttempt) generate(ctx context.Context, allowUnknownCost bool) (stri
 		return "", err
 	}
 	submitted := false
+	// Начатая отправка референса попадает в журнал расходов в любом исходе, со списанием, если
+	// сервис его сообщил. Сбой записи журнала не отменяет уже оплаченный результат.
+	defer func() {
+		if submitted && p.spendNote != "" {
+			_ = spend.RecordCasting(p.project, p.prepared.RequestDir, p.spendNote)
+		}
+	}()
 	path, err := func() (string, error) {
 		_, err := p.options.Media.Submit(ctx, p.prepared, func(ctx context.Context, action string, reference providers.PreparedRequest) error {
 			if action != "submit" {

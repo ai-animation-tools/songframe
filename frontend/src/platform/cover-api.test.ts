@@ -36,6 +36,7 @@ function bindings(cover: Record<string, unknown>, referenceImages: Record<string
     productionWorkflow: missing,
     production: missing,
     dashboard: missing,
+    spend: missing,
     animatic: missing,
     promptLog: missing,
     projectHistory: missing,

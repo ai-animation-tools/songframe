@@ -50,6 +50,8 @@ type EntryView struct {
 	Estimated bool `json:"estimated"`
 	// Editable — стоимость можно указать или исправить: всё, что не сообщил сервис, включая оценку.
 	Editable bool `json:"editable"`
+	// At — дата возникновения расхода (RFC 3339); пусто — неизвестна.
+	At string `json:"at"`
 }
 
 // Summary — расход плана в исходных единицах. Неизвестный расход не входит в суммы, а считается
@@ -108,7 +110,7 @@ func Summarize(entries []Entry, shot string, accepted *Accepted) Summary {
 			Ref: Ref{Shot: entry.Shot, Attempt: entry.Attempt, Kind: entry.Kind, Provider: entry.Provider, RequestSHA256: entry.RequestSHA256, GenerationID: entry.GenerationID,
 				Frame: entry.Frame, FileSHA256: entry.FileSHA256},
 			Kind: entry.Kind, Status: entry.Status, Amount: entry.Amount, Unit: entry.Unit, Frame: entry.Frame, Kit: kit,
-			Removed: !entry.live && !kit, UserAmount: entry.UserAmount, Estimated: entry.Estimated,
+			Removed: !entry.live && !kit, UserAmount: entry.UserAmount, Estimated: entry.Estimated, At: entry.At,
 			Editable: manual || entry.Amount == nil || entry.UserAmount || entry.Estimated,
 		}
 		if !own && !kit {

@@ -150,6 +150,7 @@
 | [`internal/requestsnapshot`](../internal/requestsnapshot) | Готовит неизменяемый запрос генерации локально, без отправки: снимок спецификации, промпта и входов в новой папке попытки и атомарная запись его JSON. |
 | [`internal/costcheck`](../internal/costcheck) | Оценивает стоимость запроса генерации и сверяет её с остатком кредитов до таблицы согласования (check), а после отправки записывает фактический расход наблюдением (learn); это инструмент cost_check. |
 | [`internal/spend`](../internal/spend) | Ведёт журнал расходов проекта plan/spend.json — платные отправки и стоимость материалов, созданных вне приложения, — и считает по нему расход плана. |
+| [`internal/purchases`](../internal/purchases) | Хранит покупки пользователя у сервисов генерации и оценивает по ним расход в долларах по средней цене баланса. |
 | [`internal/acceptance`](../internal/acceptance) | Определяет, какие комплекты assets/shots/Mxx приняты по текущей постановке. |
 | [`internal/acceptshot`](../internal/acceptshot) | Принимает генерацию плана: инструмент accept_shot собирает комплект assets/shots/Mxx по контракту assets. |
 | [`internal/staticshot`](../internal/staticshot) | Производство плана «Сборка из опор» (scene.static_shot): после утверждения опор попытки план собирается локально из опор-состояний (internal/effects) вместо видеопромпта и платного запроса, а принятый предпросмотр становится комплектом assets/shots/Mxx вида static_video. |
@@ -167,6 +168,7 @@
 | --- | --- |
 | [`ProductionPage`](../frontend/src/renderer/pages/ProductionPage/ProductionPage.tsx) | Производство: список планов и один путь выбранного плана с решениями и подтверждениями платных действий. |
 | [`ScenesPage`](../frontend/src/renderer/pages/ScenesPage/ScenesPage.tsx) | Дашборд сцен: сводка, шкала, сетка карточек и подробности плана — постановка и состояние до и после. |
+| [`SpendPage`](../frontend/src/renderer/pages/SpendPage/SpendPage.tsx) | «Расход»: деньги клипа по журналу расходов. |
 | [`ChecksPage`](../frontend/src/renderer/pages/ChecksPage/ChecksPage.tsx) | Панель проверок: инструменты комплекса, проба стыков и текущие результаты. |
 
 Ещё: [`resources/skills/ai-clip-scene`](../resources/skills/ai-clip-scene), [`resources/skills/ai-clip-video-review`](../resources/skills/ai-clip-video-review), [`frontend/src/shared/production-workflow.ts`](../frontend/src/shared/production-workflow.ts), [`frontend/src/shared/production-labels.ts`](../frontend/src/shared/production-labels.ts).

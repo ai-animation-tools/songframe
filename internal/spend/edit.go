@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"songframe/internal/projectfs"
 )
@@ -143,7 +144,7 @@ func AddAccepted(root string, kit Kit, amount float64, unit string) error {
 	value, text := amount, unit
 	entries = append(entries, Entry{
 		Shot: kit.Shot, Attempt: KitPrefix + kit.Shot, Kind: "video", Provider: kit.Provider, RequestSHA256: kit.RequestSHA256,
-		GenerationID: kit.GenerationID, Status: StatusManual, Amount: &value, Unit: &text,
+		GenerationID: kit.GenerationID, Status: StatusManual, Amount: &value, Unit: &text, At: now().UTC().Format(time.RFC3339),
 	})
 	return projectfs.WriteJSON(filepath.Join(root, filepath.FromSlash(File)), journal{SchemaVersion: 1, Entries: entries})
 }

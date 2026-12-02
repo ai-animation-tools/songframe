@@ -730,6 +730,120 @@ export interface ShotSpendBadge {
 }
 
 /**
+ * SpendPage — данные страницы «Расход»: все записи журнала с живыми попытками, части сценария и
+ * признак, что покупки для курса есть.
+ */
+export interface SpendPage {
+    "rows": SpendRow[];
+    "parts": SpendPart[];
+
+    /**
+     * HasPurchases — в «Настройках» есть хотя бы одна покупка; без них суммы в $ нет ни у одной строки.
+     */
+    "hasPurchases": boolean;
+}
+
+/**
+ * SpendPart — часть сценария для фильтра страницы.
+ */
+export interface SpendPart {
+    "id": string;
+    "title": string;
+}
+
+/**
+ * SpendRow — запись журнала расходов для таблицы страницы «Расход» и CSV.
+ */
+export interface SpendRow {
+    /**
+     * ID — устойчивый ключ строки в этом журнале: по нему выбираются строки экспорта.
+     */
+    "id": string;
+
+    /**
+     * Ref — запись для «Указать дату» и окна «Расход Mxx»; у строк вне плана Shot пуст.
+     */
+    "ref": spend$0.Ref;
+
+    /**
+     * Shot — план; пусто у «Кастинга» и расхода вне приложения.
+     */
+    "shot": string;
+
+    /**
+     * Part — ID части сценария плана (sequence); пусто вне плана или без части.
+     */
+    "part": string;
+
+    /**
+     * Kind — video или image.
+     */
+    "kind": string;
+
+    /**
+     * Own — своя опора (загружена файлом).
+     */
+    "own": boolean;
+
+    /**
+     * Source — plan, casting или outside.
+     */
+    "source": string;
+
+    /**
+     * Status — SpendAccepted, SpendLost, SpendWorking, SpendCasting или SpendOutside.
+     */
+    "status": string;
+
+    /**
+     * Provider — сервис; null у материала вне приложения без сервиса.
+     */
+    "provider": string | null;
+
+    /**
+     * Amount и Unit — сумма записи; Amount null — расход неизвестен.
+     */
+    "amount": number | null;
+    "unit": string | null;
+
+    /**
+     * Estimated — сумма — одобренная перед отправкой цена: сервис списание не сообщил.
+     */
+    "estimated": boolean;
+
+    /**
+     * USD — сумма в долларах по средней цене баланса покупок на дату записи; null — нет даты,
+     * суммы или покупок до неё.
+     */
+    "usd": number | null;
+
+    /**
+     * USDEstimated — трата превысила купленный баланс: превышение оценено по текущей средней цене.
+     */
+    "usdEstimated": boolean;
+
+    /**
+     * At — дата расхода (RFC 3339); пусто — неизвестна, её можно указать.
+     */
+    "at": string;
+
+    /**
+     * Note — подпись строки вне плана.
+     */
+    "note": string;
+
+    /**
+     * OutsideID — ключ строки вне приложения для правки и удаления; пусто у остальных.
+     */
+    "outsideId": string;
+
+    /**
+     * Outside — поля строки вне приложения для окна правки; null у остальных.
+     */
+    "outside": spend$0.Outside | null;
+}
+
+/**
  * Tools — наличие инструментов приложения: инструменты выполняются в процессе приложения, а
  * клиенты платных провайдеров встроены, поэтому Providers отмечает каждого платного провайдера.
  */

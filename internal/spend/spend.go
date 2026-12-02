@@ -19,6 +19,8 @@
 // пользователь видел и одобрил перед отправкой (quoted_credits попытки): запись помечена Estimated
 // и правится как неизвестное списание. Сумма сервиса и сумма пользователя важнее оценки.
 //
+// У каждой записи есть дата возникновения расхода (At); записи без даты законны — дата неизвестна.
+//
 // Одна генерация учитывается один раз: запись с номером генерации совпадает с другой по
 // провайдеру и номеру, запись без номера (исход отправки неизвестен) — по SHA-256 запроса.
 // Поэтому перенос попытки в очередь, повторная приёмка и найденный позже номер генерации не
@@ -35,6 +37,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"songframe/internal/mediaadapters"
 	"songframe/internal/mediaapi"
@@ -93,6 +96,19 @@ type Entry struct {
 	// приложения она заменяет стоимость из попытки, у отправки — неизвестное списание (сообщённое
 	// сервисом позже её заменяет). Попытка при этом не меняется: её файлы входят в токен результата.
 	UserAmount bool `json:"user_amount,omitempty"`
+	// At — когда расход возник, RFC 3339 UTC: у видео вне приложения — время загрузки
+	// (manual_generation.attached_at попытки), у прочих записей — время, когда журнал впервые узнал
+	// о записи (Sync идёт сразу после отправки). Ставится один раз: слияние его не стирает и не
+	// переписывает. Пусто — дата неизвестна (запись старше даты в журнале); пользователь может её
+	// указать (SetDate).
+	At string `json:"at,omitempty"`
+	// Source — запись без плана: SourceCasting или SourceOutside; пусто у записей планов.
+	Source string `json:"source,omitempty"`
+	// Note — подпись записи без плана: начало описания генерации кастинга или примечание
+	// пользователя к расходу вне приложения.
+	Note string `json:"note,omitempty"`
+	// ID — ключ строки вне приложения для правки и удаления.
+	ID string `json:"id,omitempty"`
 	// live — запись взята из живой папки попытки (Entries), а не только из журнала; в файл не пишется.
 	live bool
 }
@@ -163,6 +179,10 @@ func merge(entries []Entry, current []live) []Entry {
 		// приложения (ручная генерация, своё видео, своя опора) она заменяет стоимость из попытки,
 		// у отправки — только неизвестное списание или оценку: сообщённое сервисом позже важнее.
 		for _, stored := range result {
+			// Дата записи ставится один раз: живое состояние её не переписывает и не стирает.
+			if same(stored, entry) && stored.At != "" {
+				entry.At = stored.At
+			}
 			if !same(stored, entry) || !stored.UserAmount || (entry.Status != StatusManual && entry.Amount != nil && !entry.Estimated) {
 				continue
 			}
@@ -203,10 +223,26 @@ func SyncDiscarding(root, attempt string) error {
 	if attempt != "" {
 		next = slices.DeleteFunc(next, func(entry Entry) bool { return entry.Status == StatusManual && entry.Attempt == attempt })
 	}
+	stampNew(entries, next, now())
 	if slices.EqualFunc(entries, next, equal) {
 		return nil
 	}
 	return projectfs.WriteJSON(filepath.Join(root, filepath.FromSlash(File)), journal{SchemaVersion: 1, Entries: next})
+}
+
+// now — текущее время для даты новой записи; тесты подменяют его.
+var now = func() time.Time { return time.Now() }
+
+// stampNew ставит дату at записям next, которых не было в журнале entries и у которых даты ещё
+// нет. Записи журнала без даты остаются без неё: их время неизвестно, а не «сейчас».
+func stampNew(entries, next []Entry, at time.Time) {
+	text := at.UTC().Format(time.RFC3339)
+	for index := range next {
+		if next[index].At != "" || slices.ContainsFunc(entries, func(stored Entry) bool { return same(stored, next[index]) }) {
+			continue
+		}
+		next[index].At = text
+	}
 }
 
 // equal — записи журнала совпадают по всем полям.
@@ -302,7 +338,8 @@ func readRequest(directory, attempt string) (live, bool) {
 		CreditsConsumed  *float64 `json:"credits_consumed"`
 		QuotedCredits    *float64 `json:"quoted_credits"`
 		ManualGeneration *struct {
-			Cost *struct {
+			AttachedAt string `json:"attached_at"`
+			Cost       *struct {
 				Amount *float64 `json:"amount"`
 				Unit   string   `json:"unit"`
 			} `json:"cost"`
@@ -324,7 +361,7 @@ func readRequest(directory, attempt string) (live, bool) {
 	manual := state.ManualGeneration != nil
 	switch {
 	case manual:
-		entry.Status, entry.Amount = StatusManual, nil
+		entry.Status, entry.Amount, entry.At = StatusManual, nil, state.ManualGeneration.AttachedAt
 		if cost := state.ManualGeneration.Cost; cost != nil && cost.Amount != nil && cost.Unit != "" {
 			unit := cost.Unit
 			entry.Amount, entry.Unit = cost.Amount, &unit

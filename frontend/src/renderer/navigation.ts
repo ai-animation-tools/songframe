@@ -17,6 +17,8 @@ export const NAV_PAGES: readonly NavPage[] = [
   { to: '/project/schemes', label: navigationTexts.pages.schemes, needsProject: true },
   { to: '/project/scenario', label: navigationTexts.pages.scenario, needsProject: true },
   { to: '/project/production', label: navigationTexts.pages.production, needsProject: true },
+  // Расход клипа: таблица по планам, записи без даты и расход вне приложения; суммы в единицах источника и в долларах.
+  { to: '/project/spend', label: navigationTexts.pages.spend, needsProject: true },
   { to: '/project/scenes', label: navigationTexts.pages.scenes, needsProject: true },
   { to: '/project/montage', label: navigationTexts.pages.montage, needsProject: true },
   // Эффекты поверх принятых планов: свет, зерно, наезд, реверс; ролик с эффектом идёт в монтаж.

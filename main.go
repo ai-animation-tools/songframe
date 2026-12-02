@@ -180,6 +180,7 @@ func run() error {
 	defer componentService.ServiceShutdown()
 	// Задания агента: история в каталоге состояния, при закрытии CLI останавливаются вместе с потомками.
 	agentSettings := agents.NewSettingsStore(profilePath)
+	spendService := shell.NewSpendService(profilePath)
 	// Каждое задание агента попадает в журнал отправок своего проекта (страница «Отправки»).
 	agentManager := agents.NewManager(agentSettings, agents.Options{Journal: promptlog.AgentJournal{}})
 	defer func() {
@@ -298,6 +299,7 @@ func run() error {
 		application.NewService(shell.NewScenarioService()),
 		application.NewService(shell.NewToolsService()), application.NewService(shell.NewChecksService(jobManager)),
 		application.NewService(shell.NewAgentsService(agentSettings, agentManager, aiAccess)), application.NewService(shell.NewAIService(aiAccess)),
+		application.NewService(spendService),
 		application.NewService(environmentService), application.NewService(shell.NewMediaService(providerLayer)),
 		// Сценарный проход агента: журнал публикаций тот же каталог состояния, что у scenarioJournal;
 		// перед запуском проверяется доступ к агенту.
@@ -369,6 +371,7 @@ func run() error {
 	shell.ConfigureCameraWindow(cameraWindow, desktop)
 	shell.ConfigureMontageDesktop(montageService, desktop)
 	shell.ConfigureScenarioDesktop(scenarioService, desktop)
+	shell.ConfigureSpendDesktop(spendService, desktop)
 	defer shell.ConfigureAgentEvents(agentManager, desktop)()
 	shell.ConfigureEnvironmentEvents(environmentService, desktop)
 	openURL = func(url string) error { return desktop.Browser.OpenURL(url) }

@@ -3,6 +3,7 @@
 
 export type {
     EntryView,
+    Outside,
     Ref,
     Summary,
     Total

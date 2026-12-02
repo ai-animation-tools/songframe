@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"songframe/internal/assetpackage"
+	"songframe/internal/toolcli"
 	"songframe/internal/toolrt"
 )
 
@@ -94,4 +95,19 @@ func fileSHA(t *testing.T, path string) string {
 		t.Fatal(err)
 	}
 	return digest
+}
+
+// Отбор замечаний приёмки — по порядку опор: «и следующие» к K02 не попадает в K01.
+func TestFrameNotesFollowOrder(t *testing.T) {
+	notes := []any{
+		toolcli.Record("frame", "K02", "note", "лампа справа", "scope", "following", "active", true),
+		toolcli.Record("frame", "K01", "note", "без шляпы", "scope", "frame", "active", true),
+	}
+	order := []string{"K01", "K02", "K03"}
+	if got := frameNotes(notes, "K01", order); len(got) != 1 || got[0] != "без шляпы" {
+		t.Fatalf("K01: %v", got)
+	}
+	if got := frameNotes(notes, "K03", order); len(got) != 1 || got[0] != "лампа справа" {
+		t.Fatalf("K03: %v", got)
+	}
 }

@@ -348,6 +348,7 @@ export function ProductionPath({
     <GenerationMethodChoice
       method={view?.generationMethod === 'manual' ? 'manual' : 'provider'}
       disabledReason={methodReason}
+      videoProvider={view?.videoProvider}
       onChange={(method) => void workflow.setGenerationMethod(method)}
     />
   );
@@ -447,6 +448,7 @@ export function ProductionPath({
         suggestedNote={key === 'prompt' && overLimit ? productionTexts.promptLimit.reviseNote(overLimit) : undefined}
         sendingBlocked={['submitting', 'submission_unknown'].includes(pkg.request?.attemptStatus ?? '')}
         pending={shown}
+        lastFrame={!!shown.frame && pkg.keyframes.find((frame) => frame.id === shown.frame)?.role === 'last'}
         note={note}
         setNote={setNote}
         busy={blocked}

@@ -87,7 +87,7 @@ export function FrameActions({
             value={note}
             onChange={(event) => setNote(event.target.value)}
           />
-          <KeyframeNoteScopeField scope={scope} onChange={setScope} disabled={busy} />
+          <KeyframeNoteScopeField scope={frame.role === 'last' ? 'frame' : scope} onChange={setScope} disabled={busy} last={frame.role === 'last'} />
         </Stack>
       ) : null}
       {view.nextFrame === frame.id && !replacing ? (

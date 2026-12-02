@@ -13,6 +13,7 @@ import { createStoryApi, type ApiOverrides, type StoryOptions } from '../../test
 import { registerMediaProviderForTests } from '@shared/media-providers';
 import { TEST_PROVIDER, testProviderInfo } from '@shared/testing/media-provider';
 import { productionTexts } from '@shared/texts/production';
+import { spendTexts } from '@shared/texts/spend';
 import { ANCHORS } from '../../components/linkTargets';
 import { historyApi } from '../../testing/projectHistoryStories';
 import { ProjectPage } from './ProjectPage';
@@ -122,6 +123,8 @@ export const ClipSpend: Story = {
     await expect(card.getByRole('link', { name: 'M08' })).toHaveAttribute('href', '/project/production?shot=M08');
     await expect(card.getByText(spend.incomplete)).toBeVisible();
     await expect(card.getByText(spend.counts({ videos: 9, manual: 2, images: 4, ownImages: 3, rejected: 3 }))).toBeVisible();
+    // Подробная таблица расхода — на отдельной странице.
+    await expect(card.getByRole('link', { name: spendTexts.openPage })).toHaveAttribute('href', '/project/spend');
   }
 };
 

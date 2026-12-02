@@ -32,6 +32,7 @@ import {
   ScenesPage,
   SettingsPage,
   SourcesPage,
+  SpendPage,
   TimingPage
 } from './pages';
 import { AppProvider } from './state';
@@ -131,6 +132,14 @@ export function App({ onReady }: { onReady?: () => Promise<void> }): ReactElemen
                   <RequireScenario title={navigationTexts.pages.production}>
                     <ProductionPage />
                   </RequireScenario>
+                </RequireProject>
+              }
+            />
+            <Route
+              path="project/spend"
+              element={
+                <RequireProject>
+                  <SpendPage />
                 </RequireProject>
               }
             />

@@ -62,6 +62,7 @@ export function PackageDecision({
   verdictReasons,
   suggestedNote,
   result,
+  lastFrame = false,
   onDecide
 }: {
   pending: PackageView['pendingDecision'];
@@ -85,6 +86,8 @@ export function PackageDecision({
   suggestedNote?: string;
   /** Раскладка решения о полученном видео; без неё ответы идут одним рядом. */
   result?: ResultDecisionProps;
+  /** Вопрос о последней опоре попытки: замечание к ней действует только на неё. */
+  lastFrame?: boolean;
   /** Для вопроса об опоре передаётся охват замечания: только эта опора или и следующие. */
   onDecide(verdict: string, noteScope?: KeyframeNoteScope): void;
 }): ReactElement {
@@ -95,7 +98,7 @@ export function PackageDecision({
   // Отметка охвата относится к показанному вопросу: новый вопрос об опоре снова начинает с «и для следующих».
   const questionKey = `${frame ?? ''}\0${pending?.asked_at ?? ''}`;
   const [scopeDraft, setScopeDraft] = useState<{ key: string; scope: KeyframeNoteScope }>({ key: questionKey, scope: 'following' });
-  const scope = scopeDraft.key === questionKey ? scopeDraft.scope : 'following';
+  const scope = lastFrame ? 'frame' : scopeDraft.key === questionKey ? scopeDraft.scope : 'following';
   const hints: Record<string, string> = { ...VERDICT_HINTS, ...(frame ? frameHints(frame) : {}), ...(approveHint ? { approve: approveHint } : {}) };
   // Поле замечания открывается «Доработать…»: пока решение не про доработку, оно только мешает.
   const [revisingKey, setRevisingKey] = useState<string | null>(null);
@@ -293,7 +296,7 @@ export function PackageDecision({
           {result ? null : noteField}
           {frame && options.includes('revise') && revising ? (
             <Box sx={{ mb: 1 }}>
-              <KeyframeNoteScopeField scope={scope} onChange={(next) => setScopeDraft({ key: questionKey, scope: next })} />
+              <KeyframeNoteScopeField scope={scope} last={lastFrame} onChange={(next) => setScopeDraft({ key: questionKey, scope: next })} />
             </Box>
           ) : null}
           {result ? resultLayout(result) : <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>{options.map((verdict) => button(verdict))}</Box>}

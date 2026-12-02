@@ -270,6 +270,7 @@ export function unconfiguredStoryApi(): Api {
       acceptedKit: async () => null,
       acceptCleanup: async () => [],
       resultMedia: async () => null,
+      kitMedia: async () => null,
       cutPreview: async () => unconfigured('production.cutPreview'),
       recut: async () => unconfigured('production.recut'),
       recutPreview: async () => unconfigured('production.recutPreview'),

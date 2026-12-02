@@ -423,6 +423,12 @@ func (s *ProductionService) ResultMedia(ctx context.Context, project, packageDir
 	return wire.Done(production.ResultMediaFor(ctx, project, packageDir))
 }
 
+// KitMedia — production:kitMedia: длина, кадр и частота оригинала принятого комплекта по ffprobe;
+// окно «Изменить участок» по ним знает границы оригинала. null — оригинала в комплекте нет.
+func (s *ProductionService) KitMedia(ctx context.Context, project, shot string) (*production.ResultMedia, error) {
+	return wire.Done(production.KitMediaFor(ctx, project, shot))
+}
+
 // AcceptCleanup — production:acceptCleanup: другие попытки плана, которые удалит приёмка пакета
 // packageDir, с оплаченной генерацией или загруженным видео и их ценой; окно приёмки называет их до
 // нажатия. Только чтение.

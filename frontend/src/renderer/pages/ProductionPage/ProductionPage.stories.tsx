@@ -1411,6 +1411,44 @@ export const AcceptedPlanRecut: Story = {
     await expect(await screen.findByText(/участок оригинала 0\.00–5\.00 с/, {}, POLL_TIMEOUT)).toBeInTheDocument();
   }
 };
+// Оригинал комплекта 5,2 с — 156 кадров проекта, окно плана 6 с — 180 кадров.
+const kitOriginal = { seconds: 5.2, width: 1920, height: 1080, frameRate: '30/1' };
+export const AcceptedPlanRecutOriginalEdges: Story = {
+  tags: ['ci'],
+  name: 'Принятый план · «Изменить участок» знает длину оригинала комплекта: сводка, кадры границ, конец за оригиналом, «До конца оригинала»',
+  parameters: { songframe: acceptedOptions({ acceptedKit: manualKit, kitMedia: () => kitOriginal }) },
+  play: async (context) => {
+    const screen = screenOf(context);
+    const dialogTexts = texts.acceptResultDialog;
+    await expect(await screen.findByText(texts.acceptedKit.heading, {}, POLL_TIMEOUT)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: texts.acceptedKit.recut }));
+    const dialog = within(await screen.findByRole('dialog'));
+    const start = dialog.getByRole('spinbutton', { name: dialogTexts.cutStart });
+    const end = dialog.getByRole('spinbutton', { name: dialogTexts.cutEnd });
+    // Длина приходит от ffprobe после открытия: сводка оригинала и номер кадра границы из всех кадров оригинала.
+    await expect(await dialog.findByTestId('accept-original')).toHaveTextContent(dialogTexts.original({ seconds: '5,20', frames: 156, end: '5,2' }));
+    await expect(dialog.getByText(dialogTexts.cutFrame({ frame: 102, total: 156 }))).toBeInTheDocument();
+    // Выбора «целиком» у нового участка нет — и предупреждения о несовпадении длины с окном тоже.
+    await expect(dialog.queryByText(/принять его целиком нельзя/)).not.toBeInTheDocument();
+    // Конец за оригиналом: итог с последней допустимой границей, новый участок недоступен.
+    await userEvent.clear(end);
+    await userEvent.type(end, '5.3');
+    await userEvent.tab();
+    await expect(dialog.getByTestId('accept-cut-result')).toHaveTextContent(dialogTexts.beyondOriginal({ end: '5,2', frame: 156 }));
+    await expect(dialog.getByRole('button', { name: dialogTexts.recutConfirm })).toBeDisabled();
+    await userEvent.click(dialog.getByRole('button', { name: dialogTexts.setLastEnd({ end: '5,2' }) }));
+    await expect(end).toHaveValue(5.2);
+    // С удержанием первого кадра 30 участку нужно 150 кадров: «До конца оригинала» — кадры 6–156.
+    await userEvent.clear(dialog.getByRole('spinbutton', { name: dialogTexts.holdFirst }));
+    await userEvent.type(dialog.getByRole('spinbutton', { name: dialogTexts.holdFirst }), '30');
+    await userEvent.click(dialog.getByRole('button', { name: dialogTexts.toEnd }));
+    await expect(start).toHaveValue(0.2);
+    await expect(end).toHaveValue(5.2);
+    await userEvent.click(dialog.getByRole('button', { name: dialogTexts.recutConfirm }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(await screen.findByText(/Новых участков: 1/, {}, POLL_TIMEOUT)).toHaveTextContent('"cutEnd":5.2');
+  }
+};
 export const AcceptedPlanTakeFrame: Story = {
   tags: ['ci'],
   name: 'Принятый план · «Взять текущий кадр» у плеера принятого участка, без эффектов, и папка с кадром',

@@ -13,9 +13,11 @@ import {
   reviewMontageRoute,
   reviewShots,
   recutOptionsFor,
+  recutTargetFor,
   sendConfirmedRequest,
   defaultAcceptOptions,
   unacceptedResults,
+  withKitMedia,
   withResultMedia
 } from './decisions';
 
@@ -367,6 +369,11 @@ describe('прежний участок для «Изменить участок
         }
       }
     }) as ShotProduction;
+  it('длина оригинала комплекта переводится в кадры проекта, кадр и частота не сверяются', () => {
+    const target = recutTargetFor(shot({}), 30);
+    expect(withKitMedia(target, { seconds: 5.042, width: 1080, height: 1920, frameRate: '24/1' })).toEqual({ ...target, originalFrames: 151 });
+    expect(withKitMedia(target, { seconds: 0, width: 0, height: 0, frameRate: '' })).toBe(target);
+  });
   it('скорость из манифеста точной дробью подставляется десятичной', () => {
     expect(recutOptionsFor(shot({ speed: '9/10' }), 30)).toMatchObject({ speed: '0.9' });
   });

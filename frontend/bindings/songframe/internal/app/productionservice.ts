@@ -157,6 +157,14 @@ export function KeepPackageForScene(project: string, packageDir: string): $Cance
 }
 
 /**
+ * KitMedia — production:kitMedia: длина, кадр и частота оригинала принятого комплекта по ffprobe;
+ * окно «Изменить участок» по ним знает границы оригинала. null — оригинала в комплекте нет.
+ */
+export function KitMedia(project: string, shot: string): $CancellablePromise<production$0.ResultMedia | null> {
+    return $Call.ByID(2730872495, project, shot);
+}
+
+/**
  * ListBundles — собранные пакеты для монтажёра внутри plan/batches.
  */
 export function ListBundles(project: string): $CancellablePromise<production$0.Bundle[]> {

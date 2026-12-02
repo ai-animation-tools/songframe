@@ -984,6 +984,8 @@ export function createApi(b: Bindings): Api {
     call('production.acceptCleanup', async () => (await (await production()).AcceptCleanup(project, shot, packageDir)) as CleanupAttempt[]);
   api.production.resultMedia = (project, packageDir) =>
     call('production.resultMedia', async () => (await (await production()).ResultMedia(project, packageDir)) as ResultMedia | null);
+  api.production.kitMedia = (project, shot) =>
+    call('production.kitMedia', async () => (await (await production()).KitMedia(project, shot)) as ResultMedia | null);
   // Предпросмотр участка кодирует ролик FFmpeg и накладывает звук окна: на длинном оригинале это дольше срока оболочки,
   // а панель сама показывает ход сборки. Со сроком окно сообщало об ошибке, хотя Go собирал участок.
   api.production.cutPreview = (project, packageDir, options) =>

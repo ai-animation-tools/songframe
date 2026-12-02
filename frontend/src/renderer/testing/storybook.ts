@@ -379,6 +379,7 @@ export function createStoryApi(overrides: ApiOverrides = {}): StoryApiSession {
       priceAccepted: guardedAsync(merged.production.priceAccepted),
       acceptCleanup: guardedAsync(merged.production.acceptCleanup),
       resultMedia: guardedAsync(merged.production.resultMedia),
+      kitMedia: guardedAsync(merged.production.kitMedia),
       cutPreview: guardedAsync(merged.production.cutPreview),
       recut: guardedAsync(merged.production.recut),
       recutPreview: guardedAsync(merged.production.recutPreview),

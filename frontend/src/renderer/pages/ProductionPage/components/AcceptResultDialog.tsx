@@ -63,7 +63,8 @@ export function AcceptResultDialog({
   const recut = kind === 'recut';
   // Пояснение последней подгонки конца: видно, пока параметры окна те же, что подгонка поставила.
   const [fitNote, setFitNote] = useState<{ key: string; text: string } | null>(null);
-  const durationMismatch = !!target?.windowFrames && !!target.originalFrames && target.windowFrames !== target.originalFrames;
+  // У нового участка принятого плана выбора «целиком» нет: несовпадение длины оригинала с окном ни о чём не предупреждает.
+  const durationMismatch = !recut && !!target?.windowFrames && !!target.originalFrames && target.windowFrames !== target.originalFrames;
   // Другой кадр или частота оригинала тоже закрывают «целиком»: видео приводится к кадру проекта участком.
   const frameMismatch = target?.frameMismatch;
   const mismatch = durationMismatch || !!frameMismatch;

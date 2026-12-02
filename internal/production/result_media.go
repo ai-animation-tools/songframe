@@ -2,6 +2,7 @@ package production
 
 import (
 	"context"
+	"path/filepath"
 	"strconv"
 
 	"songframe/internal/mediacmd"
@@ -29,7 +30,28 @@ func ResultMediaFor(ctx context.Context, project, packageDir string) (*ResultMed
 	if err != nil || view == nil || view.Request == nil || len(view.Request.Downloads) == 0 {
 		return nil, err
 	}
-	probed, err := mediacmd.AnimaticProbe(ctx, view.Request.Downloads[0])
+	return probeResultMedia(ctx, view.Request.Downloads[0])
+}
+
+// KitMediaFor читает параметры оригинала принятого комплекта плана (assets/shots/Mxx/original.mp4) —
+// того, из которого «Изменить участок» режет новый участок. По его длине окно показывает сводку
+// оригинала, номера кадров границ, ставит участок к краю и не даёт принять конец за оригиналом.
+// nil без ошибки — у комплекта нет оригинала или ID плана не похож на план; ошибка ffprobe
+// возвращается: окно тогда остаётся без длины оригинала, а сборка всё равно проверит участок.
+func KitMediaFor(ctx context.Context, project, shot string) (*ResultMedia, error) {
+	if !acceptedShotID.MatchString(shot) {
+		return nil, nil
+	}
+	original := filepath.Join(project, "assets", "shots", shot, "original.mp4")
+	if !fileExists(original) {
+		return nil, nil
+	}
+	return probeResultMedia(ctx, original)
+}
+
+// probeResultMedia — параметры первого видеопотока файла path по ffprobe; nil — видеопотока нет.
+func probeResultMedia(ctx context.Context, path string) (*ResultMedia, error) {
+	probed, err := mediacmd.AnimaticProbe(ctx, path)
 	if err != nil || probed == nil {
 		return nil, err
 	}

@@ -255,6 +255,7 @@ export function apiSkeleton(): Api {
       priceAccepted: stub('production.priceAccepted'),
       acceptCleanup: stub('production.acceptCleanup'),
       resultMedia: stub('production.resultMedia'),
+      kitMedia: stub('production.kitMedia'),
       cutPreview: stub('production.cutPreview'),
       recut: stub('production.recut'),
       recutPreview: stub('production.recutPreview'),

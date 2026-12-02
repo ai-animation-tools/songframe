@@ -398,6 +398,8 @@ export interface Api {
     acceptCleanup(project: string, shot: string, packageDir: string): Promise<CleanupAttempt[]>;
     /** Длина, кадр и частота показанного оригинала попытки (ffprobe); null — оригинала нет. */
     resultMedia(project: string, packageDir: string): Promise<ResultMedia | null>;
+    /** Длина, кадр и частота оригинала принятого комплекта плана (ffprobe) для «Изменить участок»; null — оригинала нет. */
+    kitMedia(project: string, shot: string): Promise<ResultMedia | null>;
     /** Предпросмотр участка так, как его примет приёмка, под звук окна песни; ролик пишется в preview/ попытки. */
     cutPreview(project: string, packageDir: string, options: AcceptOptions): Promise<CutPreview>;
     /** Новый участок принятого плана из оригинала комплекта: без повторной загрузки и новой записи расхода. */

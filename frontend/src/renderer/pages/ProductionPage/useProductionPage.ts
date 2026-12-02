@@ -19,6 +19,7 @@ import {
   withResultMedia,
   recutOptionsFor,
   recutTargetFor,
+  withKitMedia,
   type AcceptTarget
 } from './decisions';
 import { completeInScope, RequestScope } from '../../hooks/requestScope';
@@ -65,14 +66,31 @@ export function useProductionPage() {
   // «Изменить участок» принятого плана: то же окно приёмки, заполненное прежним участком комплекта.
   const [recutDialog, setRecutDialog] = useState<AcceptTarget | null>(null);
   const [recutOptions, setRecutOptions] = useState<AcceptOptions>({ mode: 'cut' });
+  // План открытого окна «Изменить участок»: поздний ответ ffprobe не трогает закрытое или другое окно.
+  const recutOpened = useRef<string | null>(null);
+  useEffect(() => {
+    if (!recutDialog) recutOpened.current = null;
+  }, [recutDialog]);
+  // Длина оригинала комплекта приходит от ffprobe после открытия: по ней окно показывает сводку оригинала,
+  // номера кадров границ, ставит участок к краю и не даёт принять конец за оригиналом.
   const openRecut = useCallback(
     (shot: ShotProduction) => {
       const options = recutOptionsFor(shot, fps);
       if (!options) return;
+      const target = recutTargetFor(shot, fps);
+      recutOpened.current = shot.id;
       setRecutOptions(options);
-      setRecutDialog(recutTargetFor(shot, fps));
+      setRecutDialog(target);
+      window.api.production
+        .kitMedia(project, shot.id)
+        .then((media) => {
+          if (!media || recutOpened.current !== shot.id) return;
+          setRecutDialog((current) => (current ? withKitMedia(current, media) : current));
+        })
+        // Без ffprobe окно остаётся без длины оригинала; Go всё равно проверит участок при сборке.
+        .catch(() => undefined);
     },
-    [fps]
+    [fps, project]
   );
   const [acceptOptions, setAcceptOptions] = useState<AcceptOptions>({ mode: 'full', cutStart: 0, cutEnd: 0, speed: '1', holdFirst: 0, holdLast: 0 });
   // Приёмка открывается с участком под окно плана, если длина оригинала заведомо другая.

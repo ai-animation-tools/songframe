@@ -116,6 +116,14 @@ export function recutTargetFor(shot: ShotProduction, fps: number): AcceptTarget 
   return { shot: shot.id, dir: shot.asset?.dir ?? '', fps, windowFrames: Math.round((shot.end - shot.start) * fps) };
 }
 
+/**
+ * Уточняет цель «Изменить участок» длиной оригинала комплекта. Кадр и частота не сверяются: участок принятого
+ * плана всегда собирается заново, и выбора «целиком», к которому относятся предупреждения о несовпадении, нет.
+ */
+export function withKitMedia(target: AcceptTarget, media: ResultMedia): AcceptTarget {
+  return media.seconds > 0 ? { ...target, originalFrames: Math.round(media.seconds * target.fps) } : target;
+}
+
 /** Прежний участок принятого плана (accepted_edit): границы на кадрах до тысячных, скорость (или части скорости)
  * десятичной дробью, как её вводят в окне, удержания в кадрах. Манифест хранит скорость точной дробью («9/10»).
  * null — у комплекта нет участка оригинала (план не из видео или собран из опор). */

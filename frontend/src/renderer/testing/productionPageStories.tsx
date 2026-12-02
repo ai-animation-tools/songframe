@@ -18,6 +18,7 @@ import type {
   JobInfo,
   PackageView,
   ProductionView,
+  ResultMedia,
   ShotProduction,
   StaticShotView
 } from '@shared/types';
@@ -230,6 +231,8 @@ export interface ProductionPageModelOptions {
   promptMaxChars?: number;
   /** Сведения принятого комплекта плана (production.acceptedKit); без модели — комплект без сведений генерации. */
   acceptedKit?: (shot: string) => AcceptedKit | null;
+  /** Параметры оригинала принятого комплекта (production.kitMedia); без модели — длина оригинала неизвестна. */
+  kitMedia?: (shot: string) => ResultMedia | null;
   /** Расход плана (production.spend); без модели — отправок нет и блок «Расход» не показывается. */
   spend?: (shot: string) => ShotSpend | null;
   /** Создание опоры оставляет задание агента идущим: вид попытки показывает идущее предложение опор и задание. */
@@ -733,6 +736,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
           : {}),
         production: {
           acceptedKit: async (_project, shot) => structuredClone(options.acceptedKit?.(shot) ?? null),
+          kitMedia: async (_project, shot) => options.kitMedia?.(shot) ?? null,
           // Своё видео с телефона: другой кадр и частота, окно приёмки предлагает только участок.
           resultMedia: async (_project, dir) =>
             model.view.shots.flatMap((item) => item.packages).find((item) => item.dir === dir)?.request?.ownVideo

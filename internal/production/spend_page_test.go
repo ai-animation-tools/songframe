@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"songframe/internal/mediaproviders"
 	"songframe/internal/purchases"
 	"songframe/internal/spend"
 )
@@ -88,5 +89,20 @@ func TestValueRowsManualCredits(t *testing.T) {
 	two := append(one, purchases.Purchase{Date: "2026-11-20", Kind: purchases.KindOnce, Provider: "other", Unit: purchases.UnitCredits, USD: 1, Units: 1})
 	if usd := value(two); usd != nil {
 		t.Fatalf("два сервиса: %v", *usd)
+	}
+}
+
+// Сервис траты сравнивается с покупками по id реестра: «Kling» в журнале и kling в покупке — один
+// баланс.
+func TestValueRowsProviderCase(t *testing.T) {
+	restore := mediaproviders.Register("test", mediaproviders.Info{Title: "Test", Kinds: []string{mediaproviders.Video}, Paid: true})
+	defer restore()
+	amount, unit := 100.0, "credits"
+	entries := []spend.Entry{{Shot: "M01", Attempt: "assets/shots/M01", Kind: "video", Provider: " Test", Status: spend.StatusManual,
+		Amount: &amount, Unit: &unit, At: "2026-11-21T00:00:00Z"}}
+	rows := []SpendRow{rowOf(entries[0])}
+	valueRows(rows, entries, []purchases.Purchase{{Date: "2026-11-20", Kind: purchases.KindOnce, Provider: "test", Unit: purchases.UnitCredits, USD: 100, Units: 10000}})
+	if rows[0].USD == nil || *rows[0].USD != 1 {
+		t.Fatalf("сумма %v", rows[0].USD)
 	}
 }

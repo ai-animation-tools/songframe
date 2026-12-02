@@ -178,7 +178,8 @@ func SpendPageFor(project string, list []purchases.Purchase) (SpendPage, error) 
 
 // valueRows ставит строкам rows суммы в долларах по средней цене баланса покупок list
 // (purchases.Value). Сервис траты — сервис записи, в том числе у материала вне приложения, чью
-// цену пользователь указал в кредитах сервиса. У своего видео (ручной провайдер реестра или пустой)
+// цену пользователь указал в кредитах сервиса; сервис приводится к id реестра (регистр и крайние
+// пробелы несущественны, как в mediaproviders.Normalize). У своего видео (ручной провайдер реестра или пустой)
 // кредиты ничьи: их цена — по единственному сервису с купленными кредитами; таких несколько —
 // суммы в долларах нет, сервис не угадывается.
 func valueRows(rows []SpendRow, entries []spend.Entry, list []purchases.Purchase) {
@@ -197,6 +198,9 @@ func valueRows(rows []SpendRow, entries []spend.Entry, list []purchases.Purchase
 	provider := map[string]string{}
 	for _, entry := range entries {
 		id := entry.Provider
+		if normalized, known := mediaproviders.Normalize(id); known {
+			id = normalized
+		}
 		if info, known := mediaproviders.Lookup(id); id == "" || known && info.Manual {
 			id = only
 		}

@@ -273,6 +273,13 @@ func (h *harness) block() {
 	h.gate = make(chan struct{})
 }
 
+// blocked — стоит ли заслонка подготовки.
+func (h *harness) blocked() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.gate != nil
+}
+
 func (h *harness) record(name string, args []string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -410,6 +417,26 @@ func (s *steps) do(op string, run func() (View, error)) View {
 	return view
 }
 
+// start — шаг «start» эталона (startStep).
+func (s *steps) start(review *Service) View { return s.startStep("start", review) }
+
+// startStep — шаг op эталона, запускающий проверку. Start возвращает вид «готовится» и запускает подготовку в фоне; снимок
+// latest.json шага делается после возврата, поэтому без заслонки он зависел бы от планировщика: под
+// нагрузкой подготовка с подставным инструментом успевает закончиться (failed, running) раньше снимка.
+// Заслонка держит подготовку до снимка и снимается сразу после него; заслонку, поставленную сценарием,
+// снимает сам сценарий.
+func (s *steps) startStep(op string, review *Service) View {
+	own := !s.h.blocked()
+	if own {
+		s.h.block()
+	}
+	view := s.do(op, func() (View, error) { return review.Start(s.h.project, s.h.directory) })
+	if own {
+		s.h.open()
+	}
+	return view
+}
+
 // note — шаг без представления (изменение окружения).
 func (s *steps) note(op string) {
 	s.items = append(s.items, goldenStep{Op: op, Latest: s.h.latest()})
@@ -454,7 +481,7 @@ var scenarios = map[string]func(h *harness, s *steps){
 	"complete": func(h *harness, s *steps) {
 		review := h.service(nil)
 		s.do("view", func() (View, error) { return review.View(h.project, h.directory) })
-		s.do("start", func() (View, error) { return review.Start(h.project, h.directory) })
+		s.start(review)
 		h.wait(review, StatusRunning)
 		s.do("view", func() (View, error) { return review.View(h.project, h.directory) })
 		complete(h, 0, reportJSON())
@@ -464,7 +491,7 @@ var scenarios = map[string]func(h *harness, s *steps){
 	},
 	"budget-claude": func(h *harness, s *steps) {
 		review := h.service(intPointer(6 * 1024 * 1024))
-		s.do("start", func() (View, error) { return review.Start(h.project, h.directory) })
+		s.start(review)
 		h.wait(review, StatusRunning)
 		s.do("view", func() (View, error) { return review.View(h.project, h.directory) })
 	},
@@ -473,7 +500,7 @@ var scenarios = map[string]func(h *harness, s *steps){
 		review := h.service(nil)
 		other := filepath.Join(h.project, "plan", "batches", "другой-пакет")
 		copyTree(h.t, h.directory, other)
-		s.do("start", func() (View, error) { return review.Start(h.project, h.directory) })
+		s.start(review)
 		s.do("view-other", func() (View, error) { return review.View(h.project, other) })
 		s.do("start-again", func() (View, error) { return review.Start(h.project, h.directory) })
 		writeFile(h.t, h.original, []byte("Оригинал заменён во время извлечения"))
@@ -484,12 +511,12 @@ var scenarios = map[string]func(h *harness, s *steps){
 	"cancel-preparing": func(h *harness, s *steps) {
 		h.block()
 		review := h.service(nil)
-		s.do("start", func() (View, error) { return review.Start(h.project, h.directory) })
+		s.start(review)
 		s.do("cancel", func() (View, error) { return review.Cancel(h.project, h.directory) })
 		h.open()
 		review.Shutdown()
 		s.do("view", func() (View, error) { return review.View(h.project, h.directory) })
-		s.do("start", func() (View, error) { return review.Start(h.project, h.directory) })
+		s.start(review)
 		h.wait(review, StatusRunning)
 		s.do("view", func() (View, error) { return review.View(h.project, h.directory) })
 	},
@@ -511,7 +538,7 @@ var scenarios = map[string]func(h *harness, s *steps){
 			return nil
 		}
 		review := h.service(nil)
-		s.do("start", func() (View, error) { return review.Start(h.project, h.directory) })
+		s.start(review)
 		h.wait(review, StatusFailed)
 		s.do("view", func() (View, error) { return review.View(h.project, h.directory) })
 	},
@@ -523,7 +550,7 @@ var scenarios = map[string]func(h *harness, s *steps){
 			return nil
 		}
 		review := h.service(nil)
-		s.do("start", func() (View, error) { return review.Start(h.project, h.directory) })
+		s.start(review)
 		h.wait(review, StatusFailed)
 		s.do("view", func() (View, error) { return review.View(h.project, h.directory) })
 	},
@@ -535,7 +562,7 @@ var scenarios = map[string]func(h *harness, s *steps){
 			return `{"phase":"` + phase + `","entities":{}}`, nil
 		}
 		review := h.service(nil)
-		s.do("start", func() (View, error) { return review.Start(h.project, h.directory) })
+		s.start(review)
 		h.wait(review, StatusFailed)
 		s.do("view", func() (View, error) { return review.View(h.project, h.directory) })
 	},
@@ -559,7 +586,7 @@ var scenarios = map[string]func(h *harness, s *steps){
 		h.wait(review, StatusRunning)
 		complete(h, 0, "Ответ без JSON")
 		s.do("view", func() (View, error) { return review.View(h.project, h.directory) })
-		s.do("restart", func() (View, error) { return review.Start(h.project, h.directory) })
+		s.startStep("restart", review)
 		h.wait(review, StatusRunning)
 		complete(h, 1, strings.Replace(reportJSON(), `"timeSeconds":0.5`, `"timeSeconds":0.25`, 1))
 		s.do("view", func() (View, error) { return review.View(h.project, h.directory) })
@@ -586,7 +613,7 @@ var scenarios = map[string]func(h *harness, s *steps){
 			return nil
 		}
 		review := h.service(nil)
-		s.do("start", func() (View, error) { return review.Start(h.project, h.directory) })
+		s.start(review)
 		h.wait(review, StatusFailed)
 		s.do("view", func() (View, error) { return review.View(h.project, h.directory) })
 	},
@@ -598,7 +625,7 @@ var scenarios = map[string]func(h *harness, s *steps){
 			return nil
 		}
 		review := h.service(nil)
-		s.do("start", func() (View, error) { return review.Start(h.project, h.directory) })
+		s.start(review)
 		h.wait(review, StatusFailed)
 		s.do("view", func() (View, error) { return review.View(h.project, h.directory) })
 	},
@@ -700,7 +727,7 @@ var scenarios = map[string]func(h *harness, s *steps){
 		writeFile(h.t, filepath.Join(h.directory, "video-review", "latest.json"), []byte(`{"schemaVersion":1`))
 		s.do("latest-corrupted", view)
 		s.do("latest-corrupted-cancel", func() (View, error) { return review.Cancel(h.project, h.directory) })
-		s.do("latest-corrupted-start", start)
+		s.startStep("latest-corrupted-start", review)
 		h.wait(review, StatusRunning)
 		s.do("view", view)
 	},
@@ -709,7 +736,7 @@ var scenarios = map[string]func(h *harness, s *steps){
 		_ = os.Remove(filepath.Join(h.directory, "description.md"))
 		changeJSON(h.t, filepath.Join(h.directory, "workflow.json"), func(value *dynvalue.Object) { value.Delete("timing") })
 		review := h.service(nil)
-		s.do("start", func() (View, error) { return review.Start(h.project, h.directory) })
+		s.start(review)
 		h.wait(review, StatusRunning)
 		s.do("view", func() (View, error) { return review.View(h.project, h.directory) })
 	},

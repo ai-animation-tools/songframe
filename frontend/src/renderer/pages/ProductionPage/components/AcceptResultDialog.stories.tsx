@@ -42,7 +42,8 @@ export const CutDefault: Story = {
     await expect(dialog.getByRole('spinbutton', { name: texts.cutStart })).toHaveValue(0);
     await expect(dialog.getByRole('spinbutton', { name: texts.cutEnd })).toHaveValue(5);
     await expect(dialog.getByRole('spinbutton', { name: texts.holdLast })).toHaveValue(0);
-    await expect(dialog.getByText(texts.cutFrame({ frame: 150 }))).toBeInTheDocument();
+    await expect(dialog.getByText(texts.cutFrame({ frame: 150, total: 240 }))).toBeInTheDocument();
+    await expect(dialog.getByTestId('accept-original')).toHaveTextContent(texts.original({ seconds: '8,00', frames: 240, end: '8' }));
     await expect(dialog.getByText(/Оригинал длиной 8,00 с/)).toBeInTheDocument();
     await userEvent.click(dialog.getByRole('combobox', { name: texts.section }));
     const screen = within(canvasElement.ownerDocument.body);
@@ -77,6 +78,95 @@ export const CutResult: Story = {
     await userEvent.clear(speed);
     await userEvent.type(speed, '0');
     await expect(result()).toHaveTextContent(texts.cutResultInvalid);
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.cancel }));
+    await closed(canvasElement);
+  }
+};
+// Оригинал 5,042 с при 30 к/с — 151 кадр проекта, окно плана 146 кадров.
+const shortOriginal = { seconds: 5.042, width: 1920, height: 1080, frameRate: '30/1' };
+export const OriginalEdges: Story = {
+  tags: ['ci'],
+  name: 'Участок у края оригинала · конец дальше оригинала, подстановка границы, от начала и до конца',
+  args: { windowFrames: 146, media: shortOriginal },
+  play: async ({ canvasElement }) => {
+    const dialog = await open(canvasElement);
+    const result = (): HTMLElement => dialog.getByTestId('accept-cut-result');
+    const start = dialog.getByRole('spinbutton', { name: texts.cutStart });
+    const end = dialog.getByRole('spinbutton', { name: texts.cutEnd });
+    await expect(dialog.getByTestId('accept-original')).toHaveTextContent(texts.original({ seconds: '5,03', frames: 151, end: '5,033' }));
+    // Граница между кадрами при выходе из поля встаёт на ближайший кадр: 0,23 → 0,233 (кадр 7).
+    await userEvent.clear(start);
+    await userEvent.type(start, '0.23');
+    await userEvent.tab();
+    await expect(start).toHaveValue(0.233);
+    await expect(dialog.getByText(texts.cutFrame({ frame: 7, total: 151 }))).toBeInTheDocument();
+    // Конец 5,1 — кадр 153 из 151: итог красный с границей, приёмка недоступна.
+    await userEvent.clear(end);
+    await userEvent.type(end, '5.1');
+    await userEvent.tab();
+    await expect(result()).toHaveTextContent(texts.beyondOriginal({ end: '5,033', frame: 151 }));
+    await expect(dialog.getByRole('button', { name: texts.accept })).toBeDisabled();
+    await userEvent.click(dialog.getByRole('button', { name: texts.setLastEnd({ end: '5,033' }) }));
+    await expect(end).toHaveValue(5.033);
+    // До конца оригинала: участок 146 кадров, прижатый к кадру 151, — кадры 5–151.
+    await userEvent.click(dialog.getByRole('button', { name: texts.toEnd }));
+    await expect(start).toHaveValue(0.167);
+    await expect(end).toHaveValue(5.033);
+    await expect(result()).toHaveTextContent(texts.cutResultFit({ frames: 146, seconds: '4,87' }));
+    await userEvent.click(dialog.getByRole('button', { name: texts.fromStart }));
+    await expect(start).toHaveValue(0);
+    await expect(end).toHaveValue(4.867);
+    // Скорость 2: участку под окно нужно 292 кадра — причина видна текстом.
+    await userEvent.clear(dialog.getByRole('textbox', { name: texts.speed }));
+    await userEvent.type(dialog.getByRole('textbox', { name: texts.speed }), '2');
+    await expect(dialog.getByRole('button', { name: texts.toEnd })).toBeDisabled();
+    await expect(
+      dialog.getByText(texts.unavailable({ labels: [texts.fromStart, texts.toEnd], reason: texts.edgeOriginal({ needed: '9,73', original: '5,03' }) }))
+    ).toBeVisible();
+    await expect(dialog.getByTestId('accept-speed-warning')).toHaveTextContent(texts.speedOutsideCalm({ speeds: '2' }));
+    await userEvent.clear(dialog.getByRole('textbox', { name: texts.speed }));
+    await userEvent.type(dialog.getByRole('textbox', { name: texts.speed }), '1');
+    await userEvent.click(dialog.getByRole('button', { name: texts.toEnd }));
+    await userEvent.click(dialog.getByRole('button', { name: texts.accept }));
+    await done(canvasElement);
+    const submitted = within(canvasElement).getByText(/Переданные параметры:/);
+    await expect(submitted).toHaveTextContent('"cutStart":0.167');
+    await expect(submitted).toHaveTextContent('"cutEnd":5.033');
+  }
+};
+export const FitSpeed: Story = {
+  tags: ['ci'],
+  name: 'Скорость под окно · удачный кусок растягивается замедлением, предупреждение вне 0,7–1,2',
+  args: { windowFrames: 151 },
+  play: async ({ canvasElement }) => {
+    const dialog = await open(canvasElement);
+    const result = (): HTMLElement => dialog.getByTestId('accept-cut-result');
+    const end = dialog.getByRole('spinbutton', { name: texts.cutEnd });
+    const speed = dialog.getByRole('textbox', { name: texts.speed });
+    // Удачны первые 3,52 с: граница встаёт на кадр 106 (3,533), участок 106 кадров в окно 151.
+    await userEvent.clear(end);
+    await userEvent.type(end, '3.52');
+    await userEvent.tab();
+    await expect(end).toHaveValue(3.533);
+    await expect(result()).toHaveTextContent(texts.cutResultShort({ frames: 106, window: 151, missing: 45 }));
+    await userEvent.click(dialog.getByRole('button', { name: texts.fitSpeed }));
+    await expect(speed).toHaveValue('0.7');
+    await expect(result()).toHaveTextContent(texts.cutResultFit({ frames: 151, seconds: '5,03' }));
+    await expect(dialog.queryByTestId('accept-speed-warning')).not.toBeInTheDocument();
+    // Участок 100 кадров: точной скорости до сотых нет — 0,67 даёт 149, два кадра уходят в удержание.
+    await userEvent.clear(end);
+    await userEvent.type(end, '3.333');
+    await userEvent.click(dialog.getByRole('button', { name: texts.fitSpeed }));
+    await expect(speed).toHaveValue('0.67');
+    await expect(dialog.getByRole('spinbutton', { name: texts.holdLast })).toHaveValue(2);
+    await expect(dialog.getByTestId('accept-fit-note')).toHaveTextContent(texts.fitSpeedHeld({ frames: 2, speed: '0,67' }));
+    await expect(dialog.getByTestId('accept-speed-warning')).toHaveTextContent(texts.speedOutsideCalm({ speeds: '0,67' }));
+    await expect(result()).toHaveTextContent(texts.cutResultFit({ frames: 151, seconds: '5,03' }));
+    // Удержания на всё окно: скорость не подобрать — причина текстом под кнопками.
+    await userEvent.clear(dialog.getByRole('spinbutton', { name: texts.holdFirst }));
+    await userEvent.type(dialog.getByRole('spinbutton', { name: texts.holdFirst }), '151');
+    await expect(dialog.getByRole('button', { name: texts.fitSpeed })).toBeDisabled();
+    await expect(dialog.getAllByTestId('accept-fit-reason').some((item) => item.textContent?.includes(texts.fitEndHolds))).toBe(true);
     await userEvent.click(dialog.getByRole('button', { name: commonTexts.cancel }));
     await closed(canvasElement);
   }
@@ -442,7 +532,7 @@ export const FailureRetry: Story = {
   }
 };
 export const InvalidCut: Story = {
-  name: 'Неверные границы · отказ до задания и исправленный повтор',
+  name: 'Неверные границы · отказ до задания, граница между кадрами встаёт на кадр, исправленный повтор',
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     let dialog = await open(canvasElement);
@@ -457,10 +547,12 @@ export const InvalidCut: Story = {
     await userEvent.clear(dialog.getByRole('spinbutton', { name: texts.cutStart }));
     await userEvent.type(dialog.getByRole('spinbutton', { name: texts.cutStart }), '0.01');
     await expect(dialog.getByText(texts.cutBetween({ before: '0', after: '0,033' }))).toBeInTheDocument();
-    await userEvent.click(dialog.getByRole('button', { name: texts.accept }));
-    await canvas.findByText(productionTexts.main.package.acceptBoundsInvalid({ fps: 30 }));
+    // При выходе из поля граница встаёт на ближайший кадр: до приёмки граница между кадрами не доходит.
+    await userEvent.tab();
+    await expect(dialog.getByRole('spinbutton', { name: texts.cutStart })).toHaveValue(0);
+    await expect(dialog.queryByText(texts.cutBetween({ before: '0', after: '0,033' }))).not.toBeInTheDocument();
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.cancel }));
     await closed(canvasElement);
-    await expect(canvas.queryByText(/Задание приёмки:/)).not.toBeInTheDocument();
     dialog = await open(canvasElement);
     await expect(dialog.getByRole('spinbutton', { name: texts.cutStart })).toHaveValue(0);
     await expect(dialog.getByRole('spinbutton', { name: texts.cutEnd })).toHaveValue(5);
@@ -482,10 +574,10 @@ export const ThousandthsCut: Story = {
     // Кадр 25 — 0,833 с, конец 5,833 с — кадр 175: окно 150 кадров со сдвигом от начала.
     await userEvent.clear(start);
     await userEvent.type(start, '0.833');
-    await expect(dialog.getByText(texts.cutFrame({ frame: 25 }))).toBeInTheDocument();
+    await expect(dialog.getByText(texts.cutFrame({ frame: 25, total: 240 }))).toBeInTheDocument();
     await userEvent.clear(end);
     await userEvent.type(end, '5.833');
-    await expect(dialog.getByText(texts.cutFrame({ frame: 175 }))).toBeInTheDocument();
+    await expect(dialog.getByText(texts.cutFrame({ frame: 175, total: 240 }))).toBeInTheDocument();
     await userEvent.click(dialog.getByRole('button', { name: texts.accept }));
     await done(canvasElement);
     await expect(within(canvasElement).getByText(/Переданные параметры:/)).toHaveTextContent('"cutStart":0.833');

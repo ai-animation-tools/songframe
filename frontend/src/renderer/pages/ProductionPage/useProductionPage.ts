@@ -446,6 +446,11 @@ export function useProductionPage() {
     void act(productionTexts.useProductionPage.sceneRetained, () => window.api.production.keepPackageForScene(project, pkg.dir), pkg.dir);
   };
 
+  /** Пользователь решил, что принятое видео плана соответствует изменённой постановке: план снова принят. */
+  const keepAcceptedForScene = (shotId: string): void => {
+    void act(productionTexts.useProductionPage.acceptedKept({ shot: shotId }), () => window.api.production.keepAcceptedForScene(project, shotId), '', shotId);
+  };
+
   const setKeyframeNote = (pkg: PackageView, id: number, active: boolean): void => {
     void act(
       active ? productionTexts.useProductionPage.frameNoteActivated : productionTexts.useProductionPage.frameNoteDeactivated,
@@ -578,6 +583,7 @@ export function useProductionPage() {
     replaceFrameWith,
     reopenPrompt,
     keepPackageForScene,
+    keepAcceptedForScene,
     setKeyframeNote,
     selectImage,
     packageSelection,

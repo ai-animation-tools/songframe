@@ -606,6 +606,7 @@ export const productionTexts = {
     frameReopened: ({ frame }: { frame: string }) => `Опора ${frame} возвращена на доработку. Создайте её заново кнопкой «Создать ${frame}» на шаге «Опоры».`,
     promptReopened: 'Видеопромпт возвращён на доработку. Замечание сохранено и будет передано агенту при подготовке промпта.',
     sceneRetained: 'Попытка оставлена для текущей постановки: подготовку и отправку можно продолжать.',
+    acceptedKept: ({ shot }: { shot: string }) => `${shot}: принятое видео оставлено для текущей постановки.`,
     frameNoteActivated: 'Замечание к опорам снова действует.',
     frameNoteDeactivated: 'Замечание снято: агент больше не получит его при создании опор.',
     candidateUnconfirmed: 'Результат не подтверждён. Обновите попытку перед выбором опоры.',
@@ -678,6 +679,34 @@ export const productionTexts = {
     fitEndParts: 'Части до последней вместе с удержаниями уже занимают всё окно плана: сократите их или уменьшите удержания.',
     fitEndOriginal: ({ needed, original }: { needed: string; original: string }) =>
       `Оригинала не хватает: конец нужен на ${needed} с, а оригинал ${original} с. Сдвиньте начало раньше, увеличьте скорость или удержите кадр.`,
+    fitSpeed: 'Подогнать скорость под окно',
+    fitSpeedHint:
+      'Подставить скорость до сотых, при которой участок с этими началом, концом и удержаниями займёт окно плана; если точной скорости нет, недостающие кадры добавятся к удержанию последнего кадра',
+    fitSpeedHeld: ({ frames, speed }: { frames: number; speed: string }) =>
+      `Точной скорости до сотых нет: при ${speed} не хватало ${countLabel(frames, 'кадра', 'кадров', 'кадров')} — ${frames === 1 ? 'он добавлен' : 'они добавлены'} к удержанию последнего кадра.`,
+    fitSpeedInvalid: 'Поставьте начало и конец участка на кадры, конец — позже начала, удержания — целыми кадрами.',
+    fitSpeedParts: 'Части до последней вместе с удержаниями уже занимают всё окно плана: сократите их или уменьшите удержания.',
+    speedOutsideCalm: ({ speeds }: { speeds: string }) =>
+      `Скорость ${speeds} — вне спокойного диапазона 0,7–1,2: замедление и ускорение заметны на быстром движении. Посмотрите участок под песню перед приёмкой.`,
+    original: ({ seconds, frames, end }: { seconds: string; frames: number; end: string }) =>
+      `Оригинал: ${seconds} с — ${countLabel(frames, 'кадр', 'кадра', 'кадров')} проекта. Конец участка — не дальше ${end} с.`,
+    fromStart: 'От начала оригинала',
+    fromStartHint: 'Поставить участок длиной в окно плана с начала оригинала, с этими скоростью и удержаниями',
+    toEnd: 'До конца оригинала',
+    toEndHint: 'Поставить участок длиной в окно плана так, чтобы он кончался концом оригинала, с этими скоростью и удержаниями',
+    edgeParts: 'При скорости по частям участок к краю не ставится: двигайте границы частей вручную или выключите «Скорость по частям».',
+    edgeNoOriginal: 'Длина оригинала неизвестна.',
+    edgeOriginal: ({ needed, original }: { needed: string; original: string }) =>
+      `Оригинала не хватает: участку под окно нужно ${needed} с, а оригинал ${original} с. Увеличьте скорость или удержите кадр.`,
+    beyondOriginal: ({ end, frame }: { end: string; frame: number }) =>
+      `Конец участка дальше оригинала: последний допустимый конец — ${end} с (кадр ${frame}). Сборка такой участок не примет.`,
+    setLastEnd: ({ end }: { end: string }) => `Поставить ${end}`,
+    beyondReason: 'Конец участка дальше оригинала: поправьте его.',
+    edgeInvalid: 'Укажите скорость дробью, например 1 или 0,8, и удержания целыми кадрами.',
+    edgeHeld: ({ frames }: { frames: number }) =>
+      `Точно в окно при этой скорости не попасть: не хватало ${countLabel(frames, 'кадра', 'кадров', 'кадров')} — ${frames === 1 ? 'он добавлен' : 'они добавлены'} к удержанию последнего кадра.`,
+    unavailable: ({ labels, reason }: { labels: string[]; reason: string }) =>
+      `${labels.map((label) => `«${label}»`).join(', ')} — ${labels.length === 1 ? 'недоступна' : 'недоступны'}: ${reason}`,
     recutTitle: ({ shot }: { shot: string }) => `Изменить участок ${shot}`,
     recutConfirm: 'Изменить участок',
     recutConsequences:
@@ -694,14 +723,14 @@ export const productionTexts = {
     previewLines: 'Строки песни в окне плана',
     previewNoLines: 'В окне плана нет строк песни.',
     previewLine: ({ text, start }: { text: string; start: string }) => `${start} с — ${text}`,
-    cutFrame: ({ frame }: { frame: number }) => `кадр ${frame}`,
+    cutFrame: ({ frame, total }: { frame: number; total?: number }) => (total === undefined ? `кадр ${frame}` : `кадр ${frame} из ${total}`),
     cutBetween: ({ before, after }: { before: string; after: string }) => `между кадрами: ${before} или ${after} с`,
     cutResultFit: ({ frames, seconds }: { frames: number; seconds: string }) =>
       `В плане: ${countLabel(frames, 'кадр', 'кадра', 'кадров')} (${seconds} с) — ровно окно плана.`,
     cutResultShort: ({ frames, window, missing }: { frames: number; window: number; missing: number }) =>
-      `В плане: ${frames} из ${countLabel(window, 'кадра', 'кадров', 'кадров')} окна — не хватает ${missing}: удержите последний кадр или уменьшите скорость.`,
+      `В плане: ${frames} из ${countLabel(window, 'кадра', 'кадров', 'кадров')} окна — не хватает ${missing}: нажмите «Подогнать конец под окно» или «Подогнать скорость под окно», либо удержите последний кадр.`,
     cutResultLong: ({ frames, window, extra }: { frames: number; window: number; extra: number }) =>
-      `В плане: ${countLabel(frames, 'кадр', 'кадра', 'кадров')} вместо ${window} в окне — лишних ${extra}: сократите участок или увеличьте скорость.`,
+      `В плане: ${countLabel(frames, 'кадр', 'кадра', 'кадров')} вместо ${window} в окне — лишних ${extra}: нажмите «Подогнать конец под окно» или «Подогнать скорость под окно».`,
     cutResultLength: ({ frames, seconds }: { frames: number; seconds: string }) => `В плане: ${countLabel(frames, 'кадр', 'кадра', 'кадров')} (${seconds} с).`,
     cutResultInvalid: 'Длину результата не посчитать: границы участка должны стоять на кадрах, скорость — положительная дробь, например 1 или 0,8.',
     consequences: `Оригинал, принятый монтаж, кадры, промпт и сведения о приёмке будут сохранены в комплекте плана. Остальные попытки плана будут удалены, карточки и списки — обновлены.`,
@@ -1281,6 +1310,11 @@ export const productionTexts = {
       `${title} · ${start}–${end} · ${seconds} с${lipsync ? ' · липсинк' : ''}`,
     stale:
       'Постановка плана изменилась после приёмки: комплект в assets принят по прежней постановке. Начните новую попытку в меню плана и примите новый результат.',
+    keepAccepted: 'Оставить видео для текущей постановки',
+    keepAcceptedConfirmTitle: 'Оставить видео для текущей постановки?',
+    keepAcceptedDescription:
+      'Принятое видео, опоры и промпт останутся как есть, а план снова будет считаться принятым — по текущему сценарию. Выбирайте это, если видео уже показывает то, что теперь написано в постановке: например, формулировки уточнены под снятый ролик. Если изменились действие, положение героев или их состояние в кадре, план нужно снять заново. Вернуть решение можно в «Истории проекта» на странице «Проект».',
+    keepAcceptedConfirm: 'Оставить видео',
     brokenHint: ({ relative, reason }: { relative: string; reason: string }) =>
       `Папка ${relative}: ${reason}. Пока она есть, «Сохранить в очередь» для этого плана не сработает.`,
     pending: ({ relative, question }: { relative: string; question: string }) => `Попытка ${relative} ждёт вашего решения: ${question}`,

@@ -12,6 +12,8 @@ import MusicVideoIcon from '@mui/icons-material/MusicVideo';
 import VideoFileOutlinedIcon from '@mui/icons-material/VideoFileOutlined';
 import type { BrokenPackage, JobInfo, PackageView, ShotProduction } from '@shared/types';
 import DeleteForeverIcon from '@mui/icons-material/DeleteForever';
+import TaskAltIcon from '@mui/icons-material/TaskAlt';
+import { ActionButton } from '../../../components/ActionButton';
 import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
 import { DestructiveButton } from '../../../components/DestructiveButton';
 import { formatClock } from '../../../format';
@@ -44,7 +46,8 @@ export function ProductionShotCard({
   onRetryFirstFrame,
   onFragment,
   project,
-  onSpendChanged
+  onSpendChanged,
+  onKeepAccepted
 }: {
   shot: ShotProduction;
   busy: boolean;
@@ -73,9 +76,14 @@ export function ProductionShotCard({
   project?: string;
   /** Стоимость изменена в окне «Расход»: странице нужно перечитать бейджи. */
   onSpendChanged?(): void;
+  /** Принятое видео остаётся в силе для изменённой постановки плана (только при причине scene_changed). */
+  onKeepAccepted?(): void;
 }): ReactElement {
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [confirmKeep, setConfirmKeep] = useState(false);
+  // Вернуть принятие можно только при изменении постановки самого плана: у причин производного плана своя сверка.
+  const keepable = shot.state === 'stale' && shot.staleCode === 'scene_changed' && !!onKeepAccepted;
   const attempts = shot.derivedFrom ? [] : shot.packages;
   const attempt = attempts.find((pkg) => pkg.dir === selectedPackage) ?? null;
   const canDiscard = !!onDiscardAttempt && !!attempt && attempt.stage !== 'accepted' && !REQUEST_IN_FLIGHT.includes(attempt.request?.attemptStatus ?? '');
@@ -237,6 +245,20 @@ export function ProductionShotCard({
           <Typography variant="body2">{productionTexts.packageCard.discardFolder({ relative: attempt.relative, paid: paidAttempt, uploaded })}</Typography>
         </ConfirmationDialog>
       ) : null}
+      {keepable ? (
+        <ConfirmationDialog
+          open={confirmKeep}
+          title={productionTexts.productionShotCard.keepAcceptedConfirmTitle}
+          description={productionTexts.productionShotCard.keepAcceptedDescription}
+          confirmLabel={productionTexts.productionShotCard.keepAcceptedConfirm}
+          confirmIcon={<TaskAltIcon />}
+          onClose={() => setConfirmKeep(false)}
+          onConfirm={() => {
+            setConfirmKeep(false);
+            onKeepAccepted?.();
+          }}
+        />
+      ) : null}
       {attempts.length || now ? (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', mt: 1.5 }}>
           {attempts.length ? (
@@ -276,6 +298,20 @@ export function ProductionShotCard({
       {shot.state === 'stale' ? (
         <Alert severity="info" sx={{ mt: 1.5 }}>
           <LinkedText text={shot.staleReason ?? productionTexts.productionShotCard.stale} />
+          {keepable ? (
+            <Box sx={{ mt: 1 }}>
+              <ActionButton
+                size="small"
+                variant="outlined"
+                startIcon={<TaskAltIcon />}
+                disabled={busy}
+                disabledReason={BUSY_REASON}
+                onClick={() => setConfirmKeep(true)}
+              >
+                {productionTexts.productionShotCard.keepAccepted}
+              </ActionButton>
+            </Box>
+          ) : null}
         </Alert>
       ) : null}
       {broken.map((item) => (

@@ -327,6 +327,16 @@ func (s *ProductionService) Recut(project, shot string, options production.Accep
 	return wire.Done(s.production.Recut(project, shot, options))
 }
 
+// KeepAcceptedForScene — production:keepAcceptedForScene: принятое видео плана остаётся в силе для
+// изменённой постановки. Перед записью — снимок Git клипа, чтобы решение можно было вернуть.
+func (s *ProductionService) KeepAcceptedForScene(project, shot string) error {
+	if s.flow != nil && s.flow.Busy(project, shot, "") {
+		return errors.New(textShotBusy)
+	}
+	projectgit.Before(context.Background(), project, projectgit.OperationProductionApply)
+	return s.production.KeepAcceptedForScene(project, shot)
+}
+
 // RecutPreview — production:recutPreview: предпросмотр нового участка принятого плана под звук окна песни.
 func (s *ProductionService) RecutPreview(ctx context.Context, project, shot string, options production.AcceptOptions) (*production.CutPreview, error) {
 	return wire.Done(s.production.RecutPreview(ctx, project, shot, options))

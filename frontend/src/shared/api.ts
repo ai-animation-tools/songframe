@@ -115,7 +115,7 @@ export interface Api {
   cover: CoverGenerationApi;
   referenceImages: ReferenceImageGenerationApi;
   derivedShots: DerivedShotApi;
-  /** Эффекты поверх принятых планов (дождь, свет, зерно): превью кадра, рендер, снятие. */
+  /** Эффекты поверх принятых планов (свет, зерно, наезд, реверс): превью кадра, рендер, снятие. */
   effects: EffectsApi;
   montage: MontageApi;
   montageWindow: MontageWindowApi;
@@ -337,6 +337,8 @@ export interface Api {
     reopenPrompt(project: string, packageDir: string, note: string): Promise<void>;
     /** Оставить неотправленный пакет в силе для текущей постановки плана: правка сценария не меняет его материалы. */
     keepPackageForScene(project: string, packageDir: string): Promise<void>;
+    /** Принятое видео плана остаётся в силе для изменённой постановки: принятый отпечаток в production-status.json становится текущим (только при причине scene_changed). */
+    keepAcceptedForScene(project: string, shot: string): Promise<void>;
     /** Необязательное указание к опоре до её создания: записывается как замечание к опорам. */
     addKeyframeNote(project: string, packageDir: string, frame: string, note: string, noteScope: KeyframeNoteScope): Promise<void>;
     /** Включить или снять замечание к опорам пакета. */

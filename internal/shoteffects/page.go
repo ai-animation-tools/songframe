@@ -15,18 +15,14 @@ import (
 )
 
 // Shot — план сценария с принятым комплектом для страницы эффектов: его эффект (State), строка
-// песни (поле original сценария — подпись плана в списке), время в песне, речевой ли план, есть ли у плана направление камеры (без него ветер дождя не применить) и
+// песни (поле original сценария — подпись плана в списке), время в песне, речевой ли план и
 // почему эффект недоступен (Problem: повреждённый комплект; тогда State содержит только Shot).
-// Heading — направление камеры первого кадра (градусы против часовой от востока, как ветер),
-// осмысленно при Camera: по нему страница рисует ветер относительно взгляда камеры.
 type Shot struct {
 	State
 	Title   string  `json:"title"`
 	Start   float64 `json:"start"`
 	End     float64 `json:"end"`
 	Lipsync bool    `json:"lipsync"`
-	Camera  bool    `json:"camera"`
-	Heading float64 `json:"heading"`
 	Problem string  `json:"problem"`
 }
 
@@ -66,7 +62,6 @@ func List(root string) ([]Shot, error) {
 		} else {
 			shot.State = state
 		}
-		shot.Heading, _, shot.Camera, _ = cameraAngles(root, id)
 		result = append(result, shot)
 	}
 	return result, nil
@@ -98,7 +93,7 @@ func Preview(ctx context.Context, root, shot string, steps []Step, t, width int)
 	// Пустая цепочка — кадр «до»: принятое видео без эффекта для сравнения.
 	applied := []AppliedStep{}
 	if len(steps) > 0 {
-		if applied, err = Apply(root, shot, steps); err != nil {
+		if applied, err = Apply(steps); err != nil {
 			return "", err
 		}
 	}
@@ -134,7 +129,7 @@ func jpegURL(frame *effects.Frame, width int) (string, error) {
 	}
 	height := frame.Height * width / frame.Width
 	picture := image.NewRGBA(image.Rect(0, 0, width, height))
-	// Уменьшение усреднением блока исходных пикселей: тонкие капли не пропадают, как при выборке.
+	// Уменьшение усреднением блока исходных пикселей: тонкие детали и зерно не пропадают, как при выборке.
 	for y := 0; y < height; y++ {
 		y0, y1 := y*frame.Height/height, max((y+1)*frame.Height/height, y*frame.Height/height+1)
 		for x := 0; x < width; x++ {

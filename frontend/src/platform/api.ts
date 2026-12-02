@@ -905,6 +905,8 @@ export function createApi(b: Bindings): Api {
     call('production.reopenPrompt', async () => (await production()).ReopenPrompt(project, packageDir, note), false);
   api.production.keepPackageForScene = (project, packageDir) =>
     call('production.keepPackageForScene', async () => (await production()).KeepPackageForScene(project, packageDir));
+  api.production.keepAcceptedForScene = (project, shot) =>
+    call('production.keepAcceptedForScene', async () => (await production()).KeepAcceptedForScene(project, shot));
   api.production.addKeyframeNote = (project, packageDir, frame, note, noteScope) =>
     call('production.addKeyframeNote', async () => (await production()).AddKeyframeNote(project, packageDir, frame, note, noteScope));
   api.production.setKeyframeNote = (project, packageDir, id, active) =>

@@ -1,10 +1,10 @@
-// Package shoteffects — эффекты поверх принятого плана (дождь, свет, зерно, наезд и реверс из internal/effects):
+// Package shoteffects — эффекты поверх принятого плана (свет, зерно, наезд и реверс из internal/effects):
 // рецепт и производный ролик плана рядом с комплектом и единственная точка выбора видео плана для
 // монтажа.
 //
 // Файлы плана Mxx — в assets/effects/Mxx/. recipe.json хранит три группы сведений:
 //   - источник: путь и SHA-256 принятого видео комплекта;
-//   - цепочку эффектов: заданные пользователем значения, необязательный ветер дождя, версию эффекта
+//   - цепочку эффектов: заданные пользователем значения, версию эффекта
 //     и полные значения параметров, с которыми сделан ролик;
 //   - результат: частоту, число кадров, версию FFmpeg, путь и SHA-256 ролика video-<начало SHA>.mp4.
 //
@@ -16,15 +16,14 @@
 //
 // Эффект свеж, пока совпадают:
 //   - принятое видео комплекта;
-//   - версии эффектов и параметры, пересчитанные по текущей точке съёмки;
+//   - версии эффектов и полные параметры, пересчитанные по текущим значениям по умолчанию;
 //   - сам ролик.
 //
 // Устаревший эффект в монтаж не идёт: MontageVideo тогда отдаёт чистое видео комплекта, а страница
 // эффектов объясняет причину.
 //
-// Наклон дождя без своего значения считается из ветра плана (направление на схеме локации, сила) и
-// направления камеры точки съёмки (effects.ScreenAngle). Погоды на весь клип нет: у каждого плана
-// свой дождь, единство соседних планов достигается копированием параметров.
+// Эффекты клипа общих настроек не имеют: у каждого плана своя цепочка, единство соседних планов
+// достигается копированием параметров.
 package shoteffects
 
 import (
@@ -32,17 +31,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"os"
 	"path/filepath"
 	"strings"
 
-	"songframe/internal/cast"
-	"songframe/internal/dynvalue"
 	"songframe/internal/effects"
 	"songframe/internal/filedigest"
 	"songframe/internal/projectfs"
-	"songframe/internal/viewframe"
 )
 
 // SchemaVersion — версия формата recipe.json.
@@ -62,19 +57,11 @@ const (
 	temporaryPattern = "render-*.tmp.mp4"
 )
 
-// Wind — ветер дождя плана: направление, куда дует, в градусах против часовой стрелки от востока
-// (как heading точки съёмки), и горизонтальная скорость в долях скорости падения.
-type Wind struct {
-	Direction float64 `json:"direction"`
-	Strength  float64 `json:"strength"`
-}
-
-// Step — эффект цепочки, как его задаёт пользователь: идентификатор, заданные значения (остальные —
-// по умолчанию) и ветер для эффекта, наклон которого зависит от ветра.
+// Step — эффект цепочки, как его задаёт пользователь: идентификатор и заданные значения (остальные —
+// по умолчанию).
 type Step struct {
 	Effect string             `json:"effect"`
 	Given  map[string]float64 `json:"given"`
-	Wind   *Wind              `json:"wind,omitempty"`
 }
 
 // AppliedStep — шаг рецепта после применения: версия эффекта и полные значения параметров.
@@ -166,79 +153,19 @@ func readKit(root, shot string) (kit, error) {
 	}, nil
 }
 
-// cameraAngles — направление и наклон камеры первого кадра плана по точке съёмки из
-// plan/scenes.json и росту из кастинга; ok=false — у плана нет направления камеры.
-func cameraAngles(root, shot string) (heading, tilt float64, ok bool, err error) {
-	registry, found := dynvalue.ReadJSONFile(filepath.Join(root, "plan", "scenes.json"))
-	if !found {
-		return 0, 0, false, errors.New(textShotMissing(shot))
-	}
-	scenes, _ := dynvalue.AsArray(dynvalue.Get(registry, "scenes"))
-	for _, scene := range scenes {
-		if dynvalue.Get(scene, "id") != shot {
-			continue
-		}
-		value := dynvalue.Get(scene, "viewpoint")
-		if value == dynvalue.Undefined || value == nil {
-			return 0, 0, false, nil
-		}
-		viewpoint, err := viewframe.ParseViewpoint(value)
-		if err != nil {
-			return 0, 0, false, nil
-		}
-		heading, ok := viewpoint.LookHeading(viewframe.PhaseStart)
-		if !ok {
-			return 0, 0, false, nil
-		}
-		return heading, viewpoint.Pitch(viewframe.PhaseStart, viewframe.ReadCast(cast.Read(root).Value)), true, nil
-	}
-	return 0, 0, false, errors.New(textShotMissing(shot))
-}
-
-// Apply — шаги с полными значениями параметров: заданные значения проверяются схемой эффекта,
-// наклон без своего значения считается из ветра и камеры плана (без ветра — по умолчанию,
-// вертикальный дождь) и ограничивается диапазоном параметра.
-func Apply(root, shot string, steps []Step) ([]AppliedStep, error) {
+// Apply — шаги с полными значениями параметров: заданные значения проверяются схемой эффекта.
+// Результат зависит только от шагов и версий эффектов, не от проекта и плана.
+func Apply(steps []Step) ([]AppliedStep, error) {
 	if len(steps) == 0 {
 		return nil, errors.New(textNoSteps)
 	}
 	result := make([]AppliedStep, 0, len(steps))
-	camera := struct {
-		heading, tilt float64
-		ok, read      bool
-	}{}
 	for _, step := range steps {
 		kind, found := effects.Lookup(step.Effect)
 		if !found {
 			return nil, errors.New(textUnknownEffect(step.Effect))
 		}
-		given := make(map[string]float64, len(step.Given)+1)
-		for name, value := range step.Given {
-			given[name] = value
-		}
-		if step.Wind != nil {
-			if kind.WindAngle == "" {
-				return nil, errors.New(textWindNoEffect(kind.Title))
-			}
-			wind := *step.Wind
-			if !finite(wind.Direction) || !finite(wind.Strength) || wind.Direction < 0 || wind.Direction > 360 || wind.Strength < 0 || wind.Strength > 3 {
-				return nil, errors.New(textWindRange(kind.Title))
-			}
-			if _, own := given[kind.WindAngle]; !own {
-				if !camera.read {
-					var err error
-					if camera.heading, camera.tilt, camera.ok, err = cameraAngles(root, shot); err != nil {
-						return nil, err
-					}
-					camera.read = true
-				}
-				if !camera.ok {
-					return nil, errors.New(textNoViewpoint)
-				}
-				given[kind.WindAngle] = windAngle(kind, effects.ScreenAngle(wind.Direction, wind.Strength, camera.heading, camera.tilt))
-			}
-		}
-		params, err := effects.Resolve(kind.Params, given)
+		params, err := effects.Resolve(kind.Params, step.Given)
 		if err != nil {
 			return nil, errors.New(textEffectFailed(kind.Title, err))
 		}
@@ -246,19 +173,6 @@ func Apply(root, shot string, steps []Step) ([]AppliedStep, error) {
 	}
 	return result, nil
 }
-
-// windAngle — наклон из ветра в диапазоне параметра, с точностью 0,1°: дробные доли градуса на
-// глаз неразличимы, а округление делает значение устойчивым к погрешности тригонометрии.
-func windAngle(kind effects.Kind, angle float64) float64 {
-	for _, spec := range kind.Params {
-		if spec.Name == kind.WindAngle {
-			angle = math.Max(spec.Min, math.Min(spec.Max, angle))
-		}
-	}
-	return math.Round(angle*10) / 10
-}
-
-func finite(value float64) bool { return !math.IsNaN(value) && !math.IsInf(value, 0) }
 
 // sameParams — дают ли сохранённые значения рецепта тот же результат, что текущие полные значения
 // шага. Параметр, которого в рецепте нет, совпадает, если у шага он по умолчанию: новый параметр
@@ -326,7 +240,7 @@ func stale(root string, recipe Recipe, current kit) string {
 	for _, step := range recipe.Steps {
 		steps = append(steps, step.Step)
 	}
-	applied, err := Apply(root, recipe.Shot, steps)
+	applied, err := Apply(steps)
 	if err != nil {
 		return err.Error()
 	}
@@ -409,7 +323,7 @@ func Render(ctx context.Context, root, shot string, steps []Step, log func(strin
 	if err != nil {
 		return State{}, err
 	}
-	applied, err := Apply(root, shot, steps)
+	applied, err := Apply(steps)
 	if err != nil {
 		return State{}, err
 	}

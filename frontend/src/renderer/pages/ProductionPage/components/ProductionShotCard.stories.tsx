@@ -71,6 +71,59 @@ export const Stale: Story = {
     await expect(menu.queryByRole('menuitem', { name: path.retryFromRequest })).not.toBeInTheDocument();
   }
 };
+const sceneChanged = {
+  state: 'stale',
+  stageLabel: 'Постановка изменена',
+  staleReason: 'Постановка плана изменилась: требуется новое производство.',
+  staleCode: 'scene_changed'
+} as const;
+export const KeepAccepted: Story = {
+  tags: ['ci'],
+  name: 'Постановка изменена · оставить видео: отмена, подтверждение, план снова принят',
+  args: { initialShot: productionShot(sceneChanged) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const screen = within(canvasElement.ownerDocument.body);
+    const open = async () => {
+      await userEvent.click(canvas.getByRole('button', { name: texts.keepAccepted }));
+      return within(await screen.findByRole('dialog', { name: texts.keepAcceptedConfirmTitle }));
+    };
+    await expect((await open()).getByText(texts.keepAcceptedDescription)).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: commonTexts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(canvas.getByTestId('shot-model')).toHaveTextContent('Статус: Постановка изменена.');
+    await userEvent.click((await open()).getByRole('button', { name: texts.keepAcceptedConfirm }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(canvas.getByTestId('shot-model')).toHaveTextContent(`${KEEPS_ASSET} Статус: Готово.`);
+    await expect(canvas.queryByText(sceneChanged.staleReason)).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: texts.keepAccepted })).not.toBeInTheDocument();
+  }
+};
+export const KeepAcceptedBusy: Story = {
+  name: 'Постановка изменена · пока идёт операция, оставить видео нельзя',
+  args: { busy: true, initialShot: productionShot(sceneChanged) },
+  play: async ({ canvasElement }) => {
+    const button = within(canvasElement).getByRole('button', { name: texts.keepAccepted });
+    await expect(button).toBeDisabled();
+  }
+};
+export const DerivedSourceChanged: Story = {
+  name: 'Производный план · источник изменился: оставить видео нельзя, у него своя сверка',
+  args: {
+    initialShot: productionShot({
+      ...derived,
+      state: 'stale',
+      stageLabel: 'Постановка изменена',
+      staleReason: 'Материал источника изменился: пересоберите и примите производный план.',
+      staleCode: 'source_changed'
+    })
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(/Материал источника изменился/)).toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: texts.keepAccepted })).not.toBeInTheDocument();
+  }
+};
 export const MissingVideo: Story = {
   name: 'Приёмка сохранена · монтажный файл отсутствует',
   args: { initialShot: productionShot({ ...derived, asset: { dir: '/mock/assets/shots/M02', video: null, original: STORY_VIDEO_PATH } }) },

@@ -79,10 +79,10 @@ describe('поиск по справке', () => {
   it('находит статьи об эффектах, сборке из опор, приёмке участком и точке съёмки', () => {
     const queries: Record<string, string> = {
       эффекты: 'effects-page',
-      дождь: 'effects-page',
+      наезд: 'effects-page',
       реверс: 'effects-page',
-      'свет погас': 'effects-timing-beam-wind',
-      'дождь по ветру': 'effects-timing-beam-wind',
+      'свет погас': 'effects-timing-beam',
+      'ручки света': 'effects-timing-beam',
       'эффект устарел': 'effects-fresh-stale',
       'сборка из опор': 'static-shot',
       'собрать предпросмотр': 'static-shot',

@@ -62,7 +62,15 @@ function baseShots(main: Partial<ShotProduction> = {}): ShotProduction[] {
       asset: null,
       regenerateProblem: 'Нет сохранённого запроса для повтора.'
     }),
-    pageShot('M05', { title: 'Дверь открывается', start: 25, end: 30, state: 'stale', stageLabel: 'Постановка изменена' }),
+    pageShot('M05', {
+      title: 'Дверь открывается',
+      start: 25,
+      end: 30,
+      state: 'stale',
+      stageLabel: 'Постановка изменена',
+      staleReason: 'Постановка плана изменилась: требуется новое производство.',
+      staleCode: 'scene_changed'
+    }),
     pageShot('M06', { title: 'Финальный проход', start: 30, end: 36 })
   ];
 }
@@ -220,6 +228,22 @@ export const ShotFromQuery: Story = {
     await expect(screen.getByRole('heading', { name: 'M01', level: 6 })).toBeInTheDocument();
     await expect(selectedCard(context)).toHaveTextContent('M01');
     await expect(route(context)).toHaveTextContent('/project/production?shot=M05');
+  }
+};
+
+export const KeepAcceptedForScene: Story = {
+  tags: ['ci'],
+  name: 'Постановка изменена · оставить принятое видео для текущей постановки',
+  parameters: { songframe: options({}, '/project/production?shot=M05') },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await shotHeading(context, 'M05');
+    await userEvent.click(await screen.findByRole('button', { name: texts.productionShotCard.keepAccepted }));
+    const dialog = within(await screen.findByRole('dialog', { name: texts.productionShotCard.keepAcceptedConfirmTitle }));
+    await userEvent.click(dialog.getByRole('button', { name: texts.productionShotCard.keepAcceptedConfirm }));
+    await expect(await screen.findByText(texts.useProductionPage.acceptedKept({ shot: 'M05' }))).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('button', { name: texts.productionShotCard.keepAccepted })).not.toBeInTheDocument(), POLL_TIMEOUT);
+    await expect(screen.queryByText('Постановка плана изменилась: требуется новое производство.')).not.toBeInTheDocument();
   }
 };
 

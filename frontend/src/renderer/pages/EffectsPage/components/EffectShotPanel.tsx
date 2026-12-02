@@ -122,7 +122,7 @@ export function EffectShotPanel({
   const output = shot.applied && !!shot.output && !releasing;
   const byId = new Map(kinds.map((kind) => [kind.id, kind]));
   const missing = kinds.filter((kind) => !draft.some((step) => step.effect === kind.id));
-  // Цепочка идёт в порядке реестра: свет раньше дождя, зерно последним.
+  // Цепочка идёт в порядке реестра: реверс первым, зерно последним.
   const ordered = (steps: EffectStep[]): EffectStep[] =>
     [...steps].sort((a, b) => kinds.findIndex((kind) => kind.id === a.effect) - kinds.findIndex((kind) => kind.id === b.effect));
   const status = !shot.applied ? texts.status.none : shot.stale ? texts.status.stale({ reason: shot.stale }) : texts.status.fresh;
@@ -419,8 +419,6 @@ export function EffectShotPanel({
                 key={step.effect}
                 kind={kind}
                 step={step}
-                camera={shot.camera}
-                heading={shot.heading}
                 plan={{ shot, frame, handles, onHandles: showHandlesOnFrame }}
                 disabled={busy}
                 onChange={(next) => onChange(draft.map((item, position) => (position === index ? next : item)))}

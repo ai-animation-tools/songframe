@@ -227,6 +227,7 @@ export function apiSkeleton(): Api {
       replaceFrame: stub('production.replaceFrame'),
       reopenPrompt: stub('production.reopenPrompt'),
       keepPackageForScene: stub('production.keepPackageForScene'),
+      keepAcceptedForScene: stub('production.keepAcceptedForScene'),
       addKeyframeNote: stub('production.addKeyframeNote'),
       setKeyframeNote: stub('production.setKeyframeNote'),
       quote: stub('production.quote'),

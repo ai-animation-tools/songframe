@@ -35,7 +35,7 @@ func fakeEffect(t *testing.T, root, shot string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	steps, err := shoteffects.Apply(root, shot, []shoteffects.Step{{Effect: "grain"}})
+	steps, err := shoteffects.Apply([]shoteffects.Step{{Effect: "grain"}})
 	if err != nil {
 		t.Fatal(err)
 	}

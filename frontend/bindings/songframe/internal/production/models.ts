@@ -680,6 +680,12 @@ export interface ShotProduction {
     "staleReason": string | null;
 
     /**
+     * StaleCode — код причины устаревания (acceptance: scene_changed, source_changed…) для выбора
+     * действия; у неустаревшего плана поля нет.
+     */
+    "staleCode"?: string | null;
+
+    /**
      * RegenerateProblem — известная причина недоступности повтора по сохранённому запросу.
      */
     "regenerateProblem": string | null;

@@ -38,7 +38,7 @@ func TestEffectShot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	steps, err := shoteffects.Apply(root, "M01", []shoteffects.Step{{Effect: "grain"}})
+	steps, err := shoteffects.Apply([]shoteffects.Step{{Effect: "grain"}})
 	if err != nil {
 		t.Fatal(err)
 	}

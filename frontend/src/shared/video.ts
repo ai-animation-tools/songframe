@@ -90,6 +90,71 @@ export function fitCutEnd(startFrame: number | null, speed: string, windowFrames
   return { endFrame, frames: best.frames };
 }
 
+/** Участок длиной в окно у края оригинала: кадры начала и конца или почему его не поставить. */
+export type EdgeCut =
+  { startFrame: number; endFrame: number; frames: number } | { reason: 'invalid' | 'holdsTooLong' | 'originalTooShort'; neededFrames?: number };
+
+/**
+ * Участок, прижатый к началу (edge 'start') или концу ('end') оригинала, длиной в окно плана при этой
+ * скорости и удержаниях: длина отрезка — та же, что подобрала бы подгонка конца от кадра 0 (fitCutEnd),
+ * поэтому при скорости меньше 1 итог может быть на кадр-два короче окна — недостачу добирает удержание
+ * последнего кадра. originalFrames — длина оригинала в кадрах проекта.
+ */
+export function windowCutAtEdge(edge: 'start' | 'end', originalFrames: number, speed: string, windowFrames: number, holdFirst = 0, holdLast = 0): EdgeCut {
+  if (!Number.isSafeInteger(originalFrames) || originalFrames <= 0) return { reason: 'invalid' };
+  const fitted = fitCutEnd(0, speed, windowFrames, holdFirst, holdLast);
+  if (!('endFrame' in fitted)) return fitted;
+  const span = fitted.endFrame;
+  if (span > originalFrames) return { reason: 'originalTooShort', neededFrames: span };
+  return edge === 'start'
+    ? { startFrame: 0, endFrame: span, frames: fitted.frames }
+    : { startFrame: originalFrames - span, endFrame: originalFrames, frames: fitted.frames };
+}
+
+/** Итог подгонки скорости под окно: скорость десятичной дробью с точкой и длина в кадрах или почему её не подобрать. */
+export type SpeedFit = { speed: string; frames: number } | { reason: 'invalid' | 'holdsTooLong' };
+
+/**
+ * Скорость до сотых, при которой отрезок startFrame–endFrame с удержаниями займёт окно плана: самая
+ * быстрая из скоростей с шагом 0,01, при которой кадров движения (cutResultFrames, как у Go) не больше,
+ * чем окно без удержаний. Точной скорости до сотых может не быть: тогда итог на кадр-другой короче окна,
+ * недостачу добирает удержание последнего кадра (как у подгонки конца).
+ */
+export function fitCutSpeed(startFrame: number | null, endFrame: number | null, windowFrames: number, holdFirst = 0, holdLast = 0): SpeedFit {
+  if (startFrame === null || endFrame === null || endFrame <= startFrame || !Number.isSafeInteger(windowFrames) || windowFrames <= 0)
+    return { reason: 'invalid' };
+  if (![holdFirst, holdLast].every((hold) => Number.isSafeInteger(hold) && hold >= 0)) return { reason: 'invalid' };
+  const motion = windowFrames - holdFirst - holdLast;
+  if (motion < 1) return { reason: 'holdsTooLong' };
+  const span = endFrame - startFrame;
+  // Кадров движения тем меньше, чем выше скорость: от оценки снизу идём к первой скорости, что влезает в окно.
+  for (let hundredths = Math.max(1, Math.floor((span * 100) / motion) - 1); ; hundredths++) {
+    const speed = hundredthsDecimal(hundredths);
+    const frames = cutResultFrames(startFrame, endFrame, speed, holdFirst, holdLast);
+    if (frames === null) return { reason: 'invalid' };
+    if (frames <= windowFrames) return { speed, frames };
+  }
+}
+
+/** Сотые доли в записи поля скорости: 70 → «0.7», 100 → «1», 125 → «1.25». */
+function hundredthsDecimal(hundredths: number): string {
+  const whole = Math.floor(hundredths / 100);
+  const rest = hundredths % 100;
+  return rest ? `${whole}.${String(rest).padStart(2, '0').replace(/0$/, '')}` : String(whole);
+}
+
+/**
+ * Спокойный диапазон скорости участка: за его пределами замедление или ускорение заметно на быстром
+ * движении (рывки, дёрганая моторика), поэтому окно приёмки предупреждает о нём.
+ */
+export const CALM_SPEED = { min: 0.7, max: 1.2 } as const;
+
+/** Скорость, записанная дробью, вне CALM_SPEED; нераспознанная запись — не предупреждение (её отклонит итог участка). */
+export function speedOutsideCalm(speed: string | undefined): boolean {
+  const value = Number((speed ?? '1').replace(',', '.'));
+  return Number.isFinite(value) && value > 0 && (value < CALM_SPEED.min || value > CALM_SPEED.max);
+}
+
 /** Часть участка со своей скоростью: кадр конца на сетке проекта (null — граница между кадрами) и скорость. */
 export interface SpeedPartFrames {
   endFrame: number | null;

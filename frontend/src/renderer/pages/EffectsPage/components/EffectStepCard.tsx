@@ -2,28 +2,13 @@
  * Эффект цепочки плана — сворачиваемая панель (Accordion): свёрнутый эффект не мешает настраивать
  * соседний, в заголовке видно, сколько параметров изменено. Внутри — описание «когда и зачем»,
  * числовые поля параметров по схеме из реестра Go с подсказкой, диапазоном и значением по умолчанию,
- * а после них действия: сброс к значениям по умолчанию и удаление из плана. У дождя — ветер: с ним
- * наклон считает Go из ветра и камеры плана, поэтому поле наклона скрыто; без ветра наклон
- * задаётся полем. У эффекта без параметров («Реверс») нет полей и сброса — только описание и удаление.
+ * а после них действия: сброс к значениям по умолчанию и удаление из плана. У эффекта без параметров («Реверс») нет полей и сброса — только описание и удаление.
  * Моменты плана (planTime реестра) собраны в блок «Время»: поля в секундах плана, рецепт хранит
  * доли; отметки моментов и строки песни — на общей шкале под превью страницы. Источник и луч (beam
  * реестра) ставятся ручками на общем превью: здесь их поля и переключатель ручек.
  */
 import type { ReactElement } from 'react';
-import {
-  Accordion,
-  AccordionDetails,
-  AccordionSummary,
-  Alert,
-  Box,
-  Chip,
-  FormControlLabel,
-  IconButton,
-  Stack,
-  Switch,
-  Tooltip,
-  Typography
-} from '@mui/material';
+import { Accordion, AccordionDetails, AccordionSummary, Box, Chip, FormControlLabel, IconButton, Stack, Switch, Tooltip, Typography } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
@@ -43,11 +28,7 @@ import {
 import { effectsTexts as texts } from '@shared/texts/effects';
 import { ActionButton } from '../../../components/ActionButton';
 import { NumberField } from '../../../components/NumberField';
-import { WindCompass } from './WindCompass';
 import { formatSeconds } from './PlanTimeline';
-
-/** Ветер по умолчанию при включении: на восток, умеренный. */
-const DEFAULT_WIND = { direction: 0, strength: 0.4 };
 
 /**
  * Параметр эффекта — числовое поле: значение вписывается точно, стрелки поля меняют его на шаг.
@@ -142,8 +123,6 @@ function PlanTimeField({
 export function EffectStepCard({
   kind,
   step,
-  camera,
-  heading,
   plan,
   disabled,
   onChange,
@@ -151,16 +130,12 @@ export function EffectStepCard({
 }: {
   kind: EffectKind;
   step: EffectStep;
-  /** У плана есть направление камеры: ветер применим. */
-  camera: boolean;
-  heading: number;
   /** План с кадром превью: без него моменты и луч задаются обычными полями. */
   plan?: EffectPlanContext;
   disabled?: boolean;
   onChange(step: EffectStep): void;
   onRemove(): void;
 }): ReactElement {
-  const windy = !!kind.windAngle && !!step.wind;
   const beam = plan ? kind.beam : null;
   const beamNames = beam ? [beam.x, beam.y, beam.direction, beam.cone, beam.radius] : [];
   const timeNames = plan ? kind.planTime : [];
@@ -169,9 +144,9 @@ export function EffectStepCard({
   );
   const beamSpecs = kind.params.filter((spec) => beamNames.includes(spec.name));
   const timeSpecs = kind.params.filter((spec) => timeNames.includes(spec.name));
-  const specs = kind.params.filter((spec) => !(windy && spec.name === kind.windAngle) && !beamNames.includes(spec.name) && !timeNames.includes(spec.name));
-  const changed = Object.keys(step.given).length + (step.wind ? 1 : 0);
-  const configurable = kind.params.length > 0 || !!kind.windAngle;
+  const specs = kind.params.filter((spec) => !beamNames.includes(spec.name) && !timeNames.includes(spec.name));
+  const changed = Object.keys(step.given).length;
+  const configurable = kind.params.length > 0;
   return (
     <Accordion variant="outlined" disableGutters defaultExpanded sx={{ minWidth: 0 }}>
       <AccordionSummary expandIcon={<ExpandMoreIcon />}>
@@ -184,78 +159,6 @@ export function EffectStepCard({
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
           {kind.hint}
         </Typography>
-        {kind.windAngle ? (
-          <Box sx={{ mb: 2 }}>
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={windy}
-                  disabled={disabled || (!camera && !windy)}
-                  onChange={(event) => {
-                    if (event.target.checked) {
-                      const given = { ...step.given };
-                      delete given[kind.windAngle];
-                      onChange({ ...step, given, wind: { ...DEFAULT_WIND } });
-                    } else onChange({ effect: step.effect, given: step.given });
-                  }}
-                />
-              }
-              label={texts.wind.toggle}
-            />
-            {!camera ? (
-              <Alert severity="info" sx={{ mt: 1 }}>
-                {texts.wind.noCamera}
-              </Alert>
-            ) : (
-              <Typography variant="body2" color="text.secondary">
-                {texts.wind.hint}
-              </Typography>
-            )}
-            {windy && step.wind ? (
-              <Stack direction="row" spacing={2} useFlexGap sx={{ mt: 1.5, alignItems: 'center', flexWrap: 'wrap' }}>
-                <WindCompass
-                  direction={step.wind.direction}
-                  heading={camera ? heading : null}
-                  disabled={disabled}
-                  onChange={(direction) => step.wind && onChange({ ...step, wind: { ...step.wind, direction } })}
-                />
-                <Stack spacing={1} sx={{ flex: '1 1 220px', minWidth: 0 }}>
-                  <ParamField
-                    spec={{
-                      name: 'wind-direction',
-                      title: texts.wind.direction,
-                      min: 0,
-                      max: 359,
-                      default: DEFAULT_WIND.direction,
-                      step: 1,
-                      hint: texts.wind.directionHint
-                    }}
-                    value={step.wind.direction}
-                    disabled={disabled}
-                    onChange={(direction) => step.wind && onChange({ ...step, wind: { ...step.wind, direction } })}
-                  />
-                  <ParamField
-                    spec={{
-                      name: 'wind-strength',
-                      title: texts.wind.strength,
-                      min: 0,
-                      max: 3,
-                      default: DEFAULT_WIND.strength,
-                      step: 0.05,
-                      hint: texts.wind.strengthHint
-                    }}
-                    value={step.wind.strength}
-                    disabled={disabled}
-                    onChange={(strength) => step.wind && onChange({ ...step, wind: { ...step.wind, strength } })}
-                  />
-                  <Typography variant="body2" color="text.secondary">
-                    {texts.wind.fromWind}
-                  </Typography>
-                </Stack>
-              </Stack>
-            ) : null}
-          </Box>
-        ) : null}
         {beam && plan && beamSpecs.length ? (
           <Box sx={{ mb: 2 }}>
             <Typography variant="subtitle2">{texts.beam.heading}</Typography>

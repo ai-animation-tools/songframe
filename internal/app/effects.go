@@ -32,17 +32,15 @@ func NewEffectsService(manager *jobs.Manager) *EffectsService {
 }
 
 // EffectKind — эффект для панели параметров: идентификатор, название, подсказка «когда и зачем»,
-// схема параметров, параметр наклона, который можно считать из ветра ("" — эффект от ветра не
-// зависит), параметры-моменты плана (поля в секундах) и параметры источника и луча, которые
+// схема параметров, параметры-моменты плана (поля в секундах) и параметры источника и луча, которые
 // ставятся мышью на кадре (nil — источника нет).
 type EffectKind struct {
-	ID        string              `json:"id"`
-	Title     string              `json:"title"`
-	Hint      string              `json:"hint"`
-	Params    []effects.ParamSpec `json:"params"`
-	WindAngle string              `json:"windAngle"`
-	PlanTime  []string            `json:"planTime"`
-	Beam      *effects.Beam       `json:"beam"`
+	ID       string              `json:"id"`
+	Title    string              `json:"title"`
+	Hint     string              `json:"hint"`
+	Params   []effects.ParamSpec `json:"params"`
+	PlanTime []string            `json:"planTime"`
+	Beam     *effects.Beam       `json:"beam"`
 }
 
 // EffectLine — строка песни на шкале времени плана: секунды от начала плана (может начинаться до
@@ -107,7 +105,7 @@ func (s *EffectsService) View(project string) (EffectsView, error) {
 	view := EffectsView{Kinds: []EffectKind{}, Shots: make([]EffectShot, 0, len(shots))}
 	for _, kind := range effects.Kinds() {
 		planTime := append([]string{}, kind.PlanTime...)
-		view.Kinds = append(view.Kinds, EffectKind{ID: kind.ID, Title: kind.Title, Hint: kind.Hint, Params: kind.Params, WindAngle: kind.WindAngle, PlanTime: planTime, Beam: kind.Beam})
+		view.Kinds = append(view.Kinds, EffectKind{ID: kind.ID, Title: kind.Title, Hint: kind.Hint, Params: kind.Params, PlanTime: planTime, Beam: kind.Beam})
 	}
 	lyrics := map[int64]lyricsAt{}
 	s.mu.Lock()
@@ -178,7 +176,7 @@ func (s *EffectsService) Render(project, shot string, steps []shoteffects.Step) 
 	if s.manager == nil {
 		return jobs.Info{}, errors.New("менеджер заданий не создан")
 	}
-	if _, err := shoteffects.Apply(project, shot, steps); err != nil {
+	if _, err := shoteffects.Apply(steps); err != nil {
 		return jobs.Info{}, err
 	}
 	s.mu.Lock()

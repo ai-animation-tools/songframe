@@ -351,6 +351,7 @@ export function createStoryApi(overrides: ApiOverrides = {}): StoryApiSession {
       replaceFrame: guardedAsync(merged.production.replaceFrame),
       reopenPrompt: guardedAsync(merged.production.reopenPrompt),
       keepPackageForScene: guardedAsync(merged.production.keepPackageForScene),
+      keepAcceptedForScene: guardedAsync(merged.production.keepAcceptedForScene),
       addKeyframeNote: guardedAsync(merged.production.addKeyframeNote),
       setKeyframeNote: guardedAsync(merged.production.setKeyframeNote),
       quote: guardedAsync(merged.production.quote),

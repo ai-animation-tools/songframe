@@ -6,7 +6,19 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { cutFrameOf, cutResultFrames, cutSeconds, fitCutEnd, FRAME_RATES, secondsToFrames, partsResultFrames, ratioDecimal } from './video';
+import {
+  cutFrameOf,
+  cutResultFrames,
+  cutSeconds,
+  fitCutEnd,
+  fitCutSpeed,
+  FRAME_RATES,
+  secondsToFrames,
+  partsResultFrames,
+  ratioDecimal,
+  speedOutsideCalm,
+  windowCutAtEdge
+} from './video';
 
 describe('сетка кадров build_review', () => {
   it('совпадает с допустимыми частотами реестра и принятых комплектов', () => {
@@ -96,6 +108,65 @@ describe('конец участка под окно', () => {
     expect(fitCutEnd(null, '1', 30)).toEqual({ reason: 'invalid' });
     expect(fitCutEnd(0, '0', 30)).toEqual({ reason: 'invalid' });
     expect(fitCutEnd(0, '1', 30, 1.5)).toEqual({ reason: 'invalid' });
+  });
+});
+
+describe('участок у края оригинала', () => {
+  it('ставит участок длиной в окно к началу или к концу оригинала', () => {
+    // Оригинал 151 кадр, окно 146: от начала — кадры 0–146, до конца — 5–151.
+    expect(windowCutAtEdge('start', 151, '1', 146)).toEqual({ startFrame: 0, endFrame: 146, frames: 146 });
+    expect(windowCutAtEdge('end', 151, '1', 146)).toEqual({ startFrame: 5, endFrame: 151, frames: 146 });
+    // Скорость и удержания учитываются как у подгонки конца: 251 / 0,9 → 279 кадров движения.
+    expect(windowCutAtEdge('end', 300, '0.9', 289, 6, 4)).toEqual({ startFrame: 49, endFrame: 300, frames: 289 });
+  });
+
+  it('объясняет, почему участок не поставить', () => {
+    expect(windowCutAtEdge('end', 120, '1', 146)).toEqual({ reason: 'originalTooShort', neededFrames: 146 });
+    expect(windowCutAtEdge('start', 151, '1', 30, 20, 10)).toEqual({ reason: 'holdsTooLong' });
+    expect(windowCutAtEdge('start', 0, '1', 146)).toEqual({ reason: 'invalid' });
+    expect(windowCutAtEdge('start', 151, '0', 146)).toEqual({ reason: 'invalid' });
+  });
+});
+
+describe('скорость под окно', () => {
+  it('подбирает скорость до сотых, при которой участок занимает окно', () => {
+    // Участок 106 кадров в окно 151: 106 / 0,7 = 151,4 → 151.
+    expect(fitCutSpeed(0, 106, 151)).toEqual({ speed: '0.7', frames: 151 });
+    expect(fitCutSpeed(10, 160, 150)).toEqual({ speed: '1', frames: 150 });
+    expect(fitCutSpeed(0, 180, 144)).toEqual({ speed: '1.25', frames: 144 });
+    // Удержания занимают часть окна: движению остаётся 140 кадров.
+    expect(fitCutSpeed(0, 105, 150, 6, 4)).toEqual({ speed: '0.75', frames: 150 });
+  });
+
+  it('без точной скорости до сотых не превышает окно', () => {
+    // 100 / 0,67 = 149,25 → 149; 100 / 0,66 = 151,5 → 152: 150 кадров движения не набрать.
+    const fit = fitCutSpeed(0, 100, 150);
+    expect(fit).toEqual({ speed: '0.67', frames: 149 });
+    for (const [span, window] of [
+      [37, 151],
+      [200, 151],
+      [1, 30],
+      [313, 97]
+    ]) {
+      const result = fitCutSpeed(0, span, window);
+      expect(result).toHaveProperty('speed');
+      if ('speed' in result) {
+        expect(result.frames).toBeLessThanOrEqual(window);
+        expect(cutResultFrames(0, span, result.speed)).toBe(result.frames);
+      }
+    }
+  });
+
+  it('объясняет, почему скорость не подобрать', () => {
+    expect(fitCutSpeed(0, 100, 30, 20, 10)).toEqual({ reason: 'holdsTooLong' });
+    expect(fitCutSpeed(null, 100, 150)).toEqual({ reason: 'invalid' });
+    expect(fitCutSpeed(100, 100, 150)).toEqual({ reason: 'invalid' });
+    expect(fitCutSpeed(0, 100, 150, 1.5)).toEqual({ reason: 'invalid' });
+  });
+
+  it('предупреждает о скорости вне спокойного диапазона', () => {
+    expect(['0.7', '1', '1,2', undefined, 'abc'].map(speedOutsideCalm)).toEqual([false, false, false, false, false]);
+    expect(['0.69', '0,5', '1.21', '2'].map(speedOutsideCalm)).toEqual([true, true, true, true]);
   });
 });
 

@@ -784,6 +784,15 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             shot.stageLabel = pkg.stageLabel;
             publish();
           },
+          // Как Go: принятое видео остаётся в силе только при изменении постановки самого плана.
+          keepAcceptedForScene: async (project, shotId) => {
+            checked(project);
+            const shot = model.view.shots.find((item) => item.id === shotId);
+            if (!shot || shot.state !== 'stale' || shot.staleCode !== 'scene_changed')
+              throw new Error('Принятое видео плана уже соответствует постановке или устарело по другой причине: обновите страницу.');
+            Object.assign(shot, { state: 'completed', stageLabel: 'Готово', staleReason: null, staleCode: undefined });
+            publish();
+          },
           submit: async () => {
             model.submissions++;
             publish();

@@ -142,6 +142,14 @@ export function ExportBundle(project: string, options: $models.ExportBundleOptio
 }
 
 /**
+ * KeepAcceptedForScene — production:keepAcceptedForScene: принятое видео плана остаётся в силе для
+ * изменённой постановки. Перед записью — снимок Git клипа, чтобы решение можно было вернуть.
+ */
+export function KeepAcceptedForScene(project: string, shot: string): $CancellablePromise<void> {
+    return $Call.ByID(2263984234, project, shot);
+}
+
+/**
  * KeepPackageForScene — оставить неотправленный пакет в силе для текущей постановки.
  */
 export function KeepPackageForScene(project: string, packageDir: string): $CancellablePromise<void> {

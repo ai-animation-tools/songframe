@@ -1,22 +1,14 @@
 /**
- * Эффекты поверх принятого плана (window.api.effects, Go — internal/shoteffects): дождь, свет,
- * зерно. Платный оригинал и принятое видео плана эффект не меняет: ролик с эффектом и рецепт
- * лежат в assets/effects/Mxx/, монтаж берёт его, пока он свеж. Наклон дождя без своего значения
- * Go считает из ветра плана и направления камеры точки съёмки.
+ * Эффекты поверх принятого плана (window.api.effects, Go — internal/shoteffects): свет,
+ * зерно, наезд, реверс. Платный оригинал и принятое видео плана эффект не меняет: ролик с эффектом и рецепт
+ * лежат в assets/effects/Mxx/, монтаж берёт его, пока он свеж.
  */
 import type { EffectParamSpec, JobInfo } from './types';
 
-/** Ветер дождя плана: куда дует (градусы против часовой от востока, как камера) и сила. */
-export interface EffectWind {
-  direction: number;
-  strength: number;
-}
-
-/** Эффект цепочки, как его задаёт человек: заданные значения (остальные — по умолчанию) и ветер. */
+/** Эффект цепочки, как его задаёт человек: заданные значения (остальные — по умолчанию). */
 export interface EffectStep {
   effect: string;
   given: Record<string, number>;
-  wind?: EffectWind | null;
 }
 
 /** Шаг применённого рецепта: версия эффекта и полные значения параметров, с которыми сделан ролик. */
@@ -39,8 +31,7 @@ export interface EffectBeam {
 }
 
 /**
- * Эффект из реестра Go; windAngle — параметр наклона, который считается из ветра ("" — нет);
- * planTime — параметры-моменты плана: рецепт хранит долю длины, поля показывают секунды;
+ * Эффект из реестра Go; planTime — параметры-моменты плана: рецепт хранит долю длины, поля показывают секунды;
  * beam — источник и луч на кадре (null — у эффекта нет источника).
  */
 export interface EffectKind {
@@ -49,7 +40,6 @@ export interface EffectKind {
   /** Когда и зачем применять эффект и что получится. */
   hint: string;
   params: EffectParamSpec[];
-  windAngle: string;
   planTime: string[];
   beam: EffectBeam | null;
 }
@@ -64,7 +54,7 @@ export interface EffectLine {
 /**
  * Принятый план страницы эффектов. applied — у плана есть рецепт; output — ролик с эффектом;
  * stale — почему он не идёт в монтаж ("" — свеж); problem — почему эффект недоступен (комплект);
- * camera — у плана есть направление камеры (без него ветер не применить); jobId — идущий рендер.
+ * jobId — идущий рендер.
  */
 export interface EffectShot {
   shot: string;
@@ -82,9 +72,6 @@ export interface EffectShot {
   problem: string;
   /** Речевой план (липсинк): отметка «Речь» на карточке. */
   lipsync: boolean;
-  camera: boolean;
-  /** Направление камеры первого кадра (градусы против часовой от востока), если camera. */
-  heading: number;
   jobId: string;
   /** Изображение карточки: первая опора принятого комплекта, без опор — первый кадр видео; "" — картинки нет, на карточке заглушка. */
   frame: string;
@@ -114,7 +101,7 @@ export interface EffectsApi {
 
 /** Шаги для правки: только то, что задал человек (полные значения считает Go заново). */
 export function editableSteps(steps: AppliedEffectStep[]): EffectStep[] {
-  return steps.map(({ effect, given, wind }) => ({ effect, given: { ...given }, ...(wind ? { wind: { ...wind } } : {}) }));
+  return steps.map(({ effect, given }) => ({ effect, given: { ...given } }));
 }
 
 /** Значение параметра в черновике: заданное или по умолчанию. */
@@ -159,8 +146,7 @@ export function sameSteps(a: EffectStep[], b: EffectStep[]): boolean {
     JSON.stringify(
       steps.map((step) => ({
         effect: step.effect,
-        given: Object.fromEntries(Object.entries(step.given).sort(([x], [y]) => x.localeCompare(y))),
-        wind: step.wind ?? null
+        given: Object.fromEntries(Object.entries(step.given).sort(([x], [y]) => x.localeCompare(y)))
       }))
     );
   return norm(a) === norm(b);

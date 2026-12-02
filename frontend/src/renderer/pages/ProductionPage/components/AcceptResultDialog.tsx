@@ -1,23 +1,42 @@
 import { productionTexts } from '@shared/texts/production';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import FitScreenIcon from '@mui/icons-material/FitScreen';
+import SpeedIcon from '@mui/icons-material/Speed';
+import FirstPageIcon from '@mui/icons-material/FirstPage';
+import LastPageIcon from '@mui/icons-material/LastPage';
 /**
  * Параметры переноса результата в assets с сохранением выбранного монтажного участка. У участка —
  * итог: сколько кадров получится в плане при скорости и удержании и совпадает ли это с окном плана
  * (счёт тот же, что у Go, — cutResultFrames), чтобы несовпадение было видно до «Принять».
- * «Подогнать конец под окно» подставляет конец, при котором план совпадёт с окном (fitCutEnd).
+ * «Подогнать конец под окно» подставляет конец, при котором план совпадёт с окном (fitCutEnd),
+ * «Подогнать скорость под окно» — скорость до сотых под выбранные границы (fitCutSpeed),
+ * «От начала оригинала» и «До конца оригинала» — участок длиной в окно у края оригинала
+ * (windowCutAtEdge). Причины недоступности этих кнопок видны текстом под ними. Над полями — длина
+ * оригинала в кадрах проекта и последний допустимый конец: конец дальше оригинала — ошибка итога с
+ * кнопкой подстановки границы и недоступная приёмка (сборка такой участок не примет). Границы при
+ * выходе из поля ставятся на ближайший кадр проекта. Скорость вне спокойного диапазона — предупреждение.
  * «Показать участок под песню» собирает участок так, как его примет приёмка (CutPreviewPanel).
  * «Скорость по частям» заменяет одну скорость частями со своими скоростями: концы частей — секунды
  * оригинала, последняя часть кончается концом участка и следует за ним; итог и подгонка конца
  * считают части по отдельности (partsResultFrames), подгонка двигает конец последней части.
  */
 import { useState, type ReactElement } from 'react';
-import { Alert, AlertTitle, Box, Checkbox, FormControlLabel, IconButton, MenuItem, Stack, Switch, TextField, Tooltip, Typography } from '@mui/material';
+import { Alert, AlertTitle, Box, Button, Checkbox, FormControlLabel, IconButton, MenuItem, Stack, Switch, TextField, Tooltip, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import type { AcceptOptions, AcceptSpeedPart, CutPreview } from '@shared/types';
 import { cleanupLines, type AcceptTarget } from '../decisions';
-import { cutFrameOf, cutResultFrames, cutSeconds, DEFAULT_FPS, fitCutEnd, partsResultFrames } from '@shared/video';
+import {
+  cutFrameOf,
+  cutResultFrames,
+  cutSeconds,
+  DEFAULT_FPS,
+  fitCutEnd,
+  fitCutSpeed,
+  partsResultFrames,
+  speedOutsideCalm,
+  windowCutAtEdge
+} from '@shared/video';
 import { ActionButton } from '../../../components/ActionButton';
 import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
 import { CutPreviewPanel } from './CutPreviewPanel';
@@ -51,16 +70,26 @@ export function AcceptResultDialog({
   // Без открытого диалога (target null) шкала не используется; DEFAULT_FPS лишь держит расчёт определённым.
   const fps = target?.fps ?? DEFAULT_FPS;
   const seconds = (frames?: number): string => ((frames ?? 0) / fps).toFixed(2).replace('.', ',');
+  // Граница участка до тысячных — так её вводят в поле.
+  const secondsText = (value: number): string => String(value).replace('.', ',');
   // Граница участка вводится секундами до тысячных; стрелки поля шагают на кадр и тоже округляются.
   const thousandths = (value: string): number => Math.round(Number(value) * 1000) / 1000;
-  // Подсказка под границей: кадр сетки проекта или соседние кадры, если граница между ними.
+  // Длина оригинала в кадрах проекта: последний допустимый конец участка (как availableFrames сборки).
+  const original = target?.originalFrames;
+  // Подсказка под границей: кадр сетки проекта (из скольких в оригинале) или соседние кадры, если граница между ними.
   const boundary = (value: number): { helperText: string; error: boolean } => {
     const frame = cutFrameOf(value, fps);
-    if (frame !== null) return { helperText: productionTexts.acceptResultDialog.cutFrame({ frame }), error: false };
+    if (frame !== null)
+      return { helperText: productionTexts.acceptResultDialog.cutFrame({ frame, total: original }), error: original !== undefined && frame > original };
     const before = Math.max(0, Math.floor(value * fps));
     const text = (index: number): string => String(cutSeconds(index, fps)).replace('.', ',');
     return { helperText: productionTexts.acceptResultDialog.cutBetween({ before: text(before), after: text(before + 1) }), error: true };
   };
+  // При выходе из поля граница встаёт на ближайший кадр проекта: «между кадрами» не остаётся.
+  const snap = (value: number | undefined): number => cutSeconds(Math.max(0, Math.round((value ?? 0) * fps)), fps);
+  // Конец участка дальше оригинала: сборка откажет («выходит за пределы видео»), поэтому приёмка недоступна.
+  const endFrame = Math.round((options.cutEnd ?? 0) * fps);
+  const beyond = options.mode === 'cut' && original !== undefined && original > 0 && endFrame > original;
   // Части скорости: последняя часть всегда кончается концом участка.
   const parts: AcceptSpeedPart[] | null = options.speedParts?.length
     ? options.speedParts.map((part, index, list) => (index === list.length - 1 ? { ...part, end: options.cutEnd ?? 0 } : part))
@@ -107,6 +136,7 @@ export function AcceptResultDialog({
           options.holdFirst ?? 0,
           options.holdLast ?? 0
         );
+    if (beyond) return { severity: 'error', text: texts.beyondOriginal({ end: secondsText(cutSeconds(original!, fps)), frame: original! }) };
     if (frames === null) return { severity: 'error', text: texts.cutResultInvalid };
     const length = { frames, seconds: seconds(frames) };
     const window = target?.windowFrames;
@@ -146,6 +176,66 @@ export function AcceptResultDialog({
     return { end: null, reason: texts.fitEndInvalid };
   };
   const fitted = options.mode === 'cut' ? fit() : null;
+  // Скорость под окно: при частях подгоняется скорость последней части, окну остаётся то, что не заняли предыдущие.
+  const fitSpeed = (): { speed: string; holdLast: number; short: number; reason: null } | { speed: null; reason: string } => {
+    const texts = productionTexts.acceptResultDialog;
+    if (!target?.windowFrames) return { speed: null, reason: texts.fitEndNoWindow };
+    let from = cutFrameOf(options.cutStart ?? 0, fps);
+    let window = target.windowFrames;
+    if (parts) {
+      const before = parts.slice(0, -1);
+      const taken = before.length > 1 ? partsResultFrames(from, partFrames(before)) : cutResultFrames(from, cutFrameOf(before[0].end, fps), before[0].speed);
+      if (taken === null) return { speed: null, reason: texts.fitSpeedInvalid };
+      from = cutFrameOf(before[before.length - 1].end, fps);
+      window -= taken;
+    }
+    const result = fitCutSpeed(from, cutFrameOf(options.cutEnd ?? 0, fps), window, options.holdFirst ?? 0, options.holdLast ?? 0);
+    if ('speed' in result) {
+      const short = window - result.frames;
+      return { speed: result.speed, holdLast: (options.holdLast ?? 0) + short, short, reason: null };
+    }
+    if (result.reason === 'holdsTooLong') return { speed: null, reason: parts ? texts.fitSpeedParts : texts.fitEndHolds };
+    return { speed: null, reason: texts.fitSpeedInvalid };
+  };
+  const speedFitted = options.mode === 'cut' ? fitSpeed() : null;
+  // Участок длиной в окно у края оригинала; при частях скорости не ставится — границы частей неоднозначны.
+  const edge = (side: 'start' | 'end'): { start: number; end: number; holdLast: number; short: number; reason: null } | { start: null; reason: string } => {
+    const texts = productionTexts.acceptResultDialog;
+    if (parts) return { start: null, reason: texts.edgeParts };
+    if (!target?.windowFrames) return { start: null, reason: texts.fitEndNoWindow };
+    if (!original) return { start: null, reason: texts.edgeNoOriginal };
+    const result = windowCutAtEdge(side, original, options.speed ?? '1', target.windowFrames, options.holdFirst ?? 0, options.holdLast ?? 0);
+    if ('startFrame' in result) {
+      const short = target.windowFrames - result.frames;
+      return { start: result.startFrame, end: result.endFrame, holdLast: (options.holdLast ?? 0) + short, short, reason: null };
+    }
+    if (result.reason === 'holdsTooLong') return { start: null, reason: texts.fitEndHolds };
+    if (result.reason === 'originalTooShort')
+      return { start: null, reason: texts.edgeOriginal({ needed: seconds(result.neededFrames), original: seconds(original) }) };
+    return { start: null, reason: texts.edgeInvalid };
+  };
+  const edges = options.mode === 'cut' ? { start: edge('start'), end: edge('end') } : null;
+  // Причины недоступных кнопок подгонки — текстом под ними; одинаковая причина называется один раз.
+  const unavailable = (): string[] => {
+    const texts = productionTexts.acceptResultDialog;
+    const entries: [string, string | null][] = [
+      [texts.fitEnd, fitted?.reason ?? null],
+      [texts.fitSpeed, speedFitted?.reason ?? null],
+      [texts.fromStart, edges?.start.reason ?? null],
+      [texts.toEnd, edges?.end.reason ?? null]
+    ];
+    const byReason = new Map<string, string[]>();
+    for (const [label, reason] of entries) if (reason) byReason.set(reason, [...(byReason.get(reason) ?? []), label]);
+    return [...byReason].map(([reason, labels]) => texts.unavailable({ labels, reason }));
+  };
+  const reasons = options.mode === 'cut' ? unavailable() : [];
+  // Скорость вне спокойного диапазона — у одной скорости или у любой из частей.
+  const restless = options.mode === 'cut' ? (parts ? parts.map((part) => part.speed) : [options.speed ?? '1']).filter(speedOutsideCalm) : [];
+  // Подстановка, добравшая недостачу удержанием: пояснение видно, пока параметры те же.
+  const applyWithNote = (next: AcceptOptions, short: number, text: () => string): void => {
+    onOptions(next);
+    setFitNote(short > 0 ? { key: JSON.stringify(next), text: text() } : null);
+  };
   // Предпросмотр всегда собирается участком: «целиком» — это участок во всё окно со скоростью 1.
   const previewOptions: AcceptOptions =
     options.mode === 'cut'
@@ -177,13 +267,15 @@ export function AcceptResultDialog({
       confirmIcon={<CheckCircleIcon />}
       confirmColor="error"
       // У нового участка принятого плана источник — сам комплект: токена результата и согласия на замену нет.
-      confirmDisabled={!recut && (!target?.resultToken || !!target?.speechMissing || (!!target?.hasAsset && !options.replaceExisting))}
+      confirmDisabled={beyond || (!recut && (!target?.resultToken || !!target?.speechMissing || (!!target?.hasAsset && !options.replaceExisting)))}
       confirmDisabledReason={
-        !target?.resultToken
-          ? productionTexts.acceptResultDialog.resultUnconfirmed
-          : target.speechMissing
-            ? productionTexts.acceptResultDialog.speechRequired
-            : productionTexts.acceptResultDialog.replacementRequired
+        beyond
+          ? productionTexts.acceptResultDialog.beyondReason
+          : !target?.resultToken
+            ? productionTexts.acceptResultDialog.resultUnconfirmed
+            : target.speechMissing
+              ? productionTexts.acceptResultDialog.speechRequired
+              : productionTexts.acceptResultDialog.replacementRequired
       }
     >
       <Stack spacing={2} sx={{ mt: 1 }}>
@@ -230,6 +322,11 @@ export function AcceptResultDialog({
             <MenuItem value="cut">{productionTexts.acceptResultDialog.cut}</MenuItem>
           </TextField>
         )}
+        {options.mode === 'cut' && original ? (
+          <Typography variant="body2" data-testid="accept-original">
+            {productionTexts.acceptResultDialog.original({ seconds: seconds(original), frames: original, end: secondsText(cutSeconds(original, fps)) })}
+          </Typography>
+        ) : null}
         {options.mode === 'cut' ? (
           // Две колонки оставляют место полной подписи удержания кадра и её единице измерения.
           <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 1 }}>
@@ -239,6 +336,7 @@ export function AcceptResultDialog({
               label={productionTexts.acceptResultDialog.cutStart}
               value={options.cutStart}
               onChange={(e) => onOptions({ ...options, cutStart: thousandths(e.target.value) })}
+              onBlur={() => snap(options.cutStart) !== options.cutStart && onOptions({ ...options, cutStart: snap(options.cutStart) })}
               inputProps={{ step: 1 / fps }}
               {...boundary(options.cutStart ?? 0)}
             />
@@ -248,6 +346,7 @@ export function AcceptResultDialog({
               label={productionTexts.acceptResultDialog.cutEnd}
               value={options.cutEnd}
               onChange={(e) => onOptions(setCutEnd(thousandths(e.target.value)))}
+              onBlur={() => snap(options.cutEnd) !== options.cutEnd && onOptions(setCutEnd(snap(options.cutEnd)))}
               inputProps={{ step: 1 / fps }}
               {...boundary(options.cutEnd ?? 0)}
             />
@@ -306,6 +405,10 @@ export function AcceptResultDialog({
                           label={texts.partEnd({ index: index + 1 })}
                           value={part.end}
                           onChange={(e) => onOptions(withParts(parts.map((item, at) => (at === index ? { ...item, end: thousandths(e.target.value) } : item))))}
+                          onBlur={() =>
+                            snap(part.end) !== part.end &&
+                            onOptions(withParts(parts.map((item, at) => (at === index ? { ...item, end: snap(part.end) } : item))))
+                          }
                           inputProps={{ step: 1 / fps }}
                           sx={{ flex: '1 1 0' }}
                           {...boundary(part.end)}
@@ -349,31 +452,76 @@ export function AcceptResultDialog({
             ) : null}
           </Box>
         ) : null}
-        {fitted ? (
+        {fitted && speedFitted && edges ? (
           <Box>
-            <ActionButton
-              size="small"
-              variant="outlined"
-              startIcon={<FitScreenIcon />}
-              title={productionTexts.acceptResultDialog.fitEndHint}
-              disabled={fitted.end === null}
-              disabledReason={fitted.reason}
-              onClick={() => {
-                if (fitted.end === null) return;
-                const next = { ...setCutEnd(fitted.end), holdLast: fitted.holdLast };
-                onOptions(next);
-                setFitNote(
-                  fitted.short > 0
-                    ? {
-                        key: JSON.stringify(next),
-                        text: productionTexts.acceptResultDialog.fitEndHeld({ frames: fitted.short, speed: fitted.speed.replace('.', ',') })
-                      }
-                    : null
+            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+              <ActionButton
+                size="small"
+                variant="outlined"
+                startIcon={<FitScreenIcon />}
+                title={productionTexts.acceptResultDialog.fitEndHint}
+                disabled={fitted.end === null}
+                disabledReason={fitted.reason}
+                onClick={() => {
+                  if (fitted.end === null) return;
+                  applyWithNote({ ...setCutEnd(fitted.end), holdLast: fitted.holdLast }, fitted.short, () =>
+                    productionTexts.acceptResultDialog.fitEndHeld({ frames: fitted.short, speed: fitted.speed.replace('.', ',') })
+                  );
+                }}
+              >
+                {productionTexts.acceptResultDialog.fitEnd}
+              </ActionButton>
+              <ActionButton
+                size="small"
+                variant="outlined"
+                startIcon={<SpeedIcon />}
+                title={productionTexts.acceptResultDialog.fitSpeedHint}
+                disabled={speedFitted.speed === null}
+                disabledReason={speedFitted.reason}
+                onClick={() => {
+                  if (speedFitted.speed === null) return;
+                  const speed = speedFitted.speed;
+                  const next: AcceptOptions = parts
+                    ? withParts(parts.map((part, index) => (index === parts.length - 1 ? { ...part, speed } : part)))
+                    : { ...options, speed };
+                  applyWithNote({ ...next, holdLast: speedFitted.holdLast }, speedFitted.short, () =>
+                    productionTexts.acceptResultDialog.fitSpeedHeld({ frames: speedFitted.short, speed: speed.replace('.', ',') })
+                  );
+                }}
+              >
+                {productionTexts.acceptResultDialog.fitSpeed}
+              </ActionButton>
+              {(['start', 'end'] as const).map((side) => {
+                const placed = edges[side];
+                const texts = productionTexts.acceptResultDialog;
+                return (
+                  <ActionButton
+                    key={side}
+                    size="small"
+                    variant="outlined"
+                    startIcon={side === 'start' ? <FirstPageIcon /> : <LastPageIcon />}
+                    title={side === 'start' ? texts.fromStartHint : texts.toEndHint}
+                    disabled={placed.start === null}
+                    disabledReason={placed.reason}
+                    onClick={() => {
+                      if (placed.start === null) return;
+                      applyWithNote(
+                        { ...options, cutStart: cutSeconds(placed.start, fps), cutEnd: cutSeconds(placed.end, fps), holdLast: placed.holdLast },
+                        placed.short,
+                        () => texts.edgeHeld({ frames: placed.short })
+                      );
+                    }}
+                  >
+                    {side === 'start' ? texts.fromStart : texts.toEnd}
+                  </ActionButton>
                 );
-              }}
-            >
-              {productionTexts.acceptResultDialog.fitEnd}
-            </ActionButton>
+              })}
+            </Box>
+            {reasons.map((reason) => (
+              <Typography key={reason} variant="body2" color="text.secondary" sx={{ mt: 0.5 }} data-testid="accept-fit-reason">
+                {reason}
+              </Typography>
+            ))}
           </Box>
         ) : null}
         {fitNote && fitNote.key === JSON.stringify(options) ? (
@@ -381,8 +529,23 @@ export function AcceptResultDialog({
             {fitNote.text}
           </Alert>
         ) : null}
+        {restless.length ? (
+          <Alert severity="warning" data-testid="accept-speed-warning">
+            {productionTexts.acceptResultDialog.speedOutsideCalm({ speeds: restless.map((speed) => speed.replace('.', ',')).join(', ') })}
+          </Alert>
+        ) : null}
         {cutResult ? (
-          <Alert severity={cutResult.severity} data-testid="accept-cut-result">
+          <Alert
+            severity={cutResult.severity}
+            data-testid="accept-cut-result"
+            action={
+              beyond ? (
+                <Button color="inherit" size="small" startIcon={<LastPageIcon />} onClick={() => onOptions(setCutEnd(cutSeconds(original!, fps)))}>
+                  {productionTexts.acceptResultDialog.setLastEnd({ end: secondsText(cutSeconds(original!, fps)) })}
+                </Button>
+              ) : undefined
+            }
+          >
             {cutResult.text}
           </Alert>
         ) : null}

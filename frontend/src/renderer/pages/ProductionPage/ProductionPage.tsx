@@ -92,6 +92,7 @@ export function ProductionPage(): ReactElement {
     replaceFrameWith,
     reopenPrompt,
     keepPackageForScene,
+    keepAcceptedForScene,
     setKeyframeNote,
     selectImage
   } = useProductionPage();
@@ -212,6 +213,7 @@ export function ProductionPage(): ReactElement {
                     onFragment={() => setFragmentOpen(true)}
                     project={project}
                     onSpendChanged={() => void load()}
+                    onKeepAccepted={() => keepAcceptedForScene(shot.id)}
                   />
 
                   {shot.derivedFrom ? (

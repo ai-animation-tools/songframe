@@ -46,6 +46,9 @@ type ShotProduction struct {
 	State       string  `json:"state"`
 	StageLabel  string  `json:"stageLabel"`
 	StaleReason *string `json:"staleReason"`
+	// StaleCode — код причины устаревания (acceptance: scene_changed, source_changed…) для выбора
+	// действия; у неустаревшего плана поля нет.
+	StaleCode *string `json:"staleCode,omitempty"`
 	// RegenerateProblem — известная причина недоступности повтора по сохранённому запросу.
 	RegenerateProblem *string `json:"regenerateProblem"`
 	// DerivedFrom — источник материала по актуальному derived_from сценария.
@@ -427,8 +430,9 @@ func shotProduction(project string, scene any, id string, packages []*PackageVie
 		}
 	}
 	staleCode := accepted.Reasons[id]
-	var staleReason *string
+	var staleReason, staleCodeField *string
 	if acceptedState == acceptance.Stale && staleCode != "" {
+		staleCodeField = &staleCode
 		reason, ok := staleReasons[staleCode]
 		if !ok {
 			reason = textStaleReasonUnknown
@@ -486,7 +490,7 @@ func shotProduction(project string, scene any, id string, packages []*PackageVie
 	shot := &ShotProduction{
 		ID: id, Title: rawOrNull(title), Original: rawOptional(dynvalue.Get(scene, "original")),
 		Start: dynvalue.ToNumber(dynvalue.Get(scene, "start_frame")) / fps, End: dynvalue.ToNumber(dynvalue.Get(scene, "end_frame_exclusive")) / fps,
-		Lipsync: rawOptional(dynvalue.Get(scene, "lipsync")), State: state, StageLabel: stageLabel, StaleReason: staleReason,
+		Lipsync: rawOptional(dynvalue.Get(scene, "lipsync")), State: state, StageLabel: stageLabel, StaleReason: staleReason, StaleCode: staleCodeField,
 		Attention: attentionText, Packages: mine,
 	}
 	// Производный план собирается из чужого материала: повтор генерации для него не нужен.

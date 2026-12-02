@@ -15,9 +15,7 @@ import (
 	"songframe/internal/mediacmd"
 )
 
-// project — копия общего образца проверок. У плана M01 есть принятый комплект; plan/scenes.json
-// получает точку съёмки M01 с камерой, смотрящей на север (heading 90°), так что ветер на восток
-// сдвигает капли вправо.
+// project — копия общего образца проверок. У плана M01 есть принятый комплект.
 func project(t *testing.T) string {
 	t.Helper()
 	base, err := golden.Root()
@@ -28,30 +26,7 @@ func project(t *testing.T) string {
 	if err := os.CopyFS(root, os.DirFS(filepath.Join(base, "checks-base", "project"))); err != nil {
 		t.Fatal(err)
 	}
-	setViewpoint(t, root, map[string]any{
-		"location": "street", "side": "front", "size": "wide",
-		"camera": map[string]any{"start": []float64{0, 0}}, "heading": map[string]any{"start": 90},
-	})
 	return root
-}
-
-// setViewpoint меняет точку съёмки M01; nil — убирает её.
-func setViewpoint(t *testing.T, root string, viewpoint map[string]any) {
-	t.Helper()
-	path := filepath.Join(root, "plan", "scenes.json")
-	var scenes map[string]any
-	readJSON(t, path, &scenes)
-	for _, raw := range scenes["scenes"].([]any) {
-		scene := raw.(map[string]any)
-		if scene["id"] == "M01" {
-			if viewpoint == nil {
-				delete(scene, "viewpoint")
-			} else {
-				scene["viewpoint"] = viewpoint
-			}
-		}
-	}
-	writeJSON(t, path, scenes)
 }
 
 // shortKit заменяет принятое видео M01 коротким роликом 1920×1080 из шести кадров, чтобы рендер
@@ -100,49 +75,23 @@ func writeJSON(t *testing.T, path string, value any) {
 	}
 }
 
-// TestApply — наклон дождя из ветра и камеры, свой наклон важнее ветра, ошибки рецепта.
+// TestApply — полные значения параметров шагов, ошибки рецепта.
 func TestApply(t *testing.T) {
-	root := project(t)
-	wind := &Wind{Direction: 0, Strength: 0.5}
-	steps, err := Apply(root, "M01", []Step{{Effect: "rain", Given: map[string]float64{"density": 1200}, Wind: wind}, {Effect: "grain"}})
+	steps, err := Apply([]Step{{Effect: "light", Given: map[string]float64{"intensity": 2}}, {Effect: "grain"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Камера смотрит на север, ветер дует на восток — вправо по экрану: atan(0,5) ≈ 26,6°.
-	if got := steps[0].Params["angle"]; got != 26.6 {
-		t.Fatalf("наклон из ветра: %v", got)
-	}
-	if steps[0].Params["density"] != 1200 || steps[0].Version != 1 || steps[1].Params["amount"] != 0.025 {
+	if steps[0].Params["intensity"] != 2 || steps[0].Version != 1 || steps[1].Params["amount"] != 0.025 {
 		t.Fatalf("параметры: %+v", steps)
 	}
-	// Тот же ветер при камере на юг сдвигает капли влево.
-	setViewpoint(t, root, map[string]any{
-		"location": "street", "side": "front", "size": "wide",
-		"camera": map[string]any{"start": []float64{0, 0}}, "heading": map[string]any{"start": 270},
-	})
-	if steps, err = Apply(root, "M01", []Step{{Effect: "rain", Wind: wind}}); err != nil || steps[0].Params["angle"] != -26.6 {
-		t.Fatalf("камера на юг: %+v, %v", steps, err)
-	}
-	own, err := Apply(root, "M01", []Step{{Effect: "rain", Given: map[string]float64{"angle": -5}, Wind: wind}})
-	if err != nil || own[0].Params["angle"] != -5 {
-		t.Fatalf("свой наклон: %+v, %v", own, err)
-	}
-	setViewpoint(t, root, nil)
-	if _, err := Apply(root, "M01", []Step{{Effect: "rain", Wind: wind}}); err == nil || err.Error() != textNoViewpoint {
-		t.Fatalf("ветер без точки съёмки: %v", err)
-	}
-	if steps, err := Apply(root, "M01", []Step{{Effect: "rain"}}); err != nil || steps[0].Params["angle"] != 0 {
-		t.Fatalf("без ветра дождь вертикален: %+v, %v", steps, err)
-	}
 	failures := map[string][]Step{
-		"нет эффектов":        nil,
-		"неизвестный эффект":  {{Effect: "snow"}},
-		"ветер у зерна":       {{Effect: "grain", Wind: wind}},
-		"ветер вне диапазона": {{Effect: "rain", Wind: &Wind{Direction: 400}}},
-		"параметр вне схемы":  {{Effect: "rain", Given: map[string]float64{"density": -1}}},
+		"нет эффектов":         nil,
+		"неизвестный эффект":   {{Effect: "snow"}},
+		"параметр вне схемы":   {{Effect: "grain", Given: map[string]float64{"amount": -1}}},
+		"неизвестный параметр": {{Effect: "grain", Given: map[string]float64{"density": 1}}},
 	}
 	for name, steps := range failures {
-		if _, err := Apply(root, "M01", steps); err == nil {
+		if _, err := Apply(steps); err == nil {
 			t.Errorf("%s: ошибки нет", name)
 		}
 	}
@@ -163,8 +112,7 @@ func TestMontageVideoWithoutEffect(t *testing.T) {
 	}
 }
 
-// TestRender — рендер не меняет комплект, ролик с эффектом идёт в монтаж, пока свеж: смена точки
-// съёмки, порча ролика и смена принятого видео делают эффект устаревшим; Remove возвращает чистое.
+// TestRender — рендер не меняет комплект, ролик с эффектом идёт в монтаж, пока свеж: порча ролика и смена принятого видео делают эффект устаревшим; Remove возвращает чистое.
 func TestRender(t *testing.T) {
 	if _, err := exec.LookPath(mediacmd.FFmpeg()); err != nil {
 		t.Skip("нет FFmpeg")
@@ -178,13 +126,13 @@ func TestRender(t *testing.T) {
 		kitFiles[entry.Name()], _ = filedigest.File(filepath.Join(kit, entry.Name()))
 	}
 	ctx := context.Background()
-	steps := []Step{{Effect: "light"}, {Effect: "rain", Wind: &Wind{Direction: 0, Strength: 0.5}}, {Effect: "grain"}}
+	steps := []Step{{Effect: "light"}, {Effect: "grain"}}
 	var lines []string
 	state, err := Render(ctx, root, "M01", steps, func(line string) { lines = append(lines, line) })
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !state.Applied || state.Stale != "" || len(state.Steps) != 3 || len(lines) == 0 {
+	if !state.Applied || state.Stale != "" || len(state.Steps) != 2 || len(lines) == 0 {
 		t.Fatalf("состояние: %+v, %v", state, lines)
 	}
 	for name, digest := range kitFiles {
@@ -201,7 +149,7 @@ func TestRender(t *testing.T) {
 	}
 	var recipe Recipe
 	readJSON(t, filepath.Join(root, "assets", "effects", "M01", "recipe.json"), &recipe)
-	if recipe.Steps[1].Params["angle"] != 26.6 || recipe.Steps[1].Wind == nil || recipe.Frames != 6 || recipe.FPS != 30 || recipe.FFmpeg == "" {
+	if recipe.Steps[1].Params["amount"] != 0.025 || recipe.Frames != 6 || recipe.FPS != 30 || recipe.FFmpeg == "" {
 		t.Fatalf("рецепт: %+v", recipe)
 	}
 
@@ -231,25 +179,6 @@ func TestRender(t *testing.T) {
 	again, err := Render(ctx, root, "M01", steps, nil)
 	if err != nil || again.Output != state.Output {
 		t.Fatalf("повтор: %+v, %v", again, err)
-	}
-
-	// Камера развернулась — наклон из ветра другой: эффект устарел, монтаж берёт чистое видео.
-	setViewpoint(t, root, map[string]any{
-		"location": "street", "side": "front", "size": "wide",
-		"camera": map[string]any{"start": []float64{0, 0}}, "heading": map[string]any{"start": 270},
-	})
-	if state, _ := Read(root, "M01"); state.Stale != textParamsChanged {
-		t.Fatalf("после разворота камеры: %q", state.Stale)
-	}
-	if video, _ := MontageVideo(root, "M01"); video.Effect {
-		t.Fatal("устаревший эффект попал в монтаж")
-	}
-	setViewpoint(t, root, map[string]any{
-		"location": "street", "side": "front", "size": "wide",
-		"camera": map[string]any{"start": []float64{0, 0}}, "heading": map[string]any{"start": 90},
-	})
-	if state, _ := Read(root, "M01"); state.Stale != "" {
-		t.Fatalf("точка съёмки возвращена: %q", state.Stale)
 	}
 
 	// Испорченный ролик с эффектом.
@@ -337,7 +266,7 @@ func shortKitChanged(t *testing.T, root string) {
 	writeJSON(t, path, manifest)
 }
 
-// TestListAndPreview — список принятых планов по порядку сценария с направлением камеры; превью
+// TestListAndPreview — список принятых планов по порядку сценария; превью
 // кадра с эффектом отличается от кадра без эффекта и не пишет файлов.
 func TestListAndPreview(t *testing.T) {
 	root := project(t)
@@ -345,7 +274,7 @@ func TestListAndPreview(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(shots) != 2 || shots[0].Shot != "M01" || shots[1].Shot != "M02" || !shots[0].Camera || shots[0].Heading != 90 || shots[1].Camera {
+	if len(shots) != 2 || shots[0].Shot != "M01" || shots[1].Shot != "M02" {
 		t.Fatalf("список: %+v", shots)
 	}
 	if shots[0].Title != "Вступление" || shots[1].Title != "Вечер зажёг фонари у воды" || shots[0].End <= shots[0].Start || shots[0].Applied {
@@ -360,12 +289,12 @@ func TestListAndPreview(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rain, err := Preview(context.Background(), root, "M01", []Step{{Effect: "rain", Given: map[string]float64{"density": 3000}}}, 3, 480)
+	grained, err := Preview(context.Background(), root, "M01", []Step{{Effect: "grain", Given: map[string]float64{"amount": 0.1}}}, 3, 480)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(clean, "data:image/jpeg;base64,") || clean == rain {
-		t.Fatal("превью без эффекта и с дождём совпадают")
+	if !strings.HasPrefix(clean, "data:image/jpeg;base64,") || clean == grained {
+		t.Fatal("превью без эффекта и с зерном совпадают")
 	}
 	// С «Реверсом» кадр 0 — последний кадр принятого видео.
 	last, err := Preview(context.Background(), root, "M01", nil, 5, 480)

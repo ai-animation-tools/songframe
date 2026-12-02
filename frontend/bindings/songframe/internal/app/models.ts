@@ -35,8 +35,7 @@ export interface AppState {
 
 /**
  * EffectKind — эффект для панели параметров: идентификатор, название, подсказка «когда и зачем»,
- * схема параметров, параметр наклона, который можно считать из ветра ("" — эффект от ветра не
- * зависит), параметры-моменты плана (поля в секундах) и параметры источника и луча, которые
+ * схема параметров, параметры-моменты плана (поля в секундах) и параметры источника и луча, которые
  * ставятся мышью на кадре (nil — источника нет).
  */
 export interface EffectKind {
@@ -44,7 +43,6 @@ export interface EffectKind {
     "title": string;
     "hint": string;
     "params": effects$0.ParamSpec[];
-    "windAngle": string;
     "planTime": string[];
     "beam": effects$0.Beam | null;
 }
@@ -79,8 +77,6 @@ export interface EffectShot {
     "start": number;
     "end": number;
     "lipsync": boolean;
-    "camera": boolean;
-    "heading": number;
     "problem": string;
     "jobId": string;
     "frame": string;

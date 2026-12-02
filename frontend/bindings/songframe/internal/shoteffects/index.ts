@@ -3,6 +3,5 @@
 
 export type {
     AppliedStep,
-    Step,
-    Wind
+    Step
 } from "./models.js";

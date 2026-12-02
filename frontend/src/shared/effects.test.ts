@@ -19,32 +19,32 @@ import {
   dragRadius
 } from './effects';
 
-const density: EffectParamSpec = { name: 'density', title: 'Плотность', min: 0, max: 5000, default: 900, step: 10, hint: '' };
+const amount: EffectParamSpec = { name: 'amount', title: 'Наезд', min: -0.3, max: 0.3, default: 0.08, step: 0.005, hint: '' };
 
 describe('черновик эффектов', () => {
   it('хранит только изменённые значения', () => {
-    const step = withValue({ effect: 'rain', given: {} }, density, 1200);
-    expect(step.given).toEqual({ density: 1200 });
-    expect(stepValue(step, density)).toBe(1200);
+    const step = withValue({ effect: 'push', given: {} }, amount, 0.12);
+    expect(step.given).toEqual({ amount: 0.12 });
+    expect(stepValue(step, amount)).toBe(0.12);
     // Возврат к значению по умолчанию убирает его из рецепта.
-    expect(withValue(step, density, 900).given).toEqual({});
-    expect(stepValue({ effect: 'rain', given: {} }, density)).toBe(900);
+    expect(withValue(step, amount, 0.08).given).toEqual({});
+    expect(stepValue({ effect: 'push', given: {} }, amount)).toBe(0.08);
   });
 
   it('для правки берёт заданное человеком, без полных значений Go', () => {
     const steps = editableSteps([
-      { effect: 'rain', given: { density: 1200 }, wind: { direction: 20, strength: 0.5 }, version: 1, params: { density: 1200, angle: 9.5 } },
-      { effect: 'grain', given: {}, wind: null, version: 1, params: { amount: 0.025 } }
+      { effect: 'push', given: { amount: 0.12 }, version: 1, params: { amount: 0.12, start: 0, end: 1 } },
+      { effect: 'grain', given: {}, version: 1, params: { amount: 0.025 } }
     ]);
     expect(steps).toEqual([
-      { effect: 'rain', given: { density: 1200 }, wind: { direction: 20, strength: 0.5 } },
+      { effect: 'push', given: { amount: 0.12 } },
       { effect: 'grain', given: {} }
     ]);
   });
 
-  it('сравнивает цепочки без учёта порядка ключей и пустого ветра', () => {
-    expect(sameSteps([{ effect: 'rain', given: { a: 1, b: 2 } }], [{ effect: 'rain', given: { b: 2, a: 1 }, wind: null }])).toBe(true);
-    expect(sameSteps([{ effect: 'rain', given: {} }], [{ effect: 'rain', given: {}, wind: { direction: 0, strength: 0.4 } }])).toBe(false);
+  it('сравнивает цепочки без учёта порядка ключей', () => {
+    expect(sameSteps([{ effect: 'light', given: { a: 1, b: 2 } }], [{ effect: 'light', given: { b: 2, a: 1 } }])).toBe(true);
+    expect(sameSteps([{ effect: 'light', given: {} }], [{ effect: 'light', given: { a: 1 } }])).toBe(false);
     expect(sameSteps([], [{ effect: 'grain', given: {} }])).toBe(false);
   });
 });
@@ -60,18 +60,18 @@ describe('точность и копирование параметров', () =
   it('эффекты источника заменяют такие же, остальные эффекты черновика остаются по порядку реестра', () => {
     const draft: EffectStep[] = [
       { effect: 'light', given: { intensity: 15 } },
-      { effect: 'rain', given: { density: 500 } }
+      { effect: 'push', given: { amount: 0.05 } }
     ];
     const source: EffectStep[] = [
-      { effect: 'rain', given: { density: 2000 }, wind: { direction: 20, strength: 0.3 } },
+      { effect: 'push', given: { amount: 0.2 } },
       { effect: 'grain', given: {} }
     ];
-    expect(mergeSteps(draft, source, ['light', 'rain', 'grain'])).toEqual([
+    expect(mergeSteps(draft, source, ['push', 'light', 'grain'])).toEqual([
+      { effect: 'push', given: { amount: 0.2 } },
       { effect: 'light', given: { intensity: 15 } },
-      { effect: 'rain', given: { density: 2000 }, wind: { direction: 20, strength: 0.3 } },
       { effect: 'grain', given: {} }
     ]);
-    expect(mergeSteps([], source, ['light', 'rain', 'grain'])).toEqual(source);
+    expect(mergeSteps([], source, ['push', 'light', 'grain'])).toEqual(source);
   });
 });
 

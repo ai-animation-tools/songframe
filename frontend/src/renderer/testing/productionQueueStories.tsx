@@ -234,6 +234,8 @@ export function ProductionShotStory({ initialShot, initialSelected = '', busy = 
         onDiscardAttempt={discard}
         onRetryWithFrames={retryWithFrames}
         onRetryFirstFrame={retryFirstFrame}
+        // Как Go: план снова принят по текущей постановке, комплект и попытки не меняются.
+        onKeepAccepted={() => setShot((current) => ({ ...current, state: 'completed', stageLabel: 'Готово', staleReason: null, staleCode: undefined }))}
         operation={{ job }}
       />
       <RegenerateDialog shot={confirm} problem={shot.regenerateProblem} onClose={() => setConfirm(null)} onConfirm={repeat} />
@@ -241,7 +243,7 @@ export function ProductionShotStory({ initialShot, initialSelected = '', busy = 
         <Alert severity="info">Открыт пакет: {shot.packages.find((pkg) => pkg.dir === selected)?.relative ?? selected}. Отправок генерации: 0.</Alert>
       )}
       <Typography variant="caption" data-testid="shot-model">
-        Попыток: {shot.packages.length}. Принятый комплект: {shot.asset ? 'сохранён' : 'нет'}.
+        Попыток: {shot.packages.length}. Принятый комплект: {shot.asset ? 'сохранён' : 'нет'}. Статус: {shot.stageLabel}.
       </Typography>
       <Button
         onClick={() => {

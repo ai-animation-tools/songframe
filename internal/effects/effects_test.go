@@ -91,16 +91,16 @@ func TestRegistry(t *testing.T) {
 			t.Errorf("сборка из опор: параметр %+v", spec)
 		}
 	}
-	if strings.Join(ids, ",") != "reverse,push,light,rain,grain" {
+	if strings.Join(ids, ",") != "reverse,push,light,grain" {
 		t.Fatalf("эффекты %v", ids)
 	}
-	if !Reversed([]Step{{ID: "grain"}, {ID: "reverse"}}) || Reversed([]Step{{ID: "rain"}, {ID: "snow"}}) {
+	if !Reversed([]Step{{ID: "grain"}, {ID: "reverse"}}) || Reversed([]Step{{ID: "light"}, {ID: "snow"}}) {
 		t.Fatal("признак реверса в цепочке")
 	}
 	if _, err := Build([]Step{{ID: "snow"}}, Size{4, 4, 1}); err == nil {
 		t.Fatal("неизвестный эффект без ошибки")
 	}
-	if _, err := Build([]Step{{ID: "rain", Params: map[string]float64{"density": -1}}}, Size{4, 4, 1}); err == nil {
+	if _, err := Build([]Step{{ID: "grain", Params: map[string]float64{"amount": -1}}}, Size{4, 4, 1}); err == nil {
 		t.Fatal("параметр вне диапазона без ошибки")
 	}
 }
@@ -221,60 +221,35 @@ func TestStaticShot(t *testing.T) {
 }
 
 // TestDeterministic — один рецепт даёт одинаковые кадры в любом порядке расчёта, другой
-// вариант случайной картины дождя — другие.
+// сила зерна — другие.
 func TestDeterministic(t *testing.T) {
 	base := solid(160, 90, 8, 8, 12)
 	setRect(base, 70, 30, 90, 50, 0, 180, 40)
 	size := Size{160, 90, 12}
-	build := func(seed float64) (Source, []Effect) {
+	build := func(amount float64) (Source, []Effect) {
 		shot, err := NewStaticShot(base, []State{{Image: base, From: 0}}, nil, size)
 		if err != nil {
 			t.Fatal(err)
 		}
 		chain, err := Build([]Step{
 			{ID: "light", Params: map[string]float64{"start": 0}},
-			{ID: "rain", Params: map[string]float64{"seed": seed, "density": 3000, "angle": -8}},
-			{ID: "grain"},
+			{ID: "grain", Params: map[string]float64{"amount": amount}},
 		}, size)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return shot, chain
 	}
-	source, chain := build(1)
+	source, chain := build(0.05)
 	forward := digest(RenderFrame(source, chain, 30, 7))
-	source, chain = build(1)
+	source, chain = build(0.05)
 	RenderFrame(source, chain, 30, 11)
 	if again := digest(RenderFrame(source, chain, 30, 7)); again != forward {
 		t.Fatal("кадр зависит от порядка расчёта")
 	}
-	source, chain = build(2)
+	source, chain = build(0.1)
 	if other := digest(RenderFrame(source, chain, 30, 7)); other == forward {
-		t.Fatal("другой вариант дождя дал тот же кадр")
-	}
-}
-
-// TestScreenAngle — наклон дождя на экране по ветру на схеме и направлению камеры.
-func TestScreenAngle(t *testing.T) {
-	near := func(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
-	if a := ScreenAngle(0, 0.2, 90, 0); a == 0 {
-		t.Fatal("боковой ветер без наклона")
-	}
-	// камера смотрит на север, ветер на восток: капли уходят вправо
-	if a := ScreenAngle(0, 0.2, 90, 0); !(a > 0) {
-		t.Errorf("ветер на восток при взгляде на север: %v", a)
-	}
-	if a, b := ScreenAngle(0, 0.2, 90, 0), ScreenAngle(0, 0.2, 270, 0); !near(a, -b) {
-		t.Errorf("разворот на 180°: %v и %v", a, b)
-	}
-	if a := ScreenAngle(45, 0.3, 45, 0); !near(a, 0) {
-		t.Errorf("ветер вдоль взгляда: %v", a)
-	}
-	if a := ScreenAngle(10, 0, 200, 30); !near(a, 0) {
-		t.Errorf("без ветра: %v", a)
-	}
-	if a := ScreenAngle(0, 0.2, 90, 0); !near(a, math.Atan(0.2)*180/math.Pi) {
-		t.Errorf("величина наклона %v", a)
+		t.Fatal("другая сила зерна дала тот же кадр")
 	}
 }
 
@@ -296,7 +271,7 @@ func TestRender(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	chain, err := Build([]Step{{ID: "rain"}}, size)
+	chain, err := Build([]Step{{ID: "grain"}}, size)
 	if err != nil {
 		t.Fatal(err)
 	}

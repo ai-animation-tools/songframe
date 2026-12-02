@@ -7,26 +7,15 @@
 export interface AppliedStep {
     "effect": string;
     "given": { [_ in string]: number };
-    "wind"?: Wind | null;
     "version": number;
     "params": { [_ in string]: number };
 }
 
 /**
- * Step — эффект цепочки, как его задаёт пользователь: идентификатор, заданные значения (остальные —
- * по умолчанию) и ветер для эффекта, наклон которого зависит от ветра.
+ * Step — эффект цепочки, как его задаёт пользователь: идентификатор и заданные значения (остальные —
+ * по умолчанию).
  */
 export interface Step {
     "effect": string;
     "given": { [_ in string]: number };
-    "wind"?: Wind | null;
-}
-
-/**
- * Wind — ветер дождя плана: направление, куда дует, в градусах против часовой стрелки от востока
- * (как heading точки съёмки), и горизонтальная скорость в долях скорости падения.
- */
-export interface Wind {
-    "direction": number;
-    "strength": number;
 }

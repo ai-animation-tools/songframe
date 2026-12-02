@@ -42,29 +42,25 @@ export const Applied: Story = {
     await expect(within(list).getAllByRole('listitem')).toHaveLength(4);
     const current = within(list).getByRole('button', { current: true });
     await expect(within(current).getByRole('img', { name: 'M01' })).toBeVisible();
-    await expect(within(current).getByText('Дождь + Зерно')).toBeVisible();
+    await expect(within(current).getByText('Наезд + Зерно')).toBeVisible();
     await expect(within(current).getByText(texts.fresh)).toBeVisible();
     await expect(within(list).getByText(texts.noEffect)).toBeVisible();
     await expect(within(list).getByText(texts.stale)).toBeVisible();
     await userEvent.click(drawer.getByRole('button', { name: texts.closeShots }));
     await waitFor(() => expect(body(canvasElement).queryByRole('dialog', { name: texts.listLabel })).toBeNull());
-    // Дождь по ветру: наклон считает Go, поля наклона нет, компас показывает направление.
-    await expect(canvas.getByRole('switch', { name: texts.wind.toggle })).toBeChecked();
-    await expect(canvas.getByRole('slider', { name: texts.wind.compass({ direction: 20 }) })).toBeVisible();
-    await expect(canvas.queryByText('Наклон, градусы от вертикали')).toBeNull();
     // У эффекта — описание «когда и зачем», у параметра — числовое поле с подсказкой, диапазоном и значением по умолчанию.
-    await expect(canvas.getByText(/^Дождь поверх принятого плана/)).toBeVisible();
-    const density = canvas.getByRole('spinbutton', { name: 'Плотность, капель на мегапиксель' });
-    await expect(density).toHaveAccessibleDescription(/морось.*Допустимо от \d+ до \d+, по умолчанию \d+\./);
-    // Панель эффекта сворачивается: параметры дождя скрыты, отметка изменений остаётся в заголовке.
-    const rain = canvas.getByRole('button', { name: /^Дождь/ });
-    await expect(rain).toHaveAttribute('aria-expanded', 'true');
-    await expect(within(rain).getByText(texts.changed({ count: 3 }))).toBeVisible();
-    await userEvent.click(rain);
-    await expect(rain).toHaveAttribute('aria-expanded', 'false');
-    await waitFor(() => expect(canvas.queryByRole('spinbutton', { name: 'Плотность, капель на мегапиксель' })).toBeNull());
-    await userEvent.click(rain);
-    await canvas.findByRole('spinbutton', { name: 'Плотность, капель на мегапиксель' });
+    await expect(canvas.getByText(/^Медленное приближение к выбранной точке кадра/)).toBeVisible();
+    const amount = canvas.getByRole('spinbutton', { name: 'Наезд (+) или отъезд (−), доля' });
+    await expect(amount).toHaveAccessibleDescription(/Насколько приблизить кадр.*Допустимо от .+ до .+, по умолчанию .+\./);
+    // Панель эффекта сворачивается: параметры наезда скрыты, отметка изменений остаётся в заголовке.
+    const push = canvas.getByRole('button', { name: /^Наезд/ });
+    await expect(push).toHaveAttribute('aria-expanded', 'true');
+    await expect(within(push).getByText(texts.changed({ count: 3 }))).toBeVisible();
+    await userEvent.click(push);
+    await expect(push).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() => expect(canvas.queryByRole('spinbutton', { name: 'Наезд (+) или отъезд (−), доля' })).toBeNull());
+    await userEvent.click(push);
+    await canvas.findByRole('spinbutton', { name: 'Наезд (+) или отъезд (−), доля' });
     await canvas.findByRole('img', { name: texts.previewAlt({ shot: 'M01', frame: 36 }) }, WAIT);
     await waitFor(() => expect(effectsPageInspection().previews.at(-1)?.steps.length).toBe(2), WAIT);
     // «До» — кадр без эффектов.
@@ -105,7 +101,7 @@ export const FrameFullscreen: Story = {
 };
 
 export const AddAndApply: Story = {
-  name: 'План без эффекта · дождь без камеры и применение',
+  name: 'План без эффекта · добавление эффекта и применение',
   tags: ['ci'],
   parameters: { songframe: effectsPageOptions({ shot: 'M02' }) },
   play: async ({ canvasElement }) => {
@@ -115,19 +111,16 @@ export const AddAndApply: Story = {
     await expect(canvas.getByText(texts.chainEmpty)).toBeVisible();
     await expect(canvas.getByRole('button', { name: texts.apply })).toBeDisabled();
     await userEvent.click(canvas.getByRole('button', { name: texts.add }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Дождь' }));
-    // У плана нет направления камеры: ветер недоступен, наклон — полем.
-    await expect(canvas.getByRole('switch', { name: texts.wind.toggle })).toBeDisabled();
-    await expect(canvas.getByText(texts.wind.noCamera)).toBeVisible();
-    await expect(canvas.getByRole('spinbutton', { name: 'Наклон, градусы от вертикали' })).toBeVisible();
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Зерно' }));
+    await expect(canvas.getByRole('spinbutton', { name: 'Сила зерна' })).toBeVisible();
     await canvas.findByText(texts.status.dirty);
-    await waitFor(() => expect(effectsPageInspection().previews.at(-1)?.steps).toEqual([{ effect: 'rain', given: {} }]), WAIT);
+    await waitFor(() => expect(effectsPageInspection().previews.at(-1)?.steps).toEqual([{ effect: 'grain', given: {} }]), WAIT);
     // Ролика с эффектом ещё нет: на вкладке — заглушка с пояснением, принятое видео — переключателем.
     await userEvent.click(canvas.getByRole('button', { name: texts.video }));
     await expect(canvas.getByText(texts.videoNone)).toBeVisible();
     await expect(canvasElement.querySelector('video')).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: texts.apply }));
-    await expect(effectsPageInspection().renders).toEqual([{ shot: 'M02', steps: [{ effect: 'rain', given: {} }] }]);
+    await expect(effectsPageInspection().renders).toEqual([{ shot: 'M02', steps: [{ effect: 'grain', given: {} }] }]);
     // Пока ролик считается, вместо прежнего состояния — заметная плашка идущего задания.
     const running = await canvas.findByRole('status', {}, WAIT);
     await expect(within(running).getByText('Эффект M02')).toBeVisible();
@@ -213,7 +206,7 @@ export const CopyFromShot: Story = {
     await screen.findByText(texts.copied({ shot: 'M01' }));
     await canvas.findByText(texts.status.dirty);
     await expect(canvas.getByRole('button', { name: /^Свет/ })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: /^Дождь/ })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: /^Наезд/ })).toBeVisible();
     await expect(await canvas.findByRole('button', { name: /^Зерно/ })).toBeVisible();
     await waitFor(
       () =>
@@ -221,10 +214,10 @@ export const CopyFromShot: Story = {
           effectsPageInspection()
             .previews.at(-1)
             ?.steps.map((step) => step.effect)
-        ).toEqual(['light', 'rain', 'grain']),
+        ).toEqual(['push', 'light', 'grain']),
       WAIT
     );
-    await expect(effectsPageInspection().previews.at(-1)?.steps[0]).toEqual({ effect: 'light', given: { intensity: 15.5 } });
+    await expect(effectsPageInspection().previews.at(-1)?.steps[1]).toEqual({ effect: 'light', given: { intensity: 15.5 } });
     await userEvent.click(canvas.getByRole('button', { name: texts.reset }));
     await canvas.findByText(texts.chainEmpty);
   }

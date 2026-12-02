@@ -15,6 +15,7 @@ import type { ManualVideo, OwnVideoGeneration } from '@shared/types';
 import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
 import { LinkedText } from '../../../components/LinkedText';
 import { ManualVideoForm } from './ManualVideoForm';
+import type { AttemptOriginal } from '../decisions';
 import { OwnVideoGenerationForm } from './OwnVideoGenerationForm';
 
 const texts = productionTexts.ownVideo;
@@ -26,6 +27,7 @@ export function OwnVideoDialog({
   shot,
   replace = false,
   unaccepted = null,
+  originals = [],
   busy,
   error,
   onClose,
@@ -36,6 +38,8 @@ export function OwnVideoDialog({
   replace?: boolean;
   /** Непринятые результаты других попыток плана одной строкой («Попытка 1 (оплаченная генерация)»); null — нет. */
   unaccepted?: string | null;
+  /** Скачанные оригиналы попыток плана: кнопки исходного видео правки в «Как сделано видео». */
+  originals?: AttemptOriginal[];
   /** Загрузка запускается: окно ждёт ответа Go. */
   busy: boolean;
   /** Отказ Go при последней попытке загрузить. */
@@ -86,6 +90,7 @@ export function OwnVideoDialog({
           <OwnVideoGenerationForm
             busy={busy}
             busyReason={productionTexts.productionWorkflowPanel.loadingReason}
+            originals={originals}
             onChange={(value, problem) => setGeneration({ value, problem })}
           />
         )}

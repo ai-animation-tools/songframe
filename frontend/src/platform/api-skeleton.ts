@@ -252,6 +252,7 @@ export function apiSkeleton(): Api {
       projectSpend: stub('production.projectSpend'),
       setSpendAmount: stub('production.setSpendAmount'),
       priceAccepted: stub('production.priceAccepted'),
+      acceptCleanup: stub('production.acceptCleanup'),
       resultMedia: stub('production.resultMedia'),
       cutPreview: stub('production.cutPreview'),
       recut: stub('production.recut'),

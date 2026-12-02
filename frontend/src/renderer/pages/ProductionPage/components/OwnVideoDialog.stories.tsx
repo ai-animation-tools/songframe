@@ -12,6 +12,7 @@ import type { ManualVideo, OwnVideoGeneration } from '@shared/types';
 import { expectImplicitCloseBlocked } from '../../../testing/dialogStories';
 import { OWN_VIDEO_FORMAT_ERROR } from '../../../testing/productionPageStories';
 import { createStoryApi, STORY_VIDEO_PATH, type StoryOptions } from '../../../testing/storybook';
+import type { AttemptOriginal } from '../decisions';
 import { OwnVideoDialog } from './OwnVideoDialog';
 
 const texts = productionTexts.ownVideo;
@@ -28,7 +29,7 @@ const generationLine = ({ inputs, prompt, editSource }: OwnVideoGeneration): str
   }`;
 
 /** Модель страницы: Go отклоняет не MP4 до создания попытки, MP4 с источником — загружает. */
-function OwnVideoStory({ file, unaccepted = null }: { file: string; unaccepted?: string | null }) {
+function OwnVideoStory({ file, unaccepted = null, originals = [] }: { file: string; unaccepted?: string | null; originals?: AttemptOriginal[] }) {
   const [open, setOpen] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [uploaded, setUploaded] = useState<string | null>(null);
@@ -45,7 +46,9 @@ function OwnVideoStory({ file, unaccepted = null }: { file: string; unaccepted?:
       <Alert severity={uploaded ? 'success' : 'info'} data-testid="own-video-result">
         {uploaded ?? `Файл диалога: ${file}`}
       </Alert>
-      {open ? <OwnVideoDialog shot="M04" unaccepted={unaccepted} busy={false} error={error} onClose={() => setOpen(false)} onUpload={upload} /> : null}
+      {open ? (
+        <OwnVideoDialog shot="M04" unaccepted={unaccepted} originals={originals} busy={false} error={error} onClose={() => setOpen(false)} onUpload={upload} />
+      ) : null}
     </Stack>
   );
 }
@@ -124,6 +127,39 @@ export const UnacceptedResult: Story = {
     const warning = body.getByText(texts.unaccepted({ attempts: 'Попытка 1 (оплаченная генерация)' }));
     await expect(warning).toBeVisible();
     await expect(warning.closest('[role="alert"]')).not.toBeNull();
+  }
+};
+
+export const AttemptOriginalSource: Story = {
+  name: 'Видео из оригинала попытки · оригинал исходником одной кнопкой',
+  tags: ['ci'],
+  args: {
+    originals: [
+      { label: 'Попытка 1', path: '/projects/demo/plan/batches/M04-attempt-01/request-01/original.mp4', paid: false },
+      { label: 'Попытка 2', path: '/projects/demo/plan/batches/M04-attempt-02/request-01/original.mp4', paid: true }
+    ]
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    const body = within(await dialog(context));
+    // Оригиналы есть: раздел раскрыт сразу и объясняет, зачем выбрать оригинал.
+    const section = body.getByRole('button', { name: new RegExp(generationTexts.heading) });
+    await expect(section).toHaveAttribute('aria-expanded', 'true');
+    await expect(body.getByText(generationTexts.editSource.originalsHint)).toBeVisible();
+    await expect(body.getByRole('button', { name: generationTexts.editSource.original({ label: 'Попытка 1', paid: false }) })).toBeVisible();
+    await userEvent.click(body.getByRole('button', { name: generationTexts.editSource.original({ label: 'Попытка 2', paid: true }) }));
+    await expect(await body.findByText(generationTexts.editSource.chosenOriginal({ label: 'Попытка 2' }))).toBeVisible();
+    await expect(body.queryByText(generationTexts.editSource.originalsHint)).not.toBeInTheDocument();
+    await expect(within(section).getByText(generationTexts.filled({ inputs: 0, prompt: false, editSource: true }))).toBeVisible();
+    await fill(context, 'Обрезка в видеоредакторе');
+    await waitFor(() => expect(body.getByRole('button', { name: manual.upload })).toBeEnabled());
+    await userEvent.click(body.getByRole('button', { name: manual.upload }));
+    // Go получает путь оригинала попытки: он скопируется в попытку своего видео и уйдёт в комплект.
+    await waitFor(() =>
+      expect(screen.getByTestId('own-video-result')).toHaveTextContent(
+        'Обрезка в видеоредакторе · без стоимости · входов нет · без промпта · правка original.mp4'
+      )
+    );
   }
 };
 

@@ -1095,6 +1095,42 @@ export const ManualGeneration: Story = {
   }
 };
 
+// Другая попытка плана с оплаченной генерацией: окно приёмки называет её и цену до нажатия.
+const paidSiblingShots = () => {
+  const accepted = receivedPackage('video');
+  const relative = 'plan/batches/M02-video-attempt-02';
+  const dir = accepted.dir.replace(accepted.relative, relative);
+  const sibling = {
+    ...accepted,
+    dir,
+    relative,
+    resultToken: 'f'.repeat(64),
+    request: {
+      ...accepted.request!,
+      dir: `${dir}/requests/video-01`,
+      generationId: 'demo-video-02',
+      creditsConsumed: 40,
+      downloads: [`${dir}/requests/video-01/original.mp4`]
+    }
+  };
+  return baseShots({ stageLabel: 'Результат получен', attention: null, packages: [sibling, accepted] }).filter((shot) => ['M01', 'M02'].includes(shot.id));
+};
+export const AcceptNamesPaidSibling: Story = {
+  tags: ['ci'],
+  name: 'Приёмка видео · другая оплаченная попытка названа с ценой',
+  parameters: { songframe: options({ shots: paidSiblingShots }) },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await userEvent.click(await screen.findByRole('button', { name: texts.verdictLabels.accept }, POLL_TIMEOUT));
+    const dialog = within(await screen.findByRole('dialog', { name: texts.acceptResultDialog.title({ shot: 'M02' }) }));
+    const warning = await dialog.findByTestId('accept-cleanup');
+    await expect(warning).toHaveTextContent(texts.acceptResultDialog.cleanupHeading);
+    await expect(warning).toHaveTextContent(/Попытка 2: оригинал генерации — 40 кредитов/);
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  }
+};
+
 export const OwnVideo: Story = {
   tags: ['ci'],
   name: 'Своё видео · новая попытка сразу получает результат, приёмка открывается сама',

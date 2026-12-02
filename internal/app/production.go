@@ -413,6 +413,13 @@ func (s *ProductionService) ResultMedia(ctx context.Context, project, packageDir
 	return wire.Done(production.ResultMediaFor(ctx, project, packageDir))
 }
 
+// AcceptCleanup — production:acceptCleanup: другие попытки плана, которые удалит приёмка пакета
+// packageDir, с оплаченной генерацией или загруженным видео и их ценой; окно приёмки называет их до
+// нажатия. Только чтение.
+func (s *ProductionService) AcceptCleanup(project, shot, packageDir string) ([]production.CleanupAttempt, error) {
+	return wire.Done(production.AcceptCleanupFor(project, shot, packageDir))
+}
+
 // CutPreview — production:cutPreview: предпросмотр участка оригинала попытки так, как его примет
 // приёмка (скорость, удержания, окно плана), под звук окна песни, со строками песни окна.
 func (s *ProductionService) CutPreview(ctx context.Context, project, packageDir string, options production.AcceptOptions) (*production.CutPreview, error) {

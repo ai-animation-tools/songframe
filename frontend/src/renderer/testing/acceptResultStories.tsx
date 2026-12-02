@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Paper, Stack, Typography } from '@mui/material';
 import type { Api } from '@shared/api';
-import type { AcceptOptions, CutPreview, CutPreviewLine, JobInfo, PackageView } from '@shared/types';
+import type { AcceptOptions, CleanupAttempt, CutPreview, CutPreviewLine, JobInfo, PackageView } from '@shared/types';
 import { DEFAULT_FPS } from '@shared/video';
 import { ActionButton } from '../components/ActionButton';
 import { AcceptResultDialog } from '../pages/ProductionPage/components/AcceptResultDialog';
@@ -25,6 +25,8 @@ export interface AcceptResultStoryProps {
   previewLines?: CutPreviewLine[];
   /** Причина без строк песни в предпросмотре. */
   lyricProblem?: string;
+  /** Оплаченные попытки плана, которые приёмка удалит (production.acceptCleanup). */
+  cleanup?: CleanupAttempt[];
 }
 
 /** Строки песни окна по умолчанию: вторая начинается в окне и кончается после него. */
@@ -43,7 +45,8 @@ export function AcceptResultStory({
   delay = 850,
   media,
   previewLines = PREVIEW_LINES,
-  lyricProblem
+  lyricProblem,
+  cleanup
 }: AcceptResultStoryProps) {
   const makePackage = (): PackageView => {
     const pkg = deliveryPackage();
@@ -101,7 +104,7 @@ export function AcceptResultStory({
 
   const open = (): void => {
     if (backend.current.running || accepted) return;
-    const next = withResultMedia(acceptTargetFor(pkg, hasAsset, DEFAULT_FPS, speechMissing), media ?? null);
+    const next = { ...withResultMedia(acceptTargetFor(pkg, hasAsset, DEFAULT_FPS, speechMissing), media ?? null), cleanup };
     setOptions(defaultAcceptOptions(next));
     setTarget(next);
     setNotice(null);

@@ -674,6 +674,21 @@ export interface CutPreview {
   lyricProblem: string | null;
 }
 
+/**
+ * Попытка, которую удалит приёмка другой попытки плана (production.acceptCleanup), с тем, что за неё заплачено:
+ * видео отправлено сервису, видео сделано вне приложения или отправлены опоры. totals — известные суммы по источнику и
+ * единице; unknown — есть отправка или видео без известной суммы, totals — нижняя граница.
+ */
+export interface CleanupAttempt {
+  dir: string;
+  relative: string;
+  paidVideo: boolean;
+  uploadedVideo: boolean;
+  paidImages: number;
+  totals: SpendTotal[];
+  unknown: boolean;
+}
+
 export interface ResultMedia {
   seconds: number;
   width: number;

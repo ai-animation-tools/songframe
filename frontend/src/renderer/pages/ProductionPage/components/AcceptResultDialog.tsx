@@ -12,11 +12,11 @@ import FitScreenIcon from '@mui/icons-material/FitScreen';
  * считают части по отдельности (partsResultFrames), подгонка двигает конец последней части.
  */
 import { useState, type ReactElement } from 'react';
-import { Alert, Box, Checkbox, FormControlLabel, IconButton, MenuItem, Stack, Switch, TextField, Tooltip, Typography } from '@mui/material';
+import { Alert, AlertTitle, Box, Checkbox, FormControlLabel, IconButton, MenuItem, Stack, Switch, TextField, Tooltip, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import type { AcceptOptions, AcceptSpeedPart, CutPreview } from '@shared/types';
-import type { AcceptTarget } from '../decisions';
+import { cleanupLines, type AcceptTarget } from '../decisions';
 import { cutFrameOf, cutResultFrames, cutSeconds, DEFAULT_FPS, fitCutEnd, partsResultFrames } from '@shared/video';
 import { ActionButton } from '../../../components/ActionButton';
 import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
@@ -394,6 +394,19 @@ export function AcceptResultDialog({
             fps={fps}
             onPreview={() => onPreview(previewOptions)}
           />
+        ) : null}
+        {!recut && target?.cleanup?.length ? (
+          <Alert severity="warning" data-testid="accept-cleanup">
+            <AlertTitle>{productionTexts.acceptResultDialog.cleanupHeading}</AlertTitle>
+            <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
+              {cleanupLines(target.cleanup).map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </Box>
+            <Typography variant="body2" sx={{ mt: 1 }}>
+              {productionTexts.acceptResultDialog.cleanupFooter}
+            </Typography>
+          </Alert>
         ) : null}
         <Alert severity="info">{recut ? productionTexts.acceptResultDialog.recutConsequences : productionTexts.acceptResultDialog.consequences}</Alert>
       </Stack>

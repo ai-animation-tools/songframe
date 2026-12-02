@@ -237,11 +237,49 @@ export const CutPreviewNoLines: Story = {
     await expect(within(preview).queryByRole('listitem')).not.toBeInTheDocument();
   }
 };
+export const PaidAttemptsRemoved: Story = {
+  tags: ['ci'],
+  name: 'Другие оплаченные попытки · окно называет их и цену до приёмки',
+  args: {
+    cleanup: [
+      {
+        dir: '/projects/demo/plan/batches/M02-attempt-01',
+        relative: 'plan/batches/M02-attempt-01',
+        paidVideo: true,
+        uploadedVideo: false,
+        paidImages: 2,
+        totals: [{ provider: 'test', unit: 'credits', amount: 70 }],
+        unknown: false
+      },
+      {
+        dir: '/projects/demo/plan/batches/M02-attempt-03',
+        relative: 'plan/batches/M02-attempt-03',
+        paidVideo: false,
+        uploadedVideo: true,
+        paidImages: 0,
+        totals: [],
+        unknown: true
+      }
+    ]
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = await open(canvasElement);
+    const warning = dialog.getByTestId('accept-cleanup');
+    await expect(warning).toHaveTextContent(texts.cleanupHeading);
+    await expect(warning).toHaveTextContent('Попытка 1: оригинал генерации, 2 оплаченные опоры — 70 кредитов');
+    await expect(warning).toHaveTextContent('Попытка 3: загруженное видео — сумма неизвестна');
+    await expect(warning).toHaveTextContent(texts.cleanupFooter);
+    // Перечень только предупреждает: приёмка доступна и идёт как обычно.
+    await userEvent.click(dialog.getByRole('button', { name: texts.accept }));
+    await done(canvasElement);
+  }
+};
 export const FullDuration: Story = {
   name: 'Длительности совпали · принять оригинал целиком',
   args: { windowFrames: 240 },
   play: async ({ canvasElement }) => {
     const dialog = await open(canvasElement);
+    await expect(dialog.queryByTestId('accept-cleanup')).not.toBeInTheDocument();
     await expect(dialog.getByRole('combobox', { name: texts.section })).toHaveTextContent(texts.full);
     await expect(dialog.queryByRole('spinbutton')).not.toBeInTheDocument();
     await expect(dialog.queryByTestId('accept-cut-result')).not.toBeInTheDocument();

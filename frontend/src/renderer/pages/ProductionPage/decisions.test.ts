@@ -4,6 +4,8 @@ import type { Api } from '@shared/api';
 import type { JobInfo, PackageView, ProductionView, ShotProduction } from '@shared/types';
 import {
   acceptShownResult,
+  attemptOriginals,
+  cleanupLines,
   decisionNoteKey,
   isQueuedPackage,
   regeneratedPackage,
@@ -278,6 +280,67 @@ describe('непринятые результаты других попыток'
     expect(unacceptedResults([paid, own, prepared])).toBe('Попытка 1 (оплаченная генерация), Попытка 2');
     expect(unacceptedResults([paid, own, prepared], '/p/02')).toBe('Попытка 1 (оплаченная генерация)');
     expect(unacceptedResults([prepared])).toBeNull();
+  });
+});
+
+describe('оплаченные попытки, которые удалит приёмка', () => {
+  it('называет попытку, что в ней оплачено и цену; суммы разных единиц не складываются, неизвестная часть — нижняя граница', () => {
+    expect(
+      cleanupLines([
+        {
+          dir: '/p/01',
+          relative: 'plan/batches/S01-attempt-01',
+          paidVideo: true,
+          uploadedVideo: false,
+          paidImages: 1,
+          totals: [{ provider: 'test', unit: 'credits', amount: 45.5 }],
+          unknown: false
+        },
+        { dir: '/p/02', relative: 'plan/batches/S01-attempt-02', paidVideo: false, uploadedVideo: true, paidImages: 0, totals: [], unknown: true },
+        {
+          dir: '/p/q',
+          relative: 'plan/awaiting/S01',
+          paidVideo: true,
+          uploadedVideo: true,
+          paidImages: 0,
+          totals: [
+            { provider: 'test', unit: 'credits', amount: 20 },
+            { provider: null, unit: 'RUB', amount: 300 }
+          ],
+          unknown: true
+        }
+      ])
+    ).toEqual([
+      'Попытка 1: оригинал генерации, 1 оплаченная опора — 45,5 кредита',
+      'Попытка 2: загруженное видео — сумма неизвестна',
+      'plan/awaiting/S01: оригинал генерации, загруженное видео — не меньше 20 кредитов + 300 ₽'
+    ]);
+  });
+});
+
+describe('оригиналы попыток для своего видео', () => {
+  it('берёт скачанный MP4 каждой попытки, кроме заменяемой, и отмечает оплаченные', () => {
+    const paid = fixture({
+      dir: '/p/01',
+      relative: 'plan/batches/S01-attempt-01',
+      request: { kind: 'video', generationId: 'gen-1', creditsConsumed: 60, downloads: ['/p/01/request-01/original.mp4'] } as PackageView['request']
+    });
+    const own = fixture({
+      dir: '/p/02',
+      relative: 'plan/batches/S01-attempt-02',
+      request: { generationId: null, creditsConsumed: null, downloads: ['/p/02/request-01/phone.MP4'] } as PackageView['request']
+    });
+    const image = fixture({
+      dir: '/p/03',
+      relative: 'plan/batches/S01-attempt-03',
+      request: { kind: 'image', generationId: 'gen-3', creditsConsumed: 5, downloads: ['/p/03/frame.png'] } as PackageView['request']
+    });
+    const empty = fixture({ dir: '/p/04', relative: 'plan/batches/S01-attempt-04', request: { downloads: [] } as unknown as PackageView['request'] });
+    expect(attemptOriginals([paid, own, image, empty])).toEqual([
+      { label: 'Попытка 1', path: '/p/01/request-01/original.mp4', paid: true },
+      { label: 'Попытка 2', path: '/p/02/request-01/phone.MP4', paid: false }
+    ]);
+    expect(attemptOriginals([paid, own], '/p/01').map((original) => original.label)).toEqual(['Попытка 2']);
   });
 });
 

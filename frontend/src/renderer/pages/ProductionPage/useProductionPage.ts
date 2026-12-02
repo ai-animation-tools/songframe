@@ -96,10 +96,20 @@ export function useProductionPage() {
           // Окно уже закрыто или открыто для другого результата: уточнять нечего.
           if (!media || acceptOpened.current !== key) return;
           const exact = withResultMedia(target, media);
-          setAcceptDialog(exact);
+          // Перечень удаляемых попыток мог прийти раньше: уточнение его сохраняет.
+          setAcceptDialog((current) => (current ? { ...exact, cleanup: current.cleanup } : current));
           setAcceptOptions(defaultAcceptOptions(exact));
         })
         // Без ffprobe окно остаётся при оценке по запросу; Go всё равно проверит оригинал при приёмке.
+        .catch(() => undefined);
+      // Оплаченные попытки, которые приёмка удалит вместе с остальными: окно называет их до нажатия.
+      window.api.production
+        .acceptCleanup(project, pkg.shot, pkg.dir)
+        .then((cleanup) => {
+          if (acceptOpened.current !== key) return;
+          setAcceptDialog((current) => (current ? { ...current, cleanup } : current));
+        })
+        // Без перечня приёмка не меняется: окно лишь не называет удаляемые оплаченные попытки.
         .catch(() => undefined);
     },
     [fps, project]

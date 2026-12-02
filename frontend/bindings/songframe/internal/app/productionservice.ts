@@ -42,6 +42,15 @@ export function Accept(project: string, shot: string, packageDir: string, option
 }
 
 /**
+ * AcceptCleanup — production:acceptCleanup: другие попытки плана, которые удалит приёмка пакета
+ * packageDir, с оплаченной генерацией или загруженным видео и их ценой; окно приёмки называет их до
+ * нажатия. Только чтение.
+ */
+export function AcceptCleanup(project: string, shot: string, packageDir: string): $CancellablePromise<production$0.CleanupAttempt[]> {
+    return $Call.ByID(1387087829, project, shot, packageDir);
+}
+
+/**
  * AcceptStatic — приёмка свежего предпросмотра плана из опор в assets/shots/Mxx.
  */
 export function AcceptStatic(project: string, shot: string, packageDir: string, replace: boolean): $CancellablePromise<jobs$0.Info> {

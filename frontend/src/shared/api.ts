@@ -62,6 +62,7 @@ import type {
   ProjectSpend,
   SpendRef,
   ResultMedia,
+  CleanupAttempt,
   CutPreview,
   AnimaticView,
   AppState,
@@ -391,6 +392,8 @@ export interface Api {
     setSpendAmount(project: string, ref: SpendRef, amount: number | null, unit: string): Promise<void>;
     /** Цена принятого плана, у которого нет записи принятого видео в журнале. */
     priceAccepted(project: string, shot: string, amount: number, unit: string): Promise<void>;
+    /** Другие попытки плана, которые удалит приёмка пакета, с оплаченной генерацией или загруженным видео и их ценой. */
+    acceptCleanup(project: string, shot: string, packageDir: string): Promise<CleanupAttempt[]>;
     /** Длина, кадр и частота показанного оригинала попытки (ffprobe); null — оригинала нет. */
     resultMedia(project: string, packageDir: string): Promise<ResultMedia | null>;
     /** Предпросмотр участка так, как его примет приёмка, под звук окна песни; ролик пишется в preview/ попытки. */

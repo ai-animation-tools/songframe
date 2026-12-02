@@ -22,6 +22,7 @@ import { FileDropZone } from '../../../components/FileDropZone';
 import { ImageGallery } from '../../../components/ImageGallery';
 import { ImageThumbnail } from '../../../components/ImageThumbnail';
 import { IMAGE_FILTER, VIDEO_FILTER } from '../../../file-filters';
+import type { AttemptOriginal } from '../decisions';
 import {
   generationOf,
   generationProblem,
@@ -41,10 +42,13 @@ const fileName = (path: string): string => path.split(/[\\/]/).pop() ?? path;
 export function OwnVideoGenerationForm({
   busy,
   busyReason,
+  originals = [],
   onChange
 }: {
   busy: boolean;
   busyReason: string;
+  /** Скачанные оригиналы попыток этого плана: выбираются исходным видео правки одной кнопкой. */
+  originals?: AttemptOriginal[];
   /** Сведения для Go и причина, почему загрузить их пока нельзя (null — можно). */
   onChange(generation: OwnVideoGeneration, problem: string | null): void;
 }): ReactElement {
@@ -77,11 +81,13 @@ export function OwnVideoGenerationForm({
     const [picked] = await window.api.dialog.pickFiles({ title: texts.editSource.label, filters: VIDEO_FILTER, multiple: false });
     if (picked) setEditSource(picked);
   };
+  // Выбранный исходник — оригинал попытки плана: показываем подпись попытки, а не имя файла original.mp4.
+  const chosenOriginal = originals.find((original) => original.path === editSource);
   const filled = inputs.length > 0 || prompt.trim() !== '' || editSource !== null;
   const images = inputs.map((input, index) => ({ imagePath: input.file, label: texts.input({ index: index + 1 }) }));
 
   return (
-    <Accordion variant="outlined" disableGutters>
+    <Accordion variant="outlined" disableGutters defaultExpanded={originals.length > 0}>
       <AccordionSummary expandIcon={<ExpandMoreIcon />}>
         <Stack direction="row" spacing={1} alignItems="center" sx={{ flexWrap: 'wrap', rowGap: 0.5 }}>
           <Typography variant="subtitle2">{texts.heading}</Typography>
@@ -214,11 +220,24 @@ export function OwnVideoGenerationForm({
                 }
               >
                 <Typography variant="body2" fontWeight={600} sx={{ overflowWrap: 'anywhere' }} title={editSource}>
-                  {texts.editSource.chosen({ name: fileName(editSource) })}
+                  {chosenOriginal ? texts.editSource.chosenOriginal({ label: chosenOriginal.label }) : texts.editSource.chosen({ name: fileName(editSource) })}
                 </Typography>
               </Alert>
             ) : (
-              <Stack direction="row">
+              <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+                {originals.map((original) => (
+                  <ActionButton
+                    key={original.path}
+                    variant="outlined"
+                    startIcon={<VideoFileOutlinedIcon />}
+                    disabled={busy}
+                    disabledReason={busyReason}
+                    title={texts.editSource.originalHint({ label: original.label })}
+                    onClick={() => setEditSource(original.path)}
+                  >
+                    {texts.editSource.original(original)}
+                  </ActionButton>
+                ))}
                 <ActionButton
                   variant="outlined"
                   startIcon={<VideoFileOutlinedIcon />}
@@ -230,6 +249,11 @@ export function OwnVideoGenerationForm({
                 </ActionButton>
               </Stack>
             )}
+            {originals.length && !editSource ? (
+              <Typography variant="caption" color="text.secondary">
+                {texts.editSource.originalsHint}
+              </Typography>
+            ) : null}
             <Typography variant="caption" color="text.secondary">
               {texts.editSource.hint}
             </Typography>

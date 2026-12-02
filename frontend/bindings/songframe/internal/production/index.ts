@@ -14,6 +14,7 @@ export type {
     Bounds,
     Broken,
     Bundle,
+    CleanupAttempt,
     CutPreview,
     CutPreviewLine,
     Edit,

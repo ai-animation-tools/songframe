@@ -267,6 +267,7 @@ export function unconfiguredStoryApi(): Api {
       speechPlan: async () => unconfigured('production.speechPlan'),
       // Комплект без сведений генерации: принятые планы историй показывают только видео, пока модель не задана.
       acceptedKit: async () => null,
+      acceptCleanup: async () => [],
       resultMedia: async () => null,
       cutPreview: async () => unconfigured('production.cutPreview'),
       recut: async () => unconfigured('production.recut'),

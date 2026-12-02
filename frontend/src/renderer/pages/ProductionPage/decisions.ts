@@ -1,8 +1,8 @@
 import { productionTexts } from '@shared/texts/production';
 /** Черновик замечания и платное подтверждение относятся к показанному вопросу, а не ко всему плану. */
 import type { Api } from '@shared/api';
-import { attemptLabel } from './planPath';
-import type { AcceptOptions, JobInfo, PackageView, ProductionView, ResultMedia, ShotProduction } from '@shared/types';
+import { attemptLabel, attemptLabelOf } from './planPath';
+import type { AcceptOptions, CleanupAttempt, JobInfo, PackageView, ProductionView, ResultMedia, ShotProduction } from '@shared/types';
 import { cutSeconds, ratioDecimal } from '@shared/video';
 
 export function decisionNoteKey(pkg: PackageView): string {
@@ -47,6 +47,8 @@ export interface AcceptTarget {
   frameMismatch?: { width: number; height: number; frameRate: string };
   /** Речевой план без подготовленного WAV принять нельзя: accept_shot требует точный срез песни. */
   speechMissing?: boolean;
+  /** Другие попытки плана, которые приёмка удалит, с оплаченной генерацией или загруженным видео (production.acceptCleanup). */
+  cleanup?: CleanupAttempt[];
 }
 
 export function acceptTargetFor(pkg: PackageView, hasAsset: boolean, fps: number, lipsync = false): AcceptTarget {
@@ -75,6 +77,24 @@ export function withResultMedia(target: AcceptTarget, media: ResultMedia | null)
   const originalFrames = media.seconds > 0 ? Math.round(media.seconds * target.fps) : target.originalFrames;
   const sameFrame = media.width === 1920 && media.height === 1080 && media.frameRate === `${target.fps}/1`;
   return { ...target, originalFrames, frameMismatch: sameFrame ? undefined : { width: media.width, height: media.height, frameRate: media.frameRate } };
+}
+
+/**
+ * Строки предупреждения окна приёмки об удаляемых оплаченных попытках: подпись попытки, что в ней оплачено и сколько.
+ * Суммы разных сервисов и валют не складываются, а перечисляются; неизвестная часть делает сумму нижней границей.
+ */
+export function cleanupLines(attempts: CleanupAttempt[]): string[] {
+  const texts = productionTexts.acceptResultDialog;
+  return attempts.map((attempt) =>
+    texts.cleanupItem({
+      label: attemptLabelOf(attempt.relative),
+      parts: texts.cleanupParts({ video: attempt.paidVideo, uploaded: attempt.uploadedVideo, images: attempt.paidImages }),
+      price: texts.cleanupPrice({
+        amounts: attempt.totals.map((total) => productionTexts.shotSpend.amount({ amount: total.amount, unit: total.unit })).join(' + '),
+        unknown: attempt.unknown
+      })
+    })
+  );
 }
 
 /** Оригинал короче окна удерживает последний кадр, длиннее — обрезается по окну; совпадающий принимается целиком.
@@ -170,6 +190,25 @@ export function relocatedPackage(pkg: PackageView, view: ProductionView): Packag
 /** Попытка с оплаченной генерацией: у сервиса есть номер задания или списание. Её удаление кредиты не возвращает. */
 export function isPaidAttempt(pkg: PackageView): boolean {
   return !!pkg.request?.generationId || (pkg.request?.creditsConsumed ?? null) !== null;
+}
+
+/** Скачанный оригинал видео попытки плана: исходник своего видео, собранного из него вне приложения. */
+export interface AttemptOriginal {
+  label: string;
+  /** Абсолютный путь оригинала: Go копирует его в попытку своего видео как «Исходное видео правки». */
+  path: string;
+  paid: boolean;
+}
+
+/**
+ * Оригиналы видео попыток плана, кроме exceptDir, по порядку попыток. Своё видео часто собирают из оригинала попытки
+ * (обрезка, заплатка), а приёмка удаляет попытки плана: выбранный исходником оригинал уходит в комплект и сохраняется.
+ */
+export function attemptOriginals(packages: PackageView[], exceptDir?: string): AttemptOriginal[] {
+  return packages.flatMap((pkg) => {
+    const path = pkg.dir !== exceptDir && pkg.request?.kind !== 'image' ? pkg.request?.downloads.find((file) => /\.mp4$/i.test(file)) : undefined;
+    return path ? [{ label: attemptLabel(pkg), path, paid: isPaidAttempt(pkg) }] : [];
+  });
 }
 
 /**

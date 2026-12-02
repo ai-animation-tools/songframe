@@ -738,6 +738,22 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             model.view.shots.flatMap((item) => item.packages).find((item) => item.dir === dir)?.request?.ownVideo
               ? { seconds: 4, width: 1080, height: 1920, frameRate: '30000/1001' }
               : null,
+          // Как Go: другие попытки плана с оплаченной генерацией или загруженным видео, сумма — списание попытки.
+          acceptCleanup: async (_project, shot, dir) =>
+            (model.view.shots.find((item) => item.id === shot)?.packages ?? [])
+              .filter((item) => item.dir !== dir && (item.request?.generationId || item.request?.creditsConsumed != null || item.request?.manualGeneration))
+              .map((item) => ({
+                dir: item.dir,
+                relative: item.relative,
+                paidVideo: !item.request?.manualGeneration,
+                uploadedVideo: !!item.request?.manualGeneration,
+                paidImages: 0,
+                totals:
+                  item.request?.creditsConsumed != null
+                    ? [{ provider: item.request.provider ?? null, unit: 'credits', amount: item.request.creditsConsumed }]
+                    : [],
+                unknown: item.request?.creditsConsumed == null
+              })),
           spend: async (_project, shot) => spends.spend(shot),
           projectSpend: async () => spends.project(),
           setSpendAmount: async (_project, ref, amount, unit) => {

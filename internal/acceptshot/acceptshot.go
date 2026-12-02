@@ -753,6 +753,80 @@ func retireKit(root, shot string) (string, error) {
 	return archive, nil
 }
 
+// removableWork — очистка вправе удалить папку: она внутри plan/batches или plan/awaiting (но не они
+// сами), существует и не удерживается черновиком или экспортом монтажа (ни сама, ни её часть, ни родитель).
+func removableWork(folder string, retained map[string]bool, batches, awaiting string) bool {
+	for item := range retained {
+		if folder == item || toolrt.IsRelativeTo(folder, item) || toolrt.IsRelativeTo(item, folder) {
+			return false
+		}
+	}
+	return toolrt.Exists(folder) && folder != batches && folder != awaiting &&
+		(toolrt.IsRelativeTo(folder, batches) || toolrt.IsRelativeTo(folder, awaiting))
+}
+
+// sortedDirs — элементы папки по имени; нет папки — пусто.
+func sortedDirs(folder string) []string {
+	if !toolrt.IsDir(folder) {
+		return nil
+	}
+	items, _ := toolrt.IterDir(folder)
+	sort.Strings(items)
+	return items
+}
+
+// planFolders — пакеты и пробы plan/batches, которые приёмка плана shot считает его рабочими: все их
+// планы приняты (вместе с shot), и среди них shot или имя папки начинается с «shot-». Проба с
+// незавершённым соседом сюда не входит. Удерживание монтажом здесь не проверяется: это removableWork.
+func planFolders(root, shot, batches string) ([]string, error) {
+	accepted := toolrt.NewSet()
+	for _, manifest := range toolrt.Glob(toolrt.JoinPath(root, "assets", "shots"), "M*/manifest.json") {
+		_ = accepted.Add(toolrt.PathName(filepath.Dir(manifest)))
+	}
+	_ = accepted.Add(shot)
+	result := []string{}
+	for _, folder := range sortedDirs(batches) {
+		if !toolrt.IsDir(folder) {
+			continue
+		}
+		owners, err := checkworkspace.PackageOwners(folder)
+		if err != nil {
+			return nil, err
+		}
+		if owners.Len() > 0 && owners.SubsetOf(accepted) && (owners.Contains(shot) || strings.HasPrefix(toolrt.PathName(folder), shot+"-")) {
+			result = append(result, folder)
+		}
+	}
+	return result, nil
+}
+
+// CleanupFolders — папки других попыток плана, которые удалит приёмка пакета packageDir с очисткой
+// (cleanWork): тот же отбор, без самого пакета и папок внутри него или вокруг него. Пути — от корня
+// проекта через «/», по имени. Ничего не удаляет: окно приёмки называет по этому списку оплаченные
+// оригиналы, которые пропадут.
+func CleanupFolders(root, shot, packageDir string) ([]string, error) {
+	root = toolrt.ResolvePath(root)
+	retained := checkworkspace.RetainedMontageFolders(root)
+	batches := toolrt.ResolvePath(toolrt.JoinPath(root, "plan", "batches"))
+	awaiting := toolrt.ResolvePath(toolrt.JoinPath(root, "plan", "awaiting"))
+	accepted := toolrt.ResolvePath(packageDir)
+	folders, err := planFolders(root, shot, batches)
+	if err != nil {
+		return nil, err
+	}
+	result := []string{}
+	for _, folder := range folders {
+		folder = toolrt.ResolvePath(folder)
+		if folder == accepted || toolrt.IsRelativeTo(folder, accepted) || toolrt.IsRelativeTo(accepted, folder) ||
+			!removableWork(folder, retained, batches, awaiting) {
+			continue
+		}
+		relative, _ := toolrt.RelativeTo(folder, root)
+		result = append(result, filepath.ToSlash(relative))
+	}
+	return result, nil
+}
+
 // CleanWork — cleanWork для других видов приёмки: после переноса комплекта удаляет попытки плана.
 func CleanWork(root, shot, packageDir string) ([]any, error) {
 	return cleanWork(root, shot, packageDir, packageDir, nil)
@@ -768,13 +842,7 @@ func cleanWork(root, shot, packageDir, workDir string, review *string) ([]any, e
 	removed := []any{}
 	removeDir := func(folder string) (bool, error) {
 		folder = toolrt.ResolvePath(folder)
-		for item := range retained {
-			if folder == item || toolrt.IsRelativeTo(folder, item) || toolrt.IsRelativeTo(item, folder) {
-				return false, nil
-			}
-		}
-		if toolrt.Exists(folder) && folder != batches && folder != awaiting &&
-			(toolrt.IsRelativeTo(folder, batches) || toolrt.IsRelativeTo(folder, awaiting)) {
+		if removableWork(folder, retained, batches, awaiting) {
 			if err := os.RemoveAll(folder); err != nil {
 				return false, toolrt.OSErrorFrom(err, folder)
 			}
@@ -814,35 +882,17 @@ func cleanWork(root, shot, packageDir, workDir string, review *string) ([]any, e
 		}
 	}
 	// Остальные пакеты и пробы, все планы которых уже приняты: проба с незавершённым соседом остаётся.
-	accepted := toolrt.NewSet()
-	for _, manifest := range toolrt.Glob(toolrt.JoinPath(root, "assets", "shots"), "M*/manifest.json") {
-		_ = accepted.Add(toolrt.PathName(filepath.Dir(manifest)))
+	folders, err := planFolders(root, shot, batches)
+	if err != nil {
+		return nil, err
 	}
-	_ = accepted.Add(shot)
-	folders := func() []string {
-		if !toolrt.IsDir(batches) {
-			return nil
-		}
-		items, _ := toolrt.IterDir(batches)
-		sort.Strings(items)
-		return items
-	}
-	for _, folder := range folders() {
-		if !toolrt.IsDir(folder) {
-			continue
-		}
-		owners, err := checkworkspace.PackageOwners(folder)
-		if err != nil {
+	for _, folder := range folders {
+		if _, err := removeDir(folder); err != nil {
 			return nil, err
-		}
-		if owners.Len() > 0 && owners.SubsetOf(accepted) && (owners.Contains(shot) || strings.HasPrefix(toolrt.PathName(folder), shot+"-")) {
-			if _, err := removeDir(folder); err != nil {
-				return nil, err
-			}
 		}
 	}
 	// Пустые папки проб: файлы уже удалены, папка не нужна.
-	for _, folder := range folders() {
+	for _, folder := range sortedDirs(batches) {
 		if !toolrt.IsDir(folder) {
 			continue
 		}

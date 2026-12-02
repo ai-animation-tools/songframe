@@ -22,7 +22,7 @@ import type { ProductionEditInput } from '@shared/production-workflow';
 import type { ManualVideo, OwnVideoGeneration } from '@shared/types';
 import { useApp } from '../../state';
 import { useProductionPage } from './useProductionPage';
-import { acceptShownResult, unacceptedResults } from './decisions';
+import { acceptShownResult, attemptOriginals, unacceptedResults } from './decisions';
 import type { PlanPath } from './planPath';
 import { PageActionBar } from '../../components/PageActionBar';
 import { ProductionQueue } from './components/ProductionQueue';
@@ -324,6 +324,7 @@ export function ProductionPage(): ReactElement {
           shot={ownVideo.shot}
           replace={!!ownVideo.replaceDir}
           unaccepted={unacceptedResults(view.shots.find((item) => item.id === ownVideo.shot)?.packages ?? [], ownVideo.replaceDir)}
+          originals={attemptOriginals(view.shots.find((item) => item.id === ownVideo.shot)?.packages ?? [], ownVideo.replaceDir)}
           busy={ownVideo.busy}
           error={ownVideo.error}
           onClose={() => setOwnVideo(null)}

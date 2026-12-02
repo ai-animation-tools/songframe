@@ -336,6 +336,11 @@ export function defaultAttempt(packages: PackageView[]): PackageView | null {
 
 /** Подпись попытки: номер из имени папки, очередь называется очередью. */
 export function attemptLabel(pkg: PackageView): string {
-  const number = /attempt-(\d+)$/.exec(pkg.relative.replaceAll('\\', '/'))?.[1];
-  return number ? texts.attempt({ number: String(Number(number)) }) : pkg.relative;
+  return attemptLabelOf(pkg.relative);
+}
+
+/** Подпись попытки по её папке от корня проекта: «Попытка N» по номеру в имени, иначе сама папка. */
+export function attemptLabelOf(relative: string): string {
+  const number = /attempt-(\d+)$/.exec(relative.replaceAll('\\', '/'))?.[1];
+  return number ? texts.attempt({ number: String(Number(number)) }) : relative;
 }

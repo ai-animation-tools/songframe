@@ -19,6 +19,7 @@ import type {
   StaticShotView,
   ProjectSpend,
   ResultMedia,
+  CleanupAttempt,
   CutPreview,
   AnimaticView,
   AppState,
@@ -977,6 +978,8 @@ export function createApi(b: Bindings): Api {
     call('production.setSpendAmount', async () => (await production()).SetSpendAmount(project, ref, amount, unit), true);
   api.production.priceAccepted = (project, shot, amount, unit) =>
     call('production.priceAccepted', async () => (await production()).PriceAccepted(project, shot, amount, unit), true);
+  api.production.acceptCleanup = (project, shot, packageDir) =>
+    call('production.acceptCleanup', async () => (await (await production()).AcceptCleanup(project, shot, packageDir)) as CleanupAttempt[]);
   api.production.resultMedia = (project, packageDir) =>
     call('production.resultMedia', async () => (await (await production()).ResultMedia(project, packageDir)) as ResultMedia | null);
   // Предпросмотр участка кодирует ролик FFmpeg и накладывает звук окна: на длинном оригинале это дольше срока оболочки,

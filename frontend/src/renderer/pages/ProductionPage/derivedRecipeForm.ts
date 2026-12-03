@@ -6,7 +6,8 @@ export interface DerivedRecipeDraft {
   start: string;
   end: string;
   frame: string;
-  /** «Плавно» у «Подогнать скоростью»; у других способов не используется и в рецепт не попадает. */
+  /** Дорисовка кадров у «Подогнать скоростью» (smooth: true в рецепте). Новый рецепт и переход к этому
+   * способу — с дорисовкой; выключается отметкой «Без дорисовки кадров». У других способов в рецепт не попадает. */
   smooth: boolean;
 }
 
@@ -16,7 +17,7 @@ export function recipeDraft(recipe: DerivedShotRecipe | null): DerivedRecipeDraf
     start: recipe && 'start_frame' in recipe ? String(recipe.start_frame) : '0',
     end: recipe && 'end_frame_exclusive' in recipe ? String(recipe.end_frame_exclusive) : '',
     frame: recipe?.mode === 'still' ? String(recipe.frame) : '0',
-    smooth: recipe?.mode === 'fit' && recipe.smooth === true
+    smooth: recipe?.mode === 'fit' ? recipe.smooth === true : true
   };
 }
 
@@ -60,7 +61,7 @@ export function recipeInfo(recipe: DerivedShotRecipe, frames: number): string {
   const length = recipe.end_frame_exclusive - recipe.start_frame;
   if (recipe.mode === 'repeat') return texts.repeatInfo({ length, cycles: Math.floor(frames / length), rest: frames % length, frames });
   const fit = `${texts.fitInfo({ length, frames, speed: (length / frames).toFixed(3) })} ${length < frames ? texts.slowed : length > frames ? texts.accelerated : texts.sameSpeed}`;
-  return recipe.mode === 'fit' && recipe.smooth ? `${fit} ${texts.smoothInfo}` : fit;
+  return recipe.mode === 'fit' ? `${fit} ${recipe.smooth ? texts.smoothInfo : texts.plainInfo}` : fit;
 }
 
 /** Приёмка связана с показанным рецептом и кандидатом, а не только с наличием видео. */

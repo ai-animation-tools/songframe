@@ -58,32 +58,33 @@ export const TrimByEnd: Story = {
   }
 };
 export const Fit: Story = {
-  name: 'Подгонка скоростью · коэффициент 0.500',
+  name: 'Подгонка скоростью · коэффициент 0.500, сохранённый рецепт без дорисовки',
   args: { draft: recipeDraft({ mode: 'fit', start_frame: 0, end_frame_exclusive: 46 }) }
 };
 export const FitSmooth: Story = {
-  name: 'Подгонка скоростью · «Плавно» включается и выключается',
+  name: 'Подгонка скоростью · дорисовка по умолчанию, «Без дорисовки кадров» — запасной режим',
   tags: ['ci'],
-  args: { draft: recipeDraft({ mode: 'fit', start_frame: 0, end_frame_exclusive: 46 }) },
+  args: { draft: recipeDraft(null) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const smooth = canvas.getByRole('checkbox', { name: texts.smooth });
-    await expect(smooth).not.toBeChecked();
-    await expect(canvas.getByText(texts.smoothHint)).toBeVisible();
-    await expect(canvas.queryByText(texts.smoothInfo, { exact: false })).not.toBeInTheDocument();
-    await userEvent.click(smooth);
-    await expect(smooth).toBeChecked();
+    await userEvent.click(canvas.getByRole('combobox', { name: texts.mode }));
+    await userEvent.click(within(canvasElement.ownerDocument.body).getByRole('option', { name: texts.modes.fit }));
+    await userEvent.type(canvas.getByRole('spinbutton', { name: texts.end }), '46');
+    const plain = canvas.getByRole('checkbox', { name: texts.plain });
+    await expect(plain).not.toBeChecked();
+    await expect(canvas.getByText(texts.plainHint)).toBeVisible();
     await expect(canvas.getByText(texts.smoothInfo, { exact: false })).toBeVisible();
-    await userEvent.click(smooth);
-    await expect(canvas.queryByText(texts.smoothInfo, { exact: false })).not.toBeInTheDocument();
+    await userEvent.click(plain);
+    await expect(plain).toBeChecked();
+    await expect(canvas.getByText(texts.plainInfo, { exact: false })).toBeVisible();
   }
 };
 export const RepeatWithoutSmooth: Story = {
-  name: 'Повтор участка · «Плавно» не предлагается',
+  name: 'Повтор участка · отметки дорисовки нет',
   tags: ['ci'],
   args: { draft: recipeDraft({ mode: 'repeat', start_frame: 0, end_frame_exclusive: 30 }) },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByRole('checkbox', { name: texts.smooth })).not.toBeInTheDocument();
+    await expect(within(canvasElement).queryByRole('checkbox', { name: texts.plain })).not.toBeInTheDocument();
   }
 };
 export const Still: Story = { name: 'Стоп-кадр · удержание 92 кадра', args: { draft: recipeDraft({ mode: 'still', frame: 12 }) } };

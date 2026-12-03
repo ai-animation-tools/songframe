@@ -96,10 +96,10 @@ export function DerivedRecipeFields({
       {draft.mode === 'fit' ? (
         <div>
           <FormControlLabel
-            control={<Checkbox checked={draft.smooth} disabled={disabled} onChange={(event) => onChange({ ...draft, smooth: event.target.checked })} />}
-            label={texts.smooth}
+            control={<Checkbox checked={!draft.smooth} disabled={disabled} onChange={(event) => onChange({ ...draft, smooth: !event.target.checked })} />}
+            label={texts.plain}
           />
-          <FormHelperText sx={{ mt: 0 }}>{texts.smoothHint}</FormHelperText>
+          <FormHelperText sx={{ mt: 0 }}>{texts.plainHint}</FormHelperText>
         </div>
       ) : null}
     </Stack>

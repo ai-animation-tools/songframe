@@ -12,7 +12,10 @@ describe('кадровая форма производного плана', () =
     expect(sameRecipe({ start_frame: 3, mode: 'trim' }, { mode: 'trim', start_frame: 3 })).toBe(true);
     expect(recipeDraft(null).mode).toBe('');
   });
-  it('«плавно» попадает в рецепт только у «Подогнать скоростью» и переживает обратное чтение', () => {
+  it('дорисовка — по умолчанию у нового рецепта, в рецепт попадает только у «Подогнать скоростью» и переживает обратное чтение', () => {
+    expect(recipeDraft(null).smooth).toBe(true);
+    expect(recipeDraft({ mode: 'trim', start_frame: 3 }).smooth).toBe(true);
+    expect(recipeDraft({ mode: 'fit', start_frame: 0, end_frame_exclusive: 45 }).smooth).toBe(false);
     const smooth = draftRecipe({ mode: 'fit', start: '0', end: '45', frame: '0', smooth: true });
     expect(smooth).toEqual({ mode: 'fit', start_frame: 0, end_frame_exclusive: 45, smooth: true });
     expect(recipeDraft(smooth).smooth).toBe(true);
@@ -22,7 +25,8 @@ describe('кадровая форма производного плана', () =
       end_frame_exclusive: 45
     });
     expect(sameRecipe(smooth, { mode: 'fit', start_frame: 0, end_frame_exclusive: 45 })).toBe(false);
-    expect(recipeInfo({ mode: 'fit', start_frame: 5, end_frame_exclusive: 35, smooth: true }, 90)).toContain('Плавно: повторы кадров убираются');
+    expect(recipeInfo({ mode: 'fit', start_frame: 5, end_frame_exclusive: 35, smooth: true }, 90)).toContain('Повторы кадров убираются');
+    expect(recipeInfo({ mode: 'fit', start_frame: 5, end_frame_exclusive: 35 }, 90)).toContain('Без дорисовки');
     for (const recipe of [
       { mode: 'fit', start_frame: 0, end_frame_exclusive: 10, smooth: false },
       { mode: 'repeat', start_frame: 0, end_frame_exclusive: 10, smooth: true },

@@ -26,7 +26,8 @@ import {
 } from '../../testing/referencePageStories';
 import { SourcesPage } from './SourcesPage';
 import { expectImplicitCloseBlocked } from '../../testing/dialogStories';
-import { savedLooksStoryCalls } from '../../testing/savedLooksStories';
+import { SAVED_LOOKS_STORY_CHECKED_AT, savedLooksStoryCalls } from '../../testing/savedLooksStories';
+import { formatDateTime } from '../../format';
 import { savedLooksTexts } from '@shared/texts/saved-looks';
 import { ANCHOR_HIGHLIGHT_ATTR } from '../../hooks/useAnchorTarget';
 
@@ -690,6 +691,25 @@ export const SavedLookListError: Story = {
     await expect(canvas.getByRole('link', { name: /Сред/ })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: new RegExp(REFERENCE_PAGE_NAME) }));
     await expect(canvas.queryByRole('button', { name: savedLooksTexts.openDialog })).not.toBeInTheDocument();
+  }
+};
+
+export const SavedLookPreviousStatuses: Story = {
+  name: 'Сохранённый образ — сервис не ответил: прежние статусы со временем, причиной и кнопкой «Обновить»',
+  tags: ['ci'],
+  parameters: {
+    songframe: referencePageOptions('sources', {
+      savedLooks: { looks: [{ id: '7', name: 'Механик' }], bindings: { hero: { look: '7' } }, previousError: 'Слишком много запросов.' }
+    })
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByText(savedLooksTexts.previousStatuses({ at: formatDateTime(SAVED_LOOKS_STORY_CHECKED_AT), reason: 'Слишком много запросов.' }))
+    ).toBeVisible();
+    await expect((await canvas.findAllByText(new RegExp(`^${savedLooksTexts.status.ready}:`)))[0]).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: savedLooksTexts.refresh }));
+    await expect(savedLooksStoryCalls()).toEqual([['view', true]]);
   }
 };
 

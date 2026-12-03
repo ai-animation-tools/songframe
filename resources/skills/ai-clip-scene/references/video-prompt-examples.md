@@ -30,7 +30,7 @@
 >
 > Fireflies drift slowly upward across the whole frame, and the grass sways gently in the wind.
 >
-> The fox sits on the moss in the center of the frame, ears up, looking at the paper lantern lying on the ground to the left of it. From around 1 s it leans forward and slowly nudges the lantern upright with its nose; by around 3 s the lantern stands upright and its warm glow lights the fox's face from the left, as in the final image. The fox stays seated; it does not pick the lantern up.
+> The fox sits on the moss in the center of the frame, ears up, looking at the paper lantern lying on the ground to the left of it. From around 1 s it leans forward and slowly nudges the lantern upright with its nose; by around 3 s the lantern stands upright and its warm glow lights the fox's face from the left of the frame, as in the final image. The fox stays seated; it does not pick the lantern up.
 >
 > The fox is alive in every second of the shot: its chest rises and falls with breathing, it blinks, its ears twitch and its tail curls slightly; while holding the final pose it keeps breathing and blinking.
 

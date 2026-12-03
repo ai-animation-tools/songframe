@@ -190,7 +190,7 @@ export function unconfiguredStoryApi(): Api {
     },
     // Провайдер видео без сохранённых образов: страницы без своей модели образов показывают обычный вид.
     savedLooks: {
-      view: async () => ({ supported: false, provider: '', rules: null, report: null, error: '' }),
+      view: async () => ({ supported: false, provider: '', rules: null, report: null, error: '', checkedAt: '', previous: false }),
       create: async () => unconfigured('savedLooks.create'),
       bind: async () => unconfigured('savedLooks.bind'),
       unbind: async () => unconfigured('savedLooks.unbind'),

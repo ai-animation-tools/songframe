@@ -602,7 +602,8 @@ export function createApi(b: Bindings): Api {
 
   // Список библиотеки и действия образов идут к сервису провайдера: срок ожидания задаёт Go (до 90 с на
   // загрузку снимков), поэтому общий предел вызова здесь не ставится.
-  api.savedLooks.view = (project) => call('savedLooks.view', async () => (await (await b.savedLooks()).View(project)) as SavedLooksView, false);
+  api.savedLooks.view = (project, refresh) =>
+    call('savedLooks.view', async () => (await (await b.savedLooks()).View(project, refresh ?? false)) as SavedLooksView, false);
   api.savedLooks.create = (project, reference, input) =>
     call('savedLooks.create', async () => (await (await b.savedLooks()).Create(project, reference, input)) as SavedLooksView, false);
   api.savedLooks.bind = (project, reference, look, other) =>

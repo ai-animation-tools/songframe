@@ -198,16 +198,65 @@ func extractFrame(ctx context.Context, video, position, target string, side int)
 // Одна на план: у плана одновременно не больше одного предложения, а агент читает вложения по
 // пути, пока работает (Codex получает пути, а не байты).
 func (w *Workflow) attachmentsDir(project, shot string) (string, error) {
+	directory := w.attachmentsPath(project, shot)
+	if err := os.RemoveAll(directory); err != nil {
+		return "", err
+	}
+	return directory, os.MkdirAll(directory, 0o777)
+}
+
+// attachmentsPath — путь папки вложений плана shot без каких-либо изменений на диске: чтение вида
+// не должно очищать вложения, которые ещё читает агент.
+func (w *Workflow) attachmentsPath(project, shot string) string {
 	base := w.options.LocalDir
 	if base == "" {
 		base = os.TempDir()
 	}
 	sum := sha256.Sum256([]byte(project + "\x00" + shot))
-	directory := filepath.Join(base, "production-shot-frames", hex.EncodeToString(sum[:8]))
-	if err := os.RemoveAll(directory); err != nil {
-		return "", err
+	return filepath.Join(base, "production-shot-frames", hex.EncodeToString(sum[:8]))
+}
+
+// withReferencePreviews — копия предложения описания «По референсам», где каждой картинке
+// after.references добавлен preview: абсолютный путь файла для миниатюры или "", если файла
+// нет. Хранимая запись не меняется: пути машины в неё не попадают. Обычная картинка — файл
+// проекта; кадр другого плана — файл пакета, если он уже извлечён (применение описания), иначе
+// уменьшенный JPEG из вложений задания описания. Остальные предложения возвращаются как есть.
+func (w *Workflow) withReferencePreviews(project, shot string, proposal *dynvalue.Object) *dynvalue.Object {
+	references, ok := dynvalue.AsArray(dynvalue.GetPath(proposal, "after", "references"))
+	if proposal == nil || !ok || len(references) == 0 {
+		return proposal
 	}
-	return directory, os.MkdirAll(directory, 0o777)
+	clone := proposal.Clone()
+	after, _ := dynvalue.DeepClone(clone.Value("after")).(*dynvalue.Object)
+	items, _ := dynvalue.AsArray(after.Value("references"))
+	for _, item := range items {
+		reference, isObject := item.(*dynvalue.Object)
+		if !isObject {
+			continue
+		}
+		path, _ := reference.Value("path").(string)
+		reference.Set("preview", w.referencePreview(project, shot, path))
+	}
+	clone.Set("after", after)
+	return clone
+}
+
+// referencePreview — абсолютный путь изображения для миниатюры референса path (от проекта); ""
+// — файла нет нигде.
+func (w *Workflow) referencePreview(project, shot, path string) string {
+	file := filepath.Join(project, filepath.FromSlash(path))
+	if info, err := os.Stat(file); err == nil && info.Mode().IsRegular() {
+		return file
+	}
+	if !isShotFramePath(path) {
+		return ""
+	}
+	match := shotFrameFile.FindStringSubmatch(filepath.Base(filepath.FromSlash(path)))
+	attachment := filepath.Join(w.attachmentsPath(project, shot), match[1]+"-"+match[2]+".jpg")
+	if info, err := os.Stat(attachment); err == nil && info.Mode().IsRegular() {
+		return attachment
+	}
+	return ""
 }
 
 // shotFrameAttachments — вложения задания описания: уменьшенные JPEG кадров по порядку frames.

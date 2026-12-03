@@ -20,6 +20,8 @@ export interface SavedLooksStoryOptions {
   provider?: string;
   /** Сбой списка аккаунта (например, нет входа). */
   listError?: string;
+  /** Сбой обновления списка при уже известной библиотеке: статусы прежние, время и причина — в виде (previous). */
+  previousError?: string;
   /** Образы аккаунта; owners — владельцы по другим героям (образ другого героя), по умолчанию нет. */
   looks?: { id: string; name: string; owners?: SavedLookOwner[] }[];
   /** Код референса → подходящие ему образы (общий снимок); привязанный образ подходит всегда. */
@@ -34,6 +36,9 @@ export interface SavedLooksStoryOptions {
   model?: string;
   limit?: number;
 }
+
+/** Время получения библиотеки в моделях историй. */
+export const SAVED_LOOKS_STORY_CHECKED_AT = '2026-01-02T12:00:00.000Z';
 
 export type SavedLooksStoryCall = [string, ...unknown[]];
 
@@ -52,9 +57,18 @@ export function createSavedLooksModel(options: SavedLooksStoryOptions, reference
   let failCreate = options.failCreateOnce;
   let next = 100;
   const view = (): SavedLooksView => {
-    if (options.supported === false) return { supported: false, provider: options.provider ?? 'test', rules: null, report: null, error: '' };
+    if (options.supported === false)
+      return { supported: false, provider: options.provider ?? 'test', rules: null, report: null, error: '', checkedAt: '', previous: false };
     if (options.listError)
-      return { supported: true, provider: options.provider ?? 'test', rules: SAVED_LOOKS_STORY_RULES, report: null, error: options.listError };
+      return {
+        supported: true,
+        provider: options.provider ?? 'test',
+        rules: SAVED_LOOKS_STORY_RULES,
+        report: null,
+        error: options.listError,
+        checkedAt: '',
+        previous: false
+      };
     const states = references().map((reference) => {
       const binding = bindings.get(reference);
       const known = matches.get(reference) ?? [];
@@ -74,7 +88,9 @@ export function createSavedLooksModel(options: SavedLooksStoryOptions, reference
       provider: options.provider ?? 'test',
       rules: SAVED_LOOKS_STORY_RULES,
       report: { account: 'story-account', count: looks.length, states, looks: structuredClone(looks) },
-      error: ''
+      error: options.previousError ?? '',
+      checkedAt: SAVED_LOOKS_STORY_CHECKED_AT,
+      previous: options.previousError !== undefined
     };
   };
   const shot = (byReferences = false): ShotLooksView => {
@@ -94,7 +110,10 @@ export function createSavedLooksModel(options: SavedLooksStoryOptions, reference
     };
   };
   return {
-    view: async () => view(),
+    view: async (_project: string, refresh?: boolean) => {
+      if (refresh) calls.push(['view', true]);
+      return view();
+    },
     shot: async (_project: string, _shot: string, method?: 'references' | 'edit') => shot(method === 'references'),
     create: async (_project: string, reference: string, input: SavedLookInput) => {
       calls.push(['create', reference, structuredClone(input)]);

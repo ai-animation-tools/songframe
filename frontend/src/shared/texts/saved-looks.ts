@@ -8,6 +8,9 @@ export const savedLooksTexts = {
   accountCount: ({ count }: { count: number }) => `В аккаунте ${countLabel(count, 'образ', 'образа', 'образов')}.`,
   helpLink: 'Как устроены образы',
   loading: 'Проверка образов аккаунта…',
+  refresh: 'Обновить',
+  checkedAt: ({ at }: { at: string }) => `Образы аккаунта получены ${at}.`,
+  previousStatuses: ({ at, reason }: { at: string; reason: string }) => `Статусы образов на ${at} — сервис не ответил: ${reason}`,
   unknownStatuses: ({ reason }: { reason: string }) => `Статусы образов неизвестны: ${reason}`,
 
   kinds: { character: 'Персонаж', vehicle: 'Транспорт', location: 'Локация', prop: 'Предмет', costume: 'Костюм' } as Record<string, string>,

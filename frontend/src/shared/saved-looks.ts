@@ -62,7 +62,12 @@ export interface SavedLooksView {
   rules: SavedLookRules | null;
   /** null — статусы неизвестны, причина в error. */
   report: SavedLooksReport | null;
+  /** Почему статусы неизвестны или не обновлены; при previous — причина, по которой список образов не обновился. */
   error: string;
+  /** Когда библиотека образов получена у провайдера (ISO 8601, UTC); '' — не получена. */
+  checkedAt: string;
+  /** Report построен по прежней библиотеке (checkedAt): обновить её не удалось, причина в error. */
+  previous: boolean;
 }
 
 /** Новый образ из сохранённых снимков референса: пути — как в описи (внутри source). */

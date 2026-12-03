@@ -413,7 +413,7 @@ func (w *Workflow) view(project, shot, packageDir string) (View, error) {
 		return View{}, err
 	}
 	if relevant != nil {
-		view.Proposal = dynvalue.Raw(relevant.Proposal())
+		view.Proposal = dynvalue.Raw(w.withReferencePreviews(canonical, shot, relevant.Proposal()))
 	}
 	return view, nil
 }

@@ -188,6 +188,7 @@ describe('Граница window.api', () => {
     );
     const input = { name: 'Герой', description: '', kind: 'character', cover: 'heroes/a.png', extra: ['heroes/b.png'] };
     await expect(api.savedLooks.view('/клип')).resolves.toStrictEqual(view);
+    await api.savedLooks.view('/клип', true);
     await api.savedLooks.create('/клип', 'hero', input);
     await api.savedLooks.bind('/клип', 'hero', '7', true);
     await api.savedLooks.unbind('/клип', 'hero');
@@ -196,7 +197,8 @@ describe('Граница window.api', () => {
     await api.savedLooks.shot('/клип', 'M01', 'references');
     await api.savedLooks.shot('/клип', 'M01', 'edit');
     expect(calls).toEqual([
-      ['View', '/клип'],
+      ['View', '/клип', false],
+      ['View', '/клип', true],
       ['Create', '/клип', 'hero', input],
       ['Bind', '/клип', 'hero', '7', true],
       ['Unbind', '/клип', 'hero'],

@@ -2984,6 +2984,17 @@
     ]
   },
   {
+    "domain": "lint-registry",
+    "name": "viewpoint-measures",
+    "description": "Точка съёмки плана и размеры сущностей кастинга проходят схему; неверная сторона, лишнее поле точки, точка из одного числа и рост строкой — ошибки схемы.",
+    "covers": [
+      "scenes.viewpoint",
+      "cast.height",
+      "cast.length",
+      "cast.width"
+    ]
+  },
+  {
     "domain": "check-assets",
     "name": "sample",
     "description": "Образец: оба комплекта согласованы.",

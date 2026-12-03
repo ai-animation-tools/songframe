@@ -6,7 +6,7 @@
 //
 // Запись помнит SHA-256 снимков референса на момент создания или привязки образа: если какого-то
 // из них больше нет среди изображений референса, образ устарел. Статусы всех референсов проекта
-// считаются по одному бесплатному списку библиотеки аккаунта (mediaapi.SavedLooks).
+// считаются по списку библиотеки аккаунта (mediaapi.SavedLooks), который приложение держит в памяти LibraryTTL (cache.go): без запроса к провайдеру.
 //
 // Библиотека аккаунта общая для всех клипов, а провайдер не даёт своих меток. Поэтому рядом с
 // привязками хранится происхождение образа (Origin): для какого референса какого проекта он
@@ -472,16 +472,20 @@ func (s Store) Report(provider, project string, library mediaapi.SavedLookLibrar
 	return report, nil
 }
 
-// Check — статусы образов референсов проекта одним бесплатным списком библиотеки аккаунта.
-// Ошибка списка (нет входа, сбой сервиса) возвращается как есть: статусы без него неизвестны.
-func (s Store) Check(ctx context.Context, looks mediaapi.SavedLooks, provider, project string, timeout time.Duration) (Report, error) {
+// Check — статусы образов референсов проекта по библиотеке аккаунта, полученной по правилу policy
+// (см. Policy). Статусы считаются локально, поэтому по свежей библиотеке из памяти новые снимки
+// референсов сразу дают «устарел» без запроса. Info говорит, когда библиотека получена у провайдера
+// и не показаны ли прежние данные из-за сбоя. Ошибка — статусы неизвестны (нет входа, сбой сервиса
+// без прежней библиотеки, повреждённый файл).
+func (s Store) Check(ctx context.Context, looks mediaapi.SavedLooks, provider, project string, timeout time.Duration, policy Policy) (Report, Info, error) {
 	references, err := References(project)
 	if err != nil {
-		return Report{}, err
+		return Report{}, Info{}, err
 	}
-	library, err := looks.ListSavedLooks(ctx, timeout)
+	library, info, err := s.Library(ctx, looks, provider, timeout, policy)
 	if err != nil {
-		return Report{}, err
+		return Report{}, Info{}, err
 	}
-	return s.Report(provider, project, library, references)
+	report, err := s.Report(provider, project, library, references)
+	return report, info, err
 }

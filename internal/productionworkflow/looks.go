@@ -166,7 +166,9 @@ func applySavedLooks(ctx context.Context, c *Context, media *providers.PaidMedia
 	}
 	ctx, cancel := context.WithTimeout(ctx, looksTimeout)
 	defer cancel()
-	report, err := savedlooks.Store{Dir: dir}.Check(ctx, looks, media.Paid.ID, c.Project, looksTimeout)
+	// Сборка запроса не платит: достаточно библиотеки из памяти. Сверка перед отправкой всё равно возьмёт
+	// свежий список (production.checkLooks).
+	report, _, err := savedlooks.Store{Dir: dir}.Check(ctx, looks, media.Paid.ID, c.Project, looksTimeout, savedlooks.Cached)
 	if err != nil {
 		return fmt.Errorf(textLooksUnavailable, strings.TrimRight(err.Error(), ".")+".")
 	}

@@ -165,7 +165,7 @@ export function SourcesPage(): ReactElement {
         </Stack>
         <ReferencesSection
           {...form.referencesProps}
-          savedLooksBanner={<SavedLooksBanner view={looks.view} loading={looks.loading} loadError={looks.loadError} />}
+          savedLooksBanner={<SavedLooksBanner view={looks.view} loading={looks.loading} loadError={looks.loadError} onRefresh={looks.refresh} />}
           savedLookFor={(reference) => {
             const state = savedLookState(looks.view, reference.id);
             if (!state) return undefined;

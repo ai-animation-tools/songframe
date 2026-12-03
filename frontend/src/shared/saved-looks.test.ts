@@ -35,7 +35,9 @@ describe('сохранённые образы', () => {
       provider: 'test',
       rules,
       report: { account: 'a', count: 1, states: [{ reference: 'hero', status: 'ready', look: '1', name: 'Герой', matches: ['1'] }], looks: [] },
-      error: ''
+      error: '',
+      checkedAt: '2026-01-02T12:00:00.000Z',
+      previous: false
     };
     expect(savedLookState(view, 'hero')?.status).toBe('ready');
     expect(savedLookState(view, 'cup')).toEqual({ reference: 'cup', status: 'none', matches: [] });

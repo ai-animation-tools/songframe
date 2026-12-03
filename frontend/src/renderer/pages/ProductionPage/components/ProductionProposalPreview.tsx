@@ -3,7 +3,7 @@ import { productionTexts } from '@shared/texts/production';
 import { useId, useState, type ReactElement, type ReactNode } from 'react';
 import { Alert, Box, Chip, Divider, Paper, Stack, Typography } from '@mui/material';
 import type { AgentSettings } from '@shared/agents';
-import type { ProductionFramePrompt, ProductionProposal, ProductionScenarioProblem } from '@shared/production-workflow';
+import type { ProductionFramePrompt, ProductionProposal, ProductionReferenceProposal, ProductionScenarioProblem } from '@shared/production-workflow';
 import { copyShotFrame } from '@shared/production-workflow';
 import { AgentButton, AgentIcon, ImageGallery, ImageThumbnail } from '../../../components';
 import { ActionButton } from '../../../components/ActionButton';
@@ -129,6 +129,62 @@ function FrameCandidates({ images }: { images: { id: string; path: string }[] })
       {active !== null ? (
         <ImageGallery kind={productionTexts.productionProposalPreview.galleryKind} images={gallery} initialIndex={active} onClose={() => setActive(null)} />
       ) : null}
+    </>
+  );
+}
+
+/**
+ * Референсы описания миниатюрами: по картинке видно сторону, крупность и содержание. Подпись — id, имя и файл, полный
+ * путь — в подсказке. Абсолютный путь картинки (preview) отдаёт Go: кадр другого плана до применения описания есть только
+ * уменьшенным вложением задания. Нет файла — вместо картинки пояснение, подпись остаётся. В галерее подпись — id референса.
+ */
+function ReferenceThumbnails({ references }: { references: ProductionReferenceProposal[] }): ReactElement {
+  const [active, setActive] = useState<number | null>(null);
+  const texts = productionTexts.productionProposalPreview;
+  const items = references.map((reference) => ({
+    imagePath: reference.preview ?? '',
+    label: reference.id,
+    caption: texts.reference({ id: reference.id, name: referenceName({ ...reference, entity: reference.entity ?? null }, {}), file: fileName(reference.path) })
+  }));
+  // Галерея листает только референсы с картинкой; индекс миниатюры пересчитывается в индекс галереи.
+  const gallery = items.filter((item) => item.imagePath).map(({ imagePath, label }) => ({ imagePath, label }));
+  return (
+    <>
+      <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
+        {items.map((item) => (
+          <Box key={item.label} sx={{ width: 240, minWidth: 0 }}>
+            {item.imagePath ? (
+              <ImageThumbnail
+                path={item.imagePath}
+                label={item.label}
+                title={item.imagePath}
+                onOpen={() => setActive(gallery.findIndex((image) => image.label === item.label))}
+              />
+            ) : (
+              <Box
+                data-testid="reference-no-preview"
+                sx={{
+                  aspectRatio: '16 / 9',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  p: 1,
+                  borderRadius: 1.5,
+                  bgcolor: 'action.hover'
+                }}
+              >
+                <Typography variant="caption" color="text.secondary" align="center">
+                  {texts.referenceNoPreview}
+                </Typography>
+              </Box>
+            )}
+            <Typography variant="caption" display="block" sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>
+              {item.caption}
+            </Typography>
+          </Box>
+        ))}
+      </Stack>
+      {active !== null ? <ImageGallery kind={texts.referenceGalleryKind} images={gallery} initialIndex={active} onClose={() => setActive(null)} /> : null}
     </>
   );
 }
@@ -305,17 +361,7 @@ function Proposed({ proposal }: { proposal: ProductionProposal }): ReactElement 
           </Section>
           {after.references ? (
             <Section title={productionTexts.productionProposalPreview.referencesTitle({ count: after.references.length })}>
-              <Stack component="ul" spacing={0.5} sx={{ m: 0, pl: 2.5 }}>
-                {after.references.map((reference) => (
-                  <Typography component="li" variant="body2" key={reference.id} sx={{ overflowWrap: 'anywhere' }}>
-                    {productionTexts.productionProposalPreview.reference({
-                      id: reference.id,
-                      name: referenceName({ ...reference, entity: reference.entity ?? null }, {}),
-                      file: fileName(reference.path)
-                    })}
-                  </Typography>
-                ))}
-              </Stack>
+              <ReferenceThumbnails references={after.references} />
             </Section>
           ) : (
             <Section title={productionTexts.productionProposalPreview.frames({ frames: after.keyframes?.length ?? 0 })}>

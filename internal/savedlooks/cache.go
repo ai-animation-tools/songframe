@@ -1,0 +1,117 @@
+package savedlooks
+
+import (
+	"context"
+	"slices"
+	"sync"
+	"time"
+
+	"songframe/internal/mediaapi"
+)
+
+// LibraryTTL — срок, пока библиотека образов аккаунта, полученная от провайдера, считается
+// достаточно свежей для показа статусов. Статусы привязок считаются локально (Statuses), поэтому
+// сохранение исходников и смена снимков не требуют нового списка: он нужен, только когда образы
+// аккаунта могли измениться вне приложения.
+const LibraryTTL = 10 * time.Minute
+
+// Policy — как Check получает библиотеку аккаунта.
+type Policy int
+
+const (
+	// Cached — библиотека из памяти, если ей не больше LibraryTTL; иначе список у провайдера. Сбой
+	// списка при наличии прежней библиотеки не ошибка: берутся последние известные данные (Info.Err).
+	Cached Policy = iota
+	// Refresh — всегда список у провайдера (явное обновление); сбой, как у Cached, отдаёт прежние данные.
+	Refresh
+	// Fresh — всегда список у провайдера, сбой — ошибка без прежних данных: для сверки образов перед
+	// платной отправкой, где устаревший ответ недопустим. Полученный список обновляет память.
+	Fresh
+)
+
+// Info — откуда взята библиотека: когда получена у провайдера и почему не свежая.
+type Info struct {
+	// At — время получения библиотеки у провайдера.
+	At time.Time
+	// Err — причина, по которой список обновить не удалось и показаны прежние данные; nil — данные свежие.
+	Err error
+}
+
+// now — часы кэша; тесты подменяют.
+var now = time.Now
+
+// cacheEntry — последняя библиотека аккаунта провайдера и время её получения.
+type cacheEntry struct {
+	library mediaapi.SavedLookLibrary
+	at      time.Time
+}
+
+// cache — библиотеки в памяти приложения по каталогу состояния и провайдеру: у каждого провайдера
+// своя, а разные каталоги состояния (тесты) не пересекаются. Защищён mu.
+var (
+	cacheMu sync.Mutex
+	cache   = map[string]cacheEntry{}
+)
+
+func (s Store) cacheKey(provider string) string { return s.path(provider) }
+
+// cloneLibrary — копия библиотеки: вызывающие не должны менять память кэша.
+func cloneLibrary(library mediaapi.SavedLookLibrary) mediaapi.SavedLookLibrary {
+	return mediaapi.SavedLookLibrary{Account: library.Account, Looks: append([]mediaapi.SavedLook{}, library.Looks...)}
+}
+
+// remember запоминает библиотеку, только что полученную у провайдера.
+func (s Store) remember(provider string, library mediaapi.SavedLookLibrary, at time.Time) {
+	cacheMu.Lock()
+	defer cacheMu.Unlock()
+	cache[s.cacheKey(provider)] = cacheEntry{library: cloneLibrary(library), at: at}
+}
+
+// Library — библиотека аккаунта по правилу policy. Время получения (Info.At) при добавлении и
+// удалении образа через AddLook и RemoveLook не меняется: оно говорит, когда список видел сервис.
+// Ошибка — когда библиотеки нет вовсе (или Fresh и сервис не ответил).
+func (s Store) Library(ctx context.Context, looks mediaapi.SavedLooks, provider string, timeout time.Duration, policy Policy) (mediaapi.SavedLookLibrary, Info, error) {
+	cacheMu.Lock()
+	entry, known := cache[s.cacheKey(provider)]
+	cacheMu.Unlock()
+	if known && policy == Cached && now().Sub(entry.at) < LibraryTTL {
+		return cloneLibrary(entry.library), Info{At: entry.at}, nil
+	}
+	library, err := looks.ListSavedLooks(ctx, timeout)
+	if err != nil {
+		if known && policy != Fresh {
+			return cloneLibrary(entry.library), Info{At: entry.at, Err: err}, nil
+		}
+		return mediaapi.SavedLookLibrary{}, Info{}, err
+	}
+	at := now()
+	s.remember(provider, library, at)
+	return library, Info{At: at}, nil
+}
+
+// AddLook дописывает в память только что созданный образ аккаунта account: лишний список не нужен.
+// Нет библиотеки в памяти или она другого аккаунта — ничего не делает (следующий вид возьмёт список).
+func (s Store) AddLook(provider, account string, look mediaapi.SavedLook) {
+	cacheMu.Lock()
+	defer cacheMu.Unlock()
+	key := s.cacheKey(provider)
+	entry, ok := cache[key]
+	if !ok || entry.library.Account != account {
+		return
+	}
+	entry.library.Looks = append(slices.DeleteFunc(slices.Clone(entry.library.Looks), func(item mediaapi.SavedLook) bool { return item.ID == look.ID }), look)
+	cache[key] = entry
+}
+
+// RemoveLook убирает из памяти образ, удалённый в аккаунте account.
+func (s Store) RemoveLook(provider, account, look string) {
+	cacheMu.Lock()
+	defer cacheMu.Unlock()
+	key := s.cacheKey(provider)
+	entry, ok := cache[key]
+	if !ok || entry.library.Account != account {
+		return
+	}
+	entry.library.Looks = slices.DeleteFunc(slices.Clone(entry.library.Looks), func(item mediaapi.SavedLook) bool { return item.ID == look })
+	cache[key] = entry
+}

@@ -117,6 +117,8 @@ export interface ProductionReferenceProposal {
   role: 'start' | 'place' | 'entity';
   entity?: string;
   path: string;
+  /** Абсолютный путь файла для миниатюры (проект, пакет или вложение задания описания); пусто — файла пока нет. */
+  preview?: string;
 }
 export type ProductionStageProposal =
   | {

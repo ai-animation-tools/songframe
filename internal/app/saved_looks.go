@@ -33,9 +33,19 @@ type SavedLooksView struct {
 	Rules *mediaapi.SavedLookRules `json:"rules"`
 	// Report — статусы референсов и образы аккаунта; nil — список не получен (см. Error).
 	Report *savedlooks.Report `json:"report"`
-	// Error — почему статусы неизвестны: нет входа, сервис не ответил, повреждён файл привязок.
+	// Error — почему статусы неизвестны или не обновлены: нет входа, сервис не ответил, повреждён файл привязок.
+	// При Previous остаётся причиной, по которой список образов не обновился.
 	Error string `json:"error"`
+	// CheckedAt — когда библиотека образов аккаунта получена у провайдера (UTC, ISO 8601); "" — не
+	// получена. Статусы считаются локально по ней и могут быть новее: привязки и снимки читаются заново.
+	CheckedAt string `json:"checkedAt"`
+	// Previous — Report построен по прежней библиотеке (CheckedAt), потому что обновить её не удалось
+	// (причина в Error).
+	Previous bool `json:"previous"`
 }
+
+// libraryTime — время получения библиотеки в формате DTO.
+func libraryTime(at time.Time) string { return at.UTC().Format("2006-01-02T15:04:05.000Z") }
 
 // SavedLookInput — новый образ из сохранённых снимков референса: пути — как в описи (внутри source).
 type SavedLookInput struct {
@@ -148,9 +158,12 @@ func (s *SavedLooksService) library(project string) (string, mediaapi.SavedLooks
 	return provider, looks, nil
 }
 
-// View — savedLooks.view: статусы образов референсов проекта одним бесплатным списком
-// библиотеки. Сбой списка не отклоняет вызов: он приходит в Error, и страница остаётся рабочей.
-func (s *SavedLooksService) View(ctx context.Context, project string) (SavedLooksView, error) {
+// View — savedLooks.view: статусы образов референсов проекта. Библиотека образов аккаунта
+// держится в памяти приложения savedlooks.LibraryTTL, поэтому открытие страниц и сохранение
+// исходников не ходят к провайдеру: статусы пересчитываются локально. refresh — явное обновление
+// кнопкой: список запрашивается всегда. Сбой списка не отклоняет вызов: при прежней библиотеке
+// отдаются её статусы с CheckedAt, Previous и причиной в Error, без неё — только Error.
+func (s *SavedLooksService) View(ctx context.Context, project string, refresh bool) (SavedLooksView, error) {
 	provider, looks, err := s.library(project)
 	if err != nil || looks == nil {
 		return wire.Done(SavedLooksView{Provider: provider}, err)
@@ -163,18 +176,27 @@ func (s *SavedLooksService) View(ctx context.Context, project string) (SavedLook
 	}
 	ctx, cancel := context.WithTimeout(ctx, savedLooksTimeout)
 	defer cancel()
-	report, err := store.Check(ctx, looks, provider, project, savedLooksTimeout)
+	policy := savedlooks.Cached
+	if refresh {
+		policy = savedlooks.Refresh
+	}
+	report, info, err := store.Check(ctx, looks, provider, project, savedLooksTimeout, policy)
 	if err != nil {
 		view.Error = err.Error()
-	} else {
-		view.Report = &report
+		return wire.Done(view, nil)
+	}
+	view.Report, view.CheckedAt = &report, libraryTime(info.At)
+	if info.Err != nil {
+		view.Error, view.Previous = info.Err.Error(), true
 	}
 	return wire.Done(view, nil)
 }
 
 // prepare — провайдер, библиотека, привязки, референс описи и текущий аккаунт для изменяющего
-// действия.
-func (s *SavedLooksService) prepare(ctx context.Context, project, reference string) (string, mediaapi.SavedLooks, savedlooks.Store, *savedlooks.Reference, mediaapi.SavedLookLibrary, error) {
+// действия. policy — как получить библиотеку: создание и привязка записывают аккаунт в привязку,
+// поэтому берут свежий список (аккаунт могли сменить, пока библиотека лежала в памяти); отвязке
+// хватает памяти. Полученный список обновляет память.
+func (s *SavedLooksService) prepare(ctx context.Context, project, reference string, policy savedlooks.Policy) (string, mediaapi.SavedLooks, savedlooks.Store, *savedlooks.Reference, mediaapi.SavedLookLibrary, error) {
 	provider, looks, err := s.library(project)
 	if err == nil && looks == nil {
 		err = errLooksUnsupported
@@ -198,7 +220,7 @@ func (s *SavedLooksService) prepare(ctx context.Context, project, reference stri
 		}
 		found = &references[index]
 	}
-	library, err := looks.ListSavedLooks(ctx, savedLooksTimeout)
+	library, _, err := store.Library(ctx, looks, provider, savedLooksTimeout, policy)
 	return provider, looks, store, found, library, err
 }
 
@@ -227,7 +249,7 @@ func fileSHA(project, reference, path string) (string, error) {
 func (s *SavedLooksService) Create(ctx context.Context, project, reference string, input SavedLookInput) (SavedLooksView, error) {
 	ctx, cancel := context.WithTimeout(ctx, savedLooksTimeout)
 	defer cancel()
-	provider, looks, store, found, library, err := s.prepare(ctx, project, reference)
+	provider, looks, store, found, library, err := s.prepare(ctx, project, reference, savedlooks.Fresh)
 	if err != nil {
 		return wire.Done(SavedLooksView{}, err)
 	}
@@ -257,7 +279,9 @@ func (s *SavedLooksService) Create(ctx context.Context, project, reference strin
 	if err := store.Bind(provider, binding); err != nil {
 		return wire.Done(SavedLooksView{}, err)
 	}
-	return s.View(ctx, project)
+	// Созданный образ известен из ответа провайдера: в память он добавляется без нового списка.
+	store.AddLook(provider, library.Account, look)
+	return s.View(ctx, project, false)
 }
 
 // Bind — savedLooks.bind: привязка готового образа аккаунта (например, сделанного на сайте
@@ -267,7 +291,7 @@ func (s *SavedLooksService) Create(ctx context.Context, project, reference strin
 func (s *SavedLooksService) Bind(ctx context.Context, project, reference, look string, other bool) (SavedLooksView, error) {
 	ctx, cancel := context.WithTimeout(ctx, savedLooksTimeout)
 	defer cancel()
-	provider, _, store, found, library, err := s.prepare(ctx, project, reference)
+	provider, _, store, found, library, err := s.prepare(ctx, project, reference, savedlooks.Fresh)
 	if err != nil {
 		return wire.Done(SavedLooksView{}, err)
 	}
@@ -292,21 +316,21 @@ func (s *SavedLooksService) Bind(ctx context.Context, project, reference, look s
 	if err := store.Bind(provider, binding); err != nil {
 		return wire.Done(SavedLooksView{}, err)
 	}
-	return s.View(ctx, project)
+	return s.View(ctx, project, false)
 }
 
 // Unbind — savedLooks.unbind: убирает привязку референса; образ остаётся в аккаунте.
 func (s *SavedLooksService) Unbind(ctx context.Context, project, reference string) (SavedLooksView, error) {
 	ctx, cancel := context.WithTimeout(ctx, savedLooksTimeout)
 	defer cancel()
-	provider, _, store, _, library, err := s.prepare(ctx, project, "")
+	provider, _, store, _, library, err := s.prepare(ctx, project, "", savedlooks.Cached)
 	if err != nil {
 		return wire.Done(SavedLooksView{}, err)
 	}
 	if err := store.Unbind(provider, library.Account, project, reference); err != nil {
 		return wire.Done(SavedLooksView{}, err)
 	}
-	return s.View(ctx, project)
+	return s.View(ctx, project, false)
 }
 
 // Remove — savedLooks.remove: удаляет образ из аккаунта провайдера и все привязки к нему.
@@ -314,7 +338,7 @@ func (s *SavedLooksService) Unbind(ctx context.Context, project, reference strin
 func (s *SavedLooksService) Remove(ctx context.Context, project, look string) (SavedLooksView, error) {
 	ctx, cancel := context.WithTimeout(ctx, savedLooksTimeout)
 	defer cancel()
-	provider, looks, store, _, library, err := s.prepare(ctx, project, "")
+	provider, looks, store, _, library, err := s.prepare(ctx, project, "", savedlooks.Cached)
 	if err != nil {
 		return wire.Done(SavedLooksView{}, err)
 	}
@@ -324,7 +348,8 @@ func (s *SavedLooksService) Remove(ctx context.Context, project, look string) (S
 	if err := store.ForgetLook(provider, library.Account, look); err != nil {
 		return wire.Done(SavedLooksView{}, err)
 	}
-	return s.View(ctx, project)
+	store.RemoveLook(provider, library.Account, look)
+	return s.View(ctx, project, false)
 }
 
 // Shot — savedLooks.shot: герои «В кадре» плана shot со статусами образов одним бесплатным
@@ -358,7 +383,7 @@ func (s *SavedLooksService) Shot(ctx context.Context, project, shot string, meth
 	}
 	ctx, cancel := context.WithTimeout(ctx, savedLooksTimeout)
 	defer cancel()
-	report, err := store.Check(ctx, looks, provider, project, savedLooksTimeout)
+	report, _, err := store.Check(ctx, looks, provider, project, savedLooksTimeout, savedlooks.Cached)
 	if err != nil {
 		view.Error = err.Error()
 		return wire.Done(view, nil)

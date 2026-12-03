@@ -1,0 +1,18 @@
+{
+  "description": "Точка съёмки плана и размеры сущностей кастинга проходят схему; неверная сторона, лишнее поле точки, точка из одного числа и рост строкой — ошибки схемы.",
+  "call": "lint_registry",
+  "project": "project",
+  "base": "checks-base",
+  "covers": [
+    "scenes.viewpoint",
+    "cast.height",
+    "cast.length",
+    "cast.width"
+  ],
+  "stubbedMedia": [],
+  "args": [
+    "--json"
+  ],
+  "remove": [],
+  "mkdir": []
+}

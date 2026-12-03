@@ -52,7 +52,7 @@ func TestProviderDocs(t *testing.T) {
 	want := map[[2]string]string{
 		{"image", "kling"}:  "a528947659fe2c988ae0037c51cf73d9681a84ecbc63d46e4268388490fafe9e",
 		{"image", "codex"}:  "109a423e5eb1b66d2fccb1635a770bbb0c3d91ad8766274f6a263cd22153610b",
-		{"video", "kling"}:  "e1e785c4f8f0870ecf32512a1c86026ea86c0689f933b1f7130dc9f3f7bbc462",
+		{"video", "kling"}:  "35381e9c904003c82c823b3112c46542b96eac607953743822bc47dce6b49015",
 		{"video", "manual"}: "ec126d8501003cf8f911b35851f4df2c5130c1497a7207376f259f042b2f3f31",
 	}
 	for key, digest := range want {

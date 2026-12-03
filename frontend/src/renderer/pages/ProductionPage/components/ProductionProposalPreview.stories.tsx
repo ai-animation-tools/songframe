@@ -1,5 +1,6 @@
 /** Предложения четырёх этапов и сохранение после явного решения пользователя. */
 import { commonTexts } from '@shared/texts/common';
+import { componentsTexts } from '@shared/texts/components';
 import { productionTexts } from '@shared/texts/production';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -93,8 +94,51 @@ export const DescriptionShotFrameCopy: Story = {
   }
 };
 export const DescriptionReferences: Story = {
-  name: 'Описание по референсам · список картинок вместо опор',
+  name: 'Описание по референсам · миниатюры: картинка места и кадр принятого плана · галерея с подписями R01, R02',
   tags: ['ci'],
+  args: {
+    initialProposal: (() => {
+      const proposal = workflowProposal('description');
+      if (proposal.after?.stage !== 'description') return proposal;
+      const { keyframes: _keyframes, ...after } = proposal.after;
+      // Имена файлов — из набора витрины, иначе миниатюра покажет ошибку загрузки.
+      const references = [
+        // R01 — кадр принятого плана: до применения у него только превью-вложение, путь в пакете ещё пуст.
+        { id: 'R01', role: 'start' as const, path: 'plan/batches/M02-attempt-01/continuity/M01-last.png', preview: '/mock/attachments/story-frame-a.png' },
+        {
+          id: 'R02',
+          role: 'place' as const,
+          entity: 'garden',
+          path: 'assets/locations/story-image.png',
+          preview: '/mock/project/assets/locations/story-image.png'
+        }
+      ];
+      return { ...proposal, after: { ...after, references } };
+    })()
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(document.body);
+    await expect(canvas.getByText(labels.referencesTitle({ count: 2 }))).toBeVisible();
+    await expect(canvas.getByText(labels.reference({ id: 'R01', name: productionTexts.packageReferences.start, file: 'M01-last.png' }))).toBeVisible();
+    await expect(
+      canvas.getByText(labels.reference({ id: 'R02', name: productionTexts.packageReferences.placeOf({ name: 'garden' }), file: 'story-image.png' }))
+    ).toBeVisible();
+    // Картинки видны миниатюрами, а не только строками.
+    await expect(canvas.getByRole('img', { name: 'R01' })).toBeVisible();
+    await expect(canvas.getByRole('img', { name: 'R02' })).toBeVisible();
+    // Щелчок открывает общую галерею с подписью референса и видом «Референс».
+    await userEvent.click(canvas.getByRole('button', { name: componentsTexts.gallery.openLarge({ label: 'R02' }) }));
+    const dialog = await body.findByRole('dialog');
+    await expect(within(dialog).getByText(new RegExp(labels.referenceGalleryKind))).toBeVisible();
+    await expect(within(dialog).getByText(/R02/)).toBeVisible();
+    // Галерею закрываем: проверка доступности смотрит на итоговое состояние истории.
+    await userEvent.click(within(dialog).getByRole('button', { name: commonTexts.close }));
+    await waitFor(() => expect(body.queryByRole('dialog')).not.toBeInTheDocument());
+  }
+};
+export const DescriptionReferencesNoPreview: Story = {
+  name: 'Описание по референсам · у кадра плана нет файла: вместо картинки пояснение, подпись остаётся',
   args: {
     initialProposal: (() => {
       const proposal = workflowProposal('description');
@@ -102,18 +146,23 @@ export const DescriptionReferences: Story = {
       const { keyframes: _keyframes, ...after } = proposal.after;
       const references = [
         { id: 'R01', role: 'start' as const, path: 'plan/batches/M02-attempt-01/continuity/M01-last.png' },
-        { id: 'R02', role: 'place' as const, entity: 'garden', path: 'assets/locations/garden.png' }
+        {
+          id: 'R02',
+          role: 'place' as const,
+          entity: 'garden',
+          path: 'assets/locations/story-image.png',
+          preview: '/mock/project/assets/locations/story-image.png'
+        }
       ];
       return { ...proposal, after: { ...after, references } };
     })()
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(labels.referencesTitle({ count: 2 }))).toBeVisible();
+    await expect(canvas.getByText(labels.referenceNoPreview)).toBeVisible();
     await expect(canvas.getByText(labels.reference({ id: 'R01', name: productionTexts.packageReferences.start, file: 'M01-last.png' }))).toBeVisible();
-    await expect(
-      canvas.getByText(labels.reference({ id: 'R02', name: productionTexts.packageReferences.placeOf({ name: 'garden' }), file: 'garden.png' }))
-    ).toBeVisible();
+    await expect(canvas.queryByRole('img', { name: 'R01' })).not.toBeInTheDocument();
+    await expect(canvas.getByRole('img', { name: 'R02' })).toBeVisible();
   }
 };
 export const Prompt: Story = {

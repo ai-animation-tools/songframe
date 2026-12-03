@@ -17,7 +17,10 @@
         "role": {"type": "string"},
         "appearance": {"type": "string"},
         "images": {"type": "array", "items": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*/[^/]+\\.(png|jpg|jpeg|webp)$"}},
-        "initial_state": {"type": "object", "additionalProperties": {"type": "string", "minLength": 1}}
+        "initial_state": {"type": "object", "additionalProperties": {"type": "string", "minLength": 1}},
+        "height": {"type": "number", "minimum": 0},
+        "length": {"type": "number", "minimum": 0},
+        "width": {"type": "number", "minimum": 0}
       }}},
     "properties": {"type": "object", "additionalProperties": {"type": "array", "items": {
       "type": "object", "required": ["key", "label"], "additionalProperties": false,

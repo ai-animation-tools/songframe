@@ -52,7 +52,7 @@ func TestSavedLooksService(t *testing.T) {
 	project := looksProject(t, mediatest.ID)
 	before := treeDigest(t, project)
 
-	view, err := looks.View(ctx, project)
+	view, err := looks.View(ctx, project, false)
 	if err != nil || !view.Supported || view.Report == nil || view.Report.States[0].Status != savedlooks.StatusNone || view.Rules.ExtraMax != 2 {
 		t.Fatalf("начальный вид %+v %v", view, err)
 	}
@@ -91,8 +91,55 @@ func TestSavedLooksService(t *testing.T) {
 	if err := service.Configure(failure); err != nil {
 		t.Fatal(err)
 	}
-	if view, err = looks.View(ctx, project); err != nil || view.Report != nil || view.Error != "Войдите в тестовый сервис." {
-		t.Fatalf("сбой списка %+v %v", view, err)
+	// Библиотека уже получена: при сбое явное обновление отдаёт прежние статусы со временем и причиной.
+	if view, err = looks.View(ctx, project, true); err != nil || view.Report == nil || !view.Previous || view.CheckedAt == "" || view.Error != "Войдите в тестовый сервис." {
+		t.Fatalf("сбой списка при прежней библиотеке %+v %v", view, err)
+	}
+	// Без прежней библиотеки (другой каталог состояния) статусы неизвестны.
+	empty := &SavedLooksService{stateDir: func() (string, error) { return t.TempDir(), nil }}
+	if view, err = empty.View(ctx, project, false); err != nil || view.Report != nil || view.Previous || view.Error != "Войдите в тестовый сервис." {
+		t.Fatalf("сбой списка без библиотеки %+v %v", view, err)
+	}
+}
+
+// TestSavedLooksCache — библиотека аккаунта берётся из памяти: повторный вид, вид после действия,
+// отвязка и удаление не просят список у провайдера; создание и привязка записывают аккаунт в привязку
+// и берут один свежий список; явное обновление тоже просит список.
+func TestSavedLooksCache(t *testing.T) {
+	ctx := context.Background()
+	service, err := mediatest.New(t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(service.Register())
+	state := t.TempDir()
+	looks := &SavedLooksService{stateDir: func() (string, error) { return state, nil }}
+	project := looksProject(t, mediatest.ID)
+	lists := func() int { return len(service.Calls("list_looks")) }
+
+	view, err := looks.View(ctx, project, false)
+	if err != nil || view.CheckedAt == "" || view.Previous || lists() != 1 {
+		t.Fatalf("первый вид %+v %v, списков %d", view, err, lists())
+	}
+	if _, err := looks.View(ctx, project, false); err != nil || lists() != 1 {
+		t.Fatalf("повторный вид: списков %d, %v", lists(), err)
+	}
+	listsBeforeCreate := lists()
+	view, err = looks.Create(ctx, project, "hero", SavedLookInput{Name: "Герой", Kind: "character", Cover: "heroes/front.png", Extra: []string{"heroes/side.png"}})
+	if err != nil || len(view.Report.Looks) != 1 || lists() != listsBeforeCreate+1 {
+		t.Fatalf("создание %+v %v, списков %d", view, err, lists())
+	}
+	if view, err = looks.Unbind(ctx, project, "hero"); err != nil || len(view.Report.Looks) != 1 || lists() != listsBeforeCreate+1 {
+		t.Fatalf("отвязка %+v %v, списков %d", view, err, lists())
+	}
+	if view, err = looks.Bind(ctx, project, "hero", "look-1", false); err != nil || view.Report.States[0].Status != savedlooks.StatusReady || lists() != listsBeforeCreate+2 {
+		t.Fatalf("привязка %+v %v, списков %d", view, err, lists())
+	}
+	if view, err = looks.Remove(ctx, project, "look-1"); err != nil || len(view.Report.Looks) != 0 || lists() != listsBeforeCreate+2 {
+		t.Fatalf("удаление %+v %v, списков %d", view, err, lists())
+	}
+	if _, err := looks.View(ctx, project, true); err != nil || lists() != listsBeforeCreate+3 {
+		t.Fatalf("явное обновление: списков %d, %v", lists(), err)
 	}
 }
 
@@ -122,7 +169,7 @@ func TestSavedLooksForeign(t *testing.T) {
 	if _, err := looks.Create(ctx, garden, "ivan", SavedLookInput{Name: "Иван", Kind: "character", Cover: "heroes/ivan.png", Extra: []string{"heroes/ivan-2.png"}}); err != nil {
 		t.Fatal(err)
 	}
-	view, err := looks.View(ctx, project)
+	view, err := looks.View(ctx, project, false)
 	if err != nil || len(view.Report.Looks) != 1 || len(view.Report.Looks[0].Owners) != 1 || view.Report.Looks[0].Owners[0] != (savedlooks.Owner{Clip: "ogorod", Hero: "Иван"}) {
 		t.Fatalf("образ другого клипа %+v %v", view.Report, err)
 	}
@@ -143,7 +190,7 @@ func TestSavedLooksForeign(t *testing.T) {
 func TestSavedLooksUnsupported(t *testing.T) {
 	looks := &SavedLooksService{stateDir: func() (string, error) { return t.TempDir(), nil }}
 	for _, provider := range []string{"codex", ""} {
-		view, err := looks.View(context.Background(), looksProject(t, provider))
+		view, err := looks.View(context.Background(), looksProject(t, provider), false)
 		if err != nil || view.Supported || view.Report != nil || view.Rules != nil {
 			t.Fatalf("%q: %+v %v", provider, view, err)
 		}

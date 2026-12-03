@@ -46,7 +46,30 @@
         "state_changes": {"type": "object", "additionalProperties": false,
                           "properties": {"before": {"type": "object"}, "after": {"type": "object"}}},
         "derived_from": {"type": "object", "required": ["shot"], "additionalProperties": false,
-                         "properties": {"shot": {"type": "string", "pattern": "^M\\d{2}(\\.\\d+)?$"}}}
+                         "properties": {"shot": {"type": "string", "pattern": "^M\\d{2}(\\.\\d+)?$"}}},
+        "viewpoint": {"$ref": "#/$defs/viewpoint"}
       }}}
+  },
+  "$defs": {
+    "point": {"type": "array", "minItems": 2, "items": {"type": "number"}},
+    "path": {"type": "object", "required": ["start"], "additionalProperties": false,
+             "properties": {"start": {"$ref": "#/$defs/point"}, "end": {"$ref": "#/$defs/point"}}},
+    "pair": {"type": "object", "required": ["start"], "additionalProperties": false,
+             "properties": {"start": {"type": "number"}, "end": {"type": "number"}}},
+    "viewpoint": {"type": "object", "required": ["location", "side", "size"], "additionalProperties": false,
+                  "properties": {
+                    "location": {"type": "string", "minLength": 1},
+                    "side": {"enum": ["north", "east", "south", "west", "top"]},
+                    "size": {"enum": ["wide", "medium", "close", "detail"]},
+                    "fov": {"type": "number", "minimum": 0},
+                    "camera": {"$ref": "#/$defs/path"},
+                    "heading": {"$ref": "#/$defs/pair"},
+                    "camera_height": {"$ref": "#/$defs/pair"},
+                    "tilt": {"$ref": "#/$defs/pair"},
+                    "subjects": {"type": "array", "items": {
+                      "type": "object", "required": ["entity", "start"], "additionalProperties": false,
+                      "properties": {"entity": {"type": "string", "minLength": 1}, "start": {"$ref": "#/$defs/point"},
+                                     "end": {"$ref": "#/$defs/point"}, "facing": {"type": "number"}}}}
+                  }}
   }
 }

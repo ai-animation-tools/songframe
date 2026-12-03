@@ -5,7 +5,8 @@ import { useApp } from '../state';
 /**
  * Сохранённые образы проекта: статусы загружаются сами при открытии страницы и при смене revision (после
  * сохранения исходников меняются снимки, а с ними — «устарел»), без ручной кнопки проверки. Действия окна
- * образа возвращают новое состояние целиком. Общий для «Исходников» и «Кастинга».
+ * образа возвращают новое состояние целиком. Go держит библиотеку аккаунта в памяти, поэтому смена revision
+ * не ходит к провайдеру; refresh — явное обновление по кнопке. Общий для «Исходников» и «Кастинга».
  */
 export function useSavedLooks(project: string | null, revision?: string) {
   const { describeError } = useApp();
@@ -14,31 +15,45 @@ export function useSavedLooks(project: string | null, revision?: string) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const generation = useRef(0);
 
+  /** Запрашивает состояние; refresh — заставить Go обновить библиотеку аккаунта у провайдера. */
+  const load = useCallback(
+    (target: string, refresh: boolean) => {
+      const current = ++generation.current;
+      setLoading(true);
+      setLoadError(null);
+      window.api.savedLooks
+        .view(target, refresh)
+        .then((next) => {
+          if (generation.current === current) setView(next);
+        })
+        .catch((reason: unknown) => {
+          if (generation.current === current) setLoadError(describeError(reason));
+        })
+        .finally(() => {
+          if (generation.current === current) setLoading(false);
+        });
+    },
+    [describeError]
+  );
+
   useEffect(() => {
-    const current = ++generation.current;
     if (!project) {
+      generation.current++;
       setView(null);
       return;
     }
-    setLoading(true);
-    setLoadError(null);
-    window.api.savedLooks
-      .view(project)
-      .then((next) => {
-        if (generation.current === current) setView(next);
-      })
-      .catch((reason: unknown) => {
-        if (generation.current === current) setLoadError(describeError(reason));
-      })
-      .finally(() => {
-        if (generation.current === current) setLoading(false);
-      });
+    load(project, false);
     return () => {
       // Поздний ответ после смены проекта или размонтирования не перекрывает новое состояние.
       // eslint-disable-next-line react-hooks/exhaustive-deps -- счётчик поколений ответов, а не узел DOM: увеличивается его текущее значение.
       generation.current++;
     };
-  }, [project, revision, describeError]);
+  }, [project, revision, load]);
+
+  /** Явное обновление списка образов аккаунта у провайдера (кнопка «Обновить»). */
+  const refresh = useCallback(() => {
+    if (project) load(project, true);
+  }, [project, load]);
 
   /** Выполняет действие окна образа и принимает его итог; ошибка — текстом для окна, состояние прежнее. */
   const run = useCallback(
@@ -56,5 +71,5 @@ export function useSavedLooks(project: string | null, revision?: string) {
     [project, describeError]
   );
 
-  return { view, loading, loadError, run };
+  return { view, loading, loadError, run, refresh };
 }

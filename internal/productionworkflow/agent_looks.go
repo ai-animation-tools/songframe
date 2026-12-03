@@ -163,7 +163,8 @@ func (w *Workflow) lookHeroes(ctx context.Context, c *Context, stage string, cho
 	looks, _ := media.SavedLooks()
 	ctx, cancel := context.WithTimeout(ctx, looksTimeout)
 	defer cancel()
-	report, err := store.Check(ctx, looks, media.Paid.ID, c.Project, looksTimeout)
+	// Задание агенту — подготовка без оплаты: достаточно библиотеки из памяти.
+	report, _, err := store.Check(ctx, looks, media.Paid.ID, c.Project, looksTimeout, savedlooks.Cached)
 	if err != nil {
 		return nil, fmt.Errorf(textLooksAgentUnavailable, strings.TrimRight(err.Error(), ".")+".")
 	}

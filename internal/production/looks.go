@@ -56,7 +56,9 @@ func checkLooks(project string, request *Request) ([]savedlooks.UseCheck, error)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), looksCheckTimeout)
 	defer cancel()
-	report, err := savedlooks.Store{Dir: dir}.Check(ctx, looks, provider, project, looksCheckTimeout)
+	// Сверка стоит прямо перед оплатой: список берётся у провайдера, а не из памяти, и при сбое сервиса
+	// отправка не идёт на прежних данных. Свежий список обновляет память для страниц образов.
+	report, _, err := savedlooks.Store{Dir: dir}.Check(ctx, looks, provider, project, looksCheckTimeout, savedlooks.Fresh)
 	if err != nil {
 		return nil, fmt.Errorf(textLooksCheckFailed, strings.TrimRight(err.Error(), ".")+".")
 	}

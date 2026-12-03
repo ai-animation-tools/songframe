@@ -261,8 +261,12 @@ export interface Api {
    * состояние целиком.
    */
   savedLooks: {
-    /** Статусы образов референсов одним бесплатным списком библиотеки; сбой списка — в error, без отказа. */
-    view(project: string): Promise<SavedLooksView>;
+    /**
+     * Статусы образов референсов. Библиотека аккаунта держится в памяти Go около 10 минут: без refresh повторный вызов
+     * не ходит к провайдеру, а «устарел» пересчитывается локально. refresh — явное обновление кнопкой: список
+     * запрашивается всегда. Сбой списка — в error без отказа; при прежней библиотеке report остаётся с previous и checkedAt.
+     */
+    view(project: string, refresh?: boolean): Promise<SavedLooksView>;
     /** Создаёт образ из сохранённых снимков референса и привязывает его. */
     create(project: string, reference: string, input: SavedLookInput): Promise<SavedLooksView>;
     /**

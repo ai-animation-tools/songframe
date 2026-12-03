@@ -163,7 +163,7 @@ func TestCheck(t *testing.T) {
 	}
 	status := func() map[string]string {
 		t.Helper()
-		report, err := store.Check(ctx, service, mediatest.ID, project, 0)
+		report, _, err := store.Check(ctx, service, mediatest.ID, project, 0, Fresh)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -205,7 +205,7 @@ func TestCheck(t *testing.T) {
 	if err := service.Configure(failure); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Check(ctx, service, mediatest.ID, project, 0); err == nil || err.Error() != "Сервис недоступен." {
+	if _, _, err := store.Check(ctx, service, mediatest.ID, project, 0, Fresh); err == nil || err.Error() != "Сервис недоступен." {
 		t.Fatalf("сбой списка: %v", err)
 	}
 }

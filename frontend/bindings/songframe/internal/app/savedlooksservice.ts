@@ -62,9 +62,12 @@ export function Unbind(project: string, reference: string): $CancellablePromise<
 }
 
 /**
- * View — savedLooks.view: статусы образов референсов проекта одним бесплатным списком
- * библиотеки. Сбой списка не отклоняет вызов: он приходит в Error, и страница остаётся рабочей.
+ * View — savedLooks.view: статусы образов референсов проекта. Библиотека образов аккаунта
+ * держится в памяти приложения savedlooks.LibraryTTL, поэтому открытие страниц и сохранение
+ * исходников не ходят к провайдеру: статусы пересчитываются локально. refresh — явное обновление
+ * кнопкой: список запрашивается всегда. Сбой списка не отклоняет вызов: при прежней библиотеке
+ * отдаются её статусы с CheckedAt, Previous и причиной в Error, без неё — только Error.
  */
-export function View(project: string): $CancellablePromise<$models.SavedLooksView> {
-    return $Call.ByID(2220609700, project);
+export function View(project: string, refresh: boolean): $CancellablePromise<$models.SavedLooksView> {
+    return $Call.ByID(2220609700, project, refresh);
 }

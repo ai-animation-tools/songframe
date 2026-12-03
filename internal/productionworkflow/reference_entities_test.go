@@ -12,17 +12,17 @@ import (
 func TestReferenceEntities(t *testing.T) {
 	value, err := dynvalue.Parse([]byte(`[
 	  {"id":"world","kind":"world","name":"Мир"},
-	  {"id":"masterskaya","kind":"location","name":"Мастерская","images":["locations/masterskaya.png"]},
-	  {"id":"artem","kind":"character","name":"Артём","images":["heroes/artem.png","heroes/artem-2.png",7]},
+	  {"id":"pekarnya","kind":"location","name":"Пекарня","images":["locations/pekarnya.png"]},
+	  {"id":"fedor","kind":"character","name":"Фёдор","images":["heroes/fedor.png","heroes/fedor-2.png",7]},
 	  {"kind":"prop","name":"Без ID","images":["props/x.png"]}]`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	got := referenceEntities(value.(*dynvalue.Array))
 	want := map[string]mediaapi.ReferenceEntity{
-		"source/locations/masterskaya.png": {ID: "masterskaya", Name: "Мастерская", Kind: "location"},
-		"source/heroes/artem.png":          {ID: "artem", Name: "Артём", Kind: "character"},
-		"source/heroes/artem-2.png":        {ID: "artem", Name: "Артём", Kind: "character"},
+		"source/locations/pekarnya.png": {ID: "pekarnya", Name: "Пекарня", Kind: "location"},
+		"source/heroes/fedor.png":          {ID: "fedor", Name: "Фёдор", Kind: "character"},
+		"source/heroes/fedor-2.png":        {ID: "fedor", Name: "Фёдор", Kind: "character"},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("подписи %v", got)

@@ -122,7 +122,7 @@ func lintStaleState(root string, r *Report) {
 					continue
 				}
 				value, _ := dynvalue.Get(dynvalue.Get(detail.State.Before, entityID), property).(string)
-				// Предмет или транспорт, чьё положение задано персонажем плана («в правой руке Артёма»),
+				// Предмет или транспорт, чьё положение задано персонажем плана («в правой руке Фёдора»),
 				// переходит вместе с ним.
 				if entity.kind != "character" && mentionsCharacter(value, references[shot], entities) {
 					continue
@@ -288,7 +288,7 @@ func textStaleState(t staleText) string {
 }
 
 // mentionsCharacter — значение называет персонажа из refs по основе первого слова имени (без
-// последней буквы, чтобы совпали падежи: «Артём» — «Артёма»).
+// последней буквы, чтобы совпали падежи: «Фёдор» — «Фёдора»).
 func mentionsCharacter(value string, refs []string, entities map[string]staleEntity) bool {
 	text := foldMention(value)
 	for _, id := range refs {

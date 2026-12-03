@@ -218,8 +218,8 @@ func TestCheck(t *testing.T) {
 func TestOrigins(t *testing.T) {
 	root := t.TempDir()
 	first, second, garden := filepath.Join(root, "01_klip"), filepath.Join(root, "02_klip"), filepath.Join(root, "ogorod")
-	writeManifest(t, first, map[string][]string{"artem": {"a1", "a2"}, "boy": {"b1"}})
-	writeManifest(t, second, map[string][]string{"artem": {"a1", "a9"}, "mira": {"m1"}})
+	writeManifest(t, first, map[string][]string{"fedor": {"a1", "a2"}, "girl": {"b1"}})
+	writeManifest(t, second, map[string][]string{"fedor": {"a1", "a9"}, "mira": {"m1"}})
 	writeManifest(t, garden, map[string][]string{"ivan": {"i1"}})
 	store := Store{Dir: t.TempDir()}
 	bind := func(project, reference, look string, images ...string) {
@@ -228,10 +228,10 @@ func TestOrigins(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	bind(first, "artem", "L-artem", "a1", "a2")
-	bind(first, "boy", "L-boy", "b1")
+	bind(first, "fedor", "L-fedor", "a1", "a2")
+	bind(first, "girl", "L-girl", "b1")
 	bind(garden, "ivan", "L-ivan", "i1")
-	library := mediaapi.SavedLookLibrary{Account: "acc", Looks: []mediaapi.SavedLook{{ID: "L-artem"}, {ID: "L-boy"}, {ID: "L-ivan"}, {ID: "L-site"}}}
+	library := mediaapi.SavedLookLibrary{Account: "acc", Looks: []mediaapi.SavedLook{{ID: "L-fedor"}, {ID: "L-girl"}, {ID: "L-ivan"}, {ID: "L-site"}}}
 	report := func(project string) Report {
 		t.Helper()
 		references, err := References(project)
@@ -254,29 +254,29 @@ func TestOrigins(t *testing.T) {
 	}
 
 	got := report(second)
-	if !reflect.DeepEqual(matches(got, "artem"), []string{"L-artem"}) || len(matches(got, "mira")) != 0 {
+	if !reflect.DeepEqual(matches(got, "fedor"), []string{"L-fedor"}) || len(matches(got, "mira")) != 0 {
 		t.Fatalf("подходящие во втором клипе: %+v", got.States)
 	}
 	if !reflect.DeepEqual(owners(got, "L-ivan"), []Owner{{Clip: "ogorod", Hero: "ivan"}}) || len(owners(got, "L-site")) != 0 {
 		t.Fatalf("владельцы: %+v", got.Looks)
 	}
-	if !got.Foreign("artem", "L-ivan") || !got.Foreign("artem", "L-boy") || got.Foreign("artem", "L-artem") || got.Foreign("artem", "L-site") {
+	if !got.Foreign("fedor", "L-ivan") || !got.Foreign("fedor", "L-girl") || got.Foreign("fedor", "L-fedor") || got.Foreign("fedor", "L-site") {
 		t.Fatal("чужим считается только образ другого героя")
 	}
-	if !reflect.DeepEqual(owners(report(first), "L-boy"), []Owner{{Hero: "boy", Current: true}}) {
-		t.Fatalf("владелец в своём клипе: %+v", owners(report(first), "L-boy"))
+	if !reflect.DeepEqual(owners(report(first), "L-girl"), []Owner{{Hero: "girl", Current: true}}) {
+		t.Fatalf("владелец в своём клипе: %+v", owners(report(first), "L-girl"))
 	}
 
-	if err := store.Unbind("test", "acc", first, "artem"); err != nil {
+	if err := store.Unbind("test", "acc", first, "fedor"); err != nil {
 		t.Fatal(err)
 	}
-	if got := report(first); !reflect.DeepEqual(matches(got, "artem"), []string{"L-artem"}) || got.States[0].Status != StatusNone {
+	if got := report(first); !reflect.DeepEqual(matches(got, "fedor"), []string{"L-fedor"}) || got.States[0].Status != StatusNone {
 		t.Fatalf("после «Отвязать»: %+v", got.States)
 	}
-	if err := store.ForgetLook("test", "acc", "L-artem"); err != nil {
+	if err := store.ForgetLook("test", "acc", "L-fedor"); err != nil {
 		t.Fatal(err)
 	}
-	if got := report(second); len(matches(got, "artem")) != 0 || len(owners(got, "L-artem")) != 0 {
+	if got := report(second); len(matches(got, "fedor")) != 0 || len(owners(got, "L-fedor")) != 0 {
 		t.Fatalf("после удаления образа: %+v", got)
 	}
 

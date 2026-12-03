@@ -25,7 +25,7 @@ function sceneShot(index: number): DashboardShot {
     end: index * 5 + 5,
     frames: 150,
     camera: 'Средний план, камера неподвижна',
-    action: 'Герои смеются у пожарной машины',
+    action: 'Герои смеются у фургона с мороженым',
     continuity: '',
     notes: '',
     lipsync: false,

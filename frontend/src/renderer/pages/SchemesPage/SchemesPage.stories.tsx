@@ -22,7 +22,7 @@ export const Overview: Story = {
   tags: ['ci'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const svg = await canvasOf(canvas, 'Перекрёсток');
+    const svg = await canvasOf(canvas, 'Площадь');
     for (const id of ['o1', 'o2', 'o3', 'o4', 'o5', 'o6', 'o7']) await expect(svg.querySelector(`[data-object-id="${id}"]`)).not.toBeNull();
     await expect(within(svg as unknown as HTMLElement).getByText('Длинный дом')).toBeInTheDocument();
     const street = canvasElement.querySelector<HTMLElement>('[data-location-id="street"]')!;
@@ -37,7 +37,7 @@ export const CreateScheme: Story = {
   tags: ['ci'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvasOf(canvas, 'Перекрёсток');
+    await canvasOf(canvas, 'Площадь');
     await expect(canvas.getByText(schemesTexts.objectsCount({ count: 7 }))).toBeVisible();
     await userEvent.click(canvasElement.querySelector<HTMLElement>('[data-location-id="street"]')!);
     await expect(await canvas.findByText(schemesTexts.createTitle)).toBeVisible();
@@ -50,7 +50,7 @@ export const CreateScheme: Story = {
     await expect(canvas.getByText(schemesTexts.objectsCount({ count: 0 }))).toBeVisible();
     await userEvent.click(saveButton(canvas));
     await waitFor(() => expect(schemesStorySnapshot().saves).toBe(1));
-    await expect(schemesStorySnapshot().document.schemes.map((scheme) => scheme.location)).toEqual(['crossing', 'street']);
+    await expect(schemesStorySnapshot().document.schemes.map((scheme) => scheme.location)).toEqual(['square', 'street']);
     await expect(canvas.queryByText(schemesTexts.withoutScheme)).toBeNull();
   }
 };
@@ -60,7 +60,7 @@ export const DrawAndEdit: Story = {
   tags: ['ci'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const svg = await canvasOf(canvas, 'Перекрёсток');
+    const svg = await canvasOf(canvas, 'Площадь');
     await userEvent.click(canvas.getByRole('button', { name: schemesTexts.tools.rect }));
     await expect(canvas.getByText(schemesTexts.toolHints.rect)).toBeVisible();
     // Ввод в поле свойств прокручивает страницу: положение холста берётся заново перед каждым жестом.
@@ -113,7 +113,7 @@ export const LineHitArea: Story = {
   tags: ['ci'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const svg = await canvasOf(canvas, 'Перекрёсток');
+    const svg = await canvasOf(canvas, 'Площадь');
     await expect(svg.querySelector('[data-scale-label]')?.textContent).toMatch(/^Клетка \d+(,\d+)? м/);
     const line = svg.querySelector<SVGPathElement>('[data-object-id="o3"] path[stroke-width]')!.getBoundingClientRect();
     // Щелчок в 6 пикселях от линии ограждения.
@@ -132,7 +132,7 @@ export const ObjectColor: Story = {
   tags: ['ci'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const svg = await canvasOf(canvas, 'Перекрёсток');
+    const svg = await canvasOf(canvas, 'Площадь');
     const pick = async (id: string): Promise<HTMLInputElement> => {
       fireEvent.pointerDown(svg.querySelector(`[data-object-id="${id}"] path`)!, { pointerId: 1 });
       fireEvent.pointerUp(svg, { pointerId: 1 });
@@ -189,25 +189,25 @@ export const Fullscreen: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const page = within(canvasElement.ownerDocument.body);
-    await canvasOf(canvas, 'Перекрёсток');
+    await canvasOf(canvas, 'Площадь');
     await userEvent.click(canvas.getByRole('button', { name: commonTexts.fullscreen.open }));
-    const dialog = within(await page.findByRole('dialog', { name: schemesTexts.fullscreenTitle({ location: 'Перекрёсток' }) }));
-    await canvasOf(dialog, 'Перекрёсток');
+    const dialog = within(await page.findByRole('dialog', { name: schemesTexts.fullscreenTitle({ location: 'Площадь' }) }));
+    await canvasOf(dialog, 'Площадь');
     // В окне нет кнопки «Во весь экран», а холст выше, чем на странице.
     await expect(dialog.queryByRole('button', { name: commonTexts.fullscreen.open })).toBeNull();
     const title = dialog.getByRole('textbox', { name: schemesTexts.schemeTitle });
     await userEvent.type(title, ' вечером');
     // Правка в окне сразу уходит во временный файл.
-    await waitFor(() => expect(schemesStorySnapshot().draft).toContain('Перекрёсток вечером'));
+    await waitFor(() => expect(schemesStorySnapshot().draft).toContain('Площадь вечером'));
     await userEvent.click(dialog.getByRole('button', { name: commonTexts.save }));
     await waitFor(() => expect(schemesStorySnapshot().saves).toBe(1));
     // Закрытие ничего не теряет и не спрашивает.
     await userEvent.click(dialog.getByRole('button', { name: commonTexts.close }));
     await waitFor(() => expect(page.queryByRole('dialog')).not.toBeInTheDocument());
-    await expect(schemesStorySnapshot().document.schemes[0].title).toBe('Перекрёсток вечером');
+    await expect(schemesStorySnapshot().document.schemes[0].title).toBe('Площадь вечером');
     // Сохранение удаляет временный файл.
     await waitFor(() => expect(schemesStorySnapshot().draft).toBeNull());
-    await canvasOf(canvas, 'Перекрёсток вечером');
+    await canvasOf(canvas, 'Площадь вечером');
   }
 };
 
@@ -220,9 +220,9 @@ export const DraftRestore: Story = {
     await expect(await canvas.findByText(commonTexts.draft.title)).toBeVisible();
     await expect(canvas.queryByText(commonTexts.draft.baseChanged)).toBeNull();
     // Пока решение не принято, черновик не перезаписывается сохранённой схемой.
-    await expect(schemesStorySnapshot().draft).toContain('Перекрёсток из черновика');
+    await expect(schemesStorySnapshot().draft).toContain('Площадь из черновика');
     await userEvent.click(canvas.getByRole('button', { name: commonTexts.draft.restore }));
-    await canvasOf(canvas, 'Перекрёсток из черновика');
+    await canvasOf(canvas, 'Площадь из черновика');
     await expect(canvas.queryByText(commonTexts.draft.title)).toBeNull();
     await expect(canvas.getByText(commonTexts.unsavedChanges)).toBeVisible();
     await expect(saveButton(canvas)).toBeEnabled();
@@ -242,7 +242,7 @@ export const DraftDiscard: Story = {
     await userEvent.click(confirm.getByRole('button', { name: commonTexts.draft.discard }));
     await waitFor(() => expect(schemesStorySnapshot().draft).toBeNull());
     await expect(canvas.queryByText(commonTexts.draft.title)).toBeNull();
-    await canvasOf(canvas, 'Перекрёсток');
+    await canvasOf(canvas, 'Площадь');
     await expect(saveButton(canvas)).toBeDisabled();
   }
 };
@@ -254,7 +254,7 @@ export const RememberView: Story = {
     const canvas = within(canvasElement);
     const page = within(canvasElement.ownerDocument.body);
     const scaleOf = (root: ParentNode): string => root.querySelector('[data-scale-label]')!.textContent ?? '';
-    const svg = await canvasOf(canvas, 'Перекрёсток');
+    const svg = await canvasOf(canvas, 'Площадь');
     const fitted = scaleOf(svg);
     const box = svg.getBoundingClientRect();
     for (let index = 0; index < 8; index++) fireEvent.wheel(svg, { deltaY: -100, clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 });
@@ -262,15 +262,15 @@ export const RememberView: Story = {
     const zoomed = scaleOf(svg);
     // Другая локация и обратно: редактор создаётся заново, вид берётся из запомненного.
     await userEvent.click(canvasElement.querySelector<HTMLElement>('[data-location-id="street"]')!);
-    await userEvent.click(canvasElement.querySelector<HTMLElement>('[data-location-id="crossing"]')!);
-    await waitFor(async () => expect(scaleOf(await canvasOf(canvas, 'Перекрёсток'))).toBe(zoomed));
+    await userEvent.click(canvasElement.querySelector<HTMLElement>('[data-location-id="square"]')!);
+    await waitFor(async () => expect(scaleOf(await canvasOf(canvas, 'Площадь'))).toBe(zoomed));
     // Во весь экран холст больше, но масштаб тот же.
     await userEvent.click(canvas.getByRole('button', { name: commonTexts.fullscreen.open }));
-    const dialog = within(await page.findByRole('dialog', { name: schemesTexts.fullscreenTitle({ location: 'Перекрёсток' }) }));
-    await expect(scaleOf(await canvasOf(dialog, 'Перекрёсток'))).toBe(zoomed);
+    const dialog = within(await page.findByRole('dialog', { name: schemesTexts.fullscreenTitle({ location: 'Площадь' }) }));
+    await expect(scaleOf(await canvasOf(dialog, 'Площадь'))).toBe(zoomed);
     // «Показать всё» возвращает вписанный вид.
     await userEvent.click(dialog.getByRole('button', { name: schemesTexts.fit }));
-    await waitFor(async () => expect(scaleOf(await canvasOf(dialog, 'Перекрёсток'))).not.toBe(zoomed));
+    await waitFor(async () => expect(scaleOf(await canvasOf(dialog, 'Площадь'))).not.toBe(zoomed));
   }
 };
 
@@ -280,7 +280,7 @@ export const Volume: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const page = within(canvasElement.ownerDocument.body);
-    const svg = await canvasOf(canvas, 'Перекрёсток');
+    const svg = await canvasOf(canvas, 'Площадь');
     const volume = schemesTexts.volume;
     fireEvent.pointerDown(svg.querySelector('[data-object-id="o2"] path')!, { pointerId: 1 });
     fireEvent.pointerUp(svg, { pointerId: 1 });
@@ -310,7 +310,7 @@ export const Volume: Story = {
     await expect(within(view).getByText('Длинный дом')).toBeInTheDocument();
     await expect(canvas.getByRole('button', { name: schemesTexts.tools.rect })).toBeDisabled();
     // Выбор в объёме: щелчок мимо объектов снимает выбор, щелчок по дому под его подписью снова открывает свойства.
-    const scene = within(view).getByRole('application', { name: schemesTexts.volumeView.label({ title: 'Перекрёсток' }) });
+    const scene = within(view).getByRole('application', { name: schemesTexts.volumeView.label({ title: 'Площадь' }) });
     const click = (x: number, y: number): void => {
       fireEvent.pointerDown(scene, { clientX: x, clientY: y, pointerId: 1 });
       fireEvent.pointerUp(scene, { clientX: x, clientY: y, pointerId: 1 });
@@ -324,7 +324,7 @@ export const Volume: Story = {
     await expect(await canvas.findByRole('combobox', { name: volume.top })).toHaveTextContent(volume.topForms.ridge);
     // Облёт с клавиатуры не ломает сцену.
     within(view)
-      .getByRole('application', { name: schemesTexts.volumeView.label({ title: 'Перекрёсток' }) })
+      .getByRole('application', { name: schemesTexts.volumeView.label({ title: 'Площадь' }) })
       .focus();
     await userEvent.keyboard('{ArrowLeft}{ArrowUp}+');
     await expect(canvasElement.querySelector('[data-volume-view]')).toHaveAttribute('data-orbit', '225,40');
@@ -337,7 +337,7 @@ export const Volume: Story = {
     const house = schemesStorySnapshot().document.schemes[0].objects.find((object) => object.id === 'o2');
     await expect(house?.top).toEqual({ form: 'ridge', rise: 4, axis: 'y' });
     await userEvent.click(canvas.getByRole('button', { name: schemesTexts.displayPlan }));
-    await canvasOf(canvas, 'Перекрёсток');
+    await canvasOf(canvas, 'Площадь');
   }
 };
 
@@ -351,7 +351,7 @@ export const AddPresetSingle: Story = {
   tags: ['ci'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvasOf(canvas, 'Перекрёсток');
+    await canvasOf(canvas, 'Площадь');
     await presetMenuItem(canvasElement, canvas, schemesTexts.presets.names.truck);
     await expect(((await canvas.findByRole('textbox', { name: schemesTexts.objectName })) as HTMLInputElement).value).toBe(schemesTexts.presets.names.truck);
     await expect(canvas.getByText(commonTexts.unsavedChanges)).toBeVisible();
@@ -368,7 +368,7 @@ export const AddPresetCompound: Story = {
   tags: ['ci'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvasOf(canvas, 'Перекрёсток');
+    await canvasOf(canvas, 'Площадь');
     await expect(canvas.getByText(schemesTexts.objectsCount({ count: 7 }))).toBeVisible();
     await presetMenuItem(canvasElement, canvas, schemesTexts.presets.names.tree);
     await expect(await canvas.findByText(schemesTexts.objectsCount({ count: 9 }))).toBeVisible();
@@ -386,7 +386,7 @@ export const AddRoom: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const page = within(canvasElement.ownerDocument.body);
-    await canvasOf(canvas, 'Перекрёсток');
+    await canvasOf(canvas, 'Площадь');
     await presetMenuItem(canvasElement, canvas, schemesTexts.presets.room.menu);
     const dialog = within(await page.findByRole('dialog', { name: schemesTexts.presets.room.title }));
     for (const [label, value] of [

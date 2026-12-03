@@ -6,14 +6,14 @@ import { draftEnvelope } from '@shared/drafts';
 /** Локальная модель страницы «Схемы»: локации кастинга, сохранённый документ и счётчик записей. */
 export const SCHEMES_STORY_PROJECT = '/mock/projects/schemes-story';
 
-/** Схема перекрёстка со всеми типами фигур: дорога, дом с высотой, сквер, плавная трасса, клумба, светофор. */
+/** Схема площади со всеми типами фигур: дорога, дом с высотой, сквер, плавная трасса, клумба, светофор. */
 export const SCHEMES_STORY_DOCUMENT: SchemesFile = {
   schema_version: 1,
   schemes: [
     {
       id: 's1',
-      location: 'crossing',
-      title: 'Перекрёсток',
+      location: 'square',
+      title: 'Площадь',
       objects: [
         { id: 'o1', name: 'Проезжая часть', shape: { type: 'rect', center: [5, 20], size: [10, 60], rotation: 0 } },
         { id: 'o2', name: 'Длинный дом', height: 12, shape: { type: 'rect', center: [22, 30], size: [16, 40], rotation: 0 } },
@@ -108,7 +108,7 @@ export function schemesPageOptions(options: SchemesStoryOptions = {}): StoryOpti
       let draft: string | null = null;
       if (options.leftDraft) {
         const document = structuredClone(saved);
-        document.schemes[0].title = 'Перекрёсток из черновика';
+        document.schemes[0].title = 'Площадь из черновика';
         const base = options.leftDraft === 'changed' ? { ...saved, schemes: [] } : saved;
         draft = draftEnvelope(document, base, new Date('2026-11-20T09:15:00Z'));
       }
@@ -116,8 +116,8 @@ export function schemesPageOptions(options: SchemesStoryOptions = {}): StoryOpti
       const locations = options.noLocations
         ? []
         : [
-            { id: 'crossing', name: 'Перекрёсток' },
-            { id: 'street', name: 'Улица у мастерской' }
+            { id: 'square', name: 'Площадь' },
+            { id: 'street', name: 'Улица у пекарни' }
           ];
       const view = (): SchemesView => ({
         document: structuredClone(saved),

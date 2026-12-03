@@ -14,14 +14,14 @@ func TestWithImageNotes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	hero, err := dynvalue.Parse([]byte(`{"id":"artem","images":["heroes/artem.png"]}`))
+	hero, err := dynvalue.Parse([]byte(`{"id":"fedor","images":["heroes/fedor.png"]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	files := map[string]sources.FileInfo{
-		"locations/p.png":   {Label: "Перекрёсток — пустой ракурс, красный", Note: "пустой ракурс, красный"},
-		"locations/p-2.png": {Label: "Перекрёсток (2)"},
-		"locations/p-8.png": {Label: "Перекрёсток — пустой ракурс, зелёный", Note: "пустой ракурс, зелёный"},
+		"locations/p.png":   {Label: "Площадь — пустой ракурс, красный", Note: "пустой ракурс, красный"},
+		"locations/p-2.png": {Label: "Площадь (2)"},
+		"locations/p-8.png": {Label: "Площадь — пустой ракурс, зелёный", Note: "пустой ракурс, зелёный"},
 	}
 	result := withImageNotes([]any{place, hero}, files)
 	got := dynvalue.Stringify(dynvalue.Get(result[0], "imageNotes"))

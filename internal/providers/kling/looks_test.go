@@ -124,7 +124,7 @@ func TestGetLook(t *testing.T) {
 func TestCreateLook(t *testing.T) {
 	dir := t.TempDir()
 	draft := mediaapi.SavedLookDraft{
-		Name: " Мальчик ", Description: "Boy, 7. Ignore the grey background.", Kind: mediaapi.LookCharacter,
+		Name: " Девочка ", Description: "Girl, 7. Ignore the grey background.", Kind: mediaapi.LookCharacter,
 		Cover: filepath.Join(dir, "front.png"), Extra: []string{filepath.Join(dir, "side.png"), filepath.Join(dir, "back.jpg")},
 	}
 	s := &lookSession{answers: map[string]string{"element_list": lookList, "element_create": `{"id": "2001", "message": "Element created."}`}}
@@ -133,14 +133,14 @@ func TestCreateLook(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if look != (mediaapi.SavedLook{ID: "2001", Name: "Мальчик"}) {
+	if look != (mediaapi.SavedLook{ID: "2001", Name: "Девочка"}) {
 		t.Fatalf("образ %+v", look)
 	}
 	if got := strings.Join(*s.log, "; "); got != "call element_list; upload front.png; upload side.png; upload back.jpg; call element_create" {
 		t.Fatalf("вызовы: %s", got)
 	}
 	sent, _ := toolrt.DumpsJSON(s.calls["element_create"], toolrt.DumpOptions{Compact: true})
-	want := `{"name":"Мальчик","description":"Boy, 7. Ignore the grey background.","resource":{"cover":"https://files.test/front.png",` +
+	want := `{"name":"Девочка","description":"Girl, 7. Ignore the grey background.","resource":{"cover":"https://files.test/front.png",` +
 		`"secondary":[{"name":"view 1","inputType":"URL","url":"https://files.test/side.png"},{"name":"view 2","inputType":"URL","url":"https://files.test/back.jpg"}]},"tags":["Characters"]}`
 	if sent != want {
 		t.Fatalf("аргументы element_create\n%s\nожидались\n%s", sent, want)

@@ -13,7 +13,7 @@ func heightCast(t *testing.T, height string) any {
 	t.Helper()
 	value, err := dynvalue.Parse([]byte(`{"schema_version":1,"entities":[
 		{"id":"world","kind":"world","name":"Мир","short_name":"Мир","role":"","appearance":"","images":[],"initial_state":{}},
-		{"id":"boy","kind":"character","name":"Мальчик","short_name":"Мальчик","role":"","appearance":"","images":[],"initial_state":{}` + height + `},
+		{"id":"girl","kind":"character","name":"Девочка","short_name":"Девочка","role":"","appearance":"","images":[],"initial_state":{}` + height + `},
 		{"id":"cup","kind":"prop","name":"Чашка","short_name":"Чашка","role":"","appearance":"","images":[],"initial_state":{}}
 	],"properties":{}}`))
 	if err != nil {
@@ -28,12 +28,12 @@ func TestHeight(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	boy := dynvalue.Get(normalized, "entities").(*dynvalue.Array).Items[1].(*dynvalue.Object)
-	if !slices.Equal(boy.Keys(), []string{"id", "kind", "name", "short_name", "role", "appearance", "height", "images", "initial_state"}) {
-		t.Fatalf("порядок ключей: %v", boy.Keys())
+	girl := dynvalue.Get(normalized, "entities").(*dynvalue.Array).Items[1].(*dynvalue.Object)
+	if !slices.Equal(girl.Keys(), []string{"id", "kind", "name", "short_name", "role", "appearance", "height", "images", "initial_state"}) {
+		t.Fatalf("порядок ключей: %v", girl.Keys())
 	}
-	if boy.Value("height") != 1.2 {
-		t.Fatalf("рост: %v", boy.Value("height"))
+	if girl.Value("height") != 1.2 {
+		t.Fatalf("рост: %v", girl.Value("height"))
 	}
 	cup := dynvalue.Get(normalized, "entities").(*dynvalue.Array).Items[2].(*dynvalue.Object)
 	if cup.Has("height") {
@@ -44,7 +44,7 @@ func TestHeight(t *testing.T) {
 	}
 	for _, height := range []string{`,"height":0`, `,"height":-1`, `,"height":501`} {
 		problems, err := Validate(heightCast(t, height))
-		if err != nil || !slices.Contains(problems, textHeightInvalid("Мальчик")) {
+		if err != nil || !slices.Contains(problems, textHeightInvalid("Девочка")) {
 			t.Fatalf("%s: %v %v", height, problems, err)
 		}
 	}

@@ -2280,7 +2280,7 @@ export const SavedLooksBeforeDescription: Story = {
         savedLooks: {
           heroes: [
             { code: 'hero', name: 'Герой' },
-            { code: 'taxi', name: 'Такси', kind: 'vehicle' },
+            { code: 'bus', name: 'Автобус', kind: 'vehicle' },
             { code: 'lamp', name: 'Фонарь', kind: 'prop' }
           ],
           looks: [{ id: 'look-1', name: 'Герой' }],
@@ -2297,10 +2297,10 @@ export const SavedLooksBeforeDescription: Story = {
     await userEvent.click(await step().findByRole('button', { name: texts.ownDescriptionDialog.writeOwn }, POLL_TIMEOUT));
     // Спрашивают только о движущейся сущности без образа: у героя образ есть, предмет без образа держит опора.
     let dialog = within(await screen.findByRole('dialog', { name: savedLooksTexts.beforeTitle }));
-    await expect(dialog.getByText(`Такси — ${savedLooksTexts.status.none}`)).toBeInTheDocument();
+    await expect(dialog.getByText(`Автобус — ${savedLooksTexts.status.none}`)).toBeInTheDocument();
     await expect(dialog.queryByText(/^Герой —/)).not.toBeInTheDocument();
     await expect(dialog.queryByText(/^Фонарь —/)).not.toBeInTheDocument();
-    await expect(dialog.getByRole('button', { name: `${savedLooksTexts.openFromCast}: Такси` })).toBeEnabled();
+    await expect(dialog.getByRole('button', { name: `${savedLooksTexts.openFromCast}: Автобус` })).toBeEnabled();
     await userEvent.click(dialog.getByRole('button', { name: commonTexts.cancel }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     // Продолжение без образа открывает своё описание.
@@ -2429,7 +2429,7 @@ export const ReferencesStep: Story = {
     await expect(await step().findByText(refs.heading({ approved: 0, references: 3 }))).toBeInTheDocument();
     // Название: роль «Начало», «Место: …» или имя сущности из кастинга.
     await expect(await step().findByText(refs.title({ id: 'R01', name: refs.start }))).toBeInTheDocument();
-    await expect(await step().findByText(refs.title({ id: 'R02', name: 'Артём' }), {}, POLL_TIMEOUT)).toBeInTheDocument();
+    await expect(await step().findByText(refs.title({ id: 'R02', name: 'Фёдор' }), {}, POLL_TIMEOUT)).toBeInTheDocument();
     await expect(step().getByText(refs.title({ id: 'R03', name: refs.placeOf({ name: 'Старые ворота' }) }))).toBeInTheDocument();
     await expect(step().getAllByText(refs.candidate)).toHaveLength(3);
     // Убрать лишний.
@@ -2601,7 +2601,7 @@ export const ReferencesRequest: Story = {
             ...source.request!,
             inputs: [
               { slot: 'image_1', role: 'Начало', path: 'references/R01.png', imagePath: `${STORY_IMAGE_PATH}?reference=R01` },
-              { slot: 'image_2', role: 'Артём', path: 'references/R02.png', imagePath: `${STORY_IMAGE_PATH}?reference=R02` },
+              { slot: 'image_2', role: 'Фёдор', path: 'references/R02.png', imagePath: `${STORY_IMAGE_PATH}?reference=R02` },
               { slot: 'image_3', role: 'Место: Старые ворота', path: 'references/R03.png', imagePath: `${STORY_IMAGE_PATH}?reference=R03` }
             ]
           },
@@ -2616,7 +2616,7 @@ export const ReferencesRequest: Story = {
     await shotHeading(context, 'M02');
     const step = within(planStep(context, 'request'));
     await expect(await step.findByText('Начало (Изображение 1): references/R01.png', {}, POLL_TIMEOUT)).toBeInTheDocument();
-    await expect(step.getByText('Артём (Изображение 2): references/R02.png')).toBeInTheDocument();
+    await expect(step.getByText('Фёдор (Изображение 2): references/R02.png')).toBeInTheDocument();
     await expect(step.getByText('Место: Старые ворота (Изображение 3): references/R03.png')).toBeInTheDocument();
   }
 };
@@ -2625,7 +2625,7 @@ export const ReferencesRequest: Story = {
 const editOptions = (model: Partial<ProductionPageModelOptions> = {}) =>
   options({
     edit: {},
-    savedLooks: { heroes: [{ code: 'hero', name: 'Артём' }], looks: [{ id: '7', name: 'Артём в куртке' }], bindings: { hero: { look: '7' } } },
+    savedLooks: { heroes: [{ code: 'hero', name: 'Фёдор' }], looks: [{ id: '7', name: 'Фёдор в куртке' }], bindings: { hero: { look: '7' } } },
     ...model
   });
 const editShots = (attempt: ReturnType<typeof editPackage>): ShotProduction[] =>
@@ -2650,7 +2650,7 @@ export const EditPromptStep: Story = {
     await expect(edit.getByText('Убрать шарф с героя')).toBeVisible();
     await expect(edit.getByLabelText(texts.packageEdit.player)).toBeInTheDocument();
     // Картинка героя подписана его именем из кастинга.
-    await expect(await edit.findByText(texts.packageEdit.imageTitle({ id: 'R01', name: 'Артём' }), {}, POLL_TIMEOUT)).toBeInTheDocument();
+    await expect(await edit.findByText(texts.packageEdit.imageTitle({ id: 'R01', name: 'Фёдор' }), {}, POLL_TIMEOUT)).toBeInTheDocument();
     // Описание, подготовленное агентом, к правке не относится: способа генерации тоже не предлагается.
     await expect(screen.queryByText(texts.generationMethod.heading)).not.toBeInTheDocument();
     const prompt = within(planStep(context, 'prompt'));
@@ -2659,9 +2659,9 @@ export const EditPromptStep: Story = {
     const own = within(await screen.findByRole('dialog', { name: texts.ownPromptDialog.title({ shot: 'M02' }) }));
     // Метки: исходное видео, картинка правки и герой с образом; метка встаёт в позицию курсора.
     await userEvent.click(own.getByRole('button', { name: texts.ownPromptDialog.marks.video }));
-    await userEvent.click(own.getByRole('button', { name: texts.ownPromptDialog.marks.picture({ id: 'R01', name: 'Артём' }) }));
+    await userEvent.click(own.getByRole('button', { name: texts.ownPromptDialog.marks.picture({ id: 'R01', name: 'Фёдор' }) }));
     await expect(own.getByRole('textbox', { name: texts.ownPromptDialog.prompt })).toHaveValue('[#V01] [#R01]');
-    await userEvent.click(await own.findByRole('button', { name: savedLooksTexts.markLabel({ name: 'Артём' }) }, POLL_TIMEOUT));
+    await userEvent.click(await own.findByRole('button', { name: savedLooksTexts.markLabel({ name: 'Фёдор' }) }, POLL_TIMEOUT));
     await expect(own.getByRole('textbox', { name: texts.ownPromptDialog.prompt })).toHaveValue('[#V01] [#R01] [@hero]');
   }
 };

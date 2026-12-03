@@ -284,7 +284,7 @@ type ImagesInput struct {
 	ApprovedFrames *[]ApprovedFrame `json:"approvedFrames,omitempty"`
 	// ReferenceEntities — сущность кастинга каждого референса по пути от проекта, как в
 	// ReferencePaths: задание агента подписывает копии, чтобы он не угадывал, какой файл чей
-	// (замечание «референс "Мастерская"» указывает на файл этой сущности). Путь без сущности
+	// (замечание «референс "Пекарня"» указывает на файл этой сущности). Путь без сущности
 	// остаётся без подписи.
 	ReferenceEntities map[string]ReferenceEntity `json:"referenceEntities,omitempty"`
 	// PreviousFrames — прежние варианты переделываемых опор: после замечания кандидат снимается,

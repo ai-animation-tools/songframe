@@ -183,7 +183,7 @@ func TestCreateEditFromAttempt(t *testing.T) {
 	workflow := editWorkflow(t, run)
 	attempt := editResultAttempt(t, run)
 	source := workflowOf(t, run, attempt)
-	image := editPNG(t, run, "source/props/taxi.png", "taxi")
+	image := editPNG(t, run, "source/props/bus.png", "bus")
 	view, err := workflow.CreateEdit(ctxBackground, EditInput{
 		Project: run.project, Shot: "M01", PackageDir: attempt, Start: 1.01, End: 9, Request: "  Добавить дождь.  ",
 		Images: []EditImage{{Path: image}}, Looks: []string{},
@@ -213,7 +213,7 @@ func TestCreateEditFromAttempt(t *testing.T) {
 		t.Fatal("отпечаток и тайминг не от источника")
 	}
 	items := referenceItems(document)
-	if len(items) != 1 || dynvalue.Get(items[0], "id") != "R01" || dynvalue.Get(items[0], "approved") != true || dynvalue.Get(items[0], "source") != "source/props/taxi.png" {
+	if len(items) != 1 || dynvalue.Get(items[0], "id") != "R01" || dynvalue.Get(items[0], "approved") != true || dynvalue.Get(items[0], "source") != "source/props/bus.png" {
 		t.Fatalf("картинки: %s", dynvalue.Stringify(document.Value("references")))
 	}
 	if document.Value("stage") != "keyframes_review" || document.Value("generation_method") != methodEdit {

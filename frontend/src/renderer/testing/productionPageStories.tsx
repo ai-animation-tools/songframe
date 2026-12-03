@@ -701,8 +701,8 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
                       {
                         id: 'hero',
                         kind: 'character',
-                        name: 'Артём',
-                        short_name: 'Артём',
+                        name: 'Фёдор',
+                        short_name: 'Фёдор',
                         role: '',
                         appearance: '',
                         images: options.edit ? ['source/hero.png'] : [],

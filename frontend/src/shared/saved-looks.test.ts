@@ -50,7 +50,7 @@ describe('сохранённые образы', () => {
   });
 
   it('имя по умолчанию укорачивается по символам, а не по единицам UTF-16', () => {
-    expect(defaultSavedLookName('  Мальчик в плаще ', rules)).toBe('Мальчи'.slice(0, 5));
+    expect(defaultSavedLookName('  Девочка в плаще ', rules)).toBe('Девочка'.slice(0, 5));
     expect(defaultSavedLookName('🙂🙂🙂🙂🙂🙂', rules)).toBe('🙂🙂🙂🙂🙂');
     expect(savedLookNameLength(' 🙂я ')).toBe(2);
   });
@@ -98,7 +98,7 @@ describe('вопрос об образах перед описанием пла�
       view(
         [
           hero('mira', 'character', 'none'),
-          hero('taxi', 'vehicle', 'missing'),
+          hero('bus', 'vehicle', 'missing'),
           hero('square', 'location', 'none'),
           hero('lamp', 'prop', 'none'),
           hero('coat', 'costume', 'none')
@@ -106,7 +106,7 @@ describe('вопрос об образах перед описанием пла�
         { kinds }
       )
     );
-    expect(question?.without.map((item) => item.code)).toEqual(['mira', 'taxi']);
+    expect(question?.without.map((item) => item.code)).toEqual(['mira', 'bus']);
     // Место без образа при персонажах с образами вопроса не даёт.
     expect(descriptionLooksQuestion(view([hero('square', 'location', 'none'), hero('lev', 'character', 'ready')], { kinds }))).toBeNull();
     // Выбор при избытке образов остаётся: в нём и место с образом.

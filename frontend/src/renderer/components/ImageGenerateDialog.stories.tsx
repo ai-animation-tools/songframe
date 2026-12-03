@@ -691,7 +691,7 @@ export const ReferenceRetryEditedPrompt: Story = {
 
     // Правка после результата оставляет кандидата, но снимает подготовленную цену прежней сессии.
     const prompt = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: sourcesTexts.referenceImagePrompt });
-    const addition = ' Взгляд на дверь мастерской.';
+    const addition = ' Взгляд на дверь пекарни.';
     const edited = `${prompt.value}${addition}`;
     await userEvent.type(prompt, addition);
     await expect(prompt).toHaveValue(edited);

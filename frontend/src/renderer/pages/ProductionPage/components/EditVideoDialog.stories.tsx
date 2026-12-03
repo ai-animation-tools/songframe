@@ -21,7 +21,7 @@ const CHOICE_REQUIRED = texts.choice.required;
 const GO_ERROR = 'Участок исходного видео задан неверно: начало раньше конца, в пределах ролика.';
 
 const HEROES = [
-  { code: 'hero', name: 'Артём', kind: 'character' },
+  { code: 'hero', name: 'Фёдор', kind: 'character' },
   { code: 'friend', name: 'Игорь', kind: 'character' }
 ];
 
@@ -74,13 +74,13 @@ function EditVideoStory({ packageDir, failCreate = false }: { packageDir: string
   );
 }
 
-/** Локальные модели: пределы режима, образ героя «Артём» (действующий) и «Игорь» без образа, кастинг с их изображениями. */
+/** Локальные модели: пределы режима, образ героя «Фёдор» (действующий) и «Игорь» без образа, кастинг с их изображениями. */
 const options = (maxInputs = 3): StoryOptions => ({
   createApi: () =>
     createStoryApi({
       productionWorkflow: { editOptions: async (_project, _shot, dir) => storyEditOptions(!dir, maxInputs, HEROES) },
       savedLooks: createSavedLooksModel(
-        { heroes: HEROES, looks: [{ id: '7', name: 'Артём в куртке' }], bindings: { hero: { look: '7' } }, model: 'test-video', limit: 3 },
+        { heroes: HEROES, looks: [{ id: '7', name: 'Фёдор в куртке' }], bindings: { hero: { look: '7' } }, model: 'test-video', limit: 3 },
         () => HEROES.map((hero) => hero.code)
       ),
       cast: {
@@ -161,7 +161,7 @@ export const KitOriginal: Story = {
     await expect(startButton(body)).toBeEnabled();
     // Герой с образом — образом, герой без образа — картинкой из кастинга.
     await expect(await body.findByText(texts.inputs.counter({ count: 0, max: 3 }))).toBeVisible();
-    await userEvent.click(await body.findByRole('button', { name: `${texts.inputs.addLook}: Артём` }));
+    await userEvent.click(await body.findByRole('button', { name: `${texts.inputs.addLook}: Фёдор` }));
     await userEvent.click(await body.findByRole('button', { name: texts.inputs.add }));
     await expect(body.getByText(texts.inputs.counter({ count: 2, max: 3 }))).toBeVisible();
     // Свой файл из диалога выбора.
@@ -230,7 +230,7 @@ export const InputsLimit: Story = {
   play: async (context) => {
     const body = within(await dialog(context));
     await userEvent.click(await body.findByRole('radio', { name: new RegExp(texts.choice.accepted) }));
-    await userEvent.click(await body.findByRole('button', { name: `${texts.inputs.addLook}: Артём` }));
+    await userEvent.click(await body.findByRole('button', { name: `${texts.inputs.addLook}: Фёдор` }));
     await expect(await body.findByText(texts.inputs.counter({ count: 1, max: 1 }))).toBeVisible();
     await expect(body.getByRole('button', { name: texts.inputs.own })).toBeDisabled();
     await expect(body.getByRole('button', { name: texts.inputs.add })).toBeDisabled();

@@ -98,8 +98,8 @@ describe('направление и сторона', () => {
 
   it('взгляд от камеры на героя; без точек — по стороне; сверху — нет', () => {
     const tracking = setPoint(
-      setPoint(setPoint(setPoint(base, 'camera', 'start', [-3, 0]), 'camera', 'end', [-3, 15]), { entity: 'artem' }, 'start', [1, 0]),
-      { entity: 'artem' },
+      setPoint(setPoint(setPoint(base, 'camera', 'start', [-3, 0]), 'camera', 'end', [-3, 15]), { entity: 'fedor' }, 'start', [1, 0]),
+      { entity: 'fedor' },
       'end',
       [1, 15]
     );
@@ -110,7 +110,7 @@ describe('направление и сторона', () => {
     expect(lookHeading(tracking, 'end')).toBe(0);
     expect(moves(tracking.camera)).toBe(true);
     // Панорама: камера на месте, герой уходит на север — взгляд поворачивается.
-    const pan = setPoint(setPoint(setPoint(base, 'camera', 'start', [0, 0]), { entity: 'boy' }, 'start', [5, 0]), { entity: 'boy' }, 'end', [0, 5]);
+    const pan = setPoint(setPoint(setPoint(base, 'camera', 'start', [0, 0]), { entity: 'girl' }, 'start', [5, 0]), { entity: 'girl' }, 'end', [0, 5]);
     expect(lookHeading(pan, 'start')).toBe(0);
     expect(lookHeading(pan, 'end')).toBe(90);
     expect(moves(pan.camera)).toBe(false);
@@ -122,22 +122,22 @@ describe('направление и сторона', () => {
 
 describe('правка точек', () => {
   it('конец без начала ставит начало; новый герой встаёт в конец списка', () => {
-    const first = setPoint(base, { entity: 'artem' }, 'end', [2, 2]);
-    expect(first.subjects).toEqual([{ entity: 'artem', start: [2, 2] }]);
-    const two = setPoint(first, { entity: 'kirill' }, 'start', [9, 7]);
-    expect(two.subjects?.map((subject) => subject.entity)).toEqual(['artem', 'kirill']);
+    const first = setPoint(base, { entity: 'fedor' }, 'end', [2, 2]);
+    expect(first.subjects).toEqual([{ entity: 'fedor', start: [2, 2] }]);
+    const two = setPoint(first, { entity: 'stepan' }, 'start', [9, 7]);
+    expect(two.subjects?.map((subject) => subject.entity)).toEqual(['fedor', 'stepan']);
   });
 
   it('главный герой переставляется первым, прицел на всех героев и сторона не меняются', () => {
     let viewpoint = setPoint(base, 'camera', 'start', [0, 0]);
-    viewpoint = setPoint(viewpoint, { entity: 'artem' }, 'start', [0, 5]);
+    viewpoint = setPoint(viewpoint, { entity: 'fedor' }, 'start', [0, 5]);
     expect(viewpoint.side).toBe('south');
     // Второй герой на востоке: прицел посередине (45°), северо-восток относится к востоку — камера с запада.
-    viewpoint = setPoint(viewpoint, { entity: 'kirill' }, 'start', [5, 0]);
+    viewpoint = setPoint(viewpoint, { entity: 'stepan' }, 'start', [5, 0]);
     expect(lookHeading(viewpoint, 'start')).toBeCloseTo(45, 9);
     expect(viewpoint.side).toBe('west');
-    viewpoint = setLead(viewpoint, 'kirill');
-    expect(viewpoint.subjects?.[0].entity).toBe('kirill');
+    viewpoint = setLead(viewpoint, 'stepan');
+    expect(viewpoint.subjects?.[0].entity).toBe('stepan');
     expect(viewpoint.side).toBe('west');
     expect(lookHeading(viewpoint, 'start')).toBeCloseTo(45, 9);
   });
@@ -195,19 +195,19 @@ describe('правка точек', () => {
 
   it('убирает конец пути или камеру и героя целиком; пустые поля не хранятся', () => {
     let viewpoint = setPoint(setPoint(base, 'camera', 'start', [0, 0]), 'camera', 'end', [0, 4]);
-    viewpoint = setPoint(viewpoint, { entity: 'artem' }, 'start', [0, 5]);
+    viewpoint = setPoint(viewpoint, { entity: 'fedor' }, 'start', [0, 5]);
     expect(removePoint(viewpoint, 'camera', 'end').camera).toEqual({ start: [0, 0] });
     expect(removePoint(viewpoint, 'camera', 'start').camera).toBeUndefined();
-    const withoutHero = removePoint(viewpoint, { entity: 'artem' }, 'start');
+    const withoutHero = removePoint(viewpoint, { entity: 'fedor' }, 'start');
     expect('subjects' in withoutHero).toBe(false);
     expect(withoutPoints(viewpoint)).toEqual({ location: 'yard', side: 'south', size: 'wide' });
   });
 
   it('без референса герой уходит из точки, главным становится следующий', () => {
     let viewpoint = setPoint(base, 'camera', 'start', [0, 0]);
-    viewpoint = setPoint(setPoint(viewpoint, { entity: 'artem' }, 'start', [0, 5]), { entity: 'boy' }, 'start', [1, 5]);
-    expect(withReferences(viewpoint, ['artem', 'boy', 'yard'])).toBe(viewpoint);
-    expect(withReferences(viewpoint, ['boy']).subjects).toEqual([{ entity: 'boy', start: [1, 5] }]);
+    viewpoint = setPoint(setPoint(viewpoint, { entity: 'fedor' }, 'start', [0, 5]), { entity: 'girl' }, 'start', [1, 5]);
+    expect(withReferences(viewpoint, ['fedor', 'girl', 'yard'])).toBe(viewpoint);
+    expect(withReferences(viewpoint, ['girl']).subjects).toEqual([{ entity: 'girl', start: [1, 5] }]);
     expect('subjects' in withReferences(viewpoint, ['yard'])).toBe(false);
     expect(withReferences(viewpoint, ['yard']).camera).toEqual({ start: [0, 0] });
   });
@@ -245,14 +245,14 @@ describe('точка съёмки с другого плана', () => {
     camera_height: { start: 1.45, end: 1.2 },
     tilt: { start: 0, end: -3 },
     subjects: [
-      { entity: 'artem', start: [7, 3] },
-      { entity: 'boy', start: [7, 4], end: [7.5, 3.5] },
+      { entity: 'fedor', start: [7, 3] },
+      { entity: 'girl', start: [7, 4], end: [7.5, 3.5] },
       { entity: 'car', start: [5, 20], end: [5, 6] },
       { entity: 'van', start: [3, 10], facing: 45 }
     ]
   };
   it('берёт последний кадр неподвижно: камеру, направление, высоту, наклон и места героев', () => {
-    expect(viewpointFromShot(source, ['artem', 'boy', 'car', 'van'], ['car', 'van'])).toEqual({
+    expect(viewpointFromShot(source, ['fedor', 'girl', 'car', 'van'], ['car', 'van'])).toEqual({
       location: 'street',
       side: 'east',
       size: 'medium',
@@ -262,16 +262,16 @@ describe('точка съёмки с другого плана', () => {
       camera_height: { start: 1.2 },
       tilt: { start: -3 },
       subjects: [
-        { entity: 'artem', start: [7, 3] },
-        { entity: 'boy', start: [7.5, 3.5] },
+        { entity: 'fedor', start: [7, 3] },
+        { entity: 'girl', start: [7.5, 3.5] },
         { entity: 'car', start: [5, 6], facing: 270 },
         { entity: 'van', start: [3, 10], facing: 45 }
       ]
     });
   });
   it('оставляет только героев из референсов плана, человеку направление по ходу не пишет', () => {
-    const copied = viewpointFromShot(source, ['boy']);
-    expect(copied.subjects).toEqual([{ entity: 'boy', start: [7.5, 3.5] }]);
+    const copied = viewpointFromShot(source, ['girl']);
+    expect(copied.subjects).toEqual([{ entity: 'girl', start: [7.5, 3.5] }]);
   });
   it('камера без своего направления по-прежнему целится в героев', () => {
     const aimed: SceneViewpoint = {
@@ -279,11 +279,11 @@ describe('точка съёмки с другого плана', () => {
       side: 'south',
       size: 'wide',
       camera: { start: [0, 0] },
-      subjects: [{ entity: 'artem', start: [0, 5], end: [5, 5] }]
+      subjects: [{ entity: 'fedor', start: [0, 5], end: [5, 5] }]
     };
-    const copied = viewpointFromShot(aimed, ['artem']);
+    const copied = viewpointFromShot(aimed, ['fedor']);
     expect('heading' in copied).toBe(false);
-    expect(copied.subjects).toEqual([{ entity: 'artem', start: [5, 5] }]);
+    expect(copied.subjects).toEqual([{ entity: 'fedor', start: [5, 5] }]);
   });
 });
 
@@ -297,7 +297,7 @@ describe('новая точка съёмки', () => {
 });
 
 describe('своё направление камеры', () => {
-  const placed: SceneViewpoint = { ...base, camera: { start: [0, 0] }, subjects: [{ entity: 'artem', start: [0, 5] }] };
+  const placed: SceneViewpoint = { ...base, camera: { start: [0, 0] }, subjects: [{ entity: 'fedor', start: [0, 5] }] };
 
   it('заменяет прицел на героев, задаёт сторону и отметки кадра; конец без своего — как начало', () => {
     expect(lookHeading(placed, 'start')).toBe(90);

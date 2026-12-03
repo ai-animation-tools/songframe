@@ -18,7 +18,7 @@ func TestViewpointProblems(t *testing.T) {
 	if !slices.Equal(locations, []string{"yard"}) {
 		t.Fatalf("локации кастинга: %v", locations)
 	}
-	references := []string{"ivan", "boy"}
+	references := []string{"ivan", "girl"}
 	cases := []struct {
 		name, json string
 		want       []string
@@ -27,7 +27,7 @@ func TestViewpointProblems(t *testing.T) {
 		{"сторона и крупность", `{"location": "yard", "side": "south", "size": "wide"}`, []string{}},
 		{"камера с концом, герои и угол", `{"location": "yard", "side": "west", "size": "medium", "fov": 18,
 			"camera": {"start": [-3, 0], "end": [-3, 15]},
-			"subjects": [{"entity": "ivan", "start": [1, 0], "end": [1, 15]}, {"entity": "boy", "start": [8, 6]}]}`, []string{}},
+			"subjects": [{"entity": "ivan", "start": [1, 0], "end": [1, 15]}, {"entity": "girl", "start": [8, 6]}]}`, []string{}},
 		{"не объект", `"south"`, []string{textViewpointShape("M01")}},
 		{"лишний ключ", `{"location": "yard", "side": "south", "size": "wide", "at": [1, 2]}`, []string{textViewpointShape("M01")}},
 		{"нет крупности", `{"location": "yard", "side": "south"}`, []string{textViewpointShape("M01")}},
@@ -59,8 +59,8 @@ func TestViewpointProblems(t *testing.T) {
 		{"герои не список", `{"location": "yard", "side": "south", "size": "wide", "subjects": {"entity": "ivan"}}`, []string{textViewpointSubjects("M01")}},
 		{"герой без точки", `{"location": "yard", "side": "south", "size": "wide", "subjects": [{"entity": "ivan"}]}`, []string{textViewpointSubjects("M01")}},
 		{"герой не объект", `{"location": "yard", "side": "south", "size": "wide", "subjects": ["ivan"]}`, []string{textViewpointSubjects("M01")}},
-		{"герой не из референсов", `{"location": "yard", "side": "south", "size": "wide", "subjects": [{"entity": "kirill", "start": [0, 0]}]}`,
-			[]string{textViewpointSubjectUnknown("M01", "kirill")}},
+		{"герой не из референсов", `{"location": "yard", "side": "south", "size": "wide", "subjects": [{"entity": "stepan", "start": [0, 0]}]}`,
+			[]string{textViewpointSubjectUnknown("M01", "stepan")}},
 		{"машина со своим направлением", `{"location": "yard", "side": "south", "size": "wide", "subjects": [{"entity": "ivan", "start": [0, 0], "facing": 270}]}`, []string{}},
 		{"направление героя вне круга", `{"location": "yard", "side": "south", "size": "wide", "subjects": [{"entity": "ivan", "start": [0, 0], "facing": 360}]}`,
 			[]string{textViewpointSubjects("M01")}},
@@ -87,11 +87,11 @@ func TestViewpointProblems(t *testing.T) {
 
 // TestShotReferences — референсы плана без заглушки «—» и нестроковых значений.
 func TestShotReferences(t *testing.T) {
-	scene, err := dynvalue.Parse([]byte(`{"references": ["ivan", "—", "boy"]}`))
+	scene, err := dynvalue.Parse([]byte(`{"references": ["ivan", "—", "girl"]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := shotReferences(scene); !slices.Equal(got, []string{"ivan", "boy"}) {
+	if got := shotReferences(scene); !slices.Equal(got, []string{"ivan", "girl"}) {
 		t.Fatalf("референсы %v", got)
 	}
 }

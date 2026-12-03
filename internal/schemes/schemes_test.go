@@ -14,7 +14,7 @@ const castJSON = `{
   "schema_version": 1,
   "entities": [
     {"id": "world", "kind": "world", "name": "Мир"},
-    {"id": "crossing", "kind": "location", "name": "Перекрёсток"},
+    {"id": "square", "kind": "location", "name": "Площадь"},
     {"id": "street", "kind": "location", "name": "Улица"},
     {"id": "hero", "kind": "character", "name": "Герой"}
   ],
@@ -37,10 +37,10 @@ func newProject(t *testing.T) string {
 func number(value float64) *float64 { return &value }
 func point(x, y float64) *Point     { return &Point{x, y} }
 
-// sample — схема перекрёстка со всеми типами фигур и пустая схема улицы.
+// sample — схема площади со всеми типами фигур и пустая схема улицы.
 func sample() Document {
 	return Document{SchemaVersion: 1, Schemes: []Scheme{
-		{ID: "s1", Location: "crossing", Title: "Перекрёсток", Objects: []Object{
+		{ID: "s1", Location: "square", Title: "Площадь", Objects: []Object{
 			{ID: "o1", Name: "Проезжая часть", Shape: Shape{Type: ShapeRect, Center: point(5, 40), Size: point(10, 120), Rotation: number(0)}},
 			{ID: "o2", Name: "Дом", Height: number(12), Entity: "street", Top: &Top{Form: TopRidge, Rise: 4, Axis: "y"}, Shape: Shape{Type: ShapeRect, Center: point(22, 54), Size: point(16, 92)}},
 			{ID: "o3", Name: "Клумба", Shape: Shape{Type: ShapeEllipse, Center: point(20, 0), Radii: point(2, 2)}},
@@ -152,7 +152,7 @@ func TestSaveWriteFailureKeepsFile(t *testing.T) {
 }
 
 func TestValidate(t *testing.T) {
-	catalog := Catalog{Locations: []Location{{ID: "crossing"}, {ID: "street"}}, Entities: map[string]bool{"crossing": true, "street": true, "hero": true}}
+	catalog := Catalog{Locations: []Location{{ID: "square"}, {ID: "street"}}, Entities: map[string]bool{"square": true, "street": true, "hero": true}}
 	if problems := Validate(sample(), catalog); len(problems) != 0 {
 		t.Fatalf("образец с проблемами: %v", problems)
 	}
@@ -166,7 +166,7 @@ func TestValidate(t *testing.T) {
 		{"повтор кода схемы", func(d *Document) { d.Schemes[1].ID = "s1" }, textSchemeIDRepeated("s1")},
 		{"название", func(d *Document) { d.Schemes[0].Title = "" }, textTitleMissing("s1")},
 		{"локация", func(d *Document) { d.Schemes[0].Location = "hero" }, textUnknownLocation("s1", "hero")},
-		{"вторая схема локации", func(d *Document) { d.Schemes[1].Location = "crossing" }, textSchemeRepeated("crossing")},
+		{"вторая схема локации", func(d *Document) { d.Schemes[1].Location = "square" }, textSchemeRepeated("square")},
 		{"код объекта", func(d *Document) { d.Schemes[0].Objects[0].ID = "" }, textObjectIDMissing("s1")},
 		{"повтор кода объекта", func(d *Document) { d.Schemes[0].Objects[1].ID = "o1" }, textObjectIDRepeated("s1", "o1")},
 		{"сущность", func(d *Document) { d.Schemes[0].Objects[1].Entity = "ghost" }, textUnknownEntity("s1", "o2", "ghost")},
@@ -195,11 +195,11 @@ func TestValidate(t *testing.T) {
 func TestViewProject(t *testing.T) {
 	project := newProject(t)
 	view, err := ViewProject(project)
-	if err != nil || !view.Missing || len(view.Locations) != 2 || !slices.Equal(view.WithoutScheme, []string{"crossing", "street"}) {
+	if err != nil || !view.Missing || len(view.Locations) != 2 || !slices.Equal(view.WithoutScheme, []string{"square", "street"}) {
 		t.Fatalf("вид без файла: %+v %v", view, err)
 	}
 	// Связать объект можно с любой сущностью кастинга, кроме мира сцены.
-	wantEntities := []Entity{{ID: "crossing", Name: "Перекрёсток", Kind: "location"}, {ID: "street", Name: "Улица", Kind: "location"}, {ID: "hero", Name: "Герой", Kind: "character"}}
+	wantEntities := []Entity{{ID: "square", Name: "Площадь", Kind: "location"}, {ID: "street", Name: "Улица", Kind: "location"}, {ID: "hero", Name: "Герой", Kind: "character"}}
 	if !slices.Equal(view.Entities, wantEntities) {
 		t.Fatalf("сущности для связи: %+v", view.Entities)
 	}

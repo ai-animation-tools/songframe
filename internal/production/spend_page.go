@@ -237,7 +237,7 @@ func rowOf(entry spend.Entry) SpendRow {
 
 // Подписи CSV: файл читает человек в табличном редакторе.
 var (
-	csvHeader = []string{"Дата", "План", "Часть сценария", "Вид", "Источник", "Статус", "Сервис", "Сумма", "Единица", "Оценка", "Сумма, $", "Примечание"}
+	csvHeader = []string{"Дата", "План", "Часть сценария", "Вид", "Источник", "Статус", "Сервис", "Сумма", "Единица", "Оценка", "Сумма, $", "$ по оценке", "Примечание"}
 	csvKinds  = map[string]string{"video": "видео", "image": "изображение"}
 	csvStatus = map[string]string{SpendAccepted: "принято", SpendLost: "потеряно", SpendWorking: "в работе", SpendCasting: "кастинг",
 		SpendOutside: "вне приложения"}
@@ -247,6 +247,8 @@ var (
 
 // SpendCSV — строки page с ID из ids (в их порядке; неизвестные пропускаются) в CSV: UTF-8 с BOM,
 // запятая, точка в числах — так файл открывается в LibreOffice и Excel без мастера импорта.
+// «Оценка» — сервис не сообщил списание (Estimated); «$ по оценке» — сумма в долларах трат сверх
+// купленного оценена по текущей средней цене (USDEstimated).
 func SpendCSV(page SpendPage, ids []string) ([]byte, error) {
 	byID := map[string]SpendRow{}
 	for _, row := range page.Rows {
@@ -275,7 +277,7 @@ func SpendCSV(page SpendPage, ids []string) ([]byte, error) {
 		if row.Own {
 			kind = "своя опора"
 		}
-		provider, amount, unit, usd, estimated := "", "", "", "", ""
+		provider, amount, unit, usd, estimated, usdEstimated := "", "", "", "", "", ""
 		if row.Provider != nil {
 			provider = *row.Provider
 		}
@@ -290,11 +292,14 @@ func SpendCSV(page SpendPage, ids []string) ([]byte, error) {
 		}
 		if row.USD != nil {
 			usd = strconv.FormatFloat(*row.USD, 'f', 2, 64)
+			if row.USDEstimated {
+				usdEstimated = "да"
+			}
 		}
 		if row.Estimated {
 			estimated = "да"
 		}
-		record := []string{date, row.Shot, titles[row.Part], kind, csvSources[row.Source], csvStatus[row.Status], provider, amount, unit, estimated, usd, row.Note}
+		record := []string{date, row.Shot, titles[row.Part], kind, csvSources[row.Source], csvStatus[row.Status], provider, amount, unit, estimated, usd, usdEstimated, row.Note}
 		if err := writer.Write(record); err != nil {
 			return nil, err
 		}

@@ -63,6 +63,9 @@ export const spendTexts = {
     none: '—',
     noUsd: ({ count }: { count: number }) => `без $: ${countLabel(count, 'запись', 'записи', 'записей')}`,
     noUsdHint: 'У этих записей нет даты или суммы либо они раньше первой покупки: в сумму в долларах они не входят',
+    usdEstimated: ({ count }: { count: number }) => `по оценке: ${countLabel(count, 'запись', 'записи', 'записей')}`,
+    usdEstimatedHint:
+      'Трата сверх купленного: эти записи оценены по текущей средней цене, поэтому сумма в долларах приблизительная. Внесите недостающие покупки в «Настройках», и оценка станет точной.',
     unknown: ({ count }: { count: number }) =>
       `Сумма неизвестна: ${countLabel(count, 'запись', 'записи', 'записей')}. Неизвестная сумма не ноль: расход больше показанного.`,
     noPurchases: 'Покупок нет, поэтому суммы в долларах не считаются. Покупки вводятся в «Настройках».',
@@ -85,6 +88,8 @@ export const spendTexts = {
     unknown: ({ count }: { count: number }) => `неизвестно: ${count}`,
     unknownHint: 'У этих записей сумма неизвестна: она не равна нулю и в итог не входит',
     noUsdChip: ({ count }: { count: number }) => `без $: ${count}`,
+    usdEstimatedChip: ({ count }: { count: number }) => `по оценке: ${count}`,
+    usdEstimatedHint: 'Трата сверх купленного: оценена по текущей средней цене',
     openSpend: ({ shot }: { shot: string }) => `Расход ${shot}`,
     openSpendHint: ({ shot }: { shot: string }) => `Из чего сложилась стоимость плана ${shot}: окно «Расход ${shot}»`,
     openPlan: ({ shot }: { shot: string }) => `Открыть план ${shot} на странице «${navigationTexts.pages.production}»`,

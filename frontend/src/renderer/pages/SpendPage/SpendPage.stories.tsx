@@ -189,6 +189,32 @@ export const NoRate: Story = {
   }
 };
 
+export const OverBalance: Story = {
+  name: 'Сверх купленного · сумма в $ по оценке отмечена в плане и итоге',
+  tags: ['ci'],
+  parameters: {
+    songframe: options({
+      rows: [
+        spendRow({ id: 'e1', amount: 100, usd: 5 }),
+        spendRow({ id: 'e2', shot: 'M02', part: 'p2', amount: 60, usd: 3, usdEstimated: true }),
+        spendRow({ id: 'e3', shot: 'M02', part: 'p2', status: 'lost', amount: 40, usd: 2, usdEstimated: true })
+      ]
+    })
+  },
+  play: async ({ canvasElement }) => {
+    const screen = body(canvasElement);
+    const summary = within(await screen.findByTestId('spend-summary'));
+    const chip = summary.getByText(texts.summary.usdEstimated({ count: 2 }));
+    await expect(chip).toBeVisible();
+    await expect(chip.closest('[title]')).toHaveAttribute('title', texts.summary.usdEstimatedHint);
+    const m02 = within(canvasElement.querySelector<HTMLElement>('[data-group="plan:M02"]')!);
+    await expect(m02.getByText(texts.table.usdEstimatedChip({ count: 2 }))).toBeVisible();
+    // План, где все суммы посчитаны по купленному, пометки не получает.
+    const m01 = within(canvasElement.querySelector<HTMLElement>('[data-group="plan:M01"]')!);
+    await expect(m01.queryByText(texts.table.usdEstimatedChip({ count: 1 }))).not.toBeInTheDocument();
+  }
+};
+
 export const Filtered: Story = {
   name: 'Фильтры · месяц, статус, записи без даты скрыты и названы',
   tags: ['ci'],

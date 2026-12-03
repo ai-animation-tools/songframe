@@ -1,7 +1,7 @@
 /**
  * Таблица расхода по планам: строка на план с принятым, потерянным, расходом в работе и итогом по единицам и в $,
  * затем отдельные строки «Кастинг» и «Вне приложения». Колонки сортируются; строки плана ведут в окно «Расход Mxx»
- * и к плану на «Производстве». Таблице нужна ширина окна 1320×860: колонки сумм переносят единицы строками.
+ * и к плану на «Производстве». Итог в $ с тратами сверх купленного отмечен «по оценке». Таблице нужна ширина окна 1320×860: колонки сумм переносят единицы строками.
  */
 import type { ReactElement } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -82,6 +82,9 @@ export function SpendPlansTable({
                     <Stack spacing={0.5} sx={{ alignItems: 'flex-start' }}>
                       <span>{group.total.hasUsd ? spendAmount({ amount: group.total.usd, unit: 'USD' }) : texts.noUsd}</span>
                       {group.total.noUsd ? <Chip size="small" variant="outlined" label={texts.noUsdChip({ count: group.total.noUsd })} /> : null}
+                      {group.total.usdEstimated ? (
+                        <Chip size="small" color="warning" label={texts.usdEstimatedChip({ count: group.total.usdEstimated })} title={texts.usdEstimatedHint} />
+                      ) : null}
                     </Stack>
                   </TableCell>
                   <TableCell>

@@ -86,6 +86,8 @@ export interface Bucket {
   unknown: number;
   /** Записи без суммы в $: нет даты, суммы или курса. */
   noUsd: number;
+  /** Записи, чья сумма в $ оценена: трата сверх купленного по текущей средней цене. */
+  usdEstimated: number;
   count: number;
 }
 
@@ -103,7 +105,7 @@ function unitRank(sum: UnitSum): number {
 }
 
 export function emptyBucket(): Bucket {
-  return { sums: [], usd: 0, hasUsd: false, unknown: 0, noUsd: 0, count: 0 };
+  return { sums: [], usd: 0, hasUsd: false, unknown: 0, noUsd: 0, usdEstimated: 0, count: 0 };
 }
 
 /** Добавляет запись в набор. */
@@ -113,6 +115,7 @@ export function addRow(bucket: Bucket, row: SpendRow): void {
   else {
     bucket.usd += row.usd;
     bucket.hasUsd = true;
+    if (row.usdEstimated) bucket.usdEstimated++;
   }
   if (row.amount === null) {
     bucket.unknown++;

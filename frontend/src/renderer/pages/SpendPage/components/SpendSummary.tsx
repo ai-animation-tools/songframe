@@ -1,7 +1,8 @@
 /**
  * Итог по показанным записям: суммы по единицам отдельно для принятого, потерянного и остального и общий итог в $.
  * Единицы не складываются; $ считается только по записям, у которых он известен, а число остальных названо рядом.
- * Без покупок в «Настройках» доллары не считаются, и это сказано заметным Alert со ссылкой.
+ * Без покупок в «Настройках» доллары не считаются, и это сказано заметным Alert со ссылкой; суммы трат сверх
+ * купленного, оценённые по текущей средней цене, отмечены рядом с итогом.
  */
 import type { ReactElement } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
@@ -77,6 +78,9 @@ export function SpendSummary({ summary, hasPurchases, rows }: { summary: Summary
                 <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
                   <span>{usdCell(total)}</span>
                   {total.noUsd ? <Chip size="small" color="warning" label={texts.noUsd({ count: total.noUsd })} title={texts.noUsdHint} /> : null}
+                  {total.usdEstimated ? (
+                    <Chip size="small" color="warning" label={texts.usdEstimated({ count: total.usdEstimated })} title={texts.usdEstimatedHint} />
+                  ) : null}
                 </Stack>
               </TableCell>
             </TableRow>

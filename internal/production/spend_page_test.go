@@ -65,8 +65,8 @@ func TestSpendPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimSpace(strings.TrimPrefix(string(data), "\ufeff")), "\n")
-	if len(lines) != 3 || !strings.HasPrefix(lines[1], "2026-10-05,,,видео,вне приложения,вне приложения,,300,₽,,3.00,проба на сайте") ||
-		!strings.HasPrefix(lines[2], "2026-11-20,M01,Вступление,видео,план,потеряно,test,40,кредиты,,0.40,") {
+	if len(lines) != 3 || !strings.HasPrefix(lines[1], "2026-10-05,,,видео,вне приложения,вне приложения,,300,₽,,3.00,,проба на сайте") ||
+		!strings.HasPrefix(lines[2], "2026-11-20,M01,Вступление,видео,план,потеряно,test,40,кредиты,,0.40,,") {
 		t.Fatalf("CSV:\n%s", data)
 	}
 }
@@ -104,5 +104,22 @@ func TestValueRowsProviderCase(t *testing.T) {
 	valueRows(rows, entries, []purchases.Purchase{{Date: "2026-11-20", Kind: purchases.KindOnce, Provider: "test", Unit: purchases.UnitCredits, USD: 100, Units: 10000}})
 	if rows[0].USD == nil || *rows[0].USD != 1 {
 		t.Fatalf("сумма %v", rows[0].USD)
+	}
+}
+
+// Сумма в долларах сверх купленного баланса отмечается в CSV отдельной колонкой «$ по оценке»,
+// не путаясь с «Оценкой» — неизвестным списанием сервиса.
+func TestSpendCSVUSDEstimated(t *testing.T) {
+	amount, usd, unit := 50.0, 0.75, "credits"
+	page := SpendPage{Rows: []SpendRow{{ID: "a", Shot: "M02", Kind: "video", Source: "plan", Status: SpendAccepted, Amount: &amount, Unit: &unit,
+		USD: &usd, USDEstimated: true, At: "2026-11-22T00:00:00Z"}}}
+	data, err := SpendCSV(page, []string{"a"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(strings.TrimPrefix(string(data), "\ufeff")), "\n")
+	if len(lines) != 2 || !strings.Contains(lines[0], `,"Сумма, $",$ по оценке,Примечание`) ||
+		lines[1] != "2026-11-22,M02,,видео,план,принято,,50,кредиты,,0.75,да," {
+		t.Fatalf("CSV:\n%s", data)
 	}
 }

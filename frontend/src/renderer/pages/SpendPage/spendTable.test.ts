@@ -80,6 +80,13 @@ describe('summarize', () => {
     expect(summary.lost.sums).toEqual([{ key: 'credits|svc', provider: 'svc', unit: 'credits', amount: 5 }]);
     expect(summary.other.sums.map((sum) => sum.key)).toEqual(['RUB']);
   });
+
+  it('считает записи с оценённой суммой в $, но не те, где $ нет', () => {
+    const summary = summarize([row({ usd: 2, usdEstimated: true }), row({ usd: 1 }), row({ usd: null, usdEstimated: true, status: 'lost' })]);
+    expect(summary.total.usdEstimated).toBe(1);
+    expect(summary.accepted.usdEstimated).toBe(1);
+    expect(summary.lost.usdEstimated).toBe(0);
+  });
 });
 
 describe('groupRows и sortGroups', () => {

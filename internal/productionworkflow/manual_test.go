@@ -57,3 +57,16 @@ func TestParseProposalCodeFence(t *testing.T) {
 		t.Fatalf("показанный ответ: %q", got)
 	}
 }
+
+// TestParseProposalRawNewlines — длинный текст с настоящими переводами строк внутри строкового значения
+// (вместо \n) разбирается как тот же текст с \n; дальнейшие проверки предложения прежние.
+func TestParseProposalRawNewlines(t *testing.T) {
+	rules := Rules{Stage: "prompt"}
+	value, err := ParseProposal("{\"schemaVersion\":1,\"stage\":\"prompt\",\"prompt\":\"A man walks.\nHe stops.\",\"translation\":\"Мужчина идёт.\nОн останавливается.\"}", rules)
+	if err != nil || value.Value("prompt") != "A man walks.\nHe stops." || value.Value("translation") != "Мужчина идёт.\nОн останавливается." {
+		t.Fatalf("переводы строк внутри строк: %v %v", value, err)
+	}
+	if _, err := ParseProposal("{\"schemaVersion\":1,\"stage\":\"prompt\",\"prompt\":\"A man\nwalks.\"}", Rules{Stage: "description"}); err == nil || err.Error() != textProposalVersionOrStage {
+		t.Fatalf("после экранирования проверки прежние: %v", err)
+	}
+}

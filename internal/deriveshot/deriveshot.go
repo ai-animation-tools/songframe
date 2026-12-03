@@ -20,9 +20,11 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"math/big"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -54,6 +56,7 @@ const (
 	textChangedParams = "Параметры сборки изменились после пробы."
 	textChangedKit    = "Комплект источника изменился после пробы. Соберите новую пробу."
 	textChangedFile   = "Файл результата изменился после пробы: "
+	textRecipeSmooth  = "Поле smooth бывает только у режима fit и только со значением true."
 )
 
 // textAcceptSource — источник не принят по текущей постановке на сетке частоты проекта fps.
@@ -195,6 +198,19 @@ func wholeNumber(value any) (toolrt.Int, error) {
 	return toolrt.Int{}, toolrt.Raise(toolrt.TypeError, "ожидается целое число, получено: %s", toolrt.TypeName(value))
 }
 
+// smoothKey — необязательное поле режима fit: плавное изменение скорости. Есть только со значением
+// true; без поля рецепт и результат прежние.
+const smoothKey = "smooth"
+
+// decimate — отбор неповторяющихся кадров для «плавно»: соседний кадр, отличающийся от последнего
+// оставленного меньше порогов, — повтор. Модели видео и перекодирование в другую частоту дают такие
+// повторы через кадр-другой; интерполяция между двумя одинаковыми кадрами нарисовала бы паузу.
+const decimate = "mpdecimate=hi=256:lo=64:frac=0.1"
+
+// interpolate — дорисовка промежуточных кадров по движению (компенсация движения, перекрывающиеся
+// блоки, поиск в обе стороны): ровнее повтора кадров и резче смешения соседних кадров.
+const interpolate = "minterpolate=fps=%s:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"
+
 // recipeFields — обязательный набор полей каждого режима рецепта.
 var recipeFields = map[string][]string{
 	"trim":   {"mode", "start_frame"},
@@ -216,18 +232,23 @@ func sameKeys(recipe *toolrt.Dict, fields []string) bool {
 	return true
 }
 
-// cutPlan — итог recipePlan: фильтр FFmpeg, выбранный полуоткрытый интервал кадров источника и
-// отношение скорости.
+// cutPlan — итог recipePlan: фильтр FFmpeg, выбранный полуоткрытый интервал кадров источника,
+// отношение скорости и, у «плавно», число неповторяющихся кадров участка (иначе 0).
 type cutPlan struct {
 	filter      string
 	first, last toolrt.Int
 	factor      *big.Rat
+	unique      int64
 }
+
+// uniqueCounter — число неповторяющихся кадров участка по префиксу фильтра (сетка, обрезка, нулевое
+// время): при сборке — проход FFmpeg, при проверке пробы — число из её записи сборки.
+type uniqueCounter func(prefix string) (int64, error)
 
 // recipePlan — план кадров рецепта: все интервалы явные, fit дублирует или выбирает кадры,
 // repeat повторяет только заданный цикл. Порядок проверок зафиксирован эталоном: он задаёт,
 // какое сообщение увидит пользователь при нескольких ошибках сразу.
-func recipePlan(recipe, framesValue, sourceFrames any, fps toolrt.Int) (*cutPlan, error) {
+func recipePlan(recipe, framesValue, sourceFrames any, fps toolrt.Int, unique uniqueCounter) (*cutPlan, error) {
 	data, ok := recipe.(*toolrt.Dict)
 	if !ok {
 		return nil, valueError(textRecipeObject)
@@ -238,11 +259,18 @@ func recipePlan(recipe, framesValue, sourceFrames any, fps toolrt.Int) (*cutPlan
 	}
 	mode, _ := modeValue.(string)
 	fields, known := recipeFields[mode]
+	smooth := data.Has(smoothKey)
+	if smooth {
+		if value, flag := data.Value(smoothKey).(bool); mode != "fit" || !flag || !value {
+			return nil, valueError(textRecipeSmooth)
+		}
+		fields = append(fields[:len(fields):len(fields)], smoothKey)
+	}
 	if !known || !sameKeys(data, fields) {
 		return nil, valueError(textRecipeFields)
 	}
 	for _, key := range data.Keys() {
-		if number, whole := data.Value(key).(toolrt.Int); key != "mode" && (!whole || number.Sign() < 0) {
+		if number, whole := data.Value(key).(toolrt.Int); key != "mode" && key != smoothKey && (!whole || number.Sign() < 0) {
 			return nil, valueError(key + " должен быть целым неотрицательным числом кадров.")
 		}
 	}
@@ -278,10 +306,24 @@ func recipePlan(recipe, framesValue, sourceFrames any, fps toolrt.Int) (*cutPlan
 	rate := fps.String()
 	stages := []string{"fps=" + rate, "trim=start_frame=" + first.String() + ":end_frame=" + last.String(), "setpts=PTS-STARTPTS"}
 	factor := big.NewRat(1, 1)
+	var count int64
 	switch mode {
 	case "fit":
 		factor = new(big.Rat).SetFrac(length.Big(), frames.Big())
-		stages = append(stages, "setpts=PTS*"+frames.String()+"/"+length.String(), "fps="+rate+":round=near")
+		if smooth {
+			if count, err = unique(strings.Join(stages, ",")); err != nil {
+				return nil, err
+			}
+		}
+		if count > 1 {
+			// Неповторяющиеся кадры встают равномерно так, что последний приходится на последний
+			// кадр плана, промежутки дорисовываются; tpad страхует длину, лишнее отрезает -frames:v.
+			stages = append(stages, decimate, "setpts=N*"+new(big.Int).Sub(frames.Big(), big.NewInt(1)).String()+"/("+
+				strconv.FormatInt(count-1, 10)+"*"+rate+"*TB)", fmt.Sprintf(interpolate, rate), "tpad=stop_mode=clone:stop="+frames.String())
+		} else {
+			// Без «плавно» или на участке из одного неповторяющегося кадра — повтор и пропуск кадров.
+			stages = append(stages, "setpts=PTS*"+frames.String()+"/"+length.String(), "fps="+rate+":round=near")
+		}
 	case "still", "repeat":
 		if still {
 			factor = new(big.Rat)
@@ -289,7 +331,7 @@ func recipePlan(recipe, framesValue, sourceFrames any, fps toolrt.Int) (*cutPlan
 		stages = append(stages, "loop=loop=-1:size="+length.String()+":start=0", "trim=end_frame="+frames.String(), "setpts=N/("+rate+"*TB)")
 	}
 	stages = append(stages, "scale=1920:1080:force_original_aspect_ratio=decrease", "pad=1920:1080:(ow-iw)/2:(oh-ih)/2", "setsar=1")
-	return &cutPlan{filter: strings.Join(stages, ","), first: first, last: last, factor: factor}, nil
+	return &cutPlan{filter: strings.Join(stages, ","), first: first, last: last, factor: factor, unique: count}, nil
 }
 
 // sourceContext — итог snapshot: контекст пробы current и прочитанные вместе с ним реестр, сцена,
@@ -456,6 +498,24 @@ func tokenFor(preview *toolrt.Dict, receipt any) (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
+// uniqueFrames — число неповторяющихся кадров участка source по префиксу фильтра prefix: первый проход
+// «плавно» перед сборкой. Кадры уменьшаются до 16×16 уже после отбора, только чтобы framecrc писал
+// короткие строки; одна строка без «#» — один кадр. Подменяется в тестах.
+var uniqueFrames = func(ctx context.Context, source, prefix string) (int64, error) {
+	output, err := applymontage.Media(ctx, mediacmd.FFmpeg(), "-v", "error", "-nostdin", "-threads", "2", "-i", source, "-map", "0:v:0",
+		"-vf", prefix+","+decimate+",scale=16:16", "-f", "framecrc", "-")
+	if err != nil {
+		return 0, err
+	}
+	var count int64
+	for _, line := range strings.Split(string(output), "\n") {
+		if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, "#") {
+			count++
+		}
+	}
+	return count, nil
+}
+
 // ffmpegVersion — первая строка `ffmpeg -version`.
 func ffmpegVersion(ctx context.Context) (string, error) {
 	output, err := applymontage.Media(ctx, mediacmd.FFmpeg(), "-version")
@@ -537,7 +597,9 @@ func build(ctx context.Context, shot, recipe, workDir, root string) (*toolrt.Dic
 	if err != nil {
 		return nil, err
 	}
-	plan, err := recipePlan(selected, state.current.Value("target_frames"), sourceFrames, state.fps)
+	plan, err := recipePlan(selected, state.current.Value("target_frames"), sourceFrames, state.fps, func(prefix string) (int64, error) {
+		return uniqueFrames(ctx, state.source, prefix)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -567,6 +629,9 @@ func build(ctx context.Context, shot, recipe, workDir, root string) (*toolrt.Dic
 		"source_manifest_sha256", manifestDigest,
 		"ffmpeg_version", version,
 	)
+	if plan.unique > 0 {
+		receipt.Set("unique_frames", toolrt.NewInt(plan.unique))
+	}
 	if err := os.MkdirAll(filepath.Dir(directory), 0o777); err != nil {
 		return nil, toolrt.OSErrorFrom(err, filepath.Dir(directory))
 	}
@@ -730,7 +795,16 @@ func checkResult(directory, confirm, root string) (*checkedResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	plan, err := recipePlan(recipe, state.current.Value("target_frames"), sourceFrames, state.fps)
+	// «Плавно» проверяется по числу кадров из записи сборки: изменившийся источник ловит сверка
+	// комплекта ниже, а повторный проход FFmpeg при приёмке не нужен.
+	plan, err := recipePlan(recipe, state.current.Value("target_frames"), sourceFrames, state.fps, func(string) (int64, error) {
+		value, err := toolrt.GetItem(receipt, "unique_frames")
+		if number, whole := value.(toolrt.Int); err != nil || !whole || !number.Big().IsInt64() {
+			return 0, valueError(textChangedParams)
+		} else {
+			return number.Big().Int64(), nil
+		}
+	})
 	if err != nil {
 		return nil, err
 	}

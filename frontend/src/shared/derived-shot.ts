@@ -2,8 +2,12 @@
 import type { JobInfo } from './types';
 import { derivedMainTexts as texts } from './texts/derived-shot-main';
 
+/** У fit необязательный smooth: true — «плавно»: повторы кадров убираются, промежуточные дорисовываются; без поля — прежняя сборка. */
 export type DerivedShotRecipe =
-  { mode: 'trim'; start_frame: number } | { mode: 'fit' | 'repeat'; start_frame: number; end_frame_exclusive: number } | { mode: 'still'; frame: number };
+  | { mode: 'trim'; start_frame: number }
+  | { mode: 'fit'; start_frame: number; end_frame_exclusive: number; smooth?: true }
+  | { mode: 'repeat'; start_frame: number; end_frame_exclusive: number }
+  | { mode: 'still'; frame: number };
 
 export interface DerivedShotPreview {
   id: string;
@@ -47,9 +51,13 @@ export function checkedDerivedRecipe(value: unknown): DerivedShotRecipe {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(texts.recipeInvalid);
   const recipe = value as Record<string, unknown>;
   const keys = recipe.mode === 'trim' ? ['mode', 'start_frame'] : recipe.mode === 'still' ? ['frame', 'mode'] : ['end_frame_exclusive', 'mode', 'start_frame'];
+  if (recipe.mode === 'fit' && 'smooth' in recipe) {
+    if (recipe.smooth !== true) throw new Error(texts.recipeInvalid);
+    keys.push('smooth');
+  }
   if (!['trim', 'fit', 'still', 'repeat'].includes(String(recipe.mode)) || Object.keys(recipe).sort().join('|') !== keys.sort().join('|'))
     throw new Error(texts.recipeInvalid);
-  for (const key of keys.filter((key) => key !== 'mode'))
+  for (const key of keys.filter((key) => key !== 'mode' && key !== 'smooth'))
     if (typeof recipe[key] !== 'number' || !Number.isSafeInteger(recipe[key]) || Number(recipe[key]) < 0) throw new Error(texts.frameInvalid);
   if ((recipe.mode === 'fit' || recipe.mode === 'repeat') && Number(recipe.end_frame_exclusive) <= Number(recipe.start_frame))
     throw new Error(texts.intervalInvalid);

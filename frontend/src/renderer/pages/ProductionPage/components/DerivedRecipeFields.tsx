@@ -1,5 +1,5 @@
 import { type ReactElement, useState } from 'react';
-import { MenuItem, Stack, TextField } from '@mui/material';
+import { Checkbox, FormControlLabel, FormHelperText, MenuItem, Stack, TextField } from '@mui/material';
 import { derivedShotTexts as texts } from '@shared/texts/derived-shot';
 import { startForTrimEnd, trimEndFrame, type DerivedRecipeDraft } from '../derivedRecipeForm';
 
@@ -92,6 +92,15 @@ export function DerivedRecipeFields({
             />
           )}
         </Stack>
+      ) : null}
+      {draft.mode === 'fit' ? (
+        <div>
+          <FormControlLabel
+            control={<Checkbox checked={draft.smooth} disabled={disabled} onChange={(event) => onChange({ ...draft, smooth: event.target.checked })} />}
+            label={texts.smooth}
+          />
+          <FormHelperText sx={{ mt: 0 }}>{texts.smoothHint}</FormHelperText>
+        </div>
       ) : null}
     </Stack>
   );

@@ -6,6 +6,8 @@ export interface DerivedRecipeDraft {
   start: string;
   end: string;
   frame: string;
+  /** «Плавно» у «Подогнать скоростью»; у других способов не используется и в рецепт не попадает. */
+  smooth: boolean;
 }
 
 export function recipeDraft(recipe: DerivedShotRecipe | null): DerivedRecipeDraft {
@@ -13,7 +15,8 @@ export function recipeDraft(recipe: DerivedShotRecipe | null): DerivedRecipeDraf
     mode: recipe?.mode ?? '',
     start: recipe && 'start_frame' in recipe ? String(recipe.start_frame) : '0',
     end: recipe && 'end_frame_exclusive' in recipe ? String(recipe.end_frame_exclusive) : '',
-    frame: recipe?.mode === 'still' ? String(recipe.frame) : '0'
+    frame: recipe?.mode === 'still' ? String(recipe.frame) : '0',
+    smooth: recipe?.mode === 'fit' && recipe.smooth === true
   };
 }
 
@@ -27,7 +30,9 @@ export function draftRecipe(draft: DerivedRecipeDraft): DerivedShotRecipe | null
         ? { mode: draft.mode, frame: frame(draft.frame) }
         : draft.mode === 'trim'
           ? { mode: draft.mode, start_frame: frame(draft.start) }
-          : { mode: draft.mode, start_frame: frame(draft.start), end_frame_exclusive: frame(draft.end) }
+          : draft.mode === 'fit' && draft.smooth
+            ? { mode: draft.mode, start_frame: frame(draft.start), end_frame_exclusive: frame(draft.end), smooth: true }
+            : { mode: draft.mode, start_frame: frame(draft.start), end_frame_exclusive: frame(draft.end) }
     );
   } catch {
     return null;
@@ -54,7 +59,8 @@ export function recipeInfo(recipe: DerivedShotRecipe, frames: number): string {
   if (recipe.mode === 'trim') return texts.trimInfo({ start: recipe.start_frame, end: recipe.start_frame + frames, frames });
   const length = recipe.end_frame_exclusive - recipe.start_frame;
   if (recipe.mode === 'repeat') return texts.repeatInfo({ length, cycles: Math.floor(frames / length), rest: frames % length, frames });
-  return `${texts.fitInfo({ length, frames, speed: (length / frames).toFixed(3) })} ${length < frames ? texts.slowed : length > frames ? texts.accelerated : texts.sameSpeed}`;
+  const fit = `${texts.fitInfo({ length, frames, speed: (length / frames).toFixed(3) })} ${length < frames ? texts.slowed : length > frames ? texts.accelerated : texts.sameSpeed}`;
+  return recipe.mode === 'fit' && recipe.smooth ? `${fit} ${texts.smoothInfo}` : fit;
 }
 
 /** Приёмка связана с показанным рецептом и кандидатом, а не только с наличием видео. */

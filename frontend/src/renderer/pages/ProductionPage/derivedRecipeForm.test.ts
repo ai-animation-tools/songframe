@@ -1,15 +1,34 @@
 import { describe, expect, it } from 'vitest';
+import { checkedDerivedRecipe } from '@shared/derived-shot';
 import { draftRecipe, recipeDraft, recipeInfo, sameRecipe, startForTrimEnd, trimEndFrame } from './derivedRecipeForm';
 
 describe('кадровая форма производного плана', () => {
   it.each(['', '-1', '1.5', ' 1 ', 'NaN', '9007199254740992'])('не принимает нецелое или пустое поле %s', (start) => {
-    expect(draftRecipe({ mode: 'trim', start, end: '', frame: '0' })).toBeNull();
+    expect(draftRecipe({ mode: 'trim', start, end: '', frame: '0', smooth: false })).toBeNull();
   });
   it('сохраняет явный нулевой кадр и исключающую правую границу', () => {
-    expect(draftRecipe({ mode: 'fit', start: '0', end: '45', frame: '0' })).toEqual({ mode: 'fit', start_frame: 0, end_frame_exclusive: 45 });
-    expect(draftRecipe({ mode: 'repeat', start: '45', end: '45', frame: '0' })).toBeNull();
+    expect(draftRecipe({ mode: 'fit', start: '0', end: '45', frame: '0', smooth: false })).toEqual({ mode: 'fit', start_frame: 0, end_frame_exclusive: 45 });
+    expect(draftRecipe({ mode: 'repeat', start: '45', end: '45', frame: '0', smooth: false })).toBeNull();
     expect(sameRecipe({ start_frame: 3, mode: 'trim' }, { mode: 'trim', start_frame: 3 })).toBe(true);
     expect(recipeDraft(null).mode).toBe('');
+  });
+  it('«плавно» попадает в рецепт только у «Подогнать скоростью» и переживает обратное чтение', () => {
+    const smooth = draftRecipe({ mode: 'fit', start: '0', end: '45', frame: '0', smooth: true });
+    expect(smooth).toEqual({ mode: 'fit', start_frame: 0, end_frame_exclusive: 45, smooth: true });
+    expect(recipeDraft(smooth).smooth).toBe(true);
+    expect(draftRecipe({ mode: 'repeat', start: '0', end: '45', frame: '0', smooth: true })).toEqual({
+      mode: 'repeat',
+      start_frame: 0,
+      end_frame_exclusive: 45
+    });
+    expect(sameRecipe(smooth, { mode: 'fit', start_frame: 0, end_frame_exclusive: 45 })).toBe(false);
+    expect(recipeInfo({ mode: 'fit', start_frame: 5, end_frame_exclusive: 35, smooth: true }, 90)).toContain('Плавно: повторы кадров убираются');
+    for (const recipe of [
+      { mode: 'fit', start_frame: 0, end_frame_exclusive: 10, smooth: false },
+      { mode: 'repeat', start_frame: 0, end_frame_exclusive: 10, smooth: true },
+      { mode: 'trim', start_frame: 0, smooth: true }
+    ])
+      expect(() => checkedDerivedRecipe(recipe)).toThrow();
   });
   it('объясняет замедление, ускорение, частичный последний цикл и точное удержание', () => {
     expect(recipeInfo({ mode: 'fit', start_frame: 5, end_frame_exclusive: 35 }, 90)).toContain('скорость 0.333×. Движение будет замедлено');
@@ -21,7 +40,7 @@ describe('кадровая форма производного плана', () =
 
   it('конец обрезки — другая запись начала при длине плана', () => {
     expect(trimEndFrame(recipeDraft({ mode: 'trim', start_frame: 10 }), 90)).toBe('100');
-    expect(trimEndFrame({ mode: 'trim', start: '', end: '', frame: '0' }, 90)).toBe('');
+    expect(trimEndFrame({ mode: 'trim', start: '', end: '', frame: '0', smooth: false }, 90)).toBe('');
     expect(startForTrimEnd('120', 90)).toBe(30);
     expect(startForTrimEnd('90', 90)).toBe(0);
     expect(startForTrimEnd('89', 90)).toBeNull();

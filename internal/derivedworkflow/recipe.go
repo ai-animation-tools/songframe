@@ -40,11 +40,19 @@ func CheckedRecipe(value any) (any, error) {
 	keys := checkedKeys(mode)
 	actual := recipe.Keys()
 	sort.Strings(actual)
+	// smooth — необязательный флаг «плавно» режима fit: только значение true, без него рецепт прежний.
+	if dynvalue.StrictEqual(mode, "fit") && recipe.Has("smooth") {
+		if !dynvalue.StrictEqual(recipe.Value("smooth"), true) {
+			return nil, errors.New(textRecipeInvalid)
+		}
+		keys = append(keys[:len(keys):len(keys)], "smooth")
+		sort.Strings(keys)
+	}
 	if !known || strings.Join(actual, "|") != strings.Join(keys, "|") {
 		return nil, errors.New(textRecipeInvalid)
 	}
 	for _, key := range keys {
-		if key != "mode" && !frameNumber(recipe.Value(key)) {
+		if key != "mode" && key != "smooth" && !frameNumber(recipe.Value(key)) {
 			return nil, errors.New(textFrameInvalid)
 		}
 	}

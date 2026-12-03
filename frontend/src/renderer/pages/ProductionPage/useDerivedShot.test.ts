@@ -152,7 +152,7 @@ describe('локальная сборка производного плана', 
       problem: 'Источник отсутствует.',
       toolsProblem: 'FFmpeg не найден.'
     });
-    form.change({ mode: 'still', start: '0', end: '', frame: '5' });
+    form.change({ mode: 'still', start: '0', end: '', frame: '5', smooth: false });
     form = Draw();
     expect(form.reasons?.build).toBe('Источник отсутствует.');
     expect(form.reasons?.save).toBeNull();

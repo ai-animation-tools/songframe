@@ -61,12 +61,43 @@ export const Fit: Story = {
   name: 'Подгонка скоростью · коэффициент 0.500',
   args: { draft: recipeDraft({ mode: 'fit', start_frame: 0, end_frame_exclusive: 46 }) }
 };
+export const FitSmooth: Story = {
+  name: 'Подгонка скоростью · «Плавно» включается и выключается',
+  tags: ['ci'],
+  args: { draft: recipeDraft({ mode: 'fit', start_frame: 0, end_frame_exclusive: 46 }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const smooth = canvas.getByRole('checkbox', { name: texts.smooth });
+    await expect(smooth).not.toBeChecked();
+    await expect(canvas.getByText(texts.smoothHint)).toBeVisible();
+    await expect(canvas.queryByText(texts.smoothInfo, { exact: false })).not.toBeInTheDocument();
+    await userEvent.click(smooth);
+    await expect(smooth).toBeChecked();
+    await expect(canvas.getByText(texts.smoothInfo, { exact: false })).toBeVisible();
+    await userEvent.click(smooth);
+    await expect(canvas.queryByText(texts.smoothInfo, { exact: false })).not.toBeInTheDocument();
+  }
+};
+export const RepeatWithoutSmooth: Story = {
+  name: 'Повтор участка · «Плавно» не предлагается',
+  tags: ['ci'],
+  args: { draft: recipeDraft({ mode: 'repeat', start_frame: 0, end_frame_exclusive: 30 }) },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByRole('checkbox', { name: texts.smooth })).not.toBeInTheDocument();
+  }
+};
 export const Still: Story = { name: 'Стоп-кадр · удержание 92 кадра', args: { draft: recipeDraft({ mode: 'still', frame: 12 }) } };
 export const Repeat: Story = {
   name: 'Повтор · 3 цикла и хвост 2 кадра',
   args: { draft: recipeDraft({ mode: 'repeat', start_frame: 0, end_frame_exclusive: 30 }) }
 };
-export const EmptyFrame: Story = { name: 'Пустое поле не становится нулём', args: { draft: { mode: 'trim', start: '', end: '', frame: '0' } } };
-export const FractionalFrame: Story = { name: 'Дробный кадр · ошибка формы', args: { draft: { mode: 'still', start: '0', end: '', frame: '1.5' } } };
+export const EmptyFrame: Story = { name: 'Пустое поле не становится нулём', args: { draft: { mode: 'trim', start: '', end: '', frame: '0', smooth: false } } };
+export const FractionalFrame: Story = {
+  name: 'Дробный кадр · ошибка формы',
+  args: { draft: { mode: 'still', start: '0', end: '', frame: '1.5', smooth: false } }
+};
 export const OutOfBounds: Story = { name: 'Фрагмент выходит за источник', args: { draft: recipeDraft({ mode: 'trim', start_frame: 100 }) } };
-export const ReversedInterval: Story = { name: 'Конец участка раньше начала', args: { draft: { mode: 'repeat', start: '35', end: '30', frame: '0' } } };
+export const ReversedInterval: Story = {
+  name: 'Конец участка раньше начала',
+  args: { draft: { mode: 'repeat', start: '35', end: '30', frame: '0', smooth: false } }
+};

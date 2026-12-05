@@ -104,6 +104,7 @@ export function PackageKeyframes({
     .filter((k) => k.imagePath)
     .map((k) => ({
       imagePath: k.imagePath!,
+      version: k.version || undefined,
       label: productionTexts.packageKeyframes.candidateLabel({
         id: k.id,
         role: ROLE_LABELS[k.role] ?? k.role,
@@ -137,6 +138,7 @@ export function PackageKeyframes({
               {k.imagePath ? (
                 <ImageThumbnail
                   path={k.imagePath}
+                  version={k.version || undefined}
                   label={images[index].label}
                   title={k.imagePath}
                   fit="cover"

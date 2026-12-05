@@ -112,6 +112,7 @@ export function ProductionPath({
   defaultMethod,
   onReopenPrompt,
   onKeepForScene,
+  onNewAttempt,
   onSetKeyframeNote,
   onSpeechPrepared,
   onOwnVideo,
@@ -166,6 +167,8 @@ export function ProductionPath({
   /** Вернуть утверждённый видеопромпт на доработку с замечанием, пока запрос не отправлен. */
   onReopenPrompt(note: string): void;
   onKeepForScene(): void;
+  /** Начать новую попытку с описания: решает предупреждение о смене постановки, пока у попытки открыт вопрос. */
+  onNewAttempt?(): void;
   onSetKeyframeNote(id: number, active: boolean): void;
   onSpeechPrepared(): Promise<void>;
   /** Открыть окно своего видео плана (новая попытка без описания, опор и промпта). */
@@ -823,6 +826,7 @@ export function ProductionPath({
           canOpenRevision={!!view?.canRevise}
           onKeepForScene={onKeepForScene}
           onOpenRevision={() => setReviseOpen(true)}
+          onNewAttempt={onNewAttempt}
         />
       ) : null}
       {/* Приёмка удалила пакет попытки: шаги считались бы по пустоте, поэтому показывается принятый комплект. */}

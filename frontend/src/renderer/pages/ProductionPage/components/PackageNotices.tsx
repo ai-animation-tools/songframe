@@ -17,7 +17,8 @@ export function PackageNotices({
   frameRunning = false,
   canOpenRevision = true,
   onKeepForScene,
-  onOpenRevision
+  onOpenRevision,
+  onNewAttempt
 }: {
   pkg: PackageView;
   busy: boolean;
@@ -29,6 +30,8 @@ export function PackageNotices({
   canOpenRevision?: boolean;
   onKeepForScene(): void;
   onOpenRevision(focusNote?: boolean): void;
+  /** Новая попытка с описания: решение предупреждения о постановке при открытом вопросе попытки. */
+  onNewAttempt?(): void;
 }): ReactElement {
   // Проблема устаревшей постановки показывается отдельным блоком с выбором действия.
   const problems = pkg.problems.filter((problem) => !(pkg.sceneChanged && problem === SCENE_CHANGED));
@@ -48,7 +51,14 @@ export function PackageNotices({
       <PackageRevisionNotice pkg={pkg} frameRunning={frameRunning} onOpenRevision={canOpenRevision ? onOpenRevision : undefined} />
       {isQueuedPackage(pkg) ? <Alert severity="info">{productionTexts.packageCard.queued}</Alert> : null}
       {pkg.sceneChanged ? (
-        <PackageSceneChanged pkg={pkg} busy={busy} busyReason={busyReason} onKeep={onKeepForScene} onOpenRevision={() => onOpenRevision(true)} />
+        <PackageSceneChanged
+          pkg={pkg}
+          busy={busy}
+          busyReason={busyReason}
+          onKeep={onKeepForScene}
+          onOpenRevision={() => onOpenRevision(true)}
+          onNewAttempt={onNewAttempt}
+        />
       ) : null}
       {problems.length ? (
         <Alert severity="warning">

@@ -22,13 +22,15 @@ import (
 
 // Keyframe — PackageKeyframe: опора пакета из workflow.json. ImagePath — абсолютный путь
 // существующего изображения кандидата или принятой опоры; Variants — её прежние варианты. Note — значение workflow.json как есть
-// (отсутствует, null или строка).
+// (отсутствует, null или строка). Version — SHA-256 файла опоры из workflow.json: замена пишет тот же
+// frames/<id>.<ext>, и интерфейс добавляет Version к адресу картинки, чтобы не показать прежнюю из кэша.
 type Keyframe struct {
 	ID          string          `json:"id"`
 	Role        string          `json:"role"`
 	TimeSeconds float64         `json:"time_seconds"`
 	Note        json.RawMessage `json:"note,omitempty"`
 	ImagePath   *string         `json:"imagePath"`
+	Version     string          `json:"version"`
 	Approved    bool            `json:"approved"`
 	// Variants — прежние варианты опоры в истории попытки, от новых к старым; без них поля нет.
 	Variants []shotworkflow.FrameVariant `json:"variants,omitempty"`
@@ -448,6 +450,7 @@ func readPackage(project, dir string, fingerprint fingerprintFunc) (*PackageView
 		item.ID = dynvalue.ToString(dynvalue.Coalesce(dynvalue.Get(frame, "id"), ""))
 		item.Role = dynvalue.ToString(dynvalue.Coalesce(dynvalue.Get(frame, "role"), ""))
 		item.TimeSeconds, _ = dynvalue.Get(frame, "time_seconds").(float64)
+		item.Version, _ = dynvalue.Get(frame, "sha256").(string)
 		if path := dynvalue.Get(frame, "path"); dynvalue.Truthy(path) {
 			file, err := joinArg(dir, path)
 			if err != nil {

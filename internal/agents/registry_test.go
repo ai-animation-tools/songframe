@@ -31,7 +31,9 @@ func TestRegistryMatchesFrontend(t *testing.T) {
 	}
 	for index, block := range blocks {
 		megabytes, _ := strconv.Atoi(block[9])
-		want := ProviderInfo{Title: block[2], Executable: block[3], LoginCommand: block[4], StatusCommand: block[5], InstallURL: block[6], LoginURL: block[7], AccountURL: block[8], ReviewImageBudgetBytes: megabytes * 1024 * 1024}
+		want := ProviderInfo{Title: block[2], Executable: block[3], LoginCommand: block[4], StatusCommand: block[5], InstallURL: block[6], LoginURL: block[7], AccountURL: block[8], ReviewImageBudgetBytes: megabytes * 1024 * 1024,
+			// Предел входа генератора опор живёт только в Go-реестре.
+			ImageGenerationInputLimit: Providers[block[1]].ImageGenerationInputLimit}
 		if ProviderIDs[index] != block[1] || Providers[block[1]] != want {
 			t.Fatalf("агент %s: Go %+v, renderer %+v", block[1], Providers[block[1]], want)
 		}

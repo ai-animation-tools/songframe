@@ -839,6 +839,12 @@ func keyframeChoice(c *Context, stage string, chosen *int, inherit bool) (int, e
 // иначе описание). Тем же правилом
 // View.ReviseStage называет доработку в интерфейсе.
 func (c *Context) reviseStage(next string) (string, error) {
+	// Попытку по изменённой постановке продолжает только новое описание (continuedStage): доработка
+	// тоже начинается с него, иначе «Доработать описание» откроется в шаге, который сервер отклонит.
+	// У попытки правки описания нет: её доработка остаётся видеопромптом.
+	if c.SceneChanged && !c.EditMethod {
+		return "description", nil
+	}
 	// Запрос собирает приложение (PrepareRequest): доработка с замечанием начинается с промпта.
 	if next != "" && next != "request" {
 		return next, nil

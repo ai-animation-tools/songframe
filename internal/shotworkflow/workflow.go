@@ -1060,6 +1060,19 @@ func (t *workflowTool) decide(dirArg, verdict, note, scope, variant string) (*to
 	}
 	if is(stageValue, "description_review") && (verdict == "approve" || verdict == "revise") {
 		data.Set("description_approved", verdict == "approve")
+		// Опоры, утверждённые до повторного принятия описания, этап не двигают: как и при установке
+		// файла опоры, принятое описание при полном наборе утверждённых опор ведёт на keyframes_review.
+		if verdict == "approve" && is(data.Value("stage"), "description_review") {
+			items, err := keyframes(data)
+			if err != nil {
+				return nil, err
+			}
+			if len(items) > 0 && !slices.ContainsFunc(items, func(entry any) bool {
+				return !toolrt.Truthy(entry.(*toolrt.Dict).Value("approved"))
+			}) {
+				data.Set("stage", "keyframes_review")
+			}
+		}
 	}
 	if verdict == "revise" && is(stageValue, "keyframes_review") {
 		// Отклонённый кандидат перестаёт считаться готовой опорой; файлы и платные оригиналы остаются.

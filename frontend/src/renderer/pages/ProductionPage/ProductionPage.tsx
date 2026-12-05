@@ -227,6 +227,7 @@ export function ProductionPage(): ReactElement {
                         pkg={selectedPackage}
                         packageSelection={packageSelection}
                         newAttempt={newAttempt}
+                        onNewAttempt={shot.derivedFrom || (!shot.packages.length && !shot.asset) ? undefined : () => selectPackage('__new__')}
                         note={selectedPackage ? noteFor(selectedPackage) : ''}
                         setNote={(value) => selectedPackage && setNoteFor(selectedPackage, value)}
                         busy={selectedPackage ? busyFor(selectedPackage.dir) : false}

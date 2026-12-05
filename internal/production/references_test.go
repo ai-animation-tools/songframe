@@ -88,3 +88,36 @@ func TestReadPackageWithoutReferences(t *testing.T) {
 		t.Fatalf("JSON попытки по опорам: %s", data)
 	}
 }
+
+// Опора несёт SHA-256 файла из workflow.json как Version; без значения поле пустое, но в JSON есть.
+func TestReadPackageKeyframeVersion(t *testing.T) {
+	project := t.TempDir()
+	dir := writeAttempt(t, project, "")
+	if err := os.MkdirAll(filepath.Join(dir, "frames"), 0o777); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "frames", "K01.png"), []byte("png"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	document, err := os.ReadFile(filepath.Join(dir, "workflow.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	frames := `"keyframes":[{"id":"K01","role":"first","time_seconds":0,"path":"frames/K01.png","sha256":"abc","approved":true},` +
+		`{"id":"K02","role":"last","time_seconds":4,"path":null,"approved":false}]`
+	replaced := strings.Replace(string(document), `"keyframes":[]`, frames, 1)
+	if err := os.WriteFile(filepath.Join(dir, "workflow.json"), []byte(replaced), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pkg, err := ReadPackage(project, dir)
+	if err != nil || pkg == nil || len(pkg.Keyframes) != 2 {
+		t.Fatalf("пакет: %v %v", pkg, err)
+	}
+	if pkg.Keyframes[0].Version != "abc" || pkg.Keyframes[1].Version != "" {
+		t.Fatalf("версии опор: %q, %q", pkg.Keyframes[0].Version, pkg.Keyframes[1].Version)
+	}
+	data, err := json.Marshal(pkg.Keyframes[0])
+	if err != nil || !strings.Contains(string(data), `"version":"abc"`) {
+		t.Fatalf("JSON опоры: %s %v", data, err)
+	}
+}

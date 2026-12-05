@@ -34,6 +34,10 @@ type ProviderInfo struct {
 	AccountURL string
 	// ReviewImageBudgetBytes — бюджет копий изображений проверки в SongFrame, а не лимит CLI.
 	ReviewImageBudgetBytes int
+	// ImageGenerationInputLimit — сколько картинок агент принимает на вход встроенного генератора
+	// изображений за один вызов (опоры); 0 — предел неизвестен, приложение его не применяет.
+	// Только Go: в реестре renderer поля нет.
+	ImageGenerationInputLimit int
 }
 
 // ProviderIDs — порядок исполнителей в настройках (порядок ключей AGENT_PROVIDERS).
@@ -60,6 +64,8 @@ var Providers = map[string]ProviderInfo{
 		LoginURL:               "https://learn.chatgpt.com/docs/developer-commands?surface=cli#codex-login",
 		AccountURL:             "https://chatgpt.com/codex/settings/usage",
 		ReviewImageBudgetBytes: 16 * 1024 * 1024,
+		// Codex CLI 0.167.1: «referenced_image_paths must contain at most 5 paths».
+		ImageGenerationInputLimit: 5,
 	},
 }
 

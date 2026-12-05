@@ -530,6 +530,8 @@ export interface PackageKeyframe {
   note?: string | null;
   /** Абсолютный путь к изображению кандидата или принятой опоры. */
   imagePath: string | null;
+  /** SHA-256 файла опоры: замена пишет тот же путь, метка в адресе картинки не даёт показать прежнюю из кэша. Пусто без метки. */
+  version?: string;
   approved: boolean;
   /** Прежние варианты опоры в истории попытки, от новых к старым; без них поля нет. */
   variants?: PackageFrameVariant[];

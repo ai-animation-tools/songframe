@@ -183,6 +183,32 @@ export const RevisionInStageStep: Story = {
   }
 };
 
+export const SceneChangedWithQuestion: Story = {
+  tags: ['ci'],
+  name: 'Постановка изменена при вопросе об опоре · новая попытка вместо доработки',
+  parameters: {
+    songframe: options({
+      shots: () =>
+        baseShots({
+          packages: [keyframePackage({ keyframeNotes: [], sceneChanged: true, description: 'Герой останавливается у ворот и смотрит на свет в окне.' })]
+        })
+    })
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await shotHeading(context, 'M02');
+    await screen.findByText('Утвердить опору K02?', {}, POLL_TIMEOUT);
+    // Описание неотвеченной попытки не дорабатывается: вместо тупиковой кнопки доработки предлагается новая попытка.
+    await expect(screen.queryByRole('button', { name: texts.packageSceneChanged.revise })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: steps.newAttempt }));
+    await expect(await within(planStep(context, 'description')).findByRole('button', { name: texts.productionWorkflowPanel.prepare })).toBeEnabled();
+    await expect(attemptSelect(context)).toHaveTextContent(texts.productionPage.newPreparation);
+    // Прежняя попытка с вопросом остаётся в списке нетронутой.
+    await userEvent.click(attemptSelect(context));
+    await expect(await screen.findByRole('option', { name: new RegExp(steps.attempt({ number: '1' })) })).toBeInTheDocument();
+  }
+};
+
 export const FragmentPreview: Story = {
   tags: ['ci'],
   name: 'Фрагмент под музыку · из панели страницы',

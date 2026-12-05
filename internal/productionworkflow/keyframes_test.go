@@ -676,3 +676,101 @@ func TestCompositionPromptLegend(t *testing.T) {
 		})
 	}
 }
+
+// limitFixture — правка K02: три референса кадра, утверждённая K01, прежний вариант K02 и болванка
+// композиции; возвращает вход и число файлов, которые обязательно уходят в задание.
+func limitFixture(t *testing.T) (*KeyframeImages, *imageAgents, mediaapi.ImagesInput) {
+	t.Helper()
+	images, manager, input := keyframesFixture(t)
+	write := func(path string) string {
+		full := filepath.Join(input.Project, path)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, tinyPNG, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return full
+	}
+	input.Frames = []mediaapi.FramePrompt{{ID: "K02", Role: "last", Prompt: "Лодка у причала", ReferencePaths: []string{
+		write("source/a.png"), write("source/b.png"), write("source/c.png")}}}
+	frames := "plan/batches/M01-attempt-01/frames/"
+	input.ApprovedFrames = &[]mediaapi.ApprovedFrame{{ID: "K01", Role: "first", Path: write(frames + "K01.png")}}
+	input.PreviousFrames = []mediaapi.ApprovedFrame{{ID: "K02", Role: "last", Path: write(frames + "K02.png")}}
+	input.Composition = &mediaapi.CompositionSnapshot{ApprovedFrame: mediaapi.ApprovedFrame{ID: "K02", Path: write("composition.png")}}
+	return images, manager, input
+}
+
+// Предел входных картинок генератора Codex (пять): обязательные — прежний вариант, утверждённая
+// опора и болванка — занимают три места, из трёх референсов остаются два, последний отброшен и назван
+// в названии задания.
+func TestKeyframeImagesInputLimit(t *testing.T) {
+	images, manager, input := limitFixture(t)
+	if _, err := images.Start(input, agentexec.ImagesRequest{Provider: "test-agent", RequestSha: "sha", Agent: agents.Settings{Provider: "codex"}}); err != nil {
+		t.Fatal(err)
+	}
+	start := manager.images[0]
+	entries, err := os.ReadDir(start.workDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	count := 0
+	for _, entry := range entries {
+		if entry.Name() != "job.json" {
+			count++
+		}
+	}
+	if count != 5 {
+		t.Fatalf("картинок в задании %d, ждали 5 (предел Codex)", count)
+	}
+	for _, name := range []string{"reference-01.png", "reference-02.png", "approved-K01.png", "previous-K02.png", "composition-K02.png"} {
+		if _, err := os.Stat(filepath.Join(start.workDir, name)); err != nil {
+			t.Fatalf("нет %s: %v", name, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(start.workDir, "reference-03.png")); err == nil {
+		t.Fatal("лишний референс попал в задание")
+	}
+	context, _ := dynvalue.Parse([]byte(start.input.Context))
+	frames, _ := dynvalue.AsArray(dynvalue.Get(context, "frames"))
+	if references, _ := dynvalue.AsArray(dynvalue.Get(frames[0], "referencePaths")); len(references) != 2 {
+		t.Fatalf("referencePaths в контексте: %s", start.input.Context)
+	}
+	if !strings.Contains(start.input.Task, "K02: без референсов") || !strings.Contains(start.input.Task, "c.png") || strings.Contains(start.input.Task, "b.png") {
+		t.Fatalf("название задания: %q", start.input.Task)
+	}
+}
+
+// Агент без известного предела получает все референсы, как раньше.
+func TestKeyframeImagesNoLimit(t *testing.T) {
+	images, manager, input := limitFixture(t)
+	if _, err := images.Start(input, agentexec.ImagesRequest{Provider: "test-agent", RequestSha: "sha", Agent: agents.Settings{Provider: "claude"}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(manager.images[0].workDir, "reference-03.png")); err != nil {
+		t.Fatalf("референс отброшен без предела: %v", err)
+	}
+	if strings.Contains(manager.images[0].input.Task, "без референсов") {
+		t.Fatalf("название задания: %q", manager.images[0].input.Task)
+	}
+}
+
+// Обязательных картинок больше предела — понятная ошибка до запуска агента и без рабочей папки.
+func TestKeyframeImagesMandatoryOverLimit(t *testing.T) {
+	images, manager, input := limitFixture(t)
+	approved := *input.ApprovedFrames
+	for _, id := range []string{"K03", "K04", "K05"} {
+		approved = append(approved, mediaapi.ApprovedFrame{ID: id, Role: "middle", Path: approved[0].Path})
+	}
+	input.ApprovedFrames = &approved
+	_, err := images.Start(input, agentexec.ImagesRequest{Provider: "test-agent", RequestSha: "sha", Agent: agents.Settings{Provider: "codex"}})
+	if err == nil || !strings.Contains(err.Error(), "нужно 6 обязательных картинок") || !strings.Contains(err.Error(), "не больше 5") {
+		t.Fatalf("ошибка: %v", err)
+	}
+	if len(manager.images) != 0 {
+		t.Fatal("агент запущен несмотря на превышение предела")
+	}
+	if entries, _ := os.ReadDir(filepath.Join(images.LocalDir, ImageJobsFolder)); len(entries) != 0 {
+		t.Fatalf("осталась рабочая папка: %v", entries)
+	}
+}

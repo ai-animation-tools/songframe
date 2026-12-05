@@ -112,6 +112,13 @@ func (k *KeyframeImages) Start(input mediaapi.ImagesInput, request agentexec.Ima
 	}) {
 		return agents.Job{}, errors.New(textFrameDescriptionsRequired)
 	}
+	// Предел входных картинок генератора агента проверяется до рабочей папки и запуска.
+	budgets := make([]frameImageBudget, len(input.Frames))
+	for index, frame := range input.Frames {
+		if budgets[index], err = imageBudget(input, frame, request.Agent.Provider); err != nil {
+			return agents.Job{}, err
+		}
+	}
 	base, err := k.base(true)
 	if err != nil {
 		return agents.Job{}, err
@@ -131,11 +138,23 @@ func (k *KeyframeImages) Start(input mediaapi.ImagesInput, request agentexec.Ima
 	labels := []any{}
 	// shotFrameCopies — среди копий есть кадр другого плана: промпт объясняет, как им пользоваться.
 	shotFrameCopies := false
+	// droppedNotes — референсы кадров, не вошедшие в предел входа генератора: видны в названии задания.
+	droppedNotes := []string{}
 	frames := make([]any, len(input.Frames))
 	for index, frame := range input.Frames {
-		references := make([]any, len(frame.ReferencePaths))
-		for position, path := range frame.ReferencePaths {
+		references := make([]any, 0, len(frame.ReferencePaths))
+		kept, dropped := budgets[index].keptReferences(project, frame.ReferencePaths)
+		if len(dropped) > 0 {
+			droppedNotes = append(droppedNotes, textImagesDroppedReferences(frame.ID, budgets[index].limit, dropped))
+		}
+		// copied — файл, повторённый в referencePaths, копируется один раз: так он и посчитан в пределе.
+		copied := map[string]bool{}
+		for _, path := range frame.ReferencePaths {
 			source := dynvalue.Resolve(project, path)
+			if !kept[source] || copied[source] {
+				continue
+			}
+			copied[source] = true
 			real, err := dynvalue.Realpath(source)
 			if err != nil {
 				return agents.Job{}, err
@@ -174,7 +193,7 @@ func (k *KeyframeImages) Start(input mediaapi.ImagesInput, request agentexec.Ima
 				}
 				labels = append(labels, label)
 			}
-			references[position] = name
+			references = append(references, name)
 		}
 		item := dynvalue.NewObject()
 		item.Set("id", frame.ID)
@@ -303,7 +322,7 @@ func (k *KeyframeImages) Start(input mediaapi.ImagesInput, request agentexec.Ima
 	}
 	job, err = k.Agents.StartImages(agents.StartInput{
 		Project: project,
-		Task:    textImagesJobTitle(input.Shot, strings.Join(ids, ", "), providers.Title(request.Provider, generationProviderFallback)),
+		Task:    textImagesJobTitle(input.Shot, strings.Join(ids, ", "), providers.Title(request.Provider, generationProviderFallback)) + textImagesDroppedSuffix(droppedNotes),
 		Prompt: textImagesPrompt(imagesPrompt{
 			approved: len(approved) > 0, notes: len(notes) > 0, shotFrames: shotFrameCopies, previous: len(previous) > 0, layout: layout,
 			stateBase: stateBase != nil, editBase: editBase != nil, cameraMoves: input.CameraMoves, composition: compositionFigures(composition, input.Composition),

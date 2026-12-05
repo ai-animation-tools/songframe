@@ -81,7 +81,9 @@ export function FrameVariantsDialog({
           kind={texts.variantsGalleryKind}
           images={variants.map((variant) => ({ imagePath: variant.imagePath, label: texts.variantLabel({ id: frame.id, time: variantTime(variant) }) }))}
           initialIndex={viewing}
-          compare={frame.imagePath ? [{ imagePath: frame.imagePath, label: texts.variantCurrent({ id: frame.id }) }] : undefined}
+          compare={
+            frame.imagePath ? [{ imagePath: frame.imagePath, version: frame.version || undefined, label: texts.variantCurrent({ id: frame.id }) }] : undefined
+          }
           onClose={() => setViewing(null)}
         />
       ) : null}

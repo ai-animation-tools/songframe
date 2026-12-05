@@ -3,6 +3,7 @@ import { productionTexts } from '@shared/texts/production';
 import { useState, type ReactElement } from 'react';
 import { Alert, Box } from '@mui/material';
 import TaskAltIcon from '@mui/icons-material/TaskAlt';
+import AddIcon from '@mui/icons-material/Add';
 import EditNoteIcon from '@mui/icons-material/EditNote';
 import type { PackageView } from '@shared/types';
 import { SCENE_CHANGED } from '@shared/production-labels';
@@ -14,17 +15,23 @@ export function PackageSceneChanged({
   busy,
   busyReason,
   onKeep,
-  onOpenRevision
+  onOpenRevision,
+  onNewAttempt
 }: {
   pkg: PackageView;
   busy: boolean;
   busyReason: string;
   onKeep(): void;
   onOpenRevision(): void;
+  /** Начать новую попытку с описания: так предупреждение решается, пока у попытки открыт вопрос. */
+  onNewAttempt?(): void;
 }): ReactElement {
   const [confirm, setConfirm] = useState(false);
   // Отправленная попытка уже сделана по прежней постановке: оставить её для новой нельзя.
   const sent = !!pkg.request && pkg.request.attemptStatus !== 'prepared';
+  // Пока вопрос попытки не отвечен, описание в ней не дорабатывается: исправленную постановку берёт новая попытка,
+  // а эта остаётся нетронутой со своим вопросом и материалами.
+  const asked = !!pkg.pendingDecision;
   return (
     <Alert severity="warning" sx={{ mb: 1 }}>
       {productionTexts.packageSceneChanged.blockedDescription({ reason: SCENE_CHANGED })}
@@ -40,9 +47,28 @@ export function PackageSceneChanged({
         >
           {productionTexts.packageSceneChanged.retain}
         </ActionButton>
-        <ActionButton size="small" startIcon={<EditNoteIcon />} disabled={busy} disabledReason={busyReason} onClick={onOpenRevision}>
-          {productionTexts.packageSceneChanged.revise}
-        </ActionButton>
+        {asked && onNewAttempt ? (
+          <ActionButton
+            size="small"
+            startIcon={<AddIcon />}
+            title={productionTexts.packageSceneChanged.newAttemptHint}
+            disabled={busy}
+            disabledReason={busyReason}
+            onClick={onNewAttempt}
+          >
+            {productionTexts.planPath.newAttempt}
+          </ActionButton>
+        ) : (
+          <ActionButton
+            size="small"
+            startIcon={<EditNoteIcon />}
+            disabled={busy || asked}
+            disabledReason={busy ? busyReason : productionTexts.packageSceneChanged.questionReason}
+            onClick={onOpenRevision}
+          >
+            {productionTexts.packageSceneChanged.revise}
+          </ActionButton>
+        )}
       </Box>
       <ConfirmationDialog
         open={confirm}

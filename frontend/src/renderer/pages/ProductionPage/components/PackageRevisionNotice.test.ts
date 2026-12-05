@@ -1,11 +1,12 @@
 /** Возврат сохраняет замечание и объясняет запуск доработки в приложении. */
-import { Children, createElement, isValidElement, type ReactNode } from 'react';
+import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Button } from '@mui/material';
 import { describe, expect, it, vi } from 'vitest';
 import type { PackageView } from '@shared/types';
 import { PackageRevisionNotice } from './PackageRevisionNotice';
 import { PackageNotices } from './PackageNotices';
+import { PackageSceneChanged } from './PackageSceneChanged';
 
 vi.mock('../../../state', () => ({ useApp: () => ({ agentProvider: null, aiAccess: null }) }));
 
@@ -105,5 +106,46 @@ describe('Продолжение после возврата пакета', () =
     const closed = renderToStaticMarkup(createElement(PackageNotices, { ...props, canOpenRevision: false }));
     expect(closed).not.toContain('Открыть доработку');
     expect(closed).toContain(note.split('\n')[0]);
+  });
+
+  describe('смена постановки при открытом вопросе попытки', () => {
+    const asked = fixture({
+      sceneChanged: true,
+      decision: null,
+      stage: 'keyframes_review',
+      pendingDecision: { stage: 'keyframes_review', question: 'Утвердить опору K01?', options: ['approve', 'revise'], frame: 'K01' }
+    });
+    const base = { pkg: asked, busy: false, onKeepForScene: vi.fn(), onOpenRevision: vi.fn() };
+
+    it('вместо недоступной доработки ведёт в новую попытку с описания', () => {
+      const onNewAttempt = vi.fn();
+      const html = renderToStaticMarkup(createElement(PackageNotices, { ...base, canOpenRevision: false, onNewAttempt }));
+      expect(html).toContain('Новая попытка с описания');
+      expect(html).not.toContain('Доработать описание');
+      // Карточка передаёт переход в предупреждение как есть: нажатие кнопки вызывает именно его.
+      const notices = PackageNotices({ ...base, canOpenRevision: false, onNewAttempt }) as ReactElement<{ children: ReactNode }>;
+      const scene = Children.toArray(notices.props.children).find(
+        (child) => isValidElement<{ onNewAttempt?(): void }>(child) && child.type === PackageSceneChanged
+      );
+      expect(isValidElement<{ onNewAttempt?(): void }>(scene) && scene.props.onNewAttempt).toBe(onNewAttempt);
+      onNewAttempt();
+      expect(onNewAttempt).toHaveBeenCalledOnce();
+    });
+
+    it('без перехода в новую попытку доработка выключена с причиной, а не нажимается вхолостую', () => {
+      const html = renderToStaticMarkup(
+        createElement(PackageSceneChanged, { pkg: asked, busy: false, busyReason: '', onKeep: vi.fn(), onOpenRevision: vi.fn() })
+      );
+      expect(html).toContain('Доработать описание');
+      expect(html).toContain('disabled');
+    });
+
+    it('без вопроса остаётся доработка описания', () => {
+      const html = renderToStaticMarkup(
+        createElement(PackageNotices, { ...base, pkg: fixture({ sceneChanged: true, decision: null }), onNewAttempt: vi.fn() })
+      );
+      expect(html).toContain('Доработать описание');
+      expect(html).not.toContain('Новая попытка с описания');
+    });
   });
 });

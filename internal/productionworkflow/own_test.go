@@ -551,3 +551,107 @@ func TestSaveOwnReferencesDescription(t *testing.T) {
 		}
 	}
 }
+
+// TestOwnDescriptionAfterApprovedFrame — опора утверждена до повторного принятия описания: после
+// своего описания и его утверждения этап keyframes_review, и применение видеопромпта доходит до prompt_review.
+func TestOwnDescriptionAfterApprovedFrame(t *testing.T) {
+	run := ownRun(t)
+	c, err := ReadContext(run.project, "M01", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seconds := math.Floor(c.Window) + 1
+	description := OwnInput{Project: run.project, Shot: "M01", Stage: "description", Description: "Герой идёт к воротам.", RequestSeconds: seconds,
+		Keyframes: ownFrames(1, seconds)}
+	view, err := run.workflow.SaveOwn(context.Background(), description)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := *view.PackageDir
+	shot := func(args ...string) {
+		t.Helper()
+		if result, err := tools.Run(run.project, "shot_workflow", append(args, "--dir", dir)); err != nil || result.Code == nil || *result.Code != 0 {
+			t.Fatalf("shot_workflow %v: %+v %v", args, result, err)
+		}
+	}
+	stage := func() any {
+		t.Helper()
+		workflow, err := readJSON(filepath.Join(dir, "workflow.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return dynvalue.Get(workflow, "stage")
+	}
+	shot("decide", "--verdict", "approve")
+	shot("approve", "K01", filepath.Join(run.project, "source", "locations", "pier.png"))
+	if stage() != "keyframes_review" {
+		t.Fatalf("этап после утверждения опоры: %v", stage())
+	}
+	description.PackageDir, description.Description = dir, "Герой идёт к воротам и оглядывается."
+	if _, err := run.workflow.SaveOwn(context.Background(), description); err != nil {
+		t.Fatal(err)
+	}
+	if stage() != "description_review" {
+		t.Fatalf("этап после повторного описания: %v", stage())
+	}
+	shot("decide", "--verdict", "approve")
+	if stage() != "keyframes_review" {
+		t.Fatalf("этап после принятия описания при утверждённой опоре: %v", stage())
+	}
+	prompt := OwnInput{Project: run.project, Shot: "M01", PackageDir: dir, Stage: "prompt", Prompt: "Камера медленно приближается."}
+	if _, err := run.workflow.SaveOwn(context.Background(), prompt); err != nil {
+		t.Fatal(err)
+	}
+	if stage() != "prompt_review" {
+		t.Fatalf("этап после применения видеопромпта: %v", stage())
+	}
+}
+
+// TestSceneChangedReviseStage — попытка с утверждённой опорой по изменённой постановке: доработка
+// открывается в описании, а не в видеопромпте, который сервер для такой попытки отклонит.
+func TestSceneChangedReviseStage(t *testing.T) {
+	run := ownRun(t)
+	c, err := ReadContext(run.project, "M01", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seconds := math.Floor(c.Window) + 1
+	description := OwnInput{Project: run.project, Shot: "M01", Stage: "description", Description: "Герой идёт к воротам.", RequestSeconds: seconds,
+		Keyframes: ownFrames(1, seconds)}
+	view, err := run.workflow.SaveOwn(context.Background(), description)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := *view.PackageDir
+	for _, args := range [][]string{{"decide", "--verdict", "approve"}, {"approve", "K01", filepath.Join(run.project, "source", "locations", "pier.png")}} {
+		if result, err := tools.Run(run.project, "shot_workflow", append(args, "--dir", dir)); err != nil || result.Code == nil || *result.Code != 0 {
+			t.Fatalf("shot_workflow %v: %+v %v", args, result, err)
+		}
+	}
+	reviseStage := func() string {
+		t.Helper()
+		view, err := run.workflow.View(run.project, "M01", dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !view.CanRevise || view.ReviseStage == nil {
+			t.Fatalf("доработка недоступна: %+v", view.Reasons)
+		}
+		return *view.ReviseStage
+	}
+	if got := reviseStage(); got != "prompt" {
+		t.Fatalf("этап доработки при текущей постановке: %v", got)
+	}
+	path := filepath.Join(dir, "workflow.json")
+	workflow, err := readJSON(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	workflow.(*dynvalue.Object).Set("scene_sha256", "прежняя-постановка")
+	if err := writeJSON(path, workflow); err != nil {
+		t.Fatal(err)
+	}
+	if got := reviseStage(); got != "description" {
+		t.Fatalf("этап доработки при изменённой постановке: %v", got)
+	}
+}

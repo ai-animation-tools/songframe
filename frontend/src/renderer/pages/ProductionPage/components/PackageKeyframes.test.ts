@@ -40,9 +40,20 @@ const fixture = (overrides: Partial<PackageView> = {}): PackageView => ({
   ...overrides
 });
 
+const withVersion = (pkg: PackageView): PackageView => ({
+  ...pkg,
+  keyframes: pkg.keyframes.map((k) => (k.id === 'K01' ? { ...k, version: 'sha-k01' } : k))
+});
+
 const render = (pkg: PackageView): string => renderToStaticMarkup(createElement(PackageKeyframes, { pkg, busy: false, onReopen: vi.fn(), onSetNote: vi.fn() }));
 
 describe('Опоры пакета', () => {
+  it('добавляет SHA файла опоры к адресу миниатюры, чтобы замена на месте не показала прежнюю картинку', () => {
+    const html = render(withVersion(fixture()));
+    expect(html).toContain('K01.png?v=sha-k01');
+    expect(html).not.toContain('K02.png?v=');
+  });
+
   it('показывает состояние каждой опоры и выделяет опору с вопросом', () => {
     const html = render(fixture());
     expect(html).toContain('утверждено 1 из 3');

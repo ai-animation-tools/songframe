@@ -10,8 +10,9 @@ export type FrameRate = (typeof FRAME_RATES)[number];
 export const DEFAULT_FPS: FrameRate = 30;
 
 /**
- * Допуск границы монтажного участка, секунды: человек вводит секунды кадра до тысячных
- * (кадр 25 при 30 кадрах/с — 0,833). Тот же допуск у Go (cutFrame в internal/production).
+ * Допуск границы монтажного участка, секунды: окно приёмки вводит границу номером кадра и передаёт
+ * её секунды до тысячных (cutSeconds; кадр 25 при 30 кадрах/с — 0,833). Тот же допуск у Go (cutFrame
+ * в internal/production): секунды кадра до тысячных возвращаются к тому же кадру.
  */
 export const CUT_TOLERANCE_SECONDS = 0.0005 + 1e-9;
 
@@ -22,7 +23,7 @@ export function cutFrameOf(seconds: number, fps: number): number | null {
   return Number.isSafeInteger(frame) && Math.abs(seconds - frame / fps) <= CUT_TOLERANCE_SECONDS ? frame : null;
 }
 
-/** Секунды кадра frame до тысячных: так поле участка показывает границу и так её принимает Go. */
+/** Секунды кадра frame до тысячных: так окно приёмки передаёт границу участка в Go и так пишет её секунды на экране. */
 export function cutSeconds(frame: number, fps: number): number {
   return Math.round((frame / fps) * 1000) / 1000;
 }

@@ -177,6 +177,8 @@ export function AcceptedKitPanel({
         <AcceptedAsset
           asset={shot.asset}
           title={null}
+          // Происхождение оригинала известно и до загрузки комплекта: его несёт вид плана.
+          ownVideo={kit ? kit.ownVideo === true : !!shot.asset.ownVideo}
           onAcceptedVideo={setPlayer}
           acceptedActions={
             <>
@@ -235,13 +237,13 @@ export function AcceptedKitPanel({
             </Stack>
             {kit.editSource ? (
               <Stack spacing={1}>
-                <Typography variant="subtitle2">{texts.editSource}</Typography>
+                <Typography variant="subtitle2">{kit.ownVideo ? texts.editSourceOriginal : texts.editSource}</Typography>
                 {/* Видео, которое правили в сервисе: компактный плеер (≤640 px) с подписью роли. */}
                 <Box sx={{ maxWidth: 640 }}>
                   <VideoPlayer path={kit.editSource.path} label={kit.editSource.role ?? texts.editSource} />
                 </Box>
                 <Typography variant="caption" color="text.secondary">
-                  {texts.editSourceHint}
+                  {kit.ownVideo ? texts.ownEditSourceHint : texts.editSourceHint}
                 </Typography>
               </Stack>
             ) : null}

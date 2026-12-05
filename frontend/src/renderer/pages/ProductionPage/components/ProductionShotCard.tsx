@@ -355,7 +355,7 @@ export function ProductionShotCard({
       {/* У производного плана нет пути: принятый результат показывается здесь, у обычного — в шаге «Результат». */}
       {shot.derivedFrom && shot.asset ? (
         <Box sx={{ mt: 1.5 }}>
-          <AcceptedAsset asset={shot.asset} />
+          <AcceptedAsset asset={shot.asset} ownVideo={!!shot.asset.ownVideo} />
         </Box>
       ) : null}
       <JobStatus {...operation} />

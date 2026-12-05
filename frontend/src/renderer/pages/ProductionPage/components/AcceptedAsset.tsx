@@ -97,19 +97,25 @@ function LabeledVideo({
  * title — заголовок блока; null, когда блок вложен в «Принятый комплект» с собственным заголовком.
  * onAcceptedVideo получает узел плеера принятого видео (не оригинала), acceptedActions — кнопки
  * рядом с «На весь экран» этого плеера.
+ * ownVideo — видео загружено пользователем (своё видео), а не скачано у сервиса: тогда оригинал подписан как загруженный файл.
+ * null — сведения ещё не получены: подпись оригинала не показывается, чтобы не назвать файл неверно.
  */
 export function AcceptedAsset({
   asset,
   title = productionTexts.productionShotCard.accepted,
+  ownVideo = false,
   onAcceptedVideo,
   acceptedActions
 }: {
   asset: NonNullable<ShotProduction['asset']>;
   title?: string | null;
+  ownVideo?: boolean | null;
   onAcceptedVideo?(node: HTMLVideoElement | null): void;
   acceptedActions?: ReactNode;
 }): ReactElement {
   const original = asset.original && asset.original !== asset.video ? asset.original : null;
+  const originalLabel =
+    ownVideo === null ? null : ownVideo ? productionTexts.productionShotCard.uploadedVideo : productionTexts.productionShotCard.originalVideo;
   return (
     <Box>
       {title ? (
@@ -131,9 +137,7 @@ export function AcceptedAsset({
           alignItems: 'start'
         }}
       >
-        {original ? (
-          <LabeledVideo path={original} label={productionTexts.productionShotCard.originalVideo} color="info" caption={asset.originalMedia ?? null} />
-        ) : null}
+        {original ? <LabeledVideo path={original} label={originalLabel} color="info" caption={asset.originalMedia ?? null} /> : null}
         {asset.video ? (
           <LabeledVideo
             path={asset.video}

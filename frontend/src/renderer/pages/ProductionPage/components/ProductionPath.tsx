@@ -768,7 +768,7 @@ export function ProductionPath({
                 {productionTexts.ownVideo.replace}
               </ActionButton>
             ) : null}
-            {shot.asset ? <AcceptedAsset asset={shot.asset} /> : null}
+            {shot.asset ? <AcceptedAsset asset={shot.asset} ownVideo={!!shot.asset.ownVideo} /> : null}
           </>
         );
       }

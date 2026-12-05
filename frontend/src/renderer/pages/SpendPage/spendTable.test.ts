@@ -81,6 +81,22 @@ describe('summarize', () => {
     expect(summary.other.sums.map((sum) => sum.key)).toEqual(['RUB']);
   });
 
+  it('своя опора без цены не неизвестный расход и не запись без $, но отмечена как без цены', () => {
+    const summary = summarize([row({ amount: 10, usd: 1 }), row({ own: true, kind: 'image', amount: null, usd: null, provider: null, unit: null })]);
+    expect(summary.total.unknown).toBe(0);
+    expect(summary.total.unpriced).toBe(1);
+    expect(summary.total.noUsd).toBe(0);
+    expect(summary.total.count).toBe(2);
+    expect(summary.total.sums.map((sum) => sum.key)).toEqual(['credits|svc']);
+  });
+
+  it('чужая запись без суммы остаётся неизвестной, своя опора с ценой — обычной суммой', () => {
+    const summary = summarize([row({ amount: null, usd: null }), row({ own: true, amount: 4, usd: 0.2 })]);
+    expect(summary.total.unknown).toBe(1);
+    expect(summary.total.unpriced).toBe(0);
+    expect(summary.total.sums.map((sum) => [sum.key, sum.amount])).toEqual([['credits|svc', 4]]);
+  });
+
   it('считает записи с оценённой суммой в $, но не те, где $ нет', () => {
     const summary = summarize([row({ usd: 2, usdEstimated: true }), row({ usd: 1 }), row({ usd: null, usdEstimated: true, status: 'lost' })]);
     expect(summary.total.usdEstimated).toBe(1);

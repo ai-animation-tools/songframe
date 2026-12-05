@@ -71,7 +71,7 @@ export const AcceptVideo: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Принять' }));
     let dialog = await screen.findByRole('dialog');
     await waitFor(() => expect(dialog).toBeVisible());
-    await expect(within(dialog).getByText(/Оригинал длиной 8,00 с не совпадает с окном плана 5,00 с/)).toBeInTheDocument();
+    await expect(within(dialog).getByText(/Длина оригинала \(240 кадров — 8 с\) не совпадает с окном плана \(150 кадров — 5 с\)/)).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Отмена' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('приёмка: 0');
@@ -98,7 +98,7 @@ export const ZeroSectionRetry: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Принять' }));
     let dialog = await screen.findByRole('dialog');
     await waitFor(() => expect(dialog).toBeVisible());
-    const end = within(dialog).getByRole('spinbutton', { name: 'Конец, с' });
+    const end = within(dialog).getByRole('spinbutton', { name: productionTexts.acceptResultDialog.cutEnd });
     await userEvent.clear(end);
     await userEvent.type(end, '0');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Принять' }));
@@ -110,7 +110,7 @@ export const ZeroSectionRetry: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Принять' }));
     dialog = await screen.findByRole('dialog');
     await waitFor(() => expect(dialog).toBeVisible());
-    await expect(within(dialog).getByRole('spinbutton', { name: 'Конец, с' })).toHaveValue(5);
+    await expect(within(dialog).getByRole('spinbutton', { name: productionTexts.acceptResultDialog.cutEnd })).toHaveValue(150);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Принять' }));
     await canvas.findByText(/Результат принят в assets\/shots\/M02/);
     await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('приёмка: 1');

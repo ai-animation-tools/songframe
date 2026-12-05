@@ -20,6 +20,9 @@ export function unitName(sum: Pick<UnitSum, 'provider' | 'unit'>): string {
 
 export function UnitSums({ bucket, showUnknown = false }: { bucket: Bucket; showUnknown?: boolean }): ReactElement {
   if (!bucket.sums.length && !(showUnknown && bucket.unknown)) {
+    if (bucket.unpriced) {
+      return <Chip size="small" variant="outlined" label={spendTexts.table.unpriced} title={spendTexts.table.unpricedHint} />;
+    }
     return (
       <Typography variant="body2" color="text.secondary">
         {spendTexts.table.noUsd}

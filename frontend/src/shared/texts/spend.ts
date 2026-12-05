@@ -86,6 +86,8 @@ export const spendTexts = {
     noPart: '—',
     noUsd: '—',
     unknown: ({ count }: { count: number }) => `неизвестно: ${count}`,
+    unpriced: 'Без цены',
+    unpricedHint: 'Своя опора без указанной цены: тревоги нет, цену можно указать в окне расхода плана',
     unknownHint: 'У этих записей сумма неизвестна: она не равна нулю и в итог не входит',
     noUsdChip: ({ count }: { count: number }) => `без $: ${count}`,
     usdEstimatedChip: ({ count }: { count: number }) => `по оценке: ${count}`,
@@ -107,6 +109,7 @@ export const spendTexts = {
     dateLabel: ({ record }: { record: string }) => `Дата: ${record}`,
     saved: 'Дата сохранена',
     unknownAmount: 'Сумма неизвестна',
+    unpricedAmount: 'Без цены',
     casting: 'Кастинг'
   },
   outside: {

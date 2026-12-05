@@ -47,9 +47,12 @@ describe('граница монтажного участка', () => {
     expect(cutFrameOf(0.8325, 30)).toBeNull();
     expect(cutFrameOf(-1, 30)).toBeNull();
   });
-  it('секунды кадра для поля — до тысячных и снова дают тот же кадр', () => {
-    for (const fps of FRAME_RATES) for (let frame = 0; frame < 400; frame++) expect(cutFrameOf(cutSeconds(frame, fps), fps)).toBe(frame);
+  it('номер кадра из поля уходит в приёмку секундами до тысячных и возвращается к тому же кадру', () => {
+    // Оригиналы до часа при любой частоте проекта: приёмка получает ровно введённый кадр.
+    for (const fps of FRAME_RATES)
+      for (let frame = 0; frame <= 3600 * fps; frame++) if (cutFrameOf(cutSeconds(frame, fps), fps) !== frame) expect({ fps, frame }).toBeNull();
     expect(cutSeconds(155, 30)).toBe(5.167);
+    expect(cutSeconds(182, 30)).toBe(6.067);
   });
 });
 

@@ -173,6 +173,32 @@ export const NoPurchases: Story = {
   }
 };
 
+export const OwnKeyframeWithoutPrice: Story = {
+  name: 'Своя опора без цены · «Без цены», предупреждения о неизвестном расходе нет',
+  tags: ['ci'],
+  parameters: {
+    songframe: options({
+      rows: [
+        spendRow({ id: 'p1', amount: 100, usd: 5 }),
+        spendRow({ id: 'p2', shot: 'M02', part: 'p2', own: true, kind: 'image', provider: null, amount: null, unit: null, usd: null }),
+        spendRow({ id: 'p3', shot: 'M03', part: 'p1', own: true, kind: 'image', provider: null, amount: null, unit: null, usd: null, at: '' })
+      ]
+    })
+  },
+  play: async ({ canvasElement }) => {
+    const screen = body(canvasElement);
+    const summary = within(await screen.findByTestId('spend-summary'));
+    await expect(summary.queryByText(texts.summary.unknown({ count: 1 }), { exact: false })).not.toBeInTheDocument();
+    await expect(summary.queryByText(texts.summary.noUsd({ count: 1 }), { exact: false })).not.toBeInTheDocument();
+    const m02 = within(canvasElement.querySelector<HTMLElement>('[data-group="plan:M02"]')!);
+    await expect(m02.getAllByText(texts.table.unpriced).length).toBeGreaterThan(0);
+    await expect(m02.queryByText(texts.table.unknown({ count: 1 }))).not.toBeInTheDocument();
+    const undated = within(screen.getByTestId('spend-undated'));
+    await expect(undated.getByText(texts.undated.unpricedAmount)).toBeVisible();
+    await expect(undated.queryByText(texts.undated.unknownAmount)).not.toBeInTheDocument();
+  }
+};
+
 export const NoRate: Story = {
   name: 'Без курса · часть записей без $, итог по остальным',
   tags: ['ci'],

@@ -3,6 +3,7 @@
  * по планам и их сортировка. Единицы не складываются: кредиты разных сервисов, рубли и доллары
  * считаются каждая отдельно; общий итог в $ — только по записям, у которых он известен (usd).
  * Неизвестная сумма (amount null) в итоги не входит и не равна нулю: её число показывается отдельно.
+ * Своя опора без цены неизвестным расходом не считается: цена необязательна, и тревоги нет.
  */
 import type { SpendRow, SpendRowStatus } from '@shared/types';
 
@@ -82,8 +83,10 @@ export interface Bucket {
   usd: number;
   /** Есть ли хоть одна запись с известной суммой в $. */
   hasUsd: boolean;
-  /** Записи с неизвестной суммой. */
+  /** Записи с неизвестной суммой; своя опора без цены сюда не входит. */
   unknown: number;
+  /** Свои опоры без цены: не расход и не неизвестный расход, в $ тоже не ожидаются. */
+  unpriced: number;
   /** Записи без суммы в $: нет даты, суммы или курса. */
   noUsd: number;
   /** Записи, чья сумма в $ оценена: трата сверх купленного по текущей средней цене. */
@@ -105,12 +108,21 @@ function unitRank(sum: UnitSum): number {
 }
 
 export function emptyBucket(): Bucket {
-  return { sums: [], usd: 0, hasUsd: false, unknown: 0, noUsd: 0, usdEstimated: 0, count: 0 };
+  return { sums: [], usd: 0, hasUsd: false, unknown: 0, unpriced: 0, noUsd: 0, usdEstimated: 0, count: 0 };
+}
+
+/** Своя опора, у которой цена не указана: это не неизвестный расход. */
+export function isUnpricedOwn(row: Pick<SpendRow, 'own' | 'amount'>): boolean {
+  return row.own && row.amount === null;
 }
 
 /** Добавляет запись в набор. */
 export function addRow(bucket: Bucket, row: SpendRow): void {
   bucket.count++;
+  if (isUnpricedOwn(row)) {
+    bucket.unpriced++;
+    return;
+  }
   if (row.usd === null) bucket.noUsd++;
   else {
     bucket.usd += row.usd;

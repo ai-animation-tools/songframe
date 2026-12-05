@@ -98,7 +98,7 @@ export function cleanupLines(attempts: CleanupAttempt[]): string[] {
 }
 
 /** Оригинал короче окна удерживает последний кадр, длиннее — обрезается по окну; совпадающий принимается целиком.
- * Конец участка — секунды кадра до тысячных, как их вводит человек. */
+ * Конец участка — секунды кадра до тысячных: так окно передаёт номер кадра в Go (cutSeconds). */
 export function defaultAcceptOptions(target: AcceptTarget): AcceptOptions {
   const base: AcceptOptions = { mode: 'full', cutStart: 0, cutEnd: 0, speed: '1', holdFirst: 0, holdLast: 0 };
   const { windowFrames: window, originalFrames: original } = target;

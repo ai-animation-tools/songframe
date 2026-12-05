@@ -1449,7 +1449,7 @@ export const AcceptedPlanRecut: Story = {
     const dialog = within(await screen.findByRole('dialog'));
     await expect(dialog.getByText(dialogTexts.recutTitle({ shot: 'M01' }))).toBeInTheDocument();
     // Окно открыто с прежним участком комплекта; выбора «целиком» и согласия на замену нет.
-    await expect(dialog.getByRole('spinbutton', { name: dialogTexts.cutEnd })).toHaveValue(3.4);
+    await expect(dialog.getByRole('spinbutton', { name: dialogTexts.cutEnd })).toHaveValue(102);
     await expect(dialog.queryByRole('combobox', { name: dialogTexts.section })).not.toBeInTheDocument();
     await expect(dialog.queryByRole('checkbox')).not.toBeInTheDocument();
     await expect(dialog.getByText(dialogTexts.recutConsequences)).toBeInTheDocument();
@@ -1457,7 +1457,7 @@ export const AcceptedPlanRecut: Story = {
     await userEvent.clear(dialog.getByRole('spinbutton', { name: dialogTexts.holdFirst }));
     await userEvent.type(dialog.getByRole('spinbutton', { name: dialogTexts.holdFirst }), '30');
     await userEvent.click(dialog.getByRole('button', { name: dialogTexts.fitEnd }));
-    await expect(dialog.getByRole('spinbutton', { name: dialogTexts.cutEnd })).toHaveValue(5);
+    await expect(dialog.getByRole('spinbutton', { name: dialogTexts.cutEnd })).toHaveValue(150);
     await userEvent.click(dialog.getByRole('button', { name: dialogTexts.preview }));
     await expect(await dialog.findByTestId('cut-preview')).toBeInTheDocument();
     await userEvent.click(dialog.getByRole('button', { name: dialogTexts.recutConfirm }));
@@ -1481,25 +1481,24 @@ export const AcceptedPlanRecutOriginalEdges: Story = {
     const dialog = within(await screen.findByRole('dialog'));
     const start = dialog.getByRole('spinbutton', { name: dialogTexts.cutStart });
     const end = dialog.getByRole('spinbutton', { name: dialogTexts.cutEnd });
-    // Длина приходит от ffprobe после открытия: сводка оригинала и номер кадра границы из всех кадров оригинала.
-    await expect(await dialog.findByTestId('accept-original')).toHaveTextContent(dialogTexts.original({ seconds: '5,20', frames: 156, end: '5,2' }));
-    await expect(dialog.getByText(dialogTexts.cutFrame({ frame: 102, total: 156 }))).toBeInTheDocument();
+    // Длина приходит от ffprobe после открытия: сводка оригинала и запись границы «кадр N — S с».
+    await expect(await dialog.findByTestId('accept-original')).toHaveTextContent(dialogTexts.original({ frames: 156, seconds: '5,2' }));
+    await expect(dialog.getByText(dialogTexts.cutFrame({ frame: 102, seconds: '3,4' }))).toBeInTheDocument();
     // Выбора «целиком» у нового участка нет — и предупреждения о несовпадении длины с окном тоже.
     await expect(dialog.queryByText(/принять его целиком нельзя/)).not.toBeInTheDocument();
     // Конец за оригиналом: итог с последней допустимой границей, новый участок недоступен.
     await userEvent.clear(end);
-    await userEvent.type(end, '5.3');
-    await userEvent.tab();
-    await expect(dialog.getByTestId('accept-cut-result')).toHaveTextContent(dialogTexts.beyondOriginal({ end: '5,2', frame: 156 }));
+    await userEvent.type(end, '159');
+    await expect(dialog.getByTestId('accept-cut-result')).toHaveTextContent(dialogTexts.beyondOriginal({ frame: 156, seconds: '5,2' }));
     await expect(dialog.getByRole('button', { name: dialogTexts.recutConfirm })).toBeDisabled();
-    await userEvent.click(dialog.getByRole('button', { name: dialogTexts.setLastEnd({ end: '5,2' }) }));
-    await expect(end).toHaveValue(5.2);
+    await userEvent.click(dialog.getByRole('button', { name: dialogTexts.setLastEnd({ frame: 156 }) }));
+    await expect(end).toHaveValue(156);
     // С удержанием первого кадра 30 участку нужно 150 кадров: «До конца оригинала» — кадры 6–156.
     await userEvent.clear(dialog.getByRole('spinbutton', { name: dialogTexts.holdFirst }));
     await userEvent.type(dialog.getByRole('spinbutton', { name: dialogTexts.holdFirst }), '30');
     await userEvent.click(dialog.getByRole('button', { name: dialogTexts.toEnd }));
-    await expect(start).toHaveValue(0.2);
-    await expect(end).toHaveValue(5.2);
+    await expect(start).toHaveValue(6);
+    await expect(end).toHaveValue(156);
     await userEvent.click(dialog.getByRole('button', { name: dialogTexts.recutConfirm }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await expect(await screen.findByText(/Новых участков: 1/, {}, POLL_TIMEOUT)).toHaveTextContent('"cutEnd":5.2');
@@ -1641,6 +1640,9 @@ export const AcceptedPromptVariants: Story = {
     const kit = texts.acceptedKit;
     const variants = texts.promptVariants;
     await expect(await screen.findByText(kit.heading, {}, POLL_TIMEOUT)).toBeInTheDocument();
+    // Видео скачано у сервиса: оригинал подписан как оригинал генерации, загруженного файла нет.
+    await expect(await screen.findByText(texts.productionShotCard.originalVideo, {}, POLL_TIMEOUT)).toBeInTheDocument();
+    await expect(screen.queryByText(texts.productionShotCard.uploadedVideo)).not.toBeInTheDocument();
     // Сначала показан отправленный вариант с отметкой.
     await expect(await screen.findByText(STORY_PROMPT_TRANSLATION)).toBeInTheDocument();
     await expect(screen.getByText(variants.sent({ translation: true }))).toBeInTheDocument();
@@ -1691,6 +1693,9 @@ export const AcceptedOwnVideo: Story = {
     await expect(chips).toHaveLength(2);
     for (const item of chips) await expect(within(item).getByText(texts.shotSpend.chipUnpriced)).toBeInTheDocument();
     await expect(screen.getByText(/^Источник: Снято на телефон · Загружено .* из phone\.mp4$/)).toBeInTheDocument();
+    // Оригинал своего видео — загруженный файл, а не генерация.
+    await expect(await screen.findByText(texts.productionShotCard.uploadedVideo, {}, POLL_TIMEOUT)).toBeInTheDocument();
+    await expect(screen.queryByText(texts.productionShotCard.originalVideo)).not.toBeInTheDocument();
     // Пустые разделы не показываются: опор, промпта и среза у своего видео нет.
     await expect(screen.queryByText(kit.images)).not.toBeInTheDocument();
     await expect(screen.queryByRole('button', { name: new RegExp(texts.inputRoles.first) })).not.toBeInTheDocument();
@@ -1755,8 +1760,12 @@ export const AcceptedOwnVideoEdit: Story = {
     const kit = texts.acceptedKit;
     await expect(await screen.findByText(kit.heading, {}, POLL_TIMEOUT)).toBeInTheDocument();
     await expect(await screen.findByText(kit.ownVideoGenerated)).toBeInTheDocument();
+    // Оригинал своего видео — загруженный файл; блок исходного видео правки подписан как оригинал генерации.
+    await expect(await screen.findByText(texts.productionShotCard.uploadedVideo, {}, POLL_TIMEOUT)).toBeInTheDocument();
+    await expect(screen.queryByText(texts.productionShotCard.originalVideo)).not.toBeInTheDocument();
+    await expect(screen.getByText(kit.editSourceOriginal)).toBeInTheDocument();
+    await expect(screen.getByText(kit.ownEditSourceHint)).toBeInTheDocument();
     // Исходное видео правки — отдельный плеер с подписью роли; референс остаётся среди опор со своей ролью.
-    await expect(screen.getByText(kit.editSource)).toBeInTheDocument();
     await expect(screen.getByLabelText(texts.inputRoles.edit_source)).toBeInTheDocument();
     await expect(screen.getByText(kit.images)).toBeInTheDocument();
     await expect(

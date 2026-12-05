@@ -9,6 +9,7 @@ import SaveIcon from '@mui/icons-material/Save';
 import { spendTexts } from '@shared/texts/spend';
 import type { SpendRow } from '@shared/types';
 import { spendAmount, spendSource } from '../../../components/SpendChips';
+import { isUnpricedOwn } from '../spendTable';
 
 const texts = spendTexts.undated;
 
@@ -31,7 +32,9 @@ function UndatedRow({ row, busy, onSave }: { row: SpendRow; busy: boolean; onSav
       </TableCell>
       <TableCell>{spendTexts.filters.kinds[row.kind]}</TableCell>
       <TableCell>
-        {row.amount === null ? (
+        {isUnpricedOwn(row) ? (
+          <Chip size="small" variant="outlined" label={texts.unpricedAmount} title={spendTexts.table.unpricedHint} />
+        ) : row.amount === null ? (
           <Chip size="small" color="warning" label={texts.unknownAmount} />
         ) : (
           `${spendAmount({ amount: row.amount, unit: row.unit })}${row.unit === 'credits' ? ` (${spendSource(row.provider)})` : ''}`

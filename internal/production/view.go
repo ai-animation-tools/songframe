@@ -31,6 +31,9 @@ type Asset struct {
 	// FrameVersion — метка версии картинки Frame для адреса (sha256 опоры или видео); nil без Frame
 	// или без sha256 в манифесте.
 	FrameVersion *string `json:"frameVersion"`
+	// OwnVideo — комплект принят своим видео (generation.own_video): оригинал — загруженный файл, а не
+	// скачанная генерация, и карточка подписывает его иначе.
+	OwnVideo bool `json:"ownVideo,omitempty"`
 }
 
 // ShotProduction — план реестра на странице «Производство»: состояние, подпись этапа, причина
@@ -514,7 +517,8 @@ func shotProduction(project string, scene any, id string, packages []*PackageVie
 			return nil, err
 		}
 		originalMedia, edit := AssetMedia(manifest, fps)
-		shot.Asset = &Asset{Dir: assetDir, Video: video, Original: original, OriginalMedia: originalMedia, Edit: edit}
+		shot.Asset = &Asset{Dir: assetDir, Video: video, Original: original, OriginalMedia: originalMedia, Edit: edit,
+			OwnVideo: dynvalue.StrictEqual(dynvalue.GetPath(manifest, "generation", "own_video"), true)}
 		if card, found := CardFrameFor(project, assetDir, manifest); found {
 			shot.Asset.Frame = &card.Path
 			shot.Asset.FrameVersion = optional(card.Version)

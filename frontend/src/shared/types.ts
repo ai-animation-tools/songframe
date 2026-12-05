@@ -1111,6 +1111,8 @@ export interface ShotProduction {
     edit?: AssetEdit;
     frame?: string | null;
     frameVersion?: string | null;
+    /** Комплект принят своим видео: оригинал — загруженный файл, не скачанная генерация. */
+    ownVideo?: boolean;
   } | null;
   packages: PackageView[];
   /** Предложение агента, которое ещё не применено и не отклонено; null — такого нет. */

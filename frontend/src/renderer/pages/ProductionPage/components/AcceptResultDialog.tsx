@@ -13,10 +13,15 @@ import LastPageIcon from '@mui/icons-material/LastPage';
  * «От начала оригинала» и «До конца оригинала» — участок длиной в окно у края оригинала
  * (windowCutAtEdge). Причины недоступности этих кнопок видны текстом под ними. Над полями — длина
  * оригинала в кадрах проекта и последний допустимый конец: конец дальше оригинала — ошибка итога с
- * кнопкой подстановки границы и недоступная приёмка (сборка такой участок не примет). Границы при
- * выходе из поля ставятся на ближайший кадр проекта. Скорость вне спокойного диапазона — предупреждение.
+ * кнопкой подстановки границы и недоступная приёмка (сборка такой участок не примет). Скорость вне
+ * спокойного диапазона — предупреждение.
+ * Границы участка вводятся целыми номерами кадров сетки проекта (на ней accept_shot режет оригинал,
+ * приведённый к частоте проекта): стрелки поля шагают на кадр, границы между кадрами не бывает.
+ * AcceptOptions по-прежнему несёт секунды — секунды кадра до тысячных (cutSeconds), которые Go
+ * однозначно возвращает к тому же кадру (cutFrame). Время на экране везде пишется одной записью:
+ * «кадр 182 — 6,067 с» у границы и «182 кадра — 6,067 с» у длины.
  * «Показать участок под песню» собирает участок так, как его примет приёмка (CutPreviewPanel).
- * «Скорость по частям» заменяет одну скорость частями со своими скоростями: концы частей — секунды
+ * «Скорость по частям» заменяет одну скорость частями со своими скоростями: концы частей — кадры
  * оригинала, последняя часть кончается концом участка и следует за ним; итог и подгонка конца
  * считают части по отдельности (partsResultFrames), подгонка двигает конец последней части.
  */
@@ -26,17 +31,7 @@ import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import type { AcceptOptions, AcceptSpeedPart, CutPreview } from '@shared/types';
 import { cleanupLines, type AcceptTarget } from '../decisions';
-import {
-  cutFrameOf,
-  cutResultFrames,
-  cutSeconds,
-  DEFAULT_FPS,
-  fitCutEnd,
-  fitCutSpeed,
-  partsResultFrames,
-  speedOutsideCalm,
-  windowCutAtEdge
-} from '@shared/video';
+import { cutResultFrames, cutSeconds, DEFAULT_FPS, fitCutEnd, fitCutSpeed, partsResultFrames, speedOutsideCalm, windowCutAtEdge } from '@shared/video';
 import { ActionButton } from '../../../components/ActionButton';
 import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
 import { CutPreviewPanel } from './CutPreviewPanel';
@@ -70,26 +65,32 @@ export function AcceptResultDialog({
   const mismatch = durationMismatch || !!frameMismatch;
   // Без открытого диалога (target null) шкала не используется; DEFAULT_FPS лишь держит расчёт определённым.
   const fps = target?.fps ?? DEFAULT_FPS;
-  const seconds = (frames?: number): string => ((frames ?? 0) / fps).toFixed(2).replace('.', ',');
-  // Граница участка до тысячных — так её вводят в поле.
-  const secondsText = (value: number): string => String(value).replace('.', ',');
-  // Граница участка вводится секундами до тысячных; стрелки поля шагают на кадр и тоже округляются.
-  const thousandths = (value: string): number => Math.round(Number(value) * 1000) / 1000;
+  // Секунды кадра frame до тысячных с запятой — та же запись, что уходит в приёмку (cutSeconds).
+  const secondsOf = (frame: number): string => String(cutSeconds(frame, fps)).replace('.', ',');
+  const boundaryAt = (frame: number) => ({ frame, seconds: secondsOf(frame) });
+  const length = (frames: number) => ({ frames, seconds: secondsOf(frames) });
+  // Кадр границы из секунд AcceptOptions: значения окна всегда стоят на кадрах (cutSeconds), округление
+  // лишь держит расчёт целым.
+  const frameOf = (value: number | undefined): number => Math.max(0, Math.round((value ?? 0) * fps));
+  // Ввод поля границы: целый неотрицательный номер кадра, обратно в AcceptOptions — его секунды.
+  const fromInput = (value: string): number => cutSeconds(Math.max(0, Math.round(Number(value) || 0)), fps);
   // Длина оригинала в кадрах проекта: последний допустимый конец участка (как availableFrames сборки).
   const original = target?.originalFrames;
-  // Подсказка под границей: кадр сетки проекта (из скольких в оригинале) или соседние кадры, если граница между ними.
-  const boundary = (value: number): { helperText: string; error: boolean } => {
-    const frame = cutFrameOf(value, fps);
-    if (frame !== null)
-      return { helperText: productionTexts.acceptResultDialog.cutFrame({ frame, total: original }), error: original !== undefined && frame > original };
-    const before = Math.max(0, Math.floor(value * fps));
-    const text = (index: number): string => String(cutSeconds(index, fps)).replace('.', ',');
-    return { helperText: productionTexts.acceptResultDialog.cutBetween({ before: text(before), after: text(before + 1) }), error: true };
+  // Поле границы: номер кадра, стрелки шагают на кадр и не уходят за оригинал; подсказка — кадр с секундами.
+  const boundary = (value: number | undefined) => {
+    const frame = frameOf(value);
+    const beyondField = original !== undefined && frame > original;
+    const texts = productionTexts.acceptResultDialog;
+    return {
+      type: 'number',
+      value: frame,
+      helperText: beyondField ? texts.cutFrameBeyond(boundaryAt(frame)) : texts.cutFrame(boundaryAt(frame)),
+      error: beyondField,
+      inputProps: { min: 0, step: 1, ...(original ? { max: original } : {}) }
+    } as const;
   };
-  // При выходе из поля граница встаёт на ближайший кадр проекта: «между кадрами» не остаётся.
-  const snap = (value: number | undefined): number => cutSeconds(Math.max(0, Math.round((value ?? 0) * fps)), fps);
   // Конец участка дальше оригинала: сборка откажет («выходит за пределы видео»), поэтому приёмка недоступна.
-  const endFrame = Math.round((options.cutEnd ?? 0) * fps);
+  const endFrame = frameOf(options.cutEnd);
   const beyond = options.mode === 'cut' && original !== undefined && original > 0 && endFrame > original;
   // Части скорости: последняя часть всегда кончается концом участка.
   const parts: AcceptSpeedPart[] | null = options.speedParts?.length
@@ -100,15 +101,15 @@ export function AcceptResultDialog({
     parts
       ? { ...options, cutEnd: end, speedParts: parts.map((part, index) => (index === parts.length - 1 ? { ...part, end } : part)) }
       : { ...options, cutEnd: end };
-  const partFrames = (list: AcceptSpeedPart[]) => list.map((part) => ({ endFrame: cutFrameOf(part.end, fps), speed: part.speed }));
+  const partFrames = (list: AcceptSpeedPart[]) => list.map((part) => ({ endFrame: frameOf(part.end), speed: part.speed }));
   // Включение частей делит участок пополам с прежней скоростью; выключение оставляет скорость первой части.
   const toggleParts = (on: boolean): void => {
     if (!on) {
       onOptions({ ...options, speed: parts?.[0]?.speed ?? '1', speedParts: undefined });
       return;
     }
-    const start = cutFrameOf(options.cutStart ?? 0, fps) ?? 0;
-    const end = cutFrameOf(options.cutEnd ?? 0, fps) ?? start;
+    const start = frameOf(options.cutStart);
+    const end = Math.max(start, endFrame);
     const speed = options.speed ?? '1';
     onOptions(
       withParts([
@@ -121,28 +122,21 @@ export function AcceptResultDialog({
   const addPart = (): void => {
     if (!parts) return;
     const last = parts[parts.length - 1];
-    const from = cutFrameOf(parts.length > 1 ? parts[parts.length - 2].end : (options.cutStart ?? 0), fps) ?? 0;
-    const to = cutFrameOf(last.end, fps) ?? from;
+    const from = frameOf(parts.length > 1 ? parts[parts.length - 2].end : options.cutStart);
+    const to = Math.max(from, frameOf(last.end));
     onOptions(withParts([...parts.slice(0, -1), { end: cutSeconds(Math.floor((from + to) / 2), fps), speed: last.speed }, last]));
   };
   // Итог участка, как его посчитает Go: сколько кадров получится в плане и совпадает ли с окном.
   const result = (): { severity: 'success' | 'warning' | 'info' | 'error'; text: string } => {
     const texts = productionTexts.acceptResultDialog;
     const frames = parts
-      ? partsResultFrames(cutFrameOf(options.cutStart ?? 0, fps), partFrames(parts), options.holdFirst ?? 0, options.holdLast ?? 0)
-      : cutResultFrames(
-          cutFrameOf(options.cutStart ?? 0, fps),
-          cutFrameOf(options.cutEnd ?? 0, fps),
-          options.speed ?? '1',
-          options.holdFirst ?? 0,
-          options.holdLast ?? 0
-        );
-    if (beyond) return { severity: 'error', text: texts.beyondOriginal({ end: secondsText(cutSeconds(original!, fps)), frame: original! }) };
+      ? partsResultFrames(frameOf(options.cutStart), partFrames(parts), options.holdFirst ?? 0, options.holdLast ?? 0)
+      : cutResultFrames(frameOf(options.cutStart), endFrame, options.speed ?? '1', options.holdFirst ?? 0, options.holdLast ?? 0);
+    if (beyond) return { severity: 'error', text: texts.beyondOriginal(boundaryAt(original!)) };
     if (frames === null) return { severity: 'error', text: texts.cutResultInvalid };
-    const length = { frames, seconds: seconds(frames) };
     const window = target?.windowFrames;
-    if (!window) return { severity: 'info', text: texts.cutResultLength(length) };
-    if (frames === window) return { severity: 'success', text: texts.cutResultFit(length) };
+    if (!window) return { severity: 'info', text: texts.cutResultLength(length(frames)) };
+    if (frames === window) return { severity: 'success', text: texts.cutResultFit(length(frames)) };
     return frames < window
       ? { severity: 'warning', text: texts.cutResultShort({ frames, window, missing: window - frames }) }
       : { severity: 'warning', text: texts.cutResultLong({ frames, window, extra: frames - window }) };
@@ -155,14 +149,14 @@ export function AcceptResultDialog({
     const texts = productionTexts.acceptResultDialog;
     if (!target?.windowFrames) return { end: null, reason: texts.fitEndNoWindow };
     // С частями подгоняется последняя часть: окну остаётся то, что не заняли предыдущие части.
-    let from = cutFrameOf(options.cutStart ?? 0, fps);
+    let from = frameOf(options.cutStart);
     let speed = options.speed ?? '1';
     let window = target.windowFrames;
     if (parts) {
       const before = parts.slice(0, -1);
-      const taken = before.length > 1 ? partsResultFrames(from, partFrames(before)) : cutResultFrames(from, cutFrameOf(before[0].end, fps), before[0].speed);
+      const taken = before.length > 1 ? partsResultFrames(from, partFrames(before)) : cutResultFrames(from, frameOf(before[0].end), before[0].speed);
       if (taken === null) return { end: null, reason: texts.fitEndInvalid };
-      from = cutFrameOf(before[before.length - 1].end, fps);
+      from = frameOf(before[before.length - 1].end);
       speed = parts[parts.length - 1].speed;
       window -= taken;
     }
@@ -173,7 +167,7 @@ export function AcceptResultDialog({
     }
     if (fitted.reason === 'holdsTooLong') return { end: null, reason: parts ? texts.fitEndParts : texts.fitEndHolds };
     if (fitted.reason === 'originalTooShort')
-      return { end: null, reason: texts.fitEndOriginal({ needed: seconds(fitted.neededFrames), original: seconds(target.originalFrames) }) };
+      return { end: null, reason: texts.fitEndOriginal({ needed: boundaryAt(fitted.neededFrames ?? 0), original: length(target.originalFrames ?? 0) }) };
     return { end: null, reason: texts.fitEndInvalid };
   };
   const fitted = options.mode === 'cut' ? fit() : null;
@@ -181,16 +175,16 @@ export function AcceptResultDialog({
   const fitSpeed = (): { speed: string; holdLast: number; short: number; reason: null } | { speed: null; reason: string } => {
     const texts = productionTexts.acceptResultDialog;
     if (!target?.windowFrames) return { speed: null, reason: texts.fitEndNoWindow };
-    let from = cutFrameOf(options.cutStart ?? 0, fps);
+    let from = frameOf(options.cutStart);
     let window = target.windowFrames;
     if (parts) {
       const before = parts.slice(0, -1);
-      const taken = before.length > 1 ? partsResultFrames(from, partFrames(before)) : cutResultFrames(from, cutFrameOf(before[0].end, fps), before[0].speed);
+      const taken = before.length > 1 ? partsResultFrames(from, partFrames(before)) : cutResultFrames(from, frameOf(before[0].end), before[0].speed);
       if (taken === null) return { speed: null, reason: texts.fitSpeedInvalid };
-      from = cutFrameOf(before[before.length - 1].end, fps);
+      from = frameOf(before[before.length - 1].end);
       window -= taken;
     }
-    const result = fitCutSpeed(from, cutFrameOf(options.cutEnd ?? 0, fps), window, options.holdFirst ?? 0, options.holdLast ?? 0);
+    const result = fitCutSpeed(from, endFrame, window, options.holdFirst ?? 0, options.holdLast ?? 0);
     if ('speed' in result) {
       const short = window - result.frames;
       return { speed: result.speed, holdLast: (options.holdLast ?? 0) + short, short, reason: null };
@@ -212,7 +206,7 @@ export function AcceptResultDialog({
     }
     if (result.reason === 'holdsTooLong') return { start: null, reason: texts.fitEndHolds };
     if (result.reason === 'originalTooShort')
-      return { start: null, reason: texts.edgeOriginal({ needed: seconds(result.neededFrames), original: seconds(original) }) };
+      return { start: null, reason: texts.edgeOriginal({ needed: length(result.neededFrames ?? 0), original: length(original) }) };
     return { start: null, reason: texts.edgeInvalid };
   };
   const edges = options.mode === 'cut' ? { start: edge('start'), end: edge('end') } : null;
@@ -299,8 +293,8 @@ export function AcceptResultDialog({
         ) : durationMismatch ? (
           <Alert severity="info">
             {productionTexts.acceptResultDialog.durationMismatch({
-              originalSeconds: seconds(target?.originalFrames),
-              windowSeconds: seconds(target?.windowFrames),
+              original: length(target?.originalFrames ?? 0),
+              window: length(target?.windowFrames ?? 0),
               holdLast: target && target.originalFrames! < target.windowFrames!
             })}
           </Alert>
@@ -325,7 +319,7 @@ export function AcceptResultDialog({
         )}
         {options.mode === 'cut' && original ? (
           <Typography variant="body2" data-testid="accept-original">
-            {productionTexts.acceptResultDialog.original({ seconds: seconds(original), frames: original, end: secondsText(cutSeconds(original, fps)) })}
+            {productionTexts.acceptResultDialog.original(length(original))}
           </Typography>
         ) : null}
         {options.mode === 'cut' ? (
@@ -333,23 +327,15 @@ export function AcceptResultDialog({
           <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 1 }}>
             <TextField
               size="small"
-              type="number"
               label={productionTexts.acceptResultDialog.cutStart}
-              value={options.cutStart}
-              onChange={(e) => onOptions({ ...options, cutStart: thousandths(e.target.value) })}
-              onBlur={() => snap(options.cutStart) !== options.cutStart && onOptions({ ...options, cutStart: snap(options.cutStart) })}
-              inputProps={{ step: 1 / fps }}
-              {...boundary(options.cutStart ?? 0)}
+              onChange={(e) => onOptions({ ...options, cutStart: fromInput(e.target.value) })}
+              {...boundary(options.cutStart)}
             />
             <TextField
               size="small"
-              type="number"
               label={productionTexts.acceptResultDialog.cutEnd}
-              value={options.cutEnd}
-              onChange={(e) => onOptions(setCutEnd(thousandths(e.target.value)))}
-              onBlur={() => snap(options.cutEnd) !== options.cutEnd && onOptions(setCutEnd(snap(options.cutEnd)))}
-              inputProps={{ step: 1 / fps }}
-              {...boundary(options.cutEnd ?? 0)}
+              onChange={(e) => onOptions(setCutEnd(fromInput(e.target.value)))}
+              {...boundary(options.cutEnd)}
             />
             {parts ? null : (
               <TextField
@@ -397,20 +383,15 @@ export function AcceptResultDialog({
                     <Stack key={index} direction="row" spacing={1} sx={{ alignItems: 'flex-start' }}>
                       {last ? (
                         <Typography variant="body2" color="text.secondary" sx={{ flex: '1 1 0', minWidth: 0, pt: 1 }}>
-                          {texts.partLast({ end: String(part.end).replace('.', ',') })}
+                          {texts.partLast(boundaryAt(frameOf(part.end)))}
                         </Typography>
                       ) : (
                         <TextField
                           size="small"
-                          type="number"
                           label={texts.partEnd({ index: index + 1 })}
-                          value={part.end}
-                          onChange={(e) => onOptions(withParts(parts.map((item, at) => (at === index ? { ...item, end: thousandths(e.target.value) } : item))))}
-                          onBlur={() =>
-                            snap(part.end) !== part.end &&
-                            onOptions(withParts(parts.map((item, at) => (at === index ? { ...item, end: snap(part.end) } : item))))
+                          onChange={(e) =>
+                            onOptions(withParts(parts.map((item, position) => (position === index ? { ...item, end: fromInput(e.target.value) } : item))))
                           }
-                          inputProps={{ step: 1 / fps }}
                           sx={{ flex: '1 1 0' }}
                           {...boundary(part.end)}
                         />
@@ -542,7 +523,7 @@ export function AcceptResultDialog({
             action={
               beyond ? (
                 <Button color="inherit" size="small" startIcon={<LastPageIcon />} onClick={() => onOptions(setCutEnd(cutSeconds(original!, fps)))}>
-                  {productionTexts.acceptResultDialog.setLastEnd({ end: secondsText(cutSeconds(original!, fps)) })}
+                  {productionTexts.acceptResultDialog.setLastEnd({ frame: original! })}
                 </Button>
               ) : undefined
             }

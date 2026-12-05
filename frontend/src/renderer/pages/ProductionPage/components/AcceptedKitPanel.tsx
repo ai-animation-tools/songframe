@@ -13,7 +13,7 @@
  * (production.takeFrame): кадр берётся из видео без эффектов; после сохранения — путь и «Открыть папку» с кадрами клипа.
  */
 import { useEffect, useState, type ReactElement } from 'react';
-import { Alert, Box, Button, Paper, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, Chip, Paper, Stack, Typography } from '@mui/material';
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import ContentCutIcon from '@mui/icons-material/ContentCut';
@@ -237,7 +237,12 @@ export function AcceptedKitPanel({
             </Stack>
             {kit.editSource ? (
               <Stack spacing={1}>
-                <Typography variant="subtitle2">{kit.ownVideo ? texts.editSourceOriginal : texts.editSource}</Typography>
+                {/* У своего видео исходное видео правки — скачанная генерация: бейдж, как у видео комплекта выше. */}
+                {kit.ownVideo ? (
+                  <Chip size="small" color="info" label={productionTexts.productionShotCard.originalVideo} sx={{ alignSelf: 'flex-start' }} />
+                ) : (
+                  <Typography variant="subtitle2">{texts.editSource}</Typography>
+                )}
                 {/* Видео, которое правили в сервисе: компактный плеер (≤640 px) с подписью роли. */}
                 <Box sx={{ maxWidth: 640 }}>
                   <VideoPlayer path={kit.editSource.path} label={kit.editSource.role ?? texts.editSource} />

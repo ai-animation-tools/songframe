@@ -1760,10 +1760,10 @@ export const AcceptedOwnVideoEdit: Story = {
     const kit = texts.acceptedKit;
     await expect(await screen.findByText(kit.heading, {}, POLL_TIMEOUT)).toBeInTheDocument();
     await expect(await screen.findByText(kit.ownVideoGenerated)).toBeInTheDocument();
-    // Оригинал своего видео — загруженный файл; блок исходного видео правки подписан как оригинал генерации.
+    // Оригинал своего видео — загруженный файл; исходное видео правки несёт бейдж оригинала генерации — один,
+    // над его плеером, а не над загруженным видео.
     await expect(await screen.findByText(texts.productionShotCard.uploadedVideo, {}, POLL_TIMEOUT)).toBeInTheDocument();
-    await expect(screen.queryByText(texts.productionShotCard.originalVideo)).not.toBeInTheDocument();
-    await expect(screen.getByText(kit.editSourceOriginal)).toBeInTheDocument();
+    await expect(screen.getAllByText(texts.productionShotCard.originalVideo)).toHaveLength(1);
     await expect(screen.getByText(kit.ownEditSourceHint)).toBeInTheDocument();
     // Исходное видео правки — отдельный плеер с подписью роли; референс остаётся среди опор со своей ролью.
     await expect(screen.getByLabelText(texts.inputRoles.edit_source)).toBeInTheDocument();

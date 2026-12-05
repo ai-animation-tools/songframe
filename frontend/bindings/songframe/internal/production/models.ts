@@ -172,6 +172,12 @@ export interface Asset {
      * или без sha256 в манифесте.
      */
     "frameVersion": string | null;
+
+    /**
+     * OwnVideo — комплект принят своим видео (generation.own_video): оригинал — загруженный файл, а не
+     * скачанная генерация, и карточка подписывает его иначе.
+     */
+    "ownVideo"?: boolean;
 }
 
 /**
@@ -360,7 +366,8 @@ export interface EditLook {
 /**
  * Keyframe — PackageKeyframe: опора пакета из workflow.json. ImagePath — абсолютный путь
  * существующего изображения кандидата или принятой опоры; Variants — её прежние варианты. Note — значение workflow.json как есть
- * (отсутствует, null или строка).
+ * (отсутствует, null или строка). Version — SHA-256 файла опоры из workflow.json: замена пишет тот же
+ * frames/<id>.<ext>, и интерфейс добавляет Version к адресу картинки, чтобы не показать прежнюю из кэша.
  */
 export interface Keyframe {
     "id": string;
@@ -368,6 +375,7 @@ export interface Keyframe {
     "time_seconds": number;
     "note"?: json$0.RawMessage;
     "imagePath": string | null;
+    "version": string;
     "approved": boolean;
 
     /**

@@ -105,8 +105,10 @@ export const OriginalEdges: Story = {
     const start = dialog.getByRole('spinbutton', { name: texts.cutStart });
     const end = dialog.getByRole('spinbutton', { name: texts.cutEnd });
     await expect(dialog.getByTestId('accept-original')).toHaveTextContent(texts.original({ frames: 151, seconds: '5,033' }));
-    // Начало — кадр 7; стрелки шагают на соседний кадр, подсказка пишет его секунды, ошибки нет.
+    // Начало — кадр 7; стёртое поле пусто, без «0» перед набором. Стрелки шагают на соседний кадр,
+    // подсказка пишет его секунды, ошибки нет.
     await userEvent.clear(start);
+    await expect(start).toHaveValue(null);
     await userEvent.type(start, '7');
     await expect(dialog.getByText(texts.cutFrame({ frame: 7, seconds: '0,233' }))).toBeInTheDocument();
     arrow(start, 'up');

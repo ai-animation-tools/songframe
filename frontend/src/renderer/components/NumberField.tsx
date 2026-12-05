@@ -6,6 +6,8 @@ import { TextField, type SxProps, type Theme } from '@mui/material';
  * когда строка разбирается. optional — пустая строка означает «нет значения». Границы допустимых значений
  * проверяет владелец данных (Go при сохранении); min, max и step — подсказка стрелкам поля. Число вне
  * min…max поле подсвечивает ошибкой и наверх не отдаёт: владелец остаётся с последним допустимым значением.
+ * outsideAllowed — исключение для владельца, который сам объясняет число вне границ (например, конец участка
+ * дальше оригинала с подстановкой последнего кадра): такое число уходит наверх, а ошибку задаёт error владельца.
  */
 export function NumberField({
   label,
@@ -13,6 +15,8 @@ export function NumberField({
   onChange,
   optional = false,
   helperText,
+  error = false,
+  outsideAllowed = false,
   min,
   max,
   step = 0.1,
@@ -24,6 +28,8 @@ export function NumberField({
   onChange(value: number | undefined): void;
   optional?: boolean;
   helperText?: string;
+  error?: boolean;
+  outsideAllowed?: boolean;
   min?: number;
   max?: number;
   step?: number;
@@ -43,7 +49,7 @@ export function NumberField({
       label={label}
       value={text}
       helperText={helperText}
-      error={outside}
+      error={error || (outside && !outsideAllowed)}
       disabled={disabled}
       fullWidth
       sx={sx}
@@ -57,7 +63,7 @@ export function NumberField({
         }
         const number = Number(next);
         if (!Number.isFinite(number)) return;
-        if ((min !== undefined && number < min) || (max !== undefined && number > max)) return;
+        if (!outsideAllowed && ((min !== undefined && number < min) || (max !== undefined && number > max))) return;
         onChange(number);
       }}
     />

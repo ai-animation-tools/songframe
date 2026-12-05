@@ -34,6 +34,7 @@ import { cleanupLines, type AcceptTarget } from '../decisions';
 import { cutResultFrames, cutSeconds, DEFAULT_FPS, fitCutEnd, fitCutSpeed, partsResultFrames, speedOutsideCalm, windowCutAtEdge } from '@shared/video';
 import { ActionButton } from '../../../components/ActionButton';
 import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
+import { NumberField } from '../../../components/NumberField';
 import { CutPreviewPanel } from './CutPreviewPanel';
 
 export function AcceptResultDialog({
@@ -73,7 +74,7 @@ export function AcceptResultDialog({
   // лишь держит расчёт целым.
   const frameOf = (value: number | undefined): number => Math.max(0, Math.round((value ?? 0) * fps));
   // Ввод поля границы: целый неотрицательный номер кадра, обратно в AcceptOptions — его секунды.
-  const fromInput = (value: string): number => cutSeconds(Math.max(0, Math.round(Number(value) || 0)), fps);
+  const fromInput = (value: number): number => cutSeconds(Math.max(0, Math.round(value)), fps);
   // Длина оригинала в кадрах проекта: последний допустимый конец участка (как availableFrames сборки).
   const original = target?.originalFrames;
   // Поле границы: номер кадра, стрелки шагают на кадр и не уходят за оригинал; подсказка — кадр с секундами.
@@ -81,12 +82,15 @@ export function AcceptResultDialog({
     const frame = frameOf(value);
     const beyondField = original !== undefined && frame > original;
     const texts = productionTexts.acceptResultDialog;
+    // Номер дальше оригинала поле отдаёт: окно само объясняет его ошибкой и подстановкой последнего кадра.
     return {
-      type: 'number',
       value: frame,
       helperText: beyondField ? texts.cutFrameBeyond(boundaryAt(frame)) : texts.cutFrame(boundaryAt(frame)),
       error: beyondField,
-      inputProps: { min: 0, step: 1, ...(original ? { max: original } : {}) }
+      outsideAllowed: true,
+      min: 0,
+      step: 1,
+      max: original || undefined
     } as const;
   };
   // Конец участка дальше оригинала: сборка откажет («выходит за пределы видео»), поэтому приёмка недоступна.
@@ -325,16 +329,14 @@ export function AcceptResultDialog({
         {options.mode === 'cut' ? (
           // Две колонки оставляют место полной подписи удержания кадра и её единице измерения.
           <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 1 }}>
-            <TextField
-              size="small"
+            <NumberField
               label={productionTexts.acceptResultDialog.cutStart}
-              onChange={(e) => onOptions({ ...options, cutStart: fromInput(e.target.value) })}
+              onChange={(frame) => frame !== undefined && onOptions({ ...options, cutStart: fromInput(frame) })}
               {...boundary(options.cutStart)}
             />
-            <TextField
-              size="small"
+            <NumberField
               label={productionTexts.acceptResultDialog.cutEnd}
-              onChange={(e) => onOptions(setCutEnd(fromInput(e.target.value)))}
+              onChange={(frame) => frame !== undefined && onOptions(setCutEnd(fromInput(frame)))}
               {...boundary(options.cutEnd)}
             />
             {parts ? null : (
@@ -347,21 +349,19 @@ export function AcceptResultDialog({
                 helperText={productionTexts.acceptResultDialog.speedHint}
               />
             )}
-            <TextField
-              size="small"
-              type="number"
+            <NumberField
               label={productionTexts.acceptResultDialog.holdFirst}
               value={options.holdFirst ?? 0}
-              onChange={(e) => onOptions({ ...options, holdFirst: Number(e.target.value) })}
-              inputProps={{ min: 0, step: 1 }}
+              onChange={(frames) => frames !== undefined && onOptions({ ...options, holdFirst: frames })}
+              min={0}
+              step={1}
             />
-            <TextField
-              size="small"
-              type="number"
+            <NumberField
               label={productionTexts.acceptResultDialog.holdLast}
               value={options.holdLast ?? 0}
-              onChange={(e) => onOptions({ ...options, holdLast: Number(e.target.value) })}
-              inputProps={{ min: 0, step: 1 }}
+              onChange={(frames) => frames !== undefined && onOptions({ ...options, holdLast: frames })}
+              min={0}
+              step={1}
             />
           </Box>
         ) : null}
@@ -386,11 +386,11 @@ export function AcceptResultDialog({
                           {texts.partLast(boundaryAt(frameOf(part.end)))}
                         </Typography>
                       ) : (
-                        <TextField
-                          size="small"
+                        <NumberField
                           label={texts.partEnd({ index: index + 1 })}
-                          onChange={(e) =>
-                            onOptions(withParts(parts.map((item, position) => (position === index ? { ...item, end: fromInput(e.target.value) } : item))))
+                          onChange={(frame) =>
+                            frame !== undefined &&
+                            onOptions(withParts(parts.map((item, position) => (position === index ? { ...item, end: fromInput(frame) } : item))))
                           }
                           sx={{ flex: '1 1 0' }}
                           {...boundary(part.end)}

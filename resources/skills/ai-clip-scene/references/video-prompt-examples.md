@@ -20,9 +20,19 @@
 >
 > The woman stands at the counter on the right of the frame with the white teapot in her right hand. From the first second she slowly tilts it and pours tea into the blue cup in front of her; by around 2 s the cup is full and she sets the teapot down on the counter, to the right of the cup. Then she wraps both hands around the cup, lifts it to chest height and slowly turns her head toward the window on the left of the frame.
 >
-> Final state: she stands in the same spot at the counter, framed from the waist up, holding the cup with both hands at chest height and looking out of the window, off-screen left; the teapot stands on the counter to the right of the cup. She does not walk away.
+> Final state: she stands in the same spot at the counter, framed from the waist up, holding the cup with both hands at chest height and looking out of the window on the left of the frame; the teapot stands on the counter to the right of the cup. She does not walk away.
 >
 > She is alive in every second of the shot, not a still image: steady breathing, natural blinking, small movements of her shoulders; while holding the final pose she keeps breathing and blinking. Her lips stay closed, her face calm.
+
+Одна опора, сидящая героиня за столом, медленный наезд камеры (5 с). Приём: героиня названа без внешности, чувство — видимым признаком, поворот головы к предмету в кадре, руки без дела не названы, удержание — дыханием и головой:
+
+> The first image starts the shot. One continuous medium shot at a desk by the window, 5 seconds. The camera slowly pushes in toward the woman, ending on a closer framing from the chest up.
+>
+> The woman sits at the desk reading the open letter in her hands. From the first second her eyes move slowly along the lines; by around 2 s a slow smile spreads across her face and she lowers the letter to the desk. Then she slowly turns her head toward the window on the left of the frame and looks out of it.
+>
+> Final state: she sits at the desk, framed from the chest up, looking out of the window on the left of the frame with a soft smile.
+>
+> She is alive in every second of the shot, not a still image: steady breathing, natural blinking; while holding the final pose her shoulders rise and fall with her breath, her head tilts slightly as she watches, and she keeps breathing and blinking. Her lips stay closed.
 
 Две опоры, анимационный персонаж-животное, медленный наезд камеры (4 с). Приём: движение камеры приводит к кадрированию конечной опоры, одно ведущее действие и то, чего персонаж не делает:
 

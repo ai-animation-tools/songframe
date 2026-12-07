@@ -17,6 +17,7 @@ import { AcceptedAsset } from './AcceptedAsset';
 import { AcceptedKitPanel } from './AcceptedKitPanel';
 import { useApp } from '../../../state';
 import { FrameActions, type FrameInstruction } from './FrameActions';
+import { ShotFramesLimitAlert } from './InputLimitAlerts';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import { ManualGeneration, ManualGenerationInfo } from './ManualGeneration';
 import { PackageDecision } from './PackageDecision';
@@ -541,6 +542,7 @@ export function ProductionPath({
                 {productionTexts.ownDescriptionDialog.edit}
               </ActionButton>
             ) : null}
+            {(current || (!path.finished && panelSteps.has(key))) && view?.droppedShotFrames ? <ShotFramesLimitAlert dropped={view.droppedShotFrames} /> : null}
             {current || (!path.finished && panelSteps.has(key)) ? panel(key, asked) : null}
             {current ? decision(key) : null}
           </>

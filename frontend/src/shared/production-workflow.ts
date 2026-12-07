@@ -273,7 +273,38 @@ export interface ProductionWorkflowView {
   job: AgentJob | null;
   /** Снимок вида из камеры для опор; нет — у плана нет камеры на схеме локации, попытки или опоры создаёт не агент. */
   composition?: ProductionComposition;
+  /** Кадры принятых планов сверх предела, которые задание описания не передаст агенту; нет — всё входит. */
+  droppedShotFrames?: ProductionDroppedShotFrames;
+  /** Референсы следующей опоры, которые не войдут во вход генератора опор агента; нет — все входят или предела нет. */
+  frameReferences?: ProductionFrameReferences | null;
 }
+
+/** Кадр другого плана: первый или последний кадр его принятого монтажа и откуда связь. */
+export interface ProductionShotFrame {
+  shot: string;
+  position: 'first' | 'last';
+  reason: 'state_from' | 'continuity';
+}
+
+/** Кадры других планов сверх предела задания описания: limit — сколько кадров агент получает. */
+export interface ProductionDroppedShotFrames {
+  limit: number;
+  frames: ProductionShotFrame[];
+}
+
+/**
+ * Референсы следующей опоры frame сверх предела генератора опор агента: limit — сколько картинок он принимает,
+ * mandatory — сколько из них занимают обязательные (утверждённые опоры, прежний вариант, схема композиции),
+ * total — разных референсов опоры, dropped — не вошедшие в порядке плана опор.
+ */
+export interface ProductionFrameReferences {
+  frame: string;
+  limit: number;
+  mandatory: number;
+  total: number;
+  dropped: { path: string; name: string }[];
+}
+
 export interface ProductionImagesInput {
   project: string;
   shot: string;

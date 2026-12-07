@@ -786,6 +786,21 @@ export const productionTexts = {
     removeAll: 'Снять замечание ко всем опорам',
     removeHint: 'Снять замечание: агент перестанет его получать'
   },
+  inputLimits: {
+    shotFramesTitle: 'Не все кадры из «Непрерывности» дойдут до агента',
+    shotFrames: ({ frames, limit }: { frames: { shot: string; position: 'first' | 'last' }[]; limit: number }) => {
+      const shots = [...new Set(frames.map((frame) => frame.shot))];
+      const named = shots.map((shot) => {
+        const positions = frames.filter((frame) => frame.shot === shot).map((frame) => frame.position);
+        return positions.length > 1 ? `${shot} — оба кадра` : `${shot} — ${positions[0] === 'first' ? 'первый' : 'последний'} кадр`;
+      });
+      return `Агент описания получает не больше ${countLabel(limit, 'кадра', 'кадров', 'кадров')} других планов, сверх предела не войдут: ${named.join(', ')}. Если они нужны для сверки, оставьте в «Непрерывности» плана только нужные планы.`;
+    },
+    referencesTitle: ({ frame, kept, total }: { frame: string; kept: number; total: number }) =>
+      `${frame}: войдут ${kept} из ${countLabel(total, 'референса', 'референсов', 'референсов')}`,
+    references: ({ names, limit, mandatory, provider }: { names: string[]; limit: number; mandatory: number; provider: string }) =>
+      `${provider} принимает не больше ${countLabel(limit, 'картинки', 'картинок', 'картинок')}, ${mandatory} из них занимают утверждённые опоры, прежний вариант и схема композиции. Не войдут: ${names.join(', ')}. Если они нужны этой опоре, уберите из её референсов в описании менее важные.`
+  },
   promptLimit: {
     title: 'Видеопромпт длиннее предела провайдера',
     description: ({ chars, limit, provider }: { chars: number; limit: number; provider: string }) =>

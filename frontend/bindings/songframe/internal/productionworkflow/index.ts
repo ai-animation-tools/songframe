@@ -5,12 +5,15 @@ export type {
     CompositionFrame,
     CompositionImage,
     CompositionView,
+    DroppedShotFrames,
     EditHero,
     EditImage,
     EditInput,
     EditOptions,
     EditSourceOption,
     FrameCandidate,
+    FrameReference,
+    FrameReferences,
     OwnInput,
     OwnKeyframe,
     Reasons,
@@ -18,6 +21,7 @@ export type {
     RequestModel,
     RequestOptions,
     RequestParameter,
+    ShotFrame,
     StartInput,
     View
 } from "./models.js";

@@ -52,6 +52,15 @@ export interface CompositionView {
 }
 
 /**
+ * DroppedShotFrames — ProductionDroppedShotFrames вида плана: Frames — кадры принятых планов сверх
+ * предела Limit, которые задание описания не передаст агенту.
+ */
+export interface DroppedShotFrames {
+    "limit": number;
+    "frames": ShotFrame[];
+}
+
+/**
  * EditHero — сущность «В кадре» плана для окна правки: код кастинга и имя.
  */
 export interface EditHero {
@@ -125,6 +134,45 @@ export interface EditSourceOption {
 export interface FrameCandidate {
     "id": string;
     "path": string;
+}
+
+/**
+ * FrameReference — референс опоры: Path — путь от проекта, как в referencePaths; Name — подпись для
+ * человека (имя сущности кастинга и файл, кадр другого плана или просто имя файла).
+ */
+export interface FrameReference {
+    "path": string;
+    "name": string;
+}
+
+/**
+ * FrameReferences — ProductionFrameReferences: референсы следующей опоры (View.NextFrame), которые
+ * задание опор провайдера-агента не передаст генератору изображений из-за предела его входа.
+ * Считается по тому же входу, что и задание (agentFrameInput, imageBudget), до создания опоры: пока
+ * кандидат ждёт решения, это вход его пересоздания после замечания (с прежним вариантом).
+ */
+export interface FrameReferences {
+    /**
+     * Frame — ID опоры.
+     */
+    "frame": string;
+
+    /**
+     * Limit — сколько картинок принимает генератор агента; Mandatory — сколько из них занимают
+     * обязательные картинки (прежний вариант, утверждённые опоры, база, схема композиции).
+     */
+    "limit": number;
+    "mandatory": number;
+
+    /**
+     * Total — разных референсов опоры; войдут Total − len(Dropped).
+     */
+    "total": number;
+
+    /**
+     * Dropped — не вошедшие референсы в порядке referencePaths, каждый файл один раз.
+     */
+    "dropped": FrameReference[];
 }
 
 /**
@@ -237,6 +285,16 @@ export interface RequestOptions {
 export interface RequestParameter {
     "name": string;
     "values": any[];
+}
+
+/**
+ * ShotFrame — кадр другого плана: Shot — ID плана, Position — first или last, Reason — откуда
+ * связь: state_from (сюжетный предшественник) или continuity (план назван в тексте).
+ */
+export interface ShotFrame {
+    "shot": string;
+    "position": string;
+    "reason": string;
 }
 
 /**
@@ -386,6 +444,19 @@ export interface View {
      */
     "approvedFrameIds": json$0.RawMessage;
     "problems": string[];
+
+    /**
+     * DroppedShotFrames — кадры принятых планов, которые задание описания плана не передаст агенту
+     * из-за предела кадров других планов (shotFrames): интерфейс называет их на шаге описания, чтобы
+     * пользователь сузил «Непрерывность». nil — всё входит или план производный.
+     */
+    "droppedShotFrames"?: DroppedShotFrames | null;
+
+    /**
+     * FrameReferences — референсы следующей опоры, которые не войдут во вход генератора опор
+     * агента (keyframes_limit.go); nil — все входят или предела нет.
+     */
+    "frameReferences"?: FrameReferences | null;
 
     /**
      * Proposal — ProductionProposal записи; null — предложения нет.

@@ -2,6 +2,7 @@ package productionworkflow
 
 import (
 	"errors"
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"songframe/internal/dynvalue"
 	"songframe/internal/mediaapi"
 	"songframe/internal/mediafile"
+	"songframe/internal/mediaproviders"
 )
 
 // frameImageBudget — сколько референсов кадра frame помещается во вход генератора опор агента.
@@ -76,6 +78,103 @@ func (b frameImageBudget) keptReferences(project string, paths []string) (kept m
 		}
 	}
 	return kept, dropped
+}
+
+// FrameReferences — ProductionFrameReferences: референсы следующей опоры (View.NextFrame), которые
+// задание опор провайдера-агента не передаст генератору изображений из-за предела его входа.
+// Считается по тому же входу, что и задание (agentFrameInput, imageBudget), до создания опоры: пока
+// кандидат ждёт решения, это вход его пересоздания после замечания (с прежним вариантом).
+type FrameReferences struct {
+	// Frame — ID опоры.
+	Frame string `json:"frame"`
+	// Limit — сколько картинок принимает генератор агента; Mandatory — сколько из них занимают
+	// обязательные картинки (прежний вариант, утверждённые опоры, база, схема композиции).
+	Limit     int `json:"limit"`
+	Mandatory int `json:"mandatory"`
+	// Total — разных референсов опоры; войдут Total − len(Dropped).
+	Total int `json:"total"`
+	// Dropped — не вошедшие референсы в порядке referencePaths, каждый файл один раз.
+	Dropped []FrameReference `json:"dropped"`
+}
+
+// FrameReference — референс опоры: Path — путь от проекта, как в referencePaths; Name — подпись для
+// человека (имя сущности кастинга и файл, кадр другого плана или просто имя файла).
+type FrameReference struct {
+	Path string `json:"path"`
+	Name string `json:"name"`
+}
+
+// frameReferences — FrameReferences следующей опоры пакета контекста c; nil — провайдер изображений
+// проекта не агент, у генератора нет предела, опоры создавать нечем или все референсы входят.
+// Обязательных картинок больше предела — тоже nil: задание откажет до запуска со своей причиной.
+// Включённая, но устаревшая схема композиции считается: интерфейс снимет её перед созданием.
+func frameReferences(c *Context, generation any, composition *CompositionView) *FrameReferences {
+	id, _ := mediaproviders.Normalize(dynvalue.Get(dynvalue.Get(generation, "image"), "provider"))
+	info, ok := mediaproviders.Lookup(id)
+	if !ok || info.Executor == "" || c.PackageDir == "" || c.FramePrompts == nil {
+		return nil
+	}
+	next := c.NextFrame()
+	var prompt any
+	for _, item := range c.FramePrompts.Items {
+		if dynvalue.Get(item, "id") == next {
+			prompt = item
+		}
+	}
+	frame := framePrompt(prompt)
+	if prompt == nil || dynvalue.Trim(frame.Prompt) == "" || len(frame.ReferencePaths) == 0 {
+		return nil
+	}
+	approved, err := approvedFrames(c)
+	if err != nil {
+		return nil
+	}
+	input := agentFrameInput(c, frame, approved)
+	budget, err := imageBudget(input, frame, info.Executor)
+	if err != nil || budget.limit <= 0 {
+		return nil
+	}
+	if _, enabled, stale := compositionFor(composition, frame.Role); enabled || stale != nil {
+		budget.mandatory++
+	}
+	if budget.mandatory > budget.limit {
+		return nil
+	}
+	kept, dropped := budget.keptReferences(c.Project, frame.ReferencePaths)
+	result := &FrameReferences{Frame: frame.ID, Limit: budget.limit, Mandatory: budget.mandatory, Total: len(kept), Dropped: []FrameReference{}}
+	seen := map[string]bool{}
+	for _, reference := range dropped {
+		source := dynvalue.Resolve(c.Project, reference)
+		if seen[source] {
+			continue
+		}
+		seen[source] = true
+		result.Total++
+		result.Dropped = append(result.Dropped, FrameReference{Path: reference, Name: referenceName(input.ReferenceEntities, reference)})
+	}
+	if len(result.Dropped) == 0 {
+		return nil
+	}
+	return result
+}
+
+// referenceName — подпись референса reference для человека: кадр другого плана — его название,
+// изображение сущности кастинга — «имя — файл», иначе имя файла.
+func referenceName(entities map[string]mediaapi.ReferenceEntity, reference string) string {
+	file := path.Base(filepath.ToSlash(reference))
+	entity, known := entities[reference]
+	if !known {
+		entity, known = entities[path.Clean(filepath.ToSlash(reference))]
+	}
+	switch {
+	case !known:
+		return file
+	case entity.Kind == shotFrameKind:
+		return entity.Name
+	case entity.Name != "":
+		return entity.Name + " — " + file
+	}
+	return file
 }
 
 func textImagesMandatoryOverLimit(frame string, count, limit int, agent string, parts []string) string {

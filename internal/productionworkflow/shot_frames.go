@@ -52,9 +52,9 @@ var shotFrameFile = regexp.MustCompile(`^(M\d{2}(?:\.\d+)?)-(first|last)\.png$`)
 // ShotFrame — кадр другого плана: Shot — ID плана, Position — first или last, Reason — откуда
 // связь: state_from (сюжетный предшественник) или continuity (план назван в тексте).
 type ShotFrame struct {
-	Shot     string
-	Position string
-	Reason   string
+	Shot     string `json:"shot"`
+	Position string `json:"position"`
+	Reason   string `json:"reason"`
 }
 
 // path — путь кадра от проекта внутри пакета target.
@@ -72,22 +72,39 @@ func acceptedVideo(project, shot string) string {
 	return video
 }
 
-// shotFrames — кадры других планов для описания плана shot и ID связанных планов, которые ещё не
-// приняты (кадров у них нет). Правила отбора:
+// shotFrameSet — отбор кадров других планов для описания: Frames — кадры, которые получит агент,
+// Missing — связанные планы без принятого видео, Dropped — кадры принятых планов, не вошедшие в
+// предел shotFramesLimit (их агент не получит, а пользователь видит на шаге описания).
+type shotFrameSet struct {
+	Frames  []ShotFrame
+	Missing []string
+	Dropped []ShotFrame
+}
+
+// DroppedShotFrames — ProductionDroppedShotFrames вида плана: Frames — кадры принятых планов сверх
+// предела Limit, которые задание описания не передаст агенту.
+type DroppedShotFrames struct {
+	Limit  int         `json:"limit"`
+	Frames []ShotFrame `json:"frames"`
+}
+
+// shotFrames — кадры других планов для описания плана shot. Правила отбора:
 //   - сюжетный предшественник state_from (без поля — предыдущий план реестра, null — нет):
 //     фаза after — последний кадр, before — первый, same — оба;
 //   - планы, названные в continuity, только более ранние на шкале (ссылки вперёд описывают то, чего
 //     ещё нет): первый и последний кадры;
-//   - только принятые планы, без повторов, не больше shotFramesLimit, предшественник первым.
-func shotFrames(project, shot string) ([]ShotFrame, []string, error) {
+//   - только принятые планы, без повторов, не больше shotFramesLimit, предшественник первым;
+//     кадры сверх предела — в Dropped в том же порядке, чтобы отбор не был молчаливым.
+func shotFrames(project, shot string) (shotFrameSet, error) {
+	set := shotFrameSet{Frames: []ShotFrame{}, Missing: []string{}, Dropped: []ShotFrame{}}
 	scenes, err := readJSON(filepath.Join(project, "plan", "scenes.json"))
 	if err != nil {
-		return nil, nil, err
+		return set, err
 	}
 	list, _ := dynvalue.AsArray(dynvalue.Get(scenes, "scenes"))
 	index := slices.IndexFunc(list, func(item any) bool { return dynvalue.Get(item, "id") == shot })
 	if index < 0 {
-		return []ShotFrame{}, []string{}, nil
+		return set, nil
 	}
 	scene := list[index]
 	start := map[string]float64{}
@@ -96,23 +113,25 @@ func shotFrames(project, shot string) ([]ShotFrame, []string, error) {
 			start[id] = dynvalue.ToNumber(dynvalue.Get(item, "start_frame"))
 		}
 	}
-	frames, missing := []ShotFrame{}, []string{}
 	add := func(source, reason string, positions ...string) {
 		if _, known := start[source]; !known || source == shot {
 			return
 		}
 		if acceptedVideo(project, source) == "" {
-			if !slices.Contains(missing, source) {
-				missing = append(missing, source)
+			if !slices.Contains(set.Missing, source) {
+				set.Missing = append(set.Missing, source)
 			}
 			return
 		}
 		for _, position := range positions {
 			frame := ShotFrame{Shot: source, Position: position, Reason: reason}
-			if len(frames) < shotFramesLimit && !slices.ContainsFunc(frames, func(item ShotFrame) bool {
-				return item.Shot == frame.Shot && item.Position == frame.Position
-			}) {
-				frames = append(frames, frame)
+			same := func(item ShotFrame) bool { return item.Shot == frame.Shot && item.Position == frame.Position }
+			switch {
+			case slices.ContainsFunc(set.Frames, same) || slices.ContainsFunc(set.Dropped, same):
+			case len(set.Frames) < shotFramesLimit:
+				set.Frames = append(set.Frames, frame)
+			default:
+				set.Dropped = append(set.Dropped, frame)
 			}
 		}
 	}
@@ -151,7 +170,7 @@ func shotFrames(project, shot string) ([]ShotFrame, []string, error) {
 			}
 		}
 	}
-	return frames, missing, nil
+	return set, nil
 }
 
 // extractFrame — кадр position принятого монтажа video в файл target (формат по расширению: PNG
@@ -283,8 +302,10 @@ func (w *Workflow) shotFrameAttachments(ctx context.Context, project, shot strin
 }
 
 // shotFramesTree — ключ continuityFrames контекста задания: кадры с путями в пакете target,
-// признаком вложения, непринятые связанные планы и проблема извлечения.
-func shotFramesTree(project, target string, frames []ShotFrame, attached []bool, missing []string, problem string) *dynvalue.Object {
+// признаком вложения, непринятые связанные планы, кадры сверх предела (ключ dropped — только когда
+// они есть) и проблема извлечения.
+func shotFramesTree(project, target string, set shotFrameSet, attached []bool, problem string) *dynvalue.Object {
+	frames := set.Frames
 	items := make([]any, len(frames))
 	for index, frame := range frames {
 		item := dynvalue.NewObject()
@@ -297,7 +318,18 @@ func shotFramesTree(project, target string, frames []ShotFrame, attached []bool,
 	}
 	value := dynvalue.NewObject()
 	value.Set("frames", &dynvalue.Array{Items: items})
-	value.Set("missing", stringsArray(missing))
+	value.Set("missing", stringsArray(set.Missing))
+	if len(set.Dropped) > 0 {
+		dropped := make([]any, len(set.Dropped))
+		for index, frame := range set.Dropped {
+			item := dynvalue.NewObject()
+			item.Set("shot", frame.Shot)
+			item.Set("position", frame.Position)
+			item.Set("reason", frame.Reason)
+			dropped[index] = item
+		}
+		value.Set("dropped", &dynvalue.Array{Items: dropped})
+	}
 	value.Set("problem", problem)
 	return value
 }

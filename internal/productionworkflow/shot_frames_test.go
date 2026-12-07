@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"songframe/internal/dynvalue"
 	"songframe/internal/mediaapi"
 )
 
@@ -61,27 +62,47 @@ func TestShotFramesRules(t *testing.T) {
 		"M01": {[]ShotFrame{}, []string{}},
 	}
 	for shot, want := range cases {
-		frames, missing, err := shotFrames(project, shot)
+		set, err := shotFrames(project, shot)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !reflect.DeepEqual(frames, want.frames) || !reflect.DeepEqual(missing, want.missing) {
-			t.Errorf("%s: кадры %v, нет %v; ожидалось %v, %v", shot, frames, missing, want.frames, want.missing)
+		if !reflect.DeepEqual(set.Frames, want.frames) || !reflect.DeepEqual(set.Missing, want.missing) || len(set.Dropped) != 0 {
+			t.Errorf("%s: кадры %v, нет %v, сверх предела %v; ожидалось %v, %v", shot, set.Frames, set.Missing, set.Dropped, want.frames, want.missing)
 		}
 	}
 }
 
-// TestShotFramesLimit — не больше shotFramesLimit кадров, предшественник первым.
+// TestShotFramesLimit — не больше shotFramesLimit кадров, предшественник первым; кадры сверх предела
+// не теряются молча: они в Dropped по порядку упоминания, без повторов, и в ключе dropped задания.
 func TestShotFramesLimit(t *testing.T) {
 	scenes := `{"id":"M01","start_frame":0},{"id":"M02","start_frame":10},{"id":"M03","start_frame":20},{"id":"M04","start_frame":30},` +
-		`{"id":"M05","start_frame":40,"continuity":"M01, M02, M03 и M04."}`
+		`{"id":"M05","start_frame":40,"continuity":"M01, M02, M03 и M04; снова M03."}`
 	project := shotFramesProject(t, scenes, "M01", "M02", "M03", "M04")
-	frames, _, err := shotFrames(project, "M05")
+	set, err := shotFrames(project, "M05")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(frames) != shotFramesLimit || frames[0] != (ShotFrame{"M04", "last", "state_from"}) {
-		t.Fatalf("кадры %v", frames)
+	want := []ShotFrame{
+		{"M04", "last", "state_from"}, {"M01", "first", "continuity"}, {"M01", "last", "continuity"},
+		{"M02", "first", "continuity"}, {"M02", "last", "continuity"}, {"M03", "first", "continuity"},
+	}
+	if !reflect.DeepEqual(set.Frames, want) {
+		t.Fatalf("кадры %v", set.Frames)
+	}
+	// M04 last уже передан предшественником: сверх предела только его первый кадр и последний M03.
+	dropped := []ShotFrame{{"M03", "last", "continuity"}, {"M04", "first", "continuity"}}
+	if !reflect.DeepEqual(set.Dropped, dropped) {
+		t.Fatalf("сверх предела %v", set.Dropped)
+	}
+	tree := shotFramesTree(project, filepath.Join(project, "plan", "batches", "M05-attempt-01"), set, make([]bool, len(set.Frames)), "")
+	items, _ := dynvalue.AsArray(tree.Value("dropped"))
+	if len(items) != 2 || dynvalue.Get(items[0], "shot") != "M03" || dynvalue.Get(items[0], "position") != "last" || dynvalue.Get(items[1], "reason") != "continuity" {
+		t.Fatalf("dropped в задании: %s", dynvalue.Stringify(tree))
+	}
+	// Без лишних кадров ключа нет: задание описания не меняется.
+	set.Dropped = []ShotFrame{}
+	if tree := shotFramesTree(project, project, set, make([]bool, len(set.Frames)), ""); tree.Has("dropped") {
+		t.Fatalf("dropped без лишних кадров: %s", dynvalue.Stringify(tree))
 	}
 }
 

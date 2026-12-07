@@ -305,7 +305,7 @@ flowchart LR
   end
   subgraph images["Изображения"]
     direction LR
-    frames["Первый и последний кадры<br/>принятых связанных планов<br/>до 6, JPEG 960 px;<br/>continuityFrames в контексте"]
+    frames["Первый и последний кадры<br/>принятых связанных планов<br/>до 6, JPEG 960 px;<br/>continuityFrames в контексте,<br/>лишние — списком dropped"]
   end
   task --> agent(("Агент описания<br/>только чтение"))
   context --> agent

@@ -79,10 +79,11 @@ func (w *Workflow) promptAttachments(ctx context.Context, c *Context, shot strin
 		entry.Set("attached", ok)
 		attached.Items = append(attached.Items, entry)
 	}
-	frames, _, err := shotFrames(c.Project, shot)
+	set, err := shotFrames(c.Project, shot)
 	if err != nil {
 		fail(err)
 	}
+	frames := set.Frames
 	// Стык с предшественником: его последний кадр — то, после чего идёт склейка.
 	if index := slices.IndexFunc(frames, func(frame ShotFrame) bool { return frame.Reason == "state_from" && frame.Position == "last" }); index >= 0 {
 		frame := frames[index]

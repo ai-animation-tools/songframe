@@ -994,6 +994,39 @@ export const FrameRevisionDuringJob: Story = {
   }
 };
 
+export const FrameReferencesLimit: Story = {
+  tags: ['ci'],
+  name: 'Опоры · карточка следующей опоры называет референсы сверх предела генератора',
+  parameters: {
+    songframe: options({
+      shots: () => baseShots({ attention: null, packages: [returnedFrame()] }),
+      workflowView: () => ({
+        imageProvider: 'codex',
+        frameReferences: {
+          frame: 'K02',
+          limit: 5,
+          mandatory: 3,
+          total: 3,
+          dropped: [{ path: 'source/heroes/hero-back.png', name: 'Герой — hero-back.png' }]
+        }
+      })
+    })
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    // Шаг «Опоры» появляется после загрузки вида: сначала ждём предупреждение, затем берём его шаг.
+    const alert = await screen.findByTestId('frame-references-limit', {}, POLL_TIMEOUT);
+    const frames = within(planStep(context, 'frames'));
+    await expect(frames.getByTestId('frame-references-limit')).toBe(alert);
+    await expect(alert).toHaveTextContent(texts.inputLimits.referencesTitle({ frame: 'K02', kept: 2, total: 3 }));
+    await expect(alert).toHaveTextContent('Герой — hero-back.png');
+    await expect(alert).toHaveTextContent(mediaProviderInfo('codex', 'image')?.title ?? '');
+    // Создать опору по-прежнему можно: предупреждение не блокирует, а объясняет вход генератора.
+    const codex = mediaProviderInfo('codex', 'image')?.title ?? '';
+    await expect(await frames.findByRole('button', { name: texts.productionFrameGenerationButton.create({ frame: 'K02', title: codex }) })).toBeEnabled();
+  }
+};
+
 export const GenerationStep: Story = {
   tags: ['ci'],
   name: 'Шаг генерации · ожидание сервиса, пройденный запрос читается',
@@ -2271,6 +2304,39 @@ export const PromptReopenFromRequest: Story = {
 };
 
 /** Своё описание без агента: «Написать самому» создаёт попытку, сохранение сразу принимает описание. */
+export const ShotFramesLimit: Story = {
+  name: 'Шаг описания · кадры из «Непрерывности» сверх предела названы до запуска агента',
+  tags: ['ci'],
+  parameters: {
+    songframe: options(
+      {
+        workflowView: () => ({
+          droppedShotFrames: {
+            limit: 6,
+            frames: [
+              { shot: 'M01', position: 'first', reason: 'continuity' },
+              { shot: 'M01', position: 'last', reason: 'continuity' },
+              { shot: 'M02', position: 'last', reason: 'continuity' }
+            ]
+          }
+        })
+      },
+      '/project/production?shot=M04'
+    )
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await shotHeading(context, 'M04');
+    const description = within(planStep(context, 'description'));
+    const alert = await description.findByTestId('shot-frames-limit', {}, POLL_TIMEOUT);
+    await expect(alert).toHaveTextContent(texts.inputLimits.shotFramesTitle);
+    await expect(alert).toHaveTextContent('M01 — оба кадра, M02 — последний кадр');
+    await expect(alert).toHaveTextContent('не больше 6 кадров');
+    // Предупреждение не мешает подготовке: агент получит отобранные кадры, как и раньше.
+    await expect(screen.getByRole('button', { name: texts.ownDescriptionDialog.writeOwn })).toBeEnabled();
+  }
+};
+
 export const OwnDescription: Story = {
   name: 'Своё описание · сохранение создаёт попытку и принимает описание',
   tags: ['ci'],

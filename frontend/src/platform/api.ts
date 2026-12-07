@@ -69,7 +69,14 @@ import type {
   ScenarioWorkflowView
 } from '@shared/scenario-workflow';
 import type * as productionworkflow from '../../bindings/songframe/internal/productionworkflow/models';
-import type { ProductionEditOptions, ProductionFramePrompt, ProductionPass, ProductionProposal, ProductionWorkflowView } from '@shared/production-workflow';
+import type {
+  ProductionEditOptions,
+  ProductionFramePrompt,
+  ProductionPass,
+  ProductionProposal,
+  ProductionShotFrame,
+  ProductionWorkflowView
+} from '@shared/production-workflow';
 import type { VocalModelId, VocalPreparationView } from '@shared/vocals';
 import type { NotificationTarget } from '@shared/notifications';
 import type { MontageWindowEvent } from '@shared/montage-window';
@@ -322,10 +329,24 @@ function toProductionWorkflowView({
   proposal,
   job,
   composition,
+  droppedShotFrames,
   ...view
 }: productionworkflow.View): ProductionWorkflowView {
   return {
     ...view,
+    // Позиция и причина кадра — закрытые наборы shotFrames в Go, там они строки.
+    ...(droppedShotFrames
+      ? {
+          droppedShotFrames: {
+            limit: droppedShotFrames.limit,
+            frames: droppedShotFrames.frames.map((frame) => ({
+              shot: frame.shot,
+              position: frame.position as ProductionShotFrame['position'],
+              reason: frame.reason as ProductionShotFrame['reason']
+            }))
+          }
+        }
+      : {}),
     // Точка съёмки и схема приходят JSON как записаны в проекте: их форму проверяет сохранение сценария и схем.
     ...(composition
       ? {

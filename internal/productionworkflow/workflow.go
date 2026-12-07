@@ -238,6 +238,13 @@ type View struct {
 	// ApprovedFrameIDs — утверждённые опоры пакета.
 	ApprovedFrameIDs json.RawMessage `json:"approvedFrameIds"`
 	Problems         []string        `json:"problems"`
+	// DroppedShotFrames — кадры принятых планов, которые задание описания плана не передаст агенту
+	// из-за предела кадров других планов (shotFrames): интерфейс называет их на шаге описания, чтобы
+	// пользователь сузил «Непрерывность». nil — всё входит или план производный.
+	DroppedShotFrames *DroppedShotFrames `json:"droppedShotFrames,omitempty"`
+	// FrameReferences — референсы следующей опоры, которые не войдут во вход генератора опор
+	// агента (keyframes_limit.go); nil — все входят или предела нет.
+	FrameReferences *FrameReferences `json:"frameReferences,omitempty"`
 	// Proposal — ProductionProposal записи; null — предложения нет.
 	Proposal json.RawMessage `json:"proposal"`
 	Job      *agents.Job     `json:"job"`
@@ -411,6 +418,11 @@ func (w *Workflow) view(project, shot, packageDir string) (View, error) {
 	}
 	if view.Composition, err = c.composition(agentImageProvider(generation)); err != nil {
 		return View{}, err
+	}
+	view.FrameReferences = frameReferences(c, generation, view.Composition)
+	// Ошибка чтения реестра уже остановила бы ReadContext: здесь она означает лишь «нечего показать».
+	if set, err := shotFrames(canonical, shot); err == nil && c.DerivedFrom == "" && len(set.Dropped) > 0 {
+		view.DroppedShotFrames = &DroppedShotFrames{Limit: shotFramesLimit, Frames: set.Dropped}
 	}
 	if relevant != nil {
 		view.Proposal = dynvalue.Raw(w.withReferencePreviews(canonical, shot, relevant.Proposal()))
@@ -697,10 +709,9 @@ type preparedStart struct {
 	target     string
 	hashes     *dynvalue.Object
 	keyframes  int
-	// shotFrames и missingFrames — кадры других планов этапа description (shot_frames.go) и
-	// связанные планы без принятого видео.
-	shotFrames    []ShotFrame
-	missingFrames []string
+	// shotFrames — кадры других планов этапа description (shot_frames.go): переданные агенту,
+	// связанные планы без принятого видео и кадры сверх предела.
+	shotFrames shotFrameSet
 }
 
 // prepare — синхронная часть start до первого ожидания: проверки этапа и снимок входов.
@@ -776,10 +787,10 @@ func (w *Workflow) prepare(input StartInput) (*preparedStart, error) {
 	// Кадры других планов разрешены только описанию: опора может назвать их референсами, а видео
 	// получает лишь принятые опоры. Пути в пакете target войдут в снимок входов ещё до извлечения.
 	if prepared.stage == "description" {
-		if prepared.shotFrames, prepared.missingFrames, err = shotFrames(c.Project, input.Shot); err != nil {
+		if prepared.shotFrames, err = shotFrames(c.Project, input.Shot); err != nil {
 			return nil, err
 		}
-		for _, frame := range prepared.shotFrames {
+		for _, frame := range prepared.shotFrames.Frames {
 			if path := frame.path(c.Project, prepared.target); !slices.Contains(c.AllowedPaths, path) {
 				c.AllowedPaths = append(c.AllowedPaths, path)
 			}
@@ -1016,10 +1027,10 @@ func (w *Workflow) launch(ctx context.Context, input StartInput, prepared *prepa
 		contextInput.stateSources = stateSourcesTree(c.Project, input.Shot, briefs)
 	}
 	var images []string
-	if stage == "description" && (len(prepared.shotFrames) > 0 || len(prepared.missingFrames) > 0) {
-		attachments, attached, problem := w.shotFrameAttachments(ctx, c.Project, input.Shot, prepared.shotFrames)
+	if set := prepared.shotFrames; stage == "description" && (len(set.Frames) > 0 || len(set.Missing) > 0) {
+		attachments, attached, problem := w.shotFrameAttachments(ctx, c.Project, input.Shot, set.Frames)
 		images = attachments
-		contextInput.shotFrames = shotFramesTree(c.Project, prepared.target, prepared.shotFrames, attached, prepared.missingFrames, problem)
+		contextInput.shotFrames = shotFramesTree(c.Project, prepared.target, set, attached, problem)
 	}
 	if stage == "prompt" && c.PackageDir != "" && c.EditMethod {
 		images, contextInput.editVideo, contextInput.attachedReferences = w.editAttachments(ctx, c, input.Shot)

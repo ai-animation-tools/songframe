@@ -197,21 +197,10 @@ func (w *Workflow) GenerateFrames(ctx context.Context, project, shot, packageDir
 		w.mu.Unlock()
 		return View{}, errors.New(textImageAdapterMissing(plan.info.Title))
 	}
-	// Утверждённые опоры этого пакета — референсы согласованности: внешность, одежда, свет и
-	// расстановка следующего кадра. Их получают и агент, и платный провайдер.
-	approved := []mediaapi.ApprovedFrame{}
-	for _, item := range keyframes(c.Workflow) {
-		if !dynvalue.Truthy(dynvalue.Get(item, "approved")) || !dynvalue.Truthy(dynvalue.Get(item, "path")) {
-			continue
-		}
-		path, err := packageFile(c, dynvalue.Get(item, "path"))
-		if err != nil {
-			w.mu.Unlock()
-			return View{}, err
-		}
-		id, _ := dynvalue.Get(item, "id").(string)
-		role, _ := dynvalue.Get(item, "role").(string)
-		approved = append(approved, mediaapi.ApprovedFrame{ID: id, Role: role, Path: path})
+	approved, err := approvedFrames(c)
+	if err != nil {
+		w.mu.Unlock()
+		return View{}, err
 	}
 	// Провайдер без исполнителя-агента готовит платный запрос на одну опору.
 	if plan.info.Executor == "" {
@@ -232,23 +221,9 @@ func (w *Workflow) GenerateFrames(ctx context.Context, project, shot, packageDir
 	}
 	defer w.mu.Unlock()
 	notes := slices.Clone(plan.notes)
-	input := mediaapi.ImagesInput{
-		Project: c.Project, Shot: shot, PackageDir: c.PackageDir, Frames: []mediaapi.FramePrompt{frame}, Notes: &notes, ApprovedFrames: &approved,
-		ReferenceEntities: addShotFrameEntities(c, referenceEntities(c.Cast)),
-		Frame:             c.Frame, Scheme: c.Scheme, CameraMoves: c.CameraMoves,
-	}
-	if previous := previousFrameFile(c, frame.ID); previous != "" {
-		input.PreviousFrames = []mediaapi.ApprovedFrame{{ID: frame.ID, Role: frame.Role, Path: previous}}
-	}
-	// Опора-состояние плана из опор — правка утверждённой базовой опоры: при сборке из неё
-	// берётся только область, отличающаяся от базы, поэтому остальной кадр должен совпасть.
-	if c.StaticShot && frame.ID != "K01" {
-		for _, base := range approved {
-			if base.ID == "K01" {
-				input.StateBase = &mediaapi.ApprovedFrame{ID: base.ID, Role: base.Role, Path: base.Path}
-			}
-		}
-	}
+	input := agentFrameInput(c, frame, approved)
+	input.Shot, input.Notes = shot, &notes
+	input.Frame, input.Scheme, input.CameraMoves = c.Frame, c.Scheme, c.CameraMoves
 	// Неподвижная камера: фон у всех опор плана один, и следующая опора — правка утверждённой, а не новый кадр.
 	if c.CameraStill && !c.StaticShot {
 		input.EditBase = nearestApproved(c, frame, approved)
@@ -286,6 +261,50 @@ func (w *Workflow) GenerateFrames(ctx context.Context, project, shot, packageDir
 		return View{}, err
 	}
 	return w.view(c.Project, shot, packageDir)
+}
+
+// approvedFrames — утверждённые опоры пакета контекста c с файлами: референсы согласованности
+// следующего кадра (внешность, одежда, свет и расстановка). Их получают и агент, и платный
+// провайдер. Ошибка — путь опоры вне пакета.
+func approvedFrames(c *Context) ([]mediaapi.ApprovedFrame, error) {
+	approved := []mediaapi.ApprovedFrame{}
+	for _, item := range keyframes(c.Workflow) {
+		if !dynvalue.Truthy(dynvalue.Get(item, "approved")) || !dynvalue.Truthy(dynvalue.Get(item, "path")) {
+			continue
+		}
+		path, err := packageFile(c, dynvalue.Get(item, "path"))
+		if err != nil {
+			return nil, err
+		}
+		id, _ := dynvalue.Get(item, "id").(string)
+		role, _ := dynvalue.Get(item, "role").(string)
+		approved = append(approved, mediaapi.ApprovedFrame{ID: id, Role: role, Path: path})
+	}
+	return approved, nil
+}
+
+// agentFrameInput — вход задания опоры frame провайдеру-агенту без замечаний, схемы композиции и
+// фактов кадра: утверждённые опоры approved, прежний вариант этой опоры и база опоры-состояния.
+// Общий для GenerateFrames и подсчёта референсов в виде (frameReferences): обязательные картинки
+// предела генератора считаются по одному и тому же входу.
+func agentFrameInput(c *Context, frame mediaapi.FramePrompt, approved []mediaapi.ApprovedFrame) mediaapi.ImagesInput {
+	input := mediaapi.ImagesInput{
+		Project: c.Project, PackageDir: c.PackageDir, Frames: []mediaapi.FramePrompt{frame}, ApprovedFrames: &approved,
+		ReferenceEntities: addShotFrameEntities(c, referenceEntities(c.Cast)),
+	}
+	if previous := previousFrameFile(c, frame.ID); previous != "" {
+		input.PreviousFrames = []mediaapi.ApprovedFrame{{ID: frame.ID, Role: frame.Role, Path: previous}}
+	}
+	// Опора-состояние плана из опор — правка утверждённой базовой опоры: при сборке из неё
+	// берётся только область, отличающаяся от базы, поэтому остальной кадр должен совпасть.
+	if c.StaticShot && frame.ID != "K01" {
+		for _, base := range approved {
+			if base.ID == "K01" {
+				input.StateBase = &mediaapi.ApprovedFrame{ID: base.ID, Role: base.Role, Path: base.Path}
+			}
+		}
+	}
+	return input
 }
 
 // keyframesBefore — before предложения опор: сериализованный JSON поля keyframes пакета, «[]» без него.

@@ -15,6 +15,7 @@ import { useApp } from '../../../state';
 import { ActionButton } from '../../../components/ActionButton';
 import { BUSY_REASON } from '../constants';
 import { KeyframeNoteScopeField } from './KeyframeNoteScopeField';
+import { FrameReferencesAlert } from './InputLimitAlerts';
 import { ProductionFrameGenerationButton } from './ProductionFrameGenerationButton';
 import { ShotFrameButton, type ShotFrameSource } from './ShotFrameDialog';
 
@@ -73,6 +74,9 @@ export function FrameActions({
   };
   return (
     <Stack spacing={0.5} sx={{ mt: 0.5, alignItems: 'flex-start' }}>
+      {view.nextFrame === frame.id && !replacing && view.frameReferences?.frame === frame.id ? (
+        <FrameReferencesAlert references={view.frameReferences} imageProvider={view.imageProvider} />
+      ) : null}
       {view.nextFrame === frame.id && !replacing && hasPrompt && instructionOpen ? (
         <Stack spacing={1} sx={{ alignSelf: 'stretch' }}>
           <TextField

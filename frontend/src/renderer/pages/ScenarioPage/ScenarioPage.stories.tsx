@@ -1513,6 +1513,38 @@ export const TreatmentDraftWithProblems: Story = {
   }
 };
 
+export const ShotBoundaryDraft: Story = {
+  name: 'Граница плана · стёртое значение не пишется нулём, набор посимвольный',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ route: '/project/scenario?shot=M01' }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    const boundary = (await screen.findByRole('spinbutton', { name: scenarioTexts.shot.nextBoundary })) as HTMLInputElement;
+    await userEvent.clear(boundary);
+    await expect(boundary.value).toBe('');
+    await userEvent.type(boundary, '4.5');
+    await expect(boundary.value).toBe('4.5');
+  }
+};
+
+export const PartNumbersDraft: Story = {
+  name: 'Числа части · стёртое начало не пишется нулём, 12 набирается без ведущего нуля',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ variant: 'noShots' }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    const starts = () => screen.getAllByRole('spinbutton', { name: scenarioTexts.fields.startSeconds }) as HTMLInputElement[];
+    const ends = () => screen.getAllByRole('spinbutton', { name: scenarioTexts.fields.endSeconds }) as HTMLInputElement[];
+    const endBefore = ends()[0].value;
+    await userEvent.clear(starts()[1]);
+    await expect(starts()[1].value).toBe('');
+    await expect(ends()[0].value).toBe(endBefore);
+    await userEvent.type(starts()[1], '12');
+    await expect(starts()[1].value).toBe('12');
+    await expect(ends()[0].value).toBe('12');
+  }
+};
+
 export const PartsFromTimingJoined: Story = {
   name: 'Части из разметки · промежутки и перекрытия карты закрываются, части встык',
   tags: ['!autodocs', 'ci'],

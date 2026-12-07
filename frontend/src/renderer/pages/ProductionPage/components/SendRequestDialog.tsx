@@ -136,7 +136,7 @@ export function SendRequestDialog({
               model: pkg.request.model
             })}
           </Typography>
-          <RequestParameters parameters={pkg.request.parameters} provider={normalizeMediaProvider(pkg.request.provider)} />
+          <RequestParameters parameters={pkg.request.parameters} provider={normalizeMediaProvider(pkg.request.provider)} looksShown />
           {pkg.request.promptText ? <RequestPrompt text={pkg.request.promptText} looks={pkg.request.savedLooks} lostLooks={pkg.request.lostLooks} /> : null}
           {pkg.request.inputs.map((input) => (
             <Typography key={`${input.slot}:${input.path}`} variant="caption">

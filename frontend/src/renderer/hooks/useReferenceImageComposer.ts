@@ -1,4 +1,7 @@
-/** Конструктор собирает только выбранные разделы; ручной текст никогда не заменяется ответом чтения контекста. */
+/**
+ * Конструктор собирает только выбранные разделы; ручной текст никогда не заменяется ответом чтения контекста.
+ * Без прочитанного контекста клипа сборка продолжается по выбору пользователя: разделы клипа пустые, остальные работают.
+ */
 import { useEffect, useRef, useState } from 'react';
 import {
   referenceOptionLines,
@@ -82,6 +85,8 @@ export function useReferenceImageComposer({
   const [prompt, setPrompt] = useState(() => composeReferencePrompt(basePrompt, description, null, DEFAULT_REFERENCE_SECTIONS, supportNotes, initialOptions));
   const [manual, setManual] = useState(false);
   const manualRef = useRef(false);
+  // «Продолжить без контекста»: сборка идёт с пустыми разделами клипа до успешного повторного чтения.
+  const [withoutClipContext, setWithoutClipContext] = useState(false);
   const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -97,6 +102,7 @@ export function useReferenceImageComposer({
       .then((next) => {
         if (cancelled) return;
         setContext(next);
+        setWithoutClipContext(false);
       })
       .catch((failure: unknown) => {
         if (!cancelled) setError(describeError(failure));
@@ -141,12 +147,13 @@ export function useReferenceImageComposer({
     manual,
     loading,
     error,
-    ready: context !== null || manual,
+    withoutClipContext,
+    ready: context !== null || withoutClipContext || manual,
     edit,
     change,
     changeOptions,
     rebuild,
-    withoutContext: () => edit(currentPrompt),
+    withoutContext: () => setWithoutClipContext(true),
     retry: () => setAttempt((current) => current + 1)
   };
 }

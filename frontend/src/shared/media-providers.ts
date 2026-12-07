@@ -62,6 +62,8 @@ export interface MediaProviderInfo {
   commandLabels: Readonly<Record<string, string>>;
   /** Подписи параметров запроса в интерфейсе; параметр без подписи показывается своим именем API. */
   parameterLabels: Readonly<Record<string, string>>;
+  /** Параметр запроса, в котором провайдер получает сохранённые образы (значение — служебная запись, не для показа); нет — у провайдера такого параметра нет. */
+  lookParameter?: string;
 }
 /** Параметры запроса по умолчанию для вида медиа. */
 export interface MediaRequestDefaults {
@@ -152,10 +154,12 @@ export const MEDIA_PROVIDERS: Record<MediaProviderId, MediaProviderInfo> = {
       imageCount: 'Сколько вариантов получить',
       image_count: 'Сколько вариантов получить',
       enable_audio: 'Звук от сервиса',
+      keepOriginalSound: 'Звук исходного видео',
       prefer_multi_shots: 'Несколько планов в одном видео',
       quality: 'Качество'
-    }
+    },
     /* eslint-enable no-restricted-syntax */
+    lookParameter: 'elements'
   },
   codex: {
     title: 'Codex',
@@ -216,6 +220,11 @@ export const MEDIA_PROVIDERS: Record<MediaProviderId, MediaProviderInfo> = {
 /** Подпись параметра запроса из реестра; неизвестный параметр или провайдер — имя API. */
 export function mediaParameterLabel(provider: string | null | undefined, name: string): string {
   return (provider ? MEDIA_PROVIDERS[provider]?.parameterLabels?.[name] : undefined) ?? name;
+}
+
+/** Имя параметра запроса с сохранёнными образами у провайдера; null — такого параметра нет. */
+export function mediaLookParameter(provider: string | null | undefined): string | null {
+  return (provider ? MEDIA_PROVIDERS[provider]?.lookParameter : undefined) ?? null;
 }
 
 /** ID провайдера — данные реестра: общий код не перечисляет конкретные сервисы в типах. */

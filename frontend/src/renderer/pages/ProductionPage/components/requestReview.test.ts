@@ -36,6 +36,21 @@ describe('Просмотр подтверждаемого запроса', () =>
     expect(markup).not.toContain('&quot;path&quot;');
   });
 
+  it('образы Kling: в окне с отдельным блоком образов параметр скрыт, без него — строка «Образы» с именами', () => {
+    const parameters = { elements: '[{"id":"1","bindName":"mira","type":"image"}]', keepOriginalSound: false };
+    const shown = renderToStaticMarkup(createElement(RequestParameters, { parameters, provider: 'kling', looksShown: true }));
+    expect(shown).toContain('Звук исходного видео');
+    for (const text of ['elements', 'keepOriginalSound', 'bindName', '&quot;', 'Образы']) expect(shown).not.toContain(text);
+    const byBind = renderToStaticMarkup(createElement(RequestParameters, { parameters, provider: 'kling' }));
+    expect(byBind).toContain('Образы');
+    expect(byBind).toContain('mira');
+    expect(byBind).not.toContain('bindName');
+    const looks = [{ code: 'hero', entity: 'Мира', look: '1', name: 'Мира в куртке' }];
+    expect(renderToStaticMarkup(createElement(RequestParameters, { parameters, provider: 'kling', looks }))).toContain('Мира в куртке');
+    const other = renderToStaticMarkup(createElement(RequestParameters, { parameters: { elements: 'x' }, provider: 'unknown' }));
+    expect(other).toContain('elements');
+  });
+
   it('явно сообщает об отсутствии дополнительных параметров', () => {
     const html = renderToStaticMarkup(createElement(RequestParameters, { parameters: {} }));
     expect(html).toContain('Дополнительные параметры не заданы.');

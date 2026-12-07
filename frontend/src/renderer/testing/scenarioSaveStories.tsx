@@ -17,8 +17,8 @@ export const SCENARIO_DRAFT = 'Олег осторожно открывает к
 const SAVED_ACTION = 'Олег открывает калитку.';
 const WAIT_REASON = scenarioTexts.save.wait;
 
-/** attemptOnly — у плана M01 нет принятого комплекта, только попытка в работе. */
-export function scenarioSaveShots(longList = false, stale = false, attemptOnly = false): ScenarioImpactShot[] {
+/** attemptOnly — у плана M01 нет принятого комплекта, только попытка в работе; onlyAttempts — так у всех планов. */
+export function scenarioSaveShots(longList = false, stale = false, attemptOnly = false, onlyAttempts = false): ScenarioImpactShot[] {
   return Array.from({ length: longList ? 28 : 3 }, (_, index) => ({
     id: `M${String(index + 1).padStart(2, '0')}`,
     reason:
@@ -29,7 +29,7 @@ export function scenarioSaveShots(longList = false, stale = false, attemptOnly =
           : 'Изменился источник производного плана M01: требуется проверить соответствие сохранённого материала новой постановке.',
     state: index === 0 ? (stale ? 'stale' : 'completed') : index === 1 ? 'progress' : 'stale',
     produced: true,
-    accepted: !(attemptOnly && index === 0)
+    accepted: !(onlyAttempts || (attemptOnly && index === 0))
   }));
 }
 
@@ -105,6 +105,7 @@ export interface ScenesSaveStoryProps {
   mode?: ScenesSaveMode;
   stale?: boolean;
   attemptOnly?: boolean;
+  onlyAttempts?: boolean;
   longList?: boolean;
   busy?: boolean;
   failFirst?: boolean;
@@ -115,6 +116,7 @@ export function ScenesSaveStory({
   mode = 'production',
   stale = false,
   attemptOnly = false,
+  onlyAttempts = false,
   longList = false,
   busy = false,
   failFirst = false,
@@ -132,7 +134,7 @@ export function ScenesSaveStory({
   const failed = useRef(false);
   const write = useStoryWrite();
   const locked = busy || write.running;
-  const shots = scenarioSaveShots(longList, stale, attemptOnly);
+  const shots = scenarioSaveShots(longList, stale, attemptOnly, onlyAttempts);
   const reset = () => {
     write.cancel();
     setDraft(SCENARIO_DRAFT);

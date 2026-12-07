@@ -1,9 +1,10 @@
 import { scenarioTexts } from '@shared/texts/scenario';
 import { commonTexts } from '@shared/texts/common';
 import { useEffect, useState, type ReactElement } from 'react';
-import { Box, Chip, FormControlLabel, List, ListItem, Radio, RadioGroup, Typography } from '@mui/material';
+import { Box, Chip, FormControlLabel, List, ListItem, Radio, RadioGroup, Stack, Typography } from '@mui/material';
 import SaveIcon from '@mui/icons-material/Save';
 import SaveAsIcon from '@mui/icons-material/SaveAs';
+import { ActionButton } from '../../../components/ActionButton';
 import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
 import { LinkedText } from '../../../components/LinkedText';
 import { SHOT_STATE_LABELS } from '../../../components/shotState';
@@ -48,6 +49,10 @@ export function ScenesSaveDialog({
   const [keep, setKeep] = useState<string[]>([]);
   // Новый расчёт — новый выбор: прежнее решение не переносится на другой черновик.
   useEffect(() => setKeep([]), [request]);
+  // Выбор есть у планов с производством; общие кнопки нужны, когда таких планов два и больше.
+  const choiceIds = (request?.shots ?? []).filter((shot) => shot.produced).map((shot) => shot.id);
+  const bulk = choosing && choiceIds.length >= 2;
+  const bulkAttempts = !(request?.shots ?? []).some((shot) => shot.produced && shot.accepted);
   return (
     <ConfirmationDialog
       open={!!request}
@@ -78,6 +83,16 @@ export function ScenesSaveDialog({
         <Typography variant="body2" color="text.secondary">
           {scenarioTexts.save.attemptChoiceHint}
         </Typography>
+      ) : null}
+      {bulk ? (
+        <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
+          <ActionButton size="small" variant="outlined" disabled={busy} disabledReason={BUSY_REASON} onClick={() => setKeep(choiceIds)}>
+            {bulkAttempts ? scenarioTexts.save.attemptContinueAll : scenarioTexts.save.keepAll}
+          </ActionButton>
+          <ActionButton size="small" variant="outlined" disabled={busy} disabledReason={BUSY_REASON} onClick={() => setKeep([])}>
+            {bulkAttempts ? scenarioTexts.save.attemptRestartAll : scenarioTexts.save.reshootAll}
+          </ActionButton>
+        </Stack>
       ) : null}
       {/* Длинный список прокручивается вместе с содержимым диалога: одна область прокрутки вместо вложенной. */}
       <List dense disablePadding>

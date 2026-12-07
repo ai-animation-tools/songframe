@@ -54,7 +54,15 @@ export const mediaTexts = {
     `Длительность duration=${duration} должна быть ближайшей поддерживаемой по правилу ${rule} для окна ${windowSeconds} с${minSeconds ? ` и не короче ${minSeconds} с` : ''}${supported?.length ? `: ${Math.min(...supported)} с` : '; подходящие длительности не объявлены'}.`,
   invalidCombinedLimit: 'Общий лимит модели объявлен в неизвестном формате.',
   combinedLimitExceeded: 'Превышен общий лимит входных материалов модели.',
-  capabilitiesUnavailable: (title: string) => `Нет подтверждённых возможностей выбранного медиа ${title}.`,
+  capabilitiesUnavailable: (title: string, problems: string[] = []) => {
+    if (problems.length === 0) return `Нет подтверждённых возможностей выбранного медиа ${title}.`;
+    const reason = problems
+      .slice(0, 2)
+      .join('; ')
+      .replace(/[. ]+$/, '');
+    const extra = problems.length > 2 ? ` и ещё ${problems.length - 2}` : '';
+    return `Нет подтверждённых возможностей выбранного медиа ${title}: ${reason}${extra}. Повторите попытку.`;
+  },
   commandModelNotDeclared: ({ id, command }: { id: string; command: string }) => `Модель ${id} не объявлена для команды ${command}.`,
   preferredModelCompatible: (id: string) => `Предпочтительная модель ${id} поддерживает все параметры запроса.`,
   preferredModelRejected: ({ preferredModel, failure, id }: { preferredModel: string; failure: string | undefined; id: string }) =>

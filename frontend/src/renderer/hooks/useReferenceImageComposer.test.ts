@@ -129,6 +129,37 @@ describe('конструктор полного промпта референс�
     expect(RenderHook().prompt).toBe('Точный самостоятельный промпт');
   });
 
+  it('без контекста конструктор остаётся живым, а успешный повтор возвращает разделы клипа', async () => {
+    api.mockRejectedValueOnce(new Error('Не прочитан сценарий'));
+    RenderHook();
+    await settle();
+    RenderHook().withoutContext();
+    let value = RenderHook();
+    expect(value.manual).toBe(false);
+    expect(value.ready).toBe(true);
+    expect(value.withoutClipContext).toBe(true);
+    expect(value.prompt).toContain('Красная куртка');
+    value.change('description', false);
+    expect(RenderHook().prompt).not.toContain('Красная куртка');
+    RenderHook().changeOptions({ evenLight: true });
+    expect(RenderHook().prompt).toContain(EVEN_LIGHT_PROMPT);
+    // Ручная правка и «Собрать заново» работают и без контекста клипа.
+    RenderHook().edit('Свой текст');
+    expect(RenderHook().manual).toBe(true);
+    RenderHook().rebuild();
+    value = RenderHook();
+    expect(value.manual).toBe(false);
+    expect(value.prompt).toContain(EVEN_LIGHT_PROMPT);
+    RenderHook().retry();
+    RenderHook();
+    await settle();
+    value = RenderHook();
+    expect(value.withoutClipContext).toBe(false);
+    expect(value.context).toEqual(context);
+    value.change('visualStyle', true);
+    expect(RenderHook().prompt).toContain(context.visualStyle);
+  });
+
   it('читает текущие черновики отдельным API и не перечитывает их при каждом render', async () => {
     const drafts = { idea: 'Черновик идеи', lyrics: 'Черновик песни' };
     RenderHook(drafts);

@@ -7500,6 +7500,22 @@
           "options": {
             "timeoutMs": 35000
           }
+        },
+        {
+          "name": "media_request",
+          "args": [
+            "capabilities",
+            "--provider",
+            "test",
+            "--kind",
+            "image",
+            "--json",
+            "--timeout",
+            "30"
+          ],
+          "options": {
+            "timeoutMs": 35000
+          }
         }
       ],
       "result": {
@@ -7520,6 +7536,22 @@
       "stderr": "",
       "stdout": "",
       "calls": [
+        {
+          "name": "media_request",
+          "args": [
+            "capabilities",
+            "--provider",
+            "test",
+            "--kind",
+            "video",
+            "--json",
+            "--timeout",
+            "30"
+          ],
+          "options": {
+            "timeoutMs": 35000
+          }
+        },
         {
           "name": "media_request",
           "args": [

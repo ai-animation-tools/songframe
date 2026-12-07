@@ -15,12 +15,14 @@ export function NumberField({
   onChange,
   optional = false,
   helperText,
+  helperTextSx,
   error = false,
   outsideAllowed = false,
   min,
   max,
   step = 0.1,
   disabled,
+  size = 'small',
   sx
 }: {
   label: string;
@@ -28,12 +30,16 @@ export function NumberField({
   onChange(value: number | undefined): void;
   optional?: boolean;
   helperText?: string;
+  /** Стиль подсказки под полем, например читаемый цвет причины у закрытого поля. */
+  helperTextSx?: SxProps<Theme>;
   error?: boolean;
   outsideAllowed?: boolean;
   min?: number;
   max?: number;
   step?: number;
   disabled?: boolean;
+  /** Размер поля: по умолчанию компактный; medium — в строке с обычными полями. */
+  size?: 'small' | 'medium';
   sx?: SxProps<Theme>;
 }): ReactElement {
   const [text, setText] = useState(value === undefined ? '' : String(value));
@@ -44,7 +50,7 @@ export function NumberField({
   const outside = typed !== undefined && Number.isFinite(typed) && ((min !== undefined && typed < min) || (max !== undefined && typed > max));
   return (
     <TextField
-      size="small"
+      size={size}
       type="number"
       label={label}
       value={text}
@@ -53,7 +59,7 @@ export function NumberField({
       disabled={disabled}
       fullWidth
       sx={sx}
-      slotProps={{ htmlInput: { step, min, max } }}
+      slotProps={{ htmlInput: { step, min, max }, formHelperText: helperTextSx ? { sx: helperTextSx } : undefined }}
       onChange={(event) => {
         const next = event.target.value;
         setText(next);

@@ -244,8 +244,14 @@ func TestCapabilitiesGolden(t *testing.T) {
 			if !jsonEqual(t, got, want) {
 				t.Fatalf("возможности\n%s\nожидались\n%s", got, want)
 			}
-			if len(calls) != 1 || strings.Join(calls[0], " ") != strings.Join(append([]string{item.Calls[0].Name}, item.Calls[0].Args...), " ") {
+			// Общий сбой чтения каталога повторяется один раз: эталон перечисляет оба вызова.
+			if len(calls) != len(item.Calls) {
 				t.Fatalf("вызовы %v", calls)
+			}
+			for index, call := range item.Calls {
+				if strings.Join(calls[index], " ") != strings.Join(append([]string{call.Name}, call.Args...), " ") {
+					t.Fatalf("вызовы %v", calls)
+				}
 			}
 		})
 	}

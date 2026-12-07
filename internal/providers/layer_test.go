@@ -419,3 +419,56 @@ func TestTextsMatchFrontend(t *testing.T) {
 		}
 	}
 }
+
+// catalogRun — подмена media_request capabilities: сначала сбой первых failures вызовов, затем модели.
+func catalogRun(failures int, calls *int) func(context.Context, string, string, []string) (tools.Result, error) {
+	return func(context.Context, string, string, []string) (tools.Result, error) {
+		*calls++
+		if *calls <= failures {
+			code := 1
+			return tools.Result{Code: &code, Stderr: "сеть недоступна"}, nil
+		}
+		code := 0
+		return tools.Result{Code: &code, Stdout: `{"reports":[{"command":"image_to_image","models":{"m":{"arguments":{"prompt":{}},"slots":{"image_1":{"required":true}},"limits":{}}}}],"problems":[]}`}, nil
+	}
+}
+
+func TestCapabilitiesRetriesCatalogError(t *testing.T) {
+	withFake(t, &fakePaid{})
+	paid, _ := PaidAdapter("test")
+	calls := 0
+	media := NewPaidMedia(paid, "image", PaidOptions{Run: catalogRun(1, &calls)})
+	caps := media.Capabilities(context.Background(), "/клип")
+	if !caps.Available || len(caps.Problems) != 0 || calls != 2 {
+		t.Fatalf("после одного сбоя: %+v, вызовов %d", caps, calls)
+	}
+}
+
+func TestCapabilitiesRefusalNamesCatalogError(t *testing.T) {
+	withFake(t, &fakePaid{})
+	paid, _ := PaidAdapter("test")
+	calls := 0
+	media := NewPaidMedia(paid, "image", PaidOptions{Run: catalogRun(100, &calls)})
+	caps := media.Capabilities(context.Background(), "/клип")
+	if caps.Available || calls != 2 {
+		t.Fatalf("сбой постоянный: %+v, вызовов %d, ожидался один повтор", caps, calls)
+	}
+	_, err := SelectPaidRequest(paid, PaidInput{Kind: "image", Command: "image_to_image"}, caps, nil)
+	want := "Нет подтверждённых возможностей выбранного медиа Тестовый сервис: сеть недоступна. Повторите попытку."
+	if err == nil || err.Error() != want {
+		t.Fatalf("%v, ожидалось %q", err, want)
+	}
+	if got := textCapabilitiesUnavailableWith("S", []string{"a", "b", "c", "d"}); got != "Нет подтверждённых возможностей выбранного медиа S: a; b и ещё 2. Повторите попытку." {
+		t.Fatal(got)
+	}
+	if got := textCapabilitiesUnavailableWith("S", nil); got != textCapabilitiesUnavailable("S") {
+		t.Fatal(got)
+	}
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	calls = 0
+	NewPaidMedia(paid, "image", PaidOptions{Run: catalogRun(100, &calls)}).Capabilities(cancelled, "/клип")
+	if calls > 1 {
+		t.Fatalf("при отменённом ctx повтора быть не должно: %d", calls)
+	}
+}

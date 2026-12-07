@@ -10060,7 +10060,7 @@
           "op": "generate",
           "shot": "M01",
           "packageDir": "plan/batches/M01-attempt-01",
-          "error": "Нет подтверждённых возможностей выбранного медиа Тестовый сервис.",
+          "error": "Нет подтверждённых возможностей выбранного медиа Тестовый сервис: Тестовый сервис не подтвердил возможности. Повторите попытку.",
           "local": "unchanged",
           "packages": "unchanged",
           "jobs": "unchanged",
@@ -10077,9 +10077,26 @@
                 "--timeout",
                 "30"
               ]
+            },
+            {
+              "name": "media_request",
+              "args": [
+                "capabilities",
+                "--provider",
+                "test",
+                "--kind",
+                "image",
+                "--json",
+                "--timeout",
+                "30"
+              ]
             }
           ],
           "service": [
+            {
+              "action": "capabilities",
+              "kind": "image"
+            },
             {
               "action": "capabilities",
               "kind": "image"

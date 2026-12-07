@@ -57,6 +57,42 @@ export const ProductionKeepOne: Story = {
   }
 };
 
+export const ProductionBulkChoice: Story = {
+  name: 'Обычное сохранение · «Оставить все принятыми» и «Переснять все»',
+  tags: ['ci'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const screen = within(canvasElement.ownerDocument.body);
+    const dialog = within(await screen.findByRole('dialog', { name: scenarioTexts.save.productionTitle }));
+    const radio = (shot: string, name: string) => within(dialog.getByRole('radiogroup', { name: shot })).getByRole('radio', { name });
+    const shots = ['M01', 'M02', 'M03'];
+    // По умолчанию все планы переснимаются.
+    for (const shot of shots) await expect(radio(shot, scenarioTexts.check.dialog.reshoot)).toBeChecked();
+    await userEvent.click(dialog.getByRole('button', { name: scenarioTexts.save.keepAll }));
+    for (const shot of shots) await expect(radio(shot, scenarioTexts.check.dialog.keep)).toBeChecked();
+    await userEvent.click(dialog.getByRole('button', { name: scenarioTexts.save.reshootAll }));
+    for (const shot of shots) await expect(radio(shot, scenarioTexts.check.dialog.reshoot)).toBeChecked();
+    await userEvent.click(dialog.getByRole('button', { name: scenarioTexts.save.keepAll }));
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.save }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(canvas.getByTestId('kept')).toHaveTextContent('Оставлены принятыми: M01, M02, M03.');
+  }
+};
+
+export const ProductionBulkAttemptsOnly: Story = {
+  name: 'Обычное сохранение · у всех планов только попытки: общие кнопки о попытках',
+  args: { attemptOnly: true, onlyAttempts: true },
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement.ownerDocument.body);
+    const dialog = within(await screen.findByRole('dialog', { name: scenarioTexts.save.productionTitle }));
+    await expect(dialog.queryByRole('button', { name: scenarioTexts.save.keepAll })).not.toBeInTheDocument();
+    await userEvent.click(dialog.getByRole('button', { name: scenarioTexts.save.attemptContinueAll }));
+    await expect(within(dialog.getByRole('radiogroup', { name: 'M02' })).getByRole('radio', { name: scenarioTexts.save.attemptContinue })).toBeChecked();
+    await userEvent.click(dialog.getByRole('button', { name: scenarioTexts.save.attemptRestartAll }));
+    await expect(within(dialog.getByRole('radiogroup', { name: 'M02' })).getByRole('radio', { name: scenarioTexts.save.attemptRestart })).toBeChecked();
+  }
+};
+
 export const ProductionAttemptOnly: Story = {
   name: 'Обычное сохранение · у M01 только попытка: подписи о попытке, у остальных о видео',
   tags: ['ci'],
@@ -167,6 +203,8 @@ export const Busy: Story = {
     const dialog = await screen.findByRole('dialog');
     await expect(within(dialog).getByRole('button', { name: commonTexts.save })).toBeDisabled();
     await expect(within(dialog).getByRole('button', { name: commonTexts.cancel })).toBeDisabled();
+    await expect(within(dialog).getByRole('button', { name: scenarioTexts.save.keepAll })).toBeDisabled();
+    await expect(within(dialog).getByRole('button', { name: scenarioTexts.save.reshootAll })).toBeDisabled();
     await userEvent.keyboard('{Escape}');
     await expect(dialog).toBeInTheDocument();
     await expect(canvas.getByTestId('save-count')).toHaveTextContent('0');

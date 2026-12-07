@@ -8,7 +8,7 @@ import type { Api } from '@shared/api';
 import type { JobInfo, PackageView, ProductionQuote } from '@shared/types';
 import type { SavedLookCheck } from '@shared/saved-looks';
 import { priceAllowsGeneration } from '@shared/generation-consent';
-import { registerMediaProviderForTests } from '@shared/media-providers';
+import { MEDIA_PROVIDERS, registerMediaProviderForTests } from '@shared/media-providers';
 import { TEST_PROVIDER, testProviderInfo } from '@shared/testing/media-provider';
 import { SendRequestDialog } from '../pages/ProductionPage/components/SendRequestDialog';
 import { sendConfirmedRequest } from '../pages/ProductionPage/decisions';
@@ -70,6 +70,12 @@ export function sendRequestOptions(options: SendRequestOptions = {}): StoryOptio
             ...pkg,
             request: {
               ...pkg.request!,
+              // Как у адаптера Kling: образы уходят служебной строкой elements, звук исходного видео — отдельным признаком.
+              parameters: {
+                ...pkg.request!.parameters,
+                elements: '[{"id":"328523599662100","bindName":"boat","type":"image"}]',
+                keepOriginalSound: false
+              },
               promptText: 'Лодка {look:11} плывёт к причалу {look:12}; у причала лодка {look:11} замедляется.',
               savedLooks: [
                 { code: 'boat', entity: 'Лодка', look: '11', name: 'Лодка у причала' },
@@ -171,7 +177,14 @@ export function sendRequestOptions(options: SendRequestOptions = {}): StoryOptio
         }
       });
       models.set(session.api, model);
-      session.onCleanup(registerMediaProviderForTests(TEST_PROVIDER, testProviderInfo));
+      session.onCleanup(
+        registerMediaProviderForTests(TEST_PROVIDER, {
+          ...testProviderInfo,
+          // Тестовый сервис передаёт образы и подписывает параметры так же, как Kling.
+          parameterLabels: MEDIA_PROVIDERS.kling.parameterLabels,
+          lookParameter: MEDIA_PROVIDERS.kling.lookParameter
+        })
+      );
       session.onCleanup(() => {
         disposed = true;
         pending.forEach((resolve) => resolve());

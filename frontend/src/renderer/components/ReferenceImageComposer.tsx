@@ -36,11 +36,12 @@ export function ReferenceImageComposer({
           {sourcesTexts.referenceContextLoading}
         </Typography>
       )}
+      {/* После «Продолжить без контекста» причина остаётся видна, но уже как предупреждение: сборка работает без разделов клипа. */}
       {composer.error && (
-        <Alert severity="error">
+        <Alert severity={composer.withoutClipContext ? 'warning' : 'error'}>
           <Stack spacing={1} alignItems="flex-start">
             <Typography variant="body2">
-              {sourcesTexts.referenceContextUnavailable} {composer.error}
+              {composer.withoutClipContext ? sourcesTexts.referenceContextSkipped : sourcesTexts.referenceContextUnavailable} {composer.error}
             </Typography>
             <ActionButton
               startIcon={<RefreshIcon />}
@@ -50,14 +51,16 @@ export function ReferenceImageComposer({
             >
               {sourcesTexts.referenceContextRetry}
             </ActionButton>
-            <ActionButton
-              startIcon={<EditIcon />}
-              onClick={() => onChange(composer.withoutContext)}
-              disabled={disabled}
-              disabledReason={sourcesTexts.referenceConstructorBusy}
-            >
-              {sourcesTexts.referenceWithoutContext}
-            </ActionButton>
+            {!composer.withoutClipContext && (
+              <ActionButton
+                startIcon={<EditIcon />}
+                onClick={() => onChange(composer.withoutContext)}
+                disabled={disabled}
+                disabledReason={sourcesTexts.referenceConstructorBusy}
+              >
+                {sourcesTexts.referenceWithoutContext}
+              </ActionButton>
+            )}
           </Stack>
         </Alert>
       )}
@@ -143,11 +146,11 @@ export function ReferenceImageComposer({
                 <ActionButton
                   startIcon={<RefreshIcon />}
                   onClick={() => setRebuildOpen(true)}
-                  disabled={disabled || !composer.context || composer.loading}
+                  disabled={disabled || (!composer.context && !composer.withoutClipContext) || composer.loading}
                   disabledReason={
                     composer.loading
                       ? sourcesTexts.referenceContextLoading
-                      : !composer.context
+                      : !composer.context && !composer.withoutClipContext
                         ? sourcesTexts.referenceContextUnavailable
                         : sourcesTexts.referenceConstructorBusy
                   }

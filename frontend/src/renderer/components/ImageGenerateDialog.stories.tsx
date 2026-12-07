@@ -486,14 +486,27 @@ export const ReferenceRebuildPrompt: Story = {
 };
 export const ReferenceContextReadFailure: Story = {
   tags: ['ci'],
-  name: 'Референс — ошибка контекста допускает ручной запрос',
+  name: 'Референс — без контекста клипа конструктор работает, затем ручной запрос',
   args: { mode: 'reference' },
   parameters: { songframe: imageStoryOptions({ failContextOnce: true }) },
   play: async (context) => {
     const screen = screenOf(context);
     await expect(await screen.findByText(/Не удалось прочитать контекст клипа\./)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: sourcesTexts.referenceWithoutContext }));
-    const prompt = screen.getByRole('textbox', { name: sourcesTexts.referenceImagePrompt });
+    await expect(await screen.findByText((text) => text.startsWith(sourcesTexts.referenceContextSkipped))).toBeInTheDocument();
+    await expect(screen.queryByRole('button', { name: sourcesTexts.referenceWithoutContext })).not.toBeInTheDocument();
+    const prompt = screen.getByRole<HTMLTextAreaElement>('textbox', { name: sourcesTexts.referenceImagePrompt });
+    // Без контекста разделы клипа пустые и выключены, а описание и параметры по-прежнему меняют текст.
+    await expandReferenceSection(screen, sourcesTexts.referenceConstructor);
+    for (const label of [sourcesTexts.referenceClipName, sourcesTexts.referenceIdea, sourcesTexts.referenceLyrics, sourcesTexts.referenceVisualStyle])
+      await expect(screen.getByRole('checkbox', { name: label })).toBeDisabled();
+    const description = screen.getByRole('checkbox', { name: sourcesTexts.referenceDescription });
+    await expect(description).toBeEnabled();
+    await expect(prompt.value).toContain('Красная куртка, тёмные волосы.');
+    await userEvent.click(description);
+    await expect(description).not.toBeChecked();
+    await expect(prompt.value).not.toContain('Красная куртка, тёмные волосы.');
+    await expect(screen.queryByText(sourcesTexts.referenceManualPrompt)).not.toBeInTheDocument();
     await userEvent.clear(prompt);
     await userEvent.type(prompt, 'Короткое описание без контекста.');
     await prepare(context);

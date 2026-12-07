@@ -101,6 +101,13 @@ func (c *Catalogs) Read(ctx context.Context, project, provider, kind string) (Ca
 	}
 }
 
+// catalogFailure — инструмент каталога завершился с ненулевым кодом: сбой сети или сервиса бывает
+// разовым, поэтому такой отказ можно повторить. Таймаут, сбой запуска и неверный ответ не повторяются:
+// повтор таймаута удвоил бы ожидание, а неверный ответ повторится тем же.
+type catalogFailure struct{ error }
+
+func (f catalogFailure) Unwrap() error { return f.error }
+
 // fetch выполняет один запрос каталога; общий запрос не зависит от отмены отдельного вызова.
 func (c *Catalogs) fetch(project, provider, kind string) (Catalog, error) {
 	run := c.Run
@@ -115,10 +122,14 @@ func (c *Catalogs) fetch(project, provider, kind string) (Catalog, error) {
 		return Catalog{}, err
 	}
 	if result.Code == nil || *result.Code != 0 {
-		if message := dynvalue.Trim(result.Stderr); message != "" {
+		message := dynvalue.Trim(result.Stderr)
+		if message == "" {
+			message = textCapabilitiesNotConfirmed(title)
+		}
+		if result.Code == nil {
 			return Catalog{}, errors.New(message)
 		}
-		return Catalog{}, errors.New(textCapabilitiesNotConfirmed(title))
+		return Catalog{}, catalogFailure{errors.New(message)}
 	}
 	value, err := dynvalue.Parse([]byte(result.Stdout))
 	if err != nil {

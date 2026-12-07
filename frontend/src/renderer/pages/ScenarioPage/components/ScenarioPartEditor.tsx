@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import { Autocomplete, Box, Checkbox, FormControlLabel, Paper, TextField } from '@mui/material';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import type { TreatmentSequence } from '@shared/types';
+import { NumberField } from '../../../components/NumberField';
 import { DestructiveButton } from '../../../components/DestructiveButton';
 import type { EntityOption } from '../types';
 
@@ -46,26 +47,27 @@ export function ScenarioPartEditor({
           onChange={(e) => onChange({ id: e.target.value })}
         />
         <TextField label={scenarioTexts.fields.title} value={part.title} onChange={(e) => onChange({ title: e.target.value })} />
-        <TextField
+        <NumberField
           label={scenarioTexts.fields.startSeconds}
-          type="number"
           value={part.start}
-          onChange={(e) => onChange({ start: Number(e.target.value) })}
-          inputProps={{ step: 0.01 }}
+          size="medium"
+          step={0.01}
+          onChange={(start) => start !== undefined && onChange({ start })}
         />
-        <TextField
+        <NumberField
           label={scenarioTexts.fields.endSeconds}
-          type="number"
           value={part.end}
-          onChange={(e) => onChange({ end: Number(e.target.value) })}
-          inputProps={{ step: 0.01 }}
+          size="medium"
+          step={0.01}
+          onChange={(end) => end !== undefined && onChange({ end })}
         />
-        <TextField
+        <NumberField
           label={scenarioTexts.fields.maxShotShortSeconds}
-          type="number"
           value={part.max_shot_seconds ?? 6}
-          onChange={(e) => onChange({ max_shot_seconds: Number(e.target.value) })}
-          inputProps={{ step: 1, min: 2 }}
+          size="medium"
+          step={1}
+          min={2}
+          onChange={(max_shot_seconds) => max_shot_seconds !== undefined && onChange({ max_shot_seconds })}
         />
         <DestructiveButton
           icon

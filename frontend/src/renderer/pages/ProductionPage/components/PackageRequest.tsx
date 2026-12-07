@@ -81,7 +81,7 @@ export function PackageRequest({
                 </TableCell>
                 <TableCell>{pkg.request.model}</TableCell>
               </TableRow>
-              <RequestParameterRows parameters={pkg.request.parameters} provider={providerId} />
+              <RequestParameterRows parameters={pkg.request.parameters} provider={providerId} looks={pkg.request.savedLooks} />
               <TableRow>
                 <TableCell component="th" scope="row">
                   {productionTexts.packageRequest.inputs}

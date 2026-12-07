@@ -63,6 +63,11 @@ export const SavedLooks: Story = {
     const list = dialog.getByRole('list', { name: savedLooksTexts.requestLooks });
     await expect(within(list).getByText(savedLooksTexts.requestLook({ entity: 'Лодка', name: 'Лодка у причала' }))).toBeVisible();
     await expect(within(list).getByText(savedLooksTexts.requestLook({ entity: 'Причал', name: 'Причал' }))).toBeVisible();
+    // В таблице параметров нет служебных имён и JSON: образы показаны отдельным блоком, звук имеет понятную подпись.
+    const parameters = dialog.getByRole('region', { name: productionTexts.requestParameters.heading });
+    await expect(within(parameters).getByText('Звук исходного видео')).toBeVisible();
+    for (const hidden of ['elements', 'keepOriginalSound', 'bindName', '[{', productionTexts.requestParameters.looks])
+      await expect(within(parameters).queryByText(hidden, { exact: false })).not.toBeInTheDocument();
   }
 };
 export const SavedLookMissing: Story = {

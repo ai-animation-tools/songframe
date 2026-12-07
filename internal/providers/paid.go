@@ -66,6 +66,22 @@ func textCommandModelsMissing(command string) string {
 func textCapabilitiesUnavailable(title string) string {
 	return "Нет подтверждённых возможностей выбранного медиа " + title + "."
 }
+
+// textCapabilitiesUnavailableWith — отказ с причинами из Problems: первые две и счётчик остальных.
+func textCapabilitiesUnavailableWith(title string, problems []string) string {
+	if len(problems) == 0 {
+		return textCapabilitiesUnavailable(title)
+	}
+	shown := problems
+	if len(shown) > 2 {
+		shown = shown[:2]
+	}
+	reason := strings.Join(shown, "; ")
+	if extra := len(problems) - len(shown); extra > 0 {
+		reason += " и ещё " + strconv.Itoa(extra)
+	}
+	return "Нет подтверждённых возможностей выбранного медиа " + title + ": " + strings.TrimRight(reason, ". ") + ". Повторите попытку."
+}
 func textProjectOptionConflict(name, value, expected string) string {
 	return "Параметр " + name + "=" + value + " конфликтует с явной настройкой проекта " + expected + "."
 }
@@ -728,8 +744,11 @@ func SelectPaidRequest(paid Paid, input PaidInput, caps mediaapi.Capabilities, c
 // SelectCheckedPaidRequest — SelectPaidRequest с параметрами, которые могут отказать для модели.
 func SelectCheckedPaidRequest(paid Paid, input PaidInput, caps mediaapi.Capabilities, candidate CheckedCandidateParameters) (PaidInput, error) {
 	title := Title(paid.ID, paid.ID)
-	if caps.Provider != paid.ID || caps.Kind != input.Kind || !caps.Available {
+	if caps.Provider != paid.ID || caps.Kind != input.Kind {
 		return PaidInput{}, errors.New(textCapabilitiesUnavailable(title))
+	}
+	if !caps.Available {
+		return PaidInput{}, errors.New(textCapabilitiesUnavailableWith(title, caps.Problems))
 	}
 	preferred := input.Model
 	if input.PreferredModel != nil {
@@ -954,6 +973,10 @@ func (p *PaidMedia) Capabilities(ctx context.Context, project string) mediaapi.C
 	models := []mediaapi.Model{}
 	problems := []string{}
 	catalog, err := p.options.Catalogs.Read(ctx, project, p.Paid.ID, p.Kind)
+	if failure := (catalogFailure{}); errors.As(err, &failure) && ctx.Err() == nil {
+		// Отказ инструмента каталога часто разовый: один повтор, пока вызов не отменён.
+		catalog, err = p.options.Catalogs.Read(ctx, project, p.Paid.ID, p.Kind)
+	}
 	if err != nil {
 		models, problems = []mediaapi.Model{}, []string{err.Error()}
 	} else {

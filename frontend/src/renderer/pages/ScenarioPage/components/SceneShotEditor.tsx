@@ -21,6 +21,7 @@ import LockOpenOutlinedIcon from '@mui/icons-material/LockOpenOutlined';
 import type { CastFile, LyricsLine, SceneShot, ScenesFile, TimingLine } from '@shared/types';
 import type { SchemesFile } from '@shared/schemes';
 import { hasFillMarker, nextShotId, splitPlan, type SplitPlan } from '@shared/scene-editing';
+import { NumberField } from '../../../components/NumberField';
 import { formatClock } from '../../../format';
 import type { EntityOption } from '../types';
 import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
@@ -164,17 +165,14 @@ export function SceneShotEditor({
             </MenuItem>
           ))}
         </TextField>
-        <TextField
-          size="small"
-          type="number"
+        <NumberField
           label={scenarioTexts.shot.nextBoundary}
-          value={(shot.end_frame_exclusive / scenes.fps).toFixed(2)}
-          onChange={(e) => setBoundary(Number(e.target.value) * scenes.fps)}
-          inputProps={{ step: 0.1 }}
+          value={Math.round((shot.end_frame_exclusive / scenes.fps) * 100) / 100}
+          onChange={(seconds) => seconds !== undefined && setBoundary(seconds * scenes.fps)}
           disabled={last || !!neighbourReason}
           helperText={!last && neighbourReason ? neighbourReason : scenarioTexts.shot.boundaryHint}
           // Причина блокировки читается и у закрытого поля: приглушённый цвет disabled не проходит по контрасту.
-          slotProps={{ formHelperText: { sx: { '&.Mui-disabled': { color: 'text.secondary' } } } }}
+          helperTextSx={{ '&.Mui-disabled': { color: 'text.secondary' } }}
         />
         <TextField
           size="small"

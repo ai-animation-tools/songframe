@@ -1809,7 +1809,8 @@ export const productionTexts = {
   },
   requestParameters: {
     heading: `Параметры запроса`,
-    empty: `Дополнительные параметры не заданы.`
+    empty: `Дополнительные параметры не заданы.`,
+    looks: 'Образы'
   },
   requestPrompt: {
     heading: `Промпт запроса`

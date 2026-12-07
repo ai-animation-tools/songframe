@@ -2,7 +2,7 @@ import { scenarioTexts } from '@shared/texts/scenario';
 import { useMemo, type ReactElement } from 'react';
 import { Box, Stack, Typography } from '@mui/material';
 import type { Scheme } from '@shared/schemes';
-import { heightMoves, moves, tiltMoves, type SceneViewpoint, type ViewpointPhase } from '@shared/viewpoint';
+import { heightMoves, moves, poseChanges, tiltMoves, type SceneViewpoint, type ViewpointPhase } from '@shared/viewpoint';
 import { subjectFigures, viewpointCamera, type FigureHeights, type FigureVehicles } from '@shared/viewpoint-camera';
 import { SchemeVolumeView, type VolumeExtra } from './SchemeVolumeView';
 
@@ -26,7 +26,7 @@ export function figureExtras(viewpoint: SceneViewpoint, phase: ViewpointPhase, h
 
 /**
  * Кадры вида из камеры точки съёмки: перспектива объёма схемы из точки камеры — первый кадр и, если камера движется,
- * поворачивается или меняет высоту либо герои движутся, последний. Общие для карты точки съёмки и отдельного окна вида
+ * поворачивается или меняет высоту либо герои движутся, садятся или встают, последний. Общие для карты точки съёмки и отдельного окна вида
  * из камеры. Кадры пересчитываются только при смене точки, схемы или роста: новый массив фигур перестраивал бы сцену
  * при каждой отрисовке. minFrameWidth — ширина, от которой кадры встают рядом, а не друг под другом. vehicles — машины
  * среди героев с длиной и шириной: они рисуются коробкой, а не цилиндром.
@@ -50,7 +50,7 @@ export function CameraFrames({
       viewpoint.heading?.end !== undefined ||
       heightMoves(viewpoint) ||
       tiltMoves(viewpoint) ||
-      (viewpoint.subjects ?? []).some(moves)
+      (viewpoint.subjects ?? []).some((subject) => moves(subject) || poseChanges(subject))
         ? ['start', 'end']
         : ['start'];
     return phases.map((phase) => ({

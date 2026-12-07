@@ -9,6 +9,7 @@ export type {
     Path,
     PhaseFacts,
     Point,
+    PosePair,
     Subject,
     SubjectFacts,
     Viewpoint

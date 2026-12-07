@@ -80,6 +80,18 @@ func (c Cast) height(entity string) float64 {
 	return FigureHeight
 }
 
+// subjectHeight — высота фигуры героя index на кадре phase, м: рост из кастинга (без него — условный FigureHeight),
+// у сидящего — SittingShare от него; у машины — её высота, позы у машины нет. По ней считаются факты кадра и наклон
+// камеры на главного героя; так же её считает вид из камеры (frontend/src/shared/viewpoint-camera.ts).
+func (v Viewpoint) subjectHeight(index int, phase string, cast Cast) float64 {
+	entity := v.Subjects[index].Entity
+	height := cast.height(entity)
+	if !cast.Vehicles[entity] && v.Sitting(index, phase) {
+		return height * SittingShare
+	}
+	return height
+}
+
 // Facing — куда герой index смотрит передом на кадре phase, градусы против часовой стрелки от востока: своё
 // направление facing; у движущегося — по ходу от start к end; иначе — к камере. Без камеры и хода — на восток.
 func (v Viewpoint) Facing(index int, phase string) float64 {

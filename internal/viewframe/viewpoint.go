@@ -30,12 +30,31 @@ type Pair struct {
 	End   *float64 `json:"end,omitempty"`
 }
 
-// Subject — герой плана на схеме: сущность кастинга, её путь и, у машины, своё направление передом (Facing).
+// Subject — герой плана на схеме: сущность кастинга, её путь, у машины — своё направление передом (Facing), у
+// человека — поза (Pose). Без позы герой стоит.
 type Subject struct {
-	Entity string   `json:"entity"`
-	Facing *float64 `json:"facing,omitempty"`
+	Entity string    `json:"entity"`
+	Facing *float64  `json:"facing,omitempty"`
+	Pose   *PosePair `json:"pose,omitempty"`
 	Path
 }
+
+// PosePair — поза героя на первом кадре и, если он садится или встаёт за план, на последнем: PoseStanding или
+// PoseSitting. Без конца поза весь план как на первом кадре.
+type PosePair struct {
+	Start string  `json:"start"`
+	End   *string `json:"end,omitempty"`
+}
+
+// Позы героя точки съёмки. «Стоя» — по умолчанию: редактор её не записывает, поэтому поле есть только у героя,
+// который сидит хотя бы на одном кадре.
+const (
+	PoseStanding = "standing"
+	PoseSitting  = "sitting"
+)
+
+// SittingShare — доля роста, которую занимает сидящий герой: цилиндр сидящего ниже стоящего на четверть.
+const SittingShare = 0.75
 
 // Viewpoint — поле scene.viewpoint, как его записывает редактор; корректность проверяет internal/scenario.
 type Viewpoint struct {
@@ -105,6 +124,28 @@ func pathPoint(path *Path, phase string) (Point, bool) {
 		return *path.End, true
 	}
 	return path.Start, true
+}
+
+// posePhase — поза на кадре phase: конец, если задан, иначе начало; без позы — стоя.
+func posePhase(pose *PosePair, phase string) string {
+	switch {
+	case pose == nil:
+		return PoseStanding
+	case phase == PhaseEnd && pose.End != nil:
+		return *pose.End
+	default:
+		return pose.Start
+	}
+}
+
+// Sitting — сидит ли герой index на кадре phase. У машины позы нет: её поле отклоняет проверка сценария.
+func (v Viewpoint) Sitting(index int, phase string) bool {
+	return posePhase(v.Subjects[index].Pose, phase) == PoseSitting
+}
+
+// poseChanges — меняется ли поза героя за план: конец задан и отличается от начала.
+func poseChanges(pose *PosePair) bool {
+	return pose != nil && pose.End != nil && *pose.End != pose.Start
 }
 
 // pairValue — величина на кадре phase: конец, если задан, иначе начало.
@@ -211,8 +252,8 @@ func (v Viewpoint) LookHeading(phase string) (float64, bool) {
 }
 
 // Pitch — наклон взгляда на кадре phase в градусах, минус — вниз; так же считает вид из камеры. Свой наклон
-// человека (tilt) берётся как есть. Без него камера смотрит
-// на середину роста главного героя на его расстоянии; без героя или с героем в точке камеры — горизонтально.
+// человека (tilt) берётся как есть. Без него камера смотрит на середину фигуры главного героя (у сидящего — по
+// высоте сидящей фигуры, subjectHeight) на его расстоянии; без героя или с героем в точке камеры — горизонтально.
 // Камера со своим направлением без поворота (heading без end) не поворачивается и по высоте: наклон первого
 // кадра держится весь план, как у неподвижной камеры, тележки или крана. Камера, которая целится в героев или
 // поворачивается сама, ведёт главного героя и наклоном.
@@ -235,7 +276,7 @@ func (v Viewpoint) Pitch(phase string, cast Cast) float64 {
 	if reach <= epsilon {
 		return 0
 	}
-	return math.Atan2(cast.height(v.Subjects[0].Entity)/2-v.EyeHeight(phase), reach) * 180 / math.Pi
+	return math.Atan2(v.subjectHeight(0, phase, cast)/2-v.EyeHeight(phase), reach) * 180 / math.Pi
 }
 
 // moves — есть ли у пути движение: конец задан и отличается от начала.
@@ -243,15 +284,15 @@ func moves(path *Path) bool {
 	return path != nil && path.End != nil && distance(path.Start, *path.End) > epsilon
 }
 
-// Changes — меняется ли кадр за план: движется камера или герой, камера поворачивается, меняет высоту или наклон.
-// Тогда факты считаются и для последнего кадра.
+// Changes — меняется ли кадр за план: движется камера или герой, камера поворачивается, меняет высоту или наклон,
+// герой садится или встаёт. Тогда факты считаются и для последнего кадра.
 func (v Viewpoint) Changes() bool {
 	if moves(v.Camera) || (v.Heading != nil && v.Heading.End != nil) || (v.CameraHeight != nil && v.CameraHeight.End != nil) ||
 		(v.Tilt != nil && v.Tilt.End != nil) {
 		return true
 	}
 	for index := range v.Subjects {
-		if moves(&v.Subjects[index].Path) {
+		if moves(&v.Subjects[index].Path) || poseChanges(v.Subjects[index].Pose) {
 			return true
 		}
 	}

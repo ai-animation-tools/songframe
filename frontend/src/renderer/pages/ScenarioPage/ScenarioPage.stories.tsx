@@ -382,6 +382,41 @@ export const ViewpointVehicleFacing: Story = {
   }
 };
 
+export const ViewpointSittingPose: Story = {
+  name: 'Точка съёмки · поза героя: сидит, встаёт за план',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ route: '/project/scenario?shot=M03', placed: ['M03'] }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    await editorHeading(screen, 'M03');
+    await userEvent.click(viewpointBlock(screen));
+    await userEvent.click(await screen.findByRole('button', { name: viewpointTexts.openMap }));
+    const map = within(await screen.findByRole('dialog', { name: viewpointTexts.fullscreenTitle({ shot: 'M03' }) }));
+    const agentFacts = document.querySelector<HTMLElement>('[data-agent-facts]')!;
+    await userEvent.click(within(agentFacts).getByRole('button', { name: new RegExp(viewpointTexts.agentFacts) }));
+    // По умолчанию герой стоит весь план: поля конца нет, пока не выбран последний кадр.
+    const hero = within(map.getByRole('group', { name: new RegExp(`^${viewpointTexts.coords}: Герой`) }));
+    const pose = hero.getByRole('combobox', { name: viewpointTexts.poseField });
+    await expect(pose).toHaveTextContent(viewpointTexts.poses.standing);
+    await expect(hero.queryByRole('combobox', { name: viewpointTexts.poseFieldEnd })).toBeNull();
+    await userEvent.click(pose);
+    await userEvent.click(await screen.findByRole('option', { name: viewpointTexts.poses.sitting }));
+    await waitFor(() => expect(scenarioFrameRequests().at(-1)?.subjects?.[0]?.pose).toEqual({ start: 'sitting' }));
+    await waitFor(() => expect(within(agentFacts).getByText(/сидит/)).toBeVisible());
+    // На последнем кадре поле конца показывает позу первого кадра; выбор другой записывает, что герой встаёт.
+    await userEvent.click(within(map.getByRole('group', { name: viewpointTexts.phase })).getByRole('button', { name: viewpointTexts.phases.end }));
+    const poseEnd = hero.getByRole('combobox', { name: viewpointTexts.poseFieldEnd });
+    await expect(poseEnd).toHaveTextContent(viewpointTexts.poses.sitting);
+    await userEvent.click(poseEnd);
+    await userEvent.click(await screen.findByRole('option', { name: viewpointTexts.poses.standing }));
+    await waitFor(() => expect(scenarioFrameRequests().at(-1)?.subjects?.[0]?.pose).toEqual({ start: 'sitting', end: 'standing' }));
+    // «Стоя» на первом кадре без смены позы не хранится.
+    await userEvent.click(hero.getByRole('combobox', { name: viewpointTexts.poseField }));
+    await userEvent.click(await screen.findByRole('option', { name: viewpointTexts.poses.standing }));
+    await waitFor(() => expect(scenarioFrameRequests().at(-1)?.subjects?.[0]?.pose).toBeUndefined());
+  }
+};
+
 export const ViewpointReferenceRemoved: Story = {
   name: 'Точка съёмки · герой, убранный из референсов, уходит и с карты',
   tags: ['!autodocs', 'ci'],

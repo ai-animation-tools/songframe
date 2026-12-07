@@ -11,6 +11,7 @@ import {
   pathPoint,
   pointAt,
   subjectFacing,
+  subjectPose,
   viewpointFov,
   type SceneViewpoint,
   type ViewpointPhase
@@ -20,8 +21,8 @@ import {
  * Вид из камеры точки съёмки: перспективная камера и условные фигуры героев для объёма схемы локации. Всё
  * вычисляется из точек плана и кастинга и не хранится: камера стоит в своей точке на своей высоте (по умолчанию —
  * уровень глаз) и смотрит по прицелу на всех героев (lookHeading) с наклоном к середине фигуры главного героя
- * (lookPitch) или, без героев, горизонтально по стороне. Герои — цилиндры ростом из кастинга, без роста — условные 1,7 м: они
- * показывают, где герой стоит и что его заслоняет, а не его облик. Машины (сущности кастинга вида «Транспорт») —
+ * (lookPitch) или, без героев, горизонтально по стороне. Герои — цилиндры ростом из кастинга, без роста — условные 1,7 м,
+ * сидящие — три четверти этой высоты (subjectHeight): они показывают, где герой стоит и что его заслоняет, а не его облик. Машины (сущности кастинга вида «Транспорт») —
  * коробка кузова с кабиной по длине, ширине и высоте из кастинга (без них — легкового автомобиля), длинной стороной по направлению subjectFacing:
  * цилиндр человека на месте машины сбивал бы генератор, которому снимок вида даётся как схема композиции. Так же
  * машину считает Go в фактах кадра (internal/viewframe/vehicle.go). Камера сверху висит над точкой и смотрит вниз;
@@ -33,6 +34,8 @@ export const EYE_HEIGHT = DEFAULT_CAMERA_HEIGHT;
 /** Условная фигура героя: рост без заданного в кастинге и радиус цилиндра, м. */
 export const FIGURE_HEIGHT = 1.7;
 export const FIGURE_RADIUS = 0.25;
+/** Доля роста сидящего героя: его цилиндр ниже стоящего на четверть (как viewframe.SittingShare в Go). */
+export const SITTING_SHARE = 0.75;
 /** Машина: длина, ширина и высота без заданных в кастинге, м; кузов — нижние две трети высоты, выше — кабина. */
 export const VEHICLE_LENGTH = 4.6;
 export const VEHICLE_WIDTH = 1.8;
@@ -69,6 +72,22 @@ export function figureHeight(heights: FigureHeights, entity: string, vehicles: F
   return heights[entity] ?? (isVehicle(vehicles, entity) ? VEHICLE_HEIGHT : FIGURE_HEIGHT);
 }
 
+/**
+ * Высота фигуры героя index на кадре phase, м: рост или высота машины (figureHeight), у сидящего человека —
+ * SITTING_SHARE от неё. Так же считает Go (viewframe.Viewpoint.subjectHeight) для фактов кадра агента.
+ */
+export function subjectHeight(
+  viewpoint: SceneViewpoint,
+  index: number,
+  phase: ViewpointPhase,
+  heights: FigureHeights = {},
+  vehicles: FigureVehicles = {}
+): number {
+  const subject = viewpoint.subjects![index];
+  const height = figureHeight(heights, subject.entity, vehicles);
+  return !isVehicle(vehicles, subject.entity) && subjectPose(subject, phase) === 'sitting' ? height * SITTING_SHARE : height;
+}
+
 /** Камера вида на кадре phase; без точки камеры или при камере сверху — null. */
 export function viewpointCamera(viewpoint: SceneViewpoint, phase: ViewpointPhase, heights: FigureHeights = {}, vehicles: FigureVehicles = {}): Camera3D | null {
   const at = pathPoint(viewpoint.camera, phase);
@@ -88,7 +107,8 @@ export function viewpointCamera(viewpoint: SceneViewpoint, phase: ViewpointPhase
 
 /**
  * Наклон взгляда на кадре phase, радианы, минус — вниз; так же считает Go (viewframe.Viewpoint.Pitch) для фактов
- * кадра агента. Свой наклон человека (tilt) берётся как есть. Без него камера смотрит на середину фигуры главного героя на его расстоянии; без героя или с героем в точке
+ * кадра агента. Свой наклон человека (tilt) берётся как есть. Без него камера смотрит на середину фигуры главного героя
+ * (у сидящего — сидящей фигуры) на его расстоянии; без героя или с героем в точке
  * камеры — горизонтально. Камера со своим направлением без поворота держит наклон первого кадра весь план: она не
  * поворачивается и по высоте. Камера, которая целится в героев или поворачивается, ведёт главного героя и наклоном.
  */
@@ -101,7 +121,7 @@ export function lookPitch(viewpoint: SceneViewpoint, phase: ViewpointPhase, heig
   const lead = pathPoint(subject, from);
   if (!subject || !at || !lead) return 0;
   const reach = distance(at, lead);
-  return reach > 1e-9 ? Math.atan2(figureHeight(heights, subject.entity, vehicles) / 2 - cameraHeight(viewpoint, from), reach) : 0;
+  return reach > 1e-9 ? Math.atan2(subjectHeight(viewpoint, 0, from, heights, vehicles) / 2 - cameraHeight(viewpoint, from), reach) : 0;
 }
 
 /** Фигура героя на кадре phase: ID сущности, главный ли он, задан ли его рост и треугольники цилиндра или машины. */
@@ -130,13 +150,13 @@ function vehicleTriangles(entity: string, at: SchemePoint, facing: number, size:
 }
 
 /**
- * Фигуры всех поставленных на схему героев на кадре phase ростом из heights; первый — главный. Машины из vehicles —
- * коробка по направлению subjectFacing, остальные — цилиндры.
+ * Фигуры всех поставленных на схему героев на кадре phase ростом из heights (сидящий — subjectHeight); первый —
+ * главный. Машины из vehicles — коробка по направлению subjectFacing, остальные — цилиндры.
  */
 export function subjectFigures(viewpoint: SceneViewpoint, phase: ViewpointPhase, heights: FigureHeights = {}, vehicles: FigureVehicles = {}): SubjectFigure[] {
   return (viewpoint.subjects ?? []).map((subject, index) => {
     const at = pathPoint(subject, phase)!;
-    const height = figureHeight(heights, subject.entity, vehicles);
+    const height = subjectHeight(viewpoint, index, phase, heights, vehicles);
     const size = vehicles[subject.entity];
     const triangles = size
       ? vehicleTriangles(subject.entity, at, subjectFacing(viewpoint, index, phase), size, height)

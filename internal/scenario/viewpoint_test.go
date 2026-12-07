@@ -10,7 +10,8 @@ import (
 // TestViewpointProblems — таблица проверки точки съёмки: допустимые формы и каждое нарушение.
 func TestViewpointProblems(t *testing.T) {
 	castValue, err := dynvalue.Parse([]byte(`{"entities": [
-		{"id": "yard", "kind": "location"}, {"id": "ivan", "kind": "character"}, {"id": "world", "kind": "world"}]}`))
+		{"id": "yard", "kind": "location"}, {"id": "ivan", "kind": "character"}, {"id": "world", "kind": "world"},
+		{"id": "bus", "kind": "vehicle"}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -18,7 +19,11 @@ func TestViewpointProblems(t *testing.T) {
 	if !slices.Equal(locations, []string{"yard"}) {
 		t.Fatalf("локации кастинга: %v", locations)
 	}
-	references := []string{"ivan", "girl"}
+	vehicles := castVehicles(castValue)
+	if !slices.Equal(vehicles, []string{"bus"}) {
+		t.Fatalf("машины кастинга: %v", vehicles)
+	}
+	references := []string{"ivan", "girl", "bus"}
 	cases := []struct {
 		name, json string
 		want       []string
@@ -64,6 +69,18 @@ func TestViewpointProblems(t *testing.T) {
 		{"машина со своим направлением", `{"location": "yard", "side": "south", "size": "wide", "subjects": [{"entity": "ivan", "start": [0, 0], "facing": 270}]}`, []string{}},
 		{"направление героя вне круга", `{"location": "yard", "side": "south", "size": "wide", "subjects": [{"entity": "ivan", "start": [0, 0], "facing": 360}]}`,
 			[]string{textViewpointSubjects("M01")}},
+		{"сидит весь план", `{"location": "yard", "side": "south", "size": "wide", "subjects": [{"entity": "ivan", "start": [0, 0], "pose": {"start": "sitting"}}]}`, []string{}},
+		{"встаёт за план", `{"location": "yard", "side": "south", "size": "wide", "subjects": [{"entity": "ivan", "start": [0, 0], "pose": {"start": "sitting", "end": "standing"}}]}`, []string{}},
+		{"поза строкой", `{"location": "yard", "side": "south", "size": "wide", "subjects": [{"entity": "ivan", "start": [0, 0], "pose": "sitting"}]}`,
+			[]string{textViewpointPose("M01", "ivan")}},
+		{"неизвестная поза", `{"location": "yard", "side": "south", "size": "wide", "subjects": [{"entity": "ivan", "start": [0, 0], "pose": {"start": "lying"}}]}`,
+			[]string{textViewpointPose("M01", "ivan")}},
+		{"поза без начала", `{"location": "yard", "side": "south", "size": "wide", "subjects": [{"entity": "ivan", "start": [0, 0], "pose": {"end": "sitting"}}]}`,
+			[]string{textViewpointPose("M01", "ivan")}},
+		{"лишний ключ позы", `{"location": "yard", "side": "south", "size": "wide", "subjects": [{"entity": "ivan", "start": [0, 0], "pose": {"start": "sitting", "at": 1}}]}`,
+			[]string{textViewpointPose("M01", "ivan")}},
+		{"поза у машины", `{"location": "yard", "side": "south", "size": "wide", "subjects": [{"entity": "bus", "start": [0, 0], "pose": {"start": "sitting"}}]}`,
+			[]string{textViewpointPoseVehicle("M01", "bus")}},
 		{"герой дважды", `{"location": "yard", "side": "south", "size": "wide", "subjects": [{"entity": "ivan", "start": [0, 0]}, {"entity": "ivan", "start": [1, 1]}]}`,
 			[]string{textViewpointSubjectRepeated("M01", "ivan")}},
 	}
@@ -77,7 +94,7 @@ func TestViewpointProblems(t *testing.T) {
 				}
 				value = parsed
 			}
-			got := viewpointProblems("M01", value, locations, references)
+			got := viewpointProblems("M01", value, locations, vehicles, references)
 			if len(got) != len(item.want) || (len(item.want) > 0 && !slices.Equal(got, item.want)) {
 				t.Fatalf("получено %q, ожидалось %q", got, item.want)
 			}

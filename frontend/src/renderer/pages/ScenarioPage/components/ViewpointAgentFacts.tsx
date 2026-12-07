@@ -143,10 +143,11 @@ function FactList({ title, lines }: { title: string; lines: string[] }): ReactEl
   );
 }
 
-/** Строка героя: имя, главный ли, место, расстояние, доля высоты кадра и кто его закрывает. */
+/** Строка героя: имя, главный ли, сидит ли, место, расстояние, доля высоты кадра и кто его закрывает. */
 function subjectLine(subject: FrameSubject, nameOf: (id: string) => string): string {
   const parts = [nameOf(subject.entity)];
   if (subject.lead) parts.push(texts.agentLead);
+  if (subject.pose) parts.push(subject.pose);
   parts.push(subject.place);
   if (subject.x !== undefined) parts.push(texts.agentX({ x: number(subject.x) }));
   parts.push(texts.agentDistance({ metres: formatMetres(subject.distance) }));
@@ -156,9 +157,13 @@ function subjectLine(subject: FrameSubject, nameOf: (id: string) => string): str
   return parts.join(' · ');
 }
 
-/** Строка объекта схемы: название, место, расстояние до ближайшего края и высота. */
+/**
+ * Строка объекта схемы: название, место, расстояние до ближайшего края, высота и, у частично закрытого, что его
+ * закрывает; у закрытого целиком заслоняющих уже называет место.
+ */
 function objectLine(object: FrameObject): string {
   const parts = [object.name, object.place, texts.agentDistance({ metres: formatMetres(object.distance) })];
   if (object.height !== undefined) parts.push(texts.agentHeight({ metres: formatMetres(object.height) }));
+  if (object.in_frame && object.hidden_by?.length) parts.push(texts.agentHiddenBy({ names: object.hidden_by.join(', ') }));
   return parts.join(' · ');
 }

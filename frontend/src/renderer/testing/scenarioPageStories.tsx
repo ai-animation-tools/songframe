@@ -4,7 +4,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import { Link, Paper, Stack, Typography } from '@mui/material';
 import type { SchemesFile } from '@shared/schemes';
 import type { ViewFrame } from '@shared/viewframe';
-import { cameraHeight, distance, inFrame, pathPoint, viewpointFov, type SceneViewpoint } from '@shared/viewpoint';
+import { cameraHeight, distance, inFrame, pathPoint, subjectPose, viewpointFov, type SceneViewpoint } from '@shared/viewpoint';
 import type { Api } from '@shared/api';
 import type { CameraWindowMessage, CameraWindowState } from '@shared/camera-window';
 import type {
@@ -1085,7 +1085,7 @@ export function scenarioPageOptions({
 }
 
 /** Отдельное окно вида из камеры: открыто ли оно и какие состояния прислала карта. */
-/** Упрощённые факты кадра для витрины: попадание героя в кадр по карте и расстояние от камеры. */
+/** Упрощённые факты кадра для витрины: попадание героя в кадр по карте, расстояние от камеры и сидит ли он. */
 function storyFrame(viewpoint: SceneViewpoint): ViewFrame {
   const camera = pathPoint(viewpoint.camera, 'start');
   return {
@@ -1100,6 +1100,7 @@ function storyFrame(viewpoint: SceneViewpoint): ViewFrame {
             return {
               entity: subject.entity,
               ...(index === 0 ? { lead: true } : {}),
+              ...(subjectPose(subject, 'start') === 'sitting' ? { pose: 'сидит' } : {}),
               in_frame: seen,
               place: seen ? 'центр' : 'за левым краем',
               distance: Math.round(distance(camera, subject.start) * 10) / 10,

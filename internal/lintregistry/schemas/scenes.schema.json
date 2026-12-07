@@ -56,6 +56,8 @@
              "properties": {"start": {"$ref": "#/$defs/point"}, "end": {"$ref": "#/$defs/point"}}},
     "pair": {"type": "object", "required": ["start"], "additionalProperties": false,
              "properties": {"start": {"type": "number"}, "end": {"type": "number"}}},
+    "pose": {"type": "object", "required": ["start"], "additionalProperties": false,
+             "properties": {"start": {"enum": ["standing", "sitting"]}, "end": {"enum": ["standing", "sitting"]}}},
     "viewpoint": {"type": "object", "required": ["location", "side", "size"], "additionalProperties": false,
                   "properties": {
                     "location": {"type": "string", "minLength": 1},
@@ -69,7 +71,8 @@
                     "subjects": {"type": "array", "items": {
                       "type": "object", "required": ["entity", "start"], "additionalProperties": false,
                       "properties": {"entity": {"type": "string", "minLength": 1}, "start": {"$ref": "#/$defs/point"},
-                                     "end": {"$ref": "#/$defs/point"}, "facing": {"type": "number"}}}}
+                                     "end": {"$ref": "#/$defs/point"}, "facing": {"type": "number"},
+                                     "pose": {"$ref": "#/$defs/pose"}}}}
                   }}
   }
 }

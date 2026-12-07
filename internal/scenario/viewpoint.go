@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"songframe/internal/cast"
 	"songframe/internal/dynvalue"
 )
 
@@ -27,8 +28,11 @@ import (
 //     последнем, если камера наклоняется за план. Без него наклон считается по главному герою.
 //   - subjects — герои плана на схеме: entity из references плана, start, необязательный end и необязательный
 //     facing — куда герой смотрит передом, градусы как у heading; нужен стоящей машине (kind «vehicle»), у
-//     движущейся направление следует из хода, без него машина стоит передом к камере. Первый —
-//     главный: на середину его роста наклоняется камера без своего наклона. Со своим направлением без поворота наклон первого
+//     движущейся направление следует из хода, без него машина стоит передом к камере. Необязательный pose —
+//     поза человека: start на первом кадре и end — на последнем, если герой садится или встаёт за план; каждое —
+//     «standing» или «sitting». Без поля герой стоит, поэтому «стоя» без смены позы не записывается; у машины позы
+//     нет. Сидящий герой — фигура в три четверти роста (viewframe.SittingShare). Первый —
+//     главный: на середину его фигуры наклоняется камера без своего наклона. Со своим направлением без поворота наклон первого
 //     кадра держится весь план (viewframe.Viewpoint.Pitch).
 //
 // Хранится только то, что ввёл человек; расстояния, стороны кадра и заслонение считаются из точек.
@@ -44,8 +48,11 @@ var (
 	viewpointKeys = []string{"location", "side", "size", "fov", "camera", "heading", "camera_height", "tilt", "subjects"}
 	pathKeys      = []string{"start", "end"}
 	phaseKeys     = []string{"start", "end"}
-	subjectKeys   = []string{"entity", "start", "end", "facing"}
+	subjectKeys   = []string{"entity", "start", "end", "facing", "pose"}
 )
+
+// ViewpointPoses — позы героя точки съёмки: стоя (по умолчанию) и сидя.
+var ViewpointPoses = []string{"standing", "sitting"}
 
 func textViewpointShape(shot string) string {
 	return shot + ": точка съёмки — объект с локацией, стороной и крупностью (location, side, size), необязательными fov, camera, heading, camera_height, tilt и subjects."
@@ -75,7 +82,13 @@ func textViewpointCamera(shot string) string {
 	return shot + ": место камеры camera — объект со start и необязательным end, каждый — два числа в метрах [x, y]."
 }
 func textViewpointSubjects(shot string) string {
-	return shot + ": герои точки съёмки subjects — список объектов с entity, start, необязательными end и facing; точки — два числа в метрах [x, y], facing — градусы от 0 до 360 (360 не входит)."
+	return shot + ": герои точки съёмки subjects — список объектов с entity, start, необязательными end, facing и pose; точки — два числа в метрах [x, y], facing — градусы от 0 до 360 (360 не входит)."
+}
+func textViewpointPose(shot, entity string) string {
+	return shot + ": поза героя «" + entity + "» pose — объект со start и необязательным end, каждый — " + strings.Join(ViewpointPoses, " или ") + "."
+}
+func textViewpointPoseVehicle(shot, entity string) string {
+	return shot + ": у транспорта «" + entity + "» нет позы: pose задаётся только человеку."
 }
 func textViewpointSubjectUnknown(shot, entity string) string {
 	return shot + ": герой точки съёмки «" + entity + "» не указан среди референсов плана."
@@ -95,6 +108,33 @@ func castLocations(castValue any) []string {
 		}
 	}
 	return locations
+}
+
+// castVehicles — ID сущностей кастинга с kind «vehicle»: у них нет позы. Без кастинга — пусто.
+func castVehicles(castValue any) []string {
+	entities, _ := dynvalue.AsArray(dynvalue.Get(castValue, "entities"))
+	vehicles := []string{}
+	for _, entity := range entities {
+		id, ok := dynvalue.Get(entity, "id").(string)
+		if ok && dynvalue.StrictEqual(dynvalue.Get(entity, "kind"), cast.VehicleKind) {
+			vehicles = append(vehicles, id)
+		}
+	}
+	return vehicles
+}
+
+// isPose — объект {start, end?} с позами ViewpointPoses.
+func isPose(value any) bool {
+	record, ok := dynvalue.AsObject(value)
+	isName := func(value any) bool {
+		name, ok := value.(string)
+		return ok && slices.Contains(ViewpointPoses, name)
+	}
+	if !ok || slices.ContainsFunc(record.Keys(), func(key string) bool { return !slices.Contains(phaseKeys, key) }) || !isName(record.Value("start")) {
+		return false
+	}
+	end := record.Value("end")
+	return end == dynvalue.Undefined || isName(end)
 }
 
 // finite — конечное число JSON.
@@ -173,9 +213,10 @@ func isPath(value any, keys []string) (*dynvalue.Object, bool) {
 }
 
 // viewpointProblems — нарушения точки съёмки плана shot. Отсутствующее поле — план без точки, проблем нет.
-// references — референсы плана: герои на схеме берутся только из них. Наличие схемы у локации здесь
-// не проверяется: удалённая позже схема не делает сценарий неверным — факты кадра сообщают, что схемы нет.
-func viewpointProblems(shot string, value any, locations []string, references []string) []string {
+// references — референсы плана: герои на схеме берутся только из них; vehicles — машины кастинга: поза у них —
+// ошибка, а не молча пропущенное поле. Наличие схемы у локации здесь не проверяется: удалённая позже схема не
+// делает сценарий неверным — факты кадра сообщают, что схемы нет.
+func viewpointProblems(shot string, value any, locations, vehicles, references []string) []string {
 	if value == dynvalue.Undefined {
 		return nil
 	}
@@ -236,6 +277,14 @@ func viewpointProblems(shot string, value any, locations []string, references []
 			if !entityOK {
 				problems = append(problems, textViewpointSubjects(shot))
 				continue
+			}
+			if pose := subject.Value("pose"); pose != dynvalue.Undefined {
+				switch {
+				case !isPose(pose):
+					problems = append(problems, textViewpointPose(shot, entity))
+				case slices.Contains(vehicles, entity):
+					problems = append(problems, textViewpointPoseVehicle(shot, entity))
+				}
 			}
 			if !slices.Contains(references, entity) {
 				problems = append(problems, textViewpointSubjectUnknown(shot, entity))

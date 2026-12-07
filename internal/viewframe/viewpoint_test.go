@@ -1,6 +1,8 @@
 package viewframe
 
 import (
+	"encoding/json"
+	"songframe/internal/schemes"
 	"testing"
 
 	"songframe/internal/dynvalue"
@@ -61,5 +63,37 @@ func TestReadCastVehicleSize(t *testing.T) {
 	}
 	if _, ok := figures.Sizes["box"]; ok || figures.Vehicles["box"] {
 		t.Fatal("предмет прочитан как машина")
+	}
+}
+
+// TestObjectAroundCameraHidesNothing — объём, внутри замкнутого следа которого стоит камера (навес, беседка), не
+// заслоняет предметы снаружи: камера смотрит из него, а не сквозь его стену. Плоская поверхность, частично закрытая
+// предметом, перечня заслонов не получает.
+func TestObjectAroundCameraHidesNothing(t *testing.T) {
+	viewpoint, err := ParseViewpoint([]byte(`{"location": "garden", "side": "south", "size": "wide",
+		"camera": {"start": [0, 0]}, "subjects": [{"entity": "hero", "start": [0, 4]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var scheme schemes.Scheme
+	if err := json.Unmarshal([]byte(`{"id": "s1", "location": "garden", "title": "Сад", "objects": [
+		{"id": "o1", "name": "Беседка", "shape": {"type": "rect", "center": [0, 0], "size": [4, 4]}, "height": 3},
+		{"id": "o2", "name": "Стол", "shape": {"type": "rect", "center": [0, 6], "size": [1.5, 0.8]}, "height": 0.8},
+		{"id": "o3", "name": "Газон", "shape": {"type": "rect", "center": [0, 10], "size": [20, 16]}}
+	]}`), &scheme); err != nil {
+		t.Fatal(err)
+	}
+	frame := Compute(viewpoint, &scheme, Cast{Heights: map[string]float64{}, Vehicles: map[string]bool{}})
+	for _, object := range frame.Start.Objects {
+		switch object.Name {
+		case "Стол":
+			if !object.InFrame || len(object.HiddenBy) > 0 {
+				t.Errorf("Стол: в кадре %v, заслоняют %v; ожидается в кадре без заслонов", object.InFrame, object.HiddenBy)
+			}
+		case "Газон":
+			if !object.InFrame || len(object.HiddenBy) > 0 {
+				t.Errorf("Газон: в кадре %v, заслоняют %v; ожидается в кадре без перечня", object.InFrame, object.HiddenBy)
+			}
+		}
 	}
 }

@@ -49,6 +49,16 @@ export const DEFAULT_CAMERA_HEIGHT = 1.6;
 export const MIN_CAMERA_HEIGHT = 0.05;
 export const MAX_CAMERA_HEIGHT = 500;
 
+/** Позы героя точки съёмки: стоя (по умолчанию) и сидя. */
+export const VIEWPOINT_POSES = ['standing', 'sitting'] as const;
+export type ViewpointPose = (typeof VIEWPOINT_POSES)[number];
+
+/** Поза героя на первом кадре и, если он садится или встаёт за план, на последнем. */
+export interface ViewpointPoses {
+  start: ViewpointPose;
+  end?: ViewpointPose;
+}
+
 /** Герой плана на схеме: сущность из референсов плана и её путь. */
 export interface ViewpointSubject extends ViewpointPath {
   entity: string;
@@ -57,6 +67,11 @@ export interface ViewpointSubject extends ViewpointPath {
    * направление следует из хода, без поля машина стоит передом к камере (subjectFacing).
    */
   facing?: number;
+  /**
+   * Поза человека; нет — стоит весь план. Сидящий — фигура в три четверти роста (viewpoint-camera, SITTING_SHARE).
+   * У машины позы нет: её отклоняет проверка Go.
+   */
+  pose?: ViewpointPoses;
 }
 
 export interface SceneViewpoint {
@@ -165,6 +180,38 @@ export function setFacing(viewpoint: SceneViewpoint, entity: string, degrees: nu
       if (subject.entity !== entity) return subject;
       const { facing: _previous, ...rest } = subject;
       return degrees === undefined || !Number.isFinite(degrees) ? rest : { ...rest, facing: ((Math.round(degrees) % 360) + 360) % 360 };
+    })
+  };
+}
+
+/** Поза героя на кадре phase: конец, если задан, иначе начало; без позы — стоя. */
+export function subjectPose(subject: ViewpointSubject, phase: ViewpointPhase): ViewpointPose {
+  const pose = subject.pose;
+  if (!pose) return 'standing';
+  return phase === 'end' ? (pose.end ?? pose.start) : pose.start;
+}
+
+/** Меняется ли поза героя за план: садится или встаёт. */
+export function poseChanges(subject: ViewpointSubject): boolean {
+  return subject.pose?.end !== undefined && subject.pose.end !== subject.pose.start;
+}
+
+/**
+ * Точка съёмки, где герой entity на кадре phase в позе pose. Конец без своего начала берёт началом текущую позу
+ * первого кадра; конец, совпавший с началом, не хранится; «стоя» весь план — поле не хранится: в файле только то,
+ * что отличается от умолчания.
+ */
+export function setPose(viewpoint: SceneViewpoint, entity: string, phase: ViewpointPhase, pose: ViewpointPose): SceneViewpoint {
+  return {
+    ...viewpoint,
+    subjects: (viewpoint.subjects ?? []).map((subject) => {
+      if (subject.entity !== entity) return subject;
+      const start = phase === 'start' ? pose : subjectPose(subject, 'start');
+      const end = phase === 'end' ? pose : subject.pose?.end;
+      const { pose: _previous, ...rest } = subject;
+      const keepEnd = end !== undefined && end !== start;
+      if (start === 'standing' && !keepEnd) return rest;
+      return { ...rest, pose: { start, ...(keepEnd ? { end } : {}) } };
     })
   };
 }
@@ -278,7 +325,9 @@ export function setPoint(viewpoint: SceneViewpoint, target: ViewpointTarget, pha
   const current = targetPath(viewpoint, target);
   const path: ViewpointPath = !current || phase === 'start' ? { ...current, start: point } : { ...current, end: point };
   if (target === 'camera') return syncSide({ ...viewpoint, camera: { start: path.start, ...(path.end ? { end: path.end } : {}) } });
-  const subject: ViewpointSubject = { entity: target.entity, start: path.start, ...(path.end ? { end: path.end } : {}) };
+  // Поза остаётся при героем: перестановка не делает сидящего стоящим.
+  const pose = viewpoint.subjects?.find((item) => sameTarget(item, target))?.pose;
+  const subject: ViewpointSubject = { entity: target.entity, start: path.start, ...(path.end ? { end: path.end } : {}), ...(pose ? { pose } : {}) };
   const subjects = viewpoint.subjects ?? [];
   const next = current ? subjects.map((item) => (sameTarget(item, target) ? subject : item)) : [...subjects, subject];
   return syncSide({ ...viewpoint, subjects: next });
@@ -315,7 +364,7 @@ export function withReferences(viewpoint: SceneViewpoint, references: readonly s
 
 /**
  * Точка съёмки с последнего кадра другого плана — неподвижная: камера, своё направление, высота и наклон берутся
- * на конце плана, герои стоят там, где его закончили. Так новый план начинается с той же расстановки, а камеру
+ * на конце плана, герои стоят там, где его закончили, и в той позе, в какой его закончили. Так новый план начинается с той же расстановки, а камеру
  * дальше двигают на карте. Камера без своего направления по-прежнему целится в героев. Движущаяся машина без
  * своего направления (vehicles) получает его по ходу, чтобы остановиться передом туда же, куда ехала. Из героев
  * остаются только референсы плана (withReferences), локация, крупность и угол обзора — как у источника.
@@ -328,10 +377,16 @@ export function viewpointFromShot(source: SceneViewpoint, references: readonly s
   if (height) still.camera_height = { start: height.end ?? height.start };
   if (tilt) still.tilt = { start: tilt.end ?? tilt.start };
   if (subjects?.length) {
-    still.subjects = subjects.map(({ entity, facing, ...path }) => {
+    still.subjects = subjects.map(({ entity, facing, pose, ...path }) => {
       const along = facing === undefined && vehicles.includes(entity) && moves(path) ? headingBetween(path.start, path.end!) : null;
       const kept = facing ?? (along === null ? undefined : Math.round(along) % 360);
-      return { entity, start: pathPoint(path, 'end')!, ...(kept === undefined ? {} : { facing: kept }) };
+      const sitting = pose && (pose.end ?? pose.start) === 'sitting';
+      return {
+        entity,
+        start: pathPoint(path, 'end')!,
+        ...(kept === undefined ? {} : { facing: kept }),
+        ...(sitting ? { pose: { start: 'sitting' as const } } : {})
+      };
     });
   }
   return withReferences(syncSide(still), references);

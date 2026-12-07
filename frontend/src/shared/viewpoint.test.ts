@@ -33,6 +33,9 @@ import {
   withoutPoints,
   withReferences,
   viewpointFromShot,
+  poseChanges,
+  setPose,
+  subjectPose,
   type SceneViewpoint
 } from './viewpoint';
 
@@ -284,6 +287,53 @@ describe('точка съёмки с другого плана', () => {
     const copied = viewpointFromShot(aimed, ['fedor']);
     expect('heading' in copied).toBe(false);
     expect(copied.subjects).toEqual([{ entity: 'fedor', start: [5, 5] }]);
+  });
+});
+
+describe('поза героя', () => {
+  const base: SceneViewpoint = {
+    location: 'street',
+    side: 'south',
+    size: 'wide',
+    camera: { start: [0, 0] },
+    subjects: [
+      { entity: 'fedor', start: [0, 5] },
+      { entity: 'girl', start: [2, 5] }
+    ]
+  };
+  const fedor = (viewpoint: SceneViewpoint): NonNullable<SceneViewpoint['subjects']>[number] => viewpoint.subjects![0];
+
+  it('без позы стоит; «стоя» весь план не хранится, конец как начало — тоже', () => {
+    expect(subjectPose(fedor(base), 'start')).toBe('standing');
+    expect(subjectPose(fedor(base), 'end')).toBe('standing');
+    const sitting = setPose(base, 'fedor', 'start', 'sitting');
+    expect(fedor(sitting).pose).toEqual({ start: 'sitting' });
+    // Без конца поза весь план как на первом кадре.
+    expect(subjectPose(fedor(sitting), 'end')).toBe('sitting');
+    expect(poseChanges(fedor(sitting))).toBe(false);
+    expect(fedor(setPose(sitting, 'fedor', 'end', 'sitting')).pose).toEqual({ start: 'sitting' });
+    expect('pose' in fedor(setPose(sitting, 'fedor', 'start', 'standing'))).toBe(false);
+    expect(sitting.subjects![1]).toBe(base.subjects![1]);
+  });
+
+  it('садится или встаёт за план: конец со своим значением, начало — текущая поза первого кадра', () => {
+    const sitsDown = setPose(base, 'fedor', 'end', 'sitting');
+    expect(fedor(sitsDown).pose).toEqual({ start: 'standing', end: 'sitting' });
+    expect(poseChanges(fedor(sitsDown))).toBe(true);
+    expect(subjectPose(fedor(sitsDown), 'end')).toBe('sitting');
+    const standsUp = setPose(setPose(base, 'fedor', 'start', 'sitting'), 'fedor', 'end', 'standing');
+    expect(fedor(standsUp).pose).toEqual({ start: 'sitting', end: 'standing' });
+    // Начало, ставшее как конец, убирает смену позы.
+    expect('pose' in fedor(setPose(standsUp, 'fedor', 'start', 'standing'))).toBe(false);
+  });
+
+  it('перестановка героя по схеме и копия с другого плана сохраняют позу', () => {
+    const sitting = setPose(base, 'fedor', 'start', 'sitting');
+    expect(fedor(setPoint(sitting, { entity: 'fedor' }, 'end', [1, 6])).pose).toEqual({ start: 'sitting' });
+    expect(fedor(removePoint(setPoint(sitting, { entity: 'fedor' }, 'end', [1, 6]), { entity: 'fedor' }, 'end')).pose).toEqual({ start: 'sitting' });
+    // С другого плана герой начинает в позе, в которой тот план закончил.
+    expect(fedor(viewpointFromShot(setPose(base, 'fedor', 'end', 'sitting'), ['fedor'])).pose).toEqual({ start: 'sitting' });
+    expect('pose' in fedor(viewpointFromShot(setPose(sitting, 'fedor', 'end', 'standing'), ['fedor']))).toBe(false);
   });
 });
 

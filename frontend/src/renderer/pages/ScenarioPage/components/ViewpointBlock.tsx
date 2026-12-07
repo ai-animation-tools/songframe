@@ -69,8 +69,12 @@ import {
   viewpointFromShot,
   MAX_TILT,
   setFacing,
+  setPose,
   subjectFacing,
+  subjectPose,
+  VIEWPOINT_POSES,
   type SceneViewpoint,
+  type ViewpointPose,
   type ViewpointPath,
   type ViewpointPhase,
   type ViewpointSide,
@@ -365,6 +369,32 @@ function ViewpointPlacement({
           onCommit={(next) => update(setFacing(viewpoint, key, next))}
         />
       ) : null;
+    // Поза человека: сидящий — цилиндр в три четверти роста на виде из камеры и в фактах кадра. Поле конца — как у
+    // места: у того, кто садится или встаёт, и всегда, пока выбран «Последний кадр».
+    const subject = subjectIndex >= 0 && !isVehicle(vehicles, key) ? viewpoint.subjects![subjectIndex] : null;
+    const poseField = (posePhase: ViewpointPhase): ReactElement => (
+      <TextField
+        select
+        size="small"
+        label={posePhase === 'start' ? texts.poseField : texts.poseFieldEnd}
+        value={subjectPose(subject!, posePhase)}
+        onChange={(event) => update(setPose(viewpoint, key, posePhase, event.target.value as ViewpointPose))}
+        sx={{ width: 118 }}
+        data-viewpoint-pose={posePhase}
+      >
+        {VIEWPOINT_POSES.map((pose) => (
+          <MenuItem key={pose} value={pose}>
+            {texts.poses[pose]}
+          </MenuItem>
+        ))}
+      </TextField>
+    );
+    const poseFields = subject ? (
+      <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+        {poseField('start')}
+        {subject.pose?.end !== undefined || phase === 'end' ? poseField('end') : null}
+      </Stack>
+    ) : null;
     return (
       <Stack
         spacing={0.75}
@@ -380,6 +410,7 @@ function ViewpointPlacement({
           {end ? field(texts.coordYEnd, coordinate(end[1]), (value) => point('end', 1, value)) : null}
         </Stack>
         {facingField}
+        {poseFields}
         {key === 'camera' && viewpoint.side !== 'top' ? (
           <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
             {field(texts.headingField, headingValue(viewpoint, 'start'), (value) => update(setHeading(viewpoint, 'start', value)), 1)}
@@ -391,7 +422,9 @@ function ViewpointPlacement({
             ? `${texts.coordsHint}; ${texts.headingFieldHint}`
             : facingField
               ? `${texts.coordsHint}; ${texts.facingFieldHint}`
-              : texts.coordsHint}
+              : poseFields
+                ? `${texts.coordsHint}; ${texts.poseFieldHint}`
+                : texts.coordsHint}
         </Typography>
       </Stack>
     );

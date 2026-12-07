@@ -29,7 +29,9 @@ export interface Frame {
 /**
  * ObjectFacts — объект схемы на кадре. X — видимая часть по горизонтали [левый край, правый край] от −1 до +1,
  * только в кадре. Distance — до ближайшего края, м; у плоской поверхности в кадре — до ближайшей видимой точки.
- * Height — верх над землёй, у плоской поверхности нет.
+ * Height — верх над землёй, у плоской поверхности нет. HiddenBy — объекты схемы ближе к камере, которые закрывают
+ * его часть (objectHiders); закрытый целиком объект не в кадре, его место — «закрыто:» с ними же. У открытого
+ * объекта поля нет.
  */
 export interface ObjectFacts {
     "name": string;
@@ -39,6 +41,7 @@ export interface ObjectFacts {
     "place": string;
     "distance": number;
     "height"?: number | null;
+    "hidden_by"?: string[];
 }
 
 /**
@@ -73,11 +76,22 @@ export interface PhaseFacts {
 export type Point = schemes$0.Point;
 
 /**
- * Subject — герой плана на схеме: сущность кастинга, её путь и, у машины, своё направление передом (Facing).
+ * PosePair — поза героя на первом кадре и, если он садится или встаёт за план, на последнем: PoseStanding или
+ * PoseSitting. Без конца поза весь план как на первом кадре.
+ */
+export interface PosePair {
+    "start": string;
+    "end"?: string | null;
+}
+
+/**
+ * Subject — герой плана на схеме: сущность кастинга, её путь, у машины — своё направление передом (Facing), у
+ * человека — поза (Pose). Без позы герой стоит.
  */
 export interface Subject {
     "entity": string;
     "facing"?: number | null;
+    "pose"?: PosePair | null;
     "start": Point;
     "end"?: Point | null;
 }
@@ -86,8 +100,9 @@ export interface Subject {
  * SubjectFacts — герой на кадре. X — место по горизонтали от −1 (левый край) до +1 (правый), только в кадре.
  * Фигура целиком выше или ниже кадра в кадр не входит: место — над верхним или под нижним краем.
  * FrameHeight — доля высоты кадра, которую занимает фигура; Whole — видна ли она целиком, от ног до макушки.
- * Height — рост из кастинга, если задан; без него фигура считается условной (FigureHeight). HiddenBy — герои и
- * объекты, которые закрывают от камеры середину фигуры.
+ * Height — рост из кастинга, если задан; без него фигура считается условной (FigureHeight). Pose — «сидит» у
+ * сидящего на этом кадре героя: его фигура — SittingShare роста, у стоящего поля нет. HiddenBy — герои и объекты,
+ * которые закрывают от камеры середину фигуры.
  */
 export interface SubjectFacts {
     "entity": string;
@@ -97,6 +112,7 @@ export interface SubjectFacts {
     "place": string;
     "distance": number;
     "height"?: number | null;
+    "pose"?: string;
     "frame_height"?: number | null;
     "whole"?: boolean | null;
     "hidden_by": string[];

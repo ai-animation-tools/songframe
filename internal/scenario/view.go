@@ -182,6 +182,7 @@ func ValidateScenes(data, castValue any, fps float64, duration any) ([]string, e
 	}
 	references := dynvalue.Get(data, "references")
 	locations := castLocations(castValue)
+	vehicles := castVehicles(castValue)
 	seen := &valueSet{}
 	end := 0.0
 	for _, scene := range scenes {
@@ -255,7 +256,7 @@ func ValidateScenes(data, castValue any, fps float64, duration any) ([]string, e
 		if !known {
 			problems = append(problems, textShotPrimaryReferenceMissing(sid))
 		}
-		problems = append(problems, viewpointProblems(sid, dynvalue.Get(scene, "viewpoint"), locations, shotReferences(scene))...)
+		problems = append(problems, viewpointProblems(sid, dynvalue.Get(scene, "viewpoint"), locations, vehicles, shotReferences(scene))...)
 		problems = append(problems, staticShotProblems(sid, scene)...)
 	}
 	derived, err := DerivedFromProblems(scenes)

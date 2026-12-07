@@ -253,6 +253,78 @@
       "location": "lot",
       "title": "Пустырь",
       "objects": []
+    },
+    "hall": {
+      "id": "s4",
+      "location": "hall",
+      "title": "Зал",
+      "objects": [
+        {
+          "id": "o1",
+          "name": "Перегородка",
+          "shape": {
+            "type": "line",
+            "points": [
+              [
+                -2,
+                6
+              ],
+              [
+                2,
+                6
+              ]
+            ]
+          },
+          "height": 2.5
+        },
+        {
+          "id": "o2",
+          "name": "Шкаф",
+          "shape": {
+            "type": "rect",
+            "center": [
+              0,
+              8
+            ],
+            "size": [
+              1.2,
+              0.6
+            ]
+          },
+          "height": 2
+        },
+        {
+          "id": "o3",
+          "name": "Диван",
+          "shape": {
+            "type": "rect",
+            "center": [
+              2.5,
+              8
+            ],
+            "size": [
+              3,
+              1
+            ]
+          },
+          "height": 0.9
+        },
+        {
+          "id": "o4",
+          "name": "Ковёр",
+          "shape": {
+            "type": "rect",
+            "center": [
+              -1.4,
+              9.2
+            ],
+            "size": [
+              1.4,
+              1.4
+            ]
+          }
+        }
+      ]
     }
   },
   "cases": [
@@ -2325,6 +2397,244 @@
             }
           ],
           "objects": []
+        },
+        "end": null
+      }
+    },
+    {
+      "name": "sitting-near-camera",
+      "description": "Сидящий гость у самой камеры сбоку от главного героя: его фигура — три четверти роста, поэтому в кадр входит только верх, а не цилиндр во всю высоту кадра, как у стоящего.",
+      "input": {
+        "viewpoint": {
+          "location": "lot",
+          "side": "south",
+          "size": "medium",
+          "camera": {
+            "start": [
+              0,
+              0
+            ]
+          },
+          "subjects": [
+            {
+              "entity": "host",
+              "start": [
+                0,
+                6
+              ]
+            },
+            {
+              "entity": "guest",
+              "start": [
+                1,
+                1.5
+              ],
+              "pose": {
+                "start": "sitting"
+              }
+            }
+          ]
+        },
+        "scheme": "lot",
+        "heights": {
+          "host": 1.8,
+          "guest": 1.8
+        }
+      },
+      "expected": {
+        "camera": {
+          "side": "south",
+          "size": "medium",
+          "fov": 40
+        },
+        "start": {
+          "looks": "на север",
+          "camera_height": 1.6,
+          "subjects": [
+            {
+              "entity": "host",
+              "lead": true,
+              "in_frame": true,
+              "x": -0.83,
+              "place": "левая треть",
+              "distance": 6,
+              "height": 1.8,
+              "frame_height": 0.75,
+              "whole": true,
+              "hidden_by": []
+            },
+            {
+              "entity": "guest",
+              "in_frame": true,
+              "x": 0.83,
+              "place": "правая треть",
+              "distance": 1.8,
+              "height": 1.8,
+              "pose": "сидит",
+              "frame_height": 0.43,
+              "whole": false,
+              "hidden_by": []
+            }
+          ],
+          "objects": []
+        },
+        "end": null
+      }
+    },
+    {
+      "name": "sits-down",
+      "description": "Герой без роста в кастинге садится за план: на последнем кадре он сидит — фигура в три четверти условного роста, и камера без своего наклона опускает взгляд к её середине.",
+      "input": {
+        "viewpoint": {
+          "location": "lot",
+          "side": "south",
+          "size": "medium",
+          "camera": {
+            "start": [
+              0,
+              0
+            ]
+          },
+          "subjects": [
+            {
+              "entity": "hero",
+              "start": [
+                0,
+                4
+              ],
+              "pose": {
+                "start": "standing",
+                "end": "sitting"
+              }
+            }
+          ]
+        },
+        "scheme": "lot",
+        "heights": {}
+      },
+      "expected": {
+        "camera": {
+          "side": "south",
+          "size": "medium",
+          "fov": 40
+        },
+        "start": {
+          "looks": "на север",
+          "camera_height": 1.6,
+          "subjects": [
+            {
+              "entity": "hero",
+              "lead": true,
+              "in_frame": true,
+              "x": 0,
+              "place": "центр",
+              "distance": 4,
+              "frame_height": 0.98,
+              "whole": false,
+              "hidden_by": []
+            }
+          ],
+          "objects": []
+        },
+        "end": {
+          "looks": "на север",
+          "camera_height": 1.6,
+          "subjects": [
+            {
+              "entity": "hero",
+              "lead": true,
+              "in_frame": true,
+              "x": 0,
+              "place": "центр",
+              "distance": 4,
+              "pose": "сидит",
+              "frame_height": 0.74,
+              "whole": true,
+              "hidden_by": []
+            }
+          ],
+          "objects": []
+        }
+      }
+    },
+    {
+      "name": "objects-behind-partition",
+      "description": "Перегородка-ломаная перед камерой: шкаф и ковёр за ней закрыты целиком и не в кадре, диван выходит из-за её края и в кадре с перечнем заслоняющих.",
+      "input": {
+        "viewpoint": {
+          "location": "hall",
+          "side": "south",
+          "size": "wide",
+          "camera": {
+            "start": [
+              0,
+              0
+            ]
+          },
+          "heading": {
+            "start": 90
+          }
+        },
+        "scheme": "hall",
+        "heights": {}
+      },
+      "expected": {
+        "camera": {
+          "side": "south",
+          "size": "wide",
+          "fov": 60
+        },
+        "start": {
+          "looks": "на север",
+          "camera_height": 1.6,
+          "subjects": [],
+          "objects": [
+            {
+              "name": "Перегородка",
+              "in_frame": true,
+              "x": [
+                -0.58,
+                0.58
+              ],
+              "place": "от левой трети до правой трети",
+              "distance": 6,
+              "height": 2.5
+            },
+            {
+              "name": "Шкаф",
+              "in_frame": false,
+              "place": "закрыто: Перегородка",
+              "distance": 7.7,
+              "height": 2,
+              "hidden_by": [
+                "Перегородка"
+              ]
+            },
+            {
+              "name": "Диван",
+              "in_frame": true,
+              "x": [
+                0.2,
+                0.92
+              ],
+              "place": "от центра до правой трети",
+              "distance": 7.6,
+              "height": 0.9,
+              "hidden_by": [
+                "Перегородка"
+              ]
+            },
+            {
+              "name": "Ковёр",
+              "in_frame": false,
+              "place": "закрыто: Перегородка, Шкаф",
+              "distance": 8.5,
+              "hidden_by": [
+                "Перегородка",
+                "Шкаф"
+              ]
+            }
+          ]
         },
         "end": null
       }

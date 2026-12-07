@@ -2,7 +2,8 @@
  * Общая таблица случаев фактов кадра (testdata/golden/viewframe/cases.json): Go считает по ней полные факты для
  * агентов (internal/viewframe), здесь та же таблица проверяет карту точки съёмки — направление взгляда, попадание
  * героев в кадр, расстояние до объектов схемы и их попадание в сектор обзора. Так карта и агент не расходятся;
- * отсечение по высоте кадра есть только у Go, и для таких героев и объектов проверяется вложенность, а не равенство.
+ * отсечение по высоте кадра и перекрытие объектов схемы другими есть только у Go, и для таких героев и объектов
+ * проверяется вложенность, а не равенство: закрытый целиком объект на карте в секторе обзора на том же расстоянии.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -12,7 +13,7 @@ import { distance, footprintView, inFrame, lookHeading, pathPoint, type SceneVie
 interface PhaseFacts {
   looks: string;
   subjects: { entity: string; in_frame: boolean; place: string; distance: number }[];
-  objects: { name: string; in_frame: boolean; place: string; distance: number }[];
+  objects: { name: string; in_frame: boolean; place: string; distance: number; hidden_by?: string[] }[];
 }
 
 interface CaseFile {
@@ -67,6 +68,11 @@ describe('Факты кадра: общая таблица с Go', () => {
           // Такие объекты на карте в секторе, а видимая часть плоского не ближе, чем весь объект.
           if (VERTICAL_OUT.has(object.place)) {
             expect(view.inFrame, object.name).toBe(true);
+          } else if (!object.in_frame && object.hidden_by?.length) {
+            // Закрыт целиком другими объектами: по горизонтали он в секторе, место называет заслоняющих.
+            expect(view.inFrame, object.name).toBe(true);
+            expect(object.place, object.name).toBe(`закрыто: ${object.hidden_by.join(', ')}`);
+            expect(round1(view.distance), object.name).toBe(object.distance);
           } else if (flat(source) && object.in_frame) {
             expect(view.inFrame, object.name).toBe(true);
             expect(round1(view.distance), object.name).toBeLessThanOrEqual(object.distance);

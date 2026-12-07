@@ -44,6 +44,25 @@ const VEHICLE: CameraWindowState = {
   vehicles: { cart: [7, 2.5] }
 };
 
+/**
+ * Гость садится у самой камеры, главный герой стоит у ворот: смена позы даёт второй кадр, на нём фигура гостя — три
+ * четверти роста, и в кадр входит только её верх.
+ */
+const SITTING: CameraWindowState = {
+  ...MOVING,
+  viewpoint: {
+    location: 'gate',
+    side: 'south',
+    size: 'medium',
+    camera: { start: [0, -8] },
+    subjects: [
+      { entity: 'hero', start: [0, 2] },
+      { entity: 'guest', start: [1, -6.5], pose: { start: 'standing', end: 'sitting' } }
+    ]
+  },
+  heights: { hero: 1.8, guest: 1.7 }
+};
+
 /** Сообщения, отправленные страницей окна в истории: play проверяет по ним зум. */
 const sent: CameraWindowMessage[] = [];
 
@@ -111,6 +130,23 @@ export const Vehicle: Story = {
     });
     await expect(Number(frame.querySelector('[data-volume-view]')?.getAttribute('data-triangles'))).toBeGreaterThan(40);
     await expect(canvasElement.ownerDocument.querySelector('[data-camera-frame="end"]')).toBeNull();
+  }
+};
+
+export const SittingGuest: Story = {
+  name: 'Поза · гость садится у камеры, второй кадр с сидящей фигурой',
+  tags: ['ci'],
+  parameters: { songframe: options(SITTING) },
+  play: async ({ canvasElement }) => {
+    // Камера и герои неподвижны, но поза гостя меняется: кадров два.
+    for (const phase of ['start', 'end'] as const) {
+      const frame = await waitFor(() => {
+        const found = canvasElement.ownerDocument.querySelector<HTMLElement>(`[data-camera-frame="${phase}"]`);
+        if (!found) throw new Error(`Нет кадра ${phase}.`);
+        return found;
+      });
+      await expect(Number(frame.querySelector('[data-volume-view]')?.getAttribute('data-triangles'))).toBeGreaterThan(40);
+    }
   }
 };
 

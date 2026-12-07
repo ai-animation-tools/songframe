@@ -3,6 +3,7 @@ import { cameraMatrix, projectPoint } from './camera3d';
 import {
   EYE_HEIGHT,
   FIGURE_HEIGHT,
+  SITTING_SHARE,
   VEHICLE_HEIGHT,
   VEHICLE_LENGTH,
   VEHICLE_WIDTH,
@@ -10,6 +11,7 @@ import {
   compositionVehicles,
   lookPitch,
   subjectFigures,
+  subjectHeight,
   vehicleSize,
   viewpointCamera
 } from './viewpoint-camera';
@@ -177,6 +179,39 @@ describe('вид из камеры', () => {
     )[0].triangles.flat();
     expect(span(truck, 0)).toBeCloseTo(12, 6);
     expect(span(truck, 1)).toBeCloseTo(2.5, 6);
+  });
+
+  it('сидящий — цилиндр в три четверти роста, камера наклоняется к середине сидящей фигуры; у машины позы нет', () => {
+    const viewpoint: SceneViewpoint = {
+      location: 'yard',
+      side: 'south',
+      size: 'wide',
+      camera: { start: [0, 0] },
+      subjects: [
+        { entity: 'hero', start: [0, 4], pose: { start: 'standing', end: 'sitting' } },
+        { entity: 'friend', start: [2, 4], pose: { start: 'sitting' } },
+        { entity: 'car', start: [-3, 8], pose: { start: 'sitting' } }
+      ]
+    };
+    const heights = { hero: 1.8 };
+    const vehicles = { car: vehicleSize() };
+    expect(SITTING_SHARE).toBe(0.75);
+    expect(subjectHeight(viewpoint, 0, 'start', heights, vehicles)).toBe(1.8);
+    expect(subjectHeight(viewpoint, 0, 'end', heights, vehicles)).toBeCloseTo(1.35, 9);
+    // Без роста — три четверти условной фигуры; машина остаётся своей высоты.
+    expect(subjectHeight(viewpoint, 1, 'start', heights, vehicles)).toBeCloseTo(FIGURE_HEIGHT * 0.75, 9);
+    expect(subjectHeight(viewpoint, 2, 'start', heights, vehicles)).toBe(VEHICLE_HEIGHT);
+    expect(lookPitch(viewpoint, 'start', heights, vehicles)).toBeCloseTo(Math.atan2(0.9 - EYE_HEIGHT, 4), 9);
+    expect(lookPitch(viewpoint, 'end', heights, vehicles)).toBeCloseTo(Math.atan2(0.675 - EYE_HEIGHT, 4), 9);
+    const top = (phase: 'start' | 'end', index: number): number =>
+      Math.max(
+        ...subjectFigures(viewpoint, phase, heights, vehicles)
+          [index].triangles.flat()
+          .map((point) => point[2])
+      );
+    expect(top('start', 0)).toBeCloseTo(1.8, 9);
+    expect(top('end', 0)).toBeCloseTo(1.35, 9);
+    expect(top('end', 1)).toBeCloseTo(FIGURE_HEIGHT * 0.75, 9);
   });
 
   it('наклон камеры к машине — на середину её типовой высоты', () => {

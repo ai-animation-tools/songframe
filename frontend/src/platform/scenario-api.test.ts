@@ -4,7 +4,7 @@
  * Bindings подменяются целиком: Wails runtime и Go не запускаются.
  */
 import { describe, expect, it, vi } from 'vitest';
-import type { ScenesFile } from '@shared/types';
+import type { CastFile, ScenesFile } from '@shared/types';
 import { createApi, type Bindings } from './api';
 
 function bindings(scenario: Record<string, unknown>, cast: Record<string, unknown> = {}): Bindings {
@@ -78,5 +78,20 @@ describe('window.api.cast и window.api.scenario', () => {
     const error = Object.assign(new Error('Неизвестный режим сохранения сценария.'), { name: 'RuntimeError' });
     const api = createApi(bindings({ SaveScenes: async () => Promise.reject(error) }));
     await expect(api.scenario.saveScenes('/клип', {} as ScenesFile, 'production')).rejects.toMatchObject({ code: 'SERVICE_FAILED', message: error.message });
+  });
+
+  it('передаёт кастинг и выбор планов как есть и сужает состояние в оценке кастинга', async () => {
+    const saved = { schema_version: 1, entities: [], properties: {} } as CastFile;
+    const SaveKeeping = vi.fn(async () => saved);
+    const SaveImpact = vi.fn(async () => ({
+      shots: [{ id: 'M02', reason: 'изменилось начальное состояние: Лодка', state: 'completed', produced: true, accepted: true }]
+    }));
+    const api = createApi(bindings({}, { SaveKeeping, SaveImpact }));
+    await expect(api.cast.saveKeeping('/клип', saved, ['M02'])).resolves.toBe(saved);
+    expect(SaveKeeping).toHaveBeenCalledWith('/клип', saved, ['M02']);
+    await expect(api.cast.saveImpact('/клип', saved)).resolves.toEqual({
+      shots: [{ id: 'M02', reason: 'изменилось начальное состояние: Лодка', state: 'completed', produced: true, accepted: true }]
+    });
+    expect(SaveImpact).toHaveBeenCalledWith('/клип', saved);
   });
 });

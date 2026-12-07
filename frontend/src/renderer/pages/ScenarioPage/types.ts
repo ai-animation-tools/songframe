@@ -1,5 +1,6 @@
 import { scenarioTexts } from '@shared/texts/scenario';
-import type { BriefResult, ScenarioImpactShot, ScenesFile, ScenesSaveMode } from '@shared/types';
+import type { BriefResult, ScenesFile } from '@shared/types';
+import type { ShotsSaveRequest } from '../../components/ScenesSaveDialog';
 
 export interface EntityOption {
   id: string;
@@ -24,10 +25,8 @@ export type OpenShotState = (shot: string, entity?: string, phase?: 'before' | '
 export const SCENE_PROBLEMS_ID = 'scenario-scene-problems';
 
 /** Сохранение сценария, ждущее подтверждения: черновик и затронутые планы на момент расчёта. */
-export interface ScenesSaveRequest {
-  mode: ScenesSaveMode;
+export interface ScenesSaveRequest extends ShotsSaveRequest {
   scenes: ScenesFile;
-  shots: ScenarioImpactShot[];
 }
 
 /** Причина недоступности «Сохранить без производства»: черновик не затрагивает планы с материалами. */

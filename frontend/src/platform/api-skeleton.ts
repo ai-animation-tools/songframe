@@ -203,7 +203,9 @@ export function apiSkeleton(): Api {
     cast: {
       view: stub('cast.view'),
       init: stub('cast.init'),
-      save: stub('cast.save')
+      save: stub('cast.save'),
+      saveKeeping: stub('cast.saveKeeping'),
+      saveImpact: stub('cast.saveImpact')
     },
     schemes: {
       view: stub('schemes.view'),

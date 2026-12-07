@@ -31,7 +31,7 @@ func document(value any, err error) (json.RawMessage, error) {
 	return dynvalue.Raw(value), nil
 }
 
-// CastService реализует группу window.api.cast: просмотр, создание из исходников и сохранение
+// CastService реализует группу window.api.cast: просмотр, создание из исходников, оценку и сохранение
 // plan/cast.json вместе с каноническими описаниями в source/manifest.json. Состояния нет:
 // каждый вызов читает файлы проекта заново; запись проходит шлюз projectfs.
 type CastService struct{}
@@ -49,13 +49,34 @@ func (s *CastService) Init(project string) (json.RawMessage, error) {
 	return wire.Done(document(cast.Init(project)))
 }
 
-// Save — cast.save: нормализация, проверка изображений и запись кастинга с описаниями.
+// Save — cast.save: нормализация, проверка изображений и запись кастинга с описаниями. Планы, где
+// изменённые начальные состояния не участвуют, сохраняют принятие; остальные затронутые принятые
+// планы получают «Постановка изменена».
 func (s *CastService) Save(project string, input json.RawMessage) (json.RawMessage, error) {
 	value, err := parseDocument(input)
 	if err != nil {
 		return json.RawMessage("null"), err
 	}
-	return wire.Done(document(cast.Save(project, value)))
+	return wire.Done(document(scenesave.SaveCastKeeping(project, value, nil)))
+}
+
+// SaveKeeping — cast.saveKeeping: запись кастинга с выбором по плану, как у сценария: планы из keep
+// тоже сохраняют принятие (видео подходит новому начальному состоянию) или продолжают текущую попытку.
+func (s *CastService) SaveKeeping(project string, input json.RawMessage, keep []string) (json.RawMessage, error) {
+	value, err := parseDocument(input)
+	if err != nil {
+		return json.RawMessage("null"), err
+	}
+	return wire.Done(document(scenesave.SaveCastKeeping(project, value, keep)))
+}
+
+// SaveImpact — cast.saveImpact: какие планы по смыслу затронет сохранение кастинга, без записи.
+func (s *CastService) SaveImpact(project string, input json.RawMessage) (scenesave.Impact, error) {
+	value, err := parseDocument(input)
+	if err != nil {
+		return wire.Fill(scenesave.Impact{}), err
+	}
+	return wire.Done(scenesave.CastSaveImpact(project, value))
 }
 
 // ScenarioService реализует группу window.api.scenario: просмотр и готовность реестра,

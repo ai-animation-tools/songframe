@@ -28,6 +28,7 @@ import { coveredArea, revealAnchor } from '../../hooks/useAnchorTarget';
 import { useSavedLooks } from '../../hooks/useSavedLooks';
 import { savedLookState } from '@shared/saved-looks';
 import { linkLocation, referenceAnchor } from '../../components/linkTargets';
+import { ScenesSaveDialog, type ShotsSaveRequest } from '../../components/ScenesSaveDialog';
 
 export function CastPage(): ReactElement {
   const { state, refresh, notify, describeError } = useApp();
@@ -42,6 +43,8 @@ export function CastPage(): ReactElement {
   const [view, setView] = useState<CastView | null>(null);
   const [cast, setCast] = useState<CastFile | null>(null);
   const [busy, setBusy] = useState(false);
+  // Сохранение, ждущее выбора по затронутым планам: кастинг, по которому посчитан список, записывается как есть.
+  const [saveRequest, setSaveRequest] = useState<(ShotsSaveRequest & { project: string; cast: CastFile }) | null>(null);
   // Код раскрытой карточки сущности; null — все карточки свёрнуты.
   const [expanded, setExpanded] = useState<string | null>(null);
   const [params, setParams] = useSearchParams();
@@ -87,6 +90,7 @@ export function CastPage(): ReactElement {
     setView(null);
     setCast(null);
     setGenerationTarget(null);
+    setSaveRequest(null);
     load().catch((error) => setLoadError(describeError(error)));
   }, [load, notify, describeError]);
 
@@ -161,15 +165,40 @@ export function CastPage(): ReactElement {
     }
   };
 
+  // keep — планы, которые остаются принятыми или продолжают попытку (выбор в окне); планы без изменённых сущностей Go
+  // оставляет принятыми сам.
+  const writeCast = async (draft: CastFile, keep: string[]): Promise<void> => {
+    if (keep.length) await window.api.cast.saveKeeping(project, draft, keep);
+    else await window.api.cast.save(project, draft);
+    await load();
+    await refresh();
+    notify(castTexts.saved, 'success');
+  };
+
+  // Сначала оценка: окно выбора нужно, только если правка начального состояния задевает планы с производством.
   const save = async (): Promise<void> => {
     if (!cast) return;
+    const current = projectScope.current.capture(project);
     setBusy(true);
     try {
       // Пробелы по краям и пустые варианты словаря убираются при сохранении, а не во время ввода.
-      await window.api.cast.save(project, { ...cast, properties: cleanProperties(cast.properties) });
-      await load();
-      await refresh();
-      notify(castTexts.saved, 'success');
+      const draft = { ...cast, properties: cleanProperties(cast.properties) };
+      const impact = await window.api.cast.saveImpact(project, draft);
+      if (!current()) return;
+      if (impact.shots.some((shot) => shot.produced)) setSaveRequest({ mode: 'production', shots: impact.shots, project, cast: draft });
+      else await writeCast(draft, []);
+    } catch (error) {
+      notify(describeError(error), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const confirmSave = async (keep: string[]): Promise<void> => {
+    if (!saveRequest || saveRequest.project !== project) return;
+    setBusy(true);
+    try {
+      await writeCast(saveRequest.cast, keep);
+      setSaveRequest(null);
     } catch (error) {
       notify(describeError(error), 'error');
     } finally {
@@ -321,6 +350,13 @@ export function CastPage(): ReactElement {
           }}
         />
       )}
+      <ScenesSaveDialog
+        request={saveRequest?.project === project ? saveRequest : null}
+        busy={busy}
+        description={castTexts.saveDescription}
+        onConfirm={(keep) => void confirmSave(keep)}
+        onClose={() => setSaveRequest(null)}
+      />
       <Typography variant="caption" color="text.secondary">
         {castTexts.entityCodeHint}
       </Typography>

@@ -4,11 +4,11 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { Box, Chip, FormControlLabel, List, ListItem, Radio, RadioGroup, Stack, Typography } from '@mui/material';
 import SaveIcon from '@mui/icons-material/Save';
 import SaveAsIcon from '@mui/icons-material/SaveAs';
-import { ActionButton } from '../../../components/ActionButton';
-import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
-import { LinkedText } from '../../../components/LinkedText';
-import { SHOT_STATE_LABELS } from '../../../components/shotState';
-import type { ScenesSaveRequest } from '../types';
+import type { ScenarioImpactShot, ScenesSaveMode } from '@shared/types';
+import { ActionButton } from './ActionButton';
+import { ConfirmationDialog } from './ConfirmationDialog';
+import { LinkedText } from './LinkedText';
+import { SHOT_STATE_LABELS } from './shotState';
 
 const BUSY_REASON = scenarioTexts.save.wait;
 const choice = scenarioTexts.check.dialog;
@@ -26,20 +26,31 @@ const TEXTS = {
   }
 } as const;
 
+/** Сохранение, ждущее подтверждения: режим и затронутые планы на момент расчёта (ответ saveImpact сценария или кастинга). */
+export interface ShotsSaveRequest {
+  mode: ScenesSaveMode;
+  shots: ScenarioImpactShot[];
+}
+
 /**
- * Подтверждение сохранения сценария, которое меняет постановку планов с принятым комплектом или пакетом. При обычном
+ * Подтверждение сохранения сценария или кастинга, которое меняет постановку планов с принятым комплектом или пакетом. При обычном
  * сохранении по каждому такому плану выбирается «Переснять» (по умолчанию) или «Оставить принятым»; у плана с попыткой
  * без принятого комплекта те же два выбора подписаны как «Начать попытку заново» и «Продолжить текущую попытку»: правка части
  * задевает все её планы, но видео части из них может уже подходить. Выбор передаётся в onConfirm списком keep.
+ * Кастинг показывает то же окно со своим пояснением (description): начальное состояние сущности меняет постановку
+ * только тех планов, где она участвует.
  */
 export function ScenesSaveDialog({
   request,
   busy,
+  description,
   onConfirm,
   onClose
 }: {
-  request: ScenesSaveRequest | null;
+  request: ShotsSaveRequest | null;
   busy: boolean;
+  /** Пояснение вместо сценарного при обычном сохранении: у кастинга нет «Сохранить без производства». */
+  description?: string;
   /** keep — принятые планы, которые остаются принятыми; в режиме «без производства» список пуст. */
   onConfirm(keep: string[]): void;
   onClose(): void;
@@ -57,7 +68,7 @@ export function ScenesSaveDialog({
     <ConfirmationDialog
       open={!!request}
       title={texts.title}
-      description={texts.description}
+      description={request?.mode === 'production' && description ? description : texts.description}
       onClose={onClose}
       onConfirm={() => onConfirm(choosing ? keep : [])}
       confirmLabel={texts.confirm}

@@ -221,7 +221,9 @@ export function unconfiguredStoryApi(): Api {
     cast: {
       view: async () => unconfigured('cast.view'),
       init: async () => unconfigured('cast.init'),
-      save: async () => unconfigured('cast.save')
+      save: async () => unconfigured('cast.save'),
+      saveKeeping: async () => unconfigured('cast.saveKeeping'),
+      saveImpact: async () => unconfigured('cast.saveImpact')
     },
     schemes: {
       view: async () => unconfigured('schemes.view'),

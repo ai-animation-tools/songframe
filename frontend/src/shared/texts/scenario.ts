@@ -122,6 +122,7 @@ export const scenarioTexts = {
     impactInheritedState: ({ source }: { source: string }) => `изменилось состояние, унаследованное от ${source}`,
     impactStateLink: ({ source }: { source: string }) => `ссылка на состояние перешла к ${source}, само состояние то же`,
     impactInitialState: 'изменилось начальное состояние',
+    impactCastInitialState: ({ names }: { names: string }) => `изменилось начальное состояние: ${names}`,
     impactGlobalRules: 'изменены общие правила или направление части',
     impactDerivedSource: ({ source }: { source: string }) => `собирается из материала ${source}`,
     invalidSaveMode: 'Неизвестный режим сохранения сценария.',

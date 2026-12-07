@@ -4,11 +4,11 @@ import { Alert, Chip, Paper, Snackbar, Stack, TextField, Typography } from '@mui
 import RefreshIcon from '@mui/icons-material/Refresh';
 import SaveIcon from '@mui/icons-material/Save';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
-import type { ScenarioImpactShot, ScenesFile, ScenesSaveMode, ShotProductionState } from '@shared/types';
+import type { ScenarioImpactShot, ScenesSaveMode, ShotProductionState } from '@shared/types';
 import { scenarioTexts } from '@shared/texts/scenario';
 import { ActionButton } from '../components/ActionButton';
 import { SHOT_STATE_LABELS } from '../components/shotState';
-import { ScenesSaveDialog } from '../pages/ScenarioPage/components/ScenesSaveDialog';
+import { ScenesSaveDialog } from '../components/ScenesSaveDialog';
 import { ScenarioDraftConflictDialog } from '../pages/ScenarioPage/components/ScenarioDraftConflictDialog';
 
 export const SCENARIO_SAVE_ERROR = 'Не удалось сохранить сценарий. Черновик и принятые материалы сохранены: повторите действие.';
@@ -31,35 +31,6 @@ export function scenarioSaveShots(longList = false, stale = false, attemptOnly =
     produced: true,
     accepted: !(onlyAttempts || (attemptOnly && index === 0))
   }));
-}
-
-function sceneDraft(action: string): ScenesFile {
-  return {
-    schema_version: 1,
-    fps: 30,
-    audio: { path: 'source/track.mp3', end_seconds: '00:00:05.000' },
-    visual_direction: 'Мягкий вечерний свет у старых ворот.',
-    references: {},
-    logline: 'Олег возвращается на дачу.',
-    sequences: [{ id: 's01', title: 'У ворот', direction: 'Тихое возвращение домой.', start: 0, end: 5, entities: [] }],
-    scenes: [
-      {
-        id: 'M01',
-        original: 'Куплет',
-        sequence: 's01',
-        start_frame: 0,
-        end_frame_exclusive: 150,
-        camera: 'Средний план',
-        action,
-        continuity: 'Калитка закрыта.',
-        references: [],
-        lipsync: false,
-        card: { primary_reference: '' },
-        state_from: null,
-        state_changes: {}
-      }
-    ]
-  };
 }
 
 /** Таймер принадлежит экземпляру истории; смена истории и сброс отменяют незавершённую запись. */
@@ -215,7 +186,7 @@ export function ScenesSaveStory({
           </ActionButton>
         </Stack>
         <ScenesSaveDialog
-          request={open ? { mode, scenes: sceneDraft(draft), shots } : null}
+          request={open ? { mode, shots } : null}
           busy={locked}
           onConfirm={save}
           onClose={() => {

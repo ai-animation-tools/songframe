@@ -39,6 +39,7 @@ import type {
   ProjectSettings,
   ProjectStatus,
   ScenarioImpactShot,
+  ScenarioSaveImpact,
   SourceManifest,
   SpeechPlan,
   TimingFile
@@ -60,6 +61,7 @@ import type { ReferenceImageGenerationInput } from '@shared/reference-image-gene
 import type { AiAccess } from '@shared/ai-access';
 import type { UpdateView } from '@shared/updates';
 import type * as scenarioworkflow from '../../bindings/songframe/internal/scenarioworkflow/models';
+import type * as scenesave from '../../bindings/songframe/internal/scenesave/models';
 import type {
   ReferenceAdviceView,
   ScenarioCheckFixPreview,
@@ -469,6 +471,10 @@ const toGenerationInput = (input: ReferenceImageGenerationInput): referenceimage
   images: input.images.map((image) => ({ path: image.path, label: image.label, ...(image.sha256 === undefined ? {} : { sha256: image.sha256 }) }))
 });
 
+// Оценка сохранения сценария и кастинга: состояние плана Go хранит строкой — сужается только тип.
+const impactOf = (impact: scenesave.Impact): ScenarioSaveImpact => ({
+  shots: impact.shots.map((shot) => ({ ...shot, state: shot.state as ScenarioImpactShot['state'] }))
+});
 /**
  * Состояние проверки, вердикт и версия отчёта — закрытые наборы строк контракта VideoReviewView;
  * Go хранит их строкой и числом, поэтому сужается только тип. Задание агента — общий toAgentJob.
@@ -661,6 +667,8 @@ export function createApi(b: Bindings): Api {
   api.cast.view = (project) => call('cast.view', async () => (await b.cast()).View(project));
   api.cast.init = (project) => call('cast.init', async () => (await b.cast()).Init(project));
   api.cast.save = (project, cast) => call('cast.save', async () => (await b.cast()).Save(project, cast));
+  api.cast.saveKeeping = (project, cast, keep) => call('cast.saveKeeping', async () => (await b.cast()).SaveKeeping(project, cast, keep));
+  api.cast.saveImpact = (project, cast) => call('cast.saveImpact', async () => impactOf(await (await b.cast()).SaveImpact(project, cast)));
   // Точки Go приходят как number[]: формат гарантирует две координаты, сужение типа без проверки.
   api.schemes.view = (project) => call('schemes.view', async () => (await (await b.schemes()).View(project)) as unknown as SchemesView);
   api.schemes.save = (project, document) => call('schemes.save', async () => (await (await b.schemes()).Save(project, document)) as unknown as SchemesFile);
@@ -672,11 +680,7 @@ export function createApi(b: Bindings): Api {
   api.scenario.saveScenes = (project, scenes, mode) => call('scenario.saveScenes', async () => (await b.scenario()).SaveScenes(project, scenes, mode));
   api.scenario.saveScenesKeeping = (project, scenes, keep) =>
     call('scenario.saveScenesKeeping', async () => (await b.scenario()).SaveScenesKeeping(project, scenes, keep));
-  api.scenario.saveImpact = (project, scenes) =>
-    call('scenario.saveImpact', async () => {
-      const impact = await (await b.scenario()).SaveImpact(project, scenes);
-      return { shots: impact.shots.map((shot) => ({ ...shot, state: shot.state as ScenarioImpactShot['state'] })) };
-    });
+  api.scenario.saveImpact = (project, scenes) => call('scenario.saveImpact', async () => impactOf(await (await b.scenario()).SaveImpact(project, scenes)));
   api.scenario.validateScenes = (project, scenes) => call('scenario.validateScenes', async () => (await b.scenario()).ValidateScenes(project, scenes));
   api.scenario.brief = (project, scenes, shot, phase) =>
     call('scenario.brief', async () => {

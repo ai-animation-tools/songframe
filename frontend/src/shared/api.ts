@@ -302,7 +302,14 @@ export interface Api {
     view(project: string): Promise<CastView>;
     /** Создаёт кастинг из референсов исходников или дополняет существующий. */
     init(project: string): Promise<CastFile>;
+    /** Записывает кастинг. Планы, где изменённые начальные состояния не участвуют, остаются принятыми; остальные задетые —
+     * «Постановка изменена». */
     save(project: string, cast: CastFile): Promise<CastFile>;
+    /** Запись кастинга с выбором по плану, как у сценария: планы из keep тоже остаются принятыми или продолжают попытку. */
+    saveKeeping(project: string, cast: CastFile, keep: string[]): Promise<CastFile>;
+    /** Какие планы по смыслу затронет сохранение кастинга: только те, где участвуют сущности с изменённым начальным
+     * состоянием (или мир). Ничего не пишет. */
+    saveImpact(project: string, cast: CastFile): Promise<ScenarioSaveImpact>;
   };
   schemes: {
     /** Схемы локаций, локации кастинга и проблемы; ничего не пишет. */

@@ -328,7 +328,9 @@ export function createStoryApi(overrides: ApiOverrides = {}): StoryApiSession {
     cast: {
       view: guardedAsync(merged.cast.view),
       init: guardedAsync(merged.cast.init),
-      save: guardedAsync(merged.cast.save)
+      save: guardedAsync(merged.cast.save),
+      saveKeeping: guardedAsync(merged.cast.saveKeeping),
+      saveImpact: guardedAsync(merged.cast.saveImpact)
     },
     schemes: {
       view: guardedAsync(merged.schemes.view),

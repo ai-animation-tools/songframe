@@ -3,7 +3,8 @@
 // и что с ними станет. Обычное сохранение (production) делает принятые комплекты затронутых планов
 // устаревшими само — по несовпадению отпечатков. Режим keep («правка не меняет результат»)
 // переносит новый отпечаток в plan/production-status.json и в workflow.json пакетов, подготовленных
-// по прежней постановке.
+// по прежней постановке. Так же устроено сохранение кастинга (cast.go): правка начального
+// состояния сущности меняет отпечатки планов, и выбор спрашивается только по планам, где она участвует.
 //
 // Пакет отделён от scenario, потому что ему нужны принятие (acceptance) и производственный вид
 // (production), а те сами зависят от scenario: так нет цикла импортов.
@@ -21,7 +22,6 @@ import (
 
 	"songframe/internal/cast"
 	"songframe/internal/dynvalue"
-	"songframe/internal/production"
 	"songframe/internal/projectfs"
 	"songframe/internal/scenario"
 )
@@ -103,14 +103,11 @@ func initialStates(project string) (*dynvalue.Object, error) {
 	return cast.InitialStates(value)
 }
 
-// fingerprintsOf — отпечатки планов реестра: nil, если реестра нет или отпечатки
-// не вычисляются (цикл состояний, неверные изменения и т. п.).
-func fingerprintsOf(project string, scenes any) *dynvalue.Object {
-	if scenes == nil {
-		return nil
-	}
-	initial, err := initialStates(project)
-	if err != nil {
+// fingerprintsAt — отпечатки планов реестра при начальном состоянии кастинга initial: nil, если
+// реестра нет, начальное состояние не собралось (initialErr) или отпечатки не вычисляются (цикл
+// состояний, неверные изменения и т. п.).
+func fingerprintsAt(scenes any, initial *dynvalue.Object, initialErr error) *dynvalue.Object {
+	if scenes == nil || initialErr != nil {
 		return nil
 	}
 	fingerprints, err := scenario.SceneFingerprints(scenes, initial)
@@ -118,6 +115,12 @@ func fingerprintsOf(project string, scenes any) *dynvalue.Object {
 		return nil
 	}
 	return fingerprints
+}
+
+// fingerprintsOf — отпечатки планов реестра по текущему кастингу проекта (как fingerprintsAt).
+func fingerprintsOf(project string, scenes any) *dynvalue.Object {
+	initial, err := initialStates(project)
+	return fingerprintsAt(scenes, initial, err)
 }
 
 // sceneList — элементы scenes реестра, у которого уже вычислены отпечатки (массив гарантирован).
@@ -166,6 +169,15 @@ func stateJSON(registry any, initial *dynvalue.Object, id string) (string, bool,
 // state_from при прежнем состоянии (объединение планов убрало код, на который она указывала),
 // иначе общие правила. Смысловые связи свободного текста не угадываются.
 func reasonOf(project string, before, after any, id string) (string, error) {
+	initial, err := initialStates(project)
+	if err != nil {
+		return "", err
+	}
+	return reasonAt(before, after, initial, id)
+}
+
+// reasonAt — reasonOf при начальном состоянии кастинга initial.
+func reasonAt(before, after any, initial *dynvalue.Object, id string) (string, error) {
 	previous, found := findScene(before, id)
 	next, _ := findScene(after, id)
 	if !found {
@@ -186,10 +198,6 @@ func reasonOf(project string, before, after any, id string) (string, error) {
 	if !dynvalue.StrictEqual(dynvalue.Get(previous, "start_frame"), dynvalue.Get(next, "start_frame")) ||
 		!dynvalue.StrictEqual(dynvalue.Get(previous, "end_frame_exclusive"), dynvalue.Get(next, "end_frame_exclusive")) {
 		return textImpactBounds, nil
-	}
-	initial, err := initialStates(project)
-	if err != nil {
-		return "", err
 	}
 	was, wasOK, err := stateJSON(before, initial, id)
 	if err != nil {
@@ -226,12 +234,21 @@ func stateSource(scene any) string {
 }
 
 // affectedShots — планы, чей отпечаток различается у сохранённого реестра и черновика, плюс
-// производные от них планы (derived_from.shot). Порядок — порядок планов черновика; повтор кода
-// в черновике повторяется и в ответе. Без прежнего реестра или при
-// невычислимых отпечатках — пусто.
+// производные от них планы, с формальной причиной reasonOf. Начальное состояние кастинга одно
+// для обеих сторон: сценарий его не меняет. Без прежнего реестра или при невычислимых отпечатках — пусто.
 func affectedShots(project string, before, after any) ([]affected, error) {
-	previous := fingerprintsOf(project, before)
-	next := fingerprintsOf(project, after)
+	initial, _ := initialStates(project)
+	return changedShots(before, after, fingerprintsOf(project, before), fingerprintsOf(project, after),
+		func(id string) (string, error) { return reasonAt(before, after, initial, id) })
+}
+
+// changedShots — планы after, чей отпечаток в next отличается от previous, с причиной reason, плюс
+// производные (derived_from.shot) от планов с непустой причиной: им достаётся причина «собирается
+// из материала». Пустая причина означает «отпечаток сменился, но правка плана не касается» — её
+// дают только при сохранении кастинга; производный план с такой причиной получает причину своего
+// источника. Порядок — порядок планов after; повтор кода повторяется и в ответе. Без прежнего
+// реестра или отпечатков (previous или next — nil) — пусто.
+func changedShots(before, after any, previous, next *dynvalue.Object, reason func(id string) (string, error)) ([]affected, error) {
 	if before == nil || previous == nil || next == nil {
 		return nil, nil
 	}
@@ -239,18 +256,18 @@ func affectedShots(project string, before, after any) ([]affected, error) {
 	for _, scene := range sceneList(after) {
 		id := dynvalue.ToString(dynvalue.Get(scene, "id"))
 		if !dynvalue.StrictEqual(previous.Value(id), next.Value(id)) {
-			reason, err := reasonOf(project, before, after, id)
+			text, err := reason(id)
 			if err != nil {
 				return nil, err
 			}
-			changed[id] = reason
+			changed[id] = text
 		}
 	}
 	for _, scene := range sceneList(after) {
 		id := dynvalue.ToString(dynvalue.Get(scene, "id"))
 		source, isString := dynvalue.GetPath(scene, "derived_from", "shot").(string)
-		if _, has := changed[source]; isString && source != "" && has {
-			if _, already := changed[id]; !already {
+		if isString && source != "" && changed[source] != "" {
+			if changed[id] == "" {
 				changed[id] = textImpactDerived(source)
 			}
 		}
@@ -258,8 +275,8 @@ func affectedShots(project string, before, after any) ([]affected, error) {
 	result := []affected{}
 	for _, scene := range sceneList(after) {
 		id := dynvalue.ToString(dynvalue.Get(scene, "id"))
-		if reason, ok := changed[id]; ok {
-			result = append(result, affected{id: id, reason: reason})
+		if text, ok := changed[id]; ok {
+			result = append(result, affected{id: id, reason: text})
 		}
 	}
 	return result, nil
@@ -273,22 +290,7 @@ func SaveImpact(project string, draft any) (Impact, error) {
 	if err != nil {
 		return Impact{}, err
 	}
-	result := Impact{Shots: []ImpactShot{}}
-	if len(shots) == 0 {
-		return result, nil
-	}
-	states, err := production.ShotStates(project)
-	if err != nil {
-		return Impact{}, err
-	}
-	for _, shot := range shots {
-		item := ImpactShot{ID: shot.id, Reason: shot.reason, State: production.StatePlanned}
-		if state, ok := states[shot.id]; ok {
-			item.State, item.Produced, item.Accepted = state.State, state.Produced, state.Accepted
-		}
-		result.Shots = append(result.Shots, item)
-	}
-	return result, nil
+	return impactOf(project, shots)
 }
 
 // writableStatus — текущий plan/production-status.json для записи, nil без файла;
@@ -498,6 +500,17 @@ func saveKeeping(project string, data any, keep func(string) bool) (*dynvalue.Ob
 	if err != nil {
 		return nil, err
 	}
+	if err := keepFingerprints(project, shots, previous, next, keep); err != nil {
+		return nil, err
+	}
+	return saved, nil
+}
+
+// keepFingerprints — перенос на новые отпечатки для затронутых планов, которые keep оставляет
+// принятыми: принятие в plan/production-status.json переносится, только если сохранённый отпечаток
+// равен прежнему (ранее устаревший план остаётся устаревшим), а непринятые пакеты, подготовленные
+// по прежнему отпечатку, перештамповываются. previous и next — отпечатки до и после записи.
+func keepFingerprints(project string, shots []affected, previous, next *dynvalue.Object, keep func(string) bool) error {
 	stored := acceptedFingerprints(project)
 	set := map[string]bool{}
 	ids := []string{}
@@ -515,10 +528,7 @@ func saveKeeping(project string, data any, keep func(string) bool) (*dynvalue.Ob
 		}
 	}
 	if err := writeAcceptedFingerprints(project, ids, updates); err != nil {
-		return nil, err
+		return err
 	}
-	if err := restampPackages(project, set, previous, next); err != nil {
-		return nil, err
-	}
-	return saved, nil
+	return restampPackages(project, set, previous, next)
 }

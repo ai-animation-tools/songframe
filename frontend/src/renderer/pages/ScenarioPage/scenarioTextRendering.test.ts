@@ -10,7 +10,7 @@ import { BriefComparisonTable } from './components/BriefComparisonTable';
 import { BriefSourceLink } from './components/BriefSourceLink';
 import { ScenarioComparison } from './components/ScenarioComparison';
 import { SceneShotEditor } from './components/SceneShotEditor';
-import { ScenesSaveDialog } from './components/ScenesSaveDialog';
+import { ScenesSaveDialog } from '../../components/ScenesSaveDialog';
 import { ScenarioDraftConflictDialog } from './components/ScenarioDraftConflictDialog';
 import { ScenarioScenesComparison } from './components/ScenarioScenesComparison';
 import { ScenarioCastComparison } from './components/ScenarioCastComparison';

@@ -3,6 +3,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { castTexts } from '@shared/texts/cast';
 import { commonTexts } from '@shared/texts/common';
+import { scenarioTexts } from '@shared/texts/scenario';
+import type { ScenarioImpactShot } from '@shared/types';
 import { ReferencePagesJourney } from '../../testing/ReferencePagesJourney';
 import { sourcesTexts } from '@shared/texts/sources';
 import { IMAGE_STORY_PROJECT, IMAGE_STORY_STYLE } from '../../testing/imageStories';
@@ -329,5 +331,56 @@ export const ExternalImageSupport: Story = {
     await userEvent.click(local.getByRole('button', { name: commonTexts.cancel }));
     await expect(referencePageSnapshot()).toEqual(before);
     await expect(referencePageInspection().generations).toBe(0);
+  }
+};
+
+const STATE_IMPACT: ScenarioImpactShot[] = [
+  { id: 'M02', reason: scenarioTexts.main.impactCastInitialState({ names: REFERENCE_PAGE_NAME }), state: 'completed', produced: true, accepted: true },
+  { id: 'M05', reason: scenarioTexts.main.impactCastInitialState({ names: REFERENCE_PAGE_NAME }), state: 'completed', produced: true, accepted: true }
+];
+
+export const InitialStateChoice: Story = {
+  name: 'Начальное состояние · выбор по принятым планам с этой сущностью',
+  tags: ['ci'],
+  parameters: { songframe: referencePageOptions('cast', { stateFields: true, stateImpact: STATE_IMPACT }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const screen = within(canvasElement.ownerDocument.body);
+    const coat = await canvas.findByRole('combobox', { name: 'Куртка' });
+    await userEvent.clear(coat);
+    await userEvent.type(coat, 'красная');
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
+    const dialog = within(await screen.findByRole('dialog', { name: scenarioTexts.save.productionTitle }));
+    await expect(dialog.getByText(castTexts.saveDescription)).toBeInTheDocument();
+    await expect(dialog.getAllByText(STATE_IMPACT[0].reason)).toHaveLength(2);
+    // Умолчание как у сценария: каждый принятый план переснимается, пока не выбрано иное.
+    const group = (shot: string) => within(dialog.getByRole('radiogroup', { name: shot }));
+    await expect(group('M02').getByRole('radio', { name: scenarioTexts.check.dialog.reshoot })).toBeChecked();
+    await expect(dialog.getByRole('button', { name: scenarioTexts.save.keepAll })).toBeInTheDocument();
+    await userEvent.click(group('M02').getByRole('radio', { name: scenarioTexts.check.dialog.keep }));
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.save }));
+    await screen.findByText(castTexts.saved);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(referencePageSnapshot().kept).toEqual(['M02']);
+    await expect(referencePageSnapshot().cast.entities[0].initial_state.coat).toBe('красная');
+  }
+};
+
+export const InitialStateWithoutChoice: Story = {
+  name: 'Начальное состояние · сущности нет в принятых планах, сохранение без окна',
+  tags: ['ci'],
+  parameters: { songframe: referencePageOptions('cast', { stateFields: true }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const screen = within(canvasElement.ownerDocument.body);
+    const coat = await canvas.findByRole('combobox', { name: 'Куртка' });
+    await userEvent.clear(coat);
+    await userEvent.type(coat, 'зелёная');
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
+    await screen.findByText(castTexts.saved);
+    await expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await expect(referencePageSnapshot().castSaves).toBe(1);
+    await expect(referencePageSnapshot().kept).toEqual([]);
+    await expect(referencePageSnapshot().cast.entities[0].initial_state.coat).toBe('зелёная');
   }
 };

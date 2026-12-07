@@ -1,5 +1,5 @@
 /** Минимальные модели настоящих страниц: исходники и состав читаются локально, генерация использует общий цикл imageStories. */
-import type { AppState, CastFile, CastView, SourceManifest, SourcesView } from '@shared/types';
+import type { AppState, CastFile, CastView, ScenarioImpactShot, SourceManifest, SourcesView } from '@shared/types';
 import { createSavedLooksModel, type SavedLooksStoryOptions } from './savedLooksStories';
 import { registerMediaProviderForTests } from '@shared/media-providers';
 import { TEST_PROVIDER, testProviderInfo } from '@shared/testing/media-provider';
@@ -98,6 +98,8 @@ export interface ReferencePageModelOptions {
   pinnedReferences?: Record<string, string[]>;
   /** Сохранённые образы провайдера видео; нет — провайдер их не хранит. */
   savedLooks?: SavedLooksStoryOptions;
+  /** Ответ cast.saveImpact, когда начальное состояние какой-либо сущности изменено; иначе затронутых планов нет. */
+  stateImpact?: ScenarioImpactShot[];
 }
 interface ReferencePageSnapshot {
   manifest: SourceManifest;
@@ -105,6 +107,8 @@ interface ReferencePageSnapshot {
   sourceSaves: number;
   castSaves: number;
   supplements: number;
+  /** Планы, оставленные принятыми при последней записи кастинга (keep); пусто — запись без выбора. */
+  kept: string[];
 }
 let activeSnapshot: (() => ReferencePageSnapshot) | null = null;
 export function referencePageSnapshot(): ReferencePageSnapshot {
@@ -154,6 +158,7 @@ export function referencePageOptions(page: 'sources' | 'cast', options: Referenc
       let sourceSaves = 0;
       let castSaves = 0;
       let supplements = 0;
+      let kept: string[] = [];
       if (options.originalPrompt) savedManifest.references[0].files[0].prompt = REFERENCE_PAGE_ORIGINAL_PROMPT_PATH;
       if (options.multipleImages) {
         savedManifest.references[0].files.push(
@@ -170,10 +175,26 @@ export function referencePageOptions(page: 'sources' | 'cast', options: Referenc
         savedCast.entities[0].images = [REFERENCE_PAGE_SAVED, REFERENCE_PAGE_PROFILE, REFERENCE_PAGE_BACK];
       }
       if (options.emptySelection) savedCast.entities[0].images = [];
-      const snapshot = (): ReferencePageSnapshot => structuredClone({ manifest: savedManifest, cast: savedCast, sourceSaves, castSaves, supplements });
+      const snapshot = (): ReferencePageSnapshot => structuredClone({ manifest: savedManifest, cast: savedCast, sourceSaves, castSaves, supplements, kept });
       activeSnapshot = snapshot;
       const paths = (): Record<string, string> =>
         Object.fromEntries(savedManifest.references.flatMap((ref) => ref.files.map((file) => [file.path, `${IMAGE_STORY_PROJECT}/source/${file.path}`])));
+      const writeCast = async (input: CastFile, keep: string[]): Promise<CastFile> => {
+        castSaves++;
+        if (options.failCastSaveOnce && castSaves === 1) throw new Error(REFERENCE_PAGE_SAVE_ERROR);
+        // Как ответ Go: JSON без незаданных полей (рост undefined уходит из сущности).
+        const nextCast = JSON.parse(JSON.stringify(input)) as typeof input;
+        const nextManifest = structuredClone(savedManifest);
+        for (const entity of nextCast.entities) {
+          entity.appearance = entity.appearance.trim();
+          const ref = nextManifest.references.find((ref) => ref.id === entity.id);
+          if (ref) ref.description = entity.appearance;
+        }
+        savedManifest = nextManifest;
+        savedCast = nextCast;
+        kept = [...keep];
+        return structuredClone(savedCast);
+      };
       const projectDescriptions = (): CastFile => ({
         ...structuredClone(savedCast),
         entities: savedCast.entities.map((entity) => ({
@@ -234,20 +255,12 @@ export function referencePageOptions(page: 'sources' | 'cast', options: Referenc
             if (options.failCastRead) throw new Error('Не удалось прочитать кастинг для проверки удаления.');
             return { cast: projectDescriptions(), manifest: structuredClone(savedManifest), imagePaths: paths(), problems: [] };
           },
-          save: async (_project, input) => {
-            castSaves++;
-            if (options.failCastSaveOnce && castSaves === 1) throw new Error(REFERENCE_PAGE_SAVE_ERROR);
-            // Как ответ Go: JSON без незаданных полей (рост undefined уходит из сущности).
-            const nextCast = JSON.parse(JSON.stringify(input)) as typeof input;
-            const nextManifest = structuredClone(savedManifest);
-            for (const entity of nextCast.entities) {
-              entity.appearance = entity.appearance.trim();
-              const ref = nextManifest.references.find((ref) => ref.id === entity.id);
-              if (ref) ref.description = entity.appearance;
-            }
-            savedManifest = nextManifest;
-            savedCast = nextCast;
-            return structuredClone(savedCast);
+          save: async (_project, input) => writeCast(input, []),
+          saveKeeping: async (_project, input, keep) => writeCast(input, keep),
+          // Как Go: выбор нужен, только если изменилось начальное состояние; какие планы затронуты, задаёт история.
+          saveImpact: async (_project, input) => {
+            const states = (value: CastFile) => JSON.stringify(Object.fromEntries(value.entities.map((entity) => [entity.id, entity.initial_state])));
+            return { shots: options.stateImpact && states(input) !== states(savedCast) ? structuredClone(options.stateImpact) : [] };
           },
           init: async () => {
             supplements++;

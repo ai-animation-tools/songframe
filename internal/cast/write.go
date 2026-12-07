@@ -159,9 +159,32 @@ func Save(project string, input any) (*dynvalue.Object, error) {
 }
 
 func write(project string, input any, defaults Defaults) (*dynvalue.Object, error) {
-	normalized, err := Normalize(input, defaults)
+	prepared, err := prepare(project, input, defaults)
 	if err != nil {
 		return nil, err
+	}
+	return prepared.Publish()
+}
+
+// Prepared — кастинг, который прошёл все проверки записи (Prepare) и ждёт публикации. Запись разделена на
+// проверку и публикацию, чтобы сохранение с учётом производства переносило отпечатки принятых планов до записи
+// файла: сбой переноса тогда не оставляет записанный кастинг без переноса, а повтор того же сохранения
+// доделывает работу.
+type Prepared struct {
+	project string
+	plan    DescriptionPlan
+}
+
+// Prepare — проверки cast.save без записи: нормализация, наличие изображений в source, описания референсов в
+// описи. Ошибка — та же, что вернул бы Save.
+func Prepare(project string, input any) (Prepared, error) {
+	return prepare(project, input, LoadDefaults())
+}
+
+func prepare(project string, input any, defaults Defaults) (Prepared, error) {
+	normalized, err := Normalize(input, defaults)
+	if err != nil {
+		return Prepared{}, err
 	}
 	entities, _ := dynvalue.AsArray(normalized.Value("entities"))
 	for _, entity := range entities {
@@ -169,25 +192,33 @@ func write(project string, input any, defaults Defaults) (*dynvalue.Object, erro
 		for _, image := range images {
 			path, err := joinSource(project, image)
 			if err != nil {
-				return nil, err
+				return Prepared{}, err
 			}
 			if !dynvalue.Exists(path) {
-				return nil, errors.New(textImageMissing(dynvalue.ToString(dynvalue.Get(entity, "name")), dynvalue.ToString(image)))
+				return Prepared{}, errors.New(textImageMissing(dynvalue.ToString(dynvalue.Get(entity, "name")), dynvalue.ToString(image)))
 			}
 		}
 	}
 	manifest, err := sources.DescriptionManifest(project)
 	if err != nil {
-		return nil, err
+		return Prepared{}, err
 	}
 	plan, err := PlanDescriptions(normalized, manifest, true)
 	if err != nil {
+		return Prepared{}, err
+	}
+	return Prepared{project: project, plan: plan}, nil
+}
+
+// Cast — кастинг в том виде, в каком его запишет Publish.
+func (p Prepared) Cast() *dynvalue.Object { return p.plan.Cast }
+
+// Publish записывает подготовленный кастинг (publish) и возвращает записанный документ.
+func (p Prepared) Publish() (*dynvalue.Object, error) {
+	if err := publish(p.project, p.plan); err != nil {
 		return nil, err
 	}
-	if err := publish(project, plan); err != nil {
-		return nil, err
-	}
-	return plan.Cast, nil
+	return p.plan.Cast, nil
 }
 
 // DescriptionPlan — итог PlanDescriptions: опись с обновлёнными описаниями (nil без описи) и

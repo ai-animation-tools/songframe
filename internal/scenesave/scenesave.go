@@ -477,6 +477,11 @@ func SaveScenesKeeping(project string, data any, keep []string) (*dynvalue.Objec
 
 // saveKeeping — запись реестра и перенос отпечатков принятия и пакетов на новые для планов, которые
 // keep оставляет принятыми; nil keep — без переноса (production).
+//
+// Порядок: проверка черновика (scenario.PrepareScenes), перенос, запись файла. Перенос до записи делает сбой
+// безопасным для повтора: если упал перенос или запись, реестр на диске прежний, а повтор того же сохранения
+// пропускает уже перенесённое (отпечаток в статусе и пакете уже новый) и доделывает остальное. При обратном
+// порядке сбой переноса оставлял бы записанный реестр без переноса, и повтор не видел бы разницы.
 func saveKeeping(project string, data any, keep func(string) bool) (*dynvalue.Object, error) {
 	if keep != nil {
 		if _, err := writableStatus(project); err != nil {
@@ -484,26 +489,27 @@ func saveKeeping(project string, data any, keep func(string) bool) (*dynvalue.Ob
 		}
 	}
 	before := readRegistry(project)
-	previous := fingerprintsOf(project, before)
-	saved, err := scenario.SaveScenes(project, data)
+	prepared, err := scenario.PrepareScenes(project, data)
 	if err != nil {
 		return nil, err
 	}
-	if keep == nil || previous == nil {
-		return saved, nil
+	if keep != nil {
+		previous := fingerprintsOf(project, before)
+		next := fingerprintsOf(project, prepared)
+		if previous != nil && next != nil {
+			shots, err := affectedShots(project, before, prepared)
+			if err != nil {
+				return nil, err
+			}
+			if err := keepFingerprints(project, shots, previous, next, keep); err != nil {
+				return nil, err
+			}
+		}
 	}
-	next := fingerprintsOf(project, saved)
-	if next == nil {
-		return saved, nil
-	}
-	shots, err := affectedShots(project, before, saved)
-	if err != nil {
+	if err := scenario.WriteScenes(project, prepared); err != nil {
 		return nil, err
 	}
-	if err := keepFingerprints(project, shots, previous, next, keep); err != nil {
-		return nil, err
-	}
-	return saved, nil
+	return prepared, nil
 }
 
 // keepFingerprints — перенос на новые отпечатки для затронутых планов, которые keep оставляет

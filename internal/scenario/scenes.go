@@ -90,6 +90,20 @@ func ValidateProjectScenes(project string, data any) ([]string, error) {
 // структура отклоняется. Отказ — ошибка с проблемами через пробел, файл не меняется.
 // Возвращает записанный сценарий.
 func SaveScenes(project string, data any) (*dynvalue.Object, error) {
+	normalized, err := PrepareScenes(project, data)
+	if err != nil {
+		return nil, err
+	}
+	if err := WriteScenes(project, normalized); err != nil {
+		return nil, err
+	}
+	return normalized, nil
+}
+
+// PrepareScenes — нормализация и проверки SaveScenes без записи: возвращает сценарий, который запишет
+// WriteScenes, или ту же ошибку, что SaveScenes. Сохранение с учётом производства переносит отпечатки принятых
+// планов между PrepareScenes и WriteScenes, чтобы повтор сохранения после сбоя доделывал перенос.
+func PrepareScenes(project string, data any) (*dynvalue.Object, error) {
 	castValue := readCastValue(project)
 	normalized := dynvalue.Spread(data)
 	if treatment, err := NormalizeTreatmentDraft(TreatmentOf(data)); err == nil {
@@ -120,10 +134,12 @@ func SaveScenes(project string, data any) (*dynvalue.Object, error) {
 	if len(problems) > 0 {
 		return nil, errors.New(strings.Join(problems, " "))
 	}
-	if err := WriteDocument(project, "plan/scenes.json", normalized); err != nil {
-		return nil, err
-	}
 	return normalized, nil
+}
+
+// WriteScenes записывает подготовленный PrepareScenes сценарий в plan/scenes.json.
+func WriteScenes(project string, prepared *dynvalue.Object) error {
+	return WriteDocument(project, "plan/scenes.json", prepared)
 }
 
 // structural — проблема ValidateScenes о форме сценария, а не о содержании частей: такой

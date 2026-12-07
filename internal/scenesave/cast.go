@@ -179,49 +179,41 @@ func impactOf(project string, shots []affected) (Impact, error) {
 	return result, nil
 }
 
-// SaveCastKeeping — cast.save и cast.saveKeeping: записывает кастинг через cast.Save и переносит
-// принятие и отпечатки пакетов на новые у планов, которых правка не касается по смыслу, и у
-// планов из keep — тем же правилом, что сохранение сценария с выбором (keepFingerprints): ранее
-// устаревший план остаётся устаревшим, попытка в работе продолжает текущий пакет. Остальные
-// затронутые планы получают «Постановка изменена» сами, по несовпадению отпечатков. Повреждённый
-// plan/production-status.json при необходимости переноса — ошибка до записи кастинга.
+// SaveCastKeeping — cast.save и cast.saveKeeping: переносит принятие и отпечатки пакетов на новые у планов,
+// которых правка не касается по смыслу, и у планов из keep — тем же правилом, что сохранение сценария с выбором
+// (keepFingerprints): ранее устаревший план остаётся устаревшим, попытка в работе продолжает текущий пакет, — и
+// записывает кастинг. Остальные затронутые планы получают «Постановка изменена» сами, по несовпадению
+// отпечатков. Повреждённый plan/production-status.json при необходимости переноса — ошибка до записи.
+//
+// Порядок — как у сценария (saveKeeping): проверки cast.save (cast.Prepare), перенос, запись кастинга. Новые
+// отпечатки считаются до записи: cast.Save меняет в реестре только карту references, а она в отпечаток не
+// входит. Сбой переноса или записи оставляет кастинг на диске прежним, и повтор того же сохранения доделывает
+// перенос: уже перенесённые планы и пакеты он пропускает.
 func SaveCastKeeping(project string, input any, keep []string) (*dynvalue.Object, error) {
 	before := readRegistry(project)
 	previousCast := projectCast(project)
-	kept := func(shot affected) bool { return shot.reason == "" || slices.Contains(keep, shot.id) }
-	if normalized, err := cast.Normalize(dynvalue.DeepClone(input), cast.LoadDefaults()); err == nil {
-		shots, _, _, err := castShots(before, previousCast, normalized)
-		if err != nil {
-			return nil, err
-		}
-		if slices.ContainsFunc(shots, kept) {
-			if _, err := writableStatus(project); err != nil {
-				return nil, err
-			}
-		}
-	}
-	saved, err := cast.Save(project, input)
+	prepared, err := cast.Prepare(project, input)
 	if err != nil {
 		return nil, err
 	}
-	shots, previous, _, err := castShots(before, previousCast, saved)
-	if err != nil || len(shots) == 0 {
-		return saved, err
-	}
-	// Карта references реестра могла смениться вместе с кастингом: новые отпечатки — по записанному реестру.
-	nextInitial, err := cast.InitialStates(saved)
-	next := fingerprintsAt(readRegistry(project), nextInitial, err)
-	if next == nil {
-		return saved, nil
-	}
-	reasons := map[string]string{}
-	for _, shot := range shots {
-		reasons[shot.id] = shot.reason
-	}
-	if err := keepFingerprints(project, shots, previous, next, func(id string) bool {
-		return kept(affected{id: id, reason: reasons[id]})
-	}); err != nil {
+	shots, previous, next, err := castShots(before, previousCast, prepared.Cast())
+	if err != nil {
 		return nil, err
 	}
-	return saved, nil
+	kept := func(shot affected) bool { return shot.reason == "" || slices.Contains(keep, shot.id) }
+	if slices.ContainsFunc(shots, kept) {
+		if _, err := writableStatus(project); err != nil {
+			return nil, err
+		}
+		reasons := map[string]string{}
+		for _, shot := range shots {
+			reasons[shot.id] = shot.reason
+		}
+		if err := keepFingerprints(project, shots, previous, next, func(id string) bool {
+			return kept(affected{id: id, reason: reasons[id]})
+		}); err != nil {
+			return nil, err
+		}
+	}
+	return prepared.Publish()
 }

@@ -26,7 +26,7 @@ export function CompositionPanel({
   onToggle?(enabled: boolean): void;
 }): ReactElement {
   const [active, setActive] = useState<number | null>(null);
-  const gallery = composition.frames.map((frame) => ({ imagePath: frame.path, label: texts.phases[frame.phase] }));
+  const gallery = composition.frames.map((frame) => ({ imagePath: frame.path, label: texts.phases[frame.phase], version: frame.version }));
   return (
     <Paper variant="outlined" sx={{ p: 1.5 }} data-composition={composition.enabled ? 'on' : 'off'}>
       <Stack spacing={1}>
@@ -60,7 +60,14 @@ export function CompositionPanel({
           <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
             {gallery.map((image, index) => (
               <Box key={image.imagePath} sx={{ width: 220, minWidth: 0 }}>
-                <ImageThumbnail path={image.imagePath} label={image.label} title={image.imagePath} fit="cover" onOpen={() => setActive(index)} />
+                <ImageThumbnail
+                  path={image.imagePath}
+                  version={image.version}
+                  label={image.label}
+                  title={image.imagePath}
+                  fit="cover"
+                  onOpen={() => setActive(index)}
+                />
                 <Typography variant="caption" display="block" sx={{ mt: 0.5 }}>
                   {image.label}
                 </Typography>

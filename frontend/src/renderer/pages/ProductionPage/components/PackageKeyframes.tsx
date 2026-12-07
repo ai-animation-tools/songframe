@@ -247,6 +247,7 @@ export function PackageKeyframes({
           initialIndex={activeIndex}
           compare={composition.map((frame) => ({
             imagePath: frame.path,
+            version: frame.version,
             label: productionTexts.composition.compareLabel({ phase: productionTexts.composition.phases[frame.phase] })
           }))}
           onClose={() => setActiveIndex(null)}

@@ -53,10 +53,12 @@ type CompositionView struct {
 	figures int
 }
 
-// CompositionFrame — сохранённый снимок кадра phase (start или end), абсолютный путь PNG.
+// CompositionFrame — сохранённый снимок кадра phase (start или end), абсолютный путь PNG. Version — отпечаток
+// снимка: файл перерисовывается под тем же именем, и интерфейс добавляет отпечаток к адресу картинки.
 type CompositionFrame struct {
-	Phase string `json:"phase"`
-	Path  string `json:"path"`
+	Phase   string `json:"phase"`
+	Path    string `json:"path"`
+	Version string `json:"version"`
 }
 
 // CompositionImage — снимок кадра от интерфейса: phase и PNG в base64.
@@ -141,7 +143,7 @@ func (c *Context) freshComposition(digest string, phases []string) []Composition
 		if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
 			return []CompositionFrame{}
 		}
-		frames = append(frames, CompositionFrame{Phase: phase, Path: path})
+		frames = append(frames, CompositionFrame{Phase: phase, Path: path, Version: digest})
 	}
 	return frames
 }

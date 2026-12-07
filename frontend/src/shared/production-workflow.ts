@@ -207,7 +207,8 @@ export interface ProductionComposition {
   vehicles: string[];
   /** Длина и ширина машин, заданные в кастинге, м; у машины без размеров — типовые. */
   sizes: Record<string, SchemePoint>;
-  frames: { phase: ViewpointPhase; path: string }[];
+  /** version — отпечаток снимка: файл перерисовывается под тем же путём, и адрес картинки получает версию. */
+  frames: { phase: ViewpointPhase; path: string; version: string }[];
 }
 
 /** Снимок кадра phase для сохранения: PNG в base64. */

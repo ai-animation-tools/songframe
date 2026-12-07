@@ -8,7 +8,9 @@ import (
 
 	"songframe/internal/dynvalue"
 	"songframe/internal/projectfs"
+	"songframe/internal/projectviews"
 	"songframe/internal/sceneregistry"
+	"songframe/internal/toolrt"
 )
 
 // Тексты ошибок принятия аниматика.
@@ -317,5 +319,48 @@ func SetStatus(project, status string) (View, error) {
 	if err := projectfs.WriteFile(path, []byte(dynvalue.StringifyIndent(next, "  ")+"\n"), perm); err != nil {
 		return View{}, err
 	}
+	if err := rebuildRoadmap(project); err != nil {
+		return View{}, err
+	}
 	return ViewAnimatic(project)
+}
+
+// roadmapFile — ROADMAP.md клипа, производный документ projectviews.
+const roadmapFile = "ROADMAP.md"
+
+// rebuildRoadmap перестраивает ROADMAP.md после смены статуса аниматика: строка «Полная сборка …» зависит
+// от production-status.json. Тем же путём, что sceneviews и сборка аниматика (projectviews.Documents);
+// клипу без ROADMAP.md (представления не заводились) документ не создаётся.
+func rebuildRoadmap(project string) error {
+	path := filepath.Join(project, roadmapFile)
+	if !toolrt.IsFile(path) {
+		return nil
+	}
+	sources := projectviews.NewSources(project)
+	prepared, err := projectviews.Prepare(sources)
+	if err != nil {
+		return err
+	}
+	documents, err := projectviews.Documents(sources, prepared)
+	if err != nil {
+		return err
+	}
+	for _, document := range documents {
+		if document.Path != roadmapFile {
+			continue
+		}
+		if current, err := toolrt.ReadText(path); err == nil && current == document.Text {
+			return nil
+		}
+		data, err := toolrt.EncodeUTF8(toolrt.TextMode(document.Text))
+		if err != nil {
+			return err
+		}
+		perm := os.FileMode(0o666)
+		if info, err := os.Stat(path); err == nil {
+			perm = info.Mode().Perm()
+		}
+		return projectfs.WriteFile(path, data, perm)
+	}
+	return nil
 }

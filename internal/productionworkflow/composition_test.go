@@ -81,7 +81,7 @@ func TestComposition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if frames := view.Composition.Frames; len(frames) != 1 || frames[0].Path != filepath.Join(dir, "composition-start.png") {
+	if frames := view.Composition.Frames; len(frames) != 1 || frames[0].Path != filepath.Join(dir, "composition-start.png") || frames[0].Version != composition.Digest {
 		t.Fatalf("свежий снимок: %+v", view.Composition)
 	}
 	if snapshot, ok, err := compositionFor(view.Composition, "last"); err != nil || !ok || snapshot.Phase != "start" {
@@ -117,5 +117,15 @@ func TestComposition(t *testing.T) {
 	}
 	if view.Composition.Digest == composition.Digest || len(view.Composition.Frames) != 0 || len(view.Composition.Phases) != 2 {
 		t.Fatalf("после сдвига камеры: %+v", view.Composition)
+	}
+	// Новый снимок лежит под теми же именами файлов, но версия кадров — новый отпечаток: адрес картинки меняется.
+	newImages := []CompositionImage{{Phase: "start", Data: base64.StdEncoding.EncodeToString(tinyPNG)}, {Phase: "end", Data: base64.StdEncoding.EncodeToString(tinyPNG)}}
+	view, err = run.workflow.SaveComposition(run.project, "M01", dir, view.Composition.Digest, newImages)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if frames := view.Composition.Frames; len(frames) != 2 || frames[0].Version != view.Composition.Digest || frames[0].Version == composition.Digest ||
+		frames[1].Version != view.Composition.Digest {
+		t.Fatalf("версия снимка после смены отпечатка: %+v", view.Composition.Frames)
 	}
 }

@@ -12,11 +12,13 @@ import * as agents$0 from "../agents/models.js";
 import * as viewframe$0 from "../viewframe/models.js";
 
 /**
- * CompositionFrame — сохранённый снимок кадра phase (start или end), абсолютный путь PNG.
+ * CompositionFrame — сохранённый снимок кадра phase (start или end), абсолютный путь PNG. Version — отпечаток
+ * снимка: файл перерисовывается под тем же именем, и интерфейс добавляет отпечаток к адресу картинки.
  */
 export interface CompositionFrame {
     "phase": string;
     "path": string;
+    "version": string;
 }
 
 /**

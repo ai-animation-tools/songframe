@@ -124,6 +124,55 @@ func TestRetryWithFrames(t *testing.T) {
 	runTool(t, run.project, "shot_workflow", "reopen", "--dir", target, "K02", "--note", "Другой свет")
 }
 
+// Перенесённый видеопромпт новой попытки с теми же опорами ждёт решения без вопроса: retry_of
+// называет исходную попытку (по ней интерфейс подписывает, откуда текст), решения по попытке ещё
+// нет. Ответ approve без вопроса (production.Decide → shot_workflow decide) утверждает его как
+// есть: файл не переписывается, своим текстом пользователя он не помечается, следующий этап —
+// запрос.
+func TestRetryWithFramesApproveCarriedPrompt(t *testing.T) {
+	run := ownRun(t)
+	source := paidAttempt(t, run, "downloaded")
+	if _, err := run.workflow.RetryWithFrames(context.Background(), run.project, "M01", source); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(run.project, "plan", "batches", "M01-attempt-02")
+	carried, err := os.ReadFile(filepath.Join(target, "video-prompt.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := ReadContext(run.project, "M01", target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stage, err := c.StageFor(); err != nil || stage != "prompt" {
+		t.Fatalf("этап перенесённого промпта: %q %v", stage, err)
+	}
+	if c.Workflow.Value("retry_of") != "plan/batches/M01-attempt-01" || dynvalue.Truthy(c.Workflow.Value("pending_decision")) || dynvalue.Truthy(c.Workflow.Value("decision")) {
+		t.Fatalf("перенесённый промпт: %s", dynvalue.Stringify(c.Workflow))
+	}
+	runTool(t, run.project, "shot_workflow", "decide", "--dir", target, "--verdict", "approve")
+	c, err = ReadContext(run.project, "M01", target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if approved, err := c.PromptApproved(); err != nil || !approved {
+		t.Fatalf("перенесённый промпт не утверждён: %v", err)
+	}
+	if after, err := os.ReadFile(filepath.Join(target, "video-prompt.txt")); err != nil || !bytes.Equal(after, carried) {
+		t.Fatalf("утверждение изменило перенесённый текст: %q %v", after, err)
+	}
+	if stage, err := c.StageFor(); err != nil || stage != "request" {
+		t.Fatalf("этап после утверждения: %q %v", stage, err)
+	}
+	decision := c.Workflow.Value("decision")
+	if dynvalue.Get(decision, "stage") != "prompt_review" || dynvalue.Get(decision, "verdict") != "approve" {
+		t.Fatalf("решение: %s", dynvalue.Stringify(decision))
+	}
+	if stored := run.workflow.store.Read(run.project, "M01"); stored != nil {
+		t.Fatalf("утверждение записало предложение: %s", dynvalue.Stringify(stored.Tree))
+	}
+}
+
 // Новая попытка не создаётся, пока опору можно вернуть на месте, пока исход отправки неизвестен и
 // когда опоры изменились после утверждения.
 func TestRetryWithFramesRefusals(t *testing.T) {

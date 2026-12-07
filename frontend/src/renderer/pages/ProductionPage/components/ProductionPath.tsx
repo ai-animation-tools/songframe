@@ -9,7 +9,7 @@ import { useEffect, useRef, useState, type ReactElement, type ReactNode } from '
 import { Box, Chip, LinearProgress, Paper, Stack, Step, StepButton, StepContent, StepLabel, Stepper, Typography } from '@mui/material';
 import { DEFAULT_KEYFRAME_LIMIT, keyframeLimit, mediaProviderInfo, normalizeMediaProvider } from '@shared/media-providers';
 import type { KeyframeNoteScope, ManualVideo, PackageView, ShotProduction } from '@shared/types';
-import type { ProductionPass } from '@shared/production-workflow';
+import type { ProductionPass, ProductionWorkflowView } from '@shared/production-workflow';
 import { BUSY_REASON } from '../constants';
 import { editAttempt, manualGeneration, planPath, questionStep, referencesAttempt, REQUEST_IN_FLIGHT, type PlanPath, type PlanStepKey } from '../planPath';
 import { useProductionWorkflow, type ProductionWorkflow } from '../useProductionWorkflow';
@@ -77,6 +77,18 @@ function withoutAgentOptions(question: NonNullable<PackageView['pendingDecision'
 const PROMPT_REOPEN_STAGES = ['prompt_review', 'request_choice'];
 /** Где кнопка возврата видна: в очереди (ready) она недоступна с объяснением, после отправки не нужна. */
 const PROMPT_REOPEN_SHOWN = [...PROMPT_REOPEN_STAGES, 'ready'];
+
+/**
+ * Номер попытки, из которой новая попытка с теми же опорами перенесла видеопромпт, пока по нему ничего не решено:
+ * перенос пишет этап prompt_review без вопроса и без решения, а retry_of называет исходную попытку. Любой ответ,
+ * свой текст или применённый промпт агента записывают решение, и пометка снимается. Номер — из имени папки
+ * исходной попытки, как в подписи «Попытка N»; без номера пометки нет.
+ */
+export function carriedPromptSource(pkg: PackageView | null): string | null {
+  if (!pkg?.retryOf || !pkg.prompt || pkg.prompt.approved || pkg.stage !== 'prompt_review' || pkg.pendingDecision || pkg.decision) return null;
+  const number = /attempt-(\d+)$/.exec(pkg.retryOf.replaceAll('\\', '/'))?.[1];
+  return number ? String(Number(number)) : null;
+}
 
 export function ProductionPath({
   project,
@@ -187,8 +199,12 @@ export function ProductionPath({
   const receiving = !!view?.busy;
   const path = planPath(shot, pkg, view, newAttempt, receiving);
   const manual = manualGeneration(pkg, view);
+  // Утверждение перенесённого видеопромпта: идёт запись ответа; после неё — вид панели, прочитанный до записи:
+  // пока панель не перечитала попытку, её следующий этап ещё «видеопромпт», и действия не показываются.
+  const [approvingCarried, setApprovingCarried] = useState(false);
+  const [carriedBefore, setCarriedBefore] = useState<ProductionWorkflowView | null | undefined>(undefined);
   // Решения ждут и операции страницы, и задания агента; панель учитывает задание сама.
-  const blocked = busy || workflow.busy;
+  const blocked = busy || workflow.busy || approvingCarried;
   const [opened, setOpened] = useState<Record<string, boolean>>({});
   const [reviseOpen, setReviseOpen] = useState(false);
   // Шаг, из которого последний раз запускали агента: ошибка запуска показывается рядом с нажатой кнопкой.
@@ -203,6 +219,18 @@ export function ProductionPath({
   // Свой видеопромпт: текст открытого редактора; null — редактор закрыт.
   const [ownPrompt, setOwnPrompt] = useState<string | null>(null);
   const [ownError, setOwnError] = useState<string | null>(null);
+  // Операция применяет текст и сразу отвечает «Принять» на заданный применением вопрос. Между вопросом и ответом
+  // опрос страницы может прочитать попытку с открытым вопросом («Сгенерировать опоры по этому плану?»): пока операция
+  // идёт, вопрос не показывается, его ответ уже в пути.
+  const [answering, setAnswering] = useState(false);
+  const answeringApplied = async (operation: () => Promise<boolean>): Promise<boolean> => {
+    setAnswering(true);
+    try {
+      return await operation();
+    } finally {
+      setAnswering(false);
+    }
+  };
   // Перед описанием плана — вопрос о героях без сохранённого образа, если модель плана держит облик по образу.
   // План из опор видео не генерирует, ручная генерация получает текст без меток: им вопрос не задаётся.
   const looksCheck = useSavedLooksCheck(project, shot.id, pkg?.dir ?? '');
@@ -227,11 +255,15 @@ export function ProductionPath({
   useEffect(() => reportPath.current(path), [pathKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const stageOfProposal = view?.proposal?.stage;
-  const acceptProposal = (): Promise<boolean> =>
-    workflow.apply(async (applied) => {
-      // Описание и видеопромпт, принятые в окне предложения, утверждаются сразу; опоры решаются на своём вопросе.
-      if (applied.packageDir && (stageOfProposal === 'description' || stageOfProposal === 'prompt')) await answerApplied(applied.packageDir, 'approve', '');
-    });
+  const acceptProposal = (): Promise<boolean> => {
+    // Описание и видеопромпт, принятые в окне предложения, утверждаются сразу; опоры решаются на своём вопросе.
+    if (stageOfProposal !== 'description' && stageOfProposal !== 'prompt') return workflow.apply();
+    return answeringApplied(() =>
+      workflow.apply(async (applied) => {
+        if (applied.packageDir) await answerApplied(applied.packageDir, 'approve', '');
+      })
+    );
+  };
   const reviseProposal = (text: string): Promise<boolean> =>
     workflow.apply(async (applied) => {
       if (!applied.packageDir) return;
@@ -262,9 +294,11 @@ export function ProductionPath({
   // Сохранение сразу принимает описание: автор своего текста — сам пользователь.
   const saveOwnDescription = async (draft: OwnDescriptionDraft): Promise<void> => {
     setOwnError(null);
-    const saved = await workflow.saveOwn({ ...ownText(draft), method: ownMethod }, async (applied) => {
-      if (applied.packageDir) await answerApplied(applied.packageDir, 'approve', '');
-    });
+    const saved = await answeringApplied(() =>
+      workflow.saveOwn({ ...ownText(draft), method: ownMethod }, async (applied) => {
+        if (applied.packageDir) await answerApplied(applied.packageDir, 'approve', '');
+      })
+    );
     if (saved) setOwnDescription(null);
   };
   const openOwnPrompt = (): void => {
@@ -275,10 +309,32 @@ export function ProductionPath({
   // Свой промпт тоже утверждается сразу; запрос после него готовится заново.
   const saveOwnPrompt = async (prompt: string): Promise<void> => {
     setOwnError(null);
-    const saved = await workflow.saveOwn({ stage: 'prompt', prompt }, async (applied) => {
-      if (applied.packageDir) await answerApplied(applied.packageDir, 'approve', '');
-    });
+    const saved = await answeringApplied(() =>
+      workflow.saveOwn({ stage: 'prompt', prompt }, async (applied) => {
+        if (applied.packageDir) await answerApplied(applied.packageDir, 'approve', '');
+      })
+    );
     if (saved) setOwnPrompt(null);
+  };
+  /**
+   * Перенесённый видеопромпт утверждается как есть — тем же ответом «Принять» этапа prompt_review, что и промпт агента
+   * (shot_workflow decide без вопроса берёт этап попытки): файл не переписывается и своим текстом не помечается.
+   * Токен — показанной попытки: если текст на диске изменился после показа, Go откажет и попросит обновить вид.
+   */
+  const approveCarriedPrompt = async (): Promise<void> => {
+    if (!pkg || blocked) return;
+    const before = workflow.view;
+    setApprovingCarried(true);
+    try {
+      await window.api.production.decide(project, pkg.dir, 'approve', '', pkg.decisionToken);
+      setCarriedBefore(before);
+      await onApplied(pkg.dir);
+      notify(productionTexts.productionWorkflowPanel.carriedApproved, 'success');
+    } catch (error) {
+      notify(describeError(error), 'error');
+    } finally {
+      setApprovingCarried(false);
+    }
   };
   // Ошибка сохранения видна в окне редактора: оно остаётся открытым для исправления.
   const ownOpen = ownDescription !== null || ownPrompt !== null;
@@ -304,6 +360,11 @@ export function ProductionPath({
           : null;
   const ownReason = ownReasonFor('description');
   const promptReason = ownReasonFor('prompt');
+  const carriedFrom = carriedPromptSource(pkg);
+  // Утверждённый перенесённый промпт: панель ещё показывает вид до записи ответа, его действия устарели.
+  const carriedSettling = carriedBefore !== undefined && carriedBefore === workflow.view;
+  // У показанного промпта своё окно открывает «Изменить» под текстом: вторая кнопка с тем же окном не нужна.
+  const promptEditable = !!pkg?.prompt && !!view && !view.paid && PROMPT_REOPEN_STAGES.includes(pkg.stage);
   // Способ генерации меняется, пока запрос не подготовлен: до утверждения промпта — на шаге «Видеопромпт», после — на шаге
   // «Запрос» (свой промпт утверждается сразу при сохранении). Речевой план без липсинка — всегда вручную.
   // У способа видео проекта без сервиса все попытки ручные: выбирать нечего.
@@ -386,6 +447,7 @@ export function ProductionPath({
   const attention = (key: PlanStepKey): boolean => (key === jobStep && jobWaits) || (key === reviseStep && reviseOpen);
 
   const panel = (step: PlanStepKey, questionOpen: boolean): ReactNode => (
+    // questionOpen скрывает действия: и при открытом вопросе, и пока панель не перечитала утверждённый перенесённый промпт.
     <ProductionWorkflowPanel
       key={`${project}:${shot.id}:${packageSelection}`}
       workflow={workflow}
@@ -393,7 +455,7 @@ export function ProductionPath({
       decisionToken={pkg?.decisionToken}
       decision={pkg?.decision}
       packageBusy={busy}
-      questionOpen={questionOpen}
+      questionOpen={questionOpen || (step === 'prompt' && carriedSettling)}
       reviseOpen={reviseOpen}
       onReviseOpen={setReviseOpen}
       onAcceptProposal={acceptProposal}
@@ -401,9 +463,17 @@ export function ProductionPath({
       onWriteOwn={
         !pkg
           ? (method) => beforeDescription(() => openOwnDescription(method), false, method === 'references')
-          : view?.nextStage === 'prompt'
+          : view?.nextStage === 'prompt' && !promptEditable
             ? openOwnPrompt
             : undefined
+      }
+      carriedPrompt={
+        carriedFrom
+          ? {
+              approveReason: promptReason ?? (overLimit ? productionTexts.promptLimit.approveReason(overLimit) : null),
+              onApprove: () => void approveCarriedPrompt()
+            }
+          : undefined
       }
       defaultMethod={defaultMethod}
       onBeforePrepare={(proceed, references) => beforeDescription(proceed, true, references)}
@@ -435,7 +505,7 @@ export function ProductionPath({
       </ActionButton>
     ) : null;
   const decision = (key: PlanStepKey): ReactNode => {
-    if (!pkg) return null;
+    if (!pkg || answering) return null;
     const pending = pkg.pendingDecision && questionStep(pkg.pendingDecision.stage) === key ? pkg.pendingDecision : null;
     const asked = pending ?? (key === 'result' ? resultQuestion(pkg) : null);
     if (!asked) return null;
@@ -632,6 +702,14 @@ export function ProductionPath({
               <Chip color="info" label={productionTexts.generationMethod.chosenManual} sx={{ alignSelf: 'flex-start' }} />
             ) : null}
             {overLimit ? <PromptLimitAlert over={overLimit} videoProvider={view?.videoProvider} /> : null}
+            {carriedFrom ? (
+              <Chip
+                color="info"
+                label={productionTexts.productionWorkflowPanel.carriedFrom({ number: carriedFrom })}
+                title={productionTexts.productionWorkflowPanel.carriedHint}
+                sx={{ alignSelf: 'flex-start' }}
+              />
+            ) : null}
             {pkg?.prompt ? (
               <PromptVariantsText
                 text={pkg.prompt.text}
@@ -643,7 +721,7 @@ export function ProductionPath({
                 maxHeight={220}
               />
             ) : null}
-            {pkg?.prompt && view && !view.paid && PROMPT_REOPEN_STAGES.includes(pkg.stage) ? (
+            {promptEditable ? (
               <ActionButton
                 size="small"
                 startIcon={<EditNoteIcon />}

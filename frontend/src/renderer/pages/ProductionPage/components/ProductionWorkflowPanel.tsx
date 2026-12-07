@@ -9,6 +9,7 @@ import { productionTexts } from '@shared/texts/production';
  */
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Alert, Button, MenuItem, Stack, TextField, Typography } from '@mui/material';
+import CheckIcon from '@mui/icons-material/Check';
 import EditIcon from '@mui/icons-material/Edit';
 import EditNoteIcon from '@mui/icons-material/EditNote';
 import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
@@ -19,6 +20,7 @@ import { DEFAULT_KEYFRAME_LIMIT, keyframeLimit, mediaProviderInfo } from '@share
 import { AgentButton } from '../../../components';
 import { ActionButton } from '../../../components/ActionButton';
 import { AgentJobCard } from '../../../components/AgentJobCard';
+import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
 import type { ProductionWorkflow } from '../useProductionWorkflow';
 import { ProductionProposalDialog } from './ProductionProposalDialog';
 import { ReferencesMethodChoice, type AttemptMethod } from './ReferencesMethodChoice';
@@ -29,6 +31,16 @@ import { BUSY_REASON } from '../constants';
 const CONTINUE_LABELS: Partial<Record<ProductionPass, string>> = {
   prompt: productionTexts.productionWorkflowPanel.continuePrompt
 };
+
+/**
+ * Видеопромпт, который новая попытка с теми же опорами перенесла из прежней и по которому ещё ничего не решено:
+ * главное действие — утвердить его как есть, агент его только переписывает.
+ */
+export interface CarriedPrompt {
+  /** Почему утвердить нельзя (занятость, промпт длиннее предела провайдера); null — можно. */
+  approveReason: string | null;
+  onApprove(): void;
+}
 
 /** Какие части панели показывает этот её экземпляр; без раскладки — все. */
 export interface WorkflowPanelParts {
@@ -61,6 +73,7 @@ export function ProductionWorkflowPanel({
   descriptionReason,
   defaultMethod,
   parts = ALL_PARTS,
+  carriedPrompt,
   onLaunch
 }: {
   workflow: ProductionWorkflow;
@@ -92,6 +105,8 @@ export function ProductionWorkflowPanel({
   /** Способ последней попытки плана: с него начинается выбор способа новой попытки; нет — по опорам. */
   defaultMethod?: AttemptMethod;
   parts?: WorkflowPanelParts;
+  /** Перенесённый неутверждённый видеопромпт, когда следующий этап — промпт; без него — обычная подготовка агентом. */
+  carriedPrompt?: CarriedPrompt;
   /** Запуск агента из этого экземпляра: путь показывает ошибку запуска рядом с нажатой кнопкой. */
   onLaunch?(): void;
 }): ReactElement {
@@ -111,6 +126,9 @@ export function ProductionWorkflowPanel({
   const promptNext = view?.nextStage === 'prompt';
   const [instructionOpen, setInstructionOpen] = useState(false);
   const [instruction, setInstruction] = useState('');
+  // Переписывание перенесённого промпта агентом заменит текст, который можно утвердить как есть: сначала подтверждение.
+  const [confirmRewrite, setConfirmRewrite] = useState(false);
+  const carried = promptNext ? carriedPrompt : undefined;
   // Число опор выбирается перед подготовкой описания; 0 — «авто». Речевой план ручной генерации — всегда одна опора.
   const [keyframes, setKeyframes] = useState(0);
   // Способ новой попытки: по референсам без опор или по опорам; выбирается только до описания и только там, где Go его разрешает.
@@ -237,6 +255,42 @@ export function ProductionWorkflowPanel({
                 >
                   {productionTexts.productionWorkflowPanel.prepareRequest}
                 </ActionButton>
+              ) : carried ? (
+                <>
+                  <ActionButton
+                    variant="contained"
+                    startIcon={<CheckIcon />}
+                    disabled={busy || !!carried.approveReason}
+                    disabledReason={busy ? BUSY_REASON : carried.approveReason}
+                    title={productionTexts.productionWorkflowPanel.approveCarriedHint}
+                    onClick={carried.onApprove}
+                  >
+                    {productionTexts.productionWorkflowPanel.approveCarried}
+                  </ActionButton>
+                  <AgentButton
+                    disabled={primaryDisabled}
+                    disabledReason={reason ?? productionTexts.productionWorkflowPanel.loadingReason}
+                    title={productionTexts.productionWorkflowPanel.rewriteCarriedHint}
+                    onClick={() => setConfirmRewrite(true)}
+                  >
+                    {productionTexts.productionWorkflowPanel.rewriteCarried}
+                  </AgentButton>
+                  <ConfirmationDialog
+                    open={confirmRewrite}
+                    title={productionTexts.productionWorkflowPanel.rewriteCarriedTitle}
+                    description={productionTexts.productionWorkflowPanel.rewriteCarriedDescription}
+                    confirmLabel={productionTexts.productionWorkflowPanel.rewriteCarried}
+                    confirmAgent={{}}
+                    confirmDisabled={primaryDisabled}
+                    confirmDisabledReason={reason}
+                    cancelAutoFocus
+                    onClose={() => setConfirmRewrite(false)}
+                    onConfirm={() => {
+                      setConfirmRewrite(false);
+                      void start('continue');
+                    }}
+                  />
+                </>
               ) : (
                 <AgentButton
                   variant="contained"

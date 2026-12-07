@@ -2076,6 +2076,60 @@ export const OwnPromptPreparedRequest: Story = {
   }
 };
 
+/**
+ * Новая попытка с теми же опорами: видеопромпт попытки 1 перенесён неутверждённым, вопроса и решения нет (как пишет Go
+ * RetryWithFrames), следующий этап — видеопромпт.
+ */
+const STORY_CARRIED_PROMPT = 'Камера медленно приближается к воротам, свет в окне разгорается.';
+function carriedPromptShots(): ShotProduction[] {
+  const source = preparedPackage('02');
+  const carried = {
+    ...source,
+    stage: 'prompt_review',
+    stageLabel: 'Видеопромпт на согласовании',
+    retryOf: 'plan/batches/M02-attempt-01',
+    request: null,
+    keyframes: source.keyframes.map((frame) => ({ ...frame, approved: true })),
+    prompt: { path: `${source.dir}/video-prompt.txt`, approved: false, text: STORY_CARRIED_PROMPT },
+    pendingDecision: null,
+    decision: null
+  };
+  return baseShots({ stageLabel: carried.stageLabel, attention: null, packages: [carried] });
+}
+
+export const CarriedPrompt: Story = {
+  tags: ['ci'],
+  name: 'Новая попытка с теми же опорами · перенесённый видеопромпт утверждается как есть',
+  parameters: {
+    songframe: options({ shots: carriedPromptShots, workflowView: () => ({ nextStage: 'prompt' as const, canContinue: true }) })
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    const panel = texts.productionWorkflowPanel;
+    await waitFor(() => expect(planStep(context, 'prompt')).not.toBeNull(), POLL_TIMEOUT);
+    const step = within(planStep(context, 'prompt'));
+    // Пометка над текстом называет попытку, из которой он перенесён.
+    await expect(await step.findByText(panel.carriedFrom({ number: '1' }), {}, POLL_TIMEOUT)).toBeVisible();
+    await expect(step.getByText(STORY_CARRIED_PROMPT)).toBeVisible();
+    // Главная кнопка одна — утвердить; агент текст только переписывает, своё окно открывает «Изменить».
+    const approve = await step.findByRole('button', { name: panel.approveCarried }, POLL_TIMEOUT);
+    await waitFor(() => expect(approve).toBeEnabled(), POLL_TIMEOUT);
+    await expect(approve).toHaveClass('MuiButton-contained');
+    const rewrite = step.getByRole('button', { name: panel.rewriteCarried });
+    await expect(rewrite).not.toHaveClass('MuiButton-contained');
+    await expect(step.getByRole('button', { name: texts.ownDescriptionDialog.edit })).toBeVisible();
+    await expect(step.queryByRole('button', { name: panel.continuePrompt })).not.toBeInTheDocument();
+    await expect(step.queryByRole('button', { name: texts.ownDescriptionDialog.writeOwn })).not.toBeInTheDocument();
+    // Переписывание агентом предупреждает о замене текста; отказ ничего не запускает.
+    await userEvent.click(rewrite);
+    const confirmation = within(await screen.findByRole('dialog', { name: panel.rewriteCarriedTitle }));
+    await expect(confirmation.getByText(panel.rewriteCarriedDescription)).toBeVisible();
+    await userEvent.click(confirmation.getByRole('button', { name: commonTexts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(counts(context)).toHaveTextContent('Ответов: 0.');
+  }
+};
+
 /** Видеопромпт агента с русским переводом на согласовании: оригинал короче предела провайдера, перевод длиннее. */
 const STORY_PROMPT_ORIGINAL = 'Camera slowly pushes in to the old gate.';
 const STORY_PROMPT_TRANSLATION = 'Камера медленно приближается к старым воротам, свет в окне разгорается.';

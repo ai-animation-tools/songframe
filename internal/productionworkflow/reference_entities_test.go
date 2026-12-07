@@ -21,8 +21,8 @@ func TestReferenceEntities(t *testing.T) {
 	got := referenceEntities(value.(*dynvalue.Array))
 	want := map[string]mediaapi.ReferenceEntity{
 		"source/locations/pekarnya.png": {ID: "pekarnya", Name: "Пекарня", Kind: "location"},
-		"source/heroes/fedor.png":          {ID: "fedor", Name: "Фёдор", Kind: "character"},
-		"source/heroes/fedor-2.png":        {ID: "fedor", Name: "Фёдор", Kind: "character"},
+		"source/heroes/fedor.png":       {ID: "fedor", Name: "Фёдор", Kind: "character"},
+		"source/heroes/fedor-2.png":     {ID: "fedor", Name: "Фёдор", Kind: "character"},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("подписи %v", got)

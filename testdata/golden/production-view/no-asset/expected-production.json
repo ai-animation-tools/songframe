@@ -109,6 +109,7 @@
               "time_seconds": 0,
               "note": "первый кадр",
               "imagePath": "<project>/plan/batches/M03-attempt-01/frames/K01.png",
+              "version": "865ff178ce8407825ea5201ce98d16e82bf806feaccd36d5acb0dccd7d5ac2b3",
               "approved": false
             },
             {
@@ -117,6 +118,7 @@
               "time_seconds": 5,
               "note": "конечный кадр",
               "imagePath": null,
+              "version": "",
               "approved": false
             }
           ],

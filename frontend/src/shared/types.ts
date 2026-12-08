@@ -84,7 +84,7 @@ export const DEFAULT_SOURCE_KINDS: SourceKind[] = [
   // eslint-disable-next-line no-restricted-syntax -- Исходные подписи типов сохраняются в kinds файла source/manifest.json и принадлежат формату данных.
   { id: 'style', label: 'Стиль', dir: 'style' }
 ];
-export type ReferenceView = 'full' | 'face' | 'front' | 'side' | 'back' | 'top' | 'other';
+export type ReferenceView = 'full' | 'face' | 'front' | 'side' | 'back' | 'top' | 'sheet' | 'other';
 
 export interface ManifestFile {
   path: string;

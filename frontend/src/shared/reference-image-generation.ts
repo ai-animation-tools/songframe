@@ -62,8 +62,14 @@ export function plainBackgroundByDefault(kind: string | undefined): boolean {
 export const PLAIN_BACKGROUND_PROMPT = 'Фон — светлый однородный, без окружения и посторонних предметов: объект должен легко отделяться от фона.';
 export const WHOLE_OBJECT_PROMPT = 'Объект виден целиком, ничего не обрезано краем кадра.';
 export const EVEN_LIGHT_PROMPT = 'Свет ровный и рассеянный, без цветных и резких теней: цвета и материалы видны такими, какие они есть.';
-/** Ракурс в промпте; «Другое» не выбирается — это вид без указания. */
-export const REFERENCE_VIEW_PROMPTS: Record<Exclude<ReferenceView, 'other'>, string> = {
+/**
+ * Ракурс, который конструктор пишет в промпт. «Другое» — вид без указания. «Лист» склеивают из
+ * готовых видов одного объекта, чтобы облик на них совпадал: это метка загруженной картинки, а не
+ * ракурс для генерации.
+ */
+export type ComposerView = Exclude<ReferenceView, 'other' | 'sheet'>;
+/** Ракурс в промпте по каждому виду, который выбирается в конструкторе. */
+export const REFERENCE_VIEW_PROMPTS: Record<ComposerView, string> = {
   full: 'Ракурс: в полный рост.',
   face: 'Ракурс: крупный план лица, спереди.',
   front: 'Ракурс: спереди.',
@@ -78,7 +84,7 @@ export interface ReferencePromptOptions {
   plainBackground: boolean;
   wholeObject: boolean;
   evenLight: boolean;
-  view: Exclude<ReferenceView, 'other'> | null;
+  view: ComposerView | null;
 }
 
 /** Параметры по умолчанию для референса вида kind: у объекта указания включены, ракурс не задан. */

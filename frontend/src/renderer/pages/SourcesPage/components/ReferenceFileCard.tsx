@@ -97,7 +97,7 @@ export function ReferenceFileCard({ file, referenceName, fileUrl, onPreview, rem
           value={file.note}
           onChange={(e) => onUpdate({ note: e.target.value })}
           placeholder={sourcesTexts.imageDescriptionPlaceholder}
-          helperText={sourcesTexts.imageNoteHint}
+          helperText={file.view === 'sheet' ? sourcesTexts.imageNoteSheetHint : sourcesTexts.imageNoteHint}
         />
         <Stack spacing={1}>
           {file.promptError ? <ReferencePromptError error={file.promptError} onRetry={onRetryPrompt} /> : null}

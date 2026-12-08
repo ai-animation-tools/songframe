@@ -23,11 +23,12 @@ var referenceViews = map[string]string{
 	"side":  "Сбоку",
 	"back":  "Сзади",
 	"top":   "Сверху",
+	"sheet": "Лист",
 	"other": "Другое",
 }
 
 // IsReferenceView — view один из видов изображения референса (full, face, front, side, back, top,
-// other).
+// sheet, other).
 func IsReferenceView(view string) bool {
 	_, ok := referenceViews[view]
 	return ok

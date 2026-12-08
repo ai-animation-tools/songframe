@@ -7,6 +7,7 @@ export const projectDataTexts = {
     side: 'Сбоку',
     back: 'Сзади',
     top: 'Сверху',
+    sheet: 'Лист',
     other: 'Другое'
   },
   projectStates: {

@@ -105,3 +105,19 @@ export const SavedLookStatus: Story = {
     await expect(canvas.getByRole('button', { name: savedLooksTexts.openDialog })).toBeDisabled();
   }
 };
+
+export const SheetViewHint: Story = {
+  name: 'Вид «Лист» — подсказка перечислить виды в примечании',
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement),
+      screen = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole('button', { name: /Герой/ }));
+    await expect(canvas.queryByText(sourcesTexts.imageNoteSheetHint)).not.toBeInTheDocument();
+    const [, secondView] = canvas.getAllByRole('combobox', { name: sourcesTexts.view });
+    await userEvent.click(secondView);
+    await userEvent.click(await screen.findByRole('option', { name: 'Лист' }));
+    await expect(secondView).toHaveTextContent('Лист');
+    await expect(canvas.getAllByText(sourcesTexts.imageNoteSheetHint)).toHaveLength(1);
+    await expect(canvas.getAllByText(sourcesTexts.imageNoteHint)).toHaveLength(1);
+  }
+};

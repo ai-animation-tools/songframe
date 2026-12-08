@@ -22,12 +22,21 @@ export function copyShotFrame(copyOf: string): { shot: string; position: 'first'
   const match = /(?:^|\/)continuity\/(M\d{2}(?:\.\d+)?)-(first|last)\.png$/.exec(copyOf);
   return match ? { shot: match[1], position: match[2] as 'first' | 'last' } : null;
 }
+/** Ответ на вопрос о применённом описании или видеопромпте, который Go пишет той же операцией (productionWorkflow.applyAnswered). */
+export type ProductionApplyAnswer = { verdict: 'approve' | 'revise'; note: string };
 /**
  * Свой текст этапа без агента: описание с планом опор, описание с картинками попытки по референсам или видеопромпт. Go проверяет
  * его теми же правилами, что ответ агента, и применяет к попытке; packageDir не задан — новая попытка с описанием, её способ —
  * method (как у запуска агента).
  */
-export type ProductionOwnInput = { project: string; shot: string; packageDir?: string; method?: 'keyframes' | 'references' } & ProductionOwnText;
+export type ProductionOwnInput = {
+  project: string;
+  shot: string;
+  packageDir?: string;
+  method?: 'keyframes' | 'references';
+  /** Принять текст той же операцией Go: автор своего текста — сам пользователь, отдельного вопроса он не ждёт. */
+  approve?: boolean;
+} & ProductionOwnText;
 /**
  * Свой текст этапа: описание с планом опор, описание по референсам (references — пути картинок от проекта в порядке R01, R02…;
  * роль и сущность каждой Go выводит из пути) или видеопромпт.

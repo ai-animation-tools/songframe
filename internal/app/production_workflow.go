@@ -52,6 +52,13 @@ func (s *ProductionWorkflowService) Apply(ctx context.Context, project, shot, pa
 	return wire.Done(s.workflow.Apply(ctx, project, shot, packageDir, id))
 }
 
+// ApplyAnswered — productionWorkflow.applyAnswered: Apply и той же операцией ответ verdict (approve или
+// revise с замечанием note) на вопрос, который задаёт применённое описание или видеопромпт.
+func (s *ProductionWorkflowService) ApplyAnswered(ctx context.Context, project, shot, packageDir, id, verdict, note string) (productionworkflow.View, error) {
+	projectgit.Before(ctx, project, projectgit.OperationProductionApply)
+	return wire.Done(s.workflow.ApplyAnswered(ctx, project, shot, packageDir, id, productionworkflow.Answer{Verdict: verdict, Note: note}))
+}
+
 // PrepareRequest — productionWorkflow.prepareRequest: запрос видео попытки собирает приложение без
 // агента (change == nil — следующий шаг после утверждённого промпта, иначе «Изменить» на вопросе
 // «Отправить»). Доступ к провайдеру видео проверяется внутри перед чтением объявлений моделей.
@@ -193,6 +200,11 @@ func (f productionFlow) Busy(project, shot, packageDir string) bool {
 // CreateOwnVideo — попытка своего видео плана (productionworkflow.Workflow.CreateOwnVideo).
 func (f productionFlow) CreateOwnVideo(ctx context.Context, project, shot string, generation production.OwnVideoGeneration) (string, error) {
 	return f.workflow.CreateOwnVideo(ctx, project, shot, generation)
+}
+
+// ViewGate — занятие чтения вида производства (productionworkflow.Workflow.ViewGate).
+func (f productionFlow) ViewGate() (release func()) {
+	return f.workflow.ViewGate()
 }
 
 // Proposals — непринятые предложения агента по планам с подписью proposalAttention.

@@ -29,6 +29,14 @@ export function Apply(project: string, shot: string, packageDir: string, id: str
 }
 
 /**
+ * ApplyAnswered — productionWorkflow.applyAnswered: Apply и той же операцией ответ verdict (approve или
+ * revise с замечанием note) на вопрос, который задаёт применённое описание или видеопромпт.
+ */
+export function ApplyAnswered(project: string, shot: string, packageDir: string, id: string, verdict: string, note: string): $CancellablePromise<productionworkflow$0.View> {
+    return $Call.ByID(1218029425, project, shot, packageDir, id, verdict, note);
+}
+
+/**
  * ApproveReferences — productionWorkflow.approveReferences: утвердить все референсы попытки по
  * референсам; доступ к ИИ не нужен.
  */

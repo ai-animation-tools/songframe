@@ -1048,6 +1048,12 @@ export function createApi(b: Bindings): Api {
   // apply запускает shot_workflow, поэтому тоже без срока ожидания оболочки.
   api.productionWorkflow.apply = (project, shot, packageDir, id) =>
     call('productionWorkflow.apply', async () => productionWorkflow((await b.productionWorkflow()).Apply(project, shot, packageDir ?? '', id)), false);
+  api.productionWorkflow.applyAnswered = (project, shot, packageDir, id, verdict, note) =>
+    call(
+      'productionWorkflow.applyAnswered',
+      async () => productionWorkflow((await b.productionWorkflow()).ApplyAnswered(project, shot, packageDir ?? '', id, verdict, note)),
+      false
+    );
   api.productionWorkflow.discard = (project, shot, packageDir, id) =>
     call('productionWorkflow.discard', async () => productionWorkflow((await b.productionWorkflow()).Discard(project, shot, packageDir ?? '', id)));
   api.productionWorkflow.retryWithFrames = (project, shot, packageDir) =>

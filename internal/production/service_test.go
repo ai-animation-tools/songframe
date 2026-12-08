@@ -755,3 +755,24 @@ func TestRegenerateManualLipSync(t *testing.T) {
 		t.Fatalf("повтор речевого плана без липсинка: %v", err)
 	}
 }
+
+// TestDecideOpen — ответ операции Go на открытый сейчас вопрос: берёт текущий токен сам, send
+// по-прежнему отклоняет, без открытого вопроса отказывает, как устаревший токен.
+func TestDecideOpen(t *testing.T) {
+	e := newEnv(t, "test-video")
+	if err := e.prod.DecideOpen(e.project, e.pkg, "send", ""); err == nil {
+		t.Fatal("send через ответ операции должен отклоняться")
+	}
+	if err := e.prod.DecideOpen(e.project, e.pkg, "revise", "короче"); err != nil {
+		t.Fatal(err)
+	}
+	view := e.view()
+	if pending := view.Pending(); pending != nil && pending.Stage == "request_choice" {
+		t.Fatalf("вопрос об отправке остался открытым: %+v", pending)
+	}
+	if view.Pending() == nil {
+		if err := e.prod.DecideOpen(e.project, e.pkg, "approve", ""); err == nil {
+			t.Fatal("ответ без открытого вопроса должен отклоняться")
+		}
+	}
+}

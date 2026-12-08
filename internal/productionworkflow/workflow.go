@@ -95,16 +95,30 @@ type Options struct {
 	// (cutVideo). Тесты подменяют их, чтобы не зависеть от FFmpeg окружения.
 	ProbeVideo func(ctx context.Context, path string) (EditProbe, error)
 	CutVideo   func(ctx context.Context, source, target string, first, last int) error
+	// Decide — ответ verdict с замечанием note на открытый вопрос пакета packageDir
+	// (production.Service.DecideOpen): им ApplyAnswered отвечает на заданный применением вопрос.
+	// nil — ответ при применении недоступен.
+	Decide func(project, packageDir, verdict, note string) error
 }
 
 // Workflow — проход агента производства. Методы безопасны для конкурентного вызова из сервисов
 // Wails: mu защищает записи предложений и множество busy. Врезки непрерывности и каталог моделей
-// Start получает без блокировки, а вид плана в это время сообщает busy.
+// Start получает без блокировки, а вид плана в это время сообщает busy. answerGate держит вид
+// производства (ViewGate), пока ApplyAnswered пишет вопрос о тексте и ответ на него.
 type Workflow struct {
-	options Options
-	store   Store
-	mu      sync.Mutex
-	busy    map[string]bool
+	options    Options
+	store      Store
+	mu         sync.Mutex
+	busy       map[string]bool
+	answerGate sync.RWMutex
+}
+
+// ViewGate занимает чтение вида производства: если ApplyAnswered сейчас пишет вопрос о тексте и ответ
+// на него (две записи подряд, миллисекунды), вид дождётся обеих и не покажет вопрос, на который ответ
+// уже дан. Вызывающий снимает занятие возвращённой функцией.
+func (w *Workflow) ViewGate() (release func()) {
+	w.answerGate.RLock()
+	return w.answerGate.RUnlock
 }
 
 // New создаёт проход с зависимостями по умолчанию для пустых полей.

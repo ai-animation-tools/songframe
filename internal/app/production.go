@@ -40,6 +40,9 @@ type ProductionFlow interface {
 	// CreateOwnVideo — новая попытка своего видео плана без описания и опор попытки, с необязательными
 	// входами и промптом пользователя; возвращает её папку.
 	CreateOwnVideo(ctx context.Context, project, shot string, generation production.OwnVideoGeneration) (string, error)
+	// ViewGate — занятие чтения вида производства на время записи вопроса и ответа применения
+	// (productionworkflow.Workflow.ViewGate); вызывающий снимает его возвращённой функцией.
+	ViewGate() (release func())
 }
 
 // Proposal — непринятое предложение агента для плана: сам документ и его подпись внимания.
@@ -108,6 +111,10 @@ func (s *ProductionService) packageAccess(ctx context.Context, project, packageD
 // View — production.view: планы, пакеты, сломанные папки и проблемы; непринятые предложения
 // агента видны в списке и попадают в «Ждут вашего действия».
 func (s *ProductionService) View(project string) (production.View, error) {
+	// Применение текста с ответом пишет вопрос и ответ подряд: вид их не разделяет.
+	if s.flow != nil {
+		defer s.flow.ViewGate()()
+	}
 	view, err := production.ViewProduction(project)
 	if err != nil {
 		return wire.Done(view, err)

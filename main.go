@@ -248,6 +248,8 @@ func run() error {
 			return err == nil && view.TreatmentApproved && !view.ScenesNeedReview
 		},
 		IsPackageBusy: productionService.IsBusy,
+		// Применение текста с ответом отвечает на свой вопрос тем же путём, что кнопки вопроса.
+		Decide: productionService.DecideOpen,
 		// Apply запроса готовит request-NN платным адаптером видео слоя провайдеров после
 		// проверки доступа к провайдеру видео.
 		VideoMedia: func(provider string) (*providers.PaidMedia, bool) {

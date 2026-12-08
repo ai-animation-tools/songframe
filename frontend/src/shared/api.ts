@@ -138,6 +138,18 @@ export interface Api {
     view(project: string, shot: string, packageDir?: string): Promise<ProductionWorkflowView>;
     start(input: ProductionWorkflowStart): Promise<ProductionWorkflowView>;
     apply(project: string, shot: string, packageDir: string | undefined, id: string): Promise<ProductionWorkflowView>;
+    /**
+     * Применение описания или видеопромпта и той же операцией Go ответ на вопрос о нём: approve — принять, revise — доработка с
+     * замечанием note. Вопрос и ответ пишутся подряд, production.view между ними попытку не читает.
+     */
+    applyAnswered(
+      project: string,
+      shot: string,
+      packageDir: string | undefined,
+      id: string,
+      verdict: 'approve' | 'revise',
+      note: string
+    ): Promise<ProductionWorkflowView>;
     discard(project: string, shot: string, packageDir: string | undefined, id: string): Promise<ProductionWorkflowView>;
     /** Исправления из отказа агента записываются в состояние плана в сценарии, отказ отклоняется; агент не запускается. */
     fixScenario(project: string, shot: string, packageDir: string | undefined, id: string): Promise<ProductionWorkflowView>;
@@ -177,7 +189,7 @@ export interface Api {
     saveComposition(project: string, shot: string, packageDir: string, digest: string, images: ProductionCompositionImage[]): Promise<ProductionWorkflowView>;
     /** Выключатель «Схема композиции» попытки. */
     setComposition(project: string, shot: string, packageDir: string, enabled: boolean): Promise<ProductionWorkflowView>;
-    /** Своё описание с планом опор или свой видеопромпт без агента; принимает их интерфейс сразу после применения. */
+    /** Своё описание с планом опор или свой видеопромпт без агента; с approve Go принимает их той же операцией. */
     saveOwn(input: ProductionOwnInput): Promise<ProductionWorkflowView>;
     /** Изображения, которые может назвать опора своего плана (разрешённые входы плана). */
     referenceImages(project: string, shot: string): Promise<string[]>;

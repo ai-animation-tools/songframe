@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   ProductionFrameCandidate,
   ProductionGenerationMethod,
+  ProductionApplyAnswer,
   ProductionOwnText,
   ProductionRequestChange,
   ProductionWorkflowStart,
@@ -141,19 +142,24 @@ export function useProductionWorkflow(project: string, shot: string, packageDir:
     [context, describeError, notify, onApplied, show]
   );
 
-  /** Применение предложения; follow выполняет решение по применённому материалу в той же операции. */
+  /**
+   * Применение предложения. answer — ответ на вопрос о применённом описании или видеопромпте, его Go пишет той же операцией
+   * (productionWorkflow.applyAnswered); follow выполняется после применения в той же операции панели.
+   */
   const proposal = view?.proposal;
   const apply = useCallback(
-    (follow?: (applied: ProductionWorkflowView) => Promise<void>): Promise<boolean> =>
+    (answer?: ProductionApplyAnswer, follow?: (applied: ProductionWorkflowView) => Promise<void>): Promise<boolean> =>
       proposal
         ? execute(
             async () => {
-              const applied = await window.api.productionWorkflow.apply(project, shot, packageDir, proposal.id);
+              const applied = answer
+                ? await window.api.productionWorkflow.applyAnswered(project, shot, packageDir, proposal.id, answer.verdict, answer.note)
+                : await window.api.productionWorkflow.apply(project, shot, packageDir, proposal.id);
               await follow?.(applied);
               return applied;
             },
             true,
-            follow ? undefined : productionTexts.useProductionWorkflow.applied
+            answer || follow ? undefined : productionTexts.useProductionWorkflow.applied
           )
         : Promise.resolve(false),
     [execute, packageDir, project, proposal, shot]
@@ -240,22 +246,11 @@ export function useProductionWorkflow(project: string, shot: string, packageDir:
         : Promise.resolve(false),
     apply,
     /**
-     * Свой текст без агента применяется как предложение; follow принимает его в той же операции: автор своего текста — сам
+     * Свой текст без агента применяется как предложение; approve — Go принимает его той же операцией: автор своего текста — сам
      * пользователь. method — способ новой попытки, которую создаёт своё описание.
      */
-    saveOwn: (
-      text: ProductionOwnText & { method?: 'keyframes' | 'references' },
-      follow?: (applied: ProductionWorkflowView) => Promise<void>
-    ): Promise<boolean> =>
-      execute(
-        async () => {
-          const applied = await window.api.productionWorkflow.saveOwn({ project, shot, packageDir, ...text });
-          await follow?.(applied);
-          return applied;
-        },
-        true,
-        productionTexts.useProductionWorkflow.ownSaved
-      ),
+    saveOwn: (text: ProductionOwnText & { method?: 'keyframes' | 'references'; approve?: boolean }): Promise<boolean> =>
+      execute(() => window.api.productionWorkflow.saveOwn({ project, shot, packageDir, ...text }), true, productionTexts.useProductionWorkflow.ownSaved),
     /** Исправления из отказа агента записываются в сценарий; новое описание запускает панель. */
     fixScenario: () =>
       view?.proposal

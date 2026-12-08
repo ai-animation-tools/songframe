@@ -107,6 +107,7 @@ export function apiSkeleton(): Api {
       view: stub('productionWorkflow.view'),
       start: stub('productionWorkflow.start'),
       apply: stub('productionWorkflow.apply'),
+      applyAnswered: stub('productionWorkflow.applyAnswered'),
       discard: stub('productionWorkflow.discard'),
       fixScenario: stub('productionWorkflow.fixScenario'),
       retryWithFrames: stub('productionWorkflow.retryWithFrames'),

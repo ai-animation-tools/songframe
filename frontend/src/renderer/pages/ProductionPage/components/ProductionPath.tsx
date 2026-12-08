@@ -105,7 +105,6 @@ export function ProductionPath({
   onBusyChange,
   onApplied,
   onPath,
-  answerApplied,
   onDecide,
   onSubmit,
   onAccept,
@@ -150,8 +149,6 @@ export function ProductionPath({
   onApplied(packageDir: string | null): Promise<void>;
   /** Шапка плана показывает фразу «Сейчас»: путь сообщает её наверх. */
   onPath(path: PlanPath): void;
-  /** Ответ на вопрос, который задало применение предложения: токен берётся из свежего снимка попытки. */
-  answerApplied(packageDir: string, verdict: 'approve' | 'revise', note: string): Promise<void>;
   /** after выполняется после записи ответа: доработка запускает агента той же кнопкой. */
   onDecide(verdict: string, noteScope?: KeyframeNoteScope, after?: () => Promise<void>): void;
   onSubmit(): void;
@@ -219,18 +216,6 @@ export function ProductionPath({
   // Свой видеопромпт: текст открытого редактора; null — редактор закрыт.
   const [ownPrompt, setOwnPrompt] = useState<string | null>(null);
   const [ownError, setOwnError] = useState<string | null>(null);
-  // Операция применяет текст и сразу отвечает «Принять» на заданный применением вопрос. Между вопросом и ответом
-  // опрос страницы может прочитать попытку с открытым вопросом («Сгенерировать опоры по этому плану?»): пока операция
-  // идёт, вопрос не показывается, его ответ уже в пути.
-  const [answering, setAnswering] = useState(false);
-  const answeringApplied = async (operation: () => Promise<boolean>): Promise<boolean> => {
-    setAnswering(true);
-    try {
-      return await operation();
-    } finally {
-      setAnswering(false);
-    }
-  };
   // Перед описанием плана — вопрос о героях без сохранённого образа, если модель плана держит облик по образу.
   // План из опор видео не генерирует, ручная генерация получает текст без меток: им вопрос не задаётся.
   const looksCheck = useSavedLooksCheck(project, shot.id, pkg?.dir ?? '');
@@ -255,19 +240,14 @@ export function ProductionPath({
   useEffect(() => reportPath.current(path), [pathKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const stageOfProposal = view?.proposal?.stage;
-  const acceptProposal = (): Promise<boolean> => {
-    // Описание и видеопромпт, принятые в окне предложения, утверждаются сразу; опоры решаются на своём вопросе.
-    if (stageOfProposal !== 'description' && stageOfProposal !== 'prompt') return workflow.apply();
-    return answeringApplied(() =>
-      workflow.apply(async (applied) => {
-        if (applied.packageDir) await answerApplied(applied.packageDir, 'approve', '');
-      })
-    );
-  };
+  // Описание и видеопромпт, принятые или возвращённые в окне предложения, Go решает той же операцией, что применяет: вопрос
+  // о них («Сгенерировать опоры по этому плану?», «Утвердить видеопромпт?») не показывается между применением и ответом.
+  // Опоры решаются на своём вопросе.
+  const acceptProposal = (): Promise<boolean> =>
+    stageOfProposal === 'description' || stageOfProposal === 'prompt' ? workflow.apply({ verdict: 'approve', note: '' }) : workflow.apply();
   const reviseProposal = (text: string): Promise<boolean> =>
-    workflow.apply(async (applied) => {
+    workflow.apply({ verdict: 'revise', note: text }, async (applied) => {
       if (!applied.packageDir) return;
-      await answerApplied(applied.packageDir, 'revise', text);
       await window.api.productionWorkflow.start({ project, shot: shot.id, packageDir: applied.packageDir, action: 'revise', note: text });
     });
 
@@ -294,11 +274,7 @@ export function ProductionPath({
   // Сохранение сразу принимает описание: автор своего текста — сам пользователь.
   const saveOwnDescription = async (draft: OwnDescriptionDraft): Promise<void> => {
     setOwnError(null);
-    const saved = await answeringApplied(() =>
-      workflow.saveOwn({ ...ownText(draft), method: ownMethod }, async (applied) => {
-        if (applied.packageDir) await answerApplied(applied.packageDir, 'approve', '');
-      })
-    );
+    const saved = await workflow.saveOwn({ ...ownText(draft), method: ownMethod, approve: true });
     if (saved) setOwnDescription(null);
   };
   const openOwnPrompt = (): void => {
@@ -309,11 +285,7 @@ export function ProductionPath({
   // Свой промпт тоже утверждается сразу; запрос после него готовится заново.
   const saveOwnPrompt = async (prompt: string): Promise<void> => {
     setOwnError(null);
-    const saved = await answeringApplied(() =>
-      workflow.saveOwn({ stage: 'prompt', prompt }, async (applied) => {
-        if (applied.packageDir) await answerApplied(applied.packageDir, 'approve', '');
-      })
-    );
+    const saved = await workflow.saveOwn({ stage: 'prompt', prompt, approve: true });
     if (saved) setOwnPrompt(null);
   };
   /**
@@ -505,7 +477,7 @@ export function ProductionPath({
       </ActionButton>
     ) : null;
   const decision = (key: PlanStepKey): ReactNode => {
-    if (!pkg || answering) return null;
+    if (!pkg) return null;
     const pending = pkg.pendingDecision && questionStep(pkg.pendingDecision.stage) === key ? pkg.pendingDecision : null;
     const asked = pending ?? (key === 'result' ? resultQuestion(pkg) : null);
     if (!asked) return null;

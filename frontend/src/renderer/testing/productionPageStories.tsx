@@ -1504,9 +1504,16 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             checked(project);
             return ['source/heroes/story-image.png', 'source/places/story-image.png'];
           },
-          // Как Go: своё описание проверяется правилами ответа агента и записывается в новую попытку с вопросом описания.
+          // Как Go: своё описание проверяется правилами ответа агента и записывается в новую попытку с вопросом описания;
+          // с approve этот вопрос сразу принимается.
           saveOwn: async (input) => {
             checked(input.project);
+            // Как Go с approve: вопрос о своём тексте принимается той же операцией, ответом на открытый вопрос.
+            const approveOwn = async (dir: string): Promise<void> => {
+              if (!input.approve) return;
+              const { pkg } = find(input.project, dir);
+              await session.api.production.decide(input.project, dir, 'approve', '', pkg.decisionToken);
+            };
             const shot = model.view.shots.find((item) => item.id === input.shot);
             if (input.stage === 'prompt') {
               const pkg = shot?.packages.find((item) => item.dir === input.packageDir);
@@ -1520,6 +1527,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
               shot.stageLabel = pkg.stageLabel;
               model.ownSaves = [...model.ownSaves, `промпт ${Array.from(input.prompt).length}`];
               publish();
+              await approveOwn(pkg.dir);
               return workflowSnapshot(input.project, input.shot, pkg.dir);
             }
             if (!shot) throw new Error('Своё описание этого плана в витрине не моделируется.');
@@ -1555,6 +1563,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
               shot.stageLabel = pkg.stageLabel;
               model.ownSaves = [...model.ownSaves, `${input.description} (${input.method ?? 'попытка'}: ${input.references.join(', ')})`];
               publish();
+              await approveOwn(pkg.dir);
               return workflowSnapshot(input.project, input.shot, pkg.dir);
             }
             if (input.keyframes.at(-1)?.timeSeconds !== input.requestSeconds) throw new Error('Последняя опора должна стоять в конце запроса.');
@@ -1587,6 +1596,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             shot.stageLabel = pkg.stageLabel;
             model.ownSaves = [...model.ownSaves, `${input.description} (${input.keyframes.length})`];
             publish();
+            await approveOwn(pkg.dir);
             return workflowSnapshot(input.project, input.shot, pkg.dir);
           },
           // Применение записывает кандидата и задаёт вопрос: утверждение остаётся отдельным ответом.

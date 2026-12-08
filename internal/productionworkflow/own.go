@@ -42,6 +42,9 @@ type OwnInput struct {
 	// порядке R01, R02…; роль и сущность каждой выводит ownReferences.
 	References []string `json:"references,omitempty"`
 	Prompt     string   `json:"prompt,omitempty"`
+	// Approve — принять свой текст той же операцией (ApplyAnswered): автор текста — сам пользователь,
+	// отдельного вопроса он не ждёт.
+	Approve bool `json:"approve,omitempty"`
 }
 
 // ownDocument — свой текст в форме ответа агента этапа: его разбирает и проверяет ParseProposal.
@@ -125,6 +128,9 @@ func (w *Workflow) SaveOwn(ctx context.Context, input OwnInput) (View, error) {
 	w.mu.Unlock()
 	if err != nil {
 		return View{}, err
+	}
+	if input.Approve {
+		return w.ApplyAnswered(ctx, input.Project, input.Shot, packageDir, id, Answer{Verdict: "approve"})
 	}
 	return w.Apply(ctx, input.Project, input.Shot, packageDir, id)
 }

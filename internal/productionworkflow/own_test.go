@@ -127,6 +127,83 @@ func TestSaveOwnDescription(t *testing.T) {
 	}
 }
 
+// TestSaveOwnApprove — свой текст с Approve принимается той же операцией: ответ пишется сразу за
+// вопросом, пока вид производства ждёт (answerGate), и попытка выходит из операции без открытого
+// вопроса. Без исполнителя ответа применение с ответом отклоняется до записи, сбой ответа откатывает
+// новую попытку, ответ без вердикта или доработка без замечания — неверные параметры.
+func TestSaveOwnApprove(t *testing.T) {
+	run := ownRun(t)
+	c, err := ReadContext(run.project, "M01", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seconds := math.Floor(c.Window) + 1
+	input := OwnInput{Project: run.project, Shot: "M01", Stage: "description", Description: "Герой идёт к воротам.", RequestSeconds: seconds,
+		Keyframes: ownFrames(2, seconds), Approve: true}
+	attempt := filepath.Join(run.project, "plan", "batches", "M01-attempt-01")
+	if _, err := run.workflow.SaveOwn(context.Background(), input); err == nil || err.Error() != textApplyAnswerUnavailable {
+		t.Fatalf("ответ без исполнителя: %v", err)
+	}
+	if _, err := os.Stat(attempt); !os.IsNotExist(err) {
+		t.Fatalf("отклонённый ответ создал попытку: %v", err)
+	}
+	// Предложение своего текста записано и остаётся готовым: его применяют с ответом.
+	stored := run.workflow.store.Read(run.project, "M01")
+	if stored == nil || stored.Status() != "ready" {
+		t.Fatalf("предложение своего текста не готово: %+v", stored)
+	}
+	approve := func() (View, error) {
+		return run.workflow.ApplyAnswered(context.Background(), run.project, "M01", "", stored.ID(), Answer{Verdict: "approve"})
+	}
+	failed := true
+	calls := []string{}
+	run.workflow.options.Decide = func(project, dir, verdict, note string) error {
+		if run.workflow.answerGate.TryRLock() {
+			run.workflow.answerGate.RUnlock()
+			t.Error("ответ пишется, пока вид производства может читать попытку")
+		}
+		calls = append(calls, filepath.Base(dir)+" "+verdict)
+		if failed {
+			return os.ErrPermission
+		}
+		result, err := tools.Run(project, "shot_workflow", []string{"decide", "--dir", dir, "--verdict", verdict})
+		if err != nil || result.Code == nil || *result.Code != 0 {
+			t.Fatalf("ответ: %+v %v", result, err)
+		}
+		return nil
+	}
+	if _, err := approve(); err == nil {
+		t.Fatal("сбой ответа не вернул ошибку")
+	}
+	if _, err := os.Stat(attempt); !os.IsNotExist(err) {
+		t.Fatalf("сбой ответа оставил попытку: %v", err)
+	}
+	if stored = run.workflow.store.Read(run.project, "M01"); stored == nil || stored.Status() != "ready" {
+		t.Fatalf("после сбоя ответа предложение не готово: %+v", stored)
+	}
+	failed = false
+	view, err := approve()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *view.PackageDir != attempt || strings.Join(calls, ", ") != "M01-attempt-01 approve, M01-attempt-01 approve" {
+		t.Fatalf("ответ на вопрос попытки: %v, вызовы %v", *view.PackageDir, calls)
+	}
+	workflow, err := readJSON(filepath.Join(attempt, "workflow.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dynvalue.Truthy(dynvalue.Get(workflow, "pending_decision")) || dynvalue.Get(workflow, "description_approved") != true ||
+		dynvalue.Get(dynvalue.Get(workflow, "decision"), "verdict") != "approve" {
+		t.Fatalf("описание не принято той же операцией: %s", dynvalue.Stringify(workflow))
+	}
+	for _, answer := range []Answer{{Verdict: "send"}, {Verdict: "revise", Note: "  "}} {
+		if _, err := run.workflow.ApplyAnswered(context.Background(), run.project, "M01", attempt, "p", answer); err == nil || err.Error() != textApplyAnswerInvalid {
+			t.Fatalf("ответ %+v: %v", answer, err)
+		}
+	}
+}
+
 // limitedRules — провайдер test с пределом видеопромпта для проверки своего промпта.
 type limitedRules struct{ testRules }
 

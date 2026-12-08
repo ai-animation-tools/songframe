@@ -232,6 +232,7 @@ export function createStoryApi(overrides: ApiOverrides = {}): StoryApiSession {
       view: guardedAsync(merged.productionWorkflow.view),
       start: guardedAsync(merged.productionWorkflow.start),
       apply: guardedAsync(merged.productionWorkflow.apply),
+      applyAnswered: guardedAsync(merged.productionWorkflow.applyAnswered),
       discard: guardedAsync(merged.productionWorkflow.discard),
       fixScenario: guardedAsync(merged.productionWorkflow.fixScenario),
       retryWithFrames: guardedAsync(merged.productionWorkflow.retryWithFrames),

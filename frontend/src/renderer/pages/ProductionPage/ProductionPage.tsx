@@ -85,7 +85,6 @@ export function ProductionPage(): ReactElement {
     visible,
     act,
     decide,
-    answerApplied,
     reopenFrame,
     restoreFrame,
     replaceFrame,
@@ -240,7 +239,6 @@ export function ProductionPage(): ReactElement {
                           await load();
                         }}
                         onPath={(value) => setPath({ key: pathKey, value })}
-                        answerApplied={answerApplied}
                         onDecide={(verdict, noteScope, after) => selectedPackage && decide(selectedPackage, verdict, noteScope, after)}
                         onReopenFrame={(frame, note, scope) => selectedPackage && reopenFrame(selectedPackage, frame, note, scope)}
                         onRestoreFrame={(frame, variant) => selectedPackage && restoreFrame(selectedPackage, frame, variant)}

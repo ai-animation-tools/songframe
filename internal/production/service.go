@@ -449,6 +449,24 @@ func (s *Service) askNextFrame(project, directory string) error {
 	return nil
 }
 
+// DecideOpen — Decide на вопрос, открытый в пакете сейчас, без токена интерфейса: для операции Go,
+// которая сама задала вопрос и той же операцией на него отвечает (применение текста с ответом,
+// productionworkflow.ApplyAnswered). Без открытого вопроса — отказ, как у устаревшего токена.
+func (s *Service) DecideOpen(project, packageDir, verdict, note string) error {
+	directory, err := checkedPackage(project, packageDir)
+	if err != nil {
+		return err
+	}
+	view, err := mustPackage(project, directory)
+	if err != nil {
+		return err
+	}
+	if view == nil || view.Pending() == nil {
+		return errors.New(textRefreshQuestion)
+	}
+	return s.Decide(project, packageDir, verdict, note, view.DecisionToken, "")
+}
+
 // Decide — ответ пользователя на вопрос пакета через shot_workflow decide. send отклоняется:
 // отправка требует отдельного подтверждения со стоимостью (Submit). Утверждённый видеопромпт
 // уходит в запрос оригиналом на языке провайдера: перевод агента только для чтения, иначе вкладка,

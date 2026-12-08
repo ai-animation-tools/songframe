@@ -92,6 +92,7 @@ describe('window.api.productionWorkflow', () => {
     const methods = {
       Start: vi.fn(async () => view()),
       Apply: vi.fn(async () => view()),
+      ApplyAnswered: vi.fn(async () => view()),
       Discard: vi.fn(async () => view()),
       FixScenario: vi.fn(async () => view())
     };
@@ -100,11 +101,13 @@ describe('window.api.productionWorkflow', () => {
     await api.productionWorkflow.start(input);
     await api.productionWorkflow.apply('/клип', 'M01', undefined, 'p');
     await api.productionWorkflow.apply('/клип', 'M01', '/клип/plan/batches/M01-attempt-01', 'q');
+    await api.productionWorkflow.applyAnswered('/клип', 'M01', undefined, 'p', 'revise', 'Короче');
     await api.productionWorkflow.discard('/клип', 'M01', undefined, 'p');
     await api.productionWorkflow.fixScenario('/клип', 'M01', undefined, 'p');
     expect(methods.Start).toHaveBeenCalledWith(input);
     expect(methods.Apply).toHaveBeenNthCalledWith(1, '/клип', 'M01', '', 'p');
     expect(methods.Apply).toHaveBeenNthCalledWith(2, '/клип', 'M01', '/клип/plan/batches/M01-attempt-01', 'q');
+    expect(methods.ApplyAnswered).toHaveBeenCalledWith('/клип', 'M01', '', 'p', 'revise', 'Короче');
     expect(methods.Discard).toHaveBeenCalledWith('/клип', 'M01', '', 'p');
     expect(methods.FixScenario).toHaveBeenCalledWith('/клип', 'M01', '', 'p');
   });

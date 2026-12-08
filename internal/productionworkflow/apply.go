@@ -30,6 +30,16 @@ type applyPlan struct {
 	after   *dynvalue.Object
 	context *Context
 	shot    string
+	// answer — ответ на вопрос о применённом тексте, записываемый той же операцией (ApplyAnswered);
+	// nil — вопрос остаётся открытым до решения пользователя.
+	answer *Answer
+}
+
+// Answer — ответ пользователя на вопрос, который задаёт применение текста описания или видеопромпта
+// (description_review, prompt_review): Verdict approve — принять текст, revise — доработка с замечанием Note.
+type Answer struct {
+	Verdict string
+	Note    string
 }
 
 // Apply применяет готовое актуальное предложение id плана shot к его целевому
@@ -38,12 +48,36 @@ type applyPlan struct {
 // подготовки. Ошибка записи откатывает пакет к резерву, а предложение остаётся готовым; успех
 // отмечает его applied (копии кандидатов опор при этом удаляются) и возвращает вид целевого пакета.
 func (w *Workflow) Apply(ctx context.Context, project, shot, packageDir, id string) (View, error) {
+	return w.apply(ctx, project, shot, packageDir, id, nil)
+}
+
+// ApplyAnswered применяет предложение, как Apply, и той же операцией отвечает answer на вопрос, который
+// задаёт применение описания или видеопромпта. Ответ даёт пользователь в окне предложения («Применить»,
+// доработка с замечанием) или сохраняя свой текст: отдельного решения он не ждёт. Вопрос и ответ
+// пишутся подряд под answerGate, поэтому вид производства (ViewGate) не читает попытку между ними и
+// интерфейс не показывает вопрос, на который ответ уже дан. Сбой ответа откатывает применение журналом
+// пакета, предложение остаётся готовым. Предложение другого этапа отклоняется до записи.
+func (w *Workflow) ApplyAnswered(ctx context.Context, project, shot, packageDir, id string, answer Answer) (View, error) {
+	if (answer.Verdict != "approve" && answer.Verdict != "revise") || (answer.Verdict == "revise" && dynvalue.Trim(answer.Note) == "") {
+		return View{}, errors.New(textApplyAnswerInvalid)
+	}
+	return w.apply(ctx, project, shot, packageDir, id, &answer)
+}
+
+// apply — общий путь Apply и ApplyAnswered; answer == nil — вопрос о применённом остаётся открытым.
+func (w *Workflow) apply(ctx context.Context, project, shot, packageDir, id string, answer *Answer) (View, error) {
 	w.mu.Lock()
 	plan, err := w.checkApply(project, shot, packageDir, id)
+	if err == nil && answer != nil {
+		if stage := plan.after.Value("stage"); (stage != "description" && stage != "prompt") || w.options.Decide == nil {
+			err = errors.New(textApplyAnswerUnavailable)
+		}
+	}
 	if err != nil {
 		w.mu.Unlock()
 		return View{}, err
 	}
+	plan.answer = answer
 	planKey := key(plan.context.Project, shot)
 	w.busy[planKey] = true
 	w.mu.Unlock()
@@ -177,12 +211,25 @@ func (w *Workflow) applyStage(ctx context.Context, plan *applyPlan) error {
 	ask := func(stage string, extra ...string) error {
 		return w.run(ctx, project, "shot_workflow", append([]string{"ask", "--dir", target, "--stage", stage}, extra...)...)
 	}
+	// askText — вопрос о применённом тексте и, если применение несёт ответ, сразу ответ на него: обе записи
+	// под answerGate, вид производства между ними попытку не читает.
+	askText := func(stage string) error {
+		if plan.answer == nil {
+			return ask(stage)
+		}
+		w.answerGate.Lock()
+		defer w.answerGate.Unlock()
+		if err := ask(stage); err != nil {
+			return err
+		}
+		return w.options.Decide(project, target, plan.answer.Verdict, plan.answer.Note)
+	}
 	switch plan.after.Value("stage") {
 	case "description":
 		if err := w.applyDescription(ctx, plan); err != nil {
 			return err
 		}
-		return ask("description_review")
+		return askText("description_review")
 	case "frames":
 		images, _ := dynvalue.AsArray(plan.after.Value("images"))
 		for _, image := range images {
@@ -290,7 +337,7 @@ func (w *Workflow) applyStage(ctx context.Context, plan *applyPlan) error {
 		if err := w.run(ctx, project, "shot_workflow", "set-stage", "--dir", target, "prompt_review"); err != nil {
 			return err
 		}
-		return ask("prompt_review")
+		return askText("prompt_review")
 	}
 	return errors.New(textStageUnavailable)
 }

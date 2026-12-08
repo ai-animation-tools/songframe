@@ -198,6 +198,12 @@ export interface OwnInput {
      */
     "references"?: string[];
     "prompt"?: string;
+
+    /**
+     * Approve — принять свой текст той же операцией (ApplyAnswered): автор текста — сам пользователь,
+     * отдельного вопроса он не ждёт.
+     */
+    "approve"?: boolean;
 }
 
 /**

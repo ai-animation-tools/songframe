@@ -40,6 +40,20 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+export const ReferenceAdviceUnderReferences: Story = {
+  name: 'Рекомендации по референсам — сразу под блоком «Референсы», в его колонке',
+  tags: ['ci'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const references = (await canvas.findByText(sourcesTexts.references)).closest('.MuiPaper-root');
+    const advice = canvas.getByRole('heading', { name: castTexts.advice.title, level: 2 }).closest('.MuiAccordion-root');
+    await expect(references).not.toBeNull();
+    await expect(advice).not.toBeNull();
+    // Одна колонка: панель — следующий соседний элемент блока референсов.
+    await expect(references!.nextElementSibling).toBe(advice);
+  }
+};
+
 export const ReferenceDraftContext: Story = {
   tags: ['ci'],
   name: 'Референс — черновик контекста и загруженный вид объекта',

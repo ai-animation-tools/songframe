@@ -125,8 +125,6 @@ export function SourcesPage(): ReactElement {
           ) : null}
         </Stack>
       ) : null}
-      {/* Без сценария совет предварительный; основной вход — «Кастинг». */}
-      {form.project ? <ReferenceAdvicePanel project={form.project} /> : null}
       {/* Референсы занимают отдельную колонку только при достаточной ширине рабочей области. */}
       <Box
         sx={{
@@ -163,16 +161,20 @@ export function SourcesPage(): ReactElement {
             <IdeaSection {...form.ideaProps} />
           </Box>
         </Stack>
-        <ReferencesSection
-          {...form.referencesProps}
-          savedLooksBanner={<SavedLooksBanner view={looks.view} loading={looks.loading} loadError={looks.loadError} onRefresh={looks.refresh} />}
-          savedLookFor={(reference) => {
-            const state = savedLookState(looks.view, reference.id);
-            if (!state) return undefined;
-            const saved = savedLookReference(reference, form.view?.manifest);
-            return { state, disabledReason: saved ? null : savedLooksTexts.saveFirst, onOpen: () => setLookReference(reference.id) };
-          }}
-        />
+        <Stack spacing={2} sx={{ minWidth: 0 }}>
+          <ReferencesSection
+            {...form.referencesProps}
+            savedLooksBanner={<SavedLooksBanner view={looks.view} loading={looks.loading} loadError={looks.loadError} onRefresh={looks.refresh} />}
+            savedLookFor={(reference) => {
+              const state = savedLookState(looks.view, reference.id);
+              if (!state) return undefined;
+              const saved = savedLookReference(reference, form.view?.manifest);
+              return { state, disabledReason: saved ? null : savedLooksTexts.saveFirst, onOpen: () => setLookReference(reference.id) };
+            }}
+          />
+          {/* Совет — о референсах, поэтому сразу под их блоком. Без сценария он предварительный; основной вход — «Кастинг». */}
+          {form.project ? <ReferenceAdvicePanel project={form.project} /> : null}
+        </Stack>
       </Box>
       <ReferenceKindDialog {...form.kindDialogProps} />
       {(() => {

@@ -625,8 +625,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
         const framesApproved = !!pkg?.keyframes.length && pkg.keyframes.every((frame) => frame.approved);
         // Как Go (StageFor): после утверждённых опор, референсов или у правки без вопроса следующий этап — видеопромпт;
         // у новой попытки с теми же опорами так ждёт утверждения перенесённый текст.
-        const promptNext =
-          (byReferences ? refsApproved : byEdit || framesApproved) && !pkg?.pendingDecision && !pkg?.prompt?.approved && !pkg?.request;
+        const promptNext = (byReferences ? refsApproved : byEdit || framesApproved) && !pkg?.pendingDecision && !pkg?.prompt?.approved && !pkg?.request;
         // Как Go: утверждённый видеопромпт дорабатывается агентом, пока запрос не отправлен, — и при вопросе об отправке
         // подготовленного запроса; до принятия предложения промпт и запрос остаются.
         const promptRevision =

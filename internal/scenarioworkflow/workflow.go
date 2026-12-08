@@ -108,11 +108,14 @@ type Options struct {
 }
 
 // AdviceLooks — модель видео проекта, держащая облик сущности по сохранённому образу: сколько
-// образов она примет в одном запросе (Limit) и каких видов сущностей (Kinds).
+// образов она примет в одном запросе (Limit) и каких видов сущностей (Kinds). Statuses — статусы
+// образов сущностей в аккаунте провайдера (ID сущности → ready, stale, missing, none; сущности
+// нет в карте — none), как на «Исходниках»; nil — статусы неизвестны.
 type AdviceLooks struct {
-	Model string
-	Limit int
-	Kinds []string
+	Model    string
+	Limit    int
+	Kinds    []string
+	Statuses map[string]string
 }
 
 // Workflow — сценарный проход проектов. Методы безопасны для конкурентного вызова из сервиса

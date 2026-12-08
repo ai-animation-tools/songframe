@@ -395,3 +395,42 @@ func (w *Workflow) expectedLookModel(ctx context.Context, project string, method
 	model.Kinds = append(model.Kinds, chosen.Appearance.Kinds...)
 	return model, media, nil
 }
+
+// AdviceLooks — ожидаемая модель видео проекта project (как ExpectedLookModel по опорам) и
+// статусы образов референсов в аккаунте её провайдера: ID референса (он же ID сущности
+// кастинга) → savedlooks.Status*, как на «Исходниках»; референса нет в карте — образа нет
+// (StatusNone). Нужны рекомендациям по референсам: совет об образах не должен просить сделать
+// тот, что уже готов. Статусы nil — неизвестны или неприменимы: модель образов не примет или
+// список аккаунта не получен (нет входа, сбой сервиса); подсказка от этого не останавливается,
+// поэтому сбой списка не ошибка. Без привязок у проекта список аккаунта не запрашивается: образов
+// нет ни у кого. Библиотека — из памяти (savedlooks.Cached): статусы нужны подсказке, а не оплате.
+func (w *Workflow) AdviceLooks(ctx context.Context, project string) (LookModel, map[string]string, error) {
+	model, media, err := w.expectedLookModel(ctx, project, "")
+	if err != nil || media == nil {
+		return model, nil, err
+	}
+	looks, _ := media.SavedLooks()
+	dir, err := mediaadapters.StateDir()
+	if err != nil {
+		return model, nil, nil
+	}
+	store := savedlooks.Store{Dir: dir}
+	statuses := map[string]string{}
+	bound, err := store.Bound(media.Paid.ID, project)
+	switch {
+	case err != nil:
+		return model, nil, nil
+	case !bound:
+		return model, statuses, nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, looksTimeout)
+	defer cancel()
+	report, _, err := store.Check(ctx, looks, media.Paid.ID, project, looksTimeout, savedlooks.Cached)
+	if err != nil {
+		return model, nil, nil
+	}
+	for _, state := range report.States {
+		statuses[state.Reference] = state.Status
+	}
+	return model, statuses, nil
+}

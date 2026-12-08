@@ -59,6 +59,29 @@ func TestAdviceContextFacts(t *testing.T) {
 	if got := dynvalue.Stringify(dynvalue.Get(looksValue, "savedLooks")); got != `{"model":"test-video","limit":3,"kinds":["character","prop"]}` {
 		t.Fatalf("savedLooks: %s", got)
 	}
+	// Статусы образов: неизвестны — поля нет; известны — у сущностей принимаемых видов, без
+	// записи — none.
+	looks := func(statuses map[string]string) string {
+		t.Helper()
+		text, _, err := adviceContext(input, AdviceLooks{Model: "test-video", Limit: 3, Kinds: []string{"character", "location"}, Statuses: statuses})
+		if err != nil {
+			t.Fatal(err)
+		}
+		value, _ := dynvalue.Parse([]byte(text))
+		result := []string{}
+		for _, fact := range arrayItems(dynvalue.Get(value, "facts")) {
+			if status := dynvalue.Get(fact, "savedLook"); status != dynvalue.Undefined {
+				result = append(result, dynvalue.ToString(dynvalue.Get(fact, "entity"))+"="+dynvalue.ToString(status))
+			}
+		}
+		return strings.Join(result, ",")
+	}
+	if got := looks(nil); got != "" {
+		t.Fatalf("статусы неизвестны, а в фактах есть: %s", got)
+	}
+	if got := looks(map[string]string{"mira": "ready", "pier": "stale", "boat": "ready"}); got != "mira=ready,lev=none,pier=stale" {
+		t.Fatalf("статусы образов в фактах: %s", got)
+	}
 	if strings.Join(entities, ",") != "mira,lev,boat,pier" {
 		t.Fatalf("сущности %v", entities)
 	}

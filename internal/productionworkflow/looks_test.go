@@ -534,3 +534,30 @@ func TestExpectedLookModelSkipsModelWithoutLooks(t *testing.T) {
 		}
 	}
 }
+
+// Статусы образов для рекомендаций: модель без образов — статусы неприменимы; без привязок у
+// проекта — пусто без запроса списка аккаунта; с привязками — статусы, как на «Исходниках».
+func TestAdviceLooks(t *testing.T) {
+	run := ownRun(t)
+	workflow, _, _ := looksWorkflow(t, run, requestCaps)
+	model, statuses, err := workflow.AdviceLooks(context.Background(), run.project)
+	if err != nil || model.Limit != 0 || statuses != nil {
+		t.Fatalf("модель без образов: %+v, статусы %v, ошибка %v", model, statuses, err)
+	}
+
+	run = ownRun(t)
+	workflow, service, store := looksWorkflow(t, run, looksCaps)
+	model, statuses, err = workflow.AdviceLooks(context.Background(), run.project)
+	if err != nil || model.Limit != 2 || statuses == nil || len(statuses) != 0 || len(service.Calls("list_looks")) != 0 {
+		t.Fatalf("без привязок: %+v, статусы %v, ошибка %v, списков %d", model, statuses, err, len(service.Calls("list_looks")))
+	}
+	bindLook(t, run, service, store, "lev", "look-1", "Лев", true)
+	bindLook(t, run, service, store, "mira", "look-3", "Мира", false)
+	_, statuses, err = workflow.AdviceLooks(context.Background(), run.project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if statuses["lev"] != savedlooks.StatusReady || statuses["mira"] != savedlooks.StatusMissing || statuses["boat"] != savedlooks.StatusNone {
+		t.Fatalf("статусы образов: %v", statuses)
+	}
+}

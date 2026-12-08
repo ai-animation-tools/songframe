@@ -322,6 +322,9 @@ func advicePrompt(skill string) string {
 // крупность точки съёмки «close» или «detail»; cameraSides — стороны камеры точки съёмки по
 // счёту; images — опись изображений сущности с подписью и заметкой автора. savedLooks — модель
 // видео с сохранёнными образами, только если она их принимает: контекст остальных не меняется.
+// savedLook — статус образа сущности принимаемого моделью вида (ready, stale, missing, none),
+// только при savedLooks и известных статусах: без него агент советует образ тому, у кого он уже
+// готов.
 func adviceContext(input *inputs, looks AdviceLooks) (string, []string, error) {
 	idea, err := readText(input.project, "source", dynvalue.ToString(dynvalue.GetPath(input.manifest, "idea", "path")))
 	if err != nil {
@@ -403,6 +406,13 @@ func adviceContext(input *inputs, looks AdviceLooks) (string, []string, error) {
 		}
 		item.Set("images", &dynvalue.Array{Items: list})
 		item.Set("hasImages", len(list) > 0)
+		if kind := dynvalue.ToString(dynvalue.Get(entity, "kind")); looks.Limit > 0 && looks.Statuses != nil && slices.Contains(looks.Kinds, kind) {
+			status := looks.Statuses[id]
+			if status == "" {
+				status = "none"
+			}
+			item.Set("savedLook", status)
+		}
 		factList = append(factList, item)
 	}
 	context := dynvalue.NewObject()

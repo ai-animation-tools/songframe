@@ -220,14 +220,14 @@ func run() error {
 			return err
 		}
 	}
-	// Ожидаемую модель видео знает проход производства, созданный ниже: рекомендации по
-	// референсам спрашивают её при запуске, когда он уже есть.
-	var expectedLooks func(ctx context.Context, project string, method string) (productionworkflow.LookModel, error)
+	// Ожидаемую модель видео и статусы образов знает проход производства, созданный ниже:
+	// рекомендации по референсам спрашивают их при запуске, когда он уже есть.
+	var adviceLooks func(ctx context.Context, project string) (productionworkflow.LookModel, map[string]string, error)
 	scenarioWorkflow := scenarioworkflow.New(scenarioworkflow.Options{
 		LocalDir: profilePath, Agents: agentManager,
 		AdviceLooks: func(project string) (scenarioworkflow.AdviceLooks, error) {
-			model, err := expectedLooks(context.Background(), project, "")
-			return scenarioworkflow.AdviceLooks{Model: model.Model, Limit: model.Limit, Kinds: model.Kinds}, err
+			model, statuses, err := adviceLooks(context.Background(), project)
+			return scenarioworkflow.AdviceLooks{Model: model.Model, Limit: model.Limit, Kinds: model.Kinds, Statuses: statuses}, err
 		},
 		RequireAgentAccess: func(project string) error {
 			return aiAccess.RequireAccess(context.Background(), &project, agents.KindAgent)
@@ -259,7 +259,7 @@ func run() error {
 			return aiAccess.RequireAccess(ctx, &project, agents.KindVideo)
 		},
 	})
-	expectedLooks = productionWorkflow.ExpectedLookModel
+	adviceLooks = productionWorkflow.AdviceLooks
 	// Медиаинструменты (accept_shot, apply_montage, build_animatic, build_review, cut_speech, contact_sheet) берут
 	// FFmpeg/ffprobe из менеджера компонентов, иначе ищут их в PATH.
 	mediacmd.Programs = func() (string, string) {

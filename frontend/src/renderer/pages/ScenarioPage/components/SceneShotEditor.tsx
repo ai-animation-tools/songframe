@@ -20,7 +20,7 @@ import CallSplitIcon from '@mui/icons-material/CallSplit';
 import LockOpenOutlinedIcon from '@mui/icons-material/LockOpenOutlined';
 import type { CastFile, LyricsLine, SceneShot, ScenesFile, TimingLine } from '@shared/types';
 import type { SchemesFile } from '@shared/schemes';
-import { hasFillMarker, nextShotId, splitPlan, type SplitPlan } from '@shared/scene-editing';
+import { MIN_SHOT_FRAMES, hasFillMarker, nextShotId, splitPlan, type SplitPlan } from '@shared/scene-editing';
 import { NumberField } from '../../../components/NumberField';
 import { formatClock } from '../../../format';
 import type { EntityOption } from '../types';
@@ -96,6 +96,12 @@ export function SceneShotEditor({
   // Код новой половины тот же, что даст splitShot.
   const splitId = nextShotId(scenes.scenes, shot.id);
   const last = shotIndex >= scenes.scenes.length - 1;
+  // Пределы границы — те же, что у setBoundary (useSceneDraft): не ближе MIN_SHOT_FRAMES к началу плана и к концу следующего.
+  // Число вне них поле не отдаёт наверх: иначе первая набранная цифра («4» у плана с началом на 79 с) прижималась бы к пределу
+  // и переписывала набор. Округление наружу до сотых: показанное поле значение (сотые) у самого предела не считается ошибкой.
+  const following = last ? null : scenes.scenes[shotIndex + 1];
+  const boundaryMin = Math.floor(((shot.start_frame + MIN_SHOT_FRAMES) / scenes.fps) * 100) / 100;
+  const boundaryMax = following ? Math.ceil(((following.end_frame_exclusive - MIN_SHOT_FRAMES) / scenes.fps) * 100) / 100 : undefined;
   // Поле с пометкой ЗАПОЛНИТЬ подсвечивается ошибкой и объясняет, что сделать: так видно, что осталось свести после
   // объединения или деления.
   const marked = (value: string, hint?: string) =>
@@ -169,6 +175,8 @@ export function SceneShotEditor({
           label={scenarioTexts.shot.nextBoundary}
           value={Math.round((shot.end_frame_exclusive / scenes.fps) * 100) / 100}
           onChange={(seconds) => seconds !== undefined && setBoundary(seconds * scenes.fps)}
+          min={boundaryMin}
+          max={boundaryMax}
           disabled={last || !!neighbourReason}
           helperText={!last && neighbourReason ? neighbourReason : scenarioTexts.shot.boundaryHint}
           // Причина блокировки читается и у закрытого поля: приглушённый цвет disabled не проходит по контрасту.

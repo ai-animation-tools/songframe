@@ -1562,6 +1562,27 @@ export const ShotBoundaryDraft: Story = {
   }
 };
 
+export const ShotBoundaryMidTrack: Story = {
+  name: 'Граница плана в середине трека · первая цифра вне пределов не прижимается и не переписывает набор',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ route: '/project/scenario?shot=M04' }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    // M04 идёт с 12 до 16 с, M05 — до 20 с: граница допустима от 12,5 до 19,5 с.
+    const boundary = (await screen.findByRole('spinbutton', { name: scenarioTexts.shot.nextBoundary })) as HTMLInputElement;
+    await userEvent.clear(boundary);
+    await userEvent.type(boundary, '1');
+    await expect(boundary.value).toBe('1');
+    await expect(boundary).toHaveAttribute('aria-invalid', 'true');
+    await userEvent.type(boundary, '5.5');
+    await expect(boundary.value).toBe('15.5');
+    await expect(boundary).toHaveAttribute('aria-invalid', 'false');
+    await userEvent.tab();
+    await expect(boundary.value).toBe('15.5');
+    await expect(screen.getByText(/3\.50/)).toBeInTheDocument();
+  }
+};
+
 export const PartNumbersDraft: Story = {
   name: 'Числа части · стёртое начало не пишется нулём, 12 набирается без ведущего нуля',
   tags: ['!autodocs', 'ci'],

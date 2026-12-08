@@ -64,6 +64,7 @@ export function ProductionWorkflowPanel({
   packageBusy,
   questionOpen = false,
   reviseOpen,
+  reviseOpener = true,
   onReviseOpen,
   onAcceptProposal,
   onReviseProposal,
@@ -84,6 +85,8 @@ export function ProductionWorkflowPanel({
   /** На шаге открыт вопрос попытки: действия агента ждут ответа и не показываются. */
   questionOpen?: boolean;
   reviseOpen: boolean;
+  /** Показывать ли кнопку, открывающую поле замечания; false — её показывает шаг рядом со своими действиями. */
+  reviseOpener?: boolean;
   onReviseOpen(open: boolean): void;
   /** Принять предложение; у видеопромпта с переводом — с вариантом, выбранным к отправке. */
   onAcceptProposal(): Promise<boolean>;
@@ -426,11 +429,11 @@ export function ProductionWorkflowPanel({
               </AgentButton>
             </Stack>
           </Stack>
-        ) : (
+        ) : reviseOpener ? (
           <Button size="small" startIcon={<EditIcon />} sx={{ alignSelf: 'flex-start' }} disabled={busy} onClick={() => onReviseOpen(true)}>
             {reviseStage ? productionTexts.productionWorkflowPanel.reviseOpenFor[reviseStage] : productionTexts.productionWorkflowPanel.reviseOpen}
           </Button>
-        )
+        ) : null
       ) : null}
       {errorAlert}
     </Stack>

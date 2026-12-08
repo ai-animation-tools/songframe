@@ -570,9 +570,19 @@ export const RetryWithFrames: Story = {
       () => expect(attemptSelect(context)).toHaveTextContent(attemptName(steps.attempt({ number: '4' }), 'Видеопромпт на согласовании')),
       POLL_TIMEOUT
     );
-    await expect(await screen.findByText('Утвердить видеопромпт?', {}, POLL_TIMEOUT)).toBeInTheDocument();
     await expect(screen.getByText(texts.useProductionPage.attemptRetried({ relative: 'plan/batches/M02-attempt-02' }))).toBeInTheDocument();
+    // Как Go: перенесённый промпт ждёт на шаге «Видеопромпт» без вопроса и утверждается как есть, без агента.
+    const step = within(planStep(context, 'prompt'));
+    await expect(await step.findByText(texts.productionWorkflowPanel.carriedFrom({ number: '2' }), {}, POLL_TIMEOUT)).toBeVisible();
+    await expect(screen.queryByText('Утвердить видеопромпт?')).not.toBeInTheDocument();
+    const approve = await step.findByRole('button', { name: texts.productionWorkflowPanel.approveCarried }, POLL_TIMEOUT);
+    await waitFor(() => expect(approve).toBeEnabled(), POLL_TIMEOUT);
+    await userEvent.click(approve);
+    await waitFor(() => expect(counts(context)).toHaveTextContent('Ответов: 1.'), POLL_TIMEOUT);
+    await expect(await screen.findByText(texts.productionWorkflowPanel.carriedApproved, {}, POLL_TIMEOUT)).toBeInTheDocument();
+    await waitFor(() => expect(attemptSelect(context)).toHaveTextContent('Видеопромпт утверждён'), POLL_TIMEOUT);
     await expect(counts(context)).toHaveTextContent('Отправок генерации: 0.');
+    await expect(counts(context)).toHaveTextContent('Запусков агента: нет.');
   }
 };
 
@@ -2240,7 +2250,9 @@ export const PromptTranslationApprovedEarlier: Story = {
     );
     await userEvent.click(await step.findByRole('button', { name: new RegExp(steps.titles.prompt) }, POLL_TIMEOUT));
     await expect(await step.findByText(variants.selected({ translation: true }), {}, POLL_TIMEOUT)).toBeInTheDocument();
-    await expect(step.getByRole('button', { name: texts.promptReopenDialog.confirm })).toBeEnabled();
+    // Оригинал к отправке возвращает новое утверждение: своим текстом или доработкой с агентом.
+    await expect(step.getByRole('button', { name: texts.ownDescriptionDialog.edit })).toBeEnabled();
+    await expect(step.getByRole('button', { name: texts.productionWorkflowPanel.reviseOpenFor.prompt })).toBeEnabled();
     // Раскрытый шаг прокрутил страницу под закреплённую панель: итог axe проверяет с начала страницы.
     context.canvasElement.ownerDocument.defaultView?.scrollTo({ top: 0 });
   }
@@ -2323,34 +2335,61 @@ export const ManualMethod: Story = {
   }
 };
 
-export const PromptReopenFromRequest: Story = {
+/**
+ * Действия утверждённого видеопромпта в шаге «Видеопромпт»: «Изменить» (свой текст) и «Доработать видеопромпт» (агент по
+ * замечанию) в одной строке; возврата без агента нет.
+ */
+async function approvedPromptActions(context: Context): Promise<ReturnType<typeof within>> {
+  const panel = texts.productionWorkflowPanel;
+  const step = within(
+    await waitFor(() => {
+      const found = planStep(context, 'prompt');
+      if (!found) throw new Error('Шаг «Видеопромпт» ещё не показан.');
+      return found;
+    }, POLL_TIMEOUT)
+  );
+  // Пройденный шаг свёрнут: действия видны после раскрытия.
+  if (!step.queryByRole('button', { name: texts.ownDescriptionDialog.edit }))
+    await userEvent.click(await step.findByRole('button', { name: new RegExp(steps.titles.prompt) }, POLL_TIMEOUT));
+  const edit = await step.findByRole('button', { name: texts.ownDescriptionDialog.edit }, POLL_TIMEOUT);
+  const revise = await step.findByRole('button', { name: panel.reviseOpenFor.prompt }, POLL_TIMEOUT);
+  await expect(edit).toHaveAttribute('title', texts.ownPromptDialog.editHint);
+  await expect(revise).toHaveAttribute('title', panel.revisePromptHint);
+  // Обе кнопки — в одной строке.
+  await expect(edit.parentElement).toBe(revise.parentElement);
+  await expect(step.queryByRole('button', { name: 'Вернуть на доработку' })).not.toBeInTheDocument();
+  await expect(step.getAllByRole('button', { name: panel.reviseOpenFor.prompt })).toHaveLength(1);
+  return step;
+}
+
+/** «Доработать видеопромпт» открывает поле замечания; агент запускается кнопкой под ним, утверждение до его ответа остаётся. */
+async function revisePromptWithAgent(context: Context, step: ReturnType<typeof within>): Promise<void> {
+  const panel = texts.productionWorkflowPanel;
+  await userEvent.click(step.getByRole('button', { name: panel.reviseOpenFor.prompt }));
+  await userEvent.type(await step.findByRole('textbox', { name: panel.noteFor.prompt }, POLL_TIMEOUT), 'убрать титры');
+  await userEvent.click(step.getByRole('button', { name: new RegExp(panel.revise) }));
+  await waitFor(() => expect(counts(context)).toHaveTextContent('Запусков агента: revise:по умолчанию.'), POLL_TIMEOUT);
+  await expect(counts(context)).toHaveTextContent('Ответов: 0.');
+}
+
+export const ApprovedPromptActions: Story = {
   tags: ['ci'],
-  name: 'Возврат видеопромпта с этапа запроса · описание и опоры остаются',
+  name: 'Видеопромпт утверждён, запрос не собран · «Изменить» и «Доработать видеопромпт» в строку',
+  parameters: { songframe: options({ shots: approvedPromptShots }) },
+  play: async (context) => {
+    await revisePromptWithAgent(context, await approvedPromptActions(context));
+    context.canvasElement.ownerDocument.defaultView?.scrollTo({ top: 0 });
+  }
+};
+
+export const ApprovedPromptPreparedRequest: Story = {
+  tags: ['ci'],
+  name: 'Видеопромпт утверждён, запрос подготовлен · те же две кнопки, доработка с агентом при вопросе об отправке',
   parameters: {
     songframe: options({ shots: () => baseShots({ stageLabel: 'Запрос подготовлен', attention: null, packages: [preparedPackage()] }) })
   },
   play: async (context) => {
-    const screen = screenOf(context);
-    const dialogTexts = texts.promptReopenDialog;
-    const step = within(
-      await waitFor(() => {
-        const found = planStep(context, 'prompt');
-        if (!found) throw new Error('Шаг «Видеопромпт» ещё не показан.');
-        return found;
-      }, POLL_TIMEOUT)
-    );
-    // Пройденный шаг свёрнут: открываем его, чтобы вернуть промпт.
-    await userEvent.click(await step.findByRole('button', { name: new RegExp(steps.titles.prompt) }, POLL_TIMEOUT));
-    await userEvent.click(await step.findByRole('button', { name: dialogTexts.confirm }));
-    const dialog = within(await screen.findByRole('dialog', { name: dialogTexts.title }));
-    await expect(dialog.getByText(dialogTexts.description({ request: 'video-01' }))).toBeInTheDocument();
-    await expect(dialog.getByRole('button', { name: dialogTexts.confirm })).toBeDisabled();
-    await userEvent.type(dialog.getByRole('textbox', { name: dialogTexts.note }), 'убрать титры');
-    // Доступная кнопка отрисовывается заново (без обёртки причины), поэтому ищется после ввода.
-    await userEvent.click(dialog.getByRole('button', { name: dialogTexts.confirm }));
-    await expect(await screen.findByText(texts.useProductionPage.promptReopened, {}, POLL_TIMEOUT)).toBeInTheDocument();
-    await waitFor(() => expect(counts(context)).toHaveTextContent('Возвратов промпта: убрать титры.'), POLL_TIMEOUT);
-    await waitFor(() => expect(planStep(context, 'prompt')).toHaveTextContent(/не принят/), POLL_TIMEOUT);
+    await revisePromptWithAgent(context, await approvedPromptActions(context));
     // Шаг ниже по странице прокручивает её: шапка карточки уходит под закреплённую панель, и проверка
     // размера целей axe считала бы частично закрытые кнопки. Итог проверяется с начала страницы.
     context.canvasElement.ownerDocument.defaultView?.scrollTo({ top: 0 });

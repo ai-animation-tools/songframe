@@ -377,8 +377,10 @@ func (w *Workflow) view(project, shot, packageDir string) (View, error) {
 		CanContinue: derived == "" && !c.SceneChanged && enabled && !imagePhase && nextStage != "" && nextStage != "description" &&
 			!(nextStage == "request" && speechMismatch != ""),
 		// Пока у пакета есть вопрос, замечание вводится в его карточке; панель подхватывает
-		// сохранённый ответ «вернуть».
-		CanRevise: derived == "" && !busy && !proposalPending && !imagePhase && c.PackageDir != "" && len(c.Problems) == 0 && !pending,
+		// сохранённый ответ «вернуть». Исключение — вопрос об отправке неотправленного запроса:
+		// утверждённый видеопромпт дорабатывается и при нём (ниже, по этапу доработки).
+		CanRevise: derived == "" && !busy && !proposalPending && !imagePhase && c.PackageDir != "" && len(c.Problems) == 0 &&
+			(!pending || promptReplacesRequest(c)),
 		CanGenerateFrames: derived == "" && !c.SceneChanged && imageEnabled && c.PackageDir != "" && !framesApproved && dynvalue.Truthy(nextFrame) &&
 			(descriptionApproved || frameRevision),
 		Paid: c.Paid, FramePrompts: dynvalue.Raw(c.FramePrompts), NextFrame: dynvalue.Raw(nextFrame),
@@ -418,7 +420,12 @@ func (w *Workflow) view(project, shot, packageDir string) (View, error) {
 				return View{}, err
 			}
 		}
-		view.ReviseStage = optional(revise)
+		// При вопросе об отправке дорабатывается только видеопромпт: другой этап сначала требует ответа.
+		if pending && revise != "prompt" {
+			view.CanRevise = false
+		} else {
+			view.ReviseStage = optional(revise)
+		}
 	}
 	generation, err := projectGeneration(canonical)
 	if err != nil {
@@ -904,8 +911,12 @@ func (w *Workflow) continuedStage(c *Context, input StartInput) (string, error) 
 		}
 		return "", errors.New(textPackageUnavailable)
 	}
-	if pending := c.workflowValue("pending_decision"); dynvalue.Truthy(pending) &&
-		!(input.own && input.Stage != nil && ownReplacesQuestion(c, *input.Stage)) {
+	// Открытый вопрос не мешает своему тексту, который его заменяет, и доработке видеопромпта при
+	// вопросе об отправке неотправленного запроса (promptReplacesRequest); этап доработки сверяется
+	// ниже, когда он известен.
+	pending := dynvalue.Truthy(c.workflowValue("pending_decision"))
+	promptRevision := !input.own && input.Action == "revise" && promptReplacesRequest(c)
+	if pending && !(input.own && input.Stage != nil && ownReplacesQuestion(c, *input.Stage)) && !promptRevision {
 		return "", errors.New(textResolveQuestionFirst)
 	}
 	next, err := c.StageFor()
@@ -919,6 +930,9 @@ func (w *Workflow) continuedStage(c *Context, input StartInput) (string, error) 
 		if stage, err = c.reviseStage(next); err != nil {
 			return "", err
 		}
+	}
+	if pending && promptRevision && stage != "prompt" {
+		return "", errors.New(textResolveQuestionFirst)
 	}
 	if stage == "" {
 		return "", errors.New(textDescriptionOrFramesReview)

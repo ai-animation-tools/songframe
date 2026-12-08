@@ -163,7 +163,7 @@ flowchart TD
   decide -- "Принять оригинал" --> approved["video-prompt.txt и перевод<br/>approved_prompt_sha256"]
   decide -- "Доработать" --> job
   own -- "Сохранить и принять" --> approved
-  approved -. "Вернуть на доработку<br/>пока запрос не отправлен" .-> job
+  approved -. "Доработать видеопромпт<br/>пока запрос не отправлен" .-> job
   approved --> lip{"План с липсинком?"}
   lip -- "да" --> speech["Срез речи<br/>границы по разметке, Подготовить WAV"]
   lip -- "нет" --> method{"Способ генерации попытки"}

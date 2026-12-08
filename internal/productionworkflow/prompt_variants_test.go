@@ -122,3 +122,82 @@ func TestSaveOwnPromptPreparedRequest(t *testing.T) {
 		t.Fatalf("текст нового запроса: %q", data)
 	}
 }
+
+// Доработка утверждённого видеопромпта агентом доступна и при вопросе об отправке подготовленного
+// запроса: до применения предложения промпт остаётся утверждённым, а запрос и вопрос — на месте;
+// применение сбрасывает запрос (папка остаётся в попытке) и спрашивает о новом промпте.
+func TestRevisePromptPreparedRequest(t *testing.T) {
+	run := ownRun(t)
+	workflow := requestWorkflow(t, run)
+	dir := promptReady(t, run, 2)
+	if _, err := workflow.PrepareRequest(context.Background(), run.project, "M01", dir, nil); err != nil {
+		t.Fatal(err)
+	}
+	view, err := workflow.View(run.project, "M01", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !view.CanRevise || view.ReviseStage == nil || *view.ReviseStage != "prompt" {
+		t.Fatalf("доработка при подготовленном запросе: canRevise=%v reviseStage=%v", view.CanRevise, view.ReviseStage)
+	}
+	note := "Короче, без титров"
+	if _, err := workflow.Start(context.Background(), StartInput{Project: run.project, Shot: "M01", PackageDir: dir, Action: "revise", Note: &note}); err != nil {
+		t.Fatalf("доработка видеопромпта при подготовленном запросе: %v", err)
+	}
+	c, err := ReadContext(run.project, "M01", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	approved, err := c.PromptApproved()
+	if err != nil || !approved || c.workflowValue("request_dir") != "request-01" ||
+		dynvalue.Get(c.workflowValue("pending_decision"), "stage") != "request_choice" {
+		t.Fatalf("попытка до применения доработки: %s", dynvalue.Stringify(c.Workflow))
+	}
+	revised := "The boat slows down at the pier."
+	job := run.agents.last(t)
+	job.Result, job.Status = `{"schemaVersion":1,"stage":"prompt","prompt":`+dynvalue.Stringify(revised)+`}`, "completed"
+	code := 0
+	job.ExitCode = &code
+	if _, err := workflow.View(run.project, "M01", dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := workflow.Apply(context.Background(), run.project, "M01", dir, workflow.store.Read(run.project, "M01").ID()); err != nil {
+		t.Fatalf("применение доработанного промпта: %v", err)
+	}
+	if c, err = ReadContext(run.project, "M01", dir); err != nil {
+		t.Fatal(err)
+	}
+	if c.workflowValue("request_dir") != nil || c.workflowValue("stage") != "prompt_review" ||
+		dynvalue.Get(c.workflowValue("pending_decision"), "stage") != "prompt_review" {
+		t.Fatalf("попытка после доработки: %s", dynvalue.Stringify(c.Workflow))
+	}
+	if _, err := os.Stat(filepath.Join(dir, "request-01", "attempt.json")); err != nil {
+		t.Fatalf("неотправленный запрос не остался в попытке: %v", err)
+	}
+}
+
+// Пока доработка видеопромпта при вопросе об отправке не применена, ответ на этот вопрос (здесь —
+// пакет в очередь) делает её предложение устаревшим: применить его нельзя.
+func TestRevisePromptPreparedRequestSentMeanwhile(t *testing.T) {
+	run := ownRun(t)
+	workflow := requestWorkflow(t, run)
+	dir := promptReady(t, run, 2)
+	if _, err := workflow.PrepareRequest(context.Background(), run.project, "M01", dir, nil); err != nil {
+		t.Fatal(err)
+	}
+	note := "Короче"
+	if _, err := workflow.Start(context.Background(), StartInput{Project: run.project, Shot: "M01", PackageDir: dir, Action: "revise", Note: &note}); err != nil {
+		t.Fatal(err)
+	}
+	job := run.agents.last(t)
+	job.Result, job.Status = `{"schemaVersion":1,"stage":"prompt","prompt":"The boat stops."}`, "completed"
+	code := 0
+	job.ExitCode = &code
+	runTool(t, run.project, "shot_workflow", "decide", "--dir", dir, "--verdict", "park")
+	if _, err := workflow.View(run.project, "M01", dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := workflow.Apply(context.Background(), run.project, "M01", dir, workflow.store.Read(run.project, "M01").ID()); err == nil {
+		t.Fatal("предложение применилось к попытке, сохранённой в очередь")
+	}
+}

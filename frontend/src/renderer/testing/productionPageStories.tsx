@@ -283,7 +283,6 @@ interface PageModel {
   ownVideos: number;
   /** Входы генерации своего видео по загрузкам: «роль:имя файла» через запятую и «промпт», если он указан. */
   ownVideoGenerations: string[];
-  promptReopens: string[];
   /** Свои описания, сохранённые без агента: описание и число опор каждого. */
   ownSaves: string[];
   /** Выбранные способы генерации попыток по порядку. */
@@ -477,7 +476,6 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
         manualReplacements: 0,
         ownVideos: 0,
         ownVideoGenerations: [],
-        promptReopens: [],
         ownSaves: [],
         methodChanges: [],
         attemptStarts: [],
@@ -624,26 +622,26 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
           (byEdit ? true : byReferences ? refsApproved : pkg.keyframes.length > 0 && pkg.keyframes.every((frame) => frame.approved));
         // Как Go: референсы меняются после утверждения описания и до видеопромпта.
         const referencesEditable = byReferences && !pkg?.pendingDecision && !pkg?.prompt?.approved && !pkg?.request;
-        const promptNext = (byReferences ? refsApproved : byEdit) && !pkg?.pendingDecision && !pkg?.prompt?.approved && !pkg?.request;
+        const framesApproved = !!pkg?.keyframes.length && pkg.keyframes.every((frame) => frame.approved);
+        // Как Go (StageFor): после утверждённых опор, референсов или у правки без вопроса следующий этап — видеопромпт;
+        // у новой попытки с теми же опорами так ждёт утверждения перенесённый текст.
+        const promptNext =
+          (byReferences ? refsApproved : byEdit || framesApproved) && !pkg?.pendingDecision && !pkg?.prompt?.approved && !pkg?.request;
+        // Как Go: утверждённый видеопромпт дорабатывается агентом, пока запрос не отправлен, — и при вопросе об отправке
+        // подготовленного запроса; до принятия предложения промпт и запрос остаются.
+        const promptRevision =
+          !!pkg?.prompt?.approved &&
+          ['prompt_review', 'request_choice'].includes(pkg.stage) &&
+          (!pkg.pendingDecision || (pkg.pendingDecision.stage === 'request_choice' && pkg.request?.attemptStatus === 'prepared'));
         // Как Go: правка недоступна, пока у плана идёт операция или ждёт вопрос; у комплекта без попытки — всегда доступна.
         const editReason = !pkg ? null : pkg.pendingDecision && pkg.pendingDecision.stage !== 'downloaded' ? 'Сначала ответьте на вопрос попытки.' : null;
         return workflowView({
           ...(options.references ? { referencesAvailable: true } : {}),
-          ...(byReferences
-            ? {
-                generationMethod: 'references' as const,
-                canEditReferences: referencesEditable,
-                ...(promptNext ? { nextStage: 'prompt' as const, canContinue: true } : {})
-              }
-            : {}),
-          ...(byEdit
-            ? {
-                generationMethod: 'edit' as const,
-                ...(promptNext ? { nextStage: 'prompt' as const, canContinue: true } : {}),
-                canRevise: !!pkg?.prompt && !pkg.request
-              }
-            : {}),
+          ...(promptNext ? { nextStage: 'prompt' as const, canContinue: true } : {}),
+          ...(byReferences ? { generationMethod: 'references' as const, canEditReferences: referencesEditable } : {}),
+          ...(byEdit ? { generationMethod: 'edit' as const, canRevise: !!pkg?.prompt && !pkg.request } : {}),
           ...(options.edit ? { editAvailable: true } : {}),
+          ...(promptRevision && !byEdit ? { canRevise: true, reviseStage: 'prompt' as const } : {}),
           ...(requestNext ? { nextStage: 'request' as const, canContinue: true } : {}),
           ...(manual ? { manual: true, canBuildManual: !!pkg && !manualReason, videoProvider: TEST_PROVIDER } : {}),
           ...(options.manual ? { singleFrame: true } : {}),
@@ -773,21 +771,6 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             model.frameNotes = [...model.frameNotes, `${frame}/${scope}: ${note}`];
             publish();
           },
-          // Как shot_workflow reopen-prompt: утверждённый промпт возвращается, пока запрос не отправлен; опоры остаются.
-          reopenPrompt: async (project, dir, note) => {
-            const { shot, pkg } = find(project, dir);
-            if (!pkg.prompt?.approved || !['prompt_review', 'request_choice'].includes(pkg.stage) || !note.trim())
-              throw new Error('Видеопромпт сейчас вернуть нельзя.');
-            model.promptReopens = [...model.promptReopens, note.trim()];
-            pkg.prompt = { ...pkg.prompt, approved: false };
-            pkg.request = null;
-            pkg.stage = 'prompt_review';
-            pkg.decision = { stage: 'prompt_review', verdict: 'revise', note: note.trim(), at: DATE };
-            ask(shot, pkg, null);
-            pkg.stageLabel = 'Видеопромпт возвращён на доработку';
-            shot.stageLabel = pkg.stageLabel;
-            publish();
-          },
           // Как Go: принятое видео остаётся в силе только при изменении постановки самого плана.
           keepAcceptedForScene: async (project, shotId) => {
             checked(project);
@@ -816,8 +799,10 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
           },
           decide: async (project, dir, verdict, note, decisionToken) => {
             const { shot, pkg } = find(project, dir);
-            const pending = pkg.pendingDecision;
-            if (!pending?.options.includes(verdict)) throw new Error('Этот ответ отсутствует в показанном вопросе.');
+            // Как shot_workflow decide: без открытого вопроса ответ относится к этапу попытки — так утверждается
+            // перенесённый видеопромпт новой попытки с теми же опорами.
+            const pending = pkg.pendingDecision ?? { stage: pkg.stage, question: '', options: [verdict], asked_at: DATE };
+            if (!pending.options.includes(verdict)) throw new Error('Этот ответ отсутствует в показанном вопросе.');
             if (decisionToken && decisionToken !== pkg.decisionToken) throw new Error(productionTexts.main.package.decisionMaterialsChanged);
             if (!decisionToken) throw new Error(productionTexts.main.package.refreshQuestion);
             model.decisions++;
@@ -1295,7 +1280,8 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             publish();
             return workflowSnapshot(project, shot, dir);
           },
-          // Как Go: следующая попытка плана получает описание и утверждённые опоры, промпт — на повторное утверждение.
+          // Как Go: следующая попытка плана получает описание, утверждённые опоры и перенесённый промпт на этапе
+          // prompt_review без вопроса: его утверждают как есть или переписывают с агентом.
           retryWithFrames: async (project, shotId, dir) => {
             const { shot, pkg } = find(project, dir);
             if (!pkg.keyframes.length || !pkg.keyframes.every((frame) => frame.approved))
@@ -1314,7 +1300,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
               pendingDecision: null
             };
             shot.packages = [...shot.packages, created];
-            ask(shot, created, { stage: 'prompt_review', question: 'Утвердить видеопромпт?', options: ['approve', 'revise'], asked_at: DATE });
+            touch(created);
             shot.stageLabel = created.stageLabel;
             model.frameRetries++;
             publish();
@@ -1691,12 +1677,12 @@ export function ProductionPageStory({ links = [] }: { links?: StoryLink[] }): Re
             {model.frameNotes.join(', ') || 'нет'}. Созданий опор: {model.frameRuns}. Удалений попыток: {model.discards}. Попыток с теми же опорами:{' '}
             {model.frameRetries}. Попыток с первой опорой: {model.firstFrameRetries}. Пакетов ручной генерации: {model.manualBuilds}. Загрузок видео:{' '}
             {model.manualUploads}. Замен видео: {model.manualReplacements}. Своих видео: {model.ownVideos}. Входов своих видео:{' '}
-            {model.ownVideoGenerations.join('; ') || 'нет'}. Возвратов промпта: {model.promptReopens.join(', ') || 'нет'}. Своих описаний:{' '}
-            {model.ownSaves.join(', ') || 'нет'}. Способов генерации: {model.methodChanges.join(', ') || 'нет'}. Запусков агента:{' '}
-            {model.attemptStarts.join(', ') || 'нет'}. Действий с референсами: {model.referenceActions.join(', ') || 'нет'}. Правок:{' '}
-            {model.edits.join('; ') || 'нет'}. Схема композиции: {model.compositionChanges.map((enabled) => (enabled ? 'вкл' : 'выкл')).join(', ') || 'нет'}.
-            Снимков: {model.compositionSaves.length}. Запросов приложения: {model.requestBuilds.join(', ') || 'нет'}. Открытых папок:{' '}
-            {model.openedPaths.join(', ') || 'нет'}. Сборок из опор: {model.staticBuilds}. Новых участков: {model.recuts}
+            {model.ownVideoGenerations.join('; ') || 'нет'}. Своих описаний: {model.ownSaves.join(', ') || 'нет'}. Способов генерации:{' '}
+            {model.methodChanges.join(', ') || 'нет'}. Запусков агента: {model.attemptStarts.join(', ') || 'нет'}. Действий с референсами:{' '}
+            {model.referenceActions.join(', ') || 'нет'}. Правок: {model.edits.join('; ') || 'нет'}. Схема композиции:{' '}
+            {model.compositionChanges.map((enabled) => (enabled ? 'вкл' : 'выкл')).join(', ') || 'нет'}. Снимков: {model.compositionSaves.length}. Запросов
+            приложения: {model.requestBuilds.join(', ') || 'нет'}. Открытых папок: {model.openedPaths.join(', ') || 'нет'}. Сборок из опор: {model.staticBuilds}
+            . Новых участков: {model.recuts}
             {model.recutOptions ? ` (${JSON.stringify(model.recutOptions)})` : ''}. Взятых кадров: {model.takenFrames.join(', ') || 'нет'}.
           </Typography>
           <Typography variant="caption" color="text.secondary" data-testid="production-review-model">

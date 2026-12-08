@@ -96,8 +96,6 @@ const (
 	textReturnToImageFailed          = "Замечание сохранено; не удалось вернуться к подготовке изображения."
 	textFrameUnknown                 = "Неизвестная опора."
 	textFrameImageRequired           = "Выберите настоящее изображение PNG, JPEG или WebP."
-	textPromptRevisionRequired       = "Опишите, что исправить в видеопромпте."
-	textReopenPromptFailed           = "Не удалось вернуть видеопромпт на доработку."
 	textFrameInstructionRequired     = "Напишите указание к опоре."
 	textSceneUnchanged               = "Постановка пакета не менялась."
 	textSubmittedOldSceneNoRestamp   = "Попытка уже отправлялась: её материалы относятся к прежней постановке, оставить их для новой нельзя."

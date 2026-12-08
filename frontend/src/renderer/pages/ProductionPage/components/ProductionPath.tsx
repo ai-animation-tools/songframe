@@ -31,15 +31,14 @@ import { PackageResult } from './PackageResult';
 import { PackageResume } from './PackageResume';
 import { PackageTextSection } from './PackageTextSection';
 import { PromptLimitAlert } from './PromptLimitAlert';
-import { PromptReopenDialog } from './PromptReopenDialog';
 import { PromptVariantsText, promptVariantText } from './PromptVariantsText';
 import { RequestChangeDialog } from './RequestChangeDialog';
 import { ActionButton } from '../../../components/ActionButton';
 import { promptOverLimit } from '../promptLimit';
-import ReplayIcon from '@mui/icons-material/Replay';
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
 import MovieIcon from '@mui/icons-material/Movie';
 import EditNoteIcon from '@mui/icons-material/EditNote';
+import EditIcon from '@mui/icons-material/Edit';
 import { initialDraft, ownText, type OwnDescriptionDraft } from '../ownDescription';
 import { OwnDescriptionDialog } from './OwnDescriptionDialog';
 import { OwnPromptDialog } from './OwnPromptDialog';
@@ -73,10 +72,8 @@ function withoutAgentOptions(question: NonNullable<PackageView['pendingDecision'
   return question;
 }
 
-/** Этапы, на которых Go принимает возврат утверждённого видеопромпта (shot_workflow reopen-prompt). */
-const PROMPT_REOPEN_STAGES = ['prompt_review', 'request_choice'];
-/** Где кнопка возврата видна: в очереди (ready) она недоступна с объяснением, после отправки не нужна. */
-const PROMPT_REOPEN_SHOWN = [...PROMPT_REOPEN_STAGES, 'ready'];
+/** Этапы, на которых видеопромпт меняется своим текстом или доработкой агента: запрос ещё не отправлен и не в очереди. */
+const PROMPT_CHANGE_STAGES = ['prompt_review', 'request_choice'];
 
 /**
  * Номер попытки, из которой новая попытка с теми же опорами перенесла видеопромпт, пока по нему ничего не решено:
@@ -122,7 +119,6 @@ export function ProductionPath({
   onReplaceFrameWith,
   shotFrames,
   defaultMethod,
-  onReopenPrompt,
   onKeepForScene,
   onNewAttempt,
   onSetKeyframeNote,
@@ -174,8 +170,6 @@ export function ProductionPath({
   shotFrames?: ShotFrameSource;
   /** Способ последней попытки плана: им по умолчанию начинается новая попытка; нет попыток — по опорам. */
   defaultMethod?: 'references' | 'keyframes';
-  /** Вернуть утверждённый видеопромпт на доработку с замечанием, пока запрос не отправлен. */
-  onReopenPrompt(note: string): void;
   onKeepForScene(): void;
   /** Начать новую попытку с описания: решает предупреждение о смене постановки, пока у попытки открыт вопрос. */
   onNewAttempt?(): void;
@@ -206,7 +200,6 @@ export function ProductionPath({
   const [reviseOpen, setReviseOpen] = useState(false);
   // Шаг, из которого последний раз запускали агента: ошибка запуска показывается рядом с нажатой кнопкой.
   const [launchStep, setLaunchStep] = useState<PlanStepKey | null>(null);
-  const [reopeningPrompt, setReopeningPrompt] = useState(false);
   // «Изменить» на вопросе «Отправить»: окно выбора модели и параметров запроса.
   const [changingRequest, setChangingRequest] = useState(false);
   // Своё описание: черновик открытого редактора; null — редактор закрыт.
@@ -336,7 +329,11 @@ export function ProductionPath({
   // Утверждённый перенесённый промпт: панель ещё показывает вид до записи ответа, его действия устарели.
   const carriedSettling = carriedBefore !== undefined && carriedBefore === workflow.view;
   // У показанного промпта своё окно открывает «Изменить» под текстом: вторая кнопка с тем же окном не нужна.
-  const promptEditable = !!pkg?.prompt && !!view && !view.paid && PROMPT_REOPEN_STAGES.includes(pkg.stage);
+  const promptEditable = !!pkg?.prompt && !!view && !view.paid && PROMPT_CHANGE_STAGES.includes(pkg.stage);
+  // У утверждённого промпта доработку с агентом открывает кнопка рядом с «Изменить», одинаково до и после сборки запроса;
+  // поле замечания остаётся в панели агента. Go разрешает её и при вопросе об отправке неотправленного запроса.
+  const promptRevisable = promptEditable && !!pkg?.prompt?.approved;
+  const promptRevision = !!view?.canRevise && view.reviseStage === 'prompt';
   // Способ генерации меняется, пока запрос не подготовлен: до утверждения промпта — на шаге «Видеопромпт», после — на шаге
   // «Запрос» (свой промпт утверждается сразу при сохранении). Речевой план без липсинка — всегда вручную.
   // У способа видео проекта без сервиса все попытки ручные: выбирать нечего.
@@ -429,6 +426,7 @@ export function ProductionPath({
       packageBusy={busy}
       questionOpen={questionOpen || (step === 'prompt' && carriedSettling)}
       reviseOpen={reviseOpen}
+      reviseOpener={!(step === 'prompt' && promptRevisable)}
       onReviseOpen={setReviseOpen}
       onAcceptProposal={acceptProposal}
       onReviseProposal={reviseProposal}
@@ -694,42 +692,30 @@ export function ProductionPath({
               />
             ) : null}
             {promptEditable ? (
-              <ActionButton
-                size="small"
-                startIcon={<EditNoteIcon />}
-                sx={{ alignSelf: 'flex-start' }}
-                title={productionTexts.ownPromptDialog.editHint}
-                disabled={!!promptReason}
-                disabledReason={promptReason}
-                onClick={openOwnPrompt}
-              >
-                {productionTexts.ownDescriptionDialog.edit}
-              </ActionButton>
-            ) : null}
-            {pkg?.prompt?.approved && PROMPT_REOPEN_SHOWN.includes(pkg.stage) ? (
-              <ActionButton
-                size="small"
-                startIcon={<ReplayIcon />}
-                sx={{ alignSelf: 'flex-start' }}
-                title={productionTexts.promptReopenDialog.hint}
-                disabled={blocked || !PROMPT_REOPEN_STAGES.includes(pkg.stage)}
-                disabledReason={blocked ? busyReason : productionTexts.promptReopenDialog.unavailable}
-                onClick={() => setReopeningPrompt(true)}
-              >
-                {productionTexts.promptReopenDialog.confirm}
-              </ActionButton>
-            ) : null}
-            {reopeningPrompt && pkg ? (
-              <PromptReopenDialog
-                request={
-                  pkg.stage === 'request_choice' && pkg.request && pkg.request.kind !== 'image' ? (pkg.request.dir.split('/').pop() ?? pkg.request.dir) : null
-                }
-                onClose={() => setReopeningPrompt(false)}
-                onConfirm={(text) => {
-                  setReopeningPrompt(false);
-                  onReopenPrompt(text);
-                }}
-              />
+              <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                <ActionButton
+                  size="small"
+                  startIcon={<EditNoteIcon />}
+                  title={productionTexts.ownPromptDialog.editHint}
+                  disabled={!!promptReason}
+                  disabledReason={promptReason}
+                  onClick={openOwnPrompt}
+                >
+                  {productionTexts.ownDescriptionDialog.edit}
+                </ActionButton>
+                {promptRevisable && !reviseOpen && (blocked || promptRevision) ? (
+                  <ActionButton
+                    size="small"
+                    startIcon={<EditIcon />}
+                    title={productionTexts.productionWorkflowPanel.revisePromptHint}
+                    disabled={blocked}
+                    disabledReason={blocked ? busyReason : null}
+                    onClick={() => setReviseOpen(true)}
+                  >
+                    {productionTexts.productionWorkflowPanel.reviseOpenFor.prompt}
+                  </ActionButton>
+                ) : null}
+              </Stack>
             ) : null}
             {current || (!path.finished && panelSteps.has(key)) ? panel(key, asked) : null}
             {current ? decision(key) : null}

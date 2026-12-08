@@ -105,24 +105,34 @@ func replacesAskedFrame(c *Context, after any) bool {
 	return dynvalue.Get(after, "stage") == "frames" && dynvalue.Truthy(frame) && len(images) == 1 && dynvalue.Get(images[0], "id") == frame
 }
 
-// replacesAskedText сообщает, что свой текст пользователя снимает открытый вопрос попытки
-// (SaveOwn, ownReplacesQuestion): применение задаст вопрос заново о новом тексте.
+// replacesAskedText сообщает, что текст снимает открытый вопрос попытки: свой текст пользователя
+// (SaveOwn, ownReplacesQuestion) или видеопромпт агента, доработанный при вопросе об отправке
+// неотправленного запроса (promptReplacesRequest). Применение задаст вопрос заново о новом тексте.
 func replacesAskedText(c *Context, proposal *dynvalue.Object) bool {
 	stage, _ := proposal.Value("stage").(string)
-	return proposal.Value("own") == true && ownReplacesQuestion(c, stage)
+	if proposal.Value("own") == true {
+		return ownReplacesQuestion(c, stage)
+	}
+	return stage == "prompt" && promptReplacesRequest(c)
 }
 
 // ownReplacesQuestion сообщает, что свой текст этапа stage можно сохранить при открытом вопросе
 // попытки c: вопрос о тексте того же этапа (промпт агента сверх предела) или, для видеопромпта,
-// вопрос об отправке подготовленного, но не отправленного запроса. Утверждённый промпт меняется до
-// отправки: применение сбрасывает request_dir, папка неотправленного запроса остаётся в попытке, а
-// следующий запрос собирается по новому тексту.
+// вопрос об отправке подготовленного, но не отправленного запроса (promptReplacesRequest).
 func ownReplacesQuestion(c *Context, stage string) bool {
-	pending := c.workflowValue("pending_decision")
-	if dynvalue.Get(pending, "stage") == stage+"_review" {
+	if dynvalue.Get(c.workflowValue("pending_decision"), "stage") == stage+"_review" {
 		return true
 	}
-	if stage != "prompt" || dynvalue.Get(pending, "stage") != "request_choice" {
+	return stage == "prompt" && promptReplacesRequest(c)
+}
+
+// promptReplacesRequest сообщает, что утверждённый видеопромпт попытки c можно заменить, хотя открыт
+// вопрос об отправке: запрос подготовлен, но не отправлен. Так меняют промпт и свой текст, и доработка
+// агентом. До применения нового текста утверждённый промпт и запрос остаются; применение сбрасывает
+// request_dir, папка неотправленного запроса остаётся в попытке, а следующий запрос собирается по
+// новому тексту.
+func promptReplacesRequest(c *Context) bool {
+	if dynvalue.Get(c.workflowValue("pending_decision"), "stage") != "request_choice" {
 		return false
 	}
 	request := dynvalue.ToString(c.workflowValue("request_dir"))

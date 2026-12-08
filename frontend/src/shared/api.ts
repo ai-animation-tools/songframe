@@ -359,8 +359,6 @@ export interface Api {
     restoreFrame(project: string, packageDir: string, frame: string, variant: string): Promise<void>;
     /** Свой файл source (абсолютный путь) вместо утверждённой опоры, без замечания; прежний файл — в прежние варианты. */
     replaceFrame(project: string, packageDir: string, frame: string, source: string): Promise<void>;
-    /** Вернуть утверждённый видеопромпт на доработку с замечанием, пока запрос видео не отправлен; описание и опоры остаются. */
-    reopenPrompt(project: string, packageDir: string, note: string): Promise<void>;
     /** Оставить неотправленный пакет в силе для текущей постановки плана: правка сценария не меняет его материалы. */
     keepPackageForScene(project: string, packageDir: string): Promise<void>;
     /** Принятое видео плана остаётся в силе для изменённой постановки: принятый отпечаток в production-status.json становится текущим (только при причине scene_changed). */

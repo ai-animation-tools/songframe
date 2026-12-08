@@ -445,11 +445,6 @@ export function useProductionPage() {
     await act(productionTexts.useProductionPage.frameReplaced({ frame }), () => window.api.production.replaceFrame(project, pkg.dir, frame, path), pkg.dir);
   };
 
-  /** Возврат утверждённого видеопромпта: Go откажет, если запрос уже отправлен или попытка в очереди. */
-  const reopenPrompt = (pkg: PackageView, note: string): void => {
-    void act(productionTexts.useProductionPage.promptReopened, () => window.api.production.reopenPrompt(project, pkg.dir, note), pkg.dir);
-  };
-
   /** Пользователь решил, что правка сценария не меняет материалы неотправленного пакета. */
   const keepPackageForScene = (pkg: PackageView): void => {
     void act(productionTexts.useProductionPage.sceneRetained, () => window.api.production.keepPackageForScene(project, pkg.dir), pkg.dir);
@@ -589,7 +584,6 @@ export function useProductionPage() {
     restoreFrame,
     replaceFrame,
     replaceFrameWith,
-    reopenPrompt,
     keepPackageForScene,
     keepAcceptedForScene,
     setKeyframeNote,

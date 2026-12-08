@@ -246,7 +246,6 @@ export function unconfiguredStoryApi(): Api {
       reopenFrame: async () => unconfigured('production.reopenFrame'),
       restoreFrame: async () => unconfigured('production.restoreFrame'),
       replaceFrame: async () => unconfigured('production.replaceFrame'),
-      reopenPrompt: async () => unconfigured('production.reopenPrompt'),
       keepPackageForScene: async () => unconfigured('production.keepPackageForScene'),
       keepAcceptedForScene: async () => unconfigured('production.keepAcceptedForScene'),
       addKeyframeNote: async () => unconfigured('production.addKeyframeNote'),

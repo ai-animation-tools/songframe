@@ -216,7 +216,7 @@ func TestCastSaveWorldAlwaysChoice(t *testing.T) {
 // сущности, которой в нём нет.
 func TestCastSaveKeepsStaleShotStale(t *testing.T) {
 	project := castCase(t)
-	if err := writeAcceptedFingerprints(project, []string{"M02"}, map[string]string{"M02": strings.Repeat("0", 64)}); err != nil {
+	if err := writeAcceptedFingerprints(project, []string{"M02"}, map[string]string{"M02": strings.Repeat("0", 64)}, nil); err != nil {
 		t.Fatal(err)
 	}
 	document := readCastDocument(t, project)

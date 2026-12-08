@@ -286,8 +286,10 @@ export function useScenario() {
       if (activeProject.current !== project) return;
       setImpact(value);
       const produced = value.shots.some((shot) => shot.produced);
+      // «Без производства» имеет смысл, только если перенос что-то сохранит: устаревшее до правки он не вернёт.
+      const keepable = value.shots.some((shot) => shot.produced && !shot.nothingToKeep);
       if (!produced && mode === 'production') await writeScenes(draft, mode);
-      else if (!produced) notify(KEEP_NOTHING_REASON, 'info');
+      else if (mode === 'keep' && !keepable) notify(KEEP_NOTHING_REASON, 'info');
       else setSaveRequest({ mode, scenes: draft, shots: value.shots });
     } catch (error) {
       notify(describeError(error), 'error');
@@ -309,7 +311,7 @@ export function useScenario() {
   };
   const cancelSaveScenes = (): void => setSaveRequest(null);
   // Последний известный расчёт; без него кнопка доступна, а нажатие пересчитывает затронутые планы.
-  const keepUseless = !!impact && !impact.shots.some((shot) => shot.produced);
+  const keepUseless = !!impact && !impact.shots.some((shot) => shot.produced && !shot.nothingToKeep);
 
   const retry = (): void => {
     load().catch((error) => setLoadError(describeError(error)));

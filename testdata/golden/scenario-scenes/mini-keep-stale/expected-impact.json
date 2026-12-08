@@ -12,7 +12,8 @@
       "reason": "изменены общие правила или направление части",
       "state": "stale",
       "produced": true,
-      "accepted": true
+      "accepted": true,
+      "acceptanceLost": true
     },
     {
       "id": "M03",

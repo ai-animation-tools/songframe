@@ -20,8 +20,10 @@ import (
 	"sort"
 	"unicode/utf16"
 
+	"songframe/internal/acceptance"
 	"songframe/internal/cast"
 	"songframe/internal/dynvalue"
+	"songframe/internal/production"
 	"songframe/internal/projectfs"
 	"songframe/internal/scenario"
 )
@@ -67,6 +69,14 @@ type ImpactShot struct {
 	Produced bool   `json:"produced"`
 	// Accepted — у плана есть принятый комплект; при Produced без Accepted есть только попытка в работе.
 	Accepted bool `json:"accepted"`
+	// NothingToKeep — производство есть, но перенос (keepFingerprints) ничего не сохранит: принятый
+	// комплект устарел ещё до правки, а непринятых пакетов по прежней постановке нет. Окно выбора
+	// такому плану не предлагает. Поле есть только при true.
+	NothingToKeep bool `json:"nothingToKeep,omitempty"`
+	// AcceptanceLost — у плана есть принятый комплект, но он устарел ещё до правки, а перенос
+	// продолжит только попытку по прежней постановке: окно подписывает выбор как выбор о попытке,
+	// а не о принятом видео. Поле есть только при true.
+	AcceptanceLost bool `json:"acceptanceLost,omitempty"`
 }
 
 // Impact — ScenarioSaveImpact, ответ scenario.saveImpact.
@@ -286,11 +296,12 @@ func changedShots(before, after any, previous, next *dynvalue.Object, reason fun
 // Состояние и наличие производства берутся из производственного вида сохранённого реестра — того
 // же, что на страницах планов; план вне сохранённого реестра — planned без производства. Ничего не пишет.
 func SaveImpact(project string, draft any) (Impact, error) {
-	shots, err := affectedShots(project, readRegistry(project), draft)
+	saved := readRegistry(project)
+	shots, err := affectedShots(project, saved, draft)
 	if err != nil {
 		return Impact{}, err
 	}
-	return impactOf(project, shots)
+	return impactOf(project, shots, draft, fingerprintsOf(project, saved), fingerprintsOf(project, draft))
 }
 
 // writableStatus — текущий plan/production-status.json для записи, nil без файла;
@@ -346,10 +357,11 @@ func shotNumber(id string) float64 {
 }
 
 // writeAcceptedFingerprints — атомарно записывает новые отпечатки принятых планов, сохраняя прочие
-// поля файла и записей. Записи shots упорядочиваются по номеру плана (устойчиво; нечисловые
-// номера сохраняют взаимный порядок).
-func writeAcceptedFingerprints(project string, ids []string, updates map[string]string) error {
-	if len(ids) == 0 {
+// поля файла и записей; reviews — новые подтверждения source_review производных планов из ids
+// (sourceReviews), nil — без них. Записи shots упорядочиваются по номеру плана (устойчиво;
+// нечисловые номера сохраняют взаимный порядок).
+func writeAcceptedFingerprints(project string, ids []string, updates map[string]string, reviews map[string]*dynvalue.Object) error {
+	if len(ids) == 0 && len(reviews) == 0 {
 		return nil
 	}
 	current, err := writableStatus(project)
@@ -373,6 +385,21 @@ func writeAcceptedFingerprints(project string, ids []string, updates map[string]
 			entry = dynvalue.Spread(previous)
 		}
 		entry.Set("scene_sha256", updates[id])
+		shots.Set(id, entry)
+	}
+	// Подтверждение может достаться и плану, чьё принятие уже перенесено прежней попыткой
+	// сохранения (повтор после сбоя): его запись уже есть и только дополняется.
+	reviewed := make([]string, 0, len(reviews))
+	for id := range reviews {
+		reviewed = append(reviewed, id)
+	}
+	sort.Strings(reviewed)
+	for _, id := range reviewed {
+		entry := dynvalue.NewObject()
+		if previous, ok := dynvalue.AsObject(shots.Value(id)); ok {
+			entry = dynvalue.Spread(previous)
+		}
+		entry.Set("source_review", reviews[id])
 		shots.Set(id, entry)
 	}
 	keys := shots.Keys()
@@ -411,9 +438,19 @@ func restampPackage(directory, from, to string) (bool, error) {
 	return true, writeFile(path, []byte(replaced))
 }
 
-// restampPackages — пакеты plan/batches и plan/awaiting затронутых планов, не принятые и
-// подготовленные по прежнему отпечатку, получают новый. Нечитаемый workflow.json пропускается.
-func restampPackages(project string, shots map[string]bool, previous, next *dynvalue.Object) error {
+// pendingPackage — непринятый пакет плана shot, подготовленный по отпечатку from.
+type pendingPackage struct {
+	directory string
+	shot      string
+	from      string
+}
+
+// pendingPackages — пакеты plan/batches и plan/awaiting, не принятые и подготовленные по отпечатку
+// плана из одного из fingerprints (первый совпавший — from): по прежним отпечаткам их перенос
+// перештамповывает (restampPackages), а оценка сохранения по прежним и новым понимает, есть ли у
+// попытки что продолжать (keepPlans). Нечитаемый workflow.json пропускается.
+func pendingPackages(project string, fingerprints ...*dynvalue.Object) ([]pendingPackage, error) {
+	result := []pendingPackage{}
 	for _, base := range []string{"batches", "awaiting"} {
 		folder := filepath.Join(project, "plan", base)
 		if !dynvalue.Exists(folder) {
@@ -421,7 +458,7 @@ func restampPackages(project string, shots map[string]bool, previous, next *dynv
 		}
 		entries, err := dynvalue.ReadDir(folder)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		names := []string{}
 		for _, entry := range entries {
@@ -436,17 +473,102 @@ func restampPackages(project string, shots map[string]bool, previous, next *dynv
 				continue
 			}
 			shot, _ := dynvalue.Get(workflow, "shot").(string)
-			from, hasFrom := previous.Value(shot).(string)
-			if !shots[shot] || dynvalue.StrictEqual(dynvalue.Get(workflow, "stage"), "accepted") ||
-				!hasFrom || !dynvalue.StrictEqual(dynvalue.Get(workflow, "scene_sha256"), from) {
+			if dynvalue.StrictEqual(dynvalue.Get(workflow, "stage"), "accepted") {
 				continue
 			}
-			if _, err := restampPackage(filepath.Join(folder, name), from, dynvalue.ToString(next.Value(shot))); err != nil {
-				return err
+			for _, fingerprint := range fingerprints {
+				from, hasFrom := fingerprint.Value(shot).(string)
+				if hasFrom && dynvalue.StrictEqual(dynvalue.Get(workflow, "scene_sha256"), from) {
+					result = append(result, pendingPackage{directory: filepath.Join(folder, name), shot: shot, from: from})
+					break
+				}
 			}
 		}
 	}
+	return result, nil
+}
+
+// restampPackages — непринятые пакеты затронутых планов shots, подготовленные по прежнему
+// отпечатку (pendingPackages), получают новый.
+func restampPackages(project string, shots map[string]bool, previous, next *dynvalue.Object) error {
+	packages, err := pendingPackages(project, previous)
+	if err != nil {
+		return err
+	}
+	for _, item := range packages {
+		if !shots[item.shot] {
+			continue
+		}
+		if _, err := restampPackage(item.directory, item.from, dynvalue.ToString(next.Value(item.shot))); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+// keepPlan — что перенос keepFingerprints сохранит у плана, если пользователь его оставит:
+// принятие комплекта и (или) непринятую попытку.
+type keepPlan struct {
+	acceptance bool
+	attempt    bool
+}
+
+// keepPlans — то же правило, что у самого переноса, для оценки сохранения: окно выбора не должно
+// обещать перенос, который ничего не даст. Принятие сохраняется, если комплект свеж до правки
+// (state — состояние плана по сохранённому реестру, у производного плана — и по источнику) или
+// уже перенесён на новый отпечаток прежней попыткой этого сохранения (повтор после сбоя записи).
+// Производный план теряет принятие вместе с источником из того же списка, чьё принятие не
+// сохраняется. Попытка продолжается, если есть непринятый пакет по прежнему или уже новому
+// отпечатку. registry — реестр после правки; previous и next — отпечатки до и после неё.
+func keepPlans(project string, shots []affected, states map[string]production.ShotState, registry any, previous, next *dynvalue.Object) (map[string]keepPlan, error) {
+	result := map[string]keepPlan{}
+	if previous == nil || next == nil {
+		return result, nil
+	}
+	stored := acceptedFingerprints(project)
+	listed := map[string]bool{}
+	for _, shot := range shots {
+		listed[shot.id] = true
+		state := states[shot.id]
+		was, _ := previous.Value(shot.id).(string)
+		now, _ := next.Value(shot.id).(string)
+		plan := result[shot.id]
+		plan.acceptance = state.Accepted && (state.State == production.StateCompleted || now != "" && now != was && stored[shot.id] == now)
+		result[shot.id] = plan
+	}
+	status, _ := dynvalue.ReadJSONFile(filepath.Join(project, statusPath))
+	for _, scene := range sceneList(registry) {
+		id := dynvalue.ToString(dynvalue.Get(scene, "id"))
+		source, _ := dynvalue.GetPath(scene, "derived_from", "shot").(string)
+		plan, ok := result[id]
+		if !ok || source == "" || !listed[source] {
+			continue
+		}
+		// Повтор после сбоя: прежняя попытка перенесла принятие источника и подтверждение этого плана
+		// на новый отпечаток источника, а собственный отпечаток плана правка не меняет. До записи
+		// реестра план выглядит устаревшим по источнику, но сохранение вернёт его принятым.
+		own, _ := next.Value(id).(string)
+		sourceNow, _ := next.Value(source).(string)
+		if !plan.acceptance && states[id].Accepted && own != "" && stored[id] == own && result[source].acceptance &&
+			sourceNow != "" && dynvalue.StrictEqual(dynvalue.GetPath(status, "shots", id, "source_review", "source_scene_sha256"), sourceNow) {
+			plan.acceptance = true
+		}
+		if !result[source].acceptance {
+			plan.acceptance = false
+		}
+		result[id] = plan
+	}
+	packages, err := pendingPackages(project, previous, next)
+	if err != nil {
+		return nil, err
+	}
+	for _, item := range packages {
+		if plan, ok := result[item.shot]; ok {
+			plan.attempt = true
+			result[item.shot] = plan
+		}
+	}
+	return result, nil
 }
 
 // SaveScenesWithMode — scenario.saveScenes с режимом. production: затронутые принятые планы
@@ -501,7 +623,7 @@ func saveKeeping(project string, data any, keep func(string) bool) (*dynvalue.Ob
 			if err != nil {
 				return nil, err
 			}
-			if err := keepFingerprints(project, shots, previous, next, keep); err != nil {
+			if err := keepFingerprints(project, prepared, shots, previous, next, keep); err != nil {
 				return nil, err
 			}
 		}
@@ -515,8 +637,10 @@ func saveKeeping(project string, data any, keep func(string) bool) (*dynvalue.Ob
 // keepFingerprints — перенос на новые отпечатки для затронутых планов, которые keep оставляет
 // принятыми: принятие в plan/production-status.json переносится, только если сохранённый отпечаток
 // равен прежнему (ранее устаревший план остаётся устаревшим), а непринятые пакеты, подготовленные
-// по прежнему отпечатку, перештамповываются. previous и next — отпечатки до и после записи.
-func keepFingerprints(project string, shots []affected, previous, next *dynvalue.Object, keep func(string) bool) error {
+// по прежнему отпечатку, перештамповываются. Производный план, оставленный принятым вместе со своим
+// источником, получает подтверждение source_review на новый отпечаток источника (sourceReviews).
+// registry — реестр, который будет записан; previous и next — отпечатки до и после записи.
+func keepFingerprints(project string, registry any, shots []affected, previous, next *dynvalue.Object, keep func(string) bool) error {
 	stored := acceptedFingerprints(project)
 	set := map[string]bool{}
 	ids := []string{}
@@ -533,8 +657,73 @@ func keepFingerprints(project string, shots []affected, previous, next *dynvalue
 			updates[shot.id] = now
 		}
 	}
-	if err := writeAcceptedFingerprints(project, ids, updates); err != nil {
+	// Принятие на новом отпечатке: перенесено сейчас или прежней попыткой этого сохранения,
+	// упавшей позже (повтор после сбоя записи, в том числе с другим выбором).
+	moved := func(id string) bool {
+		was, _ := previous.Value(id).(string)
+		now, _ := next.Value(id).(string)
+		return updates[id] != "" || set[id] && now != "" && now != was && stored[id] == now
+	}
+	reviews := sourceReviews(project, registry, moved, previous, next)
+	if err := writeAcceptedFingerprints(project, ids, updates, reviews); err != nil {
 		return err
 	}
 	return restampPackages(project, set, previous, next)
+}
+
+// sourceReviews — подтверждения source_review для производных планов, чьё принятие переходит на
+// новый отпечаток (moved) вместе с принятием их источника, когда отпечаток источника меняется.
+// Принятый производный план сверяет отпечаток источника, записанный при приёмке; без подтверждения
+// он показал бы «Материал источника изменился», хотя пользователь оставил источник принятым.
+// Подтверждение пишется, только если план до правки был свеж по источнику — той же сверкой, что
+// acceptance.Compute: действующее source_review (ключ есть) — объект с этим источником, прежним
+// отпечатком источника и текущими роликами источника и плана; иначе квитанция generation комплекта
+// с прежним отпечатком и текущим роликом источника. Действующее подтверждение получает новый
+// отпечаток источника, без него создаётся новое с SHA роликов. Квитанция комплекта не меняется:
+// она хранит историческое происхождение. Иначе план остаётся устаревшим, как и был.
+func sourceReviews(project string, registry any, moved func(string) bool, previous, next *dynvalue.Object) map[string]*dynvalue.Object {
+	result := map[string]*dynvalue.Object{}
+	status, _ := dynvalue.ReadJSONFile(filepath.Join(project, statusPath))
+	for _, scene := range sceneList(registry) {
+		id := dynvalue.ToString(dynvalue.Get(scene, "id"))
+		source, _ := dynvalue.GetPath(scene, "derived_from", "shot").(string)
+		was, _ := previous.Value(source).(string)
+		now, _ := next.Value(source).(string)
+		if source == "" || was == "" || now == "" || was == now || !moved(id) || !moved(source) {
+			continue
+		}
+		sourceVideo := acceptance.ReadSourceVideo(project, source)
+		own := acceptance.ReadAcceptedVideo(project, id)
+		if sourceVideo == nil || own == nil {
+			continue
+		}
+		if entry, ok := dynvalue.AsObject(dynvalue.GetPath(status, "shots", id)); ok && entry.Has("source_review") {
+			existing, ok := dynvalue.AsObject(entry.Value("source_review"))
+			// Ровно четыре поля, как требует сверка: лишнее делает подтверждение недействительным.
+			if ok && existing.Len() == 4 && dynvalue.StrictEqual(existing.Value("source_shot"), source) &&
+				dynvalue.StrictEqual(existing.Value("source_scene_sha256"), was) &&
+				dynvalue.StrictEqual(existing.Value("source_accepted_video_sha256"), sourceVideo.AcceptedVideoSha256) &&
+				dynvalue.StrictEqual(existing.Value("accepted_video_sha256"), own.AcceptedVideoSha256) {
+				review := existing.Clone()
+				review.Set("source_scene_sha256", now)
+				result[id] = review
+			}
+			continue
+		}
+		manifest, _ := dynvalue.ReadJSONFile(filepath.Join(project, "assets", "shots", id, "manifest.json"))
+		generation := dynvalue.Get(manifest, "generation")
+		if !dynvalue.StrictEqual(dynvalue.Get(manifest, "kind"), "derived_video") ||
+			!dynvalue.StrictEqual(dynvalue.Get(generation, "source_shot"), source) ||
+			!dynvalue.StrictEqual(dynvalue.Get(generation, "source_scene_sha256"), was) ||
+			!dynvalue.StrictEqual(dynvalue.Get(generation, "source_accepted_video_sha256"), sourceVideo.AcceptedVideoSha256) {
+			continue
+		}
+		review := dynvalue.NewObject()
+		review.Set("source_shot", source)
+		review.Set("source_scene_sha256", now)
+		review.Set("source_accepted_video_sha256", sourceVideo.AcceptedVideoSha256)
+		review.Set("accepted_video_sha256", own.AcceptedVideoSha256)
+		result[id] = review
+	}
+	return result
 }

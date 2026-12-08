@@ -38,7 +38,9 @@ export interface ShotsSaveRequest {
  * без принятого комплекта те же два выбора подписаны как «Начать попытку заново» и «Продолжить текущую попытку»: правка части
  * задевает все её планы, но видео части из них может уже подходить. Выбор передаётся в onConfirm списком keep.
  * Кастинг показывает то же окно со своим пояснением (description): начальное состояние сущности меняет постановку
- * только тех планов, где она участвует.
+ * только тех планов, где она участвует. План, чьё производство устарело ещё до правки (nothingToKeep), выбора не получает:
+ * перенос ему ничего не даст, а решение о нём принимается на странице «Производство». У плана, чей комплект устарел до правки,
+ * а попытка по прежней постановке есть (acceptanceLost), выбор подписан как выбор о попытке.
  */
 export function ScenesSaveDialog({
   request,
@@ -60,10 +62,15 @@ export function ScenesSaveDialog({
   const [keep, setKeep] = useState<string[]>([]);
   // Новый расчёт — новый выбор: прежнее решение не переносится на другой черновик.
   useEffect(() => setKeep([]), [request]);
-  // Выбор есть у планов с производством; общие кнопки нужны, когда таких планов два и больше.
-  const choiceIds = (request?.shots ?? []).filter((shot) => shot.produced).map((shot) => shot.id);
+  // Выбор есть у планов с производством, которому перенос что-то даст: устаревшее до правки так и останется устаревшим.
+  // Общие кнопки нужны, когда таких планов два и больше.
+  const choosable = (shot: ScenarioImpactShot) => shot.produced && !shot.nothingToKeep;
+  // Выбор о принятом видео — только когда перенос сохранит принятие; иначе он о попытке, даже у плана с комплектом.
+  const keepsVideo = (shot: ScenarioImpactShot) => shot.accepted && !shot.acceptanceLost;
+  const choiceShots = (request?.shots ?? []).filter(choosable);
+  const choiceIds = choiceShots.map((shot) => shot.id);
   const bulk = choosing && choiceIds.length >= 2;
-  const bulkAttempts = !(request?.shots ?? []).some((shot) => shot.produced && shot.accepted);
+  const bulkAttempts = !choiceShots.some(keepsVideo);
   return (
     <ConfirmationDialog
       open={!!request}
@@ -85,12 +92,12 @@ export function ScenesSaveDialog({
       <Typography variant="subtitle2" sx={{ mt: 2 }}>
         {scenarioTexts.save.affectedShots({ count: request?.shots.length ?? 0 })}
       </Typography>
-      {choosing && request?.shots.some((shot) => shot.accepted) ? (
+      {choosing && choiceShots.some(keepsVideo) ? (
         <Typography variant="body2" color="text.secondary">
           {scenarioTexts.save.choiceHint}
         </Typography>
       ) : null}
-      {choosing && request?.shots.some((shot) => shot.produced && !shot.accepted) ? (
+      {choosing && choiceShots.some((shot) => !keepsVideo(shot)) ? (
         <Typography variant="body2" color="text.secondary">
           {scenarioTexts.save.attemptChoiceHint}
         </Typography>
@@ -111,7 +118,7 @@ export function ScenesSaveDialog({
           const state = SHOT_STATE_LABELS[shot.state];
           const kept = keep.includes(shot.id);
           // Без принятого комплекта у плана только попытка в работе: тот же выбор, но подписи о попытке, не о видео.
-          const labels = shot.accepted
+          const labels = keepsVideo(shot)
             ? { reshoot: choice.reshoot, keep: choice.keep, reshootHint: choice.reshootHint, keepHint: scenarioTexts.save.keepHint }
             : {
                 reshoot: scenarioTexts.save.attemptRestart,
@@ -128,7 +135,11 @@ export function ScenesSaveDialog({
                 <Typography variant="body2">
                   <LinkedText text={shot.reason} />
                 </Typography>
-                {choosing && shot.produced ? (
+                {shot.produced && shot.nothingToKeep ? (
+                  <Typography variant="caption" color="text.secondary">
+                    {scenarioTexts.save.nothingToKeep}
+                  </Typography>
+                ) : choosing && shot.produced ? (
                   <>
                     <RadioGroup
                       row

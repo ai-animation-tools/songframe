@@ -79,6 +79,52 @@ export const ProductionBulkChoice: Story = {
   }
 };
 
+export const ProductionNothingToKeep: Story = {
+  name: 'Обычное сохранение · M03 устарел до правки: выбора нет, решение на «Производстве»',
+  tags: ['ci'],
+  args: { outdated: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const screen = within(canvasElement.ownerDocument.body);
+    const dialog = within(await screen.findByRole('dialog', { name: scenarioTexts.save.productionTitle }));
+    // У устаревшего до правки плана нет переключателя: перенос ему ничего не даст.
+    await expect(dialog.queryByRole('radiogroup', { name: 'M03' })).not.toBeInTheDocument();
+    await expect(dialog.getByText(scenarioTexts.save.nothingToKeep)).toBeInTheDocument();
+    await expect(dialog.getAllByRole('radiogroup')).toHaveLength(2);
+    // Общие кнопки переключают только планы с выбором.
+    await userEvent.click(dialog.getByRole('button', { name: scenarioTexts.save.keepAll }));
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.save }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(canvas.getByTestId('kept')).toHaveTextContent('Оставлены принятыми: M01, M02.');
+  }
+};
+
+export const ProductionAcceptanceLost: Story = {
+  name: 'Обычное сохранение · комплект M01 устарел до правки: выбор о попытке, не о видео',
+  args: { lostAcceptance: true, stale: true },
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement.ownerDocument.body);
+    const dialog = within(await screen.findByRole('dialog', { name: scenarioTexts.save.productionTitle }));
+    const group = (shot: string) => within(dialog.getByRole('radiogroup', { name: shot }));
+    // Перенос сохранит только попытку M01: принятое видео не обещается.
+    await expect(group('M01').getByRole('radio', { name: scenarioTexts.save.attemptRestart })).toBeChecked();
+    await expect(group('M01').queryByRole('radio', { name: scenarioTexts.check.dialog.keep })).not.toBeInTheDocument();
+    await expect(group('M02').getByRole('radio', { name: scenarioTexts.check.dialog.keep })).toBeInTheDocument();
+    await expect(dialog.getByText(scenarioTexts.save.attemptChoiceHint)).toBeInTheDocument();
+  }
+};
+
+export const KeepNothingToKeep: Story = {
+  name: 'Без производства · у устаревшего до правки плана пояснение вместо обещания переноса',
+  args: { mode: 'keep', outdated: true },
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement.ownerDocument.body);
+    const dialog = within(await screen.findByRole('dialog', { name: scenarioTexts.save.keepTitle }));
+    await expect(dialog.getByText(scenarioTexts.save.nothingToKeep)).toBeInTheDocument();
+    await expect(dialog.queryByRole('radiogroup')).not.toBeInTheDocument();
+  }
+};
+
 export const ProductionBulkAttemptsOnly: Story = {
   name: 'Обычное сохранение · у всех планов только попытки: общие кнопки о попытках',
   args: { attemptOnly: true, onlyAttempts: true },

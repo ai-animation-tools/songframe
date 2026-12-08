@@ -19,7 +19,8 @@
       "reason": "изменены общие правила или направление части",
       "state": "outdated",
       "produced": true,
-      "accepted": false
+      "accepted": false,
+      "nothingToKeep": true
     }
   ]
 }

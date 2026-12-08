@@ -140,11 +140,12 @@ func CastSaveImpact(project string, input any) (Impact, error) {
 	if err != nil {
 		return Impact{}, err
 	}
-	shots, _, _, err := castShots(readRegistry(project), projectCast(project), normalized)
+	registry := readRegistry(project)
+	shots, previous, next, err := castShots(registry, projectCast(project), normalized)
 	if err != nil {
 		return Impact{}, err
 	}
-	return impactOf(project, related(shots))
+	return impactOf(project, related(shots), registry, previous, next)
 }
 
 // related — планы с непустой причиной: те, к которым правка относится по смыслу.
@@ -159,8 +160,10 @@ func related(shots []affected) []affected {
 }
 
 // impactOf — ответ оценки: состояние и наличие производства каждого плана по производственному
-// виду сохранённого реестра; план вне реестра — planned без производства.
-func impactOf(project string, shots []affected) (Impact, error) {
+// виду сохранённого реестра; план вне реестра — planned без производства. registry, previous и
+// next — реестр после правки и отпечатки до и после неё: по ним keepPlans отмечает, что перенос
+// сохранит у плана, если его оставить.
+func impactOf(project string, shots []affected, registry any, previous, next *dynvalue.Object) (Impact, error) {
 	result := Impact{Shots: []ImpactShot{}}
 	if len(shots) == 0 {
 		return result, nil
@@ -169,10 +172,17 @@ func impactOf(project string, shots []affected) (Impact, error) {
 	if err != nil {
 		return Impact{}, err
 	}
+	plans, err := keepPlans(project, shots, states, registry, previous, next)
+	if err != nil {
+		return Impact{}, err
+	}
 	for _, shot := range shots {
 		item := ImpactShot{ID: shot.id, Reason: shot.reason, State: production.StatePlanned}
 		if state, ok := states[shot.id]; ok {
 			item.State, item.Produced, item.Accepted = state.State, state.Produced, state.Accepted
+			plan := plans[shot.id]
+			item.NothingToKeep = state.Produced && !plan.acceptance && !plan.attempt
+			item.AcceptanceLost = state.Accepted && !plan.acceptance && plan.attempt
 		}
 		result.Shots = append(result.Shots, item)
 	}
@@ -209,7 +219,7 @@ func SaveCastKeeping(project string, input any, keep []string) (*dynvalue.Object
 		for _, shot := range shots {
 			reasons[shot.id] = shot.reason
 		}
-		if err := keepFingerprints(project, shots, previous, next, func(id string) bool {
+		if err := keepFingerprints(project, before, shots, previous, next, func(id string) bool {
 			return kept(affected{id: id, reason: reasons[id]})
 		}); err != nil {
 			return nil, err

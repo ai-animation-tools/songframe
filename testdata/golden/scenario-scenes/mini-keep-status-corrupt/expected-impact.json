@@ -5,14 +5,16 @@
       "reason": "изменены общие правила или направление части",
       "state": "stale",
       "produced": true,
-      "accepted": true
+      "accepted": true,
+      "nothingToKeep": true
     },
     {
       "id": "M02",
       "reason": "изменены общие правила или направление части",
       "state": "stale",
       "produced": true,
-      "accepted": true
+      "accepted": true,
+      "acceptanceLost": true
     },
     {
       "id": "M03",

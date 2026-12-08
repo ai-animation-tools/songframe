@@ -7,6 +7,8 @@
 //	go run ./internal/providers/kling/cmd/klingprobe <команда> [аргументы]
 //
 // Платная граница: бесплатные команды сервиса вызываются только из явного списка freeTools,
+// образ для пробы создаёт отдельная команда look-create (создание кредитов не тратит, удаление
+// инструмент не делает — оно необратимо и идёт через окно образа или сайт провайдера),
 // любая другая команда идёт через submit и уходит в сервис лишь с флагом --send. Без флага submit
 // показывает конверт запроса и ничего не загружает и не отправляет. С флагом файл пробы сначала
 // сверяется с объявлением модели (who_am_i), а папка пробы — с прежними отправками: одна папка —
@@ -23,6 +25,7 @@ import (
 	"strings"
 	"time"
 
+	"songframe/internal/mediaapi"
 	"songframe/internal/providers/kling"
 	"songframe/internal/providers/kling/mcp"
 	"songframe/internal/store"
@@ -57,6 +60,9 @@ const (
 	pollFailuresMax = 5
 )
 
+// lookTimeout — предел создания образа: загрузка снимков и element_create.
+const lookTimeout = 3 * time.Minute
+
 // probeKeys — допустимые ключи файла пробы: опечатка в ключе иначе молча дала бы запрос с
 // умолчаниями сервера.
 var probeKeys = map[string]bool{"tool": true, "model": true, "prompt_file": true, "arguments": true, "inputs": true}
@@ -70,6 +76,10 @@ const usage = `klingprobe — пробы генерации вне прилож�
   call <команда> [JSON]     бесплатная команда: who_am_i, query_membership_and_credits, query_tasks,
                             element_list, element_get, motion_library_list
   upload <файл>             загрузка файла, печатает адрес
+  look-create <имя> <вид> <описание> <главный снимок> <доп. снимок>...
+                            образ в аккаунте тем же путём, что окно образа приложения
+                            (вид: character, prop, location, costume; 1–3 доп. снимка);
+                            бесплатно, печатает ID образа
   submit <probe.json> [--send]
                             без --send — только конверт запроса; с --send — сверка с объявлением
                             модели, загрузка входов, request.json, отправка, response.json.
@@ -169,6 +179,16 @@ func run(ctx context.Context, command string, args []string) error {
 		}
 		fmt.Println(url)
 		return nil
+	case "look-create":
+		draft, err := lookDraft(args)
+		if err != nil {
+			return err
+		}
+		look, err := adapter.CreateLook(ctx, draft, lookTimeout)
+		if err != nil {
+			return err
+		}
+		return output(record("id", look.ID, "name", look.Name), "")
 	case "submit":
 		if len(args) < 1 {
 			return errors.New("нужен файл пробы")
@@ -181,6 +201,15 @@ func run(ctx context.Context, command string, args []string) error {
 		return wait(ctx, adapter, session, args[0], optional(args, 1))
 	}
 	return fmt.Errorf("неизвестная команда %q\n\n%s", command, usage)
+}
+
+// lookDraft — черновик образа из аргументов look-create; правила провайдера (имя, описание,
+// число снимков) проверяет CreateLook до загрузки.
+func lookDraft(args []string) (mediaapi.SavedLookDraft, error) {
+	if len(args) < 5 {
+		return mediaapi.SavedLookDraft{}, errors.New("нужны имя, вид, описание, главный снимок и хотя бы один дополнительный")
+	}
+	return mediaapi.SavedLookDraft{Name: args[0], Kind: args[1], Description: args[2], Cover: args[3], Extra: args[4:]}, nil
 }
 
 // freeCallArguments — аргументы бесплатной команды из JSON-объекта; команда вне freeTools

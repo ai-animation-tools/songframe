@@ -194,3 +194,16 @@ func TestGenerationID(t *testing.T) {
 		t.Fatal("не объект дал идентификатор")
 	}
 }
+
+func TestLookDraft(t *testing.T) {
+	if _, err := lookDraft([]string{"Иван", "character", "описание", "cover.png"}); err == nil {
+		t.Fatal("образ без дополнительного снимка должен отклоняться до сети")
+	}
+	draft, err := lookDraft([]string{"Иван", "character", "описание", "cover.png", "a.png", "b.png"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if draft.Cover != "cover.png" || len(draft.Extra) != 2 || draft.Kind != "character" {
+		t.Fatalf("черновик собран неверно: %+v", draft)
+	}
+}

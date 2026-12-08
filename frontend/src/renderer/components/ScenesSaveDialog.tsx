@@ -38,8 +38,9 @@ export interface ShotsSaveRequest {
  * без принятого комплекта те же два выбора подписаны как «Начать попытку заново» и «Продолжить текущую попытку»: правка части
  * задевает все её планы, но видео части из них может уже подходить. Выбор передаётся в onConfirm списком keep.
  * Кастинг показывает то же окно со своим пояснением (description): начальное состояние сущности меняет постановку
- * только тех планов, где она участвует. План, чьё производство устарело ещё до правки (nothingToKeep), выбора не получает:
- * перенос ему ничего не даст, а решение о нём принимается на странице «Производство». У плана, чей комплект устарел до правки,
+ * только тех планов, где она участвует. Окно открывается, только если выбор есть хоть у одного плана. План, чьё производство
+ * устарело ещё до правки (nothingToKeep), выбора не получает: перенос ему ничего не даст, его статус виден по чипу, а при
+ * «Сохранить без производства» пояснение говорит, что он не восстановится. У плана, чей комплект устарел до правки,
  * а попытка по прежней постановке есть (acceptanceLost), выбор подписан как выбор о попытке.
  */
 export function ScenesSaveDialog({
@@ -135,11 +136,11 @@ export function ScenesSaveDialog({
                 <Typography variant="body2">
                   <LinkedText text={shot.reason} />
                 </Typography>
-                {shot.produced && shot.nothingToKeep ? (
+                {!choosing && shot.produced && shot.nothingToKeep ? (
                   <Typography variant="caption" color="text.secondary">
                     {scenarioTexts.save.nothingToKeep}
                   </Typography>
-                ) : choosing && shot.produced ? (
+                ) : choosing && choosable(shot) ? (
                   <>
                     <RadioGroup
                       row

@@ -80,16 +80,16 @@ export const ProductionBulkChoice: Story = {
 };
 
 export const ProductionNothingToKeep: Story = {
-  name: 'Обычное сохранение · M03 устарел до правки: выбора нет, решение на «Производстве»',
+  name: 'Обычное сохранение · M03 устарел до правки: выбора нет, только статус',
   tags: ['ci'],
   args: { outdated: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const screen = within(canvasElement.ownerDocument.body);
     const dialog = within(await screen.findByRole('dialog', { name: scenarioTexts.save.productionTitle }));
-    // У устаревшего до правки плана нет переключателя: перенос ему ничего не даст.
+    // У устаревшего до правки плана нет переключателя: перенос ему ничего не даст, а сохранение его не ухудшит.
     await expect(dialog.queryByRole('radiogroup', { name: 'M03' })).not.toBeInTheDocument();
-    await expect(dialog.getByText(scenarioTexts.save.nothingToKeep)).toBeInTheDocument();
+    await expect(dialog.queryByText(scenarioTexts.save.nothingToKeep)).not.toBeInTheDocument();
     await expect(dialog.getAllByRole('radiogroup')).toHaveLength(2);
     // Общие кнопки переключают только планы с выбором.
     await userEvent.click(dialog.getByRole('button', { name: scenarioTexts.save.keepAll }));

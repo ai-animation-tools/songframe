@@ -582,8 +582,8 @@ export function scenarioPageOptions({
       let failedReads = variant === 'loadError' ? 1 : 0;
       let checkReads = 0;
       const produced = new Set(variant === 'produced' ? ['M01', 'M02'] : []);
-      // Состояния планов без принятого видео для «produced»: у M03 попытка готовилась по прежней постановке, у M04 пакет
-      // повреждён. Сохранение их не трогает: модель меняет только бейджи списка и шкалы.
+      // Состояния планов без принятого видео для «produced»: у M03 попытка готовилась по прежней постановке (в расчёте
+      // сохранения ей переносить нечего), у M04 пакет повреждён. Сохранение их не трогает: модель меняет только бейджи.
       const attempts: Record<string, ShotProductionState> = variant === 'produced' ? { M03: 'outdated', M04: 'unknown' } : {};
       const saved = pageView(variant, gappedTiming);
       if (referencesStale) Object.assign(saved, { referencesStale: true, problems: [scenarioTexts.main.referencesRefresh] });
@@ -829,9 +829,11 @@ export function scenarioPageOptions({
                     before.get(shot.id) !== JSON.stringify(shot)
                       ? 'Изменена собственная постановка плана: действие, камера или состояние героев.'
                       : scenarioTexts.main.impactGlobalRules,
-                  state: produced.has(shot.id) ? 'completed' : 'planned',
-                  produced: produced.has(shot.id),
-                  accepted: produced.has(shot.id)
+                  state: produced.has(shot.id) ? 'completed' : (attempts[shot.id] ?? 'planned'),
+                  produced: produced.has(shot.id) || attempts[shot.id] === 'outdated',
+                  accepted: produced.has(shot.id),
+                  // Попытка готовилась по постановке старше сохранённой: как в Go, переносить ей нечего.
+                  ...(attempts[shot.id] === 'outdated' ? { nothingToKeep: true } : {})
                 }))
             };
           },

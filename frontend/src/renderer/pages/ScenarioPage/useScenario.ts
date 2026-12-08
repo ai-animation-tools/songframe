@@ -285,10 +285,10 @@ export function useScenario() {
       const value = await window.api.scenario.saveImpact(project, draft);
       if (activeProject.current !== project) return;
       setImpact(value);
-      const produced = value.shots.some((shot) => shot.produced);
-      // «Без производства» имеет смысл, только если перенос что-то сохранит: устаревшее до правки он не вернёт.
+      // Окно и «Без производства» имеют смысл, только если перенос что-то сохранит: устаревшее до правки он не вернёт,
+      // и сохранение его не ухудшит.
       const keepable = value.shots.some((shot) => shot.produced && !shot.nothingToKeep);
-      if (!produced && mode === 'production') await writeScenes(draft, mode);
+      if (!keepable && mode === 'production') await writeScenes(draft, mode);
       else if (mode === 'keep' && !keepable) notify(KEEP_NOTHING_REASON, 'info');
       else setSaveRequest({ mode, scenes: draft, shots: value.shots });
     } catch (error) {

@@ -903,7 +903,8 @@ export const SaveProducedShots: Story = {
     await waitFor(() => expect(screen.getByTestId('page-model-saves')).toHaveTextContent('Сохранений сценария: 1 (keep).'));
     await expect(screen.getByTestId('page-model-shot-M01')).toHaveTextContent('Правка принятого плана.');
 
-    // У плана без материалов «без производства» бессмысленно: причина видна в подсказке, обычное сохранение идёт без диалога.
+    // Попытка M03 устарела ещё до правки: переносить нечего, поэтому «без производства» бессмысленно (причина в подсказке),
+    // а обычное сохранение идёт без диалога — оно M03 не ухудшит.
     await selectByKeyboard(context, 'M03');
     await userEvent.type(field(screen, scenarioTexts.fields.action), ' Правка нового плана.');
     await waitFor(

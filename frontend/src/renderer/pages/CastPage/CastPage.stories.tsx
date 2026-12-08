@@ -366,6 +366,30 @@ export const InitialStateChoice: Story = {
   }
 };
 
+export const InitialStateOutdatedOnly: Story = {
+  name: 'Начальное состояние · задеты только устаревшие до правки планы, сохранение без окна',
+  tags: ['ci'],
+  parameters: {
+    songframe: referencePageOptions('cast', {
+      stateFields: true,
+      stateImpact: STATE_IMPACT.map((shot) => ({ ...shot, state: 'stale' as const, nothingToKeep: true }))
+    })
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const screen = within(canvasElement.ownerDocument.body);
+    const coat = await canvas.findByRole('combobox', { name: 'Куртка' });
+    await userEvent.clear(coat);
+    await userEvent.type(coat, 'серая');
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
+    await screen.findByText(castTexts.saved);
+    // Перенос этим планам ничего не даст, а сохранение их не ухудшит: выбора нет и окна тоже.
+    await expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await expect(referencePageSnapshot().castSaves).toBe(1);
+    await expect(referencePageSnapshot().kept).toEqual([]);
+  }
+};
+
 export const InitialStateWithoutChoice: Story = {
   name: 'Начальное состояние · сущности нет в принятых планах, сохранение без окна',
   tags: ['ci'],

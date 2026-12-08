@@ -175,7 +175,8 @@ export function CastPage(): ReactElement {
     notify(castTexts.saved, 'success');
   };
 
-  // Сначала оценка: окно выбора нужно, только если правка начального состояния задевает планы с производством.
+  // Сначала оценка: окно выбора нужно, только если правка начального состояния задевает планы с производством, которым
+  // перенос что-то сохранит; устаревшее ещё до правки сохранение не ухудшит.
   const save = async (): Promise<void> => {
     if (!cast) return;
     const current = projectScope.current.capture(project);
@@ -185,7 +186,7 @@ export function CastPage(): ReactElement {
       const draft = { ...cast, properties: cleanProperties(cast.properties) };
       const impact = await window.api.cast.saveImpact(project, draft);
       if (!current()) return;
-      if (impact.shots.some((shot) => shot.produced)) setSaveRequest({ mode: 'production', shots: impact.shots, project, cast: draft });
+      if (impact.shots.some((shot) => shot.produced && !shot.nothingToKeep)) setSaveRequest({ mode: 'production', shots: impact.shots, project, cast: draft });
       else await writeCast(draft, []);
     } catch (error) {
       notify(describeError(error), 'error');

@@ -146,15 +146,15 @@ func TestCreateLook(t *testing.T) {
 		t.Fatalf("аргументы element_create\n%s\nожидались\n%s", sent, want)
 	}
 
-	// Транспорт у Kling — предмет, костюм — свой тег; пустое описание не передаётся.
+	// Транспорт у Kling — предмет, костюм — свой тег, локация — сцена.
 	for kind, tag := range map[string]string{mediaapi.LookVehicle: "Items", mediaapi.LookCostume: "Costumes", mediaapi.LookLocation: "Scenes"} {
 		s := &lookSession{answers: map[string]string{"element_list": `{"elements": []}`, "element_create": `{"id": "3"}`}}
 		other := draft
-		other.Kind, other.Description = kind, " "
+		other.Kind = kind
 		if _, err := lookAdapter(s).CreateLook(context.Background(), other, time.Second); err != nil {
 			t.Fatal(err)
 		}
-		if tags := s.calls["element_create"].Value("tags").([]any); len(tags) != 1 || tags[0] != tag || s.calls["element_create"].Has("description") {
+		if tags := s.calls["element_create"].Value("tags").([]any); len(tags) != 1 || tags[0] != tag {
 			t.Fatalf("%s: аргументы %v", kind, s.calls["element_create"])
 		}
 	}
@@ -162,7 +162,7 @@ func TestCreateLook(t *testing.T) {
 
 func TestCreateLookRefusals(t *testing.T) {
 	dir := t.TempDir()
-	base := mediaapi.SavedLookDraft{Name: "Новый", Kind: mediaapi.LookProp, Cover: filepath.Join(dir, "a.png"), Extra: []string{filepath.Join(dir, "b.png")}}
+	base := mediaapi.SavedLookDraft{Name: "Новый", Description: "Red bucket.", Kind: mediaapi.LookProp, Cover: filepath.Join(dir, "a.png"), Extra: []string{filepath.Join(dir, "b.png")}}
 	cases := []struct {
 		name  string
 		edit  func(*mediaapi.SavedLookDraft)
@@ -175,6 +175,8 @@ func TestCreateLookRefusals(t *testing.T) {
 		{"лишние снимки", func(d *mediaapi.SavedLookDraft) { d.Extra = []string{"1.png", "2.png", "3.png", "4.png"} }, "Образу нужно от 1 до 3 дополнительных снимков.", ""},
 		{"неизвестный вид", func(d *mediaapi.SavedLookDraft) { d.Kind = "style" }, "Провайдер не хранит образы вида «style».", ""},
 		{"нет главного снимка", func(d *mediaapi.SavedLookDraft) { d.Cover = "" }, "Выберите главный снимок образа.", ""},
+		// element_create без описания сервис отклоняет после загрузки снимков: проверка — до сети.
+		{"нет описания", func(d *mediaapi.SavedLookDraft) { d.Description = " " }, "Опишите облик: провайдер не создаёт образ без описания.", ""},
 	}
 	for _, item := range cases {
 		t.Run(item.name, func(t *testing.T) {

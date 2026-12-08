@@ -16,6 +16,8 @@ export interface SavedLookRules {
   kinds: string[];
   /** Главный снимок нельзя сменить без удаления и создания образа заново. */
   coverFixed: boolean;
+  /** Провайдер не создаёт образ без описания облика. */
+  descriptionRequired: boolean;
 }
 
 /** none — образа нет, ready — создан, stale — снимки референса изменились после создания, missing — образа нет в аккаунте. */

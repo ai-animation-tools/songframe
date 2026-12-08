@@ -12,7 +12,14 @@ import {
   type ShotLooksView
 } from './saved-looks';
 
-const rules: SavedLookRules = { nameMaxChars: 5, extraMin: 1, extraMax: 3, kinds: ['character', 'prop', 'costume'], coverFixed: true };
+const rules: SavedLookRules = {
+  nameMaxChars: 5,
+  extraMin: 1,
+  extraMax: 3,
+  kinds: ['character', 'prop', 'costume'],
+  coverFixed: true,
+  descriptionRequired: false
+};
 
 describe('сохранённые образы', () => {
   it('делит образы аккаунта на подходящие, неизвестные и образы других героев', () => {

@@ -53,7 +53,7 @@ const (
 func LookRules() mediaapi.SavedLookRules {
 	return mediaapi.SavedLookRules{
 		NameMaxChars: lookNameMaxChars, ExtraMin: lookExtraMin, ExtraMax: lookExtraMax,
-		Kinds: append([]string(nil), lookKinds...), CoverFixed: true,
+		Kinds: append([]string(nil), lookKinds...), CoverFixed: true, DescriptionRequired: true,
 	}
 }
 
@@ -260,9 +260,8 @@ func (a *Adapter) CreateLook(ctx context.Context, draft mediaapi.SavedLookDraft,
 	resource.Set("secondary", secondary)
 	arguments := toolrt.NewDict()
 	arguments.Set("name", name)
-	if description := strings.TrimSpace(draft.Description); description != "" {
-		arguments.Set("description", description)
-	}
+	// Без описания element_create отказывает: его пустоту отсекает ValidateSavedLookDraft до загрузки снимков.
+	arguments.Set("description", strings.TrimSpace(draft.Description))
 	arguments.Set("resource", resource)
 	arguments.Set("tags", []any{lookTags[draft.Kind]})
 	body, err := call.Call(ctx, "element_create", arguments, 0, nil)

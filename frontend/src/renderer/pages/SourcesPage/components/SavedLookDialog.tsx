@@ -127,9 +127,12 @@ export function SavedLookDialog({
   const extraChosen = extra.filter((path) => path !== cover);
   const tooFewFiles = reference.files.length < 1 + rules.extraMin;
   const extraError = extraChosen.length < rules.extraMin || extraChosen.length > rules.extraMax;
+  // Пустое описание не подсвечивается ошибкой с самого открытия: поле помечено обязательным, причина — у кнопки.
+  const descriptionMissing = rules.descriptionRequired && !description.trim();
   const createBlocked = tooFewFiles
     ? savedLooksTexts.extraNeedFiles({ min: rules.extraMin })
-    : (nameError ?? (extraError ? savedLooksTexts.extraHint({ min: rules.extraMin, max: rules.extraMax }) : null));
+    : (nameError ??
+      (extraError ? savedLooksTexts.extraHint({ min: rules.extraMin, max: rules.extraMax }) : descriptionMissing ? savedLooksTexts.descriptionRequired : null));
 
   const act = async (action: () => Promise<string | null>): Promise<void> => {
     setBusy(true);
@@ -276,6 +279,7 @@ export function SavedLookDialog({
                   </Box>
                   <TextField
                     label={savedLooksTexts.description}
+                    required={rules.descriptionRequired}
                     value={description}
                     onChange={(event) => setDescription(event.target.value)}
                     multiline

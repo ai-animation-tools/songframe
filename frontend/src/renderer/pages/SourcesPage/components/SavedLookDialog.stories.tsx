@@ -1,6 +1,6 @@
 /** Окно образа отдельно: состояния, которые страница показывает редко, — образ удалён в аккаунте и мало снимков. */
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { SourceReference } from '@shared/types';
 import { savedLooksTexts } from '@shared/texts/saved-looks';
 import { SAVED_LOOKS_STORY_RULES } from '../../../testing/savedLooksStories';
@@ -51,6 +51,25 @@ export const Missing: Story = {
     await expect(await screen.findByText(savedLooksTexts.missingNotice({ name: 'Герой' }))).toBeVisible();
     await expect(screen.getByRole('tab', { name: savedLooksTexts.tabCreate })).toBeVisible();
     await expect(screen.queryByRole('button', { name: savedLooksTexts.remove })).not.toBeInTheDocument();
+  }
+};
+
+export const DescriptionRequired: Story = {
+  name: 'Описание облика обязательно · без него создание недоступно с объяснением',
+  tags: ['ci'],
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement.ownerDocument.body);
+    const create = await screen.findByRole('button', { name: savedLooksTexts.create });
+    const description = screen.getByRole('textbox', { name: savedLooksTexts.description });
+    await expect(description).toBeRequired();
+    await expect(create).toBeDisabled();
+    await expect(create).toHaveAttribute('title', expect.stringContaining(savedLooksTexts.descriptionRequired));
+    // Одни пробелы — тоже пустое описание.
+    await userEvent.type(description, '   ');
+    await expect(create).toBeDisabled();
+    await userEvent.type(description, 'Mechanic, about 40.');
+    // Доступная кнопка — другой элемент: у недоступной подсказка-обёртка, поэтому кнопка ищется заново.
+    await waitFor(() => expect(screen.getByRole('button', { name: savedLooksTexts.create })).toBeEnabled());
   }
 };
 

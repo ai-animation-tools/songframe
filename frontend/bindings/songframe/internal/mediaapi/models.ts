@@ -123,6 +123,11 @@ export interface SavedLookRules {
      * CoverFixed — главный снимок нельзя сменить без удаления и создания образа заново.
      */
     "coverFixed": boolean;
+
+    /**
+     * DescriptionRequired — провайдер не создаёт образ без описания облика.
+     */
+    "descriptionRequired": boolean;
 }
 
 /**

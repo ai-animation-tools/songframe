@@ -11,7 +11,8 @@ export const SAVED_LOOKS_STORY_RULES: SavedLookRules = {
   extraMin: 1,
   extraMax: 3,
   kinds: ['character', 'vehicle', 'location', 'prop', 'costume'],
-  coverFixed: true
+  coverFixed: true,
+  descriptionRequired: true
 };
 
 export interface SavedLooksStoryOptions {

@@ -110,6 +110,8 @@ type SavedLookRules struct {
 	Kinds []string `json:"kinds"`
 	// CoverFixed — главный снимок нельзя сменить без удаления и создания образа заново.
 	CoverFixed bool `json:"coverFixed"`
+	// DescriptionRequired — провайдер не создаёт образ без описания облика.
+	DescriptionRequired bool `json:"descriptionRequired"`
 }
 
 // SavedLooks — необязательная возможность адаптера: сохранённые образы аккаунта провайдера.
@@ -150,8 +152,9 @@ type SavedLookUse struct {
 
 // Тексты проверки нового образа.
 const (
-	textLookNameEmpty  = "Укажите имя образа."
-	textLookCoverEmpty = "Выберите главный снимок образа."
+	textLookNameEmpty        = "Укажите имя образа."
+	textLookCoverEmpty       = "Выберите главный снимок образа."
+	textLookDescriptionEmpty = "Опишите облик: провайдер не создаёт образ без описания."
 )
 
 func textLookNameLong(limit int) string {
@@ -175,7 +178,8 @@ func TextLookNameTaken(name string) string {
 }
 
 // ValidateSavedLookDraft проверяет новый образ по ограничениям провайдера до загрузки снимков:
-// имя (без пробелов по краям, в пределах длины), вид, главный снимок и число дополнительных.
+// имя (без пробелов по краям, в пределах длины), вид, главный снимок, число дополнительных и, если
+// провайдер его требует, описание облика.
 // Уникальность имени проверяет адаптер по списку аккаунта.
 func ValidateSavedLookDraft(rules SavedLookRules, draft SavedLookDraft) error {
 	name := strings.TrimSpace(draft.Name)
@@ -190,6 +194,8 @@ func ValidateSavedLookDraft(rules SavedLookRules, draft SavedLookDraft) error {
 		return errors.New(textLookCoverEmpty)
 	case len(draft.Extra) < rules.ExtraMin || (rules.ExtraMax > 0 && len(draft.Extra) > rules.ExtraMax):
 		return errors.New(textLookExtra(rules.ExtraMin, rules.ExtraMax))
+	case rules.DescriptionRequired && strings.TrimSpace(draft.Description) == "":
+		return errors.New(textLookDescriptionEmpty)
 	}
 	return nil
 }

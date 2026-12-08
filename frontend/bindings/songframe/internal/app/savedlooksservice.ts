@@ -30,7 +30,8 @@ export function Bind(project: string, reference: string, look: string, other: bo
 /**
  * Create — savedLooks.create: новый образ из сохранённых снимков референса и его привязка.
  * Снимки берутся только из описи референса: так SHA в привязке совпадают с теми, по которым
- * потом считается «устарел».
+ * потом считается «устарел»; остальные снимки референса запоминаются как виденные, чтобы
+ * «устарел» ловил только добавленные после создания.
  */
 export function Create(project: string, reference: string, input: $models.SavedLookInput): $CancellablePromise<$models.SavedLooksView> {
     return $Call.ByID(3015127753, project, reference, input);

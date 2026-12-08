@@ -334,6 +334,16 @@ export function defaultAttempt(packages: PackageView[]): PackageView | null {
   return packages.find((pkg) => pkg.pendingDecision) ?? packages.at(-1) ?? null;
 }
 
+/**
+ * Какую попытку страница закрепляет за планом, пока пользователь сам не выбирал: попытку непринятого предложения агента
+ * («__new__» — новая подготовка), иначе defaultAttempt; null — попыток нет. Попытка предложения закрепляется, чтобы
+ * после его отклонения или применения просмотр остался на ней, а не ушёл на попытку с открытым вопросом.
+ */
+export function initialAttempt(shot: Pick<ShotProduction, 'packages' | 'proposal'>): string | null {
+  if (shot.proposal) return shot.proposal.packageDir ?? '__new__';
+  return defaultAttempt(shot.packages)?.dir ?? null;
+}
+
 /** Подпись попытки: номер из имени папки, очередь называется очередью. */
 export function attemptLabel(pkg: PackageView): string {
   return attemptLabelOf(pkg.relative);

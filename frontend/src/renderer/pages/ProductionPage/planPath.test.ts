@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ProductionWorkflowView } from '@shared/production-workflow';
 import type { PackageView, ShotProduction } from '@shared/types';
-import { attemptLabel, canRetryFirstFrame, canRetryWithFrames, defaultAttempt, planPath } from './planPath';
+import { attemptLabel, canRetryFirstFrame, canRetryWithFrames, defaultAttempt, initialAttempt, planPath } from './planPath';
 
 const shot = (overrides: Partial<ShotProduction> = {}): ShotProduction =>
   ({ id: 'M07', lipsync: false, asset: null, packages: [], ...overrides }) as unknown as ShotProduction;
@@ -162,6 +162,16 @@ describe('выбор попытки', () => {
     expect(defaultAttempt([first, last])?.dir).toBe('a');
     expect(defaultAttempt([pkg({ dir: 'a' }), last])?.dir).toBe('b');
     expect(defaultAttempt([])).toBeNull();
+  });
+
+  it('закрепляет попытку непринятого предложения, а не попытку с вопросом', () => {
+    const asking = pkg({ dir: 'a', pendingDecision: { stage: 'prompt_review', question: '?', options: [] } });
+    const packages = [asking, pkg({ dir: 'b' })];
+    const proposal = (packageDir: string | null) => ({ stage: 'prompt' as const, status: 'ready' as const, stale: false, packageDir });
+    expect(initialAttempt(shot({ packages, proposal: proposal('b') }))).toBe('b');
+    expect(initialAttempt(shot({ packages, proposal: proposal(null) }))).toBe('__new__');
+    expect(initialAttempt(shot({ packages, proposal: null }))).toBe('a');
+    expect(initialAttempt(shot({ packages: [], proposal: null }))).toBeNull();
   });
 
   it('называет попытку по номеру папки, папку очереди — её путём', () => {

@@ -4,8 +4,9 @@
 // референса на «Исходниках». Формат проекта от привязок не зависит; перенос проекта в другую
 // папку или на другой компьютер теряет связь, и пользователь привязывает готовые образы заново.
 //
-// Запись помнит SHA-256 снимков референса на момент создания или привязки образа: если какого-то
-// из них больше нет среди изображений референса, образ устарел. Статусы всех референсов проекта
+// Запись помнит SHA-256 снимков, по которым создан образ, и всех снимков референса на тот момент:
+// если снимка образа больше нет у референса или у референса появился снимок, которого тогда не
+// было, образ устарел — он не содержит нового вида. Статусы всех референсов проекта
 // считаются по списку библиотеки аккаунта (mediaapi.SavedLooks), который приложение держит в памяти LibraryTTL (cache.go): без запроса к провайдеру.
 //
 // Библиотека аккаунта общая для всех клипов, а провайдер не даёт своих меток. Поэтому рядом с
@@ -38,7 +39,8 @@ const (
 	StatusNone = "none"
 	// StatusReady — образ привязан и есть в аккаунте.
 	StatusReady = "ready"
-	// StatusStale — образ есть в аккаунте, но снимки референса изменились после создания.
+	// StatusStale — образ есть в аккаунте, но снимки референса изменились после создания: пропал
+	// снимок образа или добавлен новый, которого образ не содержит.
 	StatusStale = "stale"
 	// StatusMissing — привязанного образа больше нет в аккаунте (удалён на сайте провайдера).
 	StatusMissing = "missing"
@@ -55,6 +57,9 @@ type Binding struct {
 	// Images — SHA-256 снимков референса, по которым образ создан; у образа, привязанного из
 	// аккаунта, — все снимки референса на момент привязки.
 	Images []string `json:"images"`
+	// Seen — SHA-256 всех снимков референса на момент создания или привязки, включая не
+	// вошедшие в образ: снимок вне Images и Seen добавлен позже, и образ его не содержит.
+	Seen []string `json:"seen"`
 	// Created — образ создан приложением, а не привязан готовым.
 	Created bool `json:"created"`
 }
@@ -162,18 +167,12 @@ func (b Binding) same(account, project, reference string) bool {
 }
 
 // Bind записывает привязку референса к образу; прежняя привязка того же референса в том же
-// аккаунте заменяется. Проект приводится к ProjectKey, SHA снимков — без повторов, в порядке
-// передачи. Привязка записывает и происхождение образа (прежнее у того же референса заменяется
+// аккаунте заменяется. Проект приводится к ProjectKey, SHA снимков (Images и Seen) — без повторов,
+// в порядке передачи. Привязка записывает и происхождение образа (прежнее у того же референса заменяется
 // новыми снимками): оно переживёт «Отвязать».
 func (s Store) Bind(provider string, binding Binding) error {
 	binding.Project = ProjectKey(binding.Project)
-	images := []string{}
-	for _, sha := range binding.Images {
-		if sha != "" && !slices.Contains(images, sha) {
-			images = append(images, sha)
-		}
-	}
-	binding.Images = images
+	binding.Images, binding.Seen = unique(binding.Images), unique(binding.Seen)
 	if binding.Account == "" || binding.Reference == "" || binding.Look == "" {
 		return errors.New("Привязке образа нужны аккаунт, референс и образ.")
 	}
@@ -186,6 +185,25 @@ func (s Store) Bind(provider string, binding Binding) error {
 		content.Origins = slices.DeleteFunc(content.Origins, origin.same)
 		content.Origins = append(content.Origins, origin)
 	})
+}
+
+// changed — снимки референса current разошлись с теми, что были при создании образа: пропал
+// снимок образа или появился снимок, которого тогда у референса не было.
+func (b Binding) changed(current []string) bool {
+	removed := slices.ContainsFunc(b.Images, func(sha string) bool { return !slices.Contains(current, sha) })
+	added := slices.ContainsFunc(current, func(sha string) bool { return !slices.Contains(b.Images, sha) && !slices.Contains(b.Seen, sha) })
+	return removed || added
+}
+
+// unique — SHA без пустых и повторов, в порядке передачи; nil — пустой список.
+func unique(shas []string) []string {
+	result := []string{}
+	for _, sha := range shas {
+		if sha != "" && !slices.Contains(result, sha) {
+			result = append(result, sha)
+		}
+	}
+	return result
 }
 
 // origin — происхождение образа по привязке.
@@ -346,8 +364,9 @@ type Report struct {
 }
 
 // Statuses — статусы референсов по привязкам аккаунта и библиотеке: нет привязки — none;
-// образа нет в библиотеке — missing; снимка, по которому образ создан, больше нет у референса —
-// stale; иначе ready. Имя образа берётся из библиотеки: его могли переименовать на сайте.
+// образа нет в библиотеке — missing; снимка, по которому образ создан, больше нет у референса
+// или у референса есть снимок, которого не было при создании (Binding.Seen), — stale; иначе
+// ready. Имя образа берётся из библиотеки: его могли переименовать на сайте.
 func Statuses(bindings []Binding, library mediaapi.SavedLookLibrary, references []Reference) Report {
 	names := map[string]string{}
 	for _, look := range library.Looks {
@@ -369,7 +388,7 @@ func Statuses(bindings []Binding, library mediaapi.SavedLookLibrary, references 
 			switch {
 			case !present:
 				state.Status = StatusMissing
-			case slices.ContainsFunc(binding.Images, func(sha string) bool { return !slices.Contains(reference.Images, sha) }):
+			case binding.changed(reference.Images):
 				state.Status, state.Name = StatusStale, name
 			default:
 				state.Status, state.Name = StatusReady, name

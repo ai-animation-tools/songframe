@@ -20,7 +20,7 @@ export interface SavedLookRules {
   descriptionRequired: boolean;
 }
 
-/** none — образа нет, ready — создан, stale — снимки референса изменились после создания, missing — образа нет в аккаунте. */
+/** none — образа нет, ready — создан, stale — после создания у референса добавлен снимок или удалён снимок образа, missing — образа нет в аккаунте. */
 export type SavedLookStatus = 'none' | 'ready' | 'stale' | 'missing';
 
 export interface SavedLookState {

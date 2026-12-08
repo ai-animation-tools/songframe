@@ -245,7 +245,8 @@ func fileSHA(project, reference, path string) (string, error) {
 
 // Create — savedLooks.create: новый образ из сохранённых снимков референса и его привязка.
 // Снимки берутся только из описи референса: так SHA в привязке совпадают с теми, по которым
-// потом считается «устарел».
+// потом считается «устарел»; остальные снимки референса запоминаются как виденные, чтобы
+// «устарел» ловил только добавленные после создания.
 func (s *SavedLooksService) Create(ctx context.Context, project, reference string, input SavedLookInput) (SavedLooksView, error) {
 	ctx, cancel := context.WithTimeout(ctx, savedLooksTimeout)
 	defer cancel()
@@ -275,7 +276,7 @@ func (s *SavedLooksService) Create(ctx context.Context, project, reference strin
 	if err != nil {
 		return wire.Done(SavedLooksView{}, err)
 	}
-	binding := savedlooks.Binding{Account: library.Account, Project: project, Reference: found.ID, Look: look.ID, Name: look.Name, Images: images, Created: true}
+	binding := savedlooks.Binding{Account: library.Account, Project: project, Reference: found.ID, Look: look.ID, Name: look.Name, Images: images, Seen: found.Images, Created: true}
 	if err := store.Bind(provider, binding); err != nil {
 		return wire.Done(SavedLooksView{}, err)
 	}
@@ -312,7 +313,7 @@ func (s *SavedLooksService) Bind(ctx context.Context, project, reference, look s
 			return wire.Done(SavedLooksView{}, errLookForeign)
 		}
 	}
-	binding := savedlooks.Binding{Account: library.Account, Project: project, Reference: found.ID, Look: look, Name: library.Looks[index].Name, Images: found.Images}
+	binding := savedlooks.Binding{Account: library.Account, Project: project, Reference: found.ID, Look: look, Name: library.Looks[index].Name, Images: found.Images, Seen: found.Images}
 	if err := store.Bind(provider, binding); err != nil {
 		return wire.Done(SavedLooksView{}, err)
 	}

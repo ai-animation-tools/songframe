@@ -113,6 +113,8 @@ func TestBindings(t *testing.T) {
 	}
 }
 
+// TestStatuses — статусы по привязкам: создан по части снимков (остальные были при создании),
+// устарел после пропажи снимка образа и после добавления нового, не найден, нет образа.
 func TestStatuses(t *testing.T) {
 	references := []Reference{
 		{ID: "hero", Images: []string{"h1", "h2"}},
@@ -120,14 +122,16 @@ func TestStatuses(t *testing.T) {
 		{ID: "gone", Images: []string{"g1"}},
 		{ID: "plain", Images: []string{"p1"}},
 		{ID: "elsewhere", Images: []string{"e1"}},
+		{ID: "grown", Images: []string{"r1", "r2"}},
 	}
 	bindings := []Binding{
-		{Account: "acc", Reference: "hero", Look: "1", Name: "Герой", Images: []string{"h1"}},
+		{Account: "acc", Reference: "hero", Look: "1", Name: "Герой", Images: []string{"h1"}, Seen: []string{"h1", "h2"}},
 		{Account: "acc", Reference: "cup", Look: "2", Name: "Чашка", Images: []string{"c1"}},
 		{Account: "acc", Reference: "gone", Look: "3", Name: "Ушедший", Images: []string{"g1"}},
 		{Account: "other", Reference: "elsewhere", Look: "4", Images: []string{"e1"}},
+		{Account: "acc", Reference: "grown", Look: "5", Name: "Подрос", Images: []string{"r1"}, Seen: []string{"r1"}},
 	}
-	library := mediaapi.SavedLookLibrary{Account: "acc", Looks: []mediaapi.SavedLook{{ID: "1", Name: "Герой (переименован)"}, {ID: "2", Name: "Чашка"}, {ID: "8", Name: "Чужой"}}}
+	library := mediaapi.SavedLookLibrary{Account: "acc", Looks: []mediaapi.SavedLook{{ID: "1", Name: "Герой (переименован)"}, {ID: "2", Name: "Чашка"}, {ID: "5", Name: "Подрос"}, {ID: "8", Name: "Чужой"}}}
 	report := Statuses(bindings, library, references)
 	want := []State{
 		{Reference: "hero", Status: StatusReady, Look: "1", Name: "Герой (переименован)", Matches: []string{}},
@@ -135,13 +139,14 @@ func TestStatuses(t *testing.T) {
 		{Reference: "gone", Status: StatusMissing, Look: "3", Name: "Ушедший", Matches: []string{}},
 		{Reference: "plain", Status: StatusNone, Matches: []string{}},
 		{Reference: "elsewhere", Status: StatusNone, Matches: []string{}},
+		{Reference: "grown", Status: StatusStale, Look: "5", Name: "Подрос", Matches: []string{}},
 	}
-	if !reflect.DeepEqual(report.States, want) || report.Count != 3 || report.Account != "acc" {
+	if !reflect.DeepEqual(report.States, want) || report.Count != 4 || report.Account != "acc" {
 		t.Fatalf("статусы %+v", report)
 	}
 }
 
-// TestCheck — статусы проекта на тестовом провайдере: создан, устарел после смены снимков,
+// TestCheck — статусы проекта на тестовом провайдере: создан, устарел после добавления и смены снимков,
 // не найден после удаления в аккаунте, другой аккаунт; проект при этом не меняется.
 func TestCheck(t *testing.T) {
 	ctx := context.Background()
@@ -179,6 +184,10 @@ func TestCheck(t *testing.T) {
 	if treeHash(t, project) != before {
 		t.Fatal("проверка статусов изменила проект")
 	}
+	writeManifest(t, project, map[string][]string{"hero": {"h1", "h2", "h3"}, "cup": {"c1"}})
+	if got := status(); got["hero"] != StatusStale {
+		t.Fatalf("после добавления снимка %v", got)
+	}
 	writeManifest(t, project, map[string][]string{"hero": {"h1", "h3"}, "cup": {"c1"}})
 	if got := status(); got["hero"] != StatusStale {
 		t.Fatalf("после смены снимка %v", got)
@@ -197,7 +206,7 @@ func TestCheck(t *testing.T) {
 	if got := status(); got["hero"] != StatusNone {
 		t.Fatalf("в другом аккаунте %v", got)
 	}
-	if len(service.Calls("list_looks")) != 4 {
+	if len(service.Calls("list_looks")) != 5 {
 		t.Fatalf("на каждую проверку — один список: %d", len(service.Calls("list_looks")))
 	}
 	failure := toolrt.NewDict()

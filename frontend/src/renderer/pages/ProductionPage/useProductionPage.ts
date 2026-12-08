@@ -6,7 +6,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { AcceptOptions, BrokenPackage, JobInfo, KeyframeNoteScope, PackageView, ProductionView, ShotProduction } from '@shared/types';
 import { useApp } from '../../state';
 import { VERDICT_LABELS, type ProductionFilter } from './constants';
-import { defaultAttempt } from './planPath';
+import { defaultAttempt, initialAttempt } from './planPath';
 import {
   decisionNoteKey,
   isQueuedPackage,
@@ -275,9 +275,11 @@ export function useProductionPage() {
   const packageSelection = currentPackage ?? proposalSelection ?? defaultAttempt(shot?.packages ?? [])?.dir ?? '__new__';
   const selectedPackage = shot?.packages.find((pkg) => pkg.dir === packageSelection) ?? null;
   navigationScope.update(`${project}\0${selected ?? ''}\0${packageSelection}\0${filter}`);
+  // Автовыбор закрепляется как выбор пользователя, в том числе попытка предложения: иначе после его отклонения
+  // просмотр ушёл бы на попытку с открытым вопросом.
   useEffect(() => {
-    const attempt = shot ? defaultAttempt(shot.packages) : null;
-    if (rememberedPackage === undefined && !shot?.proposal && attempt) selectPackage(attempt.dir);
+    const attempt = shot && rememberedPackage === undefined ? initialAttempt(shot) : null;
+    if (attempt) selectPackage(attempt);
   }, [rememberedPackage, shot, selectPackage]);
   const queued = useMemo(() => (view?.shots ?? []).flatMap((item) => item.packages.filter(isQueuedPackage)), [view]);
   const visible = useMemo(

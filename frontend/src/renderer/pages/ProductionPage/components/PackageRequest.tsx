@@ -14,7 +14,7 @@ import { MEDIA_PROVIDERS, mediaCommandLabel, normalizeMediaProvider } from '@sha
 import { PROBE_VIDEO_RESOLUTION, probeAdvised } from '@shared/resolution';
 import { LinkedText } from '../../../components/LinkedText';
 import { RequestModelSelection } from './RequestModelSelection';
-import { RequestParameterRows } from './RequestParameters';
+import { RequestParameterRows } from '../../../components/RequestParameters';
 import { RequestPrompt } from './RequestPrompt';
 import { BUSY_REASON } from '../constants';
 

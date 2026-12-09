@@ -40,6 +40,8 @@ export interface CoverGenerationSession {
     verdict: 'ok' | 'insufficient_balance' | 'cost_or_balance_unknown';
     message?: string;
   } | null;
+  /** Параметры подготовленного платного запроса в порядке request.json; нет поля — запрос не подготовлен или исполнитель не платный. */
+  parameters?: Record<string, unknown>;
 }
 
 export interface CoverGenerationApproval {

@@ -508,9 +508,9 @@ func modelArguments(item mediaapi.Model) *dynvalue.Object {
 }
 
 // RequestOptions — productionWorkflow.requestOptions: модели команды видео адаптера по свежим
-// объявлениям и их выбираемые параметры для диалога «Изменить» вопроса request_choice. Выбираемые —
-// параметры с перечнем допустимых значений, кроме тех, что задают описание и проект (длительность,
-// разрешение, пропорции), обязательных значений провайдера и числа результатов.
+// объявлениям и их выбираемые параметры для диалога «Изменить» вопроса request_choice — общий
+// отбор providers.Choices: перечни допустимых значений, кроме того, что задают описание и проект
+// (длительность, разрешение, пропорции), обязательных значений провайдера и числа результатов.
 func (w *Workflow) RequestOptions(ctx context.Context, project, shot, packageDir string) (RequestOptions, error) {
 	canonical, err := dynvalue.Realpath(project)
 	if err != nil {
@@ -531,14 +531,6 @@ func (w *Workflow) RequestOptions(ctx context.Context, project, shot, packageDir
 	if rules.Video == nil {
 		return RequestOptions{}, errors.New(textChooseVideoProvider())
 	}
-	fixed := map[string]bool{}
-	names := append([]string{"duration", "prompt", "model", "resolution", "aspect_ratio"}, rules.OutputCount...)
-	for _, alias := range rules.Aliases[mediaproviders.Video] {
-		names = append(names, alias.Names...)
-	}
-	for _, name := range append(names, enforcedNames(rules)...) {
-		fixed[plainName(name)] = true
-	}
 	result := RequestOptions{Models: []RequestModel{}, Parameters: map[string]any{}}
 	caps := media.Capabilities(ctx, canonical)
 	input, _, candidate, err := requestSelection(c, media.Paid, settings, caps, nil)
@@ -552,18 +544,9 @@ func (w *Workflow) RequestOptions(ctx context.Context, project, shot, packageDir
 		if item.Command != input.Command || c.EditMethod && rules.Video.Edit != nil && !slices.Contains(rules.Video.Edit.Models, item.ID) {
 			continue
 		}
-		arguments := modelArguments(item)
 		model := RequestModel{ID: item.ID, Parameters: []RequestParameter{}}
-		for _, name := range arguments.Keys() {
-			allowed, ok := dynvalue.AsArray(dynvalue.Get(arguments.Value(name), "allowed"))
-			if !ok || len(allowed) == 0 || fixed[plainName(name)] {
-				continue
-			}
-			values := make([]any, len(allowed))
-			for index, entry := range allowed {
-				values[index] = typedValue(entry)
-			}
-			model.Parameters = append(model.Parameters, RequestParameter{Name: name, Values: values})
+		for _, choice := range providers.Choices(rules, mediaproviders.Video, item.Arguments) {
+			model.Parameters = append(model.Parameters, RequestParameter{Name: choice.Name, Values: choice.Values})
 		}
 		// Пригодность — той же проверкой, что у сборки запроса этой моделью, без записи и сети.
 		if err := providers.PaidModelProblem(media.Paid, input, caps, item, candidate); err != nil {
@@ -579,7 +562,7 @@ func (w *Workflow) RequestOptions(ctx context.Context, project, shot, packageDir
 	result.Model, _ = dynvalue.Get(request, "model").(string)
 	if parameters, ok := dynvalue.Get(request, "parameters").(*dynvalue.Object); ok {
 		for _, name := range parameters.Keys() {
-			if !fixed[plainName(name)] {
+			if !providers.FixedParameter(rules, mediaproviders.Video, name) {
 				result.Parameters[name] = dynvalue.Raw(parameters.Value(name))
 			}
 		}
@@ -620,7 +603,7 @@ func modelProblem(err error, inputs []providers.PaidInputItem) string {
 	if errors.As(err, &unsupported) {
 		value := strings.Trim(unsupported.Value, `"`)
 		allowed := strings.Join(unsupported.Allowed, ", ")
-		switch plainName(unsupported.Name) {
+		switch providers.PlainParameterName(unsupported.Name) {
 		case "duration":
 			return textModelDuration(value, allowed)
 		case "resolution":
@@ -640,33 +623,6 @@ func joinSeconds(values []float64) string {
 	}
 	return strings.Join(texts, ", ")
 }
-
-// enforcedNames — параметры, значения которых задаёт провайдер (mediaapi.Enforced).
-func enforcedNames(rules mediaapi.RequestRules) []string {
-	names := make([]string, len(rules.Enforced))
-	for index, rule := range rules.Enforced {
-		names[index] = rule.Name
-	}
-	return names
-}
-
-// typedValue — допустимое значение объявления как JSON-значение: "true" → true, "5" → 5, иначе
-// строка. Так значение совпадает с тем, что пишется в запрос.
-func typedValue(entry any) any {
-	text := dynvalue.ToString(entry)
-	var value any
-	if err := json.Unmarshal([]byte(text), &value); err == nil {
-		switch value.(type) {
-		case bool, float64:
-			return value
-		}
-	}
-	return text
-}
-
-// plainName — имя параметра без подчёркиваний и регистра: snake_case и camelCase одного
-// параметра совпадают (как providers.ArgumentName).
-func plainName(name string) string { return strings.ToLower(strings.ReplaceAll(name, "_", "")) }
 
 // fromJSON — значение изменения из JSON интерфейса в значение dynvalue запроса.
 func fromJSON(value any) any {

@@ -2,6 +2,7 @@ package covergen
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"math"
 	"os"
@@ -257,7 +258,29 @@ func PreparePaid(ctx context.Context, input CandidateInput, options PaidOptions)
 	attempt.quote = quote
 	selectedModel := selected.Model
 	frozen := quote
-	return &Candidate{Provider: paid.ID, Model: &selectedModel, RequestSha: prepared.RequestSha, Quote: &frozen, Generate: attempt.generate}, nil
+	parameters, err := preparedParameters(prepared.RequestDir)
+	if err != nil {
+		return nil, err
+	}
+	return &Candidate{Provider: paid.ID, Model: &selectedModel, RequestSha: prepared.RequestSha, Parameters: parameters, Quote: &frozen, Generate: attempt.generate}, nil
+}
+
+// preparedParameters — параметры замороженного запроса из request.json папки подготовки в порядке
+// ключей файла: их окно генерации показывает перед оплатой. Нет объекта parameters — пустой объект.
+func preparedParameters(requestDir string) (json.RawMessage, error) {
+	path := filepath.Join(requestDir, "request.json")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, dynvalue.FsError("open", path, err)
+	}
+	request, err := dynvalue.Parse(data)
+	if err != nil {
+		return nil, err
+	}
+	if parameters, ok := dynvalue.Get(request, "parameters").(*dynvalue.Object); ok {
+		return dynvalue.Raw(parameters), nil
+	}
+	return json.RawMessage("{}"), nil
 }
 
 // finiteNumber — значение, если это конечное число JSON; иначе nil.

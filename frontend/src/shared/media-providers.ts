@@ -337,6 +337,17 @@ export interface MediaAppearance {
   /** Для картинок в запросе: первая опора остаётся первым кадром видео. */
   keepsFirstFrame?: boolean;
 }
+/**
+ * Параметр модели, который выбирает пользователь: перечень допустимых значений сверх того, что задают
+ * проект и приложение (разрешение, пропорции, длительность, число результатов, серия, обязательные
+ * значения провайдера). Отбор делает Go по правилам провайдера; значения — в том виде, в каком
+ * пишутся в запрос (true, 5, "high"), default — значение сервиса по объявлению.
+ */
+export interface MediaChoice {
+  name: string;
+  values: unknown[];
+  default?: unknown;
+}
 export interface MediaModel {
   id: string;
   command: string;
@@ -344,6 +355,8 @@ export interface MediaModel {
   slots: Record<string, MediaArgument>;
   limits: Record<string, unknown>;
   appearance?: MediaAppearance;
+  /** Выбираемые параметры; нет поля — выбирать нечего. */
+  choices?: MediaChoice[];
 }
 export interface MediaCapabilities {
   provider: string;

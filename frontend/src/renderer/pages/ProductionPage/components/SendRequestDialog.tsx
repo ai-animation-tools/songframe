@@ -13,7 +13,7 @@ import { productionInputLabel } from '@shared/production-labels';
 import { useApp } from '../../../state';
 import { useRequestQuote } from '../useRequestQuote';
 import { RequestModelSelection } from './RequestModelSelection';
-import { RequestParameters } from './RequestParameters';
+import { RequestParameters } from '../../../components/RequestParameters';
 import { RequestPrompt } from './RequestPrompt';
 import { RequestLookChecks } from './RequestLookChecks';
 import { savedLooksTexts } from '@shared/texts/saved-looks';

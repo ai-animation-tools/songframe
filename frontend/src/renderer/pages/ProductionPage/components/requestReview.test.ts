@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { RequestParameters } from './RequestParameters';
+import { RequestParameters } from '../../../components/RequestParameters';
 import { RequestPrompt } from './RequestPrompt';
 
 describe('Просмотр подтверждаемого запроса', () => {

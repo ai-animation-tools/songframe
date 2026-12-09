@@ -4,6 +4,7 @@
 export type {
     Appearance,
     Capabilities,
+    Choice,
     EnvironmentCheck,
     Model,
     ReferenceImage,

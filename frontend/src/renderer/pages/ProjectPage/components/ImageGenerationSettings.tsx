@@ -5,13 +5,13 @@ import { navigationTexts } from '@shared/texts/navigation';
 
 import AddIcon from '@mui/icons-material/Add';
 import { type ReactElement, useEffect, useState } from 'react';
-import { isMediaProvider, MEDIA_PROVIDERS, mediaProviderInfo, mediaProvidersFor, type MediaCapabilities } from '@shared/media-providers';
+import { isMediaProvider, MEDIA_PROVIDERS, mediaParameterLabel, mediaProviderInfo, mediaProvidersFor, type MediaCapabilities } from '@shared/media-providers';
 import { MediaCapabilitiesPanel } from './MediaCapabilitiesPanel';
 import { switchGenerationProvider } from '@shared/generation-settings';
 import { ANCHORS } from '../../../components/linkTargets';
 import { Alert, Autocomplete, Box, Button, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
 import type { ImageGenerationSettings as Settings } from '@shared/types';
-import { aspectOptions, modelOptions, resolutionOptions } from './generationOptions';
+import { aspectOptions, choiceValue, modelOptions, modelParameterChoices, optionsForModel, resolutionOptions } from './generationOptions';
 
 export function ImageGenerationSettings({
   project,
@@ -66,7 +66,16 @@ export function ImageGenerationSettings({
     needsProviderParameters &&
     ((value?.aspect_ratio !== undefined && !value.aspect_ratio.trim()) || (capabilitiesConfirmed && (!selectedAspect || !aspects.includes(selectedAspect))));
   const outputsError = needsProviderParameters && (!Number.isInteger(selectedOutputs) || selectedOutputs < 1);
-  const valid = !value || emptyUnselected || !(providerError || modelError || resolutionError || aspectError || outputsError);
+  // Параметры самой модели — только у выбранной модели и только по объявлению провайдера (modelParameterChoices).
+  const choices = needsProviderParameters ? modelParameterChoices(models, value?.model) : [];
+  const options = value?.options ?? {};
+  // Значение из файла, которого модель не принимает, видно и блокирует сохранение, пока каталог подтверждён.
+  const choiceError = (name: string): boolean => {
+    const choice = choices.find((item) => item.name === name);
+    return capabilitiesConfirmed && choice !== undefined && options[name] !== undefined && choiceValue(choice, options[name]) === undefined;
+  };
+  const choicesError = choices.some((choice) => choiceError(choice.name));
+  const valid = !value || emptyUnselected || !(providerError || modelError || resolutionError || aspectError || outputsError || choicesError);
   useEffect(() => {
     onValidityChange?.(valid);
   }, [onValidityChange, valid]);
@@ -152,7 +161,13 @@ export function ImageGenerationSettings({
                     const model = event.target.value || undefined;
                     // Несохранённый стандарт подставляем только при заявленной поддержке новой модели.
                     const aspect = aspectOptions(models, model).includes(defaultAspect) ? defaultAspect : undefined;
-                    patch({ model, ...(requestParameters && value.aspect_ratio === undefined ? { aspect_ratio: aspect } : {}) });
+                    // Параметры прежней модели, которых новая не объявляет, снимаются: иначе они отвергли бы выбранную модель.
+                    const nextOptions = requestParameters ? optionsForModel(value.options, models, model) : value.options;
+                    patch({
+                      model,
+                      ...(requestParameters && value.aspect_ratio === undefined ? { aspect_ratio: aspect } : {}),
+                      ...(nextOptions !== value.options ? { options: nextOptions } : {})
+                    });
                   }}
                   size="small"
                   slotProps={{
@@ -258,6 +273,43 @@ export function ImageGenerationSettings({
                     inputProps={{ min: 1, step: 1 }}
                     helperText={outputsError ? projectTexts.generation.imageCountInvalid : projectTexts.generation.imageCountHelp}
                   />
+                  {choices.map((choice) => {
+                    const saved = options[choice.name];
+                    const selected = saved === undefined ? undefined : choiceValue(choice, saved);
+                    const savedText = saved === undefined ? '' : String(saved);
+                    const error = choiceError(choice.name);
+                    return (
+                      <TextField
+                        key={choice.name}
+                        select
+                        id={`image-generation-choice-${choice.name}`}
+                        label={mediaParameterLabel(value.provider, choice.name)}
+                        error={error}
+                        value={savedText}
+                        onChange={(event) => {
+                          const next = choice.values.find((item) => String(item) === event.target.value);
+                          patch({ options: { ...value.options, [choice.name]: next } });
+                        }}
+                        size="small"
+                        slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
+                        helperText={error ? projectTexts.generation.choiceUnsupported({ value: savedText }) : projectTexts.generation.choiceHelp}
+                      >
+                        <MenuItem value="">
+                          {projectTexts.generation.choiceDefault({ value: choice.default === undefined ? undefined : String(choice.default) })}
+                        </MenuItem>
+                        {saved !== undefined && selected === undefined && (
+                          <MenuItem value={savedText} disabled>
+                            {capabilitiesConfirmed ? projectTexts.generation.choiceUnavailable(savedText) : savedText}
+                          </MenuItem>
+                        )}
+                        {choice.values.map((item) => (
+                          <MenuItem key={String(item)} value={String(item)}>
+                            {String(item)}
+                          </MenuItem>
+                        ))}
+                      </TextField>
+                    );
+                  })}
                 </>
               )}
             </Box>

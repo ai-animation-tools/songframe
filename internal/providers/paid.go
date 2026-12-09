@@ -1005,6 +1005,7 @@ func (p *PaidMedia) Capabilities(ctx context.Context, project string) mediaapi.C
 				if describer, ok := p.Paid.adapter.(mediaapi.AppearanceDescriber); ok {
 					item.Appearance = describer.Appearance(p.Kind, command, item.Arguments)
 				}
+				item.Choices = Choices(p.Paid.Rules, p.Kind, item.Arguments)
 				commandModels = append(commandModels, item)
 			}
 			if failure != "" {

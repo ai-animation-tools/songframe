@@ -23,6 +23,7 @@ package covergen
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -95,6 +96,10 @@ type Session struct {
 	RequestSha    *string `json:"requestSha"`
 	ApprovalToken *string `json:"approvalToken"`
 	Quote         *Quote  `json:"quote"`
+	// Parameters — параметры подготовленного платного запроса из его request.json в порядке
+	// ключей файла: окно показывает их перед оплатой. nil — запрос не подготовлен или исполнитель
+	// не платный (параметров запроса нет).
+	Parameters json.RawMessage `json:"parameters,omitempty"`
 }
 
 // clone — глубокая копия сессии: ответ renderer не делит срезы и указатели с состоянием.
@@ -108,6 +113,9 @@ func (s Session) clone() Session {
 	if s.Quote != nil {
 		quote := *s.Quote
 		result.Quote = &quote
+	}
+	if s.Parameters != nil {
+		result.Parameters = append(json.RawMessage{}, s.Parameters...)
 	}
 	return result
 }
@@ -144,6 +152,8 @@ type Candidate struct {
 	Provider   string
 	Model      *string
 	RequestSha string
+	// Parameters — параметры подготовленного запроса (request.json); nil — у исполнителя их нет.
+	Parameters json.RawMessage
 	Quote      *Quote
 	Generate   func(ctx context.Context, allowUnknownCost bool) (string, error)
 }
@@ -419,6 +429,7 @@ func (g *Generator) Prepare(id string) (Session, error) {
 	item.prepared = nil
 	item.session.Preparing = true
 	item.session.RequestSha, item.session.ApprovalToken, item.session.Quote, item.session.Error = nil, nil, nil, nil
+	item.session.Parameters = nil
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	item.cancel, item.done = cancel, done
@@ -481,6 +492,7 @@ func (g *Generator) runPrepare(ctx context.Context, item *record, workDir, promp
 	item.session.Provider = candidate.Provider
 	item.session.Model = candidate.Model
 	item.session.RequestSha = &sha
+	item.session.Parameters = candidate.Parameters
 	item.session.ApprovalToken = &token
 	item.session.Quote = candidate.Quote
 }
@@ -577,7 +589,7 @@ func (g *Generator) Generate(id, requestSha string, approval *Approval) (Session
 		}
 	}
 	item.session.Status = StatusGenerating
-	item.session.Image, item.session.Error, item.session.RequestSha = nil, nil, nil
+	item.session.Image, item.session.Error, item.session.RequestSha, item.session.Parameters = nil, nil, nil, nil
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	item.cancel, item.done = cancel, done
@@ -781,7 +793,7 @@ func (g *Generator) Accept(id string, crop *Crop) (Accepted, error) {
 	item.session.Image = &Image{Path: path, Width: size, Height: size}
 	item.session.Status = StatusAccepted
 	item.prepared = nil
-	item.session.RequestSha, item.session.ApprovalToken = nil, nil
+	item.session.RequestSha, item.session.ApprovalToken, item.session.Parameters = nil, nil, nil
 	return Accepted{ID: id, Path: path}, nil
 }
 
@@ -800,7 +812,7 @@ func (g *Generator) AcceptReference(id string) (referenceimage.Result, error) {
 		return referenceimage.Result{}, errors.New(textReferenceNotReady)
 	}
 	item.session.Status = StatusAccepted
-	item.session.RequestSha, item.session.ApprovalToken = nil, nil
+	item.session.RequestSha, item.session.ApprovalToken, item.session.Parameters = nil, nil, nil
 	if err := g.archive(item); err != nil {
 		return referenceimage.Result{}, err
 	}

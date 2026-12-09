@@ -460,12 +460,16 @@ function toAgentJob({ diagnostic, ...job }: agentModels.Job): AgentJob {
   };
 }
 
-/** Статус, провайдер и вердикт цены — закрытые наборы строк CoverGenerationSession. */
-const toCoverSession = (session: covergen.Session): CoverGenerationSession => ({
+/**
+ * Статус, провайдер и вердикт цены — закрытые наборы строк CoverGenerationSession; параметры запроса
+ * Go отдаёт объектом request.json как есть (json.RawMessage), поэтому сужается только тип.
+ */
+const toCoverSession = ({ parameters, ...session }: covergen.Session): CoverGenerationSession => ({
   ...session,
   status: session.status as CoverGenerationSession['status'],
   provider: session.provider as CoverGenerationSession['provider'],
-  quote: session.quote ? { ...session.quote, verdict: session.quote.verdict as NonNullable<CoverGenerationSession['quote']>['verdict'] } : null
+  quote: session.quote ? { ...session.quote, verdict: session.quote.verdict as NonNullable<CoverGenerationSession['quote']>['verdict'] } : null,
+  ...(parameters ? { parameters: parameters as Record<string, unknown> } : {})
 });
 /** Необязательный SHA опоры передаётся только при наличии: отсутствие поля и null в Go равнозначны. */
 const toGenerationInput = (input: ReferenceImageGenerationInput): referenceimage.GenerationInput => ({

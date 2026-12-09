@@ -216,7 +216,8 @@ type LoginOptions struct {
 // MediaArgument (required, default, allowed, max_items и прочие поля сервиса), Limits — лимиты
 // модели; все три хранятся JSON как есть, в порядке ключей ответа сервиса. Appearance — способ
 // передачи облика сущности по объявлению адаптера (AppearanceDescriber); nil — никак, поле
-// опускается из JSON.
+// опускается из JSON. Choices — параметры, которые выбирает пользователь (providers.Choices);
+// пусто — выбирать нечего, поле опускается из JSON.
 type Model struct {
 	ID         string          `json:"id"`
 	Command    string          `json:"command"`
@@ -224,6 +225,17 @@ type Model struct {
 	Slots      json.RawMessage `json:"slots"`
 	Limits     json.RawMessage `json:"limits"`
 	Appearance *Appearance     `json:"appearance,omitempty"`
+	Choices    []Choice        `json:"choices,omitempty"`
+}
+
+// Choice — MediaChoice контракта: параметр модели с перечнем допустимых значений, которые
+// выбирает пользователь, а не задают проект и приложение. Values — JSON-значения в том виде, в
+// каком они пишутся в запрос (true, 5, "high"); Default — значение сервиса по объявлению, nil —
+// не объявлено.
+type Choice struct {
+	Name    string `json:"name"`
+	Values  []any  `json:"values"`
+	Default any    `json:"default,omitempty"`
 }
 
 // Capabilities — MediaCapabilities контракта: объявления моделей провайдера вида медиа.

@@ -7267,7 +7267,15 @@
               }
             },
             "slots": {},
-            "limits": {}
+            "limits": {},
+            "choices": [
+              {
+                "name": "n",
+                "values": [
+                  1
+                ]
+              }
+            ]
           },
           {
             "id": "m-2",

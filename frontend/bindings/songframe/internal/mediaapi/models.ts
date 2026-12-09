@@ -47,6 +47,18 @@ export interface Capabilities {
 }
 
 /**
+ * Choice — MediaChoice контракта: параметр модели с перечнем допустимых значений, которые
+ * выбирает пользователь, а не задают проект и приложение. Values — JSON-значения в том виде, в
+ * каком они пишутся в запрос (true, 5, "high"); Default — значение сервиса по объявлению, nil —
+ * не объявлено.
+ */
+export interface Choice {
+    "name": string;
+    "values": any[];
+    "default"?: any;
+}
+
+/**
  * EnvironmentCheck — EnvironmentCheck контракта (frontend/src/shared/types.ts): строка страницы
  * «Среда». Необязательные поля опускаются из JSON.
  */
@@ -77,7 +89,8 @@ export interface EnvironmentCheck {
  * MediaArgument (required, default, allowed, max_items и прочие поля сервиса), Limits — лимиты
  * модели; все три хранятся JSON как есть, в порядке ключей ответа сервиса. Appearance — способ
  * передачи облика сущности по объявлению адаптера (AppearanceDescriber); nil — никак, поле
- * опускается из JSON.
+ * опускается из JSON. Choices — параметры, которые выбирает пользователь (providers.Choices);
+ * пусто — выбирать нечего, поле опускается из JSON.
  */
 export interface Model {
     "id": string;
@@ -86,6 +99,7 @@ export interface Model {
     "slots": json$0.RawMessage;
     "limits": json$0.RawMessage;
     "appearance"?: Appearance | null;
+    "choices"?: Choice[];
 }
 
 /**

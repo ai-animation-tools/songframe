@@ -34,6 +34,7 @@ import { ActionButton } from './ActionButton';
 import { AgentButton } from './AgentButton';
 import { AiProblemAlert } from './AiProblemAlert';
 import { useImageGeneration, type ImageGenerationResult } from '../hooks/useImageGeneration';
+import { RequestParameters } from './RequestParameters';
 import { useReferenceImageSupports } from '../hooks/useReferenceImageSupports';
 import { useReferenceImageComposer } from '../hooks/useReferenceImageComposer';
 import { ReferenceImageComposer } from './ReferenceImageComposer';
@@ -497,6 +498,8 @@ export function ImageGenerateDialog({
                 )}
               </Stack>
             )}
+            {/* Перед оплатой видно то, что уйдёт: параметры замороженного запроса, как в окне отправки опор. */}
+            {paid && prepared && session?.parameters && <RequestParameters parameters={session.parameters} provider={session.provider} />}
             {paid && prepared && (
               <Alert severity={coverNotice?.severity ?? 'warning'}>
                 <Stack spacing={1} alignItems="flex-start">
@@ -672,6 +675,7 @@ export function ImageGenerateDialog({
             <Typography variant="body2">
               {sourcesTexts.executorModel({ provider: confirmationInfo?.title, model: confirmation.model ?? confirmationInfo?.defaultModelLabel })}
             </Typography>
+            {confirmationInfo?.paid && confirmation.parameters && <RequestParameters parameters={confirmation.parameters} provider={confirmation.provider} />}
             <Alert severity={confirmationInfo?.paid ? 'warning' : 'info'}>
               {confirmationInfo?.paid
                 ? sourcesTexts.confirmPaidRequest({ credits: formatCredits(confirmation.quote?.credits) })

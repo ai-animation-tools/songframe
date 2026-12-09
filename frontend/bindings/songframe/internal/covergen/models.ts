@@ -3,6 +3,9 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as json$0 from "../../../encoding/json/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as mediaapi$0 from "../mediaapi/models.js";
 
 /**
@@ -79,4 +82,11 @@ export interface Session {
     "requestSha": string | null;
     "approvalToken": string | null;
     "quote": Quote | null;
+
+    /**
+     * Parameters — параметры подготовленного платного запроса из его request.json в порядке
+     * ключей файла: окно показывает их перед оплатой. nil — запрос не подготовлен или исполнитель
+     * не платный (параметров запроса нет).
+     */
+    "parameters"?: json$0.RawMessage;
 }

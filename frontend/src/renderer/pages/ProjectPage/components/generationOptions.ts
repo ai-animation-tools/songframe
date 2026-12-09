@@ -1,5 +1,5 @@
 /** Каталог задаёт провайдер; порядок известных моделей в интерфейсе — из реестра провайдеров. */
-import { mediaProviderInfo, type MediaModel } from '@shared/media-providers';
+import { mediaProviderInfo, type MediaChoice, type MediaModel } from '@shared/media-providers';
 import { resolutionSize } from '@shared/resolution';
 
 const alphabetical = (a: string, b: string): number => a.localeCompare(b, 'en', { numeric: true });
@@ -41,4 +41,50 @@ export function aspectOptions(models: readonly MediaModel[], selectedModel?: str
   // Автоматический подбор использует весь каталог; явный ID ограничивает доступные пропорции.
   const selected = selectedModel ? models.filter((model) => model.id === selectedModel) : models;
   return sortAspects(declaredOptions(selected, ['aspect_ratio']));
+}
+
+const sameValue = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Выбираемые параметры выбранной модели для настроек проекта. Модель объявлена отдельно для каждой
+ * команды (с референсами и без), а настройка действует на все: параметр показывается, только если
+ * его объявляют все команды модели, со значениями, допустимыми везде. Иначе запрос другой команды
+ * отверг бы предпочтительную модель. Без модели («Автоматически по задаче») параметров нет: модель
+ * выберет провайдер, и параметр одной модели отверг бы остальные.
+ */
+export function modelParameterChoices(models: readonly MediaModel[], selectedModel?: string): MediaChoice[] {
+  const entries = selectedModel ? models.filter((model) => model.id === selectedModel) : [];
+  if (entries.length === 0) return [];
+  return (entries[0].choices ?? []).flatMap((choice) => {
+    const declared = entries.map((model) => (model.choices ?? []).find((item) => item.name === choice.name));
+    if (declared.some((item) => !item)) return [];
+    const values = choice.values.filter((value) => declared.every((item) => item?.values.some((other) => sameValue(other, value))));
+    return values.length > 0 ? [{ ...choice, values }] : [];
+  });
+}
+
+/** Значение параметра options, допустимое для выбираемого параметра; иначе undefined. */
+export function choiceValue(choice: MediaChoice, value: unknown): unknown {
+  return choice.values.find((item) => sameValue(item, value));
+}
+
+/**
+ * options после смены модели: выбираемые параметры каталога, которых новая модель не объявляет или
+ * значения которых она не принимает, помечаются undefined (сохранение удаляет их из файла).
+ * Остальные ключи options, в том числе неизвестные каталогу, остаются. Без изменений — тот же объект.
+ */
+export function optionsForModel(
+  options: Record<string, unknown> | undefined,
+  models: readonly MediaModel[],
+  nextModel?: string
+): Record<string, unknown> | undefined {
+  if (!options) return options;
+  const known = new Set(models.flatMap((model) => (model.choices ?? []).map((choice) => choice.name)));
+  const kept = modelParameterChoices(models, nextModel);
+  const dropped = Object.keys(options).filter((key) => {
+    if (!known.has(key) || options[key] === undefined) return false;
+    const choice = kept.find((item) => item.name === key);
+    return !choice || choiceValue(choice, options[key]) === undefined;
+  });
+  return dropped.length === 0 ? options : { ...options, ...Object.fromEntries(dropped.map((key) => [key, undefined])) };
 }

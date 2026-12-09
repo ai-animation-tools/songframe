@@ -29,6 +29,9 @@ export function imageStoryAccess(provider: string | null = TEST_PROVIDER): AiAcc
   };
 }
 
+/** Параметры подготовленного платного запроса витрины в порядке request.json. */
+export const IMAGE_STORY_REQUEST_PARAMETERS: Readonly<Record<string, unknown>> = { aspect_ratio: '16:9', resolution: '2k', detail: 'high' };
+
 export interface ImageModelOptions {
   provider?: typeof TEST_PROVIDER | typeof TEST_AGENT_PROVIDER;
   quote?: 'known' | 'unknown' | 'insufficient';
@@ -153,6 +156,8 @@ export function createImageModel(options: ImageModelOptions = {}): {
     session.approvalToken = `${id}-approval-${preparation}`;
     session.quote = quote();
     session.error = null;
+    // Платный исполнитель показывает параметры замороженного запроса; у агента их нет.
+    if (options.provider !== TEST_AGENT_PROVIDER) session.parameters = { ...IMAGE_STORY_REQUEST_PARAMETERS };
     return snapshot(session);
   };
   const generate: CoverGenerationApi['generate'] = async (id, sha, approval: CoverGenerationApproval) => {
@@ -171,6 +176,7 @@ export function createImageModel(options: ImageModelOptions = {}): {
     session.requestSha = null;
     session.approvalToken = null;
     session.quote = null;
+    delete session.parameters;
     polls.set(id, 0);
     return snapshot(session);
   };

@@ -4,6 +4,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { Alert, Box, Stack, Typography } from '@mui/material';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import { productionTexts } from '@shared/texts/production';
 import { sourcesTexts } from '@shared/texts/sources';
 import { commonTexts } from '@shared/texts/common';
 import {
@@ -615,20 +616,29 @@ export const PreparationFailure: Story = {
   }
 };
 export const KnownPrice: Story = {
-  name: 'Цена известна — новое согласование промпта',
+  tags: ['ci'],
+  name: 'Цена известна — новое согласование промпта с параметрами запроса',
   play: async (context) => {
     await prepare(context);
     const confirmation = await screenOf(context).findByRole('dialog', { name: sourcesTexts.confirmPromptTitle });
+    // Подтверждение повторяет модель и параметры запроса, за который будет списание.
+    const shown = within(within(confirmation).getByRole('region', { name: productionTexts.requestParameters.heading }));
+    await expect(shown.getByRole('cell', { name: '16:9' })).toBeInTheDocument();
+    await expect(shown.getByRole('cell', { name: 'high' })).toBeInTheDocument();
     await userEvent.click(within(confirmation).getByRole('button', { name: commonTexts.cancel }));
   }
 };
 export const UnknownPrice: Story = {
   tags: ['ci'],
-  name: 'Цена неизвестна — отдельное согласие',
+  name: 'Цена неизвестна — отдельное согласие и параметры запроса',
   parameters: { songframe: imageStoryOptions({ quote: 'unknown' }) },
   play: async (context) => {
     await prepare(context);
     const screen = screenOf(context);
+    // Перед согласием на неизвестную цену видно, что уйдёт: параметры замороженного запроса.
+    const shown = within(await screen.findByRole('region', { name: productionTexts.requestParameters.heading }));
+    await expect(shown.getByRole('rowheader', { name: 'detail' })).toBeInTheDocument();
+    await expect(shown.getByRole('cell', { name: 'high' })).toBeInTheDocument();
     // Согласие и обновление цены — одна строка действий под оценкой.
     const agree = (await screen.findByRole('button', { name: sourcesTexts.agree })).getBoundingClientRect();
     const refresh = screen.getByRole('button', { name: sourcesTexts.refreshCost }).getBoundingClientRect();

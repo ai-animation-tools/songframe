@@ -1,14 +1,14 @@
 /** Настоящая страница открывает рабочий диалог; API ограничен локальной моделью витрины. */
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { commonTexts } from '@shared/texts/common';
 import { projectsTexts } from '@shared/texts/projects';
 import { draftDialogOptions } from '../../testing/dialogDraftStories';
 import { checkDraftDialog } from '../../testing/dialogDraftPlay';
-import { MEDIA_PROVIDERS } from '@shared/media-providers';
+import { MEDIA_PROVIDERS, type MediaModel } from '@shared/media-providers';
 import { navigationTexts } from '@shared/texts/navigation';
 import { projectTexts } from '@shared/texts/project';
-import { DEFAULT_VIDEO_GENERATION } from '@shared/types';
+import { DEFAULT_VIDEO_GENERATION, type ProjectSettings } from '@shared/types';
 import { createStoryApi, type ApiOverrides, type StoryOptions } from '../../testing/storybook';
 import { registerMediaProviderForTests } from '@shared/media-providers';
 import { TEST_PROVIDER, testProviderInfo } from '@shared/testing/media-provider';
@@ -145,6 +145,109 @@ export const ImageCapabilitiesPending: Story = {
     // Подтверждённый каталог без этой модели — пометка появляется вместе с ошибкой поля.
     await expect(await block.findByText(projectTexts.generation.modelChoice({ model: 'test-image-old', available: false }))).toBeVisible();
     await expect(aspect).toHaveTextContent(projectTexts.generation.aspectUnavailable('16:9'));
+  }
+};
+
+/**
+ * Модель с выбираемым параметром: test-image-pro объявляет detail в обеих командах, но max — только без
+ * референсов, поэтому поле предлагает значения, допустимые для обеих. Сохранённые настройки
+ * попадают в savedImageSettings.
+ */
+let savedImageSettings: ProjectSettings | null = null;
+const imageChoicesOptions = (): StoryOptions => {
+  const base = draftDialogOptions(true);
+  savedImageSettings = null;
+  const models = [
+    { command: 'text_to_image', values: ['standard', 'high', 'max'] },
+    { command: 'image_to_image', values: ['standard', 'high'] }
+  ].flatMap(({ command, values }): MediaModel[] => [
+    {
+      id: 'test-image-pro',
+      command,
+      arguments: { img_resolution: { allowed: ['2k'] }, aspect_ratio: { allowed: ['16:9'] }, detail: { default: 'standard', allowed: values } },
+      slots: {},
+      limits: {},
+      choices: [{ name: 'detail', values, default: 'standard' }]
+    },
+    { id: 'test-image', command, arguments: { img_resolution: { allowed: ['2k'] }, aspect_ratio: { allowed: ['16:9'] } }, slots: {}, limits: {} }
+  ]);
+  return {
+    ...base,
+    createApi: () => {
+      const overrides = base.createApi!() as ApiOverrides;
+      let stored: ProjectSettings = {
+        name: 'Клип с параметром модели изображений',
+        agentInstructions: '',
+        animaticVideo: 'animatic.mp4',
+        generation: {
+          video: null,
+          image: {
+            provider: TEST_PROVIDER,
+            provider_selected: true,
+            model: 'test-image-pro',
+            resolution: '2k',
+            aspect_ratio: '16:9',
+            outputs: 1,
+            options: { detail: 'high', seed_note: 'ручная настройка' }
+          }
+        }
+      };
+      const session = createStoryApi({
+        ...overrides,
+        projects: {
+          ...overrides.projects,
+          settings: async () => stored,
+          saveSettings: async (_project, settings) => {
+            savedImageSettings = settings;
+            stored = settings;
+            return settings;
+          }
+        },
+        media: {
+          capabilities: async (_project, kind, provider) => ({
+            provider,
+            kind,
+            available: true,
+            checkedAt: '2026-01-01T00:00:00Z',
+            models,
+            problems: [],
+            generationVerified: false
+          })
+        }
+      });
+      session.onCleanup(registerMediaProviderForTests(TEST_PROVIDER, testProviderInfo));
+      return session;
+    }
+  };
+};
+
+export const ImageModelChoices: Story = {
+  name: 'Генерация изображений · параметры выбранной модели',
+  tags: ['ci'],
+  parameters: { songframe: imageChoicesOptions() },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    await canvas.findByText(navigationTexts.blocks.projectImageGeneration);
+    const block = within(canvasElement.querySelector<HTMLElement>(`[data-anchor="${ANCHORS.projectImageGeneration}"]`)!);
+    // Подписи у тестового провайдера нет — поле называется именем параметра API.
+    const detail = await block.findByRole('combobox', { name: 'detail' });
+    await expect(detail).toHaveTextContent('high');
+    await userEvent.click(detail);
+    await expect(await page.findByRole('option', { name: projectTexts.generation.choiceDefault({ value: 'standard' }) })).toBeVisible();
+    await expect(page.getByRole('option', { name: 'standard' })).toBeVisible();
+    // max допустимо только без референсов: настройка на все картинки его не предлагает.
+    await expect(page.queryByRole('option', { name: 'max' })).not.toBeInTheDocument();
+    await userEvent.click(page.getByRole('option', { name: 'high' }));
+    // Автоматический подбор: параметров модели нет, сохранённое значение снимается при сохранении.
+    await userEvent.click(block.getByRole('combobox', { name: projectTexts.generation.preferredImageModel }));
+    await userEvent.click(await page.findByRole('option', { name: testProviderInfo.defaultModelLabel }));
+    await waitFor(() => expect(block.queryByRole('combobox', { name: 'detail' })).not.toBeInTheDocument());
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
+    await waitFor(() => expect(savedImageSettings).not.toBeNull());
+    const options = savedImageSettings!.generation!.image!.options!;
+    await expect(Object.hasOwn(options, 'detail') && options.detail === undefined).toBe(true);
+    await expect(options.seed_note).toBe('ручная настройка');
   }
 };
 

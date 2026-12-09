@@ -3,7 +3,7 @@ import { useId, type ReactElement } from 'react';
 import { Stack, Table, TableBody, TableCell, TableRow, Typography } from '@mui/material';
 import { mediaLookParameter, mediaParameterLabel } from '@shared/media-providers';
 import type { SavedLookUse } from '@shared/saved-looks';
-import { ReadableValue } from '../../../components/ReadableValue';
+import { ReadableValue } from './ReadableValue';
 
 interface ParameterProps {
   parameters: Record<string, unknown>;

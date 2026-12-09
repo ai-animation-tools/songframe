@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { registerMediaProviderForTests, type MediaModel } from '@shared/media-providers';
 import { TEST_PROVIDER, testProviderInfo } from '@shared/testing/media-provider';
-import { aspectOptions, modelOptions, resolutionOptions, sortAspects, sortResolutions } from './generationOptions';
+import { aspectOptions, modelOptions, modelParameterChoices, optionsForModel, resolutionOptions, sortAspects, sortResolutions } from './generationOptions';
 
 const model = (id: string, command: string, args: MediaModel['arguments'] = {}): MediaModel => ({ id, command, arguments: args, slots: {}, limits: {} });
 let restoreProvider: () => void;
@@ -86,5 +86,38 @@ describe('Подсказки генерации из возможностей CL
     expect(resolutionOptions(models, 'unknown')).toEqual([]);
     expect(resolutionOptions(models, '')).toEqual(['4k', '2k', '720p', '1k']);
     expect(resolutionOptions(models)).toEqual(resolutionOptions(models, ''));
+  });
+});
+
+describe('Параметры выбранной модели изображений', () => {
+  const withChoices = (id: string, command: string, choices: MediaModel['choices']): MediaModel => ({ ...model(id, command), choices });
+  const models = [
+    withChoices('pro', 'text_to_image', [
+      { name: 'detail', values: ['standard', 'high', 'max'], default: 'standard' },
+      { name: 'grain', values: [true, false] }
+    ]),
+    withChoices('pro', 'image_to_image', [{ name: 'detail', values: ['standard', 'high'], default: 'standard' }]),
+    model('plain', 'text_to_image'),
+    model('plain', 'image_to_image')
+  ];
+
+  it('показывает только параметры, объявленные всеми командами модели, со значениями, допустимыми везде', () => {
+    expect(modelParameterChoices(models, 'pro')).toEqual([{ name: 'detail', values: ['standard', 'high'], default: 'standard' }]);
+    expect(modelParameterChoices(models, 'plain')).toEqual([]);
+    // «Автоматически по задаче» и неизвестная модель — выбирать нечего.
+    expect(modelParameterChoices(models, undefined)).toEqual([]);
+    expect(modelParameterChoices(models, 'missing')).toEqual([]);
+  });
+
+  it('при смене модели снимает параметры каталога, которых новая модель не объявляет или чьё значение не принимает', () => {
+    const options = { detail: 'high', note: 'ручная' };
+    expect(optionsForModel(options, models, 'plain')).toEqual({ detail: undefined, note: 'ручная' });
+    expect(optionsForModel(options, models, undefined)).toEqual({ detail: undefined, note: 'ручная' });
+    expect(optionsForModel({ detail: 'max' }, models, 'pro')).toEqual({ detail: undefined });
+    // Допустимое значение и отсутствие options — тот же объект без изменений.
+    expect(optionsForModel(options, models, 'pro')).toBe(options);
+    expect(optionsForModel(undefined, models, 'plain')).toBeUndefined();
+    // Без каталога неизвестно, чьи это параметры: ничего не снимается.
+    expect(optionsForModel(options, [], 'plain')).toBe(options);
   });
 });

@@ -142,7 +142,16 @@ describe('environment', () => {
       kind: 'image',
       available: true,
       checkedAt: '2026-11-04T00:00:00.000Z',
-      models: [{ id: 'm', command: 'text_to_image', arguments: { aspect_ratio: { allowed: ['16:9'] } }, slots: {}, limits: {} }],
+      models: [
+        {
+          id: 'm',
+          command: 'text_to_image',
+          arguments: { aspect_ratio: { allowed: ['16:9'] }, quality: { allowed: ['low', 'high'], default: 'low' } },
+          slots: {},
+          limits: {},
+          choices: [{ name: 'quality', values: ['low', 'high'], default: 'low' }]
+        }
+      ],
       problems: [],
       generationVerified: false
     };

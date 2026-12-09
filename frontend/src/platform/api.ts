@@ -434,7 +434,11 @@ function toProviderAuth(auth: agentModels.ProviderAuth): ProviderAuth {
   return { status: auth.status as ProviderAuth['status'], ...(auth.message === undefined ? {} : { message: auth.message }) };
 }
 
-/** Объявления моделей: arguments, slots и limits Go передаёт JSON как есть (json.RawMessage). */
+/**
+ * Объявления моделей: arguments, slots и limits Go передаёт JSON как есть (json.RawMessage), поэтому
+ * сужается только их тип. Выбираемые параметры (choices) нужны настройкам изображений проекта и
+ * передаются, когда Go их отдал; образы модели интерфейсу не нужны.
+ */
 function toMediaCapabilities(caps: mediaapi.Capabilities): MediaCapabilities {
   return {
     ...caps,
@@ -444,7 +448,8 @@ function toMediaCapabilities(caps: mediaapi.Capabilities): MediaCapabilities {
       command: model.command,
       arguments: model.arguments as MediaCapabilities['models'][number]['arguments'],
       slots: model.slots as MediaCapabilities['models'][number]['slots'],
-      limits: model.limits as Record<string, unknown>
+      limits: model.limits as Record<string, unknown>,
+      ...(model.choices ? { choices: model.choices } : {})
     }))
   };
 }

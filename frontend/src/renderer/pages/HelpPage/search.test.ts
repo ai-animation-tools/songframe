@@ -27,6 +27,29 @@ describe('поиск по справке', () => {
     }
   });
 
+  it('находит статьи о повторе попытки, настройках генерации, проверке сценария и переводе видеопромпта', () => {
+    const cases: [string, string][] = [
+      ['новая попытка с теми же опорами', 'retry-attempt'],
+      ['застывшее видео', 'retry-attempt'],
+      ['по умолчанию сервиса', 'project-generation-settings'],
+      ['недоступно для модели', 'project-generation-settings'],
+      ['отчёт устарел', 'scenario-check'],
+      ['решено вручную', 'scenario-check'],
+      ['оригинал и перевод', 'video-prompt'],
+      ['посмотреть и решить', 'proposal'],
+      ['видео подходит', 'staging-changed'],
+      ['подготовить с новым текстом', 'reference-image-generation'],
+      ['поза героя', 'viewpoint'],
+      ['камера неподвижна', 'keyframes-one-by-one']
+    ];
+    for (const [query, id] of cases) {
+      expect(
+        searchGlossary(GLOSSARY, query).entries.map((entry) => entry.id),
+        query
+      ).toContain(id);
+    }
+  });
+
   it('находит практические ответы по вопросам новичка', () => {
     for (const query of ['с чего начать', 'как перенести проект', 'почему кнопка недоступна', 'стоимость']) {
       expect(searchGlossary(GLOSSARY, query).entries.length, query).toBeGreaterThan(0);

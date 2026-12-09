@@ -37,7 +37,7 @@ func TestSkills(t *testing.T) {
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256([]byte(text))
-	if got := hex.EncodeToString(sum[:]); got != "476a1089ae85c1913a4d1188464a464c6f7d58a95483ad92963217355b03439d" {
+	if got := hex.EncodeToString(sum[:]); got != "eed86988333c51ae0c385b0d7a3361d0eb8f0a736922316bc85f64f4fe0df7c0" {
 		t.Errorf("ai-clip-scenario/SKILL.md: SHA-256 %s", got)
 	}
 	if _, err := Skill("missing"); err == nil {
@@ -52,7 +52,7 @@ func TestProviderDocs(t *testing.T) {
 	want := map[[2]string]string{
 		{"image", "kling"}:  "ae2e8415dbf10429b89439d74fe68425312d9adb0903284c94c14e263b35126f",
 		{"image", "codex"}:  "109a423e5eb1b66d2fccb1635a770bbb0c3d91ad8766274f6a263cd22153610b",
-		{"video", "kling"}:  "f2ee6c7d967cecc98c7f51386f570a705479997b84bede72d78ae25040b76760",
+		{"video", "kling"}:  "8e036b7698ba7eeae3751b6be52ec20818fc761f93e0bb5854c9d0bcac133efc",
 		{"video", "manual"}: "ec126d8501003cf8f911b35851f4df2c5130c1497a7207376f259f042b2f3f31",
 	}
 	for key, digest := range want {

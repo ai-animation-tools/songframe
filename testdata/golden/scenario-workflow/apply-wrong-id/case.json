@@ -1148,7 +1148,7 @@
           "task": "ai-clip-scenario:treatment",
           "permissions": "read-only",
           "inputHashes": {
-            "prompt": "6697be31329054258253eef410b0b1819c470d305037fc197ba5cd8d7081f5e3",
+            "prompt": "94c27d0d01dac01ffc9fe10d1fb88a4682fb2b994106165dec8fd5be5a0714c1",
             "context": "5a42aa369867d8ed4e324694600b39a23bf491b5c16ac6841539976c95264672"
           },
           "status": "running",
@@ -2327,7 +2327,7 @@
           "task": "ai-clip-scenario:treatment",
           "permissions": "read-only",
           "inputHashes": {
-            "prompt": "6697be31329054258253eef410b0b1819c470d305037fc197ba5cd8d7081f5e3",
+            "prompt": "94c27d0d01dac01ffc9fe10d1fb88a4682fb2b994106165dec8fd5be5a0714c1",
             "context": "5a42aa369867d8ed4e324694600b39a23bf491b5c16ac6841539976c95264672"
           },
           "status": "completed",

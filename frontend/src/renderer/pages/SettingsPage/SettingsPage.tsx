@@ -10,7 +10,8 @@ import { AgentSettingsSection, AppUpdates, PurchasesSection } from './components
 import { PageActionBar } from '../../components/PageActionBar';
 
 /**
- * Настройки: выбор агента и его модели, переход к компонентам и обновление приложения.
+ * Настройки приложения: агент (выбор, модель, проверка программы и аккаунт), покупки у сервисов генерации для
+ * пересчёта расхода, переход к компонентам и обновление приложения.
  */
 export function SettingsPage(): ReactElement {
   return (

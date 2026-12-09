@@ -17,7 +17,10 @@ import { useApp } from '../../state';
 import { ToolJobEntry } from './components';
 import { useJobsJournal } from './useJobsJournal';
 
-/** Задания: общая хронология заданий агентов и инструментов с состоянием, журналом и отменой. */
+/**
+ * Журнал заданий: общая хронология заданий агентов и инструментов по проектам — состояние, журнал, отмена и повтор
+ * задания агента, предупреждение о сбое прошлого сеанса и сохранение отчёта диагностики.
+ */
 export function JobsPage(): ReactElement {
   const { state, notify, describeError } = useApp();
   const journal = useJobsJournal();

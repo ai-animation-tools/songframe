@@ -1,7 +1,10 @@
 import { environmentTexts } from '@shared/texts/environment';
 import { commonTexts } from '@shared/texts/common';
 import { navigationTexts } from '@shared/texts/navigation';
-/** Проверка среды: что найдено, чего не хватает и для чего это нужно; встроенные ресурсы приложения. */
+/**
+ * Проверка среды: что найдено, чего не хватает и для чего это нужно, вход к платным провайдерам медиа и остаток их
+ * кредитов; встроенные ресурсы приложения.
+ */
 
 import { type ReactElement, useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Stack, Typography } from '@mui/material';

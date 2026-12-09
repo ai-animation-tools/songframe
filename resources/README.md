@@ -16,7 +16,7 @@ Linux AppImage включает PNG как значок desktop entry; исхо�
 
 ## Промпты агента
 
-`skills/` — тексты промптов, которые приложение вкладывает в задания агента в режиме предложения: `ai-clip-scenario`, `ai-clip-scene` с `references/`, `ai-clip-video-review`, и сводка `README.md`. Каталог встраивается в бинарник (`resources.go`, `//go:embed skills`); `resources.Skill(name)` возвращает `skills/<name>/SKILL.md`. Сценарный проход (`internal/scenarioworkflow`) собирает промпт задания из `ai-clip-scenario` и правил режима предложения: байты промпта сверяют эталоны `testdata/golden/scenario-workflow/prompt-*.txt`, контрольную SHA-256 каталога проверяет `resources_test.go`. Правка текста скилла меняет промпт агента — только по решению пользователя, вместе с эталоном.
+`skills/` — тексты промптов, которые приложение вкладывает в задания агента в режиме предложения: `ai-clip-scenario`, `ai-clip-scenario-check`, `ai-clip-reference-advice`, `ai-clip-scene` с `references/`, `ai-clip-video-review`, и сводка `README.md`. Каталог встраивается в бинарник (`resources.go`, `//go:embed skills`); `resources.Skill(name)` возвращает `skills/<name>/SKILL.md`. Сценарный проход (`internal/scenarioworkflow`) собирает промпт задания из `ai-clip-scenario` и правил режима предложения: байты промпта сверяют эталоны `testdata/golden/scenario-workflow/prompt-*.txt`, контрольную SHA-256 каталога проверяет `resources_test.go`. Правка текста скилла меняет промпт агента — только по решению пользователя, вместе с эталоном.
 
 ## Документы провайдеров медиа
 

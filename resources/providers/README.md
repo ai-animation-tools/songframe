@@ -25,7 +25,7 @@
 ## Добавить или удалить провайдера
 
 1. Запись в реестре `MEDIA_PROVIDERS` с полями `MediaProviderInfo` и соответствующая запись в `internal/mediaproviders`.
-2. Папка `internal/providers/<id>/` и строка в таблице `internal/mediaadapters` (платный) или `agentAdapters` в `internal/providers` (исполнитель-агент). Тесты сервиса — внутри папки адаптера, эталоны запросов сервиса — `testdata/golden/<id>-request/`.
+2. Папка `internal/providers/<id>/`, строка в таблице `internal/mediaadapters` и файл-связка `<id>.go` там же (платный) или `agentAdapters` в `internal/providers` (исполнитель-агент). Тесты сервиса — внутри папки адаптера, эталоны запросов сервиса — `testdata/golden/<id>-request/`.
 3. Документ `resources/providers/<вид>/<id>.md` для каждого поддерживаемого вида медиа с разделом `## Указания агенту`, его SHA-256 в `TestProviderDocs` и строка в таблице выше.
 
 Удаление — те же шаги в обратном порядке вместе с папкой эталонов `testdata/golden/<id>-request/` и её случаями в `testdata/golden/index.json`; общие тесты от этого не меняются. Сохранённые запросы и комплекты проектов хранят имя провайдера как данные: повтор с удалённым провайдером останавливается с объяснением, а не подменяет провайдера.

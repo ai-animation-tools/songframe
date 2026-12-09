@@ -24,8 +24,11 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
-// Подготовка AppArmor выполняется до загрузки GTK/WebKit: иначе отказ
-// user namespaces завершает процесс внутри C и не оставляет понятной ошибки.
+// Стартовый помощник AppImage, который AppRun запускает до GTK/WebKit: проверяет, может ли
+// bubblewrap песочницы WebKit создать user namespace, и при запрете с согласия пользователя
+// ставит профиль AppArmor на путь этого AppImage (--setup-apparmor выполняет только настройку).
+// Подготовка идёт до загрузки GTK/WebKit: иначе отказ user namespaces завершает процесс внутри C
+// и не оставляет понятной ошибки.
 package main
 
 import (

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Box, Stack, Typography } from '@mui/material';
 import { runNativeCheck, type NativeObservation } from '@platform/native-check';
 
-/** Служебная страница существует только для явно запущенной нативной проверки.
+/** Служебная страница режима --native-check: прогоняет в WebView воспроизведение синтетических медиа, HTTP Range
+ * медиасервера, чтение копии проекта, второе окно, окно плеера монтажа и переход из уведомления.
  * Отображает реальные наблюдения WebView; результат пишет Go-сервис режима проверки.
  */
 export function NativeCheckPage() {

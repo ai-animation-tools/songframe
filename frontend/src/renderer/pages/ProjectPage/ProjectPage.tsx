@@ -1,5 +1,8 @@
 import { projectTexts } from '@shared/texts/project';
-/** Обзор проекта: состояние, признаки, проблемы и следующий шаг. */
+/**
+ * Обзор проекта: состояние, проблемы и следующий шаг, точки сохранения Git, расход клипа, пакет для монтажёра и
+ * настройки проекта (название, имя MP4, генерация, инструкции агенту).
+ */
 
 import { type ReactElement, useState } from 'react';
 import { useNavigate } from 'react-router-dom';

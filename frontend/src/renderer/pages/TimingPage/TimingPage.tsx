@@ -5,7 +5,10 @@ import { PageActionBar } from '../../components/PageActionBar';
 import { usePageLoading } from '../../components/PageLoader';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import FolderOpenIcon from '@mui/icons-material/FolderOpen';
-/** Редактор таймингов: загрузка документа, правки и сохранение подтверждённых на слух строк. */
+/**
+ * Редактор таймингов: волна трека с плеером, автоматическая разметка (выделение вокала и выравнивание текста),
+ * ручная правка строк и частей песни и сохранение подтверждённых на слух строк.
+ */
 import { selectLyricTimings } from '@shared/lyrics';
 import { withTimingVerification } from '@shared/timing-verification';
 import { buildSections } from '@shared/timing-sections';

@@ -1,14 +1,15 @@
 // Package mediaadapters ведёт таблицу адаптеров провайдеров генерации: id провайдера → адаптер.
 // Общий код (lint_registry, media_request, cost_check, shot_workflow, regenerate_shot) узнаёт
 // сервисы только отсюда, не сравнивает имена и не знает их особенностей. Добавление провайдера —
-// строка в adapters и папка internal/providers/<id>; удаление — обратное действие.
+// строка в adapters, файл-связка <id>.go здесь (приводит ответы пакета провайдера к типам
+// internal/mediaapi) и папка internal/providers/<id>; удаление — обратное действие.
 //
-// Возможности адаптера — необязательные интерфейсы с одним методом. SnapshotWarner объявлен
-// здесь; возможности платной попытки (ValidateSpec, ValidatePrompt, FrozenFields, TaskTraceID,
-// Submit, Poll, Fetch, Capabilities, Account, PricingFile, NormalizeInputs, PromptWarningChars,
-// Login, AuthStatus) — в листовом пакете internal/mediaapi, чтобы пакет провайдера мог
-// возвращать его ошибки (NotSubmitted, RejectedRequest), не импортируя эту таблицу. Тесты
-// подключают адаптер через Register.
+// Возможности адаптера — необязательные интерфейсы. SnapshotWarner объявлен здесь; возможности
+// платной попытки и аккаунта (проверка и заморозка запроса, отправка, опрос и получение, каталог
+// возможностей моделей, цены, вход, правила запроса, строка «Среды», сохранённые образы) — в
+// листовом пакете internal/mediaapi, чтобы пакет провайдера мог возвращать его ошибки
+// (NotSubmitted, RejectedRequest), не импортируя эту таблицу. Тесты подключают адаптер через
+// Register.
 package mediaadapters
 
 import (

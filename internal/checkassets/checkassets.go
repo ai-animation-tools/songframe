@@ -1,5 +1,5 @@
 // Package checkassets проверяет все выбранные комплекты assets/shots/M*/manifest.json проекта
-// (validate_package, internal/assetpackage) и печатает сводку по их числу.
+// (assetpackage.ValidatePackage) и печатает сводку по их числу.
 //
 // Инструмент check_assets не разбирает аргументы: всё после --project игнорируется, любой отказ (нет
 // реестра, комплект вне реестра, изменённый файл) — необработанная ошибка «Ошибка: <текст>» с

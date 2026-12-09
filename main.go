@@ -1,4 +1,7 @@
-// SongFrame запускает Wails-приложение со встроенным React frontend.
+// SongFrame запускает Wails-приложение со встроенным React frontend: восстанавливает прерванные
+// многофайловые операции, собирает менеджеры и Wails-сервисы и открывает окно; флаги --smoke,
+// --native-check-*, --component-smoke-* и --update-smoke-* включают проверки поставки без обычного
+// сеанса.
 package main
 
 import (
@@ -260,8 +263,8 @@ func run() error {
 		},
 	})
 	adviceLooks = productionWorkflow.AdviceLooks
-	// Медиаинструменты (accept_shot, apply_montage, build_animatic, build_review, cut_speech, contact_sheet) берут
-	// FFmpeg/ffprobe из менеджера компонентов, иначе ищут их в PATH.
+	// Локальная обработка медиа (internal/mediacmd: инструменты, эффекты, кадры производства) берёт
+	// FFmpeg/ffprobe из менеджера компонентов, иначе ищет их в PATH.
 	mediacmd.Programs = func() (string, string) {
 		for _, component := range componentManager.State().Components {
 			if component.ID == "ffmpeg" {

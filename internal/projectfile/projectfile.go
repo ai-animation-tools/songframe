@@ -223,8 +223,8 @@ var (
 	aspectPattern   = regexp.MustCompile(`^\d+:\d+$`)
 )
 
-// Validate проверяет настройки: структурные правила блока generation совпадают с
-// scene_registry; готовность провайдера проверяется отдельно. generation — разобранный ввод формы.
+// Validate проверяет настройки: структурные правила блока generation совпадают с проверкой
+// проекта инструментами (internal/sceneregistry); готовность провайдера проверяется отдельно. generation — разобранный ввод формы.
 func Validate(name, animaticVideo string, generation any) []string {
 	problems := []string{}
 	if dynvalue.Trim(name) == "" {

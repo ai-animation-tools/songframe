@@ -1,5 +1,6 @@
-// Package mediacmd запускает FFmpeg/ffprobe для медиаинструментов: cut_speech, contact_sheet,
-// build_review, build_animatic и рендер участка accept_shot.
+// Package mediacmd запускает FFmpeg/ffprobe для локальной обработки медиа: инструментов
+// (accept_shot, apply_montage, build_animatic, build_review, contact_sheet, cut_speech,
+// derive_shot), рендера эффектов и кадров производства.
 //
 // Каждый инструмент сам составляет текст ошибки из хвоста stderr, и тексты различаются, поэтому
 // пакет отдаёт сырой исход (код, stdout, stderr), а формулировку оставляет инструменту. Общими

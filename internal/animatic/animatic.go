@@ -5,7 +5,8 @@
 // проекта; порядок проверок и ошибки (например, нестроковый путь в манифесте) зафиксированы
 // эталоном testdata/golden/animatic-view, потому что такая ошибка прерывает и страницу, и
 // status.Compute. Чтение не меняет файлов; хеши входов берутся из кэша filedigest. Запись —
-// только SetStatus в plan/production-status.json; задание сборки — Service.Build.
+// только SetStatus в plan/production-status.json; задания — Service.Build (сборка latest) и
+// Service.Fragment (просмотр подряд идущих планов).
 package animatic
 
 import (

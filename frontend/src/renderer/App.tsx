@@ -2,6 +2,8 @@
  * Маршруты приложения:
  * - /components — менеджер компонентов; служебные /native-check и /preview (второе окно) — для
  *   нативной проверки Wails (флаг --native-check);
+ * - отдельные окна /montage-player и /camera-view рисуются без общей оболочки (AppProvider, Layout);
+ * - страницы проекта стоят за RequireProject, зависящие от сценария — ещё и за RequireScenario;
  * - onReady подтверждает Go готовность окна после первого app.state.
  */
 import { navigationTexts } from '@shared/texts/navigation';

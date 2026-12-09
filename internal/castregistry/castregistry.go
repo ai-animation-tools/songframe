@@ -1,5 +1,5 @@
-// Package castregistry читает кастинг для инструментов tools.run (scene_registry, scene_scaffold,
-// проверки): загрузка (Load), проверка (Validate), проекция описаний из source/manifest.json,
+// Package castregistry читает кастинг для инструментов tools.run (scene_scaffold, lint_registry,
+// continuity_brief) и общей для них проверки сценария internal/sceneregistry: загрузка (Load), проверка (Validate), проекция описаний из source/manifest.json,
 // начальные состояния (InitialStates) и карта референсов (References).
 //
 // Кастинг для страниц приложения читает internal/cast. Здесь — модель значений инструментов:

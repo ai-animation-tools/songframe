@@ -86,7 +86,7 @@ type SpendPage struct {
 	HasPurchases bool `json:"hasPurchases"`
 }
 
-// SpendPageFor — production:spendPage: записи журнала проекта и живых попыток со статусом,
+// SpendPageFor — данные метода контракта spend.page: записи журнала проекта и живых попыток со статусом,
 // частью сценария и суммой в долларах по средней цене баланса покупок list. Только чтение.
 func SpendPageFor(project string, list []purchases.Purchase) (SpendPage, error) {
 	entries, err := spend.Entries(project)

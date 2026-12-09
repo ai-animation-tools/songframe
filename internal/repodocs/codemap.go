@@ -22,6 +22,41 @@ const CodeMapFile = "docs/code-map.md"
 // pagesDir — каталог страниц интерфейса; каждая его папка обязана быть в одной из Areas.
 const pagesDir = "frontend/src/renderer/pages"
 
+// coveredFiles — каталоги, каждый файл которых обязан быть назван в Paths хотя бы одной области:
+// пакет internal/app и каталог frontend/src/shared принадлежат областям целиком, но каждый их файл
+// реализует сервис или контракт конкретной области, и без строки в карте его владельца не найти.
+var coveredFiles = []struct{ dir, suffix, test string }{
+	{"internal/app", ".go", "_test.go"},
+	{"frontend/src/shared", ".ts", ".test.ts"},
+}
+
+// pathGroups — подписи строк путей области по началу пути, в порядке вывода; путь попадает в
+// первую подходящую группу, остальные — в строку «Ещё».
+var pathGroups = []struct{ title, prefix string }{
+	{"Сервисы и окна в `internal/app`", "internal/app/"},
+	{"Общие модули `frontend/src/shared`", "frontend/src/shared/"},
+	{"Интерфейс вне страниц области", "frontend/"},
+	{"Промпты агента", "resources/skills/"},
+}
+
+// filesToCover возвращает файлы каталогов coveredFiles (пути от корня), без тестов и вложенных папок.
+func filesToCover(root string) ([]string, error) {
+	var files []string
+	for _, c := range coveredFiles {
+		entries, err := os.ReadDir(filepath.Join(root, filepath.FromSlash(c.dir)))
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range entries {
+			if e.IsDir() || !strings.HasSuffix(e.Name(), c.suffix) || strings.HasSuffix(e.Name(), c.test) {
+				continue
+			}
+			files = append(files, c.dir+"/"+e.Name())
+		}
+	}
+	return files, nil
+}
+
 // goPackages возвращает каталоги Go-пакетов репозитория (пути от корня, «.» — корень). Каталоги
 // testdata и зависимости не обходятся: в них нет пакетов приложения.
 func goPackages(root string) ([]string, error) {
@@ -159,8 +194,9 @@ func relLink(target string) string {
 func cell(s string) string { return strings.ReplaceAll(s, "|", `\|`) }
 
 // RenderCodeMap собирает карту кода из Areas и проверяет её инварианты: каждый Go-пакет и каждая
-// страница принадлежат ровно одной области, перечисленные пути и документы существуют, у пакетов
-// и страниц есть описания. Нарушения возвращаются одной ошибкой со списком.
+// страница принадлежат ровно одной области, каждый файл каталогов coveredFiles назван в Paths
+// хотя бы одной области, перечисленные пути и документы существуют, у пакетов и страниц есть
+// описания. Нарушения возвращаются одной ошибкой со списком.
 func RenderCodeMap(root string) (string, error) {
 	var errs []error
 	fail := func(format string, args ...any) { errs = append(errs, fmt.Errorf(format, args...)) }
@@ -211,12 +247,29 @@ func RenderCodeMap(root string) (string, error) {
 		fail("в areas.go указан несуществующий %s", strings.Replace(strings.Replace(k, "пакет", "пакет ", 1), "страница", "страница ", 1))
 	}
 
+	covered, err := filesToCover(root)
+	if err != nil {
+		return "", err
+	}
+	named := map[string]bool{}
+	for _, a := range Areas {
+		for _, p := range a.Paths {
+			named[p] = true
+		}
+	}
+	for _, f := range covered {
+		if !named[f] {
+			fail("файл %s не назван в Paths ни одной области internal/repodocs/areas.go", f)
+		}
+	}
+
 	var b strings.Builder
 	b.WriteString("# Карта кода\n\n")
 	b.WriteString("<!-- Сгенерировано `wails3 task docs:map` из internal/repodocs/areas.go, комментариев `// Package` и описаний страниц. Не править вручную. -->\n\n")
 	b.WriteString("Карта показывает, где лежит код каждой области и какие документы ей принадлежат. ")
 	b.WriteString("После изменения поведения области обновите её документы в том же коммите (правило «Документация и код» в [AGENTS.md](../AGENTS.md)). ")
-	b.WriteString("Назначение пакета — первое предложение его комментария `// Package`, страницы — комментария её компонента: чтобы поправить описание, правьте комментарий и перегенерируйте карту.\n")
+	b.WriteString("Назначение пакета — первое предложение его комментария `// Package`, страницы — комментария её компонента: чтобы поправить описание, правьте комментарий и перегенерируйте карту. ")
+	b.WriteString("Под таблицами области — её файлы в чужих каталогах: сервисы и окна пакета `internal/app`, общие модули `frontend/src/shared`, общие компоненты, хуки и части чужих страниц; такой файл может стоять в двух областях.\n")
 	for _, a := range Areas {
 		fmt.Fprintf(&b, "\n## %s\n\n", a.Title)
 		if len(a.Docs) == 0 {
@@ -260,15 +313,29 @@ func RenderCodeMap(root string) (string, error) {
 				fmt.Fprintf(&b, "| [`%s`](%s) | %s |\n", p, relLink(pagesDir+"/"+p+"/"+p+".tsx"), cell(s))
 			}
 		}
-		if len(a.Paths) > 0 {
-			links := make([]string, 0, len(a.Paths))
-			for _, p := range a.Paths {
-				if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(p))); err != nil {
-					fail("область «%s»: пути %s нет", a.Title, p)
-				}
-				links = append(links, fmt.Sprintf("[`%s`](%s)", p, relLink(p)))
+		groups := make([][]string, len(pathGroups)+1)
+		for _, p := range a.Paths {
+			if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(p))); err != nil {
+				fail("область «%s»: пути %s нет", a.Title, p)
 			}
-			fmt.Fprintf(&b, "\nЕщё: %s.\n", strings.Join(links, ", "))
+			g := len(pathGroups)
+			for i, group := range pathGroups {
+				if strings.HasPrefix(p, group.prefix) {
+					g = i
+					break
+				}
+			}
+			groups[g] = append(groups[g], fmt.Sprintf("[`%s`](%s)", p, relLink(p)))
+		}
+		for i, links := range groups {
+			if len(links) == 0 {
+				continue
+			}
+			title := "Ещё"
+			if i < len(pathGroups) {
+				title = pathGroups[i].title
+			}
+			fmt.Fprintf(&b, "\n%s: %s.\n", title, strings.Join(links, ", "))
 		}
 	}
 	return b.String(), errors.Join(errs...)

@@ -5,7 +5,9 @@
 //
 // Пакет вызывает менеджер производства через tools.Run("shot_workflow", …): аргументы, тексты
 // stdout/stderr, коды завершения и байты записанных файлов зафиксированы эталонами
-// testdata/golden/shot-workflow. Ожидаемые отказы (ValueError, OSError, KeyError, TypeError)
+// testdata/golden/shot-workflow. Правку опор и начало своего видео производство вызывает
+// напрямую функциями пакета (ReopenFrame, ReplaceFrameFile, RestoreFrameVariant, AddFrameNote,
+// StartOwnVideo). Ожидаемые отказы (ValueError, OSError, KeyError, TypeError)
 // печатаются в stderr с кодом 1 — текст ValueError как есть, прочие «Ошибка файлов пакета; сырой
 // вывод скрыт.»; остальные исключения toolrt (AttributeError на данных неожиданной формы) дают
 // необработанную ошибку (toolrt.Unhandled). Пакет не обращается к сервисам генерации и не меняет attempt.json и оригиналы.

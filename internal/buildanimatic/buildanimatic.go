@@ -1,5 +1,6 @@
 // Package buildanimatic детерминированно собирает единственный полный аниматик
-// plan/animatic/latest (инструмент build_animatic) с кэшем проверенных фрагментов.
+// plan/animatic/latest (инструмент build_animatic) с кэшем проверенных фрагментов и рабочий
+// просмотр подряд идущих планов под участок песни, который latest не меняет (BuildFragment).
 //
 // Входы: канонический реестр plan/scenes.json (через internal/sceneregistry), принятые монтажи
 // accepted_edit.video комплектов assets/shots/<план>, карточки plan/animatic/cards (их квитанция

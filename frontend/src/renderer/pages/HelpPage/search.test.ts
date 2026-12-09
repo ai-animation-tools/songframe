@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MEDIA_PROVIDER_IDS, MEDIA_PROVIDERS } from '@shared/media-providers';
 import { GLOSSARY, type GlossaryEntry } from './glossary';
 import { searchGlossary } from './search';
 
@@ -24,6 +25,17 @@ describe('поиск по справке', () => {
         searchGlossary(GLOSSARY, query).entries.map((entry) => entry.id),
         query
       ).toContain('derived-shot-modes');
+    }
+  });
+
+  it('находит статью о параметрах генерации по подписи любого параметра модели из реестра', () => {
+    const labels = MEDIA_PROVIDER_IDS.flatMap((id) => Object.values(MEDIA_PROVIDERS[id].parameterLabels));
+    expect(labels.length).toBeGreaterThan(0);
+    for (const label of labels) {
+      expect(
+        searchGlossary(GLOSSARY, label).entries.map((entry) => entry.id),
+        label
+      ).toContain('project-generation-settings');
     }
   });
 

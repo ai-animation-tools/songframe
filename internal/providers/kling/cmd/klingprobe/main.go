@@ -1,6 +1,6 @@
 // Klingprobe — инструмент разработчика для проб сервиса генерации вне производства приложения:
-// объявления моделей, остаток кредитов, загрузка файлов, отправка одного запроса по файлу пробы и
-// ожидание результата со скачиванием. Работает на встроенном клиенте MCP провайдера и том же входе,
+// объявления моделей, остаток кредитов, загрузка файлов, отправка одного запроса по файлу пробы
+// (видео или изображение), ожидание результата со скачиванием и лист сравнения картинок. Работает на встроенном клиенте MCP провайдера и том же входе,
 // что приложение (providers/kling/credentials.json в профиле, SONGFRAME_LOCAL_DIR учитывается), поэтому
 // отдельной авторизации не требует. В поставку не входит; запуск из корня модуля:
 //
@@ -10,9 +10,10 @@
 // образ для пробы создаёт отдельная команда look-create (создание кредитов не тратит, удаление
 // инструмент не делает — оно необратимо и идёт через окно образа или сайт провайдера),
 // любая другая команда идёт через submit и уходит в сервис лишь с флагом --send. Без флага submit
-// показывает конверт запроса и ничего не загружает и не отправляет. С флагом файл пробы сначала
-// сверяется с объявлением модели (who_am_i), а папка пробы — с прежними отправками: одна папка —
-// одна платная отправка, исход каждой отправки записывается до и после вызова.
+// показывает конверт запроса и ничего не загружает и не отправляет; с --check — бесплатно делает
+// всё, что --send делает до загрузки входов: сверяет файл пробы с объявлением модели (who_am_i),
+// папку пробы — с прежними отправками, локальные входы — с типами загрузки, и называет остаток.
+// Одна папка — одна платная отправка, исход каждой отправки записывается до и после вызова.
 package main
 
 import (
@@ -80,17 +81,26 @@ const usage = `klingprobe — пробы генерации вне прилож�
                             образ в аккаунте тем же путём, что окно образа приложения
                             (вид: character, prop, location, costume; 1–3 доп. снимка);
                             бесплатно, печатает ID образа
-  submit <probe.json> [--send]
-                            без --send — только конверт запроса; с --send — сверка с объявлением
-                            модели, загрузка входов, request.json, отправка, response.json.
-                            Одна папка пробы — одна отправка
+  submit <probe.json> [--check | --send]
+                            без флага — только конверт запроса, без сети; с --check — бесплатная
+                            сверка с объявлением модели, типы и размеры входов, остаток кредитов;
+                            с --send — та же сверка, загрузка входов, request.json, отправка,
+                            response.json. Одна папка пробы — одна отправка
   wait <папка пробы | generationId> [папка]
                             опрос до завершения, query.json, результаты result-N.<расширение>
-                            (видео — только без логотипа) и списание по разнице остатков
+                            (видео — только без логотипа; у картинки — размер в точках), время
+                            генерации и списание по разнице остатков
+  sheet <лист.jpg|png> <картинка>... [--crop x,y,ширина,высота] [--height N] [--diff]
+                            лист сравнения без сети: картинки в ряд одной высоты (не выше N,
+                            по умолчанию 1080); --crop — один и тот же вырез долями кадра из
+                            каждой; --diff — под каждой картинкой карта её различий с первой
+                            (исходником) и в выводе доля и область изменений
 
 Файл пробы (пути — от его папки; значения аргументов — строки, true/false или целые числа):
   {"tool": "omni_ref_video", "model": "kling-video-v3_0_omni", "prompt_file": "prompt.txt",
    "arguments": {"resolution": "720p"}, "inputs": {"video_1": "source.mp4", "image_1": "ref.png"}}
+  {"tool": "image_to_image", "model": "kling-image-v4_0", "prompt_file": "prompt.txt",
+   "arguments": {"img_resolution": "2k", "imageCount": 1}, "inputs": {"image_1": "source.png"}}
 `
 
 func main() {
@@ -104,8 +114,12 @@ func main() {
 	}
 }
 
-// run — выполнение одной команды с новым сеансом MCP.
+// run — выполнение одной команды с новым сеансом MCP; sheet работает с локальными файлами и
+// выполняется до обращения к профилю.
 func run(ctx context.Context, command string, args []string) error {
+	if command == "sheet" {
+		return sheet(args)
+	}
 	stateDir, err := store.NewProfile(os.Getenv("SONGFRAME_LOCAL_DIR")).Path()
 	if err != nil {
 		return err
@@ -193,7 +207,11 @@ func run(ctx context.Context, command string, args []string) error {
 		if len(args) < 1 {
 			return errors.New("нужен файл пробы")
 		}
-		return submit(ctx, session, args[0], hasFlag(args[1:], "--send"))
+		send, check := hasFlag(args[1:], "--send"), hasFlag(args[1:], "--check")
+		if send && check {
+			return errors.New("--check и --send вместе не задаются")
+		}
+		return submit(ctx, session, args[0], send, check)
 	case "wait":
 		if len(args) < 1 {
 			return errors.New("нужна папка пробы или generationId")
@@ -491,11 +509,30 @@ func generationID(body any) string {
 	return ""
 }
 
-// submit — без send печатает конверт с локальными путями и выходит. С send: проверка папки на
-// прежние отправки, сверка с объявлением модели, загрузка локальных входов, request.json (конверт,
-// taskTraceId сеанса, остаток до отправки) до вызова, один вызов и response.json с исходом при
-// любом результате.
-func submit(ctx context.Context, session *mcp.Session, path string, send bool) error {
+// inputNotes — строки о входах пробы для сверки перед отправкой: у локального файла — тип
+// загрузки (сервис принимает не всякое расширение) и размер, у картинки ещё и точки; адрес не
+// проверяется. Неподходящий тип — ошибка: иначе она всплыла бы посреди загрузки входов.
+func inputNotes(p *probe) ([]string, error) {
+	notes := make([]string, 0, len(p.inputs))
+	for _, input := range p.inputs {
+		if strings.HasPrefix(input[1], "https://") {
+			notes = append(notes, fmt.Sprintf("%s: адрес, не проверяется", input[0]))
+			continue
+		}
+		if _, err := mcp.UploadType(input[1]); err != nil {
+			return nil, fmt.Errorf("вход %s: %w", input[0], err)
+		}
+		notes = append(notes, fmt.Sprintf("%s: %s — %s", input[0], filepath.Base(input[1]), fileNote(input[1])))
+	}
+	return notes, nil
+}
+
+// submit — без флагов печатает конверт с локальными путями и выходит, сети не касаясь. Дальше
+// общая для check и send часть: проверка папки на прежние отправки, типов локальных входов,
+// сверка с объявлением модели, остаток кредитов. С check на этом всё: печатаются входы и остаток.
+// С send: загрузка локальных входов, request.json (конверт, taskTraceId сеанса, остаток до
+// отправки) до вызова, один вызов и response.json с исходом при любом результате.
+func submit(ctx context.Context, session *mcp.Session, path string, send, check bool) error {
 	p, err := loadProbe(path)
 	if err != nil {
 		return err
@@ -508,11 +545,17 @@ func submit(ctx context.Context, session *mcp.Session, path string, send bool) e
 		if err := output(record("tool", p.tool, "envelope", p.envelope(sources)), ""); err != nil {
 			return err
 		}
-		fmt.Fprintln(os.Stderr, "Не отправлено: платная отправка — только с --send.")
-		return nil
+		if !check {
+			fmt.Fprintln(os.Stderr, "Не отправлено: платная отправка — только с --send.")
+			return nil
+		}
 	}
 	if err := sendAllowed(p.dir); err != nil {
 		return err
+	}
+	notes, err := inputNotes(p)
+	if err != nil {
+		return fmt.Errorf("%w (отправка не начиналась)", err)
 	}
 	if _, err := session.Initialize(ctx); err != nil {
 		return err
@@ -527,6 +570,14 @@ func submit(ctx context.Context, session *mcp.Session, path string, send bool) e
 	before, err := remainCredits(ctx, session)
 	if err != nil {
 		return err
+	}
+	if check {
+		for _, note := range notes {
+			fmt.Println(note)
+		}
+		fmt.Printf("Сверка с объявлением модели пройдена, остаток кредитов: %v.\n", before)
+		fmt.Fprintln(os.Stderr, "Не отправлено: платная отправка — только с --send.")
+		return nil
 	}
 	urls := make([]string, len(p.inputs))
 	for index, input := range p.inputs {
@@ -677,6 +728,9 @@ func wait(ctx context.Context, adapter *kling.Adapter, session *mcp.Session, tar
 					if err := download(ctx, adapter, urls, outDir); err != nil {
 						return err
 					}
+					if seconds, ok := generationSeconds(values); ok {
+						fmt.Printf("Время генерации: %.0f с\n", seconds)
+					}
 					printCredits(ctx, session, before)
 					return nil
 				}
@@ -693,6 +747,21 @@ func wait(ctx context.Context, adapter *kling.Adapter, session *mcp.Session, tar
 		case <-time.After(pollInterval):
 		}
 	}
+}
+
+// generationSeconds — время работы сервиса над заданием по меткам query_tasks (миллисекунды, оба
+// написания ключей): от создания задания до его завершения.
+func generationSeconds(body *toolrt.Dict) (float64, bool) {
+	stamp := func(keys ...string) any {
+		for _, key := range keys {
+			if value, found := body.Get(key); found {
+				return value
+			}
+		}
+		return nil
+	}
+	spent, ok := difference(stamp("finishTime", "finish_time"), stamp("createTime", "create_time"))
+	return spent / 1000, ok && spent >= 0
 }
 
 // saveQuery — последний ответ query_tasks в query.json папки результатов (если она задана).
@@ -730,8 +799,8 @@ func finished(status string) (done, failed bool) {
 	return false, false
 }
 
-// download — скачивание каждого адреса в outDir как result-N с расширением адреса; без outDir
-// адреса только печатаются.
+// download — скачивание каждого адреса в outDir как result-N с расширением адреса; рядом с путём
+// печатается размер файла, у картинки — и в точках. Без outDir адреса только печатаются.
 func download(ctx context.Context, adapter *kling.Adapter, urls []string, outDir string) error {
 	for index, url := range urls {
 		if outDir == "" {
@@ -746,7 +815,7 @@ func download(ctx context.Context, adapter *kling.Adapter, urls []string, outDir
 		if err := adapter.Fetch(ctx, url, destination); err != nil {
 			return err
 		}
-		fmt.Println(destination)
+		fmt.Printf("%s (%s)\n", destination, fileNote(destination))
 	}
 	return nil
 }

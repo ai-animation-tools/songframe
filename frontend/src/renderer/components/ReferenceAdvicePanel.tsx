@@ -22,7 +22,11 @@ function StatusChip({ view }: { view: ReferenceAdviceView }): ReactElement {
   return <Chip size="small" color="warning" label={texts.statusFailed} />;
 }
 
-/** Пункт совета по одной сущности: что подготовить, сколько, ракурсы и состояния, почему и что уже есть. */
+/**
+ * Пункт совета по одной сущности. Под заголовком две колонки: слева — что подготовить, ракурсы, состояния
+ * и что уже есть, справа — «Почему» основным цветом. Причина — главное в совете, поэтому она не уходит
+ * серой строкой под чипы; колонки к тому же держат строки короткими на широком окне.
+ */
 function AdviceItem({ item }: { item: ReferenceAdviceItem }): ReactElement {
   return (
     <Box sx={{ py: 1.5, borderTop: 1, borderColor: 'divider', minWidth: 0 }}>
@@ -33,32 +37,41 @@ function AdviceItem({ item }: { item: ReferenceAdviceItem }): ReactElement {
         <Chip size="small" color="primary" variant="outlined" label={texts.count({ count: item.count })} />
         {!item.entity && <Chip size="small" color="warning" variant="outlined" label={texts.newEntity} />}
       </Stack>
-      <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-        {item.need}
-      </Typography>
-      {[
-        { label: texts.views, values: item.views },
-        { label: texts.states, values: item.states }
-      ].map(({ label, values }) =>
-        values.length ? (
-          <Stack key={label} direction="row" spacing={0.5} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap', mt: 0.5 }}>
-            <Typography variant="caption" color="text.secondary">
-              {label}:
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, columnGap: 3, rowGap: 1 }}>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+            {item.need}
+          </Typography>
+          {[
+            { label: texts.views, values: item.views },
+            { label: texts.states, values: item.states }
+          ].map(({ label, values }) =>
+            values.length ? (
+              <Stack key={label} direction="row" spacing={0.5} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap', mt: 0.5 }}>
+                <Typography variant="caption" color="text.secondary">
+                  {label}:
+                </Typography>
+                {values.map((value) => (
+                  <Chip key={value} size="small" label={value} />
+                ))}
+              </Stack>
+            ) : null
+          )}
+          {item.have && (
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>
+              {texts.have}: {item.have}
             </Typography>
-            {values.map((value) => (
-              <Chip key={value} size="small" label={value} />
-            ))}
-          </Stack>
-        ) : null
-      )}
-      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>
-        {texts.why}: {item.why}
-      </Typography>
-      {item.have && (
-        <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
-          {texts.have}: {item.have}
-        </Typography>
-      )}
+          )}
+        </Box>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography variant="caption" color="text.secondary" component="p">
+            {texts.why}
+          </Typography>
+          <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+            {item.why}
+          </Typography>
+        </Box>
+      </Box>
     </Box>
   );
 }

@@ -114,6 +114,8 @@ export const Start: Story = {
     await expect(canvas.getByRole('heading', { name: 'Фонарик' })).toBeVisible();
     await expect(canvas.getByText(texts.newEntity)).toBeVisible();
     await expect(canvas.getByText('мокрая куртка')).toBeVisible();
+    // Причина — отдельной колонкой рядом с тем, что подготовить, а не продолжением строки под чипами.
+    await expect(canvas.getByText(REPORT.items[0].why)).toBeVisible();
     await expect(canvas.getByRole('button', { name: texts.restart })).toBeEnabled();
   }
 };

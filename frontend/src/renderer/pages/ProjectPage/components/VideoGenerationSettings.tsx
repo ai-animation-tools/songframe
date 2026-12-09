@@ -43,6 +43,9 @@ export function VideoGenerationSettings({
   const models = capabilitiesReady ? capabilities.models : [];
   const availableModels = modelOptions(models, 'video', value?.provider);
   const modelChoices = ['', ...availableModels];
+  // Пометка «недоступна» — вывод из ответа провайдера: пока каталог не подтверждён (идёт проверка, сбой или
+  // неполный ответ), сохранённое значение показывается без неё, как и без ошибки поля.
+  const shownAvailable = (id: string): boolean => !capabilitiesConfirmed || availableModels.includes(id);
   const defaultModelLabel =
     (providerSelected ? mediaProviderInfo(value?.provider, 'video')?.defaultModelLabel : null) ?? projectTexts.generation.automaticModel;
   const savedTitle = mediaProviderInfo(value?.provider, 'video')?.title ?? value?.provider;
@@ -147,9 +150,7 @@ export function VideoGenerationSettings({
                       displayEmpty: true,
                       // Закрытое поле остаётся однострочным, команды видны только в меню.
                       renderValue: () =>
-                        value.model
-                          ? projectTexts.generation.modelChoice({ model: value.model, available: availableModels.includes(value.model) })
-                          : defaultModelLabel
+                        value.model ? projectTexts.generation.modelChoice({ model: value.model, available: shownAvailable(value.model) }) : defaultModelLabel
                     }
                   }}
                   helperText={modelError ? projectTexts.generation.modelUnavailable({ model: value.model }) : projectTexts.generation.modelHelp}
@@ -158,7 +159,7 @@ export function VideoGenerationSettings({
                     <MenuItem key={id} value={id} disabled={Boolean(id) && !availableModels.includes(id)}>
                       <Box>
                         <Typography variant="body2">
-                          {id ? projectTexts.generation.modelChoice({ model: id, available: availableModels.includes(id) }) : defaultModelLabel}
+                          {id ? projectTexts.generation.modelChoice({ model: id, available: shownAvailable(id) }) : defaultModelLabel}
                         </Typography>
                         {availableModels.includes(id) && (
                           <Typography variant="caption" color="text.secondary">
@@ -187,7 +188,9 @@ export function VideoGenerationSettings({
               >
                 {!resolutions.includes(value.resolution) && (
                   <MenuItem value={value.resolution} disabled>
-                    {projectTexts.generation.resolutionUnavailable(value.resolution || commonTexts.notSpecified)}
+                    {capabilitiesConfirmed
+                      ? projectTexts.generation.resolutionUnavailable(value.resolution || commonTexts.notSpecified)
+                      : value.resolution || commonTexts.notSpecified}
                   </MenuItem>
                 )}
                 {resolutions.map((resolution) => (
@@ -218,7 +221,7 @@ export function VideoGenerationSettings({
                 </MenuItem>
                 {selectedAspect && !aspects.includes(selectedAspect) && (
                   <MenuItem value={selectedAspect} disabled>
-                    {projectTexts.generation.aspectUnavailable(selectedAspect)}
+                    {capabilitiesConfirmed ? projectTexts.generation.aspectUnavailable(selectedAspect) : selectedAspect}
                   </MenuItem>
                 )}
                 {aspects.map((aspect) => (

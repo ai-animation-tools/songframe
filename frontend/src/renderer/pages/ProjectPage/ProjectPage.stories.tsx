@@ -75,6 +75,79 @@ export const ManualVideo: Story = {
   }
 };
 
+/** Сохранённая модель, которой нет в каталоге: ответ провайдера задерживается, пока история его не отпустит. */
+let releaseImageCapabilities: () => void = () => undefined;
+const pendingImageCapabilitiesOptions = (): StoryOptions => {
+  const base = draftDialogOptions(true);
+  return {
+    ...base,
+    createApi: () => {
+      const overrides = base.createApi!() as ApiOverrides;
+      const session = createStoryApi({
+        ...overrides,
+        projects: {
+          ...overrides.projects,
+          settings: async () => ({
+            name: 'Клип с прежней моделью изображений',
+            animaticVideo: 'animatic.mp4',
+            generation: {
+              video: null,
+              image: { provider: TEST_PROVIDER, provider_selected: true, model: 'test-image-old', resolution: '2k', aspect_ratio: '16:9', outputs: 1 }
+            }
+          })
+        },
+        media: {
+          capabilities: (_project, kind, provider) =>
+            new Promise((resolve) => {
+              releaseImageCapabilities = () =>
+                resolve({
+                  provider,
+                  kind,
+                  available: true,
+                  checkedAt: '2026-01-01T00:00:00Z',
+                  models: [
+                    {
+                      id: 'test-image',
+                      command: 'text_to_image',
+                      arguments: { img_resolution: { allowed: ['2k'] }, aspect_ratio: { allowed: ['16:9'] } },
+                      slots: {},
+                      limits: {}
+                    }
+                  ],
+                  problems: [],
+                  generationVerified: false
+                });
+            })
+        }
+      });
+      session.onCleanup(registerMediaProviderForTests(TEST_PROVIDER, testProviderInfo));
+      return session;
+    }
+  };
+};
+
+export const ImageCapabilitiesPending: Story = {
+  name: 'Генерация изображений · до ответа провайдера без пометок «недоступна»',
+  tags: ['ci'],
+  parameters: { songframe: pendingImageCapabilitiesOptions() },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText(navigationTexts.blocks.projectImageGeneration);
+    const block = within(canvasElement.querySelector<HTMLElement>(`[data-anchor="${ANCHORS.projectImageGeneration}"]`)!);
+    const model = await block.findByRole('combobox', { name: projectTexts.generation.preferredImageModel });
+    const aspect = block.getByRole('combobox', { name: projectTexts.generation.imageAspect });
+    // Пока провайдер не ответил, сохранённые значения не объявляются недоступными.
+    await expect(model).toHaveTextContent(projectTexts.generation.modelChoice({ model: 'test-image-old', available: true }));
+    await expect(model).not.toHaveTextContent(projectTexts.generation.modelChoice({ model: 'test-image-old', available: false }));
+    await expect(aspect).toHaveTextContent('16:9');
+    await expect(aspect).not.toHaveTextContent(projectTexts.generation.aspectUnavailable('16:9'));
+    releaseImageCapabilities();
+    // Подтверждённый каталог без этой модели — пометка появляется вместе с ошибкой поля.
+    await expect(await block.findByText(projectTexts.generation.modelChoice({ model: 'test-image-old', available: false }))).toBeVisible();
+    await expect(aspect).toHaveTextContent(projectTexts.generation.aspectUnavailable('16:9'));
+  }
+};
+
 /** Проект со сценарием: расход клипа по планам — две единицы, план без цены и план с неизвестным списанием. */
 const spendOptions = (): StoryOptions => {
   const base = draftDialogOptions(true);

@@ -44,3 +44,39 @@ it('изображения: остаются только поля проект�
   // Провайдер без параметров запроса (агент-исполнитель) не получает чужих значений по умолчанию.
   expect(switchGenerationProvider('image', image, 'codex')).toEqual({ provider: 'codex', provider_selected: true, watermark: false });
 });
+
+it('изображения: модель провайдера по умолчанию подставляется при выборе провайдера и заменяет модель прежнего', () => {
+  const restoreDefaultModel = registerMediaProviderForTests('test-default-model', {
+    ...testProviderInfo,
+    defaults: { image: { ...testProviderInfo.defaults.image, model: 'test-image-pro' } }
+  });
+  try {
+    const image = { provider: 'old', provider_selected: true, model: 'old-model', watermark: false };
+    expect(switchGenerationProvider('image', image, 'test-default-model')).toMatchObject({ provider: 'test-default-model', model: 'test-image-pro' });
+  } finally {
+    restoreDefaultModel();
+  }
+});
+
+it('сброшенные поля прежнего провайдера помечаются undefined: сохранение удаляет их из файла, а не возвращает', () => {
+  const image = {
+    provider: 'kling',
+    provider_selected: true,
+    model: 'gpt-image-2.5',
+    resolution: '2k',
+    aspect_ratio: '16:9',
+    outputs: 1,
+    options: { quality: 'high' },
+    watermark: false
+  };
+  const switched = switchGenerationProvider('image', image, 'codex');
+  for (const key of ['model', 'resolution', 'aspect_ratio', 'outputs', 'options']) expect(switched).toHaveProperty(key, undefined);
+  expect(switched).toMatchObject({ provider: 'codex', provider_selected: true, watermark: false });
+  // Ключи с undefined попадают в unset запроса projects.saveSettings (platform/api.ts, undefinedPaths).
+  expect(
+    Object.entries(switched)
+      .filter(([, value]) => value === undefined)
+      .map(([key]) => key)
+      .sort()
+  ).toEqual(['aspect_ratio', 'model', 'options', 'outputs', 'resolution']);
+});

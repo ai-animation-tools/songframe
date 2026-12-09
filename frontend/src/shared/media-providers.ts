@@ -67,6 +67,8 @@ export interface MediaProviderInfo {
 }
 /** Параметры запроса по умолчанию для вида медиа. */
 export interface MediaRequestDefaults {
+  /** Модель, которую получает проект при выборе провайдера; без неё модель выбирает сам провайдер по задаче. */
+  model?: string;
   resolution?: string;
   aspect_ratio?: string;
   outputs?: number;
@@ -111,13 +113,15 @@ export const MEDIA_PROVIDERS: Record<MediaProviderId, MediaProviderInfo> = {
     // eslint-disable-next-line no-restricted-syntax -- Особенность конкретного провайдера принадлежит его реестру, а не общему словарю интерфейса.
     capabilitiesNote: 'Проверка не запускает генерацию и не тратит кредиты. Подойдёт ли модель для конкретного плана, приложение проверит перед запросом.',
     settingsNotes: {},
-    defaults: { image: { resolution: '2k', aspect_ratio: '16:9', outputs: 1 } },
+    defaults: { image: { model: 'gpt-image-2.5', resolution: '2k', aspect_ratio: '16:9', outputs: 1 } },
     modelOrder: {
       image: [
+        'gpt-image-2.5',
         'gpt-image-2',
         'gpt-image2',
         'gemini-3-pro-image',
         'gemini-3.1-flash-image',
+        'kling-image-v4_0',
         'kling-image-v3_0_omni',
         'kling-image-o1',
         'kling-image-v3_0',

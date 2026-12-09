@@ -18,5 +18,13 @@ export function switchGenerationProvider<T extends VideoGenerationSettings | Ima
   const info = mediaProviderInfo(provider, kind);
   // Значения по умолчанию не перекрывают поля проекта: провайдер получает требования проекта как есть.
   const defaults = info?.requestParameters ? (info.defaults[kind] ?? {}) : {};
-  return { ...defaults, ...kept, provider, provider_selected: true } as T;
+  const next: Record<string, unknown> = { ...defaults, ...kept, provider, provider_selected: true };
+  // Сохранение сливает форму с файлом и удаляет только поля, явно переданные как undefined
+  // (projects.saveSettings): сброшенное поле прежнего провайдера без такой пометки вернулось бы из файла.
+  const dropped = Object.fromEntries(
+    Object.keys(value)
+      .filter((key) => !(key in next))
+      .map((key) => [key, undefined])
+  );
+  return { ...dropped, ...next } as T;
 }

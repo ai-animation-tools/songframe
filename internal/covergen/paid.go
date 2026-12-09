@@ -87,11 +87,13 @@ func aliasNames(rules mediaapi.RequestRules, name string) []string {
 
 // parametersForModel — параметры обложки для модели. Пропорции и число результатов сцены к ней не
 // относятся: обложка — одно квадратное изображение, референс — одно изображение с пропорциями
-// проекта (1:1, если проект их не задал). Явное generation.image.resolution заменяет синонимы с
-// тем же значением (иное значение — конфликт), без явного разрешения подставляется разрешение
-// провайдера по умолчанию, если модель объявляет параметр. Включённая серия изображений —
-// отказ, объявленная серия выключается.
-func parametersForModel(rules mediaapi.RequestRules, defaultResolution string, model mediaapi.Model, options *dynvalue.Object, resolution any, t texts, reference bool) (*dynvalue.Object, error) {
+// проекта. Пропорции проекта — generation.image.aspect_ratio (его пишет страница «Проект», по нему
+// же строятся опоры) или provider-параметр options; явная настройка ставится поверх options, как у
+// опор, и конфликт синонима выявит общий валидатор. Без пропорций проекта референс — 1:1. Явное
+// generation.image.resolution заменяет синонимы с тем же значением (иное значение — конфликт), без
+// явного разрешения подставляется разрешение провайдера по умолчанию, если модель объявляет
+// параметр. Включённая серия изображений — отказ, объявленная серия выключается.
+func parametersForModel(rules mediaapi.RequestRules, defaultResolution string, model mediaapi.Model, options *dynvalue.Object, resolution, aspectRatio any, t texts, reference bool) (*dynvalue.Object, error) {
 	parameters := dynvalue.NewObject()
 	if options != nil {
 		parameters = options.Clone()
@@ -110,6 +112,8 @@ func parametersForModel(rules mediaapi.RequestRules, defaultResolution string, m
 			parameters.Delete(key)
 		}
 		parameters.Set("aspect_ratio", "1:1")
+	} else if dynvalue.Truthy(aspectRatio) {
+		parameters.Set("aspect_ratio", aspectRatio)
 	} else if !anyKey(parameters, aspect) {
 		parameters.Set("aspect_ratio", "1:1")
 	}
@@ -231,8 +235,9 @@ func PreparePaid(ctx context.Context, input CandidateInput, options PaidOptions)
 	}
 	projectOptions, _ := object.Value("options").(*dynvalue.Object)
 	resolution := object.Value("resolution")
+	aspectRatio := object.Value("aspect_ratio")
 	selected, err := providers.SelectCheckedPaidRequest(paid, request, caps, func(item mediaapi.Model) (*dynvalue.Object, error) {
-		return parametersForModel(paid.Rules, info.DefaultImageResolution, item, projectOptions, resolution, t, reference)
+		return parametersForModel(paid.Rules, info.DefaultImageResolution, item, projectOptions, resolution, aspectRatio, t, reference)
 	})
 	if err != nil {
 		return nil, err

@@ -151,7 +151,7 @@ describe('Настройки независимых медиапровайдер
     }
   });
 
-  it('показывает сохранённую неизвестную модель недоступной без сброса предпочтения', () => {
+  it('до ответа провайдера показывает сохранённую неизвестную модель без пометки «недоступна» и без сброса предпочтения', () => {
     const onChange = vi.fn();
     const video = renderToStaticMarkup(
       createElement(VideoGenerationSettings, {
@@ -169,12 +169,14 @@ describe('Настройки независимых медиапровайдер
         onAdd: unchanged
       })
     );
-    expect(video).toContain('>future-video-model (недоступна)</div>');
-    expect(image).toContain('>future-image-model (недоступна)</div>');
+    // Недоступность — вывод из подтверждённого каталога; до его ответа значение показывается как есть.
+    expect(video).toContain('>future-video-model</div>');
+    expect(image).toContain('>future-image-model</div>');
+    for (const html of [video, image]) expect(html).not.toContain('(недоступна)');
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('сохраняет явные пропорции и помечает их недоступными, пока CLI не подтвердил поддержку', () => {
+  it('сохраняет явные пропорции и не помечает их недоступными, пока CLI не подтвердил поддержку', () => {
     const onChange = vi.fn();
     const video = renderToStaticMarkup(
       createElement(VideoGenerationSettings, {
@@ -195,7 +197,7 @@ describe('Настройки независимых медиапровайдер
     expect(video).toContain('2:1');
     expect(image).toContain('3:2');
     for (const html of [video, image]) {
-      expect(html).toContain('(недоступны для модели)');
+      expect(html).not.toContain('(недоступны для модели)');
       expect(html).not.toContain('aria-invalid="true"');
     }
     expect(onChange).not.toHaveBeenCalled();
@@ -319,7 +321,8 @@ describe('Настройки независимых медиапровайдер
       })
     );
     expect(html).toContain(`Модель агента ${AGENT_INFO.title} для изображений`);
-    expect(html).toContain('>saved-agent-id (недоступна)</div>');
+    expect(html).toContain('>saved-agent-id</div>');
+    expect(html).not.toContain('(недоступна)');
     expect(html).not.toContain('aria-invalid="true"');
     expect(html).not.toContain('Количество изображений');
     expect(onChange).not.toHaveBeenCalled();

@@ -626,7 +626,15 @@ export const UnknownPrice: Story = {
   tags: ['ci'],
   name: 'Цена неизвестна — отдельное согласие',
   parameters: { songframe: imageStoryOptions({ quote: 'unknown' }) },
-  play: prepare
+  play: async (context) => {
+    await prepare(context);
+    const screen = screenOf(context);
+    // Согласие и обновление цены — одна строка действий под оценкой.
+    const agree = (await screen.findByRole('button', { name: sourcesTexts.agree })).getBoundingClientRect();
+    const refresh = screen.getByRole('button', { name: sourcesTexts.refreshCost }).getBoundingClientRect();
+    await expect(Math.abs(agree.top - refresh.top)).toBeLessThan(1);
+    await expect(refresh.left).toBeGreaterThan(agree.right);
+  }
 };
 export const InsufficientBalance: Story = {
   name: 'Недостаточно средств — обновление цены',

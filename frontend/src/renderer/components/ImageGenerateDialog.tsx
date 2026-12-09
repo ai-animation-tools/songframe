@@ -505,26 +505,31 @@ export function ImageGenerateDialog({
                     {/* Пояснение инструмента нужно, только когда цену не узнать обычным путём. */}
                     {quote?.message && coverNotice?.severity !== 'info' && quote.verdict !== 'ok' ? ` ${quote.message}` : ''}
                   </Typography>
-                  {unknownCost && (
-                    <ActionButton
-                      variant={agreedToUnknownCost ? 'outlined' : 'contained'}
-                      startIcon={<CheckIcon />}
-                      disabled={Boolean(blockedReason) || preparing || agreedToUnknownCost}
-                      disabledReason={blockedReason ?? (preparing ? sourcesTexts.waitRequestPreparation : sourcesTexts.costAlreadyAgreed)}
-                      onClick={() => setAgreedToken(session?.approvalToken ?? null)}
-                    >
-                      {agreedToUnknownCost ? sourcesTexts.costAgreed : sourcesTexts.agree}
-                    </ActionButton>
-                  )}
-                  {quote?.verdict !== 'ok' && (
-                    <ActionButton
-                      startIcon={<RefreshIcon />}
-                      disabled={Boolean(blockedReason) || preparing}
-                      disabledReason={blockedReason ?? sourcesTexts.waitRequestPreparation}
-                      onClick={() => void refreshQuote()}
-                    >
-                      {sourcesTexts.refreshCost}
-                    </ActionButton>
+                  {/* Согласие и обновление цены относятся к одной оценке: одна строка действий, перенос на узкой ширине. */}
+                  {(unknownCost || quote?.verdict !== 'ok') && (
+                    <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
+                      {unknownCost && (
+                        <ActionButton
+                          variant={agreedToUnknownCost ? 'outlined' : 'contained'}
+                          startIcon={<CheckIcon />}
+                          disabled={Boolean(blockedReason) || preparing || agreedToUnknownCost}
+                          disabledReason={blockedReason ?? (preparing ? sourcesTexts.waitRequestPreparation : sourcesTexts.costAlreadyAgreed)}
+                          onClick={() => setAgreedToken(session?.approvalToken ?? null)}
+                        >
+                          {agreedToUnknownCost ? sourcesTexts.costAgreed : sourcesTexts.agree}
+                        </ActionButton>
+                      )}
+                      {quote?.verdict !== 'ok' && (
+                        <ActionButton
+                          startIcon={<RefreshIcon />}
+                          disabled={Boolean(blockedReason) || preparing}
+                          disabledReason={blockedReason ?? sourcesTexts.waitRequestPreparation}
+                          onClick={() => void refreshQuote()}
+                        >
+                          {sourcesTexts.refreshCost}
+                        </ActionButton>
+                      )}
+                    </Stack>
                   )}
                 </Stack>
               </Alert>

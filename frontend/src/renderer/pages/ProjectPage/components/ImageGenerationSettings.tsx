@@ -44,6 +44,9 @@ export function ImageGenerationSettings({
   // Агент-исполнитель возвращает собственный порядок каталога; рейтинг моделей прямых провайдеров к нему не относится.
   const availableModels = executor ? [...new Set(models.map((model) => model.id))] : modelOptions(models, 'image', value?.provider);
   const modelChoices = ['', ...availableModels];
+  // Пометка «недоступна» — вывод из ответа провайдера: пока каталог не подтверждён (идёт проверка, сбой или
+  // неполный ответ), сохранённое значение показывается без неё, как и без ошибки поля.
+  const shownAvailable = (id: string): boolean => !capabilitiesConfirmed || availableModels.includes(id);
   const defaultModelLabel = info?.defaultModelLabel ?? projectTexts.generation.automaticModel;
   const resolutions = resolutionOptions(models, value?.model);
   // Значения по умолчанию задаёт провайдер в реестре.
@@ -158,9 +161,7 @@ export function ImageGenerationSettings({
                       displayEmpty: true,
                       // Закрытое поле остаётся однострочным, команды видны только в меню.
                       renderValue: () =>
-                        value.model
-                          ? projectTexts.generation.modelChoice({ model: value.model, available: availableModels.includes(value.model) })
-                          : defaultModelLabel
+                        value.model ? projectTexts.generation.modelChoice({ model: value.model, available: shownAvailable(value.model) }) : defaultModelLabel
                     }
                   }}
                   helperText={
@@ -177,7 +178,7 @@ export function ImageGenerationSettings({
                     <MenuItem key={id} value={id} disabled={Boolean(id) && !availableModels.includes(id)}>
                       <Box>
                         <Typography variant="body2">
-                          {id ? projectTexts.generation.modelChoice({ model: id, available: availableModels.includes(id) }) : defaultModelLabel}
+                          {id ? projectTexts.generation.modelChoice({ model: id, available: shownAvailable(id) }) : defaultModelLabel}
                         </Typography>
                         {availableModels.includes(id) && (
                           <Typography variant="caption" color="text.secondary">
@@ -238,7 +239,7 @@ export function ImageGenerationSettings({
                     </MenuItem>
                     {selectedAspect && !aspects.includes(selectedAspect) && (
                       <MenuItem value={selectedAspect} disabled>
-                        {projectTexts.generation.aspectUnavailable(selectedAspect)}
+                        {capabilitiesConfirmed ? projectTexts.generation.aspectUnavailable(selectedAspect) : selectedAspect}
                       </MenuItem>
                     )}
                     {aspects.map((aspect) => (

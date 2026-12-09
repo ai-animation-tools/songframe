@@ -61,11 +61,12 @@ describe('montage поверх MontageService', () => {
   });
 
   it('экспорт и применение возвращают задание контракта', async () => {
-    const Export = vi.fn(async () => ({ job: goJob, video: 'plan/reviews/montage/latest/review.mp4' }));
+    const Export = vi.fn(async () => ({ job: goJob, video: 'plan/reviews/montage/latest/review.mp4', newField: 'новое поле Go' }));
     const Apply = vi.fn(async () => goJob);
     const api = harness({ Export, Apply });
     const exported = await api.montage.export('/клип', draft);
     expect(exported.video).toBe('plan/reviews/montage/latest/review.mp4');
+    expect(exported).toHaveProperty('newField', 'новое поле Go');
     expect(exported.job).not.toHaveProperty('modelDownload');
     expect(exported.job).not.toHaveProperty('error');
     expect(exported.job.id).toBe('job-1');

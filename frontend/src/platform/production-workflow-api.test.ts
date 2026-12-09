@@ -88,6 +88,13 @@ describe('window.api.productionWorkflow', () => {
     expect(result).not.toHaveProperty('videoProvider');
   });
 
+  it('кадры, не вошедшие в задание, передаются с новыми полями Go', async () => {
+    const droppedShotFrames = { limit: 6, frames: [{ shot: 'M02', position: 'last', reason: 'continuity', newField: 1 }], newField: 'новое поле Go' };
+    const api = createApi(bindings({ View: async () => view({ droppedShotFrames }) }));
+    const result = await api.productionWorkflow.view('/клип', 'M01');
+    expect(result.droppedShotFrames).toStrictEqual(droppedShotFrames);
+  });
+
   it('вызывает методы Go с теми же аргументами; пакет undefined — пустая строка', async () => {
     const methods = {
       Start: vi.fn(async () => view()),

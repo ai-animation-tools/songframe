@@ -341,9 +341,9 @@ function toProductionWorkflowView({
     ...(droppedShotFrames
       ? {
           droppedShotFrames: {
-            limit: droppedShotFrames.limit,
+            ...droppedShotFrames,
             frames: droppedShotFrames.frames.map((frame) => ({
-              shot: frame.shot,
+              ...frame,
               position: frame.position as ProductionShotFrame['position'],
               reason: frame.reason as ProductionShotFrame['reason']
             }))
@@ -431,25 +431,23 @@ function toEnvironmentCheck(check: mediaapi.EnvironmentCheck): EnvironmentCheck 
 
 /** Состояние входа: Go отдаёт строку состояния из закрытого набора контракта. */
 function toProviderAuth(auth: agentModels.ProviderAuth): ProviderAuth {
-  return { status: auth.status as ProviderAuth['status'], ...(auth.message === undefined ? {} : { message: auth.message }) };
+  return { ...auth, status: auth.status as ProviderAuth['status'] };
 }
 
 /**
  * Объявления моделей: arguments, slots и limits Go передаёт JSON как есть (json.RawMessage), поэтому
- * сужается только их тип. Выбираемые параметры (choices) нужны настройкам изображений проекта и
- * передаются, когда Go их отдал; образы модели интерфейсу не нужны.
+ * сужается только их тип. Остальные поля модели, включая выбираемые параметры (choices) и новые поля
+ * Go, передаются как есть; образы модели (appearance) интерфейсу не нужны и отбрасываются явно.
  */
 function toMediaCapabilities(caps: mediaapi.Capabilities): MediaCapabilities {
   return {
     ...caps,
     kind: caps.kind as MediaKind,
-    models: caps.models.map((model) => ({
-      id: model.id,
-      command: model.command,
+    models: caps.models.map(({ appearance: _appearance, ...model }) => ({
+      ...model,
       arguments: model.arguments as MediaCapabilities['models'][number]['arguments'],
       slots: model.slots as MediaCapabilities['models'][number]['slots'],
-      limits: model.limits as Record<string, unknown>,
-      ...(model.choices ? { choices: model.choices } : {})
+      limits: model.limits as Record<string, unknown>
     }))
   };
 }
@@ -745,8 +743,8 @@ export function createApi(b: Bindings): Api {
     remove: (project, id) => call('montage.remove', async () => (await b.montage()).Remove(project, id), false),
     export: (project, draft) =>
       call('montage.export', async () => {
-        const { job, video } = await (await b.montage()).Export(project, draft);
-        return { job: toJob(job), video };
+        const exported = await (await b.montage()).Export(project, draft);
+        return { ...exported, job: toJob(exported.job) };
       }),
     apply: (project, draft) => call('montage.apply', async () => toJob(await (await b.montage()).Apply(project, draft))),
     saveVideo: (project, video) => call('montage.saveVideo', async () => (await b.montage()).SaveVideo(project, video), false)
@@ -983,7 +981,7 @@ export function createApi(b: Bindings): Api {
       'production.attachOwnVideo',
       async () => {
         const started = await (await production()).AttachOwnVideo(project, shot, result, generation);
-        return { packageDir: started.packageDir, job: toJob(started.job) };
+        return { ...started, job: toJob(started.job) };
       },
       false
     );

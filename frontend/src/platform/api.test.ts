@@ -22,6 +22,7 @@ function bindings(
     savedLooks?: Record<string, unknown>;
     animatic?: Record<string, unknown>;
     checks?: Record<string, unknown>;
+    production?: Record<string, unknown>;
   } = {}
 ) {
   const service = (methods: Record<string, unknown>) => async () => methods as never;
@@ -52,7 +53,7 @@ function bindings(
     referenceImages: missing,
     environment: missing,
     media: missing,
-    production: missing,
+    production: overrides.production ? service(overrides.production) : missing,
     dashboard: missing,
     spend: missing,
     animatic: overrides.animatic ? service(overrides.animatic) : missing,
@@ -207,6 +208,25 @@ describe('Граница window.api', () => {
       ['Shot', '/клип', 'M01', 'references'],
       ['Shot', '/клип', 'M01', 'edit']
     ]);
+  });
+
+  it('ответ загрузки своего видео передаётся с новыми полями Go, задание — по контракту', async () => {
+    const job = {
+      id: 'job-1',
+      kind: 'own-video',
+      status: 'running',
+      title: 'Своё видео',
+      project: '/клип',
+      createdAt: '',
+      updatedAt: '',
+      steps: [],
+      error: null
+    };
+    const api = createApi(bindings({ production: { AttachOwnVideo: async () => ({ packageDir: 'plan/batches/M01-01', job, newField: 'новое поле Go' }) } }));
+    const started = await api.production.attachOwnVideo('/клип', 'M01', { path: '/видео.mp4' } as never, {} as never);
+    expect(started).toHaveProperty('newField', 'новое поле Go');
+    expect(started.packageDir).toBe('plan/batches/M01-01');
+    expect(started.job).not.toHaveProperty('error');
   });
 
   it('передаёт аниматик и пробы стыков в Go без изменения данных', async () => {

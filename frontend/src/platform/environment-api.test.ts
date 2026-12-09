@@ -136,7 +136,7 @@ describe('environment', () => {
     expect(calls).toEqual(['auth kling', 'balance kling', 'cancel kling']);
   });
 
-  it('возможности медиа передают объявления моделей как есть', async () => {
+  it('возможности медиа передают объявления моделей как есть, без образов модели', async () => {
     const caps = {
       provider: 'test',
       kind: 'image',
@@ -149,13 +149,23 @@ describe('environment', () => {
           arguments: { aspect_ratio: { allowed: ['16:9'] }, quality: { allowed: ['low', 'high'], default: 'low' } },
           slots: {},
           limits: {},
-          choices: [{ name: 'quality', values: ['low', 'high'], default: 'low' }]
+          choices: [{ name: 'quality', values: ['low', 'high'], default: 'low' }],
+          newModelField: 'новое поле Go'
         }
       ],
       problems: [],
-      generationVerified: false
+      generationVerified: false,
+      newField: 'новое поле Go'
     };
-    const api = createApi(bindings({ media: { Capabilities: async () => caps } }, eventHub().events));
-    await expect(api.media.capabilities('/клип', 'image', 'test')).resolves.toEqual(caps);
+    const appearance = { method: 'elements', limit: 3 };
+    const goCaps = { ...caps, models: caps.models.map((model) => ({ ...model, appearance })) };
+    const api = createApi(bindings({ media: { Capabilities: async () => goCaps } }, eventHub().events));
+    await expect(api.media.capabilities('/клип', 'image', 'test')).resolves.toStrictEqual(caps);
+  });
+
+  it('состояние входа передаёт ответ Go целиком', async () => {
+    const auth = { status: 'unknown', message: 'Нет ответа сервиса', newField: 'новое поле Go' };
+    const api = createApi(bindings({ environment: { ProviderAuth: async () => auth } }, eventHub().events));
+    await expect(api.environment.providerAuth('test')).resolves.toStrictEqual(auth);
   });
 });

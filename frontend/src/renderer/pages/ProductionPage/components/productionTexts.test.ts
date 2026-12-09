@@ -192,6 +192,17 @@ it('сохраняет подписи входов, технические сл�
   expect(productionTexts.useProductionWorkflow.proposalFailed({ stage: 'Запрос', failed: false })).toBe('Запрос: задание агента прервано.');
 });
 
+// Уведомления «Производства» называют кнопку окна предложения этой страницы, а не «Сценария».
+it('называет в уведомлениях о предложении кнопку окна предложения', () => {
+  expect(productionTexts.productionProposalDialog.open).toBe('Посмотреть и решить');
+  expect(productionTexts.useProductionWorkflow.proposalReady({ stage: 'Описание' })).toBe(
+    'Описание: предложение агента готово. Откройте «Посмотреть и решить».'
+  );
+  expect(productionTexts.useProductionWorkflow.proposalRefused({ stage: 'Описание' })).toBe(
+    'Описание: агент отказался подготовить предложение. Возможно, в сценарии есть противоречия. Причина — в «Посмотреть и решить».'
+  );
+});
+
 // Длина промпта меняется при каждой правке, включая окончания 11–14 и 21–24.
 it.each([
   [0, 'символов'],

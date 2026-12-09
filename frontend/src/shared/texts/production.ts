@@ -21,7 +21,9 @@ const labels = {
   notCreated: 'Задание не создано',
   showAllShots: 'Показать все планы',
   deleteFolder: 'Удалить папку',
-  prepareRetry: 'Подготовить повтор'
+  prepareRetry: 'Подготовить повтор',
+  // Кнопка окна предложения агента; уведомления о готовом предложении и об отказе называют её же.
+  reviewProposal: 'Посмотреть и решить'
 } as const;
 
 /**
@@ -627,9 +629,9 @@ export const productionTexts = {
   },
   useProductionWorkflow: {
     ownSaved: 'Сохранено и принято.',
-    proposalReady: ({ stage }: { stage: string }) => `${stage}: предложение агента готово. Откройте «Просмотреть предложение и сравнение».`,
+    proposalReady: ({ stage }: { stage: string }) => `${stage}: предложение агента готово. Откройте «${labels.reviewProposal}».`,
     proposalRefused: ({ stage }: { stage: string }) =>
-      `${stage}: агент отказался подготовить предложение. Возможно, в сценарии есть противоречия. Причина — в «Просмотреть предложение и сравнение».`,
+      `${stage}: агент отказался подготовить предложение. Возможно, в сценарии есть противоречия. Причина — в «${labels.reviewProposal}».`,
     proposalInvalid: ({ stage, message }: { stage: string; message?: string }) =>
       `${stage}: результат агента требует исправления.${message ? ` ${message}` : ''}`,
     proposalFailed: ({ stage, failed, message }: { stage: string; failed: boolean; message?: string }) =>
@@ -1212,7 +1214,7 @@ export const productionTexts = {
     video: 'Видео фрагмента'
   },
   productionProposalDialog: {
-    open: `Посмотреть и решить`,
+    open: labels.reviewProposal,
     title: ({ stage }: { stage: string }) => `Предложение для производства · ${stage}`,
     applying: commonTexts.proposal.applying,
     close: `Закрыть, решу позже`

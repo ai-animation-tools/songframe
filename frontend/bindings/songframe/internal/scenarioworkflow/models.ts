@@ -182,6 +182,45 @@ export interface CheckView {
 }
 
 /**
+ * EntityImage — изображение сущности: Path — путь внутри source/, как в кастинге; View — код вида
+ * из описи ("" — изображения нет в описи или вид не задан); Label — подпись, как на чипе карточки
+ * кастинга; Note — примечание автора целиком.
+ */
+export interface EntityImage {
+    "path": string;
+    "view": string;
+    "label": string;
+    "note": string;
+}
+
+/**
+ * EntityShotsRow — строка таблицы на сущность кастинга (кроме мира сцены). Shots — планы в кадре
+ * в порядке сценария; CloseShots — те из них с крупностью точки съёмки close или detail;
+ * CameraSides — стороны камеры в порядке первого появления; SavedLook — статус образа (ready,
+ * stale, missing, none), только если модель видео проекта принимает образы этого вида и статусы
+ * известны, иначе nil.
+ */
+export interface EntityShotsRow {
+    "entity": string;
+    "name": string;
+    "kind": string;
+    "shots": string[];
+    "closeShots": string[];
+    "cameraSides": SideCount[];
+    "images": EntityImage[];
+    "savedLook": string | null;
+}
+
+/**
+ * EntityShotsView — scenarioWorkflow.entityShots: строки в порядке кастинга. HasScenes — сценарий
+ * есть: без него столбцы планов пусты не потому, что сущности нигде нет.
+ */
+export interface EntityShotsView {
+    "hasScenes": boolean;
+    "rows": EntityShotsRow[];
+}
+
+/**
  * Proposal — ScenarioProposal для renderer. Before и After — документы { cast, treatment, scenes }
  * как JSON (порядок ключей и числа документов сохраняются).
  */
@@ -201,6 +240,15 @@ export interface Proposal {
     "before": json$0.RawMessage;
     "after": json$0.RawMessage;
     "changedIds": string[];
+}
+
+/**
+ * SideCount — сколько планов сущности снято с одной стороны точки съёмки (viewframe: north, east,
+ * south, west, top).
+ */
+export interface SideCount {
+    "side": string;
+    "count": number;
 }
 
 /**

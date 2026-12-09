@@ -118,6 +118,24 @@ export const EntityCodeTyping: Story = {
   }
 };
 
+export const EntityShotsTable: Story = {
+  tags: ['ci'],
+  name: 'Сущности по планам — таблица под рекомендациями открывает карточку сущности',
+  parameters: { songframe: referencePageOptions('cast', { entityShots: true, stateFields: true }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const texts = castTexts.entityShots;
+    // Сосед без изображений: предупреждение видно и у свёрнутого блока.
+    await expect(await canvas.findByText(texts.withoutImages({ count: 1 }))).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: new RegExp(texts.title) }));
+    const table = within(await canvas.findByRole('table', { name: texts.title }));
+    await expect(table.getAllByText(texts.side({ side: scenarioTexts.viewpoint.sides.south, count: 2 }))).toHaveLength(2);
+    await expect(table.getByRole('figure', { name: `${REFERENCE_PAGE_NAME}. ${REFERENCE_PAGE_NOTE}` })).toBeVisible();
+    await userEvent.click(table.getByRole('button', { name: texts.openEntity({ name: 'Сосед' }) }));
+    await waitFor(() => expect(canvas.getByRole('textbox', { name: commonTexts.code })).toHaveValue('neighbor'));
+  }
+};
+
 export const SameViewImageLabels: Story = {
   tags: ['ci'],
   name: 'Изображения одного вида — подписи по заметке, без путей',

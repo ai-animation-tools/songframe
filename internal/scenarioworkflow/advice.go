@@ -9,11 +9,8 @@ import (
 	"strings"
 
 	"songframe/internal/agents"
-	"songframe/internal/cast"
 	"songframe/internal/dynvalue"
 	"songframe/internal/projectfs"
-	"songframe/internal/scenario"
-	"songframe/internal/viewframe"
 	"songframe/resources"
 )
 
@@ -317,14 +314,12 @@ func advicePrompt(skill string) string {
 }
 
 // adviceContext — контекст задания (JSON без отступов) и ID кастинга, на которые может ссылаться
-// ответ. Факты по сущностям приложение считает само, чтобы агент не пересчитывал планы вручную:
-// shots — планы, где сущность в кадре (scenario.PlanEntities); closeShots — те из них, где
-// крупность точки съёмки «close» или «detail»; cameraSides — стороны камеры точки съёмки по
-// счёту; images — опись изображений сущности с подписью и заметкой автора. savedLooks — модель
-// видео с сохранёнными образами, только если она их принимает: контекст остальных не меняется.
-// savedLook — статус образа сущности принимаемого моделью вида (ready, stale, missing, none),
-// только при savedLooks и известных статусах: без него агент советует образ тому, у кого он уже
-// готов.
+// ответ. Факты по сущностям приложение считает само (entityFacts), чтобы агент не пересчитывал
+// планы вручную; те же факты человек видит в таблице «Сущности по планам» (EntityShots): shots,
+// closeShots, cameraSides — объект «сторона → число планов» в порядке первого появления, images —
+// подпись и заметка автора. savedLooks — модель видео с сохранёнными образами, только если она их
+// принимает: контекст остальных не меняется. savedLook — статус образа (AdviceLooks.status): без
+// него агент советует образ тому, у кого он уже готов.
 func adviceContext(input *inputs, looks AdviceLooks) (string, []string, error) {
 	idea, err := readText(input.project, "source", dynvalue.ToString(dynvalue.GetPath(input.manifest, "idea", "path")))
 	if err != nil {
@@ -336,81 +331,34 @@ func adviceContext(input *inputs, looks AdviceLooks) (string, []string, error) {
 	}
 	castValue := input.documents.Cast
 	scenes := input.documents.Scenes
-	type fact struct {
-		shots, close []string
-		sides        *dynvalue.Object
-	}
-	facts := map[string]*fact{}
-	entities := []string{}
-	// Мир сцены — общие правила места и времени, а не то, что рисуют по изображению: в советы не входит.
-	referable := []any{}
-	for _, entity := range arrayItems(dynvalue.Get(castValue, "entities")) {
-		if dynvalue.ToString(dynvalue.Get(entity, "id")) == cast.WorldID {
-			continue
-		}
-		referable = append(referable, entity)
-		id := dynvalue.ToString(dynvalue.Get(entity, "id"))
-		entities = append(entities, id)
-		facts[id] = &fact{shots: []string{}, close: []string{}, sides: dynvalue.NewObject()}
-	}
-	for _, scene := range arrayItems(dynvalue.Get(scenes, "scenes")) {
-		shot := dynvalue.ToString(dynvalue.Get(scene, "id"))
-		var viewpoint *viewframe.Viewpoint
-		if value := dynvalue.Get(scene, "viewpoint"); value != nil && value != dynvalue.Undefined {
-			if parsed, err := viewframe.ParseViewpoint(dynvalue.Raw(value)); err == nil {
-				viewpoint = &parsed
-			}
-		}
-		scope := scenario.PlanEntities(scene)
-		for _, id := range entities {
-			if !scope[id] {
-				continue
-			}
-			entry := facts[id]
-			entry.shots = append(entry.shots, shot)
-			if viewpoint == nil {
-				continue
-			}
-			if viewpoint.Size == "close" || viewpoint.Size == "detail" {
-				entry.close = append(entry.close, shot)
-			}
-			if viewpoint.Side != "" {
-				count, _ := entry.sides.Value(viewpoint.Side).(float64)
-				entry.sides.Set(viewpoint.Side, count+1)
-			}
-		}
-	}
-	images := map[string][]any{}
-	for _, image := range castImageList(castValue, input.manifest) {
+	facts := entityFacts(input)
+	entities := make([]string, 0, len(facts))
+	factList := make([]any, 0, len(facts))
+	for _, fact := range facts {
+		entities = append(entities, fact.entity)
 		item := dynvalue.NewObject()
-		item.Set("label", image.label)
-		if image.note != "" {
-			item.Set("note", image.note)
+		item.Set("entity", fact.entity)
+		item.Set("name", fact.name)
+		item.Set("kind", fact.kind)
+		item.Set("shots", stringArray(fact.shots))
+		item.Set("closeShots", stringArray(fact.closeShots))
+		sides := dynvalue.NewObject()
+		for _, side := range fact.cameraSides {
+			sides.Set(side.Side, float64(side.Count))
 		}
-		images[image.entity] = append(images[image.entity], item)
-	}
-	factList := make([]any, 0, len(entities))
-	for _, entity := range referable {
-		id := dynvalue.ToString(dynvalue.Get(entity, "id"))
-		entry := facts[id]
-		item := dynvalue.NewObject()
-		item.Set("entity", id)
-		item.Set("name", dynvalue.ToString(dynvalue.Get(entity, "name")))
-		item.Set("kind", dynvalue.ToString(dynvalue.Get(entity, "kind")))
-		item.Set("shots", stringArray(entry.shots))
-		item.Set("closeShots", stringArray(entry.close))
-		item.Set("cameraSides", entry.sides)
-		list := images[id]
-		if list == nil {
-			list = []any{}
-		}
-		item.Set("images", &dynvalue.Array{Items: list})
-		item.Set("hasImages", len(list) > 0)
-		if kind := dynvalue.ToString(dynvalue.Get(entity, "kind")); looks.Limit > 0 && looks.Statuses != nil && slices.Contains(looks.Kinds, kind) {
-			status := looks.Statuses[id]
-			if status == "" {
-				status = "none"
+		item.Set("cameraSides", sides)
+		images := make([]any, 0, len(fact.images))
+		for _, image := range fact.images {
+			entry := dynvalue.NewObject()
+			entry.Set("label", image.label)
+			if image.note != "" {
+				entry.Set("note", image.note)
 			}
+			images = append(images, entry)
+		}
+		item.Set("images", &dynvalue.Array{Items: images})
+		item.Set("hasImages", len(images) > 0)
+		if status, ok := looks.status(fact.entity, fact.kind); ok {
 			item.Set("savedLook", status)
 		}
 		factList = append(factList, item)

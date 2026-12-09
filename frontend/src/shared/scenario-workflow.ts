@@ -1,6 +1,8 @@
 /** Предложения сценария строятся по сохранённым документам проекта; запись выполняется отдельным подтверждением. */
 import type { AgentJob } from './agents';
 import type { CastFile, ScenesFile, TreatmentFile } from './types';
+import type { SavedLookStatus } from './saved-looks';
+import type { ViewpointSide } from './viewpoint';
 
 export type ScenarioPass = 'treatment' | 'scenes' | 'revise';
 
@@ -166,6 +168,41 @@ export interface ReferenceAdviceView {
   report: ReferenceAdviceReport | null;
   message: string | null;
   job: AgentJob | null;
+}
+
+/** Сколько планов сущности снято с одной стороны точки съёмки. */
+export interface EntitySideCount {
+  side: ViewpointSide;
+  count: number;
+}
+
+/** Изображение сущности: path — внутри source, как в кастинге; view — вид из описи ('' — не задан); note — целиком. */
+export interface EntityShotsImage {
+  path: string;
+  view: string;
+  label: string;
+  note: string;
+}
+
+/**
+ * Строка таблицы «Сущности по планам»: те же факты, что получает агент рекомендаций по референсам. closeShots — планы
+ * с крупностью close или detail; savedLook — только если модель видео принимает образы этого вида и статусы известны.
+ */
+export interface EntityShotsRow {
+  entity: string;
+  name: string;
+  kind: string;
+  shots: string[];
+  closeShots: string[];
+  cameraSides: EntitySideCount[];
+  images: EntityShotsImage[];
+  savedLook: SavedLookStatus | null;
+}
+
+/** Таблица «Сущности по планам» на «Кастинге»; hasScenes — сценарий есть. Пересчитывается при каждом запросе. */
+export interface EntityShotsView {
+  hasScenes: boolean;
+  rows: EntityShotsRow[];
 }
 
 /** Перед публикацией проверяются хеши именно файлов, а не только отправленного агенту текста. */

@@ -25,6 +25,7 @@ import type {
   ScenarioCheckResolveInput,
   ScenarioCheckView,
   ReferenceAdviceView,
+  EntityShotsView,
   ScenarioWorkflowStart,
   ScenarioWorkflowView
 } from './scenario-workflow';
@@ -221,6 +222,8 @@ export interface Api {
     startAdvice(project: string): Promise<ReferenceAdviceView>;
     /** Готовые рекомендации текстом Markdown в файл из системного диалога; null — диалог отменён. */
     saveAdvice(project: string): Promise<string | null>;
+    /** Таблица «Сущности по планам»: планы, крупные планы, стороны камеры, изображения и образ; только чтение. */
+    entityShots(project: string): Promise<EntityShotsView>;
   };
   agents: {
     getSettings(): Promise<AgentSettings | null>;

@@ -85,10 +85,11 @@ func FileLabels(name string, files []any) []string {
 	return labels
 }
 
-// FileInfo — подпись и заметка файла описи по пути внутри source/.
-type FileInfo struct{ Label, Note string }
+// FileInfo — подпись, заметка и код вида (full, face, …, "" — вид не задан) файла описи по пути
+// внутри source/.
+type FileInfo struct{ Label, Note, View string }
 
-// ManifestFiles — подписи и заметки всех файлов референсов описи по пути. Опись nil даёт пустой
+// ManifestFiles — подписи, заметки и виды всех файлов референсов описи по пути. Опись nil даёт пустой
 // словарь: изображения вне описи подписывают сами потребители.
 func ManifestFiles(manifest any) map[string]FileInfo {
 	result := map[string]FileInfo{}
@@ -101,7 +102,7 @@ func ManifestFiles(manifest any) map[string]FileInfo {
 		files, _ := dynvalue.AsArray(dynvalue.Get(reference, "files"))
 		for index, label := range FileLabels(name, files) {
 			path := text(dynvalue.Get(files[index], "path"))
-			result[path] = FileInfo{Label: label, Note: strings.TrimSpace(text(dynvalue.Get(files[index], "note")))}
+			result[path] = FileInfo{Label: label, Note: strings.TrimSpace(text(dynvalue.Get(files[index], "note"))), View: text(dynvalue.Get(files[index], "view"))}
 		}
 	}
 	return result

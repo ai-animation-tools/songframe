@@ -91,6 +91,11 @@ func (s *ScenarioWorkflowService) StartAdvice(project string) (scenarioworkflow.
 	return wire.Done(s.workflow.StartAdvice(project))
 }
 
+// EntityShots — scenarioWorkflow.entityShots: таблица «Сущности по планам» на «Кастинге»; только чтение.
+func (s *ScenarioWorkflowService) EntityShots(project string) (scenarioworkflow.EntityShotsView, error) {
+	return wire.Done(s.workflow.EntityShots(project))
+}
+
 // SaveAdvice — scenarioWorkflow.saveAdvice: готовые рекомендации текстом Markdown в файл, выбранный в
 // системном диалоге окна вызова. Отмена диалога — nil без ошибки.
 func (s *ScenarioWorkflowService) SaveAdvice(ctx context.Context, project string) (*string, error) {

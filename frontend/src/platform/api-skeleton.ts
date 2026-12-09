@@ -142,7 +142,8 @@ export function apiSkeleton(): Api {
       resolveCheckIssue: stub('scenarioWorkflow.resolveCheckIssue'),
       adviceView: stub('scenarioWorkflow.adviceView'),
       startAdvice: stub('scenarioWorkflow.startAdvice'),
-      saveAdvice: stub('scenarioWorkflow.saveAdvice')
+      saveAdvice: stub('scenarioWorkflow.saveAdvice'),
+      entityShots: stub('scenarioWorkflow.entityShots')
     },
     agents: {
       getSettings: stub('agents.getSettings'),

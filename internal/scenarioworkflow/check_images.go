@@ -36,10 +36,10 @@ const (
 
 // checkImage — изображение кастинга в контексте проверки. id связывает запись списка с файлом
 // вложения, label — то, как изображение видит человек в карточке кастинга: им агент называет
-// изображение в отчёте.
+// изображение в отчёте; view — код вида из описи ("" — изображения нет в описи или вид не задан).
 type checkImage struct {
-	id, entity, name, path, label, note string
-	file                                string // путь копии; пусто — не приложено
+	id, entity, name, path, label, note, view string
+	file                                      string // путь копии; пусто — не приложено
 }
 
 // castImageList — изображения сущностей кастинга в порядке вложения: первые изображения всех
@@ -47,7 +47,7 @@ type checkImage struct {
 // описи исходников (sources.ManifestFiles), как на чипе изображения в карточке кастинга; изображение
 // вне описи подписано именем сущности и номером в её карточке.
 func castImageList(castValue, manifest any) []checkImage {
-	type entry struct{ entity, name, path, label, note string }
+	type entry struct{ entity, name, path, label, note, view string }
 	described := sources.ManifestFiles(manifest)
 	rounds := [][]entry{}
 	for _, entity := range arrayItems(dynvalue.Get(castValue, "entities")) {
@@ -62,13 +62,13 @@ func castImageList(castValue, manifest any) []checkImage {
 			if !ok {
 				info.Label = fmt.Sprintf("%s · изображение %d", name, index+1)
 			}
-			rounds[index] = append(rounds[index], entry{id, name, path, info.Label, info.Note})
+			rounds[index] = append(rounds[index], entry{id, name, path, info.Label, info.Note, info.View})
 		}
 	}
 	result := []checkImage{}
 	for _, round := range rounds {
 		for _, item := range round {
-			result = append(result, checkImage{id: fmt.Sprintf("I%02d", len(result)+1), entity: item.entity, name: item.name, path: item.path, label: item.label, note: item.note})
+			result = append(result, checkImage{id: fmt.Sprintf("I%02d", len(result)+1), entity: item.entity, name: item.name, path: item.path, label: item.label, note: item.note, view: item.view})
 		}
 	}
 	return result

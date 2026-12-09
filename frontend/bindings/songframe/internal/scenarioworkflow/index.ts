@@ -15,7 +15,11 @@ export type {
     CheckReport,
     CheckResolveInput,
     CheckView,
+    EntityImage,
+    EntityShotsRow,
+    EntityShotsView,
     Proposal,
+    SideCount,
     StartInput,
     View
 } from "./models.js";

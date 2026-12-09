@@ -1,5 +1,6 @@
 /** Минимальные модели настоящих страниц: исходники и состав читаются локально, генерация использует общий цикл imageStories. */
 import type { AppState, CastFile, CastView, ScenarioImpactShot, SourceManifest, SourcesView } from '@shared/types';
+import type { EntityShotsView } from '@shared/scenario-workflow';
 import { createSavedLooksModel, type SavedLooksStoryOptions } from './savedLooksStories';
 import { registerMediaProviderForTests } from '@shared/media-providers';
 import { TEST_PROVIDER, testProviderInfo } from '@shared/testing/media-provider';
@@ -100,6 +101,8 @@ export interface ReferencePageModelOptions {
   savedLooks?: SavedLooksStoryOptions;
   /** Ответ cast.saveImpact, когда начальное состояние какой-либо сущности изменено; иначе затронутых планов нет. */
   stateImpact?: ScenarioImpactShot[];
+  /** Таблица «Сущности по планам» по сохранённым кастингу и описи (у всех сущностей одни и те же планы); иначе пустая. */
+  entityShots?: boolean;
 }
 interface ReferencePageSnapshot {
   manifest: SourceManifest;
@@ -281,6 +284,31 @@ export function referencePageOptions(page: 'sources' | 'cast', options: Referenc
             return structuredClone(savedCast);
           }
         },
+        ...(options.entityShots
+          ? {
+              scenarioWorkflow: {
+                // Как Go: строка на сущность без мира сцены, изображения в порядке карточки с видом и примечанием из описи.
+                entityShots: async (): Promise<EntityShotsView> => ({
+                  hasScenes: true,
+                  rows: savedCast.entities
+                    .filter((entity) => entity.kind !== 'world')
+                    .map((entity) => ({
+                      entity: entity.id,
+                      name: entity.name,
+                      kind: entity.kind,
+                      shots: ['M01', 'M02'],
+                      closeShots: ['M02'],
+                      cameraSides: [{ side: 'south', count: 2 }],
+                      images: entity.images.map((path) => {
+                        const file = savedManifest.references.flatMap((ref) => ref.files).find((item) => item.path === path);
+                        return { path, view: file?.view ?? '', label: entity.name, note: file?.note ?? '' };
+                      }),
+                      savedLook: null
+                    }))
+                })
+              }
+            }
+          : {}),
         shell: {
           readText: async (path) => {
             if (options.originalPrompt && path.endsWith(REFERENCE_PAGE_ORIGINAL_PROMPT_PATH)) return REFERENCE_PAGE_ORIGINAL_PROMPT;

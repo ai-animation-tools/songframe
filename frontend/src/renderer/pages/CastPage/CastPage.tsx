@@ -16,7 +16,7 @@ import { DEFAULT_SOURCE_KINDS, type CastEntity, type CastFile, type CastView } f
 import { useApp } from '../../state';
 import { RequestScope } from '../../hooks/requestScope';
 import { referenceImageOption } from '../../hooks/referenceImageOptions';
-import { CastEmptyState, CastEntityCard, CastPropertiesEditor, CastToolbar } from './components';
+import { CastEmptyState, CastEntityCard, CastPropertiesEditor, CastToolbar, EntityShotsPanel } from './components';
 import { WORLD } from './constants';
 import { castImageOptions } from './helpers';
 import { cleanProperties, dictionaryProblem } from './properties';
@@ -254,6 +254,29 @@ export function CastPage(): ReactElement {
         </Alert>
       ) : null}
       {project ? <ReferenceAdvicePanel project={project} /> : null}
+      {project && view.cast ? (
+        <EntityShotsPanel
+          project={project}
+          revision={view}
+          imagePaths={view.imagePaths}
+          kindLabel={(kind) => kinds.find((item) => item.id === kind)?.label ?? kind}
+          leaveDisabledReason={dirty ? castTexts.saveFirst : null}
+          onOpenEntity={(id) => {
+            setExpanded(id);
+            setRevealEntity(id);
+          }}
+          onOpenSources={(id) =>
+            navigate(
+              linkLocation(
+                view.manifest?.references.some((reference) => reference.id === id)
+                  ? { path: '/project/sources', anchor: referenceAnchor(id) }
+                  : { path: '/project/sources' },
+                location
+              )
+            )
+          }
+        />
+      ) : null}
       {!cast ? (
         <CastEmptyState hasReadProblem={view.problems.length > 0} />
       ) : (

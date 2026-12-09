@@ -267,7 +267,8 @@ export function createStoryApi(overrides: ApiOverrides = {}): StoryApiSession {
       resolveCheckIssue: guardedAsync(merged.scenarioWorkflow.resolveCheckIssue),
       adviceView: guardedAsync(merged.scenarioWorkflow.adviceView),
       startAdvice: guardedAsync(merged.scenarioWorkflow.startAdvice),
-      saveAdvice: guardedAsync(merged.scenarioWorkflow.saveAdvice)
+      saveAdvice: guardedAsync(merged.scenarioWorkflow.saveAdvice),
+      entityShots: guardedAsync(merged.scenarioWorkflow.entityShots)
     },
     agents: {
       getSettings: guardedAsync(merged.agents.getSettings),

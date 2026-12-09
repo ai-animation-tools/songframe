@@ -147,7 +147,9 @@ export function unconfiguredStoryApi(): Api {
         job: null
       }),
       startAdvice: async () => unconfigured('scenarioWorkflow.startAdvice'),
-      saveAdvice: async () => unconfigured('scenarioWorkflow.saveAdvice')
+      saveAdvice: async () => unconfigured('scenarioWorkflow.saveAdvice'),
+      // Таблица «Сущности по планам» тоже стоит на «Кастинге»: по умолчанию пуста, истории страницы и таблицы подменяют её.
+      entityShots: async () => ({ hasScenes: false, rows: [] })
     },
     agents: {
       getSettings: async () => unconfigured('agents.getSettings'),

@@ -75,6 +75,13 @@ export function Discard(project: string, id: string): $CancellablePromise<scenar
 }
 
 /**
+ * EntityShots — scenarioWorkflow.entityShots: таблица «Сущности по планам» на «Кастинге»; только чтение.
+ */
+export function EntityShots(project: string): $CancellablePromise<scenarioworkflow$0.EntityShotsView> {
+    return $Call.ByID(2663542641, project);
+}
+
+/**
  * ResolveCheckIssue — scenarioWorkflow.resolveCheckIssue: отметка проблемы проверки «решено вручную».
  */
 export function ResolveCheckIssue(input: scenarioworkflow$0.CheckResolveInput): $CancellablePromise<scenarioworkflow$0.CheckView> {

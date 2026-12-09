@@ -63,6 +63,7 @@ import type { UpdateView } from '@shared/updates';
 import type * as scenarioworkflow from '../../bindings/songframe/internal/scenarioworkflow/models';
 import type * as scenesave from '../../bindings/songframe/internal/scenesave/models';
 import type {
+  EntityShotsView,
   ReferenceAdviceView,
   ScenarioCheckFixPreview,
   ScenarioCheckView,
@@ -797,6 +798,8 @@ export function createApi(b: Bindings): Api {
     startAdvice: (project) => call('scenarioWorkflow.startAdvice', async () => toAdviceView(await (await b.scenarioWorkflow()).StartAdvice(project)), false),
     // Системный диалог ждёт человека: без срока оболочки.
     saveAdvice: (project) => call('scenarioWorkflow.saveAdvice', async () => (await (await b.scenarioWorkflow()).SaveAdvice(project)) ?? null, false),
+    // Go отдаёт стороны и статусы образа строками; адаптер только сужает типы.
+    entityShots: (project) => call('scenarioWorkflow.entityShots', async () => (await (await b.scenarioWorkflow()).EntityShots(project)) as EntityShotsView),
     checkFixPreview: (project, issues) =>
       call('scenarioWorkflow.checkFixPreview', async () => (await (await b.scenarioWorkflow()).CheckFixPreview(project, issues)) as ScenarioCheckFixPreview),
     applyCheckFixes: (input) =>

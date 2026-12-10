@@ -192,7 +192,8 @@ export function useScenario() {
     try {
       if (scenesDirty && scenes) {
         // Перед запуском агента сценарий сохраняется обычным образом: изменённая постановка требует нового производства.
-        const saved = await window.api.scenario.saveScenes(project, scenes, 'production');
+        const evaluated = await window.api.scenario.saveImpact(project, scenes);
+        const saved = await window.api.scenario.saveScenes(project, scenes, 'production', evaluated.productionVersion);
         if (activeProject.current !== project) return false;
         // Ответ относится к отправленному снимку: поздняя правка остаётся несохранённой и со страховкой.
         setScenes((current) => (current === scenes ? saved : current));
@@ -259,13 +260,13 @@ export function useScenario() {
     }
   };
 
-  // Записывает именно тот черновик, по которому показан список затронутых планов. keep — принятые планы, которые
+  // Записывает черновик и версию производства, по которым показан список затронутых планов. keep — принятые планы, которые
   // остаются принятыми при обычном сохранении (выбор «Оставить принятым» в окне подтверждения).
-  const writeScenes = async (draft: ScenesFile, mode: ScenesSaveMode, keep: string[] = []): Promise<void> => {
+  const writeScenes = async (draft: ScenesFile, mode: ScenesSaveMode, keep: string[], productionVersion: string): Promise<void> => {
     const saved =
       mode === 'production' && keep.length
-        ? await window.api.scenario.saveScenesKeeping(project, draft, keep)
-        : await window.api.scenario.saveScenes(project, draft, mode);
+        ? await window.api.scenario.saveScenesKeeping(project, draft, keep, productionVersion)
+        : await window.api.scenario.saveScenes(project, draft, mode, productionVersion);
     // Проблемы записанного сценария нужны сразу: фоновая проверка черновика могла ещё не закончиться.
     const found = saved.scenes.length ? [] : await window.api.scenario.validateScenes(project, saved).catch((error: unknown) => [describeError(error)]);
     if (activeProject.current !== project) return;
@@ -291,9 +292,9 @@ export function useScenario() {
       // Окно и «Без производства» имеют смысл, только если перенос что-то сохранит: устаревшее до правки он не вернёт,
       // и сохранение его не ухудшит.
       const keepable = value.shots.some((shot) => shot.produced && !shot.nothingToKeep);
-      if (!keepable && mode === 'production') await writeScenes(draft, mode);
+      if (!keepable && mode === 'production') await writeScenes(draft, mode, [], value.productionVersion);
       else if (mode === 'keep' && !keepable) notify(KEEP_NOTHING_REASON, 'info');
-      else setSaveRequest({ mode, scenes: draft, shots: value.shots });
+      else setSaveRequest({ mode, scenes: draft, shots: value.shots, productionVersion: value.productionVersion });
     } catch (error) {
       notify(describeError(error), 'error');
     } finally {
@@ -304,7 +305,7 @@ export function useScenario() {
     if (!saveRequest) return;
     setBusy(true);
     try {
-      await writeScenes(saveRequest.scenes, saveRequest.mode, keep);
+      await writeScenes(saveRequest.scenes, saveRequest.mode, keep, saveRequest.productionVersion);
       setSaveRequest(null);
     } catch (error) {
       notify(describeError(error), 'error');

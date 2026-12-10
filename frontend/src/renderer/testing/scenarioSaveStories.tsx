@@ -203,7 +203,7 @@ export function ScenesSaveStory({
           </ActionButton>
         </Stack>
         <ScenesSaveDialog
-          request={open ? { mode, shots } : null}
+          request={open ? { mode, shots, productionVersion: 'story-production-1' } : null}
           busy={locked}
           onConfirm={save}
           onClose={() => {

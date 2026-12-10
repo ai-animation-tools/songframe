@@ -28,6 +28,8 @@ const TEXTS = {
 
 /** Сохранение, ждущее подтверждения: режим и затронутые планы на момент расчёта (ответ saveImpact сценария или кастинга). */
 export interface ShotsSaveRequest {
+  /** Оценка и выбор принадлежат одной версии производства; новая версия требует нового запроса. */
+  productionVersion: string;
   mode: ScenesSaveMode;
   shots: ScenarioImpactShot[];
 }

@@ -55,8 +55,9 @@ export function historyApi(options: HistoryModelOptions = {}): ApiOverrides['pro
     },
     checkpoint: async () => undefined,
     restore: async (_project, _point, section): Promise<ProjectRestoreResult> => {
-      sections = [section, 'views'];
-      changedFiles = 2;
+      // Кастинг возвращает также общее описание и карту сценария; модель не запускает Git или LFS.
+      sections = section === 'cast' ? ['sources', 'cast', 'scenario', 'views'] : [section, 'views'];
+      changedFiles = section === 'cast' ? 5 : 2;
       return { status: status(), viewsError: '' };
     },
     compareScenario: async () => structuredClone(options.comparison ?? HISTORY_COMPARISON)

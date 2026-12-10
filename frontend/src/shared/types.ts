@@ -472,6 +472,8 @@ export interface ScenarioImpactShot {
 }
 
 export interface ScenarioSaveImpact {
+  /** Версия производства и черновика на момент оценки; подтверждение возвращает её без обновления. */
+  productionVersion: string;
   /** Затронутые планы в порядке реестра; пусто, если постановка ни одного плана не меняется. */
   shots: ScenarioImpactShot[];
 }

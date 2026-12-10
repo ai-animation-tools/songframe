@@ -32,7 +32,7 @@ export function Brief(project: string, input: json$0.RawMessage, shot: string, p
 /**
  * SaveImpact — scenario.saveImpact: какие планы затронет сохранение черновика, без записи.
  */
-export function SaveImpact(project: string, input: json$0.RawMessage): $CancellablePromise<scenesave$0.Impact> {
+export function SaveImpact(project: string, input: json$0.RawMessage): $CancellablePromise<scenesave$0.VersionedImpact> {
     return $Call.ByID(2828014289, project, input);
 }
 
@@ -40,8 +40,8 @@ export function SaveImpact(project: string, input: json$0.RawMessage): $Cancella
  * SaveScenes — scenario.saveScenes: запись реестра; mode=keep переносит новые отпечатки в
  * принятые комплекты и пакеты затронутых планов.
  */
-export function SaveScenes(project: string, input: json$0.RawMessage, mode: string): $CancellablePromise<json$0.RawMessage> {
-    return $Call.ByID(1281781342, project, input, mode);
+export function SaveScenes(project: string, input: json$0.RawMessage, mode: string, expectedVersion: string): $CancellablePromise<json$0.RawMessage> {
+    return $Call.ByID(1281781342, project, input, mode, expectedVersion);
 }
 
 /**
@@ -49,8 +49,8 @@ export function SaveScenes(project: string, input: json$0.RawMessage, mode: stri
  * принятыми (видео подходит новой постановке), остальные задетые принятые планы получают
  * «Постановка изменена». Так правка части или плана спрашивает о каждом принятом плане отдельно.
  */
-export function SaveScenesKeeping(project: string, input: json$0.RawMessage, keep: string[]): $CancellablePromise<json$0.RawMessage> {
-    return $Call.ByID(1947641621, project, input, keep);
+export function SaveScenesKeeping(project: string, input: json$0.RawMessage, keep: string[], expectedVersion: string): $CancellablePromise<json$0.RawMessage> {
+    return $Call.ByID(1947641621, project, input, keep, expectedVersion);
 }
 
 /**

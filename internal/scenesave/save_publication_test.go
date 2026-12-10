@@ -1,0 +1,245 @@
+package scenesave
+
+import (
+	"bytes"
+	"errors"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"songframe/internal/acceptance"
+	"songframe/internal/cast"
+	"songframe/internal/dynvalue"
+	"songframe/internal/projectfs"
+	"songframe/internal/scenarioapply"
+)
+
+// publicationSave готовит правку, которая переносит принятие и пакет M02. Для кастинга
+// добавляется неучаствующая сущность: автоматический keep тоже должен оставаться атомарным.
+func publicationSave(t *testing.T, project, kind string, saver Saver) func() error {
+	t.Helper()
+	var input any
+	if kind == "кастинг" {
+		document := readCastDocument(t, project)
+		addLamp(document, map[string]any{"condition": "горит"})
+		for _, entity := range document["entities"].([]any) {
+			if entity.(map[string]any)["id"] == "mira" {
+				entity.(map[string]any)["appearance"] = "Новое общее описание."
+				entity.(map[string]any)["images"] = []any{}
+			}
+		}
+		input = castInput(t, document)
+	} else {
+		registry := readScenes(t, project)
+		for _, scene := range registry["scenes"].([]any) {
+			if scene.(map[string]any)["id"] == "M02" {
+				scene.(map[string]any)["action"] = "Поворачивается к берегу."
+			}
+		}
+		input = castInput(t, registry)
+	}
+	return func() error {
+		var err error
+		switch kind {
+		case "кастинг":
+			_, err = saver.SaveCastKeeping(project, dynvalue.DeepClone(input), nil, testSaveVersion(t, project, input, "cast"))
+		case "сценарий":
+			_, err = saver.SaveScenesKeeping(project, dynvalue.DeepClone(input), []string{"M02"}, testSaveVersion(t, project, input, "scenario"))
+		case "режим keep":
+			_, err = saver.SaveScenesWithMode(project, dynvalue.DeepClone(input), ModeKeep, testSaveVersion(t, project, input, "scenario"))
+		default:
+			t.Fatalf("неизвестное сохранение %q", kind)
+		}
+		return err
+	}
+}
+
+// assertPublicationTree сравнивает всё дерево: отказ не должен оставлять изменения даже
+// в статусе или workflow, которые успели перенестись при подготовке в отдельной копии.
+func assertPublicationTree(t *testing.T, project string, before map[string][]byte) {
+	t.Helper()
+	if diff := changes(before, treeFiles(t, project)); len(diff) != 0 {
+		t.Fatalf("отказ изменил дерево проекта: %v", diff)
+	}
+}
+
+// TestSavePublicationPreparationFailure допускает отказ диалога без повторного сохранения:
+// сбой пакета после расчёта переноса не вправе оставить частично перенесённую приёмку.
+func TestSavePublicationPreparationFailure(t *testing.T) {
+	for _, kind := range []string{"кастинг", "сценарий", "режим keep"} {
+		t.Run(kind, func(t *testing.T) {
+			project := castCase(t)
+			journal := scenarioapply.NewStore(t.TempDir())
+			save := publicationSave(t, project, kind, Saver{Journal: journal})
+			before := treeFiles(t, project)
+			failPackageWrites(t)
+			if err := save(); err == nil || !strings.Contains(err.Error(), "нет места") {
+				t.Fatalf("ожидался отказ подготовки пакета: %v", err)
+			}
+			assertPublicationTree(t, project, before)
+			if journal.Pending(project) {
+				t.Fatal("ошибка подготовки оставила незавершённую публикацию")
+			}
+		})
+	}
+}
+
+// TestSavePublicationCancelledBeforePublish имитирует поздний отказ после успешного
+// переноса в копии. Пользователь закрывает диалог, поэтому повтор не маскирует потерю атомарности.
+func TestSavePublicationCancelledBeforePublish(t *testing.T) {
+	for _, kind := range []string{"кастинг", "сценарий", "режим keep"} {
+		t.Run(kind, func(t *testing.T) {
+			project := castCase(t)
+			journal := scenarioapply.NewStore(t.TempDir())
+			save := publicationSave(t, project, kind, Saver{Journal: journal})
+			before := treeFiles(t, project)
+			original := beforeSavePublish
+			t.Cleanup(func() { beforeSavePublish = original })
+			cancelled := errors.New("сохранение отменено перед публикацией")
+			called := false
+			beforeSavePublish = func(string) error { called = true; return cancelled }
+			if err := save(); !errors.Is(err, cancelled) || !called {
+				t.Fatalf("не достигнута граница публикации: %v", err)
+			}
+			assertPublicationTree(t, project, before)
+			if journal.Pending(project) {
+				t.Fatal("отменённое сохранение оставило журнал")
+			}
+		})
+	}
+}
+
+// TestSavePublicationKeepsTogether проверяет успешный перенос приёмки и пакета вместе
+// с каноническими документами; медиа остаются теми же байтами, журнал завершён.
+func TestSavePublicationKeepsTogether(t *testing.T) {
+	for _, kind := range []string{"кастинг", "сценарий", "режим keep"} {
+		t.Run(kind, func(t *testing.T) {
+			project := castCase(t)
+			journal := scenarioapply.NewStore(t.TempDir())
+			before := treeFiles(t, project)
+			accepted := acceptedFingerprints(project)
+			if err := publicationSave(t, project, kind, Saver{Journal: journal})(); err != nil {
+				t.Fatal(err)
+			}
+			ids := []string{"M02"}
+			if kind == "кастинг" {
+				ids = append(ids, "M01")
+			}
+			assertKeptAccepted(t, project, accepted, ids...)
+			if kind == "кастинг" {
+				manifest, ok := dynvalue.ReadJSONFile(filepath.Join(project, "source", "manifest.json"))
+				if !ok {
+					t.Fatal("опись не читается после публикации")
+				}
+				references, _ := dynvalue.AsArray(dynvalue.Get(manifest, "references"))
+				found := false
+				for _, reference := range references {
+					if dynvalue.Get(reference, "id") == "mira" {
+						found = dynvalue.Get(reference, "description") == "Новое общее описание."
+					}
+				}
+				if !found {
+					t.Fatal("общее описание не опубликовано вместе с кастингом")
+				}
+				value := cast.Read(project)
+				if value.Missing || value.Damaged {
+					t.Fatal("кастинг не читается после публикации")
+				}
+				want, err := cast.References(value.Value)
+				if err != nil {
+					t.Fatal(err)
+				}
+				registry, ok := dynvalue.ReadJSONFile(filepath.Join(project, "plan", "scenes.json"))
+				if !ok || dynvalue.Stringify(dynvalue.Get(registry, "references")) != dynvalue.Stringify(want) {
+					t.Fatal("карта references не опубликована вместе с кастингом")
+				}
+			}
+			for path, data := range before {
+				if strings.HasPrefix(path, "assets/") || strings.HasSuffix(path, ".png") {
+					if !bytes.Equal(data, readBytes(t, project, path)) {
+						t.Fatalf("изменились защищённые материалы %s", path)
+					}
+				}
+			}
+			if journal.Pending(project) {
+				t.Fatal("успешная публикация оставила журнал")
+			}
+		})
+	}
+}
+
+// TestSavePublicationRejectsChangedProject публикует чужую правку после подготовки.
+// Устаревший снимок отклоняется целиком, сохраняя именно новое дерево, включая чужой текст.
+func TestSavePublicationRejectsChangedProject(t *testing.T) {
+	for _, kind := range []string{"кастинг", "сценарий", "режим keep"} {
+		t.Run(kind, func(t *testing.T) {
+			project := castCase(t)
+			journal := scenarioapply.NewStore(t.TempDir())
+			save := publicationSave(t, project, kind, Saver{Journal: journal})
+			original := beforeSavePublish
+			t.Cleanup(func() { beforeSavePublish = original })
+			var afterOther map[string][]byte
+			beforeSavePublish = func(root string) error {
+				lock := projectfs.LockProject(root)
+				defer lock.Unlock()
+				path := filepath.Join(root, "source", "description.md")
+				if err := projectfs.WriteFile(path, []byte("Чужая новая идея клипа."), 0); err != nil {
+					return err
+				}
+				lock.Changed()
+				afterOther = treeFiles(t, root)
+				return nil
+			}
+			if err := save(); err == nil || !strings.Contains(err.Error(), "Проект изменился") {
+				t.Fatalf("ожидался отказ устаревшего снимка: %v", err)
+			}
+			if afterOther == nil {
+				t.Fatal("чужая публикация не выполнена")
+			}
+			assertPublicationTree(t, project, afterOther)
+			if journal.Pending(project) {
+				t.Fatal("устаревшая подготовка создала журнал")
+			}
+		})
+	}
+}
+
+// TestSavePublicationKeepsDerived переносит source_review вместе с источником:
+// успешное сохранение не меняет квитанцию готового производного комплекта.
+func TestSavePublicationKeepsDerived(t *testing.T) {
+	for _, kind := range []string{"кастинг", "сценарий", "режим keep"} {
+		t.Run(kind, func(t *testing.T) {
+			project := derivedCase(t, "mini-derived-review-ok")
+			journal := scenarioapply.NewStore(t.TempDir())
+			saver := Saver{Journal: journal}
+			manifest := readBytes(t, project, "assets/shots/M03/manifest.json")
+			var err error
+			if kind == "кастинг" {
+				document := readCastDocument(t, project)
+				setInitialState(t, document, "world", map[string]any{"time_of_day": "ночь"})
+				_, err = saver.SaveCastKeeping(project, castInput(t, document), []string{"M01", "M03"}, testSaveVersion(t, project, castInput(t, document), "cast"))
+			} else if kind == "сценарий" {
+				_, err = saver.SaveScenesKeeping(project, editSourceAction(t, project), []string{"M01", "M03"}, testSaveVersion(t, project, editSourceAction(t, project), "scenario"))
+			} else {
+				_, err = saver.SaveScenesWithMode(project, editSourceAction(t, project), ModeKeep, testSaveVersion(t, project, editSourceAction(t, project), "scenario"))
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			result := acceptanceOf(t, project)
+			if result.Accepted["M01"] != acceptance.Completed || result.Accepted["M03"] != acceptance.Completed {
+				t.Fatalf("не сохранена приёмка источника и производного: %v", result.Accepted)
+			}
+			review := sourceReview(t, project, "M03")
+			if review == nil || review.Value("source_scene_sha256") != current(t, project, "M01") {
+				t.Fatal("source_review не перенесён на текущий источник")
+			}
+			if !bytes.Equal(manifest, readBytes(t, project, "assets/shots/M03/manifest.json")) {
+				t.Fatal("квитанция производного комплекта изменилась")
+			}
+			if journal.Pending(project) {
+				t.Fatal("перенос производного оставил журнал")
+			}
+		})
+	}
+}

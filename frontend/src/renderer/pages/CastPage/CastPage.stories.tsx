@@ -17,6 +17,8 @@ import {
   REFERENCE_PAGE_BACK,
   REFERENCE_PAGE_SHARED_DESCRIPTION,
   REFERENCE_PAGE_SAVE_ERROR,
+  REFERENCE_PAGE_PRODUCTION_CHANGED,
+  referencePageChangeProduction,
   referencePageSnapshot,
   referencePageInspection,
   referencePageOptions
@@ -380,6 +382,41 @@ export const InitialStateChoice: Story = {
     await screen.findByText(castTexts.saved);
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await expect(referencePageSnapshot().kept).toEqual(['M02']);
+    await expect(referencePageSnapshot().cast.entities[0].initial_state.coat).toBe('красная');
+  }
+};
+
+export const InitialStateStaleConfirmation: Story = {
+  name: 'Начальное состояние · новое производство отклоняет старый выбор, повтор требует нового решения',
+  tags: ['ci'],
+  parameters: { songframe: referencePageOptions('cast', { stateFields: true, stateImpact: STATE_IMPACT }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const screen = within(canvasElement.ownerDocument.body);
+    const before = referencePageSnapshot();
+    const coat = await canvas.findByRole('combobox', { name: 'Куртка' });
+    await userEvent.clear(coat);
+    await userEvent.type(coat, 'красная');
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
+    const dialog = within(await screen.findByRole('dialog', { name: scenarioTexts.save.productionTitle }));
+    await userEvent.click(within(dialog.getByRole('radiogroup', { name: 'M02' })).getByRole('radio', { name: scenarioTexts.check.dialog.keep }));
+    // Новая попытка появилась уже после показа последствий: прежнее согласие ей не принадлежит.
+    referencePageChangeProduction();
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.save }));
+    await screen.findByText(REFERENCE_PAGE_PRODUCTION_CHANGED);
+    await expect(referencePageSnapshot()).toEqual(before);
+    await expect(coat).toHaveValue('красная');
+    await expect(dialog.getByRole('radio', { name: scenarioTexts.check.dialog.keep, checked: true })).toBeChecked();
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
+    const fresh = within(await screen.findByRole('dialog', { name: scenarioTexts.save.productionTitle }));
+    for (const id of ['M02', 'M05'])
+      await expect(within(fresh.getByRole('radiogroup', { name: id })).getByRole('radio', { name: scenarioTexts.check.dialog.reshoot })).toBeChecked();
+    await userEvent.click(fresh.getByRole('button', { name: commonTexts.save }));
+    await screen.findByText(castTexts.saved);
+    await expect(referencePageSnapshot().castSaves).toBe(1);
+    await expect(referencePageSnapshot().kept).toEqual([]);
     await expect(referencePageSnapshot().cast.entities[0].initial_state.coat).toBe('красная');
   }
 };

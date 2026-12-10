@@ -368,11 +368,15 @@ export function ProjectHistoryCard({ project, version }: { project: string; vers
         <ConfirmationDialog
           open
           title={texts.restoreSection({ section: sectionLabel(restoring.section) })}
-          description={texts.restoreDescription({
-            section: sectionLabel(restoring.section),
-            message: restoring.point.message,
-            date: formatDateTime(restoring.point.date)
-          })}
+          description={
+            restoring.section === 'cast'
+              ? texts.restoreCastDescription({ message: restoring.point.message, date: formatDateTime(restoring.point.date) })
+              : texts.restoreDescription({
+                  section: sectionLabel(restoring.section),
+                  message: restoring.point.message,
+                  date: formatDateTime(restoring.point.date)
+                })
+          }
           onClose={() => setRestoring(null)}
           onConfirm={() => void restore()}
           confirmLabel={texts.restore}

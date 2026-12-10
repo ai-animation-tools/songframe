@@ -1,12 +1,14 @@
 // Package scenarioapply — хранилище многофайловой публикации семейства «сценарий» (кастинг,
-// сценарий, опись исходников, производные виды и метаданные их утверждения) с журналом и
-// восстановлением после сбоя. Предложения агента проверяет в копии и применяет штатными
+// сценарий, исходники, производные виды и метаданные их утверждения) с журналом и
+// восстановлением после сбоя. Медиа копируются потоком, каталогам сохраняются наличие и права.
+// Предложения агента проверяет в копии и применяет штатными
 // инструментами internal/scenarioworkflow, затем публикует через Store.Publish.
 //
 // Устройство. Журнал живёт в каталоге состояния приложения, вне проекта:
 // scenario-apply/<sha256(абсолютный путь проекта)>/pending.json и резервы <i>.bak. До первой
 // замены сохраняются прежние байты каждого файла (или факт его отсутствия), права и SHA-256
-// прежнего и нового содержимого. Пока pending.json существует, шлюз записи projectfs запрещает
+// прежнего и нового содержимого. Изменяемые папки сохраняют наличие и точные права в том же
+// журнале; потоковые записи также называют собственные временные файлы. Пока pending.json существует, шлюз записи projectfs запрещает
 // любую запись в проект (Store.WriteProblems), а восстановление выполняется при старте приложения
 // (RecoverAll) и при открытии проекта (Recover) до снятия запрета.
 //
@@ -81,6 +83,7 @@ func RelativePath(path string) bool { return relativePath(path) }
 // AllowedTarget — может ли публикация сценария менять этот файл проекта.
 func AllowedTarget(path string) bool {
 	return relativePath(path) && (slices.Contains(canonical, path) || slices.Contains(fixedViews, path) ||
+		strings.HasPrefix(path, "source/") ||
 		shotReadme.MatchString(path) || animaticCard.MatchString(path) ||
 		(packageWorkflow.MatchString(path) && !strings.Contains(path, "/proposals/")))
 }
@@ -97,6 +100,11 @@ func lstat(path string) (fs.FileInfo, error) {
 // checkedPath — путь файла проекта, по которому копирование и восстановление не пойдут по
 // ссылкам: каждый существующий сегмент — обычный каталог, последний — обычный файл.
 func checkedPath(project, relative string) (string, error) {
+	return checkedPathKind(project, relative, false)
+}
+
+// checkedPathKind применяет одинаковые правила сегментов к файлам и папкам журнала.
+func checkedPathKind(project, relative string, finalDirectory bool) (string, error) {
 	if !relativePath(relative) {
 		return "", errors.New(textInvalidRelativePath(relative))
 	}
@@ -110,7 +118,7 @@ func checkedPath(project, relative string) (string, error) {
 		if info == nil {
 			continue
 		}
-		directory := index < len(parts)
+		directory := index < len(parts) || finalDirectory
 		if info.Mode()&fs.ModeSymlink != 0 || (directory && !info.IsDir()) || (!directory && !info.Mode().IsRegular()) {
 			return "", errors.New(textOrdinaryPathRequired(name, directory))
 		}
@@ -155,10 +163,14 @@ func sameDigest(left, right *string) bool {
 	return *left == *right
 }
 
-// Change — замена одного файла публикации: Next — новые байты, nil удаляет файл.
+// Change — замена одного файла публикации: Next — новые байты, SourcePath — готовый файл
+// вне изменяемого проекта. Без обоих источников файл удаляется. NextMode задаёт точные права;
+// nil у байтовой записи сохраняет обычные правила projectfs.WriteFile.
 type Change struct {
-	Path string
-	Next []byte
+	Path       string
+	Next       []byte
+	SourcePath string
+	NextMode   *uint32
 }
 
 // entry — запись журнала о файле публикации.
@@ -169,6 +181,11 @@ type entry struct {
 	Backup *string `json:"backup"`
 	// Mode — права прежнего файла (0..0o777); отсутствует вместе с файлом.
 	Mode *uint32 `json:"mode,omitempty"`
+	// NextMode и Stream относятся к потоковой записи; Temporary принадлежит только этой
+	// публикации и позволяет убрать недописанный файл после завершения процесса.
+	NextMode  *uint32 `json:"nextMode,omitempty"`
+	Stream    bool    `json:"stream,omitempty"`
+	Temporary string  `json:"temporary,omitempty"`
 	// Before и Next — SHA-256 прежнего и опубликованного содержимого (null — файла нет).
 	// По ним восстановление отличает свою незавершённую замену от внешней правки.
 	Before *string `json:"before"`
@@ -177,9 +194,10 @@ type entry struct {
 
 // journal — pending.json в каталоге состояния приложения.
 type journal struct {
-	SchemaVersion int     `json:"schemaVersion"`
-	Project       string  `json:"project"`
-	Files         []entry `json:"files"`
+	SchemaVersion int              `json:"schemaVersion"`
+	Project       string           `json:"project"`
+	Files         []entry          `json:"files"`
+	Directories   []directoryEntry `json:"directories,omitempty"`
 }
 
 // Store — журнал публикаций сценария в каталоге состояния приложения. Нулевое значение не
@@ -246,6 +264,16 @@ func ignoreMissing(err error) error {
 func (s Store) Changes(project string, candidates []Change) ([]Change, error) {
 	result := []Change{}
 	for _, candidate := range candidates {
+		if streamed(candidate) {
+			changed, err := sourceChanged(project, candidate)
+			if err != nil {
+				return nil, err
+			}
+			if changed {
+				result = append(result, candidate)
+			}
+			continue
+		}
 		previous, err := readCurrent(project, candidate.Path)
 		if err != nil {
 			return nil, err
@@ -261,6 +289,12 @@ func (s Store) Changes(project string, candidates []Change) ([]Change, error) {
 // begin сохраняет резервы и журнал до первой замены. Сбой здесь не трогает проект и не оставляет
 // журнала (остатки резервов без pending.json убираются следующей публикацией).
 func (s Store) begin(project string, changes []Change) (string, journal, error) {
+	return s.beginTree(project, changes, nil)
+}
+
+// beginTree дополняет прежний файловый журнал потоковыми резервами и состоянием папок.
+// В проекте по-прежнему ничего не меняется до успешной записи pending.json.
+func (s Store) beginTree(project string, changes []Change, directories []DirectoryChange) (string, journal, error) {
 	directory := s.directory(project)
 	pendingPath := filepath.Join(directory, "pending.json")
 	if _, err := os.Lstat(pendingPath); err == nil {
@@ -271,6 +305,11 @@ func (s Store) begin(project string, changes []Change) (string, journal, error) 
 		return "", journal{}, err
 	}
 	record := journal{SchemaVersion: 1, Project: project, Files: []entry{}}
+	var err error
+	record.Directories, err = prepareDirectories(project, changes, directories)
+	if err != nil {
+		return "", journal{}, err
+	}
 	seen := map[string]bool{}
 	for index, change := range changes {
 		if !AllowedTarget(change.Path) {
@@ -280,9 +319,20 @@ func (s Store) begin(project string, changes []Change) (string, journal, error) 
 			return "", journal{}, errors.New(textDuplicateFile(change.Path))
 		}
 		seen[change.Path] = true
+		if change.SourcePath != "" && change.Next != nil || change.NextMode != nil && *change.NextMode > 0o777 {
+			return "", journal{}, errors.New(textUnsupportedFile(change.Path))
+		}
 		path, err := checkedPath(project, change.Path)
 		if err != nil {
 			return "", journal{}, err
+		}
+		if streamed(change) {
+			item, err := prepareStream(project, directory, index, change)
+			if err != nil {
+				return "", journal{}, err
+			}
+			record.Files = append(record.Files, item)
+			continue
 		}
 		previous, err := readCurrent(project, change.Path)
 		if err != nil {
@@ -336,18 +386,30 @@ func apply(project string, changes []Change) error {
 // остаётся (запись в проект запрещена до восстановления) и ошибка объясняет обе причины. Пустой
 // список ничего не делает. Запись проверяет шлюз projectfs (журналы других областей).
 func (s Store) Publish(project string, changes []Change) error {
+	return s.PublishTree(project, changes, nil)
+}
+
+// PublishTree публикует файлы и изменения папок одним журналом. Папки нужны исходникам:
+// успешное удаление последнего вида и откат первого сохранения сохраняют точный состав дерева.
+func (s Store) PublishTree(project string, changes []Change, directories []DirectoryChange) error {
 	lock := projectfs.LockProject(project)
 	defer lock.Unlock()
-	if len(changes) > 0 {
+	if len(changes) > 0 || len(directories) > 0 {
 		defer lock.Changed()
 	}
-	return s.PublishLocked(project, changes)
+	return s.PublishTreeLocked(project, changes, directories)
 }
 
 // PublishLocked публикует набор при уже удерживаемой общей границе проекта.
 // Вызывающий сохраняет блокировку от последней сверки снимка до конца отката.
 func (s Store) PublishLocked(project string, changes []Change) error {
-	if len(changes) == 0 {
+	return s.PublishTreeLocked(project, changes, nil)
+}
+
+// PublishTreeLocked использует удерживаемую вызывающим границу проекта и тот же журнал,
+// что PublishLocked. Временная копия остаётся доступной до конца публикации или отката.
+func (s Store) PublishTreeLocked(project string, changes []Change, directories []DirectoryChange) error {
+	if len(changes) == 0 && len(directories) == 0 {
 		return nil
 	}
 	project, err := absolute(project)
@@ -360,12 +422,12 @@ func (s Store) PublishLocked(project string, changes []Change) error {
 	if err := projectfs.CheckWrite(project); err != nil {
 		return err
 	}
-	directory, record, err := s.begin(project, changes)
+	directory, record, err := s.beginTree(project, changes, directories)
 	if err != nil {
 		return err
 	}
 	pendingPath := filepath.Join(directory, "pending.json")
-	err = apply(project, changes)
+	err = applyTree(project, record, changes)
 	if err == nil {
 		err = removeJournal(pendingPath)
 	}
@@ -398,9 +460,22 @@ func restore(directory string, record journal) error {
 	if _, err := checkedPath(project, "plan/project.json"); err != nil {
 		return err
 	}
+	if err := validateDirectories(project, directory, record); err != nil {
+		return err
+	}
 	originals := make([][]byte, len(record.Files))
 	for index, item := range record.Files {
 		if item.Backup == nil {
+			continue
+		}
+		if item.Stream {
+			sum, err := fileDigest(filepath.Join(directory, *item.Backup))
+			if err != nil {
+				return err
+			}
+			if !sameDigest(sum, item.Before) {
+				return errors.New(textBackupDamaged(item.Path))
+			}
 			continue
 		}
 		data, err := os.ReadFile(filepath.Join(directory, *item.Backup))
@@ -414,25 +489,55 @@ func restore(directory string, record journal) error {
 	}
 	pending := []int{}
 	for index, item := range record.Files {
-		current, err := readCurrent(project, item.Path)
+		current, err := currentDigest(project, item.Path)
 		if err != nil {
 			return err
 		}
-		state := digest(current)
+		state := current
+		if item.Stream && state != nil {
+			info, err := os.Stat(filepath.Join(project, filepath.FromSlash(item.Path)))
+			if err != nil {
+				return err
+			}
+			mode := uint32(info.Mode().Perm())
+			beforeMode := sameDigest(state, item.Before) && item.Mode != nil && mode == *item.Mode
+			nextMode := sameDigest(state, item.Next) && item.NextMode != nil && mode == *item.NextMode
+			if !beforeMode && !nextMode {
+				return errors.New(textRecoveryConflict(item.Path, directory))
+			}
+		}
 		switch {
 		case sameDigest(state, item.Before):
+			// Права могут отличаться при прежних байтах: такая замена также откатывается.
+			if item.Stream && item.Mode != nil && state != nil {
+				info, err := os.Stat(filepath.Join(project, filepath.FromSlash(item.Path)))
+				if err != nil {
+					return err
+				}
+				if uint32(info.Mode().Perm()) != *item.Mode {
+					pending = append(pending, index)
+				}
+			}
 		case sameDigest(state, item.Next):
 			pending = append(pending, index)
 		default:
 			return errors.New(textRecoveryConflict(item.Path, directory))
 		}
 	}
+	if err := removeOwnedTemporaries(project, record); err != nil {
+		return err
+	}
+	if err := restoreDirectoriesBefore(project, record.Directories); err != nil {
+		return err
+	}
 	problems := []string{}
 	for _, index := range pending {
 		item := record.Files[index]
 		target, err := checkedPath(project, item.Path)
 		if err == nil {
-			if originals[index] == nil {
+			if item.Stream {
+				err = restoreStream(project, directory, item)
+			} else if originals[index] == nil {
 				err = removeFile(target)
 			} else {
 				mode := os.FileMode(0)
@@ -449,7 +554,7 @@ func restore(directory string, record journal) error {
 	if len(problems) > 0 {
 		return errors.New(strings.Join(problems, " "))
 	}
-	return nil
+	return finishDirectories(project, record.Directories, false)
 }
 
 // readJournal читает и проверяет pending.json каталога: формат, принадлежность каталогу,
@@ -462,18 +567,37 @@ func (s Store) readJournal(directory string) (journal, error) {
 	var record journal
 	invalid := errors.New(textRecoveryFormatInvalid)
 	if json.Unmarshal(data, &record) != nil || record.SchemaVersion != 1 || !filepath.IsAbs(record.Project) ||
-		s.directory(filepath.Clean(record.Project)) != directory || len(record.Files) == 0 {
+		s.directory(filepath.Clean(record.Project)) != directory || len(record.Files) == 0 && len(record.Directories) == 0 {
 		return journal{}, invalid
 	}
 	seen := map[string]bool{}
+	temporaries := map[string]bool{}
 	for index, item := range record.Files {
 		validDigest := func(value *string) bool { return value == nil || sha256Hex.MatchString(*value) }
 		if !AllowedTarget(item.Path) || seen[item.Path] || !validDigest(item.Before) || !validDigest(item.Next) ||
 			(item.Backup != nil && *item.Backup != fmt.Sprintf("%d.bak", index)) || (item.Backup == nil) != (item.Before == nil) ||
-			(item.Mode != nil && *item.Mode > 0o777) {
+			(item.Mode != nil && *item.Mode > 0o777) || (item.NextMode != nil && *item.NextMode > 0o777) ||
+			(item.Stream && (!validTemporary(item.Path, item.Temporary) || item.Before != nil && item.Mode == nil || item.Next != nil && item.NextMode == nil)) ||
+			(!item.Stream && (item.Temporary != "" || item.NextMode != nil)) || temporaries[item.Temporary] {
 			return journal{}, invalid
 		}
 		seen[item.Path] = true
+		if item.Temporary != "" {
+			temporaries[item.Temporary] = true
+		}
+	}
+	for temporary := range temporaries {
+		if seen[temporary] {
+			return journal{}, invalid
+		}
+	}
+	if err := validDirectoryEntries(record.Directories, seen); err != nil {
+		return journal{}, invalid
+	}
+	for _, item := range record.Directories {
+		if temporaries[item.Path] {
+			return journal{}, invalid
+		}
 	}
 	return record, nil
 }

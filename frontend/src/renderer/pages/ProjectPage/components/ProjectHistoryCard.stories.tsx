@@ -81,6 +81,32 @@ export const RestoreMenu: Story = {
   }
 };
 
+/** Возврат кастинга заранее объясняет общие описания и локальное восстановление изображений. */
+export const RestoreCast: Story = {
+  name: 'Кастинг · границы возврата к точке',
+  tags: ['ci'],
+  parameters: { songframe: historyOptions({ sections: [], changedFiles: 0 }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    const [first] = await canvas.findAllByTestId('project-point');
+    await userEvent.click(within(first).getByRole('button', { name: texts.restore }));
+    await userEvent.click(await page.findByRole('menuitem', { name: texts.restoreSection({ section: navigationTexts.pages.cast }) }));
+    const dialog = within(await page.findByRole('dialog', { name: texts.restoreSection({ section: navigationTexts.pages.cast }) }));
+    await expect(dialog.getByText(/Недостающие выбранные изображения восстановятся из локальной точки/)).toBeVisible();
+    await expect(dialog.getByText(/Общее описание сущностей обновится также в исходниках/)).toBeVisible();
+    await userEvent.click(dialog.getByRole('button', { name: texts.restore }));
+    await expect(
+      await canvas.findByText(
+        texts.unsaved({
+          sections: `${navigationTexts.pages.sources}, ${navigationTexts.pages.cast}, ${navigationTexts.pages.scenario}, ${texts.sections.views}`,
+          files: 5
+        })
+      )
+    ).toBeVisible();
+  }
+};
+
 export const AutoPointFailed: Story = {
   name: 'Автоматическая точка не создана',
   parameters: {

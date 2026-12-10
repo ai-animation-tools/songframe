@@ -73,7 +73,7 @@ func TestKindChangeMovesFiles(t *testing.T) {
 	input, _ := readInput(t, item)
 	input.References[0].Kind = "location"
 	input.References[1].Kind = "character"
-	if _, err := SaveSources(context.Background(), project, input, ""); err != nil {
+	if _, err := testSourceSaver(t).SaveSources(context.Background(), project, input, ""); err != nil {
 		t.Fatal(err)
 	}
 	after := digest(t, source)

@@ -13,6 +13,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -107,27 +108,59 @@ func WriteJSON(path string, value any) error {
 // Родительские папки создаются при необходимости.
 // После rename на Unix сбрасывается и каталог, чтобы замена пережила сбой питания.
 func WriteFile(path string, data []byte, perm os.FileMode) error {
+	return writeFile(path, "", perm, false, func(file *os.File) error { return writeData(file, data) })
+}
+
+// WriteFileFrom атомарно копирует поток с точными правами, без повторного применения umask.
+// Журнал публикации использует его для больших резервов, не загружая медиа в память.
+func WriteFileFrom(path string, source io.Reader, perm os.FileMode) error {
+	return writeFile(path, "", perm, true, func(file *os.File) error {
+		_, err := io.Copy(file, source)
+		return err
+	})
+}
+
+// WriteFileFromTemporary использует заранее внесённое в журнал имя временного файла рядом
+// с целью. После обрыва процесса владелец журнала может убрать именно свой незавершённый файл.
+func WriteFileFromTemporary(path, temporary string, source io.Reader, perm os.FileMode) error {
+	if filepath.Dir(path) != filepath.Dir(temporary) || filepath.Clean(path) == filepath.Clean(temporary) {
+		return writeFailed(path, errors.New("временный файл должен находиться рядом с целью"))
+	}
+	return writeFile(path, temporary, perm, true, func(file *os.File) error {
+		_, err := io.Copy(file, source)
+		return err
+	})
+}
+
+// writeFile — общая атомарная оболочка для байтов и потоков. Обычная запись сохраняет
+// прежнюю семантику perm=0, а журнал передаёт уже вычисленные точные права, включая 0000.
+func writeFile(path, temporary string, perm os.FileMode, exactMode bool, fill func(*os.File) error) error {
 	directory := filepath.Dir(path)
 	if err := os.MkdirAll(directory, 0o777); err != nil {
 		return writeFailed(path, err)
 	}
-	if perm == 0 {
+	if perm == 0 && !exactMode {
 		perm = 0o600
 		if info, err := os.Stat(path); err == nil {
 			perm = info.Mode().Perm()
 		}
 	}
-	suffix := make([]byte, 16)
-	if _, err := rand.Read(suffix); err != nil {
-		return writeFailed(path, err)
+	if temporary == "" {
+		suffix := make([]byte, 16)
+		if _, err := rand.Read(suffix); err != nil {
+			return writeFailed(path, err)
+		}
+		temporary = path + "." + hex.EncodeToString(suffix) + ".tmp"
 	}
-	temporary := path + "." + hex.EncodeToString(suffix) + ".tmp"
 	file, err := os.OpenFile(temporary, os.O_WRONLY|os.O_CREATE|os.O_EXCL, perm)
 	if err != nil {
 		return writeFailed(path, err)
 	}
 	defer os.Remove(temporary)
-	err = writeData(file, data)
+	err = fill(file)
+	if err == nil && exactMode {
+		err = file.Chmod(perm)
+	}
 	if err == nil {
 		err = syncFile(file)
 	}

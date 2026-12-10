@@ -167,9 +167,9 @@ export function CastPage(): ReactElement {
 
   // keep — планы, которые остаются принятыми или продолжают попытку (выбор в окне); планы без изменённых сущностей Go
   // оставляет принятыми сам.
-  const writeCast = async (draft: CastFile, keep: string[]): Promise<void> => {
-    if (keep.length) await window.api.cast.saveKeeping(project, draft, keep);
-    else await window.api.cast.save(project, draft);
+  const writeCast = async (draft: CastFile, keep: string[], productionVersion: string): Promise<void> => {
+    if (keep.length) await window.api.cast.saveKeeping(project, draft, keep, productionVersion);
+    else await window.api.cast.save(project, draft, productionVersion);
     await load();
     await refresh();
     notify(castTexts.saved, 'success');
@@ -186,8 +186,9 @@ export function CastPage(): ReactElement {
       const draft = { ...cast, properties: cleanProperties(cast.properties) };
       const impact = await window.api.cast.saveImpact(project, draft);
       if (!current()) return;
-      if (impact.shots.some((shot) => shot.produced && !shot.nothingToKeep)) setSaveRequest({ mode: 'production', shots: impact.shots, project, cast: draft });
-      else await writeCast(draft, []);
+      if (impact.shots.some((shot) => shot.produced && !shot.nothingToKeep))
+        setSaveRequest({ mode: 'production', shots: impact.shots, productionVersion: impact.productionVersion, project, cast: draft });
+      else await writeCast(draft, [], impact.productionVersion);
     } catch (error) {
       notify(describeError(error), 'error');
     } finally {
@@ -198,7 +199,7 @@ export function CastPage(): ReactElement {
     if (!saveRequest || saveRequest.project !== project) return;
     setBusy(true);
     try {
-      await writeCast(saveRequest.cast, keep);
+      await writeCast(saveRequest.cast, keep, saveRequest.productionVersion);
       setSaveRequest(null);
     } catch (error) {
       notify(describeError(error), 'error');

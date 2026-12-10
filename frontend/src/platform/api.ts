@@ -480,7 +480,8 @@ const toGenerationInput = (input: ReferenceImageGenerationInput): referenceimage
 });
 
 // Оценка сохранения сценария и кастинга: состояние плана Go хранит строкой — сужается только тип.
-const impactOf = (impact: scenesave.Impact): ScenarioSaveImpact => ({
+const impactOf = (impact: scenesave.VersionedImpact): ScenarioSaveImpact => ({
+  ...impact,
   shots: impact.shots.map((shot) => ({ ...shot, state: shot.state as ScenarioImpactShot['state'] }))
 });
 /**
@@ -675,8 +676,9 @@ export function createApi(b: Bindings): Api {
   // (готовность реестра, состояние плана, фаза) Go хранит строкой — сужается только тип.
   api.cast.view = (project) => call('cast.view', async () => (await b.cast()).View(project));
   api.cast.init = (project) => call('cast.init', async () => (await b.cast()).Init(project));
-  api.cast.save = (project, cast) => call('cast.save', async () => (await b.cast()).Save(project, cast));
-  api.cast.saveKeeping = (project, cast, keep) => call('cast.saveKeeping', async () => (await b.cast()).SaveKeeping(project, cast, keep));
+  api.cast.save = (project, cast, productionVersion) => call('cast.save', async () => (await b.cast()).Save(project, cast, productionVersion));
+  api.cast.saveKeeping = (project, cast, keep, productionVersion) =>
+    call('cast.saveKeeping', async () => (await b.cast()).SaveKeeping(project, cast, keep, productionVersion));
   api.cast.saveImpact = (project, cast) => call('cast.saveImpact', async () => impactOf(await (await b.cast()).SaveImpact(project, cast)));
   // Точки Go приходят как number[]: формат гарантирует две координаты, сужение типа без проверки.
   api.schemes.view = (project) => call('schemes.view', async () => (await (await b.schemes()).View(project)) as unknown as SchemesView);
@@ -686,9 +688,10 @@ export function createApi(b: Bindings): Api {
 
   api.scenario.status = (project) => call('scenario.status', async () => (await (await b.scenario()).Status(project)) as ScenarioStatus);
   api.scenario.view = (project) => call('scenario.view', async () => (await b.scenario()).View(project));
-  api.scenario.saveScenes = (project, scenes, mode) => call('scenario.saveScenes', async () => (await b.scenario()).SaveScenes(project, scenes, mode));
-  api.scenario.saveScenesKeeping = (project, scenes, keep) =>
-    call('scenario.saveScenesKeeping', async () => (await b.scenario()).SaveScenesKeeping(project, scenes, keep));
+  api.scenario.saveScenes = (project, scenes, mode, productionVersion) =>
+    call('scenario.saveScenes', async () => (await b.scenario()).SaveScenes(project, scenes, mode, productionVersion));
+  api.scenario.saveScenesKeeping = (project, scenes, keep, productionVersion) =>
+    call('scenario.saveScenesKeeping', async () => (await b.scenario()).SaveScenesKeeping(project, scenes, keep, productionVersion));
   api.scenario.saveImpact = (project, scenes) => call('scenario.saveImpact', async () => impactOf(await (await b.scenario()).SaveImpact(project, scenes)));
   api.scenario.validateScenes = (project, scenes) => call('scenario.validateScenes', async () => (await b.scenario()).ValidateScenes(project, scenes));
   api.scenario.brief = (project, scenes, shot, phase) =>

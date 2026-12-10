@@ -1,10 +1,12 @@
 /** Проверки решений используют рабочий диалог и видимый итог локальной модели, без файлового проекта. */
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { commonTexts } from '@shared/texts/common';
 import { scenarioTexts } from '@shared/texts/scenario';
 import { SHOT_STATE_LABELS } from '../../../components/shotState';
-import { SCENARIO_DRAFT, SCENARIO_SAVE_ERROR, ScenesSaveStory } from '../../../testing/scenarioSaveStories';
+import { SCENARIO_DRAFT, SCENARIO_SAVE_ERROR, ScenesSaveStory, scenarioSaveShots } from '../../../testing/scenarioSaveStories';
+import { ScenesSaveDialog, type ShotsSaveRequest } from '../../../components/ScenesSaveDialog';
 
 const meta = {
   title: 'Сценарий/Сохранение/Последствия для производства',
@@ -16,6 +18,53 @@ const meta = {
 } satisfies Meta<typeof ScenesSaveStory>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+/** Та же версия сохраняет выбор при ответе родителя; новая оценка тех же планов требует нового решения. */
+function ProductionVersionStory() {
+  const [request, setRequest] = useState<ShotsSaveRequest | null>(() => ({
+    mode: 'production',
+    shots: scenarioSaveShots(),
+    productionVersion: 'production-1'
+  }));
+  const [confirmations, setConfirmations] = useState<string[][]>([]);
+  return (
+    <>
+      <div data-testid="version-confirmations">{JSON.stringify(confirmations)}</div>
+      <ScenesSaveDialog
+        request={request}
+        busy={false}
+        onClose={() => setRequest(null)}
+        onConfirm={(keep) => {
+          setConfirmations([...confirmations, keep]);
+          if (confirmations.length === 1 && request) setRequest({ ...request, productionVersion: 'production-2' });
+          if (confirmations.length === 2) setRequest(null);
+        }}
+      />
+    </>
+  );
+}
+
+export const ProductionVersionChoice: Story = {
+  name: 'Версия производства · тот же расчёт сохраняет выбор, новый сбрасывает',
+  tags: ['ci'],
+  render: () => <ProductionVersionStory />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const screen = within(canvasElement.ownerDocument.body);
+    const dialog = within(await screen.findByRole('dialog', { name: scenarioTexts.save.productionTitle }));
+    const group = () => within(dialog.getByRole('radiogroup', { name: 'M01' }));
+    await userEvent.click(group().getByRole('radio', { name: scenarioTexts.check.dialog.keep }));
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.save }));
+    await expect(canvas.getByTestId('version-confirmations')).toHaveTextContent('[["M01"]]');
+    await expect(group().getByRole('radio', { name: scenarioTexts.check.dialog.keep })).toBeChecked();
+    // Набор планов не изменился: новая версия всё равно отменяет согласие о прежних материалах.
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.save }));
+    await waitFor(() => expect(group().getByRole('radio', { name: scenarioTexts.check.dialog.reshoot })).toBeChecked());
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.save }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(canvas.getByTestId('version-confirmations')).toHaveTextContent('[["M01"],["M01"],[]]');
+  }
+};
 
 export const Production: Story = {
   name: 'Обычное сохранение · комплект устарел, пакет требует согласования',

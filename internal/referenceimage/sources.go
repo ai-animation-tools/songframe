@@ -6,6 +6,8 @@
 // принятого изображения референса (attach.go), список референсов, закреплённых готовыми
 // материалами производства (pinned.go), а также чтение выбранных опор (inputs.go) и контекста
 // конструктора промпта (context.go) для генерации обложки и референсов (internal/covergen).
+// План регистрации возвращённых из истории изображений (restore.go) сохраняет нынешнюю опись
+// и дополняет её только восстановленными файлами, используя те же правила типов и описателей.
 package referenceimage
 
 import (
@@ -33,27 +35,10 @@ var saveCast = func(project string, document any) error {
 	return err
 }
 
-// SaveSources — sources.save: сохраняет форму «Исходники» и, если в проекте есть кастинг,
-// согласует его с новой описью. Возвращает записанную опись.
-//
-// Без plan/cast.json (или с JSON null/ложным значением в нём) это обычное sourceedit.Save. С
-// кастингом шаги идут по порядку (он определяет, какой отказ увидит пользователь):
-//  1. повреждённый кастинг (не разбирается или непригодна опись) — отказ castInvalid, кастинг
-//     другой структуры — отказ его нормализации; оба раньше проверки формы;
-//  2. удаление из исходников изображения, выбранного у сущности, — отказ imageInUse: сначала
-//     выбор снимают на странице «Кастинг», иначе кастинг ссылался бы на отсутствующий файл;
-//  3. исходники сохраняются, описания референсов проецируются в appearance сущностей, новые
-//     виды референса добавляются в images сущности с тем же кодом, кастинг записывается через
-//     cast.Save (нормализация, проверка файлов изображений, публикация описаний).
-//
-// Файлы референса, сменившего тип, переезжают в папку нового типа
-// (sourceedit.SaveOptions), а пути в images кастинга заменяются на новые. Референсы, которые
-// используют планы с готовыми материалами (PinnedReferences), остаются на месте.
-//
-// Любая ошибка после начала записи возвращает source/ и plan/cast.json к прежнему состоянию из
-// резерва (snapshot); если это не удалось, ошибка restoreFailed называет папку резерва, и резерв
-// остаётся на диске. Отказы до записи ничего не меняют и резерв не создают.
-func SaveSources(ctx context.Context, project string, input sourceedit.Input, ffprobe sourceedit.DurationProbe) (json.RawMessage, error) {
+// prepareSources проверяет форму и согласует исходники с кастингом в отдельной копии.
+// Закрепление вычисляется по рабочему проекту до копирования; beforeWrite проверяет его шлюз
+// в прежнем порядке ошибок. При отказе копия удаляется целиком, живые файлы не затрагиваются.
+func prepareSources(ctx context.Context, project string, input sourceedit.Input, ffprobe sourceedit.DurationProbe, pinned map[string]bool, beforeWrite func() error) (json.RawMessage, error) {
 	lock := projectfs.LockProject(project)
 	defer lock.Unlock()
 	defer lock.Changed()
@@ -63,9 +48,8 @@ func SaveSources(ctx context.Context, project string, input sourceedit.Input, ff
 	if read.Damaged {
 		return nil, errors.New(textCastInvalid)
 	}
-	pinned := pinnedSet(project)
 	if !dynvalue.Truthy(read.Value) {
-		manifest, _, err := sourceedit.SaveManifestLocked(ctx, project, input, ffprobe, sourceedit.SaveOptions{Pinned: pinned})
+		manifest, _, err := sourceedit.SaveManifestLocked(ctx, project, input, ffprobe, sourceedit.SaveOptions{Pinned: pinned, BeforeWrite: beforeWrite})
 		if err != nil {
 			return nil, err
 		}
@@ -97,15 +81,9 @@ func SaveSources(ctx context.Context, project string, input sourceedit.Input, ff
 		}
 	}
 
-	// Резерв создаётся только после проверки формы и шлюза записи — перед первой записью.
-	var backup *snapshot
 	manifest, moves, err := sourceedit.SaveManifestLocked(ctx, project, input, ffprobe, sourceedit.SaveOptions{
-		BeforeWrite: func() error {
-			var err error
-			backup, err = takeSnapshot(project)
-			return err
-		},
-		Pinned: pinned,
+		BeforeWrite: beforeWrite,
+		Pinned:      pinned,
 	})
 	if err == nil {
 		var synced any
@@ -114,15 +92,8 @@ func SaveSources(ctx context.Context, project string, input sourceedit.Input, ff
 		}
 	}
 	if err != nil {
-		if backup != nil {
-			if restoreErr := backup.restore(); restoreErr != nil {
-				return nil, cast.RestoreFailed(backup.dir, restoreErr)
-			}
-			backup.remove()
-		}
 		return nil, err
 	}
-	backup.remove()
 	return dynvalue.Raw(manifest), nil
 }
 

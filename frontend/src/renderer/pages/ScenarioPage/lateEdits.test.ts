@@ -65,7 +65,7 @@ beforeEach(() => {
     referencesStale: false
   } satisfies ScenarioView);
   api.validateScenes.mockResolvedValue([]);
-  api.saveImpact.mockResolvedValue({ shots: [] });
+  api.saveImpact.mockResolvedValue({ productionVersion: 'shown-version', shots: [] });
   projects.readDraft.mockResolvedValue('');
   projects.writeDraft.mockImplementation(async (_p, _k, content: string) => {
     disk = content;
@@ -91,7 +91,8 @@ describe('поздние правки сценария', () => {
     const reply = deferred<ScenesFile>();
     api.saveScenes.mockReturnValue(reply.promise);
     api.saveScenesKeeping.mockReturnValue(reply.promise);
-    if (branch !== 'direct') api.saveImpact.mockResolvedValue({ shots: [{ id: 'S01', produced: true, nothingToKeep: false }] });
+    if (branch !== 'direct')
+      api.saveImpact.mockResolvedValue({ productionVersion: 'shown-version', shots: [{ id: 'S01', produced: true, nothingToKeep: false }] });
     let saving = state.saveScenes(branch === 'keep' ? 'keep' : 'production');
     await settle();
     state = render();
@@ -117,7 +118,35 @@ describe('поздние правки сценария', () => {
     await vi.advanceTimersByTimeAsync(500);
     expect(parseDraft(disk)).toMatchObject({ document: late, base: JSON.stringify(sent) });
     expect(projects.removeDraft).not.toHaveBeenCalled();
-    if (branch === 'keeping') expect(api.saveScenesKeeping).toHaveBeenCalledWith(app.state.current, sent, ['S01']);
+    if (branch === 'keeping') expect(api.saveScenesKeeping).toHaveBeenCalledWith(app.state.current, sent, ['S01'], 'shown-version');
+  });
+
+  it('после отказа старой версии сохраняет черновик и требует новое решение по новой оценке', async () => {
+    let state = await loaded();
+    const sent = { ...base, logline: 'Показанный черновик', scenes: [shot] };
+    state.setScenes(sent);
+    state = render();
+    api.saveImpact.mockResolvedValue({ productionVersion: 'version-before-acceptance', shots: [{ id: 'S01', produced: true, accepted: false }] });
+    await state.saveScenes('production');
+    state = render();
+    expect(state.saveRequest?.productionVersion).toBe('version-before-acceptance');
+    // Новая фоновая оценка не подменяет версию уже показанного диалога.
+    api.saveImpact.mockResolvedValue({ productionVersion: 'version-after-acceptance', shots: [{ id: 'S01', produced: true, accepted: true }] });
+    api.saveScenesKeeping.mockRejectedValueOnce(new Error('Производство изменилось. Повторите сохранение.'));
+    await state.confirmSaveScenes(['S01']);
+    state = render();
+    expect(api.saveScenesKeeping).toHaveBeenLastCalledWith(app.state.current, sent, ['S01'], 'version-before-acceptance');
+    expect(state.scenes).toEqual(sent);
+    expect(state.scenesDirty).toBe(true);
+    expect(state.saveRequest?.productionVersion).toBe('version-before-acceptance');
+    state.cancelSaveScenes();
+    state = render();
+    await state.saveScenes('production');
+    state = render();
+    expect(state.saveRequest?.productionVersion).toBe('version-after-acceptance');
+    api.saveScenes.mockResolvedValue(sent);
+    await state.confirmSaveScenes([]);
+    expect(api.saveScenes).toHaveBeenLastCalledWith(app.state.current, sent, 'production', 'version-after-acceptance');
   });
 
   it('без поздних правок принимает ответ и удаляет страховку сохранённого снимка', async () => {

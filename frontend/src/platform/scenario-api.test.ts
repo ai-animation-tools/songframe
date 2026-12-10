@@ -57,19 +57,23 @@ describe('window.api.cast и window.api.scenario', () => {
     const SaveScenes = vi.fn(async () => saved);
     const api = createApi(bindings({ SaveScenes }));
     const draft = { fps: 30, schema_version: 1, scenes: [] } as unknown as ScenesFile;
-    await expect(api.scenario.saveScenes('/клип', draft, 'keep')).resolves.toBe(saved);
-    expect(SaveScenes).toHaveBeenCalledWith('/клип', draft, 'keep');
+    await expect(api.scenario.saveScenes('/клип', draft, 'keep', 'version-1')).resolves.toBe(saved);
+    expect(SaveScenes).toHaveBeenCalledWith('/клип', draft, 'keep', 'version-1');
   });
 
   it('сужает строки Go до закрытых наборов контракта', async () => {
     const api = createApi(
       bindings({
         Status: async () => 'ready',
-        SaveImpact: async () => ({ shots: [{ id: 'M01', reason: 'сдвинуты границы плана', state: 'completed', produced: true, accepted: true }] })
+        SaveImpact: async () => ({
+          productionVersion: 'version-1',
+          shots: [{ id: 'M01', reason: 'сдвинуты границы плана', state: 'completed', produced: true, accepted: true }]
+        })
       })
     );
     await expect(api.scenario.status('/клип')).resolves.toBe('ready');
     await expect(api.scenario.saveImpact('/клип', {} as ScenesFile)).resolves.toEqual({
+      productionVersion: 'version-1',
       shots: [{ id: 'M01', reason: 'сдвинуты границы плана', state: 'completed', produced: true, accepted: true }]
     });
   });
@@ -77,21 +81,50 @@ describe('window.api.cast и window.api.scenario', () => {
   it('показывает отказ Go-сервиса его текстом', async () => {
     const error = Object.assign(new Error('Неизвестный режим сохранения сценария.'), { name: 'RuntimeError' });
     const api = createApi(bindings({ SaveScenes: async () => Promise.reject(error) }));
-    await expect(api.scenario.saveScenes('/клип', {} as ScenesFile, 'production')).rejects.toMatchObject({ code: 'SERVICE_FAILED', message: error.message });
+    await expect(api.scenario.saveScenes('/клип', {} as ScenesFile, 'production', 'version-1')).rejects.toMatchObject({
+      code: 'SERVICE_FAILED',
+      message: error.message
+    });
   });
 
   it('передаёт кастинг и выбор планов как есть и сужает состояние в оценке кастинга', async () => {
     const saved = { schema_version: 1, entities: [], properties: {} } as CastFile;
     const SaveKeeping = vi.fn(async () => saved);
     const SaveImpact = vi.fn(async () => ({
+      productionVersion: 'version-2',
       shots: [{ id: 'M02', reason: 'изменилось начальное состояние: Лодка', state: 'completed', produced: true, accepted: true }]
     }));
     const api = createApi(bindings({}, { SaveKeeping, SaveImpact }));
-    await expect(api.cast.saveKeeping('/клип', saved, ['M02'])).resolves.toBe(saved);
-    expect(SaveKeeping).toHaveBeenCalledWith('/клип', saved, ['M02']);
+    await expect(api.cast.saveKeeping('/клип', saved, ['M02'], 'version-2')).resolves.toBe(saved);
+    expect(SaveKeeping).toHaveBeenCalledWith('/клип', saved, ['M02'], 'version-2');
     await expect(api.cast.saveImpact('/клип', saved)).resolves.toEqual({
+      productionVersion: 'version-2',
       shots: [{ id: 'M02', reason: 'изменилось начальное состояние: Лодка', state: 'completed', produced: true, accepted: true }]
     });
     expect(SaveImpact).toHaveBeenCalledWith('/клип', saved);
+  });
+  it('передаёт версию также при пустом выборе и сохраняет расширения оценки Go', async () => {
+    const cast = { schema_version: 1, entities: [], properties: {} } as CastFile;
+    const scenes = { schema_version: 1, scenes: [] } as unknown as ScenesFile;
+    const Save = vi.fn(async () => cast);
+    const SaveScenesKeeping = vi.fn(async () => scenes);
+    const api = createApi(
+      bindings(
+        { SaveScenesKeeping },
+        {
+          Save,
+          SaveImpact: async () => ({ productionVersion: 'empty-impact-version', shots: [], modelExtra: { preserved: true } })
+        }
+      )
+    );
+    await api.cast.save('/клип', cast, 'empty-impact-version');
+    expect(Save).toHaveBeenCalledWith('/клип', cast, 'empty-impact-version');
+    await api.scenario.saveScenesKeeping('/клип', scenes, [], 'shown-version');
+    expect(SaveScenesKeeping).toHaveBeenCalledWith('/клип', scenes, [], 'shown-version');
+    await expect(api.cast.saveImpact('/клип', cast)).resolves.toEqual({
+      productionVersion: 'empty-impact-version',
+      shots: [],
+      modelExtra: { preserved: true }
+    });
   });
 });

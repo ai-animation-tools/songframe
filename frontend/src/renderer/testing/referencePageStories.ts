@@ -20,6 +20,7 @@ export const REFERENCE_PAGE_PROFILE = 'characters/profile/story-image.png';
 export const REFERENCE_PAGE_BACK = 'characters/back/story-image.png';
 export const REFERENCE_PAGE_SHARED_DESCRIPTION = 'Светлая куртка, короткие волосы; сохранять лицо и пропорции.';
 export const REFERENCE_PAGE_SAVE_ERROR = 'Не удалось сохранить общее описание. Повторите сохранение.';
+export const REFERENCE_PAGE_PRODUCTION_CHANGED = 'Производство изменилось. Повторите сохранение и заново выберите, какие материалы оставить.';
 export const REFERENCE_PAGE_FOREIGN = 'locations/garden/story-image.png';
 export const REFERENCE_PAGE_DRAFT_IDEA = 'Несохранённая идея: герой ремонтирует старые ворота.';
 export const REFERENCE_PAGE_DRAFT_LYRICS = '[Куплет 1]\nУ ворот проснулся ветер';
@@ -116,6 +117,12 @@ interface ReferencePageSnapshot {
   kept: string[];
 }
 let activeSnapshot: (() => ReferencePageSnapshot) | null = null;
+let changeProduction: (() => void) | null = null;
+/** Имитирует новую попытку или приёмку после расчёта последствий, не меняя сохранённый кастинг. */
+export function referencePageChangeProduction(): void {
+  if (!changeProduction) throw new Error('Модель общего описания не открыта.');
+  changeProduction();
+}
 export function referencePageSnapshot(): ReferencePageSnapshot {
   if (!activeSnapshot) throw new Error('Модель общего описания не открыта.');
   return activeSnapshot();
@@ -168,6 +175,12 @@ export function referencePageOptions(page: 'sources' | 'cast', options: Referenc
       let castSaves = 0;
       let supplements = 0;
       let kept: string[] = [];
+      let productionRevision = 1;
+      const productionVersion = () => `reference-production-${productionRevision}`;
+      const bumpProduction = () => {
+        productionRevision++;
+      };
+      changeProduction = bumpProduction;
       if (options.originalPrompt) savedManifest.references[0].files[0].prompt = REFERENCE_PAGE_ORIGINAL_PROMPT_PATH;
       if (options.multipleImages) {
         savedManifest.references[0].files.push(
@@ -188,7 +201,9 @@ export function referencePageOptions(page: 'sources' | 'cast', options: Referenc
       activeSnapshot = snapshot;
       const paths = (): Record<string, string> =>
         Object.fromEntries(savedManifest.references.flatMap((ref) => ref.files.map((file) => [file.path, `${IMAGE_STORY_PROJECT}/source/${file.path}`])));
-      const writeCast = async (input: CastFile, keep: string[]): Promise<CastFile> => {
+      const writeCast = async (input: CastFile, keep: string[], expectedProduction: string): Promise<CastFile> => {
+        // Как decisionToken производства: отказ предшествует любой записи и не считается попыткой сохранения.
+        if (!expectedProduction || expectedProduction !== productionVersion()) throw new Error(REFERENCE_PAGE_PRODUCTION_CHANGED);
         castSaves++;
         if (options.failCastSaveOnce && castSaves === 1) throw new Error(REFERENCE_PAGE_SAVE_ERROR);
         // Как ответ Go: JSON без незаданных полей (рост undefined уходит из сущности).
@@ -202,6 +217,7 @@ export function referencePageOptions(page: 'sources' | 'cast', options: Referenc
         savedManifest = nextManifest;
         savedCast = nextCast;
         kept = [...keep];
+        bumpProduction();
         return structuredClone(savedCast);
       };
       const projectDescriptions = (): CastFile => ({
@@ -270,12 +286,15 @@ export function referencePageOptions(page: 'sources' | 'cast', options: Referenc
             if (options.failCastRead) throw new Error('Не удалось прочитать кастинг для проверки удаления.');
             return { cast: projectDescriptions(), manifest: structuredClone(savedManifest), imagePaths: paths(), problems: [] };
           },
-          save: async (_project, input) => writeCast(input, []),
-          saveKeeping: async (_project, input, keep) => writeCast(input, keep),
+          save: async (_project, input, version) => writeCast(input, [], version),
+          saveKeeping: async (_project, input, keep, version) => writeCast(input, keep, version),
           // Как Go: выбор нужен, только если изменилось начальное состояние; какие планы затронуты, задаёт история.
           saveImpact: async (_project, input) => {
             const states = (value: CastFile) => JSON.stringify(Object.fromEntries(value.entities.map((entity) => [entity.id, entity.initial_state])));
-            return { shots: options.stateImpact && states(input) !== states(savedCast) ? structuredClone(options.stateImpact) : [] };
+            return {
+              productionVersion: productionVersion(),
+              shots: options.stateImpact && states(input) !== states(savedCast) ? structuredClone(options.stateImpact) : []
+            };
           },
           init: async () => {
             supplements++;
@@ -334,6 +353,7 @@ export function referencePageOptions(page: 'sources' | 'cast', options: Referenc
       session.onCleanup(() => {
         if (inspection === images.inspect) inspection = null;
         if (activeSnapshot === snapshot) activeSnapshot = null;
+        if (changeProduction === bumpProduction) changeProduction = null;
       });
       return session;
     }

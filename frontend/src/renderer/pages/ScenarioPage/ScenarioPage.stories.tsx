@@ -8,6 +8,8 @@ import { scenarioTexts } from '@shared/texts/scenario';
 import { schemesTexts } from '@shared/texts/schemes';
 import {
   SCENARIO_PAGE_READ_ERROR,
+  SCENARIO_PAGE_PRODUCTION_CHANGED,
+  scenarioPageChangeProduction,
   ScenarioPageStory,
   scenarioPageActionProblem,
   scenarioPageOptions,
@@ -908,6 +910,40 @@ export const PartDirectionKeepAccepted: Story = {
     await userEvent.click(dialog.getByRole('button', { name: commonTexts.save }));
     await waitFor(() => expect(screen.getByTestId('page-model-saves')).toHaveTextContent('Сохранений сценария: 1 (production). Оставлены принятыми: M02.'));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(unsavedChip(screen)).not.toBeInTheDocument();
+  }
+};
+
+export const StaleProductionConfirmation: Story = {
+  name: 'Сохранение сценария · новое производство отклоняет старый выбор, повтор сбрасывает решения',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ variant: 'produced' }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    await editorHeading(screen, 'M01');
+    const before = scenarioStateInspection();
+    const action = field(screen, scenarioTexts.fields.action);
+    await userEvent.type(action, ' Правка перед новой попыткой.');
+    await userEvent.click(saveButton(screen));
+    const dialog = within(await screen.findByRole('dialog', { name: scenarioTexts.save.productionTitle }));
+    await userEvent.click(within(dialog.getByRole('radiogroup', { name: 'M01' })).getByRole('radio', { name: scenarioTexts.check.dialog.keep }));
+    scenarioPageChangeProduction();
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.save }));
+    await screen.findByText(SCENARIO_PAGE_PRODUCTION_CHANGED);
+    await expect(scenarioStateInspection().saved).toEqual(before.saved);
+    await expect(scenarioStateInspection().saves).toEqual([]);
+    await expect(action.value).toContain('Правка перед новой попыткой.');
+    await expect(unsavedChip(screen)).toBeInTheDocument();
+    await expect(dialog.getByRole('radio', { name: scenarioTexts.check.dialog.keep })).toBeChecked();
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await userEvent.click(saveButton(screen));
+    const fresh = within(await screen.findByRole('dialog', { name: scenarioTexts.save.productionTitle }));
+    await expect(fresh.getByRole('radio', { name: scenarioTexts.check.dialog.reshoot })).toBeChecked();
+    await userEvent.click(fresh.getByRole('button', { name: commonTexts.save }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(screen.getByTestId('page-model-saves')).toHaveTextContent('Сохранений сценария: 1 (production). Оставлены принятыми: нет.');
+    await expect(screen.getByTestId('page-model-shot-M01')).toHaveTextContent('Правка перед новой попыткой.');
     await expect(unsavedChip(screen)).not.toBeInTheDocument();
   }
 };

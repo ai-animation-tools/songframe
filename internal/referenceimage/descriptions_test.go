@@ -49,7 +49,7 @@ func TestFirstReferenceDescription(t *testing.T) {
 					t.Fatalf("общее описание не совпадает с %q", want)
 				}
 			}
-			if _, err := SaveSources(context.Background(), project, input, ""); err != nil {
+			if _, err := testSourceSaver(t).SaveSources(context.Background(), project, input, ""); err != nil {
 				t.Fatal(err)
 			}
 			check(want)
@@ -61,13 +61,13 @@ func TestFirstReferenceDescription(t *testing.T) {
 			last := &input.References[len(input.References)-1]
 			last.Files = []sourceedit.FileInput{{ExistingPath: &path}}
 			last.Description = nil
-			if _, err := SaveSources(context.Background(), project, input, ""); err != nil {
+			if _, err := testSourceSaver(t).SaveSources(context.Background(), project, input, ""); err != nil {
 				t.Fatal(err)
 			}
 			check(want)
 			empty := ""
 			last.Description = &empty
-			if _, err := SaveSources(context.Background(), project, input, ""); err != nil {
+			if _, err := testSourceSaver(t).SaveSources(context.Background(), project, input, ""); err != nil {
 				t.Fatal(err)
 			}
 			check("")
@@ -86,7 +86,7 @@ func TestDescriptionWithoutCast(t *testing.T) {
 	refs, _ := dynvalue.AsArray(dynvalue.Get(sources.ReadManifest(project), "references"))
 	want := dynvalue.Get(refs[0], "description")
 	input.References[0].Description = nil
-	if _, err := SaveSources(context.Background(), project, input, ""); err != nil {
+	if _, err := testSourceSaver(t).SaveSources(context.Background(), project, input, ""); err != nil {
 		t.Fatal(err)
 	}
 	refs, _ = dynvalue.AsArray(dynvalue.Get(sources.ReadManifest(project), "references"))
@@ -95,7 +95,7 @@ func TestDescriptionWithoutCast(t *testing.T) {
 	}
 	empty := ""
 	input.References[0].Description = &empty
-	if _, err := SaveSources(context.Background(), project, input, ""); err != nil {
+	if _, err := testSourceSaver(t).SaveSources(context.Background(), project, input, ""); err != nil {
 		t.Fatal(err)
 	}
 	refs, _ = dynvalue.AsArray(dynvalue.Get(sources.ReadManifest(project), "references"))

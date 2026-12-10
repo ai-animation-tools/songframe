@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"songframe/internal/projectgit"
+	"songframe/internal/scenarioapply"
 	"songframe/internal/wire"
 )
 
@@ -16,10 +17,12 @@ const historyLimit = 30
 // status сообщает недоступность, и блок не показывается. Автоматические точки перед крупными
 // операциями вызывают сами сервисы этих операций; checkpoint нужен операциям, которые
 // выполняет frontend (пересчёт границ планов).
-type ProjectHistoryService struct{}
+type ProjectHistoryService struct{ restorer projectgit.Restorer }
 
 // NewProjectHistoryService создаёт сервис истории проекта.
-func NewProjectHistoryService() *ProjectHistoryService { return &ProjectHistoryService{} }
+func NewProjectHistoryService(localDir string) *ProjectHistoryService {
+	return &ProjectHistoryService{restorer: projectgit.Restorer{Journal: scenarioapply.NewStore(localDir)}}
+}
 
 // Status — projectHistory.status: несохранённые изменения по разделам и последняя точка.
 func (s *ProjectHistoryService) Status(ctx context.Context, project string) (projectgit.Status, error) {
@@ -45,7 +48,7 @@ func (s *ProjectHistoryService) Points(ctx context.Context, project string) ([]p
 
 // Restore — projectHistory.restore: возврат файлов-источников раздела к точке.
 func (s *ProjectHistoryService) Restore(ctx context.Context, project, point string, section projectgit.Section) (projectgit.RestoreResult, error) {
-	return wire.Done(projectgit.Restore(ctx, project, point, section))
+	return wire.Done(s.restorer.Restore(ctx, project, point, section))
 }
 
 // CompareScenario — projectHistory.compareScenario: чем сценарий точки отличается от текущего.

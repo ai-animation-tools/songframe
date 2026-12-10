@@ -37,6 +37,7 @@ import { productionShot } from './productionQueueStories';
 
 export const SCENARIO_PAGE_PROJECT = SCENARIO_STORY_PROJECT;
 export const SCENARIO_PAGE_READ_ERROR = 'Не удалось прочитать plan/scenes.json: файл занят другой программой. Закройте её и повторите чтение.';
+export const SCENARIO_PAGE_PRODUCTION_CHANGED = 'Производство изменилось. Повторите сохранение и заново выберите, какие материалы оставить.';
 export const SCENARIO_PAGE_LOAD_DELAY = 1200;
 /** Действие, которое модель считает незаполненным: проверка сценария требует описания каждого плана. */
 export const scenarioPageActionProblem = (shot: string): string => `${shot}: опишите действие плана.`;
@@ -517,6 +518,8 @@ function pageBrief(scenes: ScenesFile, cast: CastFile | null, shot: string, phas
 }
 
 interface PageModel {
+  /** Версия материалов производства: независима от перерисовок модели. */
+  productionRevision: number;
   saved: ScenarioView;
   workflow: ScenarioWorkflowView;
   check: ScenarioCheckView;
@@ -620,6 +623,7 @@ export function scenarioPageOptions({
         workflow.job = scenarioJob('completed');
       }
       const model: PageModel = {
+        productionRevision: 1,
         saved,
         workflow,
         check: {
@@ -660,7 +664,10 @@ export function scenarioPageOptions({
       };
       let failedSceneSave = false;
       // Запись сценария: части в нём — тоже входы утверждения пары, их изменение снимает утверждение.
-      const write = (scenes: ScenesFile, mode: ScenesSaveMode, keep: string[]): ScenesFile => {
+      const productionVersion = () => `scenario-production-${model.productionRevision}`;
+      const write = (scenes: ScenesFile, mode: ScenesSaveMode, keep: string[], expectedProduction: string): ScenesFile => {
+        // Проверка после задержки записи ловит смену материалов даже во время незавершённого сохранения.
+        if (!expectedProduction || expectedProduction !== productionVersion()) throw new Error(SCENARIO_PAGE_PRODUCTION_CHANGED);
         if (failScenesSaveOnce && !failedSceneSave) {
           failedSceneSave = true;
           throw new Error('Не удалось сохранить сценарий. Изменения состояния остались в форме.');
@@ -669,6 +676,7 @@ export function scenarioPageOptions({
         model.scenesSaves.push(mode);
         model.kept.push(...keep);
         model.saved.scenes = structuredClone(scenes);
+        model.productionRevision++;
         // Как saveScenes в Go: запись заменяет карту references картой кастинга.
         Object.assign(model.saved, { referencesStale: false, problems: [] });
         documentsWritten(partsChanged);
@@ -824,6 +832,7 @@ export function scenarioPageOptions({
             const partChanged = (part: string): boolean =>
               directions.has(part) && directions.get(part) !== scenes.sequences.find((item) => item.id === part)?.direction;
             return {
+              productionVersion: productionVersion(),
               shots: scenes.scenes
                 .filter((shot) => before.get(shot.id) !== JSON.stringify(shot) || partChanged(shot.sequence))
                 .map((shot) => ({
@@ -840,17 +849,17 @@ export function scenarioPageOptions({
                 }))
             };
           },
-          saveScenes: async (project, scenes, mode) => {
+          saveScenes: async (project, scenes, mode, version) => {
             validate(project);
             await model.saveBarrier;
             model.saveBarrier = null;
-            return write(scenes, mode, []);
+            return write(scenes, mode, [], version);
           },
-          saveScenesKeeping: async (project, scenes, keep) => {
+          saveScenesKeeping: async (project, scenes, keep, version) => {
             validate(project);
             await model.saveBarrier;
             model.saveBarrier = null;
-            return write(scenes, 'production', keep);
+            return write(scenes, 'production', keep, version);
           },
           brief: async (project, scenes, shot, phase) => {
             validate(project);
@@ -1148,6 +1157,14 @@ export function scenarioStateInspection(): { saved: ScenarioView; saves: ScenesS
   const model = models.get(window.api);
   if (!model) throw new Error('Модель сценария не открыта.');
   return structuredClone({ saved: model.saved, saves: model.scenesSaves, draft: model.draft });
+}
+
+/** Имитирует новую попытку или приёмку после показа подтверждения, сохраняя документы и черновик. */
+export function scenarioPageChangeProduction(): void {
+  const model = models.get(window.api);
+  if (!model) throw new Error('Модель сценария не открыта.');
+  model.productionRevision++;
+  model.publish();
 }
 
 function useModel(): PageModel {

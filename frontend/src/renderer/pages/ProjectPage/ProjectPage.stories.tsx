@@ -329,6 +329,32 @@ export const ProjectHistory: Story = {
   }
 };
 
+/** Родительская страница сохраняет те же границы возврата и обновляет состояние истории. */
+export const ProjectCastRestore: Story = {
+  name: 'История проекта · возврат кастинга',
+  tags: ['ci'],
+  parameters: { songframe: historyOptions() },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const card = within(await within(canvasElement).findByTestId('project-history'));
+    const history = projectTexts.history;
+    const [first] = await card.findAllByTestId('project-point');
+    await userEvent.click(within(first).getByRole('button', { name: history.restore }));
+    await userEvent.click(await page.findByRole('menuitem', { name: history.restoreSection({ section: navigationTexts.pages.cast }) }));
+    const dialog = within(await page.findByRole('dialog', { name: history.restoreSection({ section: navigationTexts.pages.cast }) }));
+    await expect(dialog.getByText(/существующие файлы не заменяются/)).toBeVisible();
+    await userEvent.click(dialog.getByRole('button', { name: history.restore }));
+    await expect(
+      await card.findByText(
+        history.unsaved({
+          sections: `${navigationTexts.pages.sources}, ${navigationTexts.pages.cast}, ${navigationTexts.pages.scenario}, ${history.sections.views}`,
+          files: 5
+        })
+      )
+    ).toBeVisible();
+  }
+};
+
 /** Ответ Save удерживается сценарием, чтобы проверить всю форму и уже открытое Portal-меню. */
 let releaseSettingsSave: () => void = () => undefined;
 const busySettingsOptions = (): StoryOptions => {

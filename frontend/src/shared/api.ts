@@ -319,9 +319,9 @@ export interface Api {
     init(project: string): Promise<CastFile>;
     /** Записывает кастинг. Планы, где изменённые начальные состояния не участвуют, остаются принятыми; остальные задетые —
      * «Постановка изменена». */
-    save(project: string, cast: CastFile): Promise<CastFile>;
+    save(project: string, cast: CastFile, productionVersion: string): Promise<CastFile>;
     /** Запись кастинга с выбором по плану, как у сценария: планы из keep тоже остаются принятыми или продолжают попытку. */
-    saveKeeping(project: string, cast: CastFile, keep: string[]): Promise<CastFile>;
+    saveKeeping(project: string, cast: CastFile, keep: string[], productionVersion: string): Promise<CastFile>;
     /** Какие планы по смыслу затронет сохранение кастинга: только те, где участвуют сущности с изменённым начальным
      * состоянием (или мир). Ничего не пишет. */
     saveImpact(project: string, cast: CastFile): Promise<ScenarioSaveImpact>;
@@ -340,9 +340,9 @@ export interface Api {
     view(project: string): Promise<ScenarioView>;
     /** Записывает сценарий. Сценарий из одних частей сохраняется черновиком и с проблемами частей (их отдаёт validateScenes);
      * mode=keep оставляет принятые комплекты и пакеты затронутых планов в силе: правка не относится к сюжету. */
-    saveScenes(project: string, scenes: ScenesFile, mode: ScenesSaveMode): Promise<ScenesFile>;
+    saveScenes(project: string, scenes: ScenesFile, mode: ScenesSaveMode, productionVersion: string): Promise<ScenesFile>;
     /** Запись сценария с выбором по плану: принятые планы из keep остаются принятыми, остальные задетые — «Постановка изменена». */
-    saveScenesKeeping(project: string, scenes: ScenesFile, keep: string[]): Promise<ScenesFile>;
+    saveScenesKeeping(project: string, scenes: ScenesFile, keep: string[], productionVersion: string): Promise<ScenesFile>;
     /** Какие планы затронет сохранение черновика: сравнение отпечатков постановки без записи. */
     saveImpact(project: string, scenes: ScenesFile): Promise<ScenarioSaveImpact>;
     /** Проверка реестра без записи: список проблем. */

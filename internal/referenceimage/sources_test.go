@@ -10,12 +10,12 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"sort"
 	"strings"
 	"testing"
 
 	"songframe/internal/golden"
+	"songframe/internal/scenarioapply"
 	"songframe/internal/sourceedit"
 )
 
@@ -83,7 +83,7 @@ func assertCase(t *testing.T, item golden.Case) {
 	before := digest(t, project)
 	castPath := filepath.Join(project, "plan", "cast.json")
 	castBefore, castErr := os.ReadFile(castPath)
-	result, err := SaveSources(context.Background(), project, input, "")
+	result, err := testSourceSaver(t).SaveSources(context.Background(), project, input, "")
 	var expected struct {
 		Error         *string         `json:"error"`
 		Result        json.RawMessage `json:"result"`
@@ -151,7 +151,7 @@ func TestSaveSourcesGolden(t *testing.T) {
 		t.Run("no-cast/"+item.Name, func(t *testing.T) {
 			project := item.CopyProject(t)
 			input, inputs := readInput(t, item)
-			_, err := SaveSources(context.Background(), project, input, "")
+			_, err := testSourceSaver(t).SaveSources(context.Background(), project, input, "")
 			var expected struct {
 				Error *string `json:"error"`
 			}
@@ -194,12 +194,13 @@ func TestSnapshotRemoved(t *testing.T) {
 		}
 	}
 	// Временная папка подменяется после копий проектов: в ней должен появляться только резерв.
+	saver := testSourceSaver(t)
 	temp := t.TempDir()
 	t.Setenv("TMPDIR", temp)
 	t.Setenv("TMP", temp)
 	t.Setenv("TEMP", temp)
 	for _, item := range runs {
-		_, _ = SaveSources(context.Background(), item.project, item.input, "")
+		_, _ = saver.SaveSources(context.Background(), item.project, item.input, "")
 		if entries, _ := os.ReadDir(temp); len(entries) > 0 {
 			t.Fatalf("%s: остался резерв %s", item.name, entries[0].Name())
 		}
@@ -209,50 +210,25 @@ func TestSnapshotRemoved(t *testing.T) {
 	}
 }
 
-// TestRestoreFailed — откат не удался: ошибка restoreFailed называет папку резерва, в которой
-// остались прежние source/ и plan/cast.json.
-func TestRestoreFailed(t *testing.T) {
-	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
-		t.Skip("запрет записи правами папки здесь не действует")
-	}
-	var item golden.Case
-	for _, candidate := range golden.Load(t, "sources-save-cast") {
-		if candidate.Name == "new-images" {
-			item = candidate
-		}
-	}
+// TestSourcePreparationFailurePreservesLiveTree проверяет отказ синхронизации кастинга:
+// он происходит на копии, поэтому рабочему дереву не нужен откат из временного резерва.
+func TestSourcePreparationFailurePreservesLiveTree(t *testing.T) {
+	item := caseByName(t, "sources-save-cast", "new-images")
 	project := item.CopyProject(t)
 	input, _ := readInput(t, item)
-	heroes := filepath.Join(project, "source", "heroes")
-	castBefore, _ := os.ReadFile(filepath.Join(project, "plan", "cast.json"))
-	saveCast = func(string, any) error {
-		// Новый вид Миры уже скопирован; папка без права записи не даст его удалить при откате.
-		if err := os.Chmod(heroes, 0o555); err != nil {
-			t.Fatal(err)
-		}
-		return errors.New("сбой записи кастинга")
+	before := digest(t, project)
+	saveCast = func(string, any) error { return errors.New("сбой записи кастинга") }
+	t.Cleanup(func() { saveCast = saveCastDefault })
+	if _, err := testSourceSaver(t).SaveSources(context.Background(), project, input, ""); err == nil {
+		t.Fatal("ожидался отказ")
 	}
-	t.Cleanup(func() {
-		saveCast = saveCastDefault
-		_ = os.Chmod(heroes, 0o755)
-	})
-	_, err := SaveSources(context.Background(), project, input, "")
-	prefix := "Не удалось восстановить исходники после ошибки. Резерв сохранён в "
-	if err == nil || !strings.HasPrefix(err.Error(), prefix) {
-		t.Fatalf("ошибка %v", err)
-	}
-	backup := strings.TrimPrefix(err.Error(), prefix)
-	backup = backup[:strings.Index(backup, ": ")]
-	t.Cleanup(func() { _ = os.RemoveAll(backup) })
-	if data, _ := os.ReadFile(filepath.Join(backup, "plan", "cast.json")); string(data) != string(castBefore) {
-		t.Fatal("в резерве нет прежнего plan/cast.json")
-	}
-	if _, err := os.Stat(filepath.Join(backup, "source", "heroes", "mira.png")); err != nil {
-		t.Fatalf("в резерве нет прежних исходников: %v", err)
-	}
-	if _, err := os.Stat(filepath.Join(backup, "source", "heroes", "mira-3.jpg")); !errors.Is(err, fs.ErrNotExist) {
-		t.Fatal("резерв содержит новый файл")
-	}
+	golden.AssertValue(t, mustJSON(t, before), digest(t, project), "")
+}
+
+// testSourceSaver изолирует постоянный журнал от временной папки подготовки.
+func testSourceSaver(t *testing.T) SourceSaver {
+	t.Helper()
+	return SourceSaver{Journal: scenarioapply.NewStore(t.TempDir())}
 }
 
 // saveCastDefault — исходная запись кастинга для восстановления точки подмены после теста.

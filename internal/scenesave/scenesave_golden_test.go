@@ -10,6 +10,7 @@ import (
 	"songframe/internal/dynvalue"
 	"songframe/internal/golden"
 	"songframe/internal/scenario"
+	"songframe/internal/scenarioapply"
 )
 
 // TestSaveMatchesGolden повторяет вызовы страницы сценария на эталонах scenario-scenes: оценку
@@ -21,6 +22,7 @@ func TestSaveMatchesGolden(t *testing.T) {
 	for _, item := range golden.Load(t, "scenario-scenes") {
 		t.Run(item.Name, func(t *testing.T) {
 			project := item.CopyProject(t)
+			saver := Saver{Journal: scenarioapply.NewStore(t.TempDir())}
 			var spec struct {
 				Mode string   `json:"mode"`
 				Keep []string `json:"keep"`
@@ -58,9 +60,9 @@ func TestSaveMatchesGolden(t *testing.T) {
 			// Режим selective — выбор по плану (SaveScenesKeeping): принятыми остаются планы keep.
 			save := func(data any) (*dynvalue.Object, error) {
 				if spec.Mode == "selective" {
-					return SaveScenesKeeping(project, data, spec.Keep)
+					return saver.SaveScenesKeeping(project, data, spec.Keep, testSaveVersion(t, project, data, "scenario"))
 				}
-				return SaveScenesWithMode(project, data, spec.Mode)
+				return saver.SaveScenesWithMode(project, data, spec.Mode, testSaveVersion(t, project, data, "scenario"))
 			}
 			saved, err := save(dynvalue.DeepClone(input))
 			after := treeFiles(t, project)

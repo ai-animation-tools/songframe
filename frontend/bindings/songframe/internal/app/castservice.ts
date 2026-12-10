@@ -34,14 +34,14 @@ export function Init(project: string): $CancellablePromise<json$0.RawMessage> {
  * изменённые начальные состояния не участвуют, сохраняют принятие; остальные затронутые принятые
  * планы получают «Постановка изменена».
  */
-export function Save(project: string, input: json$0.RawMessage): $CancellablePromise<json$0.RawMessage> {
-    return $Call.ByID(590083066, project, input);
+export function Save(project: string, input: json$0.RawMessage, expectedVersion: string): $CancellablePromise<json$0.RawMessage> {
+    return $Call.ByID(590083066, project, input, expectedVersion);
 }
 
 /**
  * SaveImpact — cast.saveImpact: какие планы по смыслу затронет сохранение кастинга, без записи.
  */
-export function SaveImpact(project: string, input: json$0.RawMessage): $CancellablePromise<scenesave$0.Impact> {
+export function SaveImpact(project: string, input: json$0.RawMessage): $CancellablePromise<scenesave$0.VersionedImpact> {
     return $Call.ByID(3918111024, project, input);
 }
 
@@ -49,8 +49,8 @@ export function SaveImpact(project: string, input: json$0.RawMessage): $Cancella
  * SaveKeeping — cast.saveKeeping: запись кастинга с выбором по плану, как у сценария: планы из keep
  * тоже сохраняют принятие (видео подходит новому начальному состоянию) или продолжают текущую попытку.
  */
-export function SaveKeeping(project: string, input: json$0.RawMessage, keep: string[]): $CancellablePromise<json$0.RawMessage> {
-    return $Call.ByID(3507996505, project, input, keep);
+export function SaveKeeping(project: string, input: json$0.RawMessage, keep: string[], expectedVersion: string): $CancellablePromise<json$0.RawMessage> {
+    return $Call.ByID(3507996505, project, input, keep, expectedVersion);
 }
 
 /**

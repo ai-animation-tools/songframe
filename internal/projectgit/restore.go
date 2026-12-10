@@ -10,14 +10,15 @@ import (
 
 	"songframe/internal/dynvalue"
 	"songframe/internal/projectfs"
+	"songframe/internal/scenarioapply"
 	"songframe/internal/scenesave"
 	"songframe/internal/sceneviews"
 )
 
 // restorePaths — файлы-источники разделов, которые можно вернуть к точке. Производные
-// представления не возвращаются: их пересобирает приложение по источникам. Медиа (assets/,
-// source/) и производство не возвращаются вовсе: платные оригиналы и принятые комплекты
-// откатываются только вручную, чтобы возврат раздела их не потерял.
+// представления не возвращаются: их пересобирает приложение по источникам. Кастинг отдельно
+// согласует общее описание и возвращает только отсутствующие выбранные изображения;
+// существующие медиа, платные оригиналы и принятые комплекты сохраняются.
 var restorePaths = map[Section][]string{
 	SectionTiming:   {"plan/audio/timing.json"},
 	SectionCast:     {"plan/cast.json"},
@@ -30,6 +31,10 @@ type RestoreResult struct {
 	Status     Status `json:"status"`
 	ViewsError string `json:"viewsError"`
 }
+
+// Restorer возвращает разделы с журналом каталога состояния приложения. Кастинг меняет
+// несколько согласованных документов и при необходимости добавляет локальные изображения.
+type Restorer struct{ Journal scenarioapply.Store }
 
 // resolvePoint — полный хеш точки или ошибка, если такого коммита нет.
 func resolvePoint(ctx context.Context, project, point string) (string, error) {
@@ -55,6 +60,18 @@ func existsAt(ctx context.Context, project, hash, path string) bool {
 // которого в точке не было, удаляется. Результат остаётся несохранённым: его видно в статусе, и
 // пользователь сохраняет точку сам. После возврата пересобираются производные представления.
 func Restore(ctx context.Context, project, point string, section Section) (RestoreResult, error) {
+	if section == SectionCast {
+		return RestoreResult{}, errors.New("Для возврата кастинга нужен журнал восстановления приложения.")
+	}
+	return (Restorer{}).Restore(ctx, project, point, section)
+}
+
+// Restore согласует возврат под общей границей проекта и Git; подготовка кастинга
+// завершается до автоматической точки, чтобы отказ проверки не менял даже историю.
+func (r Restorer) Restore(ctx context.Context, project, point string, section Section) (RestoreResult, error) {
+	if section == SectionCast {
+		return r.restoreCast(ctx, project, point)
+	}
 	// Общая граница берётся до Git-mutex: восстановление и публикация соблюдают один порядок.
 	lock := projectfs.LockProject(project)
 	defer lock.Unlock()
@@ -90,6 +107,11 @@ func Restore(ctx context.Context, project, point string, section Section) (Resto
 			return RestoreResult{}, err
 		}
 	}
+	return restoredResult(ctx, project)
+}
+
+// restoredResult обновляет производные представления и сообщает несохранённый итог возврата.
+func restoredResult(ctx context.Context, project string) (RestoreResult, error) {
 	result := RestoreResult{}
 	if _, err := sceneviews.UpdateLocked(project, false); err != nil {
 		var missing *sceneviews.MissingInputError
@@ -97,6 +119,7 @@ func Restore(ctx context.Context, project, point string, section Section) (Resto
 			result.ViewsError = err.Error()
 		}
 	}
+	var err error
 	result.Status, err = status(ctx, project)
 	return result, err
 }

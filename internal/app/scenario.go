@@ -6,6 +6,7 @@ import (
 	"songframe/internal/cast"
 	"songframe/internal/dynvalue"
 	"songframe/internal/scenario"
+	"songframe/internal/scenarioapply"
 	"songframe/internal/scenesave"
 	"songframe/internal/wire"
 )
@@ -34,10 +35,12 @@ func document(value any, err error) (json.RawMessage, error) {
 // CastService реализует группу window.api.cast: просмотр, создание из исходников, оценку и сохранение
 // plan/cast.json вместе с каноническими описаниями в source/manifest.json. Состояния нет:
 // каждый вызов читает файлы проекта заново; запись проходит шлюз projectfs.
-type CastService struct{}
+type CastService struct{ saver scenesave.Saver }
 
-// NewCastService создаёт сервис кастинга.
-func NewCastService() *CastService { return &CastService{} }
+// NewCastService подключает кастинг к журналу каталога состояния приложения.
+func NewCastService(localDir string) *CastService {
+	return &CastService{saver: scenesave.Saver{Journal: scenarioapply.NewStore(localDir)}}
+}
 
 // View — cast.view: кастинг, опись исходников, пути изображений и проблемы без записи.
 func (s *CastService) View(project string) (cast.View, error) {
@@ -51,41 +54,45 @@ func (s *CastService) Init(project string) (json.RawMessage, error) {
 
 // Save — cast.save: нормализация, проверка изображений и запись кастинга с описаниями. Планы, где
 // изменённые начальные состояния не участвуют, сохраняют принятие; остальные затронутые принятые
-// планы получают «Постановка изменена».
-func (s *CastService) Save(project string, input json.RawMessage) (json.RawMessage, error) {
+// планы получают «Постановка изменена». expectedVersion обязателен: это версия последней SaveImpact.
+func (s *CastService) Save(project string, input json.RawMessage, expectedVersion string) (json.RawMessage, error) {
 	value, err := parseDocument(input)
 	if err != nil {
 		return json.RawMessage("null"), err
 	}
-	return wire.Done(document(scenesave.SaveCastKeeping(project, value, nil)))
+	return wire.Done(document(s.saver.SaveCastKeeping(project, value, nil, expectedVersion)))
 }
 
 // SaveKeeping — cast.saveKeeping: запись кастинга с выбором по плану, как у сценария: планы из keep
 // тоже сохраняют принятие (видео подходит новому начальному состоянию) или продолжают текущую попытку.
-func (s *CastService) SaveKeeping(project string, input json.RawMessage, keep []string) (json.RawMessage, error) {
+// expectedVersion связывает этот выбор с производством и черновиком, показанными SaveImpact.
+func (s *CastService) SaveKeeping(project string, input json.RawMessage, keep []string, expectedVersion string) (json.RawMessage, error) {
 	value, err := parseDocument(input)
 	if err != nil {
 		return json.RawMessage("null"), err
 	}
-	return wire.Done(document(scenesave.SaveCastKeeping(project, value, keep)))
+	return wire.Done(document(s.saver.SaveCastKeeping(project, value, keep, expectedVersion)))
 }
 
 // SaveImpact — cast.saveImpact: какие планы по смыслу затронет сохранение кастинга, без записи.
-func (s *CastService) SaveImpact(project string, input json.RawMessage) (scenesave.Impact, error) {
+// Возвращает также обязательную productionVersion для последующего Save или SaveKeeping.
+func (s *CastService) SaveImpact(project string, input json.RawMessage) (scenesave.VersionedImpact, error) {
 	value, err := parseDocument(input)
 	if err != nil {
-		return wire.Fill(scenesave.Impact{}), err
+		return wire.Fill(scenesave.VersionedImpact{}), err
 	}
-	return wire.Done(scenesave.CastSaveImpact(project, value))
+	return wire.Done(s.saver.CastSaveImpact(project, value))
 }
 
 // ScenarioService реализует группу window.api.scenario: просмотр и готовность реестра,
 // сохранение сценария (с режимом production/keep и оценкой затронутых планов),
 // проверку черновика и врезку непрерывности. Без состояния; запись — через шлюз projectfs.
-type ScenarioService struct{}
+type ScenarioService struct{ saver scenesave.Saver }
 
-// NewScenarioService создаёт сервис сценария.
-func NewScenarioService() *ScenarioService { return &ScenarioService{} }
+// NewScenarioService подключает сценарий к журналу каталога состояния приложения.
+func NewScenarioService(localDir string) *ScenarioService {
+	return &ScenarioService{saver: scenesave.Saver{Journal: scenarioapply.NewStore(localDir)}}
+}
 
 // Status — scenario.status: missing, empty, invalid или ready.
 func (s *ScenarioService) Status(project string) string {
@@ -99,32 +106,35 @@ func (s *ScenarioService) View(project string) (scenario.View, error) {
 
 // SaveScenes — scenario.saveScenes: запись реестра; mode=keep переносит новые отпечатки в
 // принятые комплекты и пакеты затронутых планов.
-func (s *ScenarioService) SaveScenes(project string, input json.RawMessage, mode string) (json.RawMessage, error) {
+// expectedVersion — обязательная версия производства и черновика из SaveImpact.
+func (s *ScenarioService) SaveScenes(project string, input json.RawMessage, mode string, expectedVersion string) (json.RawMessage, error) {
 	value, err := parseDocument(input)
 	if err != nil {
 		return json.RawMessage("null"), err
 	}
-	return wire.Done(document(scenesave.SaveScenesWithMode(project, value, mode)))
+	return wire.Done(document(s.saver.SaveScenesWithMode(project, value, mode, expectedVersion)))
 }
 
 // SaveScenesKeeping — запись сценария с выбором по плану: принятые планы из keep остаются
 // принятыми (видео подходит новой постановке), остальные задетые принятые планы получают
 // «Постановка изменена». Так правка части или плана спрашивает о каждом принятом плане отдельно.
-func (s *ScenarioService) SaveScenesKeeping(project string, input json.RawMessage, keep []string) (json.RawMessage, error) {
+// expectedVersion связывает выбор с прежней оценкой и отклоняет сохранение после нового производства.
+func (s *ScenarioService) SaveScenesKeeping(project string, input json.RawMessage, keep []string, expectedVersion string) (json.RawMessage, error) {
 	value, err := parseDocument(input)
 	if err != nil {
 		return json.RawMessage("null"), err
 	}
-	return wire.Done(document(scenesave.SaveScenesKeeping(project, value, keep)))
+	return wire.Done(document(s.saver.SaveScenesKeeping(project, value, keep, expectedVersion)))
 }
 
 // SaveImpact — scenario.saveImpact: какие планы затронет сохранение черновика, без записи.
-func (s *ScenarioService) SaveImpact(project string, input json.RawMessage) (scenesave.Impact, error) {
+// productionVersion возвращается вместе с оценкой и обязательна в сохраняющем вызове.
+func (s *ScenarioService) SaveImpact(project string, input json.RawMessage) (scenesave.VersionedImpact, error) {
 	value, err := parseDocument(input)
 	if err != nil {
-		return wire.Fill(scenesave.Impact{}), err
+		return wire.Fill(scenesave.VersionedImpact{}), err
 	}
-	return wire.Done(scenesave.SaveImpact(project, value))
+	return wire.Done(s.saver.SaveImpact(project, value))
 }
 
 // ValidateScenes — scenario.validateScenes: проблемы черновика с кастингом проекта, без записи.

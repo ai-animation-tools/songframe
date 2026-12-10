@@ -7,8 +7,9 @@
 //
 // Файлы, имена изображений, промпты, порядок полей описи и тексты проблем зафиксированы эталонами
 // testdata/golden/sources-*. Прежняя опись читается деревом dynvalue, поэтому неизвестные поля
-// трека, текста, идеи, обложки и типов сохраняются как есть. Каждый файл заменяется атомарно
-// (временный файл и rename), запись проходит шлюз projectfs, а удаление по путям прежней описи
+// корня, референсов и сохранённых изображений переносятся при правке известных полей;
+// нетронутые описатели трека, текста, идеи, обложки и типов сохраняются как есть.
+// Каждый файл заменяется атомарно (временный файл и rename), запись проходит шлюз projectfs, а удаление по путям прежней описи
 // не выходит за пределы source/.
 package sourceedit
 
@@ -772,10 +773,30 @@ func SaveManifest(ctx context.Context, project string, input Input, ffprobe Dura
 	manifest.Set("cover", cover)
 	manifest.Set("references", references)
 	manifest.Set("updated_at", time.Now().UTC().Format("2006-01-02T15:04:05.000Z"))
+	keepExtensions(manifest, previous)
 	if err := writeText(filepath.Join(source, manifestName), dynvalue.StringifyIndent(manifest, "  ")+"\n"); err != nil {
 		return nil, nil, err
 	}
 	return manifest, s.moves, nil
+}
+
+// keepExtensions переносит дополнительные поля прежнего объекта после штатных ключей,
+// сохраняя их значения и различия отсутствия, null и пустых коллекций. owned перечисляет
+// известные необязательные поля: их отсутствие в новом объекте не восстанавливает старое значение.
+func keepExtensions(next *dynvalue.Object, previous any, owned ...string) {
+	old, ok := dynvalue.AsObject(previous)
+	if !ok {
+		return
+	}
+	for _, key := range old.Keys() {
+		known := next.Value(key) != dynvalue.Undefined
+		for _, field := range owned {
+			known = known || field == key
+		}
+		if !known {
+			next.Set(key, dynvalue.DeepClone(old.Value(key)))
+		}
+	}
 }
 
 // saver хранит состояние одного сохранения: keep — пути внутри source, которые остаются в новой
@@ -815,8 +836,10 @@ type fileKey struct{ ref, file int }
 // потом запись — общий старый путь промпта может требоваться другому виду без изменений.
 func (s *saver) references(inputs []ReferenceInput, previous any, dirOf map[string]string) (*dynvalue.Array, error) {
 	previousRefs, _ := dynvalue.AsArray(dynvalue.Get(previous, "references"))
+	previousByID := map[string]any{}
 	previousFiles := map[string]any{}
 	for _, ref := range previousRefs {
+		previousByID[dynvalue.ToString(dynvalue.Get(ref, "id"))] = ref
 		files, _ := dynvalue.AsArray(dynvalue.Get(ref, "files"))
 		for _, file := range files {
 			previousFiles[dynvalue.ToString(dynvalue.Get(file, "path"))] = file
@@ -965,6 +988,9 @@ func (s *saver) references(inputs []ReferenceInput, previous any, dirOf map[stri
 			}
 			described.Set("note", dynvalue.Trim(file.Note))
 			described.Set("prompt", prompt)
+			if file.ExistingPath != nil {
+				keepExtensions(described, previousFiles[*file.ExistingPath], "view")
+			}
 			files = append(files, described)
 		}
 		name := dynvalue.Trim(ref.Name)
@@ -980,6 +1006,7 @@ func (s *saver) references(inputs []ReferenceInput, previous any, dirOf map[stri
 		object.Set("description", dynvalue.Trim(ref.Description))
 		object.Set("files", &dynvalue.Array{Items: files})
 		object.Set("prompt", nil)
+		keepExtensions(object, previousByID[ref.ID])
 		result = append(result, object)
 	}
 	// Общий промпт остаётся отдельным документом и не назначается изображениям.

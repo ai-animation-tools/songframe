@@ -238,8 +238,8 @@ func previousList(previous *draftObject, key string) ([]any, error) {
 // контейнера по ffprobe, округлённая до миллисекунд. sha256 — SHA исходного трека.
 //
 // reset — пересчёт всех строк: подтверждения прежнего файла снимаются и границы всех строк
-// пересчитываются, а ручные заметки, очередь строк и ручные части песни переносятся так же, как
-// без сброса. Сброс — выход из прежнего файла с неожиданной структурой (errPrevious предлагает
+// пересчитываются, а дополнительные поля корня, ручные заметки, очередь строк и ручные части
+// песни переносятся так же, как без сброса. Сброс — выход из прежнего файла с неожиданной структурой (errPrevious предлагает
 // именно его), поэтому при сбросе такая структура не останавливает разметку: черновик строится
 // без прежнего файла, и из него ничего не переносится.
 func BuildDraft(text string, recognition Recognition, duration float64, previous any, sha256 string, reset bool) (*draftObject, error) {
@@ -411,6 +411,15 @@ func buildDraft(text string, recognition Recognition, duration float64, previous
 	result.set("candidates", objectList(candidates))
 	result.set("line_order", order)
 	result.set("sections", sections)
+	// Пересчёт владеет штатными полями; расширения пригодного корня остаются и при reset.
+	// Используем модель черновика напрямую, чтобы не потерять точные целые в метаданных.
+	if old != nil {
+		for _, key := range old.keys {
+			if _, present := result.get(key); !present {
+				result.set(key, old.values[key])
+			}
+		}
+	}
 	// Ручная карта тоже входит в публикацию: нечисловые значения не портят прежний файл.
 	if _, err := encodeDraftJSON(result); err != nil {
 		return nil, errNotNumeric

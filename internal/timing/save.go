@@ -34,8 +34,9 @@ func round(value float64) float64 {
 // Prepare — чистая часть сохранения разметки: проверяет вход по тексту и описи проекта и
 // строит документ для записи в plan/audio/timing.json. Строки сортируются по началу и
 // перенумеровываются, границы округляются до миллисекунд, служебная фраза заметки обновляется,
-// автоматическая музыкальная карта пересчитывается, ручные части сохраняются. Файл не пишется:
-// запись (атомарная, с сохранением прав существующего файла; новый — 0600) выполняет вызывающий,
+// автоматическая музыкальная карта пересчитывается, ручные части сохраняются. Дополнительные
+// поля корня и строк переносятся без нормализации их содержимого. Файл не пишется: атомарную
+// запись с сохранением прав существующего файла (новый — 0600) выполняет вызывающий,
 // байты даёт Encode. Отказ сохранения — ошибка с текстом проблем через пробел.
 func Prepare(project string, input any) (*dynvalue.Object, error) {
 	view, err := ViewProject(project)
@@ -125,6 +126,14 @@ func Prepare(project string, input any) (*dynvalue.Object, error) {
 	result.Set("sections", &dynvalue.Array{Items: sections})
 	result.Set("candidates", &dynvalue.Array{Items: append([]any{}, candidates...)})
 	result.Set("line_order", &dynvalue.Array{Items: order.items})
+	// Расчётные ключи принадлежат сохранению, остальные поля — исходному документу.
+	if document, ok := dynvalue.AsObject(input); ok {
+		for _, key := range document.Keys() {
+			if result.Value(key) == dynvalue.Undefined {
+				result.Set(key, dynvalue.DeepClone(document.Value(key)))
+			}
+		}
+	}
 	return result, nil
 }
 

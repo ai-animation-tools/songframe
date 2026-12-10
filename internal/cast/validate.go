@@ -281,9 +281,8 @@ func validProperty(value any) bool {
 }
 
 // Normalize — строгая проверка типов документа (ответ агента и ручной JSON),
-// затем нормализация полей и проверка Validate. Записываемый документ содержит только
-// schema_version, entities (с восемью полями сущности и необязательными размерами height, length, width) и properties —
-// лишние поля отбрасываются.
+// затем нормализация известных полей и проверка Validate. Дополнительные поля корня,
+// сущностей и словарей свойств сохраняются; исходное дерево не меняется.
 // Ошибка — сообщение отказа сохранения (проблемы через пробел).
 func Normalize(value any, defaults Defaults) (*dynvalue.Object, error) {
 	document, ok := dynvalue.AsObject(value)
@@ -375,12 +374,23 @@ func Normalize(value any, defaults Defaults) (*dynvalue.Object, error) {
 		}
 		result.Set("images", entity.Value("images"))
 		result.Set("initial_state", state)
+		// Штатные ключи сохраняют порядок записи; расширения не принадлежат нормализации.
+		for _, key := range entity.Keys() {
+			if result.Value(key) == dynvalue.Undefined {
+				result.Set(key, dynvalue.DeepClone(entity.Value(key)))
+			}
+		}
 		normalized[index] = result
 	}
 	draft := dynvalue.NewObject()
 	draft.Set("schema_version", 1.0)
 	draft.Set("entities", &dynvalue.Array{Items: normalized})
 	draft.Set("properties", properties)
+	for _, key := range document.Keys() {
+		if draft.Value(key) == dynvalue.Undefined {
+			draft.Set(key, dynvalue.DeepClone(document.Value(key)))
+		}
+	}
 	result, err := EnsureProperties(draft, defaults)
 	if err != nil {
 		return nil, err

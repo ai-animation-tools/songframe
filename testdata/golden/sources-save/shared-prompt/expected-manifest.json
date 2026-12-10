@@ -67,7 +67,8 @@
           "prompt": "heroes/mira-2.png.prompt.txt"
         }
       ],
-      "prompt": null
+      "prompt": null,
+      "extra": "неизвестное поле референса"
     },
     {
       "id": "boat",

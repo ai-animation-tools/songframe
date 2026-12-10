@@ -77,7 +77,8 @@
             "prompt": null
           }
         ],
-        "prompt": null
+        "prompt": null,
+        "extra": "неизвестное поле референса"
       },
       {
         "id": "boat",

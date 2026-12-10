@@ -21,7 +21,8 @@
       "images": [
         "heroes/mira.png"
       ],
-      "initial_state": {}
+      "initial_state": {},
+      "note": "лишнее поле"
     },
     {
       "id": "boat",

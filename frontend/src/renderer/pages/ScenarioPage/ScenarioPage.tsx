@@ -204,6 +204,7 @@ export function ScenarioPage(): ReactElement {
         )}
         {scenes && hasShots ? (
           <SceneRegistry
+            busy={busy || workflow.busy}
             resetKey={view.scenes}
             stickyTop={stickyTop}
             scenes={scenes}

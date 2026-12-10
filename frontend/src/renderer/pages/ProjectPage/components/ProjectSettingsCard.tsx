@@ -41,20 +41,31 @@ export function ProjectSettingsCard({ project, name }: { project: string; name: 
   const [videoValid, setVideoValid] = useState(true);
   const [imageValid, setImageValid] = useState(true);
   const previousName = useRef(name);
+  const loadRevision = useRef(0);
+  const formRef = useRef(form);
+  formRef.current = form;
 
+  const invalidateLoad = useCallback(() => {
+    loadRevision.current++;
+  }, []);
   const load = useCallback(async () => {
+    const revision = ++loadRevision.current;
+    const requested = formRef.current;
     try {
       const next = await window.api.projects.settings(project);
+      if (revision !== loadRevision.current) return;
       setSaved(next);
-      setForm(next);
+      // Повторное чтение обновляет основу, сохраняя ввод, сделанный после запроса.
+      setForm((current) => (current === requested ? next : current));
       setError(null);
     } catch (e) {
-      setError(describeError(e));
+      if (revision === loadRevision.current) setError(describeError(e));
     }
   }, [project, describeError]);
   useEffect(() => {
     void load();
-  }, [load]);
+    return invalidateLoad;
+  }, [load, invalidateLoad]);
   useEffect(() => {
     const previous = previousName.current;
     previousName.current = name;
@@ -81,12 +92,15 @@ export function ProjectSettingsCard({ project, name }: { project: string; name: 
     if (!valid || busy) return;
     // Пока запись не завершена, прежняя готовность AI не относится к новому состоянию проекта.
     invalidateAiAccess();
+    // Начавшаяся запись новее любого уже отправленного чтения настроек.
+    invalidateLoad();
     setBusy(true);
     try {
       const next = await window.api.projects.saveSettings(project, normalizeProjectSettingsForSave(form));
       setSaved(next);
-      setForm(next);
-      setInstructionsRevision((revision) => revision + 1);
+      // Подтверждаем только отправленный снимок; поздняя правка остаётся несохранённой.
+      setForm((current) => (current === form ? next : current));
+      if (formRef.current === form) setInstructionsRevision((revision) => revision + 1);
       notify(projectTexts.settings.saved, 'success');
     } catch (e) {
       notify(describeError(e), 'error');
@@ -118,8 +132,11 @@ export function ProjectSettingsCard({ project, name }: { project: string; name: 
         <TextField
           label={navigationTexts.blocks.projectAnimaticName}
           slotProps={{ htmlInput: { 'data-anchor': ANCHORS.projectAnimaticName } }}
+          disabled={busy}
           value={form.animaticVideo}
-          onChange={(e) => setForm({ ...form, animaticVideo: e.target.value })}
+          onChange={(e) => {
+            if (!busy) setForm({ ...form, animaticVideo: e.target.value });
+          }}
           size="small"
           sx={{ minWidth: 0, maxWidth: 480 }}
           error={animaticError}
@@ -136,6 +153,7 @@ export function ProjectSettingsCard({ project, name }: { project: string; name: 
         <VideoGenerationSettings
           key={`video:${project}`}
           project={project}
+          busy={busy}
           value={generation?.video ?? null}
           onChange={(video) => setGeneration({ video })}
           onAdd={() => setGeneration({ video: { ...DEFAULT_VIDEO_GENERATION, provider: '' } })}
@@ -144,6 +162,7 @@ export function ProjectSettingsCard({ project, name }: { project: string; name: 
         <ImageGenerationSettings
           key={`image:${project}`}
           project={project}
+          busy={busy}
           value={generation?.image ?? null}
           onChange={(image) => setGeneration({ image })}
           onAdd={() => setGeneration({ image: { ...DEFAULT_IMAGE_GENERATION, provider: '' } })}

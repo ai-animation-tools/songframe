@@ -14,6 +14,7 @@ import {
   scenarioCameraWindowInspection,
   scenarioFrameRequests,
   scenarioCameraWindowMessage,
+  scenarioHoldNextSave,
   scenarioStateInspection
 } from '../../testing/scenarioPageStories';
 import { formatDateTime } from '../../format';
@@ -1734,5 +1735,39 @@ export const ViewpointDraftRestore: Story = {
     await expect(viewpointBlock(screen)).toHaveTextContent(viewpointTexts.badge({ side: 'С юга', size: 'Средний', placed: true }));
     await expect(unsavedChip(screen)).toBeInTheDocument();
     await expect(screen.queryByText(commonTexts.draft.title)).toBeNull();
+  }
+};
+
+export const ViewpointSaveBusy: Story = {
+  name: 'Сохранение точки · Portal и отдельная камера ждут запись',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ route: '/project/scenario?shot=M03', placed: ['M03'] }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    await editorHeading(screen, 'M03');
+    await userEvent.click(viewpointBlock(screen));
+    await userEvent.click(await screen.findByRole('button', { name: viewpointTexts.openMap }));
+    const element = await screen.findByRole('dialog', { name: viewpointTexts.fullscreenTitle({ shot: 'M03' }) });
+    const dialog = within(element);
+    await userEvent.click(dialog.getByRole('button', { name: viewpointTexts.cameraOpen }));
+    await waitFor(() => expect(scenarioCameraWindowInspection().states.at(-1)?.editable).toBe(true));
+    scenarioCameraWindowMessage({ type: 'fov', fov: 16 });
+    await waitFor(() => expect(scenarioCameraWindowInspection().states.at(-1)?.viewpoint.fov).toBe(16));
+    const release = scenarioHoldNextSave();
+    try {
+      await userEvent.click(dialog.getByRole('button', { name: commonTexts.save }));
+      await waitFor(() => expect(scenarioCameraWindowInspection().states.at(-1)?.editable).toBe(false));
+      await expect(element.querySelector('[inert][aria-busy="true"]')).not.toBeNull();
+      scenarioCameraWindowMessage({ type: 'fov', fov: 55 });
+      await expect(scenarioCameraWindowInspection().states.at(-1)?.viewpoint.fov).toBe(16);
+    } finally {
+      release();
+    }
+    await waitFor(() => expect(scenarioCameraWindowInspection().states.at(-1)?.editable).toBe(true));
+    await expect(scenarioStateInspection().saved.scenes!.scenes.find((shot) => shot.id === 'M03')?.viewpoint?.fov).toBe(16);
+    // После ответа новый зум снова допустим и получает свою страховку вместо удаления по прежнему Save.
+    scenarioCameraWindowMessage({ type: 'fov', fov: 55 });
+    await waitFor(() => expect(scenarioStateInspection().draft).toContain('"fov":55'));
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.close }));
   }
 };

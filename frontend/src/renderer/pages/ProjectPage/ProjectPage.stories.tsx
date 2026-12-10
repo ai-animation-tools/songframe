@@ -1,6 +1,6 @@
 /** Настоящая страница открывает рабочий диалог; API ограничен локальной моделью витрины. */
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
 import { commonTexts } from '@shared/texts/common';
 import { projectsTexts } from '@shared/texts/projects';
 import { draftDialogOptions } from '../../testing/dialogDraftStories';
@@ -326,5 +326,67 @@ export const ProjectHistory: Story = {
     await expect(await card.findByText(history.unsaved({ sections: navigationTexts.pages.scenario, files: 1 }))).toBeVisible();
     await expect(card.getByRole('button', { name: history.save })).toBeEnabled();
     await expect(card.getAllByTestId('project-point')).toHaveLength(3);
+  }
+};
+
+/** Ответ Save удерживается сценарием, чтобы проверить всю форму и уже открытое Portal-меню. */
+let releaseSettingsSave: () => void = () => undefined;
+const busySettingsOptions = (): StoryOptions => {
+  const base = manualVideoOptions();
+  return {
+    ...base,
+    createApi: () => {
+      const overrides = base.createApi!() as ApiOverrides;
+      return {
+        ...overrides,
+        projects: {
+          ...overrides.projects,
+          saveSettings: async (_project: string, value: ProjectSettings) => {
+            await new Promise<void>((resolve) => {
+              releaseSettingsSave = resolve;
+            });
+            return structuredClone(value);
+          }
+        }
+      };
+    }
+  };
+};
+export const SettingsSaveBusy: Story = {
+  name: 'Настройки при Save · поля и открытое меню ждут запись',
+  tags: ['ci'],
+  parameters: { songframe: busySettingsOptions() },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    const name = await canvas.findByRole('textbox', { name: navigationTexts.blocks.projectAnimaticName });
+    await userEvent.clear(name);
+    await userEvent.type(name, 'sent.mp4');
+    const card = name.closest('section') ?? name.closest('.MuiPaper-root')!;
+    const save = () => within(card as HTMLElement).getByRole('button', { name: commonTexts.save });
+    const firstSave = save();
+    const provider = canvas.getByRole('combobox', { name: projectTexts.generation.videoProvider });
+    await userEvent.click(provider);
+    await page.findByRole('listbox');
+    // Доставленная команда Save встречает уже открытый Portal: его пункты тоже должны закрыться для ввода.
+    fireEvent.click(firstSave);
+    try {
+      await waitFor(() => expect(name).toBeDisabled());
+      for (const option of page.getAllByRole('option')) await expect(option).toHaveAttribute('aria-disabled', 'true');
+      await userEvent.keyboard('{Escape}');
+      await expect(provider).toHaveAttribute('aria-disabled', 'true');
+    } finally {
+      releaseSettingsSave();
+    }
+    await waitFor(() => expect(name).toBeEnabled());
+    await expect(name).toHaveValue('sent.mp4');
+    await userEvent.clear(name);
+    await userEvent.type(name, 'late.mp4');
+    await expect(save()).toBeEnabled();
+    await userEvent.click(save());
+    releaseSettingsSave();
+    await waitFor(() => expect(name).toBeEnabled());
+    await expect(name).toHaveValue('late.mp4');
+    await expect(save()).toBeDisabled();
   }
 };

@@ -15,12 +15,15 @@ import { aspectOptions, choiceValue, modelOptions, modelParameterChoices, option
 
 export function ImageGenerationSettings({
   project,
+  busy = false,
   value,
   onChange,
   onAdd,
   onValidityChange
 }: {
   project: string;
+  /** Запись проекта закрывает поля и пункты уже открытых меню в Portal. */
+  busy?: boolean;
   value: Settings | null;
   onChange: (value: Settings) => void;
   onAdd: () => void;
@@ -83,7 +86,7 @@ export function ImageGenerationSettings({
   if (value?.model && !availableModels.includes(value.model)) modelChoices.push(value.model);
   // Неизвестные параметры и настройки другого провайдера переживают переключение исполнителя.
   const patch = (next: Partial<Settings>): void => {
-    if (value) onChange({ ...value, ...next });
+    if (value && !busy) onChange({ ...value, ...next });
   };
 
   return (
@@ -110,6 +113,7 @@ export function ImageGenerationSettings({
             >
               {/* Старое имя провайдера сохраняется в данных; меню подтверждает выбор только явным действием. */}
               <TextField
+                disabled={busy}
                 select
                 id="image-generation-provider"
                 label={projectTexts.generation.imageProvider}
@@ -124,6 +128,7 @@ export function ImageGenerationSettings({
                 value={providerSelected ? value.provider : ''}
                 slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
                 onChange={(event) => {
+                  if (busy) return;
                   setCapabilities(null);
                   const provider = event.target.value;
                   const selected = mediaProviderInfo(provider, 'image');
@@ -140,18 +145,23 @@ export function ImageGenerationSettings({
                 }}
                 size="small"
               >
-                <MenuItem value="">{commonTexts.notSelected}</MenuItem>
+                <MenuItem disabled={busy} value="">
+                  {commonTexts.notSelected}
+                </MenuItem>
                 {value.provider && !isMediaProvider(value.provider, 'image') && (
-                  <MenuItem value={value.provider}>{projectTexts.generation.fromFile(value.provider || commonTexts.notSpecified)}</MenuItem>
+                  <MenuItem disabled={busy} value={value.provider}>
+                    {projectTexts.generation.fromFile(value.provider || commonTexts.notSpecified)}
+                  </MenuItem>
                 )}
                 {mediaProvidersFor('image').map((id) => (
-                  <MenuItem key={id} value={id}>
+                  <MenuItem disabled={busy} key={id} value={id}>
                     {MEDIA_PROVIDERS[id].title}
                   </MenuItem>
                 ))}
               </TextField>
               {providerSelected && (
                 <TextField
+                  disabled={busy}
                   select
                   id="image-generation-model"
                   label={executor && info ? projectTexts.generation.agentImageModel({ provider: info.title }) : projectTexts.generation.preferredImageModel}
@@ -190,7 +200,7 @@ export function ImageGenerationSettings({
                   }
                 >
                   {modelChoices.map((id) => (
-                    <MenuItem key={id} value={id} disabled={Boolean(id) && !availableModels.includes(id)}>
+                    <MenuItem key={id} value={id} disabled={busy || (Boolean(id) && !availableModels.includes(id))}>
                       <Box>
                         <Typography variant="body2">
                           {id ? projectTexts.generation.modelChoice({ model: id, available: shownAvailable(id) }) : defaultModelLabel}
@@ -208,6 +218,7 @@ export function ImageGenerationSettings({
               {providerSelected && requestParameters && (
                 <>
                   <Autocomplete
+                    disabled={busy}
                     freeSolo
                     forcePopupIcon
                     options={resolutions}
@@ -233,6 +244,7 @@ export function ImageGenerationSettings({
                     )}
                   />
                   <TextField
+                    disabled={busy}
                     select
                     id="image-generation-aspect-ratio"
                     label={projectTexts.generation.imageAspect}
@@ -258,12 +270,13 @@ export function ImageGenerationSettings({
                       </MenuItem>
                     )}
                     {aspects.map((aspect) => (
-                      <MenuItem key={aspect} value={aspect}>
+                      <MenuItem disabled={busy} key={aspect} value={aspect}>
                         {aspect}
                       </MenuItem>
                     ))}
                   </TextField>
                   <TextField
+                    disabled={busy}
                     label={projectTexts.generation.imageCount}
                     type="number"
                     value={Number.isFinite(selectedOutputs) ? selectedOutputs : ''}
@@ -280,6 +293,7 @@ export function ImageGenerationSettings({
                     const error = choiceError(choice.name);
                     return (
                       <TextField
+                        disabled={busy}
                         key={choice.name}
                         select
                         id={`image-generation-choice-${choice.name}`}
@@ -294,7 +308,7 @@ export function ImageGenerationSettings({
                         slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
                         helperText={error ? projectTexts.generation.choiceUnsupported({ value: savedText }) : projectTexts.generation.choiceHelp}
                       >
-                        <MenuItem value="">
+                        <MenuItem disabled={busy} value="">
                           {projectTexts.generation.choiceDefault({ value: choice.default === undefined ? undefined : String(choice.default) })}
                         </MenuItem>
                         {saved !== undefined && selected === undefined && (
@@ -303,7 +317,7 @@ export function ImageGenerationSettings({
                           </MenuItem>
                         )}
                         {choice.values.map((item) => (
-                          <MenuItem key={String(item)} value={String(item)}>
+                          <MenuItem disabled={busy} key={String(item)} value={String(item)}>
                             {String(item)}
                           </MenuItem>
                         ))}
@@ -331,7 +345,7 @@ export function ImageGenerationSettings({
           </>
         )}
         {!value && (
-          <Button size="small" variant="outlined" color="success" startIcon={<AddIcon />} onClick={onAdd} sx={{ alignSelf: 'start' }}>
+          <Button disabled={busy} size="small" variant="outlined" color="success" startIcon={<AddIcon />} onClick={onAdd} sx={{ alignSelf: 'start' }}>
             {commonTexts.add}
           </Button>
         )}

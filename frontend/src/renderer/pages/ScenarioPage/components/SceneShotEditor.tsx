@@ -47,6 +47,7 @@ export function SceneShotEditor({
   referenceOptions,
   leaveReason,
   saveButton,
+  busy = false,
   locked = false,
   nextLocked = null,
   onUnlock,
@@ -69,6 +70,8 @@ export function SceneShotEditor({
   leaveReason: string | null;
   /** Кнопка «Сохранить» сценария для шапки окна точки съёмки во весь экран. */
   saveButton?: ReactNode;
+  /** Запись сценария блокирует правки и в Portal, и в отдельном окне камеры. */
+  busy?: boolean;
   /** План принят в производстве: постановка закрыта для правки. */
   locked?: boolean;
   /** ID следующего плана, если он принят: граница и объединение изменили бы его. */
@@ -211,6 +214,7 @@ export function SceneShotEditor({
         locked={locked}
         dirty={!!leaveReason}
         saveButton={saveButton}
+        busy={busy}
         cast={cast}
         schemes={schemes?.schemes ?? null}
         schemesError={schemes?.error ?? null}

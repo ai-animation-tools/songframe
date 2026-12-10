@@ -226,6 +226,22 @@ export const DraftRestore: Story = {
     await expect(canvas.queryByText(commonTexts.draft.title)).toBeNull();
     await expect(canvas.getByText(commonTexts.unsavedChanges)).toBeVisible();
     await expect(saveButton(canvas)).toBeEnabled();
+    // Оба вида редактора и Portal меняют ту же восстановленную страховку.
+    const title = canvas.getByRole('textbox', { name: schemesTexts.schemeTitle });
+    await userEvent.type(title, ' · план');
+    await waitFor(() => expect(schemesStorySnapshot().draft).toContain('Площадь из черновика · план'));
+    await userEvent.click(canvas.getByRole('button', { name: schemesTexts.displayVolume }));
+    await waitFor(() => expect(canvasElement.querySelector('[data-volume-view]')).not.toBeNull());
+    await userEvent.type(title, ' · объём');
+    await waitFor(() => expect(schemesStorySnapshot().draft).toContain('Площадь из черновика · план · объём'));
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.fullscreen.open }));
+    const page = within(canvasElement.ownerDocument.body);
+    const dialog = within(await page.findByRole('dialog', { name: schemesTexts.fullscreenTitle({ location: 'Площадь' }) }));
+    const fullscreenTitle = dialog.getByRole('textbox', { name: schemesTexts.schemeTitle });
+    await expect(fullscreenTitle).toHaveValue('Площадь из черновика · план · объём');
+    await userEvent.type(fullscreenTitle, ' · окно');
+    await waitFor(() => expect(schemesStorySnapshot().draft).toContain('Площадь из черновика · план · объём · окно'));
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.close }));
   }
 };
 

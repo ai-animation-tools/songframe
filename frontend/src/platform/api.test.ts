@@ -285,3 +285,29 @@ describe('Граница window.api', () => {
     ]);
   });
 });
+
+/** Файловая страховка не освобождает очередь по тайм-ауту, пока binding действительно не завершился. */
+it.each(['readDraft', 'writeDraft', 'removeDraft'] as const)('ждёт фактического завершения %s дольше обычного deadline', async (method) => {
+  vi.useFakeTimers();
+  let finish!: (value: string) => void;
+  const binding = vi.fn(
+    () =>
+      new Promise<string>((resolve) => {
+        finish = resolve;
+      })
+  );
+  const api = createApi(bindings({ projects: { ReadDraft: binding, WriteDraft: binding, RemoveDraft: binding } }));
+  const done = vi.fn();
+  const request = method === 'writeDraft' ? api.projects.writeDraft('/synthetic', 'scenes', '{}') : api.projects[method]('/synthetic', 'scenes');
+  const result = request.then(done);
+  try {
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(binding).toHaveBeenCalledOnce();
+    expect(done).not.toHaveBeenCalled();
+    finish('');
+    await result;
+    expect(done).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
+});

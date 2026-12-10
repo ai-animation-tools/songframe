@@ -194,8 +194,10 @@ export function useScenario() {
         // Перед запуском агента сценарий сохраняется обычным образом: изменённая постановка требует нового производства.
         const saved = await window.api.scenario.saveScenes(project, scenes, 'production');
         if (activeProject.current !== project) return false;
-        setScenes(saved);
+        // Ответ относится к отправленному снимку: поздняя правка остаётся несохранённой и со страховкой.
+        setScenes((current) => (current === scenes ? saved : current));
         setView((current) => scenesSavedView(current, saved));
+        if (scenesRef.current !== scenes) return false;
       }
       await refresh();
       return activeProject.current === project;
@@ -267,7 +269,8 @@ export function useScenario() {
     // Проблемы записанного сценария нужны сразу: фоновая проверка черновика могла ещё не закончиться.
     const found = saved.scenes.length ? [] : await window.api.scenario.validateScenes(project, saved).catch((error: unknown) => [describeError(error)]);
     if (activeProject.current !== project) return;
-    setScenes(saved);
+    // Обновляем основу страховки, но не стираем правки, поступившие после снимка для Save/диалога.
+    setScenes((current) => (current === draft ? saved : current));
     setView((current) => scenesSavedView(current, saved));
     setImpact(null);
     await refresh();

@@ -706,6 +706,7 @@ export function ViewpointBlock({
   locked,
   dirty,
   saveButton,
+  busy = false,
   cast,
   schemes,
   schemesError,
@@ -724,6 +725,8 @@ export function ViewpointBlock({
   dirty: boolean;
   /** Кнопка «Сохранить» сценария в шапке окна во весь экран. */
   saveButton?: ReactNode;
+  /** Запись сценария блокирует правки и в Portal, и в отдельном окне камеры. */
+  busy?: boolean;
   cast: CastFile | null;
   schemes: SchemesFile | null;
   schemesError: string | null;
@@ -753,7 +756,7 @@ export function ViewpointBlock({
     [entities]
   );
   const vehicles = useMemo<FigureVehicles>(() => castVehicles(entities), [entities]);
-  const editable = !locked || unlocked;
+  const editable = !busy && (!locked || unlocked);
   const locationScheme = viewpoint ? (schemes?.schemes.find((scheme) => scheme.location === viewpoint.location) ?? null) : null;
   // Референс, нарисованный на схеме объектом, точкой не ставят: место и размер берутся из схемы. Уже поставленный
   // раньше остаётся среди героев, чтобы его можно было убрать.
@@ -765,7 +768,9 @@ export function ViewpointBlock({
   const placeable = heroes.filter((entity) => !linked.some((item) => item.id === entity.id));
   const fov = viewpoint ? viewpointFov(viewpoint) : 0;
   const derivedSide = !!viewpoint && sideFromPoints(viewpoint);
-  const update = (next: SceneViewpoint): void => onChange(syncSide(withFov(next, next.fov)));
+  const update = (next: SceneViewpoint): void => {
+    if (editable) onChange(syncSide(withFov(next, next.fov)));
+  };
   // Перенесённую расстановку сразу правят на карте, как новую точку.
   const copyButton = (
     <CopyViewpointButton
@@ -1027,7 +1032,7 @@ export function ViewpointBlock({
                 onClose={() => setFullscreen(false)}
               >
                 {fullscreen ? (
-                  <Stack spacing={1.5}>
+                  <Stack spacing={1.5} inert={busy || undefined} aria-busy={busy}>
                     {locationScheme && !schemesError ? null : (
                       <>
                         {placeFields(viewpoint)}

@@ -18,12 +18,15 @@ const RESOLUTIONS = ['1080p', '720p'];
 
 export function VideoGenerationSettings({
   project,
+  busy = false,
   value,
   onChange,
   onAdd,
   onValidityChange
 }: {
   project: string;
+  /** Запись проекта закрывает поля и пункты уже открытых меню в Portal. */
+  busy?: boolean;
   value: Settings | null;
   onChange: (value: Settings) => void;
   onAdd: () => void;
@@ -67,7 +70,7 @@ export function VideoGenerationSettings({
   }, [onValidityChange, valid]);
   // Spread сохраняет параметры новых моделей и options при изменении знакомого поля.
   const patch = (next: Partial<Settings>): void => {
-    if (value) onChange({ ...value, ...next });
+    if (value && !busy) onChange({ ...value, ...next });
   };
 
   return (
@@ -98,6 +101,7 @@ export function VideoGenerationSettings({
             >
               {/* Старое имя провайдера сохраняется в данных; меню подтверждает выбор только явным действием. */}
               <TextField
+                disabled={busy}
                 select
                 id="video-generation-provider"
                 label={projectTexts.generation.videoProvider}
@@ -112,6 +116,7 @@ export function VideoGenerationSettings({
                 value={providerSelected ? value.provider : ''}
                 slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
                 onChange={(event) => {
+                  if (busy) return;
                   setCapabilities(null);
                   const provider = event.target.value;
                   if (!provider || provider === value.provider) return patch({ provider_selected: Boolean(provider) });
@@ -120,18 +125,23 @@ export function VideoGenerationSettings({
                 }}
                 size="small"
               >
-                <MenuItem value="">{commonTexts.notSelected}</MenuItem>
+                <MenuItem disabled={busy} value="">
+                  {commonTexts.notSelected}
+                </MenuItem>
                 {value.provider && !isMediaProvider(value.provider, 'video') && (
-                  <MenuItem value={value.provider}>{projectTexts.generation.fromFile(value.provider || commonTexts.notSpecified)}</MenuItem>
+                  <MenuItem disabled={busy} value={value.provider}>
+                    {projectTexts.generation.fromFile(value.provider || commonTexts.notSpecified)}
+                  </MenuItem>
                 )}
                 {mediaProvidersFor('video').map((id) => (
-                  <MenuItem key={id} value={id}>
+                  <MenuItem disabled={busy} key={id} value={id}>
                     {MEDIA_PROVIDERS[id].title}
                   </MenuItem>
                 ))}
               </TextField>
               {manual ? null : (
                 <TextField
+                  disabled={busy}
                   select
                   id="video-generation-model"
                   label={projectTexts.generation.preferredVideoModel}
@@ -156,7 +166,7 @@ export function VideoGenerationSettings({
                   helperText={modelError ? projectTexts.generation.modelUnavailable({ model: value.model }) : projectTexts.generation.modelHelp}
                 >
                   {modelChoices.map((id) => (
-                    <MenuItem key={id} value={id} disabled={Boolean(id) && !availableModels.includes(id)}>
+                    <MenuItem key={id} value={id} disabled={busy || (Boolean(id) && !availableModels.includes(id))}>
                       <Box>
                         <Typography variant="body2">
                           {id ? projectTexts.generation.modelChoice({ model: id, available: shownAvailable(id) }) : defaultModelLabel}
@@ -172,6 +182,7 @@ export function VideoGenerationSettings({
                 </TextField>
               )}
               <TextField
+                disabled={busy}
                 select
                 label={projectTexts.generation.videoResolution}
                 value={value.resolution}
@@ -194,12 +205,13 @@ export function VideoGenerationSettings({
                   </MenuItem>
                 )}
                 {resolutions.map((resolution) => (
-                  <MenuItem key={resolution} value={resolution}>
+                  <MenuItem disabled={busy} key={resolution} value={resolution}>
                     {resolution}
                   </MenuItem>
                 ))}
               </TextField>
               <TextField
+                disabled={busy}
                 select
                 id="video-generation-aspect-ratio"
                 label={projectTexts.generation.videoAspect}
@@ -225,12 +237,13 @@ export function VideoGenerationSettings({
                   </MenuItem>
                 )}
                 {aspects.map((aspect) => (
-                  <MenuItem key={aspect} value={aspect}>
+                  <MenuItem disabled={busy} key={aspect} value={aspect}>
                     {aspect}
                   </MenuItem>
                 ))}
               </TextField>
               <TextField
+                disabled={busy}
                 select
                 label={projectTexts.generation.durationRule}
                 error={durationError}
@@ -241,10 +254,12 @@ export function VideoGenerationSettings({
                 helperText={durationError ? projectTexts.generation.chooseDurationRule : projectTexts.generation.durationRuleHelp}
               >
                 {!DURATION_RULES.includes(value.duration_rule) && (
-                  <MenuItem value={value.duration_rule}>{projectTexts.generation.fromFile(value.duration_rule || commonTexts.notSpecified)}</MenuItem>
+                  <MenuItem disabled={busy} value={value.duration_rule}>
+                    {projectTexts.generation.fromFile(value.duration_rule || commonTexts.notSpecified)}
+                  </MenuItem>
                 )}
                 {DURATION_RULES.map((rule) => (
-                  <MenuItem key={rule} value={rule}>
+                  <MenuItem disabled={busy} key={rule} value={rule}>
                     {DURATION_RULE_LABELS[rule]}
                   </MenuItem>
                 ))}
@@ -258,7 +273,7 @@ export function VideoGenerationSettings({
           </>
         )}
         {!value && (
-          <Button size="small" variant="outlined" color="success" startIcon={<AddIcon />} onClick={onAdd} sx={{ alignSelf: 'start' }}>
+          <Button disabled={busy} size="small" variant="outlined" color="success" startIcon={<AddIcon />} onClick={onAdd} sx={{ alignSelf: 'start' }}>
             {commonTexts.add}
           </Button>
         )}

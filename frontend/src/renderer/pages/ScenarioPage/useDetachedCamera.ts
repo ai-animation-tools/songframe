@@ -24,7 +24,7 @@ export function useDetachedCamera(
       if (message.type === 'ready') {
         ready.current = true;
         if (current.current.state) api.send({ type: 'state', state: current.current.state });
-      } else if (message.type === 'fov') {
+      } else if (message.type === 'fov' && current.current.state?.editable) {
         current.current.handlers.onFov(message.fov);
       }
     });

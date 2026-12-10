@@ -528,6 +528,8 @@ interface PageModel {
   links: string[];
   reads: number;
   scenesSaves: ScenesSaveMode[];
+  /** Управляемый ответ Save для проверки busy и сообщений камеры. */
+  saveBarrier: Promise<void> | null;
   /** Черновик сценария во временном файле каталога состояния; null — файла нет. */
   draft: string | null;
   /** Принятые планы, оставленные принятыми при обычных сохранениях с выбором по плану. */
@@ -635,6 +637,7 @@ export function scenarioPageOptions({
         links,
         reads: 0,
         scenesSaves: [],
+        saveBarrier: null,
         draft: null,
         kept: [],
         scaffolds: [],
@@ -839,10 +842,14 @@ export function scenarioPageOptions({
           },
           saveScenes: async (project, scenes, mode) => {
             validate(project);
+            await model.saveBarrier;
+            model.saveBarrier = null;
             return write(scenes, mode, []);
           },
           saveScenesKeeping: async (project, scenes, keep) => {
             validate(project);
+            await model.saveBarrier;
+            model.saveBarrier = null;
             return write(scenes, 'production', keep);
           },
           brief: async (project, scenes, shot, phase) => {
@@ -1204,4 +1211,15 @@ export function ScenarioPageStory(): ReactElement {
       <ScenarioPageModelPanel />
     </>
   );
+}
+
+/** Задерживает следующую запись до явного отпускания из play, не используя настоящий диск. */
+export function scenarioHoldNextSave(): () => void {
+  const model = models.get(window.api);
+  if (!model) throw new Error('Модель сценария не открыта.');
+  let release!: () => void;
+  model.saveBarrier = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return release;
 }

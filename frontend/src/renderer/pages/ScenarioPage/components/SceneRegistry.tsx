@@ -27,6 +27,7 @@ export function SceneRegistry({
   onOpenShotState,
   leaveReason,
   saveButton,
+  busy = false,
   problems,
   duration,
   brief,
@@ -57,6 +58,8 @@ export function SceneRegistry({
   leaveReason: string | null;
   /** Кнопка «Сохранить» сценария для шапки окна точки съёмки во весь экран. */
   saveButton?: ReactNode;
+  /** Запись сценария блокирует правки и в Portal, и в отдельном окне камеры. */
+  busy?: boolean;
   problems: string[];
   duration: number;
   brief: ScenarioBrief;
@@ -138,6 +141,7 @@ export function SceneRegistry({
                 referenceOptions={referenceOptions}
                 leaveReason={leaveReason}
                 saveButton={saveButton}
+                busy={busy}
                 updateShot={updateShot}
                 setBoundary={setBoundary}
                 split={split}

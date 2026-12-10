@@ -68,6 +68,23 @@ func ShownPath(path string) string {
 	return path
 }
 
+// RootForPath находит папку проекта для файла тем же правилом, что путь в сообщении ошибки.
+// Служебный файл вне проекта не получает искусственного владельца публикации.
+func RootForPath(path string) (string, bool) {
+	relative, _, found := projectRelative(path)
+	if !found {
+		return "", false
+	}
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		return "", false
+	}
+	for range strings.Split(relative, "/") {
+		absolute = filepath.Dir(absolute)
+	}
+	return absolute, true
+}
+
 // projectRelative — путь path от папки проекта с разделителем «/». marker = path и есть
 // отсутствующий маркер <папка>/plan/project.json (папку проекта тогда не по чему узнать, и она
 // определяется по самому пути). Корень проекта сам по себе (пустой относительный путь) не

@@ -33,6 +33,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"os"
+	"path/filepath"
 	"strings"
 	"syscall"
 
@@ -83,13 +84,18 @@ func requireInputs(sources *projectviews.Sources) error {
 
 // Run — запуск инструмента на разрешённом корне проекта.
 func Run(root string, args []string) toolcli.Output {
+	return run(root, args, Update)
+}
+
+// run сохраняет единый разбор CLI и вывод для обычного и уже заблокированного владельца.
+func run(root string, args []string, update func(string, bool) ([]string, error)) toolcli.Output {
 	parsed, exit := toolcli.Args(Parser, args)
 	if exit != nil {
 		return *exit
 	}
 	printer := &toolcli.Printer{}
 	check := parsed.Bools["--check"]
-	changed, err := Update(root, check)
+	changed, err := update(root, check)
 	if err != nil {
 		var missing *MissingInputError
 		if asMissing(err, &missing) {
@@ -132,7 +138,7 @@ type expectedFile struct {
 // папки карточек, документы (projectviews.Documents) и квитанция карточек. Отсутствующий
 // обязательный источник — *MissingInputError; прочие ошибки — исключения toolrt (необработанная
 // ошибка у CLI) или отказ шлюза записи. Вызывать можно из другого Go-кода без CLI.
-func Update(root string, check bool) ([]string, error) {
+func update(root string, check bool) ([]string, error) {
 	sources := projectviews.NewSources(root)
 	if err := requireInputs(sources); err != nil {
 		return nil, err
@@ -293,3 +299,75 @@ func digestBytes(data []byte) string {
 
 // cardPath — путь карточки плана от корня проекта (suffix — ".png" или ".last.png").
 func cardPath(sid, suffix string) string { return cardsDir + "/" + sid + suffix }
+
+// beforePublishViews — точка барьера для проверки позднего расчёта без запуска приложения.
+var beforePublishViews = func(string) error { return nil }
+
+// Update считает представления по отдельной копии полного снимка. Общая граница удерживается
+// только во время чтения/копирования и финальной сверки/записи; отрисовка карточек идёт вне неё.
+func Update(root string, check bool) ([]string, error) {
+	stage, err := os.MkdirTemp("", "songframe-scene-views-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(stage)
+	var snapshot *projectfs.Snapshot
+	err = func() error {
+		lock := projectfs.LockProject(root)
+		defer lock.Unlock()
+		if err := requireInputs(projectviews.NewSources(root)); err != nil {
+			return err
+		}
+		var err error
+		snapshot, err = projectfs.SnapshotProject(root)
+		if err != nil {
+			return err
+		}
+		return snapshot.CopyTo(root, stage)
+	}()
+	if err != nil {
+		return nil, err
+	}
+	changed, err := update(stage, check)
+	if err != nil {
+		return nil, err
+	}
+	if check || len(changed) == 0 {
+		return changed, nil
+	}
+	if err := beforePublishViews(root); err != nil {
+		return nil, err
+	}
+	lock := projectfs.LockProject(root)
+	defer lock.Unlock()
+	if err := snapshot.Verify(root); err != nil {
+		return nil, err
+	}
+	writer := &writer{root: root}
+	for _, relative := range changed {
+		target := filepath.Join(root, filepath.FromSlash(relative))
+		data, err := os.ReadFile(filepath.Join(stage, filepath.FromSlash(relative)))
+		if os.IsNotExist(err) {
+			if err := writer.remove(target); err != nil {
+				return nil, err
+			}
+		} else {
+			if err != nil {
+				return nil, err
+			}
+			if err := writer.write(target, data); err != nil {
+				return nil, err
+			}
+		}
+		lock.Changed()
+	}
+	return changed, nil
+}
+
+// RunLocked запускает обновление при уже удерживаемой общей границе проекта.
+// Блокировку и отметку Changed сохраняет вызывающий владелец публикации.
+func RunLocked(root string, args []string) toolcli.Output { return run(root, args, UpdateLocked) }
+
+// UpdateLocked считает и записывает виды внутри общей публикации вызывающего владельца.
+// Повторного захвата нет: вызов разрешён только при уже удерживаемом LockProject.
+func UpdateLocked(root string, check bool) ([]string, error) { return update(root, check) }

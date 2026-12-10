@@ -141,6 +141,9 @@ func (s *Service) align(ctx context.Context, step *jobs.StepContext, request ali
 		return err
 	}
 	// Публикация: вокал, исходники и сохранённая разметка не должны были измениться.
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	defer lock.Changed()
 	if !s.store.revalidate(request.resultPath, request.sourceSHA, request.vocal) {
 		return errors.New(textVocalChanged)
 	}

@@ -175,8 +175,8 @@ type journal struct {
 }
 
 // Store — журнал публикаций сценария в каталоге состояния приложения. Нулевое значение не
-// используется; создаётся NewStore. Методы безопасны для последовательного вызова из сервисов;
-// одновременную публикацию одного проекта исключает вызывающий (одно окно, одно действие).
+// используется; создаётся NewStore. Публикации и восстановление одного проекта
+// упорядочены общей границей projectfs, в том числе между экземплярами Store.
 type Store struct {
 	localDir string
 }
@@ -328,6 +328,17 @@ func apply(project string, changes []Change) error {
 // остаётся (запись в проект запрещена до восстановления) и ошибка объясняет обе причины. Пустой
 // список ничего не делает. Запись проверяет шлюз projectfs (журналы других областей).
 func (s Store) Publish(project string, changes []Change) error {
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	if len(changes) > 0 {
+		defer lock.Changed()
+	}
+	return s.PublishLocked(project, changes)
+}
+
+// PublishLocked публикует набор при уже удерживаемой общей границе проекта.
+// Вызывающий сохраняет блокировку от последней сверки снимка до конца отката.
+func (s Store) PublishLocked(project string, changes []Change) error {
 	if len(changes) == 0 {
 		return nil
 	}
@@ -466,9 +477,23 @@ func (s Store) recoverDirectory(directory string) error {
 		return nil
 	}
 	record, err := s.readJournal(directory)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
+	lock := projectfs.LockProject(record.Project)
+	defer lock.Unlock()
+	// Пока ожидали живого писателя, он мог завершить и удалить журнал.
+	record, err = s.readJournal(directory)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer lock.Changed()
 	if err := restore(directory, record); err != nil {
 		return err
 	}

@@ -1,9 +1,11 @@
 {
   "code": 0,
-  "stdout": "Обновлено представлений: 0.\n",
+  "stdout": "Обновлено представлений: 1.\n",
   "stderr": "",
   "unhandled": false,
-  "files": {},
+  "files": {
+    "ROADMAP.md": "changed"
+  },
   "recheck": {
     "code": 0,
     "stdout": "Представления актуальны.\n",

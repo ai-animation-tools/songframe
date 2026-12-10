@@ -145,6 +145,10 @@ func sameDigest(current, expected *string) bool {
 // удаляются), журнал получает state rolled_back, staging удаляется. Запись идёт мимо шлюза
 // проекта: шлюз как раз запрещает запись, пока журнал publishing. Повторный вызов ничего не меняет.
 func RecoverApplications(project string) error {
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	defer lock.Changed()
+
 	history := filepath.Join(project, "plan", "montage-history")
 	if !dynvalue.Exists(history) {
 		return nil

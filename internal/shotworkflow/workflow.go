@@ -12,6 +12,7 @@ import (
 	"songframe/internal/assetpackage"
 	"songframe/internal/mediaadapters"
 	"songframe/internal/mediaproviders"
+	"songframe/internal/projectfs"
 	"songframe/internal/sceneregistry"
 	"songframe/internal/shotstatus"
 	"songframe/internal/toolrt"
@@ -1222,6 +1223,12 @@ func (t *workflowTool) reopen(dirArg, frame, note, scope string) (*toolrt.Dict, 
 // необязательно: без него агент пересоздаёт опору по уже действующим замечаниям и прежнему
 // варианту. Так её возвращает приложение («Вернуть на доработку»).
 func ReopenFrame(directory, frame, note, scope string) error {
+	lock := projectfs.LockFileProject(filepath.Join(directory, "workflow.json"))
+	if lock != nil {
+		defer lock.Unlock()
+		defer lock.Changed()
+	}
+
 	_, err := reopenFrame(directory, frame, note, scope, false)
 	return err
 }
@@ -1333,6 +1340,12 @@ func (t *workflowTool) reopenPrompt(dirArg, note string) (*toolrt.Dict, error) {
 // тем же путём, что ручную генерацию. Описания, опор и промпта у такой попытки нет и не будет:
 // шаги до результата пропускаются по выбору пользователя, а не обходом проверок.
 func StartOwnVideo(directory, requestDir string) error {
+	lock := projectfs.LockFileProject(filepath.Join(directory, "workflow.json"))
+	if lock != nil {
+		defer lock.Unlock()
+		defer lock.Changed()
+	}
+
 	data, err := load(directory)
 	if err != nil {
 		return err
@@ -1354,6 +1367,12 @@ func StartOwnVideo(directory, requestDir string) error {
 // доработки, а у платного провайдера текст входит в промпт, SHA и подтверждение цены. directory —
 // уже проверенная папка пакета; утверждённая опора и пустой текст отклоняются.
 func AddFrameNote(directory, frame, note, scope string) error {
+	lock := projectfs.LockFileProject(filepath.Join(directory, "workflow.json"))
+	if lock != nil {
+		defer lock.Unlock()
+		defer lock.Changed()
+	}
+
 	data, err := load(directory)
 	if err != nil {
 		return err

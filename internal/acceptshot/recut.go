@@ -7,6 +7,7 @@ import (
 
 	"songframe/internal/assetpackage"
 	"songframe/internal/mediacmd"
+	"songframe/internal/projectfs"
 	"songframe/internal/sceneregistry"
 	"songframe/internal/sceneviews"
 	"songframe/internal/toolrt"
@@ -33,6 +34,20 @@ const (
 // параметрами.
 func Recut(ctx context.Context, root, shot string, cut CutPreview) (*toolrt.Dict, error) {
 	root = toolrt.ResolvePath(root)
+	lock := projectfs.LockProject(root)
+	held := true
+	defer func() {
+		if held {
+			lock.Unlock()
+		}
+	}()
+	if err := projectfs.CheckWrite(root); err != nil {
+		return nil, err
+	}
+	baseline, err := projectfs.SnapshotProject(root)
+	if err != nil {
+		return nil, err
+	}
 	registry, err := sceneregistry.Load(root)
 	if err != nil {
 		return nil, err
@@ -72,11 +87,16 @@ func Recut(ctx context.Context, root, shot string, cut CutPreview) (*toolrt.Dict
 		speedText = "1"
 	}
 	options := Options{Cut: &bounds, Speed: speedText, SpeedParts: cut.SpeedParts, HoldFirst: toolrt.NewInt(cut.HoldFirst), HoldLast: toolrt.NewInt(cut.HoldLast)}
+	// Выбор источника зафиксирован; рендер не удерживает общую границу.
+	lock.Unlock()
+	held = false
 	plan, err := planEdit(ctx, shot, original, frames, fps, root, options)
 	if err != nil {
 		return nil, err
 	}
 	partial := toolrt.JoinPath(kit, ".recut-video.mp4")
+	// Отказ повторной сверки после рендера убирает оба временных результата.
+	defer os.Remove(partial)
 	_ = os.Remove(partial)
 	if err := renderEdit(ctx, original, plan.filter, frames, partial, fps); err != nil {
 		_ = os.Remove(partial)
@@ -125,12 +145,25 @@ func Recut(ctx context.Context, root, shot string, cut CutPreview) (*toolrt.Dict
 	}
 	edit.Set("source_frame_interval_exclusive", []any{toolrt.IntFromBig(plan.start), toolrt.IntFromBig(plan.end)})
 	manifestPartial := toolrt.JoinPath(kit, ".recut-manifest.json")
+	defer os.Remove(manifestPartial)
 	if err := writeJSON(manifestPartial, manifest); err != nil {
 		_ = os.Remove(partial)
 		_ = os.Remove(manifestPartial)
 		return nil, err
 	}
 	target := toolrt.JoinPath(kit, "video.mp4")
+	lock = projectfs.LockProject(root)
+	held = true
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if err := projectfs.CheckWrite(root); err != nil {
+		return nil, err
+	}
+	if err := baseline.Verify(root); err != nil {
+		return nil, err
+	}
+	lock.Changed()
 	previous := toolrt.JoinPath(kit, ".recut-previous.mp4")
 	_ = os.Remove(previous)
 	if err := os.Rename(target, previous); err != nil {
@@ -152,7 +185,7 @@ func Recut(ctx context.Context, root, shot string, cut CutPreview) (*toolrt.Dict
 	if _, err := assetpackage.ValidatePackage(manifestPath, shot, root); err != nil {
 		return nil, err
 	}
-	if views := sceneviews.Run(root, []string{}); views.Code != 0 {
+	if views := sceneviews.RunLocked(root, []string{}); views.Code != 0 {
 		return nil, toolrt.New("CalledProcessError", "команда завершилась с кодом "+toolrt.Str(toolrt.NewInt(int64(views.Code)))+": update_scene_views")
 	}
 	relative, _ := toolrt.RelativeTo(kit, root)

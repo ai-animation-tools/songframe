@@ -31,6 +31,7 @@ import (
 	"songframe/internal/assetpackage"
 	"songframe/internal/buildreview"
 	"songframe/internal/mediacmd"
+	"songframe/internal/projectfs"
 	"songframe/internal/sceneregistry"
 	"songframe/internal/sceneviews"
 	"songframe/internal/toolcli"
@@ -234,6 +235,9 @@ func restore(directory string, journal *toolrt.Dict, root string) error {
 // состоянии publishing (по порядку имён) и удаляет их staging. Остальные журналы не трогаются.
 // Ошибка разбора журнала или конфликт останавливают восстановление.
 func Recover(root string) error {
+	lock := projectfs.LockProject(root)
+	defer lock.Unlock()
+	defer lock.Changed()
 	defer enter()()
 	return recoverJournals(root)
 }
@@ -856,7 +860,21 @@ func carriedAcceptance(root string, candidate *toolrt.Dict, shots []string, read
 func Apply(ctx context.Context, draftValue any, rootPath string, updateViews bool) (*toolrt.Dict, error) {
 	defer enter()()
 	root := toolrt.ResolvePath(rootPath)
+	lock := projectfs.LockProject(root)
+	held := true
+	defer func() {
+		if held {
+			lock.Unlock()
+		}
+	}()
 	if err := recoverJournals(root); err != nil {
+		return nil, err
+	}
+	if err := projectfs.CheckWrite(root); err != nil {
+		return nil, err
+	}
+	baseline, err := projectfs.SnapshotProject(root)
+	if err != nil {
 		return nil, err
 	}
 	draft, prepared, err := prepareDraft(ctx, draftValue, root)
@@ -902,8 +920,11 @@ func Apply(ctx context.Context, draftValue any, rootPath string, updateViews boo
 		if err := stageProject(root, stage); err != nil {
 			return err
 		}
+		// Копия согласована с общим снимком; длительный рендер не удерживает проект.
+		lock.Unlock()
+		held = false
 		// При неизменных границах сохраняются даже форматирование и SHA реестра.
-		current, err := sceneregistry.Load(root)
+		current, err := sceneregistry.Load(stage)
 		if err != nil {
 			return err
 		}
@@ -1020,6 +1041,17 @@ func Apply(ctx context.Context, draftValue any, rootPath string, updateViews boo
 		if updateViews {
 			ViewPaths(stage, root, names)
 		}
+		lock = projectfs.LockProject(root)
+		held = true
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := projectfs.CheckWrite(root); err != nil {
+			return err
+		}
+		if err := baseline.Verify(root); err != nil {
+			return err
+		}
 		sorted := make([]string, 0, len(names))
 		for name := range names {
 			sorted = append(sorted, name)
@@ -1083,6 +1115,7 @@ func Apply(ctx context.Context, draftValue any, rootPath string, updateViews boo
 			return err
 		}
 		publishing = true
+		lock.Changed()
 		for _, sid := range prepared.shots {
 			source := join(stage, "assets/shots/"+sid+"/revisions/"+transaction)
 			target := join(root, "assets/shots/"+sid+"/revisions/"+transaction)

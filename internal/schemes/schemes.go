@@ -187,6 +187,12 @@ var writeFile = func(path string, data []byte) error { return projectfs.WriteFil
 // файл не перезаписывается. Ошибка проверки
 // перечисляет все проблемы по строке и оставляет прежний файл нетронутым.
 func Save(project string, document Document) (Document, error) {
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	if err := projectfs.CheckWrite(project); err != nil {
+		return Document{}, err
+	}
+
 	if document.Schemes == nil {
 		document.Schemes = []Scheme{}
 	}
@@ -205,6 +211,7 @@ func Save(project string, document Document) (Document, error) {
 	if err := writeFile(Path(project), data); err != nil {
 		return Document{}, err
 	}
+	lock.Changed()
 	return document, nil
 }
 

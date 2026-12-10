@@ -134,6 +134,9 @@ func FromSources(manifest, existing any, defaults Defaults) (*dynvalue.Object, e
 // обычное создание не даёт согласия на потерю восстанавливаемых данных.
 // Без описи — ошибка, файлы не меняются.
 func Init(project string) (*dynvalue.Object, error) {
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	defer lock.Changed()
 	manifest := sources.ReadManifest(project)
 	if manifest == nil {
 		return nil, errors.New(textManifestMissing)
@@ -151,13 +154,14 @@ func Init(project string) (*dynvalue.Object, error) {
 	if err != nil {
 		return nil, err
 	}
-	return write(project, cast, defaults)
+	return writeLocked(project, cast, defaults)
 }
 
 // Save — cast.save: нормализует и проверяет документ, проверяет наличие изображений в
 // source и публикует cast.json вместе с описанием референсов в описи (descriptionPlan) и картой
 // references реестра сцен (ScenesWithReferences). Возвращает
-// записанный кастинг. Отказ не меняет файлы.
+// записанный кастинг. Отказ не меняет файлы. Подготовленный план проверяет прежние
+// байты описи и кастинга под общей блокировкой до первой замены.
 func Save(project string, input any) (*dynvalue.Object, error) {
 	return write(project, input, LoadDefaults())
 }
@@ -177,6 +181,29 @@ func write(project string, input any, defaults Defaults) (*dynvalue.Object, erro
 type Prepared struct {
 	project string
 	plan    DescriptionPlan
+	// inputs фиксирует исходную опись и кастинг: перенос приёмки меняет только статус и пакеты.
+	inputs map[string]preparedInput
+}
+
+// preparedInput отличает отсутствующий файл от пустого и хранит точные байты входа подготовки.
+// Сверка этих документов перед записью не позволяет старому DescriptionPlan стереть новый референс.
+type preparedInput struct {
+	data   []byte
+	exists bool
+}
+
+// readPreparedInputs читает только документы, которые подготовленный кастинг может заменить.
+// Постановка и production-status не входят: keep намеренно меняет приёмку между Prepare и Publish.
+func readPreparedInputs(project string) (map[string]preparedInput, error) {
+	inputs := make(map[string]preparedInput, 2)
+	for _, name := range []string{"source/manifest.json", "plan/cast.json"} {
+		data, err := os.ReadFile(filepath.Join(project, filepath.FromSlash(name)))
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return nil, err
+		}
+		inputs[name] = preparedInput{data: data, exists: err == nil}
+	}
+	return inputs, nil
 }
 
 // Prepare — проверки cast.save без записи: нормализация, наличие изображений в source, описания референсов в
@@ -185,7 +212,15 @@ func Prepare(project string, input any) (Prepared, error) {
 	return prepare(project, input, LoadDefaults())
 }
 
+// prepare удерживает общую границу только на чтении входов и построении плана записи.
 func prepare(project string, input any, defaults Defaults) (Prepared, error) {
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	return prepareLocked(project, input, defaults)
+}
+
+// prepareLocked готовит документ внутри уже удерживаемой записи исходников или референса.
+func prepareLocked(project string, input any, defaults Defaults) (Prepared, error) {
 	normalized, err := Normalize(input, defaults)
 	if err != nil {
 		return Prepared{}, err
@@ -211,18 +246,41 @@ func prepare(project string, input any, defaults Defaults) (Prepared, error) {
 	if err != nil {
 		return Prepared{}, err
 	}
-	return Prepared{project: project, plan: plan}, nil
+	inputs, err := readPreparedInputs(project)
+	if err != nil {
+		return Prepared{}, err
+	}
+	return Prepared{project: project, plan: plan, inputs: inputs}, nil
 }
 
 // Cast — кастинг в том виде, в каком его запишет Publish.
 func (p Prepared) Cast() *dynvalue.Object { return p.plan.Cast }
 
-// Publish записывает подготовленный кастинг (publish) и возвращает записанный документ.
+// Publish сверяет исходные документы под общей блокировкой, записывает подготовленный
+// кастинг (publish) и возвращает записанный документ. Чужая запись после Prepare отменяет сохранение.
 func (p Prepared) Publish() (*dynvalue.Object, error) {
-	if err := publish(p.project, p.plan); err != nil {
+	if err := publish(p); err != nil {
 		return nil, err
 	}
 	return p.plan.Cast, nil
+}
+
+// SaveLocked сохраняет кастинг внутри общей записи исходников или прикрепления референса.
+// Вызывающий удерживает LockProject от чтения прежней описи до возможного отката.
+func SaveLocked(project string, input any) (*dynvalue.Object, error) {
+	return writeLocked(project, input, LoadDefaults())
+}
+
+// writeLocked сохраняет нормализованный кастинг, не захватывая повторно замок внешней публикации.
+func writeLocked(project string, input any, defaults Defaults) (*dynvalue.Object, error) {
+	prepared, err := prepareLocked(project, input, defaults)
+	if err != nil {
+		return nil, err
+	}
+	if err := publishLocked(project, prepared.plan); err != nil {
+		return nil, err
+	}
+	return prepared.plan.Cast, nil
 }
 
 // DescriptionPlan — итог PlanDescriptions: опись с обновлёнными описаниями (nil без описи) и
@@ -323,7 +381,26 @@ func ScenesWithReferences(project string, castValue any) ([]byte, error) {
 // последней: прерывание до неё оставляет прежнюю карту, расхождение показывает проверка реестра. Сбой записи восстанавливает прежние байты;
 // если и восстановление не удалось, прежние байты сохраняются во временный резерв, путь которого
 // входит в ошибку. Запись разрешена только шлюзом projectfs.
-func publish(project string, plan DescriptionPlan) error {
+func publish(prepared Prepared) error {
+	lock := projectfs.LockProject(prepared.project)
+	defer lock.Unlock()
+	current, err := readPreparedInputs(prepared.project)
+	if err != nil {
+		return err
+	}
+	for name, previous := range prepared.inputs {
+		next := current[name]
+		if previous.exists != next.exists || !bytes.Equal(previous.data, next.data) {
+			return errors.New("Исходники или кастинг изменились после подготовки. Обновите данные и повторите сохранение.")
+		}
+	}
+	defer lock.Changed()
+	return publishLocked(prepared.project, prepared.plan)
+}
+
+// publishLocked использует уже удерживаемую границу при синхронизации исходников.
+func publishLocked(project string, plan DescriptionPlan) error {
+
 	values := []fileChange{{rel: "plan/cast.json", next: encode(plan.Cast)}}
 	scenes, err := ScenesWithReferences(project, plan.Cast)
 	if err != nil {

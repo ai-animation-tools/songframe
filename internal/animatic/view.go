@@ -278,12 +278,44 @@ func shotList(project string, shots []any) ([]Shot, error) {
 	return result, nil
 }
 
+// writableStatus отличает отсутствующий статус от повреждённого: значения по умолчанию
+// допустимы только для нового файла. Неизвестные поля и порядок ключей сохраняются как при чтении.
+func writableStatus(project string) (*dynvalue.Object, error) {
+	path := filepath.Join(project, filepath.FromSlash(statusFile))
+	raw, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		defaults := dynvalue.NewObject()
+		defaults.Set("schema_version", 1.0)
+		defaults.Set("current_animatic", nil)
+		defaults.Set("current_animatic_status", "none")
+		return defaults, nil
+	}
+	if err != nil {
+		return nil, dynvalue.FsError("open", path, err)
+	}
+	value, err := dynvalue.Parse([]byte(dynvalue.DecodeUTF8(raw)))
+	if err != nil || !dynvalue.IsRecord(value) {
+		return nil, errors.New(statusFile + " повреждён: исправьте файл, чтобы изменить принятие аниматика.")
+	}
+	return value.(*dynvalue.Object), nil
+}
+
 // SetStatus принимает текущую сборку (approved) или возвращает её на просмотр (иное значение,
 // в контракте — review). Принять можно только собранную и свежую сборку; прочие поля
 // production-status.json сохраняются в прежнем порядке ключей, approved_animatic пишется при
-// принятии и удаляется при возврате. Запись атомарна и проходит шлюз записи проекта.
+// принятии и удаляется при возврате. Общий замок удерживает чтение, замену статуса и ROADMAP;
+// повреждённый статус отклоняется до записи, отсутствие файла допускает новый статус.
 // Возвращает вид после записи.
 func SetStatus(project, status string) (View, error) {
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	if err := projectfs.CheckWrite(project); err != nil {
+		return View{}, err
+	}
+	data, err := writableStatus(project)
+	if err != nil {
+		return View{}, err
+	}
 	view, err := ViewAnimatic(project)
 	if err != nil {
 		return View{}, err
@@ -294,7 +326,6 @@ func SetStatus(project, status string) (View, error) {
 	if status == "approved" && !view.Built.Fresh {
 		return View{}, errors.New(textFreshBuildRequired)
 	}
-	data := readStatus(project)
 	manifest := readJSON(filepath.Join(project, filepath.FromSlash(manifestFile)))
 	next := dynvalue.Spread(data)
 	next.Set("current_animatic", manifestFile)
@@ -308,9 +339,6 @@ func SetStatus(project, status string) (View, error) {
 	} else {
 		next.Delete("approved_animatic")
 	}
-	if err := projectfs.CheckWrite(project); err != nil {
-		return View{}, err
-	}
 	path := filepath.Join(project, filepath.FromSlash(statusFile))
 	perm := os.FileMode(0o666)
 	if info, err := os.Stat(path); err == nil {
@@ -319,6 +347,7 @@ func SetStatus(project, status string) (View, error) {
 	if err := projectfs.WriteFile(path, []byte(dynvalue.StringifyIndent(next, "  ")+"\n"), perm); err != nil {
 		return View{}, err
 	}
+	lock.Changed()
 	if err := rebuildRoadmap(project); err != nil {
 		return View{}, err
 	}

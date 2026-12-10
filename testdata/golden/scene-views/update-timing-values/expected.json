@@ -1,10 +1,11 @@
 {
   "code": 0,
-  "stdout": "Обновлено представлений: 1.\n",
+  "stdout": "Обновлено представлений: 2.\n",
   "stderr": "",
   "unhandled": false,
   "files": {
-    "plan/audio/timing.md": "changed"
+    "plan/audio/timing.md": "changed",
+    "ROADMAP.md": "changed"
   },
   "recheck": {
     "code": 0,

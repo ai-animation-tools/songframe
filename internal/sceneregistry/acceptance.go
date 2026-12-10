@@ -135,17 +135,30 @@ func WithAcceptedFingerprints(status *toolrt.Dict, updates *toolrt.Dict, clearSo
 
 // WriteAcceptedFingerprints — атомарная запись
 // plan/production-status.json с новыми отпечатками (WithAcceptedFingerprints). Запись проходит
-// шлюз projectfs.CheckWrite, как любая запись приложения в проект.
+// шлюз projectfs.CheckWrite, как любая запись приложения в проект. Чтение и замена удерживают
+// общую блокировку проекта, чтобы не потерять одновременное решение об аниматике.
 func WriteAcceptedFingerprints(root string, updates *toolrt.Dict, clearSourceReviews bool) error {
+	lock := projectfs.LockProject(root)
+	defer lock.Unlock()
+	if err := WriteAcceptedFingerprintsLocked(root, updates, clearSourceReviews); err != nil {
+		return err
+	}
+	lock.Changed()
+	return nil
+}
+
+// WriteAcceptedFingerprintsLocked обновляет отпечатки под уже удерживаемой блокировкой проекта.
+// Внешняя публикация сама отмечает Changed, включая частичный результат при последующей ошибке.
+func WriteAcceptedFingerprintsLocked(root string, updates *toolrt.Dict, clearSourceReviews bool) error {
+	if err := projectfs.CheckWrite(root); err != nil {
+		return err
+	}
 	status, err := ReadProductionStatus(root)
 	if err != nil {
 		return err
 	}
 	next, err := WithAcceptedFingerprints(status, updates, clearSourceReviews)
 	if err != nil {
-		return err
-	}
-	if err := projectfs.CheckWrite(root); err != nil {
 		return err
 	}
 	return toolrt.WriteJSONAtomic(filepath.Join(root, filepath.FromSlash(ProductionStatus)), next)

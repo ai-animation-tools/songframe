@@ -46,6 +46,10 @@ func encode(value any) []byte { return []byte(dynvalue.StringifyIndent(value, " 
 
 // write атомарно заменяет маркер после проверки шлюза; права существующего файла сохраняются.
 func write(project string, value any) error {
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	defer lock.Changed()
+
 	if err := projectfs.CheckWrite(project); err != nil {
 		return err
 	}

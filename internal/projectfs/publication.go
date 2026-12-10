@@ -1,0 +1,196 @@
+package projectfs
+
+import (
+	"crypto/sha256"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"reflect"
+	"songframe/internal/project"
+	"strings"
+	"sync"
+)
+
+// ProjectLock удерживает согласованное чтение или публикацию одного проекта в процессе.
+// Журнал остаётся владельцем восстановления после сбоя; блокировка только исключает
+// пересечение живых писателей. Вложенный вызов использует явный метод Locked владельца.
+type ProjectLock struct{ state *projectState }
+
+// projectState хранит замок и номер завершённой записи; путь раскрывает ссылки, как ключ проекта.
+type projectState struct {
+	mu       sync.Mutex
+	revision uint64
+}
+
+var projectLocks = struct {
+	sync.Mutex
+	entries map[string]*projectState
+}{entries: map[string]*projectState{}}
+
+// LockProject берёт общую границу снимка/публикации. Подготовка медиа выполняется между
+// двумя захватами; перед заменами Snapshot проверяется снова уже под тем же замком.
+func LockProject(root string) *ProjectLock {
+	key, _ := filepath.Abs(root)
+	if real, err := filepath.EvalSymlinks(key); err == nil {
+		key = real
+	}
+	projectLocks.Lock()
+	state := projectLocks.entries[key]
+	if state == nil {
+		state = &projectState{}
+		projectLocks.entries[key] = state
+	}
+	projectLocks.Unlock()
+	state.mu.Lock()
+	return &ProjectLock{state: state}
+}
+
+// Revision возвращает номер публикации под удерживаемой блокировкой.
+func (l *ProjectLock) Revision() uint64 { return l.state.revision }
+
+// Changed отмечает запись, в том числе частичную перед неудачным откатом.
+func (l *ProjectLock) Changed() { l.state.revision++ }
+
+// Unlock завершает согласованное чтение или публикацию; повторный вызов не нужен.
+func (l *ProjectLock) Unlock() { l.state.mu.Unlock() }
+
+// Snapshot — байтовый снимок входов и представлений: исчезновение, появление и замена
+// файла одинаково отменяют публикацию старой копии. Из рабочих попыток входят workflow и опоры, но не журналы заданий и временное видео.
+type Snapshot struct{ files map[string][32]byte }
+
+// snapshotExcluded отделяет входы представлений от заданий и их staging; исключения
+// привязаны к полному пути, поэтому одноимённый исходник пользователя не теряется.
+func snapshotExcluded(name string) bool {
+	parts := strings.Split(name, "/")
+	if len(parts) == 4 && parts[0] == "assets" && parts[1] == "effects" && strings.HasPrefix(parts[3], "render-") && strings.HasSuffix(parts[3], ".tmp.mp4") {
+		return true
+	}
+	for _, prefix := range []string{"plan/montage-history", "plan/derived-history", "plan/derived", "plan/montage", "plan/animatic/.cache", "assets/replaced"} {
+		if name == prefix || strings.HasPrefix(name, prefix+"/") {
+			return true
+		}
+	}
+	if len(parts) >= 3 && parts[0] == "assets" && parts[1] == "shots" {
+		return strings.HasPrefix(parts[2], ".accept-") || strings.HasPrefix(parts[len(parts)-1], ".recut-")
+	}
+	return filepath.Base(name) == ".git"
+}
+
+// snapshotFile исключает из рабочих попыток журналы заданий и видео: представления
+// читают только workflow и опорные изображения, включая появление нового кандидата.
+func snapshotFile(name string) bool {
+	if strings.HasPrefix(name, "plan/batches/") || strings.HasPrefix(name, "plan/awaiting/") {
+		if filepath.Base(name) == "workflow.json" {
+			return true
+		}
+		switch strings.ToLower(filepath.Ext(name)) {
+		case ".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".avif", ".tif", ".tiff":
+			return true
+		}
+		return false
+	}
+	return true
+}
+
+// SnapshotProject читает входы plan/assets/source и ROADMAP под LockProject.
+// Хеши вычисляются по байтам: изменение медиа с прежним именем также обнаруживается.
+func SnapshotProject(root string) (*Snapshot, error) {
+	result := &Snapshot{files: map[string][32]byte{}}
+	for _, folder := range []string{"plan", "assets", "source", "ROADMAP.md"} {
+		err := filepath.WalkDir(filepath.Join(root, folder), func(path string, entry fs.DirEntry, err error) error {
+			if os.IsNotExist(err) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			rel, err := filepath.Rel(root, path)
+			if err != nil {
+				return err
+			}
+			rel = filepath.ToSlash(rel)
+			if snapshotExcluded(rel) {
+				if entry.IsDir() {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			if entry.IsDir() || !snapshotFile(rel) {
+				return nil
+			}
+			file, err := os.Open(path)
+			if err != nil {
+				return err
+			}
+			hash := sha256.New()
+			_, err = io.Copy(hash, file)
+			closeErr := file.Close()
+			if err != nil {
+				return err
+			}
+			if closeErr != nil {
+				return closeErr
+			}
+			var sum [32]byte
+			copy(sum[:], hash.Sum(nil))
+			result.files[rel] = sum
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	return result, nil
+}
+
+// Verify отказывает до первой замены, если общий снимок изменился во время подготовки.
+// Вызывающий удерживает LockProject до фиксации журнала или полного отката.
+func (s *Snapshot) Verify(root string) error {
+	current, err := SnapshotProject(root)
+	if err != nil {
+		return err
+	}
+	if !reflect.DeepEqual(s.files, current.files) {
+		return fmt.Errorf("Проект изменился во время подготовки. Повторите действие по текущим данным.")
+	}
+	return nil
+}
+
+// CopyTo создаёт отдельную копию уже захваченного снимка для расчёта представлений.
+// Медиа связываются с исходным inode: штатные писатели заменяют их атомарно; документы
+// копируются, чтобы пересчёт в staging не менял исходный проект.
+func (s *Snapshot) CopyTo(root, target string) error {
+	for name := range s.files {
+		source, dest := filepath.Join(root, filepath.FromSlash(name)), filepath.Join(target, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(dest), 0o700); err != nil {
+			return err
+		}
+		switch strings.ToLower(filepath.Ext(name)) {
+		case ".mp4", ".mp3", ".wav", ".ogg", ".flac", ".m4a":
+			if err := os.Link(source, dest); err == nil {
+				continue
+			}
+		}
+		data, err := os.ReadFile(source)
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(dest, data, 0o600); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// LockFileProject удерживает проект файла, если путь лежит в распознанной папке проекта.
+// Внутренние писатели рабочих пакетов знают путь файла; локальное состояние вне проекта
+// остаётся вне этой границы. Вызывать только без уже удерживаемого LockProject.
+func LockFileProject(path string) *ProjectLock {
+	root, found := project.RootForPath(path)
+	if !found {
+		return nil
+	}
+	return LockProject(root)
+}

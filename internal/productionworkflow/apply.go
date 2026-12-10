@@ -609,6 +609,12 @@ func packageDocument(target, missing string) (*dynvalue.Object, error) {
 // writeProjectFile — запись файла пакета атомарной заменой с правами 0666 с учётом umask, как у
 // обычного создания файла. Родительские папки создаются.
 func writeProjectFile(path string, data []byte) error {
+	lock := projectfs.LockFileProject(path)
+	if lock != nil {
+		defer lock.Unlock()
+		defer lock.Changed()
+	}
+
 	return projectfs.WriteFile(path, data, 0o666)
 }
 

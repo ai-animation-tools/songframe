@@ -361,8 +361,19 @@ func shotNumber(id string) float64 {
 // (sourceReviews), nil — без них. Записи shots упорядочиваются по номеру плана (устойчиво;
 // нечисловые номера сохраняют взаимный порядок).
 func writeAcceptedFingerprints(project string, ids []string, updates map[string]string, reviews map[string]*dynvalue.Object) error {
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	return writeAcceptedFingerprintsLocked(project, ids, updates, reviews, lock)
+}
+
+// writeAcceptedFingerprintsLocked сохраняет соседние решения в статусе под общей блокировкой.
+// keepFingerprints включает в ту же границу чтения, по которым решает переносить отпечатки.
+func writeAcceptedFingerprintsLocked(project string, ids []string, updates map[string]string, reviews map[string]*dynvalue.Object, lock *projectfs.ProjectLock) error {
 	if len(ids) == 0 && len(reviews) == 0 {
 		return nil
+	}
+	if err := projectfs.CheckWrite(project); err != nil {
+		return err
 	}
 	current, err := writableStatus(project)
 	if err != nil {
@@ -412,7 +423,11 @@ func writeAcceptedFingerprints(project string, ids []string, updates map[string]
 		sorted.Set(key, shots.Value(key))
 	}
 	status.Set("shots", sorted)
-	return writeFile(filepath.Join(project, statusPath), scenario.Encode(status))
+	if err := writeFile(filepath.Join(project, statusPath), scenario.Encode(status)); err != nil {
+		return err
+	}
+	lock.Changed()
+	return nil
 }
 
 // unicodeSpace — пробельные символы Unicode и BOM, допустимые вокруг «:» в workflow.json
@@ -641,6 +656,21 @@ func saveKeeping(project string, data any, keep func(string) bool) (*dynvalue.Ob
 // источником, получает подтверждение source_review на новый отпечаток источника (sourceReviews).
 // registry — реестр, который будет записан; previous и next — отпечатки до и после записи.
 func keepFingerprints(project string, registry any, shots []affected, previous, next *dynvalue.Object, keep func(string) bool) error {
+	lock := projectfs.LockProject(project)
+	set, err := keepFingerprintsLocked(project, registry, shots, previous, next, keep, lock)
+	lock.Unlock()
+	if err != nil {
+		return err
+	}
+	return restampPackages(project, set, previous, next)
+}
+
+// keepFingerprintsLocked читает отпечатки и source_review и меняет статус в одной границе.
+// Пакеты перештамповываются после её завершения: их перенос сохраняет прежний порядок повтора.
+func keepFingerprintsLocked(project string, registry any, shots []affected, previous, next *dynvalue.Object, keep func(string) bool, lock *projectfs.ProjectLock) (map[string]bool, error) {
+	if err := projectfs.CheckWrite(project); err != nil {
+		return nil, err
+	}
 	stored := acceptedFingerprints(project)
 	set := map[string]bool{}
 	ids := []string{}
@@ -665,10 +695,10 @@ func keepFingerprints(project string, registry any, shots []affected, previous, 
 		return updates[id] != "" || set[id] && now != "" && now != was && stored[id] == now
 	}
 	reviews := sourceReviews(project, registry, moved, previous, next)
-	if err := writeAcceptedFingerprints(project, ids, updates, reviews); err != nil {
-		return err
+	if err := writeAcceptedFingerprintsLocked(project, ids, updates, reviews, lock); err != nil {
+		return nil, err
 	}
-	return restampPackages(project, set, previous, next)
+	return set, nil
 }
 
 // sourceReviews — подтверждения source_review для производных планов, чьё принятие переходит на

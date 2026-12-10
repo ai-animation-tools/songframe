@@ -222,6 +222,7 @@
 | Пакет | Назначение |
 | --- | --- |
 | [`internal/animatic`](../internal/animatic) | Проверяет сборку аниматика plan/animatic/latest: собрана ли она, свежа ли по сценарию и фактическим входам и принята ли именно она в plan/production-status.json. |
+| [`internal/animaticfresh`](../internal/animaticfresh) | Проверяет фактические входы аниматика без заданий и записи проекта. |
 | [`internal/animaticcards`](../internal/animaticcards) | Рисует условные PNG-карточки аниматика для планов без видео. |
 | [`internal/buildanimatic`](../internal/buildanimatic) | Детерминированно собирает единственный полный аниматик plan/animatic/latest (инструмент build_animatic) с кэшем проверенных фрагментов и рабочий просмотр подряд идущих планов под участок песни, который latest не меняет (BuildFragment). |
 | [`internal/buildreview`](../internal/buildreview) | Собирает временную видеопробу стыков из соседних сцен (инструмент build_review). |

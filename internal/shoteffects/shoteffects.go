@@ -376,6 +376,15 @@ func Render(ctx context.Context, root, shot string, steps []Step, log func(strin
 	if !ok {
 		return State{}, fmt.Errorf("не прочитать %s", output)
 	}
+	// Готовый эффект и его рецепт публикуются вместе относительно прочих писателей проекта.
+	// Рендер выше не удерживает блокировку; выбор источника проверяется правилами самого эффекта.
+	lock := projectfs.LockProject(root)
+	defer lock.Unlock()
+	if err := projectfs.CheckWrite(root); err != nil {
+		_ = os.Remove(output)
+		return State{}, err
+	}
+	lock.Changed()
 	name := outputPrefix + digest[:12] + ".mp4"
 	target := filepath.Join(directory, name)
 	if existing, ok := filedigest.File(target); ok && existing == digest {

@@ -1,0 +1,254 @@
+package applymontage
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"songframe/internal/mediacmd"
+	"songframe/internal/toolrt"
+)
+
+// publicationMedia подменяет обе программы исполнителями только синтетических байтов.
+// Настоящие FFmpeg/ffprobe не ищутся и не запускаются даже при подготовке проекта.
+func publicationMedia(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("подставные POSIX-исполнители требуют /bin/sh")
+	}
+	directory := t.TempDir()
+	ffmpeg, ffprobe := filepath.Join(directory, "encode"), filepath.Join(directory, "probe")
+	scripts := map[string]string{
+		ffmpeg: `#!/bin/sh
+if [ "$1" = "-version" ]; then printf 'ffmpeg synthetic-publication\n'; exit 0; fi
+frames=0
+previous=
+for arg do
+  if [ "$previous" = "-frames:v" ]; then frames="$arg"; fi
+  previous="$arg"
+  target="$arg"
+done
+if [ "$target" = "-" ]; then dd if=/dev/zero bs=32000 count=30 2>/dev/null; exit; fi
+if [ "$frames" = 0 ]; then printf 'synthetic preview' > "$target"; exit; fi
+printf '{"streams":[{"codec_type":"video","width":1920,"height":1080,"r_frame_rate":"30/1","avg_frame_rate":"30/1","duration":"30","nb_frames":"%s"}],"format":{"duration":"30"}}' "$frames" > "$target"
+`,
+		ffprobe: `#!/bin/sh
+for target do :; done
+case "$target" in
+  */revisions/*/video.mp4) cat "$target" ;;
+  *.mp3) printf '{"streams":[{"codec_type":"audio","duration":"30"}],"format":{"duration":"30"}}' ;;
+  *) printf '{"streams":[{"codec_type":"video","width":1920,"height":1080,"r_frame_rate":"30/1","avg_frame_rate":"30/1","duration":"30","nb_frames":"900"}],"format":{"duration":"30"}}' ;;
+esac
+`,
+	}
+	for path, script := range scripts {
+		if err := os.WriteFile(path, []byte(script), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	previous := mediacmd.Programs
+	mediacmd.Programs = func() (string, string) { return ffmpeg, ffprobe }
+	t.Cleanup(func() { mediacmd.Programs = previous })
+}
+
+// publicationProject копирует только синтетический образец; медиапроцессы уже подменены.
+func publicationProject(t *testing.T) string {
+	t.Helper()
+	publicationMedia(t)
+	root := filepath.Join(t.TempDir(), "project")
+	copyDir(t, baseProject(t, "checks-base"), root)
+	return root
+}
+
+// publicationWait — ограниченный барьер теста, чтобы ошибка блокировки завершалась
+// понятным сообщением, а не зависанием всего пакета.
+func publicationWait(t *testing.T, signal <-chan struct{}) {
+	t.Helper()
+	select {
+	case <-signal:
+	case <-time.After(5 * time.Second):
+		t.Fatal("не достигнут барьер публикации")
+	}
+}
+
+// TestPublicationConcurrentMontagesKeepOneRevision запускает обе подготовки до публикации:
+// второй монтаж обязан отказаться по общему снимку, не смешав комплекты первого.
+func TestPublicationConcurrentMontagesKeepOneRevision(t *testing.T) {
+	root := publicationProject(t)
+	first := makeDraft(t, root, interval{"M01", 0, 240}, interval{"M02", 0, 120})
+	second := makeDraft(t, root, interval{"M01", 5, 245}, interval{"M02", 5, 125})
+	ids := []string{strings.Repeat("a", 32), strings.Repeat("b", 32)}
+	var index atomic.Int32
+	previousID := NewID
+	NewID = func() string { return ids[index.Add(1)-1] }
+	t.Cleanup(func() { NewID = previousID })
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	firstRendering, secondRendering := make(chan struct{}), make(chan struct{})
+	firstPublishing, releaseFirst := make(chan struct{}), make(chan struct{})
+	secondRendered, secondPublishing := make(chan struct{}), make(chan struct{})
+	var firstOnce, secondOnce sync.Once
+	previousRender := renderEditHook
+	renderEditHook = func(ctx context.Context, source, filter string, frames toolrt.Int, target string, fps int64) error {
+		if strings.Contains(filepath.ToSlash(target), History+"/"+ids[0]+"/") {
+			firstOnce.Do(func() { close(firstRendering) })
+			select {
+			case <-secondRendering:
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		} else {
+			secondOnce.Do(func() { close(secondRendering) })
+			select {
+			case <-firstPublishing:
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
+		err := RenderEdit(ctx, source, filter, frames, target, fps)
+		if strings.Contains(filepath.ToSlash(target), History+"/"+ids[1]+"/") && strings.Contains(filepath.ToSlash(target), "/M02/") {
+			close(secondRendered)
+		}
+		return err
+	}
+	t.Cleanup(func() { renderEditHook = previousRender })
+	var firstPublishOnce, secondPublishOnce sync.Once
+	previousPublish := publishFileHook
+	publishFileHook = func(source, target string) error {
+		if strings.Contains(filepath.ToSlash(source), History+"/"+ids[0]+"/") {
+			firstPublishOnce.Do(func() {
+				// Барьер стоит до первой замены: без общего замка второй монтаж
+				// успел бы пройти собственную проверку и начать ту же публикацию.
+				close(firstPublishing)
+				select {
+				case <-releaseFirst:
+				case <-ctx.Done():
+				}
+			})
+		} else {
+			secondPublishOnce.Do(func() { close(secondPublishing) })
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		return PublishFile(source, target)
+	}
+	t.Cleanup(func() { publishFileHook = previousPublish })
+	var workers sync.WaitGroup
+	t.Cleanup(workers.Wait)
+	firstError, secondError := make(chan error, 1), make(chan error, 1)
+	workers.Add(1)
+	go func() {
+		defer workers.Done()
+		_, err := Apply(ctx, first, root, false)
+		firstError <- err
+	}()
+	publicationWait(t, firstRendering)
+	workers.Add(1)
+	go func() {
+		defer workers.Done()
+		_, err := Apply(ctx, second, root, false)
+		secondError <- err
+	}()
+	publicationWait(t, firstPublishing)
+	publicationWait(t, secondRendered)
+	interleaved := false
+	select {
+	case <-secondPublishing:
+		interleaved = true
+	case <-time.After(100 * time.Millisecond):
+	}
+	close(releaseFirst)
+	firstErr := <-firstError
+	secondErr := <-secondError
+	if interleaved {
+		t.Fatalf("второй монтаж начал замену файлов до завершения первой публикации; результаты: %v, %v", firstErr, secondErr)
+	}
+	if firstErr != nil {
+		t.Fatalf("первая публикация: %v", firstErr)
+	}
+	if secondErr == nil || !strings.Contains(secondErr.Error(), "Проект изменился во время подготовки") {
+		t.Fatalf("второй монтаж не отказал по общей свежести: %v", secondErr)
+	}
+	for _, shot := range []string{"M01", "M02"} {
+		value, err := toolrt.LoadJSONFile(filepath.Join(root, "assets", "shots", shot, "manifest.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		edit := value.(*toolrt.Dict).Value("accepted_edit").(*toolrt.Dict)
+		revision := edit.Value("montage_revision").(*toolrt.Dict).Value("id")
+		if revision != ids[0] {
+			t.Fatalf("план %s принадлежит другой публикации: %v", shot, revision)
+		}
+	}
+}
+
+// TestPublicationRecoveryWaitsForLiveMontage удерживает публикацию после первой замены.
+// Recover ждёт её завершения и затем видит committed вместо отката живого задания.
+func TestPublicationRecoveryWaitsForLiveMontage(t *testing.T) {
+	root := publicationProject(t)
+	draft := makeDraft(t, root, interval{"M01", 0, 240}, interval{"M02", 0, 120})
+	publishing, release, recoveryStarted := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	var once sync.Once
+	previous := publishFileHook
+	publishFileHook = func(source, target string) error {
+		if err := PublishFile(source, target); err != nil {
+			return err
+		}
+		once.Do(func() {
+			close(publishing)
+			select {
+			case <-release:
+			case <-ctx.Done():
+			}
+		})
+		return ctx.Err()
+	}
+	t.Cleanup(func() { publishFileHook = previous })
+	var workers sync.WaitGroup
+	t.Cleanup(workers.Wait)
+	applied, recovered := make(chan error, 1), make(chan error, 1)
+	workers.Add(1)
+	go func() {
+		defer workers.Done()
+		_, err := Apply(ctx, draft, root, false)
+		applied <- err
+	}()
+	publicationWait(t, publishing)
+	workers.Add(1)
+	go func() {
+		defer workers.Done()
+		close(recoveryStarted)
+		recovered <- Recover(root)
+	}()
+	publicationWait(t, recoveryStarted)
+	select {
+	case err := <-recovered:
+		close(release)
+		t.Fatalf("восстановление прошло сквозь живую публикацию: %v", err)
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(release)
+	if err := <-applied; err != nil {
+		t.Fatal(err)
+	}
+	if err := <-recovered; err != nil {
+		t.Fatal(err)
+	}
+	paths := toolrt.Glob(filepath.Join(root, filepath.FromSlash(History)), "*/journal.json")
+	if len(paths) != 1 {
+		t.Fatalf("число журналов: %d", len(paths))
+	}
+	journal, err := toolrt.LoadJSONFile(paths[0])
+	if err != nil || journal.(*toolrt.Dict).Value("state") != "committed" {
+		t.Fatalf("восстановление откатило завершённый монтаж: %v, %v", journal, err)
+	}
+}

@@ -4,8 +4,9 @@ import (
 	"math/big"
 	"strings"
 
+	"songframe/internal/animaticfresh"
+	"songframe/internal/dynvalue"
 	"songframe/internal/sceneregistry"
-	"songframe/internal/shoteffects"
 	"songframe/internal/toolrt"
 )
 
@@ -260,67 +261,27 @@ func readAnimatic(sources *Sources, project *toolrt.Dict, work any) (animaticSta
 	return result, nil
 }
 
-// animaticFresh — свежесть аниматика после проверки наличия манифеста. Условия проверяются по
-// порядку с коротким замыканием: от порядка зависит, какое исключение чтения возникнет.
+// animaticFresh использует общую с интерфейсом проверку MP4 и входов, затем проверяет
+// сохранённые утверждения сценария без опроса заданий и изменения записи прохода.
 func animaticFresh(sources *Sources, project *toolrt.Dict, latest string, hashes any) (bool, error) {
-	document, err := sources.JSON(latest)
+	text, err := sources.Text(latest)
 	if err != nil {
 		return false, err
 	}
-	saved, err := dictGet(document, "scene_registry_sha256", nil)
+	value, err := dynvalue.Parse([]byte(text))
 	if err != nil {
 		return false, err
 	}
-	registry, err := sources.ScenesDigest()
-	if err != nil {
-		return false, err
-	}
-	if !toolrt.Equal(saved, registry) {
+	manifest, ok := dynvalue.AsObject(value)
+	if !ok {
 		return false, nil
 	}
-	if document, err = sources.JSON(latest); err != nil {
+	fresh, err := animaticfresh.Fresh(sources.Root, manifest)
+	if err != nil || !fresh {
 		return false, err
 	}
-	match, err := ProjectInputsMatch(document, project, true)
-	if err != nil || !match {
-		return false, err
-	}
-	// Видео плана в монтаже сейчас (shoteffects.MontageVideo) сверяется по пути с видео сборки,
-	// как и на странице «Аниматик»: ручной монтаж, новый приём плана, появившийся, снятый или
-	// устаревший эффект делают сборку устаревшей, даже если прежний файл сборки остался на месте
-	// с теми же байтами. План без комплекта (приём снят) тоже делает её устаревшей.
-	listed, err := dictGet(document, "shots", nil)
-	if err != nil {
-		return false, err
-	}
-	shots, _ := listed.([]any)
-	for _, raw := range shots {
-		shot, ok := raw.(*toolrt.Dict)
-		if !ok || !toolrt.Equal(shot.Value("media"), "video") {
-			continue
-		}
-		video, err := shoteffects.MontageVideo(sources.Root, toolrt.Str(shot.Value("id")))
-		if err != nil || !toolrt.Equal(shot.Value("path"), video.Path) {
-			return false, nil
-		}
-	}
-	dict, ok := hashes.(*toolrt.Dict)
-	if !ok || dict.Len() == 0 {
-		return false, nil
-	}
-	for _, name := range dict.Keys() {
-		if !sources.Has(name) {
-			return false, nil
-		}
-		digest, err := sources.Digest(name)
-		if err != nil {
-			return false, err
-		}
-		if !toolrt.Equal(digest, dict.Value(name)) {
-			return false, nil
-		}
-	}
-	return true, nil
+	review, err := animaticfresh.ScenarioNeedsReview(sources.Root)
+	return !review && err == nil, err
 }
 
 // Render — ROADMAP.md: текущее состояние клипа из реестра, комплектов assets, рабочих пакетов и

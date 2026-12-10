@@ -291,6 +291,10 @@ func rollback(project, name, directory, path string, journal *dynvalue.Object) e
 // идёт мимо шлюза проекта: шлюз как раз запрещает запись, пока журнал publishing. Изменённый после
 // сбоя файл останавливает откат, данные и журнал сохраняются. Повторный вызов ничего не меняет.
 func RecoverApplications(project string) error {
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	defer lock.Changed()
+
 	history := filepath.Join(project, "plan", "derived-history")
 	if !dynvalue.Exists(history) {
 		return nil

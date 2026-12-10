@@ -15,6 +15,7 @@ import (
 
 	"songframe/internal/cast"
 	"songframe/internal/dynvalue"
+	"songframe/internal/projectfs"
 	"songframe/internal/sourceedit"
 	"songframe/internal/sources"
 )
@@ -28,7 +29,7 @@ const (
 
 // saveCast — запись кастинга после сохранения исходников; точка подмены для тестов отката.
 var saveCast = func(project string, document any) error {
-	_, err := cast.Save(project, document)
+	_, err := cast.SaveLocked(project, document)
 	return err
 }
 
@@ -53,6 +54,10 @@ var saveCast = func(project string, document any) error {
 // резерва (snapshot); если это не удалось, ошибка restoreFailed называет папку резерва, и резерв
 // остаётся на диске. Отказы до записи ничего не меняют и резерв не создают.
 func SaveSources(ctx context.Context, project string, input sourceedit.Input, ffprobe sourceedit.DurationProbe) (json.RawMessage, error) {
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	defer lock.Changed()
+
 	previous := sources.ReadManifest(project)
 	read := cast.Read(project)
 	if read.Damaged {
@@ -60,7 +65,7 @@ func SaveSources(ctx context.Context, project string, input sourceedit.Input, ff
 	}
 	pinned := pinnedSet(project)
 	if !dynvalue.Truthy(read.Value) {
-		manifest, _, err := sourceedit.SaveManifest(ctx, project, input, ffprobe, sourceedit.SaveOptions{Pinned: pinned})
+		manifest, _, err := sourceedit.SaveManifestLocked(ctx, project, input, ffprobe, sourceedit.SaveOptions{Pinned: pinned})
 		if err != nil {
 			return nil, err
 		}
@@ -94,7 +99,7 @@ func SaveSources(ctx context.Context, project string, input sourceedit.Input, ff
 
 	// Резерв создаётся только после проверки формы и шлюза записи — перед первой записью.
 	var backup *snapshot
-	manifest, moves, err := sourceedit.SaveManifest(ctx, project, input, ffprobe, sourceedit.SaveOptions{
+	manifest, moves, err := sourceedit.SaveManifestLocked(ctx, project, input, ffprobe, sourceedit.SaveOptions{
 		BeforeWrite: func() error {
 			var err error
 			backup, err = takeSnapshot(project)

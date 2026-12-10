@@ -498,6 +498,10 @@ const TimingPath = "plan/audio/timing.json"
 // атомарно заменяют plan/audio/timing.json (права существующего файла сохраняются, новый — 0600).
 // Отказ проверки или записи оставляет прежний файл нетронутым. Возвращает записанный документ.
 func SaveProject(project string, input any) (*dynvalue.Object, error) {
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	defer lock.Changed()
+
 	result, err := Prepare(project, input)
 	if err != nil {
 		return nil, err

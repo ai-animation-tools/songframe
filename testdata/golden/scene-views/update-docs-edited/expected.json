@@ -1,12 +1,13 @@
 {
   "code": 0,
-  "stdout": "Обновлено представлений: 3.\n",
+  "stdout": "Обновлено представлений: 4.\n",
   "stderr": "",
   "unhandled": false,
   "files": {
     "assets/shots/manifest.json": "changed",
     "plan/context/characters.md": "changed",
-    "plan/storyboard.md": "changed"
+    "plan/storyboard.md": "changed",
+    "ROADMAP.md": "changed"
   },
   "recheck": {
     "code": 0,

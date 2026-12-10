@@ -6,6 +6,7 @@ import (
 
 	"songframe/internal/acceptance"
 	"songframe/internal/dynvalue"
+	"songframe/internal/projectfs"
 	"songframe/internal/sceneregistry"
 	"songframe/internal/toolrt"
 )
@@ -29,6 +30,11 @@ func (s *Service) KeepAcceptedForScene(project, shot string) error {
 	if s.running(s.shotJobs[shotKey(project, shot)]) {
 		return errors.New(textRecutBusy)
 	}
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	if err := projectfs.CheckWrite(project); err != nil {
+		return err
+	}
 	scenes, ok := dynvalue.ReadJSONFile(filepath.Join(project, "plan", "scenes.json"))
 	if !ok {
 		return errors.New(textKeepAcceptedFailed)
@@ -49,5 +55,9 @@ func (s *Service) KeepAcceptedForScene(project, shot string) error {
 	}
 	updates := toolrt.NewDict()
 	updates.Set(shot, current)
-	return sceneregistry.WriteAcceptedFingerprints(project, updates, false)
+	if err := sceneregistry.WriteAcceptedFingerprintsLocked(project, updates, false); err != nil {
+		return err
+	}
+	lock.Changed()
+	return nil
 }

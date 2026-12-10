@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"songframe/internal/projectfs"
 	"songframe/internal/shotstatus"
 	"songframe/internal/toolcli"
 	"songframe/internal/toolrt"
@@ -153,6 +154,12 @@ func Run(root string, argv []string) toolcli.Output {
 	args, exit := Parser().ParseArgs(argv)
 	if exit != nil {
 		return toolcli.Output{Code: exit.Code, Stdout: toolrt.TextMode(exit.Stdout), Stderr: toolrt.TextMode(exit.Stderr)}
+	}
+	// Только текстовые изменения пакета: опоры и workflow участвуют в снимке представлений.
+	if args["action"] != "show" && args["action"] != "check" {
+		lock := projectfs.LockProject(root)
+		defer lock.Unlock()
+		defer lock.Changed()
 	}
 	out := &toolcli.Printer{}
 	tool := &workflowTool{root: root}

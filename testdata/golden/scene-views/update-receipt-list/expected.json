@@ -1,10 +1,11 @@
 {
   "code": 0,
-  "stdout": "Обновлено представлений: 1.\n",
+  "stdout": "Обновлено представлений: 2.\n",
   "stderr": "",
   "unhandled": false,
   "files": {
-    "plan/animatic/cards/manifest.json": "changed"
+    "plan/animatic/cards/manifest.json": "changed",
+    "ROADMAP.md": "changed"
   },
   "recheck": {
     "code": 0,

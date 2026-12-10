@@ -264,6 +264,10 @@ func WithTreatment(scenes any, treatment *dynvalue.Object, fps float64) *dynvalu
 
 // WriteDocument проверяет шлюз записи и заменяет документ сценария по пути внутри проекта.
 func WriteDocument(project, relative string, value any) error {
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	defer lock.Changed()
+
 	if err := projectfs.CheckWrite(project); err != nil {
 		return err
 	}

@@ -30,6 +30,7 @@ import (
 	"songframe/internal/costcheck"
 	"songframe/internal/mediacmd"
 	"songframe/internal/plural"
+	"songframe/internal/projectfs"
 	"songframe/internal/sceneregistry"
 	"songframe/internal/sceneviews"
 	"songframe/internal/toolcli"
@@ -912,6 +913,18 @@ func cleanWork(root, shot, packageDir, workDir string, review *string) ([]any, e
 // (Full) или рендером участка (Review/Cut со скоростью и удержаниями).
 func Accept(ctx context.Context, root, shot string, options Options) (*toolrt.Dict, error) {
 	root = toolrt.ResolvePath(root)
+	lock := projectfs.LockProject(root)
+	baseline, snapshotErr := projectfs.SnapshotProject(root)
+	lock.Unlock()
+	if snapshotErr != nil {
+		return nil, snapshotErr
+	}
+	held := false
+	defer func() {
+		if held {
+			lock.Unlock()
+		}
+	}()
 	registry, err := sceneregistry.Load(root)
 	if err != nil {
 		return nil, err
@@ -1010,13 +1023,27 @@ func Accept(ctx context.Context, root, shot string, options Options) (*toolrt.Di
 	if err := os.MkdirAll(staging, 0o755); err != nil {
 		return nil, toolrt.OSErrorFrom(err, staging)
 	}
-	video, replaced, err := buildKit(ctx, root, shot, frames, sceneregistry.FPS(registry.Value("fps")), staging, target, original, promptFile, inputFiles, data, lipsync, options)
+	video, replaced, err := buildKit(ctx, root, shot, frames, sceneregistry.FPS(registry.Value("fps")), staging, target, original, promptFile, inputFiles, data, lipsync, options, func() error {
+		lock = projectfs.LockProject(root)
+		held = true
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if err := projectfs.CheckWrite(root); err != nil {
+			return err
+		}
+		if err := baseline.Verify(root); err != nil {
+			return err
+		}
+		lock.Changed()
+		return nil
+	})
 	if err != nil {
 		_ = os.RemoveAll(staging)
 		return nil, err
 	}
 	// Сразу после переноса: комплект без отпечатка считается принятым по прежней постановке (stale).
-	if err := sceneregistry.WriteAcceptedFingerprints(root, toolcli.Record(shot, sceneDigest), true); err != nil {
+	if err := sceneregistry.WriteAcceptedFingerprintsLocked(root, toolcli.Record(shot, sceneDigest), true); err != nil {
 		return nil, err
 	}
 	if _, err := assetpackage.ValidatePackage(toolrt.JoinPath(target, "manifest.json"), shot, root); err != nil {
@@ -1053,7 +1080,7 @@ func Accept(ctx context.Context, root, shot string, options Options) (*toolrt.Di
 	}
 	result.Set("warnings", warnings)
 	if options.UpdateViews {
-		views := sceneviews.Run(root, []string{})
+		views := sceneviews.RunLocked(root, []string{})
 		if views.Code != 0 {
 			return nil, toolrt.New("CalledProcessError", "команда завершилась с кодом "+strconv.Itoa(views.Code)+": update_scene_views")
 		}
@@ -1071,7 +1098,7 @@ func Accept(ctx context.Context, root, shot string, options Options) (*toolrt.Di
 // buildKit собирает комплект в staging и переносит его на место target
 // (прежний комплект уходит в assets/replaced). Возвращает описатель video и путь прежнего комплекта.
 func buildKit(ctx context.Context, root, shot string, frames toolrt.Int, fps int64, staging, target, original, promptFile string,
-	inputFiles []string, data attemptData, lipsync bool, options Options) (*toolrt.Dict, string, error) {
+	inputFiles []string, data attemptData, lipsync bool, options Options, beforePublish func() error) (*toolrt.Dict, string, error) {
 	request, attempt, workflow := data.request, data.attempt, data.workflow
 	count, _ := strconv.ParseInt(frames.String(), 10, 64)
 	if err := copyFile(original, toolrt.JoinPath(staging, "original.mp4")); err != nil {
@@ -1361,6 +1388,10 @@ func buildKit(ctx context.Context, root, shot string, frames toolrt.Int, fps int
 		manifest.Value("generation").(*toolrt.Dict).Set("own_video", true)
 	}
 	if err := writeJSON(toolrt.JoinPath(staging, "manifest.json"), manifest); err != nil {
+		return nil, "", err
+	}
+	// Рендер завершён; только теперь удерживаем общий проект до конца приёмки.
+	if err := beforePublish(); err != nil {
 		return nil, "", err
 	}
 	replaced := ""

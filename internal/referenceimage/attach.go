@@ -46,7 +46,7 @@ var copyAttached = copyOriginal
 
 // saveAttachedCast — запись кастинга после описи; точка подмены для теста отката.
 var saveAttachedCast = func(project string, document any) error {
-	_, err := cast.Save(project, document)
+	_, err := cast.SaveLocked(project, document)
 	return err
 }
 
@@ -66,6 +66,10 @@ var kindDirPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
 // ничего не пишет. Отказ после начала записи возвращает точные байты описи и кастинга и удаляет
 // только созданные этим вызовом файлы.
 func Attach(project, entityID string, result Result, view string) error {
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	defer lock.Changed()
+
 	if view != "" && !sources.IsReferenceView(view) {
 		return fmt.Errorf(textUnknownView, view)
 	}

@@ -12,6 +12,7 @@ import (
 
 	"songframe/internal/applymontage"
 	"songframe/internal/assetpackage"
+	"songframe/internal/projectfs"
 	"songframe/internal/sceneregistry"
 	"songframe/internal/sceneviews"
 	"songframe/internal/toolcli"
@@ -559,6 +560,14 @@ func journals(root string) []string {
 
 // Recover — откатывает все журналы в состоянии publishing и возвращает ответ CLI.
 func Recover(root string) (*toolrt.Dict, error) {
+	lock := projectfs.LockProject(root)
+	defer lock.Unlock()
+	defer lock.Changed()
+	return recoverLocked(root)
+}
+
+// recoverLocked восстанавливает журналы под уже удерживаемой общей границей проекта.
+func recoverLocked(root string) (*toolrt.Dict, error) {
 	recovered := []any{}
 	for _, path := range journals(root) {
 		value, err := readJSON(path)
@@ -733,11 +742,8 @@ func idempotent(root, shot, confirm string) (*toolrt.Dict, error) {
 
 // prepareStage наполняет staging новым комплектом, статусом и представлениями и заполняет в журнале
 // список файлов и сведения о папке комплекта. Прежний комплект и документы сохраняются в резервах.
-func prepareStage(result *checkedResult, status *toolrt.Dict, journal *toolrt.Dict, history, stage, target, retired, directory, root string) (any, error) {
+func prepareStage(result *checkedResult, status *toolrt.Dict, journal *toolrt.Dict, history, stage, target, retired, directory, root string, beforeBackup func() error) (any, error) {
 	shot := result.preview.Value("shot").(string)
-	if err := stageProject(root, stage); err != nil {
-		return nil, err
-	}
 	stagedKit := toolrt.JoinPath(stage, "assets/shots", shot)
 	_ = os.RemoveAll(stagedKit)
 	if err := os.MkdirAll(stagedKit, 0o777); err != nil {
@@ -767,6 +773,10 @@ func prepareStage(result *checkedResult, status *toolrt.Dict, journal *toolrt.Di
 	// скрытым общим текстом.
 	if output := sceneviews.Run(stage, []string{}); output.Code != 0 {
 		return nil, toolrt.New("CalledProcessError", "обновление представлений завершилось с ошибкой")
+	}
+	// Резервы и замены относятся к той же версии, что копия до расчёта представлений.
+	if err := beforeBackup(); err != nil {
+		return nil, err
 	}
 	names := map[string]bool{sceneregistry.ProductionStatus: true}
 	applymontage.ViewPaths(stage, root, names)
@@ -854,7 +864,21 @@ func prepareStage(result *checkedResult, status *toolrt.Dict, journal *toolrt.Di
 // Отмена задания действует до начала публикации и оставляет журнал failed; начатая публикация
 // завершается (несколько rename) либо откатывается по журналу.
 func accept(ctx context.Context, workDir, confirm string, replace bool, root string) (*toolrt.Dict, error) {
-	if _, err := Recover(root); err != nil {
+	lock := projectfs.LockProject(root)
+	held := true
+	defer func() {
+		if held {
+			lock.Unlock()
+		}
+	}()
+	if _, err := recoverLocked(root); err != nil {
+		return nil, err
+	}
+	if err := projectfs.CheckWrite(root); err != nil {
+		return nil, err
+	}
+	baseline, err := projectfs.SnapshotProject(root)
+	if err != nil {
 		return nil, err
 	}
 	directory, err := projectPath(root, workDir, "plan/derived")
@@ -915,7 +939,22 @@ func accept(ctx context.Context, workDir, confirm string, replace bool, root str
 	}
 	publishing := false
 	err = func() error {
-		before, err := prepareStage(result, status, journal, history, stage, target, retired, directory, root)
+		if err := stageProject(root, stage); err != nil {
+			return err
+		}
+		lock.Unlock()
+		held = false
+		before, err := prepareStage(result, status, journal, history, stage, target, retired, directory, root, func() error {
+			lock = projectfs.LockProject(root)
+			held = true
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if err := projectfs.CheckWrite(root); err != nil {
+				return err
+			}
+			return baseline.Verify(root)
+		})
 		if err != nil {
 			return err
 		}
@@ -941,6 +980,7 @@ func accept(ctx context.Context, workDir, confirm string, replace bool, root str
 			return err
 		}
 		publishing = true
+		lock.Changed()
 		stagedKit := toolrt.JoinPath(stage, "assets/shots", shot)
 		if err := publishDirectory(stagedKit, target, retired); err != nil {
 			return err

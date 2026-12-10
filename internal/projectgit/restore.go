@@ -55,6 +55,10 @@ func existsAt(ctx context.Context, project, hash, path string) bool {
 // которого в точке не было, удаляется. Результат остаётся несохранённым: его видно в статусе, и
 // пользователь сохраняет точку сам. После возврата пересобираются производные представления.
 func Restore(ctx context.Context, project, point string, section Section) (RestoreResult, error) {
+	// Общая граница берётся до Git-mutex: восстановление и публикация соблюдают один порядок.
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+
 	mu.Lock()
 	defer mu.Unlock()
 	paths, ok := restorePaths[section]
@@ -74,6 +78,7 @@ func Restore(ctx context.Context, project, point string, section Section) (Resto
 	if err := checkpoint(ctx, project, operationTexts[OperationRestore]); err != nil {
 		return RestoreResult{}, err
 	}
+	lock.Changed()
 	for _, path := range paths {
 		if existsAt(ctx, project, hash, path) {
 			if _, err := run(ctx, project, "restore", "--source="+hash, "--worktree", "--", path); err != nil {
@@ -86,7 +91,7 @@ func Restore(ctx context.Context, project, point string, section Section) (Resto
 		}
 	}
 	result := RestoreResult{}
-	if _, err := sceneviews.Update(project, false); err != nil {
+	if _, err := sceneviews.UpdateLocked(project, false); err != nil {
 		var missing *sceneviews.MissingInputError
 		if !errors.As(err, &missing) {
 			result.ViewsError = err.Error()

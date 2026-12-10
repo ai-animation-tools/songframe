@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"songframe/internal/projectfs"
 	"songframe/internal/toolrt"
 )
 
@@ -192,6 +193,12 @@ func FrameVariants(directory, id string) ([]FrameVariant, error) {
 // видеопромпт согласуется заново, этап — keyframes_review без вопроса: вопрос о кандидате задаёт
 // производство.
 func RestoreFrameVariant(directory, id, name string) error {
+	lock := projectfs.LockFileProject(filepath.Join(directory, "workflow.json"))
+	if lock != nil {
+		defer lock.Unlock()
+		defer lock.Changed()
+	}
+
 	data, keyframe, err := replaceableFrame(directory, id, "прежний вариант опоры в этой попытке не вернуть")
 	if err != nil {
 		return err
@@ -234,6 +241,12 @@ func RestoreFrameVariant(directory, id, name string) error {
 // своим файлом. Условия — как у возврата варианта (replaceableFrame). Неутверждённой опоре свой
 // файл ставит предложение опор (productionworkflow.ImportFrames); здесь — только утверждённой.
 func ReplaceFrameFile(directory, id, source string) error {
+	lock := projectfs.LockFileProject(filepath.Join(directory, "workflow.json"))
+	if lock != nil {
+		defer lock.Unlock()
+		defer lock.Changed()
+	}
+
 	data, keyframe, err := replaceableFrame(directory, id, "утверждённую опору в этой попытке не заменить")
 	if err != nil {
 		return err

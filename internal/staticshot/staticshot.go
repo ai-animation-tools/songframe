@@ -577,6 +577,12 @@ type AcceptOptions struct {
 // сборка в staging, прежний комплект — в assets/replaced, отпечаток принятия, проверка комплекта.
 func Accept(ctx context.Context, root, packageDir string, options AcceptOptions) (*toolrt.Dict, error) {
 	root = toolrt.ResolvePath(root)
+	lock := projectfs.LockProject(root)
+	baseline, snapshotErr := projectfs.SnapshotProject(root)
+	lock.Unlock()
+	if snapshotErr != nil {
+		return nil, snapshotErr
+	}
 	view, err := Read(root, packageDir)
 	if err != nil {
 		return nil, err
@@ -614,6 +620,7 @@ func Accept(ctx context.Context, root, packageDir string, options AcceptOptions)
 	}
 	stored := readReceipt(directory)
 	staging := filepath.Join(filepath.Dir(target), ".accept-"+shot)
+	defer os.RemoveAll(staging)
 	if err := os.RemoveAll(staging); err != nil {
 		return nil, err
 	}
@@ -633,6 +640,18 @@ func Accept(ctx context.Context, root, packageDir string, options AcceptOptions)
 		_ = os.RemoveAll(staging)
 		return nil, err
 	}
+	lock = projectfs.LockProject(root)
+	defer lock.Unlock()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if err := projectfs.CheckWrite(root); err != nil {
+		return nil, err
+	}
+	if err := baseline.Verify(root); err != nil {
+		return nil, err
+	}
+	lock.Changed()
 	var replaced any
 	if _, err := os.Stat(target); err == nil {
 		archive, err := acceptshot.RetireKit(root, shot)
@@ -646,7 +665,7 @@ func Accept(ctx context.Context, root, packageDir string, options AcceptOptions)
 		return nil, toolrt.OSErrorFrom(err, staging)
 	}
 	// Сразу после переноса: комплект без отпечатка считается принятым по прежней постановке.
-	if err := sceneregistry.WriteAcceptedFingerprints(root, toolcli.Record(shot, sceneDigest), true); err != nil {
+	if err := sceneregistry.WriteAcceptedFingerprintsLocked(root, toolcli.Record(shot, sceneDigest), true); err != nil {
 		return nil, err
 	}
 	if _, err := assetpackage.ValidatePackage(filepath.Join(target, "manifest.json"), shot, root); err != nil {

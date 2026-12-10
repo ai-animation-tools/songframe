@@ -84,6 +84,10 @@ func registeredChecks() []WriteCheck {
 // WriteProjectJSON проверяет шлюз и атомарно записывает документ по пути rel от корня проекта
 // (например, "plan/audio/timing.json"). rel должен оставаться внутри проекта.
 func WriteProjectJSON(root, rel string, value any) error {
+	lock := LockProject(root)
+	defer lock.Unlock()
+	defer lock.Changed()
+
 	path, err := projectPath(root, rel)
 	if err != nil {
 		return err

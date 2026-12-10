@@ -102,6 +102,10 @@ func readJSONFile(path string) (any, bool) {
 // шлюз projectfs.CheckWrite, как и остальные файлы: поверх незавершённой многофайловой операции она
 // не пишется. Предложение пишется первым: запись утверждений меняется последней.
 func writeState(project string, state *dynvalue.Object) error {
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	defer lock.Changed()
+
 	if err := projectfs.CheckWrite(project); err != nil {
 		return err
 	}

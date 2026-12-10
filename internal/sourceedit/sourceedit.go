@@ -660,6 +660,16 @@ type SaveOptions struct {
 // существующий файл на месте: на этом держится резерв жёсткими ссылками в internal/referenceimage.
 // Перенос тоже копирует файл на новое место, а прежний удаляет cleanup.
 func SaveManifest(ctx context.Context, project string, input Input, ffprobe DurationProbe, options SaveOptions) (*dynvalue.Object, map[string]string, error) {
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	defer lock.Changed()
+	return SaveManifestLocked(ctx, project, input, ffprobe, options)
+}
+
+// SaveManifestLocked пишет исходники внутри общей синхронизации с кастингом.
+// Подготовленные файлы переносятся атомарно; вызывающий удерживает границу до отката.
+func SaveManifestLocked(ctx context.Context, project string, input Input, ffprobe DurationProbe, options SaveOptions) (*dynvalue.Object, map[string]string, error) {
+
 	problems, err := Validate(project, input)
 	if err != nil {
 		return nil, nil, err

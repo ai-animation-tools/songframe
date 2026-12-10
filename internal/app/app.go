@@ -9,6 +9,8 @@ import (
 	"runtime"
 	"sync"
 
+	"songframe/internal/productionworkflow"
+	"songframe/internal/scenarioapply"
 	"songframe/internal/store"
 	"songframe/internal/wire"
 )
@@ -96,6 +98,10 @@ func (s *AppService) State() (AppState, error) {
 	if current != "" {
 		if info, statErr := os.Stat(current); statErr == nil {
 			state.Current = &current
+			// Снимок только сообщает о незавершённых публикациях текущего проекта: восстановление
+			// выполняется при открытии, поэтому чтение состояния не меняет ни клип, ни чужой выбор.
+			state.Problems = append(state.Problems, scenarioapply.NewStore(directory).WriteProblems(current)...)
+			state.Problems = append(state.Problems, productionworkflow.ApplyWriteProblems(directory, current)...)
 			// Текущий проект из прошлого сеанса renderer не открывает заново (projects.open), а сразу
 			// показывает его медиа: корень разрешается здесь, как в Open. Без этого трек, обложка и
 			// референсы получали бы отказ медиасервера: он отдаёт файлы только разрешённых корней.

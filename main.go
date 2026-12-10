@@ -133,23 +133,18 @@ func run() error {
 	}
 	projects := shell.NewProjectService(mediaServer, profilePath)
 	// Публикации сценария: шлюз записи видит их журнал в каталоге состояния, а прерванные
-	// публикации восстанавливаются до открытия окна. Сбой не мешает запуску: текущий проект
-	// снимается, запись в него запрещена, пока восстановление при открытии не завершится.
+	// публикации восстанавливаются до открытия окна. Сбой не снимает другой текущий проект:
+	// запись запрещается адресно, пока восстановление при открытии не завершится.
 	scenarioJournal := scenarioapply.NewStore(profilePath)
 	scenarioJournal.RegisterWriteCheck()
 	if err := scenarioJournal.RecoverAll(); err != nil {
 		log.Print(err)
-		if closeErr := projects.Close(); closeErr != nil {
-			log.Print(closeErr)
-		}
 	}
 	// Прерванное применение предложения производства (замена рабочего пакета) возвращается к
-	// резерву до открытия окна: сбой снимает текущий проект, а журнал остаётся для разбора.
+	// резерву до открытия окна; свой шлюз блокирует запись только в затронутый проект.
+	productionworkflow.RegisterApplyWriteCheck(profilePath)
 	if err := productionworkflow.RecoverInterrupted(profilePath); err != nil {
 		log.Print(err)
-		if closeErr := projects.Close(); closeErr != nil {
-			log.Print(closeErr)
-		}
 	}
 	// Прерванное применение монтажа (журналы apply_montage) откатывается в текущем проекте и в
 	// проектах истории до открытия окна.

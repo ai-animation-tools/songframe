@@ -36,6 +36,10 @@ type Publication struct {
 	Pass           string
 	Before, After  Documents
 	ExpectedHashes *hashes
+	// Prepare заменяет обычную подготовку документов для исправления отчёта на копии.
+	// Finalize добавляет утверждения, предложение и отчёт к той же публикации.
+	Prepare  func(stage string) ([]scenarioapply.Change, error)
+	Finalize func(stage string) ([]scenarioapply.Change, error)
 }
 
 // copyExtensions — метаданные и изображения, которые нужны проверкам копии.
@@ -233,6 +237,8 @@ func (p publisher) publish(input Publication) error {
 	}
 	defer os.RemoveAll(stage)
 	var captured *projectfs.Snapshot
+	// Предложение исключено из общего снимка представлений, но здесь это вход применения.
+	metadata := map[string]*string{}
 	err = func() error {
 		lock := projectfs.LockProject(project)
 		defer lock.Unlock()
@@ -262,6 +268,13 @@ func (p publisher) publish(input Publication) error {
 				return err
 			}
 		}
+		for _, path := range []string{StatePath, PendingPath, CheckPath} {
+			sum, err := fileDigest(project, path)
+			if err != nil {
+				return err
+			}
+			metadata[path] = sum
+		}
 		var err error
 		captured, err = projectfs.SnapshotProject(project)
 		if err != nil {
@@ -273,13 +286,27 @@ func (p publisher) publish(input Publication) error {
 		return err
 	}
 	var candidates []scenarioapply.Change
-	if input.Pass == "treatment" {
+	if input.Prepare != nil {
+		candidates, err = input.Prepare(stage)
+	} else if input.Pass == "treatment" {
 		candidates, err = p.preparePair(stage, input)
 	} else {
 		candidates, err = p.prepareScenes(stage, input)
 	}
 	if err != nil {
 		return err
+	}
+	// Нормализованные документы пары ещё не записаны в staging. Финализация должна читать
+	// именно будущую канонику, включая изменения описаний в описи, а не только ответ агента.
+	if input.Finalize != nil && (input.Pass == "treatment" || input.Prepare != nil) {
+		if err := writeStageChanges(stage, candidates); err != nil {
+			return err
+		}
+		extra, err := input.Finalize(stage)
+		if err != nil {
+			return err
+		}
+		candidates = append(candidates, extra...)
 	}
 	if err := beforePublish(project); err != nil {
 		return err
@@ -291,6 +318,15 @@ func (p publisher) publish(input Publication) error {
 	}
 	if err := captured.Verify(project); err != nil {
 		return err
+	}
+	for path, want := range metadata {
+		got, err := fileDigest(project, path)
+		if err != nil {
+			return err
+		}
+		if !sameDigest(want, got) {
+			return errors.New(textStaleFile(path))
+		}
 	}
 	changes, err := p.store.Changes(project, candidates)
 	if err != nil {
@@ -397,6 +433,18 @@ func (p publisher) prepareScenes(project string, input Publication) ([]scenarioa
 	if err := os.WriteFile(scenesPath, jsonBytes(input.After.Scenes), 0o600); err != nil {
 		return nil, err
 	}
+	// Представления читают уже будущее утверждение, иначе ROADMAP сохранит снятый
+	// признак пересмотра. Метаданные остаются в staging до общей финальной публикации.
+	extra := []scenarioapply.Change{}
+	if input.Finalize != nil {
+		extra, err = input.Finalize(stage)
+		if err != nil {
+			return nil, err
+		}
+		if err := writeStageChanges(stage, extra); err != nil {
+			return nil, err
+		}
+	}
 	run := func(name string, args ...string) error {
 		result, err := runTool(stage, name, args)
 		if err != nil {
@@ -431,7 +479,7 @@ func (p publisher) prepareScenes(project string, input Publication) ([]scenarioa
 	if err := run("update_scene_views", "--check"); err != nil {
 		return nil, err
 	}
-	candidates := []scenarioapply.Change{{Path: "plan/scenes.json", Next: jsonBytes(input.After.Scenes)}}
+	candidates := append([]scenarioapply.Change{{Path: "plan/scenes.json", Next: jsonBytes(input.After.Scenes)}}, extra...)
 	stageOutputs, err := scenarioOutputPaths(stage)
 	if err != nil {
 		return nil, err
@@ -449,4 +497,20 @@ func (p publisher) prepareScenes(project string, input Publication) ([]scenarioa
 		candidates = append(candidates, scenarioapply.Change{Path: relative, Next: data})
 	}
 	return candidates, nil
+}
+
+// writeStageChanges накладывает рассчитанные документы на отдельную копию перед чтением
+// утверждений и построением представлений; живой проект этот шаг никогда не меняет.
+func writeStageChanges(stage string, changes []scenarioapply.Change) error {
+	for _, change := range changes {
+		path := filepath.Join(stage, filepath.FromSlash(change.Path))
+		if change.Next == nil {
+			if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+				return err
+			}
+		} else if err := projectfs.WriteFile(path, change.Next, 0o600); err != nil {
+			return err
+		}
+	}
+	return nil
 }

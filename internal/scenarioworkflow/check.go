@@ -139,6 +139,9 @@ func readCheckFile(path string) *checkRecord {
 // CheckPath с удалением записи попытки, остальные статусы — в CheckAttemptPath, не трогая
 // прежний отчёт в Git.
 func writeCheck(project string, record *checkRecord) error {
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	defer lock.Changed()
 	if err := projectfs.CheckWrite(project); err != nil {
 		return err
 	}
@@ -243,7 +246,8 @@ func (w *Workflow) checkView(project string) (CheckView, *inputs, error) {
 		return CheckView{}, nil, err
 	}
 	view := CheckView{Status: CheckNone}
-	if record := readCheck(input.project); record != nil {
+	gateErr := projectfs.CheckWrite(input.project)
+	if record := readCheck(input.project); record != nil && gateErr == nil {
 		job, err := w.refreshCheck(input.project, record)
 		if err != nil {
 			return CheckView{}, nil, err
@@ -258,6 +262,8 @@ func (w *Workflow) checkView(project string) (CheckView, *inputs, error) {
 	}
 	reason := ""
 	switch {
+	case gateErr != nil:
+		reason = gateErr.Error()
 	case w.busy(input.project):
 		reason = textCheckBusy
 	case input.documents.Scenes == nil || input.documents.Cast == nil || input.documents.Treatment == nil:
@@ -423,21 +429,18 @@ func (w *Workflow) startCheck(project string) (string, error) {
 			attachments = append(attachments, image.file)
 		}
 	}
-	job, err := w.options.Agents.Start(AgentStartInput{
+	task := AgentStartInput{
 		Project: initial.project,
 		Task:    checkTask,
 		Prompt:  checkPrompt(skill),
 		Context: context,
 		Images:  attachments,
 		Place:   &AgentPlace{Page: "scenario"},
-	})
-	if err != nil {
-		return "", err
 	}
 	doc := dynvalue.NewObject()
 	doc.Set("schemaVersion", 1.0)
 	doc.Set("status", CheckRunning)
-	doc.Set("jobId", job.ID)
+	doc.Set("jobId", "")
 	doc.Set("shots", stringArray(known.shots))
 	doc.Set("entities", stringArray(known.entities))
 	properties := dynvalue.NewObject()
@@ -450,7 +453,12 @@ func (w *Workflow) startCheck(project string) (string, error) {
 	doc.Set("message", nil)
 	doc.Set("fixed", &dynvalue.Array{Items: []any{}})
 	doc.Set("resolved", &dynvalue.Array{Items: []any{}})
-	return initial.project, writeCheck(initial.project, &checkRecord{doc: doc})
+	task.BeforeStart = func(jobID string) error {
+		doc.Set("jobId", jobID)
+		return writeCheck(initial.project, &checkRecord{doc: doc})
+	}
+	_, err = w.options.Agents.Start(task)
+	return initial.project, err
 }
 
 // checkPrompt — скилл проверки с пределами отчёта, которые проверяет parseCheckReport.

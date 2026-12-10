@@ -49,6 +49,11 @@ func (f *fakeAgents) Start(input AgentStartInput) (AgentJob, error) {
 		Task: input.Task, Permissions: "read-only", InputHashes: AgentInputHashes{Prompt: digestHex(input.Prompt), Context: digestHex(input.Context)},
 		Status: "running", Phase: "работает", StartedAt: fixedNow,
 	}
+	if input.BeforeStart != nil {
+		if err := input.BeforeStart(job.ID); err != nil {
+			return AgentJob{}, err
+		}
+	}
 	f.jobs = append(f.jobs, job)
 	return job, nil
 }

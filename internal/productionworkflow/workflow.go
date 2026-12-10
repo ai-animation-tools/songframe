@@ -5,7 +5,7 @@
 //
 // Проход даёт вид плана (View), запуск подготовки (Start), отклонение (Discard), применение
 // предложения к пакету (Apply, apply.go) под журналом замены пакета с восстановлением прерванного
-// применения при старте (journal.go), создание и импорт опор (frames.go: задание
+// применения при старте и открытии проекта (journal.go), создание и импорт опор (frames.go: задание
 // провайдера-агента — keyframes.go, платный запрос одной опоры — frame_request.go), сводка
 // непринятых предложений для списка «Производства» (PendingProposals) и занятость плана (Busy).
 // Общие части: чтение контекста плана (context.go), записи предложений (store.go), снимок входов
@@ -37,6 +37,7 @@ import (
 	"songframe/internal/dynvalue"
 	"songframe/internal/mediafile"
 	"songframe/internal/mediaproviders"
+	"songframe/internal/projectfs"
 	"songframe/internal/providers"
 	"songframe/internal/tools"
 )
@@ -304,7 +305,13 @@ func (w *Workflow) view(project, shot, packageDir string) (View, error) {
 			relevant = stored
 		}
 	}
-	job, err := w.refresh(c, relevant)
+	gateErr := projectfs.CheckWrite(canonical)
+	var job *agents.Job
+	if gateErr == nil {
+		job, err = w.refresh(c, relevant)
+	} else {
+		c.Problems = append(c.Problems, gateErr.Error())
+	}
 	if err != nil {
 		return View{}, err
 	}
@@ -699,7 +706,7 @@ type StartInput struct {
 }
 
 // Start проверяет доступность этапа, снимает входы, получает врезки
-// непрерывности и каталог моделей, запускает задание агента и записывает предложение running.
+// непрерывности и каталог моделей, сохраняет предложение running с ID и затем запускает агента.
 // Доступ к агенту (выбор, программа, вход) проверяет сервис приложения до вызова.
 func (w *Workflow) Start(ctx context.Context, input StartInput) (View, error) {
 	if !slices.Contains([]string{"prepare", "revise", "continue"}, input.Action) ||
@@ -1093,12 +1100,15 @@ func (w *Workflow) launch(ctx context.Context, input StartInput, prepared *prepa
 	if !same {
 		return errors.New(textInputsChangedDuringPrep)
 	}
-	job, err := w.options.Agents.Start(task)
-	if err != nil {
-		return err
+	proposalID := randomUUID()
+	// Менеджер уже назначил ID, но ещё не сохранил и не запустил задание.
+	// Отказ постоянной записи не оставляет работающего агента без предложения.
+	task.BeforeStart = func(jobID string) error {
+		stored.Tree.Set("proposal", proposalTree(proposalID, jobID, stage, before))
+		return w.store.Write(c.Project, input.Shot, stored)
 	}
-	stored.Tree.Set("proposal", proposalTree(randomUUID(), job.ID, stage, before))
-	return w.store.Write(c.Project, input.Shot, stored)
+	_, err = w.options.Agents.Start(task)
+	return err
 }
 
 // capabilities — объявления моделей провайдера видео для задания и текст проблем каталога.

@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 
 	"songframe/internal/dynvalue"
 	"songframe/internal/projectfs"
@@ -24,8 +25,8 @@ import (
 //
 // Владение: каталог <LocalDir>/production-apply/<SHA-256 «проект\0пакет»>/ принадлежит одному
 // применению; параллельные Apply одного плана исключает Workflow (busy), разные пакеты не
-// пересекаются по каталогу. Восстановление при старте (RecoverInterrupted) выполняется до
-// открытия окна, поэтому одновременно с Apply не идёт.
+// пересекаются по каталогу. Шлюз отличает живое применение от оставшегося отката; восстановление
+// при старте и открытии не трогает живое применение и использует общую границу projectfs.
 
 // ApplyFolder — каталог журналов замены пакета внутри каталога состояния приложения.
 const ApplyFolder = "production-apply"
@@ -389,6 +390,17 @@ func restore(directory string, record pending) error {
 // pending.json пишется атомарно: обрыв посреди записи не оставляет нечитаемый журнал, который
 // блокировал бы восстановление и следующие Apply пакета.
 func applyPackage(localDir, project, target string, apply func() error) error {
+	lock := projectfs.LockProject(project)
+	locked := true
+	defer func() {
+		if locked {
+			lock.Unlock()
+		}
+	}()
+	if err := projectfs.CheckWrite(project); err != nil {
+		return err
+	}
+
 	packageDir, err := applyPackagePath(project, target)
 	if err != nil {
 		return err
@@ -427,7 +439,20 @@ func applyPackage(localDir, project, target string, apply func() error) error {
 	if err := projectfs.WriteFile(pendingPath, []byte(dynvalue.Stringify(record.tree())), 0o666); err != nil {
 		return err
 	}
-	if err := apply(); err == nil {
+	// Внутренние писатели пакета сами берут короткую границу projectfs. Живой журнал
+	// не считается незавершённым откатом; после выхода он снова закрывает шлюз при любом сбое.
+	liveApplies.Lock()
+	liveApplies.paths[pendingPath] = true
+	liveApplies.Unlock()
+	defer func() { liveApplies.Lock(); delete(liveApplies.paths, pendingPath); liveApplies.Unlock() }()
+	lock.Changed()
+	lock.Unlock()
+	locked = false
+	applyErr := apply()
+	lock = projectfs.LockProject(project)
+	locked = true
+	defer lock.Changed()
+	if err := applyErr; err == nil {
 		err = verifyImages(packageDir, images, nil)
 		if err != nil {
 			return rollback(directory, record, err)
@@ -500,7 +525,20 @@ func readPending(path string) (pending, error) {
 // в каталоге состояния localDir. Сбой одного журнала не мешает остальным; журнал с ошибкой
 // остаётся для разбора, а итоговая ошибка перечисляет причины. Каталоги без pending.json — резерв
 // уже завершённого Apply — не трогаются: следующий Apply того же пакета их заменит.
-func RecoverInterrupted(localDir string) error {
+func RecoverInterrupted(localDir string) error { return recoverApplies(localDir, "") }
+
+// RecoverProject повторяет восстановление только выбранного проекта при открытии.
+// Журнал другого проекта не меняет ни его файлы, ни результат открытия выбранного.
+func RecoverProject(localDir, project string) error {
+	absolute, err := filepath.Abs(project)
+	if err != nil {
+		return err
+	}
+	return recoverApplies(localDir, absolute)
+}
+
+// recoverApplies перебирает существующий формат журналов; пустой project означает все проекты.
+func recoverApplies(localDir, project string) error {
 	base := filepath.Join(localDir, ApplyFolder)
 	entries, err := os.ReadDir(base)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -519,6 +557,17 @@ func RecoverInterrupted(localDir string) error {
 		if !dynvalue.Exists(path) {
 			continue
 		}
+		if project != "" {
+			record, err := readPending(path)
+			if err != nil {
+				// Повреждённая запись с читаемым владельцем остаётся адресной.
+				if owner := pendingOwner(path); owner != project {
+					continue
+				}
+			} else if filepath.Clean(record.Project) != project {
+				continue
+			}
+		}
 		if err := recoverOne(directory, path); err != nil {
 			failures = append(failures, err.Error())
 		}
@@ -535,6 +584,20 @@ func recoverOne(directory, path string) error {
 	if err != nil {
 		return err
 	}
+	lock := projectfs.LockProject(record.Project)
+	defer lock.Unlock()
+	if applyIsLive(path) {
+		return nil
+	}
+	// Повторное чтение под общей границей не восстанавливает уже завершённое применение.
+	record, err = readPending(path)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer lock.Changed()
 	target, err := applyPackagePath(record.Project, record.PackageDir)
 	if err != nil {
 		return err
@@ -549,4 +612,70 @@ func recoverOne(directory, path string) error {
 		return err
 	}
 	return os.RemoveAll(directory)
+}
+
+// liveApplies отличает живую публикацию от оставшегося намерения отката. Она не отменяет
+// общую границу projectfs: резерв, финальная проверка и восстановление удерживают её.
+var liveApplies = struct {
+	sync.RWMutex
+	paths map[string]bool
+}{paths: map[string]bool{}}
+
+// applyIsLive читается шлюзом без захвата projectfs, который вызывающий уже может удерживать.
+func applyIsLive(path string) bool {
+	liveApplies.RLock()
+	defer liveApplies.RUnlock()
+	return liveApplies.paths[path]
+}
+
+// pendingOwner извлекает владельца даже при непригодной остальной форме журнала.
+func pendingOwner(path string) string {
+	value, err := readJSON(path)
+	if err != nil {
+		return ""
+	}
+	owner, _ := dynvalue.Get(value, "project").(string)
+	if !filepath.IsAbs(owner) {
+		return ""
+	}
+	return filepath.Clean(owner)
+}
+
+// ApplyWriteProblems подключает оставшиеся журналы production-apply к общему шлюзу.
+// Неопознаваемый владелец требует диагностики, а читаемый журнал блокирует только свой проект.
+// Проверка ничего не восстанавливает и не удаляет; завершённый Recover сразу снимает запрет.
+func ApplyWriteProblems(localDir, project string) []string {
+	base := filepath.Join(localDir, ApplyFolder)
+	entries, err := os.ReadDir(base)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return []string{fmt.Sprintf("Не удалось прочитать журналы применения: %v", err)}
+	}
+	absolute, _ := filepath.Abs(project)
+	problems := []string{}
+	for _, entry := range entries {
+		if !journalName.MatchString(entry.Name()) {
+			continue
+		}
+		path := filepath.Join(base, entry.Name(), "pending.json")
+		if applyIsLive(path) {
+			continue
+		}
+		if _, err := os.Lstat(path); os.IsNotExist(err) {
+			continue
+		}
+		owner := pendingOwner(path)
+		if owner != "" && owner != absolute {
+			continue
+		}
+		problems = append(problems, fmt.Sprintf("Не завершено восстановление применения предложения (%s). Откройте проект повторно для восстановления.", path))
+	}
+	return problems
+}
+
+// RegisterApplyWriteCheck регистрирует журналы рабочего пакета рядом с журналом сценария.
+func RegisterApplyWriteCheck(localDir string) {
+	projectfs.SetWriteCheck("production-apply", func(project string) []string { return ApplyWriteProblems(localDir, project) })
 }

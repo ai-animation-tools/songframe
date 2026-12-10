@@ -91,6 +91,11 @@ func (f *fakeAgents) Start(input agents.StartInput) (agents.Job, error) {
 		SchemaVersion: 1, ID: "job-" + dynvalue.NumberToString(float64(len(f.jobs)+1)), Sequence: 1, Project: input.Project, Provider: "codex",
 		Task: input.Task, Permissions: "read-only", Status: "running",
 	}
+	if input.BeforeStart != nil {
+		if err := input.BeforeStart(job.ID); err != nil {
+			return agents.Job{}, err
+		}
+	}
 	f.jobs = append(f.jobs, job)
 	return *job, nil
 }

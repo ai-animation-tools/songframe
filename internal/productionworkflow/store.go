@@ -287,6 +287,9 @@ func (s Store) Read(project, shot string) *Stored {
 // документа и переводом строки в конце (dynvalue), пути — от проекта. После записи из папки копий
 // плана убираются файлы, на которые запись больше не ссылается.
 func (s Store) Write(project, shot string, stored *Stored) error {
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	defer lock.Changed()
 	if !validShot(shot) {
 		return errors.New(textPathOutsideProject(shot))
 	}
@@ -310,6 +313,9 @@ func (s Store) Write(project, shot string, stored *Stored) error {
 // предложение больше не читается, а история самого задания агента сохраняется. Копии кандидатов
 // отклонённого предложения удаляются.
 func (s Store) WriteDiscarded(project, shot, id string) error {
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	defer lock.Changed()
 	if !validShot(shot) {
 		return errors.New(textPathOutsideProject(shot))
 	}

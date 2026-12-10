@@ -244,20 +244,20 @@ func (w *Workflow) GenerateFrames(ctx context.Context, project, shot, packageDir
 		input.Composition = &mediaapi.CompositionSnapshot{ApprovedFrame: mediaapi.ApprovedFrame{ID: frame.ID, Role: snapshot.Phase, Path: snapshot.Path},
 			Characters: composition.figures - len(composition.Vehicles), Vehicles: len(composition.Vehicles)}
 	}
-	job, err := w.generateImages(c.Project, input)
-	if err != nil {
-		return View{}, err
-	}
 	rules := c.RulesFor("frames")
 	rules.FramePrompts = &dynvalue.Array{Items: []any{plan.prompt}}
 	stored := &Stored{Tree: dynvalue.NewObject()}
-	stored.Tree.Set("proposal", proposalTree(randomUUID(), job.ID, "frames", keyframesBefore(c)))
+	stored.Tree.Set("proposal", proposalTree(randomUUID(), "", "frames", keyframesBefore(c)))
 	stored.Tree.Set("packageDir", c.PackageDir)
 	stored.Tree.Set("target", c.PackageDir)
 	stored.Tree.Set("hashes", plan.hashes)
 	stored.Tree.Set("rules", rules.Tree())
 	stored.Tree.Set("imageJob", true)
-	if err := w.store.Write(c.Project, shot, stored); err != nil {
+	input.BeforeStart = func(jobID string) error {
+		stored.Proposal().Set("jobId", jobID)
+		return w.store.Write(c.Project, shot, stored)
+	}
+	if _, err := w.generateImages(c.Project, input); err != nil {
 		return View{}, err
 	}
 	return w.view(c.Project, shot, packageDir)

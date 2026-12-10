@@ -1,7 +1,7 @@
 // Package scenarioapply — хранилище многофайловой публикации семейства «сценарий» (кастинг,
-// сценарий, опись исходников и их производные виды) с журналом и восстановлением после
-// сбоя. Само применение предложений агента (проверка в копии, штатные инструменты) выполняет
-// internal/scenarioworkflow и публикует через Store.Publish.
+// сценарий, опись исходников, производные виды и метаданные их утверждения) с журналом и
+// восстановлением после сбоя. Предложения агента проверяет в копии и применяет штатными
+// инструментами internal/scenarioworkflow, затем публикует через Store.Publish.
 //
 // Устройство. Журнал живёт в каталоге состояния приложения, вне проекта:
 // scenario-apply/<sha256(абсолютный путь проекта)>/pending.json и резервы <i>.bak. До первой
@@ -45,13 +45,20 @@ var fixedViews = []string{
 	"plan/animatic/cards/manifest.json",
 }
 
-// canonical — канонические документы семейства «сценарий».
-var canonical = []string{"plan/cast.json", "plan/scenes.json", "source/manifest.json"}
+// canonical — документы сценария и точные пути состояния его публикации: предложение,
+// утверждения и отчёты меняются тем же журналом, что сцены и их производные виды.
+var canonical = []string{
+	"plan/cast.json", "plan/scenes.json", "source/manifest.json",
+	"plan/scenario-workflow.json", "plan/batches/proposals/scenario.json",
+	"plan/scenario-check.json", "plan/production-status.json",
+}
 
 var (
 	shotReadme   = regexp.MustCompile(`^assets/shots/M\d{2}(?:\.\d+)?/README\.md$`)
 	animaticCard = regexp.MustCompile(`^plan/animatic/cards/[^/]+\.png$`)
-	sha256Hex    = regexp.MustCompile(`^[a-f0-9]{64}$`)
+	// packageWorkflow — только workflow отдельного рабочего пакета; служебные proposals исключены в AllowedTarget.
+	packageWorkflow = regexp.MustCompile(`^plan/(batches|awaiting)/[^/]+/workflow\.json$`)
+	sha256Hex       = regexp.MustCompile(`^[a-f0-9]{64}$`)
 )
 
 // relativePath — безопасный относительный путь с прямыми слешами: без абсолютного начала,
@@ -74,7 +81,8 @@ func RelativePath(path string) bool { return relativePath(path) }
 // AllowedTarget — может ли публикация сценария менять этот файл проекта.
 func AllowedTarget(path string) bool {
 	return relativePath(path) && (slices.Contains(canonical, path) || slices.Contains(fixedViews, path) ||
-		shotReadme.MatchString(path) || animaticCard.MatchString(path))
+		shotReadme.MatchString(path) || animaticCard.MatchString(path) ||
+		(packageWorkflow.MatchString(path) && !strings.Contains(path, "/proposals/")))
 }
 
 // lstat — lstat без ошибки для отсутствующего пути.

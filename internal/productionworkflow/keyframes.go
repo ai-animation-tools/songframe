@@ -327,8 +327,9 @@ func (k *KeyframeImages) Start(input mediaapi.ImagesInput, request agentexec.Ima
 			approved: len(approved) > 0, notes: len(notes) > 0, shotFrames: shotFrameCopies, previous: len(previous) > 0, layout: layout,
 			stateBase: stateBase != nil, editBase: editBase != nil, cameraMoves: input.CameraMoves, composition: compositionFigures(composition, input.Composition),
 		}),
-		Context: dynvalue.Stringify(context),
-		Place:   &agents.Place{Page: "production", Shot: input.Shot},
+		Context:     dynvalue.Stringify(context),
+		Place:       &agents.Place{Page: "production", Shot: input.Shot},
+		BeforeStart: input.BeforeStart,
 	}, directory, request.Agent)
 	if err != nil {
 		return agents.Job{}, err

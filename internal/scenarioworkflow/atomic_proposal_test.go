@@ -1,0 +1,261 @@
+package scenarioworkflow
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"songframe/internal/animaticfresh"
+	"songframe/internal/dynvalue"
+	"songframe/internal/production"
+	"songframe/internal/scenarioapply"
+	"songframe/internal/tools"
+)
+
+// TestProposalApprovalSharesPublication проверяет отказ расчёта утверждения после подготовки
+// каноники: живой проект ещё прежний, то же предложение можно применить повторно.
+func TestProposalApprovalSharesPublication(t *testing.T) {
+	for _, pass := range []string{"treatment", "revise"} {
+		t.Run(pass, func(t *testing.T) {
+			answer := ""
+			if pass == "revise" {
+				answer = revisePatch
+			}
+			p := prepare(t, pass, answer, nil)
+			before := treeDigest(t, p.project)
+			publish := p.workflow.options.Publish
+			seen := false
+			p.workflow.options.Publish = func(input Publication) error {
+				finalize := input.Finalize
+				if finalize == nil {
+					t.Fatal("нет общей финализации утверждения")
+				}
+				input.Finalize = func(stage string) ([]scenarioapply.Change, error) {
+					changes, err := finalize(stage)
+					if err != nil {
+						return nil, err
+					}
+					paths := map[string]bool{}
+					for _, change := range changes {
+						paths[change.Path] = true
+					}
+					if !paths[StatePath] || !paths[PendingPath] {
+						t.Fatalf("нет обеих записей: %v", paths)
+					}
+					if treeDigest(t, p.project) != before {
+						t.Fatal("каноника опубликована раньше утверждения")
+					}
+					seen = true
+					return nil, errors.New("отказ подготовки утверждения")
+				}
+				return publish(input)
+			}
+			if _, err := p.workflow.Apply(p.project, p.id); err == nil || !seen {
+				t.Fatalf("не проверен отказ утверждения: %v", err)
+			}
+			if treeDigest(t, p.project) != before {
+				t.Fatal("отказ изменил живой проект")
+			}
+			view, err := p.workflow.View(p.project)
+			if err != nil || view.Proposal == nil || view.Proposal.Status != "ready" || view.Proposal.Stale {
+				t.Fatalf("повтор потерян: %+v %v", view, err)
+			}
+			p.workflow.options.Publish = publish
+			view, err = p.workflow.Apply(p.project, p.id)
+			if err != nil || view.Proposal == nil || view.Proposal.Status != "applied" {
+				t.Fatalf("повтор не применился: %+v %v", view, err)
+			}
+			if pass == "treatment" && !view.TreatmentApproved {
+				t.Fatal("пара не утверждена вместе с документами")
+			}
+			if pass == "revise" && view.ScenesNeedReview {
+				t.Fatal("сценарий не утверждён вместе с документами")
+			}
+		})
+	}
+}
+
+// TestCheckFixReportSharesKeepPublication отказывает после расчёта keep в копии. Сценарий,
+// приёмка и отчёт сохраняются вместе, повтор с прежним keep остаётся допустимым.
+func TestCheckFixReportSharesKeepPublication(t *testing.T) {
+	project, w := fixProject(t)
+	accept(t, project, "M02", "M03")
+	workflowPath := "plan/batches/unfinished/workflow.json"
+	workflowBytes := "{\n  \"shot\": \"M03\", \"stage\":\"description\",\n  \"scene_sha256\":\"" + dynvalue.ToString(fingerprints(t, project).Value("M03")) + "\", \"extra\":null\n}\n"
+	if err := os.MkdirAll(filepath.Dir(filepath.Join(project, workflowPath)), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(project, workflowPath), []byte(workflowBytes), 0644); err != nil {
+		t.Fatal(err)
+	}
+	before := treeDigest(t, project)
+	publish := w.options.Publish
+	seen := false
+	w.options.Publish = func(input Publication) error {
+		prepare := input.Prepare
+		if prepare == nil {
+			t.Fatal("исправление пишет напрямую, без staging")
+		}
+		input.Prepare = func(stage string) ([]scenarioapply.Change, error) {
+			changes, err := prepare(stage)
+			if err != nil {
+				return nil, err
+			}
+			paths := map[string]bool{}
+			for _, change := range changes {
+				paths[change.Path] = true
+			}
+			if !paths[CheckPath] || !paths["plan/production-status.json"] || !paths["plan/scenes.json"] || !paths[workflowPath] {
+				t.Fatalf("нет общей публикации: %v", paths)
+			}
+			if treeDigest(t, project) != before {
+				t.Fatal("keep записан до отчёта")
+			}
+			seen = true
+			return nil, errors.New("отказ подготовки отчёта")
+		}
+		return publish(input)
+	}
+	input := CheckFixInput{Project: project, Issues: []int{0}, Keep: []string{"M03"}}
+	if _, err := w.ApplyCheckFixes(input); err == nil || !seen {
+		t.Fatalf("не проверен отказ отчёта: %v", err)
+	}
+	if treeDigest(t, project) != before {
+		t.Fatal("отказ оставил новое состояние")
+	}
+	w.options.Publish = publish
+	view, err := w.ApplyCheckFixes(input)
+	if err != nil || view.Stale || view.Report == nil || !view.Report.Issues[0].Fixed {
+		t.Fatalf("повтор с keep: %+v %v", view, err)
+	}
+	data, err := os.ReadFile(filepath.Join(project, workflowPath))
+	if err != nil {
+		t.Fatal(err)
+	}
+	value, parseErr := dynvalue.Parse(data)
+	if parseErr != nil || dynvalue.Get(value, "scene_sha256") != fingerprints(t, project).Value("M03") || !strings.Contains(string(data), `"extra":null`) {
+		t.Fatalf("пакет не перештампован вместе с keep: %s %v", data, parseErr)
+	}
+	states, err := production.ShotStates(project)
+	if err != nil || states["M03"].State != production.StateCompleted || states["M02"].State != production.StateStale {
+		t.Fatalf("состояния после keep: %+v %v", states, err)
+	}
+}
+
+// TestProposalRejectsChangedPendingDuringPreparation не позволяет финализации заменить
+// другое предложение: файл предложений не входит в общий снимок представлений projectfs.
+func TestProposalRejectsChangedPendingDuringPreparation(t *testing.T) {
+	p := prepare(t, "treatment", "", nil)
+	original := beforePublish
+	t.Cleanup(func() { beforePublish = original })
+	var changed []byte
+	beforePublish = func(string) error {
+		path := pendingPath(p.project)
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		changed = append(data, ' ')
+		return os.WriteFile(path, changed, 0644)
+	}
+	if _, err := p.workflow.Apply(p.project, p.id); err == nil {
+		t.Fatal("заменённое предложение затёрто")
+	}
+	data, _ := os.ReadFile(filepath.Join(p.project, filepath.FromSlash(PendingPath)))
+	if string(data) != string(changed) {
+		t.Fatal("новая запись предложения потеряна")
+	}
+	_, proposal := pendingProposal(readState(p.project))
+	if proposal == nil || dynvalue.ToString(proposal.Value("status")) != "ready" {
+		t.Fatal("предложение отмечено применённым")
+	}
+}
+
+// TestProposalViewsUseFinalApproval проверяет готовые представления после применения:
+// снятый пересмотр сценария должен учитываться в той же публикации, а не при следующем обновлении.
+func TestProposalViewsUseFinalApproval(t *testing.T) {
+	p := prepare(t, "revise", revisePatch, nil)
+	state := readState(p.project)
+	state.Set("needsScenesReview", true)
+	if err := writeState(p.project, state); err != nil {
+		t.Fatal(err)
+	}
+	original := runTool
+	t.Cleanup(func() { runTool = original })
+	runTool = func(root, name string, args []string) (tools.Result, error) {
+		if name == "update_scene_views" {
+			review, err := animaticfresh.ScenarioNeedsReview(root)
+			if err != nil {
+				return tools.Result{}, err
+			}
+			if review {
+				return tools.Result{}, errors.New("представления ещё видят прежний пересмотр сценария")
+			}
+		}
+		return original(root, name, args)
+	}
+	if _, err := p.workflow.Apply(p.project, p.id); err != nil {
+		t.Fatal(err)
+	}
+	result, err := tools.Run(p.project, "update_scene_views", []string{"--check"})
+	if err != nil || result.Code == nil || *result.Code != 0 {
+		t.Fatalf("представления построены по прежнему утверждению: %+v %v", result, err)
+	}
+}
+
+// TestLinkedCheckReportIsPartOfProposalPublication не теряет отметку исправления при отказе:
+// доработка, утверждение и отчёт публикуются одним журналом и повторяются тем же предложением.
+func TestLinkedCheckReportIsPartOfProposalPublication(t *testing.T) {
+	project, w := fixProject(t)
+	if _, err := w.ApproveCurrent(project); err != nil {
+		t.Fatal(err)
+	}
+	note := "Уточнить действие по замечанию"
+	view, err := w.Start(StartInput{Project: project, Pass: "revise", Note: &note, SelectedIDs: []string{"M03"}, CheckIssue: new(int)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.options.Agents.(*fakeAgents).update(func(job *AgentJob) { job.Status, job.ExitCode, job.Result = "completed", new(int), revisePatch })
+	view, err = w.View(project)
+	if err != nil || view.Proposal == nil {
+		t.Fatalf("предложение: %+v %v", view, err)
+	}
+	id := view.Proposal.ID
+	before := treeDigest(t, project)
+	publish := w.options.Publish
+	w.options.Publish = func(input Publication) error {
+		finalize := input.Finalize
+		if finalize == nil {
+			t.Fatal("нет общей публикации")
+		}
+		input.Finalize = func(stage string) ([]scenarioapply.Change, error) {
+			changes, err := finalize(stage)
+			if err != nil {
+				return nil, err
+			}
+			for _, change := range changes {
+				if change.Path == CheckPath {
+					return nil, errors.New("отказ отчёта до публикации")
+				}
+			}
+			t.Fatal("отчёт исправления не входит в публикацию")
+			return nil, nil
+		}
+		return publish(input)
+	}
+	if _, err := w.Apply(project, id); err == nil {
+		t.Fatal("отказ отчёта проигнорирован")
+	}
+	if treeDigest(t, project) != before {
+		t.Fatal("сценарий записан без отчёта")
+	}
+	w.options.Publish = publish
+	if _, err := w.Apply(project, id); err != nil {
+		t.Fatal(err)
+	}
+	if !readCheck(project).report().Issues[0].Fixed {
+		t.Fatal("отметка исправления не опубликована")
+	}
+}

@@ -27,6 +27,7 @@ import (
 	"songframe/internal/cast"
 	"songframe/internal/dynvalue"
 	"songframe/internal/projectfile"
+	"songframe/internal/projectfs"
 	"songframe/internal/scenario"
 	"songframe/internal/scenarioapply"
 	"songframe/internal/schemes"
@@ -326,7 +327,13 @@ func (w *Workflow) view(project string) (View, *inputs, error) {
 		return View{}, nil, err
 	}
 	state := readState(input.project)
-	job, err := w.refresh(input, state)
+	gateErr := projectfs.CheckWrite(input.project)
+	var job *AgentJob
+	if gateErr == nil {
+		job, err = w.refresh(input, state)
+	} else {
+		input.problems = append(input.problems, gateErr.Error())
+	}
 	if err != nil {
 		return View{}, nil, err
 	}
@@ -357,9 +364,9 @@ func (w *Workflow) view(project string) (View, *inputs, error) {
 		Project:           input.project,
 		Busy:              busy,
 		CanStartTreatment: !busy && noProblems,
-		CanStartScenes:    !busy && treatmentApproved,
-		CanRevise:         !busy && treatmentApproved && input.scenesValid,
-		CanApproveScenes:  !busy && treatmentApproved && input.scenesReady && scenesNeedReview,
+		CanStartScenes:    !busy && noProblems && treatmentApproved,
+		CanRevise:         !busy && noProblems && treatmentApproved && input.scenesValid,
+		CanApproveScenes:  !busy && noProblems && treatmentApproved && input.scenesReady && scenesNeedReview,
 		CanApproveCurrent: !busy && noProblems && input.pairValid && !treatmentApproved,
 		TreatmentApproved: treatmentApproved,
 		ScenesNeedReview:  scenesNeedReview,
@@ -525,19 +532,16 @@ func (w *Workflow) start(input StartInput) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	job, err := w.options.Agents.Start(AgentStartInput{
+	task := AgentStartInput{
 		Project: initial.project,
 		Task:    "ai-clip-scenario:" + input.Pass,
 		Prompt:  agentPrompt(skill, input.Pass),
 		Context: context,
 		Place:   &AgentPlace{Page: "scenario"},
-	})
-	if err != nil {
-		return "", err
 	}
 	proposal := dynvalue.NewObject()
 	proposal.Set("id", randomUUID())
-	proposal.Set("jobId", job.ID)
+	proposal.Set("jobId", "")
 	proposal.Set("pass", input.Pass)
 	proposal.Set("selectedIds", stringArray(selected))
 	proposal.Set("status", "running")
@@ -558,7 +562,12 @@ func (w *Workflow) start(input StartInput) (string, error) {
 	}
 	state := readState(initial.project)
 	state.Set("pending", stored)
-	return initial.project, writeState(initial.project, state)
+	task.BeforeStart = func(jobID string) error {
+		proposal.Set("jobId", jobID)
+		return writeState(initial.project, state)
+	}
+	_, err = w.options.Agents.Start(task)
+	return initial.project, err
 }
 
 // agentContext — контекст задания: JSON без отступов; байты входят в хеш задания и эталоны.
@@ -721,40 +730,47 @@ func (w *Workflow) apply(project, id string) (string, error) {
 		w.mu.Unlock()
 	}()
 
-	if err := w.options.Publish(Publication{Project: view.Project, Pass: pass, Before: before, After: after, ExpectedHashes: expected}); err != nil {
+	publication := Publication{Project: view.Project, Pass: pass, Before: before, After: after, ExpectedHashes: expected}
+	publication.Finalize = func(stage string) ([]scenarioapply.Change, error) {
+		published, err := readInputs(stage)
+		if err != nil {
+			return nil, err
+		}
+		if pass == "treatment" {
+			previous, hasPrevious := dynvalue.AsObject(state.Value("approval"))
+			state.Set("approval", published.approval.object())
+			if published.documents.Scenes != nil {
+				var before *hashes
+				if hasPrevious {
+					before = hashesFrom(previous)
+				}
+				markScenesReview(state, published.approval, before)
+			} else {
+				state.Set("needsScenesReview", false)
+			}
+		} else {
+			state.Set("scenesApproval", scenesApproval(published))
+			clearScenesReview(state)
+		}
+		proposal.Set("status", "applied")
+		proposal.Set("after", after.object())
+		changes := stateChanges(state)
+		if link := stored.Value("checkIssue"); link != dynvalue.Undefined {
+			if err := markCheckIssueFixed(stage, link); err != nil {
+				return nil, err
+			}
+			data, err := scenarioapply.ReadFile(stage, CheckPath)
+			if err != nil {
+				return nil, err
+			}
+			changes = append(changes, scenarioapply.Change{Path: CheckPath, Next: data})
+		}
+		return changes, nil
+	}
+	if err := w.options.Publish(publication); err != nil {
 		return "", err
 	}
 
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	published, err := readInputs(view.Project)
-	if err != nil {
-		return "", err
-	}
-	if pass == "treatment" {
-		previous, hasPrevious := dynvalue.AsObject(state.Value("approval"))
-		state.Set("approval", published.approval.object())
-		if published.documents.Scenes != nil {
-			var before *hashes
-			if hasPrevious {
-				before = hashesFrom(previous)
-			}
-			markScenesReview(state, published.approval, before)
-		} else {
-			state.Set("needsScenesReview", false)
-		}
-	} else {
-		state.Set("scenesApproval", scenesApproval(published))
-		clearScenesReview(state)
-	}
-	proposal.Set("status", "applied")
-	proposal.Set("after", after.object())
-	if err := writeState(view.Project, state); err != nil {
-		return "", err
-	}
-	if link := stored.Value("checkIssue"); link != dynvalue.Undefined {
-		markCheckIssueFixed(view.Project, link)
-	}
 	return view.Project, nil
 }
 

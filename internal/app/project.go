@@ -10,6 +10,7 @@ import (
 	"songframe/internal/derivedworkflow"
 	"songframe/internal/drafts"
 	"songframe/internal/montage"
+	"songframe/internal/productionworkflow"
 	"songframe/internal/project"
 	"songframe/internal/scenarioapply"
 	"songframe/internal/scenarioworkflow"
@@ -29,12 +30,13 @@ type MediaRegistry interface {
 // открытие делает папку текущим проектом и поднимает её в истории каталога состояния,
 // статус вычисляется заново из файлов проекта (status.Compute) и нигде не хранится.
 // Запись проекта (создание, переименование, настройки) — в project_edit.go. Сам сервис при открытии
-// пишет в проект только при восстановлении прерванной публикации сценария (scenarioapply): открытие
+// пишет в проект только при восстановлении прерванных публикаций сценария и рабочего пакета: открытие
 // сначала возвращает файлы к согласованному состоянию, и лишь затем проект становится текущим.
 // Прерванные публикации ручного монтажа (internal/montage) и приёмки производного плана
 // (internal/derivedworkflow) откатываются там же, до проверки маркера.
 type ProjectService struct {
 	media    MediaRegistry
+	localDir string
 	state    *store.LocalState
 	scenario scenarioapply.Store
 	// drafts — черновики несохранённых правок страниц в каталоге состояния (projects.readDraft и др.).
@@ -54,11 +56,11 @@ func ConnectScenarioReview(s *ProjectService, workflow *scenarioworkflow.Workflo
 	s.review = func(project string) string { return reviewProblem(workflow, project) }
 }
 
-// NewProjectService принимает уже запущенный медиасервер и каталог состояния приложения; журнал
-// публикаций сценария и черновики страниц лежат в том же каталоге состояния.
+// NewProjectService принимает уже запущенный медиасервер и каталог состояния приложения;
+// журналы публикаций сценария, рабочего пакета и черновики страниц лежат в этом каталоге.
 func NewProjectService(media MediaRegistry, localDir string) *ProjectService {
 	return &ProjectService{
-		media: media, state: store.NewLocalState(localDir), scenario: scenarioapply.NewStore(localDir), drafts: drafts.NewStore(localDir),
+		media: media, localDir: localDir, state: store.NewLocalState(localDir), scenario: scenarioapply.NewStore(localDir), drafts: drafts.NewStore(localDir),
 	}
 }
 
@@ -102,6 +104,11 @@ func (s *ProjectService) Open(path string) (status.ProjectStatus, error) {
 	// Незавершённая публикация сценария восстанавливается до того, как проект станет текущим.
 	// Конфликт или ошибка оставляют журнал (запись запрещена шлюзом) и не открывают проект.
 	if err := s.scenario.Recover(target); err != nil {
+		return status.ProjectStatus{}, err
+	}
+	// Журнал рабочего пакета принадлежит тому же каталогу состояния. Неудачный откат
+	// оставляет прежний текущий проект и не пропускает выбор повреждённого проекта в историю.
+	if err := productionworkflow.RecoverProject(s.localDir, target); err != nil {
 		return status.ProjectStatus{}, err
 	}
 	if _, err := s.state.History(); err != nil {

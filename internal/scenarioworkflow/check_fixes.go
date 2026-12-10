@@ -2,12 +2,15 @@ package scenarioworkflow
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 
 	"songframe/internal/cast"
 	"songframe/internal/dynvalue"
 	"songframe/internal/production"
 	"songframe/internal/scenario"
+	"songframe/internal/scenarioapply"
 	"songframe/internal/scenesave"
 )
 
@@ -285,26 +288,34 @@ func (w *Workflow) ApplyCheckFixes(input CheckFixInput) (CheckView, error) {
 	}
 	project := plan.input.project
 	wasFresh := hashesFrom(plan.record.doc.Value("hashes")).matches(checkHashes(plan.input))
-	if _, err := scenesave.SaveScenesKeeping(project, plan.draft, input.Keep); err != nil {
+	publication := Publication{Project: project, Pass: "check-fix", ExpectedHashes: plan.input.hashes}
+	publication.Prepare = func(stage string) ([]scenarioapply.Change, error) {
+		if _, err := scenesave.SaveScenesKeeping(stage, plan.draft, input.Keep); err != nil {
+			return nil, err
+		}
+		fixed := plan.record.fixed()
+		for _, change := range plan.changes {
+			if !slices.Contains(fixed, change.Issue) {
+				fixed = append(fixed, change.Issue)
+			}
+		}
+		plan.record.setNumbers("fixed", fixed)
+		if wasFresh {
+			current, err := readInputs(stage)
+			if err != nil {
+				return nil, err
+			}
+			plan.record.doc.Set("hashes", checkHashes(current).object())
+		}
+		if err := writeCheck(stage, plan.record); err != nil {
+			return nil, err
+		}
+		return checkFixChanges(stage)
+	}
+	if err := w.options.Publish(publication); err != nil {
 		return CheckView{}, err
 	}
-	fixed := plan.record.fixed()
-	for _, change := range plan.changes {
-		if !slices.Contains(fixed, change.Issue) {
-			fixed = append(fixed, change.Issue)
-		}
-	}
-	plan.record.setNumbers("fixed", fixed)
-	if wasFresh {
-		current, err := readInputs(project)
-		if err != nil {
-			return CheckView{}, err
-		}
-		plan.record.doc.Set("hashes", checkHashes(current).object())
-	}
-	if err := writeCheck(project, plan.record); err != nil {
-		return CheckView{}, err
-	}
+
 	view, _, err := w.checkView(project)
 	return view, err
 }
@@ -385,18 +396,52 @@ func checkIssueLink(project string, issue *int) *dynvalue.Object {
 
 // markCheckIssueFixed — применённая доработка, запущенная из проблемы отчёта, отмечает её
 // исправленной, если отчёт тот же (то же задание проверки). Отпечатки отчёта не переносятся:
-// агент мог изменить и другое, поэтому отчёт честно становится устаревшим. Сбой записи отметки не
-// отменяет уже опубликованный сценарий.
-func markCheckIssueFixed(project string, link any) {
+// агент мог изменить и другое, поэтому отчёт честно становится устаревшим. Функция пишет только
+// в staging: отказ отменяет подготовку всей публикации, а не оставляет сценарий без отметки.
+func markCheckIssueFixed(project string, link any) error {
 	index, ok := dynvalue.Get(link, "index").(float64)
 	record := readCheck(project)
 	if !ok || record == nil || !dynvalue.StrictEqual(record.doc.Value("jobId"), dynvalue.Get(link, "job")) {
-		return
+		return nil
 	}
 	fixed := record.fixed()
 	if slices.Contains(fixed, int(index)) {
-		return
+		return nil
 	}
 	record.setNumbers("fixed", append(fixed, int(index)))
-	_ = writeCheck(project, record)
+	return writeCheck(project, record)
+}
+
+// checkFixChanges собирает только документы, которые меняет исправление с keep. Платные
+// оригиналы и файлы комплектов остаются входами снимка, но не становятся целями публикации.
+func checkFixChanges(stage string) ([]scenarioapply.Change, error) {
+	paths := []string{"plan/scenes.json", "plan/production-status.json", CheckPath}
+	for _, folder := range []string{"plan/batches", "plan/awaiting"} {
+		entries, err := os.ReadDir(filepath.Join(stage, filepath.FromSlash(folder)))
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		for _, entry := range entries {
+			path := folder + "/" + entry.Name() + "/workflow.json"
+			if entry.IsDir() && scenarioapply.AllowedTarget(path) {
+				if _, err := os.Stat(filepath.Join(stage, filepath.FromSlash(path))); err == nil {
+					paths = append(paths, path)
+				} else if !os.IsNotExist(err) {
+					return nil, err
+				}
+			}
+		}
+	}
+	changes := []scenarioapply.Change{}
+	for _, path := range paths {
+		data, err := scenarioapply.ReadFile(stage, path)
+		if err != nil {
+			return nil, err
+		}
+		changes = append(changes, scenarioapply.Change{Path: path, Next: data})
+	}
+	return changes, nil
 }

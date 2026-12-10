@@ -107,6 +107,9 @@ func readAdvice(project string) *adviceRecord {
 
 // writeAdvice — запись через шлюз записи проекта (вне Git, рядом с ожидающими предложениями).
 func writeAdvice(project string, record *adviceRecord) error {
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	defer lock.Changed()
 	if err := projectfs.CheckWrite(project); err != nil {
 		return err
 	}
@@ -150,7 +153,8 @@ func (w *Workflow) adviceView(project string) (AdviceView, *inputs, error) {
 		return AdviceView{}, nil, err
 	}
 	view := AdviceView{Status: CheckNone, Preliminary: input.documents.Scenes == nil}
-	if record := readAdvice(input.project); record != nil {
+	gateErr := projectfs.CheckWrite(input.project)
+	if record := readAdvice(input.project); record != nil && gateErr == nil {
 		job, err := w.refreshAdvice(input.project, record)
 		if err != nil {
 			return AdviceView{}, nil, err
@@ -166,6 +170,8 @@ func (w *Workflow) adviceView(project string) (AdviceView, *inputs, error) {
 	}
 	reason := ""
 	switch {
+	case gateErr != nil:
+		reason = gateErr.Error()
 	case w.busy(input.project):
 		reason = textAdviceBusy
 	case input.documents.Scenes == nil && (!sourceTextPresent(input.project, "source/text.md") || !ideaPresent(input)):
@@ -274,27 +280,28 @@ func (w *Workflow) StartAdvice(project string) (AdviceView, error) {
 	if len(context) > agents.TextLimit {
 		return AdviceView{}, errors.New(textAdviceTooLarge(len(context), agents.TextLimit))
 	}
-	job, err := w.options.Agents.Start(AgentStartInput{
+	task := AgentStartInput{
 		Project: input.project,
 		Task:    AdviceTask,
 		Prompt:  advicePrompt(skill),
 		Context: context,
 		Images:  []string{},
 		Place:   &AgentPlace{Page: "cast"},
-	})
-	if err != nil {
-		return AdviceView{}, err
 	}
 	doc := dynvalue.NewObject()
 	doc.Set("schemaVersion", 1.0)
 	doc.Set("status", CheckRunning)
-	doc.Set("jobId", job.ID)
+	doc.Set("jobId", "")
 	doc.Set("preliminary", input.documents.Scenes == nil)
 	doc.Set("entities", stringArray(entities))
 	doc.Set("hashes", checkHashes(input).object())
 	doc.Set("report", nil)
 	doc.Set("message", nil)
-	if err := writeAdvice(input.project, &adviceRecord{doc: doc}); err != nil {
+	task.BeforeStart = func(jobID string) error {
+		doc.Set("jobId", jobID)
+		return writeAdvice(input.project, &adviceRecord{doc: doc})
+	}
+	if _, err := w.options.Agents.Start(task); err != nil {
 		return AdviceView{}, err
 	}
 	view, _, err = w.adviceView(input.project)

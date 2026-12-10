@@ -12,6 +12,7 @@ import (
 	"songframe/internal/dynvalue"
 	"songframe/internal/projectfs"
 	"songframe/internal/scenario"
+	"songframe/internal/scenarioapply"
 )
 
 // Запись сценарного прохода — файл проекта StatePath. В ней утверждение пары (approval),
@@ -109,20 +110,34 @@ func writeState(project string, state *dynvalue.Object) error {
 	if err := projectfs.CheckWrite(project); err != nil {
 		return err
 	}
+	changes := stateChanges(state)
+	for _, change := range changes {
+		path := filepath.Join(project, filepath.FromSlash(change.Path))
+		if change.Next == nil {
+			if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+				return err
+			}
+		} else if err := projectfs.WriteFile(path, change.Next, 0o666); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// stateChanges сериализует предложение и утверждения без записи. Публикация включает оба
+// файла в один журнал; одиночные действия по-прежнему используют writeState.
+func stateChanges(state *dynvalue.Object) []scenarioapply.Change {
 	record := dynvalue.NewObject()
 	for _, key := range state.Keys() {
 		if key != "pending" {
 			record.Set(key, state.Value(key))
 		}
 	}
+	changes := []scenarioapply.Change{{Path: PendingPath}}
 	if pending := state.Value("pending"); pending != dynvalue.Undefined {
-		if err := projectfs.WriteFile(pendingPath(project), []byte(dynvalue.StringifyIndent(pending, "  ")+"\n"), 0o666); err != nil {
-			return err
-		}
-	} else if err := os.Remove(pendingPath(project)); err != nil && !os.IsNotExist(err) {
-		return err
+		changes[0].Next = []byte(dynvalue.StringifyIndent(pending, "  ") + "\n")
 	}
-	return projectfs.WriteFile(statePath(project), []byte(dynvalue.StringifyIndent(record, "  ")+"\n"), 0o666)
+	return append(changes, scenarioapply.Change{Path: StatePath, Next: []byte(dynvalue.StringifyIndent(record, "  ") + "\n")})
 }
 
 // validHashes — hashes() из checkStoredState: объект путь → SHA-256 или null; путь непустой,

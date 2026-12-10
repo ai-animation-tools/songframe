@@ -86,6 +86,11 @@ func (a *imageAgents) StartImages(input agents.StartInput, workDir string, confi
 		SchemaVersion: 1, ID: "job-" + dynvalue.NumberToString(float64(len(a.jobs)+1)), Sequence: 1, Project: input.Project, Provider: config.Provider,
 		Task: input.Task, Permissions: "read-only", Status: "running",
 	}
+	if input.BeforeStart != nil {
+		if err := input.BeforeStart(job.ID); err != nil {
+			return agents.Job{}, err
+		}
+	}
 	a.jobs = append(a.jobs, job)
 	return *job, nil
 }

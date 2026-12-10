@@ -72,6 +72,10 @@ type StartInput struct {
 	RetryOf string   `json:"retryOf,omitempty"`
 	// Place — место в проекте для журнала отправок (страница и план); задают Go-потребители.
 	Place *Place `json:"-"`
+	// BeforeStart синхронно сохраняет связь предложения с назначенным ID через projectfs до
+	// истории и запуска. Вызывается под Manager.mu: Get, List и Start менеджера здесь запрещены.
+	// Ошибка отменяет создание задания, не публикуя started и не запуская процесс.
+	BeforeStart func(jobID string) error `json:"-"`
 }
 
 // Place — страница проекта и план, к которым относится задание.
@@ -370,6 +374,11 @@ func (m *Manager) begin(input StartInput, workDir string, imageConfig *Settings)
 		Status:        StatusRunning,
 		Phase:         phaseChecking,
 		StartedAt:     timestamp(time.Now()),
+	}
+	if input.BeforeStart != nil {
+		if err := input.BeforeStart(job.ID); err != nil {
+			return Job{}, err
+		}
 	}
 	if err := m.history.Write(*job); err != nil {
 		return Job{}, err

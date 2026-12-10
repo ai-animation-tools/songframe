@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -70,6 +71,7 @@ type crashPoint struct {
 	call    int
 	when    string
 	reached chan struct{}
+	stopped chan struct{}
 }
 
 var (
@@ -187,7 +189,7 @@ func (r *applyRun) runTool(ctx context.Context, project, name string, args []str
 			r.crash = nil
 			r.guard.Unlock()
 			close(crash.reached)
-			select {}
+			runtime.Goexit()
 		}
 	}
 	count, failAsk := r.count, r.config.FailAsk
@@ -213,7 +215,7 @@ func (r *applyRun) runTool(ctx context.Context, project, name string, args []str
 		r.crash = nil
 		r.guard.Unlock()
 		close(crash.reached)
-		select {}
+		runtime.Goexit()
 	}
 	return result, err
 }
@@ -497,13 +499,15 @@ func (r *applyRun) execute(t *testing.T, step applyStep) (any, error) {
 		return r.goldenRun.workflow.Apply(ctx, r.project, step.Shot, r.packagePath(step.PackageDir), id)
 	case "applyCrash":
 		id := r.currentID(step.Shot)
-		crash := &crashPoint{call: step.Crash.Call, when: step.Crash.When, reached: make(chan struct{})}
+		crash := &crashPoint{call: step.Crash.Call, when: step.Crash.When, reached: make(chan struct{}), stopped: make(chan struct{})}
 		r.guard.Lock()
 		r.count, r.crash = 0, crash
 		r.guard.Unlock()
 		done := make(chan error, 1)
 		workflow := r.goldenRun.workflow
 		go func() {
+			// Goexit завершает аварийную горутину без rollback, но снимает живое владение.
+			defer close(crash.stopped)
 			_, err := workflow.Apply(ctx, r.project, step.Shot, r.packagePath(step.PackageDir), id)
 			if err == nil {
 				err = errors.New("apply завершился без обрыва")
@@ -517,6 +521,7 @@ func (r *applyRun) execute(t *testing.T, step applyStep) (any, error) {
 		}()
 		select {
 		case <-crash.reached:
+			<-crash.stopped
 			return nil, nil
 		case err := <-done:
 			return nil, err
@@ -623,7 +628,7 @@ func (r *applyRun) journal(t *testing.T, step applyStep) error {
 		}
 		if step.Hang {
 			close(reached)
-			select {}
+			runtime.Goexit()
 		}
 		return nil
 	}
@@ -631,9 +636,11 @@ func (r *applyRun) journal(t *testing.T, step applyStep) error {
 		return applyPackage(r.local, r.project, target, action)
 	}
 	done := make(chan error, 1)
-	go func() { done <- applyPackage(r.local, r.project, target, action) }()
+	stopped := make(chan struct{})
+	go func() { defer close(stopped); done <- applyPackage(r.local, r.project, target, action) }()
 	select {
 	case <-reached:
+		<-stopped
 		return nil
 	case err := <-done:
 		if err == nil {

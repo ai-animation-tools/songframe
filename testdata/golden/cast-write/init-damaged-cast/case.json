@@ -1,9 +1,9 @@
 {
-  "description": "Повреждённый кастинг заменяется собранным из исходников.",
+  "description": "Обычное создание отказывает при повреждённом кастинге без изменения файлов.",
   "call": "initCast",
   "project": "project",
   "covers": [
-    "readCast=false → новый кастинг"
+    "Read.Damaged → отказ без записи"
   ],
   "stubbedMedia": []
 }

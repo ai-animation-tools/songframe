@@ -14,6 +14,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 
@@ -144,13 +145,17 @@ func Read(project string) (Document, bool, error) {
 }
 
 // Decode разбирает документ строго: неизвестные поля — ошибка, чтобы опечатка в ключе не
-// потеряла данные молча при следующей записи.
+// потеряла данные молча при следующей записи. После документа допускаются только пробелы:
+// непрочитанный хвост тоже считается повреждением и не должен исчезнуть при Save.
 func Decode(data []byte) (Document, error) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	var document Document
 	if err := decoder.Decode(&document); err != nil {
 		return Document{}, err
+	}
+	if _, err := decoder.Token(); err != io.EOF {
+		return Document{}, errors.New("лишние данные после JSON")
 	}
 	if document.Schemes == nil {
 		document.Schemes = []Scheme{}

@@ -234,7 +234,7 @@ func previousList(previous *draftObject, key string) ([]any, error) {
 }
 
 // BuildDraft собирает черновик разметки по акустическому выравниванию. previous — прежний
-// timing.json в модели draftjson.go (nil — нет файла или он повреждён). duration — длительность
+// timing.json в модели draftjson.go (nil — файла нет, damagedPrevious — файл непригоден). duration — длительность
 // контейнера по ffprobe, округлённая до миллисекунд. sha256 — SHA исходного трека.
 //
 // reset — пересчёт всех строк: подтверждения прежнего файла снимаются и границы всех строк
@@ -266,7 +266,10 @@ func buildDraft(text string, recognition Recognition, duration float64, previous
 	if len(lines) == 0 {
 		return nil, errNoLyrics
 	}
-	old, _ := previous.(*draftObject)
+	old, ok := previous.(*draftObject)
+	if previous != nil && !ok {
+		return nil, errPrevious
+	}
 	segments := map[int]Segment{}
 	for _, segment := range recognition.Segments {
 		segments[segment.SourceLine] = segment
@@ -624,6 +627,21 @@ func resolveDraftSections(previous []any, parts []textPart, members map[string]*
 			return nil, err
 		}
 		if !auto {
+			// Проверяем переносимые секции до раннего возврата полностью ручной карты.
+			// Форма совпадает с usableTiming: новый черновик должен открыться в редакторе.
+			name, _ := section.get("name")
+			_, nameOK := name.(string)
+			start, _ := section.get("start")
+			end, _ := section.get("end")
+			startValue, startOK := numberOf(start)
+			endValue, endOK := numberOf(end)
+			_, startBool := start.(bool)
+			_, endBool := end.(bool)
+			origin, hasOrigin := section.get("origin")
+			if !nameOK || !startOK || !endOK || startBool || endBool ||
+				!finite(startValue) || !finite(endValue) || (hasOrigin && origin != "manual") {
+				return nil, errPrevious
+			}
 			manual = append(manual, section)
 		}
 	}
@@ -797,18 +815,22 @@ func EncodeDraft(draft *draftObject) ([]byte, error) {
 	return data, nil
 }
 
-// ParsePrevious читает прежний timing.json для переноса подтверждённых строк: повреждённый
-// или не-объектный файл считается отсутствующим.
+// damagedPrevious отличает непригодные байты от отсутствующего файла (nil) в BuildDraft.
+// Маркер сохраняет ошибку разбора до выбора обычного или явно полного пересчёта.
+type damagedPrevious struct{}
+
+// ParsePrevious читает существующий timing.json для переноса подтверждённых строк.
+// Повреждённый или не-объектный файл возвращает маркер отказа, а не отсутствие данных.
 func ParsePrevious(data []byte) any {
 	if !utf8.Valid(data) {
-		return nil
+		return damagedPrevious{}
 	}
 	value, err := parseDraftJSON(data)
 	if err != nil {
-		return nil
+		return damagedPrevious{}
 	}
 	if _, ok := value.(*draftObject); !ok {
-		return nil
+		return damagedPrevious{}
 	}
 	return value
 }

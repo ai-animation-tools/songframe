@@ -130,7 +130,8 @@ func FromSources(manifest, existing any, defaults Defaults) (*dynvalue.Object, e
 }
 
 // Init — cast.init: создаёт кастинг из референсов исходников или дополняет
-// существующий, затем записывает его через Save-путь. Повреждённый кастинг заменяется новым.
+// существующий, затем записывает его через Save-путь. Повреждённый кастинг оставляет нетронутым:
+// обычное создание не даёт согласия на потерю восстанавливаемых данных.
 // Без описи — ошибка, файлы не меняются.
 func Init(project string) (*dynvalue.Object, error) {
 	manifest := sources.ReadManifest(project)
@@ -138,6 +139,9 @@ func Init(project string) (*dynvalue.Object, error) {
 		return nil, errors.New(textManifestMissing)
 	}
 	read := Read(project)
+	if read.Damaged {
+		return nil, errors.New(textFileDamaged + " Восстановите файл перед созданием кастинга; прежние данные сохранены.")
+	}
 	var existing any
 	if !read.Damaged && !read.Missing {
 		existing = read.Value

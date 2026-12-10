@@ -122,8 +122,8 @@ func TestDraftJSONRoundTrip(t *testing.T) {
 	if err != nil || string(encoded) != text {
 		t.Fatalf("%v\n%s", err, encoded)
 	}
-	if ParsePrevious([]byte("[1]")) != nil || ParsePrevious([]byte("{")) != nil || ParsePrevious([]byte("\ufeff{}")) != nil {
-		t.Fatal("не-объект, битый JSON и BOM считаются отсутствием прежней разметки")
+	if ParsePrevious([]byte("[1]")) == nil || ParsePrevious([]byte("{")) == nil || ParsePrevious([]byte("\ufeff{}")) == nil {
+		t.Fatal("не-объект, битый JSON и BOM должны отличаться от отсутствующей разметки")
 	}
 }
 

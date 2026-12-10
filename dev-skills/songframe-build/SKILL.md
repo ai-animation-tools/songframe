@@ -1,7 +1,6 @@
 ---
 name: songframe-build
 description: "Собрать и проверить локальный Linux AppImage, deb-пакет или Windows amd64 NSIS-установщик SongFrame: минимальная оболочка, prerequisites и отдельная CPU-проверка компонентов."
-argument-hint: "[appimage|deb|windows]"
 ---
 
 # Сборка SongFrame

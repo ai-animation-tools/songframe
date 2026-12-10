@@ -228,4 +228,4 @@ SONGFRAME_LOCAL_DIR=/tmp/songframe-native-profile ./build/bin/songframe \
 
 ## Скиллы разработки
 
-Скиллы для агентов-разработчиков лежат в [`dev-skills/`](../dev-skills/README.md) и подключены относительными ссылками из `.agents/skills/` и `.claude/skills/`; в поставку они не входят.
+Скиллы разработки лежат в [`dev-skills/`](../dev-skills/README.md). Codex находит их по относительным ссылкам в `.agents/skills/`. Скиллы разработки в поставку не входят.

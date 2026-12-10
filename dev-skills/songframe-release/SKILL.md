@@ -1,7 +1,6 @@
 ---
 name: songframe-release
 description: "Планировать, подготовить и по отдельному поручению выпустить версию SongFrame в публичном ai-animation-tools/songframe: предусловия, ревизия документации, версия, сборка поставок, публикация через gh release с проверкой вложений. Локальную сборку без выпуска выполняет songframe-build."
-argument-hint: "[version=X.Y.Z]"
 ---
 
 # Выпуск SongFrame

@@ -48,7 +48,7 @@ func (p Problem) String() string { return fmt.Sprintf("%s:%d: %s", p.File, p.Lin
 var skippedDirs = map[string]bool{
 	".git": true, "node_modules": true, "build": true, "dist": true,
 	"storybook-static": true, "test-results": true, "playwright-report": true, "bindings": true,
-	// .agents и .claude содержат только символьные ссылки на dev-skills/.
+	// Каталоги инструментов могут содержать локальные файлы и ссылки на скиллы из dev-skills/.
 	".agents": true, ".claude": true,
 }
 

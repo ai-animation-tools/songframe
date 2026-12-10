@@ -124,4 +124,4 @@ SongFrame — комплекс для производства музыкаль�
 | [songframe-build](dev-skills/songframe-build/SKILL.md) | Локальная сборка и проверка поставок, prerequisites, GUI startup и CPU smoke |
 | [songframe-release](dev-skills/songframe-release/SKILL.md) | План, подготовка и выпуск приложения |
 
-Владельцы скиллов — `dev-skills/`. Каталоги `.agents/skills/` и `.claude/skills/` содержат только относительные ссылки на них; новый скилл добавляется папкой в `dev-skills/` и двумя ссылками. Индекс — [dev-skills/README.md](dev-skills/README.md). Промпты, которые приложение вкладывает в задания агента, — не dev-скиллы: они встроены в `resources/skills/`.
+Скиллы хранятся в `dev-skills/`. Для нового скилла создай там папку и добавь относительную ссылку на неё в `.agents/skills/`, откуда Codex загружает скиллы. Индекс ведётся в [dev-skills/README.md](dev-skills/README.md). Промпты заданий приложения хранятся в `resources/skills/`.

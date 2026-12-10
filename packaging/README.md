@@ -1,6 +1,6 @@
 # Поставки
 
-Сборка выполняется только в этом репозитории, соседние каталоги ей не нужны. [Скилл сборки](../dev-skills/songframe-build/SKILL.md) хранится здесь и подключён ссылками `.agents/skills` и `.claude/skills`.
+Сборка выполняется только в этом репозитории, соседние каталоги ей не нужны. Codex находит [скилл сборки](../dev-skills/songframe-build/SKILL.md) по относительной ссылке в `.agents/skills/`.
 
 Linux AppImage и deb-пакет описаны ниже; для Windows amd64 NSIS использовать [отдельный рецепт](windows/README.md) и `wails3 task package:windows`. macOS не поддерживается.
 

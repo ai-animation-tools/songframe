@@ -53,8 +53,8 @@ wails3 task check:all
 | `scripts/` | Скрипты сборки, поставок и проверок; `scripts/packtool` — инструмент комплекта, `scripts/appimage-bootstrap` — подготовка AppArmor для AppImage |
 | `www/` | Лэндинг на GitHub Pages |
 | `.github/` | CI исходников и документации, публикация лэндинга, шаблоны issues и PR |
-| `dev-skills/` | Скиллы разработки для агентов; `.agents/skills/` и `.claude/skills/` — ссылки на них |
-| `AGENTS.md`, `CLAUDE.md` | Правила работы в репозитории для агентов |
+| `dev-skills/`, `.agents/skills/` | Скиллы разработки и относительные ссылки на них для Codex |
+| `AGENTS.md` | Правила работы в репозитории для агентов |
 
 ## Документация
 

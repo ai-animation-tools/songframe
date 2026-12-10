@@ -331,8 +331,14 @@ func pollAnswer(value any, request *toolrt.Dict, generationID any) (*toolrt.Dict
 	if err != nil {
 		return nil, err
 	}
-	if !toolrt.Equal(toolrt.NewInt(int64(len(works))), outputs) {
-		answer.Set("status", "outputs_pending")
+	// Конечное задание уже не создаст недостающие варианты: забираем весь готовый
+	// набор в пределах заказа. Пустой и избыточный итоги завершаются ошибкой.
+	tooMany, err := toolrt.Less(outputs, toolrt.NewInt(int64(len(works))))
+	if err != nil {
+		return nil, err
+	}
+	if len(works) == 0 || tooMany {
+		answer.Set("status", "failed")
 		return answer, nil
 	}
 	urls := []any{}

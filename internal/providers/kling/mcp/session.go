@@ -71,9 +71,18 @@ func bearer(record *toolrt.Dict) (string, error) {
 	return token, nil
 }
 
+// beforeToolCall сохраняет явные ошибки входа и уже доказанный отказ, остальные ошибки
+// подготовки входа относит к неотправленному запросу. После 401 платное тело тоже не принято.
+func beforeToolCall(err error) error {
+	if IsAuthRequired(err) || IsNotSent(err) {
+		return err
+	}
+	return &NotSentError{Message: err.Error()}
+}
+
 // post — POST JSON-RPC с одним обновлением токена при 401: такой ответ означает, что запрос не
 // принят. Нет записи входа или повторный 401 — AuthRequired; не-2xx — TransportError(статус,
-// первые 500 символов тела).
+// первые 500 символов тела). Локальные ошибки подготовки и обновления входа — NotSent.
 func (s *Session) post(ctx context.Context, payload *toolrt.Dict, timeout time.Duration) (string, []byte, error) {
 	record := s.client.ReadCredentials()
 	if record == nil {
@@ -81,11 +90,11 @@ func (s *Session) post(ctx context.Context, payload *toolrt.Dict, timeout time.D
 	}
 	soon, err := s.client.expiring(record)
 	if err != nil {
-		return "", nil, err
+		return "", nil, beforeToolCall(err)
 	}
 	if soon {
 		if record, err = s.client.Refresh(ctx, record.Value("access_token")); err != nil {
-			return "", nil, err
+			return "", nil, beforeToolCall(err)
 		}
 	}
 	text, err := toolrt.DumpsJSON(payload, toolrt.DumpOptions{})
@@ -100,7 +109,7 @@ func (s *Session) post(ctx context.Context, payload *toolrt.Dict, timeout time.D
 	for attempt := 0; attempt < 2; attempt++ {
 		token, err := bearer(record)
 		if err != nil {
-			return "", nil, err
+			return "", nil, beforeToolCall(err)
 		}
 		answer, err = s.client.request(ctx, "POST", s.url, body, s.headers(token), timeout)
 		if err != nil {
@@ -113,7 +122,7 @@ func (s *Session) post(ctx context.Context, payload *toolrt.Dict, timeout time.D
 			return "", nil, &AuthRequiredError{LoginRequired}
 		}
 		if record, err = s.client.Refresh(ctx, record.Value("access_token")); err != nil {
-			return "", nil, err
+			return "", nil, beforeToolCall(err)
 		}
 	}
 	if answer.status < 200 || answer.status >= 300 {

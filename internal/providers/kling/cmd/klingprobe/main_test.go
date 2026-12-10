@@ -1,11 +1,13 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"songframe/internal/providers/kling/mcp"
 	"songframe/internal/toolrt"
@@ -205,5 +207,115 @@ func TestLookDraft(t *testing.T) {
 	}
 	if draft.Cover != "cover.png" || len(draft.Extra) != 2 || draft.Kind != "character" {
 		t.Fatalf("черновик собран неверно: %+v", draft)
+	}
+}
+
+// interruptedProbe — бесплатные ответы и управляемый исход единственного платного вызова.
+// panic имитирует завершение процесса, при котором обработчик ошибки не записывает ответ.
+type interruptedProbe struct {
+	t    *testing.T
+	paid func() (any, error)
+}
+
+// Initialize не создаёт соединений: весь сценарий остаётся внутри теста.
+func (s interruptedProbe) Initialize(context.Context) (any, error) { return nil, nil }
+
+// Call возвращает объявления и остаток, а отправку передаёт сценарию теста.
+func (s interruptedProbe) Call(_ context.Context, name string, _ *toolrt.Dict, _ time.Duration, _ any) (any, error) {
+	switch name {
+	case "who_am_i":
+		return toolrt.LoadsJSON(declaration)
+	case "query_membership_and_credits":
+		return record("availableRemainCredits", toolrt.NewInt(100)), nil
+	case "omni_ref_video":
+		return s.paid()
+	default:
+		s.t.Fatalf("неожиданный вызов %s", name)
+		return nil, nil
+	}
+}
+
+// Upload запрещает случайное добавление загрузки в сценарий без входов.
+func (s interruptedProbe) Upload(context.Context, string, any) (string, error) {
+	s.t.Fatal("неожиданная загрузка")
+	return "", nil
+}
+
+// TestSubmitInterruptionInvalidatesPreviousOutcome проверяет весь путь отправки: старый
+// доказанный отказ разрешает новую попытку, но перестаёт разрешать оплату до её вызова.
+func TestSubmitInterruptionInvalidatesPreviousOutcome(t *testing.T) {
+	for _, previous := range []string{outcomeNotSent, outcomeRejected} {
+		t.Run(previous, func(t *testing.T) {
+			dir := probeDir(t, map[string]string{
+				"probe.json":    `{"tool":"omni_ref_video","model":"kling-video-v3_0_omni","prompt_file":"prompt.txt"}`,
+				"request.json":  `{}`,
+				"response.json": `{"outcome":"` + previous + `"}`,
+			})
+			if err := sendAllowed(dir); err != nil {
+				t.Fatal(err)
+			}
+			calls := 0
+			session := interruptedProbe{t: t, paid: func() (any, error) {
+				calls++
+				if sendAllowed(dir) == nil {
+					t.Fatal("во время платного вызова повтор ещё разрешён")
+				}
+				panic("обрыв процесса")
+			}}
+			func() {
+				defer func() {
+					if recover() != "обрыв процесса" {
+						t.Fatal("обрыв не достигнут")
+					}
+				}()
+				_ = submitWithSession(context.Background(), session, "trace", filepath.Join(dir, "probe.json"), true, false)
+			}()
+			if calls != 1 || sendAllowed(dir) == nil {
+				t.Fatal("после обрыва разрешена повторная оплата")
+			}
+			_ = submitWithSession(context.Background(), session, "trace", filepath.Join(dir, "probe.json"), true, false)
+			if calls != 1 {
+				t.Fatal("повтор дошёл до платного вызова")
+			}
+		})
+	}
+}
+
+// TestSubmitOutcomes разрешает повтор только после нового доказанного отказа; известный ID
+// и ошибка после возможной отправки сохраняют блокировку. Без --send платных вызовов нет.
+func TestSubmitOutcomes(t *testing.T) {
+	for _, outcome := range []string{outcomeNotSent, outcomeRejected, outcomeUnknown, outcomeSubmitted} {
+		t.Run(outcome, func(t *testing.T) {
+			dir := probeDir(t, map[string]string{"probe.json": `{"tool":"omni_ref_video","model":"kling-video-v3_0_omni","prompt_file":"prompt.txt"}`})
+			calls := 0
+			session := interruptedProbe{t: t, paid: func() (any, error) {
+				calls++
+				switch outcome {
+				case outcomeNotSent:
+					return nil, &mcp.NotSentError{Message: "до отправки"}
+				case outcomeRejected:
+					return nil, &mcp.ToolError{Message: "отказ"}
+				case outcomeUnknown:
+					return nil, &mcp.TransportError{Text: "обрыв"}
+				default:
+					return record("generationId", "g1"), nil
+				}
+			}}
+			path := filepath.Join(dir, "probe.json")
+			if err := submitWithSession(context.Background(), session, "trace", path, false, false); err != nil {
+				t.Fatal(err)
+			}
+			if calls != 0 {
+				t.Fatal("отправлено без --send")
+			}
+			err := submitWithSession(context.Background(), session, "trace", path, true, false)
+			if (err == nil) != (outcome == outcomeSubmitted) || calls != 1 {
+				t.Fatalf("исход %s: %v, вызовов %d", outcome, err, calls)
+			}
+			allowed := outcome == outcomeNotSent || outcome == outcomeRejected
+			if (sendAllowed(dir) == nil) != allowed {
+				t.Fatalf("неверное разрешение повтора для %s", outcome)
+			}
+		})
 	}
 }

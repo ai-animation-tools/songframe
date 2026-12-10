@@ -765,7 +765,7 @@
       "credentials": true
     },
     "expected": {
-      "result": "{\"service_status\": \"completed\", \"status\": \"outputs_pending\"}",
+      "result": "{\"service_status\": \"completed\", \"status\": \"failed\"}",
       "log": "[[\"session\", 5, \"tr\"], [\"call\", \"query_tasks\", {\"generationId\": \"job-123\"}, null]]"
     }
   },
@@ -782,7 +782,7 @@
       "credentials": true
     },
     "expected": {
-      "result": "{\"service_status\": \"completed\", \"status\": \"outputs_pending\"}",
+      "result": "{\"service_status\": \"completed\", \"status\": \"failed\"}",
       "log": "[[\"session\", 5, \"tr\"], [\"call\", \"query_tasks\", {\"generationId\": \"job-123\"}, null]]"
     }
   },
@@ -1063,7 +1063,7 @@
       "credentials": true
     },
     "expected": {
-      "result": "{\"service_status\": \"completed\", \"status\": \"outputs_pending\"}",
+      "result": "{\"service_status\": \"completed\", \"status\": \"failed\"}",
       "log": "[[\"session\", 5, \"tr\"], [\"call\", \"query_tasks\", {\"generationId\": \"job-123\"}, null]]"
     }
   },
@@ -1589,6 +1589,74 @@
     "expected": {
       "result": "{\"ok\": false, \"message\": \"Вход в Kling не завершён: Порты входа 8787–8790 заняты: закройте программу, которая их использует, и повторите вход.\"}",
       "log": "[]"
+    }
+  },
+  {
+    "name": "poll partial fewer originals",
+    "call": "poll",
+    "description": "Конечное задание отдаёт неполный набор в пределах заказа; пустой и избыточный итоги завершаются ошибкой.",
+    "args": {
+      "request": "{\"kind\": \"image\", \"outputs\": 3}",
+      "state": "{\"generation_id\": \"job-123\", \"task_trace_id\": \"tr\"}",
+      "timeout": "5",
+      "script": "{\"call\": {\"query_tasks\": {\"return\": {\"generationId\": \"job-123\", \"status\": \"partial_completed\", \"works\": [{\"status\": \"succeed\", \"contentType\": \"image\", \"urlWithoutWatermark\": \"https://example.test/original-1.png\"}, {\"status\": \"succeed\", \"contentType\": \"image\", \"urlWithoutWatermark\": \"https://example.test/original-2.png\"}, {\"status\": \"failed\", \"contentType\": \"image\"}]}}}}",
+      "files": "{}",
+      "credentials": true
+    },
+    "expected": {
+      "result": "{\"service_status\": \"partial_completed\", \"status\": \"completed\", \"outputs\": [\"https://example.test/original-1.png\", \"https://example.test/original-2.png\"]}",
+      "log": "[[\"session\", 5, \"tr\"], [\"call\", \"query_tasks\", {\"generationId\": \"job-123\"}, null]]"
+    }
+  },
+  {
+    "name": "poll terminal fewer originals",
+    "call": "poll",
+    "description": "Конечное задание отдаёт неполный набор в пределах заказа; пустой и избыточный итоги завершаются ошибкой.",
+    "args": {
+      "request": "{\"kind\": \"image\", \"outputs\": 3}",
+      "state": "{\"generation_id\": \"job-123\", \"task_trace_id\": \"tr\"}",
+      "timeout": "5",
+      "script": "{\"call\": {\"query_tasks\": {\"return\": {\"generationId\": \"job-123\", \"status\": \"completed\", \"works\": [{\"status\": \"succeed\", \"contentType\": \"image\", \"urlWithoutWatermark\": \"https://example.test/original-1.png\"}, {\"status\": \"succeed\", \"contentType\": \"image\", \"urlWithoutWatermark\": \"https://example.test/original-2.png\"}, {\"status\": \"failed\", \"contentType\": \"image\"}]}}}}",
+      "files": "{}",
+      "credentials": true
+    },
+    "expected": {
+      "result": "{\"service_status\": \"completed\", \"status\": \"completed\", \"outputs\": [\"https://example.test/original-1.png\", \"https://example.test/original-2.png\"]}",
+      "log": "[[\"session\", 5, \"tr\"], [\"call\", \"query_tasks\", {\"generationId\": \"job-123\"}, null]]"
+    }
+  },
+  {
+    "name": "poll terminal excess originals",
+    "call": "poll",
+    "description": "Конечное задание отдаёт неполный набор в пределах заказа; пустой и избыточный итоги завершаются ошибкой.",
+    "args": {
+      "request": "{\"kind\": \"image\", \"outputs\": 3}",
+      "state": "{\"generation_id\": \"job-123\", \"task_trace_id\": \"tr\"}",
+      "timeout": "5",
+      "script": "{\"call\": {\"query_tasks\": {\"return\": {\"generationId\": \"job-123\", \"status\": \"completed\", \"works\": [{\"status\": \"succeed\", \"contentType\": \"image\", \"urlWithoutWatermark\": \"https://example.test/original-1.png\"}, {\"status\": \"succeed\", \"contentType\": \"image\", \"urlWithoutWatermark\": \"https://example.test/original-2.png\"}, {\"status\": \"succeed\", \"contentType\": \"image\", \"urlWithoutWatermark\": \"https://example.test/original-3.png\"}, {\"status\": \"succeed\", \"contentType\": \"image\", \"urlWithoutWatermark\": \"https://example.test/original-4.png\"}]}}}}",
+      "files": "{}",
+      "credentials": true
+    },
+    "expected": {
+      "result": "{\"service_status\": \"completed\", \"status\": \"failed\"}",
+      "log": "[[\"session\", 5, \"tr\"], [\"call\", \"query_tasks\", {\"generationId\": \"job-123\"}, null]]"
+    }
+  },
+  {
+    "name": "poll partial empty originals",
+    "call": "poll",
+    "description": "Конечное задание отдаёт неполный набор в пределах заказа; пустой и избыточный итоги завершаются ошибкой.",
+    "args": {
+      "request": "{\"kind\": \"image\", \"outputs\": 3}",
+      "state": "{\"generation_id\": \"job-123\", \"task_trace_id\": \"tr\"}",
+      "timeout": "5",
+      "script": "{\"call\": {\"query_tasks\": {\"return\": {\"generationId\": \"job-123\", \"status\": \"partial_completed\", \"works\": []}}}}",
+      "files": "{}",
+      "credentials": true
+    },
+    "expected": {
+      "result": "{\"service_status\": \"partial_completed\", \"status\": \"failed\"}",
+      "log": "[[\"session\", 5, \"tr\"], [\"call\", \"query_tasks\", {\"generationId\": \"job-123\"}, null]]"
     }
   }
 ]

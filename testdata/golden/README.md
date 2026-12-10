@@ -57,7 +57,7 @@
 | `request-snapshot/cases.json` | `internal/requestsnapshot`: проверка спецификации и SHA-256 её записи | 40 |
 | `media-request/cases.json` | инструмент `media_request` на провайдере `test` | 65 |
 | `cost-check/cases.json` | инструмент `cost_check` (`check`, `learn`) на провайдере `test` | 20 |
-| `kling-request/` | `internal/providers/kling` и `internal/providers/kling/mcp` | 225 + 90 + 32 + 9 |
+| `kling-request/` | `internal/providers/kling` и `internal/providers/kling/mcp` | 225 + 94 + 32 + 9 |
 | `media-providers/cases.json` | слой `internal/providers` и `internal/providers/codex` | 53 + 10 + 18 + 1 + 7 + 9 |
 | `cover-generation/cases.json` | `covergen.Generator`, проверка и чтение референсов | 21 + 8 + 11 |
 | `shot-workflow/` | инструмент `shot_workflow` (все 15 команд) | 267 |

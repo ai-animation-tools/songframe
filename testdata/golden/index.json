@@ -5574,9 +5574,9 @@
   {
     "domain": "media-request",
     "name": "wrong-output-count",
-    "description": "completed с неверным числом результатов — outputs_pending без скачивания.",
+    "description": "Конечный completed без готовых результатов — failed без скачивания.",
     "covers": [
-      "outputs_pending"
+      "failed"
     ]
   },
   {
@@ -6017,12 +6017,13 @@
   {
     "domain": "kling-request",
     "name": "adapter.json",
-    "description": "90 сценариев submit/poll/account/auth_status/login/capabilities на подменённом сеансе MCP.",
+    "description": "94 сценария submit/poll/account/auth_status/login/capabilities на подменённом сеансе MCP.",
     "covers": [
       "NotSubmitted",
       "RejectedRequest",
       "неизвестный исход и отладочная запись",
       "статусы query_tasks",
+      "конечный частичный набор, пустой и избыточный итоги",
       "адреса без логотипа",
       "остаток",
       "состояние входа"

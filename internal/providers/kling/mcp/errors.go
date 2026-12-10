@@ -25,7 +25,9 @@ type AuthRequiredError struct{ Message string }
 
 func (e *AuthRequiredError) Error() string { return e.Message }
 
-// NotSentError — NotSent: соединение не установлено (отказ, DNS, TLS), запрос к серверу не уходил.
+// NotSentError — платный запрос доказанно не принят: сбой подготовки входа, подключения
+// (отказ, DNS, TLS) или отмена до получения соединения. Ошибка обновления после 401 тоже
+// относится к этому исходу: сервер уже отверг первоначальное тело.
 type NotSentError struct{ Message string }
 
 func (e *NotSentError) Error() string { return e.Message }

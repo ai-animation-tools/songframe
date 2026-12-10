@@ -527,12 +527,26 @@ func inputNotes(p *probe) ([]string, error) {
 	return notes, nil
 }
 
+// probeSession — операции сеанса пробы; подставной сеанс проверяет обрыв платного вызова
+// без сети и реального аккаунта. Рабочий путь использует обычный MCP-сеанс.
+type probeSession interface {
+	Initialize(context.Context) (any, error)
+	Call(context.Context, string, *toolrt.Dict, time.Duration, any) (any, error)
+	Upload(context.Context, string, any) (string, error)
+}
+
 // submit — без флагов печатает конверт с локальными путями и выходит, сети не касаясь. Дальше
 // общая для check и send часть: проверка папки на прежние отправки, типов локальных входов,
 // сверка с объявлением модели, остаток кредитов. С check на этом всё: печатаются входы и остаток.
 // С send: загрузка локальных входов, request.json (конверт, taskTraceId сеанса, остаток до
 // отправки) до вызова, один вызов и response.json с исходом при любом результате.
 func submit(ctx context.Context, session *mcp.Session, path string, send, check bool) error {
+	return submitWithSession(ctx, session, session.TraceID, path, send, check)
+}
+
+// submitWithSession — тот же путь отправки с подменяемыми операциями сеанса; TraceID
+// передаётся отдельно, чтобы запись запроса сохраняла идентификатор рабочего MCP-сеанса.
+func submitWithSession(ctx context.Context, session probeSession, traceID any, path string, send, check bool) error {
 	p, err := loadProbe(path)
 	if err != nil {
 		return err
@@ -590,11 +604,16 @@ func submit(ctx context.Context, session *mcp.Session, path string, send, check 
 		}
 	}
 	call := p.envelope(urls)
-	request := record("tool", p.tool, "envelope", call, "task_trace_id", session.TraceID, "credits_before", before)
+	request := record("tool", p.tool, "envelope", call, "task_trace_id", traceID, "credits_before", before)
 	if err := output(request, filepath.Join(p.dir, "request.json")); err != nil {
 		return err
 	}
 	responsePath := filepath.Join(p.dir, "response.json")
+	// Прежний отказ не относится к новой отправке: обрыв во время Call должен запрещать
+	// повтор, даже если ответ новой отправки ещё не удалось сохранить.
+	if err := output(record("outcome", outcomeUnknown, "credits_before", before), responsePath); err != nil {
+		return err
+	}
 	body, callErr := session.Call(ctx, p.tool, call, mcp.SubmitTimeout, nil)
 	if callErr != nil {
 		outcome := outcomeOf(callErr)
@@ -618,7 +637,7 @@ func submit(ctx context.Context, session *mcp.Session, path string, send, check 
 }
 
 // remainCredits — остаток кредитов аккаунта (availableRemainCredits).
-func remainCredits(ctx context.Context, session *mcp.Session) (any, error) {
+func remainCredits(ctx context.Context, session probeSession) (any, error) {
 	body, err := session.Call(ctx, "query_membership_and_credits", toolrt.NewDict(), 0, nil)
 	if err != nil {
 		return nil, err

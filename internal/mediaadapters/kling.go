@@ -104,7 +104,8 @@ func (klingAdapter) PricingData() []byte { return (&kling.Adapter{}).PricingFile
 func (k klingAdapter) Submit(ctx context.Context, directory string, request, state *toolrt.Dict, timeout time.Duration) (mediaapi.SubmitResult, error) {
 	adapter, err := k.client()
 	if err != nil {
-		return mediaapi.SubmitResult{}, err
+		// Профиль ещё не найден: провайдер и его платный вызов не создавались.
+		return mediaapi.SubmitResult{}, &mediaapi.NotSubmitted{Message: err.Error()}
 	}
 	answer, err := adapter.Submit(ctx, directory, request, state, timeout)
 	if err != nil {

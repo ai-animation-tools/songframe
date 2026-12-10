@@ -1235,6 +1235,7 @@ func (p *PaidMedia) Resume(ctx context.Context, reference PreparedRequest, execu
 
 // Collect возвращает сохранённые оригиналы попытки по номерам: каждый — неизменённый локальный
 // файл папки попытки нужного формата (изображение с размерами и верным расширением или MP4).
+// Завершённый заказ может дать меньше вариантов: принимается непустой набор в пределах outputs.
 func (p *PaidMedia) Collect(reference PreparedRequest) ([]mediaapi.Artifact, error) {
 	request, attempt, err := p.verify(reference)
 	if err != nil {
@@ -1242,7 +1243,7 @@ func (p *PaidMedia) Collect(reference PreparedRequest) ([]mediaapi.Artifact, err
 	}
 	downloads, ok := dynvalue.AsArray(attempt.Value("downloads"))
 	outputs := dynvalue.ToNumber(request.Value("outputs"))
-	if !dynvalue.StrictEqual(attempt.Value("status"), "downloaded") || !ok || !dynvalue.StrictEqual(float64(len(downloads)), request.Value("outputs")) {
+	if !dynvalue.StrictEqual(attempt.Value("status"), "downloaded") || !ok || !dynvalue.IsInteger(request.Value("outputs")) || outputs < 1 || len(downloads) == 0 || float64(len(downloads)) > outputs {
 		return nil, errors.New(textOriginalsIncomplete)
 	}
 	seen := map[float64]bool{}
@@ -1251,7 +1252,7 @@ func (p *PaidMedia) Collect(reference PreparedRequest) ([]mediaapi.Artifact, err
 		path, pathOK := dynvalue.Get(value, "path").(string)
 		number := dynvalue.Get(value, "number")
 		if !dynvalue.IsRecord(value) || !pathOK || !dynvalue.IsInteger(number) || dynvalue.ToNumber(number) < 1 ||
-			dynvalue.ToNumber(number) > outputs || seen[dynvalue.ToNumber(number)] {
+			dynvalue.ToNumber(number) > float64(len(downloads)) || seen[dynvalue.ToNumber(number)] {
 			return nil, errors.New(textOriginalListDamaged)
 		}
 		seen[dynvalue.ToNumber(number)] = true

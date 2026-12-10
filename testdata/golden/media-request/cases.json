@@ -5160,9 +5160,9 @@
   },
   {
     "name": "wrong-output-count",
-    "description": "completed с неверным числом результатов — outputs_pending без скачивания.",
+    "description": "Конечный completed без готовых результатов — failed без скачивания.",
     "covers": [
-      "outputs_pending"
+      "failed"
     ],
     "files": {
       "project/plan/project.json": {
@@ -5283,7 +5283,7 @@
       },
       {
         "code": 0,
-        "stdout": "{\n  \"downloads\": [],\n  \"generation_id\": \"test-generation-1\",\n  \"request_sha256\": \"e6b350768821a839f9b54db37d14a90cca3c207bce1b28a82699b90d2546c548\",\n  \"schema_version\": 1,\n  \"status\": \"outputs_pending\",\n  \"service_status\": \"completed\"\n}\n",
+        "stdout": "{\n  \"downloads\": [],\n  \"generation_id\": \"test-generation-1\",\n  \"request_sha256\": \"e6b350768821a839f9b54db37d14a90cca3c207bce1b28a82699b90d2546c548\",\n  \"schema_version\": 1,\n  \"status\": \"failed\",\n  \"service_status\": \"completed\"\n}\n",
         "stderr": "",
         "unhandled": false,
         "interrupted": false,
@@ -5292,7 +5292,7 @@
         ],
         "tree": {
           "project/plan/batches/M32-attempt-01/request/.lock": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-          "project/plan/batches/M32-attempt-01/request/attempt.json": "{\n  \"downloads\": [],\n  \"generation_id\": \"test-generation-1\",\n  \"request_sha256\": \"e6b350768821a839f9b54db37d14a90cca3c207bce1b28a82699b90d2546c548\",\n  \"schema_version\": 1,\n  \"service_status\": \"completed\",\n  \"status\": \"outputs_pending\"\n}\n",
+          "project/plan/batches/M32-attempt-01/request/attempt.json": "{\n  \"downloads\": [],\n  \"generation_id\": \"test-generation-1\",\n  \"request_sha256\": \"e6b350768821a839f9b54db37d14a90cca3c207bce1b28a82699b90d2546c548\",\n  \"schema_version\": 1,\n  \"service_status\": \"completed\",\n  \"status\": \"failed\"\n}\n",
           "project/plan/batches/M32-attempt-01/request/inputs/01.png": "sha256:21d7e8bedd6f0d5e8fd64271b54a2f666aa5df88a30fcef3c899e9a1a47b83a3",
           "project/plan/batches/M32-attempt-01/request/prompt.txt": "sha256:1a337eb1975099971ac3665ae93a65387b6992350853e2c662ae64b44576eed4",
           "project/plan/batches/M32-attempt-01/request/request.json": "{\n  \"command\": \"image_to_video\",\n  \"inputs\": [\n    {\n      \"bytes\": 17,\n      \"flag\": \"input\",\n      \"path\": \"inputs/01.png\",\n      \"role\": \"first\",\n      \"sha256\": \"21d7e8bedd6f0d5e8fd64271b54a2f666aa5df88a30fcef3c899e9a1a47b83a3\",\n      \"slot\": \"first_image\"\n    }\n  ],\n  \"kind\": \"video\",\n  \"model\": \"test-video\",\n  \"outputs\": 1,\n  \"parameters\": {\n    \"duration\": 6,\n    \"enable_audio\": false,\n    \"resolution\": \"1080p\"\n  },\n  \"prompt\": {\n    \"path\": \"prompt.txt\",\n    \"sha256\": \"1a337eb1975099971ac3665ae93a65387b6992350853e2c662ae64b44576eed4\"\n  },\n  \"provider\": \"test\",\n  \"schema_version\": 1,\n  \"shot\": \"M32\"\n}\n",

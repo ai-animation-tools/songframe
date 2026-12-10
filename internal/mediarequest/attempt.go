@@ -78,6 +78,7 @@ const (
 	textManualRequest    = "Запрос ручной генерации не отправляется сервису: загрузите видео, созданное по пакету."
 	textNotManual        = "Действие доступно только пакету ручной генерации, ещё не получившему видео."
 	textNotManualResult  = "Заменить можно только видео, загруженное вручную в пакет ручной генерации."
+	textManualPublishing = "Загрузка ручного результата не завершена. Повторите загрузку тех же файлов; новая отправка запрещена."
 	textManualSource     = "Укажите источник видео."
 	textManualCost       = "Стоимость должна быть неотрицательным числом."
 	textQuotedCredits    = "Одобренная стоимость должна быть неотрицательным числом."
@@ -874,6 +875,9 @@ func resume(ctx context.Context, workDir, generationID string, waitSeconds, inte
 		if err != nil {
 			return err
 		}
+		if state.Has("pending_originals") {
+			return valueError(textManualPublishing)
+		}
 		if generationID != "" {
 			id, err := identifier(generationID)
 			if err != nil {
@@ -960,7 +964,13 @@ func resume(ctx context.Context, workDir, generationID string, waitSeconds, inte
 				result = state
 				return nil
 			case "completed":
-				if answer.Outputs != nil && toolrt.Equal(toolrt.NewInt(int64(len(answer.Outputs))), request.Value("outputs")) {
+				// Провайдер закончил заказ: неполный набор готовых оригиналов тоже итог,
+				// но пустой или превышающий заказ набор не становится результатом.
+				tooMany, err := toolrt.Less(request.Value("outputs"), toolrt.NewInt(int64(len(answer.Outputs))))
+				if err != nil {
+					return err
+				}
+				if len(answer.Outputs) > 0 && !tooMany {
 					fetcher, ok := service.(mediaapi.Fetcher)
 					if !ok {
 						return unsupported(request.Value("provider"))
@@ -971,7 +981,7 @@ func resume(ctx context.Context, workDir, generationID string, waitSeconds, inte
 					result = state
 					return nil
 				}
-				state.Set("status", "outputs_pending")
+				state.Set("status", "failed")
 			default:
 				state.Set("status", answer.Status)
 			}
@@ -1054,6 +1064,9 @@ func NotCreated(root, directory string) (*toolrt.Dict, error) {
 		if err != nil {
 			return err
 		}
+		if state.Has("pending_originals") {
+			return valueError(textManualPublishing)
+		}
 		state.Set("status", "prepared")
 		if err := resolveUnknown(state, "not_created"); err != nil {
 			return err
@@ -1070,7 +1083,8 @@ func NotCreated(root, directory string) (*toolrt.Dict, error) {
 // Attach — оригиналы, скачанные пользователем из истории генераций, становятся результатом
 // попытки без новой отправки. Число файлов равно outputs; видео —
 // сигнатура MP4, изображение — PNG/JPEG/WebP. Файлы копируются без перекодирования, публикуются
-// только все вместе после проверки; существующие не перезаписываются.
+// после проверки всего набора; сохранённое намерение позволяет повторить прерванную загрузку
+// тех же файлов. Существующие оригиналы сверяются и не перезаписываются.
 func Attach(root, directory string, files []string) (*toolrt.Dict, error) {
 	workDir, err := WorkPath(root, directory)
 	if err != nil {
@@ -1082,13 +1096,14 @@ func Attach(root, directory string, files []string) (*toolrt.Dict, error) {
 		if err != nil {
 			return err
 		}
-		downloads, err := publishOriginals(workDir, request, files, false)
+		downloads, err := publishOriginals(workDir, request, state, files, false)
 		if err != nil {
 			return err
 		}
 		state.Set("status", "downloaded")
 		state.Set("downloads", downloads)
 		state.Set("manual_result", true)
+		state.Delete("pending_originals")
 		if err := resolveUnknown(state, "manual_result"); err != nil {
 			return err
 		}
@@ -1161,7 +1176,7 @@ func AttachManual(root, directory, file string, meta ManualMeta) (*toolrt.Dict, 
 		if !toolrt.Equal(request.Value("mode"), "manual") || !toolrt.Equal(status, "manual_pending") || toolrt.Truthy(state.Value("downloads")) {
 			return valueError(textNotManual)
 		}
-		downloads, err := publishOriginals(workDir, request, []string{file}, true)
+		downloads, err := publishOriginals(workDir, request, state, []string{file}, true)
 		if err != nil {
 			return err
 		}
@@ -1179,6 +1194,7 @@ func AttachManual(root, directory, file string, meta ManualMeta) (*toolrt.Dict, 
 		state.Set("downloads", downloads)
 		state.Set("manual_result", true)
 		state.Set("manual_generation", generation)
+		state.Delete("pending_originals")
 		if err := writeState(workDir, state); err != nil {
 			return err
 		}
@@ -1230,9 +1246,12 @@ func DetachManual(root, directory string) error {
 
 // publishOriginals проверяет и публикует файлы результата в папке попытки: число файлов равно
 // outputs запроса, видео — сигнатура MP4, изображение — PNG/JPEG/WebP; копии собираются во
-// временной папке и публикуются жёсткими ссылками original*.ext без перезаписи. Возвращает записи
-// downloads; SHA-256 пишется для изображений и, с videoSHA, для видео.
-func publishOriginals(workDir string, request *toolrt.Dict, files []string, videoSHA bool) ([]any, error) {
+// временной папке. До первой ссылки сохраняется pending_originals всего набора с размерами и SHA,
+// как pending_download при получении изображения. После обрыва признаются только совпадающие
+// оригиналы этого намерения; отличающиеся и чужие файлы не перезаписываются. Финальный владелец
+// удаляет намерение вместе с записью downloaded. Формат downloads сохраняется: SHA для
+// изображений и, с videoSHA, для видео.
+func publishOriginals(workDir string, request, state *toolrt.Dict, files []string, videoSHA bool) ([]any, error) {
 	outputs, err := item(request, "outputs")
 	if err != nil {
 		return nil, err
@@ -1247,10 +1266,11 @@ func publishOriginals(workDir string, request *toolrt.Dict, files []string, vide
 	}
 	defer os.RemoveAll(temporary)
 	type staged struct {
-		number    int
 		raw, name string
 	}
 	prepared := []staged{}
+	proofs := []any{}
+	downloads := []any{}
 	for index, source := range files {
 		number := index + 1
 		name := toolrt.PathName(source)
@@ -1282,32 +1302,66 @@ func publishOriginals(workDir string, request *toolrt.Dict, files []string, vide
 			target = "original-" + twoDigits(number)
 		}
 		target += extension
-		if path := filepath.Join(workDir, target); toolrt.Exists(path) || isSymlink(path) {
-			return nil, valueError(textExists)
-		}
-		prepared = append(prepared, staged{number, raw, target})
-	}
-	downloads := []any{}
-	for _, entry := range prepared {
-		rawSize, err := size(entry.raw)
+		digest, err := requestsnapshot.FileSHA(raw)
 		if err != nil {
 			return nil, err
 		}
-		download := toolrt.NewDict()
-		download.Set("number", toolrt.NewInt(int64(entry.number)))
-		download.Set("path", entry.name)
-		download.Set("bytes", rawSize)
-		if image || videoSHA {
-			digest, err := requestsnapshot.FileSHA(entry.raw)
-			if err != nil {
-				return nil, err
-			}
-			download.Set("sha256", digest)
-		}
-		if err := link(entry.raw, filepath.Join(workDir, entry.name)); err != nil {
-			return nil, err
+		proof := toolrt.NewDict()
+		proof.Set("number", toolrt.NewInt(int64(number)))
+		proof.Set("path", target)
+		proof.Set("bytes", rawSize)
+		proof.Set("sha256", digest)
+		proofs = append(proofs, proof)
+		download := proof.Clone()
+		if !image && !videoSHA {
+			download.Delete("sha256")
 		}
 		downloads = append(downloads, download)
+		prepared = append(prepared, staged{raw, target})
+	}
+	resuming := state.Has("pending_originals")
+	if resuming && !toolrt.Equal(state.Value("pending_originals"), proofs) {
+		return nil, valueError(textResultChanged)
+	}
+	// Проверяем весь набор до публикации: чужой файл даже с теми же байтами не получает
+	// задним числом доказательство принадлежности этой попытке.
+	for index, entry := range prepared {
+		target := filepath.Join(workDir, entry.name)
+		if isSymlink(target) {
+			return nil, valueError(textExists)
+		}
+		if !toolrt.Exists(target) {
+			continue
+		}
+		if !resuming {
+			return nil, valueError(textExists)
+		}
+		proof := proofs[index].(*toolrt.Dict)
+		if err := verifyDownload(workDir, request, proof); err != nil {
+			return nil, err
+		}
+		digest, err := requestsnapshot.FileSHA(target)
+		if err != nil {
+			return nil, err
+		}
+		if !toolrt.Equal(digest, proof.Value("sha256")) {
+			return nil, valueError(textResultChanged)
+		}
+	}
+	if !resuming {
+		state.Set("pending_originals", proofs)
+		if err := writeState(workDir, state); err != nil {
+			return nil, err
+		}
+	}
+	for _, entry := range prepared {
+		target := filepath.Join(workDir, entry.name)
+		if toolrt.Exists(target) {
+			continue
+		}
+		if err := link(entry.raw, target); err != nil {
+			return nil, err
+		}
 	}
 	return downloads, nil
 }

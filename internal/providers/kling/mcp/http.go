@@ -9,10 +9,12 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"os"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -266,11 +268,23 @@ func (c *Client) request(ctx context.Context, method, rawURL string, body []byte
 	for _, header := range headers {
 		request.Header[header.Name] = []string{header.Value}
 	}
+	// Отмена до подключения не могла создать платное задание. После GotConn уже нельзя
+	// доказать, что тело не ушло: даже отменённый запрос сохраняет неизвестный исход.
+	if err := ctx.Err(); err != nil {
+		return response{}, &NotSentError{"Нет соединения с " + Title + ": " + SocketFailure(err, false) + "."}
+	}
+	var connected atomic.Bool
+	request = request.WithContext(httptrace.WithClientTrace(request.Context(), &httptrace.ClientTrace{
+		GotConn: func(httptrace.GotConnInfo) { connected.Store(true) },
+	}))
 	answer, err := c.httpClient().Do(request)
 	if err != nil {
 		var failure *dialFailure
 		if errors.As(err, &failure) {
 			return response{}, &NotSentError{"Нет соединения с " + Title + ": " + SocketFailure(failure.err, false) + "."}
+		}
+		if !connected.Load() && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
+			return response{}, &NotSentError{"Нет соединения с " + Title + ": " + SocketFailure(err, false) + "."}
 		}
 		return response{}, &TransportError{Text: "Соединение с " + Title + " прервано после отправки: " + SocketFailure(err, false) + "."}
 	}

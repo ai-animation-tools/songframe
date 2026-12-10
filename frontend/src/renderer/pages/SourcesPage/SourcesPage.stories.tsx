@@ -766,3 +766,35 @@ export const SavedLookFromCast: Story = {
     await expect(await canvas.findByText(savedLooksTexts.bannerTitle)).toBeVisible();
   }
 };
+
+/** Первый референс показывает сохранённую внешность; её явная очистка переживает запись и повторное открытие. */
+export const FirstReferenceAppearance: Story = {
+  tags: ['ci'],
+  name: 'Первый референс — перенос внешности и явная очистка',
+  parameters: { songframe: referencePageOptions('sources', { firstReference: true }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: sourcesTexts.newReference }));
+    const card = canvas.getByRole('textbox', { name: sourcesTexts.referenceId }).closest('.MuiAccordion-root')!;
+    const fields = within(card as HTMLElement);
+    await userEvent.type(fields.getByRole('textbox', { name: commonTexts.title }), REFERENCE_PAGE_NAME);
+    const id = fields.getByRole('textbox', { name: sourcesTexts.referenceId });
+    await userEvent.clear(id);
+    await userEvent.type(id, 'hero');
+    const description = fields.getByRole('textbox', { name: sourcesTexts.entityDescription });
+    await expect(description).toHaveValue('Красная куртка, тёмные волосы.');
+    await userEvent.click(fields.getByRole('button', { name: (name) => name.startsWith(sourcesTexts.pickReferenceImages({ name: REFERENCE_PAGE_NAME })) }));
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
+    await waitFor(() =>
+      expect(referencePageSnapshot().manifest.references.find((ref) => ref.id === 'hero')?.description).toBe('Красная куртка, тёмные волосы.')
+    );
+    await waitFor(() => expect(canvas.getByRole('button', { name: commonTexts.save })).toBeDisabled());
+    await userEvent.click(canvas.getByRole('button', { name: new RegExp(REFERENCE_PAGE_NAME) }));
+    await userEvent.clear(canvas.getByRole('textbox', { name: sourcesTexts.entityDescription }));
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
+    await waitFor(() => expect(referencePageSnapshot().cast.entities.find((entity) => entity.id === 'hero')?.appearance).toBe(''));
+    await waitFor(() => expect(canvas.getByRole('button', { name: commonTexts.save })).toBeDisabled());
+    await userEvent.click(canvas.getByRole('button', { name: new RegExp(REFERENCE_PAGE_NAME) }));
+    await expect(canvas.getByRole('textbox', { name: sourcesTexts.entityDescription })).toHaveValue('');
+  }
+};

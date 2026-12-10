@@ -379,6 +379,36 @@ export const ViewpointVehicleFacing: Story = {
     await userEvent.type(facing, '{Enter}');
     await waitFor(() => expect(scenarioFrameRequests().at(-1)?.subjects?.[0]?.facing).toBeUndefined());
     await expect(facing).toHaveValue(270);
+    // Собственное направление переживает числа обоих кадров и все пути перемещения меток.
+    await userEvent.clear(facing);
+    await userEvent.type(facing, '90{Enter}');
+    const x = hero.getByRole('spinbutton', { name: viewpointTexts.coordX });
+    await userEvent.clear(x);
+    await userEvent.type(x, '1.5{Enter}');
+    await waitFor(() => expect(scenarioFrameRequests().at(-1)?.subjects?.[0]).toMatchObject({ start: [1.5, 3], facing: 90 }));
+    await userEvent.click(within(map.getByRole('group', { name: viewpointTexts.phase })).getByRole('button', { name: viewpointTexts.phases.end }));
+    const endX = hero.getByRole('spinbutton', { name: viewpointTexts.coordXEnd });
+    await userEvent.clear(endX);
+    await userEvent.type(endX, '2.5{Enter}');
+    await waitFor(() => expect(scenarioFrameRequests().at(-1)?.subjects?.[0]).toMatchObject({ end: [2.5, 3], facing: 90 }));
+    const preview = await previewOf(screen, map);
+    const box = preview.getBoundingClientRect();
+    const at = (x: number, y: number) => ({ clientX: box.left + box.width * x, clientY: box.top + box.height * y, pointerId: 1 });
+    for (const phase of ['start', 'end']) {
+      const mark = preview.querySelector(`[data-subject="hero"] [data-mark="${phase}"]`)!;
+      const before = mark.getAttribute('cx');
+      fireEvent.pointerDown(mark, at(0.5, 0.4));
+      fireEvent.pointerMove(preview, at(0.6, 0.3));
+      fireEvent.pointerUp(preview, at(0.6, 0.3));
+      await waitFor(() => expect(preview.querySelector(`[data-subject="hero"] [data-mark="${phase}"]`)!.getAttribute('cx')).not.toBe(before));
+      await waitFor(() => expect(scenarioFrameRequests().at(-1)?.subjects?.[0]?.facing).toBe(90));
+    }
+    await userEvent.click(within(map.getByRole('group', { name: viewpointTexts.target })).getByRole('button', { name: /Герой/ }));
+    clickPreview(preview, 0.7, 0.5);
+    await waitFor(() => expect(scenarioFrameRequests().at(-1)?.subjects?.[0]?.facing).toBe(90));
+    await userEvent.click(map.getByRole('button', { name: commonTexts.save }));
+    await waitFor(() => expect(scenarioStateInspection().saves).toHaveLength(1));
+    await expect(scenarioStateInspection().saved.scenes!.scenes.find((shot) => shot.id === 'M03')!.viewpoint!.subjects![0].facing).toBe(90);
   }
 };
 

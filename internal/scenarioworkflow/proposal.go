@@ -455,12 +455,14 @@ func proposalDocuments(raw, pass string, before Documents, scaffold any, selecte
 				for _, key := range patch.Keys() {
 					next.Set(key, patch.Value(key))
 				}
-			}
-			if next.Value("derived_from") == nil {
-				next.Delete("derived_from")
-			}
-			if next.Value("static_shot") == false {
-				next.Delete("static_shot")
+				// Снимаются только признаки, явно переданные патчем. Даже у выбранного плана
+				// остальные поля сохраняются; нетронутые соседи не меняют отпечатки.
+				if patch.Value("derived_from") == nil {
+					next.Delete("derived_from")
+				}
+				if patch.Value("static_shot") == false {
+					next.Delete("static_shot")
+				}
 			}
 			shots = append(shots, next)
 		}

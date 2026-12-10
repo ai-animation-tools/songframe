@@ -94,12 +94,13 @@ type FileInput struct {
 }
 
 // ReferenceInput — референс формы; Prompt — общий промпт, не относящийся к отдельным изображениям.
+// Description nil сохраняет общее описание, а указатель на пустую строку явно очищает его.
 type ReferenceInput struct {
 	ID          string      `json:"id"`
 	Kind        string      `json:"kind"`
 	Name        string      `json:"name"`
 	ShortName   string      `json:"short_name"`
-	Description string      `json:"description"`
+	Description *string     `json:"description,omitempty"`
 	Prompt      string      `json:"prompt"`
 	Files       []FileInput `json:"files"`
 }
@@ -130,6 +131,8 @@ type View struct {
 	// EntityKinds — код сущности кастинга → её тип: новый референс с тем же кодом берёт тип сущности.
 	// Без кастинга пусто.
 	EntityKinds map[string]string `json:"entityKinds"`
+	// EntityDescriptions — внешность сущностей для переноса в форму первого референса.
+	EntityDescriptions map[string]string `json:"entityDescriptions,omitempty"`
 }
 
 // Тексты sourcesTexts.main (frontend/src/shared/texts/sources.ts).
@@ -1003,7 +1006,11 @@ func (s *saver) references(inputs []ReferenceInput, previous any, dirOf map[stri
 		object.Set("kind", ref.Kind)
 		object.Set("name", name)
 		object.Set("short_name", short)
-		object.Set("description", dynvalue.Trim(ref.Description))
+		description := dynvalue.Trim(stringValue(dynvalue.Get(previousByID[ref.ID], "description")))
+		if ref.Description != nil {
+			description = dynvalue.Trim(*ref.Description)
+		}
+		object.Set("description", description)
 		object.Set("files", &dynvalue.Array{Items: files})
 		object.Set("prompt", nil)
 		keepExtensions(object, previousByID[ref.ID])

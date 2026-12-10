@@ -36,9 +36,9 @@ func TestSavePreservesExtensions(t *testing.T) {
 	put("source/props/beacon-2.png", "второй подставной вид")
 	put("incoming.png", "новый подставной вид")
 	first, second, fresh := "props/beacon.png", "props/beacon-2.png", filepath.Join(project, "incoming.png")
-	idea, side := "Новая идея", "side"
+	idea, side, description := "Новая идея", "side", "Изменено"
 	input := Input{Idea: &TextInput{Text: &idea}, References: []ReferenceInput{
-		{ID: "beacon", Kind: "location", Name: "Маяк", Description: "Изменено", Files: []FileInput{{ExistingPath: &second}, {ExistingPath: &first, View: &side, Note: " правка "}, {SourcePath: &fresh}}},
+		{ID: "beacon", Kind: "location", Name: "Маяк", Description: &description, Files: []FileInput{{ExistingPath: &second}, {ExistingPath: &first, View: &side, Note: " правка "}, {SourcePath: &fresh}}},
 		{ID: "new_ref", Kind: "prop", Name: "Новый", Files: []FileInput{{SourcePath: &fresh}}},
 	}}
 	before := digest(t, project)

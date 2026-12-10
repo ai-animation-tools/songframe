@@ -33,6 +33,7 @@ func (s *SourcesService) View(project string) (sourceedit.View, error) {
 	}
 	view.PinnedReferences = referenceimage.PinnedReferences(project)
 	view.EntityKinds = referenceimage.EntityKinds(project)
+	view.EntityDescriptions = referenceimage.EntityDescriptions(project)
 	return wire.Done(view, nil)
 }
 

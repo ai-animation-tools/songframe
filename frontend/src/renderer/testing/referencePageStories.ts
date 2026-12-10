@@ -86,6 +86,8 @@ export function referencePageInspection(): ImageModelInspection {
 
 export interface ReferencePageModelOptions {
   originalPrompt?: boolean;
+  /** У героя ещё нет референса: проверяем перенос сохранённой внешности при первом добавлении. */
+  firstReference?: boolean;
   stateFields?: boolean;
   generating?: boolean;
   multipleImages?: boolean;
@@ -138,6 +140,10 @@ export function referencePageOptions(page: 'sources' | 'cast', options: Referenc
       inspection = images.inspect;
       let savedManifest = structuredClone(manifest);
       let savedCast = structuredClone(cast);
+      if (options.firstReference) {
+        savedManifest.references = savedManifest.references.filter((ref) => ref.id !== 'hero');
+        savedCast.entities[0].images = [];
+      }
       if (options.stateFields) {
         savedCast.properties.character = [
           { key: 'coat', label: 'Куртка' },
@@ -217,7 +223,8 @@ export function referencePageOptions(page: 'sources' | 'cast', options: Referenc
             referenceFilePaths: paths(),
             problems: [],
             pinnedReferences: options.pinnedReferences ?? {},
-            entityKinds: Object.fromEntries(savedCast.entities.map((entity) => [entity.id, entity.kind]))
+            entityKinds: Object.fromEntries(savedCast.entities.map((entity) => [entity.id, entity.kind])),
+            entityDescriptions: Object.fromEntries(savedCast.entities.map((entity) => [entity.id, entity.appearance]))
           }),
           validate: async () => [],
           save: async (_project, input) => {
@@ -230,7 +237,12 @@ export function referencePageOptions(page: 'sources' | 'cast', options: Referenc
               kind: ref.kind,
               name: ref.name.trim(),
               short_name: ref.short_name.trim(),
-              description: ref.description.trim(),
+              description: (
+                ref.description ??
+                savedManifest.references.find((old) => old.id === ref.id)?.description ??
+                savedCast.entities.find((entity) => entity.id === ref.id)?.appearance ??
+                ''
+              ).trim(),
               prompt: null,
               files: ref.files.map((file, index) => ({
                 ...FILE,

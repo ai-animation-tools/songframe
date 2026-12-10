@@ -55,13 +55,14 @@ export interface PathInput {
 
 /**
  * ReferenceInput — референс формы; Prompt — общий промпт, не относящийся к отдельным изображениям.
+ * Description nil сохраняет общее описание, а указатель на пустую строку явно очищает его.
  */
 export interface ReferenceInput {
     "id": string;
     "kind": string;
     "name": string;
     "short_name": string;
-    "description": string;
+    "description"?: string | null;
     "prompt": string;
     "files": FileInput[];
 }
@@ -99,4 +100,9 @@ export interface View {
      * Без кастинга пусто.
      */
     "entityKinds": { [_ in string]: string };
+
+    /**
+     * EntityDescriptions — внешность сущностей для переноса в форму первого референса.
+     */
+    "entityDescriptions"?: { [_ in string]: string };
 }

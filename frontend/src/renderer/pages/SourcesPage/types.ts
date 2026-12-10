@@ -20,6 +20,8 @@ export interface ReferenceForm {
   name: string;
   short_name: string;
   description: string;
+  /** Явный ввод, включая очистку: у нового референса отличает его от унаследованного текста. */
+  descriptionEdited?: boolean;
   prompt: string;
   promptError?: { path: string; message: string };
   files: FileForm[];

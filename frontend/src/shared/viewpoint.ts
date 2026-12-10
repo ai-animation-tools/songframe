@@ -325,9 +325,9 @@ export function setPoint(viewpoint: SceneViewpoint, target: ViewpointTarget, pha
   const current = targetPath(viewpoint, target);
   const path: ViewpointPath = !current || phase === 'start' ? { ...current, start: point } : { ...current, end: point };
   if (target === 'camera') return syncSide({ ...viewpoint, camera: { start: path.start, ...(path.end ? { end: path.end } : {}) } });
-  // Поза остаётся при героем: перестановка не делает сидящего стоящим.
-  const pose = viewpoint.subjects?.find((item) => sameTarget(item, target))?.pose;
-  const subject: ViewpointSubject = { entity: target.entity, start: path.start, ...(path.end ? { end: path.end } : {}), ...(pose ? { pose } : {}) };
+  // Меняются только координаты: поза и своё направление переда остаются при сущности,
+  // как при setPose/setFacing и удалении конца пути в removePoint.
+  const subject: ViewpointSubject = { ...current, entity: target.entity, start: path.start, ...(path.end ? { end: path.end } : {}) };
   const subjects = viewpoint.subjects ?? [];
   const next = current ? subjects.map((item) => (sameTarget(item, target) ? subject : item)) : [...subjects, subject];
   return syncSide({ ...viewpoint, subjects: next });

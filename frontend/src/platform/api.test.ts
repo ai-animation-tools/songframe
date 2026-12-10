@@ -4,7 +4,7 @@
  * подменяются целиком: runtime и Go-сервис не запускаются.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { AppState } from '@shared/types';
+import type { AppState, SourcesInput } from '@shared/types';
 import { platformTexts } from '@shared/texts/platform';
 import { ApiError, createApi, undefinedPaths, withDeadline, type Bindings } from './api';
 import { apiSkeleton, isApiStub } from './api-skeleton';
@@ -161,9 +161,43 @@ describe('Граница window.api', () => {
 
   it('отдаёт опись исходников и настройки проекта как прочитанный JSON', async () => {
     const manifest = { schema_version: 1, track: null, lyrics: null, idea: null, cover: null, references: [], updated_at: 'x' };
-    const view = { manifest, lyricsText: '', ideaText: '', coverPath: null, referenceFilePaths: {}, problems: [] };
+    const view = {
+      manifest,
+      lyricsText: '',
+      ideaText: '',
+      coverPath: null,
+      referenceFilePaths: {},
+      problems: [],
+      entityKinds: { marker: 'prop' },
+      entityDescriptions: { marker: 'Синий указатель' }
+    };
     const api = createApi(bindings({ sources: { View: async () => view } }));
     await expect(api.sources.view('/клип')).resolves.toStrictEqual(view);
+  });
+
+  it('сохранение исходников различает отсутствие описания и явную пустую строку', async () => {
+    const calls: SourcesInput[] = [];
+    const api = createApi(
+      bindings({
+        sources: {
+          Save: async (_project: string, input: SourcesInput) => {
+            calls.push(input);
+            return {};
+          }
+        }
+      })
+    );
+    const input: SourcesInput = {
+      track: null,
+      lyrics: null,
+      idea: null,
+      cover: null,
+      references: [{ id: 'marker', kind: 'prop', name: 'Указатель', short_name: '', prompt: '', files: [] }]
+    };
+    await api.sources.save('/клип', input);
+    expect(Object.hasOwn(calls[0].references[0], 'description')).toBe(false);
+    await api.sources.save('/клип', { ...input, references: [{ ...input.references[0], description: '' }] });
+    expect(calls[1].references[0].description).toBe('');
   });
 
   it('передаёт действия сохранённых образов в Go с аргументами по порядку', async () => {

@@ -143,7 +143,7 @@ export function useSourcesForm() {
         kind: r.kind,
         name: r.name,
         short_name: r.short_name,
-        description: r.description,
+        description: r.savedKind !== undefined || r.descriptionEdited ? r.description : undefined,
         prompt: r.prompt,
         files: r.files.map((f) => ({ sourcePath: f.sourcePath, existingPath: f.existingPath, view: f.view, note: f.note, prompt: f.prompt }))
       }))
@@ -205,13 +205,24 @@ export function useSourcesForm() {
     selectCover(await window.api.dialog.pickFiles({ title: sourcesTexts.pickCoverTitle, filters: IMAGE_FILTER }));
   };
 
-  // Новый референс с кодом сущности кастинга берёт её тип: изображения сразу лягут в папку этого типа.
+  // Новый референс берёт тип и внешность сущности. После явной правки описания, включая очистку,
+  // смена кода больше не подменяет текст; нетронутое описание окончательно переносит Go при записи.
   const updateRef = (key: number, patch: Partial<ReferenceForm>): void =>
     setRefs((current) =>
       current.map((r) => {
         if (r.key !== key) return r;
         const kind = patch.id !== undefined && patch.kind === undefined ? kindForId(r, patch.id, view?.entityKinds ?? {}, kinds) : (patch.kind ?? r.kind);
-        return { ...r, ...patch, kind, promptError: 'prompt' in patch ? undefined : r.promptError };
+        const description =
+          patch.description ??
+          (patch.id !== undefined && r.savedKind === undefined && !r.descriptionEdited ? (view?.entityDescriptions?.[patch.id] ?? '') : r.description);
+        return {
+          ...r,
+          ...patch,
+          kind,
+          description,
+          descriptionEdited: r.descriptionEdited || patch.description !== undefined,
+          promptError: 'prompt' in patch ? undefined : r.promptError
+        };
       })
     );
   const retryFilePrompt = async (refKey: number, fileKey: number): Promise<void> => {

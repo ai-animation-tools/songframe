@@ -141,7 +141,8 @@ export interface ReferenceInput {
   kind: ReferenceKind;
   name: string;
   short_name: string;
-  description: string;
+  /** Отсутствие сохраняет описание; первый референс наследует внешность сущности. Пустая строка явно очищает текст. */
+  description?: string;
   /** Общий промпт референса, отдельно от промптов изображений. */
   prompt: string;
   files: ReferenceFileInput[];
@@ -169,6 +170,8 @@ export interface SourcesView {
   pinnedReferences: Record<string, string[]>;
   /** Код сущности кастинга → её тип: новый референс с тем же кодом берёт этот тип. */
   entityKinds: Record<string, string>;
+  /** Внешность сущностей для переноса в форму первого референса. */
+  entityDescriptions?: Record<string, string>;
 }
 
 export interface EnvironmentCheck {

@@ -1,6 +1,6 @@
 import type * as React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SourcesView } from '@shared/types';
+import type { SourcesInput, SourcesView } from '@shared/types';
 import { useSourcesForm } from './useSourcesForm';
 
 const fixture = vi.hoisted(() => ({
@@ -50,7 +50,8 @@ const sourceView: SourcesView = {
   referenceFilePaths: {},
   problems: [],
   pinnedReferences: {},
-  entityKinds: {}
+  entityKinds: { orphan: 'prop' },
+  entityDescriptions: { orphan: 'Высокий синий указатель' }
 };
 const castView = vi.fn();
 const api = { view: vi.fn(), save: vi.fn(), close: vi.fn() };
@@ -234,5 +235,42 @@ describe('проверка удаления до изменения формы',
     const { form } = await withFiles();
     expect(form.coverGenerationProps.referenceInput.images.map((image) => image.path)).toEqual(['/project-a/source/characters/hero.png', '/uploads/new.png']);
     expect(api.save).not.toHaveBeenCalled();
+  });
+});
+
+/** Первый референс наследует внешность, но явный ввод и очистка имеют приоритет. */
+describe('описание первого референса', () => {
+  // Подставной отказ оставляет черновик открытым и позволяет проверить следующий явный ввод.
+  const submitted = async (): Promise<SourcesInput> => {
+    api.save.mockRejectedValueOnce(new Error('Подставной отказ записи'));
+    await RenderHook().save();
+    return api.save.mock.calls.at(-1)![1] as SourcesInput;
+  };
+  it('показывает внешность по коду и отличает нетронутый текст от очистки', async () => {
+    let form = await loaded();
+    form.referencesProps.onAdd();
+    form = RenderHook();
+    const key = form.referencesProps.refs.at(-1)!.key;
+    form.referencesProps.onUpdate(key, { id: 'orphan' });
+    form = RenderHook();
+    expect(form.referencesProps.refs.at(-1)).toMatchObject({ description: 'Высокий синий указатель', kind: 'prop' });
+    expect((await submitted()).references.at(-1)?.description).toBeUndefined();
+    form.referencesProps.onUpdate(key, { description: '' });
+    form = RenderHook();
+    expect((await submitted()).references.at(-1)?.description).toBe('');
+    form.referencesProps.onUpdate(key, { id: 'other' });
+    expect(RenderHook().referencesProps.refs.at(-1)?.description).toBe('');
+  });
+  it('смена кода заменяет только нетронутую подсказку и сохраняет ручной текст', async () => {
+    let form = await loaded();
+    form.referencesProps.onAdd();
+    form = RenderHook();
+    const key = form.referencesProps.refs.at(-1)!.key;
+    form.referencesProps.onUpdate(key, { id: 'orphan' });
+    RenderHook().referencesProps.onUpdate(key, { id: 'other' });
+    expect(RenderHook().referencesProps.refs.at(-1)?.description).toBe('');
+    RenderHook().referencesProps.onUpdate(key, { description: 'Свой текст' });
+    RenderHook().referencesProps.onUpdate(key, { id: 'orphan' });
+    expect((await submitted()).references.at(-1)?.description).toBe('Свой текст');
   });
 });

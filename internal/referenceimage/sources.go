@@ -77,6 +77,20 @@ func SaveSources(ctx context.Context, project string, input sourceedit.Input, ff
 	if inUse {
 		return nil, errors.New(textImageInUse)
 	}
+	// До первой записи переносим внешность только при отсутствии нового текста. Явная пустая
+	// строка остаётся очисткой; копия списка не меняет форму вызывающего кода.
+	input.References = append([]sourceedit.ReferenceInput(nil), input.References...)
+	previousRefs, _ := dynvalue.AsArray(dynvalue.Get(previous, "references"))
+	entities, _ := dynvalue.AsArray(dynvalue.Get(read.Value, "entities"))
+	for index := range input.References {
+		ref := &input.References[index]
+		if ref.Description == nil && findByID(previousRefs, ref.ID) == nil {
+			if entity := findByID(entities, ref.ID); entity != nil {
+				description, _ := dynvalue.Get(entity, "appearance").(string)
+				ref.Description = &description
+			}
+		}
+	}
 
 	// Резерв создаётся только после проверки формы и шлюза записи — перед первой записью.
 	var backup *snapshot

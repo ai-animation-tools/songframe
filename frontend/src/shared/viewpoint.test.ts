@@ -23,6 +23,7 @@ import {
   cameraHeight,
   setLead,
   setPoint,
+  subjectFacing,
   sideFromPoints,
   sideOfHeading,
   viewSector,
@@ -470,5 +471,45 @@ describe('свой наклон камеры', () => {
     expect(setTilt(base, 'end', 20, -3.2).tilt).toEqual({ start: -3, end: 20 });
     expect(withoutTilt(raise, 'end').tilt).toEqual({ start: -30 });
     expect(withoutTilt(raise).tilt).toBeUndefined();
+  });
+});
+
+/** Координатная правка меняет путь, сохраняя собственное направление и позу. */
+describe('независимые свойства при перестановке транспорта', () => {
+  it.each([0, 90].flatMap((facing) => (['start', 'end'] as const).map((phase) => ({ facing, phase }))))(
+    '$phase сохраняет facing=$facing и нетронутого соседа',
+    ({ facing, phase }) => {
+      const neighbor = { entity: 'other', start: [8, 8] as [number, number], facing: 45 };
+      const base: SceneViewpoint = {
+        location: 'yard',
+        side: 'south',
+        size: 'wide',
+        camera: { start: [0, 0] },
+        subjects: [{ entity: 'bus', start: [4, 3], end: [6, 3], facing }, neighbor]
+      };
+      const before = structuredClone(base);
+      const next = setPoint(base, { entity: 'bus' }, phase, [5, 4]);
+      expect(next.subjects![0]).toEqual({ ...base.subjects![0], [phase]: [5, 4] });
+      expect(subjectFacing(next, 0, phase)).toBe(facing);
+      expect(next.subjects![1]).toBe(neighbor);
+      expect(base).toEqual(before);
+    }
+  );
+  it('создание и удаление конца сохраняют направление, в том числе перенесённое с другого плана', () => {
+    const source: SceneViewpoint = {
+      location: 'yard',
+      side: 'south',
+      size: 'wide',
+      subjects: [
+        { entity: 'bus', start: [1, 2], end: [1, 4] },
+        { entity: 'van', start: [3, 4], facing: 0 }
+      ]
+    };
+    const copied = viewpointFromShot(source, ['bus', 'van'], ['bus', 'van']);
+    expect(copied.subjects![0].facing).toBe(90);
+    const moved = setPoint(setPoint(copied, { entity: 'bus' }, 'end', [2, 5]), { entity: 'van' }, 'start', [4, 4]);
+    expect(moved.subjects![0]).toEqual({ ...copied.subjects![0], end: [2, 5] });
+    expect(moved.subjects![1].facing).toBe(0);
+    expect(removePoint(moved, { entity: 'bus' }, 'end').subjects![0]).toEqual(copied.subjects![0]);
   });
 });

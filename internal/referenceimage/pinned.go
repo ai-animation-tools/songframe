@@ -73,6 +73,25 @@ func EntityKinds(project string) map[string]string {
 	return result
 }
 
+// EntityDescriptions читает внешность сущностей для формы первого референса. У существующего
+// референса описание берётся из описи; повреждённый или отсутствующий кастинг не даёт подсказок.
+func EntityDescriptions(project string) map[string]string {
+	result := map[string]string{}
+	read := cast.Read(project)
+	if read.Damaged || read.Missing {
+		return result
+	}
+	entities, _ := dynvalue.AsArray(dynvalue.Get(read.Value, "entities"))
+	for _, entity := range entities {
+		id, idOK := dynvalue.Get(entity, "id").(string)
+		appearance, textOK := dynvalue.Get(entity, "appearance").(string)
+		if idOK && textOK {
+			result[id] = appearance
+		}
+	}
+	return result
+}
+
 // manifestReferenceIDs — коды референсов описи (строковые), в порядке описи.
 func manifestReferenceIDs(manifest any) []string {
 	ids := []string{}

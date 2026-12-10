@@ -1,8 +1,8 @@
 // Package covergen генерирует обложку проекта и изображения референсов. Обе формы — одна машина
 // состояний Generator:
 //
-//   - обложка живёт во временной папке ОС; только принятый квадратный PNG (accepted.png)
-//     переносит форма «Исходники», а закрытие сессии удаляет папку целиком;
+//   - обложка хранит полные оригиналы и попытки в plan/cover-images/<ID сессии>/;
+//     выбранный квадрат accepted.png отдельно переносит форма «Исходники»;
 //   - референс (Options.Reference) хранит каждую попытку в архиве проекта
 //     plan/reference-images/<ID сессии>/ вместе с квитанцией session.json: оплаченные оригиналы и
 //     запросы не теряются при закрытии окна, а принятый полный оригинал отдельно публикует
@@ -17,7 +17,7 @@
 // Сессии живут в памяти процесса; фоновые подготовка и генерация — горутины с отменой через
 // context, а не задания internal/jobs: они не показываются в списке заданий, и окно ждёт их само
 // (view). Закрытие сессии отменяет работу и дожидается её завершения до
-// удаления временной папки.
+// сохранения архивной квитанции.
 package covergen
 
 import (
@@ -79,7 +79,7 @@ type Quote struct {
 }
 
 // Session — CoverGenerationSession контракта. Порядок полей зафиксирован: он виден в квитанции
-// session.json архива референса.
+// session.json архива изображения.
 type Session struct {
 	ID     string `json:"id"`
 	Prompt string `json:"prompt"`
@@ -136,7 +136,7 @@ type Crop struct {
 	Size float64 `json:"size"`
 }
 
-// Accepted — принятая обложка: id сессии и путь квадратного PNG во временной папке.
+// Accepted — принятая обложка: id сессии и путь квадратного PNG в архиве проекта.
 type Accepted struct {
 	ID   string `json:"id"`
 	Path string `json:"path"`
@@ -170,10 +170,8 @@ type Options struct {
 	CropImage func(input, output string, crop Crop) error
 	// Prepare — подготовка запроса провайдером изображений проекта (PrepareProject).
 	Prepare func(ctx context.Context, input CandidateInput) (*Candidate, error)
-	// TempDir — каталог временных папок обложки; nil — os.TempDir.
-	TempDir func() string
-	// AllowMedia разрешает медиасерверу окна папку сессии: копии опор и результаты обложки лежат
-	// во временной папке ОС вне проекта, и без разрешения окно не может показать их превью.
+	// AllowMedia разрешает медиасерверу окна папку архива с копиями опор и результатами.
+	// Явное разрешение позволяет показать превью и в отдельно открытом окне.
 	// Ошибка не мешает генерации; nil — не нужно (тесты).
 	AllowMedia func(directory string) error
 	// NewID — генератор ID сессий, попыток и токенов; nil — crypto.randomUUID. Тесты и эталоны
@@ -198,6 +196,9 @@ type record struct {
 	cancel   context.CancelFunc
 	done     chan struct{}
 	prepared *prepared
+	// original удерживает полный результат после обрезки: UI по-прежнему получает квадрат,
+	// а архивная квитанция связывает попытку с оригиналом и его исходными размерами.
+	original *Image
 }
 
 // Generator — сессии одной формы (обложки или референса).
@@ -213,9 +214,6 @@ type Generator struct {
 
 // New создаёт генератор с зависимостями options.
 func New(options Options) *Generator {
-	if options.TempDir == nil {
-		options.TempDir = os.TempDir
-	}
 	if options.NewID == nil {
 		options.NewID = randomUUID
 	}
@@ -302,8 +300,8 @@ func copyFile(from, to string) error {
 
 // Create — cover.create / referenceImages.create: проверяет проект, явный выбор провайдера
 // изображений, описание и опоры и создаёт сессию без генерации. Опоры копируются в папку сессии
-// (references/): дальнейшие правки исходников на попытку не влияют. Референс создаёт папку
-// архива plan/reference-images/<ID>; при отказе фиксации опор папка сессии удаляется.
+// (references/): дальнейшие правки исходников на попытку не влияют. Обе формы создают папку
+// архива изображений; при отказе фиксации опор ещё не начатая сессия удаляется.
 func (g *Generator) Create(project, prompt string, input *referenceimage.GenerationInput) (Session, error) {
 	g.mu.Lock()
 	stopping := g.stopping
@@ -345,23 +343,20 @@ func (g *Generator) Create(project, prompt string, input *referenceimage.Generat
 		return Session{}, err
 	}
 	id := g.options.NewID()
-	var root string
+	archiveKind := "cover-images"
 	if g.options.Reference {
-		archive := filepath.Join(canonical, "plan", "reference-images", id)
-		if err := os.MkdirAll(archive, 0o777); err != nil {
-			return Session{}, dynvalue.FsError("mkdir", archive, err)
-		}
-		if root, err = dynvalue.Realpath(archive); err != nil {
-			return Session{}, err
-		}
-	} else {
-		temporary, err := os.MkdirTemp(g.options.TempDir(), "songframe-cover-")
-		if err != nil {
-			return Session{}, dynvalue.FsError("mkdtemp", filepath.Join(g.options.TempDir(), "songframe-cover-XXXXXX"), err)
-		}
-		if root, err = dynvalue.Realpath(temporary); err != nil {
-			return Session{}, err
-		}
+		archiveKind = "reference-images"
+	}
+	archive := filepath.Join(canonical, "plan", archiveKind, id)
+	if err := projectfs.CheckWrite(archive); err != nil {
+		return Session{}, err
+	}
+	if err := os.MkdirAll(archive, 0o777); err != nil {
+		return Session{}, dynvalue.FsError("mkdir", archive, err)
+	}
+	root, err := dynvalue.Realpath(archive)
+	if err != nil {
+		return Session{}, err
 	}
 	if g.options.AllowMedia != nil {
 		_ = g.options.AllowMedia(root)
@@ -577,17 +572,8 @@ func (g *Generator) Generate(id, requestSha string, approval *Approval) (Session
 	}
 	item.prepared = nil
 	item.session.ApprovalToken = nil
-	// Согласованный запрос расходуется один раз; старый кандидат удаляется только после явного запуска.
-	if !g.options.Reference {
-		g.clear(item, "image-jobs", "references")
-		jobs := filepath.Join(item.root, "image-jobs")
-		entries, _ := os.ReadDir(jobs)
-		for _, entry := range entries {
-			if path := filepath.Join(jobs, entry.Name()); path != attempt.workDir {
-				_ = os.RemoveAll(path)
-			}
-		}
-	}
+	// Каждая отправка остаётся в собственной папке: «Ещё» не уничтожает
+	// полученные оригиналы, оплаченные запросы и сведения незавершённых попыток.
 	item.session.Status = StatusGenerating
 	item.session.Image, item.session.Error, item.session.RequestSha, item.session.Parameters = nil, nil, nil, nil
 	ctx, cancel := context.WithCancel(context.Background())
@@ -672,9 +658,6 @@ func (g *Generator) run(ctx context.Context, item *record, attempt *prepared, al
 		return
 	}
 	if err != nil {
-		if !g.options.Reference {
-			g.clear(item, "references")
-		}
 		item.session.Image = nil
 		item.session.Status = StatusFailed
 		message := t.fileReadFailed
@@ -742,7 +725,7 @@ func isSafeInteger(value float64) bool {
 }
 
 // Accept — cover.accept: вырезает выбранный квадрат готовой обложки в собственный новый
-// accepted.png сессии и удаляет остальные файлы папки. Квадрат — целые координаты внутри
+// accepted.png сессии, сохраняя полный результат и сведения отправки. Квадрат — целые координаты внутри
 // изображения; результат проверяется как настоящий PNG ровно этого размера.
 func (g *Generator) Accept(id string, crop *Crop) (Accepted, error) {
 	g.mu.Lock()
@@ -788,12 +771,20 @@ func (g *Generator) Accept(id string, crop *Crop) (Accepted, error) {
 		_ = os.RemoveAll(path)
 		return Accepted{}, err
 	}
-	g.clear(item, "accepted.png")
+	original := *image
+	item.original = &original
 	size := int(crop.Size)
 	item.session.Image = &Image{Path: path, Width: size, Height: size}
 	item.session.Status = StatusAccepted
 	item.prepared = nil
 	item.session.RequestSha, item.session.ApprovalToken, item.session.Parameters = nil, nil, nil
+	if err := g.archive(item); err != nil {
+		// Квадрат уже построен, но отказ квитанции не закрывает возможность повторной приёмки.
+		item.session.Status = StatusReady
+		item.session.Image = item.original
+		item.original = nil
+		return Accepted{}, err
+	}
 	return Accepted{ID: id, Path: path}, nil
 }
 
@@ -836,12 +827,13 @@ func archivePath(root, path string) string {
 	return strings.ReplaceAll(dynvalue.Relative(root, path), `\`, "/")
 }
 
-// archive пишет квитанцию session.json референса (у обложки — ничего). Вызывается под g.mu.
+// archive пишет переносимую квитанцию session.json, сохраняя полный оригинал обложки. Вызывается под g.mu.
 func (g *Generator) archive(item *record) error {
-	if !g.options.Reference {
-		return nil
-	}
 	receipt := item.session.clone()
+	if item.original != nil {
+		original := *item.original
+		receipt.Image = &original
+	}
 	for index := range receipt.ReferenceImages {
 		receipt.ReferenceImages[index].Path = archivePath(item.root, receipt.ReferenceImages[index].Path)
 	}
@@ -852,7 +844,7 @@ func (g *Generator) archive(item *record) error {
 }
 
 // Close — cover.close: отменяет подготовку или генерацию, дожидается её завершения, затем
-// удаляет временную папку обложки или сохраняет квитанцию референса. Неизвестная сессия —
+// сохраняет квитанцию обложки или референса без удаления оригиналов. Неизвестная сессия —
 // без ошибки.
 func (g *Generator) Close(id string) error {
 	g.mu.Lock()
@@ -872,9 +864,7 @@ func (g *Generator) Close(id string) error {
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	if !g.options.Reference {
-		_ = os.RemoveAll(item.root)
-	} else if err := g.archive(item); err != nil {
+	if err := g.archive(item); err != nil {
 		return err
 	}
 	delete(g.sessions, id)
@@ -907,24 +897,4 @@ func (g *Generator) Shutdown() error {
 		}
 	}
 	return nil
-}
-
-// clear удаляет содержимое папки сессии, кроме имён keep. Вызывается под g.mu.
-func (g *Generator) clear(item *record, keep ...string) {
-	entries, _ := os.ReadDir(item.root)
-	for _, entry := range entries {
-		if !contains(keep, entry.Name()) {
-			_ = os.RemoveAll(filepath.Join(item.root, entry.Name()))
-		}
-	}
-}
-
-// contains — строка в списке.
-func contains(list []string, value string) bool {
-	for _, item := range list {
-		if item == value {
-			return true
-		}
-	}
-	return false
 }

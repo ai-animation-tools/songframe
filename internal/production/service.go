@@ -234,6 +234,35 @@ func (s *Service) busyLocked(project, packageDir string) bool {
 	return s.running(s.shotJobs[shotKey(project, shot)]) || s.operations[directory] || s.running(s.packageJobs[directory])
 }
 
+// shotBusyLocked проверяет живых соседей перед приёмкой с очисткой. Снимок статуса отправки
+// защищает перезапуск, а эта проверка закрывает подготовку задания до первой записи attempt.json.
+// Вызывающий держит s.mu и отмечает приёмку в shotJobs, закрывая запуск новых соседей до её конца.
+func (s *Service) shotBusyLocked(project, shot string) bool {
+	for directory := range s.operations {
+		if dynvalue.ToString(dynvalue.Get(readJSON(filepath.Join(directory, "workflow.json")), "shot")) == shot &&
+			s.packageInProject(project, directory) {
+			return true
+		}
+	}
+	for directory, id := range s.packageJobs {
+		if s.running(id) && s.packageInProject(project, directory) &&
+			dynvalue.ToString(dynvalue.Get(readJSON(filepath.Join(directory, "workflow.json")), "shot")) == shot {
+			return true
+		}
+	}
+	return s.running(s.shotJobs[shotKey(project, shot)])
+}
+
+// packageInProject исключает одноимённый план другого открытого проекта.
+func (s *Service) packageInProject(project, directory string) bool {
+	root, err := realpath(project)
+	if err != nil {
+		return false
+	}
+	relative, err := filepath.Rel(root, directory)
+	return err == nil && (strings.HasPrefix(filepath.ToSlash(relative), "plan/batches/") || strings.HasPrefix(filepath.ToSlash(relative), "plan/awaiting/"))
+}
+
 // available — проверенный пакет без идущей операции (под s.mu).
 func (s *Service) availableLocked(project, packageDir string) (string, error) {
 	directory, err := checkedPackage(project, packageDir)
@@ -1704,6 +1733,9 @@ func (s *Service) Accept(project, shot, packageDir string, options AcceptOptions
 	if err != nil {
 		return jobs.Info{}, err
 	}
+	if s.shotBusyLocked(project, shot) {
+		return jobs.Info{}, errors.New(textPackageBusy)
+	}
 	view, err := mustPackage(project, directory)
 	if err != nil {
 		return jobs.Info{}, err
@@ -1793,6 +1825,7 @@ func (s *Service) Accept(project, shot, packageDir string, options AcceptOptions
 		return jobs.Info{}, err
 	}
 	s.packageJobs[directory] = info.ID
+	s.shotJobs[shotKey(project, shot)] = info.ID
 	return info, nil
 }
 

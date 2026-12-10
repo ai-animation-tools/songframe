@@ -87,6 +87,9 @@ func (s *Service) AcceptStatic(project, shot, packageDir string, replace bool) (
 	if err != nil {
 		return jobs.Info{}, err
 	}
+	if s.shotBusyLocked(project, shot) {
+		return jobs.Info{}, errors.New(textPackageBusy)
+	}
 	view, err := staticshot.Read(project, directory)
 	if err != nil {
 		return jobs.Info{}, err
@@ -129,5 +132,6 @@ func (s *Service) AcceptStatic(project, shot, packageDir string, replace bool) (
 		return jobs.Info{}, err
 	}
 	s.packageJobs[directory] = info.ID
+	s.shotJobs[shotKey(project, shot)] = info.ID
 	return info, nil
 }

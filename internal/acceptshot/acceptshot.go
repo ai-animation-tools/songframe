@@ -756,14 +756,14 @@ func retireKit(root, shot string) (string, error) {
 }
 
 // removableWork — очистка вправе удалить папку: она внутри plan/batches или plan/awaiting (но не они
-// сами), существует и не удерживается черновиком или экспортом монтажа (ни сама, ни её часть, ни родитель).
+// сами), существует и не удерживается отправкой, готовым экспортом или ручным монтажом.
 func removableWork(folder string, retained map[string]bool, batches, awaiting string) bool {
 	for item := range retained {
 		if folder == item || toolrt.IsRelativeTo(folder, item) || toolrt.IsRelativeTo(item, folder) {
 			return false
 		}
 	}
-	return toolrt.Exists(folder) && folder != batches && folder != awaiting &&
+	return toolrt.Exists(folder) && !checkworkspace.RetainWork(folder, false) && folder != batches && folder != awaiting &&
 		(toolrt.IsRelativeTo(folder, batches) || toolrt.IsRelativeTo(folder, awaiting))
 }
 
@@ -831,6 +831,17 @@ func CleanupFolders(root, shot, packageDir string) ([]string, error) {
 
 // CleanWork — cleanWork для других видов приёмки: после переноса комплекта удаляет попытки плана.
 func CleanWork(root, shot, packageDir string) ([]any, error) {
+	lock := projectfs.LockProject(root)
+	defer lock.Unlock()
+	if err := projectfs.CheckWrite(root); err != nil {
+		return nil, err
+	}
+	lock.Changed()
+	return CleanWorkLocked(root, shot, packageDir)
+}
+
+// CleanWorkLocked выполняет ту же очистку в границе публикации владельца приёмки.
+func CleanWorkLocked(root, shot, packageDir string) ([]any, error) {
 	return cleanWork(root, shot, packageDir, packageDir, nil)
 }
 
@@ -874,7 +885,7 @@ func cleanWork(root, shot, packageDir, workDir string, review *string) ([]any, e
 			for item := range retained {
 				kept = kept || toolrt.IsRelativeTo(resolved, item)
 			}
-			if toolrt.Exists(extra) && toolrt.IsRelativeTo(resolved, batches) && !kept {
+			if toolrt.Exists(extra) && toolrt.IsRelativeTo(resolved, batches) && !kept && !checkworkspace.RetainWork(filepath.Dir(resolved), false) {
 				if err := os.Remove(extra); err != nil {
 					return nil, toolrt.OSErrorFrom(err, extra)
 				}

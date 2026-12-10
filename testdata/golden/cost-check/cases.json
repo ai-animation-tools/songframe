@@ -2325,7 +2325,7 @@
       {
         "code": 1,
         "stdout": "",
-        "stderr": "Рабочая папка должна находиться внутри plan/batches, plan/awaiting, plan/reference-images или временной папки ОС.\n",
+        "stderr": "Рабочая папка должна находиться внутри plan/batches, plan/awaiting, plan/reference-images, plan/cover-images или временной папки ОС.\n",
         "unhandled": false,
         "interrupted": false,
         "calls": [],

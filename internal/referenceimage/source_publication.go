@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"sort"
+	"strings"
 
 	"songframe/internal/filedigest"
 	"songframe/internal/projectfs"
@@ -36,6 +37,7 @@ func (s SourceSaver) SaveSources(ctx context.Context, project string, input sour
 	var snapshot *projectfs.Snapshot
 	var before map[string]sourceEntry
 	var pinned map[string]bool
+	var retained map[string]bool
 	err = func() error {
 		lock := projectfs.LockProject(project)
 		defer lock.Unlock()
@@ -65,7 +67,9 @@ func (s SourceSaver) SaveSources(ctx context.Context, project string, input sour
 		}
 
 		var err error
-		snapshot, err = projectfs.SnapshotProject(project)
+		snapshot, err = projectfs.SnapshotProjectIncluding(project, func(name string) bool {
+			return (strings.HasPrefix(name, "plan/batches/") || strings.HasPrefix(name, "plan/awaiting/")) && strings.HasSuffix(name, ".json")
+		})
 		if err != nil {
 			return err
 		}
@@ -74,14 +78,28 @@ func (s SourceSaver) SaveSources(ctx context.Context, project string, input sour
 			return err
 		}
 		pinned = pinnedSet(project)
-		return nil
+		retained, err = sourceDependencies(project)
+		return err
 	}()
 	if err != nil {
 		return nil, err
 	}
-	result, err := prepareSources(ctx, stage, input, probe, pinned, func() error { return projectfs.CheckWrite(project) })
+	result, err := prepareSources(ctx, stage, input, probe, pinned, retained, func() error { return projectfs.CheckWrite(project) })
 	if err != nil {
 		return nil, err
+	}
+	prepared, err := sourceTree(stage)
+	if err != nil {
+		return nil, err
+	}
+	// Удержание адреса не разрешает заменить байты новым промптом или другим входом.
+	// Проверяем подготовленную копию до публикации; отказ сохраняет весь живой комплект.
+	for name := range retained {
+		old, exists := before["source/"+name]
+		next, kept := prepared["source/"+name]
+		if !exists || !kept || old.sum != next.sum || old.mode != next.mode {
+			return nil, fmt.Errorf("Исходник source/%s используется готовыми материалами или попыткой и должен сохраниться без изменений.", name)
+		}
 	}
 	if err := beforeSourcePublish(project); err != nil {
 		return nil, err
@@ -95,7 +113,11 @@ func (s SourceSaver) SaveSources(ctx context.Context, project string, input sour
 	if err != nil {
 		return nil, err
 	}
-	if !reflect.DeepEqual(before, current) || !reflect.DeepEqual(pinned, pinnedSet(project)) {
+	currentRetained, err := sourceDependencies(project)
+	if err != nil {
+		return nil, err
+	}
+	if !reflect.DeepEqual(before, current) || !reflect.DeepEqual(pinned, pinnedSet(project)) || !reflect.DeepEqual(retained, currentRetained) {
 		return nil, fmt.Errorf("Исходники или их использование изменились во время подготовки. Повторите сохранение.")
 	}
 	files, directories, err := sourceChanges(project, stage, s.Journal)

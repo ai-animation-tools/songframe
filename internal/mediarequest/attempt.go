@@ -44,7 +44,7 @@ var (
 
 // Тексты отказов (исключение toolrt ValueError): CLI печатает их в stderr как есть.
 const (
-	textWorkDir          = "Рабочая папка должна находиться внутри plan/batches, plan/awaiting, plan/reference-images или временной папки ОС."
+	textWorkDir          = "Рабочая папка должна находиться внутри plan/batches, plan/awaiting, plan/reference-images, plan/cover-images или временной папки ОС."
 	textWorkDirProtected = "Рабочая папка не может заменять исходники или аниматик."
 	textNoLocalFile      = "Нет локального файла подготовленной попытки."
 	textBusy             = "Эту попытку уже обрабатывает другой процесс."
@@ -154,7 +154,7 @@ func tempDir() string { return os.TempDir() }
 
 // WorkPath — проверенная рабочая папка попытки. Попытка — внутри
 // plan/batches, plan/awaiting (отложенная попытка запускается прямо из очереди),
-// plan/reference-images (архив попыток генерации референса) или временной папки ОС; сами
+// plan/reference-images и plan/cover-images (архивы изображений) или временной папки ОС; сами
 // корни этих папок проекта, исходники и аниматик попыткой быть не могут.
 func WorkPath(root, value string) (string, error) {
 	path := toolrt.ResolvePath(value)
@@ -162,6 +162,7 @@ func WorkPath(root, value string) (string, error) {
 		toolrt.ResolvePath(toolrt.JoinPath(root, "plan/batches")),
 		toolrt.ResolvePath(toolrt.JoinPath(root, "plan/awaiting")),
 		toolrt.ResolvePath(toolrt.JoinPath(root, "plan/reference-images")),
+		toolrt.ResolvePath(toolrt.JoinPath(root, "plan/cover-images")),
 	}
 	inside, isRoot := false, false
 	for _, base := range allowed {

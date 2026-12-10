@@ -14,6 +14,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 
 	"songframe/internal/cast"
 	"songframe/internal/dynvalue"
@@ -38,18 +39,39 @@ var saveCast = func(project string, document any) error {
 // prepareSources проверяет форму и согласует исходники с кастингом в отдельной копии.
 // Закрепление вычисляется по рабочему проекту до копирования; beforeWrite проверяет его шлюз
 // в прежнем порядке ошибок. При отказе копия удаляется целиком, живые файлы не затрагиваются.
-func prepareSources(ctx context.Context, project string, input sourceedit.Input, ffprobe sourceedit.DurationProbe, pinned map[string]bool, beforeWrite func() error) (json.RawMessage, error) {
+func prepareSources(ctx context.Context, project string, input sourceedit.Input, ffprobe sourceedit.DurationProbe, pinned, retained map[string]bool, beforeWrite func() error) (json.RawMessage, error) {
 	lock := projectfs.LockProject(project)
 	defer lock.Unlock()
 	defer lock.Changed()
 
 	previous := sources.ReadManifest(project)
+	// Удаление используемого файла запрещено и после снятия выбора в кастинге:
+	// комплект хранит ссылку root:source, а удаление целого референса ломает также карту кодов.
+	references, _ := dynvalue.AsArray(dynvalue.Get(previous, "references"))
+	selected := map[string]bool{}
+	for _, ref := range input.References {
+		for _, file := range ref.Files {
+			if file.ExistingPath != nil {
+				selected[ref.ID+"\x00"+*file.ExistingPath] = true
+			}
+		}
+	}
+	for _, ref := range references {
+		files, _ := dynvalue.AsArray(dynvalue.Get(ref, "files"))
+		for _, file := range files {
+			path, _ := dynvalue.Get(file, "path").(string)
+			id, _ := dynvalue.Get(ref, "id").(string)
+			if retained[path] && !selected[id+"\x00"+path] {
+				return nil, fmt.Errorf("Нельзя удалить source/%s: изображение используется готовым комплектом или рабочей/отложенной попыткой.", path)
+			}
+		}
+	}
 	read := cast.Read(project)
 	if read.Damaged {
 		return nil, errors.New(textCastInvalid)
 	}
 	if !dynvalue.Truthy(read.Value) {
-		manifest, _, err := sourceedit.SaveManifestLocked(ctx, project, input, ffprobe, sourceedit.SaveOptions{Pinned: pinned, BeforeWrite: beforeWrite})
+		manifest, _, err := sourceedit.SaveManifestLocked(ctx, project, input, ffprobe, sourceedit.SaveOptions{Pinned: pinned, Retained: retained, BeforeWrite: beforeWrite})
 		if err != nil {
 			return nil, err
 		}
@@ -84,6 +106,7 @@ func prepareSources(ctx context.Context, project string, input sourceedit.Input,
 	manifest, moves, err := sourceedit.SaveManifestLocked(ctx, project, input, ffprobe, sourceedit.SaveOptions{
 		BeforeWrite: beforeWrite,
 		Pinned:      pinned,
+		Retained:    retained,
 	})
 	if err == nil {
 		var synced any

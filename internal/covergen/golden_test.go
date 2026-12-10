@@ -40,7 +40,7 @@ import (
 // платной подготовки. Тест проходит их на Generator: провайдер-агент test-agent исполняет
 // подставной runner с очередью поведений, платный провайдер test — тестовый сервис
 // (internal/mediatest) через настоящие media_request и cost_check. Сверяются результат или текст
-// ошибки шага, сессия после шага, деревья временной папки обложки и проекта, вызовы сервиса и
+// ошибки шага, сессия после шага, деревья архива обложки и проекта, вызовы сервиса и
 // запуски агента с нормализацией, принятой в эталоне.
 
 // outputKeys — ключи шага, которые пишет исполнение; остальные — вход шага.
@@ -272,7 +272,6 @@ func treeJSON(t *testing.T, entries []map[string]any) string {
 
 var (
 	uuidPattern = regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`)
-	coverDir    = regexp.MustCompile(`songframe-cover-[A-Za-z0-9]+`)
 	isoTime     = regexp.MustCompile(`\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})`)
 )
 
@@ -281,7 +280,6 @@ func normalize(text string, paths [][2]string, shas []string) string {
 	for _, pair := range paths {
 		text = strings.ReplaceAll(text, pair[0], pair[1])
 	}
-	text = coverDir.ReplaceAllString(text, "songframe-cover-<n>")
 	for index, value := range shas {
 		text = strings.ReplaceAll(text, value, "<request"+itoa(index+1)+">")
 	}
@@ -541,7 +539,7 @@ func runScenario(t *testing.T, scenario goldenScenario) []byte {
 	if err := os.WriteFile(filepath.Join(service, "service.json"), []byte("{}\n"), 0o666); err != nil {
 		t.Fatal(err)
 	}
-	// media_request принимает рабочую папку платной попытки только внутри временной папки ОС.
+	// Временные служебные файлы инструментов изолированы; попытки обложки хранятся в проекте.
 	t.Setenv("TMPDIR", temp)
 	t.Setenv("SONGFRAME_PRICING_FILE", "")
 	gates := &gate{}
@@ -564,7 +562,6 @@ func runScenario(t *testing.T, scenario goldenScenario) []byte {
 		AssertSelection: assert,
 		ReadImage:       covergen.ReadImage,
 		CropImage:       covergen.CropImage,
-		TempDir:         func() string { return temp },
 		Prepare: func(ctx context.Context, input covergen.CandidateInput) (*covergen.Candidate, error) {
 			return covergen.PrepareProject(ctx, input, covergen.ProjectOptions{
 				AssertSelection: assert,
@@ -584,7 +581,6 @@ func runScenario(t *testing.T, scenario goldenScenario) []byte {
 	var shas, tokens, requests []string
 	id := ""
 	lastRoot := ""
-	seenRoots := map[string]bool{}
 	callsSeen := 0
 	previousSession, previousRoot, previousProject := "", "", ""
 	view := func() string {
@@ -710,7 +706,7 @@ func runScenario(t *testing.T, scenario goldenScenario) []byte {
 			if stepErr = err; err == nil {
 				id = session.ID
 				if !scenario.Reference {
-					lastRoot = newRoot(t, temp, seenRoots)
+					lastRoot = filepath.Join(project, "plan", "cover-images", session.ID)
 					if !allowedMedia[lastRoot] {
 						t.Fatalf("%s: папка сессии %s не разрешена медиасерверу", scenario.Name, lastRoot)
 					}
@@ -843,11 +839,14 @@ func runScenario(t *testing.T, scenario goldenScenario) []byte {
 		previousSession = session
 		rootTree := "null"
 		if lastRoot != "" && !scenario.Reference {
-			rootTree = treeJSON(t, tree(t, lastRoot, nil))
+			// Квитанцию с оригиналом проверяют отдельные регрессии; здесь виден весь состав попыток.
+			rootTree = treeJSON(t, tree(t, lastRoot, func(path string) bool { return path == "session.json" }))
 		}
 		// Записи журнала отправок несут время и случайный номер; их содержание проверяет promptlog.
+		// Состав попыток обложки проверен rootTree: в дереве проекта его не дублируем.
 		projectTree := treeJSON(t, tree(t, project, func(path string) bool {
-			return path == "plan/project.json" || path == "plan/prompt-log" || strings.HasPrefix(path, "plan/prompt-log/")
+			return path == "plan/project.json" || path == "plan/prompt-log" || strings.HasPrefix(path, "plan/prompt-log/") ||
+				path == "plan/cover-images" || strings.HasPrefix(path, "plan/cover-images/")
 		}))
 		for _, pair := range [][3]string{{"rootTree", rootTree, previousRoot}, {"projectTree", projectTree, previousProject}} {
 			if pair[1] == pair[2] {
@@ -883,29 +882,6 @@ func runScenario(t *testing.T, scenario goldenScenario) []byte {
 	document.add(t, "reference", encode(t, scenario.Reference))
 	document.add(t, "steps", "["+strings.Join(steps, ",")+"]")
 	return sortTrees(t, normalize(document.String(), paths, shas))
-}
-
-// newRoot — временная папка обложки, созданная последним create (songframe-cover-* в temp).
-func newRoot(t *testing.T, temp string, seen map[string]bool) string {
-	t.Helper()
-	entries, err := os.ReadDir(temp)
-	if err != nil {
-		t.Fatal(err)
-	}
-	found := ""
-	for _, entry := range entries {
-		if strings.HasPrefix(entry.Name(), "songframe-cover-") && !seen[entry.Name()] {
-			if found != "" {
-				t.Fatalf("несколько новых папок обложки: %s и %s", found, entry.Name())
-			}
-			found = entry.Name()
-		}
-	}
-	if found == "" {
-		t.Fatal("create не создал временную папку обложки")
-	}
-	seen[found] = true
-	return filepath.Join(temp, found)
 }
 
 func contains(list []string, value string) bool {

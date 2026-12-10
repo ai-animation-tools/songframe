@@ -2,7 +2,7 @@
  "scenarios": [
   {
    "name": "agent-cover-accept",
-   "description": "Обложка провайдера-агента: подготовка, согласие на показанный промпт, готовый кандидат, вырезанный квадрат, закрытие удаляет папку.",
+   "description": "Обложка провайдера-агента: подготовка, согласие на показанный промпт, готовый кандидат, отдельный вырезанный квадрат, закрытие сохраняет архив оригинала.",
    "reference": false,
    "steps": [
     {
@@ -159,7 +159,7 @@
       "referenceImages": [],
       "status": "ready",
       "image": {
-       "path": "<tmp>/songframe-cover-<n>/image-jobs/<id3>/cover.png",
+       "path": "<project>/plan/cover-images/<id1>/image-jobs/<id3>/cover.png",
        "width": 8,
        "height": 6
       },
@@ -192,7 +192,7 @@
         "provider": "codex",
         "model": "image-model"
        },
-       "workDir": "<tmp>/songframe-cover-<n>/image-jobs/<id3>",
+       "workDir": "<project>/plan/cover-images/<id1>/image-jobs/<id3>",
        "project": "<project>",
        "prompt": "  Обложка с лодкой «&»\r\nточно.  ",
        "purpose": null,
@@ -209,7 +209,7 @@
      },
      "result": {
       "id": "<id1>",
-      "path": "<tmp>/songframe-cover-<n>/accepted.png"
+      "path": "<project>/plan/cover-images/<id1>/accepted.png"
      },
      "session": {
       "id": "<id1>",
@@ -217,7 +217,7 @@
       "referenceImages": [],
       "status": "accepted",
       "image": {
-       "path": "<tmp>/songframe-cover-<n>/accepted.png",
+       "path": "<project>/plan/cover-images/<id1>/accepted.png",
        "width": 6,
        "height": 6
       },
@@ -236,6 +236,17 @@
         "width": 6,
         "height": 6
        }
+      },
+      {
+       "path": "image-jobs/"
+      },
+      {
+       "path": "image-jobs/<id3>/"
+      },
+      {
+       "path": "image-jobs/<id3>/cover.png",
+       "sha256": "69e544f9e74f70afaf89f786742186920ca7c3658df7b4e06b1291f370d5d26a",
+       "bytes": 162
       }
      ],
      "projectTree": "unchanged",
@@ -279,7 +290,7 @@
      "session": {
       "error": "Сессия обложки закрыта. Откройте генерацию заново."
      },
-     "rootTree": null,
+     "rootTree": "unchanged",
      "projectTree": "unchanged",
      "calls": [],
      "runs": []
@@ -467,7 +478,7 @@
       "referenceImages": [],
       "status": "ready",
       "image": {
-       "path": "<tmp>/songframe-cover-<n>/image-jobs/<id3>/cover.png",
+       "path": "<project>/plan/cover-images/<id1>/image-jobs/<id3>/cover.png",
        "width": 8,
        "height": 6
       },
@@ -499,7 +510,7 @@
        "config": {
         "provider": "codex"
        },
-       "workDir": "<tmp>/songframe-cover-<n>/image-jobs/<id3>",
+       "workDir": "<project>/plan/cover-images/<id1>/image-jobs/<id3>",
        "project": "<project>",
        "prompt": "Обложка",
        "purpose": null,
@@ -592,7 +603,7 @@
      "session": {
       "error": "Сессия обложки закрыта. Откройте генерацию заново."
      },
-     "rootTree": null,
+     "rootTree": "unchanged",
      "projectTree": "unchanged",
      "calls": [],
      "runs": []
@@ -601,7 +612,7 @@
   },
   {
    "name": "agent-consent",
-   "description": "Согласие на промпт и одноразовый токен: без подтверждения, чужой и прежний токен, неверный SHA, повтор без новой подготовки; «Ещё» сохраняет прежнюю обложку до запуска, после запуска прежний кандидат удаляется.",
+   "description": "Согласие на промпт и одноразовый токен: без подтверждения, чужой и прежний токен, неверный SHA, повтор без новой подготовки; «Ещё» сохраняет прежнюю обложку до запуска и оригинал в архиве после запуска.",
    "reference": false,
    "steps": [
     {
@@ -829,7 +840,7 @@
       "referenceImages": [],
       "status": "ready",
       "image": {
-       "path": "<tmp>/songframe-cover-<n>/image-jobs/<id3>/first.png",
+       "path": "<project>/plan/cover-images/<id1>/image-jobs/<id3>/first.png",
        "width": 4,
        "height": 4
       },
@@ -861,7 +872,7 @@
        "config": {
         "provider": "codex"
        },
-       "workDir": "<tmp>/songframe-cover-<n>/image-jobs/<id3>",
+       "workDir": "<project>/plan/cover-images/<id1>/image-jobs/<id3>",
        "project": "<project>",
        "prompt": "Обложка",
        "purpose": null,
@@ -886,7 +897,7 @@
       "referenceImages": [],
       "status": "ready",
       "image": {
-       "path": "<tmp>/songframe-cover-<n>/image-jobs/<id3>/first.png",
+       "path": "<project>/plan/cover-images/<id1>/image-jobs/<id3>/first.png",
        "width": 4,
        "height": 4
       },
@@ -904,7 +915,7 @@
       "referenceImages": [],
       "status": "ready",
       "image": {
-       "path": "<tmp>/songframe-cover-<n>/image-jobs/<id3>/first.png",
+       "path": "<project>/plan/cover-images/<id1>/image-jobs/<id3>/first.png",
        "width": 4,
        "height": 4
       },
@@ -954,7 +965,7 @@
       "referenceImages": [],
       "status": "ready",
       "image": {
-       "path": "<tmp>/songframe-cover-<n>/image-jobs/<id3>/first.png",
+       "path": "<project>/plan/cover-images/<id1>/image-jobs/<id3>/first.png",
        "width": 4,
        "height": 4
       },
@@ -972,7 +983,7 @@
       "referenceImages": [],
       "status": "ready",
       "image": {
-       "path": "<tmp>/songframe-cover-<n>/image-jobs/<id3>/first.png",
+       "path": "<project>/plan/cover-images/<id1>/image-jobs/<id3>/first.png",
        "width": 4,
        "height": 4
       },
@@ -1045,14 +1056,7 @@
       "approvalToken": null,
       "quote": null
      },
-     "rootTree": [
-      {
-       "path": "image-jobs/"
-      },
-      {
-       "path": "image-jobs/<id7>/"
-      }
-     ],
+     "rootTree": "unchanged",
      "projectTree": "unchanged",
      "calls": [],
      "runs": []
@@ -1065,7 +1069,7 @@
       "referenceImages": [],
       "status": "ready",
       "image": {
-       "path": "<tmp>/songframe-cover-<n>/image-jobs/<id7>/second.png",
+       "path": "<project>/plan/cover-images/<id1>/image-jobs/<id7>/second.png",
        "width": 4,
        "height": 4
       },
@@ -1080,6 +1084,14 @@
      "rootTree": [
       {
        "path": "image-jobs/"
+      },
+      {
+       "path": "image-jobs/<id3>/"
+      },
+      {
+       "path": "image-jobs/<id3>/first.png",
+       "sha256": "368eb89b46448bc95c4a7339dce98e5b2e86c02f7512eb3c4a63f6a7e339f4f0",
+       "bytes": 107
       },
       {
        "path": "image-jobs/<id7>/"
@@ -1097,7 +1109,7 @@
        "config": {
         "provider": "codex"
        },
-       "workDir": "<tmp>/songframe-cover-<n>/image-jobs/<id7>",
+       "workDir": "<project>/plan/cover-images/<id1>/image-jobs/<id7>",
        "project": "<project>",
        "prompt": "Обложка",
        "purpose": null,
@@ -1110,7 +1122,7 @@
      "session": {
       "error": "Сессия обложки закрыта. Откройте генерацию заново."
      },
-     "rootTree": null,
+     "rootTree": "unchanged",
      "projectTree": "unchanged",
      "calls": [],
      "runs": []
@@ -1308,7 +1320,7 @@
       "approvalToken": null,
       "quote": null
      },
-     "rootTree": [],
+     "rootTree": "unchanged",
      "projectTree": "unchanged",
      "calls": [],
      "runs": [
@@ -1316,7 +1328,7 @@
        "config": {
         "provider": "codex"
        },
-       "workDir": "<tmp>/songframe-cover-<n>/image-jobs/<id3>",
+       "workDir": "<project>/plan/cover-images/<id1>/image-jobs/<id3>",
        "project": "<project>",
        "prompt": "Обложка",
        "purpose": null,
@@ -1366,6 +1378,9 @@
      "rootTree": [
       {
        "path": "image-jobs/"
+      },
+      {
+       "path": "image-jobs/<id3>/"
       },
       {
        "path": "image-jobs/<id5>/"
@@ -1426,7 +1441,7 @@
       "approvalToken": null,
       "quote": null
      },
-     "rootTree": [],
+     "rootTree": "unchanged",
      "projectTree": "unchanged",
      "calls": [],
      "runs": [
@@ -1434,7 +1449,7 @@
        "config": {
         "provider": "codex"
        },
-       "workDir": "<tmp>/songframe-cover-<n>/image-jobs/<id5>",
+       "workDir": "<project>/plan/cover-images/<id1>/image-jobs/<id5>",
        "project": "<project>",
        "prompt": "Обложка",
        "purpose": null,
@@ -1475,6 +1490,12 @@
      "rootTree": [
       {
        "path": "image-jobs/"
+      },
+      {
+       "path": "image-jobs/<id3>/"
+      },
+      {
+       "path": "image-jobs/<id5>/"
       },
       {
        "path": "image-jobs/<id7>/"
@@ -1535,7 +1556,25 @@
       "approvalToken": null,
       "quote": null
      },
-     "rootTree": [],
+     "rootTree": [
+      {
+       "path": "image-jobs/"
+      },
+      {
+       "path": "image-jobs/<id3>/"
+      },
+      {
+       "path": "image-jobs/<id5>/"
+      },
+      {
+       "path": "image-jobs/<id7>/"
+      },
+      {
+       "path": "image-jobs/<id7>/cover.jpg",
+       "sha256": "702c5cfdd2a1d08bc9b6d55a48339596164c878e7baf66af88bcf3a0351bbf3c",
+       "bytes": 106
+      }
+     ],
      "projectTree": "unchanged",
      "calls": [],
      "runs": [
@@ -1543,7 +1582,7 @@
        "config": {
         "provider": "codex"
        },
-       "workDir": "<tmp>/songframe-cover-<n>/image-jobs/<id7>",
+       "workDir": "<project>/plan/cover-images/<id1>/image-jobs/<id7>",
        "project": "<project>",
        "prompt": "Обложка",
        "purpose": null,
@@ -1584,6 +1623,20 @@
      "rootTree": [
       {
        "path": "image-jobs/"
+      },
+      {
+       "path": "image-jobs/<id3>/"
+      },
+      {
+       "path": "image-jobs/<id5>/"
+      },
+      {
+       "path": "image-jobs/<id7>/"
+      },
+      {
+       "path": "image-jobs/<id7>/cover.jpg",
+       "sha256": "702c5cfdd2a1d08bc9b6d55a48339596164c878e7baf66af88bcf3a0351bbf3c",
+       "bytes": 106
       },
       {
        "path": "image-jobs/<id9>/"
@@ -1644,7 +1697,7 @@
       "approvalToken": null,
       "quote": null
      },
-     "rootTree": [],
+     "rootTree": "unchanged",
      "projectTree": "unchanged",
      "calls": [],
      "runs": [
@@ -1652,7 +1705,7 @@
        "config": {
         "provider": "codex"
        },
-       "workDir": "<tmp>/songframe-cover-<n>/image-jobs/<id9>",
+       "workDir": "<project>/plan/cover-images/<id1>/image-jobs/<id9>",
        "project": "<project>",
        "prompt": "Обложка",
        "purpose": null,
@@ -1696,6 +1749,23 @@
       },
       {
        "path": "image-jobs/<id11>/"
+      },
+      {
+       "path": "image-jobs/<id3>/"
+      },
+      {
+       "path": "image-jobs/<id5>/"
+      },
+      {
+       "path": "image-jobs/<id7>/"
+      },
+      {
+       "path": "image-jobs/<id7>/cover.jpg",
+       "sha256": "702c5cfdd2a1d08bc9b6d55a48339596164c878e7baf66af88bcf3a0351bbf3c",
+       "bytes": 106
+      },
+      {
+       "path": "image-jobs/<id9>/"
       }
      ],
      "projectTree": "unchanged",
@@ -1753,7 +1823,7 @@
       "approvalToken": null,
       "quote": null
      },
-     "rootTree": [],
+     "rootTree": "unchanged",
      "projectTree": "unchanged",
      "calls": [],
      "runs": [
@@ -1761,7 +1831,7 @@
        "config": {
         "provider": "codex"
        },
-       "workDir": "<tmp>/songframe-cover-<n>/image-jobs/<id11>",
+       "workDir": "<project>/plan/cover-images/<id1>/image-jobs/<id11>",
        "project": "<project>",
        "prompt": "Обложка",
        "purpose": null,
@@ -1804,7 +1874,27 @@
        "path": "image-jobs/"
       },
       {
+       "path": "image-jobs/<id11>/"
+      },
+      {
        "path": "image-jobs/<id13>/"
+      },
+      {
+       "path": "image-jobs/<id3>/"
+      },
+      {
+       "path": "image-jobs/<id5>/"
+      },
+      {
+       "path": "image-jobs/<id7>/"
+      },
+      {
+       "path": "image-jobs/<id7>/cover.jpg",
+       "sha256": "702c5cfdd2a1d08bc9b6d55a48339596164c878e7baf66af88bcf3a0351bbf3c",
+       "bytes": 106
+      },
+      {
+       "path": "image-jobs/<id9>/"
       }
      ],
      "projectTree": "unchanged",
@@ -1854,7 +1944,7 @@
       "referenceImages": [],
       "status": "ready",
       "image": {
-       "path": "<tmp>/songframe-cover-<n>/image-jobs/<id13>/ok.png",
+       "path": "<project>/plan/cover-images/<id1>/image-jobs/<id13>/ok.png",
        "width": 3,
        "height": 3
       },
@@ -1871,12 +1961,32 @@
        "path": "image-jobs/"
       },
       {
+       "path": "image-jobs/<id11>/"
+      },
+      {
        "path": "image-jobs/<id13>/"
       },
       {
        "path": "image-jobs/<id13>/ok.png",
        "sha256": "6b84fe187aef42d7c65b01cb1dc4b55ea3f7e1615266c04a77c553fc4529d34d",
        "bytes": 96
+      },
+      {
+       "path": "image-jobs/<id3>/"
+      },
+      {
+       "path": "image-jobs/<id5>/"
+      },
+      {
+       "path": "image-jobs/<id7>/"
+      },
+      {
+       "path": "image-jobs/<id7>/cover.jpg",
+       "sha256": "702c5cfdd2a1d08bc9b6d55a48339596164c878e7baf66af88bcf3a0351bbf3c",
+       "bytes": 106
+      },
+      {
+       "path": "image-jobs/<id9>/"
       }
      ],
      "projectTree": "unchanged",
@@ -1886,7 +1996,7 @@
        "config": {
         "provider": "codex"
        },
-       "workDir": "<tmp>/songframe-cover-<n>/image-jobs/<id13>",
+       "workDir": "<project>/plan/cover-images/<id1>/image-jobs/<id13>",
        "project": "<project>",
        "prompt": "Обложка",
        "purpose": null,
@@ -1899,7 +2009,7 @@
      "session": {
       "error": "Сессия обложки закрыта. Откройте генерацию заново."
      },
-     "rootTree": null,
+     "rootTree": "unchanged",
      "projectTree": "unchanged",
      "calls": [],
      "runs": []
@@ -1908,7 +2018,7 @@
   },
   {
    "name": "agent-cancel",
-   "description": "Закрытие во время генерации отменяет исполнителя, ждёт его и удаляет временную папку; поздний результат не принимается.",
+   "description": "Закрытие во время генерации отменяет исполнителя, ждёт его и сохраняет архив с поздним результатом; поздний результат не принимается.",
    "reference": false,
    "steps": [
     {
@@ -2068,7 +2178,7 @@
        "config": {
         "provider": "codex"
        },
-       "workDir": "<tmp>/songframe-cover-<n>/image-jobs/<id3>",
+       "workDir": "<project>/plan/cover-images/<id1>/image-jobs/<id3>",
        "project": "<project>",
        "prompt": "Обложка",
        "purpose": null,
@@ -2081,7 +2191,19 @@
      "session": {
       "error": "Сессия обложки закрыта. Откройте генерацию заново."
      },
-     "rootTree": null,
+     "rootTree": [
+      {
+       "path": "image-jobs/"
+      },
+      {
+       "path": "image-jobs/<id3>/"
+      },
+      {
+       "path": "image-jobs/<id3>/late.png",
+       "sha256": "4c5526416e2003efa3cdd14c3d06a411b546ad1a53df3e0a84170a0169f21fb7",
+       "bytes": 108
+      }
+     ],
      "projectTree": "unchanged",
      "calls": [],
      "runs": []
@@ -2231,7 +2353,7 @@
      "session": {
       "error": "Сессия обложки закрыта. Откройте генерацию заново."
      },
-     "rootTree": null,
+     "rootTree": "unchanged",
      "projectTree": "unchanged",
      "calls": [],
      "runs": []
@@ -2464,7 +2586,7 @@
       "referenceImages": [],
       "status": "ready",
       "image": {
-       "path": "<tmp>/songframe-cover-<n>/image-jobs/<id3>/cover.png",
+       "path": "<project>/plan/cover-images/<id1>/image-jobs/<id3>/cover.png",
        "width": 4,
        "height": 4
       },
@@ -2496,7 +2618,7 @@
        "config": {
         "provider": "codex"
        },
-       "workDir": "<tmp>/songframe-cover-<n>/image-jobs/<id3>",
+       "workDir": "<project>/plan/cover-images/<id1>/image-jobs/<id3>",
        "project": "<project>",
        "prompt": "Обложка",
        "purpose": null,
@@ -2509,7 +2631,7 @@
      "session": {
       "error": "Сессия обложки закрыта. Откройте генерацию заново."
      },
-     "rootTree": null,
+     "rootTree": "unchanged",
      "projectTree": "unchanged",
      "calls": [],
      "runs": []
@@ -2828,7 +2950,7 @@
      "session": {
       "error": "Сессия обложки закрыта. Откройте генерацию заново."
      },
-     "rootTree": null,
+     "rootTree": "unchanged",
      "projectTree": "unchanged",
      "calls": [],
      "runs": []
@@ -2957,13 +3079,13 @@
       "prompt": "Обложка с героями",
       "referenceImages": [
        {
-        "path": "<tmp>/songframe-cover-<n>/references/R001.png",
+        "path": "<project>/plan/cover-images/<id1>/references/R001.png",
         "label": "Герой · Герой крупно",
         "sha256": "660a85555a5840ef7c1ff394f1068d6b183e8c765a1f15cf59027c89afe1911c",
         "bytes": 122
        },
        {
-        "path": "<tmp>/songframe-cover-<n>/references/R002.png",
+        "path": "<project>/plan/cover-images/<id1>/references/R002.png",
         "label": "Лодка",
         "sha256": "79be5dc63628843e0d8df97a842bde6029aaa1a7c27380673dc0aeff97f253c1",
         "bytes": 122
@@ -2984,13 +3106,13 @@
       "prompt": "Обложка с героями",
       "referenceImages": [
        {
-        "path": "<tmp>/songframe-cover-<n>/references/R001.png",
+        "path": "<project>/plan/cover-images/<id1>/references/R001.png",
         "label": "Герой · Герой крупно",
         "sha256": "660a85555a5840ef7c1ff394f1068d6b183e8c765a1f15cf59027c89afe1911c",
         "bytes": 122
        },
        {
-        "path": "<tmp>/songframe-cover-<n>/references/R002.png",
+        "path": "<project>/plan/cover-images/<id1>/references/R002.png",
         "label": "Лодка",
         "sha256": "79be5dc63628843e0d8df97a842bde6029aaa1a7c27380673dc0aeff97f253c1",
         "bytes": 122
@@ -3068,13 +3190,13 @@
       "prompt": "Обложка с героями",
       "referenceImages": [
        {
-        "path": "<tmp>/songframe-cover-<n>/references/R001.png",
+        "path": "<project>/plan/cover-images/<id1>/references/R001.png",
         "label": "Герой · Герой крупно",
         "sha256": "660a85555a5840ef7c1ff394f1068d6b183e8c765a1f15cf59027c89afe1911c",
         "bytes": 122
        },
        {
-        "path": "<tmp>/songframe-cover-<n>/references/R002.png",
+        "path": "<project>/plan/cover-images/<id1>/references/R002.png",
         "label": "Лодка",
         "sha256": "79be5dc63628843e0d8df97a842bde6029aaa1a7c27380673dc0aeff97f253c1",
         "bytes": 122
@@ -3095,13 +3217,13 @@
       "prompt": "Обложка с героями",
       "referenceImages": [
        {
-        "path": "<tmp>/songframe-cover-<n>/references/R001.png",
+        "path": "<project>/plan/cover-images/<id1>/references/R001.png",
         "label": "Герой · Герой крупно",
         "sha256": "660a85555a5840ef7c1ff394f1068d6b183e8c765a1f15cf59027c89afe1911c",
         "bytes": 122
        },
        {
-        "path": "<tmp>/songframe-cover-<n>/references/R002.png",
+        "path": "<project>/plan/cover-images/<id1>/references/R002.png",
         "label": "Лодка",
         "sha256": "79be5dc63628843e0d8df97a842bde6029aaa1a7c27380673dc0aeff97f253c1",
         "bytes": 122
@@ -3162,13 +3284,13 @@
       "prompt": "Обложка с героями",
       "referenceImages": [
        {
-        "path": "<tmp>/songframe-cover-<n>/references/R001.png",
+        "path": "<project>/plan/cover-images/<id1>/references/R001.png",
         "label": "Герой · Герой крупно",
         "sha256": "660a85555a5840ef7c1ff394f1068d6b183e8c765a1f15cf59027c89afe1911c",
         "bytes": 122
        },
        {
-        "path": "<tmp>/songframe-cover-<n>/references/R002.png",
+        "path": "<project>/plan/cover-images/<id1>/references/R002.png",
         "label": "Лодка",
         "sha256": "79be5dc63628843e0d8df97a842bde6029aaa1a7c27380673dc0aeff97f253c1",
         "bytes": 122
@@ -3189,13 +3311,13 @@
       "prompt": "Обложка с героями",
       "referenceImages": [
        {
-        "path": "<tmp>/songframe-cover-<n>/references/R001.png",
+        "path": "<project>/plan/cover-images/<id1>/references/R001.png",
         "label": "Герой · Герой крупно",
         "sha256": "660a85555a5840ef7c1ff394f1068d6b183e8c765a1f15cf59027c89afe1911c",
         "bytes": 122
        },
        {
-        "path": "<tmp>/songframe-cover-<n>/references/R002.png",
+        "path": "<project>/plan/cover-images/<id1>/references/R002.png",
         "label": "Лодка",
         "sha256": "79be5dc63628843e0d8df97a842bde6029aaa1a7c27380673dc0aeff97f253c1",
         "bytes": 122
@@ -3223,13 +3345,13 @@
       "prompt": "Обложка с героями",
       "referenceImages": [
        {
-        "path": "<tmp>/songframe-cover-<n>/references/R001.png",
+        "path": "<project>/plan/cover-images/<id1>/references/R001.png",
         "label": "Герой · Герой крупно",
         "sha256": "660a85555a5840ef7c1ff394f1068d6b183e8c765a1f15cf59027c89afe1911c",
         "bytes": 122
        },
        {
-        "path": "<tmp>/songframe-cover-<n>/references/R002.png",
+        "path": "<project>/plan/cover-images/<id1>/references/R002.png",
         "label": "Лодка",
         "sha256": "79be5dc63628843e0d8df97a842bde6029aaa1a7c27380673dc0aeff97f253c1",
         "bytes": 122
@@ -3237,7 +3359,7 @@
       ],
       "status": "ready",
       "image": {
-       "path": "<tmp>/songframe-cover-<n>/image-jobs/<id3>/cover.png",
+       "path": "<project>/plan/cover-images/<id1>/image-jobs/<id3>/cover.png",
        "width": 4,
        "height": 4
       },
@@ -3295,19 +3417,19 @@
        "config": {
         "provider": "codex"
        },
-       "workDir": "<tmp>/songframe-cover-<n>/image-jobs/<id3>",
+       "workDir": "<project>/plan/cover-images/<id1>/image-jobs/<id3>",
        "project": "<project>",
        "prompt": "Обложка с героями",
        "purpose": null,
        "references": [
         {
-         "path": "<tmp>/songframe-cover-<n>/image-jobs/<id3>/references/R001.png",
+         "path": "<project>/plan/cover-images/<id1>/image-jobs/<id3>/references/R001.png",
          "label": "Герой · Герой крупно",
          "sha256": "660a85555a5840ef7c1ff394f1068d6b183e8c765a1f15cf59027c89afe1911c",
          "bytes": 122
         },
         {
-         "path": "<tmp>/songframe-cover-<n>/image-jobs/<id3>/references/R002.png",
+         "path": "<project>/plan/cover-images/<id1>/image-jobs/<id3>/references/R002.png",
          "label": "Лодка",
          "sha256": "79be5dc63628843e0d8df97a842bde6029aaa1a7c27380673dc0aeff97f253c1",
          "bytes": 122
@@ -3323,13 +3445,13 @@
       "prompt": "Обложка с героями",
       "referenceImages": [
        {
-        "path": "<tmp>/songframe-cover-<n>/references/R001.png",
+        "path": "<project>/plan/cover-images/<id1>/references/R001.png",
         "label": "Герой · Герой крупно",
         "sha256": "660a85555a5840ef7c1ff394f1068d6b183e8c765a1f15cf59027c89afe1911c",
         "bytes": 122
        },
        {
-        "path": "<tmp>/songframe-cover-<n>/references/R002.png",
+        "path": "<project>/plan/cover-images/<id1>/references/R002.png",
         "label": "Лодка",
         "sha256": "79be5dc63628843e0d8df97a842bde6029aaa1a7c27380673dc0aeff97f253c1",
         "bytes": 122
@@ -3337,7 +3459,7 @@
       ],
       "status": "ready",
       "image": {
-       "path": "<tmp>/songframe-cover-<n>/image-jobs/<id3>/cover.png",
+       "path": "<project>/plan/cover-images/<id1>/image-jobs/<id3>/cover.png",
        "width": 4,
        "height": 4
       },
@@ -3354,13 +3476,13 @@
       "prompt": "Обложка с героями",
       "referenceImages": [
        {
-        "path": "<tmp>/songframe-cover-<n>/references/R001.png",
+        "path": "<project>/plan/cover-images/<id1>/references/R001.png",
         "label": "Герой · Герой крупно",
         "sha256": "660a85555a5840ef7c1ff394f1068d6b183e8c765a1f15cf59027c89afe1911c",
         "bytes": 122
        },
        {
-        "path": "<tmp>/songframe-cover-<n>/references/R002.png",
+        "path": "<project>/plan/cover-images/<id1>/references/R002.png",
         "label": "Лодка",
         "sha256": "79be5dc63628843e0d8df97a842bde6029aaa1a7c27380673dc0aeff97f253c1",
         "bytes": 122
@@ -3368,7 +3490,7 @@
       ],
       "status": "ready",
       "image": {
-       "path": "<tmp>/songframe-cover-<n>/image-jobs/<id3>/cover.png",
+       "path": "<project>/plan/cover-images/<id1>/image-jobs/<id3>/cover.png",
        "width": 4,
        "height": 4
       },
@@ -3519,13 +3641,13 @@
       "prompt": "Обложка с героями",
       "referenceImages": [
        {
-        "path": "<tmp>/songframe-cover-<n>/references/R001.png",
+        "path": "<project>/plan/cover-images/<id1>/references/R001.png",
         "label": "Герой · Герой крупно",
         "sha256": "660a85555a5840ef7c1ff394f1068d6b183e8c765a1f15cf59027c89afe1911c",
         "bytes": 122
        },
        {
-        "path": "<tmp>/songframe-cover-<n>/references/R002.png",
+        "path": "<project>/plan/cover-images/<id1>/references/R002.png",
         "label": "Лодка",
         "sha256": "79be5dc63628843e0d8df97a842bde6029aaa1a7c27380673dc0aeff97f253c1",
         "bytes": 122
@@ -3533,7 +3655,7 @@
       ],
       "status": "ready",
       "image": {
-       "path": "<tmp>/songframe-cover-<n>/image-jobs/<id3>/cover.png",
+       "path": "<project>/plan/cover-images/<id1>/image-jobs/<id3>/cover.png",
        "width": 4,
        "height": 4
       },
@@ -3550,13 +3672,13 @@
       "prompt": "Обложка с героями",
       "referenceImages": [
        {
-        "path": "<tmp>/songframe-cover-<n>/references/R001.png",
+        "path": "<project>/plan/cover-images/<id1>/references/R001.png",
         "label": "Герой · Герой крупно",
         "sha256": "660a85555a5840ef7c1ff394f1068d6b183e8c765a1f15cf59027c89afe1911c",
         "bytes": 122
        },
        {
-        "path": "<tmp>/songframe-cover-<n>/references/R002.png",
+        "path": "<project>/plan/cover-images/<id1>/references/R002.png",
         "label": "Лодка",
         "sha256": "79be5dc63628843e0d8df97a842bde6029aaa1a7c27380673dc0aeff97f253c1",
         "bytes": 122
@@ -3564,7 +3686,7 @@
       ],
       "status": "ready",
       "image": {
-       "path": "<tmp>/songframe-cover-<n>/image-jobs/<id3>/cover.png",
+       "path": "<project>/plan/cover-images/<id1>/image-jobs/<id3>/cover.png",
        "width": 4,
        "height": 4
       },
@@ -3624,7 +3746,7 @@
      "session": {
       "error": "Сессия обложки закрыта. Откройте генерацию заново."
      },
-     "rootTree": null,
+     "rootTree": "unchanged",
      "projectTree": "unchanged",
      "calls": [],
      "runs": []
@@ -6215,7 +6337,7 @@
       "referenceImages": [],
       "status": "ready",
       "image": {
-       "path": "<tmp>/songframe-cover-<n>/image-jobs/<id3>/request/original.png",
+       "path": "<project>/plan/cover-images/<id1>/image-jobs/<id3>/request/original.png",
        "width": 1,
        "height": 1
       },
@@ -6267,7 +6389,7 @@
       },
       {
        "action": "submit",
-       "work_dir": "<tmp>/songframe-cover-<n>/image-jobs/<id3>/request",
+       "work_dir": "<project>/plan/cover-images/<id1>/image-jobs/<id3>/request",
        "request_sha256": "<request1>",
        "provider": "test",
        "kind": "image",
@@ -6282,7 +6404,7 @@
       },
       {
        "action": "poll",
-       "work_dir": "<tmp>/songframe-cover-<n>/image-jobs/<id3>/request",
+       "work_dir": "<project>/plan/cover-images/<id1>/image-jobs/<id3>/request",
        "generation_id": "test-generation-1"
       },
       {
@@ -6301,7 +6423,7 @@
      },
      "result": {
       "id": "<id1>",
-      "path": "<tmp>/songframe-cover-<n>/accepted.png"
+      "path": "<project>/plan/cover-images/<id1>/accepted.png"
      },
      "session": {
       "id": "<id1>",
@@ -6309,7 +6431,7 @@
       "referenceImages": [],
       "status": "accepted",
       "image": {
-       "path": "<tmp>/songframe-cover-<n>/accepted.png",
+       "path": "<project>/plan/cover-images/<id1>/accepted.png",
        "width": 1,
        "height": 1
       },
@@ -6332,6 +6454,33 @@
         "width": 1,
         "height": 1
        }
+      },
+      {
+       "path": "image-jobs/"
+      },
+      {
+       "path": "image-jobs/<id3>/"
+      },
+      {
+       "path": "image-jobs/<id3>/request/"
+      },
+      {
+       "path": "image-jobs/<id3>/request/.lock"
+      },
+      {
+       "path": "image-jobs/<id3>/request/attempt.json"
+      },
+      {
+       "path": "image-jobs/<id3>/request/inputs/"
+      },
+      {
+       "path": "image-jobs/<id3>/request/original.png"
+      },
+      {
+       "path": "image-jobs/<id3>/request/prompt.txt"
+      },
+      {
+       "path": "image-jobs/<id3>/request/request.json"
       }
      ],
      "projectTree": "unchanged",
@@ -6343,7 +6492,7 @@
      "session": {
       "error": "Сессия обложки закрыта. Откройте генерацию заново."
      },
-     "rootTree": null,
+     "rootTree": "unchanged",
      "projectTree": "unchanged",
      "calls": [],
      "runs": []
@@ -6593,7 +6742,7 @@
        "verdict": "ok"
       }
      },
-     "rootTree": [],
+     "rootTree": "unchanged",
      "projectTree": "unchanged",
      "calls": [
       {
@@ -6658,6 +6807,24 @@
      "rootTree": [
       {
        "path": "image-jobs/"
+      },
+      {
+       "path": "image-jobs/<id3>/"
+      },
+      {
+       "path": "image-jobs/<id3>/request/"
+      },
+      {
+       "path": "image-jobs/<id3>/request/attempt.json"
+      },
+      {
+       "path": "image-jobs/<id3>/request/inputs/"
+      },
+      {
+       "path": "image-jobs/<id3>/request/prompt.txt"
+      },
+      {
+       "path": "image-jobs/<id3>/request/request.json"
       },
       {
        "path": "image-jobs/<id5>/"
@@ -6774,7 +6941,7 @@
        "verdict": "ok"
       }
      },
-     "rootTree": [],
+     "rootTree": "unchanged",
      "projectTree": "unchanged",
      "calls": [
       {
@@ -6851,6 +7018,42 @@
      "rootTree": [
       {
        "path": "image-jobs/"
+      },
+      {
+       "path": "image-jobs/<id3>/"
+      },
+      {
+       "path": "image-jobs/<id3>/request/"
+      },
+      {
+       "path": "image-jobs/<id3>/request/attempt.json"
+      },
+      {
+       "path": "image-jobs/<id3>/request/inputs/"
+      },
+      {
+       "path": "image-jobs/<id3>/request/prompt.txt"
+      },
+      {
+       "path": "image-jobs/<id3>/request/request.json"
+      },
+      {
+       "path": "image-jobs/<id5>/"
+      },
+      {
+       "path": "image-jobs/<id5>/request/"
+      },
+      {
+       "path": "image-jobs/<id5>/request/attempt.json"
+      },
+      {
+       "path": "image-jobs/<id5>/request/inputs/"
+      },
+      {
+       "path": "image-jobs/<id5>/request/prompt.txt"
+      },
+      {
+       "path": "image-jobs/<id5>/request/request.json"
       },
       {
        "path": "image-jobs/<id7>/"
@@ -6934,7 +7137,7 @@
       "referenceImages": [],
       "status": "ready",
       "image": {
-       "path": "<tmp>/songframe-cover-<n>/image-jobs/<id7>/request/original.png",
+       "path": "<project>/plan/cover-images/<id1>/image-jobs/<id7>/request/original.png",
        "width": 1,
        "height": 1
       },
@@ -6953,6 +7156,42 @@
      "rootTree": [
       {
        "path": "image-jobs/"
+      },
+      {
+       "path": "image-jobs/<id3>/"
+      },
+      {
+       "path": "image-jobs/<id3>/request/"
+      },
+      {
+       "path": "image-jobs/<id3>/request/attempt.json"
+      },
+      {
+       "path": "image-jobs/<id3>/request/inputs/"
+      },
+      {
+       "path": "image-jobs/<id3>/request/prompt.txt"
+      },
+      {
+       "path": "image-jobs/<id3>/request/request.json"
+      },
+      {
+       "path": "image-jobs/<id5>/"
+      },
+      {
+       "path": "image-jobs/<id5>/request/"
+      },
+      {
+       "path": "image-jobs/<id5>/request/attempt.json"
+      },
+      {
+       "path": "image-jobs/<id5>/request/inputs/"
+      },
+      {
+       "path": "image-jobs/<id5>/request/prompt.txt"
+      },
+      {
+       "path": "image-jobs/<id5>/request/request.json"
       },
       {
        "path": "image-jobs/<id7>/"
@@ -6986,7 +7225,7 @@
       },
       {
        "action": "submit",
-       "work_dir": "<tmp>/songframe-cover-<n>/image-jobs/<id7>/request",
+       "work_dir": "<project>/plan/cover-images/<id1>/image-jobs/<id7>/request",
        "request_sha256": "<request1>",
        "provider": "test",
        "kind": "image",
@@ -7001,7 +7240,7 @@
       },
       {
        "action": "poll",
-       "work_dir": "<tmp>/songframe-cover-<n>/image-jobs/<id7>/request",
+       "work_dir": "<project>/plan/cover-images/<id1>/image-jobs/<id7>/request",
        "generation_id": "test-generation-1"
       },
       {
@@ -7016,7 +7255,7 @@
      "session": {
       "error": "Сессия обложки закрыта. Откройте генерацию заново."
      },
-     "rootTree": null,
+     "rootTree": "unchanged",
      "projectTree": "unchanged",
      "calls": [],
      "runs": []
@@ -7246,7 +7485,7 @@
       "referenceImages": [],
       "status": "ready",
       "image": {
-       "path": "<tmp>/songframe-cover-<n>/image-jobs/<id3>/request/original.png",
+       "path": "<project>/plan/cover-images/<id1>/image-jobs/<id3>/request/original.png",
        "width": 1,
        "height": 1
       },
@@ -7299,7 +7538,7 @@
       },
       {
        "action": "submit",
-       "work_dir": "<tmp>/songframe-cover-<n>/image-jobs/<id3>/request",
+       "work_dir": "<project>/plan/cover-images/<id1>/image-jobs/<id3>/request",
        "request_sha256": "<request1>",
        "provider": "test",
        "kind": "image",
@@ -7314,7 +7553,7 @@
       },
       {
        "action": "poll",
-       "work_dir": "<tmp>/songframe-cover-<n>/image-jobs/<id3>/request",
+       "work_dir": "<project>/plan/cover-images/<id1>/image-jobs/<id3>/request",
        "generation_id": "test-generation-1"
       },
       {
@@ -7332,7 +7571,7 @@
       "referenceImages": [],
       "status": "ready",
       "image": {
-       "path": "<tmp>/songframe-cover-<n>/image-jobs/<id3>/request/original.png",
+       "path": "<project>/plan/cover-images/<id1>/image-jobs/<id3>/request/original.png",
        "width": 1,
        "height": 1
       },
@@ -7357,7 +7596,7 @@
       "referenceImages": [],
       "status": "ready",
       "image": {
-       "path": "<tmp>/songframe-cover-<n>/image-jobs/<id3>/request/original.png",
+       "path": "<project>/plan/cover-images/<id1>/image-jobs/<id3>/request/original.png",
        "width": 1,
        "height": 1
       },
@@ -7484,29 +7723,7 @@
        "verdict": "ok"
       }
      },
-     "rootTree": [
-      {
-       "path": "image-jobs/"
-      },
-      {
-       "path": "image-jobs/<id5>/"
-      },
-      {
-       "path": "image-jobs/<id5>/request/"
-      },
-      {
-       "path": "image-jobs/<id5>/request/attempt.json"
-      },
-      {
-       "path": "image-jobs/<id5>/request/inputs/"
-      },
-      {
-       "path": "image-jobs/<id5>/request/prompt.txt"
-      },
-      {
-       "path": "image-jobs/<id5>/request/request.json"
-      }
-     ],
+     "rootTree": "unchanged",
      "projectTree": "unchanged",
      "calls": [],
      "runs": []
@@ -7519,7 +7736,7 @@
       "referenceImages": [],
       "status": "ready",
       "image": {
-       "path": "<tmp>/songframe-cover-<n>/image-jobs/<id5>/request/original.png",
+       "path": "<project>/plan/cover-images/<id1>/image-jobs/<id5>/request/original.png",
        "width": 1,
        "height": 1
       },
@@ -7538,6 +7755,30 @@
      "rootTree": [
       {
        "path": "image-jobs/"
+      },
+      {
+       "path": "image-jobs/<id3>/"
+      },
+      {
+       "path": "image-jobs/<id3>/request/"
+      },
+      {
+       "path": "image-jobs/<id3>/request/.lock"
+      },
+      {
+       "path": "image-jobs/<id3>/request/attempt.json"
+      },
+      {
+       "path": "image-jobs/<id3>/request/inputs/"
+      },
+      {
+       "path": "image-jobs/<id3>/request/original.png"
+      },
+      {
+       "path": "image-jobs/<id3>/request/prompt.txt"
+      },
+      {
+       "path": "image-jobs/<id3>/request/request.json"
       },
       {
        "path": "image-jobs/<id5>/"
@@ -7571,7 +7812,7 @@
       },
       {
        "action": "submit",
-       "work_dir": "<tmp>/songframe-cover-<n>/image-jobs/<id5>/request",
+       "work_dir": "<project>/plan/cover-images/<id1>/image-jobs/<id5>/request",
        "request_sha256": "<request1>",
        "provider": "test",
        "kind": "image",
@@ -7586,7 +7827,7 @@
       },
       {
        "action": "poll",
-       "work_dir": "<tmp>/songframe-cover-<n>/image-jobs/<id5>/request",
+       "work_dir": "<project>/plan/cover-images/<id1>/image-jobs/<id5>/request",
        "generation_id": "test-generation-2"
       },
       {
@@ -7601,7 +7842,7 @@
      "session": {
       "error": "Сессия обложки закрыта. Откройте генерацию заново."
      },
-     "rootTree": null,
+     "rootTree": "unchanged",
      "projectTree": "unchanged",
      "calls": [],
      "runs": []
@@ -7894,7 +8135,7 @@
      "session": {
       "error": "Сессия обложки закрыта. Откройте генерацию заново."
      },
-     "rootTree": null,
+     "rootTree": "unchanged",
      "projectTree": "unchanged",
      "calls": [],
      "runs": []
@@ -8116,7 +8357,7 @@
       "referenceImages": [],
       "status": "ready",
       "image": {
-       "path": "<tmp>/songframe-cover-<n>/image-jobs/<id3>/request/original.png",
+       "path": "<project>/plan/cover-images/<id1>/image-jobs/<id3>/request/original.png",
        "width": 1,
        "height": 1
       },
@@ -8168,7 +8409,7 @@
       },
       {
        "action": "submit",
-       "work_dir": "<tmp>/songframe-cover-<n>/image-jobs/<id3>/request",
+       "work_dir": "<project>/plan/cover-images/<id1>/image-jobs/<id3>/request",
        "request_sha256": "<request1>",
        "provider": "test",
        "kind": "image",
@@ -8183,7 +8424,7 @@
       },
       {
        "action": "poll",
-       "work_dir": "<tmp>/songframe-cover-<n>/image-jobs/<id3>/request",
+       "work_dir": "<project>/plan/cover-images/<id1>/image-jobs/<id3>/request",
        "generation_id": "test-generation-1"
       },
       {
@@ -8209,7 +8450,7 @@
      "session": {
       "error": "Сессия обложки закрыта. Откройте генерацию заново."
      },
-     "rootTree": null,
+     "rootTree": "unchanged",
      "projectTree": "unchanged",
      "calls": [],
      "runs": []
@@ -8441,7 +8682,32 @@
        "verdict": "ok"
       }
      },
-     "rootTree": [],
+     "rootTree": [
+      {
+       "path": "image-jobs/"
+      },
+      {
+       "path": "image-jobs/<id3>/"
+      },
+      {
+       "path": "image-jobs/<id3>/request/"
+      },
+      {
+       "path": "image-jobs/<id3>/request/.lock"
+      },
+      {
+       "path": "image-jobs/<id3>/request/attempt.json"
+      },
+      {
+       "path": "image-jobs/<id3>/request/inputs/"
+      },
+      {
+       "path": "image-jobs/<id3>/request/prompt.txt"
+      },
+      {
+       "path": "image-jobs/<id3>/request/request.json"
+      }
+     ],
      "projectTree": "unchanged",
      "calls": [
       {
@@ -8449,7 +8715,7 @@
       },
       {
        "action": "submit",
-       "work_dir": "<tmp>/songframe-cover-<n>/image-jobs/<id3>/request",
+       "work_dir": "<project>/plan/cover-images/<id1>/image-jobs/<id3>/request",
        "request_sha256": "<request1>",
        "provider": "test",
        "kind": "image",
@@ -8481,7 +8747,7 @@
      "session": {
       "error": "Сессия обложки закрыта. Откройте генерацию заново."
      },
-     "rootTree": null,
+     "rootTree": "unchanged",
      "projectTree": "unchanged",
      "calls": [],
      "runs": []
@@ -8782,7 +9048,7 @@
      "session": {
       "error": "Сессия обложки закрыта. Откройте генерацию заново."
      },
-     "rootTree": null,
+     "rootTree": "unchanged",
      "projectTree": "unchanged",
      "calls": [],
      "runs": []
@@ -8922,7 +9188,7 @@
      "session": {
       "error": "Сессия обложки закрыта. Откройте генерацию заново."
      },
-     "rootTree": null,
+     "rootTree": "unchanged",
      "projectTree": "unchanged",
      "calls": [],
      "runs": []

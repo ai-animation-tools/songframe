@@ -139,17 +139,21 @@ func TestSubmitUnsupported(t *testing.T) {
 // TestWorkPathReferenceArchive — попытка референса живёт в архиве plan/reference-images/<ID>;
 // сам корень архива попыткой не бывает.
 func TestWorkPathReferenceArchive(t *testing.T) {
-	root := t.TempDir()
-	attempt := filepath.Join(root, "plan", "reference-images", "session", "image-jobs", "job")
-	if err := os.MkdirAll(attempt, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if path, err := WorkPath(root, attempt); err != nil || path != attempt {
-		t.Fatalf("попытка в архиве референса: %q, %v", path, err)
-	}
-	archive := filepath.Join(root, "plan", "reference-images")
-	if _, err := WorkPath(root, archive); err == nil || err.Error() != textWorkDir {
-		t.Fatalf("корень архива: ожидался отказ %q, получено %v", textWorkDir, err)
+	for _, kind := range []string{"reference-images", "cover-images"} {
+		t.Run(kind, func(t *testing.T) {
+			root := t.TempDir()
+			attempt := filepath.Join(root, "plan", kind, "session", "image-jobs", "job")
+			if err := os.MkdirAll(attempt, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if path, err := WorkPath(root, attempt); err != nil || path != attempt {
+				t.Fatalf("попытка в архиве референса: %q, %v", path, err)
+			}
+			archive := filepath.Join(root, "plan", kind)
+			if _, err := WorkPath(root, archive); err == nil || err.Error() != textWorkDir {
+				t.Fatalf("корень архива: ожидался отказ %q, получено %v", textWorkDir, err)
+			}
+		})
 	}
 }
 

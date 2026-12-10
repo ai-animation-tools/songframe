@@ -20,12 +20,10 @@ func newCoverSession(t *testing.T) (*covergen.Generator, string) {
 	if err := os.WriteFile(filepath.Join(project, "plan", "project.json"), []byte(document), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	temp := t.TempDir()
 	generator := covergen.New(covergen.Options{
 		AssertSelection: func(string) error { return nil },
 		ReadImage:       covergen.ReadImage,
 		CropImage:       covergen.CropImage,
-		TempDir:         func() string { return temp },
 	})
 	t.Cleanup(func() { _ = generator.Shutdown() })
 	session, err := generator.Create(project, "Обложка", nil)
@@ -36,7 +34,7 @@ func newCoverSession(t *testing.T) (*covergen.Generator, string) {
 }
 
 // TestCoverWindowCleanup — закрытие или перезагрузка окна (closeOwned) закрывает сессии этого окна
-// и удаляет их временные папки; сессии другого окна остаются.
+// и сохраняет их архивы; сессии другого окна остаются.
 func TestCoverWindowCleanup(t *testing.T) {
 	generator, id := newCoverSession(t)
 	other, err := generator.Create(func() string { project, _ := generator.Project(id); return project }(), "Другая", nil)

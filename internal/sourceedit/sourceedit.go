@@ -650,6 +650,9 @@ type SaveOptions struct {
 	// Pinned — коды референсов, чьи сохранённые файлы не переносятся в папку нового типа: их
 	// используют планы с готовыми материалами, и смена пути сделала бы эти материалы устаревшими.
 	Pinned map[string]bool
+	// Retained — точные адреса файлов, удерживаемых комплектами и попытками. Они не
+	// переносятся и не выдаются новому изображению при повторном использовании кода.
+	Retained map[string]bool
 }
 
 // SaveManifest — Save, возвращающий записанную опись деревом dynvalue (её читает синхронизация
@@ -695,7 +698,10 @@ func SaveManifestLocked(ctx context.Context, project string, input Input, ffprob
 	if err := os.MkdirAll(source, 0o777); err != nil {
 		return nil, nil, err
 	}
-	s := &saver{ctx: ctx, source: source, keep: map[string]bool{}, pinned: options.Pinned, moves: map[string]string{}}
+	s := &saver{ctx: ctx, source: source, keep: map[string]bool{}, pinned: options.Pinned, retained: options.Retained, moves: map[string]string{}}
+	for name := range options.Retained {
+		s.keep[name] = true
+	}
 
 	track := orNull(dynvalue.Get(previous, "track"))
 	if input.Track != nil {
@@ -813,16 +819,17 @@ func keepExtensions(next *dynvalue.Object, previous any, owned ...string) {
 }
 
 // saver хранит состояние одного сохранения: keep — пути внутри source, которые остаются в новой
-// описи (изображения и промпты); всё остальное из прежней описи удаляется в cleanup.
+// описи или удерживаются готовыми материалами и попытками; остальное удаляется в cleanup.
 //
 // pinned — коды референсов, файлы которых остаются на месте (SaveOptions.Pinned); moves —
 // перенесённые в этом сохранении файлы: прежний путь → новый.
 type saver struct {
-	ctx    context.Context
-	source string
-	keep   map[string]bool
-	pinned map[string]bool
-	moves  map[string]string
+	ctx      context.Context
+	source   string
+	keep     map[string]bool
+	pinned   map[string]bool
+	retained map[string]bool
+	moves    map[string]string
 }
 
 // savePrompt пишет промпт, только если текст изменился (сравнение после нормализации).
@@ -877,6 +884,9 @@ func (s *saver) references(inputs []ReferenceInput, previous any, dirOf map[stri
 
 	imagePaths := map[fileKey]string{}
 	occupied := map[string]bool{}
+	for name := range s.retained {
+		occupied[name] = true
+	}
 	for _, ref := range inputs {
 		for _, file := range ref.Files {
 			if file.ExistingPath != nil && *file.ExistingPath != "" {
@@ -1069,7 +1079,7 @@ func (s *saver) references(inputs []ReferenceInput, previous any, dirOf map[stri
 // уже выбранный путь этого сохранения или любой файл на диске — чужой файл не перезаписывается.
 // Перенос запоминается в moves; сам файл копирует references.
 func (s *saver) placeExisting(ref ReferenceInput, existing, dir string, occupied map[string]bool) string {
-	if s.pinned[ref.ID] || dir == "" || path.Dir(existing) == dir {
+	if s.pinned[ref.ID] || s.retained[existing] || dir == "" || path.Dir(existing) == dir {
 		return existing
 	}
 	base := path.Base(existing)

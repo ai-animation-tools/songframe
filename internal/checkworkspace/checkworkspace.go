@@ -186,6 +186,53 @@ func completedOutput(folder string) bool {
 	return false
 }
 
+// RetainWork удерживает оплачиваемую отправку и готовый экспорт при проверке и очистке.
+// Готовая обычная проба временная: проверка не считает её остатком, но очистка вправе удалить.
+// Повреждённые сведения отправки удерживают папку: отсутствие номера не доказывает отсутствие оплаты.
+func RetainWork(folder string, keepReviews bool) bool {
+	if completedOutput(folder) {
+		if keepReviews {
+			return true
+		}
+		bundle, ok := first(readJSON(toolrt.JoinPath(folder, "bundle.json"))).(*toolrt.Dict)
+		if ok && completedBundle(folder, bundle) {
+			return true
+		}
+	}
+	retained := false
+	if workflow, ok := first(readJSON(toolrt.JoinPath(folder, "workflow.json"))).(*toolrt.Dict); ok {
+		switch toolrt.Str(workflow.Value("stage")) {
+		case "submitting", "submitted", "image_submitted", "submission_unknown", "running":
+			retained = true
+		}
+	}
+	err := filepath.WalkDir(folder, func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() || entry.Name() != "attempt.json" {
+			return nil
+		}
+		data, damaged := readJSON(path)
+		attempt, ok := data.(*toolrt.Dict)
+		if damaged || !ok {
+			retained = true
+			return nil
+		}
+		status, ok := attempt.Value("status").(string)
+		switch status {
+		case "prepared", "manual_pending", "downloaded", "failed", "download_failed", "download_partial":
+		default:
+			retained = true
+		}
+		if !ok {
+			retained = true
+		}
+		return nil
+	})
+	return retained || err != nil
+}
+
 // first — значение readJSON без признака повреждения (повреждённый файл — не словарь).
 func first(value any, _ bool) any { return value }
 
@@ -431,7 +478,7 @@ func Collect(root string) (Result, error) {
 				add("empty_folder", relative(folder), "пустая папка пробы или пакета")
 				continue
 			}
-			if completedOutput(folder) {
+			if RetainWork(folder, true) {
 				continue
 			}
 			owners, err := packageOwners(folder)
@@ -457,7 +504,7 @@ func Collect(root string) (Result, error) {
 		toolrt.SortPaths(folders)
 		for _, folder := range folders {
 			name := toolrt.PathName(folder)
-			if toolrt.IsDir(folder) && accepted.Contains(name) && !retained[toolrt.ResolvePath(folder)] && !newAttempt(folder, root) {
+			if toolrt.IsDir(folder) && accepted.Contains(name) && !retained[toolrt.ResolvePath(folder)] && !RetainWork(folder, true) && !newAttempt(folder, root) {
 				add("queue_of_accepted", relative(folder), "пакет очереди принятого плана "+name+"; приёмка без --clean")
 			}
 		}

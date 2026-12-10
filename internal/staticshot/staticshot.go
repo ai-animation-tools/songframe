@@ -680,7 +680,7 @@ func Accept(ctx context.Context, root, packageDir string, options AcceptOptions)
 	result := toolcli.Record("shot", shot, "target", relative, "frames", toolrt.NewInt(int64(view.Frames)),
 		"video_sha256", video.Value("sha256"), "scene_sha256", sceneDigest, "replaced", replaced, "cleaned", []any{}, "warnings", warnings)
 	if options.Clean {
-		cleaned, err := acceptshot.CleanWork(root, shot, directory)
+		cleaned, err := acceptshot.CleanWorkLocked(root, shot, directory)
 		if err != nil {
 			return nil, err
 		}

@@ -4,7 +4,7 @@
     "jobId": "job-0",
     "pass": "scenes",
     "selectedIds": [],
-    "status": "invalid",
+    "status": "ready",
     "warnings": [],
     "stale": false,
     "before": {
@@ -970,9 +970,8 @@
         "scenes": [
           {
             "id": "M01",
-            "original": "Вступление",
+            "original": "Инструментал: Вечер у воды",
             "sequence": "intro",
-            "title": "Вечер у воды",
             "start_frame": 0,
             "end_frame_exclusive": 240,
             "camera": "Общий план с воздуха, медленный наезд",
@@ -993,14 +992,15 @@
                   "dirt": "с каплями воды"
                 }
               }
-            }
+            },
+            "title": "Вечер у воды"
           },
           {
             "id": "M02",
             "original": "Вечер зажёг фонари у воды",
             "sequence": "verse",
             "start_frame": 240,
-            "end_frame_exclusive": 360,
+            "end_frame_exclusive": 390,
             "camera": "Средний план на причале",
             "action": "Мира держит фонарик, Лев смотрит на воду.",
             "continuity": "Продолжение вечера из M01.",
@@ -1026,7 +1026,7 @@
             "id": "M03",
             "original": "Ветер качает бумажные огни",
             "sequence": "verse",
-            "start_frame": 360,
+            "start_frame": 390,
             "end_frame_exclusive": 480,
             "camera": "Общий план сбоку",
             "action": "Фонарики качаются на ветру.",
@@ -1056,7 +1056,7 @@
             "start_frame": 480,
             "end_frame_exclusive": 600,
             "camera": "Крупный план Миры",
-            "action": "Мира поднимает фонарик, Лев улыбается.",
+            "action": "Друзья отпускают фонарики, огни уходят вверх над водой.",
             "continuity": "Мира стоит у воды.",
             "references": [
               "mira",
@@ -1084,9 +1084,8 @@
           },
           {
             "id": "M05",
-            "original": "Проигрыш: повтор общего плана",
+            "original": "Инструментал: Проигрыш",
             "sequence": "outro",
-            "title": "Финальный повтор",
             "start_frame": 600,
             "end_frame_exclusive": 900,
             "camera": "Как в M02, статика",
@@ -1106,6 +1105,7 @@
               "phase": "same"
             },
             "state_changes": {},
+            "title": "Финальный повтор",
             "derived_from": {
               "shot": "M02"
             }
@@ -1113,8 +1113,13 @@
         ]
       }
     },
-    "changedIds": [],
-    "message": "M02: нельзя менять ID, текст и кадровые окна каркаса."
+    "changedIds": [
+      "M01",
+      "M02",
+      "M03",
+      "M04",
+      "M05"
+    ]
   },
   "expectedHashes": {
     "plan/project.json": "5b6fe365e9322ec426bbc5912ee44fedf188365d8062500d6a4621526bbddf4d",
@@ -1214,115 +1219,7 @@
         "max_shot_seconds": 10
       }
     ],
-    "scenes": [
-      {
-        "id": "M01",
-        "original": "Инструментал: Вечер у воды",
-        "sequence": "intro",
-        "start_frame": 0,
-        "end_frame_exclusive": 240,
-        "camera": "ЗАПОЛНИТЬ",
-        "action": "ЗАПОЛНИТЬ: Инструментал: Вечер у воды",
-        "continuity": "",
-        "references": [
-          "boat",
-          "pier"
-        ],
-        "lipsync": false,
-        "card": {
-          "primary_reference": "boat"
-        },
-        "state_from": null,
-        "state_changes": {}
-      },
-      {
-        "id": "M02",
-        "original": "Вечер зажёг фонари у воды",
-        "sequence": "verse",
-        "start_frame": 240,
-        "end_frame_exclusive": 360,
-        "camera": "ЗАПОЛНИТЬ",
-        "action": "ЗАПОЛНИТЬ: Вечер зажёг фонари у воды",
-        "continuity": "",
-        "references": [
-          "mira",
-          "lev",
-          "boat",
-          "pier"
-        ],
-        "lipsync": true,
-        "card": {
-          "primary_reference": "mira"
-        },
-        "state_from": "M01",
-        "state_changes": {}
-      },
-      {
-        "id": "M03",
-        "original": "Ветер качает бумажные огни",
-        "sequence": "verse",
-        "start_frame": 360,
-        "end_frame_exclusive": 480,
-        "camera": "ЗАПОЛНИТЬ",
-        "action": "ЗАПОЛНИТЬ: Ветер качает бумажные огни",
-        "continuity": "",
-        "references": [
-          "mira",
-          "lev",
-          "boat",
-          "pier"
-        ],
-        "lipsync": true,
-        "card": {
-          "primary_reference": "mira"
-        },
-        "state_from": "M02",
-        "state_changes": {}
-      },
-      {
-        "id": "M04",
-        "original": "Мы отпускаем огни в небеса",
-        "sequence": "verse",
-        "start_frame": 480,
-        "end_frame_exclusive": 600,
-        "camera": "ЗАПОЛНИТЬ",
-        "action": "ЗАПОЛНИТЬ: Мы отпускаем огни в небеса",
-        "continuity": "",
-        "references": [
-          "mira",
-          "lev",
-          "boat",
-          "pier"
-        ],
-        "lipsync": true,
-        "card": {
-          "primary_reference": "mira"
-        },
-        "state_from": "M03",
-        "state_changes": {}
-      },
-      {
-        "id": "M05",
-        "original": "Инструментал: Проигрыш",
-        "sequence": "outro",
-        "start_frame": 600,
-        "end_frame_exclusive": 900,
-        "camera": "ЗАПОЛНИТЬ",
-        "action": "ЗАПОЛНИТЬ: Инструментал: Проигрыш",
-        "continuity": "",
-        "references": [
-          "mira",
-          "lev",
-          "boat"
-        ],
-        "lipsync": false,
-        "card": {
-          "primary_reference": "mira"
-        },
-        "state_from": "M04",
-        "state_changes": {}
-      }
-    ]
+    "scenes": []
   },
   "duration": 30
 }

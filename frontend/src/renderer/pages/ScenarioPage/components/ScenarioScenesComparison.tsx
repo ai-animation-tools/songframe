@@ -58,7 +58,14 @@ export function ScenarioScenesComparison({
           <ScenarioComparison
             key={id}
             title={scenarioTexts.comparison.shotTitle({ id, changed: changedIds.includes(id) })}
-            fields={fields.map(({ key, label }) => ({ label, before: previous?.[key], after: next?.[key] }))}
+            fields={[
+              {
+                label: scenarioTexts.fields.durationSeconds,
+                before: previous && before ? Number(((previous.end_frame_exclusive - previous.start_frame) / before.fps).toFixed(3)) : undefined,
+                after: next && after ? Number(((next.end_frame_exclusive - next.start_frame) / after.fps).toFixed(3)) : undefined
+              },
+              ...fields.map(({ key, label }) => ({ label, before: previous?.[key], after: next?.[key] }))
+            ]}
           />
         );
       })}

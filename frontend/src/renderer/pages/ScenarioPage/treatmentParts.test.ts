@@ -34,9 +34,9 @@ describe('partsFromSections', () => {
       30
     );
     expect(parts).toEqual([
-      { id: 'intro', title: 'Вступление', direction: '', start: 0, end: 5, entities: [], lipsync: false, max_shot_seconds: 6 },
-      { id: 'chorus', title: 'Припев', direction: '', start: 5, end: 20, entities: [], lipsync: false, max_shot_seconds: 6 },
-      { id: 'bridge', title: 'Проигрыш', direction: '', start: 20, end: 30, entities: [], lipsync: false, max_shot_seconds: 6 }
+      { id: 'intro', title: 'Вступление', direction: '', start: 0, end: 5, entities: [], lipsync: false },
+      { id: 'chorus', title: 'Припев', direction: '', start: 5, end: 20, entities: [], lipsync: false },
+      { id: 'bridge', title: 'Проигрыш', direction: '', start: 20, end: 30, entities: [], lipsync: false }
     ]);
   });
 

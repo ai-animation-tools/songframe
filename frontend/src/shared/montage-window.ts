@@ -4,6 +4,8 @@ import type { MontageDraft } from './montage';
 /** Состояние передаётся только при изменении монтажа или явной перемотке; кадры идут отдельно. */
 export interface MontageWindowState {
   project: string;
+  /** Частота проекта передаётся явно: отдельное окно открыто вне контекста проекта. */
+  fps: number;
   draft: MontageDraft;
   trackUrl: string | null;
   frame: number;

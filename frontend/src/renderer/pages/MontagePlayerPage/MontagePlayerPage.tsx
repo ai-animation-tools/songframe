@@ -54,6 +54,7 @@ export function MontagePlayerPage(): ReactElement {
   return (
     <Box sx={{ p: 1.5, minWidth: 0 }}>
       <MontagePreview
+        fps={state.fps}
         project={state.project}
         draft={state.draft}
         trackUrl={state.trackUrl}

@@ -1,5 +1,5 @@
 {
-  "description": "Ответ сцен изменил кадровое окно каркаса.",
+  "description": "Агент сдвинул стык двух планов внутри утверждённой части без разрыва: предложение пригодно, отличие от прежнего каркаса не считается ошибкой.",
   "call": "ScenarioWorkflow",
   "project": "project",
   "base": "checks-base",
@@ -12,6 +12,7 @@
         "canStartTreatment": true,
         "canStartScenes": true,
         "canRevise": true,
+        "canStartBounds": true,
         "canApproveScenes": false,
         "canApproveCurrent": false,
         "treatmentApproved": true,
@@ -35,6 +36,7 @@
         "canStartTreatment": false,
         "canStartScenes": false,
         "canRevise": false,
+        "canStartBounds": false,
         "canApproveCurrent": false,
         "canApproveScenes": false,
         "treatmentApproved": true,
@@ -1170,8 +1172,8 @@
           "task": "ai-clip-scenario:scenes",
           "permissions": "read-only",
           "inputHashes": {
-            "prompt": "d74d1edae120474cf693509d5877dce02c0374b69e0a184bd2f336e823f32254",
-            "context": "df4a6745191744bacf6152c83f474ad01962e71478b60f0d9741f90f29b446fa"
+            "prompt": "284d7296b670afffda39d4c8c1d12687851b3a398564294514664d5c71ae591f",
+            "context": "192c2a697d3d65a569d07d11cf66ce2e142cb9227dfa008d8de9b951021e48dd"
           },
           "status": "running",
           "phase": "работает",
@@ -1204,6 +1206,7 @@
         "canStartTreatment": true,
         "canStartScenes": true,
         "canRevise": true,
+        "canStartBounds": true,
         "canApproveCurrent": false,
         "canApproveScenes": false,
         "treatmentApproved": true,
@@ -1219,8 +1222,7 @@
           "jobId": "job-0",
           "pass": "scenes",
           "selectedIds": [],
-          "status": "invalid",
-          "message": "M02: нельзя менять ID, текст и кадровые окна каркаса.",
+          "status": "ready",
           "warnings": [],
           "stale": false,
           "before": {
@@ -2186,9 +2188,8 @@
               "scenes": [
                 {
                   "id": "M01",
-                  "original": "Вступление",
+                  "original": "Инструментал: Вечер у воды",
                   "sequence": "intro",
-                  "title": "Вечер у воды",
                   "start_frame": 0,
                   "end_frame_exclusive": 240,
                   "camera": "Общий план с воздуха, медленный наезд",
@@ -2209,14 +2210,15 @@
                         "dirt": "с каплями воды"
                       }
                     }
-                  }
+                  },
+                  "title": "Вечер у воды"
                 },
                 {
                   "id": "M02",
                   "original": "Вечер зажёг фонари у воды",
                   "sequence": "verse",
                   "start_frame": 240,
-                  "end_frame_exclusive": 360,
+                  "end_frame_exclusive": 390,
                   "camera": "Средний план на причале",
                   "action": "Мира держит фонарик, Лев смотрит на воду.",
                   "continuity": "Продолжение вечера из M01.",
@@ -2242,7 +2244,7 @@
                   "id": "M03",
                   "original": "Ветер качает бумажные огни",
                   "sequence": "verse",
-                  "start_frame": 360,
+                  "start_frame": 390,
                   "end_frame_exclusive": 480,
                   "camera": "Общий план сбоку",
                   "action": "Фонарики качаются на ветру.",
@@ -2272,7 +2274,7 @@
                   "start_frame": 480,
                   "end_frame_exclusive": 600,
                   "camera": "Крупный план Миры",
-                  "action": "Мира поднимает фонарик, Лев улыбается.",
+                  "action": "Друзья отпускают фонарики, огни уходят вверх над водой.",
                   "continuity": "Мира стоит у воды.",
                   "references": [
                     "mira",
@@ -2300,9 +2302,8 @@
                 },
                 {
                   "id": "M05",
-                  "original": "Проигрыш: повтор общего плана",
+                  "original": "Инструментал: Проигрыш",
                   "sequence": "outro",
-                  "title": "Финальный повтор",
                   "start_frame": 600,
                   "end_frame_exclusive": 900,
                   "camera": "Как в M02, статика",
@@ -2322,6 +2323,7 @@
                     "phase": "same"
                   },
                   "state_changes": {},
+                  "title": "Финальный повтор",
                   "derived_from": {
                     "shot": "M02"
                   }
@@ -2329,7 +2331,13 @@
               ]
             }
           },
-          "changedIds": []
+          "changedIds": [
+            "M01",
+            "M02",
+            "M03",
+            "M04",
+            "M05"
+          ]
         },
         "job": {
           "schemaVersion": 1,
@@ -2340,8 +2348,8 @@
           "task": "ai-clip-scenario:scenes",
           "permissions": "read-only",
           "inputHashes": {
-            "prompt": "d74d1edae120474cf693509d5877dce02c0374b69e0a184bd2f336e823f32254",
-            "context": "df4a6745191744bacf6152c83f474ad01962e71478b60f0d9741f90f29b446fa"
+            "prompt": "284d7296b670afffda39d4c8c1d12687851b3a398564294514664d5c71ae591f",
+            "context": "192c2a697d3d65a569d07d11cf66ce2e142cb9227dfa008d8de9b951021e48dd"
           },
           "status": "completed",
           "phase": "работает",

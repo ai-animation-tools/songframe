@@ -9,7 +9,6 @@ import { KEEP_NOTHING_REASON, type ScenarioBrief, type ScenesSaveRequest, type S
 import { scenesSavedView } from './workflowDrafts';
 import { requestedShot } from './shotNavigation';
 import { partsFromSections, patchTreatmentPart } from './treatmentParts';
-import { recalculateSceneBounds } from './sceneBounds';
 import { SHOT_PARAM } from '../../components/shotRoutes';
 import { useDraftBackup } from '../../hooks/useDraftBackup';
 
@@ -33,7 +32,6 @@ export function useScenario() {
   // Продолжение проверки/прохода ждёт именно записи, а не открытия окна последствий.
   // Отмена и смена проекта завершают ожидание отказом, сохраняя черновик редактора.
   const workflowSave = useRef<((saved: boolean) => void) | null>(null);
-  const boundsRunning = useRef(false);
   const [params] = useSearchParams();
   const shotParam = params.get(SHOT_PARAM);
   // План, к которому после перехода с другой страницы или по источнику значения врезки нужно прокрутить реестр; сбрасывается после прокрутки.
@@ -200,21 +198,6 @@ export function useScenario() {
       : !referenceOptions.length
         ? scenarioTexts.prerequisites.reference
         : null;
-  // Те же обязательные данные нужны scene_scaffold для «Пересчитать границы»: части читаются из сохранённого сценария.
-  const boundsProblem = !view?.timing?.lines?.length
-    ? scenarioTexts.prerequisites.timing
-    : !(Number(view.timing.duration_decoded || view.timing.duration_container) > 0)
-      ? scenarioTexts.prerequisites.duration
-      : !cast
-        ? scenarioTexts.prerequisites.cast
-        : !referenceOptions.length
-          ? scenarioTexts.prerequisites.reference
-          : !view.scenes?.sequences.length
-            ? scenarioTexts.prerequisites.treatment
-            : scenesDirty
-              ? scenarioTexts.prerequisites.savedDrafts
-              : null;
-
   // После публикации прохода черновик заменяется записанным сценарием: перед запуском правки сохранены или отменены.
   const acceptWorkflowUpdate = async (_pass: ScenarioPass): Promise<void> => {
     const next = await window.api.scenario.view(project);
@@ -258,38 +241,6 @@ export function useScenario() {
   };
   const updatePart = (index: number, patch: Partial<TreatmentSequence>): void =>
     setScenes((current) => current && { ...current, sequences: patchTreatmentPart(current.sequences, index, patch) });
-
-  // Каркас строится по сохранённым частям без записи, а в черновик переносятся только окна планов: сохраняет
-  // пользователь обычным «Сохранить» со списком затронутых планов.
-  const recalculateBounds = async (): Promise<void> => {
-    if (boundsRunning.current || boundsProblem || !scenes) return;
-    boundsRunning.current = true;
-    setBusy(true);
-    try {
-      // Состояние до пересчёта сохраняется точкой Git проекта (если он репозиторий); сбой Git не мешает пересчёту.
-      await window.api.projectHistory.checkpoint(project, 'recalculateBounds');
-      const result = await window.api.tools.run(project, 'scene_scaffold', ['--json']);
-      if (result.code !== 0) throw new Error((result.stderr || result.stdout).trim().split('\n').slice(-2).join(' '));
-      const outcome = recalculateSceneBounds(scenes, JSON.parse(result.stdout) as ScenesFile, {
-        treatment: view?.scenes ? { schema_version: 1, logline: view.scenes.logline, sequences: view.scenes.sequences } : null,
-        lines: view?.timing?.lines ?? [],
-        lyrics: view?.lyrics ?? [],
-        duration: view?.duration ?? null
-      });
-      if ('problem' in outcome) notify(outcome.problem, 'warning');
-      else if (outcome.scenes === scenes) notify(scenarioTexts.notice.boundsUnchanged, 'info');
-      else {
-        setScenes(outcome.scenes);
-        if (outcome.changed.length) setSelected(outcome.changed[0]);
-        notify(scenarioTexts.notice.boundsRecalculated({ count: outcome.changed.length }), 'success');
-      }
-    } catch (error) {
-      notify(describeError(error), 'error');
-    } finally {
-      boundsRunning.current = false;
-      setBusy(false);
-    }
-  };
 
   // Записывает черновик и версию производства, по которым показан список затронутых планов. keep — принятые планы, которые
   // остаются принятыми при обычном сохранении (выбор «Оставить принятым» в окне подтверждения).
@@ -418,8 +369,6 @@ export function useScenario() {
     confirmSaveScenes,
     cancelSaveScenes,
     keepUseless,
-    recalculateBounds,
-    boundsProblem,
     scenesInputProblem,
     notify
   };

@@ -968,16 +968,17 @@ func assemble(ctx context.Context, root, pinned string, cache *artifactCache, sh
 	// Спецсимволы названия не должны менять структуру FFmetadata.
 	title := metadataSpecial.ReplaceAllString(toolrt.Str(project.Value("name"))+" — текущий аниматик", `\$1`)
 	chapters := []string{";FFMETADATA1", "title=" + title}
+	// Последнее текстовое окно заканчивается по песне; главы сохраняют целые границы видео.
 	for _, shot := range shots {
-		start, err := frame(shot.Value("start"), prepared.fps)
+		start, err := frameField(shot, "start_frame")
 		if err != nil {
 			return nil, err
 		}
-		end, err := frame(shot.Value("end"), prepared.fps)
+		end, err := frameField(shot, "end_frame_exclusive")
 		if err != nil {
 			return nil, err
 		}
-		chapters = append(chapters, "[CHAPTER]", "TIMEBASE=1/"+strconv.FormatInt(prepared.fps, 10), "START="+start.String(), "END="+end.String(), "title="+toolrt.Str(shot.Value("id")))
+		chapters = append(chapters, "[CHAPTER]", "TIMEBASE=1/"+strconv.FormatInt(prepared.fps, 10), "START="+strconv.FormatInt(start, 10), "END="+strconv.FormatInt(end, 10), "title="+toolrt.Str(shot.Value("id")))
 	}
 	metadata := toolrt.JoinPath(work, "chapters.ffmeta")
 	if err := writeText(metadata, strings.Join(chapters, "\n")+"\n"); err != nil {
@@ -1055,14 +1056,14 @@ func parts(cache *artifactCache) []string {
 }
 
 // checkResult — проверки готового MP4: 1920×1080, частота проекта, число кадров до конца последнего
-// плана на кадровой сетке, по главе на план, стерео 44,1 кГц и звук песни до её конца
+// плана из целых границ сценария, по главе на план, стерео 44,1 кГц и звук песни до её конца
 // (расхождение не больше 3 мс).
 func checkResult(info, v, a any, shots []*toolrt.Dict, fps int64) error {
-	end, err := frame(shots[len(shots)-1].Value("end"), fps)
+	end, err := frameField(shots[len(shots)-1], "end_frame_exclusive")
 	if err != nil {
 		return err
 	}
-	ok, err := videoMatches(v, end, fps)
+	ok, err := videoMatches(v, toolrt.NewInt(end), fps)
 	if err != nil {
 		return err
 	}

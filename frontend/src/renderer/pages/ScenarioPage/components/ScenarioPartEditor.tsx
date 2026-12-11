@@ -8,7 +8,7 @@ import { DestructiveButton } from '../../../components/DestructiveButton';
 import type { EntityOption } from '../types';
 
 /**
- * Редактирует одну часть сценария, её участников и ограничения планов. Планы ссылаются на часть кодом, поэтому у части
+ * Редактирует одну часть сценария, её участников и границы. Планы ссылаются на часть кодом, поэтому у части
  * с планами код и удаление закрыты: состав частей с планами меняет новый проход «Создать сценарий».
  */
 export function ScenarioPartEditor({
@@ -38,7 +38,7 @@ export function ScenarioPartEditor({
         sx={{
           display: 'grid',
           gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-          '@container scenario-part (min-width: 850px)': { gridTemplateColumns: 'minmax(0, 1.2fr) minmax(0, 2fr) repeat(3, minmax(0, 1fr)) auto' },
+          '@container scenario-part (min-width: 850px)': { gridTemplateColumns: 'minmax(0, 1.2fr) minmax(0, 2fr) repeat(2, minmax(0, 1fr)) auto' },
           gap: 1.5,
           alignItems: 'start',
           '& > *': { minWidth: 0 }
@@ -70,16 +70,6 @@ export function ScenarioPartEditor({
           size="medium"
           step={0.01}
           onChange={(end) => end !== undefined && onChange({ end })}
-        />
-        <NumberField
-          resetKey={resetKey}
-          onValidityChange={(valid) => onNumberValidityChange?.(`${inputId}:max`, valid)}
-          label={scenarioTexts.fields.maxShotShortSeconds}
-          value={part.max_shot_seconds ?? 6}
-          size="medium"
-          step={1}
-          min={2}
-          onChange={(max_shot_seconds) => max_shot_seconds !== undefined && onChange({ max_shot_seconds })}
         />
         <DestructiveButton
           icon

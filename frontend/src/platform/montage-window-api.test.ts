@@ -6,7 +6,7 @@
  * Bindings подменяются целиком: Wails runtime и Go не запускаются.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { MontageWindowEvent, MontageWindowMessage } from '@shared/montage-window';
+import type { MontageWindowEvent, MontageWindowMessage, MontageWindowState } from '@shared/montage-window';
 import { createApi, type Bindings } from './api';
 
 type Listener = (event: { data: unknown }) => void;
@@ -105,6 +105,41 @@ describe('montageWindow поверх MontageWindowService', () => {
     unsubscribe();
     await tick();
     expect(received).toHaveLength(2);
+  });
+
+  it.each([24, 25, 30])('передаёт FPS %s со снимком и возвращает сообщения дочернего окна', async (fps) => {
+    const Send = vi.fn(async () => undefined);
+    const { api, emit } = harness({ Send });
+    const state: MontageWindowState = {
+      project: '/синтетика',
+      fps,
+      frame: 240,
+      seekVersion: 1,
+      trackUrl: null,
+      selectedClipId: null,
+      suspended: false,
+      theme: 'dark',
+      loop: false,
+      volume: 30,
+      draft: {
+        schema_version: 1,
+        name: 'Проба',
+        audio: { path: '', start_frame: 0, end_frame_exclusive: 12 * fps },
+        clips: [],
+        base_scenes_sha256: '',
+        base_manifest_sha256: {}
+      }
+    };
+    api.montageWindow.send({ type: 'state', state });
+    await tick();
+    expect(Send).toHaveBeenCalledWith({ type: 'state', state });
+    const received = vi.fn();
+    const unsubscribe = api.montageWindow.onMessage(received);
+    await tick();
+    emit('montage-window:message', { session: 's', message: { type: 'metadata', path: 'stub', frames: 20 * fps } });
+    await tick();
+    expect(received).toHaveBeenCalledWith({ session: 's', message: { type: 'metadata', path: 'stub', frames: 20 * fps } });
+    unsubscribe();
   });
 
   it('closed передаёт сессию и отписывается', async () => {

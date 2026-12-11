@@ -12,6 +12,7 @@
         "canStartTreatment": true,
         "canStartScenes": false,
         "canRevise": false,
+        "canStartBounds": false,
         "canApproveScenes": false,
         "canApproveCurrent": true,
         "treatmentApproved": false,
@@ -35,6 +36,7 @@
         "canStartTreatment": false,
         "canStartScenes": false,
         "canRevise": false,
+        "canStartBounds": false,
         "canApproveCurrent": false,
         "canApproveScenes": false,
         "treatmentApproved": false,
@@ -1170,7 +1172,7 @@
           "task": "ai-clip-scenario:treatment",
           "permissions": "read-only",
           "inputHashes": {
-            "prompt": "94c27d0d01dac01ffc9fe10d1fb88a4682fb2b994106165dec8fd5be5a0714c1",
+            "prompt": "66a0555b47e40177457d0edcfa9a6d8c2a0af12c604683b77b02a4ae3e57e056",
             "context": "5a42aa369867d8ed4e324694600b39a23bf491b5c16ac6841539976c95264672"
           },
           "status": "running",
@@ -1199,6 +1201,7 @@
         "canStartTreatment": false,
         "canStartScenes": false,
         "canRevise": false,
+        "canStartBounds": false,
         "canApproveCurrent": false,
         "canApproveScenes": false,
         "treatmentApproved": false,
@@ -2334,7 +2337,7 @@
           "task": "ai-clip-scenario:treatment",
           "permissions": "read-only",
           "inputHashes": {
-            "prompt": "94c27d0d01dac01ffc9fe10d1fb88a4682fb2b994106165dec8fd5be5a0714c1",
+            "prompt": "66a0555b47e40177457d0edcfa9a6d8c2a0af12c604683b77b02a4ae3e57e056",
             "context": "5a42aa369867d8ed4e324694600b39a23bf491b5c16ac6841539976c95264672"
           },
           "status": "running",
@@ -2360,6 +2363,7 @@
         "canStartTreatment": true,
         "canStartScenes": false,
         "canRevise": false,
+        "canStartBounds": false,
         "canApproveCurrent": true,
         "canApproveScenes": false,
         "treatmentApproved": false,
@@ -3495,7 +3499,7 @@
           "task": "ai-clip-scenario:treatment",
           "permissions": "read-only",
           "inputHashes": {
-            "prompt": "94c27d0d01dac01ffc9fe10d1fb88a4682fb2b994106165dec8fd5be5a0714c1",
+            "prompt": "66a0555b47e40177457d0edcfa9a6d8c2a0af12c604683b77b02a4ae3e57e056",
             "context": "5a42aa369867d8ed4e324694600b39a23bf491b5c16ac6841539976c95264672"
           },
           "status": "completed",
@@ -3516,6 +3520,7 @@
         "canStartTreatment": true,
         "canStartScenes": true,
         "canRevise": true,
+        "canStartBounds": true,
         "canApproveCurrent": false,
         "canApproveScenes": true,
         "treatmentApproved": true,
@@ -4651,7 +4656,7 @@
           "task": "ai-clip-scenario:treatment",
           "permissions": "read-only",
           "inputHashes": {
-            "prompt": "94c27d0d01dac01ffc9fe10d1fb88a4682fb2b994106165dec8fd5be5a0714c1",
+            "prompt": "66a0555b47e40177457d0edcfa9a6d8c2a0af12c604683b77b02a4ae3e57e056",
             "context": "5a42aa369867d8ed4e324694600b39a23bf491b5c16ac6841539976c95264672"
           },
           "status": "completed",
@@ -4672,6 +4677,7 @@
         "canStartTreatment": true,
         "canStartScenes": true,
         "canRevise": true,
+        "canStartBounds": true,
         "canApproveCurrent": false,
         "canApproveScenes": true,
         "treatmentApproved": true,
@@ -5807,7 +5813,7 @@
           "task": "ai-clip-scenario:treatment",
           "permissions": "read-only",
           "inputHashes": {
-            "prompt": "94c27d0d01dac01ffc9fe10d1fb88a4682fb2b994106165dec8fd5be5a0714c1",
+            "prompt": "66a0555b47e40177457d0edcfa9a6d8c2a0af12c604683b77b02a4ae3e57e056",
             "context": "5a42aa369867d8ed4e324694600b39a23bf491b5c16ac6841539976c95264672"
           },
           "status": "completed",

@@ -238,6 +238,8 @@ async function montagePlayer(track: MediaInput, video: MediaInput): Promise<stri
     }
   };
   const state = (volume: number): MontageWindowState => ({
+    // Этот синтетический стенд задаёт участок 90 кадров на три секунды.
+    fps: 30,
     project: video.path.slice(0, separator),
     draft: {
       schema_version: 1,

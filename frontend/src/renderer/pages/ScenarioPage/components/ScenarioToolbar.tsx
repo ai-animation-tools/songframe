@@ -1,7 +1,6 @@
 import { scenarioTexts } from '@shared/texts/scenario';
 import { commonTexts } from '@shared/texts/common';
 import { navigationTexts } from '@shared/texts/navigation';
-import StraightenIcon from '@mui/icons-material/Straighten';
 import type { ReactElement } from 'react';
 import { Box, Chip, Typography } from '@mui/material';
 import { ActionButton } from '../../../components/ActionButton';
@@ -61,7 +60,7 @@ export function ScenarioSaveButton({ state, saveScenes }: { state: ScenarioSaveS
   );
 }
 
-/** Панель сценария: признак правок, число проблем, пересчёт границ и сохранение одного документа. */
+/** Панель сценария: признак правок, число проблем и сохранение одного документа. */
 export function ScenarioToolbar({
   numberInputsValid = true,
   scenes,
@@ -71,9 +70,7 @@ export function ScenarioToolbar({
   referencesStale,
   problems,
   saveScenes,
-  keepUseless,
-  boundsProblem,
-  recalculateBounds
+  keepUseless
 }: {
   /** Видимые числовые поля заполнены и находятся в допустимых границах. */
   numberInputsValid?: boolean;
@@ -89,10 +86,6 @@ export function ScenarioToolbar({
   saveScenes(mode: ScenesSaveMode): Promise<void>;
   /** По последнему расчёту черновик не затрагивает планы с принятым комплектом или пакетом. */
   keepUseless: boolean;
-  /** Причина, по которой границы сейчас не пересчитать (нет разметки, кастинга, частей или есть несохранённые правки). */
-  boundsProblem: string | null;
-  /** Окна планов по сохранённым частям и разметке — в черновик сценария, постановка прежняя. */
-  recalculateBounds(): Promise<void>;
 }): ReactElement {
   const state: ScenarioSaveState = { scenes, busy, hasShots, scenesDirty, referencesStale, problems, numberInputsValid };
   const { disabled: saveDisabled, reason: saveReason, shownProblems } = saveAvailability(state);
@@ -116,15 +109,6 @@ export function ScenarioToolbar({
       <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
         {hasShots ? (
           <>
-            <ActionButton
-              title={scenarioTexts.toolbar.recalculateBoundsHint}
-              startIcon={<StraightenIcon />}
-              disabled={busy || !!boundsProblem}
-              disabledReason={busy ? BUSY_REASON : boundsProblem}
-              onClick={() => void recalculateBounds()}
-            >
-              {scenarioTexts.toolbar.recalculateBounds}
-            </ActionButton>
             <ActionButton
               title={scenarioTexts.toolbar.saveWithoutProductionHint}
               startIcon={<SaveAsIcon />}

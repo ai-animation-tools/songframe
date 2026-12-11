@@ -4,7 +4,7 @@ import type { CastFile, ScenesFile, TreatmentFile } from './types';
 import type { SavedLookStatus } from './saved-looks';
 import type { ViewpointSide } from './viewpoint';
 
-export type ScenarioPass = 'treatment' | 'scenes' | 'revise';
+export type ScenarioPass = 'treatment' | 'scenes' | 'revise' | 'bounds';
 
 export interface ScenarioDocuments {
   cast: CastFile | null;
@@ -29,6 +29,8 @@ export interface ScenarioProposal {
   /** cancelled: пользователь остановил задание агента; interrupted: задание оборвалось без его решения. */
   status: 'running' | 'ready' | 'invalid' | 'failed' | 'cancelled' | 'interrupted' | 'applied';
   message?: string;
+  /** Обоснование предложенной нарезки или изменений границ; в файл сценария не записывается. */
+  explanation?: string;
   warnings: string[];
   stale: boolean;
   before: ScenarioDocuments;
@@ -44,6 +46,8 @@ export interface ScenarioWorkflowView {
   busy: boolean;
   canStartTreatment: boolean;
   canStartScenes: boolean;
+  /** Предложение границ сохраняет число, порядок и постановку существующих планов. */
+  canStartBounds: boolean;
   canRevise: boolean;
   canApproveCurrent: boolean;
   canApproveScenes: boolean;

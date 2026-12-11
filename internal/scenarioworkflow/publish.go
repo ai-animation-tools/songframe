@@ -14,6 +14,7 @@ import (
 	"songframe/internal/projectfs"
 	"songframe/internal/scenario"
 	"songframe/internal/scenarioapply"
+	"songframe/internal/scenesave"
 	"songframe/internal/sources"
 	"songframe/internal/tools"
 )
@@ -372,7 +373,7 @@ func (p publisher) preparePair(project string, input Publication) ([]scenarioapp
 	if err != nil {
 		return nil, err
 	}
-	treatmentProblems, err := scenario.ValidateTreatment(treatment, duration)
+	treatmentProblems, err := scenario.ValidateTreatment(treatment, duration, scenario.ExpectedFPS(project, input.After.Scenes))
 	if err != nil {
 		return nil, err
 	}
@@ -415,6 +416,19 @@ func (p publisher) preparePair(project string, input Publication) ([]scenarioapp
 // prepareScenes проверяет новый реестр и строит производные виды в полной копии проекта.
 // В копии присутствуют трек, видео эффектов, итоговый MP4 и опоры рабочих пакетов.
 func (p publisher) prepareScenes(project string, input Publication) ([]scenarioapply.Change, error) {
+	// Предложение границ проходит того же владельца оценки и сохранения, что ручная
+	// правка. Пустой keep не переносит принятие на новую длину; все действия идут в staging.
+	if input.Pass == "bounds" {
+		if _, err := scenesave.SaveImpact(project, input.After.Scenes); err != nil {
+			return nil, err
+		}
+		normalized, err := scenesave.SaveScenesKeeping(project, input.After.Scenes, nil)
+		if err != nil {
+			return nil, err
+		}
+		input.After.Scenes = normalized
+	}
+
 	if input.After.Scenes == nil {
 		return nil, errors.New(textProposedRegistryMissing)
 	}

@@ -116,8 +116,6 @@ export function ScenarioPage(): ReactElement {
           problems={problems}
           saveScenes={saveScenes}
           keepUseless={keepUseless}
-          boundsProblem={scenario.boundsProblem}
-          recalculateBounds={scenario.recalculateBounds}
         />
       </PageActionBar>
       {scenario.draftBackup.offer ? (

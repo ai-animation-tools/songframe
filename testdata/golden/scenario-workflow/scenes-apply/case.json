@@ -1,5 +1,5 @@
 {
-  "description": "Утверждение пары, проход сцен по каркасу и применение реестра с производными видами из staging.",
+  "description": "Утверждение пары, предложение нарезки агентом и применение реестра с производными видами из staging.",
   "call": "ScenarioWorkflow",
   "project": "project",
   "base": "checks-base",
@@ -12,6 +12,7 @@
         "canStartTreatment": true,
         "canStartScenes": true,
         "canRevise": true,
+        "canStartBounds": true,
         "canApproveScenes": false,
         "canApproveCurrent": false,
         "treatmentApproved": true,
@@ -34,6 +35,7 @@
         "canStartTreatment": true,
         "canStartScenes": true,
         "canRevise": true,
+        "canStartBounds": true,
         "canApproveScenes": false,
         "canApproveCurrent": false,
         "treatmentApproved": true,
@@ -57,6 +59,7 @@
         "canStartTreatment": false,
         "canStartScenes": false,
         "canRevise": false,
+        "canStartBounds": false,
         "canApproveCurrent": false,
         "canApproveScenes": false,
         "treatmentApproved": true,
@@ -1192,8 +1195,8 @@
           "task": "ai-clip-scenario:scenes",
           "permissions": "read-only",
           "inputHashes": {
-            "prompt": "d74d1edae120474cf693509d5877dce02c0374b69e0a184bd2f336e823f32254",
-            "context": "df4a6745191744bacf6152c83f474ad01962e71478b60f0d9741f90f29b446fa"
+            "prompt": "284d7296b670afffda39d4c8c1d12687851b3a398564294514664d5c71ae591f",
+            "context": "192c2a697d3d65a569d07d11cf66ce2e142cb9227dfa008d8de9b951021e48dd"
           },
           "status": "running",
           "phase": "работает",
@@ -1226,6 +1229,7 @@
         "canStartTreatment": true,
         "canStartScenes": true,
         "canRevise": true,
+        "canStartBounds": true,
         "canApproveCurrent": false,
         "canApproveScenes": false,
         "treatmentApproved": true,
@@ -2365,8 +2369,8 @@
           "task": "ai-clip-scenario:scenes",
           "permissions": "read-only",
           "inputHashes": {
-            "prompt": "d74d1edae120474cf693509d5877dce02c0374b69e0a184bd2f336e823f32254",
-            "context": "df4a6745191744bacf6152c83f474ad01962e71478b60f0d9741f90f29b446fa"
+            "prompt": "284d7296b670afffda39d4c8c1d12687851b3a398564294514664d5c71ae591f",
+            "context": "192c2a697d3d65a569d07d11cf66ce2e142cb9227dfa008d8de9b951021e48dd"
           },
           "status": "completed",
           "phase": "работает",
@@ -2386,6 +2390,7 @@
         "canStartTreatment": true,
         "canStartScenes": true,
         "canRevise": true,
+        "canStartBounds": true,
         "canApproveCurrent": false,
         "canApproveScenes": false,
         "treatmentApproved": true,
@@ -3524,8 +3529,8 @@
           "task": "ai-clip-scenario:scenes",
           "permissions": "read-only",
           "inputHashes": {
-            "prompt": "d74d1edae120474cf693509d5877dce02c0374b69e0a184bd2f336e823f32254",
-            "context": "df4a6745191744bacf6152c83f474ad01962e71478b60f0d9741f90f29b446fa"
+            "prompt": "284d7296b670afffda39d4c8c1d12687851b3a398564294514664d5c71ae591f",
+            "context": "192c2a697d3d65a569d07d11cf66ce2e142cb9227dfa008d8de9b951021e48dd"
           },
           "status": "completed",
           "phase": "работает",
@@ -3545,6 +3550,7 @@
         "canStartTreatment": true,
         "canStartScenes": true,
         "canRevise": true,
+        "canStartBounds": true,
         "canApproveCurrent": false,
         "canApproveScenes": false,
         "treatmentApproved": true,
@@ -4683,8 +4689,8 @@
           "task": "ai-clip-scenario:scenes",
           "permissions": "read-only",
           "inputHashes": {
-            "prompt": "d74d1edae120474cf693509d5877dce02c0374b69e0a184bd2f336e823f32254",
-            "context": "df4a6745191744bacf6152c83f474ad01962e71478b60f0d9741f90f29b446fa"
+            "prompt": "284d7296b670afffda39d4c8c1d12687851b3a398564294514664d5c71ae591f",
+            "context": "192c2a697d3d65a569d07d11cf66ce2e142cb9227dfa008d8de9b951021e48dd"
           },
           "status": "completed",
           "phase": "работает",

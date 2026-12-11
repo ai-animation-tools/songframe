@@ -96,3 +96,21 @@ export const GlobalRulesAndRemovedShot: Story = {
     await expect(screen.getByText('Герой поворачивает голову к окну.')).toBeVisible();
   }
 };
+
+/** Предложение границ показывает длительности и объяснение, не подменяя постановку плана. */
+export const BoundsComparison: Story = {
+  name: 'Границы существующих планов · длительности и объяснение до применения',
+  tags: ['ci'],
+  parameters: { songframe: scenarioWorkflowOptions('bounds') },
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement.ownerDocument.body);
+    const dialog = within(await screen.findByRole('dialog', { name: /Предложение для сценария/ }));
+    await expect(dialog.getByText('Первый план заканчивается после завершения действия; следующий начинается с новой строки песни.')).toBeVisible();
+    await expect(dialog.getAllByText(scenarioTexts.fields.durationSeconds).length).toBeGreaterThan(0);
+    await expect(screen.getByTestId('scenario-scene-M01')).toHaveTextContent('M01: 0–120.');
+    await userEvent.click(dialog.getByRole('button', { name: scenarioTexts.proposal.close }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(screen.getByTestId('scenario-counts')).toHaveTextContent('Применений: 0.');
+    await expect(screen.getByTestId('scenario-scene-M01')).toHaveTextContent('M01: 0–120.');
+  }
+};

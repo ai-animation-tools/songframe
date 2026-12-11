@@ -141,8 +141,7 @@ export function ScenarioPartsEditor({
                       start: scenes.sequences.at(-1)?.end ?? 0,
                       end: duration,
                       entities: [],
-                      lipsync: false,
-                      max_shot_seconds: 6
+                      lipsync: false
                     }
                   ]
                 })

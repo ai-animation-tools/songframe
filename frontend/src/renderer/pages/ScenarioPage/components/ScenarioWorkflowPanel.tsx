@@ -57,7 +57,7 @@ export function ScenarioWorkflowPanel({
   const [pendingAction, setPendingAction] = useState<(() => Promise<unknown>) | null>(null);
   // Части и сценарий запускаются только после подтверждения: окно называет, что сделает агент, а при принятых
   // планах — и последствия для них.
-  const [confirmPass, setConfirmPass] = useState<'treatment' | 'scenes' | null>(null);
+  const [confirmPass, setConfirmPass] = useState<Exclude<ScenarioPass, 'revise'> | null>(null);
   // Предложение сверяется с хешами сохранённых документов: запись правок перед применением сделала бы его устаревшим.
   const [saveBlocked, setSaveBlocked] = useState(false);
   const [resolving, setResolving] = useState(false);
@@ -236,6 +236,17 @@ export function ScenarioWorkflowPanel({
             {hasShots && (
               <AgentButton
                 variant="outlined"
+                title={scenarioTexts.workflow.proposeBoundsHint}
+                disabled={disabled || !view?.canStartBounds}
+                disabledReason={busyReason ?? (!view?.treatmentApproved ? scenarioTexts.workflow.approveTreatmentReason : scenarioTexts.workflow.fixRegistry)}
+                onClick={() => begin('bounds')}
+              >
+                {scenarioTexts.workflow.proposeBounds}
+              </AgentButton>
+            )}
+            {hasShots && (
+              <AgentButton
+                variant="outlined"
                 disabled={disabled || !view?.canRevise || !selected}
                 disabledReason={
                   busyReason ??
@@ -275,7 +286,13 @@ export function ScenarioWorkflowPanel({
           open={!!confirmPass}
           title={confirmPass ? scenarioTexts.workflow.confirmTitle[confirmPass] : ''}
           description={confirmPass ? scenarioTexts.workflow.confirmDescription[confirmPass] : undefined}
-          confirmLabel={confirmPass === 'scenes' ? scenarioTexts.workflow.createScenes : scenarioTexts.workflow.createTreatment}
+          confirmLabel={
+            confirmPass === 'bounds'
+              ? scenarioTexts.workflow.proposeBounds
+              : confirmPass === 'scenes'
+                ? scenarioTexts.workflow.createScenes
+                : scenarioTexts.workflow.createTreatment
+          }
           confirmAgent={{}}
           confirmColor={acceptedShots.length ? 'warning' : 'primary'}
           cancelAutoFocus
@@ -323,6 +340,7 @@ export function ScenarioWorkflowPanel({
             project={project}
             proposal={proposal}
             provider={view?.job?.provider ?? null}
+            acceptedIds={acceptedShots}
             open
             busy={busy || editorBusy || resolving}
             error={error}

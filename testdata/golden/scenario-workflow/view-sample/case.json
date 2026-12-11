@@ -12,6 +12,7 @@
         "canStartTreatment": true,
         "canStartScenes": false,
         "canRevise": false,
+        "canStartBounds": false,
         "canApproveScenes": false,
         "canApproveCurrent": true,
         "treatmentApproved": false,

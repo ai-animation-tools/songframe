@@ -264,7 +264,9 @@ func maskCards(t *testing.T, data []byte) []byte {
 
 func TestGoldenWorkflow(t *testing.T) {
 	prompts := map[string]string{}
-	for _, pass := range passes {
+	// Этот набор описывает три исходных режима. Предложения границ проверяются
+	// отдельными синтетическими тестами со своим договором ответа.
+	for _, pass := range []string{"treatment", "scenes", "revise"} {
 		prompts[pass] = string(golden.ReadFile(t, "scenario-workflow", "prompt-"+pass+".txt"))
 	}
 	for _, item := range golden.Load(t, "scenario-workflow") {

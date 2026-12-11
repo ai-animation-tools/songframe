@@ -56,6 +56,8 @@ export interface ScenarioPageOptions {
   failStartOnce?: boolean;
   /** Существующие планы ждут повторного утверждения кастинга и частей, без повторного запуска агента. */
   needsApproval?: boolean;
+  /** Ответ предложения границ: пригодные окна, отсутствие изменений или несовместимый состав. */
+  boundsResult?: 'changed' | 'unchanged' | 'incompatible' | 'running';
   /** Начальный маршрут демонстрационного роутера, например с ?shot=M03. */
   route?: string;
   /** Планы, для которых под страницей есть демонстрационные ссылки ?shot= (переход на уже открытой странице). */
@@ -67,17 +69,6 @@ export interface ScenarioPageOptions {
   gappedTiming?: boolean;
   /** Кастинг получил референс после сохранения сценария: карта references устарела, обновит её только запись сценария. */
   referencesStale?: boolean;
-  /**
-   * Новая разметка сдвинула первую строку второй части (строка 3) с 8 на 10.6 с, а граница части осталась 8: пауза
-   * 2.6 с стала в каркасе отдельным планом, и «Пересчитать границы» отказывает с причиной.
-   */
-  leadPause?: boolean;
-  /**
-   * Новая разметка сдвинула строку 3 «Скрипит знакомая калитка» на 7–8.8 с: её середина раньше границы частей (8 с),
-   * поэтому каркас отдаёт строку плану M02 первой части, а M03 становится инструменталом. Число планов то же, но
-   * «Пересчитать границы» отказывает: строка ушла бы в чужой план.
-   */
-  lineMoved?: boolean;
   /** Планы с принятым в производстве видео: их постановка на странице закрыта для правки. */
   accepted?: string[];
   /** Планы с уже расставленной точкой съёмки в сохранённом сценарии (камера и герой на схеме «gate»). */
@@ -181,7 +172,6 @@ function storyTreatmentProblems(treatment: TreatmentFile, duration: number | nul
 
 const SHOT_SECONDS = 4;
 /** Начало строки 3 в разметке истории с паузой перед первой строкой второй части (leadPause). */
-const LEAD_PAUSE_LINE_START = 10.6;
 const LONG_SHOT_SECONDS = 3;
 const LONG_COUNT = 40;
 
@@ -566,10 +556,9 @@ export function scenarioPageOptions({
   failScenesSaveOnce = false,
   failStartOnce = false,
   needsApproval = false,
+  boundsResult = 'changed',
   gappedTiming = false,
   referencesStale = false,
-  leadPause = false,
-  lineMoved = false,
   accepted = [],
   placed = [],
   check = 'none',
@@ -605,16 +594,13 @@ export function scenarioPageOptions({
       for (const shot of saved.scenes?.scenes ?? [])
         if (placed.includes(shot.id))
           shot.viewpoint = { location: 'gate', side: 'south', size: 'medium', camera: { start: [0, -8] }, subjects: [{ entity: 'hero', start: [0, 3] }] };
-      const pausedLine = leadPause ? saved.timing?.lines.find((line) => line.source_line === 3) : undefined;
-      if (pausedLine) pausedLine.start = LEAD_PAUSE_LINE_START;
-      const movedLine = lineMoved ? saved.timing?.lines.find((line) => line.source_line === 3) : undefined;
-      if (movedLine) Object.assign(movedLine, { start: 7, end: 8.8 });
       const approved = variant !== 'noShots' && variant !== 'noScenario' && !needsApproval;
       const workflow: ScenarioWorkflowView = {
         project: SCENARIO_PAGE_PROJECT,
         busy: false,
         canStartTreatment: true,
         canStartScenes: approved,
+        canStartBounds: approved,
         canRevise: approved && !!saved.scenes?.scenes.length,
         canApproveCurrent: !approved,
         canApproveScenes: false,
@@ -723,6 +709,7 @@ export function scenarioPageOptions({
         Object.assign(view, {
           canStartTreatment: !view.busy,
           canStartScenes: !view.busy && view.treatmentApproved,
+          canStartBounds: !view.busy && view.treatmentApproved,
           canRevise: !view.busy && view.treatmentApproved && !!model.saved.scenes?.scenes.length
         });
       };
@@ -877,30 +864,8 @@ export function scenarioPageOptions({
           }
         },
         tools: {
-          run: async (project, tool, args = []) => {
-            validate(project);
-            if (tool !== 'scene_scaffold' || !model.saved.scenes?.scenes.length || !args.includes('--json'))
-              throw new Error(`Инструмент ${tool} не моделируется на этой странице.`);
-            model.scaffolds.push(args);
-            // Каркас без записи — как после правки разметки: стык M01 и M02 на полсекунды позже исходного, остальные окна прежние.
-            const shifted = structuredClone(model.saved.scenes);
-            shifted.scenes.forEach((shot) => Object.assign(shot, { camera: 'ЗАПОЛНИТЬ', action: 'ЗАПОЛНИТЬ' }));
-            shifted.scenes[0].end_frame_exclusive = shifted.scenes[1].start_frame = SHOT_SECONDS * DEFAULT_FPS + DEFAULT_FPS / 2;
-            if (lineMoved) {
-              // Строка M03 по середине уже в первой части: её текст переходит в последний план первой части.
-              shifted.scenes[1].original = `${shifted.scenes[1].original} / ${shifted.scenes[2].original}`;
-              shifted.scenes[2].original = `Инструментал: ${shifted.sequences[1].title}`;
-            }
-            if (leadPause) {
-              // Пауза перед сдвинутой строкой 3 — отдельный план в начале второй части; коды следующих планов сдвигаются.
-              const split = Math.round(LEAD_PAUSE_LINE_START * DEFAULT_FPS);
-              const third = shifted.scenes[2];
-              shifted.scenes.splice(2, 1, { ...third, end_frame_exclusive: split }, { ...third, start_frame: split });
-              shifted.scenes.forEach((shot, index) => Object.assign(shot, { id: id(index) }));
-            }
-            // Сохранённое не меняется: публикация только обновляет счётчик построений в панели модели.
-            model.publish();
-            return { code: 0, stdout: JSON.stringify(shifted), stderr: '', command: `scene_scaffold ${args.join(' ')}` };
+          run: async (_project, tool) => {
+            throw new Error(`Инструмент ${tool} не должен запускаться при предложении границ.`);
           }
         },
         production: {
@@ -934,7 +899,16 @@ export function scenarioPageOptions({
               throw new Error('Не удалось запустить доработку. Повторите запуск.');
             }
             const view = model.workflow;
-            if (view.busy || !(pass === 'treatment' ? view.canStartTreatment : pass === 'scenes' ? view.canStartScenes : view.canRevise))
+            if (
+              view.busy ||
+              !(pass === 'treatment'
+                ? view.canStartTreatment
+                : pass === 'scenes'
+                  ? view.canStartScenes
+                  : pass === 'bounds'
+                    ? view.canStartBounds
+                    : view.canRevise)
+            )
               throw new Error('Сначала согласуйте входы сценария.');
             model.starts++;
             model.checkIssue = pass === 'revise' ? (checkIssue ?? null) : null;
@@ -947,7 +921,27 @@ export function scenarioPageOptions({
               warnings: [],
               message: note ? `Агент дорабатывает план: ${note}` : 'Агент готовит предложение по сохранённым документам.'
             });
-            if (pass === 'revise' && model.saved.scenes) {
+            if (pass === 'bounds' && boundsResult === 'running') {
+              view.job = scenarioJob('running');
+              view.busy = true;
+            } else if (pass === 'bounds' && model.saved.scenes) {
+              const scenes = structuredClone(model.saved.scenes);
+              const compatible = boundsResult !== 'incompatible';
+              const unchanged = boundsResult === 'unchanged';
+              if (compatible && !unchanged) scenes.scenes[0].end_frame_exclusive = scenes.scenes[1].start_frame = SHOT_SECONDS * DEFAULT_FPS + DEFAULT_FPS / 2;
+              Object.assign(view.proposal, {
+                status: compatible ? 'ready' : 'invalid',
+                after: compatible ? { cast: model.saved.cast, treatment: partsOf(scenes), scenes } : { cast: null, treatment: null, scenes: null },
+                changedIds: compatible && !unchanged ? [scenes.scenes[0].id, scenes.scenes[1].id] : [],
+                explanation: unchanged
+                  ? 'Границы уже подходят к разметке; изменений нет.'
+                  : 'Общий стык сдвинут на полсекунды к началу следующего действия. Число планов и постановка сохранены.',
+                message: compatible
+                  ? 'Предложение границ готово; сценарий ещё не изменён.'
+                  : 'Сохранить состав планов не удаётся. Для другой нарезки используйте «Создать сценарий».'
+              });
+              view.job = scenarioJob('completed');
+            } else if (pass === 'revise' && model.saved.scenes) {
               // Доработка в модели отвечает сразу: действие выбранных планов дополняется заметкой, предложение готово к сравнению.
               const scenes = structuredClone(model.saved.scenes);
               for (const shot of scenes.scenes) if (selectedIds?.includes(shot.id)) shot.action = `${shot.action} Доработано агентом.`;

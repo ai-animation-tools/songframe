@@ -40,7 +40,7 @@ var sha256Text = regexp.MustCompile(`^[a-f0-9]{64}$`)
 var proposalStatuses = []string{"running", "ready", "invalid", "failed", "cancelled", "interrupted", "applied"}
 
 // passes — сценарные проходы.
-var passes = []string{"treatment", "scenes", "revise"}
+var passes = []string{"treatment", "scenes", "revise", "bounds"}
 
 // StatePath — запись сценарного прохода относительно папки проекта.
 const StatePath = "plan/scenario-workflow.json"
@@ -262,6 +262,10 @@ func checkStoredState(value any) error {
 	pass, passOK := text("pass")
 	status, statusOK := text("status")
 	_, staleOK := proposal.Value("stale").(bool)
+	explanation := proposal.Value("explanation")
+	if explanation != dynvalue.Undefined && !isString(explanation) {
+		return errors.New(textWorkflowInvalidMetadata)
+	}
 	message := proposal.Value("message")
 	_, messageOK := message.(string)
 	if !idOK || id == "" || !jobOK || jobID == "" || !passOK || !slices.Contains(passes, pass) || !statusOK ||

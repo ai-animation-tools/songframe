@@ -160,7 +160,7 @@ func ValidateScenes(data, castValue any, fps float64, duration any) ([]string, e
 	if err != nil {
 		return []string{err.Error()}, nil
 	}
-	problems, err := ValidateTreatment(treatment, duration)
+	problems, err := ValidateTreatment(treatment, duration, fps)
 	if err != nil {
 		return nil, err
 	}

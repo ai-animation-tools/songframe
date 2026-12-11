@@ -658,7 +658,7 @@ func readDocuments(result *inputs) {
 					result.documents.Scenes = raw
 					result.documents.Treatment = draft
 					var problems []string
-					problems, err = scenario.ValidateTreatment(draft, durationValue(result.duration))
+					problems, err = scenario.ValidateTreatment(draft, durationValue(result.duration), scenario.ExpectedFPS(result.project, raw))
 					if err == nil && len(problems) > 0 {
 						err = errors.New(strings.Join(problems, " "))
 					}

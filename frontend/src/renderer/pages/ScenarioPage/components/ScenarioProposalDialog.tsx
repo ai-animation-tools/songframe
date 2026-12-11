@@ -18,7 +18,8 @@ import { ScenarioContinuityComparison } from './ScenarioContinuityComparison';
 const PASS_LABELS: Record<ScenarioProposal['pass'], string> = {
   treatment: scenarioTexts.proposal.castAndTreatment,
   scenes: navigationTexts.pages.scenario,
-  revise: scenarioTexts.proposal.revision
+  revise: scenarioTexts.proposal.revision,
+  bounds: scenarioTexts.proposal.boundaries
 };
 
 /** Просмотр отделён от публикации: закрытие диалога ничего не применяет. Окно и строка действий такие же, как у производства. */
@@ -26,6 +27,7 @@ export function ScenarioProposalDialog({
   project,
   proposal,
   provider,
+  acceptedIds = [],
   open,
   busy,
   error,
@@ -36,6 +38,8 @@ export function ScenarioProposalDialog({
   project: string;
   proposal: ScenarioProposal;
   provider: AgentSettings['provider'] | null;
+  /** Принятые планы из текущего вида: предупреждение выделяет затронутые предложением границы. */
+  acceptedIds?: string[];
   open: boolean;
   busy: boolean;
   error: string | null;
@@ -44,6 +48,7 @@ export function ScenarioProposalDialog({
   onClose(): void;
 }): ReactElement {
   const titleId = useId();
+  const affectedAccepted = acceptedIds.filter((id) => proposal.changedIds.includes(id));
   return (
     <Dialog
       open={open}
@@ -63,6 +68,10 @@ export function ScenarioProposalDialog({
             <Typography fontWeight={600}>{scenarioTexts.proposal.agentTitle({ pass: PASS_LABELS[proposal.pass] })}</Typography>
           </Stack>
           <Alert severity="info">{scenarioTexts.proposal.notApplied}</Alert>
+          {proposal.explanation && <Alert severity="info">{proposal.explanation}</Alert>}
+          {proposal.pass === 'bounds' && affectedAccepted.length > 0 && (
+            <Alert severity="warning">{scenarioTexts.proposal.boundsAccepted({ ids: affectedAccepted })}</Alert>
+          )}
           {proposal.stale && <Alert severity="warning">{scenarioTexts.proposal.sourcesChanged}</Alert>}
           {proposal.warnings.map((warning) => (
             <Alert key={warning} severity="warning">
@@ -118,8 +127,14 @@ export function ScenarioProposalDialog({
           onConfirm={onDiscard}
         />
         <DestructiveButton
-          label={proposal.pass === 'treatment' ? scenarioTexts.proposal.applyTreatment : scenarioTexts.proposal.applyScenes}
-          description={scenarioTexts.proposal.applyDescription}
+          label={
+            proposal.pass === 'treatment'
+              ? scenarioTexts.proposal.applyTreatment
+              : proposal.pass === 'bounds'
+                ? scenarioTexts.proposal.applyBounds
+                : scenarioTexts.proposal.applyScenes
+          }
+          description={proposal.pass === 'bounds' ? scenarioTexts.proposal.applyBoundsDescription : scenarioTexts.proposal.applyDescription}
           confirmLabel={commonTexts.apply}
           startIcon={<CheckIcon />}
           variant="contained"

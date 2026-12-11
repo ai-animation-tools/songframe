@@ -163,7 +163,7 @@ func TestNormalizeTreatmentRejectsProblems(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = NormalizeTreatment(TreatmentOf(input), ProjectDuration(item.ProjectPath()))
+			_, err = NormalizeTreatment(TreatmentOf(input), ProjectDuration(item.ProjectPath()), ExpectedFPS(item.ProjectPath(), input))
 			expected := want.Error
 			if expected == nil {
 				expected = want.StrictError

@@ -67,6 +67,19 @@ func (r *reader) timecode(value any) string {
 	return keep(r, text, err)
 }
 
+// frameTimecode читает целую границу сценария; секунды последнего окна могут быть концом песни.
+func (r *reader) frameTimecode(value any) string {
+	if r.err != nil {
+		return ""
+	}
+	frames, err := frameInteger(value)
+	if err != nil {
+		r.err = err
+		return ""
+	}
+	return frameTimecode(frames, r.fps)
+}
+
 // frames — число кадров значения на частоте rate (framesAt) целым toolrt; без частоты — nil.
 func (r *reader) frames(value any, rate *big.Rat) any {
 	if r.err != nil || rate == nil {
@@ -300,8 +313,8 @@ func shotRow(root string, scene *toolrt.Dict, fps int64) (*toolrt.Dict, error) {
 	set("song_out_s", r.float(r.item(scene, "end")))
 	set("duration_s", r.float(r.item(scene, "duration")))
 	set(framesKey(fps), r.item(scene, "frames"))
-	set("song_in_tc", r.timecode(r.item(scene, "start")))
-	set("song_out_tc", r.timecode(r.item(scene, "end")))
+	set("song_in_tc", r.frameTimecode(r.item(scene, "start_frame")))
+	set("song_out_tc", r.frameTimecode(r.item(scene, "end_frame_exclusive")))
 	set("camera", r.item(scene, "camera"))
 	set("action", r.item(scene, "action"))
 	set("continuity", r.item(scene, "continuity"))

@@ -55,6 +55,7 @@ const view = (proposal: unknown = null, job: unknown = null) => ({
   busy: false,
   canStartTreatment: true,
   canStartScenes: false,
+  canStartBounds: false,
   canRevise: false,
   canApproveCurrent: true,
   canApproveScenes: false,
@@ -111,6 +112,30 @@ describe('window.api.scenarioWorkflow', () => {
     expect(methods.Apply).toHaveBeenCalledWith('/клип', 'p');
     expect(methods.ApproveCurrent).toHaveBeenCalledWith('/клип');
     expect(methods.ApproveScenes).toHaveBeenCalledWith('/клип');
+  });
+
+  it('передаёт доступность, объяснение и запуск предложения границ', async () => {
+    const proposal = {
+      id: 'bounds-proposal',
+      jobId: 'bounds-job',
+      pass: 'bounds',
+      selectedIds: [],
+      status: 'ready',
+      warnings: [],
+      stale: false,
+      before: { cast: null, treatment: null, scenes: { schema_version: 1, preserved: true } },
+      after: { cast: null, treatment: null, scenes: { schema_version: 1, preserved: true } },
+      changedIds: [],
+      explanation: 'Границы уже подходят к разметке.'
+    };
+    const Start = vi.fn(async () => ({ ...view(proposal), canStartBounds: true }));
+    const api = createApi(bindings({ View: async () => ({ ...view(proposal), canStartBounds: true }), Start }));
+    const result = await api.scenarioWorkflow.view('/клип');
+    expect(result.canStartBounds).toBe(true);
+    expect(result.proposal).toMatchObject({ pass: 'bounds', explanation: proposal.explanation, before: proposal.before, after: proposal.after });
+    const input: ScenarioWorkflowStart = { project: '/клип', pass: 'bounds' };
+    await api.scenarioWorkflow.start(input);
+    expect(Start).toHaveBeenCalledWith(input);
   });
 
   it('показывает отказ Go-сервиса его текстом', async () => {

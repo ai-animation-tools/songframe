@@ -53,6 +53,7 @@ export function useDetachedMontage(snapshot: MontageWindowState, callbacks: Call
     if (ready.current && session.current) window.api.montageWindow.send({ type: 'state', state: current.current.snapshot });
   }, [
     snapshot.project,
+    snapshot.fps,
     snapshot.draft,
     snapshot.trackUrl,
     snapshot.seekVersion,

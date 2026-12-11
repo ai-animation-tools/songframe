@@ -13,8 +13,7 @@ export function ScenarioTreatmentComparison({ before, after }: { before: Treatme
     { key: 'end', label: scenarioTexts.fields.endSeconds },
     { key: 'direction', label: scenarioTexts.fields.action },
     { key: 'entities', label: scenarioTexts.fields.entities },
-    { key: 'lipsync', label: scenarioTexts.fields.lipsync },
-    { key: 'max_shot_seconds', label: scenarioTexts.fields.maxShotSeconds }
+    { key: 'lipsync', label: scenarioTexts.fields.lipsync }
   ];
   return (
     <Stack spacing={2}>

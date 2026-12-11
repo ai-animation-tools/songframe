@@ -111,7 +111,7 @@ export function MontageWorkspace({ project, shots, preferred = {} }: { project: 
     sourcesOpen || page.applyOpen || videoOpen || pendingOpen !== null || removeDraftOpen || remove.target !== null || material !== null || locked;
   const suspendedReason = locked ? lockedReason : montageTexts.closeDialogToWatch;
   const detachedPlayer = useDetachedMontage(
-    { project, draft, trackUrl, frame: page.frame, seekVersion: page.seekVersion, selectedClipId: page.selected, suspended, theme, loop, volume },
+    { project, fps, draft, trackUrl, frame: page.frame, seekVersion: page.seekVersion, selectedClipId: page.selected, suspended, theme, loop, volume },
     {
       onFrame: page.setFrame,
       onMetadata: page.onMetadata,
@@ -261,6 +261,7 @@ export function MontageWorkspace({ project, shots, preferred = {} }: { project: 
             <Box sx={{ width: '100%', minWidth: 0 }}>
               {!detachedPlayer.detached ? (
                 <MontagePreview
+                  fps={fps}
                   project={project}
                   draft={draft}
                   selectedClipId={page.selected}

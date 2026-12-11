@@ -104,7 +104,7 @@ export const Overview: Story = {
     await expect(row(context, 'M01')).toHaveAttribute('aria-current', 'true');
     // С планами блок частей свёрнут: на виду список планов; кнопок построения каркаса нет.
     await expect(partsBlock(screen)).toHaveAttribute('aria-expanded', 'false');
-    await expect(screen.getByRole('button', { name: scenarioTexts.toolbar.recalculateBounds })).toBeEnabled();
+    await expect(screen.getByRole('button', { name: scenarioTexts.workflow.proposeBounds })).toBeEnabled();
     await expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     await expect(unsavedChip(screen)).not.toBeInTheDocument();
     await expect(saveButton(screen)).toBeDisabled();
@@ -1004,83 +1004,6 @@ export const ShotStatusInList: Story = {
   }
 };
 
-export const RecalculateBounds: Story = {
-  name: 'Пересчёт границ · постановка прежняя · принятые планы в списке сохранения',
-  tags: ['ci'],
-  parameters: { songframe: scenarioPageOptions({ variant: 'produced' }) },
-  play: async (context) => {
-    const screen = await ready(context);
-    const action = screen.getByTestId('page-model-shot-M01').textContent ?? '';
-    await userEvent.click(screen.getByRole('button', { name: scenarioTexts.toolbar.recalculateBounds }));
-    await screen.findByText(scenarioTexts.notice.boundsRecalculated({ count: 2 }));
-    await expect(screen.getByTestId('page-model-scaffold')).toHaveTextContent('Пересчётов границ: 1 (--json).');
-    // Черновик не записан: постановка в модели прежняя, правку нужно сохранить.
-    await expect(unsavedChip(screen)).toBeInTheDocument();
-    await expect(screen.getByTestId('page-model-saves')).toHaveTextContent('Сохранений сценария: 0.');
-    await expect(field(screen, scenarioTexts.fields.action).value).not.toContain('ЗАПОЛНИТЬ');
-    await userEvent.click(saveButton(screen));
-    const production = within(await screen.findByRole('dialog', { name: scenarioTexts.save.productionTitle }));
-    await expect(production.getByText('M01')).toBeInTheDocument();
-    await expect(production.getByText('M02')).toBeInTheDocument();
-    await userEvent.click(production.getByRole('button', { name: commonTexts.save }));
-    await waitFor(() => expect(screen.getByTestId('page-model-saves')).toHaveTextContent('Сохранений сценария: 1 (production).'));
-    await expect(screen.getByTestId('page-model-shot-M01')).toHaveTextContent(action);
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    // Повторный пересчёт ничего не меняет.
-    await userEvent.click(screen.getByRole('button', { name: scenarioTexts.toolbar.recalculateBounds }));
-    await screen.findByText(scenarioTexts.notice.boundsUnchanged);
-    await expect(unsavedChip(screen)).not.toBeInTheDocument();
-  }
-};
-
-export const RecalculateBoundsLeadPause: Story = {
-  name: 'Пересчёт границ · отказ называет паузу перед строкой и совет для частей',
-  tags: ['ci'],
-  parameters: { songframe: scenarioPageOptions({ leadPause: true }) },
-  play: async (context) => {
-    const screen = await ready(context);
-    await userEvent.click(screen.getByRole('button', { name: scenarioTexts.toolbar.recalculateBounds }));
-    const notice = scenarioTexts.notice;
-    await screen.findByText(
-      notice.boundsCountChanged({
-        part: 'Куплет у калитки',
-        was: 2,
-        now: 3,
-        cause: notice.boundsCause.leadPause({ seconds: '2.6', line: 3 }),
-        fix: notice.boundsFix.moveStart({ at: '10.6' })
-      })
-    );
-    // Отказ ничего не меняет: черновик сценария прежний, сохранять нечего.
-    await expect(unsavedChip(screen)).not.toBeInTheDocument();
-    await expect(screen.getByTestId('page-model-scaffold')).toHaveTextContent('Пересчётов границ: 1 (--json).');
-  }
-};
-
-export const RecalculateBoundsLineMoved: Story = {
-  name: 'Пересчёт границ · строка ушла в соседнюю часть · отказ при том же числе планов',
-  tags: ['ci'],
-  parameters: { songframe: scenarioPageOptions({ lineMoved: true }) },
-  play: async (context) => {
-    const screen = await ready(context);
-    await userEvent.click(screen.getByRole('button', { name: scenarioTexts.toolbar.recalculateBounds }));
-    const notice = scenarioTexts.notice;
-    await screen.findByText(
-      notice.boundsLineMoved({
-        line: 3,
-        text: 'Скрипит знакомая калитка',
-        start: '7',
-        end: '8.8',
-        to: 'Возвращение',
-        from: 'Куплет у калитки',
-        fix: notice.boundsFix.movePartStart({ part: 'Куплет у калитки', at: '7' })
-      })
-    );
-    // Сценарий не тронут: строка осталась в своём плане, сохранять нечего.
-    await expect(unsavedChip(screen)).not.toBeInTheDocument();
-    await expect(screen.getByTestId('page-model-saves')).toHaveTextContent('Сохранений сценария: 0.');
-  }
-};
-
 export const WorkflowWithManualEditing: Story = {
   name: 'Процесс с агентом · панель рядом с ручной правкой и сохранением',
   tags: ['!autodocs', 'ci'],
@@ -1667,7 +1590,7 @@ export const NoShots: Story = {
     await expect(partsBlock(screen)).toHaveAttribute('aria-expanded', 'true');
     await expect(screen.getByText(scenarioTexts.page.noShots)).toBeVisible();
     // Без планов пересчитывать нечего, а «без производства» не имеет смысла.
-    await expect(screen.queryByRole('button', { name: scenarioTexts.toolbar.recalculateBounds })).not.toBeInTheDocument();
+    await expect(screen.queryByRole('button', { name: scenarioTexts.workflow.proposeBounds })).not.toBeInTheDocument();
     await expect(screen.queryByRole('button', { name: scenarioTexts.toolbar.saveWithoutProduction })).not.toBeInTheDocument();
     // Пока части не утверждены вместе с кастингом, второй проход закрыт.
     await expect(await screen.findByRole('button', { name: scenarioTexts.workflow.createScenes })).toBeDisabled();
@@ -2036,7 +1959,7 @@ export const InvalidPartNumbers: Story = {
     const screen = await ready(context);
     await userEvent.type(screen.getAllByRole('textbox', { name: scenarioTexts.fields.title })[0], ' Правка.');
     const numeric = (name: string) => screen.getAllByRole('spinbutton', { name })[0] as HTMLInputElement;
-    for (const name of [scenarioTexts.fields.startSeconds, scenarioTexts.fields.endSeconds, scenarioTexts.fields.maxShotShortSeconds]) {
+    for (const name of [scenarioTexts.fields.startSeconds, scenarioTexts.fields.endSeconds]) {
       const input = numeric(name);
       const value = input.value;
       await userEvent.clear(input);
@@ -2046,10 +1969,9 @@ export const InvalidPartNumbers: Story = {
       await userEvent.type(input, value);
       await waitFor(() => expect(saveButton(screen)).toBeEnabled());
     }
-    const maximum = numeric(scenarioTexts.fields.maxShotShortSeconds);
-    await userEvent.clear(maximum);
-    await userEvent.type(maximum, '1');
-    await expect(maximum).toHaveValue(1);
+    const emptyEnd = numeric(scenarioTexts.fields.endSeconds);
+    const previousEnd = emptyEnd.value;
+    await userEvent.clear(emptyEnd);
     await expect(saveButton(screen)).toBeDisabled();
     // Альтернативный вход предлагает исправить ввод или явно отказаться от него.
     await userEvent.click(screen.getByRole('button', { name: scenarioTexts.workflow.createTreatment }));
@@ -2059,13 +1981,12 @@ export const InvalidPartNumbers: Story = {
     await expect(conflict.getByRole('button', { name: scenarioTexts.drafts.saveAndContinue })).toBeDisabled();
     await userEvent.click(conflict.getByRole('button', { name: scenarioTexts.drafts.returnToEditor }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await expect(maximum).toHaveValue(1);
-    await userEvent.clear(maximum);
-    await userEvent.type(maximum, '8');
+    await expect(emptyEnd).toHaveValue(null);
+    await userEvent.type(emptyEnd, previousEnd);
     await waitFor(() => expect(saveButton(screen)).toBeEnabled());
     await userEvent.click(saveButton(screen));
     await waitFor(() => expect(scenarioStateInspection().saves).toHaveLength(1));
-    await expect(scenarioStateInspection().saved.scenes!.sequences[0].max_shot_seconds).toBe(8);
+    await expect(scenarioStateInspection().saved.scenes!.sequences[0].end).toBe(Number(previousEnd));
   }
 };
 
@@ -2142,16 +2063,15 @@ export const InvalidPartRemoval: Story = {
   parameters: { songframe: scenarioPageOptions({ variant: 'noShots' }) },
   play: async (context) => {
     const screen = await ready(context);
-    const fields = () => screen.getAllByRole('spinbutton', { name: scenarioTexts.fields.maxShotShortSeconds });
+    const fields = () => screen.getAllByRole('spinbutton', { name: scenarioTexts.fields.endSeconds });
     await userEvent.clear(fields()[0]);
     await userEvent.clear(fields()[1]);
-    await userEvent.type(fields()[1], '1');
     const part = scenarioStateInspection().saved.scenes!.sequences[0];
     await userEvent.click(screen.getByRole('button', { name: scenarioTexts.treatment.deletePart(part) }));
     const dialog = within(await screen.findByRole('dialog', { name: `${scenarioTexts.treatment.deletePart(part)}?` }));
     await userEvent.click(dialog.getByRole('button', { name: commonTexts.delete }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await expect(fields()[0]).toHaveValue(1);
+    await expect(fields()[0]).toHaveValue(null);
     await expect(saveButton(screen)).toBeDisabled();
     await userEvent.clear(fields()[0]);
     await userEvent.type(fields()[0], '6');

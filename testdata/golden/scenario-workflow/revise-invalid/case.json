@@ -12,6 +12,7 @@
         "canStartTreatment": true,
         "canStartScenes": true,
         "canRevise": true,
+        "canStartBounds": true,
         "canApproveScenes": false,
         "canApproveCurrent": false,
         "treatmentApproved": true,
@@ -64,6 +65,7 @@
         "canStartTreatment": false,
         "canStartScenes": false,
         "canRevise": false,
+        "canStartBounds": false,
         "canApproveCurrent": false,
         "canApproveScenes": false,
         "treatmentApproved": true,
@@ -1201,7 +1203,7 @@
           "task": "ai-clip-scenario:revise",
           "permissions": "read-only",
           "inputHashes": {
-            "prompt": "fdc6f4cd8d7cfb48b2b8c0727848daf81472a03ec7f0a725f38e91286afaf7d1",
+            "prompt": "515c9a63c77404d790ddebd56d73cb2f6f3dbed7dcec8f2661facda953b88c9a",
             "context": "303a83baf5644ffa3f430b0a36eb78d59712332357a5b936011f0f9344112dda"
           },
           "status": "running",
@@ -1235,6 +1237,7 @@
         "canStartTreatment": true,
         "canStartScenes": true,
         "canRevise": true,
+        "canStartBounds": true,
         "canApproveCurrent": false,
         "canApproveScenes": false,
         "treatmentApproved": true,
@@ -2373,7 +2376,7 @@
           "task": "ai-clip-scenario:revise",
           "permissions": "read-only",
           "inputHashes": {
-            "prompt": "fdc6f4cd8d7cfb48b2b8c0727848daf81472a03ec7f0a725f38e91286afaf7d1",
+            "prompt": "515c9a63c77404d790ddebd56d73cb2f6f3dbed7dcec8f2661facda953b88c9a",
             "context": "303a83baf5644ffa3f430b0a36eb78d59712332357a5b936011f0f9344112dda"
           },
           "status": "completed",

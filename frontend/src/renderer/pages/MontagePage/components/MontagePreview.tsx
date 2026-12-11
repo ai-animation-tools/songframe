@@ -10,9 +10,10 @@ import { ActionButton } from '../../../components/ActionButton';
 import { ActionIconButton } from '../../../components/ActionIconButton';
 import { clipLength, frameLabel, projectMediaUrl } from '../model';
 import { createMontagePlayback, cutPreviewWindow, type MontagePlayback } from '../montagePlayback';
-import { useProjectFps } from '../../../hooks/useProjectFps';
 
 interface Props {
+  /** Единая сетка всех кадров, часов и метаданных: задаётся владельцем монтажа. */
+  fps: number;
   project: string;
   draft: MontageDraft;
   trackUrl: string | null;
@@ -36,6 +37,7 @@ interface Props {
 
 /** Музыка задаёт единые часы. Второй video заранее загружает следующий план без промежуточной сборки. */
 export function MontagePreview({
+  fps,
   project,
   draft,
   trackUrl,
@@ -54,7 +56,6 @@ export function MontagePreview({
   videoMaxWidth,
   actions
 }: Props): ReactElement {
-  const fps = useProjectFps();
   const audioRef = useRef<HTMLAudioElement>(null);
   const videoRefs = useRef<Array<HTMLVideoElement | null>>([null, null]);
   const videoStarts = useRef(new WeakSet<HTMLVideoElement>());

@@ -309,16 +309,16 @@ func TestPendingRecoveryBlocksApply(t *testing.T) {
 	}
 }
 
-// TestBusyWhilePreparing — пока готовится каркас, вид сообщает busy, а запуск и применение
+// TestBusyWhilePreparing — пока готовится основа, вид сообщает busy, а запуск и применение
 // отклоняются; после подготовки проект снова свободен.
 func TestBusyWhilePreparing(t *testing.T) {
 	release := make(chan struct{})
 	entered := make(chan struct{})
 	p := prepare(t, "revise", revisePatch, func(options *Options) {
-		options.Scaffold = func(project string) (any, error) {
+		options.Basis = func(project string) (any, error) {
 			close(entered)
 			<-release
-			return defaultScaffold(project)
+			return defaultBasis(project)
 		}
 	})
 	if _, err := p.workflow.Discard(p.project, p.id); err != nil {
@@ -334,7 +334,7 @@ func TestBusyWhilePreparing(t *testing.T) {
 	select {
 	case <-entered:
 	case <-time.After(10 * time.Second):
-		t.Fatal("каркас не начал готовиться")
+		t.Fatal("основа не начала готовиться")
 	}
 	view, err := p.workflow.View(p.project)
 	if err != nil || !view.Busy || view.CanStartScenes || view.CanStartTreatment {

@@ -16,7 +16,19 @@ export const SCENARIO_STORY_PROJECT = '/mock/Сценарий у старых в
 export const SCENARIO_APPLY_FAILURE = 'Не удалось записать сценарий. Исходные документы и предложение сохранены; повторите применение.';
 export const SCENARIO_APPLY_CONFLICT = 'Изменился plan/treatment.json во время применения. Подготовьте новое предложение.';
 export type ScenarioStoryMode =
-  'prepare' | 'inputs' | 'ready' | 'stale' | 'applyConflict' | 'applyFailure' | 'readFailure' | 'manual' | 'drafts' | 'scenes' | 'revise' | 'accepted';
+  | 'prepare'
+  | 'inputs'
+  | 'ready'
+  | 'stale'
+  | 'applyConflict'
+  | 'applyFailure'
+  | 'readFailure'
+  | 'manual'
+  | 'drafts'
+  | 'scenes'
+  | 'revise'
+  | 'accepted'
+  | 'bounds';
 
 /** Небольшой цельный клип позволяет читать сравнение и проследить наследование состояния от M01 к M02. */
 export function scenarioDocuments(proposed = false): ScenarioDocuments {
@@ -124,6 +136,10 @@ export function scenarioProposal(pass: ScenarioPass = 'treatment', overrides: Pa
   if (pass === 'treatment') {
     after.cast = proposed.cast;
     after.treatment = proposed.treatment;
+  } else if (pass === 'bounds' && after.scenes) {
+    // Предложение границ сохраняет постановку и состояния, меняет только общий стык.
+    after.scenes.scenes[0].end_frame_exclusive += 15;
+    after.scenes.scenes[1].start_frame += 15;
   } else if (after.scenes) {
     after.scenes.scenes = after.scenes.scenes.map((shot) => {
       if (shot.id !== 'M01') return shot;
@@ -135,6 +151,7 @@ export function scenarioProposal(pass: ScenarioPass = 'treatment', overrides: Pa
     id: 'scenario-proposal-1',
     jobId: 'scenario-job-1',
     pass,
+    ...(pass === 'bounds' ? { explanation: 'Первый план заканчивается после завершения действия; следующий начинается с новой строки песни.' } : {}),
     selectedIds: pass === 'revise' ? ['M01'] : [],
     status: 'ready',
     warnings: pass === 'treatment' ? ['Для «Старые ворота» ещё нет изображения. Перед подробным сценарием добавьте референс.'] : [],
@@ -203,6 +220,7 @@ export function scenarioWorkflowOptions(mode: ScenarioStoryMode = 'prepare'): St
         busy: false,
         canStartTreatment: true,
         canStartScenes: false,
+        canStartBounds: false,
         canRevise: false,
         canApproveCurrent: true,
         canApproveScenes: false,
@@ -256,8 +274,8 @@ export function scenarioWorkflowOptions(mode: ScenarioStoryMode = 'prepare'): St
           model.noteIds = [];
           model.savedDraft = '';
           failedApply = false;
-          if (['scenes', 'revise', 'drafts', 'accepted'].includes(mode))
-            Object.assign(model.view, { treatmentApproved: true, canApproveCurrent: false, canStartScenes: true, canRevise: true });
+          if (['scenes', 'revise', 'drafts', 'accepted', 'bounds'].includes(mode))
+            Object.assign(model.view, { treatmentApproved: true, canApproveCurrent: false, canStartScenes: true, canStartBounds: true, canRevise: true });
           // Видео M01 принято в производстве: новые проходы сначала спрашивают подтверждение.
           if (mode === 'accepted') model.view.acceptedShots = ['M01'];
           if (mode === 'inputs') {
@@ -272,9 +290,11 @@ export function scenarioWorkflowOptions(mode: ScenarioStoryMode = 'prepare'): St
           }
           // Как в «Огороде»: после утверждения изменилась только разметка песни.
           if (mode === 'manual') Object.assign(model.view, { canApproveCurrent: true, scenesNeedReview: true, changedInputs: ['timing', 'cast'] });
-          if (['ready', 'stale', 'applyConflict', 'applyFailure', 'scenes', 'revise'].includes(mode))
+          if (['ready', 'stale', 'applyConflict', 'applyFailure', 'scenes', 'revise', 'bounds'].includes(mode))
             Object.assign(model.view, {
-              proposal: scenarioProposal(mode === 'scenes' ? 'scenes' : mode === 'revise' ? 'revise' : 'treatment', { stale: mode === 'stale' }),
+              proposal: scenarioProposal(mode === 'bounds' ? 'bounds' : mode === 'scenes' ? 'scenes' : mode === 'revise' ? 'revise' : 'treatment', {
+                stale: mode === 'stale'
+              }),
               job: scenarioJob()
             });
           model.publish();
@@ -289,6 +309,7 @@ export function scenarioWorkflowOptions(mode: ScenarioStoryMode = 'prepare'): St
         Object.assign(model.view, {
           canStartTreatment: !model.view.busy && model.inputsReady,
           canStartScenes: !model.view.busy && model.view.treatmentApproved,
+          canStartBounds: !model.view.busy && model.view.treatmentApproved,
           canRevise: !model.view.busy && model.view.treatmentApproved && !!model.documents.scenes
         });
       };
@@ -317,7 +338,13 @@ export function scenarioWorkflowOptions(mode: ScenarioStoryMode = 'prepare'): St
             if (
               model.view.busy ||
               !model.inputsReady ||
-              !(pass === 'treatment' ? model.view.canStartTreatment : pass === 'scenes' ? model.view.canStartScenes : model.view.canRevise)
+              !(pass === 'treatment'
+                ? model.view.canStartTreatment
+                : pass === 'scenes'
+                  ? model.view.canStartScenes
+                  : pass === 'bounds'
+                    ? model.view.canStartBounds
+                    : model.view.canRevise)
             )
               throw new Error('Сначала согласуйте входы сценария.');
             if (pass === 'revise' && (!note?.trim() || !selectedIds?.length)) throw new Error('Отметьте планы и заполните замечание.');

@@ -189,6 +189,20 @@ func timecode(seconds any, fps int64) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return frameTimecode(total, fps), nil
+}
+
+// frameInteger читает целое количество кадров из проверенного сценария или строки пакета.
+func frameInteger(value any) (*big.Int, error) {
+	frames, ok := toolrt.ParseIntText(toolrt.Str(value))
+	if !ok {
+		return nil, toolrt.Raise(toolrt.TypeError, "Ожидается целое число кадров: %s", toolrt.Repr(value))
+	}
+	return frames.Big(), nil
+}
+
+// frameTimecode форматирует целую границу сценария без повторного округления секунд песни.
+func frameTimecode(total *big.Int, fps int64) string {
 	divide := func(value *big.Int, by int64) (*big.Int, *big.Int) {
 		return new(big.Int).DivMod(value, big.NewInt(by), new(big.Int))
 	}
@@ -196,7 +210,7 @@ func timecode(seconds any, fps int64) (string, error) {
 	hours, rest := divide(whole, 3600)
 	minutes, _ := divide(rest, 60)
 	_, secondsPart := divide(whole, 60)
-	return pad(hours, 2) + ":" + pad(minutes, 2) + ":" + pad(secondsPart, 2) + ":" + pad(frames, 2), nil
+	return pad(hours, 2) + ":" + pad(minutes, 2) + ":" + pad(secondsPart, 2) + ":" + pad(frames, 2)
 }
 
 // rational — время FCPXML «кадры/<fps>s» на шкале частоты проекта.
@@ -206,6 +220,20 @@ func rational(seconds any, fps int64) (string, error) {
 		return "", err
 	}
 	return frames.String() + "/" + strconv.FormatInt(fps, 10) + "s", nil
+}
+
+// audioRational сохраняет точные десятичные секунды песни. На кадровой сетке
+// оставляет прежнюю запись «кадры/fps», вне неё пишет сокращённую точную дробь.
+func audioRational(seconds any, fps int64) (string, error) {
+	value, err := parseFraction(toolrt.Str(seconds))
+	if err != nil {
+		return "", err
+	}
+	frames := new(big.Rat).Mul(value, frameGrid(fps))
+	if frames.IsInt() {
+		return frames.Num().String() + "/" + strconv.FormatInt(fps, 10) + "s", nil
+	}
+	return value.Num().String() + "/" + value.Denom().String() + "s", nil
 }
 
 // ratFloat — дробь в ближайший float64; значение вне диапазона float — исключение toolrt OverflowError.

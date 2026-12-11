@@ -1,8 +1,8 @@
 // Package scenescaffold строит детерминированный каркас планов сценария (инструмент
 // scene_scaffold) по частям песни сохранённого сценария plan/scenes.json, разметке трека
 // (plan/audio/timing.json), тексту песни и кастингу. Файлов он не пишет: каркас печатается и
-// служит основой прохода «Создать сценарий» (агент заполняет постановку, не меняя окна) и
-// пересчёта границ на странице «Сценарий».
+// используется как самостоятельный технический инструмент. Сценарный проход и
+// предложение границ получают факты частей и выбирают окна агентом, без этого инструмента.
 //
 // Каркас нарезает кадровые окна планов на кадровой сетке частоты проекта по строкам песни и
 // частям, выводит карту references из кастинга и заполняет поля постановки заготовками; смысл
@@ -18,8 +18,10 @@ package scenescaffold
 
 import (
 	"math/big"
+	"strings"
 
 	"songframe/internal/castregistry"
+	"songframe/internal/scenario"
 	"songframe/internal/sceneregistry"
 	"songframe/internal/toolrt"
 )
@@ -396,6 +398,22 @@ func BuildScenes(document any, timing *toolrt.Dict, textLines []string, cast *to
 	parts, err := ValidateParts(document, duration)
 	if err != nil {
 		return nil, err
+	}
+	windows := make([]scenario.PartWindow, len(parts))
+	for i, item := range parts {
+		part := item.(*toolrt.Dict)
+		start, err := toolrt.Float(part.Value("start"))
+		if err != nil {
+			return nil, err
+		}
+		end, err := toolrt.Float(part.Value("end"))
+		if err != nil {
+			return nil, err
+		}
+		windows[i] = scenario.PartWindow{ID: toolrt.Str(part.Value("id")), Start: start, End: end}
+	}
+	if problems := scenario.PartFrameProblems(windows, duration, float64(fps)); len(problems) > 0 {
+		return nil, toolrt.New(toolrt.ValueError, strings.Join(problems, " "))
 	}
 	refs := toolrt.NewDict()
 	if cast.Len() > 0 {

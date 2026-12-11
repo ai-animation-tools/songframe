@@ -58,8 +58,7 @@ export function partsFromSections(sections: TimingSection[], duration: number | 
       start: index === 0 ? 0 : round(section.start),
       end: round(end),
       entities: [],
-      lipsync: false,
-      max_shot_seconds: 6
+      lipsync: false
     };
   });
 }

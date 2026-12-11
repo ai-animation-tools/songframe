@@ -353,13 +353,10 @@ func (place mediaPlace) mediaURI(path any) (string, error) {
 }
 
 // timelineItem — asset и элемент spine одного плана FCPXML.
-func timelineItem(row *toolrt.Dict, place mediaPlace, fps int64) (asset, clip string, err error) {
+func timelineItem(row *toolrt.Dict, place mediaPlace, fps int64, start *big.Int) (asset, clip string, err error) {
 	shot := row.Value("shot").(string)
 	id := "c" + strings.ReplaceAll(shot, ".", "_")
-	offset, err := rational(row.Value("song_in_s"), fps)
-	if err != nil {
-		return "", "", err
-	}
+	offset := start.String() + "/" + strconv.FormatInt(fps, 10) + "s"
 	duration := toolrt.Str(row.Value(framesKey(fps))) + "/" + strconv.FormatInt(fps, 10) + "s"
 	if row.Value("status") == "video" {
 		uri, err := place.mediaURI(row.Value("accepted_clip"))
@@ -385,22 +382,38 @@ func timelineItem(row *toolrt.Dict, place mediaPlace, fps int64) (asset, clip st
 func writeFCPXML(bundle *toolrt.Dict, path string, place mediaPlace) error {
 	fps := bundleFPS(bundle)
 	rate := strconv.FormatInt(fps, 10)
-	total, err := rational(bundle.Value("song_end_s"), fps)
+	audio, err := audioRational(bundle.Value("song_end_s"), fps)
 	if err != nil {
 		return err
 	}
+	// Длина видеошкалы складывается из целых кадров строк, песня сохраняет свои секунды.
+	totalFrames := new(big.Int)
+	for _, row := range rowsOf(bundle) {
+		frames, err := frameInteger(row.Value(framesKey(fps)))
+		if err != nil {
+			return err
+		}
+		totalFrames.Add(totalFrames, frames)
+	}
+	total := totalFrames.String() + "/" + rate + "s"
 	song, err := place.mediaURI(bundle.Value("song"))
 	if err != nil {
 		return err
 	}
-	assets := []string{`    <asset id="song" name="song" src=` + quoteAttr(song) + ` start="0s" duration="` + total +
+	assets := []string{`    <asset id="song" name="song" src=` + quoteAttr(song) + ` start="0s" duration="` + audio +
 		`" hasAudio="1" audioSources="1" audioChannels="2" audioRate="44100"/>`}
 	spine := []string{}
+	cursor := new(big.Int)
 	for index, row := range rowsOf(bundle) {
-		asset, clip, err := timelineItem(row, place, fps)
+		asset, clip, err := timelineItem(row, place, fps, cursor)
 		if err != nil {
 			return err
 		}
+		frames, err := frameInteger(row.Value(framesKey(fps)))
+		if err != nil {
+			return err
+		}
+		cursor.Add(cursor, frames)
 		assets = append(assets, asset)
 		if index > 0 {
 			spine = append(spine, "        "+clip+"/>")
@@ -411,7 +424,7 @@ func writeFCPXML(bundle *toolrt.Dict, path string, place mediaPlace) error {
 			closing = "        </asset-clip>"
 		}
 		spine = append(spine, "        "+clip+">",
-			`          <asset-clip ref="song" lane="-1" name="song" offset="0s" start="0s" duration="`+total+`"/>`, closing)
+			`          <asset-clip ref="song" lane="-1" name="song" offset="0s" start="0s" duration="`+audio+`"/>`, closing)
 	}
 	name := toolrt.Str(bundle.Value("project").(*toolrt.Dict).Value("name"))
 	document := []string{

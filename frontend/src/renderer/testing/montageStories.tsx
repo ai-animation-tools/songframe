@@ -1,5 +1,6 @@
 /** Локальные модели монтажа используют рабочие операции и браузерные медиа; @link ../../../../docs/montage.md. */
 import { useCallback, useState } from 'react';
+import { useProjectFps } from '../hooks/useProjectFps';
 import { Box, Button, Paper, Slider, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import type { MontageClip, MontageDraft, MontageScene, MontageSource, MontageView } from '@shared/montage';
 import { applicationTexts } from '@shared/texts/application';
@@ -201,6 +202,7 @@ export interface MontagePreviewStoryProps {
 }
 
 export function MontagePreviewStory({ noTrack = false, missingVideo = false, suspended = false, card = false }: MontagePreviewStoryProps) {
+  const fps = useProjectFps();
   const [draft, setDraft] = useState(() => {
     const value = montageDraft();
     // Подготовленный ролик содержит ровно 150 кадров: длину читает настоящий video, без ffprobe.
@@ -226,6 +228,7 @@ export function MontagePreviewStory({ noTrack = false, missingVideo = false, sus
   return (
     <Stack spacing={2}>
       <MontagePreview
+        fps={fps}
         project={MONTAGE_PROJECT}
         draft={draft}
         trackUrl={noTrack ? null : projectMediaUrl(MONTAGE_PROJECT, STORY_TRACK_PATH)}

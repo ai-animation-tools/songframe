@@ -387,11 +387,14 @@ func proposalDocuments(raw, pass string, before Documents, scaffold any, selecte
 	if !ok || !dynvalue.StrictEqual(value.Value("schemaVersion"), 1.0) || !dynvalue.StrictEqual(value.Value("pass"), pass) {
 		return Documents{}, errors.New(textProposalInvalidDocument)
 	}
-	expected := map[string][]string{"treatment": {"cast", "treatment"}, "scenes": {"scenes"}, "revise": {"patches"}}[pass]
+	expected := map[string][]string{"treatment": {"cast", "treatment"}, "scenes": {"scenes", "explanation"}, "revise": {"patches"}, "bounds": {"boundaries", "explanation"}}[pass]
 	for _, key := range value.Keys() {
 		if key != "schemaVersion" && key != "pass" && !slices.Contains(expected, key) {
 			return Documents{}, errors.New(textProposalUnknownFields)
 		}
+	}
+	if explanation := value.Value("explanation"); explanation != dynvalue.Undefined && !isString(explanation) {
+		return Documents{}, errors.New(textProposalInvalidDocument)
 	}
 	if pass == "treatment" {
 		// Рост сущностей задаёт человек: ответ агента его не меняет.
@@ -400,7 +403,7 @@ func proposalDocuments(raw, pass string, before Documents, scaffold any, selecte
 		if err != nil {
 			return Documents{}, err
 		}
-		treatment, err := scenario.NormalizeTreatment(value.Value("treatment"), duration)
+		treatment, err := scenario.NormalizeTreatment(value.Value("treatment"), duration, fps)
 		if err != nil {
 			return Documents{}, err
 		}
@@ -418,20 +421,24 @@ func proposalDocuments(raw, pass string, before Documents, scaffold any, selecte
 		if err := checkScenesShape(scenes); err != nil {
 			return Documents{}, err
 		}
-		shots := arrayItems(dynvalue.Get(scenes, "scenes"))
-		base := arrayItems(dynvalue.Get(scaffold, "scenes"))
-		if scaffold == nil || !deepEqual(dynvalue.Get(scenes, "audio"), dynvalue.Get(scaffold, "audio")) ||
-			!deepEqual(dynvalue.Get(scenes, "logline"), dynvalue.Get(scaffold, "logline")) ||
-			!deepEqual(dynvalue.Get(scenes, "sequences"), dynvalue.Get(scaffold, "sequences")) || len(shots) != len(base) {
-			return Documents{}, errors.New(textProposalScaffoldChanged)
+		basis, err := sceneBasis(before, duration, fps)
+		if err != nil {
+			return Documents{}, err
 		}
-		for index, shot := range shots {
-			for _, key := range []string{"id", "original", "sequence", "start_frame", "end_frame_exclusive"} {
-				if !dynvalue.StrictEqual(dynvalue.Get(shot, key), dynvalue.Get(base[index], key)) {
-					return Documents{}, errors.New(textProposalShotWindowChanged(dynvalue.ToString(dynvalue.Get(shot, "id"))))
-				}
+		for _, key := range []string{"schema_version", "fps", "audio", "logline", "sequences", "references"} {
+			if !deepEqual(dynvalue.Get(scenes, key), basis.Value(key)) {
+				return Documents{}, errors.New("Предложение изменяет утверждённые части, частоту, звук или референсы. Создайте новое предложение по текущей основе.")
 			}
 		}
+		if err := checkPartWindows(scenes, duration, fps); err != nil {
+			return Documents{}, err
+		}
+	} else if pass == "bounds" {
+		candidate, err := boundaryScenes(value, before, duration, fps)
+		if err != nil {
+			return Documents{}, err
+		}
+		scenes = candidate
 	} else {
 		patchList, isList := dynvalue.AsArray(value.Value("patches"))
 		if before.Scenes == nil || !isList || len(patchList) == 0 {

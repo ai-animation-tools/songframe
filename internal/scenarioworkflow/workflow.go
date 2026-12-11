@@ -24,6 +24,7 @@ import (
 	"sync"
 
 	"songframe/internal/acceptance"
+	"songframe/internal/agents"
 	"songframe/internal/cast"
 	"songframe/internal/dynvalue"
 	"songframe/internal/projectfile"
@@ -31,7 +32,6 @@ import (
 	"songframe/internal/scenario"
 	"songframe/internal/scenarioapply"
 	"songframe/internal/schemes"
-	"songframe/internal/tools"
 	"songframe/resources"
 )
 
@@ -54,13 +54,14 @@ type Proposal struct {
 	Pass        string   `json:"pass"`
 	SelectedIDs []string `json:"selectedIds"`
 	// Status — running, ready, invalid, failed, cancelled, interrupted или applied.
-	Status     string          `json:"status"`
-	Message    string          `json:"message,omitempty"`
-	Warnings   []string        `json:"warnings"`
-	Stale      bool            `json:"stale"`
-	Before     json.RawMessage `json:"before"`
-	After      json.RawMessage `json:"after"`
-	ChangedIDs []string        `json:"changedIds"`
+	Status      string          `json:"status"`
+	Message     string          `json:"message,omitempty"`
+	Warnings    []string        `json:"warnings"`
+	Stale       bool            `json:"stale"`
+	Before      json.RawMessage `json:"before"`
+	After       json.RawMessage `json:"after"`
+	ChangedIDs  []string        `json:"changedIds"`
+	Explanation string          `json:"explanation,omitempty"`
 }
 
 // View — ScenarioWorkflowView: состояние прохода и доступность действий страницы «Сценарий».
@@ -70,6 +71,7 @@ type View struct {
 	CanStartTreatment bool   `json:"canStartTreatment"`
 	CanStartScenes    bool   `json:"canStartScenes"`
 	CanRevise         bool   `json:"canRevise"`
+	CanStartBounds    bool   `json:"canStartBounds"`
 	CanApproveCurrent bool   `json:"canApproveCurrent"`
 	CanApproveScenes  bool   `json:"canApproveScenes"`
 	TreatmentApproved bool   `json:"treatmentApproved"`
@@ -97,8 +99,8 @@ type Options struct {
 	// RequireAgentAccess — проверка доступа к агенту перед запуском прохода: сохранённый агент,
 	// найденная программа и вход. nil — проверка у менеджера агентов.
 	RequireAgentAccess func(project string) error
-	// Scaffold — каркас сценария для прохода планов; nil — scene_scaffold --json.
-	Scaffold func(project string) (any, error)
+	// Basis — факты утверждённых частей без нарезки; подмена в изолированных проверках.
+	Basis func(project string) (any, error)
 	// Publish — публикация предложения; nil — штатная публикация (publish) через журнал LocalDir.
 	Publish func(Publication) error
 	// CheckImageBudget — бюджет вложений выбранного агента для проверки сценария, байт; nil —
@@ -126,7 +128,7 @@ type AdviceLooks struct {
 }
 
 // Workflow — сценарный проход проектов. Методы безопасны для конкурентного вызова из сервиса
-// Wails: mu защищает записи прохода и множество preparing; подготовка каркаса и публикация идут
+// Wails: mu защищает записи прохода и множество preparing; подготовка основы и публикация идут
 // без блокировки, а вид в это время сообщает busy.
 type Workflow struct {
 	options   Options
@@ -141,8 +143,8 @@ func New(options Options) *Workflow {
 	if options.Agents == nil {
 		panic("scenarioworkflow: менеджер агентов не передан")
 	}
-	if options.Scaffold == nil {
-		options.Scaffold = defaultScaffold
+	if options.Basis == nil {
+		options.Basis = defaultBasis
 	}
 	if options.Publish == nil {
 		store := scenarioapply.NewStore(options.LocalDir)
@@ -151,20 +153,16 @@ func New(options Options) *Workflow {
 	return &Workflow{options: options, preparing: map[string]bool{}}
 }
 
-// defaultScaffold — каркас scene_scaffold без записи в проект.
-func defaultScaffold(project string) (any, error) {
-	result, err := tools.Run(project, "scene_scaffold", []string{"--json"})
+// defaultBasis читает основу в отдельный документ без вычисления состава планов.
+func defaultBasis(project string) (any, error) {
+	input, err := readInputs(project)
 	if err != nil {
 		return nil, err
 	}
-	if result.Code == nil || *result.Code != 0 {
-		details := result.Stderr
-		if details == "" {
-			details = result.Stdout
-		}
-		return nil, errors.New(textScaffoldFailed(sliceTail(dynvalue.Trim(details), 2000)))
+	if input.duration == nil {
+		return nil, errors.New(textScenarioTimingRequired)
 	}
-	return dynvalue.Parse([]byte(result.Stdout))
+	return sceneBasis(input.documents, *input.duration, scenario.ExpectedFPS(project, input.documents.Scenes))
 }
 
 // randomUUID — crypto.randomUUID: UUID версии 4 для ID предложения.
@@ -285,7 +283,16 @@ func (w *Workflow) acceptResult(input *inputs, stored, proposal *dynvalue.Object
 			}
 		}
 	}
+	if pass == "bounds" {
+		if err := checkBoundaryAlignment(input, before, after); err != nil {
+			return err
+		}
+	}
 	proposal.Set("after", after.object())
+	parsed, _ := dynvalue.Parse([]byte(agents.AnswerJSON(result)))
+	if explanation, ok := dynvalue.Get(parsed, "explanation").(string); ok {
+		proposal.Set("explanation", dynvalue.Trim(explanation))
+	}
 	changed := []string{}
 	if pass != "treatment" {
 		if changed, err = changedSceneIds(before, after); err != nil {
@@ -371,6 +378,7 @@ func (w *Workflow) view(project string) (View, *inputs, error) {
 		CanStartTreatment: !busy && noProblems,
 		CanStartScenes:    !busy && noProblems && treatmentApproved,
 		CanRevise:         !busy && noProblems && treatmentApproved && input.scenesValid,
+		CanStartBounds:    !busy && noProblems && treatmentApproved && len(arrayItems(dynvalue.Get(input.documents.Scenes, "scenes"))) > 0,
 		CanApproveScenes:  !busy && noProblems && treatmentApproved && input.scenesReady && scenesNeedReview,
 		CanApproveCurrent: !busy && noProblems && input.pairValid && !treatmentApproved,
 		TreatmentApproved: treatmentApproved,
@@ -420,6 +428,7 @@ func proposalView(proposal *dynvalue.Object) *Proposal {
 		SelectedIDs: stringItems(proposal.Value("selectedIds")),
 		Status:      dynvalue.ToString(proposal.Value("status")),
 		Message:     message,
+		Explanation: optionalString(proposal.Value("explanation")),
 		Warnings:    stringItems(proposal.Value("warnings")),
 		Stale:       stale,
 		Before:      dynvalue.Raw(proposal.Value("before")),
@@ -476,7 +485,7 @@ func (w *Workflow) start(input StartInput) (string, error) {
 		w.mu.Unlock()
 		return "", err
 	}
-	allowed := map[string]bool{"treatment": view.CanStartTreatment, "scenes": view.CanStartScenes, "revise": view.CanRevise}[input.Pass]
+	allowed := map[string]bool{"treatment": view.CanStartTreatment, "scenes": view.CanStartScenes, "revise": view.CanRevise, "bounds": view.CanStartBounds}[input.Pass]
 	if !allowed {
 		w.mu.Unlock()
 		return "", blocked(view, textWorkflowStartBlocked)
@@ -514,12 +523,11 @@ func (w *Workflow) start(input StartInput) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// Основа несёт факты утверждённых частей, но не навязывает агенту число окон.
 	var scaffold any
 	if input.Pass == "scenes" {
-		if scaffold, err = w.options.Scaffold(initial.project); err != nil {
-			return "", err
-		}
-		if err := checkScenesShape(scaffold); err != nil {
+		scaffold, err = w.options.Basis(initial.project)
+		if err != nil {
 			return "", err
 		}
 	}
@@ -576,7 +584,7 @@ func (w *Workflow) start(input StartInput) (string, error) {
 }
 
 // agentContext — контекст задания: JSON без отступов; байты входят в хеш задания и эталоны.
-// Поле fps — частота кадров проекта из plan/project.json: на ней построены кадровые окна каркаса,
+// Поле fps — частота кадров проекта из plan/project.json: на ней построены кадровые окна планов,
 // и промпт ссылается на неё вместо фиксированной частоты. Без допустимой частоты задание не
 // запускается.
 func agentContext(initial *inputs, pass string, selected []string, note string, scaffold any) (string, error) {
@@ -620,12 +628,12 @@ func agentContext(initial *inputs, pass string, selected []string, note string, 
 	} else {
 		context.Set("cast", initial.documents.Cast)
 	}
-	// Части сценария входят в scenes (каркас или сценарий); отдельно их получает только первый
-	// проход, который их пишет.
-	if pass == "treatment" {
+	// Утверждённые части передаются явно: создание выбирает окна внутри них,
+	// предложение границ сохраняет их состав, первый проход редактирует саму основу.
+	if pass == "treatment" || pass == "scenes" || pass == "bounds" {
 		context.Set("treatment", initial.documents.Treatment)
 	}
-	if pass == "revise" {
+	if pass == "revise" || pass == "bounds" {
 		context.Set("scenes", initial.documents.Scenes)
 	} else {
 		context.Set("scenes", scaffold)
@@ -658,12 +666,14 @@ func agentPrompt(skill, pass string) string {
 	case "treatment":
 		shape = `"cast":{...},"treatment":{...}`
 	case "scenes":
-		shape = `"scenes":{...}`
+		shape = `"scenes":{...},"explanation":"смысл смен планов"`
+	case "bounds":
+		shape = `"boundaries":[{"id":"M01","start_frame":0,"end_frame_exclusive":120,"original":"строка песни"}],"explanation":"почему предложены эти границы"`
 	}
 	return skill + "\n\nРежим приложения: output=proposal, pass=" + pass +
 		". Верни ровно один JSON без Markdown, без записи файлов и вызовов инструментов производства. " +
 		`Оболочка: {"schemaVersion":1,"pass":"` + pass + `",` + shape + ` }. ` +
-		"Не меняй source, timing и assets. Конец песни равен timing.duration_decoded. Сохраняй ID, original, sequence и кадровые окна каркаса. " +
+		"Не меняй source, timing и assets. Конец песни равен timing.duration_decoded. Для scenes выбери нарезку по действию внутри утверждённых частей; не используй фиксированный шаг. Для bounds сохрани число, порядок и ID планов, меняй только их границы и подписи строк; при неоднозначной привязке откажи с объяснением. " +
 		"Для revise разрешены только " + strings.Join(stagingFields, ", ") +
 		" выбранных ID; derived_from: null снимает признак производного плана, static_shot: false — признак сборки из опор. Не меняй глобальные поля и остальные сцены. Заполни постановку без ЗАПОЛНИТЬ; используй только объявленные изображения и свойства кастинга."
 }
@@ -718,6 +728,17 @@ func (w *Workflow) apply(project, id string) (string, error) {
 	if err != nil {
 		w.mu.Unlock()
 		return "", err
+	}
+	if pass == "bounds" && !deepEqual(after.object(), proposal.Value("after")) {
+		// Повторная проверка не разрешает незаметно применить другие, хотя и допустимые окна.
+		w.mu.Unlock()
+		return "", errors.New("Предложение границ изменилось после просмотра. Создайте новое предложение.")
+	}
+	if pass == "bounds" {
+		if err := checkBoundaryAlignment(initial, before, after); err != nil {
+			w.mu.Unlock()
+			return "", err
+		}
 	}
 	expected := hashesFrom(stored.Value("expectedHashes"))
 	if matches, err := snapshotMatches(view.Project, expected); err != nil || !matches {
@@ -887,3 +908,6 @@ func (w *Workflow) Discard(project, id string) (View, error) {
 	view, _, err := w.view(input.project)
 	return view, err
 }
+
+// optionalString читает необязательное пояснение предложения, не меняя сохраняемый сценарий.
+func optionalString(value any) string { text, _ := value.(string); return text }

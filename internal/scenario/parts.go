@@ -2,6 +2,7 @@ package scenario
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -56,8 +57,9 @@ var partCode = regexp.MustCompile(`^[a-z0-9][a-z0-9_]*$`)
 
 // ValidateTreatment — содержательная проверка частей сценария (проекция TreatmentOf), уже
 // прошедших проверку типов NormalizeTreatmentDraft: коды, названия, стык частей с допуском 0.06 с
-// и конец по длительности трека. duration — ProjectDuration (число, null или иное значение как есть).
-func ValidateTreatment(treatment *dynvalue.Object, duration any) ([]string, error) {
+// и конец по длительности трека, затем кадровая сетка каркаса на частоте fps.
+// duration — ProjectDuration (число, null или иное значение как есть).
+func ValidateTreatment(treatment *dynvalue.Object, duration any, fps float64) ([]string, error) {
 	parts, ok := dynvalue.AsArray(treatment.Value("sequences"))
 	if !dynvalue.StrictEqual(treatment.Value("schema_version"), 1.0) || !ok || len(parts) == 0 {
 		return []string{textPartsRequired}, nil
@@ -65,7 +67,9 @@ func ValidateTreatment(treatment *dynvalue.Object, duration any) ([]string, erro
 	problems := []string{}
 	ids := map[string]bool{}
 	cursor := 0.0
-	for _, item := range sortByStart(parts) {
+	sorted := sortByStart(parts)
+	windows := make([]PartWindow, 0, len(sorted))
+	for _, item := range sorted {
 		part := item.(*dynvalue.Object)
 		id := part.Value("id").(string)
 		title := part.Value("title").(string)
@@ -92,6 +96,7 @@ func ValidateTreatment(treatment *dynvalue.Object, duration any) ([]string, erro
 			problems = append(problems, textPartEndsBeforeStart(id))
 		}
 		cursor = end
+		windows = append(windows, PartWindow{ID: id, Start: start, End: end})
 	}
 	if dynvalue.Truthy(duration) && math.Abs(cursor-dynvalue.ToNumber(duration)) > 0.06 {
 		seconds, isNumber := duration.(float64)
@@ -100,7 +105,49 @@ func ValidateTreatment(treatment *dynvalue.Object, duration any) ([]string, erro
 		}
 		problems = append(problems, textPartsDurationMismatch(dynvalue.ToFixed(cursor, 2), dynvalue.ToFixed(seconds, 2)))
 	}
+	// При неизвестной длительности последнее окно проверяется по собственному концу;
+	// штатное утверждение дополнительно требует разметку и частоту проекта.
+	frameEnd := cursor
+	if seconds, ok := duration.(float64); ok && dynvalue.IsFinite(seconds) && seconds > 0 {
+		frameEnd = seconds
+	}
+	// Уже неверные секундные границы сначала исправляются по прежним сообщениям:
+	// кадровая диагностика нужна следующему, прошедшему этот уровень документу.
+	if len(problems) == 0 {
+		problems = append(problems, PartFrameProblems(windows, frameEnd, fps)...)
+	}
 	return problems, nil
+}
+
+// PartWindow — секундные границы части до перевода на сетку каркаса.
+// Конец окна берётся из начала следующей части, у последней — из длительности песни.
+type PartWindow struct {
+	ID         string
+	Start, End float64
+}
+
+// PartFrameProblems проверяет пригодность частей к построению непустых кадровых окон.
+// Эту же проверку использует утверждение частей: оно не должно разрешать основу,
+// на которой каркас затем откажет. Секунды и округление к чётному сохраняются.
+func PartFrameProblems(parts []PartWindow, duration, fps float64) []string {
+	problems := []string{}
+	if len(parts) == 0 || fps <= 0 {
+		return problems
+	}
+	for i, part := range parts {
+		start := math.RoundToEven(part.Start * fps)
+		if i == 0 && start != 0 {
+			problems = append(problems, fmt.Sprintf("Часть %s: исправьте поле «Начало, с» — первая часть должна начинаться с кадра 0 при %g кадрах/с.", part.ID, fps))
+		}
+		stop := duration
+		if i+1 < len(parts) {
+			stop = parts[i+1].Start
+		}
+		if math.RoundToEven(part.End*fps) <= start || math.RoundToEven(stop*fps) <= start {
+			problems = append(problems, fmt.Sprintf("Часть %s: исправьте поля «Начало, с» и «Конец, с» — на сетке %g кадров/с часть должна занимать хотя бы один кадр; проверьте также начало следующей части.", part.ID, fps))
+		}
+	}
+	return problems
 }
 
 // finiteNumber — значение — конечное число.
@@ -113,12 +160,12 @@ func finiteNumber(value any) bool {
 // проверка ValidateTreatment; любая проблема отклоняет части, и её текст — сообщения через
 // пробел. Используется для ответа агента первого прохода, где принимаются только части, готовые к
 // построению планов. Файлы не пишутся.
-func NormalizeTreatment(value any, duration any) (*dynvalue.Object, error) {
+func NormalizeTreatment(value any, duration any, fps float64) (*dynvalue.Object, error) {
 	normalized, err := NormalizeTreatmentDraft(value)
 	if err != nil {
 		return nil, err
 	}
-	problems, err := ValidateTreatment(normalized, duration)
+	problems, err := ValidateTreatment(normalized, duration, fps)
 	if err != nil {
 		return nil, err
 	}

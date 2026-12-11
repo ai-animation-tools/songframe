@@ -240,6 +240,7 @@ export interface Proposal {
     "before": json$0.RawMessage;
     "after": json$0.RawMessage;
     "changedIds": string[];
+    "explanation"?: string;
 }
 
 /**
@@ -276,6 +277,7 @@ export interface View {
     "canStartTreatment": boolean;
     "canStartScenes": boolean;
     "canRevise": boolean;
+    "canStartBounds": boolean;
     "canApproveCurrent": boolean;
     "canApproveScenes": boolean;
     "treatmentApproved": boolean;

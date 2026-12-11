@@ -335,6 +335,12 @@ func (w *Workflow) ExpectedLookModel(ctx context.Context, project string, method
 // nil, если модель образы не примет. У попытки по референсам и правки модель — первая модель
 // режима, предпочтение проекта (модель запроса по опорам) не действует.
 func (w *Workflow) expectedLookModel(ctx context.Context, project string, method string) (LookModel, *providers.PaidMedia, error) {
+	return w.lookModel(ctx, project, method, false)
+}
+
+// lookModel выбирает модель одним правилом: при local читает только память владельца
+// каталога. Неизвестные объявления после перезапуска не доказывают свежесть предложения.
+func (w *Workflow) lookModel(ctx context.Context, project string, method string, local bool) (LookModel, *providers.PaidMedia, error) {
 	empty := LookModel{Kinds: []string{}}
 	settings, err := videoSettings(project)
 	if err != nil {
@@ -365,7 +371,16 @@ func (w *Workflow) expectedLookModel(ctx context.Context, project string, method
 		}
 		command, models, preferred = rules.Edit.Command, rules.Edit.Models, ""
 	}
-	caps := media.Capabilities(ctx, project)
+	var caps mediaapi.Capabilities
+	if local {
+		var known bool
+		caps, known = media.LocalCapabilities(project)
+		if !known {
+			return empty, nil, errors.New("Локальные объявления модели пока неизвестны: обновите возможности провайдера.")
+		}
+	} else {
+		caps = media.Capabilities(ctx, project)
+	}
 	candidates := []mediaapi.Model{}
 	for _, item := range caps.Models {
 		if item.Command == command && (!mode || slices.Contains(models, item.ID)) {
@@ -433,4 +448,29 @@ func (w *Workflow) AdviceLooks(ctx context.Context, project string) (LookModel, 
 		statuses[state.Reference] = state.Status
 	}
 	return model, statuses, nil
+}
+
+// LocalAdviceLooks возвращает последние известные модель, статусы и ID образов без
+// обращения к провайдеру. Отсутствие библиотеки при привязках — явная неизвестность.
+func (w *Workflow) LocalAdviceLooks(project string) (LookModel, map[string]string, map[string]string, error) {
+	model, media, err := w.lookModel(context.Background(), project, "", true)
+	if err != nil || media == nil {
+		return model, nil, nil, err
+	}
+	dir, err := mediaadapters.StateDir()
+	if err != nil {
+		return model, nil, nil, err
+	}
+	report, known, err := (savedlooks.Store{Dir: dir}).LocalReport(media.Paid.ID, project)
+	if err != nil {
+		return model, nil, nil, err
+	}
+	if !known {
+		return model, nil, nil, errors.New("Локальная библиотека образов пока неизвестна: обновите её у провайдера.")
+	}
+	statuses, ids := map[string]string{}, map[string]string{}
+	for _, state := range report.States {
+		statuses[state.Reference], ids[state.Reference] = state.Status, state.Look
+	}
+	return model, statuses, ids, nil
 }

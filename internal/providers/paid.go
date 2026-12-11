@@ -970,13 +970,29 @@ func checkedAt(now time.Time) string { return now.UTC().Format("2006-01-02T15:04
 // Отказ отдельной команды становится проблемой «команда: сообщение»; общий сбой обнаружения не
 // выдаётся за отказы каждой команды и заменяет все проблемы одной.
 func (p *PaidMedia) Capabilities(ctx context.Context, project string) mediaapi.Capabilities {
-	models := []mediaapi.Model{}
-	problems := []string{}
 	catalog, err := p.options.Catalogs.Read(ctx, project, p.Paid.ID, p.Kind)
 	if failure := (catalogFailure{}); errors.As(err, &failure) && ctx.Err() == nil {
 		// Отказ инструмента каталога часто разовый: один повтор, пока вызов не отменён.
 		catalog, err = p.options.Catalogs.Read(ctx, project, p.Paid.ID, p.Kind)
 	}
+	return p.catalogCapabilities(catalog, err)
+}
+
+// LocalCapabilities разбирает последние известные объявления тем же способом, что Capabilities,
+// но не запускает провайдера. false — в памяти нет подтверждённого каталога для этого проекта.
+func (p *PaidMedia) LocalCapabilities(project string) (mediaapi.Capabilities, bool) {
+	catalog, known := p.options.Catalogs.Local(project, p.Paid.ID, p.Kind)
+	if !known {
+		return mediaapi.Capabilities{}, false
+	}
+	return p.catalogCapabilities(catalog, nil), true
+}
+
+// catalogCapabilities — общий разбор уже полученных объявлений для сетевого и локального чтения.
+// Он не обращается к исполнителю и создаёт независимые модели, параметры и списки ошибок.
+func (p *PaidMedia) catalogCapabilities(catalog Catalog, err error) mediaapi.Capabilities {
+	models := []mediaapi.Model{}
+	problems := []string{}
 	if err != nil {
 		models, problems = []mediaapi.Model{}, []string{err.Error()}
 	} else {

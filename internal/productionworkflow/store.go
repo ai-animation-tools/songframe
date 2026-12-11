@@ -290,6 +290,11 @@ func (s Store) Write(project, shot string, stored *Stored) error {
 	lock := projectfs.LockProject(project)
 	defer lock.Unlock()
 	defer lock.Changed()
+	return s.writeLocked(project, shot, stored)
+}
+
+// writeLocked сохраняет предложение под уже удерживаемой границей проекта.
+func (s Store) writeLocked(project, shot string, stored *Stored) error {
 	if !validShot(shot) {
 		return errors.New(textPathOutsideProject(shot))
 	}
@@ -339,6 +344,19 @@ func (s Store) Remove(project, shot string) {
 	}
 	_ = os.Remove(s.Path(project, shot))
 	s.prune(project, shot, nil)
+}
+
+// pruneApplied убирает кандидатов уже зафиксированного предложения под общей границей.
+// Если между фиксацией и уборкой появилось другое предложение, его копии сохраняются.
+func (s Store) pruneApplied(project, shot, id string) {
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	stored := s.Read(project, shot)
+	if stored == nil || stored.ID() != id || stored.Status() != "applied" {
+		return
+	}
+	s.prune(project, shot, stored)
+	lock.Changed()
 }
 
 // prune оставляет в папке копий плана только кандидатов неприменённого предложения stored (nil —

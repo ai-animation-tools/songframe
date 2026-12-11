@@ -221,11 +221,21 @@ func run() error {
 	// Ожидаемую модель видео и статусы образов знает проход производства, созданный ниже:
 	// рекомендации по референсам спрашивают их при запуске, когда он уже есть.
 	var adviceLooks func(ctx context.Context, project string) (productionworkflow.LookModel, map[string]string, error)
+	var localAdviceLooks func(project string) (productionworkflow.LookModel, map[string]string, map[string]string, error)
 	scenarioWorkflow := scenarioworkflow.New(scenarioworkflow.Options{
 		LocalDir: profilePath, Agents: agentManager,
 		AdviceLooks: func(project string) (scenarioworkflow.AdviceLooks, error) {
 			model, statuses, err := adviceLooks(context.Background(), project)
+			// После получения данных берём одну локальную проекцию целиком: пустой список
+			// привязок и явные статусы none должны совпадать у запуска и последующего опроса.
+			if localModel, localStatuses, ids, localErr := localAdviceLooks(project); err == nil && localErr == nil {
+				return scenarioworkflow.AdviceLooks{Model: localModel.Model, Limit: localModel.Limit, Kinds: localModel.Kinds, Statuses: localStatuses, IDs: ids}, nil
+			}
 			return scenarioworkflow.AdviceLooks{Model: model.Model, Limit: model.Limit, Kinds: model.Kinds, Statuses: statuses}, err
+		},
+		LocalAdviceLooks: func(project string) (scenarioworkflow.AdviceLooks, error) {
+			model, statuses, ids, err := localAdviceLooks(project)
+			return scenarioworkflow.AdviceLooks{Model: model.Model, Limit: model.Limit, Kinds: model.Kinds, Statuses: statuses, IDs: ids}, err
 		},
 		RequireAgentAccess: func(project string) error {
 			return aiAccess.RequireAccess(context.Background(), &project, agents.KindAgent)
@@ -258,6 +268,7 @@ func run() error {
 		},
 	})
 	adviceLooks = productionWorkflow.AdviceLooks
+	localAdviceLooks = productionWorkflow.LocalAdviceLooks
 	// Локальная обработка медиа (internal/mediacmd: инструменты, эффекты, кадры производства) берёт
 	// FFmpeg/ffprobe из менеджера компонентов, иначе ищет их в PATH.
 	mediacmd.Programs = func() (string, string) {

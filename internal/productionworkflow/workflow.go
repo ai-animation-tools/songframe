@@ -571,7 +571,7 @@ func (w *Workflow) refresh(c *Context, stored *Stored) (*agents.Job, error) {
 	}
 	stale := false
 	if stored.Status() != "applied" {
-		same, err := SameSnapshot(c.Project, stored)
+		same, err := w.sameSnapshot(c.Project, c.Shot, stored)
 		stale = err != nil || !same || imagesChanged(stored)
 	}
 	proposal.Set("stale", stale)
@@ -768,6 +768,14 @@ func (w *Workflow) prepare(input StartInput) (*preparedStart, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Вид может завершить задание и записать предложение; после него собираем контекст
+	// и снимок одной короткой границей, без запуска медиа или внешнего исполнителя.
+	lock := projectfs.LockProject(c.Project)
+	defer lock.Unlock()
+	c, err = ReadContext(c.Project, input.Shot, input.PackageDir)
+	if err != nil {
+		return nil, err
+	}
 	if stage, _ := c.workflowValue("stage").(string); strings.HasPrefix(stage, "image_") {
 		return nil, errors.New(textCurrentImageUnresolved)
 	}
@@ -838,8 +846,13 @@ func (w *Workflow) prepare(input StartInput) (*preparedStart, error) {
 		}
 		slices.SortFunc(c.AllowedPaths, compareUTF16)
 	}
-	if prepared.hashes, err = Snapshot(c.Project, c.PackageDir, prepared.target, c.AllowedPaths); err != nil {
+	if prepared.hashes, err = snapshotLocked(c.Project, c.PackageDir, prepared.target, c.AllowedPaths); err != nil {
 		return nil, err
+	}
+	if prepared.stage == "description" {
+		if err := snapshotShotFrames(c.Project, prepared.hashes, prepared.shotFrames); err != nil {
+			return nil, err
+		}
 	}
 	return prepared, nil
 }
@@ -1035,6 +1048,11 @@ func (w *Workflow) launch(ctx context.Context, input StartInput, prepared *prepa
 	if err != nil {
 		return err
 	}
+	var lookHash any
+	if looks != nil {
+		lookHash = looks.inputHash
+	}
+	prepared.hashes.Set(looksSnapshotKey, lookHash)
 	if looks != nil && stage == "description" {
 		rules.Looks = looks.chosen
 	}
@@ -1101,12 +1119,13 @@ func (w *Workflow) launch(ctx context.Context, input StartInput, prepared *prepa
 		stored.Tree.Set("packageDir", c.PackageDir)
 	}
 	stored.Tree.Set("target", prepared.target)
+	prepared.hashes.Set(capabilitiesSnapshotKey, capabilitiesDigest(reports, capabilitiesProblem))
 	stored.Tree.Set("hashes", prepared.hashes)
 	stored.Tree.Set("rules", rules.Tree())
 	stored.Tree.Set("capabilities", capabilities)
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	same, err := SameSnapshot(c.Project, stored)
+	same, err := w.sameSnapshot(c.Project, c.Shot, stored)
 	if err != nil {
 		return err
 	}
@@ -1118,7 +1137,15 @@ func (w *Workflow) launch(ctx context.Context, input StartInput, prepared *prepa
 	// Отказ постоянной записи не оставляет работающего агента без предложения.
 	task.BeforeStart = func(jobID string) error {
 		stored.Tree.Set("proposal", proposalTree(proposalID, jobID, stage, before))
-		return w.store.Write(c.Project, input.Shot, stored)
+		lock := projectfs.LockProject(c.Project)
+		defer lock.Unlock()
+		defer lock.Changed()
+		if same, err := w.sameSnapshotLocked(c.Project, c.Shot, stored); err != nil {
+			return err
+		} else if !same {
+			return errors.New(textInputsChangedDuringPrep)
+		}
+		return w.store.writeLocked(c.Project, input.Shot, stored)
 	}
 	_, err = w.options.Agents.Start(task)
 	return err
@@ -1128,11 +1155,44 @@ func (w *Workflow) launch(ctx context.Context, input StartInput, prepared *prepa
 // План без липсинка видит только черновые команды адаптера (длительности моделей для описания);
 // речевому плану нужны все режимы со звуковым входом.
 func (w *Workflow) capabilities(ctx context.Context, c *Context) ([]providers.CatalogReport, string) {
+	reports, problem, _ := w.capabilitiesView(ctx, c, false)
+	return reports, problem
+}
+
+// capabilitiesSnapshot фиксирует только объявления, видимые этому заданию, и их проблемы.
+// Память каталога не обновляется; её отсутствие не доказывает актуальность предложения.
+func (w *Workflow) capabilitiesSnapshot(c *Context) (string, error) {
+	reports, problem, known := w.capabilitiesView(context.Background(), c, true)
+	if !known {
+		return "", errors.New("Локальные объявления модели пока неизвестны: обновите возможности провайдера.")
+	}
+	return capabilitiesDigest(reports, problem), nil
+}
+
+// capabilitiesDigest повторяет порядок и структуру объявлений контекста агента, добавляя
+// видимую проблему; время чтения и состояние библиотеки образов сюда не входят.
+func capabilitiesDigest(reports []providers.CatalogReport, problem string) string {
+	items := make([]any, len(reports))
+	for index, report := range reports {
+		value := dynvalue.NewObject()
+		value.Set("command", report.Command)
+		value.Set("models", report.Models)
+		items[index] = value
+	}
+	value := dynvalue.NewObject()
+	value.Set("capabilities", &dynvalue.Array{Items: items})
+	value.Set("problem", problem)
+	return digestHex([]byte(dynvalue.Stringify(value)))
+}
+
+// capabilitiesView применяет один отбор команд и моделей к свежему либо локальному каталогу.
+// Локальная ветка не вызывает Read и не требует обновлять источники через провайдера.
+func (w *Workflow) capabilitiesView(ctx context.Context, c *Context, local bool) ([]providers.CatalogReport, string, bool) {
 	reports := []providers.CatalogReport{}
 	problems := []string{}
 	adapter, ok := providers.PaidAdapter(c.Settings.Value("provider"))
 	if !ok {
-		return reports, textProviderCapabilitiesMissing
+		return reports, textProviderCapabilitiesMissing, true
 	}
 	var draft []string
 	if c.Scene.Value("lipsync") != true {
@@ -1151,9 +1211,25 @@ func (w *Workflow) capabilities(ctx context.Context, c *Context) ([]providers.Ca
 		draft = []string{adapter.Rules.Video.Edit.Command}
 	}
 	visible := func(command string) bool { return draft == nil || slices.Contains(draft, command) }
-	catalog, err := w.options.Catalog.Read(ctx, c.Project, adapter.ID, mediaproviders.Video)
-	if err != nil {
-		return reports, err.Error()
+	var catalog providers.Catalog
+	if local {
+		reader, ok := w.options.Catalog.(interface {
+			Local(project, provider, kind string) (providers.Catalog, bool)
+		})
+		if !ok {
+			return reports, "", false
+		}
+		var known bool
+		catalog, known = reader.Local(c.Project, adapter.ID, mediaproviders.Video)
+		if !known {
+			return reports, "", false
+		}
+	} else {
+		var err error
+		catalog, err = w.options.Catalog.Read(ctx, c.Project, adapter.ID, mediaproviders.Video)
+		if err != nil {
+			return reports, err.Error(), true
+		}
 	}
 	for _, report := range catalog.Reports {
 		if !visible(report.Command) {
@@ -1175,7 +1251,7 @@ func (w *Workflow) capabilities(ctx context.Context, c *Context) ([]providers.Ca
 			problems = append(problems, problem.Command+": "+problem.Message)
 		}
 	}
-	return reports, strings.Join(problems, " ")
+	return reports, strings.Join(problems, " "), true
 }
 
 // noteFor — note контекста: замечание запуска без крайних пробелов или замечание решения пакета.
@@ -1337,7 +1413,7 @@ func (w *Workflow) PendingProposals(path string) map[string]Summary {
 			stored := w.store.Read(project, shot)
 			stale := true
 			if stored != nil {
-				same, err := SameSnapshot(project, stored)
+				same, err := w.sameSnapshot(project, shot, stored)
 				stale = err != nil || !same || imagesChanged(stored)
 			}
 			summary := dynvalue.NewObject()

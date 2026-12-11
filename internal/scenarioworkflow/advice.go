@@ -1,6 +1,7 @@
 package scenarioworkflow
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -166,7 +167,7 @@ func (w *Workflow) adviceView(project string) (AdviceView, *inputs, error) {
 		if text, ok := record.doc.Value("message").(string); ok && text != "" {
 			view.Message = &text
 		}
-		view.Stale = !hashesFrom(record.doc.Value("hashes")).matches(checkHashes(input))
+		view.Stale = !hashesFrom(record.doc.Value("hashes")).matches(adviceHashes(input, w.localAdviceLooks(input.project)))
 	}
 	reason := ""
 	switch {
@@ -184,6 +185,42 @@ func (w *Workflow) adviceView(project string) (AdviceView, *inputs, error) {
 		view.Reason = &reason
 	}
 	return view, input, nil
+}
+
+// adviceLooksKey — смысловой вход совета в существующей карте hashes; это не путь файла.
+const adviceLooksKey = "plan/project.json#adviceLooks"
+
+// adviceHashes добавляет к входам совета настройки проекта и использованные сведения об образах.
+// nil означает неизвестность текущего локального источника и не совпадает с сохранённым digest.
+func adviceHashes(input *inputs, looks *AdviceLooks) *hashes {
+	result := checkHashes(input)
+	project, _ := input.hashes.get("plan/project.json")
+	result.set("plan/project.json", project)
+	var digest *string
+	if looks != nil {
+		// encoding/json сортирует ключи карт; nil и пустая карта статусов остаются различимы.
+		data, _ := json.Marshal(looks)
+		text := digestText(data)
+		digest = &text
+	}
+	result.set(adviceLooksKey, digest)
+	return result
+}
+
+// localAdviceLooks читает только локальный источник. Если источников вообще нет, отсутствие
+// образов известно; подключённый сетевой источник без локального чтения не доказывает актуальность.
+func (w *Workflow) localAdviceLooks(project string) *AdviceLooks {
+	if w.options.LocalAdviceLooks != nil {
+		looks, err := w.options.LocalAdviceLooks(project)
+		if err != nil {
+			return nil
+		}
+		return &looks
+	}
+	if w.options.AdviceLooks == nil {
+		return &AdviceLooks{}
+	}
+	return nil
 }
 
 // ideaPresent — в описи исходников есть непустая идея клипа.
@@ -294,7 +331,7 @@ func (w *Workflow) StartAdvice(project string) (AdviceView, error) {
 	doc.Set("jobId", "")
 	doc.Set("preliminary", input.documents.Scenes == nil)
 	doc.Set("entities", stringArray(entities))
-	doc.Set("hashes", checkHashes(input).object())
+	doc.Set("hashes", adviceHashes(input, &looks).object())
 	doc.Set("report", nil)
 	doc.Set("message", nil)
 	task.BeforeStart = func(jobID string) error {

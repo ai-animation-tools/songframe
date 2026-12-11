@@ -67,6 +67,32 @@ func (s Store) remember(provider string, library mediaapi.SavedLookLibrary, at t
 	cache[s.cacheKey(provider)] = cacheEntry{library: cloneLibrary(library), at: at}
 }
 
+// LocalReport пересчитывает фактические образы по текущим привязкам и последней библиотеке в
+// памяти, даже просроченной; список у провайдера не запрашивает. Без привязок отсутствие образов
+// известно локально; при привязках и отсутствии библиотеки false запрещает считать снимок актуальным.
+func (s Store) LocalReport(provider, project string) (Report, bool, error) {
+	references, err := References(project)
+	if err != nil {
+		return Report{}, false, err
+	}
+	bound, err := s.Bound(provider, project)
+	if err != nil {
+		return Report{}, false, err
+	}
+	if !bound {
+		return Statuses(nil, mediaapi.SavedLookLibrary{}, references), true, nil
+	}
+	cacheMu.Lock()
+	entry, known := cache[s.cacheKey(provider)]
+	library := cloneLibrary(entry.library)
+	cacheMu.Unlock()
+	if !known {
+		return Report{}, false, nil
+	}
+	report, err := s.Report(provider, project, library, references)
+	return report, err == nil, err
+}
+
 // Library — библиотека аккаунта по правилу policy. Время получения (Info.At) при добавлении и
 // удалении образа через AddLook и RemoveLook не меняется: оно говорит, когда список видел сервис.
 // Ошибка — когда библиотеки нет вовсе (или Fresh и сервис не ответил).

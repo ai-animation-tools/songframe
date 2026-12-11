@@ -15,6 +15,7 @@ import (
 	"songframe/internal/dynvalue"
 	"songframe/internal/filedigest"
 	"songframe/internal/scenario"
+	"songframe/internal/schemes"
 	"songframe/internal/sourceinputs"
 	"songframe/internal/timing"
 )
@@ -166,6 +167,10 @@ func digestText(data []byte) string {
 // правка планов не отменяет утверждение частей.
 const partsKey = "plan/scenes.json#parts"
 
+// schemesKey — вход постановки планов: проекция schemes.AgentView без цвета редактора.
+// Отсутствие схем тоже запоминается, чтобы появление первой схемы меняло снимок.
+const schemesKey = "plan/schemes.json"
+
 // partsDigest — SHA-256 проекции частей (scenario.TreatmentOf) сценария data в записи Encode;
 // nil, если сценарий не читается как объект JSON (тогда частей нет).
 func partsDigest(data []byte) *string {
@@ -178,14 +183,24 @@ func partsDigest(data []byte) *string {
 }
 
 // fileHash — для source/manifest.json — отпечаток входов, для partsKey — отпечаток частей
-// сценария, для остальных путей — SHA-256 байтов; nil — файла нет. Ошибка чтения существующего
-// файла возвращается ошибкой, а не «нет файла».
+// сценария, для schemesKey — проекция схем для агента без цвета, для остальных путей —
+// SHA-256 байтов; nil — файла или схем для агента нет. Схемы следуют контракту AgentView:
+// нечитаемый документ не попадает в контекст и даёт nil. Для остальных файлов ошибка чтения
+// существующего файла возвращается ошибкой, а не «нет файла».
 //
 // SHA-256 байтов берётся из кэша filedigest: вид прохода опрашивается при каждом обновлении
 // страницы производства, а неизменные исходники (изображения и аудио) иначе перечитывались бы
 // целиком каждый раз. Если кэш файл не отдал (нет пути, не файл, ошибка чтения), путь проходит
 // прежнее чтение, чтобы различить «нет файла» и ошибку.
 func fileHash(project, relative string) (*string, error) {
+	if relative == schemesKey {
+		view, ok := schemes.AgentView(project)
+		if !ok {
+			return nil, nil
+		}
+		text := digestText([]byte(dynvalue.Stringify(view)))
+		return &text, nil
+	}
 	file := relative
 	if relative == partsKey {
 		file = "plan/scenes.json"
@@ -384,7 +399,7 @@ func readInputs(path string) (*inputs, error) {
 	result := &inputs{project: project, problems: []string{}, documentProblems: []string{}}
 	paths := &orderedSet{}
 	for _, item := range []string{"plan/project.json", "plan/production-status.json", "source/manifest.json", "source/track.mp3", "source/text.md",
-		"source/description.md", "plan/audio/timing.json", "plan/cast.json", "plan/scenes.json"} {
+		"source/description.md", "plan/audio/timing.json", "plan/cast.json", "plan/scenes.json", schemesKey} {
 		paths.add(item)
 	}
 	outputs, err := scenarioOutputPaths(project)

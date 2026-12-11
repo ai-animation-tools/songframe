@@ -18,7 +18,7 @@ import (
 // Применение готового предложения к пакету. Проверки
 // идут под мьютексом Workflow и заканчиваются отметкой busy плана; сами записи (инструменты
 // shot_workflow, файлы пакета, подготовка запроса провайдером) выполняются без мьютекса под
-// журналом замены пакета (journal.go), а запись applied — снова под ним.
+// журналом замены пакета (journal.go); applied входит в его финальную публикацию.
 
 // VideoMedia — платный адаптер видео провайдера проекта (providers.Layer.PaidMedia для вида
 // video); false — провайдер не платный или не поддерживает видео.
@@ -82,19 +82,19 @@ func (w *Workflow) apply(ctx context.Context, project, shot, packageDir, id stri
 	planKey := key(plan.context.Project, shot)
 	w.busy[planKey] = true
 	w.mu.Unlock()
-	err = applyPackage(w.options.LocalDir, plan.context.Project, plan.stored.Target(), func() error { return w.applyStage(ctx, plan) })
+	// Отметка applied — участник того же журнала, что пакет. Её запись не вызывает
+	// prune: копии кандидатов ещё нужны, если публикация или восстановление откажут.
+	publication, err := w.appliedPublication(ctx, plan)
+	if err == nil {
+		err = applyPackage(w.options.LocalDir, plan.context.Project, plan.stored.Target(), func() error { return w.applyStage(ctx, plan) }, publication)
+	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	delete(w.busy, planKey)
 	if err != nil {
 		return View{}, err
 	}
-	proposal := plan.stored.Proposal()
-	proposal.Set("status", "applied")
-	proposal.Set("after", plan.after)
-	if err := w.store.Write(plan.context.Project, shot, plan.stored); err != nil {
-		return View{}, err
-	}
+	w.store.pruneApplied(plan.context.Project, shot, plan.stored.ID())
 	return w.view(plan.context.Project, shot, plan.stored.Target())
 }
 
@@ -192,7 +192,7 @@ func (w *Workflow) checkApply(project, shot, packageDir, id string) (*applyPlan,
 	if imagesChanged(stored) {
 		return nil, errors.New(textProposalImagesChanged)
 	}
-	same, err := SameSnapshot(view.Project, stored)
+	same, err := w.sameSnapshot(view.Project, shot, stored)
 	if err != nil {
 		return nil, err
 	}
@@ -673,4 +673,68 @@ func writeProjectFile(path string, data []byte) error {
 // завершающий перевод строки, порядок ключей документа сохраняется (dynvalue).
 func writeProjectJSON(path string, value any) error {
 	return writeProjectFile(path, []byte(dynvalue.StringifyIndent(value, "  ")+"\n"))
+}
+
+// appliedPublication подготавливает только байты метаданных. Журнал повторно сверяет
+// снимок под первой границей, а внешние входы — после подготовки пакета под финальной.
+func (w *Workflow) appliedPublication(ctx context.Context, plan *applyPlan) (*proposalPublication, error) {
+	project := plan.context.Project
+	file := w.store.Path(project, plan.shot)
+	before, err := os.ReadFile(file)
+	if err != nil {
+		return nil, err
+	}
+	actual, err := dynvalue.Parse(before)
+	if err != nil {
+		return nil, err
+	}
+	expected, err := diskTree(project, plan.stored)
+	if err != nil {
+		return nil, err
+	}
+	if dynvalue.Stringify(actual) != dynvalue.Stringify(expected) {
+		return nil, errors.New(textProposalStale)
+	}
+	info, err := os.Stat(file)
+	if err != nil {
+		return nil, err
+	}
+	stored := &Stored{Tree: plan.stored.Tree.Clone()}
+	proposal := plan.stored.Proposal().Clone()
+	proposal.Set("status", "applied")
+	proposal.Set("stale", false)
+	proposal.Set("after", plan.after)
+	stored.Tree.Set("proposal", proposal)
+	tree, err := diskTree(project, stored)
+	if err != nil {
+		return nil, err
+	}
+	return &proposalPublication{
+		Path: rel(project, file), Before: before, Next: []byte(dynvalue.StringifyIndent(tree, "  ") + "\n"), Mode: info.Mode().Perm(),
+		CheckBefore: func() error {
+			if imagesChanged(plan.stored) {
+				return errors.New(textProposalImagesChanged)
+			}
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			same, err := w.sameSnapshotLocked(project, plan.shot, plan.stored)
+			if err != nil {
+				return err
+			}
+			if !same {
+				return errors.New(textProposalStale)
+			}
+			return nil
+		},
+		CheckAfter: func() error {
+			if imagesChanged(plan.stored) {
+				return errors.New(textProposalImagesChanged)
+			}
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			return w.verifyExternalInputsLocked(plan.context, plan.stored)
+		},
+	}, nil
 }

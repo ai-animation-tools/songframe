@@ -61,21 +61,50 @@ type catalogCall struct {
 }
 
 // Catalogs — единый свежий каталог моделей платного провайдера для настроек и производства. Две
-// панели, StrictMode и возвращение на страницу ждут один текущий запрос к аккаунту; завершённые
-// ответы не кэшируются: после успеха или ошибки следующий вызов получает новый каталог. Нулевое
-// значение готово к работе и использует tools.RunContext.
+// панели, StrictMode и возвращение на страницу ждут один текущий запрос к аккаунту.
+// Read всегда получает новый каталог после завершения прежнего запроса. Последний успешный ответ
+// остаётся только для локальной сверки входов предложения через Local; она не вызывает инструмент.
+// Нулевое значение готово к работе и использует tools.RunContext.
 type Catalogs struct {
 	Run Runner
 
 	mu      sync.Mutex
 	pending map[string]*catalogCall
+	last    map[string]Catalog
+}
+
+// catalogKey разделяет память объявлений по проекту, провайдеру и виду медиа, как живые запросы.
+func catalogKey(project, provider, kind string) string {
+	return dynvalue.Stringify(&dynvalue.Array{Items: []any{project, provider, kind}})
+}
+
+// cloneCatalog отделяет вложенные объявления моделей от памяти владельца: изменение результата
+// Read или Local не должно менять отпечаток другого предложения.
+func cloneCatalog(catalog Catalog) Catalog {
+	result := Catalog{Reports: make([]CatalogReport, len(catalog.Reports)), Problems: append([]CatalogProblem{}, catalog.Problems...)}
+	for index, report := range catalog.Reports {
+		result.Reports[index] = CatalogReport{Command: report.Command, Models: dynvalue.DeepClone(report.Models).(*dynvalue.Object)}
+	}
+	return result
+}
+
+// Local возвращает копию последнего подтверждённого каталога, не запуская инструмент и не ожидая
+// живой запрос. false означает отсутствие данных в памяти, а не пустой каталог аккаунта.
+func (c *Catalogs) Local(project, provider, kind string) (Catalog, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	catalog, known := c.last[catalogKey(project, provider, kind)]
+	if !known {
+		return Catalog{}, false
+	}
+	return cloneCatalog(catalog), true
 }
 
 // Read возвращает каталог команд вида kind провайдера provider (media_request capabilities).
 // Команды вида медиа знает адаптер провайдера; слой получает объявления и ошибки по командам.
 // Отмена ctx прекращает ожидание этого вызова, но не общий запрос.
 func (c *Catalogs) Read(ctx context.Context, project, provider, kind string) (Catalog, error) {
-	key := dynvalue.Stringify(&dynvalue.Array{Items: []any{project, provider, kind}})
+	key := catalogKey(project, provider, kind)
 	c.mu.Lock()
 	if c.pending == nil {
 		c.pending = map[string]*catalogCall{}
@@ -87,6 +116,12 @@ func (c *Catalogs) Read(ctx context.Context, project, provider, kind string) (Ca
 		go func() {
 			call.catalog, call.err = c.fetch(project, provider, kind)
 			c.mu.Lock()
+			if call.err == nil {
+				if c.last == nil {
+					c.last = map[string]Catalog{}
+				}
+				c.last[key] = cloneCatalog(call.catalog)
+			}
 			delete(c.pending, key)
 			c.mu.Unlock()
 			close(call.done)
@@ -95,7 +130,7 @@ func (c *Catalogs) Read(ctx context.Context, project, provider, kind string) (Ca
 	c.mu.Unlock()
 	select {
 	case <-call.done:
-		return call.catalog, call.err
+		return cloneCatalog(call.catalog), call.err
 	case <-ctx.Done():
 		return Catalog{}, ctx.Err()
 	}

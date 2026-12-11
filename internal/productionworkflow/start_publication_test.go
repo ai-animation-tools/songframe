@@ -110,8 +110,21 @@ func publicationObserver(t *testing.T, run *goldenRun, manager *publicationAgent
 		if stored.PackageDir() != directory || stored.Target() != target || stored.ImageJob() != (stage == "frames") {
 			t.Fatalf("пакет или вид предложения не соответствует запуску: %s", dynvalue.Stringify(stored.Tree))
 		}
-		if got := dynvalue.Stringify(stored.Hashes()); got != dynvalue.Stringify(hashes) {
-			t.Fatalf("потерян снимок до запуска: %s; ожидался %s", got, dynvalue.Stringify(hashes))
+		// Файловый снимок снят до подготовки. Локальные объявления и образы добавляются
+		// после получения фактических входов агента; их свежесть проверяют отдельные тесты.
+		files := stored.Hashes().Clone()
+		if stage == "description" || stage == "prompt" {
+			if digest, ok := files.Value(capabilitiesSnapshotKey).(string); !ok || !sha256Pattern.MatchString(digest) {
+				t.Fatal("перед running отсутствует снимок объявлений модели")
+			}
+			if files.Value(looksSnapshotKey) == dynvalue.Undefined {
+				t.Fatal("перед running отсутствует снимок образов")
+			}
+		}
+		files.Delete(capabilitiesSnapshotKey)
+		files.Delete(looksSnapshotKey)
+		if got := dynvalue.Stringify(files); got != dynvalue.Stringify(hashes) {
+			t.Fatalf("потерян файловый снимок до запуска: %s; ожидался %s", got, dynvalue.Stringify(hashes))
 		}
 		if same, err := SameSnapshot(run.project, stored); err != nil || !same {
 			t.Fatalf("снимок не соответствует входам: same=%v, err=%v", same, err)

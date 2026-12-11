@@ -77,10 +77,21 @@ func fileDigest(project, relative string) (*string, error) {
 }
 
 // verifyHashes — каждый путь снимка с прежним содержимым. Для
-// source/manifest.json достаточно совпадения отпечатка входов (обложка и время не важны).
+// source/manifest.json и схем сравниваются содержательные входы: обложка, время и цвет
+// редактора не влияют на предложение. Отсутствие схем тоже входит в снимок.
 func verifyHashes(project string, expected *hashes) error {
 	for _, path := range expected.keys {
 		want := expected.values[path]
+		if path == schemesKey {
+			current, err := fileHash(project, path)
+			if err != nil {
+				return err
+			}
+			if !sameDigest(current, want) {
+				return errors.New(textStaleFile(path))
+			}
+			continue
+		}
 		if path == "source/manifest.json" {
 			if current, err := fileHash(project, path); err == nil && sameDigest(current, want) && current != nil {
 				continue

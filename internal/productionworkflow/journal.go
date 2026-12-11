@@ -14,6 +14,7 @@ import (
 
 	"songframe/internal/dynvalue"
 	"songframe/internal/projectfs"
+	"songframe/internal/sceneregistry"
 )
 
 // Узкий журнал замены рабочего пакета. Перед Apply
@@ -32,7 +33,7 @@ import (
 const ApplyFolder = "production-apply"
 
 // pendingSchema — версия pending.json: пишется и читается только v2 (с защищёнными
-// image-попытками), другие версии отклоняются.
+// image-попытками и необязательным участником предложения), другие версии отклоняются.
 const pendingSchema = 2
 
 var journalName = regexp.MustCompile(`^[a-f0-9]{64}$`)
@@ -63,6 +64,129 @@ type pending struct {
 	PackageDir string
 	Existed    bool
 	Protected  []protectedImage
+	// Proposal и PackageBackupFiles появляются только при совместной публикации предложения.
+	Proposal           *pendingProposal
+	PackageBackupFiles *dynvalue.Object
+}
+
+// proposalPublication — один файл предложения, публикуемый вместе с рабочим пакетом.
+// Before и Next — точные сохраняемые байты; Mode — права исходника (0 — прочитать их с диска).
+// Проверки снимка выполняются под projectfs, но в устойчивый журнал не записываются.
+type proposalPublication struct {
+	Path                    string
+	Before, Next            []byte
+	Mode                    fs.FileMode
+	CheckBefore, CheckAfter func() error
+}
+
+// pendingProposal — устойчивый участник существующего журнала. Резерв имеет фиксированное имя
+// proposal.bak в том же каталоге, что пакет; произвольные имена резервов журнал не принимает.
+type pendingProposal struct {
+	Path, Before, Next string
+	Mode               fs.FileMode
+}
+
+// tree сохраняет только путь, отпечатки байтов и права; функции проверки живут в текущем Apply.
+func (p pendingProposal) tree() *dynvalue.Object {
+	object := dynvalue.NewObject()
+	object.Set("path", p.Path)
+	object.Set("before", p.Before)
+	object.Set("next", p.Next)
+	object.Set("mode", float64(p.Mode.Perm()))
+	return object
+}
+
+// journalIO позволяет адресно проверить отказ публикации и снятия журнала без настоящего диска
+// с ошибками. afterProposalWrite отмечает границу обрыва между двумя участниками и фиксацией.
+var journalIO = struct {
+	writeProposal      func(string, []byte, fs.FileMode) error
+	removePending      func(string) error
+	afterProposalWrite func()
+}{projectfs.WriteFile, os.Remove, func() {}}
+
+// validProposalPath ограничивает участника одним файлом каталога предложений. Проверка формы
+// журнала не читает проект: фактический путь проверяется уже под границей восстановления.
+func validProposalPath(path string) bool {
+	return !dynvalue.IsAbs(path) && !strings.Contains(path, "\\") && path == filepath.ToSlash(filepath.Clean(path)) &&
+		filepath.ToSlash(filepath.Dir(path)) == sceneregistry.ProposalsDir && filepath.Ext(path) == ".json"
+}
+
+// proposalPath допускает один файл предложений, а не произвольный документ проекта.
+// Чтение требует обычного файла: резерв и восстановление не следуют файловым ссылкам.
+func proposalPath(project, path string) (string, error) {
+	if !validProposalPath(path) {
+		return "", errors.New("Недопустимый путь предложения в журнале применения")
+	}
+	target, err := ProductionPath(project, path)
+	if err != nil {
+		return "", err
+	}
+	info, err := os.Lstat(target)
+	if err != nil {
+		return "", err
+	}
+	if !info.Mode().IsRegular() {
+		return "", errors.New("Файл предложения должен быть обычным файлом")
+	}
+	return target, nil
+}
+
+// checkProposalBefore проверяет неизменность файла до замены пакета и на последней границе.
+func checkProposalBefore(project string, publication *proposalPublication) (*pendingProposal, error) {
+	target, err := proposalPath(project, publication.Path)
+	if err != nil {
+		return nil, err
+	}
+	current, err := os.ReadFile(target)
+	if err != nil {
+		return nil, err
+	}
+	if publication.Before == nil || publication.Next == nil || digestHex(current) != digestHex(publication.Before) {
+		return nil, errors.New("Предложение изменилось до публикации пакета")
+	}
+	info, err := os.Stat(target)
+	if err != nil {
+		return nil, err
+	}
+	if publication.Mode > 0o777 || publication.Mode != 0 && publication.Mode != info.Mode().Perm() {
+		return nil, errors.New("Права файла предложения изменились до публикации пакета")
+	}
+	return &pendingProposal{Path: publication.Path, Before: digestHex(current), Next: digestHex(publication.Next), Mode: info.Mode().Perm()}, nil
+}
+
+// validateProposalRecovery читает и проверяет резерв и текущее предложение до любых замен.
+// Чужая правка не считается результатом Apply и оставляет обоих участников нетронутыми.
+func validateProposalRecovery(directory string, record pending) ([]byte, error) {
+	if record.Proposal == nil {
+		return nil, nil
+	}
+	target, err := proposalPath(record.Project, record.Proposal.Path)
+	if err != nil {
+		return nil, err
+	}
+	backup := filepath.Join(directory, "proposal.bak")
+	info, err := os.Lstat(backup)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, errors.New("Резерв предложения не является обычным файлом")
+	}
+	before, err := os.ReadFile(backup)
+	if err != nil {
+		return nil, err
+	}
+	if digestHex(before) != record.Proposal.Before || info.Mode().Perm() != record.Proposal.Mode {
+		return nil, errors.New("Повреждён резерв предложения")
+	}
+	current, err := os.ReadFile(target)
+	if err != nil {
+		return nil, err
+	}
+	if hash := digestHex(current); hash != record.Proposal.Before && hash != record.Proposal.Next {
+		return nil, errors.New("Предложение изменено вне применения; восстановление остановлено")
+	}
+	return before, nil
 }
 
 // tree — pending.json в зафиксированном порядке ключей (байты журнала сверяет эталон).
@@ -77,6 +201,12 @@ func (p pending) tree() *dynvalue.Object {
 	object.Set("packageDir", p.PackageDir)
 	object.Set("existed", p.Existed)
 	object.Set("protectedImages", &dynvalue.Array{Items: images})
+	if p.Proposal != nil {
+		object.Set("proposal", p.Proposal.tree())
+		if p.PackageBackupFiles != nil {
+			object.Set("packageBackupFiles", p.PackageBackupFiles)
+		}
+	}
 	return object
 }
 
@@ -344,8 +474,14 @@ func restore(directory string, record pending) error {
 		return err
 	}
 	backup := filepath.Join(directory, "package")
-	if record.Existed && !dynvalue.Exists(backup) {
-		return errors.New(textApplyBackupMissing)
+	if record.Existed {
+		info, err := os.Lstat(backup)
+		if err != nil {
+			return errors.New(textApplyBackupMissing)
+		}
+		if !info.IsDir() {
+			return errors.New("Резерв рабочего пакета должен быть обычным каталогом")
+		}
 	}
 	// Обрыв после удаления изменяемых файлов оставляет оригиналы на месте, но временно убирает
 	// workflow.json. Только в этом случае его резерв доказывает прежнюю историю; существующий
@@ -370,14 +506,37 @@ func restore(directory string, record pending) error {
 			return errors.New(textApplyPaidBackupBlocksRecovery)
 		}
 	}
+	proposalBefore, err := validateProposalRecovery(directory, record)
+	if err != nil {
+		return err
+	}
+	if record.PackageBackupFiles != nil {
+		files, err := imageFiles(backup)
+		if err != nil {
+			return err
+		}
+		if !dynvalue.DeepStrictEqual(files, record.PackageBackupFiles) {
+			return errors.New("Повреждён резерв рабочего пакета")
+		}
+	}
 	if err := removeMutable(target, record.Protected); err != nil {
 		return err
 	}
 	if record.Existed {
-		return copyMutable(backup, target, record.Protected)
+		if err := copyMutable(backup, target, record.Protected); err != nil {
+			return err
+		}
+	} else if dynvalue.Exists(target) {
+		if err := os.Remove(target); err != nil {
+			return err
+		}
 	}
-	if dynvalue.Exists(target) {
-		return os.Remove(target)
+	if record.Proposal != nil {
+		target, err := proposalPath(record.Project, record.Proposal.Path)
+		if err != nil {
+			return err
+		}
+		return journalIO.writeProposal(target, proposalBefore, record.Proposal.Mode)
 	}
 	return nil
 }
@@ -385,11 +544,12 @@ func restore(directory string, record pending) error {
 // applyPackage выполняет apply над пакетом target проекта
 // project (реальный путь) под журналом замены. Пакет с отправленным видео или неизвестной
 // оплатой и пакет, ждущий решения по image-попытке, не меняются. Ошибка apply или проверки
-// защищённых попыток откатывает пакет к резерву; если откат не удался, журнал остаётся для
-// восстановления при следующем запуске. Обрыв процесса внутри apply оставляет pending.json.
+// защищённых попыток откатывает пакет и необязательное предложение к резервам; если откат не удался, журнал остаётся для
+// восстановления при следующем запуске. Предложение записывается только после финальной проверки;
+// отказ его записи или снятия pending откатывает обоих участников. Обрыв процесса оставляет pending.json.
 // pending.json пишется атомарно: обрыв посреди записи не оставляет нечитаемый журнал, который
 // блокировал бы восстановление и следующие Apply пакета.
-func applyPackage(localDir, project, target string, apply func() error) error {
+func applyPackage(localDir, project, target string, apply func() error, publications ...*proposalPublication) error {
 	lock := projectfs.LockProject(project)
 	locked := true
 	defer func() {
@@ -399,6 +559,26 @@ func applyPackage(localDir, project, target string, apply func() error) error {
 	}()
 	if err := projectfs.CheckWrite(project); err != nil {
 		return err
+	}
+	if len(publications) > 1 {
+		return errors.New("Журнал применения принимает только одно предложение")
+	}
+	var publication *proposalPublication
+	var proposal *pendingProposal
+	if len(publications) == 1 {
+		publication = publications[0]
+	}
+	if publication != nil {
+		if publication.CheckBefore != nil {
+			if err := publication.CheckBefore(); err != nil {
+				return err
+			}
+		}
+		var err error
+		proposal, err = checkProposalBefore(project, publication)
+		if err != nil {
+			return err
+		}
 	}
 
 	packageDir, err := applyPackagePath(project, target)
@@ -430,10 +610,25 @@ func applyPackage(localDir, project, target string, apply func() error) error {
 	if err := os.MkdirAll(directory, 0o777); err != nil {
 		return err
 	}
-	record := pending{Project: project, PackageDir: dynvalue.Relative(project, packageDir), Existed: dynvalue.Exists(packageDir), Protected: images}
+	record := pending{Project: project, PackageDir: dynvalue.Relative(project, packageDir), Existed: dynvalue.Exists(packageDir), Protected: images, Proposal: proposal}
 	if record.Existed {
 		if err := copyMutable(packageDir, filepath.Join(directory, "package"), images); err != nil {
 			return err
+		}
+	}
+	if proposal != nil {
+		backup := filepath.Join(directory, "proposal.bak")
+		if err := os.WriteFile(backup, publication.Before, proposal.Mode); err != nil {
+			return err
+		}
+		if err := os.Chmod(backup, proposal.Mode); err != nil {
+			return err
+		}
+		if record.Existed {
+			record.PackageBackupFiles, err = imageFiles(filepath.Join(directory, "package"))
+			if err != nil {
+				return err
+			}
 		}
 	}
 	if err := projectfs.WriteFile(pendingPath, []byte(dynvalue.Stringify(record.tree())), 0o666); err != nil {
@@ -460,11 +655,27 @@ func applyPackage(localDir, project, target string, apply func() error) error {
 	} else {
 		return rollback(directory, record, err)
 	}
-	// Сначала убирается намерение отката: оставшийся резерв не откатит успешно завершённый Apply.
-	if err := os.Remove(pendingPath); err != nil {
-		return err
+	if publication != nil {
+		if publication.CheckAfter != nil {
+			if err := publication.CheckAfter(); err != nil {
+				return rollback(directory, record, err)
+			}
+		}
+		if _, err := checkProposalBefore(project, publication); err != nil {
+			return rollback(directory, record, err)
+		}
+		proposalPath := filepath.Join(project, filepath.FromSlash(proposal.Path))
+		if err := journalIO.writeProposal(proposalPath, publication.Next, proposal.Mode); err != nil {
+			return rollback(directory, record, err)
+		}
+		journalIO.afterProposalWrite()
 	}
-	return os.RemoveAll(directory)
+	// Снятие намерения отката фиксирует обоих участников. Его отказ откатывает и applied.
+	if err := journalIO.removePending(pendingPath); err != nil {
+		return rollback(directory, record, err)
+	}
+	_ = os.RemoveAll(directory)
+	return nil
 }
 
 // rollback — откат applyPackage после ошибки: откат к резерву и исходная ошибка, либо ошибка
@@ -473,9 +684,10 @@ func rollback(directory string, record pending, cause error) error {
 	if err := restore(directory, record); err != nil {
 		return errors.New(textApplyRecoveryFailed(cause.Error(), err.Error()))
 	}
-	if err := os.RemoveAll(directory); err != nil {
+	if err := journalIO.removePending(filepath.Join(directory, "pending.json")); err != nil {
 		return errors.New(textApplyRecoveryFailed(cause.Error(), err.Error()))
 	}
+	_ = os.RemoveAll(directory)
 	return cause
 }
 
@@ -516,6 +728,34 @@ func readPending(path string) (pending, error) {
 			}
 		}
 		record.Protected = append(record.Protected, protectedImage{ImageRoot: ImageRoot{RequestDir: requestDir, RequestSha256: sha, FrameID: frame}, Files: files})
+	}
+	if value := object.Value("proposal"); value != dynvalue.Undefined {
+		path, pathOK := dynvalue.Get(value, "path").(string)
+		before, beforeOK := dynvalue.Get(value, "before").(string)
+		next, nextOK := dynvalue.Get(value, "next").(string)
+		mode, modeOK := dynvalue.Get(value, "mode").(float64)
+		if !dynvalue.IsRecord(value) || !pathOK || !beforeOK || !nextOK || !sha256Pattern.MatchString(before) ||
+			!sha256Pattern.MatchString(next) || !modeOK || mode < 0 || mode > 0o777 || float64(fs.FileMode(mode)) != mode {
+			return pending{}, errors.New(textRecoveryRecordInvalid)
+		}
+		if !validProposalPath(path) {
+			return pending{}, errors.New(textRecoveryRecordInvalid)
+		}
+		record.Proposal = &pendingProposal{Path: path, Before: before, Next: next, Mode: fs.FileMode(mode)}
+		if record.Existed {
+			files, ok := object.Value("packageBackupFiles").(*dynvalue.Object)
+			if !ok {
+				return pending{}, errors.New(textRecoveryRecordInvalid)
+			}
+			for _, key := range files.Keys() {
+				value := files.Value(key)
+				hash, isString := value.(string)
+				if outside(key) || key == "." || value != nil && (!isString || !sha256Pattern.MatchString(hash)) {
+					return pending{}, errors.New(textRecoveryRecordInvalid)
+				}
+			}
+			record.PackageBackupFiles = files
+		}
 	}
 	return record, nil
 }
@@ -608,10 +848,11 @@ func recoverOne(directory, path string) error {
 	if err := restore(directory, record); err != nil {
 		return err
 	}
-	if err := os.Remove(path); err != nil {
+	if err := journalIO.removePending(path); err != nil {
 		return err
 	}
-	return os.RemoveAll(directory)
+	_ = os.RemoveAll(directory)
+	return nil
 }
 
 // liveApplies отличает живую публикацию от оставшегося намерения отката. Она не отменяет

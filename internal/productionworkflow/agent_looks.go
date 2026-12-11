@@ -2,6 +2,7 @@ package productionworkflow
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -49,6 +50,8 @@ type agentLooks struct {
 	// chosen — коды для saved_looks попытки этапа description; nil — выбор не записывается:
 	// этап prompt или героев не больше предела и выбирать было не из чего.
 	chosen []string
+	// inputHash — фактические модель и образы, по которым собран контекст.
+	inputHash string
 }
 
 // tree — значение ключа savedLooks контекста задания.
@@ -169,7 +172,7 @@ func (w *Workflow) lookHeroes(ctx context.Context, c *Context, stage string, cho
 		return nil, fmt.Errorf(textLooksAgentUnavailable, strings.TrimRight(err.Error(), ".")+".")
 	}
 	candidates := lookCandidates(c, model.Kinds, report)
-	result := &agentLooks{model: model.Model, limit: model.Limit}
+	result := &agentLooks{model: model.Model, limit: model.Limit, inputHash: lookInputsHash(c, model, report)}
 	if stage == "prompt" {
 		result.entities = candidates
 		if recorded := recordedLooks(c); recorded != nil {
@@ -202,8 +205,65 @@ func (w *Workflow) lookHeroes(ctx context.Context, c *Context, stage string, cho
 			}
 		}
 	}
-	if len(result.entities) == 0 && result.chosen == nil {
+	return result, nil
+}
+
+// looksSnapshotKey — значимая проекция внешнего локального состояния в существующей
+// карте hashes, по тому же правилу, что проекция частей сценария.
+const looksSnapshotKey = "plan/project.json#savedLooks"
+
+// lookInputsHash фиксирует фактическую модель и привязки героев плана: ready→ready
+// с другим ID образа тоже меняет вход. Время обновления библиотеки в отпечаток не входит.
+func lookInputsHash(c *Context, model LookModel, report savedlooks.Report) string {
+	type lookState struct{ Reference, Look, Status string }
+	states := []lookState{}
+	for _, entity := range shotEntities(c) {
+		for _, state := range report.States {
+			if state.Reference == entity.Code {
+				states = append(states, lookState{state.Reference, state.Look, state.Status})
+			}
+		}
+	}
+	data, _ := json.Marshal(struct {
+		Model   LookModel
+		Account string
+		States  []lookState
+	}{model, report.Account, states})
+	return digestHex(data)
+}
+
+// localLookHash читает текущее состояние для сверки предложения. Проверка не обновляет
+// каталог и библиотеку; новый первый образ обнаруживается даже у прежде пустого контекста.
+func (w *Workflow) localLookHash(c *Context, stage string) (any, error) {
+	if (stage != "description" && stage != "prompt") || c.StaticShot || c.Manual || w.options.VideoMedia == nil {
 		return nil, nil
 	}
-	return result, nil
+	provider, _ := c.Settings.Value("provider").(string)
+	media, ok := w.options.VideoMedia(provider)
+	if !ok || media == nil {
+		return nil, nil
+	}
+	if _, ok := media.SavedLooks(); !ok {
+		return nil, nil
+	}
+	dir, err := mediaadapters.StateDir()
+	if err != nil {
+		return nil, err
+	}
+	store := savedlooks.Store{Dir: dir}
+	if bound, err := store.Bound(provider, c.Project); err != nil || !bound {
+		return nil, err
+	}
+	model, accepting, err := w.lookModel(context.Background(), c.Project, c.method(), true)
+	if err != nil || accepting == nil {
+		return nil, err
+	}
+	report, known, err := store.LocalReport(provider, c.Project)
+	if err != nil {
+		return nil, err
+	}
+	if !known {
+		return nil, errors.New("Локальная библиотека образов пока неизвестна: обновите её у провайдера.")
+	}
+	return lookInputsHash(c, model, report), nil
 }

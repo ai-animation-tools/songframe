@@ -12,10 +12,7 @@
     "treatment": true,
     "scenes": true,
     "shotsTotal": 3,
-    "shotsDone": 2,
-    "animaticBuilt": true,
-    "animaticFresh": true,
-    "animaticApproved": true
+    "shotsDone": 2
   },
   "problems": [
     "Не подтверждена актуальность производных планов: M03. Проверьте версию источника и приёмку этих планов."

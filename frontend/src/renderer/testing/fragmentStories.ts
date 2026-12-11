@@ -1,6 +1,6 @@
 /**
  * Локальная модель сборки фрагмента под музыку (animatic.fragment): задание вида tool завершается
- * через ms успехом или сбоем шага build_animatic; файл фрагмента показывается видео витрины.
+ * через ms успехом или сбоем шага build_animatic; каждый результат имеет отдельный путь и показывается видео витрины.
  * Вызовы запоминаются, чтобы истории проверяли переданный диапазон.
  */
 import type { Api } from '@shared/api';
@@ -43,7 +43,7 @@ export function fragmentModel({ fail = false, ms = 400 }: { fail?: boolean; ms?:
             );
           }, ms);
           timers.add(timer);
-          return structuredClone(job);
+          return { job: structuredClone(job), video: `plan/animatic/.cache/fragment/${job.id}/fragment.mp4`, from, to };
         },
         // Чужие вызовы сборки аниматика не относятся к фрагменту.
         build: async () => {

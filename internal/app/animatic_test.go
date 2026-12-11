@@ -8,16 +8,16 @@ import (
 )
 
 // TestAnimaticServiceRoutes — маршруты группы без сценарного прохода: пустой проект даёт вид с
-// [] вместо null, сборка без сценария и принятие без сборки отклоняются принятыми текстами.
+// [] вместо null, сборка без сценария отклоняется до создания задания.
 func TestAnimaticServiceRoutes(t *testing.T) {
 	project := t.TempDir()
-	service := NewAnimaticService(nil, nil)
+	service := NewAnimaticService(nil)
 	view, err := service.View(project)
 	if err != nil {
 		t.Fatal(err)
 	}
 	data, _ := json.Marshal(view)
-	if string(data) != `{"built":null,"shots":[],"approval":{"status":"none","approvedSha256":null,"current":false},"cardsFresh":false,"problems":["Сначала нужен сценарий. Создайте его на странице «Сценарий»."]}` {
+	if string(data) != `{"built":null,"shots":[],"cardsFresh":false,"problems":["Сначала нужен сценарий. Создайте его на странице «Сценарий»."]}` {
 		t.Fatalf("вид %s", data)
 	}
 	if _, err := service.Build(project, true); err == nil || err.Error() != "Сначала нужен сценарий. Создайте его на странице «Сценарий»." {
@@ -31,8 +31,5 @@ func TestAnimaticServiceRoutes(t *testing.T) {
 	}
 	if _, err := service.Build(project, false); err == nil {
 		t.Fatal("задание создано без менеджера")
-	}
-	if _, err := service.SetStatus(project, "approved"); err == nil || err.Error() != "Нет собранного аниматика: сначала соберите его." {
-		t.Fatalf("принятие без сборки: %v", err)
 	}
 }

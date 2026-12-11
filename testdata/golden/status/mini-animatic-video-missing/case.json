@@ -1,9 +1,9 @@
 {
-  "description": "Нет MP4 аниматика.",
+  "description": "Нет MP4 аниматика; все принятые планы остаются готовыми.",
   "call": "computeStatus",
   "project": "project",
   "covers": [
-    "animaticBuilt=true, fresh=false без видео"
+    "state=complete без файла аниматика"
   ],
   "stubbedMedia": []
 }

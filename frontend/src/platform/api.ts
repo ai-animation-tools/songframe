@@ -733,9 +733,11 @@ export function createApi(b: Bindings): Api {
     call('projectHistory.compareScenario', async () => (await (await b.projectHistory()).CompareScenario(project, point)) as ProjectScenarioComparison);
   api.animatic.view = (project) => call('animatic.view', async () => (await (await b.animatic()).View(project)) as AnimaticView);
   api.animatic.build = (project, planOnly) => call('animatic.build', async () => toJob(await (await b.animatic()).Build(project, planOnly ?? false)));
-  api.animatic.fragment = (project, from, to) => call('animatic.fragment', async () => toJob(await (await b.animatic()).Fragment(project, from, to)));
-  api.animatic.setStatus = (project, status) =>
-    call('animatic.setStatus', async () => (await (await b.animatic()).SetStatus(project, status)) as AnimaticView, false);
+  api.animatic.fragment = (project, from, to) =>
+    call('animatic.fragment', async () => {
+      const fragment = await (await b.animatic()).Fragment(project, from, to);
+      return { ...fragment, job: toJob(fragment.job) };
+    });
 
   // Ручной монтаж. Черновик Go принимает и отдаёт сырым JSON (проверяет и нормализует
   // его сам), поэтому адаптер только сужает типы. Экспорт и применение

@@ -1,9 +1,9 @@
 {
-  "description": "Как mini-complete, но аниматик на просмотре.",
+  "description": "Все планы приняты; отсутствие согласия независимой пробы не мешает готовности.",
   "call": "computeStatus",
   "project": "project",
   "covers": [
-    "animaticNotApproved"
+    "state=complete без принятия аниматика"
   ],
   "stubbedMedia": []
 }

@@ -1,7 +1,7 @@
 import { countLabel } from '../plural';
 import { commonTexts } from './common';
 
-/** Тексты просмотра и принятия аниматика; правила — @link ../../../docs/ui/texts.md. */
+/** Тексты сборки и самостоятельного просмотра аниматика; правила — @link ../../../docs/ui/texts.md. */
 export const animaticTexts = {
   // Go возвращает готовые фразы; данные проекта и формат ответов API от них не зависят.
   main: {
@@ -13,8 +13,6 @@ export const animaticTexts = {
     checkInputsStep: 'проверка входов',
     buildStep: 'сборка аниматика',
     buildTitle: 'Сборка аниматика',
-    buildRequired: 'Нет собранного аниматика: сначала соберите его.',
-    freshBuildRequired: 'Аниматик собран по устаревшему сценарию или входам: пересоберите перед принятием.',
     inputHashMissing: ({ name }: { name: string }) => `Нет сохранённого хеша входа ${name}: пересоберите аниматик для проверки свежести.`,
     inputChanged: ({ name }: { name: string }) => `Вход аниматика изменён или отсутствует: ${name}. Нужна пересборка.`,
     projectInputsMissing: 'В манифесте аниматика отсутствует обязательное поле project_inputs; пересоберите аниматик.',
@@ -36,31 +34,10 @@ export const animaticTexts = {
   media: { video: 'Анимация', card: commonTexts.media.card, keyframes: 'Опоры' },
   jobFailed: ({ title }: { title: string }) => `${title}: ошибка, см. журнал`,
   jobReady: ({ title }: { title: string }) => `${title}: готово`,
-  approvedNotice: 'Результат принят',
-  reviewNotice: 'Возвращено на просмотр',
   buildPending: 'Дождитесь завершения сборки.',
-  acceptance: {
-    title: 'Принятие',
-    accepted: 'Текущий результат принят.',
-    scenarioChanged: 'Сценарий изменился после сборки. Пересоберите видео и просмотрите результат.',
-    videoChanged: 'После пересборки результат изменился. Просмотрите его и примите заново.',
-    reviewInstruction: 'Просмотрите видео целиком. Если результат устраивает, нажмите «Принять».',
-    returnToReview: 'Вернуть на просмотр',
-    approve: commonTexts.accept,
-    rebuildScenario: 'Сценарий изменился после сборки: пересоберите видео.',
-    buildFirst: 'Видео ещё не собрано: нажмите «Собрать».'
-  },
-  confirm: {
-    approveTitle: 'Принять результат?',
-    reviewTitle: 'Вернуть на просмотр?',
-    return: 'Вернуть',
-    approveDescription: 'Результат будет отмечен как принятый. Если видео изменится после пересборки, просмотрите его и примите заново.',
-    reviewDescription: 'Результат снова будет ожидать просмотра и принятия.'
-  },
   chapters: 'Главы',
   header: {
-    accepted: 'принят',
-    review: 'собран, на просмотре',
+    built: 'Проба собрана',
     stale: 'устарел',
     notBuilt: 'не собран',
     /** Отметка на время сборки: прежнее состояние («устарел») к идущей сборке уже не относится. */

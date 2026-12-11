@@ -98,28 +98,11 @@
           "result": {
             "built": null,
             "shots": [],
-            "approval": {
-              "status": "none",
-              "approvedSha256": null,
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "Сначала нужен сценарий. Создайте его на странице «Сценарий»."
             ]
           }
-        },
-        {
-          "op": "setStatus",
-          "status": null,
-          "error": "Нет собранного аниматика: сначала соберите его.",
-          "decision": "approved"
-        },
-        {
-          "op": "setStatus",
-          "status": null,
-          "error": "Нет собранного аниматика: сначала соберите его.",
-          "decision": "review"
         },
         {
           "op": "build",
@@ -199,11 +182,6 @@
           "result": {
             "built": null,
             "shots": [],
-            "approval": {
-              "status": "none",
-              "approvedSha256": null,
-              "current": false
-            },
             "cardsFresh": false,
             "problems": []
           }
@@ -229,23 +207,12 @@
           "result": {
             "built": null,
             "shots": [],
-            "approval": {
-              "status": "none",
-              "approvedSha256": null,
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "Сначала нужен сценарий. Создайте его на странице «Сценарий».",
               "plan/animatic/latest/manifest.json повреждён."
             ]
           }
-        },
-        {
-          "op": "setStatus",
-          "status": null,
-          "error": "Нет собранного аниматика: сначала соберите его.",
-          "decision": "approved"
         }
       ]
     },
@@ -281,11 +248,6 @@
               }
             },
             "shots": [],
-            "approval": {
-              "status": "none",
-              "approvedSha256": null,
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "Сначала нужен сценарий. Создайте его на странице «Сценарий».",
@@ -295,12 +257,6 @@
               "Сценарий изменился после сборки: аниматик устарел, нужна пересборка."
             ]
           }
-        },
-        {
-          "op": "setStatus",
-          "status": null,
-          "error": "Нет собранного аниматика: сначала соберите его.",
-          "decision": "review"
         }
       ]
     },
@@ -336,11 +292,6 @@
               }
             },
             "shots": [],
-            "approval": {
-              "status": "none",
-              "approvedSha256": null,
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "Сначала нужен сценарий. Создайте его на странице «Сценарий».",
@@ -350,12 +301,6 @@
               "Сценарий изменился после сборки: аниматик устарел, нужна пересборка."
             ]
           }
-        },
-        {
-          "op": "setStatus",
-          "status": null,
-          "error": "Нет собранного аниматика: сначала соберите его.",
-          "decision": "review"
         }
       ]
     },
@@ -391,11 +336,6 @@
               }
             },
             "shots": [],
-            "approval": {
-              "status": "none",
-              "approvedSha256": null,
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "Сначала нужен сценарий. Создайте его на странице «Сценарий».",
@@ -405,12 +345,6 @@
               "Сценарий изменился после сборки: аниматик устарел, нужна пересборка."
             ]
           }
-        },
-        {
-          "op": "setStatus",
-          "status": null,
-          "error": "Нет собранного аниматика: сначала соберите его.",
-          "decision": "review"
         }
       ]
     },
@@ -446,11 +380,6 @@
               }
             },
             "shots": [],
-            "approval": {
-              "status": "none",
-              "approvedSha256": null,
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "Сначала нужен сценарий. Создайте его на странице «Сценарий».",
@@ -461,12 +390,6 @@
               "Сценарий изменился после сборки: аниматик устарел, нужна пересборка."
             ]
           }
-        },
-        {
-          "op": "setStatus",
-          "status": null,
-          "error": "Нет собранного аниматика: сначала соберите его.",
-          "decision": "review"
         }
       ]
     },
@@ -553,331 +476,14 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": true
-            },
             "cardsFresh": false,
             "problems": []
           }
         },
         {
-          "op": "setStatus",
-          "status": "{\n  \"current_animatic_status\": \"review\",\n  \"current_animatic\": \"plan/animatic/latest/manifest.json\"\n}\n",
-          "result": {
-            "built": {
-              "videoPath": "<project>/plan/animatic/latest/clip.mp4",
-              "manifestPath": "<project>/plan/animatic/latest/manifest.json",
-              "videoSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "duration": 0,
-              "totalFrames": 0,
-              "builtAt": "<mtime>",
-              "fresh": true,
-              "counts": {
-                "video": 1,
-                "cards": 1,
-                "keyframes": 1
-              }
-            },
-            "shots": [
-              {
-                "id": "M01",
-                "title": "M01",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 30,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "video",
-                "cardPath": null,
-                "lastCardPath": null
-              },
-              {
-                "id": "M02",
-                "title": "M02",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 0,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "card",
-                "cardPath": "<project>/plan/animatic/cards/M02.png",
-                "lastCardPath": null
-              },
-              {
-                "id": "M03",
-                "title": "M03",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 0,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "keyframes",
-                "cardPath": "<project>/plan/animatic/cards/M03.png",
-                "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
-              }
-            ],
-            "approval": {
-              "status": "review",
-              "approvedSha256": null,
-              "current": false
-            },
-            "cardsFresh": false,
-            "problems": []
-          },
-          "decision": "review"
-        },
-        {
-          "op": "setStatus",
-          "status": "{\n  \"current_animatic_status\": \"approved\",\n  \"current_animatic\": \"plan/animatic/latest/manifest.json\",\n  \"approved_animatic\": {\n    \"manifest\": \"plan/animatic/latest/manifest.json\",\n    \"video\": \"plan/animatic/latest/clip.mp4\",\n    \"video_sha256\": \"e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518\"\n  }\n}\n",
-          "result": {
-            "built": {
-              "videoPath": "<project>/plan/animatic/latest/clip.mp4",
-              "manifestPath": "<project>/plan/animatic/latest/manifest.json",
-              "videoSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "duration": 0,
-              "totalFrames": 0,
-              "builtAt": "<mtime>",
-              "fresh": true,
-              "counts": {
-                "video": 1,
-                "cards": 1,
-                "keyframes": 1
-              }
-            },
-            "shots": [
-              {
-                "id": "M01",
-                "title": "M01",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 30,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "video",
-                "cardPath": null,
-                "lastCardPath": null
-              },
-              {
-                "id": "M02",
-                "title": "M02",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 0,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "card",
-                "cardPath": "<project>/plan/animatic/cards/M02.png",
-                "lastCardPath": null
-              },
-              {
-                "id": "M03",
-                "title": "M03",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 0,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "keyframes",
-                "cardPath": "<project>/plan/animatic/cards/M03.png",
-                "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
-              }
-            ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": true
-            },
-            "cardsFresh": false,
-            "problems": []
-          },
-          "decision": "approved"
-        },
-        {
           "op": "write",
           "path": "plan/production-status.json",
           "text": "{\n    \"schema_version\": 1,\n    \"custom\": {\n        \"keep\": true\n    },\n    \"current_animatic_status\": \"none\",\n    \"current_animatic\": \"старое\"\n}"
-        },
-        {
-          "op": "setStatus",
-          "status": "{\n  \"schema_version\": 1,\n  \"custom\": {\n    \"keep\": true\n  },\n  \"current_animatic_status\": \"approved\",\n  \"current_animatic\": \"plan/animatic/latest/manifest.json\",\n  \"approved_animatic\": {\n    \"manifest\": \"plan/animatic/latest/manifest.json\",\n    \"video\": \"plan/animatic/latest/clip.mp4\",\n    \"video_sha256\": \"e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518\"\n  }\n}\n",
-          "result": {
-            "built": {
-              "videoPath": "<project>/plan/animatic/latest/clip.mp4",
-              "manifestPath": "<project>/plan/animatic/latest/manifest.json",
-              "videoSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "duration": 0,
-              "totalFrames": 0,
-              "builtAt": "<mtime>",
-              "fresh": true,
-              "counts": {
-                "video": 1,
-                "cards": 1,
-                "keyframes": 1
-              }
-            },
-            "shots": [
-              {
-                "id": "M01",
-                "title": "M01",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 30,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "video",
-                "cardPath": null,
-                "lastCardPath": null
-              },
-              {
-                "id": "M02",
-                "title": "M02",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 0,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "card",
-                "cardPath": "<project>/plan/animatic/cards/M02.png",
-                "lastCardPath": null
-              },
-              {
-                "id": "M03",
-                "title": "M03",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 0,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "keyframes",
-                "cardPath": "<project>/plan/animatic/cards/M03.png",
-                "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
-              }
-            ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": true
-            },
-            "cardsFresh": false,
-            "problems": []
-          },
-          "decision": "approved"
-        },
-        {
-          "op": "setStatus",
-          "status": "{\n  \"schema_version\": 1,\n  \"custom\": {\n    \"keep\": true\n  },\n  \"current_animatic_status\": \"review\",\n  \"current_animatic\": \"plan/animatic/latest/manifest.json\"\n}\n",
-          "result": {
-            "built": {
-              "videoPath": "<project>/plan/animatic/latest/clip.mp4",
-              "manifestPath": "<project>/plan/animatic/latest/manifest.json",
-              "videoSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "duration": 0,
-              "totalFrames": 0,
-              "builtAt": "<mtime>",
-              "fresh": true,
-              "counts": {
-                "video": 1,
-                "cards": 1,
-                "keyframes": 1
-              }
-            },
-            "shots": [
-              {
-                "id": "M01",
-                "title": "M01",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 30,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "video",
-                "cardPath": null,
-                "lastCardPath": null
-              },
-              {
-                "id": "M02",
-                "title": "M02",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 0,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "card",
-                "cardPath": "<project>/plan/animatic/cards/M02.png",
-                "lastCardPath": null
-              },
-              {
-                "id": "M03",
-                "title": "M03",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 0,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "keyframes",
-                "cardPath": "<project>/plan/animatic/cards/M03.png",
-                "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
-              }
-            ],
-            "approval": {
-              "status": "review",
-              "approvedSha256": null,
-              "current": false
-            },
-            "cardsFresh": false,
-            "problems": []
-          },
-          "decision": "review"
         }
       ]
     },
@@ -964,92 +570,9 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "none",
-              "approvedSha256": null,
-              "current": false
-            },
             "cardsFresh": false,
             "problems": []
           }
-        },
-        {
-          "op": "setStatus",
-          "status": "{\n  \"schema_version\": 1,\n  \"current_animatic\": \"plan/animatic/latest/manifest.json\",\n  \"current_animatic_status\": \"approved\",\n  \"approved_animatic\": {\n    \"manifest\": \"plan/animatic/latest/manifest.json\",\n    \"video\": \"plan/animatic/latest/clip.mp4\",\n    \"video_sha256\": \"e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518\"\n  }\n}\n",
-          "result": {
-            "built": {
-              "videoPath": "<project>/plan/animatic/latest/clip.mp4",
-              "manifestPath": "<project>/plan/animatic/latest/manifest.json",
-              "videoSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "duration": 0,
-              "totalFrames": 0,
-              "builtAt": "<mtime>",
-              "fresh": true,
-              "counts": {
-                "video": 1,
-                "cards": 1,
-                "keyframes": 1
-              }
-            },
-            "shots": [
-              {
-                "id": "M01",
-                "title": "M01",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 30,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "video",
-                "cardPath": null,
-                "lastCardPath": null
-              },
-              {
-                "id": "M02",
-                "title": "M02",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 0,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "card",
-                "cardPath": "<project>/plan/animatic/cards/M02.png",
-                "lastCardPath": null
-              },
-              {
-                "id": "M03",
-                "title": "M03",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 0,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "keyframes",
-                "cardPath": "<project>/plan/animatic/cards/M03.png",
-                "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
-              }
-            ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": true
-            },
-            "cardsFresh": false,
-            "problems": []
-          },
-          "decision": "approved"
         }
       ]
     },
@@ -1138,102 +661,11 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "Вход аниматика изменён или отсутствует: assets/shots/M01/edit.mp4. Нужна пересборка."
             ]
           }
-        },
-        {
-          "op": "setStatus",
-          "status": "{\"current_animatic_status\":\"approved\",\"approved_animatic\":{\"video_sha256\":\"e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518\"}}",
-          "error": "Аниматик собран по устаревшему сценарию или входам: пересоберите перед принятием.",
-          "decision": "approved"
-        },
-        {
-          "op": "setStatus",
-          "status": "{\n  \"current_animatic_status\": \"review\",\n  \"current_animatic\": \"plan/animatic/latest/manifest.json\"\n}\n",
-          "result": {
-            "built": {
-              "videoPath": "<project>/plan/animatic/latest/clip.mp4",
-              "manifestPath": "<project>/plan/animatic/latest/manifest.json",
-              "videoSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "duration": 0,
-              "totalFrames": 0,
-              "builtAt": "<mtime>",
-              "fresh": false,
-              "counts": {
-                "video": 1,
-                "cards": 1,
-                "keyframes": 1
-              }
-            },
-            "shots": [
-              {
-                "id": "M01",
-                "title": "M01",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 30,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "video",
-                "cardPath": null,
-                "lastCardPath": null
-              },
-              {
-                "id": "M02",
-                "title": "M02",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 0,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "card",
-                "cardPath": "<project>/plan/animatic/cards/M02.png",
-                "lastCardPath": null
-              },
-              {
-                "id": "M03",
-                "title": "M03",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 0,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "keyframes",
-                "cardPath": "<project>/plan/animatic/cards/M03.png",
-                "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
-              }
-            ],
-            "approval": {
-              "status": "review",
-              "approvedSha256": null,
-              "current": false
-            },
-            "cardsFresh": false,
-            "problems": [
-              "Вход аниматика изменён или отсутствует: assets/shots/M01/edit.mp4. Нужна пересборка."
-            ]
-          },
-          "decision": "review"
         }
       ]
     },
@@ -1322,102 +754,11 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "Вход аниматика изменён или отсутствует: plan/animatic/cards/M02.png. Нужна пересборка."
             ]
           }
-        },
-        {
-          "op": "setStatus",
-          "status": "{\"current_animatic_status\":\"approved\",\"approved_animatic\":{\"video_sha256\":\"e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518\"}}",
-          "error": "Аниматик собран по устаревшему сценарию или входам: пересоберите перед принятием.",
-          "decision": "approved"
-        },
-        {
-          "op": "setStatus",
-          "status": "{\n  \"current_animatic_status\": \"review\",\n  \"current_animatic\": \"plan/animatic/latest/manifest.json\"\n}\n",
-          "result": {
-            "built": {
-              "videoPath": "<project>/plan/animatic/latest/clip.mp4",
-              "manifestPath": "<project>/plan/animatic/latest/manifest.json",
-              "videoSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "duration": 0,
-              "totalFrames": 0,
-              "builtAt": "<mtime>",
-              "fresh": false,
-              "counts": {
-                "video": 1,
-                "cards": 1,
-                "keyframes": 1
-              }
-            },
-            "shots": [
-              {
-                "id": "M01",
-                "title": "M01",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 30,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "video",
-                "cardPath": null,
-                "lastCardPath": null
-              },
-              {
-                "id": "M02",
-                "title": "M02",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 0,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "card",
-                "cardPath": "<project>/plan/animatic/cards/M02.png",
-                "lastCardPath": null
-              },
-              {
-                "id": "M03",
-                "title": "M03",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 0,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "keyframes",
-                "cardPath": "<project>/plan/animatic/cards/M03.png",
-                "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
-              }
-            ],
-            "approval": {
-              "status": "review",
-              "approvedSha256": null,
-              "current": false
-            },
-            "cardsFresh": false,
-            "problems": [
-              "Вход аниматика изменён или отсутствует: plan/animatic/cards/M02.png. Нужна пересборка."
-            ]
-          },
-          "decision": "review"
         }
       ]
     },
@@ -1506,102 +847,11 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "Вход аниматика изменён или отсутствует: plan/animatic/cards/M03.last.png. Нужна пересборка."
             ]
           }
-        },
-        {
-          "op": "setStatus",
-          "status": "{\"current_animatic_status\":\"approved\",\"approved_animatic\":{\"video_sha256\":\"e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518\"}}",
-          "error": "Аниматик собран по устаревшему сценарию или входам: пересоберите перед принятием.",
-          "decision": "approved"
-        },
-        {
-          "op": "setStatus",
-          "status": "{\n  \"current_animatic_status\": \"review\",\n  \"current_animatic\": \"plan/animatic/latest/manifest.json\"\n}\n",
-          "result": {
-            "built": {
-              "videoPath": "<project>/plan/animatic/latest/clip.mp4",
-              "manifestPath": "<project>/plan/animatic/latest/manifest.json",
-              "videoSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "duration": 0,
-              "totalFrames": 0,
-              "builtAt": "<mtime>",
-              "fresh": false,
-              "counts": {
-                "video": 1,
-                "cards": 1,
-                "keyframes": 1
-              }
-            },
-            "shots": [
-              {
-                "id": "M01",
-                "title": "M01",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 30,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "video",
-                "cardPath": null,
-                "lastCardPath": null
-              },
-              {
-                "id": "M02",
-                "title": "M02",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 0,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "card",
-                "cardPath": "<project>/plan/animatic/cards/M02.png",
-                "lastCardPath": null
-              },
-              {
-                "id": "M03",
-                "title": "M03",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 0,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "keyframes",
-                "cardPath": "<project>/plan/animatic/cards/M03.png",
-                "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
-              }
-            ],
-            "approval": {
-              "status": "review",
-              "approvedSha256": null,
-              "current": false
-            },
-            "cardsFresh": false,
-            "problems": [
-              "Вход аниматика изменён или отсутствует: plan/animatic/cards/M03.last.png. Нужна пересборка."
-            ]
-          },
-          "decision": "review"
         }
       ]
     },
@@ -1690,104 +940,12 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "Вход аниматика изменён или отсутствует: plan/batches/M03-attempt-01/frames/K01.png. Нужна пересборка.",
               "M03: выбор принятых опор изменился после сборки; нужна пересборка."
             ]
           }
-        },
-        {
-          "op": "setStatus",
-          "status": "{\"current_animatic_status\":\"approved\",\"approved_animatic\":{\"video_sha256\":\"e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518\"}}",
-          "error": "Аниматик собран по устаревшему сценарию или входам: пересоберите перед принятием.",
-          "decision": "approved"
-        },
-        {
-          "op": "setStatus",
-          "status": "{\n  \"current_animatic_status\": \"review\",\n  \"current_animatic\": \"plan/animatic/latest/manifest.json\"\n}\n",
-          "result": {
-            "built": {
-              "videoPath": "<project>/plan/animatic/latest/clip.mp4",
-              "manifestPath": "<project>/plan/animatic/latest/manifest.json",
-              "videoSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "duration": 0,
-              "totalFrames": 0,
-              "builtAt": "<mtime>",
-              "fresh": false,
-              "counts": {
-                "video": 1,
-                "cards": 1,
-                "keyframes": 1
-              }
-            },
-            "shots": [
-              {
-                "id": "M01",
-                "title": "M01",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 30,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "video",
-                "cardPath": null,
-                "lastCardPath": null
-              },
-              {
-                "id": "M02",
-                "title": "M02",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 0,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "card",
-                "cardPath": "<project>/plan/animatic/cards/M02.png",
-                "lastCardPath": null
-              },
-              {
-                "id": "M03",
-                "title": "M03",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 0,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "keyframes",
-                "cardPath": "<project>/plan/animatic/cards/M03.png",
-                "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
-              }
-            ],
-            "approval": {
-              "status": "review",
-              "approvedSha256": null,
-              "current": false
-            },
-            "cardsFresh": false,
-            "problems": [
-              "Вход аниматика изменён или отсутствует: plan/batches/M03-attempt-01/frames/K01.png. Нужна пересборка.",
-              "M03: выбор принятых опор изменился после сборки; нужна пересборка."
-            ]
-          },
-          "decision": "review"
         }
       ]
     },
@@ -1876,104 +1034,12 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "Вход аниматика изменён или отсутствует: plan/batches/M03-attempt-01/frames/K02.png. Нужна пересборка.",
               "M03: выбор принятых опор изменился после сборки; нужна пересборка."
             ]
           }
-        },
-        {
-          "op": "setStatus",
-          "status": "{\"current_animatic_status\":\"approved\",\"approved_animatic\":{\"video_sha256\":\"e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518\"}}",
-          "error": "Аниматик собран по устаревшему сценарию или входам: пересоберите перед принятием.",
-          "decision": "approved"
-        },
-        {
-          "op": "setStatus",
-          "status": "{\n  \"current_animatic_status\": \"review\",\n  \"current_animatic\": \"plan/animatic/latest/manifest.json\"\n}\n",
-          "result": {
-            "built": {
-              "videoPath": "<project>/plan/animatic/latest/clip.mp4",
-              "manifestPath": "<project>/plan/animatic/latest/manifest.json",
-              "videoSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "duration": 0,
-              "totalFrames": 0,
-              "builtAt": "<mtime>",
-              "fresh": false,
-              "counts": {
-                "video": 1,
-                "cards": 1,
-                "keyframes": 1
-              }
-            },
-            "shots": [
-              {
-                "id": "M01",
-                "title": "M01",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 30,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "video",
-                "cardPath": null,
-                "lastCardPath": null
-              },
-              {
-                "id": "M02",
-                "title": "M02",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 0,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "card",
-                "cardPath": "<project>/plan/animatic/cards/M02.png",
-                "lastCardPath": null
-              },
-              {
-                "id": "M03",
-                "title": "M03",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 0,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "keyframes",
-                "cardPath": "<project>/plan/animatic/cards/M03.png",
-                "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
-              }
-            ],
-            "approval": {
-              "status": "review",
-              "approvedSha256": null,
-              "current": false
-            },
-            "cardsFresh": false,
-            "problems": [
-              "Вход аниматика изменён или отсутствует: plan/batches/M03-attempt-01/frames/K02.png. Нужна пересборка.",
-              "M03: выбор принятых опор изменился после сборки; нужна пересборка."
-            ]
-          },
-          "decision": "review"
         }
       ]
     },
@@ -2062,102 +1128,11 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "Вход аниматика изменён или отсутствует: source/hero.png. Нужна пересборка."
             ]
           }
-        },
-        {
-          "op": "setStatus",
-          "status": "{\"current_animatic_status\":\"approved\",\"approved_animatic\":{\"video_sha256\":\"e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518\"}}",
-          "error": "Аниматик собран по устаревшему сценарию или входам: пересоберите перед принятием.",
-          "decision": "approved"
-        },
-        {
-          "op": "setStatus",
-          "status": "{\n  \"current_animatic_status\": \"review\",\n  \"current_animatic\": \"plan/animatic/latest/manifest.json\"\n}\n",
-          "result": {
-            "built": {
-              "videoPath": "<project>/plan/animatic/latest/clip.mp4",
-              "manifestPath": "<project>/plan/animatic/latest/manifest.json",
-              "videoSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "duration": 0,
-              "totalFrames": 0,
-              "builtAt": "<mtime>",
-              "fresh": false,
-              "counts": {
-                "video": 1,
-                "cards": 1,
-                "keyframes": 1
-              }
-            },
-            "shots": [
-              {
-                "id": "M01",
-                "title": "M01",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 30,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "video",
-                "cardPath": null,
-                "lastCardPath": null
-              },
-              {
-                "id": "M02",
-                "title": "M02",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 0,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "card",
-                "cardPath": "<project>/plan/animatic/cards/M02.png",
-                "lastCardPath": null
-              },
-              {
-                "id": "M03",
-                "title": "M03",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 0,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "keyframes",
-                "cardPath": "<project>/plan/animatic/cards/M03.png",
-                "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
-              }
-            ],
-            "approval": {
-              "status": "review",
-              "approvedSha256": null,
-              "current": false
-            },
-            "cardsFresh": false,
-            "problems": [
-              "Вход аниматика изменён или отсутствует: source/hero.png. Нужна пересборка."
-            ]
-          },
-          "decision": "review"
         }
       ]
     },
@@ -2246,102 +1221,11 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "Вход аниматика изменён или отсутствует: source/track.mp3. Нужна пересборка."
             ]
           }
-        },
-        {
-          "op": "setStatus",
-          "status": "{\"current_animatic_status\":\"approved\",\"approved_animatic\":{\"video_sha256\":\"e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518\"}}",
-          "error": "Аниматик собран по устаревшему сценарию или входам: пересоберите перед принятием.",
-          "decision": "approved"
-        },
-        {
-          "op": "setStatus",
-          "status": "{\n  \"current_animatic_status\": \"review\",\n  \"current_animatic\": \"plan/animatic/latest/manifest.json\"\n}\n",
-          "result": {
-            "built": {
-              "videoPath": "<project>/plan/animatic/latest/clip.mp4",
-              "manifestPath": "<project>/plan/animatic/latest/manifest.json",
-              "videoSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "duration": 0,
-              "totalFrames": 0,
-              "builtAt": "<mtime>",
-              "fresh": false,
-              "counts": {
-                "video": 1,
-                "cards": 1,
-                "keyframes": 1
-              }
-            },
-            "shots": [
-              {
-                "id": "M01",
-                "title": "M01",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 30,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "video",
-                "cardPath": null,
-                "lastCardPath": null
-              },
-              {
-                "id": "M02",
-                "title": "M02",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 0,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "card",
-                "cardPath": "<project>/plan/animatic/cards/M02.png",
-                "lastCardPath": null
-              },
-              {
-                "id": "M03",
-                "title": "M03",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 0,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "keyframes",
-                "cardPath": "<project>/plan/animatic/cards/M03.png",
-                "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
-              }
-            ],
-            "approval": {
-              "status": "review",
-              "approvedSha256": null,
-              "current": false
-            },
-            "cardsFresh": false,
-            "problems": [
-              "Вход аниматика изменён или отсутствует: source/track.mp3. Нужна пересборка."
-            ]
-          },
-          "decision": "review"
         }
       ]
     },
@@ -2430,102 +1314,11 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "Значимые поля plan/project.json изменены или snapshot project_inputs повреждён; нужна пересборка аниматика."
             ]
           }
-        },
-        {
-          "op": "setStatus",
-          "status": "{\"current_animatic_status\":\"approved\",\"approved_animatic\":{\"video_sha256\":\"e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518\"}}",
-          "error": "Аниматик собран по устаревшему сценарию или входам: пересоберите перед принятием.",
-          "decision": "approved"
-        },
-        {
-          "op": "setStatus",
-          "status": "{\n  \"current_animatic_status\": \"review\",\n  \"current_animatic\": \"plan/animatic/latest/manifest.json\"\n}\n",
-          "result": {
-            "built": {
-              "videoPath": "<project>/plan/animatic/latest/clip.mp4",
-              "manifestPath": "<project>/plan/animatic/latest/manifest.json",
-              "videoSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "duration": 0,
-              "totalFrames": 0,
-              "builtAt": "<mtime>",
-              "fresh": false,
-              "counts": {
-                "video": 1,
-                "cards": 1,
-                "keyframes": 1
-              }
-            },
-            "shots": [
-              {
-                "id": "M01",
-                "title": "M01",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 30,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "video",
-                "cardPath": null,
-                "lastCardPath": null
-              },
-              {
-                "id": "M02",
-                "title": "M02",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 0,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "card",
-                "cardPath": "<project>/plan/animatic/cards/M02.png",
-                "lastCardPath": null
-              },
-              {
-                "id": "M03",
-                "title": "M03",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 0,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "keyframes",
-                "cardPath": "<project>/plan/animatic/cards/M03.png",
-                "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
-              }
-            ],
-            "approval": {
-              "status": "review",
-              "approvedSha256": null,
-              "current": false
-            },
-            "cardsFresh": false,
-            "problems": [
-              "Значимые поля plan/project.json изменены или snapshot project_inputs повреждён; нужна пересборка аниматика."
-            ]
-          },
-          "decision": "review"
         }
       ]
     },
@@ -2614,102 +1407,11 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "Вход аниматика изменён или отсутствует: plan/animatic/latest/clip.mp4. Нужна пересборка."
             ]
           }
-        },
-        {
-          "op": "setStatus",
-          "status": "{\"current_animatic_status\":\"approved\",\"approved_animatic\":{\"video_sha256\":\"e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518\"}}",
-          "error": "Аниматик собран по устаревшему сценарию или входам: пересоберите перед принятием.",
-          "decision": "approved"
-        },
-        {
-          "op": "setStatus",
-          "status": "{\n  \"current_animatic_status\": \"review\",\n  \"current_animatic\": \"plan/animatic/latest/manifest.json\"\n}\n",
-          "result": {
-            "built": {
-              "videoPath": "<project>/plan/animatic/latest/clip.mp4",
-              "manifestPath": "<project>/plan/animatic/latest/manifest.json",
-              "videoSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "duration": 0,
-              "totalFrames": 0,
-              "builtAt": "<mtime>",
-              "fresh": false,
-              "counts": {
-                "video": 1,
-                "cards": 1,
-                "keyframes": 1
-              }
-            },
-            "shots": [
-              {
-                "id": "M01",
-                "title": "M01",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 30,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "video",
-                "cardPath": null,
-                "lastCardPath": null
-              },
-              {
-                "id": "M02",
-                "title": "M02",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 0,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "card",
-                "cardPath": "<project>/plan/animatic/cards/M02.png",
-                "lastCardPath": null
-              },
-              {
-                "id": "M03",
-                "title": "M03",
-                "original": "",
-                "sequence": "",
-                "sequenceTitle": "",
-                "start": 0,
-                "end": 0,
-                "frames": 0,
-                "action": "",
-                "camera": "",
-                "lipsync": false,
-                "media": "keyframes",
-                "cardPath": "<project>/plan/animatic/cards/M03.png",
-                "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
-              }
-            ],
-            "approval": {
-              "status": "review",
-              "approvedSha256": null,
-              "current": false
-            },
-            "cardsFresh": false,
-            "problems": [
-              "Вход аниматика изменён или отсутствует: plan/animatic/latest/clip.mp4. Нужна пересборка."
-            ]
-          },
-          "decision": "review"
         }
       ]
     },
@@ -2796,11 +1498,6 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": true
-            },
             "cardsFresh": false,
             "problems": []
           }
@@ -2896,11 +1593,6 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "M01: выбранный принятый монтаж изменился после сборки; нужна пересборка."
@@ -2994,11 +1686,6 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "M02: вместо карточки появился принятый монтаж; нужна пересборка."
@@ -3116,11 +1803,6 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": true
-            },
             "cardsFresh": false,
             "problems": []
           }
@@ -3211,11 +1893,6 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "M03: выбор принятых опор изменился после сборки; нужна пересборка."
@@ -3294,11 +1971,6 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "M03: выбор принятых опор изменился после сборки; нужна пересборка."
@@ -3391,11 +2063,6 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "M03: выбор принятых опор изменился после сборки; нужна пересборка.",
@@ -3495,11 +2162,6 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": true
-            },
             "cardsFresh": true,
             "problems": []
           }
@@ -3589,11 +2251,6 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "В манифесте аниматика отсутствует обязательное поле project_inputs; пересоберите аниматик."
@@ -3686,11 +2343,6 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": true
-            },
             "cardsFresh": false,
             "problems": []
           }
@@ -3767,11 +2419,6 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "Вход аниматика изменён или отсутствует: source/track.mp3. Нужна пересборка."
@@ -3863,11 +2510,6 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "Значимые поля plan/project.json изменены или snapshot project_inputs повреждён; нужна пересборка аниматика."
@@ -3959,11 +2601,6 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "Значимые поля plan/project.json изменены или snapshot project_inputs повреждён; нужна пересборка аниматика."
@@ -4055,11 +2692,6 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "Значимые поля plan/project.json изменены или snapshot project_inputs повреждён; нужна пересборка аниматика."
@@ -4151,11 +2783,6 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "Значимые поля plan/project.json изменены или snapshot project_inputs повреждён; нужна пересборка аниматика."
@@ -4247,11 +2874,6 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "Значимые поля plan/project.json изменены или snapshot project_inputs повреждён; нужна пересборка аниматика."
@@ -4343,11 +2965,6 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "Значимые поля plan/project.json изменены или snapshot project_inputs повреждён; нужна пересборка аниматика."
@@ -4439,11 +3056,6 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "Значимые поля plan/project.json изменены или snapshot project_inputs повреждён; нужна пересборка аниматика."
@@ -4535,11 +3147,6 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "Значимые поля plan/project.json изменены или snapshot project_inputs повреждён; нужна пересборка аниматика."
@@ -4638,23 +3245,12 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "Вход аниматика изменён или отсутствует: source/track.mp3. Нужна пересборка.",
               "Нет сохранённого хеша входа source/hero.png: пересоберите аниматик для проверки свежести."
             ]
           }
-        },
-        {
-          "op": "setStatus",
-          "status": "{\"current_animatic_status\":\"approved\",\"approved_animatic\":{\"video_sha256\":\"e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518\"}}",
-          "error": "Аниматик собран по устаревшему сценарию или входам: пересоберите перед принятием.",
-          "decision": "approved"
         }
       ]
     },
@@ -4746,11 +3342,6 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "Нет сохранённого хеша входа source/«герой» & <1>.png: пересоберите аниматик для проверки свежести."
@@ -4848,11 +3439,6 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M03.last.png"
               }
             ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "M02: нет пути референса hero; нужна пересборка.",
@@ -4966,11 +3552,6 @@
                 "lastCardPath": null
               }
             ],
-            "approval": {
-              "status": "none",
-              "approvedSha256": null,
-              "current": false
-            },
             "cardsFresh": false,
             "problems": [
               "MP4 сборки не найден: clip.mp4. Соберите аниматик заново.",
@@ -5012,12 +3593,6 @@
         {
           "op": "view",
           "error": "нет поля 'id': значение null"
-        },
-        {
-          "op": "setStatus",
-          "status": null,
-          "error": "нет поля 'id': значение null",
-          "decision": "review"
         }
       ]
     },
@@ -5117,76 +3692,9 @@
                 "lastCardPath": "<project>/plan/animatic/cards/M02.last.png"
               }
             ],
-            "approval": {
-              "status": "none",
-              "approvedSha256": null,
-              "current": false
-            },
             "cardsFresh": true,
             "problems": []
           }
-        },
-        {
-          "op": "setStatus",
-          "status": "{\n  \"schema_version\": 1,\n  \"current_animatic\": \"plan/animatic/latest/manifest.json\",\n  \"current_animatic_status\": \"approved\",\n  \"approved_animatic\": {\n    \"manifest\": \"plan/animatic/latest/manifest.json\",\n    \"video\": \"plan/animatic/latest/test-output.mp4\",\n    \"video_sha256\": \"e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518\"\n  }\n}\n",
-          "result": {
-            "built": {
-              "videoPath": "<project>/plan/animatic/latest/test-output.mp4",
-              "manifestPath": "<project>/plan/animatic/latest/manifest.json",
-              "videoSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "duration": 0.8,
-              "totalFrames": 24,
-              "builtAt": "<mtime>",
-              "fresh": true,
-              "counts": {
-                "video": 1,
-                "cards": 0,
-                "keyframes": 1
-              }
-            },
-            "shots": [
-              {
-                "id": "M01",
-                "title": "Тест",
-                "original": "M01",
-                "sequence": "intro",
-                "sequenceTitle": "Тест",
-                "start": 0,
-                "end": 0.4,
-                "frames": 12,
-                "action": "Технический кадр",
-                "camera": "Статика",
-                "lipsync": false,
-                "media": "video",
-                "cardPath": null,
-                "lastCardPath": null
-              },
-              {
-                "id": "M02",
-                "title": "Тест",
-                "original": "M02",
-                "sequence": "intro",
-                "sequenceTitle": "Тест",
-                "start": 0.4,
-                "end": 0.8,
-                "frames": 12,
-                "action": "Технический кадр",
-                "camera": "Статика",
-                "lipsync": false,
-                "media": "keyframes",
-                "cardPath": "<project>/plan/animatic/cards/M02.png",
-                "lastCardPath": "<project>/plan/animatic/cards/M02.last.png"
-              }
-            ],
-            "approval": {
-              "status": "approved",
-              "approvedSha256": "e80767da8de616788ccdd21e4327e1e0156862f0dfa7202a6f2b423692fc5518",
-              "current": true
-            },
-            "cardsFresh": true,
-            "problems": []
-          },
-          "decision": "approved"
         }
       ]
     }

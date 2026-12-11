@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { AnimaticShot, AnimaticView } from '@shared/types';
 import { animaticTexts } from '@shared/texts/animatic';
 import { AnimaticPlayer } from './components/AnimaticPlayer';
+import { AnimaticHeader } from './components/AnimaticHeader';
 import { ShotCard } from './components/ShotCard';
 
 /** Независимые ожидания проверяют числовые формы и сохранение JSX-слота даты. */
@@ -71,5 +72,25 @@ describe('тексты просмотра аниматика', () => {
     expect(markup).toContain('<b>Камера.</b> не задана');
     expect(markup).toContain('<b>Действие.</b> &lt;движение&gt; {label}');
     expect(markup).not.toContain('<движение>');
+  });
+
+  it.each([true, false])('даёт собрать самостоятельную пробу при fresh=%s без принятия', (fresh) => {
+    const built: NonNullable<AnimaticView['built']> = {
+      videoPath: '/synthetic/animatic.mp4',
+      manifestPath: 'manifest.json',
+      videoSha256: 'preview',
+      duration: 2,
+      totalFrames: 48,
+      builtAt: '2026-12-11T00:00:00Z',
+      fresh,
+      counts: { video: 1, cards: 0, keyframes: 0 }
+    };
+    const markup = renderToStaticMarkup(createElement(AnimaticHeader, { built, running: false, onRefresh: () => {}, onBuild: async () => {} }));
+    expect(markup).toContain(fresh ? 'Проба собрана' : 'устарел');
+    expect(markup).not.toContain('Принять');
+    expect(markup).not.toContain('Вернуть на просмотр');
+    const buttons = markup.match(/<button[^>]*>/g) ?? [];
+    expect(buttons.length).toBeGreaterThan(0);
+    expect(buttons.every((button) => !button.includes('disabled'))).toBe(true);
   });
 });

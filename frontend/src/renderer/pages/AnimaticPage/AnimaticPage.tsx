@@ -3,18 +3,18 @@ import { commonTexts } from '@shared/texts/common';
 import { PageActionBar } from '../../components/PageActionBar';
 import { usePageLoading } from '../../components/PageLoader';
 import RefreshIcon from '@mui/icons-material/Refresh';
-/** Страница аниматика объединяет сборку, просмотр планов и принятие результата. */
+/** Страница аниматика объединяет сборку и самостоятельный просмотр всех планов. */
 
 import type { ReactElement } from 'react';
 import { Alert, Box, Button, Paper, Stack, Typography } from '@mui/material';
 import { JobStatus } from '../../components';
-import { AnimaticAcceptance, AnimaticChapters, AnimaticConfirmDialog, AnimaticHeader, AnimaticPlayer, AnimaticProblems, ShotCard } from './components';
+import { AnimaticChapters, AnimaticHeader, AnimaticPlayer, AnimaticProblems, ShotCard } from './components';
 import { useAnimaticPage } from './useAnimaticPage';
 import { LinkedText } from '../../components/LinkedText';
 
 export function AnimaticPage(): ReactElement {
   const page = useAnimaticPage();
-  const { view, loadError, load, loadJobs, running, accepted, shots, current, seek } = page;
+  const { view, loadError, load, loadJobs, running, shots, current, seek } = page;
   // Пока данные страницы не готовы, общий прелоадер оболочки показывает индикатор.
   usePageLoading(!view && !loadError);
   if (loadError)
@@ -38,10 +38,8 @@ export function AnimaticPage(): ReactElement {
       <PageActionBar>
         <AnimaticHeader
           built={built}
-          accepted={accepted}
           running={running}
           runningJobId={page.runningJob?.id ?? null}
-          blockedReason={view.blockedReason}
           onRefresh={() => Promise.all([load(), loadJobs()])}
           onBuild={page.build}
         />
@@ -79,9 +77,7 @@ export function AnimaticPage(): ReactElement {
           </Paper>
         </Box>
       ) : null}
-      {built ? <AnimaticAcceptance built={built} accepted={accepted} approval={view.approval} running={running} onConfirm={page.setConfirm} /> : null}
       {shots.length ? <AnimaticChapters shots={shots} current={current} seek={seek} /> : null}
-      <AnimaticConfirmDialog confirm={page.confirm} running={running} onClose={() => page.setConfirm(null)} onConfirm={page.setStatus} />
     </Stack>
   );
 }

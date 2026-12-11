@@ -40,6 +40,7 @@ export function Create(project: string, reference: string, input: $models.SavedL
 /**
  * Remove — savedLooks.remove: удаляет образ из аккаунта провайдера и все привязки к нему.
  * Необратимо: renderer вызывает только после отдельного подтверждения с именем образа.
+ * Перед удалением проверяет ID в свежей библиотеке текущего аккаунта, без прежних данных при сбое.
  */
 export function Remove(project: string, look: string): $CancellablePromise<$models.SavedLooksView> {
     return $Call.ByID(1840998089, project, look);

@@ -12,10 +12,7 @@
     "treatment": false,
     "scenes": false,
     "shotsTotal": 0,
-    "shotsDone": 2,
-    "animaticBuilt": true,
-    "animaticFresh": false,
-    "animaticApproved": false
+    "shotsDone": 2
   },
   "problems": [
     "plan/cast.json повреждён.",

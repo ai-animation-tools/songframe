@@ -329,7 +329,7 @@ func run() error {
 		application.NewService(shell.NewProductionService(productionService, aiAccess, scenarioWorkflow, shell.NewProductionFlow(productionWorkflow))),
 		application.NewService(shell.NewProductionWorkflowService(productionWorkflow, aiAccess)),
 		application.NewService(shell.NewDashboardService(scenarioWorkflow)),
-		application.NewService(shell.NewAnimaticService(jobManager, scenarioWorkflow)),
+		application.NewService(shell.NewAnimaticService(jobManager)),
 		application.NewService(shell.NewPromptLogService()),
 		application.NewService(shell.NewProjectHistoryService(profilePath)),
 		application.NewService(shell.NewDerivedShotService(jobManager)),

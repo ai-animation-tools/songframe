@@ -26,7 +26,7 @@ func (noAgents) Get(string) (scenarioworkflow.AgentJob, bool) {
 func (noAgents) List(string) []scenarioworkflow.AgentJob { return []scenarioworkflow.AgentJob{} }
 
 // TestStatusScenarioReview — projects.status добавляет проблему «проверьте сценарий», когда после
-// утверждения частей изменился кастинг (reviewProblem), и снимает свежесть аниматика.
+// утверждения частей изменился кастинг (reviewProblem), и сохраняет самостоятельный допуск проекта.
 // Открытие проекта этой проверки не делает.
 func TestStatusScenarioReview(t *testing.T) {
 	root, err := golden.Root()
@@ -72,7 +72,7 @@ func TestStatusScenarioReview(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if changed.Problems[len(changed.Problems)-1] != textScenarioReviewRequired || changed.Checks.AnimaticFresh || changed.Checks.AnimaticApproved || changed.State == status.StateComplete {
+	if changed.Problems[len(changed.Problems)-1] != textScenarioReviewRequired || changed.State == status.StateComplete {
 		t.Fatalf("после правки кастинга: %+v", changed)
 	}
 	base, err := status.Compute(project)

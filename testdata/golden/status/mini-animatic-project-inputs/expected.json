@@ -1,6 +1,6 @@
 {
   "path": "<project>",
-  "state": "in_production",
+  "state": "complete",
   "name": "Мини-клип 2",
   "animaticVideo": "mini-animatic.mp4",
   "fps": 30,
@@ -12,12 +12,7 @@
     "treatment": true,
     "scenes": true,
     "shotsTotal": 3,
-    "shotsDone": 3,
-    "animaticBuilt": true,
-    "animaticFresh": false,
-    "animaticApproved": false
+    "shotsDone": 3
   },
-  "problems": [
-    "Аниматик собран по устаревшему сценарию или входам: нужна пересборка."
-  ]
+  "problems": []
 }

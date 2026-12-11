@@ -98,7 +98,7 @@ func TestReviewProblem(t *testing.T) {
 			}
 			if !item.HasProject() {
 				want := scenarioReviewFailed("нет такого файла или каталога: '" + path + "'")
-				if len(full.Problems) != 2 || full.Problems[1] != want || full.Checks.AnimaticFresh || full.Checks.AnimaticApproved {
+				if len(full.Problems) != 2 || full.Problems[1] != want {
 					t.Fatalf("проблема несуществующего пути: %+v", full.Problems)
 				}
 				return

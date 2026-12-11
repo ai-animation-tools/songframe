@@ -1,9 +1,9 @@
 {
-  "description": "Манифест аниматика — битый JSON.",
+  "description": "Манифест аниматика повреждён; вычисление готовности планов его не читает.",
   "call": "computeStatus",
   "project": "project",
   "covers": [
-    "animaticNotBuilt при битом манифесте"
+    "state=complete при повреждённой квитанции пробы"
   ],
   "stubbedMedia": []
 }

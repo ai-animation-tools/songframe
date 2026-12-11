@@ -1,12 +1,7 @@
-// Package animatic проверяет сборку аниматика plan/animatic/latest: собрана ли она, свежа ли по
-// сценарию и фактическим входам и принята ли именно она в plan/production-status.json.
-//
-// Один разбор (inspect) даёт и вид страницы «Аниматик», и признаки built/fresh/approved статуса
-// проекта; порядок проверок и ошибки (например, нестроковый путь в манифесте) зафиксированы
-// эталоном testdata/golden/animatic-view, потому что такая ошибка прерывает и страницу, и
-// status.Compute. Чтение не меняет файлов; хеши входов берутся из кэша filedigest. Запись —
-// только SetStatus в plan/production-status.json; задания — Service.Build (сборка latest) и
-// Service.Fragment (просмотр подряд идущих планов).
+// Package animatic показывает самостоятельную монтажную пробу всех планов и проверяет
+// её свежесть по сценарию и фактическим входам. Проба не участвует в готовности проекта,
+// не требует принятия и не изменяет решения о планах. Задания Service.Build и Service.Fragment
+// собирают полную пробу или выбранный диапазон; чтение не меняет файлы проекта.
 package animatic
 
 import (
@@ -27,16 +22,12 @@ func videoMissing(filename any) string {
 	return "MP4 сборки не найден: " + dynvalue.ToString(dynvalue.Coalesce(filename, "имя не записано")) + ". Соберите аниматик заново."
 }
 
-// State — признаки сборки для статуса проекта и страницы аниматика.
+// State — диагностические признаки самой пробы, без влияния на готовность проекта.
 type State struct {
 	// Built — манифест сборки читается и содержит массив shots.
 	Built bool
 	// Fresh — сборка соответствует текущим байтам scenes.json, MP4 на месте и все входы совпадают.
 	Fresh bool
-	// Approved — принята именно эта свежая сборка (approval.current).
-	Approved bool
-	// ApprovalStatus — approved, review или none из current_animatic_status.
-	ApprovalStatus string
 	// CardsFresh — квитанция карточек построена по текущему реестру.
 	CardsFresh bool
 	// Problems — проблемы сборки в порядке проверок, зафиксированном эталоном.
@@ -49,7 +40,7 @@ func readJSON(path string) any {
 	return value
 }
 
-// Inspect возвращает признаки и проблемы сборки для статуса проекта. Это тот же разбор, что и
+// Inspect возвращает диагностические признаки и проблемы самой сборки. Это тот же разбор, что и
 // ViewAnimatic (inspect в view.go); ошибка означает повреждённые данные сборки или реестра.
 func Inspect(project string) (State, error) {
 	_, state, err := inspect(project)

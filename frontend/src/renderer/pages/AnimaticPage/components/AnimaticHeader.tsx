@@ -17,36 +17,28 @@ import { ActionButton, JobStatus } from '../../../components';
 
 export function AnimaticHeader({
   built,
-  accepted,
   running,
   runningJobId = null,
-  blockedReason,
   onRefresh,
   onBuild
 }: {
   built: AnimaticView['built'];
-  accepted: boolean;
   running: boolean;
   /** Идущее задание сборки этого проекта: кнопка рядом с индикатором открывает его журнал. */
   runningJobId?: string | null;
-  /** Сборка недоступна до утверждения актуального сценария: причина видна в подсказке кнопок. */
-  blockedReason?: string | null;
   onRefresh: () => unknown;
   onBuild: (planOnly: boolean) => Promise<void>;
 }): ReactElement {
-  const disabled = running || !!blockedReason;
-  const disabledReason = running ? animaticTexts.buildPending : blockedReason;
+  // Быстрая проба собирается независимо от согласований производства.
+  const disabled = running;
+  const disabledReason = running ? animaticTexts.buildPending : null;
   return (
     <Box sx={{ display: 'flex', width: '100%', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
       <Typography variant="h5">{navigationTexts.pages.animatic}</Typography>
       {running ? (
         <Chip size="small" color="info" label={animaticTexts.header.building} />
       ) : built ? (
-        <Chip
-          size="small"
-          color={accepted ? 'success' : built.fresh ? 'info' : 'warning'}
-          label={accepted ? animaticTexts.header.accepted : built.fresh ? animaticTexts.header.review : animaticTexts.header.stale}
-        />
+        <Chip size="small" color={built.fresh ? 'info' : 'warning'} label={built.fresh ? animaticTexts.header.built : animaticTexts.header.stale} />
       ) : (
         <Chip size="small" variant="outlined" label={animaticTexts.header.notBuilt} />
       )}

@@ -26,9 +26,6 @@ export interface Checks {
      * поэтому может превышать ShotsTotal.
      */
     "shotsDone": number;
-    "animaticBuilt": boolean;
-    "animaticFresh": boolean;
-    "animaticApproved": boolean;
 }
 
 /**

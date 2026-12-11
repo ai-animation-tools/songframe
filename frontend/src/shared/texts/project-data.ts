@@ -17,7 +17,7 @@ export const projectDataTexts = {
     timed: 'Трек размечен',
     scripted: 'Готов к производству',
     in_production: 'В производстве',
-    complete: 'Завершён'
+    complete: 'Планы приняты'
   },
   jobInterrupted: 'Прервано закрытием или сбоем программы'
 } as const;

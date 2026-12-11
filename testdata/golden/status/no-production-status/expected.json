@@ -12,10 +12,7 @@
     "treatment": true,
     "scenes": true,
     "shotsTotal": 5,
-    "shotsDone": 0,
-    "animaticBuilt": true,
-    "animaticFresh": false,
-    "animaticApproved": false
+    "shotsDone": 0
   },
   "problems": [
     "Постановка изменена после приёмки: M01, M02. Нужно новое производство этих планов."

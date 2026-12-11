@@ -221,7 +221,7 @@
 
 | Пакет | Назначение |
 | --- | --- |
-| [`internal/animatic`](../internal/animatic) | Проверяет сборку аниматика plan/animatic/latest: собрана ли она, свежа ли по сценарию и фактическим входам и принята ли именно она в plan/production-status.json. |
+| [`internal/animatic`](../internal/animatic) | Показывает самостоятельную монтажную пробу всех планов и проверяет её свежесть по сценарию и фактическим входам. |
 | [`internal/animaticfresh`](../internal/animaticfresh) | Проверяет фактические входы аниматика без заданий и записи проекта. |
 | [`internal/animaticcards`](../internal/animaticcards) | Рисует условные PNG-карточки аниматика для планов без видео. |
 | [`internal/buildanimatic`](../internal/buildanimatic) | Детерминированно собирает единственный полный аниматик plan/animatic/latest (инструмент build_animatic) с кэшем проверенных фрагментов и рабочий просмотр подряд идущих планов под участок песни, который latest не меняет (BuildFragment). |
@@ -238,7 +238,7 @@
 
 | Страница | Назначение |
 | --- | --- |
-| [`AnimaticPage`](../frontend/src/renderer/pages/AnimaticPage/AnimaticPage.tsx) | Страница аниматика объединяет сборку, просмотр планов и принятие результата. |
+| [`AnimaticPage`](../frontend/src/renderer/pages/AnimaticPage/AnimaticPage.tsx) | Страница аниматика объединяет сборку и самостоятельный просмотр всех планов. |
 | [`MontagePage`](../frontend/src/renderer/pages/MontagePage/MontagePage.tsx) | Монтаж: ручная проба из принятых планов, её черновики, экспорт и применение к сценам. |
 | [`MontagePlayerPage`](../frontend/src/renderer/pages/MontagePlayerPage/MontagePlayerPage.tsx) | Отдельное окно воспроизводит несохранённый монтаж из основного окна, не создавая второй черновик. |
 | [`EffectsPage`](../frontend/src/renderer/pages/EffectsPage/EffectsPage.tsx) | Страница «Эффекты» раскладкой как у «Монтажа пробы»: выбранный принятый план занимает экран — закреплённая панель с превью кадра «до» и «после» (или ролика), общей шкалой плана и действиями, под ней цепочка эффектов (свет, зерно, наезд, реверс) с параметрами. |

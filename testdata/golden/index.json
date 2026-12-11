@@ -2,10 +2,9 @@
   {
     "domain": "status",
     "name": "sample",
-    "description": "Образец «Пробный клип» как в Git: M01, M02 приняты, M03–M05 без комплектов, MP4 аниматика нет.",
+    "description": "Образец: M01, M02 приняты, M03–M05 без комплектов; отсутствие пробы не участвует в готовности.",
     "covers": [
-      "state=in_production (shotsDone<shotsTotal)",
-      "animaticBuilt без видео"
+      "state=in_production (shotsDone<shotsTotal)"
     ]
   },
   {
@@ -157,77 +156,77 @@
   {
     "domain": "status",
     "name": "mini-complete",
-    "description": "Мини-проект: все планы приняты, аниматик свежий и принят.",
+    "description": "Все планы приняты по текущей постановке; прежнее согласие аниматика не участвует в готовности.",
     "covers": [
       "state=complete",
       "derived ok через generation",
-      "animaticFresh=true"
+      "готовность не зависит от аниматика"
     ]
   },
   {
     "domain": "status",
     "name": "mini-review",
-    "description": "Как mini-complete, но аниматик на просмотре.",
+    "description": "Все планы приняты; отсутствие согласия независимой пробы не мешает готовности.",
     "covers": [
-      "animaticNotApproved"
+      "state=complete без принятия аниматика"
     ]
   },
   {
     "domain": "status",
     "name": "mini-animatic-stale",
-    "description": "Трек заменён после сборки аниматика.",
+    "description": "Трек заменён после сборки пробы; готовность принятых планов от неё не зависит.",
     "covers": [
-      "staleAnimatic (входной хеш)",
-      "animaticApproved=false у несвежей сборки"
+      "state=complete независимо от свежести пробы"
     ]
   },
   {
     "domain": "status",
     "name": "mini-animatic-project-inputs",
-    "description": "Изменено имя проекта после сборки: project_inputs не совпадает.",
+    "description": "Изменено имя проекта после сборки; устаревшие входы пробы не меняют готовность планов.",
     "covers": [
-      "staleAnimatic (project_inputs)"
+      "state=complete независимо от project_inputs пробы"
     ]
   },
   {
     "domain": "status",
     "name": "mini-animatic-video-missing",
-    "description": "Нет MP4 аниматика.",
+    "description": "Нет MP4 аниматика; все принятые планы остаются готовыми.",
     "covers": [
-      "animaticBuilt=true, fresh=false без видео"
+      "state=complete без файла аниматика"
     ]
   },
   {
     "domain": "status",
     "name": "mini-animatic-not-built",
-    "description": "Нет plan/animatic/latest/manifest.json.",
+    "description": "Нет манифеста аниматика; все принятые планы остаются готовыми.",
     "covers": [
-      "animaticNotBuilt"
+      "state=complete без сборки аниматика"
     ]
   },
   {
     "domain": "status",
     "name": "mini-animatic-manifest-corrupt",
-    "description": "Манифест аниматика — битый JSON.",
+    "description": "Манифест аниматика повреждён; вычисление готовности планов его не читает.",
     "covers": [
-      "animaticNotBuilt при битом манифесте"
+      "state=complete при повреждённой квитанции пробы"
     ]
   },
   {
     "domain": "status",
     "name": "mini-registry-changed",
-    "description": "scenes.json переписан с иным форматированием и другим названием части: отпечаток аниматика не совпадает, отпечатки планов те же.",
+    "description": "Название части и форматирование изменены; отпечатки принятых планов сохранены и проект готов.",
     "covers": [
-      "staleAnimatic по отпечатку входов сборки (название части на карточках)",
+      "state=complete",
       "отпечаток плана не зависит от форматирования и названия части"
     ]
   },
   {
     "domain": "status",
     "name": "mini-registry-reformatted",
-    "description": "scenes.json переписан с иным форматированием и другим логлайном: аниматик остаётся свежим, проект завершён.",
+    "description": "Форматирование и логлайн изменены; актуальная приёмка планов сохраняет готовность проекта.",
     "covers": [
-      "форматирование и логлайн не входят в отпечаток аниматика"
+      "state=complete по актуальным планам",
+      "форматирование и логлайн не меняют отпечатки планов"
     ]
   },
   {
@@ -4528,17 +4527,17 @@
   {
     "domain": "scene-views",
     "name": "update-animatic-approved",
-    "description": "Принятая свежая сборка: «Полная сборка принята.».",
+    "description": "Прежняя принятая проба не влияет на ROADMAP готовности планов.",
     "covers": [
-      "approved"
+      "готовность планов независима от прежнего согласия аниматика"
     ]
   },
   {
     "domain": "scene-views",
     "name": "update-animatic-none",
-    "description": "Нет текущей сборки: «Устаревшая сборка».",
+    "description": "Отсутствие пробы не меняет ROADMAP готовности планов.",
     "covers": [
-      "current_animatic None"
+      "готовность планов независима от current_animatic"
     ]
   },
   {

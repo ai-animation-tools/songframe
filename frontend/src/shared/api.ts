@@ -65,6 +65,7 @@ import type {
   CleanupAttempt,
   CutPreview,
   AnimaticView,
+  AnimaticFragment,
   AppState,
   BriefResult,
   BundleInfo,
@@ -494,11 +495,9 @@ export interface Api {
     build(project: string, planOnly: boolean): Promise<JobInfo>;
     /**
      * Задание просмотра планов from…to под участок песни: update_scene_views, затем build_animatic --from --to.
-     * Видео — plan/animatic/.cache/fragment/fragment.mp4 проекта (каждая сборка заменяет его); latest и принятие аниматика не меняются.
+     * Возвращается отдельный путь результата вместе с заданием и его диапазоном; latest не меняется.
      */
-    fragment(project: string, from: string, to: string): Promise<JobInfo>;
-    /** Принятие текущей сборки или возврат на просмотр в plan/production-status.json. */
-    setStatus(project: string, status: 'approved' | 'review'): Promise<AnimaticView>;
+    fragment(project: string, from: string, to: string): Promise<AnimaticFragment>;
   };
   checks: {
     list(): Promise<CheckInfo[]>;

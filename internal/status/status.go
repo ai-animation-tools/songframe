@@ -14,7 +14,6 @@ import (
 	"strings"
 
 	"songframe/internal/acceptance"
-	"songframe/internal/animatic"
 	"songframe/internal/dynvalue"
 )
 
@@ -31,15 +30,12 @@ const (
 
 // Тексты projectsTexts.main.status: выводятся пользователю дословно.
 const (
-	markerMissing       = "Нет plan/project.json с названием проекта."
-	incompleteSources   = "source/manifest.json есть, но в нём нет трека, текста песни или идеи."
-	damagedSources      = "source/manifest.json повреждён."
-	timingLinesMissing  = "plan/audio/timing.json не содержит строк разметки."
-	damagedCast         = "plan/cast.json повреждён."
-	damagedScenes       = "plan/scenes.json повреждён или не содержит частей."
-	animaticNotBuilt    = "Все планы приняты, но полный аниматик ещё не собран."
-	staleAnimatic       = "Аниматик собран по устаревшему сценарию или входам: нужна пересборка."
-	animaticNotApproved = "Аниматик собран, но не принят в plan/production-status.json."
+	markerMissing      = "Нет plan/project.json с названием проекта."
+	incompleteSources  = "source/manifest.json есть, но в нём нет трека, текста песни или идеи."
+	damagedSources     = "source/manifest.json повреждён."
+	timingLinesMissing = "plan/audio/timing.json не содержит строк разметки."
+	damagedCast        = "plan/cast.json повреждён."
+	damagedScenes      = "plan/scenes.json повреждён или не содержит частей."
 )
 
 func staleShots(ids []string) string {
@@ -65,10 +61,7 @@ type Checks struct {
 	ShotsTotal int `json:"shotsTotal"`
 	// ShotsDone — планы, принятые по текущей постановке; без реестра — все комплекты с манифестом,
 	// поэтому может превышать ShotsTotal.
-	ShotsDone        int  `json:"shotsDone"`
-	AnimaticBuilt    bool `json:"animaticBuilt"`
-	AnimaticFresh    bool `json:"animaticFresh"`
-	AnimaticApproved bool `json:"animaticApproved"`
+	ShotsDone int `json:"shotsDone"`
 }
 
 // ProjectStatus — ProjectStatus контракта frontend/src/shared/types.ts.
@@ -129,8 +122,8 @@ func Compute(path string) (ProjectStatus, error) {
 }
 
 // ComputeWith — результат projects.status: базовый статус и проблема актуальности сценария
-// review(path). Проблема добавляется в конец списка и снимает свежесть и утверждение аниматика;
-// завершённый проект возвращается в производство. Ошибка означает, что статус вычислить нельзя,
+// review(path). Проблема добавляется в конец списка: завершённый проект возвращается
+// в производство до подтверждения актуального сценария. Ошибка означает, что статус вычислить нельзя,
 // например на плане без строкового id.
 func ComputeWith(path string, review func(string) string) (ProjectStatus, error) {
 	status, err := ComputeBase(path)
@@ -139,8 +132,6 @@ func ComputeWith(path string, review func(string) string) (ProjectStatus, error)
 	}
 	if problem := review(path); problem != "" {
 		status.Problems = append(status.Problems, problem)
-		status.Checks.AnimaticFresh = false
-		status.Checks.AnimaticApproved = false
 		if status.State == StateComplete {
 			status.State = StateInProduction
 		}
@@ -296,14 +287,8 @@ func ComputeBase(path string) (ProjectStatus, error) {
 		}
 	}
 
-	// Главная страница и плеер используют одну проверку фактических входов и принятия сборки.
-	view, err := animatic.Inspect(path)
-	if err != nil {
-		return ProjectStatus{}, err
-	}
-	checks.AnimaticBuilt = view.Built
-	checks.AnimaticFresh = view.Built && view.Fresh
-	checks.AnimaticApproved = view.Approved
+	// Готовность проекта определяется принятыми планами: независимая проба аниматика
+	// не является обязательным этапом производства и не меняет этот статус.
 
 	switch {
 	case !checks.Sources:
@@ -316,19 +301,10 @@ func ComputeBase(path string) (ProjectStatus, error) {
 		result.State = StateScripted
 	case checks.ShotsDone < checks.ShotsTotal:
 		result.State = StateInProduction
-	case checks.AnimaticBuilt && checks.AnimaticFresh && checks.AnimaticApproved:
-		result.State = StateComplete
 	default:
-		result.State = StateInProduction
-		switch {
-		case !checks.AnimaticBuilt:
-			*problems = append(*problems, animaticNotBuilt)
-		case !checks.AnimaticFresh:
-			*problems = append(*problems, staleAnimatic)
-		default:
-			*problems = append(*problems, animaticNotApproved)
-		}
+		result.State = StateComplete
 	}
+
 	result.Name = marker.Name
 	result.AnimaticVideo = marker.AnimaticVideo
 	result.FPS = marker.FPS

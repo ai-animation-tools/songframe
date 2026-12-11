@@ -1,6 +1,6 @@
 {
   "path": "<project>",
-  "state": "in_production",
+  "state": "complete",
   "name": "Мини-клип",
   "animaticVideo": "mini-animatic.mp4",
   "fps": 30,
@@ -12,12 +12,7 @@
     "treatment": true,
     "scenes": true,
     "shotsTotal": 3,
-    "shotsDone": 3,
-    "animaticBuilt": true,
-    "animaticFresh": true,
-    "animaticApproved": false
+    "shotsDone": 3
   },
-  "problems": [
-    "Аниматик собран, но не принят в plan/production-status.json."
-  ]
+  "problems": []
 }

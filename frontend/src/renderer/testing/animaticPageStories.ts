@@ -1,9 +1,9 @@
 /**
- * Локальная модель страницы «Аниматик»: animatic.view/build/setStatus и jobs.list без
+ * Локальная модель страницы «Аниматик»: animatic.view/build и jobs.list без
  * Wails и инструментов. Сборка — задание вида animatic из двух шагов (update_scene_views, затем
  * build_animatic); как у общего менеджера, первый опрос после запуска видит его выполняющимся,
- * следующий — завершённым. Завершённая полная сборка заменяет latest свежим видео на просмотре,
- * проверка входов (planOnly) вид не меняет. Принятие пишет только статус в модели.
+ * следующий — завершённым. Завершённая полная сборка заменяет latest свежей пробой,
+ * проверка входов (planOnly) вид не меняет. Состояние проекта от пробы не зависит.
  */
 import type { AnimaticShot, AnimaticView, JobInfo } from '@shared/types';
 import { animaticTexts } from '@shared/texts/animatic';
@@ -17,8 +17,6 @@ const BUILT_AT = '2026-11-04T12:00:00.000Z';
 const VIDEO_SHA = 'a'.repeat(64);
 const REBUILT_SHA = 'b'.repeat(64);
 
-/** Причина блокировки из reviewProblem Go-сервиса: сценарий нужно утвердить заново. */
-export const ANIMATIC_BLOCKED_REASON = applicationTexts.scenarioReviewRequired;
 /** Проблемы свежести устаревшей сборки — фразы Go-сервиса из словаря страницы. */
 export const ANIMATIC_STALE_PROBLEMS = [animaticTexts.main.registryChanged, animaticTexts.main.acceptedEditChanged({ shot: 'M02' })];
 /** Длинный список причин, как после пересоздания карточек: каждая карточка, трек и референс — отдельный вход. */
@@ -83,12 +81,11 @@ export const ANIMATIC_SHOTS: AnimaticShot[] = [
   }
 ];
 
-export type AnimaticPageState = 'none' | 'review' | 'accepted' | 'stale' | 'outdated' | 'blocked';
+export type AnimaticPageState = 'none' | 'built' | 'stale' | 'outdated' | 'scenario-review';
 
 interface AnimaticPageInspection {
   /** Аргумент planOnly каждого вызова animatic.build. */
   builds: boolean[];
-  statuses: ('approved' | 'review')[];
   openedPaths: string[];
 }
 let activeInspection: (() => AnimaticPageInspection) | null = null;
@@ -116,29 +113,19 @@ function built(fresh: boolean, sha = VIDEO_SHA): NonNullable<AnimaticView['built
 function initialView(state: AnimaticPageState): AnimaticView {
   switch (state) {
     case 'none':
-      return { built: null, shots: [], approval: { status: 'none', approvedSha256: null, current: false }, cardsFresh: false, problems: [] };
-    case 'review':
+      return { built: null, shots: [], cardsFresh: false, problems: [] };
+    case 'built':
       return {
         built: built(true),
         shots: structuredClone(ANIMATIC_SHOTS),
-        approval: { status: 'review', approvedSha256: null, current: false },
         cardsFresh: true,
         problems: []
       };
-    case 'accepted':
-      return {
-        built: built(true),
-        shots: structuredClone(ANIMATIC_SHOTS),
-        approval: { status: 'approved', approvedSha256: VIDEO_SHA, current: true },
-        cardsFresh: true,
-        problems: []
-      };
-    // Принятая прежде сборка устарела: принятие не текущее, проблемы называют причину.
+    // Устаревшая проба остаётся доступной для просмотра; проблемы называют причину.
     case 'stale':
       return {
         built: built(false),
         shots: structuredClone(ANIMATIC_SHOTS),
-        approval: { status: 'approved', approvedSha256: VIDEO_SHA, current: false },
         cardsFresh: false,
         problems: [...ANIMATIC_STALE_PROBLEMS]
       };
@@ -147,20 +134,12 @@ function initialView(state: AnimaticPageState): AnimaticView {
       return {
         built: built(false),
         shots: structuredClone(ANIMATIC_SHOTS),
-        approval: { status: 'review', approvedSha256: null, current: false },
         cardsFresh: true,
         problems: [...ANIMATIC_MANY_PROBLEMS]
       };
-    // Как AnimaticService.View при неутверждённом сценарии: сборка несвежая, причина — blockedReason.
-    case 'blocked':
-      return {
-        built: built(false),
-        shots: structuredClone(ANIMATIC_SHOTS),
-        approval: { status: 'approved', approvedSha256: VIDEO_SHA, current: false },
-        cardsFresh: false,
-        problems: [ANIMATIC_BLOCKED_REASON],
-        blockedReason: ANIMATIC_BLOCKED_REASON
-      };
+    // Сценарий требует согласования для производства, но самостоятельная проба доступна.
+    case 'scenario-review':
+      return { built: built(true), shots: structuredClone(ANIMATIC_SHOTS), cardsFresh: true, problems: [] };
   }
 }
 
@@ -169,7 +148,7 @@ function initialView(state: AnimaticPageState): AnimaticView {
  * build_animatic; loadFailures — сколько первых чтений animatic.view отклоняются.
  */
 export function animaticPageOptions({
-  state = 'review',
+  state = 'built',
   failing = false,
   loadFailures = 0
 }: { state?: AnimaticPageState; failing?: boolean; loadFailures?: number } = {}): StoryOptions {
@@ -177,10 +156,19 @@ export function animaticPageOptions({
     shell: 'page',
     route: '/project/animatic',
     app: {
-      state: { packaged: false, problems: [], localDir: '/mock/state', current: ANIMATIC_PAGE_PROJECT, history: [], platform: 'linux' }
+      state: { packaged: false, problems: [], localDir: '/mock/state', current: ANIMATIC_PAGE_PROJECT, history: [], platform: 'linux' },
+      status: {
+        path: ANIMATIC_PAGE_PROJECT,
+        state: 'scripted',
+        name: 'Проба всех планов',
+        animaticVideo: 'animatic.mp4',
+        fps: 24,
+        checks: { marker: true, sources: true, timing: true, cast: true, treatment: true, scenes: true, shotsTotal: 3, shotsDone: 1 },
+        problems: state === 'scenario-review' ? [applicationTexts.scenarioReviewRequired] : []
+      }
     },
     createApi: () => {
-      const inspection: AnimaticPageInspection = { builds: [], statuses: [], openedPaths: [] };
+      const inspection: AnimaticPageInspection = { builds: [], openedPaths: [] };
       activeInspection = () => inspection;
       let view = initialView(state);
       let failuresLeft = loadFailures;
@@ -201,12 +189,11 @@ export function animaticPageOptions({
           job.code = failing ? 1 : 0;
           job.finishedAt = '2026-11-04T12:00:05.000Z';
           if (failing) job.error = ANIMATIC_JOB_ERROR;
-          // Новая полная сборка заменяет latest: видео свежее и снова ждёт просмотра.
+          // Новая полная сборка заменяет latest: проба готова к самостоятельному просмотру.
           else if (!planOnlyJobs.has(job.id))
             view = {
               built: { ...built(true, REBUILT_SHA), builtAt: job.finishedAt },
               shots: structuredClone(ANIMATIC_SHOTS),
-              approval: { status: view.approval.status === 'none' ? 'none' : 'review', approvedSha256: null, current: false },
               cardsFresh: true,
               problems: []
             };
@@ -224,7 +211,6 @@ export function animaticPageOptions({
           },
           build: async (_project, planOnly) => {
             inspection.builds.push(planOnly);
-            if (view.blockedReason) throw new Error(view.blockedReason);
             counter += 1;
             const job: JobInfo = {
               id: `animatic-${counter}`,
@@ -245,19 +231,6 @@ export function animaticPageOptions({
             pending.add(job.id);
             if (planOnly) planOnlyJobs.add(job.id);
             return structuredClone(job);
-          },
-          // Как Go-сервис: принимается только свежая сборка, возврат на просмотр снимает принятие.
-          setStatus: async (_project, status) => {
-            inspection.statuses.push(status);
-            if (status === 'approved' && (!view.built?.fresh || view.blockedReason)) throw new Error(animaticTexts.main.freshBuildRequired);
-            view = {
-              ...view,
-              approval:
-                status === 'approved'
-                  ? { status: 'approved', approvedSha256: view.built?.videoSha256 ?? null, current: true }
-                  : { status: 'review', approvedSha256: null, current: false }
-            };
-            return structuredClone(view);
           }
         },
         jobs: {

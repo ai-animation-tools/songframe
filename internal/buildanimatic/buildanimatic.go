@@ -1251,6 +1251,8 @@ var Parser = toolrt.ArgParser{
 		{Name: "--plan-only", Help: "Проверить входы без записи и кодирования."},
 		{Name: "--from", Value: true, Metavar: "ПЛАН", Help: "Первый план фрагмента для просмотра (вместе с --to)."},
 		{Name: "--to", Value: true, Metavar: "ПЛАН", Help: "Последний план фрагмента для просмотра (вместе с --from)."},
+		{Name: "--fragment-id", Value: true, Metavar: "ID", Help: "Собственный идентификатор результата задания фрагмента."},
+		{Name: "--fragment-inputs", Value: true, Metavar: "СНИМОК", Help: "Канонические входы задания до обновления представлений."},
 	},
 }
 
@@ -1273,16 +1275,32 @@ func Run(ctx context.Context, root string, args []string) toolcli.Output {
 		return printer.Crash(err)
 	}
 	from, to := parsed.Values["--from"], parsed.Values["--to"]
+	ids := parsed.Values["--fragment-id"]
+	inputTokens := parsed.Values["--fragment-inputs"]
 	fragment := len(from) > 0 || len(to) > 0
 	var report *toolrt.Dict
 	var err error
 	switch {
+	case fragmentOptionCount(args, "--fragment-inputs") > 1 || (len(inputTokens) > 0 && (len(ids) != 1 || !fragment)):
+		return printer.Fail("Снимок входов задаётся один раз вместе с идентификатором фрагмента и диапазоном.")
+	case len(inputTokens) > 0 && !sceneregistry.SHA256.MatchString(inputTokens[0]):
+		return printer.Fail("Неверный снимок входов фрагмента.")
+	case fragmentOptionCount(args, "--fragment-id") > 1 || (len(ids) > 0 && !fragment):
+		return printer.Fail("Идентификатор фрагмента задаётся один раз вместе с диапазоном.")
 	case fragment && (len(from) == 0 || len(to) == 0):
 		return printer.Fail(textFragmentRange)
 	case fragment && planOnly:
 		return printer.Fail(textFragmentOnly)
 	case fragment:
-		report, err = BuildFragment(ctx, root, from[0], to[0], printer.Print)
+		if len(ids) > 0 {
+			expectedInputs := ""
+			if len(inputTokens) > 0 {
+				expectedInputs = inputTokens[0]
+			}
+			report, err = buildFragmentID(ctx, root, from[0], to[0], ids[0], expectedInputs, printer.Print)
+		} else {
+			report, err = BuildFragment(ctx, root, from[0], to[0], printer.Print)
+		}
 	default:
 		report, err = Build(ctx, root, planOnly, printer.Print)
 	}

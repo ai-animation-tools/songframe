@@ -27,10 +27,7 @@ function createdStatus(input: CreateProjectInput): ProjectStatus {
       treatment: false,
       scenes: false,
       shotsTotal: 0,
-      shotsDone: 0,
-      animaticBuilt: false,
-      animaticFresh: false,
-      animaticApproved: false
+      shotsDone: 0
     }
   };
 }

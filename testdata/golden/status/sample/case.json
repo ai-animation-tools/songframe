@@ -1,10 +1,9 @@
 {
-  "description": "Образец «Пробный клип» как в Git: M01, M02 приняты, M03–M05 без комплектов, MP4 аниматика нет.",
+  "description": "Образец: M01, M02 приняты, M03–M05 без комплектов; отсутствие пробы не участвует в готовности.",
   "call": "computeStatus",
   "project": "project",
   "covers": [
-    "state=in_production (shotsDone<shotsTotal)",
-    "animaticBuilt без видео"
+    "state=in_production (shotsDone<shotsTotal)"
   ],
   "stubbedMedia": [
     "assets/shots/M01/video.mp4",

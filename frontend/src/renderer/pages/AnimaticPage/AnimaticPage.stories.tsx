@@ -1,11 +1,10 @@
-/** Настоящая страница аниматика на локальной модели Go-сервиса: сборка, просмотр планов и принятие. */
+/** Настоящая страница аниматика на локальной модели Go-сервиса: сборка и самостоятельный просмотр всех планов. */
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { animaticTexts } from '@shared/texts/animatic';
 import { commonTexts } from '@shared/texts/common';
 import { notificationsTexts } from '@shared/texts/notifications';
 import {
-  ANIMATIC_BLOCKED_REASON,
   ANIMATIC_JOB_ERROR,
   ANIMATIC_MANY_PROBLEMS,
   ANIMATIC_PAGE_PROJECT,
@@ -48,9 +47,9 @@ export const NotBuilt: Story = {
     const canvas = within(canvasElement);
     const screen = body(canvasElement);
     await canvas.findByText(animaticTexts.header.notBuilt);
-    // Без сборки нет плеера, принятия и глав; доступны проверка входов и первая сборка.
+    // Без сборки нет плеера и глав; доступны проверка входов и первая сборка.
     await expect(canvasElement.querySelector('video')).toBeNull();
-    await expect(canvas.queryByText(animaticTexts.acceptance.title)).toBeNull();
+    await expect(canvas.queryByRole('button', { name: commonTexts.accept })).toBeNull();
     await expect(canvas.queryByRole('button', { name: commonTexts.rebuild })).toBeNull();
     // Кнопки перерисовываются при смене состояния задания: ищем их заново перед каждой проверкой.
     const check = (): HTMLElement => canvas.getByRole('button', { name: commonTexts.check });
@@ -70,20 +69,20 @@ export const NotBuilt: Story = {
     await userEvent.click(build());
     await expect(animaticPageInspection().builds).toEqual([true, false]);
     await screen.findByText(animaticTexts.jobReady({ title: animaticTexts.main.buildTitle }), undefined, JOB_TIMEOUT);
-    await canvas.findByText(animaticTexts.header.review);
+    await canvas.findByText(animaticTexts.header.built);
     await expect(canvasElement.querySelector('video')).toBeInTheDocument();
-    await expect(canvas.getByText(animaticTexts.acceptance.reviewInstruction)).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: commonTexts.accept })).toBeNull();
     await expect(canvas.getByRole('button', { name: commonTexts.rebuild })).toBeEnabled();
     await expect(canvas.getByText(animaticTexts.chapters)).toBeVisible();
   }
 };
 
-export const FreshReview: Story = {
+export const FreshPreview: Story = {
   name: 'Свежая сборка · плеер, главы и карточка плана',
   tags: ['ci'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByText(animaticTexts.header.review);
+    await canvas.findByText(animaticTexts.header.built);
     const video = canvasElement.querySelector('video');
     await expect(video).toBeInTheDocument();
     await expect(video).toHaveAttribute('src', expect.stringContaining('media/story-video.mp4?v='));
@@ -122,35 +121,6 @@ export const FreshReview: Story = {
   }
 };
 
-export const AcceptAndReturn: Story = {
-  name: 'Принятие · подтверждение и возврат на просмотр',
-  tags: ['ci'],
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const screen = body(canvasElement);
-    await canvas.findByText(animaticTexts.header.review);
-
-    // Отмена подтверждения не меняет статус.
-    await userEvent.click(canvas.getByRole('button', { name: animaticTexts.acceptance.approve }));
-    await confirmDialog(canvasElement, animaticTexts.confirm.approveTitle, commonTexts.cancel);
-    await expect(animaticPageInspection().statuses).toEqual([]);
-
-    await userEvent.click(canvas.getByRole('button', { name: animaticTexts.acceptance.approve }));
-    await confirmDialog(canvasElement, animaticTexts.confirm.approveTitle, animaticTexts.acceptance.approve);
-    await expect(animaticPageInspection().statuses).toEqual(['approved']);
-    await screen.findByText(animaticTexts.approvedNotice);
-    await canvas.findByText(animaticTexts.header.accepted);
-    await expect(canvas.getByText(animaticTexts.acceptance.accepted)).toBeVisible();
-
-    await userEvent.click(canvas.getByRole('button', { name: animaticTexts.acceptance.returnToReview }));
-    await confirmDialog(canvasElement, animaticTexts.confirm.reviewTitle, animaticTexts.confirm.return);
-    await expect(animaticPageInspection().statuses).toEqual(['approved', 'review']);
-    await screen.findByText(animaticTexts.reviewNotice);
-    await canvas.findByText(animaticTexts.header.review);
-    await expect(canvas.getByRole('button', { name: animaticTexts.acceptance.approve })).toBeEnabled();
-  }
-};
-
 export const StaleRebuild: Story = {
   name: 'Устаревшая сборка · проблемы и пересборка',
   tags: ['ci'],
@@ -160,11 +130,9 @@ export const StaleRebuild: Story = {
     const screen = body(canvasElement);
     await canvas.findByText(animaticTexts.header.stale);
     for (const problem of ANIMATIC_STALE_PROBLEMS) await expect(canvas.getByText(problem)).toBeVisible();
-    // Прежнее принятие не переносится на устаревшую сборку: принять можно только после пересборки.
-    await expect(canvas.getByText(animaticTexts.acceptance.scenarioChanged)).toBeVisible();
-    const approve = canvas.getByRole('button', { name: animaticTexts.acceptance.approve });
-    await expect(approve).toBeDisabled();
-    await expect(approve).toHaveAttribute('title', expect.stringContaining(animaticTexts.acceptance.rebuildScenario));
+    // Устаревание относится к самой пробе и не создаёт согласование результата.
+    await expect(canvas.queryByRole('button', { name: commonTexts.accept })).toBeNull();
+    await expect(canvasElement.querySelector('video')).toHaveAttribute('controls');
 
     // Пересборка заменяет текущий результат и поэтому требует подтверждения.
     await userEvent.click(canvas.getByRole('button', { name: commonTexts.rebuild }));
@@ -174,10 +142,9 @@ export const StaleRebuild: Story = {
     await confirmDialog(canvasElement, `${commonTexts.rebuild}?`, commonTexts.rebuild);
     await expect(animaticPageInspection().builds).toEqual([false]);
     await screen.findByText(animaticTexts.jobReady({ title: animaticTexts.main.buildTitle }), undefined, JOB_TIMEOUT);
-    await canvas.findByText(animaticTexts.header.review);
+    await canvas.findByText(animaticTexts.header.built);
     await expect(canvas.queryByText(ANIMATIC_STALE_PROBLEMS[0])).toBeNull();
-    await expect(canvas.getByText(animaticTexts.acceptance.reviewInstruction)).toBeVisible();
-    await waitFor(() => expect(canvas.getByRole('button', { name: animaticTexts.acceptance.approve })).toBeEnabled());
+    await expect(canvas.queryByRole('button', { name: commonTexts.accept })).toBeNull();
   }
 };
 
@@ -206,24 +173,23 @@ export const ManyProblems: Story = {
   }
 };
 
-export const BlockedByScenario: Story = {
-  name: 'Сценарий не утверждён · сборка и принятие объясняют причину',
+export const IndependentPreview: Story = {
+  name: 'Самостоятельная проба · сборка без утверждения сценария и принятия аниматика',
   tags: ['ci'],
-  parameters: { songframe: animaticPageOptions({ state: 'blocked' }) },
+  parameters: { songframe: animaticPageOptions({ state: 'scenario-review' }) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByText(animaticTexts.header.stale);
-    // Причина видна в списке проблем и в подсказках выключенных команд; видео остаётся доступным.
-    await expect(canvas.getByRole('alert')).toHaveTextContent(ANIMATIC_BLOCKED_REASON);
-    for (const name of [commonTexts.check, commonTexts.rebuild]) {
-      const button = canvas.getByRole('button', { name });
-      await expect(button).toBeDisabled();
-      await expect(button).toHaveAttribute('title', expect.stringContaining(ANIMATIC_BLOCKED_REASON));
-    }
-    await expect(canvas.getByRole('button', { name: animaticTexts.acceptance.approve })).toBeDisabled();
-    await expect(canvasElement.querySelector('video')).toHaveAttribute('controls');
-    await expect(animaticPageInspection().builds).toEqual([]);
-    await expect(animaticPageInspection().statuses).toEqual([]);
+    const screen = body(canvasElement);
+    await canvas.findByText(animaticTexts.header.built);
+    await expect(canvas.queryByRole('button', { name: commonTexts.accept })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: 'Вернуть на просмотр' })).toBeNull();
+    await expect(canvas.getByRole('button', { name: commonTexts.check })).toBeEnabled();
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.rebuild }));
+    await confirmDialog(canvasElement, `${commonTexts.rebuild}?`, commonTexts.rebuild);
+    await screen.findByText(animaticTexts.jobReady({ title: animaticTexts.main.buildTitle }), undefined, JOB_TIMEOUT);
+    await canvas.findByText(animaticTexts.header.built);
+    await expect(animaticPageInspection().builds).toEqual([false]);
+    await expect(canvas.queryByRole('button', { name: commonTexts.accept })).toBeNull();
   }
 };
 
@@ -234,7 +200,7 @@ export const BuildFailure: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const screen = body(canvasElement);
-    await canvas.findByText(animaticTexts.header.review);
+    await canvas.findByText(animaticTexts.header.built);
     const src = canvasElement.querySelector('video')?.getAttribute('src');
     await userEvent.click(canvas.getByRole('button', { name: commonTexts.rebuild }));
     await confirmDialog(canvasElement, `${commonTexts.rebuild}?`, commonTexts.rebuild);
@@ -245,10 +211,10 @@ export const BuildFailure: Story = {
     const failure = (await canvas.findByText(ANIMATIC_JOB_ERROR, undefined, JOB_TIMEOUT)).closest<HTMLElement>('[role="alert"]')!;
     await expect(failure).toBeVisible();
     await expect(within(failure).getByRole('link', { name: commonTexts.job.openLog })).toHaveAttribute('href', '/jobs?job=animatic-1');
-    // Неудачное задание не заменяет latest: видео и решение о приёмке остаются прежними.
+    // Неудачное задание не заменяет latest: прежнее видео остаётся доступным.
     await expect(canvasElement.querySelector('video')).toHaveAttribute('src', src);
     await waitFor(() => expect(canvas.getByRole('button', { name: commonTexts.rebuild })).toBeEnabled());
-    await expect(canvas.getByRole('button', { name: animaticTexts.acceptance.approve })).toBeEnabled();
+    await expect(canvas.queryByRole('button', { name: commonTexts.accept })).toBeNull();
   }
 };
 
@@ -260,7 +226,7 @@ export const LoadErrorRetry: Story = {
     const canvas = within(canvasElement);
     await canvas.findByText(animaticTexts.main.manifestCorrupt);
     await userEvent.click(canvas.getByRole('button', { name: commonTexts.retry }));
-    await canvas.findByText(animaticTexts.header.review);
+    await canvas.findByText(animaticTexts.header.built);
     await expect(canvas.queryByText(animaticTexts.main.manifestCorrupt)).toBeNull();
   }
 };

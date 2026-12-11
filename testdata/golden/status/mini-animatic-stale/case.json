@@ -1,10 +1,9 @@
 {
-  "description": "Трек заменён после сборки аниматика.",
+  "description": "Трек заменён после сборки пробы; готовность принятых планов от неё не зависит.",
   "call": "computeStatus",
   "project": "project",
   "covers": [
-    "staleAnimatic (входной хеш)",
-    "animaticApproved=false у несвежей сборки"
+    "state=complete независимо от свежести пробы"
   ],
   "stubbedMedia": []
 }

@@ -1,9 +1,9 @@
 {
-  "description": "Изменено имя проекта после сборки: project_inputs не совпадает.",
+  "description": "Изменено имя проекта после сборки; устаревшие входы пробы не меняют готовность планов.",
   "call": "computeStatus",
   "project": "project",
   "covers": [
-    "staleAnimatic (project_inputs)"
+    "state=complete независимо от project_inputs пробы"
   ],
   "stubbedMedia": []
 }

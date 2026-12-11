@@ -1,12 +1,9 @@
 package projectviews
 
 import (
-	"errors"
 	"math/big"
 	"strings"
 
-	"songframe/internal/animaticfresh"
-	"songframe/internal/dynvalue"
 	"songframe/internal/sceneregistry"
 	"songframe/internal/toolrt"
 )
@@ -21,9 +18,6 @@ const (
 
 // stateOrder — порядок ключей counts в progress.
 var stateOrder = []string{stateReady, stateStale, stateProgress, statePlanned}
-
-// mediaLabels — подпись столбца «В полном монтаже» по виду кадра в сборке.
-var mediaLabels = map[string]string{"video": "Видео", "card": "Карточка", "keyframes": "Опоры"}
 
 // InProgress — планы с рабочим пакетом производства plan/batches/<папка> или plan/awaiting/<папка>
 // (поле shot строкой в workflow.json); неразбираемый workflow.json пропускается (ValueError),
@@ -174,135 +168,6 @@ func progress(items []*toolrt.Dict, states map[string]string, fps any) ([]string
 	), nil
 }
 
-// animaticState — свежесть и принятие текущей полной сборки для ROADMAP.
-type animaticState struct {
-	fresh    bool
-	approved bool
-	compiled map[string]any
-}
-
-// readAnimatic — current_animatic из plan/production-status.json, его манифест и свежесть:
-// хеш реестра, поля проекта и все записанные хеши медиа совпадают с файлами; принятие —
-// approved_animatic с тем же video_sha256.
-func readAnimatic(sources *Sources, project *toolrt.Dict, work any) (animaticState, error) {
-	result := animaticState{compiled: map[string]any{}}
-	latest, err := get(work, "current_animatic")
-	if err != nil {
-		return result, err
-	}
-	present, err := sources.Contains(latest)
-	if err != nil {
-		return result, err
-	}
-	var manifest any = toolrt.NewDict()
-	if present {
-		document, compiled, err := readCompiledAnimatic(sources, latest.(string))
-		// Непригодная производная квитанция не блокирует обновление карточек.
-		// Ошибки канонического статуса и файловой системы остаются видимыми.
-		if toolrt.IsAny(err, toolrt.ValueError, toolrt.KeyError, toolrt.TypeError, toolrt.AttributeError) {
-			return result, nil
-		}
-		if err != nil {
-			return result, err
-		}
-		manifest, result.compiled = document, compiled
-	}
-	hashes, err := dictGet(manifest, "source_hashes", nil)
-	if err != nil {
-		return result, err
-	}
-	if present {
-		fresh, err := animaticFresh(sources, project, latest.(string), hashes)
-		if err != nil {
-			return result, err
-		}
-		result.fresh = fresh
-	}
-	if result.fresh {
-		status, err := dictGet(work, "current_animatic_status", nil)
-		if err != nil {
-			return result, err
-		}
-		video, err := dictGet(manifest, "video_sha256", nil)
-		if err != nil {
-			return result, err
-		}
-		if toolrt.Equal(status, "approved") && toolrt.Truthy(video) {
-			approvedValue, err := dictGet(work, "approved_animatic", nil)
-			if err != nil {
-				return result, err
-			}
-			if !toolrt.Truthy(approvedValue) {
-				approvedValue = toolrt.NewDict()
-			}
-			approvedSHA, err := dictGet(approvedValue, "video_sha256", nil)
-			if err != nil {
-				return result, err
-			}
-			result.approved = toolrt.Equal(approvedSHA, video)
-		}
-	}
-	return result, nil
-}
-
-// readCompiledAnimatic разбирает только производную квитанцию, отдельно от статуса проекта.
-func readCompiledAnimatic(sources *Sources, path string) (any, map[string]any, error) {
-	document, err := sources.JSON(path)
-	if err != nil {
-		return nil, nil, err
-	}
-	shots, err := get(document, "shots")
-	if err != nil {
-		return nil, nil, err
-	}
-	list, err := toolrt.Iter(shots)
-	if err != nil {
-		return nil, nil, err
-	}
-	compiled := map[string]any{}
-	for _, shot := range list {
-		id, err := get(shot, "id")
-		if err != nil {
-			return nil, nil, err
-		}
-		hash, err := toolrt.HashKey(id)
-		if err != nil {
-			return nil, nil, err
-		}
-		compiled[hash] = shot
-	}
-	return document, compiled, nil
-}
-
-// animaticFresh использует общую с интерфейсом проверку MP4 и входов, затем проверяет
-// сохранённые утверждения сценария без опроса заданий и изменения записи прохода.
-func animaticFresh(sources *Sources, project *toolrt.Dict, latest string, hashes any) (bool, error) {
-	text, err := sources.Text(latest)
-	if err != nil {
-		return false, err
-	}
-	value, err := dynvalue.Parse([]byte(text))
-	if err != nil {
-		return false, err
-	}
-	manifest, ok := dynvalue.AsObject(value)
-	if !ok {
-		return false, nil
-	}
-	fresh, err := animaticfresh.Fresh(sources.Root, manifest)
-	// Неверные типы полей производной квитанции равнозначны отсутствию свежей
-	// сборки. Проверка канонического сценарного утверждения ниже остаётся отдельной.
-	var typeError *dynvalue.TypeError
-	if errors.As(err, &typeError) || toolrt.IsAny(err, toolrt.ValueError, toolrt.KeyError, toolrt.TypeError, toolrt.AttributeError) {
-		return false, nil
-	}
-	if err != nil || !fresh {
-		return false, err
-	}
-	review, err := animaticfresh.ScenarioNeedsReview(sources.Root)
-	return !review && err == nil, err
-}
-
 // Render — ROADMAP.md: текущее состояние клипа из реестра, комплектов assets, рабочих пакетов и
 // принятия (plan/production-status.json), без копий постановки из Markdown.
 // Принятие плана — общее правило sceneregistry.ShotAcceptance.
@@ -315,23 +180,16 @@ func Render(sources *Sources, prepared *Prepared) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	animatic, err := readAnimatic(sources, project, workValue)
-	if err != nil {
-		return "", err
-	}
-	buildState := "Сборка устарела относительно исходников; требуется пересборка."
-	if animatic.fresh {
-		buildState = "Полная сборка ожидает просмотра."
-		if animatic.approved {
-			buildState = "Полная сборка принята."
-		}
-	}
 	active, err := InProgress(sources)
 	if err != nil {
 		return "", err
 	}
-	// readAnimatic уже прочитал поле current_animatic из work, значит work — словарь.
-	work := workValue.(*toolrt.Dict)
+	// Канонический статус нужен только для приёмок планов; сведения об аниматике
+	// не участвуют ни в готовности, ни в построении представления.
+	work, ok := workValue.(*toolrt.Dict)
+	if !ok {
+		return "", toolrt.Raise(toolrt.ValueError, "plan/production-status.json: ожидается объект.")
+	}
 	accepted, err := sceneregistry.AcceptedFingerprints(work)
 	if err != nil {
 		return "", err
@@ -382,7 +240,7 @@ func Render(sources *Sources, prepared *Prepared) (string, error) {
 			"ассетов и состояния работ. Вручную не редактировать.",
 		"",
 		"Всего " + toolrt.NewInt(int64(len(prepared.Items))).String() + " планов; готовы " + toolrt.NewInt(int64(ready)).String() +
-			". [Текущий полный монтаж](plan/animatic/latest/README.md). " + buildState,
+			".",
 		"",
 	}
 	section, err := progress(prepared.Items, states, prepared.Data.Value("fps"))
@@ -391,11 +249,11 @@ func Render(sources *Sources, prepared *Prepared) (string, error) {
 	}
 	lines = append(lines, section...)
 	lines = append(lines, "## Планы", "",
-		"| План | Тайминг | Действие | Состояние | Материалы | В полном монтаже |",
-		"| --- | --- | --- | --- | --- | --- |",
+		"| План | Тайминг | Действие | Состояние | Материалы |",
+		"| --- | --- | --- | --- | --- |",
 	)
 	for _, scene := range prepared.Items {
-		row, err := roadmapRow(sources, prepared, scene, states, animatic)
+		row, err := roadmapRow(sources, prepared, scene, states)
 		if err != nil {
 			return "", err
 		}
@@ -418,8 +276,8 @@ func Render(sources *Sources, prepared *Prepared) (string, error) {
 }
 
 // roadmapRow — строка таблицы планов ROADMAP: тайминг, действие, состояние, ссылки на постановку,
-// манифест и видео комплекта и вид кадра в полном монтаже.
-func roadmapRow(sources *Sources, prepared *Prepared, scene *toolrt.Dict, states map[string]string, animatic animaticState) (string, error) {
+// манифест и видео комплекта. Готовность строки зависит только от приёмки этого плана.
+func roadmapRow(sources *Sources, prepared *Prepared, scene *toolrt.Dict, states map[string]string) (string, error) {
 	sid := scene.Value("id").(string)
 	link := "[Постановка](plan/storyboard.md#" + strings.ToLower(sid) + ")"
 	if pkg := prepared.Packages.Value(sid); toolrt.Truthy(pkg) {
@@ -436,24 +294,6 @@ func roadmapRow(sources *Sources, prepared *Prepared, scene *toolrt.Dict, states
 		}
 		link += " · [Манифест](assets/shots/" + sid + "/manifest.json) · [Видео](" + video + ")"
 	}
-	included := "Устаревшая сборка"
-	if animatic.fresh {
-		hash, _ := toolrt.HashKey(sid)
-		var compiled any = toolrt.NewDict()
-		if found, ok := animatic.compiled[hash]; ok {
-			compiled = found
-		}
-		media, err := dictGet(compiled, "media", nil)
-		if err != nil {
-			return "", err
-		}
-		included = "Карточка"
-		if text, ok := media.(string); ok && mediaLabels[text] != "" {
-			included = mediaLabels[text]
-		} else if _, err := toolrt.HashKey(media); err != nil {
-			return "", err
-		}
-	}
 	label, err := DerivedLabel(scene, " · ")
 	if err != nil {
 		return "", err
@@ -468,5 +308,5 @@ func roadmapRow(sources *Sources, prepared *Prepared, scene *toolrt.Dict, states
 	}
 	action, _ := get(scene, "action")
 	return "| **" + sid + "**" + label + " | " + values[0] + " · " + values[1] + " с | " +
-		Cell(action) + " | **" + states[sid] + "** | " + link + " | " + included + " |", nil
+		Cell(action) + " | **" + states[sid] + "** | " + link + " |", nil
 }

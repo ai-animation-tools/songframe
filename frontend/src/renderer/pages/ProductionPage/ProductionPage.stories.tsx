@@ -231,6 +231,15 @@ export const FragmentPreview: Story = {
     await userEvent.click(dialog.getByRole('button', { name: fragment.close }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: fragment.title })).not.toBeInTheDocument());
     await expect(selectedCard(context)).toHaveTextContent('M02');
+    // Повторный вход с другого плана не выдаёт прежний фрагмент за новый диапазон.
+    await userEvent.click(screen.getByText('M04', { selector: 'p' }));
+    await shotHeading(context, 'M04');
+    await userEvent.click(screen.getByRole('button', { name: fragment.open }));
+    const reopened = within(await screen.findByRole('dialog', { name: fragment.title }));
+    await expect(reopened.getByRole('combobox', { name: fragment.from })).toHaveTextContent('M04');
+    await expect(reopened.queryByLabelText(fragment.video)).toBeNull();
+    await expect(reopened.queryByText(fragment.ready)).toBeNull();
+    await userEvent.click(reopened.getByRole('button', { name: fragment.close }));
   }
 };
 

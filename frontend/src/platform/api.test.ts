@@ -269,24 +269,50 @@ describe('Граница window.api', () => {
     expect(started.job).not.toHaveProperty('error');
   });
 
+  it('сохраняет привязку фрагмента к диапазону и отдельному файлу задания', async () => {
+    const result = {
+      job: {
+        id: 'fragment-7',
+        project: '/клип',
+        kind: 'tool',
+        title: 'Фрагмент',
+        status: 'running',
+        startedAt: '',
+        finishedAt: null,
+        log: '',
+        code: null,
+        steps: [],
+        error: null
+      },
+      video: 'plan/animatic/.cache/fragment/result-7/fragment.mp4',
+      from: 'M02',
+      to: 'M04',
+      extraField: 'поле Go'
+    };
+    const fragment = vi.fn(async () => structuredClone(result));
+    const api = createApi(bindings({ animatic: { Fragment: fragment } }));
+    const actual = await api.animatic.fragment('/клип', 'M02', 'M04');
+    expect(actual).toMatchObject({ video: result.video, from: 'M02', to: 'M04', extraField: 'поле Go', job: { id: 'fragment-7' } });
+    expect(actual.job).not.toHaveProperty('error');
+    expect(fragment).toHaveBeenLastCalledWith('/клип', 'M02', 'M04');
+  });
+
   it('передаёт аниматик и пробы стыков в Go без изменения данных', async () => {
-    const view = { built: null, shots: [], approval: { status: 'review', approvedSha256: null, current: false }, cardsFresh: true, problems: [] };
+    const view = { built: null, shots: [], cardsFresh: true, problems: [] };
     const calls: unknown[][] = [];
     const api = createApi(
       bindings({
         animatic: {
-          View: async (...args: unknown[]) => (calls.push(['view', ...args]), view),
-          SetStatus: async (...args: unknown[]) => (calls.push(['status', ...args]), view)
+          View: async (...args: unknown[]) => (calls.push(['view', ...args]), view)
         },
         checks: { ListReviews: async (...args: unknown[]) => (calls.push(['reviews', ...args]), []) }
       })
     );
     await expect(api.animatic.view('/клип')).resolves.toStrictEqual(view);
-    await expect(api.animatic.setStatus('/клип', 'approved')).resolves.toStrictEqual(view);
+    expect(api.animatic).not.toHaveProperty('setStatus');
     await expect(api.checks.listReviews('/клип')).resolves.toStrictEqual([]);
     expect(calls).toEqual([
       ['view', '/клип'],
-      ['status', '/клип', 'approved'],
       ['reviews', '/клип']
     ]);
   });

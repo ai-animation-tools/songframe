@@ -13,7 +13,6 @@ export function useAnimaticPage() {
   const [view, setView] = useState<AnimaticView | null>(null);
   const [jobs, setJobs] = useState<JobInfo[]>([]);
   const [time, setTime] = useState(0);
-  const [confirm, setConfirm] = useState<'approved' | 'review' | null>(null);
   const [params, setParams] = useSearchParams();
   const videoRef = useRef<HTMLVideoElement>(null);
   const requestedShot = params.get('shot');
@@ -102,22 +101,7 @@ export function useAnimaticPage() {
     }
   };
 
-  // Выполняющаяся сборка не должна менять статус принятия.
-  const setStatus = async (status: 'approved' | 'review'): Promise<void> => {
-    if (running) return;
-    setConfirm(null);
-    try {
-      setView(await window.api.animatic.setStatus(project, status));
-      await refresh();
-      notify(status === 'approved' ? animaticTexts.approvedNotice : animaticTexts.reviewNotice, 'success');
-    } catch (error) {
-      notify(describeError(error), 'error');
-    }
-  };
-
   const built = view?.built;
-  // Принятие сохраняет силу только для свежего реестра и текущего хеша видео.
-  const accepted = !!view?.approval.current && !!built?.fresh;
   const videoUrl = built?.videoPath ? `${window.api.shell.fileUrl(built.videoPath)}?v=${built.videoSha256 ?? built.builtAt}` : undefined;
   const openFolder = (): void => {
     if (!built?.videoPath) return;
@@ -129,8 +113,6 @@ export function useAnimaticPage() {
     view,
     jobs,
     time,
-    confirm,
-    setConfirm,
     videoRef,
     running,
     shots,
@@ -143,10 +125,8 @@ export function useAnimaticPage() {
     seekRequested,
     setTime,
     build,
-    setStatus,
     load,
     loadJobs,
-    accepted,
     videoUrl,
     openFolder
   };

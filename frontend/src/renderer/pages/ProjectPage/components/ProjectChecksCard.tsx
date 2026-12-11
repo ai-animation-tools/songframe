@@ -1,5 +1,5 @@
 import { projectTexts } from '@shared/texts/project';
-/** Признаки готовности исходников, постановки, сцен и актуального аниматика. */
+/** Признаки готовности исходников, постановки и принятых планов. */
 
 import type { ReactElement } from 'react';
 import { Chip, List, ListItem, ListItemIcon, ListItemText, Paper, Typography } from '@mui/material';
@@ -20,16 +20,6 @@ export function ProjectChecksCard({ status }: { status: ProjectStatus }): ReactE
       label: projectTexts.checks.accepted,
       ok: checks.shotsTotal > 0 && checks.shotsDone === checks.shotsTotal,
       note: projectTexts.checks.acceptedCount({ done: checks.shotsDone, total: checks.shotsTotal })
-    },
-    {
-      label: projectTexts.checks.animaticBuilt,
-      ok: checks.animaticBuilt && checks.animaticFresh,
-      note: checks.animaticBuilt && !checks.animaticFresh ? projectTexts.checks.stale : undefined
-    },
-    {
-      label: projectTexts.checks.animaticApproved,
-      ok: checks.animaticApproved && checks.animaticFresh,
-      note: checks.animaticApproved && !checks.animaticFresh ? projectTexts.checks.previousApproved : undefined
     }
   ];
 

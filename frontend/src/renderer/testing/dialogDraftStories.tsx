@@ -42,10 +42,7 @@ const projectStatus: ProjectStatus = {
     treatment: false,
     scenes: false,
     shotsTotal: 0,
-    shotsDone: 0,
-    animaticBuilt: false,
-    animaticFresh: false,
-    animaticApproved: false
+    shotsDone: 0
   }
 };
 export function draftDialogOptions(page = false): StoryOptions {

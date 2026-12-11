@@ -29,9 +29,6 @@ export interface ProjectStatus {
     scenes: boolean;
     shotsTotal: number;
     shotsDone: number;
-    animaticBuilt: boolean;
-    animaticFresh: boolean;
-    animaticApproved: boolean;
   };
   /** Что мешает перейти дальше или что сломано; пусто у здорового проекта. */
   problems: string[];
@@ -1389,11 +1386,13 @@ export interface AnimaticShot {
   lastCardPath: string | null;
 }
 
-export interface AnimaticApproval {
-  status: 'none' | 'review' | 'approved';
-  approvedSha256: string | null;
-  /** Принята именно текущая сборка. */
-  current: boolean;
+/** Один фрагмент связан с заданием, выбранным диапазоном и отдельным путём результата. */
+export interface AnimaticFragment {
+  job: JobInfo;
+  /** Путь MP4 от корня проекта; другой запуск не заменяет этот файл. */
+  video: string;
+  from: string;
+  to: string;
 }
 
 export interface AnimaticView {
@@ -1404,17 +1403,14 @@ export interface AnimaticView {
     duration: number;
     totalFrames: number;
     builtAt: string;
-    /** Сборка сделана по текущему plan/scenes.json. */
+    /** Проба собрана по текущему сценарию и материалам; это диагностика самой сборки. */
     fresh: boolean;
     counts: { video: number; cards: number; keyframes: number };
   } | null;
   shots: AnimaticShot[];
-  approval: AnimaticApproval;
   /** Карточки plan/animatic/cards нарисованы по текущему реестру. */
   cardsFresh: boolean;
   problems: string[];
-  /** Почему сборка и решение о приёмке сейчас недоступны (например, сценарий нужно утвердить заново). */
-  blockedReason?: string | null;
 }
 
 /** Дашборд сцен: всё известное о плане в одной карточке; только чтение. */

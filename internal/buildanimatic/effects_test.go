@@ -75,7 +75,7 @@ func TestShotEffect(t *testing.T) {
 		if state.Fresh != want {
 			t.Fatalf("свежесть %v, ждали %v: %v", state.Fresh, want, state.Problems)
 		}
-		// ROADMAP.md судит о свежести так же, как страница «Аниматик».
+		// ROADMAP.md не зависит от самостоятельной пробы, даже когда её входы устарели.
 		if output := sceneviews.Run(project, nil); output.Code != 0 {
 			t.Fatalf("представления: %s %s", output.Stdout, output.Stderr)
 		}
@@ -83,8 +83,8 @@ func TestShotEffect(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if stale := strings.Contains(string(roadmap), "Сборка устарела относительно исходников"); stale == want {
-			t.Fatalf("ROADMAP.md: устаревшая сборка %v, ждали свежесть %v", stale, want)
+		if strings.Contains(string(roadmap), "Сборка устарела относительно исходников") {
+			t.Fatal("ROADMAP.md зависит от аниматика")
 		}
 	}
 	shotPath := func() string {

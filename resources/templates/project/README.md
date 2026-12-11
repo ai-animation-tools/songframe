@@ -10,7 +10,7 @@
 | Разметить песню | «Тайминги» | [plan/audio](plan/README.md) |
 | Собрать кастинг и сценарий | «Кастинг» · «Сценарий» | `plan/cast.json` · `plan/scenes.json` |
 | Подготовить и сгенерировать план, продолжить отложенную генерацию | «Производство» | [Очередь пакетов](plan/awaiting/README.md) · `plan/batches` |
-| Понять следующий шаг | «Проект» · «Проверки» → «Статусы планов» | `workflow.json` пакетов в `plan/batches` и [очереди](plan/awaiting/README.md), комплекты `assets/shots/Mxx`; принятие планов по текущей постановке и принятие аниматика — [plan/production-status.json](plan/production-status.json) |
+| Понять следующий шаг | «Проект» · «Проверки» → «Статусы планов» | `workflow.json` пакетов в `plan/batches` и [очереди](plan/awaiting/README.md), комплекты `assets/shots/Mxx`; принятие планов по текущей постановке — [plan/production-status.json](plan/production-status.json) |
 | Найти выбранный ролик, кадры или речевое аудио | «Планы» | **[Каталог материалов](assets/README.md)**: папка на план |
 | Посмотреть и принять полный монтаж | «Аниматик» | [Последняя полная сборка](plan/animatic/latest/README.md) · [правила сборки](plan/animatic/README.md) |
 | Интервалы и действия | «Планы» | [Монтажный список](plan/edit-list.md) · [Раскадровка](plan/storyboard.md) |

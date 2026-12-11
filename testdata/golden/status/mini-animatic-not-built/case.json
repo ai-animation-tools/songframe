@@ -1,9 +1,9 @@
 {
-  "description": "Нет plan/animatic/latest/manifest.json.",
+  "description": "Нет манифеста аниматика; все принятые планы остаются готовыми.",
   "call": "computeStatus",
   "project": "project",
   "covers": [
-    "animaticNotBuilt"
+    "state=complete без сборки аниматика"
   ],
   "stubbedMedia": []
 }

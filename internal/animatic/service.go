@@ -2,11 +2,13 @@ package animatic
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
 
+	"songframe/internal/buildanimatic"
 	"songframe/internal/dynvalue"
 	"songframe/internal/jobs"
 	"songframe/internal/tools"
@@ -80,24 +82,45 @@ func (s *Service) Build(project string, planOnly bool) (jobs.Info, error) {
 	return s.start(jobs.Spec{Kind: jobs.KindAnimatic, Title: title, Project: project, Steps: steps})
 }
 
-// Fragment — задание просмотра планов from…to под участок песни: обновить карточки и
-// представления, затем build_animatic --from --to. Это не сборка аниматика: вид задания tool,
-// latest и принятие не меняются, страница «Аниматик» его не показывает.
-func (s *Service) Fragment(project, from, to string) (jobs.Info, error) {
+// Fragment — задание просмотра и принадлежащий ему будущий файл с выбранным диапазоном.
+// Сведения доступны до окончания сборки, поэтому UI не разбирает журнал для поиска результата.
+type Fragment struct {
+	Job   jobs.Info `json:"job"`
+	Video string    `json:"video"`
+	From  string    `json:"from"`
+	To    string    `json:"to"`
+}
+
+// Fragment создаёт задание выбранного диапазона с собственным идентификатором результата.
+// Сборщик занимает его папку только один раз; другие задания не перезаписывают выданный путь.
+func (s *Service) Fragment(project, from, to string) (Fragment, error) {
 	if info, err := os.Stat(filepath.Join(project, "plan", "scenes.json")); err != nil || !info.Mode().IsRegular() {
-		return jobs.Info{}, errors.New(scenarioRequired)
+		return Fragment{}, errors.New(scenarioRequired)
 	}
 	if !shotID.MatchString(from) || !shotID.MatchString(to) {
-		return jobs.Info{}, errors.New(textShotInvalid)
+		return Fragment{}, errors.New(textShotInvalid)
 	}
 	if s.start == nil {
-		return jobs.Info{}, errors.New(textJobNotCreated)
+		return Fragment{}, errors.New(textJobNotCreated)
+	}
+	inputs, err := buildanimatic.FragmentInputs(project)
+	if err != nil {
+		return Fragment{}, err
+	}
+	id := rand.Text()
+	video, err := buildanimatic.FragmentPath(id)
+	if err != nil {
+		return Fragment{}, err
 	}
 	steps := []jobs.Step{
 		s.toolStep(project, "update_scene_views", []string{}, textUpdateViewsStep),
-		s.toolStep(project, "build_animatic", []string{"--from", from, "--to", to}, textFragmentStep),
+		s.toolStep(project, "build_animatic", []string{"--from", from, "--to", to, "--fragment-id", id, "--fragment-inputs", inputs}, textFragmentStep),
 	}
-	return s.start(jobs.Spec{Kind: jobs.KindTool, Title: textFragmentTitle(from, to), Project: project, Steps: steps})
+	job, err := s.start(jobs.Spec{Kind: jobs.KindTool, Title: textFragmentTitle(from, to), Project: project, Steps: steps})
+	if err != nil {
+		return Fragment{}, err
+	}
+	return Fragment{Job: job, Video: video, From: from, To: to}, nil
 }
 
 // toolStep — шаг, запускающий инструмент: вывод уходит в журнал задания, ненулевой код — сбой с

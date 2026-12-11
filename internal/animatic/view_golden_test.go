@@ -14,13 +14,11 @@ import (
 )
 
 // viewStep — шаг сценария эталона animatic-view: запись/удаление файла, fixture или вызов
-// view / setStatus / build с ожидаемым исходом.
+// view / build с ожидаемым исходом.
 type viewStep struct {
 	Op       string          `json:"op"`
 	Path     string          `json:"path"`
 	Text     string          `json:"text"`
-	Status   json.RawMessage `json:"status"`
-	Decision string          `json:"decision"`
 	PlanOnly bool            `json:"planOnly"`
 	Result   json.RawMessage `json:"result"`
 	Error    *string         `json:"error"`
@@ -50,7 +48,7 @@ func decodeJSON(t *testing.T, data []byte) any {
 	return value
 }
 
-// TestViewGolden воспроизводит сценарии эталона (вид, принятие, сборка) и сверяет вид, тексты
+// TestViewGolden воспроизводит сценарии эталона (вид, сборка) и сверяет вид, тексты
 // ошибок, текст production-status.json и аргументы задания.
 func TestViewGolden(t *testing.T) {
 	var cases viewCases
@@ -121,8 +119,6 @@ func TestViewGolden(t *testing.T) {
 				switch step.Op {
 				case "view":
 					result, callErr = ViewAnimatic(project)
-				case "setStatus":
-					result, callErr = SetStatus(project, step.Decision)
 				case "build":
 					var spec *jobs.Spec
 					service := &Service{start: func(s jobs.Spec) (jobs.Info, error) { spec = &s; return jobs.Info{ID: "job"}, nil }}
@@ -172,14 +168,10 @@ func TestViewGolden(t *testing.T) {
 						t.Fatalf("%s: вид\n%s\nждали\n%s", label, normalize(string(data)), step.Result)
 					}
 				}
-				if step.Op == "setStatus" {
-					want := decodeJSON(t, step.Status)
-					if got := readStatusText(); !reflect.DeepEqual(want, got) {
-						t.Fatalf("%s: production-status %v, ждали %v", label, got, want)
-					}
-				} else if !reflect.DeepEqual(readStatusText(), statusBefore) {
+				if !reflect.DeepEqual(readStatusText(), statusBefore) {
 					t.Fatalf("%s изменил production-status", label)
 				}
+
 			}
 		})
 	}

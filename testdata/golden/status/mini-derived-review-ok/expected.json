@@ -12,10 +12,7 @@
     "treatment": true,
     "scenes": true,
     "shotsTotal": 3,
-    "shotsDone": 3,
-    "animaticBuilt": true,
-    "animaticFresh": true,
-    "animaticApproved": true
+    "shotsDone": 3
   },
   "problems": []
 }

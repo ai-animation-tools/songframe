@@ -12,10 +12,7 @@
     "treatment": true,
     "scenes": true,
     "shotsTotal": 5,
-    "shotsDone": 0,
-    "animaticBuilt": true,
-    "animaticFresh": false,
-    "animaticApproved": false
+    "shotsDone": 0
   },
   "problems": [
     "source/manifest.json повреждён.",

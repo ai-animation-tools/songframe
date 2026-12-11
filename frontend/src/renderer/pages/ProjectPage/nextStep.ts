@@ -47,15 +47,12 @@ export function nextStep(status: ProjectStatus): NextStep {
     in_production: {
       title: projectTexts.nextStep.scenes({ done: status.checks.shotsDone, total: status.checks.shotsTotal }),
       text: status.problems.length ? status.problems.join(' ') : projectTexts.nextStep.continueProduction,
-      action:
-        status.checks.shotsDone < status.checks.shotsTotal
-          ? { label: projectTexts.nextStep.toProduction, to: '/project/production' }
-          : { label: projectTexts.nextStep.toAnimatic, to: '/project/animatic' }
+      action: { label: projectTexts.nextStep.toProduction, to: '/project/production' }
     },
     complete: {
       title: projectTexts.nextStep.completeTitle,
       text: projectTexts.nextStep.completeText,
-      action: { label: projectTexts.nextStep.toAnimatic, to: '/project/animatic' }
+      action: { label: projectTexts.nextStep.toProduction, to: '/project/production' }
     }
   };
   return steps[status.state];

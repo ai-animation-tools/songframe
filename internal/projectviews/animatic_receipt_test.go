@@ -3,59 +3,131 @@ package projectviews
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"songframe/internal/golden"
 	"songframe/internal/sceneregistry"
 	"songframe/internal/toolcli"
 	"songframe/internal/toolrt"
 )
 
-// TestDamagedAnimaticReceiptAllowsViews не подменяет канонические ошибки:
-// только производная квитанция считается устаревшей и допускает пересборку видов.
-func TestDamagedAnimaticReceiptAllowsViews(t *testing.T) {
-	for _, data := range []string{"{", "[]", `{"shots":7}`, `{"shots":[null]}`} {
-		t.Run(data, func(t *testing.T) {
-			root := t.TempDir()
-			path := filepath.Join(root, "plan/animatic/latest/manifest.json")
-			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+// roadmapReadyFixture создаёт один синтетический принятый план и его кадровую шкалу.
+// Внешних исполнителей нет: файлы ролика служат только проверяемыми ссылками документа.
+func roadmapReadyFixture(t *testing.T) (string, *Prepared, *toolrt.Dict) {
+	t.Helper()
+	root := t.TempDir()
+	writeRoadmapInput(t, root, "plan/project.json", `{"schema_version":1,"name":"Проверка ROADMAP","fps":30,"animatic_video":"preview.mp4"}`)
+	registry := `{"schema_version":1,"fps":30,"audio":{"end_seconds":1},"references":{},"sequences":[{"id":"intro","title":"Начало","direction":"Свет загорается."}],"scenes":[{"id":"M01","title":"План","original":"Синтетический источник","sequence":"intro","start_frame":0,"end_frame_exclusive":30,"camera":"Статика","action":"Свет загорается.","continuity":"","references":[],"state_from":null,"state_changes":{}}]}`
+	writeRoadmapInput(t, root, "plan/scenes.json", registry)
+	writeRoadmapInput(t, root, "assets/shots/M01/manifest.json", `{"accepted_edit":{"video":{"path":"video.mp4"}}}`)
+	writeRoadmapInput(t, root, "assets/shots/M01/video.mp4", "синтетический принятый план")
+	prepared, err := Prepare(NewSources(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fingerprints, err := sceneregistry.SceneFingerprints(prepared.Data, prepared.Initial)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return root, prepared, toolcli.Record("M01", toolcli.Record("scene_sha256", fingerprints.Value("M01"), "note", "Не менять."))
+}
+
+// writeRoadmapInput записывает заданные тестом входы во временный проект.
+func writeRoadmapInput(t *testing.T, root, name, text string) {
+	t.Helper()
+	path := filepath.Join(root, filepath.FromSlash(name))
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestRoadmapIgnoresAnimatic показывает ту же готовность планов без сборки и с повреждённой
+// квитанцией, независимо от старых полей согласия. Документ и чтение не меняют исходные файлы.
+func TestRoadmapIgnoresAnimatic(t *testing.T) {
+	var baseline string
+	for _, current := range []any{nil, "plan/animatic/latest/manifest.json", toolrt.NewInt(7), []any{"неверный прежний путь"}} {
+		t.Run(toolrt.Str(current), func(t *testing.T) {
+			root, prepared, shots := roadmapReadyFixture(t)
+			status := toolcli.Record("shots", shots, "current_animatic", current, "current_animatic_status", "approved", "approved_animatic", toolcli.Record("video_sha256", "прежнее согласие"))
+			data, err := toolrt.DumpsJSON(status, toolrt.Indented)
+			if err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+			writeRoadmapInput(t, root, "plan/production-status.json", data)
+			if current != nil {
+				writeRoadmapInput(t, root, "plan/animatic/latest/manifest.json", "{")
+			}
+			before, err := golden.TreeDigest(root)
+			if err != nil {
 				t.Fatal(err)
 			}
-			state, err := readAnimatic(NewSources(root), toolrt.NewDict(), toolcli.Record("current_animatic", "plan/animatic/latest/manifest.json"))
-			if err != nil || state.fresh || state.approved || len(state.compiled) != 0 {
-				t.Fatalf("повреждённая квитанция блокирует виды: %+v %v", state, err)
+			text, err := Render(NewSources(root), prepared)
+			if err != nil || !strings.Contains(text, "Всего 1 планов; готовы 1.") || !strings.Contains(text, "**По хронометражу готово 100,0%**") || !strings.Contains(text, "| **Готово** |") {
+				t.Fatalf("сборка повлияла на принятый план: %v\n%s", err, text)
+			}
+			if strings.Contains(text, "В полном монтаже") || strings.Contains(text, "Текущий полный монтаж") || strings.Contains(text, "Сборка устарела") || strings.Contains(text, "Полная сборка") {
+				t.Fatalf("ROADMAP сохранил состояние независимой пробы:\n%s", text)
+			}
+			if baseline == "" {
+				baseline = text
+			} else if text != baseline {
+				t.Fatal("старое согласие изменило документ готовности")
+			}
+			after, err := golden.TreeDigest(root)
+			if err != nil || after != before {
+				t.Fatalf("ROADMAP изменил проект: %v", err)
 			}
 		})
 	}
 }
 
-// TestDamagedAnimaticReceiptFieldTypes допускает пересборку JSON-квитанции,
-// которая разбирается, но содержит неверные типы внутри сведений о свежести.
-func TestDamagedAnimaticReceiptFieldTypes(t *testing.T) {
-	root := t.TempDir()
-	latest := filepath.Join(root, "plan/animatic/latest")
-	if err := os.MkdirAll(latest, 0o755); err != nil {
-		t.Fatal(err)
+// TestRoadmapKeepsShotAcceptanceErrors оставляет диагностику канонического поля shots:
+// отказ независимой пробы не должен маскировать испорченное решение о принятом плане.
+func TestRoadmapKeepsShotAcceptanceErrors(t *testing.T) {
+	root, prepared, _ := roadmapReadyFixture(t)
+	writeRoadmapInput(t, root, "plan/production-status.json", `{"current_animatic":[],"shots":7}`)
+	_, err := Render(NewSources(root), prepared)
+	if err == nil || !strings.Contains(err.Error(), "shots должен быть объектом") {
+		t.Fatalf("неверная приёмка плана скрыта: %v", err)
 	}
-	scenes := []byte(`{"scenes":[]}`)
-	if err := os.WriteFile(filepath.Join(root, "plan/scenes.json"), scenes, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(latest, "film.mp4"), []byte("синтетическое видео"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	receipt := toolcli.Record("scene_registry_sha256", sceneregistry.AnimaticDigest(scenes), "video_file", "film.mp4", "shots", []any{}, "source_hashes", toolrt.NewInt(7))
-	text, err := toolrt.DumpsJSON(receipt, toolrt.Indented)
+}
+
+// TestRoadmapIndependentAnimaticFixtures сверяет адресные ожидаемые документы на копиях
+// общего синтетического образца. Только Render читает готовые входы, карточки и медиа не строятся.
+func TestRoadmapIndependentAnimaticFixtures(t *testing.T) {
+	base, err := golden.Root()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(latest, "manifest.json"), []byte(text), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	state, err := readAnimatic(NewSources(root), toolrt.NewDict(), toolcli.Record("current_animatic", "plan/animatic/latest/manifest.json"))
-	if err != nil || state.fresh || state.approved {
-		t.Fatalf("битые типы блокируют виды: %+v %v", state, err)
+	for _, name := range []string{"update-animatic-none", "update-animatic-approved"} {
+		t.Run(name, func(t *testing.T) {
+			item := golden.Case{Domain: "scene-views", Name: name, Dir: filepath.Join(base, "scene-views", name)}
+			root := item.BuildProject(t)
+			sources := NewSources(root)
+			prepared, err := Prepare(sources)
+			if err != nil {
+				t.Fatal(err)
+			}
+			before, err := golden.TreeDigest(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := Render(sources, prepared)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := string(item.Read(t, "files/ROADMAP.md"))
+			if result != want {
+				t.Fatalf("ROADMAP отличается от адресного ожидания:\n%s", result)
+			}
+			after, err := golden.TreeDigest(root)
+			if err != nil || after != before {
+				t.Fatalf("ROADMAP изменил проект: %v", err)
+			}
+		})
 	}
 }

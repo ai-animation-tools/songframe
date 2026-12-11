@@ -30,8 +30,6 @@ const (
 func EmptyProductionStatus() *toolrt.Dict {
 	status := toolrt.NewDict()
 	status.Set("schema_version", toolrt.NewInt(1))
-	status.Set("current_animatic", nil)
-	status.Set("current_animatic_status", "none")
 	status.Set("shots", toolrt.NewDict())
 	return status
 }

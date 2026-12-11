@@ -282,10 +282,11 @@ func TestFragment(t *testing.T) {
 	if err := json.Unmarshal([]byte(output.Stdout[strings.Index(output.Stdout, "{"):]), &report); err != nil {
 		t.Fatal(err)
 	}
-	if report["video"] != FragmentFile || report["from"] != "M02" || report["start"] != "0.400000" || report["end"] != "0.800000" || report["shots"] != float64(1) {
+	video, ok := report["video"].(string)
+	if !ok || !strings.HasPrefix(video, FragmentDirectory+"/") || report["from"] != "M02" || report["start"] != "0.400000" || report["end"] != "0.800000" || report["shots"] != float64(1) {
 		t.Fatalf("отчёт %v", report)
 	}
-	info, err := probe(context.Background(), filepath.Join(project, FragmentFile))
+	info, err := probe(context.Background(), filepath.Join(project, video))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -300,7 +301,7 @@ func TestFragment(t *testing.T) {
 	if again.Code != 0 || !strings.HasPrefix(again.Stdout, "M01 подготовлена\nM02 из кэша\n") {
 		t.Fatalf("повтор %+v", again)
 	}
-	before := readFile(t, filepath.Join(project, FragmentFile))
+	before := readFile(t, filepath.Join(project, video))
 	failures := map[string][]string{
 		textFragmentRange + "\n":          {"--from", "M01"},
 		textFragmentOnly + "\n":           {"--from", "M01", "--to", "M02", "--plan-only"},
@@ -312,7 +313,7 @@ func TestFragment(t *testing.T) {
 			t.Fatalf("%v: %+v", args, output)
 		}
 	}
-	if string(readFile(t, filepath.Join(project, FragmentFile))) != string(before) {
+	if string(readFile(t, filepath.Join(project, video))) != string(before) {
 		t.Fatal("отказ изменил фрагмент")
 	}
 }

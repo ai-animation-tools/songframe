@@ -1,10 +1,10 @@
 {
-  "description": "Принятая свежая сборка: «Полная сборка принята.».",
+  "description": "Прежняя принятая проба не влияет на ROADMAP готовности планов.",
   "call": "update_scene_views",
   "project": "project",
   "base": "checks-base",
   "covers": [
-    "approved"
+    "готовность планов независима от прежнего согласия аниматика"
   ],
   "stubbedMedia": [],
   "args": [],

@@ -1,11 +1,11 @@
 {
-  "description": "Мини-проект: все планы приняты, аниматик свежий и принят.",
+  "description": "Все планы приняты по текущей постановке; прежнее согласие аниматика не участвует в готовности.",
   "call": "computeStatus",
   "project": "project",
   "covers": [
     "state=complete",
     "derived ok через generation",
-    "animaticFresh=true"
+    "готовность не зависит от аниматика"
   ],
   "stubbedMedia": []
 }

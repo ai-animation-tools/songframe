@@ -1,10 +1,10 @@
 {
-  "description": "Нет текущей сборки: «Устаревшая сборка».",
+  "description": "Отсутствие пробы не меняет ROADMAP готовности планов.",
   "call": "update_scene_views",
   "project": "project",
   "base": "checks-base",
   "covers": [
-    "current_animatic None"
+    "готовность планов независима от current_animatic"
   ],
   "stubbedMedia": [],
   "args": [],

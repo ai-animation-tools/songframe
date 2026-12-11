@@ -408,8 +408,6 @@ func writeAcceptedFingerprintsLocked(project string, ids []string, updates map[s
 	if status == nil {
 		status = dynvalue.NewObject()
 		status.Set("schema_version", 1.0)
-		status.Set("current_animatic", nil)
-		status.Set("current_animatic_status", "none")
 	}
 	shots := dynvalue.NewObject()
 	if existing, ok := dynvalue.AsObject(status.Value("shots")); ok {

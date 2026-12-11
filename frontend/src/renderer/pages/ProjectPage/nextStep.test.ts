@@ -18,9 +18,6 @@ const status = (state: ProjectState, checks: Partial<ProjectStatus['checks']> = 
     scenes: false,
     shotsTotal: 0,
     shotsDone: 0,
-    animaticBuilt: false,
-    animaticFresh: false,
-    animaticApproved: false,
     ...checks
   },
   problems: []
@@ -42,5 +39,15 @@ describe('Подсказка следующего шага', () => {
       status('scripted', { cast: true, treatment: true, scenes: true })
     ];
     for (const value of states) expect(nextStep(value).text).not.toMatch(/\$ai-clip|\/ai-clip|скилл|вручную/i);
+  });
+
+  it.each(['in_production', 'complete'] as const)('не делает аниматик обязательным шагом при %s', (state) => {
+    const step = nextStep(status(state, { shotsDone: 2, shotsTotal: 2, scenes: true }));
+    expect(step.action?.to).toBe('/project/production');
+    expect(step.text).not.toMatch(/примите аниматик|аниматик.*принят/i);
+    if (state === 'complete') {
+      expect(step.title).toBe('Планы готовы к монтажу');
+      expect(step.text).toContain('Все планы приняты.');
+    }
   });
 });

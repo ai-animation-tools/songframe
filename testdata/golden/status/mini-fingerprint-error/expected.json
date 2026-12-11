@@ -12,10 +12,7 @@
     "treatment": true,
     "scenes": true,
     "shotsTotal": 3,
-    "shotsDone": 0,
-    "animaticBuilt": true,
-    "animaticFresh": true,
-    "animaticApproved": true
+    "shotsDone": 0
   },
   "problems": [
     "Постановку планов не удалось сверить с принятыми комплектами: M02: изменения состояния должны быть объектом.",

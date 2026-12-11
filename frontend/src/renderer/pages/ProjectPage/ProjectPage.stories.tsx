@@ -38,6 +38,46 @@ export const FrameRate: Story = {
   }
 };
 
+/** Готовность принятых планов не требует создавать и согласовывать самостоятельную пробу. */
+const readyWithoutAnimaticOptions = (): StoryOptions => {
+  const base = draftDialogOptions(true);
+  return {
+    ...base,
+    createApi: () => ({
+      ...base.createApi!(),
+      production: {
+        listBundles: async () => [],
+        projectSpend: async () => ({ shots: [], totals: [], unpriced: [], unknown: [], videos: 0, images: 0, manual: 2, ownImages: 0, rejected: 0 })
+      }
+    }),
+    app: {
+      ...base.app,
+      status: {
+        ...base.app!.status!,
+        state: 'complete',
+        checks: { marker: true, sources: true, timing: true, cast: true, treatment: true, scenes: true, shotsTotal: 2, shotsDone: 2 }
+      }
+    }
+  };
+};
+
+export const ReadyWithoutAnimatic: Story = {
+  name: 'Готовность · все планы приняты без обязательного аниматика',
+  tags: ['ci'],
+  parameters: { songframe: readyWithoutAnimaticOptions() },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(projectTexts.nextStep.completeTitle)).toBeVisible();
+    await expect(canvas.getByText(projectTexts.nextStep.completeText)).toBeVisible();
+    const card = canvas.getByText(projectTexts.checks.title).closest<HTMLElement>('.MuiPaper-root')!;
+    await expect(within(card).getByText(projectTexts.checks.accepted)).toBeVisible();
+    await expect(within(card).getByText('2 из 2')).toBeVisible();
+    await expect(within(card).queryByText(/аниматик/i)).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: projectTexts.nextStep.toProduction }));
+    await waitFor(() => expect(canvas.getByTestId('story-route')).toHaveTextContent('/project/production'));
+  }
+};
+
 /** Проект без сервиса видео: способ «Вручную вне приложения» объясняется, модель и проверка возможностей не показываются. */
 const manualVideoOptions = (): StoryOptions => {
   const base = draftDialogOptions(true);

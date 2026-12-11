@@ -132,13 +132,19 @@ func TestCardFrameVideoFrame(t *testing.T) {
 			*calls = 0
 			project, dir, manifest := cardEnv(t, "", inputs, shaC)
 			state, _ := mediaadapters.StateDir()
-			card, ok := CardFrameFor(project, dir, manifest)
 			want := filepath.Join(state, "card-frames", shaC+".jpg")
+			if err := os.MkdirAll(filepath.Dir(want), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(want, []byte("готовый кадр"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			card, ok := CardFrameFor(project, dir, manifest)
 			if !ok || card.Path != want || card.Version != shaC {
 				t.Fatalf("картинка %+v (%v), ждали %q с версией %q", card, ok, want, shaC)
 			}
-			if _, ok := CardFrameFor(project, dir, manifest); !ok || *calls != 1 {
-				t.Fatalf("повторное чтение: вызовов FFmpeg %d, ждали 1", *calls)
+			if _, ok := CardFrameFor(project, dir, manifest); !ok || *calls != 0 {
+				t.Fatalf("повторное чтение: вызовов FFmpeg %d, ждали 0", *calls)
 			}
 			if matches, _ := filepath.Glob(filepath.Join(state, "card-frames", ".frame-*")); len(matches) != 0 {
 				t.Fatalf("остались временные файлы: %v", matches)
@@ -150,21 +156,19 @@ func TestCardFrameVideoFrame(t *testing.T) {
 	}
 }
 
-// TestCardFrameFailureRemembered — ошибка извлечения даёт «картинки нет» и не повторяется для
-// того же видео; другое видео пробуется заново.
+// TestCardFrameFailureRemembered — отсутствие кэша даёт «картинки нет» без попытки извлечения
+// внутри чтения; за фоновый запуск отвечает Service.
 func TestCardFrameFailureRemembered(t *testing.T) {
 	calls := stubExtract(t, true)
 	sha := strings.Repeat("d", 64)
-	failedCardFrames.Delete(sha)
-	t.Cleanup(func() { failedCardFrames.Delete(sha) })
 	project, dir, manifest := cardEnv(t, "", nil, sha)
 	for range 3 {
 		if card, ok := CardFrameFor(project, dir, manifest); ok {
 			t.Fatalf("картинка %+v при ошибке FFmpeg", card)
 		}
 	}
-	if *calls != 1 {
-		t.Fatalf("FFmpeg вызван %d раз, ждали 1", *calls)
+	if *calls != 0 {
+		t.Fatalf("FFmpeg вызван %d раз, ждали 0", *calls)
 	}
 }
 

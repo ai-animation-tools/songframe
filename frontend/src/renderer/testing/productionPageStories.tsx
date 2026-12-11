@@ -260,7 +260,7 @@ export interface ProductionPageModelOptions {
   /** Провайдер видео делает видео по референсам: новую попытку можно начать этим способом, у попыток по референсам редактируются картинки. */
   references?: boolean;
   /** Провайдер видео правит готовое видео: у планов есть «Исправить деталь», окно получает пределы режима и создаёт попытки правки. */
-  edit?: { maxInputs?: number };
+  edit?: { maxInputs?: number; runMs?: number };
 }
 
 interface PageModel {
@@ -1275,6 +1275,8 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             return structuredClone(storyEditOptions(!dir, options.edit.maxInputs, options.savedLooks?.heroes));
           },
           createEdit: async (input) => {
+            // Долгая локальная подготовка отвечает тем же видом после завершения; окно ждёт фактический итог.
+            if (options.edit?.runMs) await wait(options.edit.runMs);
             const { shot } = (() => {
               checked(input.project);
               const found = model.view.shots.find((item) => item.id === input.shot);

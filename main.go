@@ -250,7 +250,7 @@ func run() error {
 	// что у настроек, и занятость пакета производственной операцией. Сценарий утверждён, когда
 	// утверждены кастинг и части, планы не требуют проверки.
 	productionWorkflow := productionworkflow.New(productionworkflow.Options{
-		LocalDir: profilePath, Agents: agentManager, Catalog: providerLayer.Catalogs(), Media: providerLayer,
+		LocalDir: profilePath, Jobs: jobManager, Agents: agentManager, Catalog: providerLayer.Catalogs(), Media: providerLayer,
 		IsScenarioApproved: func(project string) bool {
 			view, err := scenarioWorkflow.View(project)
 			return err == nil && view.TreatmentApproved && !view.ScenesNeedReview

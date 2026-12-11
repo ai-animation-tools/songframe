@@ -41,7 +41,7 @@ type Runner func(ctx context.Context, project, name string, args []string) (tool
 
 // Options — зависимости сервиса производства.
 type Options struct {
-	// Jobs — общий менеджер заданий (отправка, получение, повтор, приёмка).
+	// Jobs — общий менеджер заданий (отправка, получение, повтор, приёмка и картинки карточек).
 	Jobs *jobs.Manager
 	// Layer — слой провайдеров: платный адаптер зафиксированного запроса проверяет попытку перед
 	// отправкой и собирает скачанные оригиналы. nil — адаптеры не подключены (служебные проверки
@@ -109,10 +109,12 @@ func priceAllowsGeneration(quote Quote, agreed bool) bool {
 type Service struct {
 	options Options
 
-	mu            sync.Mutex
-	operations    map[string]bool
-	shotJobs      map[string]string
-	packageJobs   map[string]string
+	mu          sync.Mutex
+	operations  map[string]bool
+	shotJobs    map[string]string
+	packageJobs map[string]string
+	// cardJobs — версии принятых видео, для которых в этом сеансе уже запускалась картинка.
+	cardJobs      map[string]string
 	bundleJobs    map[string]string
 	quotes        map[string]*quoteRecord
 	quoteSequence uint64

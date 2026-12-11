@@ -32,6 +32,7 @@ import (
 	"songframe/internal/cast"
 	"songframe/internal/dynvalue"
 	"songframe/internal/filedigest"
+	"songframe/internal/projectfs"
 	"songframe/internal/scenario"
 	"songframe/resources"
 )
@@ -124,6 +125,8 @@ type preparation struct {
 	cancel context.CancelFunc
 	ctx    context.Context
 	done   chan struct{}
+	// handedOff означает успешный Start, а не только назначенный в BeforeStart ID.
+	handedOff bool
 }
 
 // Service владеет подготовками кадров и записью latest.json.
@@ -515,12 +518,38 @@ func (s *Service) Start(project, packageDir string) (View, error) {
 		}
 		return View{}, errors.New(message)
 	}
-	material, err := s.source(root, directory)
+	var material *reviewContext
+	var record stored
+	// Снимок и смена владельца выборки согласованы с писателями проекта. Прежняя выборка
+	// удаляется только после успешной записи новой: отказ резервирования сохраняет старый отчёт.
+	err = func() error {
+		lock := projectfs.LockProject(root)
+		defer lock.Unlock()
+		defer lock.Changed()
+		var err error
+		material, err = s.source(root, directory)
+		if err != nil {
+			return err
+		}
+		// Повреждённый отчёт можно заменить новой проверкой, но неизвестную выборку
+		// по его непроверенным полям не удаляем.
+		previous, _ := read(directory)
+		record = newStored(newID(), material.shot, material.sourceHash)
+		if err := saveLocked(root, directory, record); err != nil {
+			return err
+		}
+		if previous != nil && previous.id() != record.id() {
+			if err := removeSelectionLocked(root, directory, previous.id()); err != nil {
+				// Частичное удаление не выдаётся за готовый отчёт. Прежний ID остаётся
+				// владельцем остатков, чтобы следующий запуск повторил очистку.
+				previous.discardImages()
+				previous.finish(StatusFailed, err.Error())
+				return errors.Join(err, saveLocked(root, directory, *previous))
+			}
+		}
+		return nil
+	}()
 	if err != nil {
-		return View{}, err
-	}
-	record := newStored(newID(), material.shot, material.sourceHash)
-	if err := save(root, directory, record); err != nil {
 		return View{}, err
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -540,12 +569,28 @@ var errCancelled = errors.New(textCancelled)
 func (s *Service) run(material *reviewContext, record stored, pending *preparation) {
 	defer s.wg.Done()
 	defer close(pending.done)
-	err := s.prepare(material, record, pending.ctx)
+	err := s.prepare(material, record, pending)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err != nil {
+		lock := projectfs.LockProject(material.project)
+		defer lock.Unlock()
+		defer lock.Changed()
+		// До передачи агенту выборка временная. После Start её ещё читает агент, поэтому
+		// даже отказ записи running не разрешает удалить используемые им изображения.
+		var cleanupErr error
+		if !pending.handedOff {
+			cleanupErr = removeSelectionLocked(material.project, material.directory, record.id())
+			if cleanupErr != nil {
+				err = errors.Join(err, cleanupErr)
+			}
+			// Неудачная подготовка не выдаёт частичный список кадров даже при отказе
+			// удаления. ID остаётся владельцем остатков для очистки при следующем запуске.
+			record.discardImages()
+			record.doc.Set("jobId", nil)
+		}
 		if pending.ctx.Err() != nil {
-			record.finish(StatusCancelled, textCancelled)
+			record.finish(StatusCancelled, errors.Join(errCancelled, cleanupErr).Error())
 		} else {
 			message := dynvalue.Trim(err.Error())
 			if message == "" {
@@ -554,7 +599,7 @@ func (s *Service) run(material *reviewContext, record stored, pending *preparati
 			record.finish(StatusFailed, message)
 		}
 		if dynvalue.Exists(material.directory) {
-			_ = save(material.project, material.directory, record)
+			_ = saveLocked(material.project, material.directory, record)
 		}
 	}
 	delete(s.preparing, material.directory)
@@ -562,9 +607,10 @@ func (s *Service) run(material *reviewContext, record stored, pending *preparati
 
 // prepare — извлечение кадров, проверка выборки, состояния до и после плана,
 // повторная сверка материалов и запуск агента с изображениями (сначала кадры F…, затем опоры R…).
-// record меняется на месте (кадры, хеши копий, длительность): при отмене или ошибке сохраняется
-// то, что успело заполниться.
-func (s *Service) prepare(material *reviewContext, record stored, ctx context.Context) error {
+// record меняется на месте (кадры, хеши копий, длительность); до передачи агенту ошибочная
+// подготовка очищает свою выборку и ссылки на неё в run.
+func (s *Service) prepare(material *reviewContext, record stored, pending *preparation) error {
+	ctx := pending.ctx
 	project, directory := material.project, material.directory
 	out, err := productionPath(directory, filepath.Join(reviewDir, record.id()))
 	if err != nil {
@@ -663,11 +709,6 @@ func (s *Service) prepare(material *reviewContext, record stored, ctx context.Co
 		}
 		briefs.Set(phase, value)
 	}
-	if current, err := s.source(project, directory); err != nil {
-		return err
-	} else if current.sourceHash != record.sourceHash() {
-		return errors.New(textSourceChanged)
-	}
 	payload := dynvalue.NewObject()
 	payload.Set("staging", material.staging)
 	payload.Set("briefs", briefs)
@@ -680,26 +721,41 @@ func (s *Service) prepare(material *reviewContext, record stored, ctx context.Co
 	if ctx.Err() != nil {
 		return errCancelled
 	}
-	job, err := s.options.Agents.Start(agents.StartInput{
+	_, err = s.options.Agents.Start(agents.StartInput{
 		Project: project, Task: textHeading, Prompt: prompt, Images: images, Context: dynvalue.Stringify(payload),
 		Place: &agents.Place{Page: "production", Shot: material.shot},
+		// Менеджер держит свой mu и только затем берёт общую границу проекта. Сам Start
+		// вызывается без projectfs: обратный порядок пересёкся бы с журналом завершения.
+		BeforeStart: func(jobID string) error {
+			lock := projectfs.LockProject(project)
+			defer lock.Unlock()
+			defer lock.Changed()
+			if ctx.Err() != nil {
+				return errCancelled
+			}
+			if current, err := s.source(project, directory); err != nil {
+				return err
+			} else if current.sourceHash != record.sourceHash() {
+				return errors.New(textSourceChanged)
+			}
+			record.doc.Set("jobId", jobID)
+			record.doc.Set("status", StatusRunning)
+			return saveLocked(project, directory, record)
+		},
 	})
 	if err != nil {
 		return err
 	}
-	record.doc.Set("jobId", job.ID)
-	record.doc.Set("status", StatusRunning)
-	if err := save(project, directory, record); err != nil {
-		return err
-	}
+	pending.handedOff = true
 	// Подготовка закончена тем же шагом под mu, что и запись running: иначе View между ними видел бы
 	// проверку уже запущенной, а пакет — ещё занятым подготовкой («Дождитесь завершения…»).
 	delete(s.preparing, directory)
 	return nil
 }
 
-// Cancel — videoReview.cancel: останавливает подготовку и задание агента и отмечает проверку
-// остановленной. Повреждённый latest.json — ошибка.
+// Cancel — videoReview.cancel: останавливает подготовку и работающее задание агента.
+// Уже наступивший итог проходит тот же разбор, что в View: поздняя отмена не затирает ответ.
+// Повреждённый latest.json — ошибка.
 func (s *Service) Cancel(project, packageDir string) (View, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -715,10 +771,20 @@ func (s *Service) Cancel(project, packageDir string) (View, error) {
 		pending.cancel()
 	}
 	if record != nil {
+		// Менеджер атомарно отличает отмену от уже готового задания. В том числе учитываем
+		// завершение между Get и Cancel: его результат должен разобрать обычный view.
 		if id := record.jobID(); id != "" {
-			if job, ok := s.options.Agents.Get(id); ok && job.Status == "running" {
-				if _, err := s.options.Agents.Cancel(id); err != nil {
+			job, ok := s.options.Agents.Get(id)
+			if record.status() == StatusRunning && (!ok || job.Status != "running") {
+				return s.view(root, directory)
+			}
+			if ok && job.Status == "running" {
+				cancelled, err := s.options.Agents.Cancel(id)
+				if err != nil {
 					return View{}, err
+				}
+				if cancelled.Status != "cancelled" {
+					return s.view(root, directory)
 				}
 			}
 		}

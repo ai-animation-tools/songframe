@@ -119,6 +119,10 @@ func (s *ProductionService) View(project string) (production.View, error) {
 	if err != nil {
 		return wire.Done(view, err)
 	}
+	// Извлечение карточек принадлежит заданиям, а не времени ответа чтения страницы.
+	if err := s.production.ScheduleCardFrames(project, view); err != nil {
+		view.Problems = append(view.Problems, "Не удалось запустить подготовку картинок: "+err.Error())
+	}
 	if problem := reviewProblem(s.workflow, project); problem != "" {
 		view.Problems = append(view.Problems, problem)
 	}

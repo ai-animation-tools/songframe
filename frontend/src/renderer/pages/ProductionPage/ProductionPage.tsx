@@ -166,16 +166,18 @@ export function ProductionPage(): ReactElement {
    */
   const createEdit = async (input: ProductionEditInput): Promise<void> => {
     if (!editVideo) return;
-    const target = editVideo;
-    setEditVideo({ ...target, busy: true, error: null });
+    // Как загрузка своего видео: ответ долгой обработки принадлежит окну и намерению в момент нажатия.
+    const currentNavigation = captureNavigation();
+    const pendingDialog = { ...editVideo, busy: true, error: null };
+    setEditVideo(pendingDialog);
     try {
       const created = await window.api.productionWorkflow.createEdit(input);
-      setEditVideo(null);
-      if (created.packageDir) selectPackage(created.packageDir);
+      setEditVideo((current) => (current === pendingDialog ? null : current));
+      if (currentNavigation() && created.packageDir) selectPackage(created.packageDir);
       await load();
       notify(productionTexts.editVideo.started, 'success');
     } catch (error) {
-      setEditVideo({ ...target, busy: false, error: describeError(error) });
+      setEditVideo((current) => (current === pendingDialog ? { ...pendingDialog, busy: false, error: describeError(error) } : current));
     }
   };
 

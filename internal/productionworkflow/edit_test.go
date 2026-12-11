@@ -12,6 +12,7 @@ import (
 
 	"songframe/internal/dynvalue"
 	"songframe/internal/filedigest"
+	"songframe/internal/jobs"
 	"songframe/internal/mediaadapters"
 	"songframe/internal/mediaapi"
 	"songframe/internal/mediatest"
@@ -73,7 +74,7 @@ func editWorkflow(t *testing.T, run *goldenRun) *Workflow {
 		Catalogs: &providers.Catalogs{Run: runTool}, Run: runTool, ValidateImage: func(string) bool { return true },
 	})
 	return New(Options{
-		LocalDir: run.local, Agents: run.agents, Run: runTool, Catalog: &providers.Catalogs{Run: runTool},
+		LocalDir: run.local, Jobs: jobs.New(filepath.Join(run.local, "jobs"), jobs.Options{SkipRestore: true}), Agents: run.agents, Run: runTool, Catalog: &providers.Catalogs{Run: runTool},
 		IsScenarioApproved: func(string) bool { return true },
 		VideoMedia:         func(provider string) (*providers.PaidMedia, bool) { return video, provider == mediatest.ID },
 		ExtractFrame:       pngExtractFrame,

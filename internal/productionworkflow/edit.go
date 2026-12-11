@@ -18,6 +18,7 @@ import (
 	"songframe/internal/derivedshot"
 	"songframe/internal/dynvalue"
 	"songframe/internal/filedigest"
+	"songframe/internal/jobs"
 	"songframe/internal/mediaapi"
 	"songframe/internal/mediacmd"
 	"songframe/internal/mediafile"
@@ -245,6 +246,17 @@ func editDuration(seconds float64, rules *mediaapi.EditRules) float64 {
 // packageDir — попытка с полученным результатом; "" — принятый комплект плана. Длину и частоту
 // исходника сообщает ffprobe.
 func (w *Workflow) EditOptionsFor(ctx context.Context, project, shot, packageDir string) (EditOptions, error) {
+	var options EditOptions
+	err := w.localMedia(ctx, project, "Чтение исходников правки "+shot, "edit_options", func(ctx context.Context) error {
+		var err error
+		options, err = w.editOptionsFor(ctx, project, shot, packageDir)
+		return err
+	})
+	return options, err
+}
+
+// editOptionsFor читает параметры обоих исходников в отменяемом задании общего менеджера.
+func (w *Workflow) editOptionsFor(ctx context.Context, project, shot, packageDir string) (EditOptions, error) {
 	c, err := ReadContext(project, shot, packageDir)
 	if err != nil {
 		return EditOptions{}, err
@@ -437,7 +449,7 @@ func cutVideo(ctx context.Context, source, target string, first, last, total int
 // (вместе не больше предела модели) до создания папки; затем shot_workflow init, вырезка участка,
 // копии картинок и запись workflow.json. Попытка начинается с видеопромпта (этап keyframes_review
 // без опор: исходник и картинки уже утверждены). Недособранная папка удаляется. Возвращает вид
-// новой попытки.
+// новой попытки. Обработка выполняется в общем менеджере с журналом и отменой.
 func (w *Workflow) CreateEdit(ctx context.Context, input EditInput) (View, error) {
 	request := dynvalue.Trim(input.Request)
 	if request == "" || strings.Contains(input.Request, "\x00") {
@@ -462,7 +474,12 @@ func (w *Workflow) CreateEdit(ctx context.Context, input EditInput) (View, error
 	planKey := key(c.Project, input.Shot)
 	w.busy[planKey] = true
 	w.mu.Unlock()
-	target, err := w.createEdit(ctx, c, input, request, kit)
+	var target string
+	err = w.localMedia(ctx, c.Project, "Подготовка правки "+input.Shot, "create_edit", func(ctx context.Context) error {
+		var err error
+		target, err = w.createEdit(ctx, c, input, request, kit)
+		return err
+	})
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	delete(w.busy, planKey)
@@ -500,15 +517,99 @@ func (w *Workflow) createEdit(ctx context.Context, c *Context, input EditInput, 
 	if !kit {
 		video = editOriginal
 	}
-	source, err := editSourcePath(c, kit, video)
+	// Источник закрепляется отдельной копией под общей границей; кодирование её не держит.
+	temporary, err := os.MkdirTemp(w.options.LocalDir, "edit-source-")
 	if err != nil {
 		return "", err
 	}
-	sourceSHA, ok := filedigest.File(source)
-	if !ok {
-		return "", errors.New(textEditSourceMissing)
+	defer os.RemoveAll(temporary)
+	var source, sourceSHA, frozen string
+	lock := projectfs.LockProject(c.Project)
+	err = projectfs.CheckWrite(c.Project)
+	if err == nil {
+		current, readErr := ReadContext(c.Project, c.Shot, c.PackageDir)
+		if readErr != nil {
+			err = readErr
+		} else if !dynvalue.DeepStrictEqual(current.Scene, c.Scene) || !dynvalue.DeepStrictEqual(current.Settings, c.Settings) || (current.Workflow == nil) != (c.Workflow == nil) || (current.Workflow != nil && !dynvalue.DeepStrictEqual(current.Workflow, c.Workflow)) || !dynvalue.DeepStrictEqual(current.Cast, c.Cast) {
+			err = errors.New("Исходники правки изменились. Повторите действие по текущим данным.")
+		}
 	}
-	probe, err := w.probeVideo(ctx, source)
+	// Путь, версия и происхождение выбираются в той же границе, что снимок и копия.
+	if err == nil {
+		source, err = editSourcePath(c, kit, video)
+	}
+	if err == nil {
+		var ok bool
+		sourceSHA, ok = filedigest.File(source)
+		if !ok {
+			err = errors.New(textEditSourceMissing)
+		}
+		frozen = filepath.Join(temporary, filepath.Base(source))
+	}
+	var hashes *dynvalue.Object
+	if err == nil {
+		allowed := []string{rel(c.Project, source), "plan/production-status.json", rel(c.Project, filepath.Join(c.Project, "assets", "shots", c.Shot, "manifest.json"))}
+		for _, image := range input.Images {
+			if relative, e := filepath.Rel(c.Project, image.Path); e == nil && filepath.IsLocal(relative) {
+				allowed = append(allowed, filepath.ToSlash(relative))
+			}
+		}
+		hashes, err = snapshotLocked(c.Project, c.PackageDir, c.PackageDir, allowed)
+	}
+	if err == nil {
+		err = projectfs.CopyVerifiedFile(source, frozen, sourceSHA)
+	}
+	frozenImages := make([]string, len(input.Images))
+	imageHashes := make(map[string]string, len(input.Images))
+	if err == nil {
+		for index, image := range input.Images {
+			info, statErr := os.Stat(image.Path)
+			if !filepath.IsAbs(image.Path) || statErr != nil || !info.Mode().IsRegular() || !mediafile.IsImage(image.Path) {
+				err = errors.New(textEditImageInvalid)
+				break
+			}
+			hash, ok := filedigest.File(image.Path)
+			if !ok {
+				err = errors.New(textEditImageInvalid)
+				break
+			}
+			frozenImages[index] = filepath.Join(temporary, "reference-"+strconv.Itoa(index)+filepath.Ext(image.Path))
+			imageHashes[image.Path] = hash
+			if err = projectfs.CopyVerifiedFile(image.Path, frozenImages[index], hash); err != nil {
+				break
+			}
+		}
+	}
+	var fingerprint, timing any
+	if err == nil {
+		fingerprint, timing, err = editOrigin(c, kit)
+	}
+	lock.Unlock()
+	if err != nil {
+		return "", err
+	}
+	check := func() error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		for path, expected := range imageHashes {
+			actual, ok := filedigest.File(path)
+			if !ok || actual != expected {
+				return errors.New("Изображения правки изменились. Повторите действие по текущим данным.")
+			}
+		}
+		for _, name := range hashes.Keys() {
+			value, err := snapshotValue(c.Project, name)
+			if err != nil {
+				return err
+			}
+			if !dynvalue.DeepStrictEqual(value, hashes.Value(name)) {
+				return errors.New("Исходники правки изменились. Повторите действие по текущим данным.")
+			}
+		}
+		return nil
+	}
+	probe, err := w.probeVideo(ctx, frozen)
 	if err != nil {
 		return "", err
 	}
@@ -546,17 +647,13 @@ func (w *Workflow) createEdit(ctx context.Context, c *Context, input EditInput, 
 	if count := len(input.Images) + len(input.Looks); count > rules.MaxInputs {
 		return "", errors.New(textEditInputsOver(count, rules.MaxInputs))
 	}
-	fingerprint, timing, err := editOrigin(c, kit)
-	if err != nil {
-		return "", err
-	}
 	target := nextPackage(c.Project, c.Shot)
-	if err := w.writeEdit(ctx, c, target, editSpec{
-		input: input, request: request, kit: kit, video: video, source: source, sourceSHA: sourceSHA, probe: probe,
-		first: first, last: last, seconds: seconds, fingerprint: fingerprint, timing: timing,
+	if err := applyPackage(w.options.LocalDir, c.Project, target, func() error {
+		return w.writeEdit(ctx, c, target, editSpec{
+			input: input, request: request, kit: kit, video: video, source: source, frozen: frozen, frozenImages: frozenImages, check: check, sourceSHA: sourceSHA, probe: probe,
+			first: first, last: last, seconds: seconds, fingerprint: fingerprint, timing: timing,
+		})
 	}); err != nil {
-		// Новая папка создана этим вызовом и ни на что ещё не ссылается: недописанную убираем.
-		_ = os.RemoveAll(target)
 		return "", err
 	}
 	return target, nil
@@ -583,6 +680,9 @@ type editSpec struct {
 	kit                 bool
 	video               string
 	source, sourceSHA   string
+	frozen              string
+	frozenImages        []string
+	check               func() error
 	probe               EditProbe
 	first, last         int
 	seconds             float64
@@ -595,7 +695,7 @@ func (w *Workflow) writeEdit(ctx context.Context, c *Context, target string, spe
 		return err
 	}
 	cut := filepath.Join(target, filepath.FromSlash(editSourceFile))
-	if err := w.cutVideo(ctx, spec.source, cut, spec.first, spec.last, spec.probe.Frames); err != nil {
+	if err := w.cutVideo(ctx, spec.frozen, cut, spec.first, spec.last, spec.probe.Frames); err != nil {
 		return err
 	}
 	cutSHA, ok := filedigest.File(cut)
@@ -609,7 +709,7 @@ func (w *Workflow) writeEdit(ctx context.Context, c *Context, target string, spe
 		if err != nil {
 			return err
 		}
-		path, digest, err := placeReference(target, id, real)
+		path, digest, err := placeReference(target, id, spec.frozenImages[index])
 		if err != nil {
 			return err
 		}
@@ -680,7 +780,17 @@ func (w *Workflow) writeEdit(ctx context.Context, c *Context, target string, spe
 	// Исходник и картинки утверждены окном: попытка начинается с видеопромпта. Этап пишется сразу —
 	// set-stage переводит только на соседний этап вперёд.
 	workflow.Set("stage", "keyframes_review")
-	return writeProjectJSON(filepath.Join(target, "workflow.json"), workflow)
+	// Проверка входов и итоговая запись делят одну короткую границу публикации.
+	lock := projectfs.LockProject(c.Project)
+	defer lock.Unlock()
+	if err := spec.check(); err != nil {
+		return err
+	}
+	if err := projectfs.CheckWrite(c.Project); err != nil {
+		return err
+	}
+	defer lock.Changed()
+	return projectfs.WriteFile(filepath.Join(target, "workflow.json"), []byte(dynvalue.StringifyIndent(workflow, "  ")+"\n"), 0o666)
 }
 
 // nonEmpty — строка или nil для пустой.
@@ -836,4 +946,37 @@ func editPrompt(c *Context, rules *mediaapi.EditRules, prompt string) (string, e
 	}
 	prompt = editMark.ReplaceAllLiteralString(prompt, rules.VideoMention)
 	return replaceReferenceMarks(prompt, order, rules.Mention), nil
+}
+
+// localMedia запускает локальную обработку в общем журнале и ждёт её фактический итог.
+// Отмена вызывающего останавливает задание, но ответ ждёт уборки/публикации владельца;
+// успешная публикация остаётся успехом при поздней отмене.
+func (w *Workflow) localMedia(ctx context.Context, project, title, tool string, run func(context.Context) error) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if w.options.Jobs == nil {
+		return errors.New("Менеджер локальных заданий недоступен.")
+	}
+	var runErr error
+	info, err := w.options.Jobs.Start(jobs.Spec{Kind: jobs.KindTool, Title: title, Project: project, Steps: []jobs.Step{{Tool: tool, Label: title, Run: func(ctx context.Context, _ *jobs.StepContext) error { runErr = run(ctx); return runErr }}}})
+	if err != nil {
+		return err
+	}
+	stop := context.AfterFunc(ctx, func() { w.options.Jobs.Cancel(info.ID, jobs.StoppedMessage) })
+	defer stop()
+	finished, err := w.options.Jobs.Wait(context.Background(), info.ID)
+	if err != nil {
+		return err
+	}
+	if finished.Status != jobs.StatusDone {
+		if runErr != nil {
+			return runErr
+		}
+		if finished.Error != nil {
+			return errors.New(*finished.Error)
+		}
+		return errors.New("Локальная обработка не завершена.")
+	}
+	return nil
 }

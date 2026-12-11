@@ -15,6 +15,7 @@ import (
 	"songframe/internal/agents"
 	"songframe/internal/dynvalue"
 	"songframe/internal/golden"
+	"songframe/internal/jobs"
 	"songframe/internal/mediaadapters"
 	"songframe/internal/mediaapi"
 	"songframe/internal/mediaproviders"
@@ -272,7 +273,7 @@ func newRun(t *testing.T, base string, blobs map[string]string) *goldenRun {
 // create — новый экземпляр прохода (перезапуск приложения).
 func (r *goldenRun) create() *Workflow {
 	return New(Options{
-		LocalDir: r.local, Agents: r.agents, Run: r.runTool, Catalog: &providers.Catalogs{Run: r.runTool},
+		LocalDir: r.local, Jobs: jobs.New(r.local, jobs.Options{SkipRestore: true}), Agents: r.agents, Run: r.runTool, Catalog: &providers.Catalogs{Run: r.runTool},
 		IsScenarioApproved: func(string) bool { return r.config.ScenarioApproved },
 		IsPackageBusy:      func(string, string) bool { return r.config.PackageBusy },
 		ExtractFrame:       fakeExtractFrame,

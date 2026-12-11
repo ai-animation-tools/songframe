@@ -60,6 +60,14 @@ func (w *Workflow) placeShotFrameOrigins(ctx context.Context, project, target st
 	if len(names) == 0 {
 		return nil
 	}
+	return w.localMedia(ctx, project, "Подготовка кадров описания", "description_frames", func(ctx context.Context) error {
+		return w.prepareShotFrameOrigins(ctx, project, target, names)
+	})
+}
+
+// prepareShotFrameOrigins выполняет извлечение и публикацию внутри одного отменяемого задания.
+// Журнал применения остаётся владельцем отката пакета после ошибки или прерывания.
+func (w *Workflow) prepareShotFrameOrigins(ctx context.Context, project, target string, names []string) error {
 	staging, err := os.MkdirTemp("", "songframe-continuity-")
 	if err != nil {
 		return err

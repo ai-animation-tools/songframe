@@ -102,6 +102,15 @@ func (s stored) finish(status string, message any) {
 	s.doc.Set("error", message)
 }
 
+// discardImages очищает ссылки на неудачную выборку и отчёт, которому больше нечем подтвердиться.
+// ID остаётся у записи как владелец возможных остатков при отказе файловой очистки.
+func (s stored) discardImages() {
+	s.doc.Set("frames", &dynvalue.Array{})
+	s.doc.Set("imageHashes", dynvalue.NewObject())
+	s.doc.Set("durationSeconds", nil)
+	s.doc.Set("report", nil)
+}
+
 // latestPath — <пакет>/video-review/latest.json с проверкой, что путь не уходит из пакета.
 func latestPath(directory string) (string, error) {
 	return productionPath(directory, filepath.Join(reviewDir, "latest.json"))
@@ -110,6 +119,15 @@ func latestPath(directory string) (string, error) {
 // save атомарно записывает latest.json: JSON с отступом два пробела и перевод строки в конце.
 // Запись идёт через шлюз проекта: при незавершённой многофайловой операции проект не меняется.
 func save(project, directory string, record stored) error {
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	defer lock.Changed()
+	return saveLocked(project, directory, record)
+}
+
+// saveLocked записывает снимок под уже удерживаемой общей границей проекта.
+// Начало новой проверки и очистка её прежней выборки выполняются в одной короткой секции.
+func saveLocked(project, directory string, record stored) error {
 	path, err := latestPath(directory)
 	if err != nil {
 		return err
@@ -118,6 +136,22 @@ func save(project, directory string, record stored) error {
 		return err
 	}
 	return projectfs.WriteFile(path, []byte(dynvalue.StringifyIndent(record.doc, "  ")+"\n"), 0)
+}
+
+// removeSelectionLocked удаляет только выборку известного владельцу ID, не обходя соседние папки.
+// Вызывающий удерживает LockProject; незавершённая публикация запрещает и такую очистку.
+func removeSelectionLocked(project, directory, id string) error {
+	if !storedID.MatchString(id) {
+		return errInvalidReport
+	}
+	if err := projectfs.CheckWrite(project); err != nil {
+		return err
+	}
+	path, err := productionPath(directory, filepath.Join(reviewDir, id))
+	if err != nil {
+		return err
+	}
+	return os.RemoveAll(path)
 }
 
 // inside — путь сохранённой копии принадлежит выборке id (`video-review/<id>/…`).

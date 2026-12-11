@@ -132,8 +132,14 @@ func newFakeAgents() *fakeAgents { return &fakeAgents{jobs: map[string]*agents.J
 func (f *fakeAgents) Start(input agents.StartInput) (agents.Job, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.starts = append(f.starts, input)
 	job := &agents.Job{SchemaVersion: 1, ID: fmt.Sprintf("job-%d", len(f.jobs)+1), Project: input.Project, Provider: "codex", Task: input.Task, Status: "running"}
+	// Как настоящий менеджер, подставной исполнитель фиксирует связь до создания задания.
+	if input.BeforeStart != nil {
+		if err := input.BeforeStart(job.ID); err != nil {
+			return agents.Job{}, err
+		}
+	}
+	f.starts = append(f.starts, input)
 	f.jobs[job.ID] = job
 	f.order = append(f.order, job.ID)
 	return *job, nil

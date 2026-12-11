@@ -35,6 +35,7 @@ import (
 	"songframe/internal/agents"
 	"songframe/internal/derivedshot"
 	"songframe/internal/dynvalue"
+	"songframe/internal/jobs"
 	"songframe/internal/mediafile"
 	"songframe/internal/mediaproviders"
 	"songframe/internal/projectfs"
@@ -64,6 +65,8 @@ type CatalogReader interface {
 
 // Options — зависимости Workflow.
 type Options struct {
+	// Jobs — общий менеджер локальной обработки видео: журнал и отмена без отдельного исполнителя.
+	Jobs *jobs.Manager
 	// LocalDir — каталог состояния приложения: журналы применения (production-apply) и процессы этой
 	// машины. Записи предложений лежат в проекте (Store), а не здесь. Тот же каталог, что
 	// KeyframeImages.LocalDir: проход удаляет из него рабочие папки завершённых заданий опор.

@@ -2982,7 +2982,7 @@ export const EditResultFix: Story = {
 export const EditFromKit: Story = {
   tags: ['ci'],
   name: 'Правка видео · принятый комплект: выбор видео и новая попытка',
-  parameters: { songframe: acceptedOptions({ edit: {} }) },
+  parameters: { songframe: acceptedOptions({ edit: { runMs: 600 } }) },
   play: async (context) => {
     const screen = screenOf(context);
     await expect(await screen.findByText(texts.acceptedKit.heading, {}, POLL_TIMEOUT)).toBeInTheDocument();
@@ -2993,6 +2993,8 @@ export const EditFromKit: Story = {
     await userEvent.click(dialog.getByRole('radio', { name: new RegExp(texts.editVideo.choice.accepted) }));
     await userEvent.type(dialog.getByRole('textbox', { name: new RegExp(texts.editVideo.request.label) }), 'Убрать шарф');
     await userEvent.click(dialog.getByRole('button', { name: texts.editVideo.start }));
+    await expect(dialog.getByRole('button', { name: texts.editVideo.start })).toBeDisabled();
+    await expect(dialog.getByRole('textbox', { name: new RegExp(texts.editVideo.request.label) })).toHaveValue('Убрать шарф');
     await waitFor(() => expect(counts(context)).toHaveTextContent('Правок: accepted 0–6.5 с, картинок 0, образов 0: Убрать шарф.'), POLL_TIMEOUT);
     await expect(await screen.findByText(steps.now({ text: steps.preparePrompt }), {}, POLL_TIMEOUT)).toBeInTheDocument();
     await expect(

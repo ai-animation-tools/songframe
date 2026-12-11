@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { commonTexts } from '@shared/texts/common';
 import { componentsTexts } from '@shared/texts/components';
+import { scenesTexts } from '@shared/texts/scenes';
 import type { AppState, DashboardShot, DashboardView } from '@shared/types';
 import { storyAccess } from '../../testing/commonStories';
 import { createStoryApi, STORY_IMAGE_PATH, STORY_VIDEO_PATH, type StoryOptions } from '../../testing/storybook';
@@ -159,5 +160,69 @@ export const Narrow: Story = {
     const heading = await canvas.findByRole('heading', { name: 'M02', level: 6 });
     await expect(canvas.queryByRole('separator', { name: commonTexts.listDetail.split })).not.toBeInTheDocument();
     await expect(heading.getBoundingClientRect().top).toBeGreaterThan(canvas.getByText('M08', { selector: 'p' }).getBoundingClientRect().top);
+  }
+};
+
+/** Неизвестная и устаревшая попытки входят в ту же группу, что счётчик сводки. */
+const progressView: DashboardView = {
+  ...VIEW,
+  shots: VIEW.shots.map((shot, index) => ({ ...shot, state: index === 2 ? 'unknown' : index === 3 ? 'outdated' : shot.state })),
+  summary: { ...VIEW.summary, progress: 4, planned: 3 }
+};
+
+export const ProgressIncludesProblems: Story = {
+  name: 'В работе · неизвестная и устаревшая попытки видны вместе',
+  tags: ['ci'],
+  parameters: {
+    songframe: {
+      ...options('/project/scenes?shot=M02'),
+      createApi: () => createStoryApi({ dashboard: { view: async () => structuredClone(progressView) } })
+    } satisfies StoryOptions
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(scenesTexts.summary.progress({ count: 4 }))).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: scenesTexts.timeline.progress }));
+    for (const id of ['M01', 'M02', 'M03', 'M04']) await expect(canvas.getByText(id, { selector: 'p' })).toBeVisible();
+    await expect(canvas.queryByText('M05', { selector: 'p' })).not.toBeInTheDocument();
+    await userEvent.type(canvas.getByRole('textbox', { name: scenesTexts.timeline.search }), 'M03');
+    await expect(canvas.getByText('M03', { selector: 'p' })).toBeVisible();
+    await expect(canvas.queryByText('M04', { selector: 'p' })).not.toBeInTheDocument();
+  }
+};
+
+export const RefreshFailureKeepsSelection: Story = {
+  name: 'Отказ обновления · карточка, поиск и монтажная отметка сохранены',
+  tags: ['ci'],
+  parameters: {
+    songframe: {
+      ...options('/project/scenes?shot=M02'),
+      createApi: () => {
+        let calls = 0;
+        return createStoryApi({
+          dashboard: {
+            view: async () => {
+              if (++calls === 2) throw new Error('Синтетический отказ чтения сцен');
+              return structuredClone(VIEW);
+            }
+          }
+        });
+      }
+    } satisfies StoryOptions
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('heading', { name: 'M02', level: 6 })).toBeVisible();
+    await userEvent.type(canvas.getByRole('textbox', { name: scenesTexts.timeline.search }), 'M02');
+    await userEvent.click(canvas.getByRole('checkbox', { name: scenesTexts.forMontage }));
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.refresh }));
+    await expect(await canvas.findByRole('alert')).toHaveTextContent('Синтетический отказ чтения сцен');
+    await expect(canvas.getByRole('heading', { name: 'M02', level: 6 })).toBeVisible();
+    await expect(canvas.getByRole('checkbox', { name: scenesTexts.forMontage })).toBeChecked();
+    await expect(canvas.getByRole('button', { name: scenesTexts.montageSelected({ count: 1 }) })).toBeEnabled();
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.refresh }));
+    await waitFor(() => expect(canvas.queryByRole('alert')).not.toBeInTheDocument());
+    await expect(canvas.getByRole('textbox', { name: scenesTexts.timeline.search })).toHaveValue('M02');
+    await expect(canvas.getByRole('checkbox', { name: scenesTexts.forMontage })).toBeChecked();
   }
 };

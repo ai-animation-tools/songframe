@@ -25,14 +25,18 @@ import { LinkedText } from '../../components/LinkedText';
 import { ListDetailLayout } from '../../components/ListDetailLayout';
 import { defaultShot } from '../../components/shotState';
 import { useStickyTop } from '../../hooks/useStickyTop';
+import { RequestScope } from '../../hooks/requestScope';
 
 export function ScenesPage(): ReactElement {
   const { state, notify, describeError } = useApp();
   const project = state?.current ?? '';
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [view, setView] = useState<DashboardView | null>(null);
+  // Сохранённый снимок принадлежит проекту: после переключения прежние планы не выдаются за новые.
+  const [reading, setReading] = useState<{ project: string; view: DashboardView | null; error: string | null }>({ project, view: null, error: null });
+  const { view, error: loadError } = reading.project === project ? reading : { view: null, error: null };
+  const readScope = useRef(new RequestScope()).current;
+  readScope.update(project);
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
   const [montageShots, setMontageShots] = useState<string[]>([]);
@@ -42,22 +46,31 @@ export function ScenesPage(): ReactElement {
   const selected = params.get('shot');
 
   const load = useCallback(async () => {
-    setLoadError(null);
+    // Как в чтении проверок: новый refresh и смена проекта отзывают владение поздним ответом.
+    if (!readScope.capture(project)()) return;
+    readScope.invalidate();
+    const current = readScope.capture(project);
+    setReading((previous) => ({ project, view: previous.project === project ? previous.view : null, error: null }));
     try {
-      setView(await window.api.dashboard.view(project));
+      const next = await window.api.dashboard.view(project);
+      if (current()) setReading({ project, view: next, error: null });
     } catch (error) {
-      setLoadError(describeError(error));
+      if (current()) setReading((previous) => ({ project, view: previous.project === project ? previous.view : null, error: describeError(error) }));
     }
-  }, [project, describeError]);
+  }, [project, describeError, readScope]);
   useEffect(() => {
     void load();
-  }, [load]);
+    return () => readScope.invalidate();
+  }, [load, readScope]);
 
   const shots = useMemo(() => view?.shots ?? [], [view]);
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
+    // Как в сводке dashboard: повреждённая или устаревшая попытка тоже требует продолжения работы.
     return shots.filter(
-      (s) => (filter === 'all' || s.state === filter) && (!needle || [s.id, s.title, s.original, s.action, s.camera].join(' ').toLowerCase().includes(needle))
+      (s) =>
+        (filter === 'all' || s.state === filter || (filter === 'progress' && (s.state === 'unknown' || s.state === 'outdated'))) &&
+        (!needle || [s.id, s.title, s.original, s.action, s.camera].join(' ').toLowerCase().includes(needle))
     );
   }, [shots, filter, query]);
   const shot = shots.find((s) => s.id === selected) ?? null;
@@ -75,20 +88,22 @@ export function ScenesPage(): ReactElement {
 
   // Пока данные страницы не готовы, общий прелоадер оболочки показывает индикатор.
   usePageLoading(!view && !loadError);
-  if (loadError)
-    return (
-      <Alert
-        severity="error"
-        action={
+  // Отказ обновления не прячет последний успешный снимок, открытую карточку и выбор для монтажа.
+  const readFailure = loadError ? (
+    <Alert
+      severity="error"
+      action={
+        !view ? (
           <Button startIcon={<ReplayIcon />} onClick={load}>
             {commonTexts.retry}
           </Button>
-        }
-      >
-        <LinkedText text={loadError} />
-      </Alert>
-    );
-  if (!view) return <></>;
+        ) : undefined
+      }
+    >
+      <LinkedText text={loadError} />
+    </Alert>
+  ) : null;
+  if (!view) return readFailure ?? <></>;
   const { summary } = view;
 
   return (
@@ -119,6 +134,7 @@ export function ScenesPage(): ReactElement {
           {scenesTexts.montageSelected({ count: montageShots.length })}
         </ActionButton>
       </PageActionBar>
+      {readFailure}
       {view.problems.length ? (
         <Alert severity="warning">
           <ul style={{ margin: 0, paddingLeft: 18 }}>

@@ -194,8 +194,14 @@ export function useProductionWorkflow(project: string, shot: string, packageDir:
     view,
     error,
     busy: pending || !!view?.busy,
-    start: (action: ProductionWorkflowStart['action'], note?: string, keyframes?: number, looks?: string[], method?: ProductionWorkflowStart['method']) =>
-      execute(() => window.api.productionWorkflow.start({ project, shot, packageDir, action, note, keyframes, looks, method })),
+    start: (
+      action: ProductionWorkflowStart['action'],
+      note?: string,
+      keyframes?: number,
+      looks?: string[],
+      method?: ProductionWorkflowStart['method'],
+      stage?: ProductionWorkflowStart['stage']
+    ) => execute(() => window.api.productionWorkflow.start({ project, shot, packageDir, action, note, keyframes, looks, method, stage })),
     generateFrames: () => (packageDir ? execute(() => window.api.productionWorkflow.generateFrames(project, shot, packageDir)) : Promise.resolve(false)),
     /** Пакет ручной генерации собирается без агента: после записи попытка перечитывается, как после применения. */
     buildManual: () => (packageDir ? execute(() => window.api.productionWorkflow.buildManual(project, shot, packageDir), true) : Promise.resolve(false)),

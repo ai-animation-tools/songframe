@@ -38,20 +38,14 @@ export function ProductionFrameGenerationButton({
         <AgentButton aiKind="image" provider={info.executor} disabled={disabled} disabledReason={disabledReason} title={title} onClick={() => setConfirm(true)}>
           {texts.create({ frame, title: info.title })}
         </AgentButton>
-        <ConfirmationDialog
+        <ProductionFrameGenerationConfirm
+          provider={provider}
+          frame={frame}
           open={confirm}
-          title={texts.confirmTitle({ frame, title: info.title })}
-          description={texts.confirmDescription({ frame, title: info.title })}
-          confirmLabel={texts.confirm({ frame })}
-          confirmAgent={{ provider: info.executor, aiKind: 'image' }}
-          confirmDisabled={disabled}
-          confirmDisabledReason={disabledReason}
-          cancelAutoFocus
+          disabled={disabled}
+          disabledReason={disabledReason}
           onClose={() => setConfirm(false)}
-          onConfirm={() => {
-            setConfirm(false);
-            onGenerate();
-          }}
+          onGenerate={onGenerate}
         />
       </>
     );
@@ -79,5 +73,45 @@ export function ProductionFrameGenerationButton({
     >
       {productionTexts.productionFrameGenerationButton.createFrames}
     </ActionButton>
+  );
+}
+
+/** Обычный запуск и повтор спрашивают одно и то же согласие на расход лимита исполнителя. */
+export function ProductionFrameGenerationConfirm({
+  provider,
+  frame,
+  open,
+  disabled,
+  disabledReason,
+  onClose,
+  onGenerate
+}: {
+  provider?: string;
+  frame?: string | null;
+  open: boolean;
+  disabled: boolean;
+  disabledReason?: string | null;
+  onClose(): void;
+  onGenerate(): void;
+}): ReactElement | null {
+  const info = mediaProviderInfo(provider, 'image');
+  if (!info?.executor) return null;
+  const texts = productionTexts.productionFrameGenerationButton;
+  return (
+    <ConfirmationDialog
+      open={open}
+      title={texts.confirmTitle({ frame, title: info.title })}
+      description={texts.confirmDescription({ frame, title: info.title })}
+      confirmLabel={texts.confirm({ frame })}
+      confirmAgent={{ provider: info.executor, aiKind: 'image' }}
+      confirmDisabled={disabled}
+      confirmDisabledReason={disabledReason}
+      cancelAutoFocus
+      onClose={onClose}
+      onConfirm={() => {
+        onClose();
+        if (!disabled) onGenerate();
+      }}
+    />
   );
 }

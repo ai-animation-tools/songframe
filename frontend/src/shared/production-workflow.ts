@@ -198,6 +198,8 @@ export interface ProductionWorkflowStart {
    */
   method?: 'references' | 'keyframes';
 }
+/** Исходные параметры последнего текстового запуска: повтор использует текущий контекст панели. */
+export type ProductionWorkflowRetry = Omit<ProductionWorkflowStart, 'project' | 'shot' | 'packageDir'>;
 /** Способ генерации видео попытки: провайдер проекта или вручную вне приложения. */
 export type ProductionGenerationMethod = 'provider' | 'manual';
 
@@ -280,6 +282,8 @@ export interface ProductionWorkflowView {
   approvedFrameIds: string[];
   problems: string[];
   proposal: ProductionProposal | null;
+  /** Параметры текстового запуска предложения; у прежних записей выбор входов выполняется заново. */
+  retry?: ProductionWorkflowRetry;
   job: AgentJob | null;
   /** Снимок вида из камеры для опор; нет — у плана нет камеры на схеме локации, попытки или опоры создаёт не агент. */
   composition?: ProductionComposition;

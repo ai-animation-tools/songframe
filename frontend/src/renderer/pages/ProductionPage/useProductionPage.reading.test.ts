@@ -376,3 +376,37 @@ describe('Чтение производства и защита автопере
     expect(next.loadError).toBeNull();
   });
 });
+
+/** Диалоги получают результат записи, а отказ обновления не превращает успех Go в повтор операции. */
+describe('Производство: результат записи опоры', () => {
+  it.each(['reopen', 'replace'] as const)('%s отдаёт отказ, затем успех без потери фактического результата', async (kind) => {
+    const write = vi.fn().mockRejectedValueOnce(new Error('Запись опоры отклонена')).mockResolvedValueOnce(undefined);
+    Object.assign(window.api.production, { reopenFrame: write, replaceFrame: write });
+    const page = await init();
+    const pkg = keyframePackage();
+    const call = () =>
+      kind === 'reopen' ? page.reopenFrame(pkg, 'K01', 'Сохранить жест', 'following') : page.replaceFrameWith(pkg, 'K01', '/synthetic/frame.png');
+    await expect(call()).resolves.toBe(false);
+    expect(fixture.notify).toHaveBeenCalledWith('Запись опоры отклонена', 'error');
+    await expect(call()).resolves.toBe(true);
+    expect(write).toHaveBeenCalledTimes(2);
+  });
+  it('подтверждённая запись остаётся успешной при отказе последующего refresh', async () => {
+    const write = vi.fn().mockResolvedValue(undefined);
+    Object.assign(window.api.production, { reopenFrame: write });
+    const page = await init();
+    fixture.refresh.mockRejectedValueOnce(new Error('Чтение оболочки недоступно'));
+    await expect(page.reopenFrame(keyframePackage(), 'K01', 'Сохранить жест', 'frame')).resolves.toBe(true);
+    expect(write).toHaveBeenCalledOnce();
+  });
+  it('ответ старого проекта не подтверждает диалог другого проекта', async () => {
+    const response = deferred<void>();
+    Object.assign(window.api.production, { reopenFrame: () => response.promise });
+    const page = await init();
+    const pending = page.reopenFrame(keyframePackage(), 'K01', 'Сохранить жест', 'frame');
+    fixture.project = '/synthetic/other';
+    render();
+    response.resolve();
+    await expect(pending).resolves.toBe(false);
+  });
+});

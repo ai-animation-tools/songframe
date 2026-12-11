@@ -269,11 +269,11 @@ export function ProductionPage(): ReactElement {
                         }}
                         onPath={(value) => setPath({ key: pathKey, value })}
                         onDecide={(verdict, noteScope, after) => selectedPackage && decide(selectedPackage, verdict, noteScope, after)}
-                        onReopenFrame={(frame, note, scope) => selectedPackage && reopenFrame(selectedPackage, frame, note, scope)}
+                        onReopenFrame={(frame, note, scope) => (selectedPackage ? reopenFrame(selectedPackage, frame, note, scope) : Promise.resolve(false))}
                         onRestoreFrame={(frame, variant) => selectedPackage && restoreFrame(selectedPackage, frame, variant)}
                         onReplaceFrame={(frame) => selectedPackage && void replaceFrame(selectedPackage, frame)}
                         onReplaceFrameWith={async (frame, path) => {
-                          if (selectedPackage) await replaceFrameWith(selectedPackage, frame, path);
+                          return selectedPackage ? replaceFrameWith(selectedPackage, frame, path) : false;
                         }}
                         shotFrames={shotFrameSource(project, view.shots, shot.id)}
                         defaultMethod={shot.packages.at(-1)?.generationMethod === 'references' ? 'references' : 'keyframes'}

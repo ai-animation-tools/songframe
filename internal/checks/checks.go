@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 	"unicode"
 
 	"songframe/internal/jobs"
@@ -83,12 +84,12 @@ func args(id ID, options Options) []string {
 }
 
 // step — шаг задания проверки: инструмент на папке проекта, вывод в журнал.
-func step(project string, info Info, options Options, continueOnFailure bool) jobs.Step {
+func (s *Service) step(project string, info Info, options Options, continueOnFailure bool) jobs.Step {
 	arguments := args(info.ID, options)
 	return jobs.Step{
 		Tool: info.Tool, Label: info.Label, Args: arguments, Continue: continueOnFailure,
 		Run: func(_ context.Context, journal *jobs.StepContext) error {
-			result, err := tools.Run(project, info.Tool, arguments)
+			result, err := s.run(project, info.Tool, arguments)
 			if err != nil {
 				return err
 			}
@@ -109,16 +110,20 @@ func step(project string, info Info, options Options, continueOnFailure bool) jo
 	}
 }
 
-// Service запускает проверки и пробы заданиями общего менеджера; собственное состояние — только
-// связь путей проб с заданиями их сборки.
+// Service запускает проверки и пробы заданиями общего менеджера. Проверка занятости и
+// регистрация запуска сериализованы; связь путей проб с заданиями хранится отдельно.
 type Service struct {
-	jobs    *jobs.Manager
+	jobs *jobs.Manager
+	// startMu закрывает промежуток между проверкой живых заданий и их регистрацией.
+	startMu sync.Mutex
+	// run исполняет инструмент; подставной исполнитель проверяет запуск без чтения проекта.
+	run     func(string, string, []string) (tools.Result, error)
 	reviews reviews
 }
 
 // New связывает проверки с менеджером заданий приложения.
 func New(manager *jobs.Manager) *Service {
-	return &Service{jobs: manager, reviews: reviews{jobs: map[string]string{}}}
+	return &Service{jobs: manager, run: tools.Run, reviews: reviews{jobs: map[string]string{}}}
 }
 
 // Run — checks.run(project, id, options): одна проверка заданием «Проверка: <подпись>».
@@ -128,8 +133,8 @@ func (s *Service) Run(project string, id ID, options Options) (jobs.Info, error)
 	if err != nil {
 		return jobs.Info{}, err
 	}
-	return s.jobs.Start(jobs.Spec{Kind: jobs.KindCheck, Title: textCheckJobTitle(info.Label), Project: project,
-		Steps: []jobs.Step{step(project, info, options, false)}})
+	return s.start(jobs.Spec{Kind: jobs.KindCheck, Title: textCheckJobTitle(info.Label), Project: project,
+		Steps: []jobs.Step{s.step(project, info, options, false)}})
 }
 
 // RunAll — checks.runAll(project, options): все пять проверок одним заданием «Все проверки»;
@@ -137,17 +142,31 @@ func (s *Service) Run(project string, id ID, options Options) (jobs.Info, error)
 func (s *Service) RunAll(project string, options Options) (jobs.Info, error) {
 	steps := []jobs.Step{}
 	for _, info := range all {
-		steps = append(steps, step(project, info, options, true))
+		steps = append(steps, s.step(project, info, options, true))
 	}
-	return s.jobs.Start(jobs.Spec{Kind: jobs.KindCheck, Title: textAllChecksJobTitle, Project: project, Steps: steps})
+	return s.start(jobs.Spec{Kind: jobs.KindCheck, Title: textAllChecksJobTitle, Project: project, Steps: steps})
 }
 
 // UpdateViews — checks.updateViews(project): задание «Обновление карточек и списков» вида tool с
 // одним шагом update_scene_views без аргументов (запись представлений, карточек и квитанции).
 func (s *Service) UpdateViews(project string) (jobs.Info, error) {
 	info := Info{Label: textUpdateViewsJobTitle, Tool: "update_scene_views"}
-	return s.jobs.Start(jobs.Spec{Kind: jobs.KindTool, Title: textUpdateViewsJobTitle, Project: project,
-		Steps: []jobs.Step{step(project, info, Options{}, false)}})
+	return s.start(jobs.Spec{Kind: jobs.KindTool, Title: textUpdateViewsJobTitle, Project: project,
+		Steps: []jobs.Step{s.step(project, info, Options{}, false)}})
+}
+
+// start отказывает повторному запуску проверки или инструмента в том же проекте до создания
+// нового задания. Менеджер остаётся владельцем статуса, журнала и результата завершённой работы.
+func (s *Service) start(spec jobs.Spec) (jobs.Info, error) {
+	s.startMu.Lock()
+	defer s.startMu.Unlock()
+	for _, job := range s.jobs.List() {
+		if job.Project != nil && *job.Project == spec.Project && job.Status == jobs.StatusRunning &&
+			(job.Kind == jobs.KindCheck || job.Kind == jobs.KindTool) {
+			return jobs.Info{}, errors.New(textCheckStillRunning)
+		}
+	}
+	return s.jobs.Start(spec)
 }
 
 // trimReason — обрезка причины сбоя по краям: пробельные символы Unicode и BOM, кроме U+0085;

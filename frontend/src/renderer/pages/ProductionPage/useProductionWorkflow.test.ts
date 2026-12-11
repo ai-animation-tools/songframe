@@ -132,3 +132,22 @@ describe('актуальность ошибок опроса производс�
     expect(Draw().error).toBe('Не удалось прочитать текущий пакет.');
   });
 });
+
+/** Явный этап повтора не теряется между панелью и действующим API. */
+describe('Производство: передача сохранённого повтора', () => {
+  it('передаёт все параметры без подстановки текущего этапа', async () => {
+    await settle();
+    await expect(Draw().start('revise', '  Исходное замечание  ', 0, [], 'keyframes', 'description')).resolves.toBe(true);
+    expect(api.start).toHaveBeenCalledExactlyOnceWith({
+      project: '/project',
+      shot: 'M02',
+      packageDir: '/project/plan/batches/M02',
+      action: 'revise',
+      note: '  Исходное замечание  ',
+      keyframes: 0,
+      looks: [],
+      method: 'keyframes',
+      stage: 'description'
+    });
+  });
+});

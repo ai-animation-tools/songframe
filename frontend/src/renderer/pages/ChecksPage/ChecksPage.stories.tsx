@@ -244,3 +244,41 @@ export const ReviewWatchAndRemove: Story = {
     await expect(review.querySelector('video')).toBeNull();
   }
 };
+
+/** Запрос ещё не получил ID задания: повторный клик не обходит блокировку страницы. */
+export const StartPendingRetry: Story = {
+  name: 'Запуск проверок · ожидание, отказ и повтор',
+  tags: ['ci'],
+  parameters: { songframe: checksPageOptions({ pauseStart: true, startFailures: 1 }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText(checksTexts.sceneDataLabel);
+    const all = canvas.getByRole('button', { name: checksTexts.runAll });
+    const views = within(row(canvasElement, checksTexts.viewsLabel)).getByRole('button', { name: checksTexts.rebuildViews });
+    const single = within(row(canvasElement, checksTexts.sceneDataLabel)).getByRole('button', { name: commonTexts.run });
+    await waitFor(() => expect(all).toBeEnabled());
+    await userEvent.dblClick(all);
+    await expect(checksPageInspection().runAll).toHaveLength(1);
+    for (const button of [all, views, single]) {
+      await expect(button).toBeDisabled();
+      await expect(button).toHaveAttribute('title', expect.stringContaining(commonTexts.operationPending));
+    }
+    await expect(checksPageInspection().pendingStarts).toBe(1);
+    checksPageInspection().releaseStart();
+    await within(canvasElement.ownerDocument.body).findByText('Синтетический отказ запуска проверки');
+    await waitFor(() => expect(views).toBeEnabled());
+    await userEvent.dblClick(views);
+    await expect(checksPageInspection().updateViews).toBe(1);
+    await expect(all).toBeDisabled();
+    checksPageInspection().releaseStart();
+    await within(canvasElement.ownerDocument.body).findByText(checksTexts.jobsDone([checksTexts.updateViewsJobTitle]), undefined, { timeout: 5000 });
+    await waitFor(() => expect(all).toBeEnabled());
+    await expect(checksPageInspection().runs).toEqual([]);
+  }
+};
+
+export const StartPendingRetryDark: Story = {
+  ...StartPendingRetry,
+  name: 'Запуск проверок · ожидание, отказ и повтор · тёмная тема',
+  globals: { theme: 'dark' }
+};

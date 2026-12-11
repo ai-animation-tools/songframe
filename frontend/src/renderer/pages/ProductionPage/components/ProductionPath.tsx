@@ -16,7 +16,8 @@ import { useProductionWorkflow, type ProductionWorkflow } from '../useProduction
 import { AcceptedAsset } from './AcceptedAsset';
 import { AcceptedKitPanel } from './AcceptedKitPanel';
 import { useApp } from '../../../state';
-import { FrameActions, type FrameInstruction } from './FrameActions';
+import { FrameActions } from './FrameActions';
+import { useFrameCreation } from '../useFrameCreation';
 import { ShotFramesLimitAlert } from './InputLimitAlerts';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import { ManualGeneration, ManualGenerationInfo } from './ManualGeneration';
@@ -159,13 +160,13 @@ export function ProductionPath({
   onAttachManual(video: ManualVideo): void;
   onNotCreated(): void;
   onSelectImage(index: number): void;
-  onReopenFrame(frame: string, note: string, scope: KeyframeNoteScope): void;
+  onReopenFrame(frame: string, note: string, scope: KeyframeNoteScope): Promise<boolean>;
   /** Прежний вариант опоры снова кандидат. */
   onRestoreFrame(frame: string, variant: string): void;
   /** Свой файл вместо утверждённой опоры; без обработчика кнопки на карточке нет. */
   onReplaceFrame?(frame: string): void;
   /** Кадр принятого плана (путь из «Взять кадр») вместо утверждённой опоры; без обработчика кнопки нет. */
-  onReplaceFrameWith?(frame: string, path: string): Promise<void>;
+  onReplaceFrameWith?(frame: string, path: string): Promise<boolean>;
   /** Принятые планы клипа для «Взять кадр» у опор; без них кнопки нет. */
   shotFrames?: ShotFrameSource;
   /** Способ последней попытки плана: им по умолчанию начинается новая попытка; нет попыток — по опорам. */
@@ -387,19 +388,7 @@ export function ProductionPath({
     />
   );
 
-  /** Указание записывается замечанием к опоре до запуска: так агент получит его обычным путём. */
-  const createFrame = async (frame: string, instruction?: FrameInstruction): Promise<void> => {
-    if (instruction && pkg) {
-      try {
-        await window.api.production.addKeyframeNote(project, pkg.dir, frame, instruction.note, instruction.scope);
-        await onApplied(pkg.dir);
-      } catch (error) {
-        notify(describeError(error), 'error');
-        return;
-      }
-    }
-    await workflow.generateFrames();
-  };
+  const createFrame = useFrameCreation(project, pkg, workflow.generateFrames, onApplied);
 
   // Части панели агента живут в шагах своих этапов: задание и его предложение — в шаге этапа задания,
   // доработка — в шаге этапа, который она переделает. Иначе завершённое описание и его доработка
@@ -620,7 +609,7 @@ export function ProductionPath({
                           frame={frame}
                           view={view}
                           busy={blocked}
-                          onGenerate={(instruction) => void createFrame(frame.id, instruction)}
+                          onGenerate={(instruction) => createFrame(frame.id, instruction)}
                           onImport={workflow.importFrames}
                           shotFrames={shotFrames}
                         />

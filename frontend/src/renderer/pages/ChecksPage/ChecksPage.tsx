@@ -20,7 +20,7 @@ export function ChecksPage(): ReactElement {
       : !page.shotsRead
         ? commonTexts.operationPending
         : null;
-  const reviewReason = page.running ? checksTexts.jobPending : readingReason;
+  const reviewReason = page.starting ? commonTexts.operationPending : page.running ? checksTexts.jobPending : readingReason;
   const checksReason =
     reviewReason ?? (page.readErrors.checks !== undefined ? checksTexts.readingUnavailable : !page.scenesReady ? checksTexts.scenesRequired : null);
 

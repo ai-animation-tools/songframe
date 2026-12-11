@@ -5,7 +5,7 @@ import { productionTexts } from '@shared/texts/production';
  * возвращает выбранный кандидатом. У утверждённой опоры «Свой файл» и «Взять кадр» (кадр принятого плана клипа)
  * ставят новый файл кандидатом.
  */
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useRef, useState, type ReactElement, type ReactNode } from 'react';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty';
@@ -79,11 +79,11 @@ export function PackageKeyframes({
   pkg: PackageView;
   busy: boolean;
   busyReason?: string;
-  onReopen(frame: string, note: string, scope: KeyframeNoteScope): void;
+  onReopen(frame: string, note: string, scope: KeyframeNoteScope): Promise<boolean>;
   /** Вернуть прежний вариант опоры кандидатом; без обработчика прежние варианты не показываются. */
   onRestore?(frame: string, variant: string): void;
   /** Файл path кандидатом утверждённой опоры frame (кадр принятого плана из «Взять кадр»). */
-  onReplaceWith?(frame: string, path: string): Promise<void>;
+  onReplaceWith?(frame: string, path: string): Promise<boolean>;
   /** Принятые планы для «Взять кадр»; без них или без onReplaceWith кнопки нет. */
   shotFrames?: ShotFrameSource;
   /** Свой файл вместо утверждённой опоры без замечания (файл выбирает обработчик); без обработчика кнопки нет. */
@@ -98,6 +98,8 @@ export function PackageKeyframes({
 }): ReactElement | null {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [reopening, setReopening] = useState<string | null>(null);
+  const [reopenPending, setReopenPending] = useState(false);
+  const reopenRunning = useRef(false);
   const [variantsOf, setVariantsOf] = useState<string | null>(null);
   const asked = pkg.pendingDecision?.frame;
   const images = pkg.keyframes
@@ -271,11 +273,20 @@ export function PackageKeyframes({
       {reopening ? (
         <KeyframeReopenDialog
           frame={reopening}
+          busy={busy || reopenPending}
           last={pkg.keyframes.find((k) => k.id === reopening)?.role === 'last'}
           onClose={() => setReopening(null)}
-          onConfirm={(note, scope) => {
-            setReopening(null);
-            onReopen(reopening, note, scope);
+          onConfirm={async (note, scope) => {
+            if (busy || reopenRunning.current) return;
+            reopenRunning.current = true;
+            setReopenPending(true);
+            try {
+              // Отказ оставляет тот же диалог и его черновик; закрывается только подтверждённая запись.
+              if (await onReopen(reopening, note, scope)) setReopening(null);
+            } finally {
+              reopenRunning.current = false;
+              setReopenPending(false);
+            }
           }}
         />
       ) : null}

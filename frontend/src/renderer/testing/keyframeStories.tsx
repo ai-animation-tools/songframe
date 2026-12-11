@@ -86,31 +86,40 @@ export function KeyframeReviewStory({
   const [resetEpoch, setResetEpoch] = useState(0);
   const [notice, setNotice] = useState<{ error: boolean; text: string } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingResult = useRef<((result: boolean) => void) | null>(null);
   const failed = useRef(false);
   const revision = useRef(0);
   useEffect(
     () => () => {
       if (timer.current !== null) clearTimeout(timer.current);
+      pendingResult.current?.(false);
     },
     []
   );
   // Решение публикуется только после успешного ответа: ошибка оставляет вопрос, кандидата и черновик.
-  const run = (apply: (current: PackageView) => PackageView, message: string, clearDraft = false): void => {
-    if (busy || timer.current !== null) return;
+  const run = (apply: (current: PackageView) => PackageView, message: string, clearDraft = false): Promise<boolean> => {
+    if (busy || timer.current !== null) return Promise.resolve(false);
     setRunning(true);
     setNotice(null);
-    timer.current = setTimeout(() => {
-      timer.current = null;
-      setRunning(false);
-      if (failFirst && !failed.current) {
-        failed.current = true;
-        setNotice({ error: true, text: 'Не удалось сохранить решение. Кандидаты и замечание сохранены: повторите действие.' });
-        return;
-      }
-      setPackage(apply);
-      if (clearDraft) setNote('');
-      setNotice({ error: false, text: message });
-    }, delay);
+    return new Promise((resolve) => {
+      pendingResult.current = resolve;
+      timer.current = setTimeout(() => {
+        timer.current = null;
+        setRunning(false);
+        if (failFirst && !failed.current) {
+          failed.current = true;
+          setNotice({ error: true, text: 'Не удалось сохранить решение. Кандидаты и замечание сохранены: повторите действие.' });
+          pendingResult.current = null;
+          resolve(false);
+          return;
+        }
+        setPackage(apply);
+        if (clearDraft) setNote('');
+        setNotice({ error: false, text: message });
+        pendingResult.current = null;
+        resolve(true);
+      }, delay);
+    });
   };
   const addNote = (current: PackageView, frame: string, value: string, scope: KeyframeNoteScope): PackageView['keyframeNotes'] => [
     ...current.keyframeNotes,
@@ -143,9 +152,9 @@ export function KeyframeReviewStory({
       true
     );
   };
-  const reopen = (frame: string, value: string, scope: KeyframeNoteScope): void => {
+  const reopen = async (frame: string, value: string, scope: KeyframeNoteScope): Promise<boolean> => {
     const questionRevision = ++revision.current;
-    run(
+    return run(
       (current) => {
         const keyframes = current.keyframes.map((item) => (item.id === frame ? { ...item, approved: false, imagePath: null } : item));
         // Production.reopenFrame после возврата вызывает askNextFrame для оставшегося готового кандидата.

@@ -395,26 +395,29 @@ export function useProductionPage() {
 
   const busyFor = (dir: string): boolean => busyPackages.includes(dir) || operationFor(dir).job?.status === 'running';
   const workflowBusyFor = (dir: string): boolean => !!workflowBusy[dir];
-  const act = async (title: string, action: () => Promise<JobInfo | void>, dir = '', shotId: string | null = selected): Promise<void> => {
+  const act = async (title: string, action: () => Promise<JobInfo | void>, dir = '', shotId: string | null = selected): Promise<boolean> => {
     const current = projectScope.capture(project);
-    if (!current()) return;
+    if (!current()) return false;
     const key = operationKey(dir, shotId);
     const navigation = shotId === selected ? navigationScope.capture() : () => false;
     const initialPackage = shotId === selected ? packageSelection : selectedPackages[`${project}\0${shotId}`];
     setOperations((current) => ({ ...current, [key]: { running: true, label: productionTexts.useProductionPage.launchingAction } }));
     setBusyPackages((packages) => [...packages, dir]);
+    let completed = false;
     let startedJob: JobInfo | void = undefined;
     try {
       const job = await action();
+      completed = true;
       startedJob = job;
-      if (!current()) return;
+      if (!current()) return false;
       setOperations((current) => ({ ...current, [key]: job ? { job, navigation, initialPackage } : {} }));
       await load();
       await refresh();
-      if (!current()) return;
+      if (!current()) return false;
       await loadJobs();
-      if (!current()) return;
+      if (!current()) return false;
       if (!job) notify(title, 'success');
+      return true;
     } catch (error) {
       if (current()) {
         const message = describeError(error);
@@ -422,6 +425,8 @@ export function useProductionPage() {
         if (!startedJob) setOperations((current) => ({ ...current, [key]: { error: message } }));
         notify(message, 'error');
       }
+      // Отказ последующего чтения не отменяет уже подтверждённую запись Go.
+      return current() && completed;
     } finally {
       if (current()) setBusyPackages((current) => current.filter((value) => value !== dir));
     }
@@ -512,8 +517,8 @@ export function useProductionPage() {
   };
 
   /** Возврат утверждённой опоры: Go откажет, если видеопромпт или запрос видео уже построены на ней. */
-  const reopenFrame = (pkg: PackageView, frame: string, note: string, scope: KeyframeNoteScope): void => {
-    void act(
+  const reopenFrame = (pkg: PackageView, frame: string, note: string, scope: KeyframeNoteScope): Promise<boolean> => {
+    return act(
       productionTexts.useProductionPage.frameReopened({ frame }),
       () => window.api.production.reopenFrame(project, pkg.dir, frame, note, scope),
       pkg.dir
@@ -543,8 +548,8 @@ export function useProductionPage() {
   };
 
   /** Файл path (кадр принятого плана из «Взять кадр») вместо утверждённой опоры — тем же путём, что свой файл. */
-  const replaceFrameWith = async (pkg: PackageView, frame: string, path: string): Promise<void> => {
-    await act(productionTexts.useProductionPage.frameReplaced({ frame }), () => window.api.production.replaceFrame(project, pkg.dir, frame, path), pkg.dir);
+  const replaceFrameWith = (pkg: PackageView, frame: string, path: string): Promise<boolean> => {
+    return act(productionTexts.useProductionPage.frameReplaced({ frame }), () => window.api.production.replaceFrame(project, pkg.dir, frame, path), pkg.dir);
   };
 
   /** Пользователь решил, что правка сценария не меняет материалы неотправленного пакета. */

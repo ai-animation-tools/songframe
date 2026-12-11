@@ -19,7 +19,7 @@ import (
 var Statuses = []string{"running", "ready", "invalid", "failed", "cancelled", "interrupted", "applied"}
 
 // Stored — запись предложения одного плана в представлении
-// dynvalue: { proposal, packageDir, target, hashes, rules, capabilities?, imageJob?, imageHashes? }.
+// dynvalue: { proposal, packageDir, target, hashes, rules, capabilities?, retry?, imageJob?, imageHashes? }.
 // В памяти пути абсолютные (packageDir, target, ключи imageHashes, proposal.after.images[].path), а
 // rules.project — реальный путь проекта: так с записью работают проверки и Apply. На диске Store
 // хранит те же пути от проекта и без rules.project (см. Store). Дерево сохраняет порядок ключей,

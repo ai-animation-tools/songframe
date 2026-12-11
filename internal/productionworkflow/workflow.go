@@ -267,6 +267,9 @@ type View struct {
 	// Proposal — ProductionProposal записи; null — предложения нет.
 	Proposal json.RawMessage `json:"proposal"`
 	Job      *agents.Job     `json:"job"`
+	// Retry — исходные параметры последнего текстового запуска предложения. Старые записи и
+	// предложения опор поля не имеют: повтор проходит обычный выбор входов интерфейса.
+	Retry *RetryInput `json:"retry,omitempty"`
 }
 
 // optional — строка или nil для "".
@@ -303,6 +306,14 @@ func (w *Workflow) view(project, shot, packageDir string) (View, error) {
 	if stored != nil && (c.DerivedFrom == "" || stored.Status() == "running") {
 		if (stored.Status() == "applied" && stored.Target() == c.PackageDir) || (stored.Status() != "applied" && stored.PackageDir() == c.PackageDir) {
 			relevant = stored
+		}
+	}
+	var retry *RetryInput
+	if relevant != nil {
+		// Повреждённые параметры не превращаются в старую запись без выбора. Проверка идёт
+		// до refresh: отказ чтения не меняет ни статус предложения, ни файлы проекта.
+		if retry, err = relevant.Retry(); err != nil {
+			return View{}, err
 		}
 	}
 	gateErr := projectfs.CheckWrite(canonical)
@@ -463,6 +474,7 @@ func (w *Workflow) view(project, shot, packageDir string) (View, error) {
 	}
 	if relevant != nil {
 		view.Proposal = dynvalue.Raw(w.withReferencePreviews(canonical, shot, relevant.Proposal()))
+		view.Retry = retry
 	}
 	return view, nil
 }
@@ -718,6 +730,7 @@ type StartInput struct {
 // непрерывности и каталог моделей, сохраняет предложение running с ID и затем запускает агента.
 // Доступ к агенту (выбор, программа, вход) проверяет сервис приложения до вызова.
 func (w *Workflow) Start(ctx context.Context, input StartInput) (View, error) {
+	input = cloneStartInput(input)
 	if !slices.Contains([]string{"prepare", "revise", "continue"}, input.Action) ||
 		(input.Stage != nil && !slices.Contains([]string{"description", "prompt"}, *input.Stage)) {
 		return View{}, errors.New(textStartParametersInvalid)
@@ -1123,6 +1136,7 @@ func (w *Workflow) launch(ctx context.Context, input StartInput, prepared *prepa
 	stored.Tree.Set("hashes", prepared.hashes)
 	stored.Tree.Set("rules", rules.Tree())
 	stored.Tree.Set("capabilities", capabilities)
+	stored.Tree.Set("retry", retryTree(input))
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	same, err := w.sameSnapshot(c.Project, c.Shot, stored)

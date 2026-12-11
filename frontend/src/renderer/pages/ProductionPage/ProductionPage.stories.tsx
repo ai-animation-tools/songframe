@@ -3205,3 +3205,50 @@ export const RegenerateCompletionKeepsDraft: Story = {
     await expect(counts(context)).toHaveTextContent('Отправок генерации: 0.');
   }
 };
+
+export const FrameInstructionFailureKeepsInput: Story = {
+  name: 'Указание к опоре · отказ записи сохраняет ввод до повторного старта',
+  tags: ['ci'],
+  parameters: { songframe: options({ failFirstFrameInstruction: true, shots: () => baseShots({ attention: null, packages: [noCandidates()] }) }) },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await screen.findByText(steps.now({ text: steps.chooseFrame({ frame: 'K02' }) }), {}, POLL_TIMEOUT);
+    const frames = within(planStep(context, 'frames'));
+    await userEvent.click(await frames.findByRole('button', { name: texts.frameActions.instructionOpen }));
+    const input = await frames.findByRole('textbox', { name: texts.frameActions.instruction });
+    await userEvent.type(input, 'Сохранить жест руки');
+    const create = screen.getByRole('button', { name: texts.productionFrameGenerationButton.prepareRequest({ frame: 'K02', title: testProviderInfo.title }) });
+    await userEvent.click(create);
+    await screen.findByText('Не удалось сохранить указание к опоре.');
+    await expect(input).toHaveValue('Сохранить жест руки');
+    await expect(counts(context)).toHaveTextContent('Созданий опор: 0.');
+    await userEvent.click(create);
+    await waitFor(() => expect(counts(context)).toHaveTextContent('Указаний к опорам: K02/frame: Сохранить жест руки. Созданий опор: 1.'), POLL_TIMEOUT);
+  }
+};
+
+export const FailedTextRetryKeepsParameters: Story = {
+  name: 'Повтор задания описания · параметры из предложения доходят через всю страницу',
+  tags: ['ci'],
+  parameters: {
+    songframe: options({
+      shots: () => baseShots({ packages: [], attention: null }),
+      workflowView: () => ({
+        proposal: workflowProposal('description', { status: 'failed', after: null }),
+        job: workflowAgentJob({ status: 'failed' }),
+        retry: { action: 'prepare', keyframes: 0, looks: ['story-hero'], method: 'references' }
+      })
+    })
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await userEvent.click(await screen.findByRole('button', { name: commonTexts.retry }));
+    await waitFor(
+      () =>
+        expect(screen.getByTestId('production-last-start')).toHaveTextContent(
+          JSON.stringify({ action: 'prepare', keyframes: 0, looks: ['story-hero'], method: 'references' })
+        ),
+      POLL_TIMEOUT
+    );
+  }
+};

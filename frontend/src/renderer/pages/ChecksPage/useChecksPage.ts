@@ -48,6 +48,11 @@ export function useChecksPage() {
   const [openReview, setOpenReview] = useState<ReviewInfo | null>(null);
   const [deletingReview, setDeletingReview] = useState<string | null>(null);
   const removingReview = useRef(false);
+  // Ref блокирует второй вызов ещё до render; token не позволяет старому finally снять новый старт.
+  const startingRef = useRef<{ project: string; token: object | null }>({ project, token: null });
+  if (startingRef.current.project !== project) startingRef.current = { project, token: null };
+  const [startingRequest, setStartingRequest] = useState<object | null>(null);
+  const starting = startingRef.current.token !== null && startingRef.current.token === startingRequest;
   /** Последнее задание каждой проверки: по нему строка показывает итог. */
   const [lastJob, setLastJob] = useState<Record<string, string>>({});
 
@@ -132,24 +137,40 @@ export function useChecksPage() {
     return () => clearInterval(handle);
   }, [running, jobs, loadJobs, loadReviews, notify, project, scopes]);
 
+  const startScope = scopes.project.capture(project);
   const start = async (action: () => Promise<JobInfo>, checkId?: string): Promise<void> => {
+    const current = startScope;
+    if (!current() || startingRef.current.token || running) return;
+    const token = {};
+    startingRef.current = { project, token };
+    setStartingRequest(token);
     try {
       const job = await action();
-      if (checkId) setLastJob((prev) => ({ ...prev, [checkId]: job.id }));
+      if (!current()) return;
+      if (checkId === 'all') {
+        // В общем запуске итог принадлежит только проверкам, вошедшим в его шаги.
+        setLastJob((prev) => ({
+          ...prev,
+          ...Object.fromEntries(checks.filter((c) => job.steps.some((step) => step.tool === c.tool)).map((c) => [c.id, job.id]))
+        }));
+      } else if (checkId) setLastJob((prev) => ({ ...prev, [checkId]: job.id }));
+      // Ответ запуска уже подтверждает задание: отказ следующего чтения не открывает окно для повтора.
+      setReading((previous) => {
+        const base = previous.project === project ? previous : emptyReading(project);
+        return { ...base, jobs: [job, ...base.jobs.filter((item) => item.id !== job.id)] };
+      });
       await loadJobs();
     } catch (error) {
-      notify(describeError(error), 'error');
+      if (current()) notify(describeError(error), 'error');
+    } finally {
+      if (startingRef.current.token === token) {
+        startingRef.current.token = null;
+        if (current()) setStartingRequest(null);
+      }
     }
   };
 
-  const runAll = (): Promise<void> =>
-    start(async () => {
-      const job = await window.api.checks.runAll(project, { strict, next });
-      // Итог получают только проверки, вошедшие в задание: проверка вне общего запуска
-      // туда не входит и не должна показывать статус чужого задания.
-      setLastJob((prev) => ({ ...prev, ...Object.fromEntries(checks.filter((c) => job.steps.some((s) => s.tool === c.tool)).map((c) => [c.id, job.id])) }));
-      return job;
-    });
+  const runAll = (): Promise<void> => start(() => window.api.checks.runAll(project, { strict, next }), 'all');
 
   const options = (id: CheckId): { strict?: boolean; next?: boolean } => (id === 'lint' ? { strict } : id === 'status' ? { next } : {});
   // Список прочитан для этой страницы, тогда как сводка проекта могла остаться от момента до создания сценария.
@@ -223,6 +244,7 @@ export function useChecksPage() {
     openReview,
     deletingReview,
     running,
+    starting,
     reviewJob,
     scenesReady,
     setStrict,

@@ -21,6 +21,7 @@ const (
 	textReviewShotsRequired  = "Выберите хотя бы один план для пробы."
 	textCheckReviewStep      = "Проверка пробы без видео"
 	textBuildReviewStep      = "Сборка пробы стыков"
+	textCheckStillRunning    = "В проекте уже выполняется проверка или обновление. Дождитесь завершения задания."
 	textReviewStillBuilding  = "Проба ещё собирается. Дождитесь завершения задания."
 	textReviewNotFound       = "Собранная проба не найдена. Обновите список."
 	// textReviewPlanOnlySuffix — суффикс режима «только план» (REVIEW_PLAN_ONLY_SUFFIX в

@@ -60,6 +60,9 @@ interface ChecksPageInspection {
   runs: { id: CheckId; options: CheckOptions | undefined }[];
   runAll: (CheckOptions | undefined)[];
   updateViews: number;
+  /** Управляемый ответ запуска: история проверяет блокировку до появления задания. */
+  pendingStarts: number;
+  releaseStart: () => void;
   reviews: ReviewOptions[];
   removedReviews: string[];
   /** Чтения считают отдельно: отказ первого вызова не подменяется отказом предметного действия. */
@@ -81,12 +84,16 @@ export function checksPageOptions({
   failing = [],
   noShots = false,
   reviews: initialReviews = [checksPageReview(['M01', 'M02'])],
-  readingFailures = {}
+  readingFailures = {},
+  pauseStart = false,
+  startFailures = 0
 }: {
   failing?: readonly CheckId[];
   noShots?: boolean;
   reviews?: readonly ReviewInfo[];
   readingFailures?: Partial<Record<ChecksPageReadingSource, string>>;
+  pauseStart?: boolean;
+  startFailures?: number;
 } = {}): StoryOptions {
   return {
     shell: 'page',
@@ -99,11 +106,27 @@ export function checksPageOptions({
         runs: [],
         runAll: [],
         updateViews: 0,
+        pendingStarts: 0,
+        releaseStart: () => undefined,
         reviews: [],
         removedReviews: [],
         reads: { checks: 0, shots: 0, jobs: 0, reviews: 0 }
       };
       activeInspection = () => inspection;
+      let starts = 0;
+      /** Отказ и задержка относятся к запросу запуска, а не к результату уже созданного задания. */
+      const beforeStart = async (): Promise<void> => {
+        starts++;
+        if (pauseStart) {
+          inspection.pendingStarts++;
+          await new Promise<void>((resolve) => {
+            inspection.releaseStart = resolve;
+          });
+          inspection.pendingStarts--;
+          inspection.releaseStart = () => undefined;
+        }
+        if (starts <= startFailures) throw new Error('Синтетический отказ запуска проверки');
+      };
       /** Отказывает только первое чтение выбранного источника; «Обновить» восстанавливает его без запуска задания. */
       const read = (source: ChecksPageReadingSource): void => {
         inspection.reads[source]++;
@@ -159,16 +182,19 @@ export function checksPageOptions({
           },
           run: async (_project, id, options) => {
             inspection.runs.push({ id, options });
+            await beforeStart();
             const check = CHECKS_PAGE_LIST.find((item) => item.id === id)!;
             return start(checksTexts.checkJobTitle(check.label), [check]);
           },
           runAll: async (_project, options) => {
             inspection.runAll.push(options);
+            await beforeStart();
             return start(checksTexts.allChecksJobTitle, CHECKS_PAGE_LIST);
           },
           // Пересборка — задание вида tool с одним шагом update_scene_views без --check, как у Go-сервиса.
           updateViews: async () => {
             inspection.updateViews += 1;
+            await beforeStart();
             return start(
               checksTexts.updateViewsJobTitle,
               [{ ...CHECKS_PAGE_LIST.find((check) => check.id === 'views')!, label: checksTexts.updateViewsJobTitle }],

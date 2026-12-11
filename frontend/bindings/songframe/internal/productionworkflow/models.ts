@@ -296,6 +296,20 @@ export interface RequestParameter {
 }
 
 /**
+ * RetryInput хранит исходный выбор последнего текстового запуска рядом с предложением.
+ * Контекст проекта, плана и пакета берётся из открытой панели; отсутствие параметра сохраняет
+ * обычные правила Start. Указатель Looks различает отсутствие выбора и явно пустой список.
+ */
+export interface RetryInput {
+    "action": string;
+    "note"?: string | null;
+    "stage"?: string | null;
+    "keyframes"?: number | null;
+    "looks"?: string[];
+    "method"?: string;
+}
+
+/**
  * ShotFrame — кадр другого плана: Shot — ID плана, Position — first или last, Reason — откуда
  * связь: state_from (сюжетный предшественник) или continuity (план назван в тексте).
  */
@@ -471,4 +485,10 @@ export interface View {
      */
     "proposal": json$0.RawMessage;
     "job": agents$0.Job | null;
+
+    /**
+     * Retry — исходные параметры последнего текстового запуска предложения. Старые записи и
+     * предложения опор поля не имеют: повтор проходит обычный выбор входов интерфейса.
+     */
+    "retry"?: RetryInput | null;
 }

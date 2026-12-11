@@ -21,6 +21,7 @@ export type {
     RequestModel,
     RequestOptions,
     RequestParameter,
+    RetryInput,
     ShotFrame,
     StartInput,
     View

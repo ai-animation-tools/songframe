@@ -43,6 +43,7 @@ const (
 	textFramePlanMissing            = "в попытке нет плана опор: примените описание с промптами опор"
 	textAcceptDescriptionFirst      = "сначала примите описание плана"
 	textStartParametersInvalid      = "Неверные параметры подготовки производства."
+	textRetryParametersInvalid      = "Параметры повтора предложения повреждены. Исходная запись сохранена."
 	textCurrentImageUnresolved      = "Сначала завершите согласование или получение текущего изображения. Новая отправка автоматически не создаётся."
 	textWaitForJob                  = "Дождитесь завершения текущего задания."
 	textResolveProposalFirstError   = "Сначала примените или отклоните текущее предложение."

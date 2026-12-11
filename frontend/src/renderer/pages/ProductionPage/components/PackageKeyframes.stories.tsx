@@ -299,3 +299,23 @@ export const AllApproved: Story = {
     initialPackage: approvedPackage()
   }
 };
+
+export const ReopenFailureKeepsDraft: Story = {
+  name: 'Возврат опоры · отказ сохраняет замечание и область',
+  tags: ['ci'],
+  args: { failFirst: true, delay: 500 },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const screen = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole('button', { name: productionTexts.packageKeyframes.reopen }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await userEvent.type(dialog.getByRole('textbox'), 'Сохранить жест руки и направление света.');
+    await userEvent.click(dialog.getByRole('button', { name: productionTexts.keyframeReopenDialog.confirm }));
+    await expect(dialog.getByRole('button', { name: productionTexts.keyframeReopenDialog.confirm })).toBeDisabled();
+    await canvas.findByText('Не удалось сохранить решение. Кандидаты и замечание сохранены: повторите действие.');
+    await expect(dialog.getByRole('textbox')).toHaveValue('Сохранить жест руки и направление света.');
+    await userEvent.click(dialog.getByRole('button', { name: productionTexts.keyframeReopenDialog.confirm }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(canvas.getByText('Сохранить жест руки и направление света.')).toBeInTheDocument();
+  }
+};

@@ -52,7 +52,7 @@ function PanelHost({
               frame={{ id: frame.id, role: frame.role, time_seconds: frame.timeSeconds, approved: view.approvedFrameIds.includes(frame.id) } as PackageKeyframe}
               view={view}
               busy={workflow.busy}
-              onGenerate={() => void workflow.generateFrames()}
+              onGenerate={() => workflow.generateFrames()}
               onImport={workflow.importFrames}
             />
           ))}
@@ -199,7 +199,10 @@ export function workflowPanelOptions(mode: WorkflowPanelMode = 'empty'): StoryOp
           view.job = workflowAgentJob({ status: 'completed', exitCode: 0 });
         }
         if (mode === 'manual') Object.assign(view, { manual: true, singleFrame: true });
-        if (mode === 'failedJob') view.job = workflowAgentJob({ status: 'failed', exitCode: 1, message: 'Программа завершилась до ответа.' });
+        if (mode === 'failedJob') {
+          view.job = workflowAgentJob({ status: 'failed', exitCode: 1, message: 'Программа завершилась до ответа.' });
+          view.retry = { action: 'prepare', keyframes: 3, looks: ['story-hero'], method: 'keyframes' };
+        }
         if (mode === 'originChanged')
           Object.assign(view, {
             stage: 'request_choice',
@@ -387,8 +390,10 @@ export function workflowPanelOptions(mode: WorkflowPanelMode = 'empty'): StoryOp
             model.keyframes = input.keyframes;
             model.note = input.note ?? '';
             running = true;
+            const { project: _project, shot: _shot, packageDir: _packageDir, ...retry } = input;
             model.view = {
               ...model.view,
+              retry,
               busy: true,
               canPrepare: false,
               proposal: workflowProposal('description', {

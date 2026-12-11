@@ -5,7 +5,7 @@ import { productionTexts } from '@shared/texts/production';
  * создать нечем: кнопка создания недоступна с причиной, остаётся свой файл. «Взять кадр» ставит кандидатом кадр
  * принятого плана клипа тем же путём, что свой файл. У копии другой опоры действий нет.
  */
-import { useState, type ReactElement } from 'react';
+import { useRef, useState, type ReactElement } from 'react';
 import EditNoteIcon from '@mui/icons-material/EditNote';
 import FolderOpenIcon from '@mui/icons-material/FolderOpen';
 import { Button, Stack, TextField } from '@mui/material';
@@ -28,7 +28,7 @@ export interface FrameInstruction {
 export function FrameActions({
   frame,
   view,
-  busy,
+  busy: externalBusy,
   onGenerate,
   onImport,
   shotFrames
@@ -36,7 +36,7 @@ export function FrameActions({
   frame: PackageKeyframe;
   view: ProductionWorkflowView;
   busy: boolean;
-  onGenerate(instruction?: FrameInstruction): void;
+  onGenerate(instruction?: FrameInstruction): Promise<boolean>;
   onImport(images: ProductionFrameCandidate[]): Promise<boolean>;
   /** Принятые планы для «Взять кадр»; без них кнопки нет. */
   shotFrames?: ShotFrameSource;
@@ -45,6 +45,10 @@ export function FrameActions({
   const [instructionOpen, setInstructionOpen] = useState(false);
   const [note, setNote] = useState('');
   const [scope, setScope] = useState<KeyframeNoteScope>('frame');
+  // Запись указания предшествует запуску: её ожидание тоже блокирует повтор и редактирование.
+  const [pending, setPending] = useState(false);
+  const launching = useRef(false);
+  const busy = externalBusy || pending;
   // Копию другой опоры не создают и не загружают: её файл приходит при утверждении источника.
   if (frame.approved || view.framePrompts.some((prompt) => prompt.id === frame.id && prompt.copyOf)) return null;
   const replacing = view.replaceFrame === frame.id;
@@ -101,11 +105,22 @@ export function FrameActions({
           disabledReason={generateReason}
           frame={frame.id}
           title={productionTexts.productionWorkflowPanel.frameHint({ nextFrame: frame.id })}
-          onGenerate={() => {
-            const text = note.trim();
-            setNote('');
-            setInstructionOpen(false);
-            onGenerate(text ? { note: text, scope } : undefined);
+          onGenerate={async () => {
+            if (launching.current || busy) return;
+            launching.current = true;
+            setPending(true);
+            try {
+              const text = note.trim();
+              if (await onGenerate(text ? { note: text, scope } : undefined)) {
+                setNote('');
+                setInstructionOpen(false);
+              }
+            } catch (reason) {
+              notify(describeError(reason), 'error');
+            } finally {
+              launching.current = false;
+              setPending(false);
+            }
           }}
         />
       ) : null}

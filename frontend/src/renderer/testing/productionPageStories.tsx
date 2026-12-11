@@ -225,6 +225,8 @@ export interface ProductionPageModelOptions {
   regenerateMs?: number;
   /** Первая запись ответа завершается ошибкой без изменения снимка. */
   failFirstAction?: boolean;
+  /** Первая запись указания к опоре отказывает до запуска, оставляя ввод страницы. */
+  failFirstFrameInstruction?: boolean;
   /** Ошибка относится к первому завершению анализа каждого пакета, а не к чтению всей страницы. */
   videoReview?: { failFirstRun?: boolean; runMs?: number };
   /** Идёт получение результата: Go сообщает о занятой попытке. */
@@ -297,6 +299,7 @@ interface PageModel {
   methodChanges: string[];
   /** Запуски агента productionWorkflow.start: действие и способ новой попытки («prepare:references»). */
   attemptStarts: string[];
+  lastStartParameters: string;
   /** Созданные правки по порядку: исходник, участок, число картинок и образов и просьба (productionWorkflow.createEdit). */
   edits: string[];
   /** Действия над референсами попытки по порядку: «утвердить», «убрать R02», «заменить R01». */
@@ -428,6 +431,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
       let version = 0;
       let disposed = false;
       let failedAction = false;
+      let failedFrameInstruction = false;
       let question = 0;
       // Расход планов: сводки из options.spend, правка в окне «Расход» меняет их и бейджи вида.
       const spends = createSpendModel(
@@ -487,6 +491,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
         ownSaves: [],
         methodChanges: [],
         attemptStarts: [],
+        lastStartParameters: '',
         edits: [],
         referenceActions: [],
         compositionChanges: [],
@@ -777,7 +782,12 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             publish();
           },
           addKeyframeNote: async (project, dir, frame, note, scope) => {
-            find(project, dir);
+            const { pkg } = find(project, dir);
+            if (options.failFirstFrameInstruction && !failedFrameInstruction) {
+              failedFrameInstruction = true;
+              throw new Error('Не удалось сохранить указание к опоре.');
+            }
+            pkg.keyframeNotes = [...pkg.keyframeNotes, { id: pkg.keyframeNotes.length + 1, frame, note, scope, active: true }];
             model.frameNotes = [...model.frameNotes, `${frame}/${scope}: ${note}`];
             publish();
           },
@@ -1253,6 +1263,8 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
           // Запуск агента здесь не моделируется: фиксируется только действие и способ новой попытки, как их принял бы Go.
           start: async (input) => {
             model.attemptStarts = [...model.attemptStarts, `${input.action}:${input.method ?? 'по умолчанию'}`];
+            const { action, note, stage, keyframes, looks, method } = input;
+            model.lastStartParameters = JSON.stringify({ action, note, stage, keyframes, looks, method });
             publish();
             return workflowSnapshot(input.project, input.shot, input.packageDir);
           },
@@ -1741,6 +1753,7 @@ export function ProductionPageStory({ links = [] }: { links?: StoryLink[] }): Re
               {link.label}
             </Button>
           ))}
+          <Typography data-testid="production-last-start">{model.lastStartParameters}</Typography>
           <Typography variant="caption" color="text.secondary" data-testid="production-model">
             Чтений: {model.reads}. Ответов: {model.decisions}. Выборов оригинала: {model.selections}. Утверждено опор: {approved.join(', ') || 'нет'}. Приёмок
             комплекта: {model.accepts}. Отправок генерации: {model.submissions}. Своих файлов опор: {model.frameImports}. Указаний к опорам:{' '}

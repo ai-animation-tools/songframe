@@ -5,17 +5,21 @@ import ReplayIcon from '@mui/icons-material/Replay';
 import { TextField } from '@mui/material';
 import type { KeyframeNoteScope } from '@shared/types';
 import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
+import { BUSY_REASON } from '../constants';
 import { KeyframeNoteScopeField } from './KeyframeNoteScopeField';
 
 export function KeyframeReopenDialog({
   frame,
   last = false,
+  busy = false,
   onClose,
   onConfirm
 }: {
   frame: string;
   /** Опора последняя в попытке: замечание только к ней. */
   last?: boolean;
+  /** Неделимая запись: поля, отмена и повтор ждут ответа Go. */
+  busy?: boolean;
   onClose(): void;
   onConfirm(note: string, scope: KeyframeNoteScope): void;
 }): ReactElement {
@@ -24,6 +28,11 @@ export function KeyframeReopenDialog({
   return (
     <ConfirmationDialog
       open
+      closeDisabled={busy}
+      cancelDisabled={busy}
+      cancelDisabledReason={busy ? BUSY_REASON : null}
+      confirmDisabled={busy}
+      confirmDisabledReason={busy ? BUSY_REASON : null}
       explicitCancelOnly={!!note || (!last && scope !== 'following')}
       title={productionTexts.keyframeReopenDialog.title({ frame })}
       description={productionTexts.keyframeReopenDialog.description({ frame })}
@@ -35,6 +44,7 @@ export function KeyframeReopenDialog({
     >
       <TextField
         autoFocus
+        disabled={busy}
         fullWidth
         multiline
         minRows={3}
@@ -46,7 +56,7 @@ export function KeyframeReopenDialog({
         onChange={(event) => setNote(event.target.value)}
         sx={{ mt: 2, mb: 1 }}
       />
-      <KeyframeNoteScopeField scope={scope} onChange={setScope} last={last} />
+      <KeyframeNoteScopeField disabled={busy} scope={scope} onChange={setScope} last={last} />
     </ConfirmationDialog>
   );
 }

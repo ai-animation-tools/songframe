@@ -79,7 +79,7 @@ it('сохраняет сообщение об опорах без timing и с 
   );
   const pkg = fixture();
   pkg.keyframes = [{ id: 'K01', role: 'first', time_seconds: 0, approved: false, imagePath: null }];
-  const html = renderToStaticMarkup(createElement(PackageKeyframes, { pkg, busy: false, onReopen: unchanged, onSetNote: unchanged }));
+  const html = renderToStaticMarkup(createElement(PackageKeyframes, { pkg, busy: false, onReopen: async () => true, onSetNote: unchanged }));
   expect(html).toContain('Опоры · утверждено 0 из 1');
   expect(html).not.toContain('undefined');
 });

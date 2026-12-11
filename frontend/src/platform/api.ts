@@ -78,6 +78,7 @@ import type {
   ProductionPass,
   ProductionProposal,
   ProductionShotFrame,
+  ProductionWorkflowRetry,
   ProductionWorkflowView
 } from '@shared/production-workflow';
 import type { VocalModelId, VocalPreparationView } from '@shared/vocals';
@@ -329,6 +330,7 @@ function toProductionWorkflowView({
   nextFrame,
   approvedFrameIds,
   proposal,
+  retry,
   job,
   composition,
   droppedShotFrames,
@@ -336,6 +338,8 @@ function toProductionWorkflowView({
 }: productionworkflow.View): ProductionWorkflowView {
   return {
     ...view,
+    // Наборы действий и способов проверены Go при чтении параметров сохранённого повтора.
+    ...(retry ? { retry: retry as ProductionWorkflowRetry } : {}),
     // Позиция и причина кадра — закрытые наборы shotFrames в Go, там они строки.
     ...(droppedShotFrames
       ? {

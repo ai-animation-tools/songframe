@@ -233,12 +233,14 @@ export const Conflicts: Story = {
   }
 };
 export const FailedJob: Story = {
-  name: 'Задание завершилось с ошибкой · явный повтор',
+  name: 'Задание завершилось с ошибкой · повтор сохраняет параметры',
+  tags: ['ci'],
   parameters: { songframe: workflowPanelOptions('failedJob') },
   play: async (context) => {
     const screen = screenOf(context);
     await userEvent.click(await screen.findByRole('button', { name: commonTexts.retry }));
     await expect(counts(context)).toHaveTextContent('Запусков: 1.');
+    await expect(screen.getByTestId('workflow-keyframes')).toHaveTextContent('Опор при запуске: 3.');
     await userEvent.click(await screen.findByRole('button', { name: commonTexts.stop }));
     await waitFor(() => expect(screen.queryByRole('button', { name: commonTexts.stop })).not.toBeInTheDocument());
     await expect(screen.getByTestId('workflow-busy')).toHaveTextContent('Занятость: нет.');

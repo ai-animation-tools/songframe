@@ -23,6 +23,7 @@ import { AgentJobCard } from '../../../components/AgentJobCard';
 import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
 import type { ProductionWorkflow } from '../useProductionWorkflow';
 import { ProductionProposalDialog } from './ProductionProposalDialog';
+import { ProductionFrameGenerationConfirm } from './ProductionFrameGenerationButton';
 import { ReferencesMethodChoice, type AttemptMethod } from './ReferencesMethodChoice';
 import { LinkedText } from '../../../components/LinkedText';
 import { BUSY_REASON } from '../constants';
@@ -119,11 +120,11 @@ export function ProductionWorkflowPanel({
   const [noteDraft, setNoteDraft] = useState<{ token?: string; text: string }>({ token: decisionToken, text: savedNote });
   const note = noteDraft.token === decisionToken ? noteDraft.text : savedNote;
   const setNote = (text: string): void => setNoteDraft({ token: decisionToken, text });
-  const [lastAction, setLastAction] = useState<ProductionWorkflowStart['action'] | 'frames' | null>(null);
+  const [confirmFrameRetry, setConfirmFrameRetry] = useState(false);
   const [validation, setValidation] = useState<string | null>(null);
   const view = workflow.view;
   const busy = workflow.busy || packageBusy;
-  const framesStage = view?.proposal?.stage === 'frames' || lastAction === 'frames';
+  const framesStage = view?.proposal?.stage === 'frames';
   const reviseArea = useRef<HTMLDivElement>(null);
   // Указания перед видеопромптом необязательны и не записываются в попытку: они идут в задание агента.
   const promptNext = view?.nextStage === 'prompt';
@@ -157,7 +158,6 @@ export function ProductionWorkflowPanel({
       return;
     }
     setValidation(null);
-    setLastAction(action);
     onLaunch?.();
     const instructionText = action === 'continue' && promptNext ? instruction.trim() : '';
     await workflow.start(
@@ -198,12 +198,35 @@ export function ProductionWorkflowPanel({
           retryProvider={framesStage ? (mediaProviderInfo(view.imageProvider, 'image')?.executor ?? view.job.provider) : undefined}
           onCancel={workflow.cancel}
           onRetry={() => {
-            const action =
-              lastAction ?? (view.proposal?.stage === 'frames' ? 'frames' : view.canPrepare ? 'prepare' : view.canContinue ? 'continue' : 'revise');
-            if (action === 'frames') {
-              if (!busy && view.canGenerateFrames) void workflow.generateFrames();
-            } else void start(action);
+            if (busy) return;
+            if (framesStage) {
+              if (!view.canGenerateFrames) return;
+              if (mediaProviderInfo(view.imageProvider, 'image')?.executor) setConfirmFrameRetry(true);
+              else void workflow.generateFrames();
+              return;
+            }
+            // Снимок запуска принадлежит предложению Go: шаги панели и перемонтирование его не меняют.
+            if (view.retry) {
+              const { action, note, keyframes, looks, method, stage } = view.retry;
+              onLaunch?.();
+              void workflow.start(action, note, keyframes, looks, method, stage);
+            } else if (!packageDir && (view.proposal?.stage === 'description' || view.canPrepare)) {
+              // У прежнего предложения нет снимка: сначала обычный выбор образов, затем новый запуск.
+              if (onBeforePrepare) onBeforePrepare((looks) => void start('prepare', looks), byReferences);
+              else void start('prepare');
+            } else void start(view.canContinue ? 'continue' : 'revise');
           }}
+        />
+      ) : null}
+      {parts.job ? (
+        <ProductionFrameGenerationConfirm
+          provider={view?.imageProvider}
+          frame={view?.nextFrame}
+          open={confirmFrameRetry}
+          disabled={busy || !view?.canGenerateFrames}
+          disabledReason={busy ? BUSY_REASON : view?.reasons.frames}
+          onClose={() => setConfirmFrameRetry(false)}
+          onGenerate={() => void workflow.generateFrames()}
         />
       ) : null}
       {parts.job && reviewable && proposal && !quietFrames ? (

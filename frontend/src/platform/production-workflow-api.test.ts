@@ -75,6 +75,16 @@ const view = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe('window.api.productionWorkflow', () => {
+  it('передаёт сохранённые параметры текстового повтора без подмены текущим выбором', async () => {
+    const retry = { action: 'revise', note: '  Оставить паузу.  ', stage: 'description', keyframes: 0, looks: [], method: 'references' };
+    const api = createApi(bindings({ View: async () => view({ retry }) }));
+    const result = await api.productionWorkflow.view('/клип', 'M01');
+    expect(result.retry).toBe(retry);
+    expect(result.retry).toStrictEqual(retry);
+    const legacy = createApi(bindings({ View: async () => view() }));
+    expect(await legacy.productionWorkflow.view('/клип', 'M01')).not.toHaveProperty('retry');
+  });
+
   it('передаёт документы как есть, а провайдеров — только при наличии', async () => {
     const proposal = { id: 'p', jobId: 'job-1', stage: 'description', status: 'ready', stale: false, before: '', after: { schemaVersion: 1 } };
     const View = vi.fn(async () => view({ proposal, imageProvider: 'test-agent' }));

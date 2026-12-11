@@ -5,7 +5,6 @@ import (
 
 	"songframe/internal/cast"
 	"songframe/internal/dynvalue"
-	"songframe/internal/scenario"
 	"songframe/internal/viewframe"
 )
 
@@ -65,7 +64,7 @@ type entityFact struct {
 }
 
 // entityFacts — факты сущностей кастинга в его порядке, без мира сцены: это общие правила места и
-// времени, а не то, что рисуют по изображению. Планы сущности — scenario.PlanEntities;
+// времени, а не то, что рисуют по изображению. Планы сущности — только её явное присутствие в references;
 // крупность и сторона — из точки съёмки плана, план без точки или с неразборчивой точкой
 // учитывается только в shots. Изображения — castImageList (подпись и заметка из описи).
 func entityFacts(input *inputs) []entityFact {
@@ -91,7 +90,13 @@ func entityFacts(input *inputs) []entityFact {
 				viewpoint = &parsed
 			}
 		}
-		scope := scenario.PlanEntities(scene, castValue)
+		// Закадровое изменение состояния нужно непрерывности, но не доказывает присутствие.
+		scope := map[string]bool{}
+		for _, reference := range arrayItems(dynvalue.Get(scene, "references")) {
+			if id, ok := reference.(string); ok {
+				scope[id] = true
+			}
+		}
 		for position := range facts {
 			fact := &facts[position]
 			if !scope[fact.entity] {

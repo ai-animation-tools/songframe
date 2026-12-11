@@ -225,6 +225,10 @@ func (w *Workflow) localAdviceLooks(project string) *AdviceLooks {
 
 // ideaPresent — в описи исходников есть непустая идея клипа.
 func ideaPresent(input *inputs) bool {
+	// Отсутствующая или непригодная опись даёт причину блокировки, а не обращение к nil.
+	if input.manifest == nil {
+		return false
+	}
 	text, err := readText(input.project, "source", dynvalue.ToString(dynvalue.GetPath(input.manifest, "idea", "path")))
 	return err == nil && dynvalue.Trim(text) != ""
 }

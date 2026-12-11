@@ -252,46 +252,49 @@ func storyboard(prepared *Prepared, name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	for _, group := range sequences {
-		groupID, err := get(group, "id")
-		if err != nil {
-			return "", err
-		}
-		members := []*toolrt.Dict{}
-		for _, scene := range prepared.Items {
-			if toolrt.Equal(scene.Value("sequence"), groupID) {
-				members = append(members, scene)
+	var previous any
+	for _, scene := range prepared.Items {
+		groupID := scene.Value("sequence")
+		// Планы идут по кадровой шкале. Возврат к части открывает её заголовок повторно,
+		// иначе группировка по частям переставит планы после ручной смены части.
+		if !toolrt.Equal(previous, groupID) {
+			var group any
+			for _, candidate := range sequences {
+				id, err := get(candidate, "id")
+				if err != nil {
+					return "", err
+				}
+				if toolrt.Equal(id, groupID) {
+					group = candidate
+					break
+				}
 			}
-		}
-		if len(members) == 0 {
-			continue
-		}
-		var heading any = "Вступление"
-		if !toolrt.Equal(groupID, "intro") {
-			if heading, err = toolrt.Add("Сцена ", groupID); err != nil {
-				return "", err
+			var heading any = "Вступление"
+			if !toolrt.Equal(groupID, "intro") {
+				if heading, err = toolrt.Add("Сцена ", groupID); err != nil {
+					return "", err
+				}
 			}
-		}
-		title, err := get(group, "title")
-		if err != nil {
-			return "", err
-		}
-		line, err := concat("## ", heading, ". ", title)
-		if err != nil {
-			return "", err
-		}
-		direction, err := get(group, "direction")
-		if err != nil {
-			return "", err
-		}
-		story = append(story, line, "", direction, "")
-		for _, scene := range members {
-			lines, err := storyScene(scene)
+			title, err := get(group, "title")
 			if err != nil {
 				return "", err
 			}
-			story = append(story, lines...)
+			line, err := concat("## ", heading, ". ", title)
+			if err != nil {
+				return "", err
+			}
+			direction, err := get(group, "direction")
+			if err != nil {
+				return "", err
+			}
+			story = append(story, line, "", direction, "")
+			previous = groupID
 		}
+		lines, err := storyScene(scene)
+		if err != nil {
+			return "", err
+		}
+		story = append(story, lines...)
 	}
 	return join("\n", story)
 }

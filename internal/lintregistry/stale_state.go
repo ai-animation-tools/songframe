@@ -150,7 +150,8 @@ func lintStaleState(root string, r *Report) {
 				if entity.kind != "character" && mentionsCharacter(value, references[shot], entities) {
 					continue
 				}
-				key := entityID + "\x00" + property + "\x00" + label
+				// Ветви могут брать разные значения первого и последнего кадров одного источника.
+				key := entityID + "\x00" + property + "\x00" + label + "\x00" + value
 				if found := index[key]; found != nil {
 					found.more = append(found.more, shot)
 					continue
@@ -161,7 +162,8 @@ func lintStaleState(root string, r *Report) {
 			}
 		}
 	}
-	// Свойства одной сущности из одного источника, впервые застрявшие в одном плане, — одно предупреждение.
+	// Общее предупреждение допустимо только при одинаковых продолжениях каждого свойства.
+	// Иначе исправленная позже поза получит чужой список планов от оставшегося взгляда.
 	type group struct {
 		entity, source, first string
 		items                 []*staleFinding
@@ -169,7 +171,8 @@ func lintStaleState(root string, r *Report) {
 	groups := []*group{}
 	for _, finding := range findings {
 		at := slices.IndexFunc(groups, func(item *group) bool {
-			return item.entity == finding.entity && item.source == finding.source && item.first == finding.first
+			return item.entity == finding.entity && item.source == finding.source && item.first == finding.first &&
+				slices.Equal(item.items[0].more, finding.more)
 		})
 		if at < 0 {
 			groups = append(groups, &group{entity: finding.entity, source: finding.source, first: finding.first})

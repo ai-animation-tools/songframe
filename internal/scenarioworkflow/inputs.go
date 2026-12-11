@@ -502,6 +502,18 @@ func readSources(result *inputs, paths *orderedSet) error {
 	if !ok || !dynvalue.StrictEqual(manifest.Value("schema_version"), 1.0) || !dynvalue.IsArray(manifest.Value("references")) {
 		return errors.New(textSourcesMissing)
 	}
+	// Совет использует опись и её пути даже без готового трека или при неверном изображении.
+	// Строгая проверка прохода ниже по-прежнему возвращает первую проблему исходников.
+	result.manifest = manifest
+	records := []any{manifest.Value("track"), manifest.Value("lyrics"), manifest.Value("idea")}
+	for _, reference := range arrayItems(manifest.Value("references")) {
+		records = append(records, arrayItems(dynvalue.Get(reference, "files"))...)
+	}
+	for _, record := range records {
+		if relative, err := sourcePath(project, dynvalue.Get(record, "path")); err == nil {
+			paths.add(relative)
+		}
+	}
 	for _, key := range []string{"track", "lyrics", "idea"} {
 		source, ok := dynvalue.AsObject(manifest.Value(key))
 		if !ok || !isString(source.Value("sha256")) {
@@ -548,7 +560,6 @@ func readSources(result *inputs, paths *orderedSet) error {
 			}
 		}
 	}
-	result.manifest = manifest
 	rawTiming, err := readJSON(project, "plan/audio/timing.json")
 	if err != nil {
 		return err

@@ -116,7 +116,6 @@ export function createStoryApi(overrides: ApiOverrides = {}): StoryApiSession {
     ...defaults,
     ai: { ...defaults.ai, ...overrides.ai },
     updates: { ...defaults.updates, ...overrides.updates },
-    cover: { ...defaults.cover, ...overrides.cover },
     referenceImages: { ...defaults.referenceImages, ...overrides.referenceImages },
     derivedShots: { ...defaults.derivedShots, ...overrides.derivedShots },
     effects: { ...defaults.effects, ...overrides.effects },
@@ -161,15 +160,6 @@ export function createStoryApi(overrides: ApiOverrides = {}): StoryApiSession {
       check: guardedAsync(merged.updates.check),
       download: guardedAsync(merged.updates.download),
       install: guardedAsync(merged.updates.install)
-    },
-    cover: {
-      inspect: guardedAsync(merged.cover.inspect),
-      create: guardedAsync(merged.cover.create),
-      prepare: guardedAsync(merged.cover.prepare),
-      generate: guardedAsync(merged.cover.generate),
-      view: guardedAsync(merged.cover.view),
-      accept: guardedAsync(merged.cover.accept),
-      close: guardedAsync(merged.cover.close)
     },
     referenceImages: {
       inspect: guardedAsync(merged.referenceImages.inspect),

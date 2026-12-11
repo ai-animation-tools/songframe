@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"songframe/internal/mediaadapters"
 	"songframe/internal/projectfs"
 	"songframe/internal/shotstatus"
 	"songframe/internal/toolcli"
@@ -151,6 +152,12 @@ func optional(args toolrt.Namespace, key string) *string {
 
 // Run — инструмент shot_workflow на корне проекта root (уже выбранном tools.Run).
 func Run(root string, argv []string) toolcli.Output {
+	return RunWithLocalDir(root, argv, mediaadapters.StateDir)
+}
+
+// RunWithLocalDir получает каталог журнала лениво, только для park после штатного разбора
+// аргументов. Остальные команды не зависят от доступности профиля приложения.
+func RunWithLocalDir(root string, argv []string, resolveLocalDir func() (string, error)) toolcli.Output {
 	args, exit := Parser().ParseArgs(argv)
 	if exit != nil {
 		return toolcli.Output{Code: exit.Code, Stdout: toolrt.TextMode(exit.Stdout), Stderr: toolrt.TextMode(exit.Stderr)}
@@ -229,7 +236,11 @@ func Run(root string, argv []string) toolcli.Output {
 			}
 			return out.Print(toolrt.Str(data.Value("image_frame_id")) + ": кандидат выбран; художественное принятие отдельно.")
 		case "park":
-			target, err := tool.park(dir, args["wait_reason"].(string))
+			localDir, err := resolveLocalDir()
+			if err != nil {
+				return err
+			}
+			target, err := tool.park(dir, args["wait_reason"].(string), localDir)
 			if err != nil {
 				return err
 			}

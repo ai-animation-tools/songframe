@@ -110,7 +110,7 @@ func PaidAdapters() []Paid {
 }
 
 // AgentAdapter — провайдер, генерацию которого исполняет
-// программа-агент из реестра. Images создаёт исполнителя опор, Cover — исполнителя обложки и
+// программа-агент из реестра. Images создаёт исполнителя опор, Cover — исполнителя
 // референса с программой и моделью, закреплёнными при подготовке.
 type AgentAdapter struct {
 	ID     string
@@ -119,7 +119,7 @@ type AgentAdapter struct {
 }
 
 // Контракт исполнителей провайдеров-агентов (internal/providers/agentexec) для потребителей слоя:
-// производства (опоры) и генерации обложек и референсов.
+// производства (опоры) и генерации референсов.
 type (
 	CoverRunner        = agentexec.CoverRunner
 	CoverInput         = agentexec.CoverInput

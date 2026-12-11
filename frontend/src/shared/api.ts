@@ -37,7 +37,6 @@ import type { MontageWindowApi } from './montage-window';
 import type { CameraWindowApi } from './camera-window';
 import type { ScenarioStatus } from './scenario-status';
 import type { ReferenceImageGenerationApi } from './reference-image-generation';
-import type { CoverGenerationApi } from './cover-generation';
 import type { AiAccess } from './ai-access';
 import type { VideoReviewApi } from './video-review';
 import type { UpdatesApi } from './updates';
@@ -116,7 +115,6 @@ export interface Api {
     /** Явный выбор и проверенная доступность исполнителей; значения по умолчанию не дают разрешение запуска. */
     access(project: string | null): Promise<AiAccess>;
   };
-  cover: CoverGenerationApi;
   referenceImages: ReferenceImageGenerationApi;
   derivedShots: DerivedShotApi;
   /** Эффекты поверх принятых планов (свет, зерно, наезд, реверс): превью кадра, рендер, снятие. */

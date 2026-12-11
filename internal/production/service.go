@@ -784,11 +784,6 @@ func (s *Service) DiscardAttempt(project, packageDir string) error {
 	if err != nil {
 		return err
 	}
-	// Отправки удаляемой попытки остаются в журнале расходов: без него удаление не выполняется.
-	// Ручные генерации попытки уходят вместе с ней: их стоимость указал сам пользователь.
-	if err := spend.SyncDiscarding(project, strings.ReplaceAll(dynvalue.Relative(root, directory), `\`, "/")); err != nil {
-		return err
-	}
 	if view == nil {
 		// Недописанная папка без workflow.json: удаляется, если в ней нет следов незавершённой
 		// отправки.
@@ -800,6 +795,14 @@ func (s *Service) DiscardAttempt(project, packageDir string) error {
 		if drafts := montageDraftsUsing(project, local); len(drafts) > 0 {
 			return errors.New(textFolderUsedByMontageDraft(drafts[0]))
 		}
+		// Отправки удаляемой попытки остаются в журнале расходов: без него удаление не выполняется.
+		// Ручные генерации попытки уходят вместе с ней: их стоимость указал сам пользователь.
+		if err := projectfs.CheckWrite(project); err != nil {
+			return err
+		}
+		if err := spend.SyncDiscarding(project, strings.ReplaceAll(dynvalue.Relative(root, directory), `\`, "/")); err != nil {
+			return err
+		}
 		return removeAll(directory)
 	}
 	if view.Stage == "accepted" {
@@ -810,6 +813,14 @@ func (s *Service) DiscardAttempt(project, packageDir string) error {
 	}
 	if drafts := montageDraftsUsing(project, strings.ReplaceAll(view.Relative, `\`, "/")); len(drafts) > 0 {
 		return errors.New(textPackageUsedByMontageDraft(drafts[0]))
+	}
+	// Отправки удаляемой попытки остаются в журнале расходов: без него удаление не выполняется.
+	// Ручные генерации попытки уходят вместе с ней: их стоимость указал сам пользователь.
+	if err := projectfs.CheckWrite(project); err != nil {
+		return err
+	}
+	if err := spend.SyncDiscarding(project, strings.ReplaceAll(dynvalue.Relative(root, directory), `\`, "/")); err != nil {
+		return err
 	}
 	return removeAll(directory)
 }
@@ -1580,6 +1591,9 @@ func (s *Service) MarkNotCreated(project, packageDir string) error {
 	}
 	if !ok(result) {
 		return failure(result, textMarkNotCreatedFailed)
+	}
+	if err := spend.Sync(project); err != nil {
+		return err
 	}
 	// Назад по этапам разрешено: пакет возвращается к вопросу о запросе, прежний ответ send
 	// больше не действует.

@@ -31,6 +31,7 @@ export function Brief(project: string, input: json$0.RawMessage, shot: string, p
 
 /**
  * SaveImpact — scenario.saveImpact: какие планы затронет сохранение черновика, без записи.
+ * productionVersion возвращается вместе с оценкой и обязательна в сохраняющем вызове.
  */
 export function SaveImpact(project: string, input: json$0.RawMessage): $CancellablePromise<scenesave$0.VersionedImpact> {
     return $Call.ByID(2828014289, project, input);
@@ -39,6 +40,7 @@ export function SaveImpact(project: string, input: json$0.RawMessage): $Cancella
 /**
  * SaveScenes — scenario.saveScenes: запись реестра; mode=keep переносит новые отпечатки в
  * принятые комплекты и пакеты затронутых планов.
+ * expectedVersion — обязательная версия производства и черновика из SaveImpact.
  */
 export function SaveScenes(project: string, input: json$0.RawMessage, mode: string, expectedVersion: string): $CancellablePromise<json$0.RawMessage> {
     return $Call.ByID(1281781342, project, input, mode, expectedVersion);
@@ -48,6 +50,7 @@ export function SaveScenes(project: string, input: json$0.RawMessage, mode: stri
  * SaveScenesKeeping — запись сценария с выбором по плану: принятые планы из keep остаются
  * принятыми (видео подходит новой постановке), остальные задетые принятые планы получают
  * «Постановка изменена». Так правка части или плана спрашивает о каждом принятом плане отдельно.
+ * expectedVersion связывает выбор с прежней оценкой и отклоняет сохранение после нового производства.
  */
 export function SaveScenesKeeping(project: string, input: json$0.RawMessage, keep: string[], expectedVersion: string): $CancellablePromise<json$0.RawMessage> {
     return $Call.ByID(1947641621, project, input, keep, expectedVersion);

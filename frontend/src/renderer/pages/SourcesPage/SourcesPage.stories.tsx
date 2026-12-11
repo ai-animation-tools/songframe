@@ -480,34 +480,6 @@ export const ExternalGenerationSupport: Story = {
     canvas.getByRole('textbox', { name: sourcesTexts.entityDescription }).focus();
   }
 };
-export const CoverReferenceSelection: Story = {
-  name: 'Обложка — выбор референса из формы без автоматических опор',
-  tags: ['ci'],
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement),
-      screen = within(canvasElement.ownerDocument.body);
-    await canvas.findByRole('textbox', { name: sourcesTexts.idea });
-    await userEvent.click(canvas.getByRole('button', { name: sourcesTexts.generateCover }));
-    const dialog = await screen.findByRole('dialog', { name: sourcesTexts.createCover });
-    const local = within(dialog);
-    await userEvent.click(local.getByRole('button', { name: (name) => name.startsWith(sourcesTexts.coverSupports) }));
-    for (const checkbox of local.getAllByRole('checkbox')) await expect(checkbox).not.toBeChecked();
-    await userEvent.click(local.getByRole('checkbox', { name: sourcesTexts.referenceUseImage({ label: 'Чужая локация · В полный рост' }) }));
-    await waitFor(() => expect(local.getByRole('button', { name: sourcesTexts.generateCover })).toBeEnabled());
-    await userEvent.click(local.getByRole('button', { name: sourcesTexts.generateCover }));
-    const confirmation = await screen.findByRole('dialog', { name: sourcesTexts.confirmPromptTitle });
-    await expect(referencePageInspection().creates[0]).toMatchObject({
-      mode: 'cover',
-      input: { images: [{ path: `${IMAGE_STORY_PROJECT}/source/locations/garden/story-image.png`, label: 'Чужая локация · В полный рост' }] }
-    });
-    await expect(within(confirmation).getByText('Чужая локация · В полный рост')).toBeInTheDocument();
-    await userEvent.click(within(confirmation).getByRole('button', { name: commonTexts.cancel }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: sourcesTexts.confirmPromptTitle })).not.toBeInTheDocument());
-    await userEvent.click(local.getByRole('button', { name: commonTexts.cancel }));
-    await expect(referencePageSnapshot().sourceSaves).toBe(0);
-  }
-};
-
 /** Смена типа сохранённого референса: перед сохранением видно, переедут ли изображения в папку нового типа. */
 async function changeHeroKind(canvasElement: HTMLElement, label: string, open = true): Promise<void> {
   const canvas = within(canvasElement);
@@ -796,5 +768,18 @@ export const FirstReferenceAppearance: Story = {
     await waitFor(() => expect(canvas.getByRole('button', { name: commonTexts.save })).toBeDisabled());
     await userEvent.click(canvas.getByRole('button', { name: new RegExp(REFERENCE_PAGE_NAME) }));
     await expect(canvas.getByRole('textbox', { name: sourcesTexts.entityDescription })).toHaveValue('');
+  }
+};
+
+export const TrackCoverPreview: Story = {
+  name: 'Обложка из трека — показ без изменения исходников',
+  tags: ['ci'],
+  parameters: { songframe: referencePageOptions('sources', { trackCover: true }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('img', { name: sourcesTexts.cover })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: sourcesTexts.removeCover })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: sourcesTexts.generateCover })).not.toBeInTheDocument();
+    await expect(referencePageSnapshot().sourceSaves).toBe(0);
   }
 };

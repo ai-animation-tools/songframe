@@ -17,35 +17,13 @@ vi.mock('../../state', () => ({ useApp: () => ({ notify: vi.fn(), describeError:
 describe('загрузка исходников', () => {
   // Причина недоступности ИИ показывается общим AiProblemAlert с переходом в настройки, ему нужен маршрутизатор.
   const routed = (element: ReturnType<typeof createElement>): string => renderToStaticMarkup(createElement(MemoryRouter, null, element));
-  const cover = (): string => routed(createElement(CoverSection, { coverSrc: null, onPick: vi.fn(), onRemove: vi.fn(), onDrop: vi.fn(), onGenerate: vi.fn() }));
-  const generateDisabled = (html: string): boolean => {
-    const label = html.indexOf('Сгенерировать обложку');
-    return html.slice(html.lastIndexOf('<button', label), label).includes('disabled=""');
-  };
-
-  it('не разрешает генерацию обложки до проверки и без провайдера изображений', () => {
-    aiState.agentProvider = 'codex';
+  const cover = (): string => routed(createElement(CoverSection, { coverSrc: null, onPick: vi.fn(), onRemove: vi.fn(), onDrop: vi.fn() }));
+  it('выбор обложки доступен без провайдера и не предлагает генерацию', () => {
     aiState.aiAccess = null;
-    expect(generateDisabled(cover())).toBe(true);
-    aiState.aiAccess = {
-      agent: { provider: 'codex', selected: true, available: true, message: '' },
-      image: { provider: null, selected: false, available: false, message: 'Сначала выберите провайдера изображений в настройках проекта.' },
-      video: { provider: null, selected: false, available: false, message: '' }
-    };
     const html = cover();
-    expect(generateDisabled(html)).toBe(true);
-    expect(html).toContain('Сначала выберите провайдера изображений');
-    expect(html).toContain('Настройки проекта');
-  });
-
-  it('разрешает генерацию обложки без выбранного агента при доступном провайдере изображений', () => {
-    aiState.agentProvider = null;
-    aiState.aiAccess = {
-      agent: { provider: null, selected: false, available: false, message: 'Сначала выберите агента в настройках приложения.' },
-      image: { provider: 'codex', selected: true, available: true, message: '' },
-      video: { provider: null, selected: false, available: false, message: '' }
-    };
-    expect(generateDisabled(cover())).toBe(false);
+    expect(html).toContain('Загрузка обложки.');
+    expect(html).not.toContain('Сгенерировать обложку');
+    expect(html).not.toContain('Настройки проекта');
   });
 
   it('предлагает четыре области выбора без отдельных кнопок импорта', () => {
@@ -53,7 +31,7 @@ describe('загрузка исходников', () => {
     const drop = vi.fn();
     const html = [
       createElement(TrackSection, { track: null, trackNew: null, fileUrl: String, onPick: pick, onClear: vi.fn(), onDrop: drop }),
-      createElement(CoverSection, { coverSrc: null, onPick: pick, onRemove: vi.fn(), onDrop: drop, onGenerate: vi.fn() }),
+      createElement(CoverSection, { coverSrc: null, onPick: pick, onRemove: vi.fn(), onDrop: drop }),
       createElement(LyricsSection, { lyrics: '', lyricsCheck: analyzeLyrics(''), onChange: vi.fn(), onPick: pick, onDrop: drop }),
       createElement(IdeaSection, { idea: '', onChange: vi.fn(), onPick: pick, onDrop: drop })
     ]
@@ -103,7 +81,7 @@ describe('загрузка исходников', () => {
   });
 
   it('показывает удаление обложки на изображении отдельным действием от загрузки', () => {
-    const html = routed(createElement(CoverSection, { coverSrc: 'cover.png', onPick: vi.fn(), onRemove: vi.fn(), onDrop: vi.fn(), onGenerate: vi.fn() }));
+    const html = routed(createElement(CoverSection, { coverSrc: 'cover.png', onPick: vi.fn(), onRemove: vi.fn(), onDrop: vi.fn() }));
     expect(html).toContain('aria-label="Убрать обложку"');
     expect(html).toContain('data-testid="CloseIcon"');
     expect(html).toContain('aria-label="Загрузка обложки. Перетащите изображение или нажмите для выбора Одно изображение PNG, JPG или WebP."');

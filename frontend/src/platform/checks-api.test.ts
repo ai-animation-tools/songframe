@@ -31,7 +31,6 @@ function bindings(checks: Record<string, unknown>): Bindings {
     scenarioWorkflow: missing,
     productionWorkflow: missing,
     videoReview: missing,
-    cover: missing,
     referenceImages: missing,
     environment: missing,
     media: missing,

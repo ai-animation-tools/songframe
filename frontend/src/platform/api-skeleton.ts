@@ -31,15 +31,6 @@ export function apiSkeleton(): Api {
     ai: {
       access: stub('ai.access')
     },
-    cover: {
-      inspect: stub('cover.inspect'),
-      create: stub('cover.create'),
-      prepare: stub('cover.prepare'),
-      generate: stub('cover.generate'),
-      view: stub('cover.view'),
-      accept: stub('cover.accept'),
-      close: stub('cover.close')
-    },
     referenceImages: {
       inspect: stub('referenceImages.inspect'),
       prepare: stub('referenceImages.prepare'),

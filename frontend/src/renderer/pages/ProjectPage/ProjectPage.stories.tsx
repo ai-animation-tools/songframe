@@ -7,9 +7,11 @@ import { draftDialogOptions } from '../../testing/dialogDraftStories';
 import { checkDraftDialog } from '../../testing/dialogDraftPlay';
 import { MEDIA_PROVIDERS, type MediaModel } from '@shared/media-providers';
 import { navigationTexts } from '@shared/texts/navigation';
+import { sourcesTexts } from '@shared/texts/sources';
+import { IMAGE_STORY_PATH } from '../../testing/imageStories';
 import { projectTexts } from '@shared/texts/project';
 import { DEFAULT_VIDEO_GENERATION, type ProjectSettings } from '@shared/types';
-import { createStoryApi, type ApiOverrides, type StoryOptions } from '../../testing/storybook';
+import { createStoryApi, storyFileUrl, type ApiOverrides, type StoryOptions } from '../../testing/storybook';
 import { registerMediaProviderForTests } from '@shared/media-providers';
 import { TEST_PROVIDER, testProviderInfo } from '@shared/testing/media-provider';
 import { productionTexts } from '@shared/texts/production';
@@ -414,5 +416,39 @@ export const SettingsSaveBusy: Story = {
     await waitFor(() => expect(name).toBeEnabled());
     await expect(name).toHaveValue('late.mp4');
     await expect(save()).toBeDisabled();
+  }
+};
+
+/** Обзор проекта читает исходники и показывает одну картинку; выбор медиапровайдера ему не нужен. */
+export const ProjectCover: Story = {
+  name: 'Шапка — обложка из трека без записи проекта',
+  tags: ['ci'],
+  parameters: {
+    songframe: {
+      ...draftDialogOptions(true),
+      createApi: () => {
+        const base = draftDialogOptions(true).createApi!() as ApiOverrides;
+        return {
+          ...base,
+          sources: {
+            ...base.sources,
+            view: async () => ({
+              manifest: null,
+              lyricsText: '',
+              ideaText: '',
+              coverPath: null,
+              trackCoverDataUrl: storyFileUrl(IMAGE_STORY_PATH),
+              referenceFilePaths: {},
+              problems: [],
+              pinnedReferences: {},
+              entityKinds: {}
+            })
+          }
+        };
+      }
+    }
+  },
+  play: async ({ canvasElement }) => {
+    await expect(await within(canvasElement).findByRole('img', { name: sourcesTexts.cover })).toBeVisible();
   }
 };

@@ -113,7 +113,6 @@ var Areas = []Area{
 			"frontend/src/renderer/components/ImageGenerateButton.tsx",
 			"frontend/src/renderer/components/ImageGenerateDialog.tsx",
 			"frontend/src/renderer/components/ReferenceImageComposer.tsx",
-			"frontend/src/renderer/components/CoverCropEditor.tsx", "frontend/src/renderer/components/imageCrop.ts",
 			"frontend/src/renderer/components/castRoutes.ts",
 			"frontend/src/renderer/hooks/useImageGeneration.ts",
 			"frontend/src/renderer/hooks/useReferenceImageComposer.ts",

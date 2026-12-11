@@ -19,6 +19,7 @@ import {
   completeImageStoryCreate,
   completeImageStoryAttachment,
   IMAGE_ATTACHMENT_ERROR,
+  IMAGE_SPEND_ERROR,
   IMAGE_STORY_INPUT,
   IMAGE_STORY_UPLOAD,
   IMAGE_STORY_IDEA,
@@ -26,7 +27,6 @@ import {
   IMAGE_STORY_STYLE,
   IMAGE_STORY_PATH,
   IMAGE_STORY_PROJECT,
-  IMAGE_STORY_PROMPT,
   IMAGE_STORY_TARGET,
   imageStoryInspection,
   imageStoryOptions
@@ -36,13 +36,11 @@ import { ActionButton } from './ActionButton';
 import { expectImplicitCloseBlocked } from '../testing/dialogStories';
 
 function ImageStory({
-  mode = 'cover',
   withReferences = true,
   duplicateReference = false,
   notesFixture = false,
   referenceKind
 }: {
-  mode?: 'cover' | 'reference';
   withReferences?: boolean;
   duplicateReference?: boolean;
   notesFixture?: boolean;
@@ -51,22 +49,15 @@ function ImageStory({
 }) {
   const [open, setOpen] = useState(true);
   const [accepted, setAccepted] = useState(false);
-  const onAccepted = useCallback(
-    async (result: ImageGenerationResult): Promise<void> => {
-      if (mode === 'reference') await window.api.referenceImages.attach(result.id, 'character-oleg', result.view);
-      setAccepted(true);
-    },
-    [mode]
-  );
+  const onAccepted = useCallback(async (result: ImageGenerationResult): Promise<void> => {
+    await window.api.referenceImages.attach(result.id, 'character-oleg', result.view);
+    setAccepted(true);
+  }, []);
   return (
     <Stack spacing={2}>
-      <Typography variant="h6">{mode === 'reference' ? IMAGE_STORY_TARGET : 'Обложка клипа «У старых ворот»'}</Typography>
+      <Typography variant="h6">{IMAGE_STORY_TARGET}</Typography>
       <Alert severity={accepted ? 'success' : 'info'}>
-        {accepted
-          ? mode === 'reference'
-            ? 'Полный оригинал принят и добавлен к персонажу.'
-            : 'Выбранная квадратная область принята в локальную форму.'
-          : 'Сохранённое изображение остаётся прежним до явного принятия кандидата.'}
+        {accepted ? 'Полный оригинал принят и добавлен к персонажу.' : 'Сохранённое изображение остаётся прежним до явного принятия кандидата.'}
       </Alert>
       <Box
         component="img"
@@ -82,31 +73,26 @@ function ImageStory({
       {open && (
         <ImageGenerateDialog
           project={IMAGE_STORY_PROJECT}
-          mode={mode}
           target={IMAGE_STORY_TARGET}
-          initialPrompt={mode === 'reference' ? referenceImagePrompt({ name: IMAGE_STORY_TARGET }) : IMAGE_STORY_PROMPT}
-          referenceDescription={mode === 'reference' ? 'Красная куртка, тёмные волосы.' : undefined}
+          initialPrompt={referenceImagePrompt({ name: IMAGE_STORY_TARGET })}
+          referenceDescription={'Красная куртка, тёмные волосы.'}
           referenceKind={referenceKind}
-          referenceInput={
-            mode === 'reference'
-              ? {
-                  ...IMAGE_STORY_INPUT,
-                  images: !withReferences
-                    ? []
-                    : notesFixture
-                      ? [
-                          { ...IMAGE_STORY_INPUT.images[0], note: 'Сохранить лицо' },
-                          { ...IMAGE_STORY_INPUT.images[0], label: 'В полный рост', note: 'Сохранить силуэт' },
-                          { path: '/mock/second-story-image.png', label: 'Сбоку', note: 'Сохранить куртку' },
-                          { path: '/mock/empty-note-story-image.png', label: 'Сзади', note: '  ' }
-                        ]
-                      : duplicateReference
-                        ? [...IMAGE_STORY_INPUT.images, { ...IMAGE_STORY_INPUT.images[0], label: 'Тот же герой — дополнительная подпись' }]
-                        : IMAGE_STORY_INPUT.images
-                }
-              : { images: withReferences ? IMAGE_STORY_INPUT.images : [] }
-          }
-          acceptedHint={mode === 'reference' ? 'Принимается весь оригинал; изображение добавится к персонажу без замены прежних референсов.' : undefined}
+          referenceInput={{
+            ...IMAGE_STORY_INPUT,
+            images: !withReferences
+              ? []
+              : notesFixture
+                ? [
+                    { ...IMAGE_STORY_INPUT.images[0], note: 'Сохранить лицо' },
+                    { ...IMAGE_STORY_INPUT.images[0], label: 'В полный рост', note: 'Сохранить силуэт' },
+                    { path: '/mock/second-story-image.png', label: 'Сбоку', note: 'Сохранить куртку' },
+                    { path: '/mock/empty-note-story-image.png', label: 'Сзади', note: '  ' }
+                  ]
+                : duplicateReference
+                  ? [...IMAGE_STORY_INPUT.images, { ...IMAGE_STORY_INPUT.images[0], label: 'Тот же герой — дополнительная подпись' }]
+                  : IMAGE_STORY_INPUT.images
+          }}
+          acceptedHint={'Принимается весь оригинал; изображение добавится к персонажу без замены прежних референсов.'}
           onAccepted={onAccepted}
           onClose={() => setOpen(false)}
         />
@@ -120,8 +106,7 @@ const meta = {
   component: ImageStory,
   // Взаимодействия с фокусом проверяются в отдельном Canvas без массового play в Docs.
   tags: ['!autodocs'],
-  args: { mode: 'cover' },
-  render: (args) => <ImageStory key={args.mode} {...args} />,
+  render: (args) => <ImageStory {...args} />,
   parameters: { songframe: imageStoryOptions() }
 } satisfies Meta<typeof ImageStory>;
 export default meta;
@@ -138,7 +123,7 @@ async function expandReferenceSection(screen: ReturnType<typeof screenOf>, label
 
 async function prepare(context: PlayContext): Promise<void> {
   const screen = screenOf(context);
-  const label = context.args.mode === 'reference' ? sourcesTexts.generateReferenceImage : sourcesTexts.generateCover;
+  const label = sourcesTexts.generateReferenceImage;
   // После подготовки цена становится частью доступного имени той же кнопки генерации.
   const button = () => screen.getByRole<HTMLButtonElement>('button', { name: (name) => name === label || name.startsWith(`${label} · `) });
   // При завершении чтения Tooltip меняет обёртку недоступной кнопки: перечитываем актуальный узел.
@@ -152,17 +137,15 @@ async function generate(context: PlayContext): Promise<void> {
   await prepare(context);
   const screen = screenOf(context);
   const confirmation = await screen.findByRole('dialog', { name: sourcesTexts.confirmPromptTitle });
-  await userEvent.click(
-    within(confirmation).getByRole('button', { name: context.args.mode === 'reference' ? sourcesTexts.generateReferenceImage : sourcesTexts.generateCover })
-  );
-  await screen.findByRole('dialog', { name: context.args.mode === 'reference' ? sourcesTexts.createReferenceImage : sourcesTexts.createCover });
+  await userEvent.click(within(confirmation).getByRole('button', { name: sourcesTexts.generateReferenceImage }));
+  await screen.findByRole('dialog', { name: sourcesTexts.createReferenceImage });
 }
 
 async function candidate(context: PlayContext): Promise<void> {
   await generate(context);
   const screen = screenOf(context);
-  const image = await screen.findByRole('img', { name: context.args.mode === 'reference' ? IMAGE_STORY_TARGET : sourcesTexts.createdCoverAlt });
-  // При появлении изображения crop обложки устанавливается следующим эффектом; Docs-iframe может быть скрыт.
+  const image = await screen.findByRole('img', { name: IMAGE_STORY_TARGET });
+  // Готовность кандидата проверяется отдельно от его появления: Docs-iframe может быть скрыт.
   await waitFor(() => {
     if (screen.getByRole<HTMLButtonElement>('button', { name: sourcesTexts.accept }).disabled) throw new Error('Кандидат ещё не готов к принятию.');
   });
@@ -170,22 +153,9 @@ async function candidate(context: PlayContext): Promise<void> {
   await expect(screen.getByRole('button', { name: sourcesTexts.accept })).toBeEnabled();
 }
 
-export const CoverPrompt: Story = {
-  tags: ['ci'],
-  name: 'Обложка — редактируемый промпт без опор референса',
-  play: async (context) => {
-    await prepare(context);
-    const confirmation = await screenOf(context).findByRole('dialog', { name: sourcesTexts.confirmPromptTitle });
-    await expect(within(confirmation).getByRole('textbox', { name: sourcesTexts.confirmedPrompt })).toHaveValue(IMAGE_STORY_PROMPT);
-    await expect(within(confirmation).queryByRole('region', { name: sourcesTexts.referenceSupports })).not.toBeInTheDocument();
-    await expect(imageStoryInspection()).toMatchObject({ creates: [{ mode: 'cover', prompt: IMAGE_STORY_PROMPT }], generations: 0 });
-    await expect(imageStoryInspection().creates[0].input).toEqual({ images: [] });
-  }
-};
 export const ReferenceComposer: Story = {
   tags: ['ci'],
   name: 'Референс — свёрнутые блоки, опоры и описание по умолчанию',
-  args: { mode: 'reference' },
   play: async (context) => {
     const screen = screenOf(context);
     for (const label of [sourcesTexts.referenceSupports, sourcesTexts.referenceConstructor])
@@ -221,7 +191,7 @@ export const ReferenceComposer: Story = {
 export const ReferencePlainBackground: Story = {
   tags: ['ci'],
   name: 'Референс — светлый однородный фон по умолчанию, снятие убирает указание',
-  args: { mode: 'reference', referenceKind: 'character' },
+  args: { referenceKind: 'character' },
   play: async (context) => {
     const screen = screenOf(context);
     const prompt = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: sourcesTexts.referenceImagePrompt });
@@ -240,7 +210,7 @@ export const ReferencePlainBackground: Story = {
 export const ReferenceViewAttach: Story = {
   tags: ['ci'],
   name: 'Референс — ракурс в промпте и виде изображения, у лица нет «целиком»',
-  args: { mode: 'reference', referenceKind: 'character' },
+  args: { referenceKind: 'character' },
   play: async (context) => {
     const screen = screenOf(context);
     const prompt = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: sourcesTexts.referenceImagePrompt });
@@ -272,7 +242,7 @@ export const ReferenceViewAttach: Story = {
 export const ReferenceLocationBackground: Story = {
   tags: ['ci'],
   name: 'Референс локации — фон, целиком и свет по умолчанию выключены',
-  args: { mode: 'reference', referenceKind: 'location' },
+  args: { referenceKind: 'location' },
   play: async (context) => {
     const screen = screenOf(context);
     const prompt = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: sourcesTexts.referenceImagePrompt });
@@ -284,7 +254,6 @@ export const ReferenceLocationBackground: Story = {
 export const ReferenceContextAndSupports: Story = {
   tags: ['ci'],
   name: 'Референс — выбор контекста и точный ручной промпт',
-  args: { mode: 'reference' },
   play: async (context) => {
     const screen = screenOf(context);
     await expandReferenceSection(screen, sourcesTexts.referenceConstructor);
@@ -335,7 +304,7 @@ export const ReferenceContextAndSupports: Story = {
 export const ReferenceSupportNotes: Story = {
   tags: ['ci'],
   name: 'Примечания опор — явный выбор, копии и окончательный ручной текст',
-  args: { mode: 'reference', notesFixture: true },
+  args: { notesFixture: true },
   play: async (context) => {
     const screen = screenOf(context);
     await expandReferenceSection(screen, sourcesTexts.referenceConstructor);
@@ -382,7 +351,7 @@ export const ReferenceSupportNotes: Story = {
 export const ReferenceSupportReadFailure: Story = {
   tags: ['ci'],
   name: 'Примечания опор — ошибка чтения и явный повтор',
-  args: { mode: 'reference', notesFixture: true },
+  args: { notesFixture: true },
   parameters: { songframe: imageStoryOptions({ failInspectOnce: true }) },
   play: async (context) => {
     const screen = screenOf(context);
@@ -408,7 +377,6 @@ export const ReferenceSupportReadFailure: Story = {
 export const ReferenceEditedAfterPreparation: Story = {
   tags: ['ci'],
   name: 'Референс — правка сбрасывает подготовку, цену и выбранные опоры',
-  args: { mode: 'reference' },
   play: async (context) => {
     const screen = screenOf(context);
     await prepare(context);
@@ -437,7 +405,6 @@ export const ReferenceEditedAfterPreparation: Story = {
 export const ReferenceUnknownPriceEdit: Story = {
   tags: ['ci'],
   name: 'Референс — прежнее согласие с неизвестной ценой не переносится на правку',
-  args: { mode: 'reference' },
   parameters: { songframe: imageStoryOptions({ quote: 'unknown' }) },
   play: async (context) => {
     const screen = screenOf(context);
@@ -460,7 +427,6 @@ export const ReferenceUnknownPriceEdit: Story = {
 export const ReferenceRebuildPrompt: Story = {
   tags: ['ci'],
   name: 'Референс — ручной текст сохраняется до явной пересборки',
-  args: { mode: 'reference' },
   play: async (context) => {
     const screen = screenOf(context);
     await expandReferenceSection(screen, sourcesTexts.referenceConstructor);
@@ -488,7 +454,6 @@ export const ReferenceRebuildPrompt: Story = {
 export const ReferenceContextReadFailure: Story = {
   tags: ['ci'],
   name: 'Референс — без контекста клипа конструктор работает, затем ручной запрос',
-  args: { mode: 'reference' },
   parameters: { songframe: imageStoryOptions({ failContextOnce: true }) },
   play: async (context) => {
     const screen = screenOf(context);
@@ -519,7 +484,6 @@ export const ReferenceContextReadFailure: Story = {
 export const ReferenceLongStyle: Story = {
   tags: ['ci'],
   name: 'Референс — общие визуальные правила добавляются только по выбору',
-  args: { mode: 'reference' },
   parameters: { songframe: imageStoryOptions({ longContext: true }) },
   play: async (context) => {
     const screen = screenOf(context);
@@ -542,7 +506,7 @@ export const ReferenceLongStyle: Story = {
 export const ReferenceGalleryDuringSnapshot: Story = {
   tags: ['ci'],
   name: 'Референс — открытая вторая опора при дедупликации снимка',
-  args: { mode: 'reference', duplicateReference: true },
+  args: { duplicateReference: true },
   parameters: { songframe: imageStoryOptions({ delayCreate: true }) },
   play: async (context) => {
     const screen = screenOf(context);
@@ -571,7 +535,7 @@ export const ReferenceGalleryDuringSnapshot: Story = {
 export const ReferenceWithoutSupports: Story = {
   tags: ['ci'],
   name: 'Референс — описание без опор и общих правил',
-  args: { mode: 'reference', withReferences: false },
+  args: { withReferences: false },
   play: async (context) => {
     await expandReferenceSection(screenOf(context), sourcesTexts.referenceSupports);
     await expect(screenOf(context).getByText(sourcesTexts.referenceSupportsEmpty)).toBeInTheDocument();
@@ -596,7 +560,6 @@ export const Preparation: Story = {
 };
 export const PreparationFailure: Story = {
   tags: ['ci'],
-  args: { mode: 'reference' },
   name: 'Ошибка подготовки — доступен повтор',
   parameters: { songframe: imageStoryOptions({ failPreparationOnce: true }) },
   play: async (context) => {
@@ -660,13 +623,9 @@ export const Generating: Story = {
   parameters: { songframe: imageStoryOptions({ generating: true }) },
   play: generate
 };
-export const CoverCandidate: Story = {
-  name: 'Кандидат обложки — квадрат и явное принятие',
-  play: candidate
-};
+
 export const ReferenceCandidate: Story = {
   name: 'Референс — видимая сущность и полный оригинал',
-  args: { mode: 'reference' },
   play: async (context) => {
     await candidate(context);
     await expect(screenOf(context).queryByRole('group', { name: sourcesTexts.cropArea })).not.toBeInTheDocument();
@@ -675,7 +634,6 @@ export const ReferenceCandidate: Story = {
 export const ReferenceCandidateEdit: Story = {
   tags: ['ci'],
   name: 'Референс — прежний кандидат нельзя принять после правки запроса',
-  args: { mode: 'reference' },
   play: async (context) => {
     await candidate(context);
     const screen = screenOf(context);
@@ -699,7 +657,6 @@ const moreButton = (screen: ReturnType<typeof screenOf>) =>
 export const ReferenceRetryEditedPrompt: Story = {
   tags: ['ci'],
   name: 'Референс — «Ещё» с исправленным промптом: те же опоры и новая оценка',
-  args: { mode: 'reference' },
   play: async (context) => {
     const screen = screenOf(context);
     // Своя опора прикрепляется один раз до первой попытки и должна дожить до следующей.
@@ -753,7 +710,6 @@ export const ReferenceRetryEditedPrompt: Story = {
 export const ReferenceRetryEditInConfirmation: Story = {
   tags: ['ci'],
   name: 'Референс — текст правится прямо в окне подтверждения после «Ещё» и подтверждается заново',
-  args: { mode: 'reference' },
   play: async (context) => {
     await candidate(context);
     const screen = screenOf(context);
@@ -777,7 +733,6 @@ export const ReferenceRetryEditInConfirmation: Story = {
 export const ReferenceRetryEditedUnknownPrice: Story = {
   tags: ['ci'],
   name: 'Референс — согласие с неизвестной ценой не переходит на «Ещё» с новым промптом',
-  args: { mode: 'reference' },
   parameters: { songframe: imageStoryOptions({ quote: 'unknown' }) },
   play: async (context) => {
     const screen = screenOf(context);
@@ -798,26 +753,7 @@ export const ReferenceRetryEditedUnknownPrice: Story = {
     await expect(imageStoryInspection().generations).toBe(1);
   }
 };
-export const CoverRetryEditedPrompt: Story = {
-  tags: ['ci'],
-  name: 'Обложка — промпт после результата меняется для «Ещё»',
-  play: async (context) => {
-    const screen = screenOf(context);
-    await candidate(context);
-    const prompt = screen.getByRole('textbox', { name: sourcesTexts.coverPrompt });
-    await expect(prompt).not.toHaveAttribute('readonly');
-    const edited = 'Ворота на закате, крупный план.';
-    await userEvent.clear(prompt);
-    await userEvent.type(prompt, edited);
-    await expect(screen.getByText(sourcesTexts.retryPromptChanged)).toBeInTheDocument();
-    await expect(screen.getByRole('img', { name: sourcesTexts.createdCoverAlt })).toBeInTheDocument();
-    await userEvent.click(moreButton(screen));
-    const confirmation = await screen.findByRole('dialog', { name: sourcesTexts.confirmPromptTitle });
-    await expect(within(confirmation).getByRole('textbox', { name: sourcesTexts.confirmedPrompt })).toHaveValue(edited);
-    await expect(imageStoryInspection().creates.map((create) => create.prompt)).toEqual([IMAGE_STORY_PROMPT, edited]);
-    await expect(imageStoryInspection().generations).toBe(1);
-  }
-};
+
 export const GenerationFailure: Story = {
   name: 'Сбой генерации — новая попытка по действию',
   parameters: { songframe: imageStoryOptions({ failGenerationOnce: true }) },
@@ -829,7 +765,6 @@ export const GenerationFailure: Story = {
 export const AttachmentRetry: Story = {
   tags: ['ci'],
   name: 'Ошибка привязки — повтор с тем же кандидатом',
-  args: { mode: 'reference' },
   parameters: { songframe: imageStoryOptions({ failAttachmentOnce: true }) },
   play: async (context) => {
     await candidate(context);
@@ -851,7 +786,7 @@ export const AttachmentRetry: Story = {
 /** Проверяем оба способа случайного закрытия отдельно: каждый обязан сохранить текущее состояние окна. */
 async function preserveOnImplicitDismiss(context: PlayContext, verify: () => Promise<void>): Promise<void> {
   const screen = screenOf(context);
-  const title = context.args.mode === 'reference' ? sourcesTexts.createReferenceImage : sourcesTexts.createCover;
+  const title = sourcesTexts.createReferenceImage;
   // Закрывающееся подтверждение держит основное окно aria-hidden до завершения Fade.
   const dialog = await screen.findByRole('dialog', { name: title });
   await expectImplicitCloseBlocked(dialog, verify);
@@ -860,7 +795,6 @@ async function preserveOnImplicitDismiss(context: PlayContext, verify: () => Pro
 export const ReferenceDraftExplicitCancellation: Story = {
   tags: ['ci'],
   name: 'Референс — Esc и фон сохраняют промпт и опоры до явной отмены',
-  args: { mode: 'reference' },
   play: async (context) => {
     const screen = screenOf(context);
     await expandReferenceSection(screen, sourcesTexts.referenceSupports);
@@ -904,23 +838,16 @@ async function waitingExplicitCancellation(context: PlayContext): Promise<void> 
   await expect(screen.getByRole('img', { name: 'Сохранённое изображение' })).toBeVisible();
 }
 
-export const CoverWaitingExplicitCancellation: Story = {
+export const ReferenceWaitingExplicitCancellation: Story = {
   tags: ['ci'],
-  name: 'Обложка — ожидание сохраняется при Esc и фоне, отменяется кнопкой',
+  name: 'Референс — ожидание сохраняется при Esc и фоне, отменяется кнопкой',
   parameters: { songframe: imageStoryOptions({ generating: true }) },
   play: waitingExplicitCancellation
-};
-
-export const ReferenceWaitingExplicitCancellation: Story = {
-  ...CoverWaitingExplicitCancellation,
-  name: 'Референс — ожидание сохраняется при Esc и фоне, отменяется кнопкой',
-  args: { mode: 'reference' }
 };
 
 export const ReferenceCandidateExplicitAcceptance: Story = {
   tags: ['ci'],
   name: 'Референс — Esc и фон сохраняют кандидата, принятие закрывает окно',
-  args: { mode: 'reference' },
   play: async (context) => {
     await candidate(context);
     const screen = screenOf(context);
@@ -938,29 +865,9 @@ export const ReferenceCandidateExplicitAcceptance: Story = {
   }
 };
 
-export const CoverCandidateExplicitCancellation: Story = {
-  tags: ['ci'],
-  name: 'Обложка — Esc и фон сохраняют кандидата до явной отмены',
-  play: async (context) => {
-    await candidate(context);
-    const screen = screenOf(context);
-    const id = imageStoryInspection().sessions[0].id;
-    await preserveOnImplicitDismiss(context, async () => {
-      await expect(screen.getByRole('img', { name: sourcesTexts.createdCoverAlt })).toBeVisible();
-      await expect(screen.getByRole('button', { name: sourcesTexts.accept })).toBeEnabled();
-      await expect(imageStoryInspection().closes).toEqual([]);
-    });
-    await userEvent.click(screen.getByRole('button', { name: commonTexts.cancel }));
-    await waitFor(() => expect(imageStoryInspection().closes).toEqual([id]));
-    await expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    await expect(screen.getByRole('img', { name: 'Сохранённое изображение' })).toBeVisible();
-  }
-};
-
 export const PreparedRequestExplicitCancellation: Story = {
   tags: ['ci'],
   name: 'Референс — Esc и фон сохраняют подготовку и согласование цены',
-  args: { mode: 'reference' },
   play: async (context) => {
     await prepare(context);
     const screen = screenOf(context);
@@ -987,7 +894,6 @@ export const PreparedRequestExplicitCancellation: Story = {
 export const AcceptingPreservesCandidate: Story = {
   tags: ['ci'],
   name: 'Референс — во время принятия недоступна отмена, Esc и фон сохраняют окно',
-  args: { mode: 'reference' },
   parameters: { songframe: imageStoryOptions({ delayAttachment: true }) },
   play: async (context) => {
     await candidate(context);
@@ -1010,7 +916,6 @@ export const AcceptingPreservesCandidate: Story = {
 export const UploadedSupports: Story = {
   name: 'Референс — свои файлы, выбор и подтверждение опор',
   tags: ['ci'],
-  args: { mode: 'reference' },
   play: async (context) => {
     const screen = screenOf(context);
     await expandReferenceSection(screen, sourcesTexts.referenceSupports);
@@ -1031,31 +936,21 @@ export const UploadedSupports: Story = {
     await expect(await screen.findByText('Полный оригинал принят и добавлен к персонажу.')).toBeInTheDocument();
   }
 };
-export const OptionalCoverSupports: Story = {
-  name: 'Обложка — необязательные опоры и сброс подготовки при смене выбора',
+
+/** Ошибка учёта не выбрасывает оплаченный оригинал: приёмка повторяет запись, не отправку. */
+export const ReadyWithSpendFailure: Story = {
+  name: 'Референс — готовый кандидат при ошибке записи расхода',
   tags: ['ci'],
+  parameters: { songframe: imageStoryOptions({ spendWriteFailure: true }) },
   play: async (context) => {
+    await candidate(context);
     const screen = screenOf(context);
-    await expandReferenceSection(screen, sourcesTexts.coverSupports);
-    const checkbox = () => screen.getByRole('checkbox', { name: sourcesTexts.referenceUseImage({ label: 'Спереди' }) });
-    await expect(checkbox()).not.toBeChecked();
-    await userEvent.click(checkbox());
-    await prepare(context);
-    let confirmation = await screen.findByRole('dialog', { name: sourcesTexts.confirmPromptTitle });
-    await expect(within(confirmation).getByRole('region', { name: sourcesTexts.coverSupports })).toHaveTextContent('Спереди');
-    const previous = imageStoryInspection().creates[0];
-    await expect(previous.input?.images[0]).toMatchObject({ path: IMAGE_STORY_PATH, sha256: expect.any(String) });
-    await userEvent.click(within(confirmation).getByRole('button', { name: commonTexts.cancel }));
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: sourcesTexts.confirmPromptTitle })).not.toBeInTheDocument());
-    await userEvent.click(checkbox());
-    await waitFor(() => expect(imageStoryInspection().closes).toHaveLength(1));
-    await expect(imageStoryInspection().generations).toBe(0);
-    await prepare(context);
-    confirmation = await screen.findByRole('dialog', { name: sourcesTexts.confirmPromptTitle });
-    await expect(imageStoryInspection().creates[1].input?.images).toEqual([]);
-    await userEvent.click(within(confirmation).getByRole('button', { name: sourcesTexts.generateCover }));
-    await waitFor(() => expect(screen.getByRole('button', { name: sourcesTexts.accept })).toBeEnabled());
+    await expect(screen.getByText(IMAGE_SPEND_ERROR)).toBeVisible();
+    await expect(imageStoryInspection().sessions[0]).toMatchObject({ status: 'ready', error: IMAGE_SPEND_ERROR });
+    await expect(screen.getByRole('button', { name: sourcesTexts.accept })).toBeEnabled();
     await userEvent.click(screen.getByRole('button', { name: sourcesTexts.accept }));
-    await expect(await screen.findByText('Выбранная квадратная область принята в локальную форму.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(imageStoryInspection()).toMatchObject({ generations: 1, attachments: ['character-oleg'] });
+    await expect(imageStoryInspection().sessions[0].error).toBeNull();
   }
 };

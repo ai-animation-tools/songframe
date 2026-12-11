@@ -164,6 +164,8 @@ export interface SourcesView {
   ideaText: string;
   /** Абсолютные пути к файлам для предпросмотра через file://. */
   coverPath: string | null;
+  /** Обложка из тегов трека для предпросмотра без записи файлов проекта. */
+  trackCoverDataUrl?: string | null;
   referenceFilePaths: Record<string, string>;
   problems: string[];
   /** Код референса → планы с готовыми материалами: файлы такого референса при смене типа остаются на месте. */

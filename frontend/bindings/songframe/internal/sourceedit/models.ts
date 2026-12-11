@@ -85,6 +85,12 @@ export interface View {
     "lyricsText": string;
     "ideaText": string;
     "coverPath": string | null;
+
+    /**
+     * TrackCoverDataURL — оформление из тегов прежнего трека без записи при чтении.
+     * Ручная обложка приоритетнее; поле позволяет сразу показать трековую после её снятия.
+     */
+    "trackCoverDataUrl"?: string | null;
     "referenceFilePaths": { [_ in string]: string };
     "problems": string[];
 

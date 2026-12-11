@@ -199,7 +199,6 @@ export function PackageReferences({
       {generating?.imagePath ? (
         <ImageGenerateDialog
           project={project}
-          mode="reference"
           target={texts.title({ id: generating.id, name: referenceName(generating, entityNames) })}
           referenceKind={isPlace(generating) ? 'location' : undefined}
           initialPrompt={isPlace(generating) ? texts.generatePlacePrompt : referenceImagePrompt({ name: referenceName(generating, entityNames) })}

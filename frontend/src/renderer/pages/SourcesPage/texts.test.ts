@@ -6,7 +6,6 @@ import { sourcesTexts } from '@shared/texts/sources';
 import { IdeaSection } from './components/IdeaSection';
 import { LyricsSection } from './components/LyricsSection';
 import { TrackSection } from './components/TrackSection';
-import { CoverCropEditor } from '../../components/CoverCropEditor';
 import { ReferencePromptError } from './components/ReferencePromptError';
 import { ReferenceFileCard } from './components/ReferenceFileCard';
 
@@ -120,16 +119,9 @@ describe('тексты исходников', () => {
     expect(html).not.toContain('<a ');
   });
 
-  it('сохраняет доступное имя изображения и числовую подпись квадратной области', () => {
+  it('сохраняет доступное имя изображения референса', () => {
     vi.stubGlobal('window', { api: { shell: { fileUrl: (path: string) => path } } });
     try {
-      const cropHtml = renderToStaticMarkup(
-        createElement(CoverCropEditor, { image: { path: 'cover.png', width: 100, height: 100 }, crop: { x: 0, y: 0, size: 21 }, onCrop: vi.fn() })
-      );
-      expect(cropHtml).toContain('alt="Созданная обложка"');
-      expect(cropHtml).toContain('aria-label="Квадратная область обложки"');
-      expect(cropHtml).toContain('Размер области: 21 × 21 пиксель');
-      expect(cropHtml).toContain('Перетащите квадрат и выберите его размер. Стрелки сдвигают область на 1 пиксель, Shift + стрелки — на 10.');
       const refHtml = renderToStaticMarkup(
         createElement(ReferenceFileCard, {
           file: { key: 1, sourcePath: 'image.png', view: 'full', note: '', prompt: '' },

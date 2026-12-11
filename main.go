@@ -205,7 +205,7 @@ func run() error {
 	})
 	environmentService := shell.NewEnvironmentService(providerLayer)
 	aiAccess := &agents.AccessChecker{Settings: agentSettings, ProviderAuth: providerLayer.CheckAuth}
-	coverGenerators := shell.NewCoverGenerators(aiAccess, providerLayer, mediaServer)
+	referenceGenerator := shell.NewReferenceImageGenerator(aiAccess, providerLayer, mediaServer)
 	var desktop *application.App
 	var result *shell.SmokeResult
 	var ready func(shell.AppState) error
@@ -309,10 +309,9 @@ func run() error {
 			Agents: agentManager, Tools: shell.VideoReviewTools(componentManager), Brief: shell.ContinuityBrief,
 			ImageBudgetBytes: shell.ReviewImageBudget(agentSettings), IsPackageBusy: productionService.IsBusy,
 		}), aiAccess)),
-		// Генерация обложки и изображений референсов провайдером изображений проекта; сессии
+		// Генерация изображений референсов провайдером изображений проекта; сессии
 		// окна закрываются вместе с ним, при выходе — все.
-		application.NewService(shell.NewCoverService(coverGenerators.Cover, aiAccess)),
-		application.NewService(shell.NewReferenceImagesService(coverGenerators.Reference, aiAccess)),
+		application.NewService(shell.NewReferenceImagesService(referenceGenerator, aiAccess)),
 		// Производство: отправка через платный адаптер слоя провайдеров, проблема «проверьте
 		// сценарий» — из того же сценарного прохода, занятость и предложения — из прохода агента
 		// производства.

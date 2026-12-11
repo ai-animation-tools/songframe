@@ -10,7 +10,10 @@ import (
 	"strings"
 	"syscall"
 
+	"songframe/internal/mediaadapters"
+	"songframe/internal/scenarioapply"
 	"songframe/internal/shotstatus"
+	"songframe/internal/spend"
 	"songframe/internal/toolrt"
 )
 
@@ -227,9 +230,10 @@ func stringsToValues(items []string) []any {
 }
 
 // park — самодостаточный пакет без проблем переносится в
-// plan/awaiting/<план>; видео-пакет — с подготовленным запросом (этап ready), image-пакет —
-// с prepared-попыткой изображения (этап сохраняется).
-func (t *workflowTool) park(dirArg, waitReason string) (string, error) {
+// plan/awaiting/<план>; исторический расход этого пути требует нового имени <план>-attempt-NN.
+// Видео-пакет — с подготовленным запросом (этап ready), image-пакет — с prepared-попыткой
+// изображения (этап сохраняется). Проектная папка, workflow и расход меняются одним журналом.
+func (t *workflowTool) park(dirArg, waitReason, localDir string) (string, error) {
 	directory, err := t.packageDir(dirArg, true)
 	if err != nil {
 		return "", err
@@ -262,14 +266,85 @@ func (t *workflowTool) park(dirArg, waitReason string) (string, error) {
 		return "", valueError("В очередь переносится пакет с подготовленным запросом: укажите request_dir через set-stage.")
 	}
 	shot := toolrt.Str(data.Value("shot"))
-	target := toolrt.JoinPath(toolrt.ResolvePath(t.root), "plan/awaiting", shot)
+	root := toolrt.ResolvePath(t.root)
+	to := "plan/awaiting/" + shot
+	target := toolrt.JoinPath(root, to)
 	if _, err := os.Lstat(target); err == nil {
 		return "", valueError("Пакет " + shot + " уже есть в очереди; сначала прочитайте и решите его судьбу.")
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return "", toolrt.OSErrorFrom(err, target)
+	}
+	queued, err := t.queuedShot(shot)
+	if err != nil {
+		return "", err
+	}
+	if queued {
+		return "", valueError("Пакет " + shot + " уже есть в очереди; сначала прочитайте и решите его судьбу.")
+	}
+	used, err := spend.UsedAttempts(root)
+	if err != nil {
+		return "", err
+	}
+	if used[to] {
+		// Удалённая папка всё ещё обозначает прежнюю оплату или свою опору в расходе.
+		// Новая попытка получает собственное имя, не меняя базовую очередь живого плана.
+		for index := 1; ; index++ {
+			candidate := "plan/awaiting/" + shot + "-attempt-" + twoDigits(index)
+			name := toolrt.JoinPath(root, candidate)
+			_, err := os.Lstat(name)
+			if errors.Is(err, os.ErrNotExist) && !used[candidate] {
+				to, target = candidate, name
+				break
+			}
+			if err != nil && !errors.Is(err, os.ErrNotExist) {
+				return "", toolrt.OSErrorFrom(err, name)
+			}
+		}
 	}
 	if !imageOnly && stage != "ready" && stage != revision {
 		data.Set("stage", "ready")
 	}
 	data.Set("wait_reason", waitReason)
+	relative, err := filepath.Rel(root, directory)
+	if err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)) && !filepath.IsAbs(relative) {
+		// Общая граница уже удерживается Run: workflow, папка и деньги публикуются
+		// одним журналом. Оригиналы не копируются и остаются в перемещённом пакете.
+		if localDir == "" {
+			localDir, err = mediaadapters.StateDir()
+			if err != nil {
+				return "", err
+			}
+		}
+		from := filepath.ToSlash(relative)
+		spendData, err := spend.RelocatedJournal(root, from, to)
+		if err != nil {
+			return "", err
+		}
+		pending, err := pendingIDs(data)
+		if err != nil {
+			return "", err
+		}
+		var current any
+		if len(pending) > 0 {
+			current = pending[0]
+		}
+		data.Set("current_keyframe", current)
+		workflow, err := toolrt.EncodeIndented(data)
+		if err != nil {
+			return "", err
+		}
+		mode := uint32(0o600)
+		changes := []scenarioapply.Change{{Path: from + "/workflow.json", Next: []byte(toolrt.TextMode(string(workflow))), NextMode: &mode}}
+		if spendData != nil {
+			changes = append(changes, scenarioapply.Change{Path: spend.File, Next: spendData})
+		}
+		if err := scenarioapply.NewStore(localDir).PublishMoveLocked(root, scenarioapply.DirectoryMove{From: from, To: to}, changes); err != nil {
+			return "", err
+		}
+		return target, nil
+	}
+	// Внешняя временная папка не принадлежит проектному журналу и не имеет
+	// сохранённых строк расхода: для неё остаётся прежний перенос с EXDEV-копией.
 	if _, err := save(directory, data); err != nil {
 		return "", err
 	}
@@ -280,6 +355,33 @@ func (t *workflowTool) park(dirArg, waitReason string) (string, error) {
 		return "", err
 	}
 	return target, nil
+}
+
+// queuedShot сохраняет одно живое место плана в очереди после появления уникальных
+// имён: владельцем кода плана остаётся workflow.json, как у пакетов производства.
+// Недописанная папка нашего имени также занята и требует решения пользователя.
+func (t *workflowTool) queuedShot(shot string) (bool, error) {
+	base := toolrt.JoinPath(toolrt.ResolvePath(t.root), "plan/awaiting")
+	entries, err := os.ReadDir(base)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, toolrt.OSErrorFrom(err, base)
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		if entry.Name() == shot || strings.HasPrefix(entry.Name(), shot+"-attempt-") {
+			return true, nil
+		}
+		data, err := load(filepath.Join(base, entry.Name()))
+		if err == nil && toolrt.Equal(data.Value("shot"), shot) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // move — перемещение каталога: переименование, а между файловыми системами — копия с правами и

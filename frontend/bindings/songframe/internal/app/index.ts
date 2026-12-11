@@ -9,7 +9,6 @@ import * as CameraWindowService from "./camerawindowservice.js";
 import * as CastService from "./castservice.js";
 import * as ChecksService from "./checksservice.js";
 import * as ComponentsService from "./componentsservice.js";
-import * as CoverService from "./coverservice.js";
 import * as DashboardService from "./dashboardservice.js";
 import * as DerivedShotService from "./derivedshotservice.js";
 import * as EffectsService from "./effectsservice.js";
@@ -46,7 +45,6 @@ export {
     CastService,
     ChecksService,
     ComponentsService,
-    CoverService,
     DashboardService,
     DerivedShotService,
     EffectsService,

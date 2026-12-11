@@ -1,9 +1,5 @@
 import type { ReferenceImageGenerationInput } from './reference-image-generation';
-import { aiAccessTexts } from './texts/ai-access';
 import type { MediaProviderId } from './media-providers';
-
-/** Без выбранного агента недоступны текстовые этапы; генерация медиа от агента не зависит. */
-export const COVER_AGENT_REQUIRED = aiAccessTexts.agentRequired;
 
 /** Копия опоры, зафиксированная для согласованного запроса изображения. */
 export interface GenerationReferenceImage {
@@ -13,17 +9,10 @@ export interface GenerationReferenceImage {
   bytes: number;
 }
 
-/** Временная сессия обложки не меняет исходники до сохранения общей формы. */
-export interface CoverCrop {
-  x: number;
-  y: number;
-  size: number;
-}
-
 export interface CoverGenerationSession {
   id: string;
   prompt: string;
-  /** Явно выбранные опоры запроса; для обложки набор по умолчанию пуст. */
+  /** Явно выбранные опоры запроса референса. */
   referenceImages?: GenerationReferenceImage[];
   status: 'idle' | 'generating' | 'ready' | 'failed' | 'accepted';
   image: { path: string; width: number; height: number } | null;
@@ -50,7 +39,7 @@ export interface CoverGenerationApproval {
   allowUnknownCost?: boolean;
 }
 
-export interface CoverGenerationApi {
+export interface ImageGenerationApi {
   /** Чтение выбранных опор также подтверждает, что Go может их передать. */
   inspect(input: ReferenceImageGenerationInput): Promise<GenerationReferenceImage[]>;
   create(project: string, prompt: string, input?: ReferenceImageGenerationInput): Promise<CoverGenerationSession>;
@@ -58,7 +47,5 @@ export interface CoverGenerationApi {
   prepare(id: string): Promise<CoverGenerationSession>;
   generate(id: string, requestSha: string, approval: CoverGenerationApproval): Promise<CoverGenerationSession>;
   view(id: string): Promise<CoverGenerationSession>;
-  /** Только выбранная квадратная область остаётся во временной сессии для сохранения формы. */
-  accept(id: string, crop: CoverCrop): Promise<{ id: string; path: string }>;
   close(id: string): Promise<void>;
 }

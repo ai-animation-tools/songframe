@@ -9,14 +9,6 @@ import * as json$0 from "../../../encoding/json/models.js";
 import * as mediaapi$0 from "../mediaapi/models.js";
 
 /**
- * Accepted — принятая обложка: id сессии и путь квадратного PNG во временной папке.
- */
-export interface Accepted {
-    "id": string;
-    "path": string;
-}
-
-/**
  * Approval — CoverGenerationApproval контракта: подтверждение показанного промпта для токена
  * текущей подготовки и, для неизвестной цены, отдельное согласие на одну отправку.
  */
@@ -24,16 +16,6 @@ export interface Approval {
     "approvalToken": string;
     "promptConfirmed": boolean;
     "allowUnknownCost"?: boolean;
-}
-
-/**
- * Crop — CoverCrop контракта: квадрат обложки в пикселях исходного изображения. Значения —
- * числа JSON: целостность (безопасное целое) проверяет Accept.
- */
-export interface Crop {
-    "x": number;
-    "y": number;
-    "size": number;
 }
 
 /**
@@ -58,7 +40,7 @@ export interface Quote {
 
 /**
  * Session — CoverGenerationSession контракта. Порядок полей зафиксирован: он виден в квитанции
- * session.json архива референса.
+ * session.json архива изображения.
  */
 export interface Session {
     "id": string;

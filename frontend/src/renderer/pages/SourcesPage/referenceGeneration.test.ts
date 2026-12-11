@@ -231,11 +231,6 @@ describe('проверка удаления до изменения формы',
     expect(RenderHook().referencesProps.refs[0].files.map((file) => file.key)).toEqual([502]);
     expect(RenderHook().ideaProps.idea).toBe('Идея изменена во время проверки');
   });
-  it('обложка предлагает новые и сохранённые изображения всех референсов без изменения формы', async () => {
-    const { form } = await withFiles();
-    expect(form.coverGenerationProps.referenceInput.images.map((image) => image.path)).toEqual(['/project-a/source/characters/hero.png', '/uploads/new.png']);
-    expect(api.save).not.toHaveBeenCalled();
-  });
 });
 
 /** Первый референс наследует внешность, но явный ввод и очистка имеют приоритет. */
@@ -272,5 +267,28 @@ describe('описание первого референса', () => {
     RenderHook().referencesProps.onUpdate(key, { description: 'Свой текст' });
     RenderHook().referencesProps.onUpdate(key, { id: 'orphan' });
     expect((await submitted()).references.at(-1)?.description).toBe('Свой текст');
+  });
+});
+
+/** Картинка из трека — только предпросмотр; её показ не делает форму изменённой. */
+describe('обложка из трека', () => {
+  it('показывает встроенную картинку без удаления и записи проекта', async () => {
+    api.view.mockResolvedValue({ ...sourceView, trackCoverDataUrl: 'data:image/png;base64,embedded' });
+    const form = await loaded();
+    expect(form.coverProps.coverSrc).toBe('data:image/png;base64,embedded');
+    expect(form.coverProps.onRemove).toBeNull();
+    expect(form.dirty).toBe(false);
+    expect(api.save).not.toHaveBeenCalled();
+  });
+  it('выбранная вручную картинка имеет приоритет, отмена выбора возвращает картинку трека', async () => {
+    vi.stubGlobal('window', { api: { ...window.api, shell: { fileUrl: String } } });
+    api.view.mockResolvedValue({ ...sourceView, trackCoverDataUrl: 'data:image/png;base64,embedded' });
+    const form = await loaded();
+    form.coverProps.onDrop(['/uploads/cover.png']);
+    expect(RenderHook().coverProps.coverSrc).toBe('/uploads/cover.png');
+    expect(RenderHook().coverProps.useTrackCover).toBe(true);
+    RenderHook().coverProps.onRemove?.();
+    expect(RenderHook().coverProps.coverSrc).toBe('data:image/png;base64,embedded');
+    expect(RenderHook().dirty).toBe(false);
   });
 });

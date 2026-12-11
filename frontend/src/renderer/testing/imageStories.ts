@@ -1,6 +1,6 @@
 /** Локальные сессии витрины проходят настоящий hook; подготовка никогда не создаёт кандидата. */
 import type { AiAccess } from '@shared/ai-access';
-import type { CoverGenerationApproval, CoverGenerationApi, CoverGenerationSession, GenerationReferenceImage } from '@shared/cover-generation';
+import type { CoverGenerationApproval, ImageGenerationApi, CoverGenerationSession, GenerationReferenceImage } from '@shared/cover-generation';
 import type { ReferenceImageGenerationApi, ReferenceImageGenerationInput } from '@shared/reference-image-generation';
 import { registerMediaProviderForTests } from '@shared/media-providers';
 import { referenceGenerationMessages } from '@shared/texts/reference-images';
@@ -19,6 +19,7 @@ export const IMAGE_STORY_LYRICS = '[Куплет 1]\nУ ворот встреч�
 export const IMAGE_STORY_INPUT: ReferenceImageGenerationInput = {
   images: [{ path: IMAGE_STORY_PATH, label: 'Спереди' }]
 };
+export const IMAGE_SPEND_ERROR = 'Не удалось записать расход. При принятии изображения запись будет повторена.';
 export const IMAGE_ATTACHMENT_ERROR = 'Не удалось привязать изображение к персонажу. Повторите принятие: готовый оригинал сохранён.';
 
 export function imageStoryAccess(provider: string | null = TEST_PROVIDER): AiAccess {
@@ -43,6 +44,8 @@ export interface ImageModelOptions {
   failPreparationOnce?: boolean;
   generating?: boolean;
   failGenerationOnce?: boolean;
+  /** Изображение уже готово: отказ записи расхода не превращает его в неудачную генерацию. */
+  spendWriteFailure?: boolean;
   failAttachmentOnce?: boolean;
   delayAttachment?: boolean;
 }
@@ -50,7 +53,7 @@ export interface ImageModelOptions {
 export interface ImageModelInspection {
   contexts: { project: string; drafts?: { idea?: string; lyrics?: string } }[];
   closes: string[];
-  creates: { mode: 'cover' | 'reference'; project: string; prompt: string; input?: ReferenceImageGenerationInput }[];
+  creates: { mode: 'reference'; project: string; prompt: string; input?: ReferenceImageGenerationInput }[];
   generations: number;
   attachments: string[];
   /** Ракурс каждой привязки по порядку; null — не задан. */
@@ -114,9 +117,9 @@ export function createImageModel(options: ImageModelOptions = {}): {
     if (options.quote === 'insufficient' && preparation === 1) return { credits: 18, balance: 3, verdict: 'insufficient_balance' };
     return { credits: 18, balance: 120, verdict: 'ok' };
   };
-  const create: CoverGenerationApi['create'] = async (project, prompt, input) => {
+  const create: ImageGenerationApi['create'] = async (project, prompt, input) => {
     const inspected = await inspectInputs(input ?? { images: [] });
-    inspection.creates.push({ mode: 'cover', project, prompt, input: input ? structuredClone(input) : undefined });
+    inspection.creates.push({ mode: 'reference', project, prompt, input: input ? structuredClone(input) : undefined });
     if (disposed) throw new Error('История уже закрыта.');
     const id = `story-image-${++sequence}`;
     const session: CoverGenerationSession = {
@@ -143,7 +146,7 @@ export function createImageModel(options: ImageModelOptions = {}): {
     sessions.set(id, session);
     return snapshot(session);
   };
-  const prepare: CoverGenerationApi['prepare'] = async (id) => {
+  const prepare: ImageGenerationApi['prepare'] = async (id) => {
     const session = sessionOf(id);
     preparation++;
     if (options.preparePending) {
@@ -160,7 +163,7 @@ export function createImageModel(options: ImageModelOptions = {}): {
     if (options.provider !== TEST_AGENT_PROVIDER) session.parameters = { ...IMAGE_STORY_REQUEST_PARAMETERS };
     return snapshot(session);
   };
-  const generate: CoverGenerationApi['generate'] = async (id, sha, approval: CoverGenerationApproval) => {
+  const generate: ImageGenerationApi['generate'] = async (id, sha, approval: CoverGenerationApproval) => {
     const session = sessionOf(id);
     if (sha !== session.requestSha || approval.approvalToken !== session.approvalToken || !approval.promptConfirmed) {
       throw new Error('Подтвердите промпт текущей подготовки.');
@@ -180,38 +183,26 @@ export function createImageModel(options: ImageModelOptions = {}): {
     polls.set(id, 0);
     return snapshot(session);
   };
-  const view: CoverGenerationApi['view'] = async (id) => {
+  const view: ImageGenerationApi['view'] = async (id) => {
     const session = sessionOf(id);
     if (session.status === 'generating' && !options.generating) {
       const count = (polls.get(id) ?? 0) + 1;
       polls.set(id, count);
       session.status = options.failGenerationOnce && generation === 1 ? 'failed' : 'ready';
-      session.error = session.status === 'failed' ? 'Генерация завершилась с ошибкой. Можно подготовить новую попытку.' : null;
+      session.error =
+        session.status === 'failed'
+          ? 'Генерация завершилась с ошибкой. Можно подготовить новую попытку.'
+          : options.spendWriteFailure
+            ? IMAGE_SPEND_ERROR
+            : null;
       session.image = session.status === 'ready' ? { path: IMAGE_STORY_PATH, width: 64, height: 36 } : null;
     }
     return snapshot(session);
   };
-  const close: CoverGenerationApi['close'] = async (id) => {
+  const close: ImageGenerationApi['close'] = async (id) => {
     inspection.closes.push(id);
     sessions.delete(id);
     polls.delete(id);
-  };
-  const cover: CoverGenerationApi = {
-    inspect: async (input) => inspectInputs(input),
-    create,
-    prepare,
-    generate,
-    view,
-    close,
-    accept: async (id, crop) => {
-      const session = ready(id);
-      const image = session.image!;
-      if (crop.x < 0 || crop.y < 0 || crop.size <= 0 || crop.x + crop.size > image.width || crop.y + crop.size > image.height) {
-        throw new Error('Квадрат должен оставаться внутри изображения.');
-      }
-      accepted.add(id);
-      return { id, path: IMAGE_STORY_PATH };
-    }
   };
   // Путь задаёт байты фикстуры: одинаковые пути совпадают, разные опоры получают разные SHA.
   const inspectInputs = async (input: ReferenceImageGenerationInput): Promise<GenerationReferenceImage[]> =>
@@ -260,6 +251,8 @@ export function createImageModel(options: ImageModelOptions = {}): {
     close,
     accept: async (id) => {
       const session = ready(id);
+      // Повтор записи расхода при приёмке не создаёт второго платного запроса.
+      session.error = null;
       accepted.add(id);
       return { id, path: IMAGE_STORY_PATH, prompt: session.prompt };
     },
@@ -283,7 +276,7 @@ export function createImageModel(options: ImageModelOptions = {}): {
     }
   };
   return {
-    api: { cover, referenceImages, dialog: { pickFiles: async () => [IMAGE_STORY_UPLOAD] } },
+    api: { referenceImages, dialog: { pickFiles: async () => [IMAGE_STORY_UPLOAD] } },
     completeCreate,
     completeAttachment,
     inspect: () => structuredClone({ ...inspection, sessions: [...sessions.values()] }),

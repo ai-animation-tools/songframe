@@ -1,6 +1,6 @@
 import { commonTexts } from '@shared/texts/common';
 import { sourcesTexts } from '@shared/texts/sources';
-/** Общий диалог сохраняет согласования обложки и принимает референс целиком, без квадратного кадрирования. */
+/** Диалог генерации референса сохраняет согласования и принимает полный оригинал. */
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import {
   Accordion,
@@ -24,7 +24,7 @@ import CancelOutlinedIcon from '@mui/icons-material/CancelOutlined';
 import CheckIcon from '@mui/icons-material/Check';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { defaultReferenceOptions, type ReferenceImageContextDrafts, type ReferenceImageOption } from '@shared/reference-image-generation';
-import type { CoverCrop, CoverGenerationSession } from '@shared/cover-generation';
+import type { CoverGenerationSession } from '@shared/cover-generation';
 import { MEDIA_PROVIDERS, mediaProviderInfo } from '@shared/media-providers';
 import { canAgreeToUnknownCost, formatCredits, priceAllowsGeneration, priceNotice } from '@shared/generation-consent';
 import { ConfirmationDialog } from './ConfirmationDialog';
@@ -41,15 +41,11 @@ import { ReferenceImageComposer } from './ReferenceImageComposer';
 import { ImageThumbnail } from './ImageThumbnail';
 import { JobStatus } from './JobStatus';
 import { ImageGallery } from './ImageGallery';
-import { CoverCropEditor } from './CoverCropEditor';
 import { FileDropZone } from './FileDropZone';
 import { IMAGE_FILTER } from '../file-filters';
-import { centeredCrop } from './imageCrop';
 
 interface Props {
   project: string;
-  idea?: string;
-  mode?: 'cover' | 'reference';
   target?: string;
   initialPrompt?: string;
   referenceInput?: { images: ReferenceImageOption[] };
@@ -64,8 +60,6 @@ interface Props {
 
 export function ImageGenerateDialog({
   project,
-  idea = '',
-  mode = 'cover',
   target,
   initialPrompt,
   referenceInput,
@@ -76,25 +70,16 @@ export function ImageGenerateDialog({
   onAccepted,
   onClose
 }: Props): ReactElement {
-  const reference = mode === 'reference';
   const { aiAccess } = useApp();
-  // Обложку готовит провайдер изображений проекта; выбранный агент на неё не влияет.
+  // Референс готовит провайдер изображений проекта; выбранный агент на неё не влияет.
   const blockedReason = aiActionProblem(aiAccess, 'image');
-  const [coverPrompt, setCoverPrompt] = useState(
-    () =>
-      initialPrompt ??
-      (idea.trim()
-        ? // eslint-disable-next-line no-restricted-syntax -- Исходная инструкция генерации принадлежит диалогу, а не словарю подписей интерфейса.
-          `Создай выразительную квадратную обложку музыкального клипа.\n\nИдея клипа:\n${idea.trim()}`
-        : '')
-  );
   // Исходный список сохраняется целиком: дедупликация сессии не должна убирать доступные флажки.
   const [referenceOptions, setReferenceOptions] = useState(() => referenceInput?.images ?? []);
-  const [selectedImages, setSelectedImages] = useState(() => (reference ? referenceOptions.map((_image, index) => index) : []));
+  const [selectedImages, setSelectedImages] = useState(() => referenceOptions.map((_image, index) => index));
   const selectedOptions = referenceOptions.filter((_image, index) => selectedImages.includes(index));
-  const supports = useReferenceImageSupports(true, selectedOptions, mode);
+  const supports = useReferenceImageSupports(true, selectedOptions);
   const composer = useReferenceImageComposer({
-    enabled: reference,
+    enabled: true,
     project,
     basePrompt: initialPrompt ?? '',
     description: referenceDescription,
@@ -102,9 +87,8 @@ export function ImageGenerateDialog({
     options: defaultReferenceOptions(referenceKind),
     drafts: referenceContextDrafts
   });
-  const prompt = reference ? composer.prompt : coverPrompt;
+  const prompt = composer.prompt;
   const selectedInput = supports.input;
-  const [crop, setCrop] = useState<CoverCrop | null>(null);
   const {
     session,
     working,
@@ -120,7 +104,7 @@ export function ImageGenerateDialog({
     invalidate,
     editPrompt,
     promptChanged
-  } = useImageGeneration(project, mode, selectedInput);
+  } = useImageGeneration(project, selectedInput);
   const [gallery, setGallery] = useState<{ key: string; index: number; images: { imagePath: string; label: string }[] } | null>(null);
   // При ответе create галерея старого набора закрывается до обновления внутреннего индекса.
   const galleryKey = JSON.stringify({ session: session?.id ?? null, images: referenceOptions });
@@ -142,13 +126,6 @@ export function ImageGenerateDialog({
   const preparingClick = useRef(false);
   const confirmingClick = useRef(false);
   const image = session?.image ?? null;
-  const imagePath = image?.path;
-  const width = image?.width;
-  const height = image?.height;
-  useEffect(() => {
-    setCrop(!reference && width && height ? centeredCrop({ width, height }) : null);
-  }, [reference, imagePath, width, height]);
-
   const generating = session?.status === 'generating';
   // После готового или неудачного результата сессия остаётся «попыткой»: её текст можно поправить для «Ещё».
   const attempted = session?.status === 'ready' || session?.status === 'failed';
@@ -175,7 +152,7 @@ export function ImageGenerateDialog({
     setAgreedToken(null);
     action();
   };
-  const supportsTitle = reference ? sourcesTexts.referenceSupports : sourcesTexts.coverSupports;
+  const supportsTitle = sourcesTexts.referenceSupports;
   const appendSupports = (paths: string[]): void => {
     const added = [...new Set(paths)].filter((path) => !referenceOptions.some((image) => image.path === path));
     if (!added.length) return;
@@ -194,9 +171,7 @@ export function ImageGenerateDialog({
         {selectable
           ? images.length
             ? sourcesTexts.referenceSelectImages
-            : reference
-              ? sourcesTexts.referenceSupportsEmpty
-              : sourcesTexts.referenceNoSelectedImages
+            : sourcesTexts.referenceSupportsEmpty
           : images.length
             ? sourcesTexts.referenceSupportsFixed
             : sourcesTexts.referenceNoSelectedImages}
@@ -256,7 +231,7 @@ export function ImageGenerateDialog({
     setAgreedToken(null);
     setConfirmation((current) => (current?.approvalToken === session?.approvalToken && !error ? current : null));
   }, [session?.approvalToken, error]);
-  const createLabel = reference ? sourcesTexts.generateReferenceImage : sourcesTexts.generateCover;
+  const createLabel = sourcesTexts.generateReferenceImage;
   const actionLabel = attempted ? sourcesTexts.more : createLabel;
   const generationLabel =
     paid && prepared && quote?.verdict === 'ok'
@@ -270,15 +245,9 @@ export function ImageGenerateDialog({
     !!blockedQuote ||
     ((!session || editedAfterAttempt) && !prompt.trim()) ||
     !supports.ready ||
-    (reference && !composer.ready);
+    !composer.ready;
   // Причины блокировки для подсказок; недоступность исполнителя AgentButton показывает сам, обычной кнопке её передаём явно.
-  const waitReason = preparing
-    ? sourcesTexts.waitRequestPreparation
-    : generating
-      ? reference
-        ? sourcesTexts.waitReferenceGeneration
-        : sourcesTexts.waitCoverGeneration
-      : null;
+  const waitReason = preparing ? sourcesTexts.waitRequestPreparation : generating ? sourcesTexts.waitReferenceGeneration : null;
   const quoteReason = blockedQuote
     ? unknownCost
       ? sourcesTexts.agreeToShownCost
@@ -291,21 +260,15 @@ export function ImageGenerateDialog({
     waitReason ??
     quoteReason ??
     (!supports.ready ? (supports.error ?? sourcesTexts.referenceSupportsLoading) : null) ??
-    (reference && !composer.ready ? (composer.loading ? sourcesTexts.referenceContextLoading : sourcesTexts.referenceContextUnavailable) : null) ??
-    ((!session || editedAfterAttempt) && !prompt.trim() ? (reference ? sourcesTexts.enterReferencePrompt : sourcesTexts.enterCoverPrompt) : null);
+    (!composer.ready ? (composer.loading ? sourcesTexts.referenceContextLoading : sourcesTexts.referenceContextUnavailable) : null) ??
+    ((!session || editedAfterAttempt) && !prompt.trim() ? sourcesTexts.enterReferencePrompt : null);
   const acceptReason = preparing
     ? sourcesTexts.waitPreparation
     : !image
-      ? reference
-        ? sourcesTexts.generateReferenceFirst
-        : sourcesTexts.generateCoverFirst
+      ? sourcesTexts.generateReferenceFirst
       : session?.status !== 'ready'
-        ? reference
-          ? sourcesTexts.waitReadyReference
-          : sourcesTexts.waitReadyCover
-        : !reference && !crop
-          ? sourcesTexts.chooseCoverCrop
-          : null;
+        ? sourcesTexts.waitReadyReference
+        : null;
   /**
    * Подготовка и окно подтверждения. text — текст, правленный в окне подтверждения: он заменяет текст редактора, а запрос
    * готовится заново (прежняя подготовка и согласие к нему не относятся).
@@ -340,33 +303,21 @@ export function ImageGenerateDialog({
       <Dialog
         open
         fullWidth
-        maxWidth={reference ? 'lg' : 'md'}
+        maxWidth="lg"
         // Промпт, опоры и кандидат теряются при закрытии: отказ возможен только явной кнопкой «Отмена».
         disableEscapeKeyDown
-        aria-labelledby="cover-generation-title"
+        aria-labelledby="reference-generation-title"
         PaperProps={{ sx: { maxHeight: 'calc(100% - 32px)' } }}
       >
-        <DialogTitle id="cover-generation-title">{reference ? sourcesTexts.createReferenceImage : sourcesTexts.createCover}</DialogTitle>
+        <DialogTitle id="reference-generation-title">{sourcesTexts.createReferenceImage}</DialogTitle>
         <DialogContent dividers>
           <Stack spacing={2}>
             <AiProblemAlert kinds={['image']} />
-            {reference && (
-              <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>
-                {sourcesTexts.referenceGenerationTarget({ name: target ?? '' })}
-              </Typography>
-            )}
+            <Typography variant="subtitle2" sx={{ overflowWrap: 'anywhere' }}>
+              {sourcesTexts.referenceGenerationTarget({ name: target ?? '' })}
+            </Typography>
             <Typography variant="body2" color="text.secondary">
-              {session
-                ? reference
-                  ? sourcesTexts.referenceContextFixed
-                  : attempted
-                    ? sourcesTexts.promptRetryEditable
-                    : sourcesTexts.promptSessionFixed
-                : reference
-                  ? sourcesTexts.referencePromptHint
-                  : idea.trim()
-                    ? sourcesTexts.ideaAddedToPrompt
-                    : sourcesTexts.ideaMissingForPrompt}
+              {session ? sourcesTexts.referenceContextFixed : sourcesTexts.referencePromptHint}
             </Typography>
             {supports.loading && (
               <Typography role="status" variant="body2">
@@ -388,101 +339,85 @@ export function ImageGenerateDialog({
                 </Stack>
               </Alert>
             )}
-            {
-              <Box
-                sx={{
-                  display: 'grid',
-                  gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: reference ? 'minmax(0, 1fr) minmax(0, 2fr)' : 'minmax(0, 1fr)' },
-                  gap: 2,
-                  alignItems: 'start',
-                  '& > *': { minWidth: 0 }
-                }}
+            <Box
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) minmax(0, 2fr)' },
+                gap: 2,
+                alignItems: 'start',
+                '& > *': { minWidth: 0 }
+              }}
+            >
+              <Accordion
+                disableGutters
+                variant="outlined"
+                defaultExpanded={false}
+                slotProps={{ transition: { unmountOnExit: true } }}
+                sx={{ '&:before': { display: 'none' } }}
               >
-                <Accordion
-                  disableGutters
-                  variant="outlined"
-                  defaultExpanded={false}
-                  slotProps={{ transition: { unmountOnExit: true } }}
-                  sx={{ '&:before': { display: 'none' } }}
-                >
-                  <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                    <Box sx={{ minWidth: 0, display: 'flex', alignItems: 'baseline', gap: 1, flexWrap: 'wrap' }}>
-                      <Typography variant="subtitle2">{supportsTitle}</Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {sourcesTexts.referenceSelectedSupportCount({ selected: selectedOptions.length, total: referenceOptions.length })}
-                      </Typography>
+                <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                  <Box sx={{ minWidth: 0, display: 'flex', alignItems: 'baseline', gap: 1, flexWrap: 'wrap' }}>
+                    <Typography variant="subtitle2">{supportsTitle}</Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {sourcesTexts.referenceSelectedSupportCount({ selected: selectedOptions.length, total: referenceOptions.length })}
+                    </Typography>
+                  </Box>
+                </AccordionSummary>
+                <AccordionDetails>
+                  <Stack spacing={1}>
+                    {supportImages(referenceOptions, true)}
+                    {!editingBlocked && (
+                      <FileDropZone
+                        kind="image"
+                        multiple
+                        label={`${sourcesTexts.additionalSupports}. ${sourcesTexts.additionalSupportsHint}`}
+                        message={sourcesTexts.additionalSupports}
+                        hint={sourcesTexts.additionalSupportsHint}
+                        onFiles={appendSupports}
+                        onPick={async () =>
+                          appendSupports(await window.api.dialog.pickFiles({ title: sourcesTexts.additionalSupports, filters: IMAGE_FILTER, multiple: true }))
+                        }
+                      />
+                    )}
+                    <Box>
+                      <ActionButton
+                        startIcon={<RefreshIcon />}
+                        onClick={() => changeReference(supports.retry)}
+                        disabled={editingBlocked || supports.loading || selectedOptions.length === 0}
+                        disabledReason={
+                          editingBlocked
+                            ? sourcesTexts.referenceConstructorBusy
+                            : selectedOptions.length === 0
+                              ? sourcesTexts.referenceNoSelectedImages
+                              : sourcesTexts.referenceSupportsLoading
+                        }
+                      >
+                        {sourcesTexts.referenceSupportsRetry}
+                      </ActionButton>
                     </Box>
-                  </AccordionSummary>
-                  <AccordionDetails>
-                    <Stack spacing={1}>
-                      {!reference && <Alert severity="info">{sourcesTexts.coverSupportsHint}</Alert>}
-                      {supportImages(referenceOptions, true)}
-                      {reference && !editingBlocked && (
-                        <FileDropZone
-                          kind="image"
-                          multiple
-                          label={`${sourcesTexts.additionalSupports}. ${sourcesTexts.additionalSupportsHint}`}
-                          message={sourcesTexts.additionalSupports}
-                          hint={sourcesTexts.additionalSupportsHint}
-                          onFiles={appendSupports}
-                          onPick={async () =>
-                            appendSupports(await window.api.dialog.pickFiles({ title: sourcesTexts.additionalSupports, filters: IMAGE_FILTER, multiple: true }))
-                          }
-                        />
-                      )}
-                      <Box>
-                        <ActionButton
-                          startIcon={<RefreshIcon />}
-                          onClick={() => changeReference(supports.retry)}
-                          disabled={editingBlocked || supports.loading || selectedOptions.length === 0}
-                          disabledReason={
-                            editingBlocked
-                              ? sourcesTexts.referenceConstructorBusy
-                              : selectedOptions.length === 0
-                                ? sourcesTexts.referenceNoSelectedImages
-                                : sourcesTexts.referenceSupportsLoading
-                          }
-                        >
-                          {sourcesTexts.referenceSupportsRetry}
-                        </ActionButton>
-                      </Box>
-                    </Stack>
-                  </AccordionDetails>
-                </Accordion>
-                {reference && (
-                  <ReferenceImageComposer
-                    composer={composer}
-                    description={referenceDescription}
-                    disabled={editingBlocked || supports.loading}
-                    onChange={changePrompt}
-                  />
-                )}
-              </Box>
-            }
+                  </Stack>
+                </AccordionDetails>
+              </Accordion>
+              <ReferenceImageComposer
+                composer={composer}
+                description={referenceDescription}
+                disabled={editingBlocked || supports.loading}
+                onChange={changePrompt}
+              />
+            </Box>
             <TextField
-              label={reference ? sourcesTexts.referenceImagePrompt : sourcesTexts.coverPrompt}
-              // Обложка до попытки показывает зафиксированный текст сессии, после попытки — редактируемый текст для «Ещё».
-              value={reference || !session || attempted ? prompt : session.prompt}
+              label={sourcesTexts.referenceImagePrompt}
+              value={prompt}
               onChange={(event) => {
                 const value = event.target.value;
-                if (reference) changePrompt(() => composer.edit(value));
-                else if (attempted) changePrompt(() => setCoverPrompt(value));
-                else setCoverPrompt(value);
+                changePrompt(() => composer.edit(value));
               }}
               multiline
-              minRows={reference ? 10 : 3}
-              maxRows={reference ? 24 : 7}
+              minRows={10}
+              maxRows={24}
               fullWidth
-              slotProps={{ input: { readOnly: reference ? editingBlocked : editingBlocked || preparing || (!!session && !attempted) } }}
-              helperText={
-                reference
-                  ? sourcesTexts.referenceCharacterCount({ count: Array.from(prompt).length })
-                  : session
-                    ? attempted
-                      ? sourcesTexts.promptRetryEditableHint
-                      : sourcesTexts.promptRetryFixed
-                    : sourcesTexts.promptEditable
-              }
+              slotProps={{ input: { readOnly: editingBlocked } }}
+              helperText={sourcesTexts.referenceCharacterCount({ count: Array.from(prompt).length })}
             />
             {editedAfterAttempt && <Alert severity="warning">{image ? sourcesTexts.retryPromptChanged : sourcesTexts.retryPromptChangedNoCandidate}</Alert>}
             <Alert severity="info">{sourcesTexts.referenceRequestInvalidated}</Alert>
@@ -540,22 +475,11 @@ export function ImageGenerateDialog({
             {(preparing || generating) && (
               <JobStatus
                 running
-                label={
-                  accepting
-                    ? reference
-                      ? sourcesTexts.acceptingReferenceImage
-                      : sourcesTexts.preparingCrop
-                    : generating
-                      ? reference
-                        ? sourcesTexts.generatingReference
-                        : sourcesTexts.generatingCover
-                      : sourcesTexts.preparingRequest
-                }
+                label={accepting ? sourcesTexts.acceptingReferenceImage : generating ? sourcesTexts.generatingReference : sourcesTexts.preparingRequest}
               />
             )}
             {(error || session?.error) && <Alert severity="error">{error ?? session?.error}</Alert>}
-            {image && !reference && crop && <CoverCropEditor image={image} crop={crop} onCrop={setCrop} disabled={working} />}
-            {image && reference && (
+            {image && (
               <Box
                 component="img"
                 src={window.api.shell.fileUrl(image.path)}
@@ -568,21 +492,16 @@ export function ImageGenerateDialog({
                 {sourcesTexts.retryCoverHint}
               </Typography>
             )}
-            <Alert severity="info">{acceptedHint ?? sourcesTexts.acceptedCoverHint}</Alert>
+            <Alert severity="info">{acceptedHint ?? sourcesTexts.acceptedReferenceHint}</Alert>
             <Alert severity="warning">
-              {reference ? sourcesTexts.cancelReferenceGenerationHint : sourcesTexts.cancelCoverGenerationHint}
+              {sourcesTexts.cancelReferenceGenerationHint}
               {session && ` ${sourcesTexts.cancelExternalGenerationHint}`}
             </Alert>
           </Stack>
         </DialogContent>
         <DialogActions sx={{ p: 2, gap: 1, flexWrap: 'wrap' }}>
           {/* Закрытие без «Принять» не меняет форму исходников, поэтому это всегда отмена. */}
-          <ActionButton
-            startIcon={<CancelOutlinedIcon />}
-            onClick={onClose}
-            disabled={accepting}
-            disabledReason={reference ? sourcesTexts.acceptingReferenceImage : sourcesTexts.waitCropPreparation}
-          >
+          <ActionButton startIcon={<CancelOutlinedIcon />} onClick={onClose} disabled={accepting} disabledReason={sourcesTexts.acceptingReferenceImage}>
             {commonTexts.cancel}
           </ActionButton>
           <Box sx={{ flexGrow: 1 }} />
@@ -611,15 +530,14 @@ export function ImageGenerateDialog({
           <ActionButton
             variant="contained"
             startIcon={<CheckIcon />}
-            disabled={!image || (!reference && !crop) || session?.status !== 'ready' || preparing}
+            disabled={!image || session?.status !== 'ready' || preparing}
             disabledReason={acceptReason}
             onClick={() => {
-              if (reference || crop)
-                void accept(crop, async (result) => {
-                  // Ракурс из конструктора становится видом изображения при привязке.
-                  await onAccepted(reference ? { ...result, view: composer.options.view } : result);
-                  if (alive.current) onClose();
-                });
+              void accept(async (result) => {
+                // Ракурс из конструктора становится видом изображения при привязке.
+                await onAccepted({ ...result, view: composer.options.view });
+                if (alive.current) onClose();
+              });
             }}
           >
             {sourcesTexts.accept}
@@ -648,8 +566,7 @@ export function ImageGenerateDialog({
           if (editingBlocked || !editPrompt()) return;
           setConfirmation(null);
           setAgreedToken(null);
-          if (reference) composer.edit(text);
-          else setCoverPrompt(text);
+          composer.edit(text);
           void onGenerate(text);
         }}
         confirmDisabled={

@@ -1,8 +1,8 @@
 // Package agentexec задаёт контракты исполнителей провайдера-агента — опор (Executor, Images) и
-// обложки или референса проекта (CoverRunner); провайдер-агент — тот, чью генерацию исполняет
+// изображений референса проекта (CoverRunner); провайдер-агент — тот, чью генерацию исполняет
 // программа-агент из реестра (MediaProviderInfo.executor). Пакет-лист: его реализуют адаптеры
-// (internal/providers/codex), используют слой провайдеров (internal/providers), генерация обложки
-// и референсов (internal/covergen) и производство, которое владеет регистрацией кандидатов (Images).
+// (internal/providers/codex), используют слой провайдеров (internal/providers), генерация
+// референсов (internal/covergen) и производство, которое владеет регистрацией кандидатов (Images).
 package agentexec
 
 import (

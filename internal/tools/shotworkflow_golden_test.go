@@ -276,6 +276,8 @@ func (run toolCase) checkTree(t *testing.T, c golden.Case, before snapshot) {
 // workflow.json, созданные и удалённые каталоги) с эталоном. Время now() фиксировано,
 // провайдер test проекта-образца получает предел длины промпта 62 символа.
 func TestShotWorkflowGolden(t *testing.T) {
+	// park использует общий журнал публикации; профиль теста не касается состояния приложения.
+	t.Setenv("SONGFRAME_LOCAL_DIR", t.TempDir())
 	previousNow := shotworkflow.Now
 	shotworkflow.Now = func() string { return swNow }
 	t.Cleanup(func() { shotworkflow.Now = previousNow })

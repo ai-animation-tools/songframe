@@ -30,7 +30,6 @@ function bindings(services: { environment?: Record<string, unknown>; media?: Rec
     agents: missing,
     ai: missing,
     videoReview: missing,
-    cover: missing,
     referenceImages: missing,
     scenarioWorkflow: missing,
     productionWorkflow: missing,

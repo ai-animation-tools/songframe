@@ -346,7 +346,6 @@ export function CastPage(): ReactElement {
       {generationTarget?.project === project && (
         <ImageGenerateDialog
           key={`${project}:${generationTarget.entity.id}`}
-          mode="reference"
           project={project}
           target={generationTarget.entity.name || generationTarget.entity.id}
           initialPrompt={referenceImagePrompt({ name: generationTarget.entity.name })}

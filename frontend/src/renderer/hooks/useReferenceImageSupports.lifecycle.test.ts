@@ -49,9 +49,9 @@ const image = (option: ReferenceImageOption, sha256 = 'a'.repeat(64)): Generatio
 const inspect = vi.fn<(input: ReferenceImageGenerationInput) => Promise<GenerationReferenceImage[]>>();
 const referenceApi = { inspect };
 
-function RenderHook(options: ReferenceImageOption[], enabled = true, mode: 'cover' | 'reference' = 'reference') {
+function RenderHook(options: ReferenceImageOption[], enabled = true) {
   fixture.stateIndex = fixture.effectIndex = 0;
-  const value = useReferenceImageSupports(enabled, options, mode);
+  const value = useReferenceImageSupports(enabled, options);
   for (const effect of fixture.pending.splice(0)) effect();
   return value;
 }
@@ -76,7 +76,7 @@ beforeEach(() => {
   fixture.pending = [];
   inspect.mockReset();
   inspect.mockResolvedValue([image(first)]);
-  vi.stubGlobal('window', { api: { referenceImages: referenceApi, cover: referenceApi } });
+  vi.stubGlobal('window', { api: { referenceImages: referenceApi } });
 });
 afterEach(() => {
   for (const effect of fixture.effects) effect.cleanup?.();

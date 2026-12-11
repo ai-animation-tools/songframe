@@ -79,14 +79,17 @@ type tool func(root string, args []string) toolcli.Output
 
 // registry — инструменты приложения по имени. Имя вне реестра — ошибка «Неизвестный инструмент».
 var registry = map[string]tool{
-	"scene_scaffold":      scenescaffold.Run,
-	"lint_registry":       lintregistry.Run,
-	"check_assets":        checkassets.Run,
-	"check_workspace":     checkworkspace.Run,
-	"shot_status":         shotstatus.Run,
-	"continuity_brief":    continuitybrief.Run,
-	"update_scene_views":  sceneviews.Run,
-	"shot_workflow":       shotworkflow.Run,
+	"scene_scaffold":     scenescaffold.Run,
+	"lint_registry":      lintregistry.Run,
+	"check_assets":       checkassets.Run,
+	"check_workspace":    checkworkspace.Run,
+	"shot_status":        shotstatus.Run,
+	"continuity_brief":   continuitybrief.Run,
+	"update_scene_views": sceneviews.Run,
+	// Каталог состояния нужен лишь park: остальные действия сохраняют прежний вход без профиля.
+	"shot_workflow": func(root string, args []string) toolcli.Output {
+		return shotworkflow.RunWithLocalDir(root, args, LocalDir)
+	},
 	"verify_asset_replay": verifyassetreplay.Run,
 }
 

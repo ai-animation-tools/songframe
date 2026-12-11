@@ -21,15 +21,6 @@ export function unconfiguredStoryApi(): Api {
       download: async () => unconfigured('updates.download'),
       install: async () => unconfigured('updates.install')
     },
-    cover: {
-      inspect: async () => unconfigured('cover.inspect'),
-      create: async () => unconfigured('cover.create'),
-      prepare: async () => unconfigured('cover.prepare'),
-      generate: async () => unconfigured('cover.generate'),
-      view: async () => unconfigured('cover.view'),
-      accept: async () => unconfigured('cover.accept'),
-      close: async () => unconfigured('cover.close')
-    },
     referenceImages: {
       inspect: async () => unconfigured('referenceImages.inspect'),
       context: async () => unconfigured('referenceImages.context'),

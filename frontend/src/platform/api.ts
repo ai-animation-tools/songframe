@@ -188,7 +188,6 @@ export interface Bindings {
   scenarioWorkflow: () => Promise<typeof import('../../bindings/songframe/internal/app/scenarioworkflowservice')>;
   productionWorkflow: () => Promise<typeof import('../../bindings/songframe/internal/app/productionworkflowservice')>;
   videoReview: () => Promise<typeof import('../../bindings/songframe/internal/app/videoreviewservice')>;
-  cover: () => Promise<typeof import('../../bindings/songframe/internal/app/coverservice')>;
   referenceImages: () => Promise<typeof import('../../bindings/songframe/internal/app/referenceimagesservice')>;
   environment: () => Promise<typeof import('../../bindings/songframe/internal/app/environmentservice')>;
   media: () => Promise<typeof import('../../bindings/songframe/internal/app/mediaservice')>;
@@ -227,7 +226,6 @@ export const nativeBindings: Bindings = {
   scenarioWorkflow: () => import('../../bindings/songframe/internal/app/scenarioworkflowservice'),
   productionWorkflow: () => import('../../bindings/songframe/internal/app/productionworkflowservice'),
   videoReview: () => import('../../bindings/songframe/internal/app/videoreviewservice'),
-  cover: () => import('../../bindings/songframe/internal/app/coverservice'),
   referenceImages: () => import('../../bindings/songframe/internal/app/referenceimagesservice'),
   environment: () => import('../../bindings/songframe/internal/app/environmentservice'),
   media: () => import('../../bindings/songframe/internal/app/mediaservice'),
@@ -875,23 +873,22 @@ export function createApi(b: Bindings): Api {
   api.videoReview.cancel = (project, packageDir) =>
     call('videoReview.cancel', async () => toVideoReview(await (await b.videoReview()).Cancel(project, packageDir)));
 
-  // Обложка и референсы: создание, подготовка и запуск сначала проверяют доступ к провайдеру
+  // Референсы: создание, подготовка и запуск сначала проверяют доступ к провайдеру
   // изображений (диагностика до 10 с), подготовка ждёт каталог моделей и цену, поэтому без срока
   // ожидания оболочки; генерация идёт в Go в фоне, состояние читается через view. Закрытие ждёт
   // остановки работы сессии.
-  for (const prefix of ['cover', 'referenceImages'] as const) {
-    const service = prefix === 'cover' ? b.cover : b.referenceImages;
-    const group = api[prefix];
-    group.inspect = (input) => call(`${prefix}.inspect`, async () => (await service()).Inspect(toGenerationInput(input)));
-    group.create = (project, prompt, input) =>
-      call(`${prefix}.create`, async () => toCoverSession(await (await service()).Create(project, prompt, input ? toGenerationInput(input) : null)), false);
-    group.prepare = (id) => call(`${prefix}.prepare`, async () => toCoverSession(await (await service()).Prepare(id)), false);
-    group.generate = (id, requestSha, approval) =>
-      call(`${prefix}.generate`, async () => toCoverSession(await (await service()).Generate(id, requestSha, approval)), false);
-    group.view = (id) => call(`${prefix}.view`, async () => toCoverSession(await (await service()).View(id)));
-    group.close = (id) => call(`${prefix}.close`, async () => (await service()).Close(id), false);
-  }
-  api.cover.accept = (id, crop) => call('cover.accept', async () => (await b.cover()).Accept(id, crop));
+  api.referenceImages.inspect = (input) => call('referenceImages.inspect', async () => (await b.referenceImages()).Inspect(toGenerationInput(input)));
+  api.referenceImages.create = (project, prompt, input) =>
+    call(
+      'referenceImages.create',
+      async () => toCoverSession(await (await b.referenceImages()).Create(project, prompt, input ? toGenerationInput(input) : null)),
+      false
+    );
+  api.referenceImages.prepare = (id) => call('referenceImages.prepare', async () => toCoverSession(await (await b.referenceImages()).Prepare(id)), false);
+  api.referenceImages.generate = (id, requestSha, approval) =>
+    call('referenceImages.generate', async () => toCoverSession(await (await b.referenceImages()).Generate(id, requestSha, approval)), false);
+  api.referenceImages.view = (id) => call('referenceImages.view', async () => toCoverSession(await (await b.referenceImages()).View(id)));
+  api.referenceImages.close = (id) => call('referenceImages.close', async () => (await b.referenceImages()).Close(id), false);
   api.referenceImages.accept = (id) => call('referenceImages.accept', async () => (await b.referenceImages()).Accept(id));
   api.referenceImages.attach = (id, entityId, view) => call('referenceImages.attach', async () => (await b.referenceImages()).Attach(id, entityId, view ?? ''));
   api.referenceImages.context = (project, drafts) => call('referenceImages.context', async () => (await b.referenceImages()).Context(project, drafts ?? null));

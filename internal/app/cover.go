@@ -11,33 +11,25 @@ import (
 
 	"songframe/internal/agents"
 	"songframe/internal/covergen"
-	"songframe/internal/mediaapi"
 	"songframe/internal/providers"
 	"songframe/internal/referenceimage"
 	"songframe/internal/wire"
 )
 
-// textCoverWindowClosed — applicationTexts.coverWindowClosed.
-const textCoverWindowClosed = "Окно генерации обложки закрыто."
+// textImageWindowClosed — applicationTexts.imageWindowClosed.
+const textImageWindowClosed = "Окно генерации изображения закрыто."
 
-// CoverGenerators — генераторы обложки и референсов приложения (группы cover и
-// referenceImages): общая подготовка провайдером изображений проекта, различается только назначение.
-type CoverGenerators struct {
-	Cover     *covergen.Generator
-	Reference *covergen.Generator
-}
-
-// NewCoverGenerators связывает генераторы с явным выбором провайдера изображений (access), слоем
+// NewReferenceImageGenerator связывает генератор референсов с явным выбором провайдера изображений (access), слоем
 // провайдеров (платная подготовка через общий адаптер изображений), медиасервером окна (media:
-// временная папка сессии обложки разрешается для превью) и декодированием изображений
+// временная папка сессии изображения разрешается для превью) и декодированием изображений
 // средствами Go. Подготовка, проверка цены и отправка выполняются с отменой сессии.
-func NewCoverGenerators(access *agents.AccessChecker, layer *providers.Layer, media interface{ AllowRoot(string) error }) CoverGenerators {
+func NewReferenceImageGenerator(access *agents.AccessChecker, layer *providers.Layer, media interface{ AllowRoot(string) error }) *covergen.Generator {
 	assert := func(project string) error { return access.AssertSelection(&project, agents.KindImage) }
 	options := covergen.Options{
 		AllowMedia:      media.AllowRoot,
 		AssertSelection: assert,
 		ReadImage:       covergen.ReadImage,
-		CropImage:       covergen.CropImage,
+		Reference:       true,
 		Prepare: func(ctx context.Context, input covergen.CandidateInput) (*covergen.Candidate, error) {
 			return covergen.PrepareProject(ctx, input, covergen.ProjectOptions{
 				AssertSelection: assert,
@@ -52,12 +44,10 @@ func NewCoverGenerators(access *agents.AccessChecker, layer *providers.Layer, me
 			})
 		},
 	}
-	reference := options
-	reference.Reference = true
-	return CoverGenerators{Cover: covergen.New(options), Reference: covergen.New(reference)}
+	return covergen.New(options)
 }
 
-// coverRoutes — общая часть маршрутов cover:* и referenceImages:*: проверка доступа,
+// coverRoutes — маршруты referenceImages:*: проверка доступа,
 // проект каждой сессии и владелец-окно. Перезагрузка или закрытие окна закрывает его сессии, не
 // оставляя непринятые картинки до завершения приложения.
 type coverRoutes struct {
@@ -102,7 +92,7 @@ func (r *coverRoutes) closeOwned(windowID uint) {
 	for _, id := range ids {
 		go func() {
 			if err := r.generator.Close(id); err != nil {
-				log.Printf("Не удалось очистить временную обложку: %v", err)
+				log.Printf("Не удалось очистить временное изображение: %v", err)
 			}
 		}()
 	}
@@ -136,7 +126,7 @@ func (r *coverRoutes) create(ctx context.Context, project, prompt string, input 
 		return covergen.Session{}, err
 	}
 	if ctx != nil && ctx.Err() != nil {
-		return covergen.Session{}, errors.New(textCoverWindowClosed)
+		return covergen.Session{}, errors.New(textImageWindowClosed)
 	}
 	session, err := r.generator.Create(project, prompt, input)
 	if err != nil {
@@ -185,52 +175,4 @@ func (r *coverRoutes) close(ctx context.Context, id string) error {
 	delete(r.projects, id)
 	r.mu.Unlock()
 	return r.generator.Close(id)
-}
-
-// CoverService реализует window.api.cover: генерацию обложки проекта во временной сессии.
-type CoverService struct{ routes *coverRoutes }
-
-// NewCoverService создаёт группу cover на генераторе обложки.
-func NewCoverService(generator *covergen.Generator, access *agents.AccessChecker) *CoverService {
-	return &CoverService{routes: newCoverRoutes(generator, access)}
-}
-
-// Inspect читает выбранные опоры без создания сессии (доступно до выбора провайдера).
-func (s *CoverService) Inspect(input referenceimage.GenerationInput) ([]mediaapi.ReferenceImage, error) {
-	return wire.Done(referenceimage.Inspect(input))
-}
-
-// Create создаёт сессию обложки окна после проверки доступа к провайдеру изображений.
-func (s *CoverService) Create(ctx context.Context, project, prompt string, input *referenceimage.GenerationInput) (covergen.Session, error) {
-	return wire.Done(s.routes.create(ctx, project, prompt, input))
-}
-
-// Prepare готовит следующую попытку и цену; запрос генерации не отправляется.
-func (s *CoverService) Prepare(ctx context.Context, id string) (covergen.Session, error) {
-	return wire.Done(s.routes.prepare(ctx, id))
-}
-
-// Generate запускает подготовленную попытку по согласию на показанный SHA и промпт.
-func (s *CoverService) Generate(ctx context.Context, id, requestSha string, approval *covergen.Approval) (covergen.Session, error) {
-	return wire.Done(s.routes.generate(ctx, id, requestSha, approval))
-}
-
-// View — текущее состояние сессии.
-func (s *CoverService) View(id string) (covergen.Session, error) {
-	return wire.Done(s.routes.generator.View(id))
-}
-
-// Accept оставляет во временной сессии только выбранный квадрат для сохранения формы.
-func (s *CoverService) Accept(id string, crop *covergen.Crop) (covergen.Accepted, error) {
-	return s.routes.generator.Accept(id, crop)
-}
-
-// Close закрывает сессию и удаляет её временную папку после остановки работы.
-func (s *CoverService) Close(ctx context.Context, id string) error {
-	return s.routes.close(ctx, id)
-}
-
-// ServiceShutdown закрывает все сессии при завершении приложения.
-func (s *CoverService) ServiceShutdown() error {
-	return s.routes.generator.Shutdown()
 }

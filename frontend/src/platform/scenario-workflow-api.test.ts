@@ -29,7 +29,6 @@ function bindings(scenarioWorkflow: Record<string, unknown>): Bindings {
     agents: missing,
     ai: missing,
     videoReview: missing,
-    cover: missing,
     referenceImages: missing,
     environment: missing,
     media: missing,

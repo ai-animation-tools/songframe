@@ -1,61 +1,49 @@
-/** Кнопка обложки показывает исполнителя провайдера изображений, а не выбранного текстового агента. */
+/** Обложка загружается вручную; отсутствие провайдера изображений не ограничивает выбор файла. */
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import { sourcesTexts } from '@shared/texts/sources';
-import { TEST_AGENT_PROVIDER } from '@shared/testing/media-provider';
-import { imageStoryOptions } from '../../../testing/imageStories';
+import { IMAGE_STORY_PATH, imageStoryOptions } from '../../../testing/imageStories';
+import { storyFileUrl } from '../../../testing/storybook';
 import { CoverSection } from './CoverSection';
-
-const noop = (): void => undefined;
 
 const meta = {
   title: 'Исходники/Обложка',
   component: CoverSection,
   tags: ['!autodocs'],
-  args: { coverSrc: null, onPick: async () => undefined, onRemove: noop, onDrop: noop, onGenerate: noop },
-  parameters: { songframe: imageStoryOptions() }
+  args: { coverSrc: null, onPick: fn(async () => undefined), onRemove: fn(), onDrop: fn() },
+  parameters: { songframe: imageStoryOptions({}, false) }
 } satisfies Meta<typeof CoverSection>;
 export default meta;
-type Story = StoryObj<typeof meta>;
+type Story = StoryObj<typeof CoverSection>;
 
-/** Агентный провайдер изображений с исполнителем Codex при выбранном текстовом агенте Claude. */
-export const AgentExecutor: Story = {
-  name: 'Исполнитель изображений Codex при агенте Claude',
-  parameters: {
-    songframe: (() => {
-      const options = imageStoryOptions({ provider: TEST_AGENT_PROVIDER });
-      return { ...options, app: { ...options.app, agentProvider: 'claude' } };
-    })()
-  },
-  play: async ({ canvasElement }) => {
-    const button = within(canvasElement).getByRole('button', { name: sourcesTexts.generateCover });
-    await expect(button).toBeEnabled();
-    await expect(button.querySelector('[data-agent-icon="codex"]')).not.toBeNull();
-    await expect(button.querySelector('[data-agent-icon="claude"]')).toBeNull();
+export const UploadWithoutProvider: Story = {
+  name: 'Загрузка файла без провайдера изображений',
+  tags: ['ci'],
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: new RegExp(sourcesTexts.uploadCover) }));
+    await expect(args.onPick).toHaveBeenCalled();
+    await expect(canvas.queryByRole('button', { name: sourcesTexts.generateCover })).not.toBeInTheDocument();
   }
 };
 
-/** Прямой запрос к сервису без исполнителя — обычная кнопка без знака агента. */
-export const DirectProvider: Story = {
-  name: 'Прямой провайдер — без знака агента',
-  parameters: {
-    songframe: (() => {
-      const options = imageStoryOptions();
-      return { ...options, app: { ...options.app, agentProvider: 'claude' } };
-    })()
-  },
+export const UploadedCover: Story = {
+  name: 'Загруженная обложка — возврат к картинке трека',
+  args: { coverSrc: storyFileUrl(IMAGE_STORY_PATH), useTrackCover: true },
   play: async ({ canvasElement }) => {
-    const button = within(canvasElement).getByRole('button', { name: sourcesTexts.generateCover });
-    await expect(button).toBeEnabled();
-    await expect(button.querySelector('[data-agent-icon]')).toBeNull();
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('img', { name: sourcesTexts.cover })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: sourcesTexts.useTrackCover })).toBeEnabled();
   }
 };
 
-/** Без провайдера изображений кнопка выключена с причиной из настроек. */
-export const ProviderRequired: Story = {
-  name: 'Без провайдера изображений',
-  parameters: { songframe: imageStoryOptions({}, false) },
+export const EmbeddedCover: Story = {
+  name: 'Картинка из трека — только замена файлом',
+  args: { coverSrc: storyFileUrl(IMAGE_STORY_PATH), onRemove: null },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('button', { name: sourcesTexts.generateCover })).toBeDisabled();
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('img', { name: sourcesTexts.cover })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: sourcesTexts.removeCover })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: sourcesTexts.useTrackCover })).not.toBeInTheDocument();
   }
 };

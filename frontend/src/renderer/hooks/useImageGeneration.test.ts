@@ -85,9 +85,9 @@ const api = {
   attach: vi.fn(),
   close: vi.fn()
 };
-function RenderHook(mode: 'cover' | 'reference' = 'reference', input?: ReferenceImageGenerationInput) {
+function RenderHook(input?: ReferenceImageGenerationInput) {
   fixture.stateIndex = fixture.refIndex = fixture.callbackIndex = fixture.effectIndex = 0;
-  const value = useImageGeneration('/project', mode, input);
+  const value = useImageGeneration('/project', input);
   for (const effect of fixture.pending.splice(0)) effect();
   return value;
 }
@@ -112,7 +112,7 @@ beforeEach(() => {
   api.generate.mockResolvedValue(ready);
   api.accept.mockResolvedValue(result);
   api.close.mockResolvedValue(undefined);
-  vi.stubGlobal('window', { api: { referenceImages: api, cover: api } });
+  vi.stubGlobal('window', { api: { referenceImages: api } });
 });
 
 describe('жизненный цикл генерации референса', () => {
@@ -124,7 +124,7 @@ describe('жизненный цикл генерации референса', ()
     expect(RenderHook().preparedSha).toBeNull();
     expect(api.close).toHaveBeenCalledExactlyOnceWith('reference-session');
     const accepted = vi.fn();
-    await previous.accept(null, accepted);
+    await previous.accept(accepted);
     await previous.generate({ approvalToken: 'token', promptConfirmed: true });
     await previous.next();
     expect(accepted).not.toHaveBeenCalled();
@@ -135,7 +135,7 @@ describe('жизненный цикл генерации референса', ()
     const next = { ...prepared, id: 'edited-session', prompt: '  Только мой текст\n', requestSha: 'new-sha', approvalToken: 'new-token' };
     api.create.mockResolvedValue({ ...next, requestSha: null, approvalToken: null });
     api.prepare.mockResolvedValue(next);
-    await RenderHook('reference', { images: [] }).start(next.prompt);
+    await RenderHook({ images: [] }).start(next.prompt);
     expect(api.create).toHaveBeenLastCalledWith('/project', next.prompt, { images: [] });
     await RenderHook().generate({ approvalToken: 'token', promptConfirmed: true });
     expect(api.generate).toHaveBeenCalledTimes(1);
@@ -156,7 +156,7 @@ describe('жизненный цикл генерации референса', ()
     expect(RenderHook().editPrompt()).toBe(false);
     finish(ready);
     await submitting;
-    await RenderHook().accept(null, async () => {
+    await RenderHook().accept(async () => {
       throw new Error('Привязка не сохранена');
     });
     expect(RenderHook().attachmentPending).toBe(true);
@@ -174,62 +174,48 @@ describe('жизненный цикл генерации референса', ()
     };
     api.create.mockResolvedValue({ ...snapshot, requestSha: null, approvalToken: null });
     api.prepare.mockResolvedValue(snapshot);
-    await RenderHook('reference', input).start('  Герой  ');
+    await RenderHook(input).start('  Герой  ');
     expect(api.create).toHaveBeenCalledExactlyOnceWith('/project', '  Герой  ', input);
-    await RenderHook('reference', { images: [] }).next();
+    await RenderHook({ images: [] }).next();
     expect(api.create).toHaveBeenCalledTimes(1);
     expect(api.prepare.mock.calls).toEqual([['reference-session'], ['reference-session']]);
-    expect(RenderHook('reference').session).toEqual(snapshot);
+    expect(RenderHook().session).toEqual(snapshot);
     expect(api.generate).not.toHaveBeenCalled();
   });
 
   it('правка текста после результата сохраняет кандидата; «Ещё» с новым текстом создаёт сессию с теми же опорами без отправки', async () => {
     const input = { images: [{ path: '/uploads/hero.png', label: 'Анфас' }] };
-    await RenderHook('reference', input).start('Герой <&>');
-    await RenderHook('reference', input).generate({ approvalToken: 'token', promptConfirmed: true });
-    const current = RenderHook('reference', input);
+    await RenderHook(input).start('Герой <&>');
+    await RenderHook(input).generate({ approvalToken: 'token', promptConfirmed: true });
+    const current = RenderHook(input);
     expect(current.promptChanged('Герой <&>')).toBe(false);
     expect(current.promptChanged('Герой в профиль')).toBe(true);
     expect(current.editPrompt()).toBe(true);
-    expect(RenderHook('reference', input).session?.image).toEqual(ready.image);
-    expect(RenderHook('reference', input).preparedSha).toBeNull();
+    expect(RenderHook(input).session?.image).toEqual(ready.image);
+    expect(RenderHook(input).preparedSha).toBeNull();
     expect(api.close).not.toHaveBeenCalled();
 
     // Без правки «Ещё» готовит прежнюю сессию; её новая оценка тоже требует отдельного согласия.
     api.prepare.mockResolvedValueOnce({ ...ready, requestSha: 'repeat-sha', approvalToken: 'repeat-token' });
-    await RenderHook('reference', input).next('Герой <&>');
+    await RenderHook(input).next('Герой <&>');
     expect(api.create).toHaveBeenCalledTimes(1);
     expect(api.prepare).toHaveBeenLastCalledWith('reference-session');
 
     const edited = { ...prepared, id: 'edited-session', prompt: 'Герой в профиль', requestSha: 'edited-sha', approvalToken: 'edited-token' };
     api.create.mockResolvedValueOnce({ ...edited, requestSha: null, approvalToken: null });
     api.prepare.mockResolvedValueOnce(edited);
-    await expect(RenderHook('reference', input).next('Герой в профиль')).resolves.toEqual(edited);
+    await expect(RenderHook(input).next('Герой в профиль')).resolves.toEqual(edited);
     expect(api.close).toHaveBeenCalledExactlyOnceWith('reference-session');
     expect(api.create).toHaveBeenLastCalledWith('/project', 'Герой в профиль', input);
     expect(api.prepare).toHaveBeenLastCalledWith('edited-session');
-    expect(RenderHook('reference', input).session).toEqual(edited);
-    expect(RenderHook('reference', input).promptChanged('Герой в профиль')).toBe(false);
+    expect(RenderHook(input).session).toEqual(edited);
+    expect(RenderHook(input).promptChanged('Герой в профиль')).toBe(false);
     // Подготовка новой попытки ничего не отправляет, а токены прежней сессии к ней не подходят.
     expect(api.generate).toHaveBeenCalledTimes(1);
-    await RenderHook('reference', input).generate({ approvalToken: 'repeat-token', promptConfirmed: true });
+    await RenderHook(input).generate({ approvalToken: 'repeat-token', promptConfirmed: true });
     expect(api.generate).toHaveBeenCalledTimes(1);
-    await RenderHook('reference', input).generate({ approvalToken: 'edited-token', promptConfirmed: true });
+    await RenderHook(input).generate({ approvalToken: 'edited-token', promptConfirmed: true });
     expect(api.generate).toHaveBeenLastCalledWith('edited-session', 'edited-sha', { approvalToken: 'edited-token', promptConfirmed: true });
-  });
-
-  it('обложка сравнивает текст без краевых пробелов, как он уходит в запрос', async () => {
-    await RenderHook('cover').start('  Обложка  ');
-    expect(api.create).toHaveBeenCalledExactlyOnceWith('/project', 'Обложка', { images: [] });
-    expect(RenderHook('cover').promptChanged('Обложка\n')).toBe(false);
-    expect(RenderHook('cover').promptChanged('Новая обложка')).toBe(true);
-  });
-
-  it('обложка передаёт выбранные опоры и снимает подготовку при изменении выбора', async () => {
-    await RenderHook('cover', { images: [{ path: '/uploads/hero.png', label: 'Герой' }] }).start('Обложка');
-    expect(api.create).toHaveBeenCalledExactlyOnceWith('/project', 'Обложка', { images: [{ path: '/uploads/hero.png', label: 'Герой' }] });
-    expect(RenderHook('cover').invalidate()).toBe(true);
-    expect(RenderHook('cover').session).toBeNull();
   });
 
   it('подготовка не отправляет генерацию, двойной клик отправляет ровно один согласованный запрос', async () => {
@@ -251,7 +237,7 @@ describe('жизненный цикл генерации референса', ()
     expect(api.generate).not.toHaveBeenCalled();
     await RenderHook().generate({ approvalToken: 'token', promptConfirmed: true });
     const accepted = vi.fn();
-    await RenderHook().accept(null, accepted);
+    await RenderHook().accept(accepted);
     expect(api.accept).toHaveBeenCalledExactlyOnceWith('reference-session');
     expect(accepted).toHaveBeenCalledExactlyOnceWith(result);
     unmount();
@@ -261,12 +247,12 @@ describe('жизненный цикл генерации референса', ()
   it('при ошибке attach сохраняет кандидата и повторяет привязку без новой генерации и повторного accept', async () => {
     const current = await prepareReady();
     const attach = vi.fn().mockRejectedValueOnce(new Error('Не удалось сохранить привязку')).mockResolvedValueOnce(undefined);
-    await current.accept(null, attach);
+    await current.accept(attach);
     expect(RenderHook().error).toBe('Не удалось сохранить привязку');
     expect(RenderHook().session?.image).toEqual(ready.image);
     expect(RenderHook().attachmentPending).toBe(true);
     await RenderHook().generate({ approvalToken: 'token', promptConfirmed: true });
-    await RenderHook().accept(null, attach);
+    await RenderHook().accept(attach);
     expect(api.accept).toHaveBeenCalledTimes(1);
     expect(attach).toHaveBeenCalledTimes(2);
     expect(api.generate).toHaveBeenCalledTimes(1);
@@ -297,7 +283,7 @@ describe('жизненный цикл генерации референса', ()
       })
     );
     const accepted = vi.fn();
-    const accepting = current.accept(null, accepted);
+    const accepting = current.accept(accepted);
     unmount();
     finish(result);
     await accepting;

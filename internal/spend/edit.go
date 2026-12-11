@@ -22,10 +22,14 @@ type Ref struct {
 	FileSHA256    string  `json:"fileSha256"`
 }
 
-// entry — запись с идентификаторами ссылки для сравнения same.
-func (ref Ref) entry() Entry {
-	return Entry{Shot: ref.Shot, Attempt: ref.Attempt, Kind: ref.Kind, Provider: ref.Provider, RequestSHA256: ref.RequestSHA256, GenerationID: ref.GenerationID,
-		Frame: ref.Frame, FileSHA256: ref.FileSHA256}
+// matches выбирает точную строку для правки. Ссылка не является живым запросом:
+// отсутствующий номер не разрешает ей выбрать другую попытку или уже найденную генерацию.
+func (ref Ref) matches(entry Entry) bool {
+	return entry.Shot == ref.Shot && entry.Attempt == ref.Attempt && entry.Kind == ref.Kind &&
+		entry.Provider == ref.Provider && entry.RequestSHA256 == ref.RequestSHA256 &&
+		entry.Frame == ref.Frame && entry.FileSHA256 == ref.FileSHA256 &&
+		((entry.GenerationID == nil && ref.GenerationID == nil) ||
+			(entry.GenerationID != nil && ref.GenerationID != nil && *entry.GenerationID == *ref.GenerationID))
 }
 
 // Тексты отказов правки стоимости.
@@ -59,6 +63,9 @@ func checkAmount(amount *float64, unit string) error {
 // отправки, отправка без списания (в том числе учтённая по оценке; снятая сумма возвращает оценку). Перед правкой живые запросы переносятся в журнал, правка
 // пишется в него с UserAmount; файлы попытки не меняются.
 func SetAmount(root string, ref Ref, amount *float64, unit string) error {
+	lock := projectfs.LockProject(root)
+	defer lock.Unlock()
+	defer lock.Changed()
 	if err := checkAmount(amount, unit); err != nil {
 		return err
 	}
@@ -66,8 +73,7 @@ func SetAmount(root string, ref Ref, amount *float64, unit string) error {
 	if err != nil {
 		return err
 	}
-	target := ref.entry()
-	index := slices.IndexFunc(all, func(entry Entry) bool { return entry.Shot == ref.Shot && entry.Kind == ref.Kind && same(entry, target) })
+	index := slices.IndexFunc(all, func(entry Entry) bool { return ref.matches(entry) })
 	if index < 0 {
 		return errors.New(textEntryMissing)
 	}
@@ -75,14 +81,14 @@ func SetAmount(root string, ref Ref, amount *float64, unit string) error {
 	if found.Status != StatusManual && found.Amount != nil && !found.UserAmount && !found.Estimated {
 		return errors.New(textServiceReported)
 	}
-	if err := Sync(root); err != nil {
+	if err := syncDiscarding(root, ""); err != nil {
 		return err
 	}
 	entries, err := readJournal(root)
 	if err != nil {
 		return err
 	}
-	index = slices.IndexFunc(entries, func(entry Entry) bool { return entry.Shot == ref.Shot && entry.Kind == ref.Kind && same(entry, target) })
+	index = slices.IndexFunc(entries, func(entry Entry) bool { return ref.matches(entry) })
 	if index < 0 {
 		return errors.New(textEntryMissing)
 	}
@@ -122,13 +128,16 @@ type Kit struct {
 // (KitPrefix+Mxx), а SHA запроса и номер генерации берутся из снимка комплекта: так сводка
 // узнаёт в ней принятое видео.
 func AddAccepted(root string, kit Kit, amount float64, unit string) error {
+	lock := projectfs.LockProject(root)
+	defer lock.Unlock()
+	defer lock.Changed()
 	if err := checkAmount(&amount, unit); err != nil {
 		return err
 	}
 	if strings.TrimSpace(kit.RequestSHA256) == "" {
 		return errors.New(textEntryMissing)
 	}
-	if err := Sync(root); err != nil {
+	if err := syncDiscarding(root, ""); err != nil {
 		return err
 	}
 	entries, err := readJournal(root)

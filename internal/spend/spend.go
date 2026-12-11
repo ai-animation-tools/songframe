@@ -27,7 +27,7 @@
 // У каждой записи есть дата возникновения расхода (At); записи без даты законны — дата неизвестна.
 //
 // Одна генерация учитывается один раз: запись с номером генерации совпадает с другой по
-// провайдеру и номеру, запись без номера (исход отправки неизвестен) — по SHA-256 запроса.
+// провайдеру и номеру, запись без номера — по запросу и папке попытки.
 // Поэтому перенос попытки в очередь, повторная приёмка и найденный позже номер генерации не
 // удваивают расход, а повтор по сохранённому запросу (тот же SHA, новый номер) учитывается
 // отдельно. Неизвестный расход не считается нулём, разные единицы не складываются.
@@ -46,6 +46,7 @@ import (
 
 	"songframe/internal/mediaadapters"
 	"songframe/internal/mediaapi"
+	"songframe/internal/mediafile"
 	"songframe/internal/projectfs"
 )
 
@@ -130,22 +131,19 @@ type live struct {
 	sent  bool
 }
 
-// same — две записи описывают одну отправку: по номеру генерации, а без номера — по SHA запроса.
-// Своя опора — по попытке, опоре и SHA файла. Видео вне приложения (ручная генерация, своё
-// видео) — по SHA запроса и папке попытки: повторная загрузка с теми же опорами и промптом даёт
-// тот же SHA, но это новый материал со своей стоимостью, и он не заменяет запись прежней попытки.
-// Папку прежней попытки новая не занимает (UsedAttempts).
+// same сопоставляет прежнюю запись с живым запросом. Найденный номер дополняет запись
+// только той же попытки; повтор с тем же запросом в другой папке сохраняет отдельную оплату.
+// С уже известным номером генерация узнаётся по провайдеру и номеру после переноса пакета.
 func same(a, b Entry) bool {
 	if a.Frame != "" || b.Frame != "" {
 		return a.Frame == b.Frame && a.Attempt == b.Attempt && a.FileSHA256 == b.FileSHA256
 	}
-	if a.Status == StatusManual && b.Status == StatusManual && a.GenerationID == nil && b.GenerationID == nil {
-		return a.RequestSHA256 != "" && a.RequestSHA256 == b.RequestSHA256 && a.Attempt == b.Attempt
-	}
 	if a.GenerationID != nil && b.GenerationID != nil {
 		return a.Provider == b.Provider && *a.GenerationID == *b.GenerationID
 	}
-	return a.RequestSHA256 != "" && a.RequestSHA256 == b.RequestSHA256 && (a.GenerationID == nil || b.GenerationID == nil)
+	return a.RequestSHA256 != "" && a.RequestSHA256 == b.RequestSHA256 && a.Attempt == b.Attempt &&
+		a.Provider == b.Provider && a.Kind == b.Kind && (a.Status == StatusManual) == (b.Status == StatusManual) &&
+		(a.GenerationID == nil || b.GenerationID != nil)
 }
 
 // readJournal — записи журнала; нет файла — пусто, повреждённый файл — ошибка (не перезаписывается).
@@ -174,7 +172,7 @@ func merge(entries []Entry, current []live) []Entry {
 	for _, item := range current {
 		if !item.sent {
 			result = slices.DeleteFunc(result, func(entry Entry) bool {
-				return entry.GenerationID == nil && entry.Status == StatusUnknown && entry.RequestSHA256 == item.entry.RequestSHA256
+				return entry.GenerationID == nil && entry.Status == StatusUnknown && same(entry, item.entry)
 			})
 			continue
 		}
@@ -185,6 +183,9 @@ func merge(entries []Entry, current []live) []Entry {
 		// у отправки — только неизвестное списание или оценку: сообщённое сервисом позже важнее.
 		for _, stored := range result {
 			// Дата записи ставится один раз: живое состояние её не переписывает и не стирает.
+			if same(stored, entry) && entry.Note == "" {
+				entry.Note = stored.Note
+			}
 			if same(stored, entry) && stored.At != "" {
 				entry.At = stored.At
 			}
@@ -216,6 +217,14 @@ func Sync(root string) error {
 // генерации и свои опоры этой попытки из журнала убираются: их стоимость вписал сам пользователь,
 // и удаление попытки — его решение отказаться от этой записи вместе с материалом.
 func SyncDiscarding(root, attempt string) error {
+	lock := projectfs.LockProject(root)
+	defer lock.Unlock()
+	defer lock.Changed()
+	return syncDiscarding(root, attempt)
+}
+
+// syncDiscarding сохраняет журнал под общей границей проекта, уже взятой вызывающим.
+func syncDiscarding(root, attempt string) error {
 	entries, err := readJournal(root)
 	if err != nil {
 		return err
@@ -232,7 +241,7 @@ func SyncDiscarding(root, attempt string) error {
 	if slices.EqualFunc(entries, next, equal) {
 		return nil
 	}
-	return projectfs.WriteJSON(filepath.Join(root, filepath.FromSlash(File)), journal{SchemaVersion: 1, Entries: next})
+	return write(root, next)
 }
 
 // now — текущее время для даты новой записи; тесты подменяют его.
@@ -326,6 +335,62 @@ func scan(root string) ([]live, error) {
 			result = append(result, ownFrames(directory, attempt)...)
 		}
 	}
+	archive, err := scanImageArchive(root, "plan/reference-images", SourceCasting)
+	if err != nil {
+		return nil, err
+	}
+	return append(result, archive...), nil
+}
+
+// scanImageArchive восстанавливает отправки по постоянным запросам даже без session.json:
+// расход принадлежит попытке провайдера, квитанция окна не является владельцем оплаты.
+func scanImageArchive(root, base, source string) ([]live, error) {
+	result := []live{}
+	sessions, err := os.ReadDir(filepath.Join(root, filepath.FromSlash(base)))
+	if errors.Is(err, os.ErrNotExist) {
+		return result, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	for _, session := range sessions {
+		if !session.IsDir() {
+			continue
+		}
+		jobsBase := base + "/" + session.Name() + "/image-jobs"
+		jobs, err := os.ReadDir(filepath.Join(root, filepath.FromSlash(jobsBase)))
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		for _, job := range jobs {
+			if !job.IsDir() {
+				continue
+			}
+			attempt := jobsBase + "/" + job.Name() + "/request"
+			directory := filepath.Join(root, filepath.FromSlash(attempt))
+			item, ok := readRequest(directory, attempt)
+			if !ok {
+				continue
+			}
+			var request struct {
+				Prompt struct {
+					Path string `json:"path"`
+				} `json:"prompt"`
+			}
+			readFile(filepath.Join(directory, "request.json"), &request)
+			note := ""
+			if path, err := mediafile.LocalFile(directory, request.Prompt.Path); err == nil {
+				if data, err := os.ReadFile(path); err == nil {
+					note = shortNote(string(data))
+				}
+			}
+			item.entry.Shot, item.entry.Source, item.entry.Note = "", source, note
+			result = append(result, item)
+		}
+	}
 	return result, nil
 }
 
@@ -342,6 +407,7 @@ func readRequest(directory, attempt string) (live, bool) {
 		GenerationID     *string  `json:"generation_id"`
 		CreditsConsumed  *float64 `json:"credits_consumed"`
 		QuotedCredits    *float64 `json:"quoted_credits"`
+		ManualResult     bool     `json:"manual_result"`
 		ManualGeneration *struct {
 			AttachedAt string `json:"attached_at"`
 			Cost       *struct {
@@ -371,7 +437,7 @@ func readRequest(directory, attempt string) (live, bool) {
 			unit := cost.Unit
 			entry.Amount, entry.Unit = cost.Amount, &unit
 		}
-	case entry.GenerationID != nil:
+	case entry.GenerationID != nil || state.ManualResult:
 		entry.Status = StatusSent
 		// Сервис принял запрос, но списание не сообщил: расход — одобренная перед отправкой цена.
 		if entry.Amount == nil && entry.Quoted != nil {

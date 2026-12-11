@@ -22,8 +22,6 @@ export function useSourcesForm() {
   const [idea, setIdea] = useState('');
   const [coverNew, setCoverNew] = useState<string | null>(null);
   const [coverRemove, setCoverRemove] = useState(false);
-  const [coverGenerationOpen, setCoverGenerationOpen] = useState(false);
-  const [generatedCover, setGeneratedCover] = useState<{ id: string; path: string } | null>(null);
   const [referenceTarget, setReferenceTarget] = useState<{ project: string; key: number } | null>(null);
   const generatedRefs = useRef(new Set<string>());
   const projectScope = useRef(new RequestScope());
@@ -41,14 +39,6 @@ export function useSourcesForm() {
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [savedRefs, setSavedRefs] = useState('[]');
-
-  // Принятый обрезанный файл нужен до сохранения формы; замена и уход со страницы удаляют временную сессию.
-  useEffect(
-    () => () => {
-      if (generatedCover) void window.api.cover.close(generatedCover.id).catch(() => undefined);
-    },
-    [generatedCover]
-  );
 
   const closeGeneratedRefs = useCallback(() => {
     const sessions = [...generatedRefs.current];
@@ -113,8 +103,6 @@ export function useSourcesForm() {
       setIdea(next.ideaText);
       setTrackNew(null);
       setCoverNew(null);
-      setGeneratedCover(null);
-      setCoverGenerationOpen(false);
       setCoverRemove(false);
       setRefs(loadedRefs);
       setRemovalProblems({});
@@ -195,7 +183,6 @@ export function useSourcesForm() {
   const selectCover = (paths: string[]): void => {
     const [path] = paths;
     if (path) {
-      if (generatedCover?.path !== path) setGeneratedCover(null);
       // Уже сохранённая обложка не должна копироваться поверх самой себя при сохранении.
       setCoverNew(path === view?.coverPath ? null : path);
       setCoverRemove(false);
@@ -393,7 +380,8 @@ export function useSourcesForm() {
   const manifest = view?.manifest;
   const fileUrl = (relativeOrAbsolute: string, absolute = false): string =>
     window.api.shell.fileUrl(absolute ? relativeOrAbsolute : joinPath(project, 'source', relativeOrAbsolute));
-  const coverSrc = coverNew ? fileUrl(coverNew, true) : !coverRemove && view?.coverPath ? fileUrl(view?.coverPath, true) : null;
+  // Выбранный файл и сохранённая обложка имеют приоритет; удаление возвращает картинку трека без записи флага скрытия.
+  const coverSrc = coverNew ? fileUrl(coverNew, true) : !coverRemove && view?.coverPath ? fileUrl(view.coverPath, true) : (view?.trackCoverDataUrl ?? null);
   const savedKinds = manifest?.kinds?.length ? manifest.kinds : DEFAULT_SOURCE_KINDS;
   const dirty =
     !!(input.track || input.lyrics || input.idea || input.cover) ||
@@ -418,32 +406,14 @@ export function useSourcesForm() {
       coverSrc,
       onPick: pickCover,
       onDrop: selectCover,
-      onGenerate: () => setCoverGenerationOpen(true),
-      onRemove: () => {
-        setCoverNew(null);
-        setGeneratedCover(null);
-        setCoverRemove(!!manifest?.cover);
-      }
-    },
-    coverGenerationProps: {
-      open: coverGenerationOpen,
-      project,
-      idea,
-      referenceInput: {
-        images: refs.flatMap((reference) =>
-          reference.files.map((file) => {
-            const option = referenceImageOption({ path: file.sourcePath ?? joinPath(project, 'source', file.existingPath!), view: file.view });
-            return { ...option, label: `${reference.name || reference.id} · ${option.label}` };
-          })
-        )
-      },
-      onClose: () => setCoverGenerationOpen(false),
-      onAccepted: (result: { id: string; path: string }) => {
-        setCoverNew(result.path);
-        setCoverRemove(false);
-        setGeneratedCover(result);
-        notify(sourcesTexts.coverSelected, 'info');
-      }
+      useTrackCover: !!view?.trackCoverDataUrl,
+      onRemove:
+        coverNew || (!coverRemove && manifest?.cover)
+          ? () => {
+              setCoverNew(null);
+              setCoverRemove(!!manifest?.cover);
+            }
+          : null
     },
     referenceGenerationProps: generationReference
       ? {

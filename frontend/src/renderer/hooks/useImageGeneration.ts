@@ -2,7 +2,7 @@ import { sourcesTexts } from '@shared/texts/sources';
 /** Общий цикл изображений: подготовка и согласование всегда предшествуют единственной отправке. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReferenceImageGenerationInput } from '@shared/reference-image-generation';
-import type { CoverCrop, CoverGenerationApproval, CoverGenerationSession } from '@shared/cover-generation';
+import type { CoverGenerationApproval, CoverGenerationSession } from '@shared/cover-generation';
 import type { ReferenceView } from '@shared/types';
 import { MEDIA_PROVIDERS } from '@shared/media-providers';
 import { priceAllowsGeneration } from '@shared/generation-consent';
@@ -17,10 +17,10 @@ export interface ImageGenerationResult {
   view?: ReferenceView | null;
 }
 
-export function useImageGeneration(project: string, mode: 'cover' | 'reference' = 'cover', referenceInput?: ReferenceImageGenerationInput) {
-  const api = mode === 'reference' ? window.api.referenceImages : window.api.cover;
+export function useImageGeneration(project: string, referenceInput?: ReferenceImageGenerationInput) {
+  const api = window.api.referenceImages;
   const { describeError, notify, aiAccess } = useApp();
-  // Обложку готовит провайдер изображений проекта; выбранный агент на неё не влияет.
+  // Референс готовит провайдер изображений проекта; выбранный агент на неё не влияет.
   const blockedReason = aiActionProblem(aiAccess, 'image');
   const [session, setSession] = useState<CoverGenerationSession | null>(null);
   const [working, setWorking] = useState(false);
@@ -99,17 +99,15 @@ export function useImageGeneration(project: string, mode: 'cover' | 'reference' 
     [api, update]
   );
 
-  /** Текст, который уходит в create: референс сохраняет точный текст редактора, обложка — без краевых пробелов. */
-  const requestPrompt = useCallback((prompt: string): string => (mode === 'reference' ? prompt : prompt.trim()), [mode]);
+  /** Референс сохраняет точный текст редактора, включая краевые пробелы. */
+  const requestPrompt = useCallback((prompt: string): string => prompt, []);
 
   /** Создаёт сессию с текущими опорами и сразу готовит её; вызывается только внутри perform. */
   const create = async (prompt: string): Promise<CoverGenerationSession | null> => {
     if (currentBlock.current) throw new Error(currentBlock.current);
     const text = requestPrompt(prompt);
-    // Оба вида запроса получают только явно выбранные опоры.
-    const created = await (mode === 'reference'
-      ? window.api.referenceImages.create(project, text, referenceInput ?? { images: [] })
-      : window.api.cover.create(project, text, referenceInput ?? { images: [] }));
+    // Запрос получает только явно выбранные опоры.
+    const created = await api.create(project, text, referenceInput ?? { images: [] });
     id.current = created.id;
     // Закрытие диалога может опередить create: полученный позднее каталог всё равно удаляется.
     if (!update(created)) {
@@ -198,22 +196,14 @@ export function useImageGeneration(project: string, mode: 'cover' | 'reference' 
       }
     });
 
-  const accept = (crop: CoverCrop | null, onAccepted: (result: ImageGenerationResult) => void | Promise<void>): Promise<void | undefined> =>
+  const accept = (onAccepted: (result: ImageGenerationResult) => void | Promise<void>): Promise<void | undefined> =>
     perform(async () => {
       if (!session?.image || id.current !== session.id || session.status !== 'ready' || session.preparing) return;
       setAccepting(true);
       try {
-        const result =
-          mode === 'reference'
-            ? (referenceResult.current ?? (await window.api.referenceImages.accept(session.id)))
-            : crop
-              ? await window.api.cover.accept(session.id, crop)
-              : null;
-        if (!result) return;
-        if (mode === 'reference') {
-          referenceResult.current = result;
-          if (alive.current) setAttachmentPending(true);
-        }
+        const result = referenceResult.current ?? (await api.accept(session.id));
+        referenceResult.current = result;
+        if (alive.current) setAttachmentPending(true);
         if (!alive.current) return;
         // Ошибка привязки не закрывает окно: повтор приёмки использует тот же оплаченный оригинал.
         await onAccepted(result);

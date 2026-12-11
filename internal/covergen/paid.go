@@ -352,10 +352,30 @@ func sameNumber(left, right *float64) bool {
 	return *left == *right
 }
 
+// spendRecordError сообщает об отказе учёта при уже полученном оригинале.
+// Сессия сохраняет готовую картинку и повторяет запись при приёмке без новой отправки.
+type spendRecordError struct{ cause error }
+
+// Error объясняет повтор сохранения расхода без новой отправки.
+func (e *spendRecordError) Error() string {
+	return "Не удалось записать расход. Оплаченный оригинал сохранён. Исправьте журнал расходов и повторите приёмку; новая отправка не нужна."
+}
+
+// Unwrap сохраняет причину отказа для диагностики владельцем.
+func (e *spendRecordError) Unwrap() error { return e.cause }
+
+// recordSpend сохраняет текущую отправку референса; сохранённые сессии обложки не отправляются приложением.
+func (p *paidAttempt) recordSpend() error {
+	if p.spendNote == "" {
+		return nil
+	}
+	return spend.RecordCasting(p.project, p.prepared.RequestDir, p.spendNote)
+}
+
 // generate — единственная попытка: повторная проверка цены, одна отправка того же SHA через
 // владельца согласования, ожидание результата, запоминание фактического списания и сбор одного
 // изображения. После начала отправки отмена не разрешает повтор и не обещает возврат кредитов.
-func (p *paidAttempt) generate(ctx context.Context, allowUnknownCost bool) (string, error) {
+func (p *paidAttempt) generate(ctx context.Context, allowUnknownCost bool) (output string, resultErr error) {
 	t := p.texts
 	if err := p.stopped(ctx, false); err != nil {
 		return "", err
@@ -386,11 +406,18 @@ func (p *paidAttempt) generate(ctx context.Context, allowUnknownCost bool) (stri
 		return "", err
 	}
 	submitted := false
-	// Начатая отправка референса попадает в журнал расходов в любом исходе, со списанием, если
-	// сервис его сообщил. Сбой записи журнала не отменяет уже оплаченный результат.
+	// Запись выполняется до ожидания и повторяется после любого исхода. Отказ учёта
+	// не выбрасывает оплаченный оригинал и не запускает повторную отправку.
 	defer func() {
-		if submitted && p.spendNote != "" {
-			_ = spend.RecordCasting(p.project, p.prepared.RequestDir, p.spendNote)
+		if !submitted {
+			return
+		}
+		if err := p.recordSpend(); err != nil {
+			if output != "" && resultErr == nil {
+				resultErr = &spendRecordError{cause: err}
+			} else {
+				resultErr = errors.Join(resultErr, errors.New("Не удалось записать расход отправки; после исправления журнала он восстановится из архива."))
+			}
 		}
 	}()
 	path, err := func() (string, error) {
@@ -406,7 +433,13 @@ func (p *paidAttempt) generate(ctx context.Context, allowUnknownCost bool) (stri
 			var result tools.Result
 			err := promptlog.PaidSubmit(ctx, p.project, reference.RequestDir, p.place, func() error {
 				var runErr error
-				result, runErr = p.options.Run(ctx, p.project, "media_request", []string{"submit", "--work-dir", reference.RequestDir, "--confirm", reference.RequestSha})
+				args := []string{"submit", "--work-dir", reference.RequestDir, "--confirm", reference.RequestSha}
+				if p.spendNote != "" && p.quote.Credits != nil {
+					args = append(args, "--quoted-credits", dynvalue.NumberToString(*p.quote.Credits))
+				}
+				result, runErr = p.options.Run(ctx, p.project, "media_request", args)
+				// attempt.json уже содержит исход submit; расход должен пережить обрыв watch.
+				_ = p.recordSpend()
 				if runErr == nil && (result.Code == nil || *result.Code != 0) {
 					return failure(result.Stderr, t.submitFailed)
 				}

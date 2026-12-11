@@ -1,6 +1,8 @@
 // Package scenarioapply — хранилище многофайловой публикации семейства «сценарий» (кастинг,
 // сценарий, исходники, производные виды и метаданные их утверждения) с журналом и
 // восстановлением после сбоя. Медиа копируются потоком, каталогам сохраняются наличие и права.
+// Перенос рабочего пакета в очередь публикует его workflow, переименование папки и расход
+// тем же журналом: оригиналы остаются внутри пакета, его точный состав проверяется при откате.
 // Предложения агента проверяет в копии и применяет штатными
 // инструментами internal/scenarioworkflow, затем публикует через Store.Publish.
 //
@@ -32,8 +34,8 @@ import (
 	"sort"
 	"strings"
 
+	"songframe/internal/dynvalue"
 	"songframe/internal/projectfs"
-	"songframe/internal/status"
 )
 
 // fixedViews — производные виды с постоянными путями.
@@ -52,7 +54,7 @@ var fixedViews = []string{
 var canonical = []string{
 	"plan/cast.json", "plan/scenes.json", "source/manifest.json",
 	"plan/scenario-workflow.json", "plan/batches/proposals/scenario.json",
-	"plan/scenario-check.json", "plan/production-status.json",
+	"plan/scenario-check.json", "plan/production-status.json", "plan/spend.json",
 }
 
 var (
@@ -194,10 +196,11 @@ type entry struct {
 
 // journal — pending.json в каталоге состояния приложения.
 type journal struct {
-	SchemaVersion int              `json:"schemaVersion"`
-	Project       string           `json:"project"`
-	Files         []entry          `json:"files"`
-	Directories   []directoryEntry `json:"directories,omitempty"`
+	SchemaVersion int                 `json:"schemaVersion"`
+	Project       string              `json:"project"`
+	Files         []entry             `json:"files"`
+	Directories   []directoryEntry    `json:"directories,omitempty"`
+	Move          *directoryMoveEntry `json:"move,omitempty"`
 }
 
 // Store — журнал публикаций сценария в каталоге состояния приложения. Нулевое значение не
@@ -295,6 +298,12 @@ func (s Store) begin(project string, changes []Change) (string, journal, error) 
 // beginTree дополняет прежний файловый журнал потоковыми резервами и состоянием папок.
 // В проекте по-прежнему ничего не меняется до успешной записи pending.json.
 func (s Store) beginTree(project string, changes []Change, directories []DirectoryChange) (string, journal, error) {
+	return s.beginMove(project, changes, directories, nil)
+}
+
+// beginMove сохраняет перенос рабочего пакета в том же журнале, что документы и расход.
+// До pending.json исходная папка и все файлы проекта остаются нетронутыми.
+func (s Store) beginMove(project string, changes []Change, directories []DirectoryChange, move *DirectoryMove) (string, journal, error) {
 	directory := s.directory(project)
 	pendingPath := filepath.Join(directory, "pending.json")
 	if _, err := os.Lstat(pendingPath); err == nil {
@@ -306,7 +315,15 @@ func (s Store) beginTree(project string, changes []Change, directories []Directo
 	}
 	record := journal{SchemaVersion: 1, Project: project, Files: []entry{}}
 	var err error
-	record.Directories, err = prepareDirectories(project, changes, directories)
+	parentFiles := changes
+	if move != nil {
+		record.Move, err = prepareMove(project, *move, changes)
+		if err != nil {
+			return "", journal{}, err
+		}
+		parentFiles = append(slices.Clone(changes), Change{Path: move.To, Next: []byte{}})
+	}
+	record.Directories, err = prepareDirectories(project, parentFiles, directories)
 	if err != nil {
 		return "", journal{}, err
 	}
@@ -409,7 +426,13 @@ func (s Store) PublishLocked(project string, changes []Change) error {
 // PublishTreeLocked использует удерживаемую вызывающим границу проекта и тот же журнал,
 // что PublishLocked. Временная копия остаётся доступной до конца публикации или отката.
 func (s Store) PublishTreeLocked(project string, changes []Change, directories []DirectoryChange) error {
-	if len(changes) == 0 && len(directories) == 0 {
+	return s.publishMoveLocked(project, changes, directories, nil)
+}
+
+// publishMoveLocked — общий путь публикации: прежние замены и перенос пакета пользуются
+// одинаковыми резервами, блокировкой записи, откатом и восстановлением при открытии.
+func (s Store) publishMoveLocked(project string, changes []Change, directories []DirectoryChange, move *DirectoryMove) error {
+	if len(changes) == 0 && len(directories) == 0 && move == nil {
 		return nil
 	}
 	project, err := absolute(project)
@@ -422,7 +445,7 @@ func (s Store) PublishTreeLocked(project string, changes []Change, directories [
 	if err := projectfs.CheckWrite(project); err != nil {
 		return err
 	}
-	directory, record, err := s.beginTree(project, changes, directories)
+	directory, record, err := s.beginMove(project, changes, directories, move)
 	if err != nil {
 		return err
 	}
@@ -454,13 +477,21 @@ func clearBackups(directory string) { _ = os.RemoveAll(directory) }
 // получают байты и права резерва либо удаляются, если до публикации их не было.
 func restore(directory string, record journal) error {
 	project := record.Project
-	if info, err := os.Stat(project); err != nil || !info.IsDir() || status.ReadMarker(project) == nil {
+	// Восстановлению нужен лишь маркер принадлежности проекта; вычисление полного
+	// статуса подтянуло бы исполнители инструментов обратно в владельца их публикаций.
+	marker, markerOK := dynvalue.ReadJSONFile(filepath.Join(project, "plan", "project.json"))
+	name, nameOK := dynvalue.Get(marker, "name").(string)
+	if info, err := os.Stat(project); err != nil || !info.IsDir() || !markerOK || !nameOK || name == "" {
 		return errors.New(textRecoveryProjectUnavailable(project))
 	}
 	if _, err := checkedPath(project, "plan/project.json"); err != nil {
 		return err
 	}
 	if err := validateDirectories(project, directory, record); err != nil {
+		return err
+	}
+	moved, err := validateMove(project, directory, record)
+	if err != nil {
 		return err
 	}
 	originals := make([][]byte, len(record.Files))
@@ -489,13 +520,14 @@ func restore(directory string, record journal) error {
 	}
 	pending := []int{}
 	for index, item := range record.Files {
-		current, err := currentDigest(project, item.Path)
+		currentPath := movedFilePath(record, item.Path, moved)
+		current, err := currentDigest(project, currentPath)
 		if err != nil {
 			return err
 		}
 		state := current
 		if item.Stream && state != nil {
-			info, err := os.Stat(filepath.Join(project, filepath.FromSlash(item.Path)))
+			info, err := os.Stat(filepath.Join(project, filepath.FromSlash(currentPath)))
 			if err != nil {
 				return err
 			}
@@ -510,7 +542,7 @@ func restore(directory string, record journal) error {
 		case sameDigest(state, item.Before):
 			// Права могут отличаться при прежних байтах: такая замена также откатывается.
 			if item.Stream && item.Mode != nil && state != nil {
-				info, err := os.Stat(filepath.Join(project, filepath.FromSlash(item.Path)))
+				info, err := os.Stat(filepath.Join(project, filepath.FromSlash(currentPath)))
 				if err != nil {
 					return err
 				}
@@ -522,6 +554,11 @@ func restore(directory string, record journal) error {
 			pending = append(pending, index)
 		default:
 			return errors.New(textRecoveryConflict(item.Path, directory))
+		}
+	}
+	if moved {
+		if err := renameDirectory(filepath.Join(project, filepath.FromSlash(record.Move.To)), filepath.Join(project, filepath.FromSlash(record.Move.From))); err != nil {
+			return err
 		}
 	}
 	if err := removeOwnedTemporaries(project, record); err != nil {
@@ -567,7 +604,7 @@ func (s Store) readJournal(directory string) (journal, error) {
 	var record journal
 	invalid := errors.New(textRecoveryFormatInvalid)
 	if json.Unmarshal(data, &record) != nil || record.SchemaVersion != 1 || !filepath.IsAbs(record.Project) ||
-		s.directory(filepath.Clean(record.Project)) != directory || len(record.Files) == 0 && len(record.Directories) == 0 {
+		s.directory(filepath.Clean(record.Project)) != directory || len(record.Files) == 0 && len(record.Directories) == 0 && record.Move == nil {
 		return journal{}, invalid
 	}
 	seen := map[string]bool{}
@@ -590,6 +627,12 @@ func (s Store) readJournal(directory string) (journal, error) {
 		if seen[temporary] {
 			return journal{}, invalid
 		}
+	}
+	if err := validMoveRecord(record); err != nil {
+		return journal{}, invalid
+	}
+	if record.Move != nil {
+		seen[record.Move.To] = true
 	}
 	if err := validDirectoryEntries(record.Directories, seen); err != nil {
 		return journal{}, invalid

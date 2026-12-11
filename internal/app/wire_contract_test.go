@@ -17,7 +17,7 @@ var boundServices = []any{
 	&AppService{}, &ShellService{}, &ProjectService{}, &NativeService{}, &ComponentsService{}, &NativeCheckService{}, &JobsService{}, &TimingService{}, &SourcesService{},
 	&CastService{}, &ScenarioService{}, &ToolsService{}, &ChecksService{},
 	&AgentsService{}, &AIService{}, &VideoReviewService{}, &SpendService{},
-	&ScenarioWorkflowService{}, &EnvironmentService{}, &MediaService{}, &CoverService{}, &ReferenceImagesService{},
+	&ScenarioWorkflowService{}, &EnvironmentService{}, &MediaService{}, &ReferenceImagesService{},
 	&ProductionService{}, &DashboardService{}, &AnimaticService{}, &MontageWindowService{}, &CameraWindowService{}, &MontageService{}, &DerivedShotService{},
 }
 

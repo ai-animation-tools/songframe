@@ -170,7 +170,7 @@ FFmpeg/ffprobe, ONNX Runtime CPU и модели (выделение вокал�
 
 Перед изменением UI применять [songframe-ui](../dev-skills/songframe-ui/SKILL.md) и [правила UI](ui/README.md): [компоновка](ui/layout.md), [тема](ui/theme.md), [структура страниц](ui/structure.md).
 
-- **Тексты.** Русские подписи renderer и адаптеров живут в чистых доменных словарях `frontend/src/shared/texts/` — [правила текстов](ui/texts.md). Тексты, которые Go отдаёт renderer, совпадают со словарями; пакеты агентов, провайдеров, обложки и обновлений сверяют их тестами `TestTextsMatchFrontend`.
+- **Тексты.** Русские подписи renderer и адаптеров живут в чистых доменных словарях `frontend/src/shared/texts/` — [правила текстов](ui/texts.md). Тексты, которые Go отдаёт renderer, совпадают со словарями; пакеты агентов, провайдеров, генерации изображений и обновлений сверяют их тестами `TestTextsMatchFrontend`.
 - **Storybook.** Истории `*.stories.tsx` показывают рабочие компоненты с моделями API из `frontend/src/renderer/testing/`, без Wails, профиля и клипа. Витрина обновляется в том же изменении, что и интерфейс или API — [порядок и критерий готовности](ui/storybook.md).
 - **Playwright.** `frontend/tests/storybook/` проверяет статическую витрину в Chromium в окне 1320×860, в светлой и тёмной темах (`frontend/playwright.config.ts`). Playwright поднимает собственный сервер статической витрины и не переиспользует чужой.
 

@@ -58,6 +58,18 @@ export function draftDialogOptions(page = false): StoryOptions {
       state: { packaged: false, problems: [], localDir: '/mock/state', current: DRAFT_PROJECT, history: [], platform: 'linux' }
     },
     createApi: () => ({
+      sources: {
+        view: async () => ({
+          manifest: null,
+          lyricsText: '',
+          ideaText: '',
+          coverPath: null,
+          referenceFilePaths: {},
+          problems: [],
+          pinnedReferences: {},
+          entityKinds: {}
+        })
+      },
       agents: {
         list: async () => [structuredClone(retryJob)],
         start: async () => {

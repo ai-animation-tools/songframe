@@ -31,7 +31,6 @@ function bindings(scenario: Record<string, unknown>, cast: Record<string, unknow
     scenarioWorkflow: missing,
     productionWorkflow: missing,
     videoReview: missing,
-    cover: missing,
     referenceImages: missing,
     environment: missing,
     media: missing,

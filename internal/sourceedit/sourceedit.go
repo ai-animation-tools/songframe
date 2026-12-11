@@ -118,10 +118,13 @@ type Input struct {
 // View — SourcesView. Manifest — опись как есть (неизвестные поля сохраняются) или null.
 // CoverPath и ReferenceFilePaths — абсолютные пути текущего сеанса для предпросмотра.
 type View struct {
-	Manifest           json.RawMessage   `json:"manifest"`
-	LyricsText         string            `json:"lyricsText"`
-	IdeaText           string            `json:"ideaText"`
-	CoverPath          *string           `json:"coverPath"`
+	Manifest   json.RawMessage `json:"manifest"`
+	LyricsText string          `json:"lyricsText"`
+	IdeaText   string          `json:"ideaText"`
+	CoverPath  *string         `json:"coverPath"`
+	// TrackCoverDataURL — оформление из тегов прежнего трека без записи при чтении.
+	// Ручная обложка приоритетнее; поле позволяет сразу показать трековую после её снятия.
+	TrackCoverDataURL  *string           `json:"trackCoverDataUrl,omitempty"`
 	ReferenceFilePaths map[string]string `json:"referenceFilePaths"`
 	Problems           []string          `json:"problems"`
 	// PinnedReferences — код референса → планы с готовыми материалами, которые его используют. Файлы
@@ -376,6 +379,7 @@ func ViewProject(project string) (View, error) {
 		absolute := filepath.Join(source, path)
 		view.CoverPath = &absolute
 	}
+	view.TrackCoverDataURL = sources.TrackCoverDataURL(filepath.Join(source, manifestPath(manifest, "track", trackName)))
 	return view, nil
 }
 
@@ -704,6 +708,7 @@ func SaveManifestLocked(ctx context.Context, project string, input Input, ffprob
 	}
 
 	track := orNull(dynvalue.Get(previous, "track"))
+	var trackCover *sources.TrackCover
 	if input.Track != nil {
 		if err := copyFile(input.Track.Path, filepath.Join(source, trackName)); err != nil {
 			return nil, nil, err
@@ -715,6 +720,11 @@ func SaveManifestLocked(ctx context.Context, project string, input Input, ffprob
 		described.Set("original_name", dynvalue.Basename(input.Track.Path))
 		described.Set("duration_seconds", ffprobe.probe(ctx, filepath.Join(source, trackName)))
 		track = described
+		// Читаем именно сохранённый MP3: картинка относится к тем же байтам, что опись
+		// и аудио проекта. Явный ручной выбор обложки имеет приоритет над тегами.
+		if input.Cover == nil {
+			trackCover = sources.ReadTrackCover(filepath.Join(source, trackName))
+		}
 	}
 	lyrics := orNull(dynvalue.Get(previous, "lyrics"))
 	if input.Lyrics != nil {
@@ -753,6 +763,29 @@ func SaveManifestLocked(ctx context.Context, project string, input Input, ffprob
 		}
 	}
 	cover := orNull(dynvalue.Get(previous, "cover"))
+	if trackCover != nil {
+		name := "cover" + trackCover.Extension
+		if err := replaceFile(filepath.Join(source, name), fileMode(filepath.Join(source, name)), func(target io.Writer) error {
+			_, err := target.Write(trackCover.Data)
+			return err
+		}); err != nil {
+			return nil, nil, err
+		}
+		if cover != nil {
+			old, err := pathOf(cover)
+			if err != nil {
+				return nil, nil, err
+			}
+			if old != name {
+				if err := removeLocal(source, old); err != nil {
+					return nil, nil, err
+				}
+			}
+		}
+		if cover, err = describe(source, name); err != nil {
+			return nil, nil, err
+		}
+	}
 	if input.Cover != nil && (input.Cover.Remove != nil || input.Cover.Path != nil) {
 		if cover != nil {
 			path, err := pathOf(cover)

@@ -1,12 +1,8 @@
-// Package covergen генерирует обложку проекта и изображения референсов. Обе формы — одна машина
-// состояний Generator:
-//
-//   - обложка хранит полные оригиналы и попытки в plan/cover-images/<ID сессии>/;
-//     выбранный квадрат accepted.png отдельно переносит форма «Исходники»;
-//   - референс (Options.Reference) хранит каждую попытку в архиве проекта
-//     plan/reference-images/<ID сессии>/ вместе с квитанцией session.json: оплаченные оригиналы и
-//     запросы не теряются при закрытии окна, а принятый полный оригинал отдельно публикует
-//     referenceimage.Attach.
+// Package covergen генерирует изображения референсов и хранит попытки в архиве проекта.
+// Generator сохраняет полный оригинал и запрос в plan/reference-images/<ID сессии>/;
+// квитанция session.json описывает состояние окна, а принятую картинку отдельно публикует
+// referenceimage.Attach. Архивы plan/cover-images и их полные оригиналы сохраняются;
+// обложку пользователь получает из трека или загружает на странице «Исходники».
 //
 // Платная отправка разрешается только явным согласием на показанный промпт: каждая подготовка
 // выдаёт новый approvalToken, согласие расходуется одной попыткой («Ещё» и повтор требуют новой
@@ -41,6 +37,7 @@ import (
 	"songframe/internal/projectfs"
 	"songframe/internal/providers/agentexec"
 	"songframe/internal/referenceimage"
+	"songframe/internal/spend"
 )
 
 // Статусы сессии (CoverGenerationSession.status контракта).
@@ -629,7 +626,8 @@ func (g *Generator) run(ctx context.Context, item *record, attempt *prepared, al
 			return nil, err
 		}
 		output, err := attempt.candidate.Generate(ctx, allowUnknownCost)
-		if err != nil {
+		var warning *spendRecordError
+		if err != nil && !errors.As(err, &warning) {
 			return nil, err
 		}
 		g.mu.Lock()
@@ -638,7 +636,11 @@ func (g *Generator) run(ctx context.Context, item *record, attempt *prepared, al
 		if closed {
 			return nil, nil
 		}
-		return g.checkedResult(attempt.workDir, output)
+		image, checkErr := g.checkedResult(attempt.workDir, output)
+		if checkErr != nil {
+			return nil, checkErr
+		}
+		return image, err
 	}()
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -658,10 +660,14 @@ func (g *Generator) run(ctx context.Context, item *record, attempt *prepared, al
 		return
 	}
 	if err != nil {
-		item.session.Image = nil
+		item.session.Image = image
 		item.session.Status = StatusFailed
+		if image != nil {
+			item.session.Status = StatusReady
+		}
 		message := t.fileReadFailed
-		if !hasCode(err) {
+		var warning *spendRecordError
+		if errors.As(err, &warning) || !hasCode(err) {
 			message = err.Error()
 		}
 		item.session.Error = &message
@@ -801,6 +807,15 @@ func (g *Generator) AcceptReference(id string) (referenceimage.Result, error) {
 	status := item.session.Status
 	if !g.options.Reference || item.session.Preparing || (status != StatusReady && status != StatusAccepted) || item.session.Image == nil {
 		return referenceimage.Result{}, errors.New(textReferenceNotReady)
+	}
+	// Повтор приёмки исправляет только журнал: платный запрос уже завершён.
+	if item.session.Quote != nil {
+		if err := spend.Sync(item.project); err != nil {
+			message := (&spendRecordError{cause: err}).Error()
+			item.session.Error = &message
+			return referenceimage.Result{}, errors.New(message)
+		}
+		item.session.Error = nil
 	}
 	item.session.Status = StatusAccepted
 	item.session.RequestSha, item.session.ApprovalToken, item.session.Parameters = nil, nil, nil

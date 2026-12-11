@@ -4,7 +4,6 @@ import { createElement, isValidElement, type ReactElement, type ReactNode } from
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { CoverGenerationSession } from '@shared/cover-generation';
 import { registerMediaProviderForTests } from '@shared/media-providers';
-import { CoverCropEditor } from '../../components/CoverCropEditor';
 import { ImageGenerateDialog } from '../../components/ImageGenerateDialog';
 import { ConfirmationDialog } from '../../components/ConfirmationDialog';
 
@@ -93,7 +92,7 @@ function text(value: ReactNode): string {
 function draw(props: Partial<Parameters<typeof ImageGenerateDialog>[0]> = {}): Node[] {
   fixture.stateIndex = 0;
   fixture.refIndex = 0;
-  return nodes(ImageGenerateDialog({ project: '/test/project', idea: '', onAccepted: vi.fn(), onClose: vi.fn(), ...props }));
+  return nodes(ImageGenerateDialog({ project: '/test/project', onAccepted: vi.fn(), onClose: vi.fn(), ...props }));
 }
 function button(tree: Node[], title: string): Node {
   const found = tree.find((node) => typeof node.props.onClick === 'function' && text(node.props.children as ReactNode) === title);
@@ -110,7 +109,7 @@ function click(node: Node): void {
 }
 
 /** Изменение подписей не должно объединять согласие с ценой и окончательное подтверждение промпта. */
-describe('согласование обложки с текстами словаря', () => {
+describe('согласование изображения референса с текстами словаря', () => {
   beforeEach(() => {
     fixture.contextReady = true;
     fixture.values = [];
@@ -163,14 +162,14 @@ describe('согласование обложки с текстами слова
     try {
       let tree = draw();
       expect(confirmation(tree).props.open).toBe(false);
-      click(button(tree, 'Сгенерировать обложку · 5 кредитов'));
+      click(button(tree, 'Сгенерировать изображение · 5 кредитов'));
       expect(fixture.generate).not.toHaveBeenCalled();
       tree = draw();
       const dialog = confirmation(tree);
       expect(dialog.props.open).toBe(true);
       expect(dialog.props.title).toBe('Проверьте промпт перед генерацией');
       expect(dialog.props.description).toBe('Вы уверены, что промпт правильный?');
-      expect(dialog.props.confirmLabel).toBe('Сгенерировать обложку');
+      expect(dialog.props.confirmLabel).toBe('Сгенерировать изображение');
       expect(dialog.props.cancelLabel).toBe('Отмена');
       const content = nodes(dialog.props.children as ReactNode);
       expect(content.find((node) => node.props.label === 'Подтверждаемый промпт')?.props.value).toBe('Промпт <script> & «обложка»');
@@ -201,27 +200,27 @@ describe('согласование обложки с текстами слова
     try {
       fixture.session!.quote = { credits: null, balance: 20, verdict: 'cost_or_balance_unknown' };
       let tree = draw();
-      expect(button(tree, 'Сгенерировать обложку').props.disabled).toBe(true);
-      expect(button(tree, 'Сгенерировать обложку').props.disabledReason).toBe('Сначала нажмите «Я согласен» для показанной оценки стоимости.');
+      expect(button(tree, 'Сгенерировать изображение').props.disabled).toBe(true);
+      expect(button(tree, 'Сгенерировать изображение').props.disabledReason).toBe('Сначала нажмите «Я согласен» для показанной оценки стоимости.');
       click(button(tree, 'Я согласен'));
       expect(fixture.generate).not.toHaveBeenCalled();
       tree = draw();
       expect(button(tree, 'Согласие получено').props.disabled).toBe(true);
-      expect(button(tree, 'Сгенерировать обложку').props.disabled).toBe(false);
-      click(button(tree, 'Сгенерировать обложку'));
+      expect(button(tree, 'Сгенерировать изображение').props.disabled).toBe(false);
+      click(button(tree, 'Сгенерировать изображение'));
       tree = draw();
       const previous = confirmation(tree);
       expect(previous.props.open).toBe(true);
       expect(text(previous.props.children as ReactNode)).toContain('Стоимость: неизвестно. Будет отправлен один запрос.');
       fixture.session = { ...fixture.session!, approvalToken: 'approval-two' };
       tree = draw();
-      expect(button(tree, 'Сгенерировать обложку').props.disabled).toBe(true);
+      expect(button(tree, 'Сгенерировать изображение').props.disabled).toBe(true);
       expect(confirmation(tree).props.confirmDisabled).toBe(true);
       (confirmation(tree).props.onConfirm as () => void)();
       expect(fixture.generate).not.toHaveBeenCalled();
       click(button(tree, 'Я согласен'));
       tree = draw();
-      click(button(tree, 'Сгенерировать обложку'));
+      click(button(tree, 'Сгенерировать изображение'));
       tree = draw();
       (confirmation(tree).props.onConfirm as () => void)();
       expect(fixture.generate).toHaveBeenCalledExactlyOnceWith({ approvalToken: 'approval-two', promptConfirmed: true, allowUnknownCost: true });
@@ -235,13 +234,13 @@ describe('согласование обложки с текстами слова
     try {
       fixture.session!.quote = { credits: 5, balance: 1, verdict: 'insufficient_balance' };
       let tree = draw();
-      expect(button(tree, 'Сгенерировать обложку').props.disabled).toBe(true);
-      expect(button(tree, 'Сгенерировать обложку').props.disabledReason).toBe('Кредитов недостаточно: пополните баланс и обновите стоимость.');
+      expect(button(tree, 'Сгенерировать изображение').props.disabled).toBe(true);
+      expect(button(tree, 'Сгенерировать изображение').props.disabledReason).toBe('Кредитов недостаточно: пополните баланс и обновите стоимость.');
       expect(tree.some((node) => text(node.props.children as ReactNode) === 'Я согласен')).toBe(false);
       restore();
       restore = provider(false);
       tree = draw();
-      click(button(tree, 'Сгенерировать обложку'));
+      click(button(tree, 'Сгенерировать изображение'));
       tree = draw();
       expect(text(confirmation(tree).props.children as ReactNode)).toContain('Генерация через Провайдер <test> & «имя» по условиям вашего аккаунта.');
       expect(fixture.generate).not.toHaveBeenCalled();
@@ -256,14 +255,13 @@ describe('согласование обложки с текстами слова
       fixture.session = { ...fixture.session!, status: 'ready', image: { path: '/tmp/wide.png', width: 1536, height: 1024 } };
       const onAccepted = vi.fn().mockResolvedValue(undefined);
       const onClose = vi.fn();
-      const tree = draw({ mode: 'reference', target: 'Герой <&>', onAccepted, onClose });
-      expect(tree.some((node) => node.type === CoverCropEditor)).toBe(false);
+      const tree = draw({ target: 'Герой <&>', onAccepted, onClose });
+      expect(tree.some((node) => node.props['aria-label'] === 'Квадратная область обложки')).toBe(false);
       expect(tree.some((node) => node.props.component === 'img' && node.props.alt === 'Герой <&>')).toBe(true);
       expect(tree.map((node) => text(node.props.children as ReactNode))).toContain('Изображение для: Герой <&>');
       expect(button(tree, 'Принять').props.disabled).toBe(false);
       click(button(tree, 'Принять'));
-      const [crop, apply] = fixture.accept.mock.calls[0] as [null, (result: { id: string; path: string; prompt: string }) => Promise<void>];
-      expect(crop).toBeNull();
+      const [apply] = fixture.accept.mock.calls[0] as [(result: { id: string; path: string; prompt: string }) => Promise<void>];
       expect(onClose).not.toHaveBeenCalled();
       await apply({ id: 'reference-session', path: '/tmp/wide.png', prompt: 'Герой' });
       expect(onAccepted).toHaveBeenCalledExactlyOnceWith({ id: 'reference-session', path: '/tmp/wide.png', prompt: 'Герой', view: null });
@@ -277,10 +275,10 @@ describe('согласование обложки с текстами слова
     const restore = provider();
     try {
       fixture.contextReady = false;
-      const tree = draw({ mode: 'reference', target: 'Новый герой' });
+      const tree = draw({ target: 'Новый герой' });
       expect(button(tree, 'Сгенерировать изображение · 5 кредитов').props.disabled).toBe(true);
       click(button(tree, 'Сгенерировать изображение · 5 кредитов'));
-      expect(confirmation(draw({ mode: 'reference', target: 'Новый герой' })).props.open).toBe(false);
+      expect(confirmation(draw({ target: 'Новый герой' })).props.open).toBe(false);
       expect(fixture.generate).not.toHaveBeenCalled();
     } finally {
       restore();
@@ -290,12 +288,12 @@ describe('согласование обложки с текстами слова
   it('референс сохраняет отдельное подтверждение конкретного платного запроса', () => {
     const restore = provider();
     try {
-      let tree = draw({ mode: 'reference', target: 'Новый герой' });
+      let tree = draw({ target: 'Новый герой' });
       expect(button(tree, 'Сгенерировать изображение · 5 кредитов').props.disabled).toBe(false);
       expect(tree.map((node) => text(node.props.children as ReactNode))).toContain('SHA запроса: sha-one');
       click(button(tree, 'Сгенерировать изображение · 5 кредитов'));
       expect(fixture.generate).not.toHaveBeenCalled();
-      tree = draw({ mode: 'reference', target: 'Новый герой' });
+      tree = draw({ target: 'Новый герой' });
       expect(confirmation(tree).props.open).toBe(true);
       expect(confirmation(tree).props.confirmDisabled).toBe(false);
       expect(confirmation(tree).props.confirmLabel).toBe('Сгенерировать изображение');

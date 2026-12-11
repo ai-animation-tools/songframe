@@ -25,7 +25,6 @@ import { savedLooksTexts } from '@shared/texts/saved-looks';
 import { savedLookReference } from './helpers';
 import { useSourcesForm } from './useSourcesForm';
 import { ImageGenerateDialog } from '../../components/ImageGenerateDialog';
-import { CoverGenerateDialog } from './components/CoverGenerateDialog';
 import { LinkedText } from '../../components/LinkedText';
 import { ReferenceAdvicePanel } from '../../components/ReferenceAdvicePanel';
 
@@ -199,9 +198,8 @@ export function SourcesPage(): ReactElement {
         );
       })()}
       {form.referenceGenerationProps ? (
-        <ImageGenerateDialog key={`${form.referenceGenerationProps.project}:reference`} mode="reference" {...form.referenceGenerationProps} />
+        <ImageGenerateDialog key={`${form.referenceGenerationProps.project}:reference`} {...form.referenceGenerationProps} />
       ) : null}
-      {form.coverGenerationProps.open ? <CoverGenerateDialog key={form.coverGenerationProps.project} {...form.coverGenerationProps} /> : null}
     </Stack>
   );
 }

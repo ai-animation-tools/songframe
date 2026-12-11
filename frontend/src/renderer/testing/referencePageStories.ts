@@ -4,8 +4,16 @@ import type { EntityShotsView } from '@shared/scenario-workflow';
 import { createSavedLooksModel, type SavedLooksStoryOptions } from './savedLooksStories';
 import { registerMediaProviderForTests } from '@shared/media-providers';
 import { TEST_PROVIDER, testProviderInfo } from '@shared/testing/media-provider';
-import { createStoryApi, type StoryOptions } from './storybook';
-import { createImageModel, imageStoryAccess, IMAGE_STORY_PROJECT, IMAGE_STORY_IDEA, IMAGE_STORY_LYRICS, type ImageModelInspection } from './imageStories';
+import { createStoryApi, storyFileUrl, type StoryOptions } from './storybook';
+import {
+  createImageModel,
+  imageStoryAccess,
+  IMAGE_STORY_PATH,
+  IMAGE_STORY_PROJECT,
+  IMAGE_STORY_IDEA,
+  IMAGE_STORY_LYRICS,
+  type ImageModelInspection
+} from './imageStories';
 
 export const REFERENCE_PAGE_NAME = 'Механик';
 export const REFERENCE_PAGE_NOTE = 'Сохранить лицо';
@@ -87,6 +95,8 @@ export function referencePageInspection(): ImageModelInspection {
 
 export interface ReferencePageModelOptions {
   originalPrompt?: boolean;
+  /** Встроенная картинка трека без сохранённого файла обложки. */
+  trackCover?: boolean;
   /** У героя ещё нет референса: проверяем перенос сохранённой внешности при первом добавлении. */
   firstReference?: boolean;
   stateFields?: boolean;
@@ -236,6 +246,7 @@ export function referencePageOptions(page: 'sources' | 'cast', options: Referenc
             lyricsText,
             ideaText,
             coverPath: null,
+            trackCoverDataUrl: options.trackCover ? storyFileUrl(IMAGE_STORY_PATH) : null,
             referenceFilePaths: paths(),
             problems: [],
             pinnedReferences: options.pinnedReferences ?? {},

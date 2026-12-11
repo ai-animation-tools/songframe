@@ -23,14 +23,14 @@ export function referenceSupportNotes(options: readonly ReferenceImageOption[], 
     .join('\n\n');
 }
 
-export function useReferenceImageSupports(enabled: boolean, options: ReferenceImageOption[], mode: 'reference' | 'cover' = 'reference') {
+export function useReferenceImageSupports(enabled: boolean, options: ReferenceImageOption[]) {
   const { describeError } = useApp();
   // Ключ не включает note: правка примечания не требует повторно читать те же байты.
   const key = JSON.stringify(options.map(({ path, label }) => ({ path, label })));
   const [snapshot, setSnapshot] = useState<{ key: string; images: GenerationReferenceImage[] } | null>(null);
   const [failure, setFailure] = useState<{ key: string; message: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const requestKey = `${mode}:${key}:${attempt}`;
+  const requestKey = `${key}:${attempt}`;
   useEffect(() => {
     if (!enabled || key === '[]') return;
     let cancelled = false;
@@ -40,7 +40,7 @@ export function useReferenceImageSupports(enabled: boolean, options: ReferenceIm
     // в диалоге, а не размонтируют страницу.
     void (async () => {
       try {
-        const api = mode === 'cover' ? window.api.cover : window.api.referenceImages;
+        const api = window.api.referenceImages;
         const images = await api.inspect({ images: JSON.parse(key) as { path: string; label: string }[] });
         if (!cancelled) setSnapshot({ key: requestKey, images });
       } catch (error) {
@@ -50,7 +50,7 @@ export function useReferenceImageSupports(enabled: boolean, options: ReferenceIm
     return () => {
       cancelled = true;
     };
-  }, [enabled, key, requestKey, describeError, mode]);
+  }, [enabled, key, requestKey, describeError]);
   const images = !enabled || options.length === 0 ? [] : snapshot?.key === requestKey ? snapshot.images : null;
   const error = failure?.key === requestKey ? failure.message : null;
   return {

@@ -9,8 +9,8 @@ import (
 	"songframe/internal/covergen"
 )
 
-// newCoverSession создаёт сессию обложки на провайдере-агенте реестра без проверки выбора.
-func newCoverSession(t *testing.T) (*covergen.Generator, string) {
+// newReferenceSession создаёт сессию референса на провайдере-агенте реестра без проверки выбора.
+func newReferenceSession(t *testing.T) (*covergen.Generator, string) {
 	t.Helper()
 	project := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(project, "plan"), 0o755); err != nil {
@@ -23,20 +23,20 @@ func newCoverSession(t *testing.T) (*covergen.Generator, string) {
 	generator := covergen.New(covergen.Options{
 		AssertSelection: func(string) error { return nil },
 		ReadImage:       covergen.ReadImage,
-		CropImage:       covergen.CropImage,
+		Reference:       true,
 	})
 	t.Cleanup(func() { _ = generator.Shutdown() })
-	session, err := generator.Create(project, "Обложка", nil)
+	session, err := generator.Create(project, "Референс", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return generator, session.ID
 }
 
-// TestCoverWindowCleanup — закрытие или перезагрузка окна (closeOwned) закрывает сессии этого окна
+// TestReferenceWindowCleanup — закрытие или перезагрузка окна (closeOwned) закрывает сессии этого окна
 // и сохраняет их архивы; сессии другого окна остаются.
-func TestCoverWindowCleanup(t *testing.T) {
-	generator, id := newCoverSession(t)
+func TestReferenceWindowCleanup(t *testing.T) {
+	generator, id := newReferenceSession(t)
 	other, err := generator.Create(func() string { project, _ := generator.Project(id); return project }(), "Другая", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -49,7 +49,7 @@ func TestCoverWindowCleanup(t *testing.T) {
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		if _, err := generator.View(id); err != nil {
-			if err.Error() != "Сессия обложки закрыта. Откройте генерацию заново." {
+			if err.Error() != "Сессия изображения закрыта. Откройте генерацию заново." {
 				t.Fatalf("закрытая сессия: %v", err)
 			}
 			break
@@ -70,7 +70,7 @@ func TestCoverWindowCleanup(t *testing.T) {
 // TestReferenceAttachTarget — повтор привязки той же сессии к другой сущности отклоняется до
 // любых записей; повтор для той же сущности снова проходит обычную проверку сессии.
 func TestReferenceAttachTarget(t *testing.T) {
-	generator, id := newCoverSession(t)
+	generator, id := newReferenceSession(t)
 	service := NewReferenceImagesService(generator, nil)
 	service.attached[id] = "oleg"
 	if err := service.Attach(id, "boat", ""); err == nil || err.Error() != textTargetChanged {

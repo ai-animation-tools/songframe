@@ -43,6 +43,9 @@ const noteLimit = 80
 // дата ставится один раз. Неотправленный запрос и папка вне проекта ничего не пишут. prompt —
 // описание генерации: его начало становится подписью строки.
 func RecordCasting(root, requestDir, prompt string) error {
+	lock := projectfs.LockProject(root)
+	defer lock.Unlock()
+	defer lock.Changed()
 	relative, err := filepath.Rel(root, requestDir)
 	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) || filepath.IsAbs(relative) {
 		return nil
@@ -57,17 +60,9 @@ func RecordCasting(root, requestDir, prompt string) error {
 	if err != nil {
 		return err
 	}
-	for _, stored := range entries {
-		if same(stored, entry) && stored.At != "" {
-			entry.At = stored.At
-		}
-	}
-	if entry.At == "" {
-		entry.At = now().UTC().Format(time.RFC3339)
-	}
-	entries = slices.DeleteFunc(entries, func(stored Entry) bool { return stored.Source == SourceCasting && same(stored, entry) })
-	entries = append(entries, entry)
-	return write(root, entries)
+	next := merge(entries, []live{{entry: entry, sent: true}})
+	stampNew(entries, next, now())
+	return write(root, next)
 }
 
 // shortNote — первая строка текста не длиннее noteLimit символов.
@@ -129,6 +124,9 @@ func outsideEntry(id string, value Outside, at string) Entry {
 
 // AddOutside добавляет строку расхода вне приложения и возвращает её ID.
 func AddOutside(root string, value Outside) (string, error) {
+	lock := projectfs.LockProject(root)
+	defer lock.Unlock()
+	defer lock.Changed()
 	value, at, err := checkOutside(value)
 	if err != nil {
 		return "", err
@@ -147,6 +145,9 @@ func AddOutside(root string, value Outside) (string, error) {
 
 // UpdateOutside заменяет строку вне приложения с ID id.
 func UpdateOutside(root, id string, value Outside) error {
+	lock := projectfs.LockProject(root)
+	defer lock.Unlock()
+	defer lock.Changed()
 	value, at, err := checkOutside(value)
 	if err != nil {
 		return err
@@ -166,6 +167,9 @@ func UpdateOutside(root, id string, value Outside) error {
 // DeleteOutside удаляет строку вне приложения с ID id. Другие записи так не удаляются: отправки
 // оплачены, а материал плана убирается вместе с попыткой.
 func DeleteOutside(root, id string) error {
+	lock := projectfs.LockProject(root)
+	defer lock.Unlock()
+	defer lock.Changed()
 	entries, err := readJournal(root)
 	if err != nil {
 		return err
@@ -179,6 +183,9 @@ func DeleteOutside(root, id string) error {
 
 // write — журнал целиком, атомарно.
 func write(root string, entries []Entry) error {
+	if err := projectfs.CheckWrite(root); err != nil {
+		return err
+	}
 	return projectfs.WriteJSON(filepath.Join(root, filepath.FromSlash(File)), journal{SchemaVersion: 1, Entries: entries})
 }
 
@@ -186,20 +193,22 @@ func write(root string, entries []Entry) error {
 // поставленную приложением, так не меняют: она записана в момент расхода. Живые запросы сначала
 // переносятся в журнал; файлы попыток не меняются.
 func SetDate(root string, ref Ref, date string) error {
+	lock := projectfs.LockProject(root)
+	defer lock.Unlock()
+	defer lock.Changed()
 	day, err := time.Parse(time.DateOnly, strings.TrimSpace(date))
 	if err != nil {
 		return errors.New(textDateInvalid)
 	}
-	if err := Sync(root); err != nil {
+	if err := syncDiscarding(root, ""); err != nil {
 		return err
 	}
 	entries, err := readJournal(root)
 	if err != nil {
 		return err
 	}
-	target := ref.entry()
 	index := slices.IndexFunc(entries, func(entry Entry) bool {
-		return entry.Shot == ref.Shot && entry.Kind == ref.Kind && entry.Source != SourceOutside && same(entry, target)
+		return entry.Source != SourceOutside && ref.matches(entry)
 	})
 	if index < 0 {
 		return errors.New(textEntryMissing)

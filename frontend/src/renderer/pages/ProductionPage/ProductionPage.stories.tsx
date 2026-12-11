@@ -408,12 +408,15 @@ export const Loading: Story = {
 };
 
 export const ReadFailure: Story = {
-  name: 'Ошибка первого чтения · уведомление и восстановление опросом',
+  tags: ['ci'],
+  name: 'Ошибка первого чтения · причина на странице и повтор',
   parameters: { songframe: options({ firstRead: 'failed' }) },
   play: async (context) => {
     const screen = screenOf(context);
-    await expect(await screen.findByText(PAGE_READ_ERROR)).toBeInTheDocument();
+    const alert = (await screen.findByText(PAGE_READ_ERROR)).closest('[role="alert"]') as HTMLElement;
+    await expect(screen.queryByRole('progressbar', { name: commonTexts.pageLoading })).not.toBeInTheDocument();
     await expect(screen.queryByRole('heading', { name: texts.productionToolbar.heading })).not.toBeInTheDocument();
+    await userEvent.click(within(alert).getByRole('button', { name: commonTexts.refresh }));
     await pageReady(context);
     await shotHeading(context, 'M02');
     await expect(counts(context)).toHaveTextContent(/Чтений: [2-9]/);
@@ -3130,5 +3133,75 @@ export const DerivedFailedRebuildKeepsPreview: Story = {
     await screen.findByText(derivedShotTexts.preview, {}, POLL_TIMEOUT);
     await expect(video().src).toBe(previous);
     await expect(await screen.findByText(DERIVED_BUILD_FAILURE, {}, POLL_TIMEOUT)).toBeInTheDocument();
+  }
+};
+
+/** Отказ повторного чтения остаётся рядом с данными, открытое описание и его текст не сбрасываются. */
+export const ReadFailureKeepsDraft: Story = {
+  tags: ['ci'],
+  name: 'Ошибка опроса · открытое описание переживает отказ и восстановление',
+  parameters: { songframe: options({ failReads: [2, 3] }, '/project/production?shot=M04') },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await shotHeading(context, 'M04');
+    await userEvent.click(await screen.findByRole('button', { name: texts.ownDescriptionDialog.writeOwn }));
+    const dialog = within(await screen.findByRole('dialog', { name: texts.ownDescriptionDialog.title({ shot: 'M04' }) }));
+    const field = dialog.getByLabelText(texts.ownDescriptionDialog.description);
+    await userEvent.type(field, 'Этот текст должен остаться');
+    await screen.findByText(PAGE_READ_ERROR, {}, POLL_TIMEOUT);
+    await expect(field).toHaveValue('Этот текст должен остаться');
+    await waitFor(() => expect(screen.queryByText(PAGE_READ_ERROR)).not.toBeInTheDocument(), { timeout: 10000 });
+    await expect(field).toHaveValue('Этот текст должен остаться');
+  }
+};
+
+/** Поздняя загрузка другого плана не закрывает свой текст текущего плана и не открывает чужую приёмку. */
+export const UploadCompletionKeepsDraft: Story = {
+  tags: ['ci'],
+  name: 'Фоновая загрузка · другой план сохраняет своё описание',
+  parameters: { songframe: options({ ownVideoMs: 3500 }, '/project/production?shot=M02') },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await shotHeading(context, 'M02');
+    await userEvent.click((await openMenu(context)).getByRole('menuitem', { name: steps.ownVideo }));
+    const own = within(await screen.findByRole('dialog', { name: texts.ownVideo.title({ shot: 'M02' }) }));
+    await userEvent.click(own.getByRole('button', { name: new RegExp(texts.manualGeneration.zone) }));
+    await own.findByText(texts.manualGeneration.chosen({ name: STORY_VIDEO_PATH.split('/').pop()! }));
+    await userEvent.type(own.getByRole('textbox', { name: new RegExp(texts.manualGeneration.source) }), 'Своя съёмка');
+    await userEvent.click(own.getByRole('button', { name: texts.manualGeneration.upload }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await userEvent.click(screen.getByText('M04', { selector: 'p' }));
+    await shotHeading(context, 'M04');
+    await userEvent.click(await screen.findByRole('button', { name: texts.ownDescriptionDialog.writeOwn }));
+    const dialog = within(await screen.findByRole('dialog', { name: texts.ownDescriptionDialog.title({ shot: 'M04' }) }));
+    await userEvent.type(dialog.getByLabelText(texts.ownDescriptionDialog.description), 'Не терять при завершении загрузки');
+    const before = readCount(context);
+    await waitFor(() => expect(readCount(context)).toBeGreaterThan(before + 2), { timeout: 10000 });
+    await expect(selectedCard(context)).toHaveTextContent('M04');
+    await expect(dialog.getByLabelText(texts.ownDescriptionDialog.description)).toHaveValue('Не терять при завершении загрузки');
+    await expect(screen.queryByRole('dialog', { name: texts.acceptResultDialog.title({ shot: 'M02' }) })).not.toBeInTheDocument();
+  }
+};
+
+/** Повтор готовит запрос в исходном плане, пока пользователь пишет описание другого. */
+export const RegenerateCompletionKeepsDraft: Story = {
+  tags: ['ci'],
+  name: 'Фоновый повтор · другой план сохраняет своё описание',
+  parameters: { songframe: options({ regenerateMs: 3500, shots: () => baseShots({ packages: [receivedPackage('video')] }) }, '/project/production?shot=M02') },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await shotHeading(context, 'M02');
+    await userEvent.click((await openMenu(context)).getByRole('menuitem', { name: steps.retryFromRequest }));
+    const confirm = within(await screen.findByRole('dialog', { name: texts.regenerateDialog.title({ shot: 'M02' }) }));
+    await userEvent.click(confirm.getByRole('button', { name: texts.regenerateDialog.confirm }));
+    await userEvent.click(screen.getByText('M04', { selector: 'p' }));
+    await shotHeading(context, 'M04');
+    await userEvent.click(await screen.findByRole('button', { name: texts.ownDescriptionDialog.writeOwn }));
+    const dialog = within(await screen.findByRole('dialog', { name: texts.ownDescriptionDialog.title({ shot: 'M04' }) }));
+    await userEvent.type(dialog.getByLabelText(texts.ownDescriptionDialog.description), 'Не терять при завершении повтора');
+    await screen.findByText(texts.useProductionPage.jobDone({ title: 'Подготовка повтора M02' }), {}, { timeout: 10000 });
+    await expect(selectedCard(context)).toHaveTextContent('M04');
+    await expect(dialog.getByLabelText(texts.ownDescriptionDialog.description)).toHaveValue('Не терять при завершении повтора');
+    await expect(counts(context)).toHaveTextContent('Отправок генерации: 0.');
   }
 };

@@ -62,7 +62,10 @@ interface ChecksPageInspection {
   updateViews: number;
   reviews: ReviewOptions[];
   removedReviews: string[];
+  /** Чтения считают отдельно: отказ первого вызова не подменяется отказом предметного действия. */
+  reads: Record<ChecksPageReadingSource, number>;
 }
+export type ChecksPageReadingSource = 'checks' | 'shots' | 'jobs' | 'reviews';
 let activeInspection: (() => ChecksPageInspection) | null = null;
 
 export function checksPageInspection(): ChecksPageInspection {
@@ -77,8 +80,14 @@ export function checksPageInspection(): ChecksPageInspection {
 export function checksPageOptions({
   failing = [],
   noShots = false,
-  reviews: initialReviews = [checksPageReview(['M01', 'M02'])]
-}: { failing?: readonly CheckId[]; noShots?: boolean; reviews?: readonly ReviewInfo[] } = {}): StoryOptions {
+  reviews: initialReviews = [checksPageReview(['M01', 'M02'])],
+  readingFailures = {}
+}: {
+  failing?: readonly CheckId[];
+  noShots?: boolean;
+  reviews?: readonly ReviewInfo[];
+  readingFailures?: Partial<Record<ChecksPageReadingSource, string>>;
+} = {}): StoryOptions {
   return {
     shell: 'page',
     route: '/project/checks',
@@ -86,8 +95,20 @@ export function checksPageOptions({
       state: { packaged: false, problems: [], localDir: '/mock/state', current: CHECKS_PAGE_PROJECT, history: [], platform: 'linux' }
     },
     createApi: () => {
-      const inspection: ChecksPageInspection = { runs: [], runAll: [], updateViews: 0, reviews: [], removedReviews: [] };
+      const inspection: ChecksPageInspection = {
+        runs: [],
+        runAll: [],
+        updateViews: 0,
+        reviews: [],
+        removedReviews: [],
+        reads: { checks: 0, shots: 0, jobs: 0, reviews: 0 }
+      };
       activeInspection = () => inspection;
+      /** Отказывает только первое чтение выбранного источника; «Обновить» восстанавливает его без запуска задания. */
+      const read = (source: ChecksPageReadingSource): void => {
+        inspection.reads[source]++;
+        if (inspection.reads[source] === 1 && readingFailures[source]) throw new Error(readingFailures[source]);
+      };
       const jobs: JobInfo[] = [];
       const pending = new Set<string>();
       let reviews = structuredClone([...initialReviews]);
@@ -132,7 +153,10 @@ export function checksPageOptions({
       };
       return {
         checks: {
-          list: async () => structuredClone(CHECKS_PAGE_LIST),
+          list: async () => {
+            read('checks');
+            return structuredClone(CHECKS_PAGE_LIST);
+          },
           run: async (_project, id, options) => {
             inspection.runs.push({ id, options });
             const check = CHECKS_PAGE_LIST.find((item) => item.id === id)!;
@@ -160,7 +184,10 @@ export function checksPageOptions({
             if (!options.planOnly) reviewBuilds.set(job.id, [...options.shots]);
             return job;
           },
-          listReviews: async () => structuredClone(reviews),
+          listReviews: async () => {
+            read('reviews');
+            return structuredClone(reviews);
+          },
           removeReview: async (_project, path) => {
             inspection.removedReviews.push(path);
             if (!reviews.some((review) => review.video === path)) throw new Error(checksTexts.reviewNotFound);
@@ -169,17 +196,21 @@ export function checksPageOptions({
         },
         jobs: {
           list: async () => {
+            read('jobs');
             advance();
             return structuredClone(jobs);
           }
         },
         production: {
-          view: async () => ({
-            shots: noShots ? [] : [shot('M01', 0, 4, 'accepted'), shot('M02', 4, 8), shot('M03', 8, 12, 'missing'), shot('M04', 12, 16, 'accepted')],
-            broken: [],
-            problems: [],
-            tools: { providers: {} }
-          })
+          view: async () => {
+            read('shots');
+            return {
+              shots: noShots ? [] : [shot('M01', 0, 4, 'accepted'), shot('M02', 4, 8), shot('M03', 8, 12, 'missing'), shot('M04', 12, 16, 'accepted')],
+              broken: [],
+              problems: [],
+              tools: { providers: {} }
+            };
+          }
         },
         shell: { openPath: async () => undefined }
       };

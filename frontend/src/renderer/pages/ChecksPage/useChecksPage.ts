@@ -3,19 +3,44 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CheckId, CheckInfo, JobInfo, ReviewInfo, ShotProduction } from '@shared/types';
 import { useApp } from '../../state';
 import { useJobResultOwner } from '../../hooks/backgroundJobs';
+import { RequestScope } from '../../hooks/requestScope';
 import type { CheckOutcome } from './types';
 import { selectShot, type ShotSelection } from './shot-selection';
 
 const JOB_KINDS = new Set(['check', 'review', 'tool']);
 
+type ReadingSource = 'checks' | 'shots' | 'jobs' | 'reviews';
+/** Последний снимок каждого источника принадлежит одному проекту; ошибка не стирает успешные данные. */
+interface ReadingData {
+  project: string;
+  checks: CheckInfo[];
+  shots: ShotProduction[];
+  jobs: JobInfo[];
+  reviews: ReviewInfo[];
+  shotsRead: boolean;
+  errors: Partial<Record<ReadingSource, string>>;
+}
+
+/** Неизвестный список планов отличается от успешно прочитанного пустого сценария. */
+function emptyReading(project: string): ReadingData {
+  return { project, checks: [], shots: [], jobs: [], reviews: [], shotsRead: false, errors: {} };
+}
+
 /** Загружает данные панели, отслеживает задания и сохраняет параметры запуска. */
 export function useChecksPage() {
   const { state, notify, describeError } = useApp();
   const project = state?.current ?? '';
-  const [checks, setChecks] = useState<CheckInfo[]>([]);
-  const [jobs, setJobs] = useState<JobInfo[]>([]);
-  const [reviews, setReviews] = useState<ReviewInfo[]>([]);
-  const [shots, setShots] = useState<ShotProduction[]>([]);
+  const [reading, setReading] = useState(() => emptyReading(project));
+  // Данные прежнего проекта не показываются даже на первом render до исполнения эффектов.
+  const { checks, jobs, reviews, shots, shotsRead, errors: readErrors } = reading.project === project ? reading : emptyReading(project);
+  const scopes = useRef({
+    project: new RequestScope(),
+    checks: new RequestScope(),
+    shots: new RequestScope(),
+    jobs: new RequestScope(),
+    reviews: new RequestScope()
+  }).current;
+  for (const scope of Object.values(scopes)) scope.update(project);
   const [strict, setStrict] = useState(false);
   const [next, setNext] = useState(false);
   const [planOnly, setPlanOnly] = useState(false);
@@ -35,34 +60,69 @@ export function useChecksPage() {
   }
   useJobResultOwner(project, '/project/checks', [...observed.current.ids]);
 
-  const loadJobs = useCallback(async () => setJobs((await window.api.jobs.list()).filter((j) => JOB_KINDS.has(j.kind))), []);
-  const loadReviews = useCallback(async () => setReviews(await window.api.checks.listReviews(project)), [project]);
+  /** Каждый источник сохраняет последний успешный ответ; новый запрос отзывает оба исхода прежнего чтения. */
+  const read = useCallback(
+    async <S extends ReadingSource>(source: S, action: () => Promise<ReadingData[S]>): Promise<ReadingData[S] | null> => {
+      const inProject = scopes.project.capture(project);
+      if (!inProject()) return null;
+      const scope = scopes[source];
+      scope.invalidate();
+      const latest = scope.capture(project);
+      const current = (): boolean => inProject() && latest();
+      try {
+        const value = await action();
+        if (!current()) return null;
+        setReading((previous) => {
+          const base = previous.project === project ? previous : emptyReading(project);
+          return { ...base, [source]: value, shotsRead: source === 'shots' || base.shotsRead, errors: { ...base.errors, [source]: undefined } };
+        });
+        return value;
+      } catch (error) {
+        if (current()) {
+          const reason = describeError(error);
+          setReading((previous) => {
+            const base = previous.project === project ? previous : emptyReading(project);
+            return { ...base, errors: { ...base.errors, [source]: reason } };
+          });
+        }
+        return null;
+      }
+    },
+    [project, scopes, describeError]
+  );
+  const loadJobs = useCallback(() => read('jobs', async () => (await window.api.jobs.list()).filter((j) => JOB_KINDS.has(j.kind))), [read]);
+  const loadReviews = useCallback(() => read('reviews', () => window.api.checks.listReviews(project)), [project, read]);
+  const refresh = useCallback(async (): Promise<void> => {
+    await Promise.all([
+      read('checks', () => window.api.checks.list()),
+      read('shots', async () => (await window.api.production.view(project)).shots),
+      loadJobs(),
+      loadReviews()
+    ]);
+  }, [project, read, loadJobs, loadReviews]);
 
   useEffect(() => {
-    window.api.checks
-      .list()
-      .then(setChecks)
-      .catch(() => undefined);
-    window.api.production
-      .view(project)
-      .then((view) => setShots(view.shots))
-      .catch(() => undefined);
-    void loadJobs();
-    void loadReviews();
-  }, [project, loadJobs, loadReviews]);
+    void refresh();
+    return () => {
+      // Возврат к прежнему пути и размонтирование не возвращают владение старым ответам.
+      for (const scope of Object.values(scopes)) scope.invalidate();
+    };
+  }, [refresh, scopes]);
 
   const running = jobs.some((j) => j.status === 'running');
   // Идущая сборка пробы: её ход показывает панель пробы под кнопкой запуска.
   const reviewJob = jobs.find((j) => j.kind === 'review' && j.status === 'running') ?? null;
   useEffect(() => {
     if (!running) return;
+    const current = scopes.project.capture(project);
     const handle = setInterval(async () => {
       const before = jobs.filter((j) => j.status === 'running').map((j) => j.id);
-      await loadJobs();
-      const after = await window.api.jobs.list();
+      const after = await loadJobs();
+      if (!after || !current()) return;
       const finished = before.filter((id) => after.find((j) => j.id === id)?.status !== 'running');
       if (finished.length) {
         await loadReviews();
+        if (!current()) return;
         const failed = after.filter((j) => finished.includes(j.id) && j.status === 'failed');
         // Называем завершившиеся задания: страница запускает разные проверки, и общее «Задание завершено» не говорит, что именно готово.
         const titles = after.filter((j) => finished.includes(j.id)).map((j) => j.title);
@@ -70,7 +130,7 @@ export function useChecksPage() {
       }
     }, 1500);
     return () => clearInterval(handle);
-  }, [running, jobs, loadJobs, loadReviews, notify]);
+  }, [running, jobs, loadJobs, loadReviews, notify, project, scopes]);
 
   const start = async (action: () => Promise<JobInfo>, checkId?: string): Promise<void> => {
     try {
@@ -136,7 +196,7 @@ export function useChecksPage() {
     setOpenReview((current) => (current?.video === review.video ? null : current));
     try {
       await window.api.checks.removeReview(project, review.video);
-      setReviews((current) => current.filter((item) => item.video !== review.video));
+      setReading((current) => (current.project === project ? { ...current, reviews: current.reviews.filter((item) => item.video !== review.video) } : current));
       await loadReviews();
       notify(checksTexts.reviewRemoved, 'success');
     } catch (error) {
@@ -153,6 +213,9 @@ export function useChecksPage() {
     jobs,
     reviews,
     shots,
+    shotsRead,
+    readErrors,
+    refresh,
     strict,
     next,
     planOnly,

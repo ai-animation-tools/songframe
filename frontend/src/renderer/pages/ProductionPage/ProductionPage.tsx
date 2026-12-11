@@ -1,8 +1,10 @@
+import { commonTexts } from '@shared/texts/common';
+import RefreshIcon from '@mui/icons-material/Refresh';
 import { productionTexts } from '@shared/texts/production';
 /** Производство: список планов и один путь выбранного плана с решениями и подтверждениями платных действий. */
 import { useState, type ReactElement } from 'react';
 import { usePageLoading } from '../../components/PageLoader';
-import { Alert, Box, Paper, Stack, Typography } from '@mui/material';
+import { Alert, Button, Box, Paper, Stack, Typography } from '@mui/material';
 import { AiProblemAlert, ListDetailLayout } from '../../components';
 import {
   AcceptResultDialog,
@@ -43,6 +45,8 @@ export function ProductionPage(): ReactElement {
   const { describeError, notify } = useApp();
   const {
     project,
+    loadError,
+    reload,
     view,
     selected,
     setSelected,
@@ -70,6 +74,7 @@ export function ProductionPage(): ReactElement {
     openRecut,
     confirmRecut,
     acceptAfterUpload,
+    captureNavigation,
     acceptOptions,
     setAcceptOptions,
     confirmSend,
@@ -100,8 +105,23 @@ export function ProductionPage(): ReactElement {
   const { barRef: toolbarRef, stickyTop } = useStickyTop([view]);
 
   // Пока данные страницы не готовы, общий прелоадер оболочки показывает индикатор.
-  usePageLoading(!view);
-  if (!view) return <></>;
+  usePageLoading(!view && !loadError);
+  // Причина чтения остаётся рядом с прежними данными; повтор не сбрасывает открытые формы.
+  const readFailure = loadError ? (
+    <Alert
+      severity="error"
+      action={
+        !view ? (
+          <Button startIcon={<RefreshIcon />} onClick={() => void reload()}>
+            {commonTexts.refresh}
+          </Button>
+        ) : undefined
+      }
+    >
+      <LinkedText text={loadError} />
+    </Alert>
+  ) : null;
+  if (!view) return readFailure ?? <></>;
   // Смена плана или попытки сбрасывает черновики пути и устаревшую фразу шапки.
   const pathKey = `${project}:${shot?.id ?? ''}:${packageSelection}`;
   /**
@@ -113,22 +133,30 @@ export function ProductionPage(): ReactElement {
     if (!ownVideo) return;
     const target = ownVideo.shot;
     const replaceDir = ownVideo.replaceDir;
-    setOwnVideo({ shot: target, busy: true, error: null, replaceDir });
+    // Намерение проверяется от нажатия: поздний ответ после ухода и возврата не трогает новый ввод.
+    const currentNavigation = captureNavigation();
+    const pendingDialog = { shot: target, busy: true, error: null, replaceDir };
+    setOwnVideo(pendingDialog);
     try {
       if (replaceDir) {
         const job = await window.api.production.replaceManual(project, replaceDir, video);
-        setOwnVideo(null);
-        acceptAfterUpload(job, replaceDir, target);
+        setOwnVideo((current) => (current === pendingDialog ? null : current));
+        if (currentNavigation()) {
+          acceptAfterUpload(job, replaceDir, target);
+        }
         await act(productionTexts.ownVideo.replaceStarted, async () => job, replaceDir, target);
         return;
       }
       const started = await window.api.production.attachOwnVideo(project, target, video, generation);
-      setOwnVideo(null);
-      selectPackage(started.packageDir);
-      acceptAfterUpload(started.job, started.packageDir, target);
+      setOwnVideo((current) => (current === pendingDialog ? null : current));
+      if (currentNavigation()) {
+        selectPackage(started.packageDir);
+        acceptAfterUpload(started.job, started.packageDir, target);
+      }
       await act(productionTexts.ownVideo.started, async () => started.job, started.packageDir, target);
     } catch (error) {
-      setOwnVideo({ shot: target, busy: false, error: describeError(error), replaceDir });
+      // Поздний ответ освобождает только своё окно, не закрывая и не переписывая новый черновик.
+      setOwnVideo((current) => (current === pendingDialog ? { ...pendingDialog, busy: false, error: describeError(error) } : current));
     }
   };
 
@@ -154,8 +182,9 @@ export function ProductionPage(): ReactElement {
   return (
     <Stack spacing={2} sx={{ width: '100%', minWidth: 0, pb: 8, '--shot-card-scroll-margin': `${stickyTop}px` }}>
       <PageActionBar barRef={toolbarRef}>
-        <ProductionToolbar view={view} filter={filter} onFilter={setFilter} onRefresh={() => void load()} />
+        <ProductionToolbar view={view} filter={filter} onFilter={setFilter} onRefresh={() => void reload()} />
       </PageActionBar>
+      {readFailure}
       {/* План из опор собирается приложением: сервис видео ему не нужен. */}
       {!shot?.derivedFrom ? <AiProblemAlert kinds={shot?.staticShot ? ['agent', 'image'] : ['agent', 'image', 'video']} /> : null}
       {view.problems.length ? (
@@ -284,8 +313,9 @@ export function ProductionPage(): ReactElement {
                           act(
                             productionTexts.manualGeneration.started,
                             async () => {
+                              const currentNavigation = captureNavigation();
                               const job = await window.api.production.attachManual(project, selectedPackage.dir, video);
-                              acceptAfterUpload(job, selectedPackage.dir, shot.id);
+                              if (currentNavigation()) acceptAfterUpload(job, selectedPackage.dir, shot.id);
                               return job;
                             },
                             selectedPackage.dir

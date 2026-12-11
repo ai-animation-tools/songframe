@@ -24,6 +24,7 @@ function bindings(
     montage?: Record<string, unknown>;
     checks?: Record<string, unknown>;
     production?: Record<string, unknown>;
+    productionWorkflow?: Record<string, unknown>;
   } = {}
 ) {
   const service = (methods: Record<string, unknown>) => async () => methods as never;
@@ -48,7 +49,7 @@ function bindings(
     agents: missing,
     ai: missing,
     scenarioWorkflow: missing,
-    productionWorkflow: missing,
+    productionWorkflow: overrides.productionWorkflow ? service(overrides.productionWorkflow) : missing,
     videoReview: missing,
     referenceImages: missing,
     environment: missing,
@@ -323,6 +324,100 @@ describe('Граница window.api', () => {
       ['reviews', '/клип']
     ]);
   });
+});
+
+describe('Долгие записи производства без ложного deadline', () => {
+  const methods = ['keepPackageForScene', 'keepAcceptedForScene', 'fixScenario'] as const;
+  type Method = (typeof methods)[number];
+  const project = '/synthetic';
+  const shot = 'M42';
+  const packageDir = 'plan/batches/M42-02';
+  const workflow = { shot, framePrompts: [], nextFrame: null, approvedFrameIds: [], proposal: null, job: null };
+
+  afterEach(() => vi.useRealTimers());
+
+  /** Каждый сценарий использует настоящий адаптер; управляемый binding заменяет только ответ Go. */
+  function invoke(method: Method, operation: () => Promise<unknown>) {
+    const api = createApi(
+      bindings({
+        production: { KeepPackageForScene: operation, KeepAcceptedForScene: operation },
+        productionWorkflow: { FixScenario: operation }
+      })
+    );
+    if (method === 'keepPackageForScene') return api.production.keepPackageForScene(project, packageDir);
+    if (method === 'keepAcceptedForScene') return api.production.keepAcceptedForScene(project, shot);
+    return api.productionWorkflow.fixScenario(project, shot, undefined, 'refusal-42');
+  }
+
+  /** Аргументы проверяются вместе с единственностью вызова: ожидание не перезапускает запись. */
+  function argumentsFor(method: Method) {
+    if (method === 'keepPackageForScene') return [project, packageDir];
+    if (method === 'keepAcceptedForScene') return [project, shot];
+    return [project, shot, '', 'refusal-42'];
+  }
+
+  it.each(methods)('%s отдаёт поздний успех единственного вызова без промежуточного отказа', async (method) => {
+    vi.useFakeTimers();
+    let finish!: (value: unknown) => void;
+    const binding = vi.fn(
+      () =>
+        new Promise<unknown>((resolve) => {
+          finish = resolve;
+        })
+    );
+    const done = vi.fn();
+    const failed = vi.fn();
+    const pending = invoke(method, binding).then(done, failed);
+    // У Go ещё нет результата даже после двух обычных сроков оболочки.
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(binding).toHaveBeenCalledExactlyOnceWith(...argumentsFor(method));
+    expect(done).not.toHaveBeenCalled();
+    expect(failed).not.toHaveBeenCalled();
+
+    const result = method === 'fixScenario' ? workflow : undefined;
+    finish(result);
+    await pending;
+    expect(done).toHaveBeenCalledExactlyOnceWith(result);
+    expect(failed).not.toHaveBeenCalled();
+    expect(binding).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each(methods.flatMap((method) => ['service', 'transport'].map((failure) => ({ method, failure }))))(
+    '$method сохраняет поздний отказ $failure вместо TIMEOUT',
+    async ({ method, failure }) => {
+      vi.useFakeTimers();
+      let reject!: (reason: Error) => void;
+      const binding = vi.fn(
+        () =>
+          new Promise<unknown>((_resolve, fail) => {
+            reject = fail;
+          })
+      );
+      const done = vi.fn();
+      const failed = vi.fn();
+      const pending = invoke(method, binding).then(done, failed);
+      await vi.advanceTimersByTimeAsync(20000);
+      expect(binding).toHaveBeenCalledExactlyOnceWith(...argumentsFor(method));
+      expect(done).not.toHaveBeenCalled();
+      expect(failed).not.toHaveBeenCalled();
+
+      const cause = failure === 'service' ? Object.assign(new Error('Запись отклонена Go.'), { name: 'RuntimeError' }) : new TypeError('Failed to fetch');
+      reject(cause);
+      await pending;
+      expect(done).not.toHaveBeenCalled();
+      expect(failed).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          code: failure === 'service' ? 'SERVICE_FAILED' : 'CONNECTION_FAILED',
+          method: method === 'fixScenario' ? `productionWorkflow.${method}` : `production.${method}`,
+          message: failure === 'service' ? cause.message : platformTexts.connectionFailed,
+          cause
+        })
+      );
+      expect(binding).toHaveBeenCalledOnce();
+      expect(vi.getTimerCount()).toBe(0);
+    }
+  );
 });
 
 /** Файловая страховка не освобождает очередь по тайм-ауту, пока binding действительно не завершился. */

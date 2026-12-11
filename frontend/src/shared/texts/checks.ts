@@ -44,6 +44,10 @@ export const checksTexts = {
   generationOutputsInvalid: (kind: 'video' | 'image') => `generation.${kind}: outputs должен быть положительным целым числом.`,
   jobPending: 'Дождитесь окончания текущего задания.',
   scenesRequired: 'Сначала создайте сценарий.',
+  readingSources: { checks: 'список проверок', shots: 'планы проекта', jobs: 'задания', reviews: 'собранные пробы' },
+  readingFailed: ({ source, reason }: { source: string; reason: string }) => `Не удалось прочитать ${source}: ${reason}`,
+  readingRetry: 'Нажмите «Обновить», чтобы повторить чтение. Уже прочитанные данные сохранены.',
+  readingUnavailable: 'Данные страницы не удалось прочитать. Нажмите «Обновить».',
   jobsFailed: (titles: readonly string[]) => `Завершено с ошибками: ${titles.join(', ')}. Подробности — в журнале заданий.`,
   jobsDone: (titles: readonly string[]) => `Готово: ${titles.join(', ')}`,
   reviewRemoved: 'Проба и её рецепт удалены',
@@ -69,7 +73,7 @@ export const checksTexts = {
   reviewShotLabel: ({ id, missingVideo }: { id: string; missingVideo: boolean }) => `${id}${missingVideo ? ' · видео отсутствует' : ''}`,
   reviewShotHint: ({ title, stage, hasVideo }: { title: string; stage: string; hasVideo: boolean }) =>
     `${title} · ${stage}${hasVideo ? '' : ' · пойдёт карточкой'}`,
-  shotsUnavailable: 'Планы появятся, когда в сценарии будут планы.',
+  shotsUnavailable: 'Нет доступных планов.',
   reviewPlanOnly: 'Только проверить, без создания видео',
   reviewChipLegend: 'Заливка: принятое видео доступно; контур: пойдёт карточкой.'
 } as const;

@@ -117,6 +117,36 @@ export const NoShotsYet: Story = {
   }
 };
 
+/** Ошибки чтения восстанавливаются существующим действием страницы и не требуют создания сценария. */
+export const ReadingFailureRetry: Story = {
+  name: 'Чтение страницы · отказ и обновление',
+  tags: ['ci'],
+  parameters: { songframe: checksPageOptions({ readingFailures: { shots: 'Синтетический отказ чтения планов', jobs: 'Синтетический отказ чтения заданий' } }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const alert = within(await canvas.findByRole('alert'));
+    await alert.findByText(checksTexts.readingFailed({ source: checksTexts.readingSources.shots, reason: 'Синтетический отказ чтения планов' }));
+    await alert.findByText(checksTexts.readingFailed({ source: checksTexts.readingSources.jobs, reason: 'Синтетический отказ чтения заданий' }));
+    await expect(canvas.getByRole('button', { name: checksTexts.runAll })).toHaveAttribute('title', expect.stringContaining(checksTexts.readingUnavailable));
+    await expect(canvas.queryByText(checksTexts.scenesRequired)).toBeNull();
+    // Успешные независимые чтения остаются видны рядом с ошибкой.
+    await expect(canvas.getByText(checksTexts.sceneDataLabel)).toBeVisible();
+    await expect(canvas.getByText(checksTexts.savedReviews)).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.refresh }));
+    await waitFor(() => expect(canvas.queryByRole('alert')).toBeNull());
+    await expect(await canvas.findByRole('button', { name: 'M01' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: checksTexts.runAll })).toBeEnabled();
+    await expect(checksPageInspection().reads).toEqual({ checks: 2, shots: 2, jobs: 2, reviews: 2 });
+    await expect(checksPageInspection().runAll).toEqual([]);
+  }
+};
+
+export const ReadingFailureRetryDark: Story = {
+  ...ReadingFailureRetry,
+  name: 'Чтение страницы · отказ и обновление · тёмная тема',
+  globals: { theme: 'dark' }
+};
+
 export const ReviewBuild: Story = {
   name: 'Проба стыков · выбор планов подряд и сборка',
   tags: ['ci'],

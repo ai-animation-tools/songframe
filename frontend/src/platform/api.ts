@@ -959,10 +959,12 @@ export function createApi(b: Bindings): Api {
     call('production.restoreFrame', async () => (await production()).RestoreFrame(project, packageDir, frame, variant), false);
   api.production.replaceFrame = (project, packageDir, frame, source) =>
     call('production.replaceFrame', async () => (await production()).ReplaceFrame(project, packageDir, frame, source), false);
+  // Подтверждение постановки меняет файлы, а для принятого плана сначала сохраняет точку Git.
+  // Срок оболочки не отменяет Go и провоцирует повтор уже выполняющейся записи: ждём её итог.
   api.production.keepPackageForScene = (project, packageDir) =>
-    call('production.keepPackageForScene', async () => (await production()).KeepPackageForScene(project, packageDir));
+    call('production.keepPackageForScene', async () => (await production()).KeepPackageForScene(project, packageDir), false);
   api.production.keepAcceptedForScene = (project, shot) =>
-    call('production.keepAcceptedForScene', async () => (await production()).KeepAcceptedForScene(project, shot));
+    call('production.keepAcceptedForScene', async () => (await production()).KeepAcceptedForScene(project, shot), false);
   api.production.addKeyframeNote = (project, packageDir, frame, note, noteScope) =>
     call('production.addKeyframeNote', async () => (await production()).AddKeyframeNote(project, packageDir, frame, note, noteScope));
   api.production.setKeyframeNote = (project, packageDir, id, active) =>
@@ -1086,8 +1088,13 @@ export function createApi(b: Bindings): Api {
     call('productionWorkflow.retryWithFrames', async () => productionWorkflow((await b.productionWorkflow()).RetryWithFrames(project, shot, packageDir)));
   api.productionWorkflow.retryFirstFrame = (project, shot, packageDir) =>
     call('productionWorkflow.retryFirstFrame', async () => productionWorkflow((await b.productionWorkflow()).RetryFirstFrame(project, shot, packageDir)));
+  // Исправление сценария ждёт точку Git перед записью, как apply: показываем фактический итог Go.
   api.productionWorkflow.fixScenario = (project, shot, packageDir, id) =>
-    call('productionWorkflow.fixScenario', async () => productionWorkflow((await b.productionWorkflow()).FixScenario(project, shot, packageDir ?? '', id)));
+    call(
+      'productionWorkflow.fixScenario',
+      async () => productionWorkflow((await b.productionWorkflow()).FixScenario(project, shot, packageDir ?? '', id)),
+      false
+    );
   // Платная опора ждёт каталог моделей и подготовку запроса провайдера, поэтому срока ожидания нет.
   api.productionWorkflow.generateFrames = (project, shot, packageDir) =>
     call('productionWorkflow.generateFrames', async () => productionWorkflow((await b.productionWorkflow()).GenerateFrames(project, shot, packageDir)), false);

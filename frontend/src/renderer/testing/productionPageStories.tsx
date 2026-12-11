@@ -219,6 +219,10 @@ export interface ProductionPageModelOptions {
   ffmpegMissing?: boolean;
   /** Первое чтение: обычное, отложенное (общий индикатор загрузки) или с ошибкой (повтор — штатным опросом). */
   firstRead?: 'ready' | 'delayed' | 'failed';
+  /** Номера отказавших чтений и задержка фоновых результатов для проверки сохранности открытого ввода. */
+  failReads?: number[];
+  ownVideoMs?: number;
+  regenerateMs?: number;
   /** Первая запись ответа завершается ошибкой без изменения снимка. */
   failFirstAction?: boolean;
   /** Ошибка относится к первому завершению анализа каждого пакета, а не к чтению всей страницы. */
@@ -796,7 +800,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             model.reads++;
             publish();
             if (options.firstRead === 'delayed' && model.reads === 1) await wait(1500);
-            if (options.firstRead === 'failed' && model.reads === 1) throw new Error(PAGE_READ_ERROR);
+            if ((options.firstRead === 'failed' && model.reads === 1) || options.failReads?.includes(model.reads)) throw new Error(PAGE_READ_ERROR);
             // Бейдж расхода Go кладёт в вид; модель расхода — отдельно, как журнал.
             return structuredClone({
               ...model.view,
@@ -1138,10 +1142,60 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             });
             shot.stageLabel = pkg.stageLabel;
             publish();
-            return {
-              packageDir: dir,
-              job: deliveryJob('submit', { id: `own-video-${shot.id}-${model.ownVideos}`, project: PAGE_PROJECT, status: 'done', code: 0, finishedAt: DATE })
-            };
+            const job = deliveryJob('submit', {
+              id: `own-video-${shot.id}-${model.ownVideos}`,
+              project: PAGE_PROJECT,
+              status: 'done',
+              code: 0,
+              finishedAt: DATE
+            });
+            if (options.ownVideoMs) {
+              // Папка уже видна, но байты результата появятся только после завершения фонового копирования.
+              const resultToken = pkg.resultToken;
+              pkg.resultToken = undefined;
+              pkg.request!.attemptStatus = 'downloading';
+              Object.assign(job, { status: 'running', code: null, finishedAt: null });
+              model.jobs.push(job);
+              later(options.ownVideoMs, () => {
+                pkg.resultToken = resultToken;
+                pkg.request!.attemptStatus = 'downloaded';
+                Object.assign(job, { status: 'done', code: 0, finishedAt: DATE });
+                publish();
+              });
+            }
+            return { packageDir: dir, job: structuredClone(job) };
+          },
+          // Повтор создаёт подготовленную попытку; платная отправка в эту модель не входит.
+          regenerate: async (project, shotId) => {
+            checked(project);
+            const shot = model.view.shots.find((item) => item.id === shotId);
+            const source = shot?.packages.find((pkg) => pkg.request);
+            if (!shot || !source) throw new Error('Нет сохранённого запроса для повтора.');
+            const dir = `${PAGE_PROJECT}/plan/batches/${shotId}-retry-${model.jobs.length + 1}`;
+            const job = deliveryJob('regenerate', { id: `retry-${model.jobs.length + 1}`, project, title: `Подготовка повтора ${shotId}` });
+            model.jobs.push(job);
+            later(options.regenerateMs ?? 800, () => {
+              const pkg = structuredClone(source);
+              Object.assign(pkg, {
+                dir,
+                relative: dir.slice(PAGE_PROJECT.length + 1),
+                resultToken: undefined,
+                stage: 'request_choice',
+                stageLabel: 'Запрос готов'
+              });
+              if (pkg.request) pkg.request.attemptStatus = 'prepared';
+              shot.packages.push(pkg);
+              ask(shot, pkg, {
+                stage: 'request_choice',
+                question: 'Что сделать с подготовленным запросом?',
+                options: ['send', 'park', 'revise'],
+                asked_at: DATE
+              });
+              Object.assign(job, { status: 'done', code: 0, finishedAt: DATE, log: JSON.stringify({ package: dir }) });
+              publish();
+            });
+            publish();
+            return structuredClone(job);
           },
           discardAttempt: async (project, dir) => {
             const { shot, pkg } = find(project, dir);

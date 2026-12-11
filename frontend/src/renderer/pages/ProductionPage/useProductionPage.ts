@@ -32,6 +32,9 @@ interface OperationResult {
   error?: string;
   running?: boolean;
   label?: string;
+  /** Намерение от начала операции и показанный путь: поздний результат не заменяет новый выбор. */
+  navigation?: () => boolean;
+  initialPackage?: string;
 }
 
 // Завершённый ответ запуска не заменяется более старым снимком незавершённого опроса.
@@ -42,6 +45,8 @@ function operationJob(operation: OperationResult, jobs: JobInfo[]): JobInfo | un
 export function useProductionPage() {
   const { state, refresh, notify, describeError } = useApp();
   const project = state?.current ?? '';
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [jobsError, setJobsError] = useState<string | null>(null);
   const [view, setView] = useState<ProductionView | null>(null);
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -54,6 +59,7 @@ export function useProductionPage() {
   const [jobs, setJobs] = useState<JobInfo[]>([]);
   const [operations, setOperations] = useState<Record<string, OperationResult>>({});
   const announcedJobs = useRef(new Set<string>());
+  const openedJobs = useRef(new Set<string>());
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busyPackages, setBusyPackages] = useState<string[]>([]);
   const [workflowBusy, setWorkflowBusy] = useState<Record<string, boolean>>({});
@@ -136,21 +142,32 @@ export function useProductionPage() {
   // Видео, загруженное пользователем (своё или ручной генерации), ждёт приёмки: окно «Принять результат»
   // открывается само, когда задание загрузки завершилось и снимок попытки показывает скачанный результат.
   // Ожидание одно на страницу: новая загрузка заменяет прежнюю, отказ задания или смена проекта его снимают.
-  const [acceptAfter, setAcceptAfter] = useState<{ project: string; job: JobInfo; dir: string; shot: string } | null>(null);
+  const [acceptAfter, setAcceptAfter] = useState<{
+    project: string;
+    job: JobInfo;
+    dir: string;
+    shot: string;
+    currentShot: () => boolean;
+    navigation?: () => boolean;
+    fallbackPackage?: string;
+  } | null>(null);
   const [confirmSend, setConfirmSend] = useState<PackageView | null>(null);
   const [confirmRegenerate, setConfirmRegenerate] = useState<string | null>(null);
   const projectScope = useRef(new RequestScope()).current;
   projectScope.update(project);
   const sendScope = useRef(new RequestScope()).current;
   const navigationScope = useRef(new RequestScope()).current;
+  const shotScope = useRef(new RequestScope()).current;
+  shotScope.update(`${project}\0${selected ?? ''}`);
   sendScope.update(confirmSend);
   useEffect(
     () => () => {
       projectScope.invalidate();
       sendScope.invalidate();
       navigationScope.invalidate();
+      shotScope.invalidate();
     },
-    [projectScope, sendScope, navigationScope]
+    [projectScope, sendScope, navigationScope, shotScope]
   );
   const loadVersion = useRef(0);
   const [selectedPackages, setSelectedPackages] = useState<Record<string, string>>({});
@@ -173,9 +190,11 @@ export function useProductionPage() {
   );
   const selectPackage = useCallback(
     (dir: string) => {
+      // Явный повторный выбор того же пути тоже завершает прежнее намерение автоперехода.
+      navigationScope.invalidate();
       setSelectedPackages((current) => ({ ...current, [selectionKey]: dir }));
     },
-    [selectionKey]
+    [selectionKey, navigationScope]
   );
   const openQueuedPackage = (pkg: PackageView): void => {
     setSelected(pkg.shot);
@@ -186,14 +205,39 @@ export function useProductionPage() {
   const load = useCallback(async () => {
     const version = ++loadVersion.current;
     const current = projectScope.capture(project);
-    const next = await window.api.production.view(project);
-    if (!current() || loadVersion.current !== version) return;
-    setView(next);
-    setSelected((current) => (current && next.shots.some((shot) => shot.id === current) ? current : defaultShot(next.shots)));
-  }, [project, projectScope]);
+    try {
+      const next = await window.api.production.view(project);
+      if (!current() || loadVersion.current !== version) return;
+      setView(next);
+      setLoadError(null);
+      setSelected((current) => (current && next.shots.some((shot) => shot.id === current) ? current : defaultShot(next.shots)));
+    } catch (reason) {
+      // Ошибка чтения принадлежит странице: прежний снимок и черновики остаются доступны.
+      if (current() && loadVersion.current === version) setLoadError(describeError(reason));
+    }
+  }, [project, projectScope, describeError]);
+
+  const jobsVersion = useRef(0);
+  const loadJobs = useCallback(async () => {
+    const version = ++jobsVersion.current;
+    const current = projectScope.capture(project);
+    try {
+      const next = await window.api.jobs.list();
+      if (!current() || jobsVersion.current !== version) return;
+      setJobs(next);
+      setJobsError(null);
+    } catch (reason) {
+      if (current() && jobsVersion.current === version) setJobsError(describeError(reason));
+    }
+  }, [project, projectScope, describeError]);
+  const reload = useCallback(async () => {
+    await Promise.all([load(), loadJobs()]);
+  }, [load, loadJobs]);
 
   useEffect(() => {
     setView(null);
+    setLoadError(null);
+    setJobsError(null);
     setNotes({});
     setBusyPackages([]);
     setJobs([]);
@@ -207,41 +251,53 @@ export function useProductionPage() {
 
   useEffect(() => {
     let active = true;
-    const current = projectScope.capture(project);
     let timer: ReturnType<typeof setTimeout>;
     const read = async (): Promise<void> => {
-      try {
-        await load();
-        const nextJobs = await window.api.jobs.list();
-        if (active && current()) setJobs(nextJobs);
-      } catch (error) {
-        if (active && current()) notify(describeError(error), 'error');
-      } finally {
-        if (active) timer = setTimeout(() => void read(), 1800);
-      }
+      await reload();
+      // Опрос восстанавливает чтение сам; повторяющийся отказ остаётся одной плашкой без уведомлений.
+      if (active) timer = setTimeout(() => void read(), 1800);
     };
     void read();
     return () => {
       active = false;
       clearTimeout(timer);
     };
-  }, [load, project, projectScope, notify, describeError]);
+  }, [reload]);
 
   // Успешный вызов API означает запуск, а не результат: уведомляем о завершении по состоянию задания.
   useEffect(() => {
     for (const [key, operation] of Object.entries(operations)) {
       if (key.split('\0')[0] !== project) continue;
       const job = operationJob(operation, jobs);
-      if (!job || job.status === 'running' || announcedJobs.current.has(job.id)) continue;
-      announcedJobs.current.add(job.id);
+      if (!job || job.status === 'running') continue;
       // Новая попытка по кнопке пользователя открывается сама: искать её в списке пакетов не нужно.
       const created = job.kind === 'regenerate' && job.status === 'done' ? regeneratedPackage(job.log) : null;
-      if (created) {
-        const shotId = key.split('\0')[1];
-        setSelectedPackages((current) => ({ ...current, [`${project}\0${shotId}`]: created }));
-        setSelected(shotId);
-        setFilter((current) => (current === 'queued' ? 'all' : current));
+      const shotId = key.split('\0')[1];
+      if (created && !openedJobs.current.has(job.id)) {
+        // Закрепляем уже показанный путь: новая папка не должна выбраться по умолчанию
+        // раньше проверки намерения, когда её снимок придёт следующим опросом.
+        const selectionKey = `${project}\0${shotId}`;
+        setSelectedPackages((current) =>
+          current[selectionKey] === undefined && operation.initialPackage !== undefined ? { ...current, [selectionKey]: operation.initialPackage } : current
+        );
       }
+      // Готовое задание может опередить снимок: откладываем выбор до появления папки,
+      // сохраняя исходную проверку намерения, а не назначая скрытый будущий переход.
+      if (created && !openedJobs.current.has(job.id) && view?.shots.find((item) => item.id === shotId)?.packages.some((pkg) => pkg.dir === created)) {
+        openedJobs.current.add(job.id);
+        const mayNavigate = operation.navigation?.() ?? false;
+        // В другом плане запоминаем результат, но не заменяем более поздний выбор попытки.
+        setSelectedPackages((current) => {
+          const key = `${project}\0${shotId}`;
+          return mayNavigate || (selected !== shotId && current[key] === operation.initialPackage) ? { ...current, [key]: created } : current;
+        });
+        if (mayNavigate) {
+          setSelected(shotId);
+          setFilter((current) => (current === 'queued' ? 'all' : current));
+        }
+      }
+      if (announcedJobs.current.has(job.id)) continue;
+      announcedJobs.current.add(job.id);
       const failed = job.status === 'failed' || job.status === 'interrupted';
       notify(
         failed
@@ -250,28 +306,7 @@ export function useProductionPage() {
         failed ? 'error' : 'success'
       );
     }
-  }, [jobs, operations, notify, project]);
-
-  // Загрузка своего видео или видео ручной генерации — намерение поставить его в план: после задания
-  // сразу открывается приёмка (с заменой, если комплект уже принят). Снимок страницы может отставать
-  // от завершения задания на один опрос, поэтому окно ждёт скачанного результата в самой попытке.
-  // Отмена окна оставляет вопрос попытки открытым: «Принять» на шаге «Результат» открывает его снова.
-  useEffect(() => {
-    if (!acceptAfter || !view || acceptAfter.project !== project) return;
-    const job = jobs.find((item) => item.id === acceptAfter.job.id) ?? acceptAfter.job;
-    if (job.status === 'running') return;
-    const target = view.shots.find((item) => item.id === acceptAfter.shot);
-    const pkg = target?.packages.find((item) => item.dir === acceptAfter.dir);
-    // Новая попытка своего видео может ещё не попасть в снимок: ждём её, пока задание не отказало.
-    const ready = !!target && !!pkg && pkg.request?.attemptStatus === 'downloaded' && !!pkg.resultToken;
-    if (job.status === 'done' && !ready) return;
-    setAcceptAfter(null);
-    if (!ready) return;
-    setSelected(target.id);
-    setSelectedPackages((current) => ({ ...current, [`${project}\0${target.id}`]: pkg.dir }));
-    openAccept(pkg, !!target.asset, target.lipsync);
-  }, [acceptAfter, view, jobs, project, openAccept]);
-  const acceptAfterUpload = useCallback((job: JobInfo, dir: string, shotId: string) => setAcceptAfter({ project, job, dir, shot: shotId }), [project]);
+  }, [jobs, operations, notify, project, selected, view]);
 
   const shot = view?.shots.find((item) => item.id === selected) ?? null;
   // После выбора пакет закреплён: появление новой попытки не переключает текущий просмотр.
@@ -285,7 +320,52 @@ export function useProductionPage() {
   // Без выбора попытка открывается сама: с открытым вопросом, иначе последняя.
   const packageSelection = currentPackage ?? proposalSelection ?? defaultAttempt(shot?.packages ?? [])?.dir ?? '__new__';
   const selectedPackage = shot?.packages.find((pkg) => pkg.dir === packageSelection) ?? null;
-  navigationScope.update(`${project}\0${selected ?? ''}\0${packageSelection}\0${filter}`);
+  navigationScope.update(`${project}\0${selected ?? ''}\0${rememberedPackage ?? packageSelection}\0${filter}`);
+  // Загрузка своего видео или видео ручной генерации — намерение поставить его в план: после задания
+  // сразу открывается приёмка (с заменой, если комплект уже принят). Снимок страницы может отставать
+  // от завершения задания на один опрос, поэтому окно ждёт скачанного результата в самой попытке.
+  // Отмена окна оставляет вопрос попытки открытым: «Принять» на шаге «Результат» открывает его снова.
+  useEffect(() => {
+    if (!acceptAfter || acceptAfter.project !== project) return;
+    // Уход и возврат тоже отменяют автопереход: новый черновик не принадлежит прежней загрузке.
+    if (!acceptAfter.currentShot() || (acceptAfter.navigation && !acceptAfter.navigation())) {
+      // Пока новая папка ещё не пришла в снимке, показан прежний путь. Закрепляем его,
+      // иначе позднее появление папки перемонтирует форму даже без явного автоперехода.
+      if (acceptAfter.navigation && !view?.shots.find((item) => item.id === acceptAfter.shot)?.packages.some((item) => item.dir === acceptAfter.dir)) {
+        const key = `${project}\0${acceptAfter.shot}`;
+        setSelectedPackages((current) => (current[key] === acceptAfter.dir ? { ...current, [key]: acceptAfter.fallbackPackage ?? '__new__' } : current));
+      }
+      setAcceptAfter(null);
+      return;
+    }
+    if (!acceptAfter.navigation) {
+      // Запуск мог выбрать новую попытку в том же render: закрепляем уже показанный путь после этого выбора.
+      if (selected !== acceptAfter.shot || (rememberedPackage ?? packageSelection) !== acceptAfter.dir) {
+        setAcceptAfter(null);
+        return;
+      }
+      setAcceptAfter({ ...acceptAfter, navigation: navigationScope.capture(), fallbackPackage: packageSelection });
+      return;
+    }
+    if (!view) return;
+    const job = jobs.find((item) => item.id === acceptAfter.job.id) ?? acceptAfter.job;
+    if (job.status === 'running') return;
+    const target = view.shots.find((item) => item.id === acceptAfter.shot);
+    const pkg = target?.packages.find((item) => item.dir === acceptAfter.dir);
+    // Новая попытка своего видео может ещё не попасть в снимок: ждём её, пока задание не отказало.
+    const ready = !!target && !!pkg && pkg.request?.attemptStatus === 'downloaded' && !!pkg.resultToken;
+    if (job.status === 'done' && !ready) return;
+    setAcceptAfter(null);
+    if (!ready || job.status !== 'done') return;
+    setSelected(target.id);
+    setSelectedPackages((current) => ({ ...current, [`${project}\0${target.id}`]: pkg.dir }));
+    openAccept(pkg, !!target.asset, target.lipsync);
+  }, [acceptAfter, view, jobs, project, openAccept, selected, packageSelection, rememberedPackage, filter, navigationScope]);
+  const acceptAfterUpload = useCallback(
+    (job: JobInfo, dir: string, shotId: string) => setAcceptAfter({ project, job, dir, shot: shotId, currentShot: shotScope.capture(`${project}\0${shotId}`) }),
+    [project, shotScope]
+  );
+
   // Автовыбор закрепляется как выбор пользователя, в том числе попытка предложения: иначе после его отклонения
   // просмотр ушёл бы на попытку с открытым вопросом.
   useEffect(() => {
@@ -319,6 +399,8 @@ export function useProductionPage() {
     const current = projectScope.capture(project);
     if (!current()) return;
     const key = operationKey(dir, shotId);
+    const navigation = shotId === selected ? navigationScope.capture() : () => false;
+    const initialPackage = shotId === selected ? packageSelection : selectedPackages[`${project}\0${shotId}`];
     setOperations((current) => ({ ...current, [key]: { running: true, label: productionTexts.useProductionPage.launchingAction } }));
     setBusyPackages((packages) => [...packages, dir]);
     let startedJob: JobInfo | void = undefined;
@@ -326,13 +408,12 @@ export function useProductionPage() {
       const job = await action();
       startedJob = job;
       if (!current()) return;
-      setOperations((current) => ({ ...current, [key]: job ? { job } : {} }));
+      setOperations((current) => ({ ...current, [key]: job ? { job, navigation, initialPackage } : {} }));
       await load();
       await refresh();
       if (!current()) return;
-      const nextJobs = await window.api.jobs.list();
+      await loadJobs();
       if (!current()) return;
-      setJobs(nextJobs);
       if (!job) notify(title, 'success');
     } catch (error) {
       if (current()) {
@@ -566,6 +647,8 @@ export function useProductionPage() {
 
   return {
     project,
+    loadError: loadError ?? jobsError,
+    reload,
     view,
     selected,
     setSelected,
@@ -588,6 +671,7 @@ export function useProductionPage() {
     openRecut,
     confirmRecut,
     acceptAfterUpload,
+    captureNavigation: () => navigationScope.capture(),
     acceptOptions,
     setAcceptOptions,
     confirmSend,

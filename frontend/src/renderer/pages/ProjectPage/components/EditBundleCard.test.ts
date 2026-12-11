@@ -43,6 +43,29 @@ afterEach(() => {
 });
 
 describe('восстановление монтажного пакета', () => {
+  it.each([
+    { target: '/outside/Папка {монтаж}/кадр} "финал"', eol: '\n', indent: 2 },
+    { target: 'D:\\Монтаж\\{пакет}\\кадры', eol: '\r\n', indent: 2 },
+    { target: '/outside/пакет} {черновик', eol: '\n', indent: 0 }
+  ])('Сводка экспорта: внешний пакет $target из журнала без строки списка открывается по точному пути', async ({ target, eol, indent }) => {
+    const old = JSON.stringify({ target: '/old', shots: 1, videos: 1, copied_files: 0 });
+    const summary = JSON.stringify({ target, shots: 4, videos: 3, copied_files: 3 }, null, indent).replaceAll('\n', eol);
+    const log = ['', '$ Сборка пакета --out ' + target, old, summary, 'Шаг завершился с кодом 0.', ''].join(eol);
+    list.mockResolvedValue([{ ...info('done'), log: '' }]);
+    get.mockResolvedValue({ ...info('done'), log });
+    draw();
+    await settle();
+    expect(draw().summary).toEqual({ target, shots: 4, videos: 3, copied: 3 });
+    expect(draw().bundles).toEqual([]);
+    expect(exportBundle).not.toHaveBeenCalled();
+  });
+
+  it('Сводка экспорта: обрезанный JSON и чужая запись не становятся путём готового пакета', async () => {
+    get.mockResolvedValue({ ...info('done'), log: '  "target": "/truncated",\n  "shots": 4\n}\n{"target": "/not-a-summary"}\n' });
+    draw();
+    await settle();
+    expect(draw().summary).toBeNull();
+  });
   it('после remount восстанавливает running и получает terminal, сводку и свежий список', async () => {
     draw();
     await settle();

@@ -23,7 +23,10 @@ func TestTextsMatchFrontend(t *testing.T) {
 		}
 		dictionary.Write(data)
 	}
-	texts := []string{textImpactNewShot, textImpactStaging, textImpactViewpoint, textImpactBounds, textImpactInitialState, textImpactGlobalRules, textInvalidSaveMode}
+	texts := []string{
+		textImpactNewShot, textImpactStaging, textImpactViewpoint, textImpactViewpointMixed, textImpactBounds,
+		textImpactInitialState, textImpactStateLinkChanged, textImpactGlobalRules, textImpactVisual, textImpactDirection, textInvalidSaveMode,
+	}
 	// Подстановка заменяется маркером: части шаблона вокруг неё должны быть в словаре.
 	for _, template := range []func(string) string{textImpactInherited, textImpactStateLink, textImpactDerived, textStatusCorrupt, textImpactCastState} {
 		texts = append(texts, strings.Split(template("\x00"), "\x00")...)

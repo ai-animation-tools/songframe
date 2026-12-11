@@ -9,6 +9,7 @@ import (
 
 	"songframe/internal/dynvalue"
 	"songframe/internal/golden"
+	"songframe/internal/scenario"
 )
 
 // TestSplitAndMergeKeepAcceptedShot повторяет деление и объединение планов редактора сценария
@@ -151,7 +152,7 @@ func TestReasonStateLinkOnly(t *testing.T) {
 
 	after := readScenes(t, project)
 	after["scenes"].([]any)[1].(map[string]any)["state_from"] = "M01"
-	reason, err := reasonOf(project, parse(before), parse(after), "M02")
+	reason, err := testReasonOf(project, parse(before), parse(after), "M02")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +186,7 @@ func TestReasonViewpointOnly(t *testing.T) {
 	after := readScenes(t, project)
 	shot := after["scenes"].([]any)[0].(map[string]any)
 	shot["viewpoint"] = map[string]any{"location": "yard", "side": "south", "size": "wide"}
-	reason, err := reasonOf(project, parse(before), parse(after), shot["id"].(string))
+	reason, err := testReasonOf(project, parse(before), parse(after), shot["id"].(string))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,11 +194,28 @@ func TestReasonViewpointOnly(t *testing.T) {
 		t.Fatalf("причина %q", reason)
 	}
 	shot["camera"] = "Другая камера"
-	reason, err = reasonOf(project, parse(before), parse(after), shot["id"].(string))
+	reason, err = testReasonOf(project, parse(before), parse(after), shot["id"].(string))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if reason != textImpactStaging {
 		t.Fatalf("причина вместе с камерой %q", reason)
 	}
+}
+
+// testReasonOf берёт те же входы отпечатка, что SaveImpact и перенос приёмки.
+func testReasonOf(project string, before, after any, id string) (string, error) {
+	initial, err := initialStates(project)
+	if err != nil {
+		return "", err
+	}
+	previous, err := scenario.SnapshotSceneFingerprints(before, initial)
+	if err != nil {
+		return "", err
+	}
+	next, err := scenario.SnapshotSceneFingerprints(after, initial)
+	if err != nil {
+		return "", err
+	}
+	return reasonAt(previous.Inputs[id], next.Inputs[id]), nil
 }

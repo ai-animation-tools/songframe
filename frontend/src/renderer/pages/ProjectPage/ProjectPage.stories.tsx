@@ -5,7 +5,7 @@ import { commonTexts } from '@shared/texts/common';
 import { projectsTexts } from '@shared/texts/projects';
 import { useState } from 'react';
 import { Button } from '@mui/material';
-import { editBundleApi } from '../../testing/editBundleStories';
+import { editBundleApi, EXTERNAL_EDIT_BUNDLE } from '../../testing/editBundleStories';
 import { DRAFT_PROJECT, draftDialogOptions } from '../../testing/dialogDraftStories';
 import { checkDraftDialog } from '../../testing/dialogDraftPlay';
 import { MEDIA_PROVIDERS, type MediaModel } from '@shared/media-providers';
@@ -508,7 +508,7 @@ function ReopenedProjectWithBundle() {
 }
 
 export const RestoreProjectBundle: Story = {
-  name: 'Пакет монтажа · возврат в проект во время сборки',
+  name: 'Внешний пакет монтажа · возврат в проект во время сборки',
   tags: ['ci'],
   parameters: {
     songframe: (() => {
@@ -517,7 +517,7 @@ export const RestoreProjectBundle: Story = {
         ...base,
         createApi: () => {
           const api = base.createApi!() as ApiOverrides;
-          const bundle = editBundleApi(DRAFT_PROJECT, 'running');
+          const bundle = editBundleApi(DRAFT_PROJECT, 'running', EXTERNAL_EDIT_BUNDLE);
           return { ...api, jobs: bundle.jobs, production: { ...api.production, ...bundle.production } };
         }
       };
@@ -530,5 +530,6 @@ export const RestoreProjectBundle: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Повторно открыть проект' }));
     await canvas.findByText(projectTexts.bundle.summary({ shots: 6, videos: 5, copied: 5 }), undefined, { timeout: 8000 });
     await expect(canvas.getByRole('button', { name: commonTexts.openFolder })).toBeVisible();
+    await expect(canvas.queryByText(projectTexts.bundle.builtList)).toBeNull();
   }
 };

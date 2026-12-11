@@ -6,7 +6,7 @@
  * здесь — только причина недоступности загрузки, которую окно показывает у своей кнопки (onChange).
  */
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Chip, MenuItem, Stack, TextField, Typography } from '@mui/material';
+import { Accordion, AccordionDetails, AccordionSummary, Alert, Box, Chip, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import AddPhotoAlternateOutlinedIcon from '@mui/icons-material/AddPhotoAlternateOutlined';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
@@ -210,12 +210,12 @@ export function OwnVideoGenerationForm({
                 icon={<VideoFileOutlinedIcon fontSize="inherit" />}
                 action={
                   <Stack direction="row" spacing={0.5}>
-                    <Button color="inherit" size="small" disabled={busy} onClick={() => void pickEditSource()}>
+                    <ActionButton color="inherit" size="small" disabled={busy} disabledReason={busyReason} onClick={() => void pickEditSource()}>
                       {texts.editSource.replace}
-                    </Button>
-                    <Button color="inherit" size="small" disabled={busy} onClick={() => setEditSource(null)}>
+                    </ActionButton>
+                    <ActionButton color="inherit" size="small" disabled={busy} disabledReason={busyReason} onClick={() => setEditSource(null)}>
                       {texts.editSource.remove}
-                    </Button>
+                    </ActionButton>
                   </Stack>
                 }
               >

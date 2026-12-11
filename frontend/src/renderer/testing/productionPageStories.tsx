@@ -241,6 +241,8 @@ export interface ProductionPageModelOptions {
   kitMedia?: (shot: string) => ResultMedia | null;
   /** Первый новый участок завершается отказом задания и сохраняет прежний комплект. */
   failRecut?: boolean;
+  /** Первая публикация приёмки отказывает уже после запуска задания. */
+  failFirstAcceptance?: boolean;
   /** Изменение источника производного плана при открытой странице. */
   derived?: DerivedScenarioOptions;
   /** Расход плана (production.spend); без модели — отправок нет и блок «Расход» не показывается. */
@@ -970,6 +972,13 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             model.jobs = [...model.jobs, job];
             publish();
             later(PAGE_ACCEPT_MS, () => {
+              if (options.failFirstAcceptance && model.accepts === 1) {
+                model.jobs = model.jobs.map((item) =>
+                  item.id === job.id ? { ...item, status: 'failed', code: 1, finishedAt: DATE, error: 'Не удалось опубликовать комплект.' } : item
+                );
+                publish();
+                return;
+              }
               model.jobs = model.jobs.map((item) => (item.id === job.id ? { ...item, status: 'done', code: 0, finishedAt: DATE } : item));
               // Комплект меняется только после done; рабочие пакеты плана очищаются, как после accept_shot.
               Object.assign(shot, {

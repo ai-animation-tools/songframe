@@ -845,29 +845,51 @@ export function scenarioPageOptions({
               ...scenes.scenes.filter((shot) => !shot.action.trim()).map((shot) => scenarioPageActionProblem(shot.id))
             ];
           },
-          // Как в Go: план задевает своя постановка или направление его части.
+          // Модель оценки показывает вместе постановку, кадры и общие правила из показанного черновика.
           saveImpact: async (project, scenes) => {
             validate(project);
-            const before = new Map((model.saved.scenes?.scenes ?? []).map((shot) => [shot.id, JSON.stringify(shot)]));
+            const before = new Map((model.saved.scenes?.scenes ?? []).map((shot) => [shot.id, shot]));
             const directions = new Map((model.saved.scenes?.sequences ?? []).map((part) => [part.id, part.direction]));
-            const partChanged = (part: string): boolean =>
-              directions.has(part) && directions.get(part) !== scenes.sequences.find((item) => item.id === part)?.direction;
+            const visualChanged = (model.saved.scenes?.visual_direction ?? '') !== (scenes.visual_direction ?? '');
+            const texts = scenarioTexts.main;
+            const partsOfShot = ({ start_frame, end_frame_exclusive, viewpoint, ...staging }: SceneShot) => ({
+              bounds: [start_frame, end_frame_exclusive],
+              viewpoint,
+              staging
+            });
+            const reasonFor = (shot: SceneShot): string => {
+              const previous = before.get(shot.id);
+              if (!previous) return texts.impactNewShot;
+              const was = partsOfShot(previous);
+              const now = partsOfShot(shot);
+              const partChanged = (directions.get(previous.sequence) ?? '') !== (scenes.sequences.find((part) => part.id === shot.sequence)?.direction ?? '');
+              const reasons: string[] = [];
+              if (JSON.stringify(was.staging) !== JSON.stringify(now.staging)) reasons.push(texts.impactStagingChanged);
+              else if (JSON.stringify(was.viewpoint) !== JSON.stringify(now.viewpoint)) reasons.push(texts.impactViewpoint);
+              if (was.bounds.toString() !== now.bounds.toString()) reasons.push(texts.impactBoundsChanged);
+              if (!reasons.length && visualChanged !== partChanged) return texts.impactGlobalRules;
+              if (visualChanged) reasons.push(texts.impactVisualRules);
+              if (partChanged) reasons.push(texts.impactPartDirection);
+              return reasons.length === 1 && reasons[0] === texts.impactViewpoint ? texts.impactViewpointOnly : reasons.join(', ');
+            };
             return {
               productionVersion: productionVersion(),
-              shots: scenes.scenes
-                .filter((shot) => before.get(shot.id) !== JSON.stringify(shot) || partChanged(shot.sequence))
-                .map((shot) => ({
-                  id: shot.id,
-                  reason:
-                    before.get(shot.id) !== JSON.stringify(shot)
-                      ? 'Изменена собственная постановка плана: действие, камера или состояние героев.'
-                      : scenarioTexts.main.impactGlobalRules,
-                  state: produced.has(shot.id) ? 'completed' : (attempts[shot.id] ?? 'planned'),
-                  produced: produced.has(shot.id) || attempts[shot.id] === 'outdated',
-                  accepted: produced.has(shot.id),
-                  // Попытка готовилась по постановке старше сохранённой: как в Go, переносить ей нечего.
-                  ...(attempts[shot.id] === 'outdated' ? { nothingToKeep: true } : {})
-                }))
+              shots: scenes.scenes.flatMap((shot) => {
+                const reason = reasonFor(shot);
+                return reason
+                  ? [
+                      {
+                        id: shot.id,
+                        reason,
+                        state: produced.has(shot.id) ? 'completed' : (attempts[shot.id] ?? 'planned'),
+                        produced: produced.has(shot.id) || attempts[shot.id] === 'outdated',
+                        accepted: produced.has(shot.id),
+                        // Попытка готовилась по постановке старше сохранённой: как в Go, переносить ей нечего.
+                        ...(attempts[shot.id] === 'outdated' ? { nothingToKeep: true } : {})
+                      }
+                    ]
+                  : [];
+              })
             };
           },
           saveScenes: async (project, scenes, mode, version) => {

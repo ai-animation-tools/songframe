@@ -265,9 +265,7 @@ func TestKeepDerivedImpactAfterFailure(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			previous := fingerprintsOf(project, readRegistry(project))
-			next := fingerprintsOf(project, prepared)
-			shots, err := affectedShots(project, readRegistry(project), prepared)
+			shots, previous, next, err := affectedShots(project, readRegistry(project), prepared)
 			if err != nil {
 				t.Fatal(err)
 			}

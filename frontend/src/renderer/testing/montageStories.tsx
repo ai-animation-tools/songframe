@@ -1,5 +1,6 @@
 /** Локальные модели монтажа используют рабочие операции и браузерные медиа; @link ../../../../docs/montage.md. */
 import { useCallback, useState } from 'react';
+import { fireEvent } from 'storybook/test';
 import { useProjectFps } from '../hooks/useProjectFps';
 import { Box, Button, Paper, Slider, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import type { MontageClip, MontageDraft, MontageScene, MontageSource, MontageView } from '@shared/montage';
@@ -16,6 +17,23 @@ import { STORY_IMAGE_PATH, STORY_TRACK_PATH } from './storybook';
 export const MONTAGE_PROJECT = '/mock/Музыкальный клип/Материалы режиссёрской версии с очень длинным названием';
 export const MONTAGE_SOURCE = 'assets/shots/M01/полный оригинал для проверки длинных путей/story-derived-source-150.mp4';
 export const MONTAGE_LOCKED_REASON = 'Дождитесь завершения экспорта пробы.';
+
+/** Синтетические события передаются тому же слою, который в окне захватывает настоящий указатель. */
+export async function dragMusicFromZero(canvas: HTMLCanvasElement): Promise<void> {
+  const layer = canvas.parentElement!;
+  const left = layer.parentElement!.getBoundingClientRect().left;
+  const originalCapture = layer.setPointerCapture;
+  layer.setPointerCapture = () => undefined;
+  try {
+    fireEvent.pointerDown(canvas, { pointerId: 1, button: 0, clientX: left });
+    await new Promise<void>((ready) => requestAnimationFrame(() => ready()));
+    fireEvent.pointerMove(layer, { pointerId: 1, clientX: left + 20 });
+    await new Promise<void>((ready) => requestAnimationFrame(() => ready()));
+    fireEvent.pointerUp(layer, { pointerId: 1, clientX: left + 20 });
+  } finally {
+    layer.setPointerCapture = originalCapture;
+  }
+}
 /** Причина из MontageService.View при неутверждённом сценарии: та же строка, с которой отказывает Apply. */
 export const MONTAGE_BLOCKED_REASON = applicationTexts.scenarioReviewRequired;
 export const MONTAGE_SCENES: MontageScene[] = [

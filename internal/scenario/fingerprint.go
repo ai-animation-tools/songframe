@@ -17,7 +17,62 @@ func sortUTF16(keys []string) {
 // части, общее визуальное направление и вычисленное состояние. Ключ — строковая запись id. Ошибка
 // вычисления состояния делает весь реестр непригодным для сверки.
 func SceneFingerprints(data any, initial *dynvalue.Object) (*dynvalue.Object, error) {
-	states, err := ResolveStates(data, initial)
+	return sceneFingerprints(data, initial, nil)
+}
+
+// SceneFingerprintInput описывает данные отпечатка и значения, доставшиеся плану от источника.
+type SceneFingerprintInput struct {
+	Payload       *dynvalue.Object
+	InheritedFrom string
+	inherited     ResolvedState
+}
+
+// InheritanceChanged проверяет значения источника, которые могли попасть в одну из кадровых фаз.
+// Локальная запись или удаление свойства скрывает его входное значение в соответствующей фазе.
+func (input SceneFingerprintInput) InheritanceChanged(next SceneFingerprintInput) bool {
+	oldChanges := dynvalue.GetPath(input.Payload, "scene", "state_changes")
+	newChanges := dynvalue.GetPath(next.Payload, "scene", "state_changes")
+	changed := func(before, after *dynvalue.Object, left, right any, phase string) bool {
+		for _, entity := range before.Keys() {
+			attrs, _ := dynvalue.AsObject(before.Value(entity))
+			for _, name := range attrs.Keys() {
+				if dynvalue.StrictEqual(attrs.Value(name), dynvalue.GetPath(after, entity, name)) {
+					continue
+				}
+				masked := func(changes any) bool {
+					return dynvalue.GetPath(changes, "before", entity, name) != dynvalue.Undefined ||
+						dynvalue.GetPath(changes, phase, entity, name) != dynvalue.Undefined
+				}
+				if !masked(left) || !masked(right) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	return changed(input.inherited.Before, next.inherited.Before, oldChanges, newChanges, "before") ||
+		changed(next.inherited.Before, input.inherited.Before, newChanges, oldChanges, "before") ||
+		changed(input.inherited.After, next.inherited.After, oldChanges, newChanges, "after") ||
+		changed(next.inherited.After, input.inherited.After, newChanges, oldChanges, "after")
+}
+
+// SceneFingerprintSnapshot даёт отпечатки и их причины из одного разбора реестра, в порядке планов.
+type SceneFingerprintSnapshot struct {
+	Fingerprints *dynvalue.Object
+	Inputs       map[string]SceneFingerprintInput
+}
+
+// SnapshotSceneFingerprints вычисляет тот же канонический JSON, который хеширует SceneFingerprints.
+// Пригодные к сравнению входы нужны диалогу последствий сохранения, в проект они не записываются.
+func SnapshotSceneFingerprints(data any, initial *dynvalue.Object) (SceneFingerprintSnapshot, error) {
+	inputs := make(map[string]SceneFingerprintInput)
+	fingerprints, err := sceneFingerprints(data, initial, inputs)
+	return SceneFingerprintSnapshot{Fingerprints: fingerprints, Inputs: inputs}, err
+}
+
+// sceneFingerprints сохраняет объяснимые входы только для оценки сохранения сценария.
+func sceneFingerprints(data any, initial *dynvalue.Object, inputs map[string]SceneFingerprintInput) (*dynvalue.Object, error) {
+	states, err := resolveTracked(data, initial)
 	if err != nil {
 		return nil, err
 	}
@@ -39,7 +94,7 @@ func SceneFingerprints(data any, initial *dynvalue.Object) (*dynvalue.Object, er
 		return nil, err
 	}
 	visual := dynvalue.Coalesce(dynvalue.Get(data, "visual_direction"), "")
-	result := dynvalue.NewObject()
+	fingerprints := dynvalue.NewObject()
 	for _, scene := range scenes {
 		id, err := dynvalue.Prop(scene, "id")
 		if err != nil {
@@ -53,11 +108,24 @@ func SceneFingerprints(data any, initial *dynvalue.Object) (*dynvalue.Object, er
 		context.Set("scene", scene)
 		context.Set("sequence_direction", dynvalue.Coalesce(direction, ""))
 		context.Set("visual_direction", visual)
-		if state, ok := states.Get(dynvalue.ToString(id)); ok {
-			context.Set("state", state)
+		key := dynvalue.ToString(id)
+		input := SceneFingerprintInput{Payload: context}
+		if value, ok := states.Get(key); ok {
+			state := value.(resolved)
+			context.Set("state", ResolvedState{Before: state.before.values, After: state.after.values})
+			if inputs != nil {
+				input.InheritedFrom = state.source
+				input.inherited = ResolvedState{Before: state.incoming.values, After: state.incoming.values}
+				if dynvalue.StrictEqual(dynvalue.GetPath(scene, "state_from", "phase"), "same") {
+					input.inherited = ResolvedState{Before: state.before.values, After: state.after.values}
+				}
+			}
 		}
 		digest := sha256.Sum256([]byte(CanonicalJSON(context)))
-		result.Set(dynvalue.ToString(id), hex.EncodeToString(digest[:]))
+		fingerprints.Set(key, hex.EncodeToString(digest[:]))
+		if inputs != nil {
+			inputs[key] = input
+		}
 	}
-	return result, nil
+	return fingerprints, nil
 }

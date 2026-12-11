@@ -495,11 +495,11 @@ export const AcceptResult: Story = {
     // Выключенная кнопка обёрнута подсказкой причины: после отметки ищем заново включённую кнопку.
     await waitFor(() => expect(dialog.getByRole('button', { name: texts.acceptResultDialog.replace })).toBeEnabled());
     await userEvent.click(dialog.getByRole('button', { name: texts.acceptResultDialog.replace }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(dialog.getByRole('progressbar', { name: texts.acceptResultDialog.pending })).toBeInTheDocument();
     await expect(counts(context)).toHaveTextContent('Приёмок комплекта: 1.');
     // Ответ запуска ещё не принимает комплект: итог приходит со следующим опросом заданий и производства.
-    await expect(screen.getByText(texts.productionToolbar.accepted({ completed: 1, total: 2 }))).toBeInTheDocument();
     await expect(await screen.findByText(texts.useProductionPage.jobDone({ title: 'Приёмка M02' }), {}, { timeout: 8000 })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await expect(await screen.findByText(texts.productionToolbar.accepted({ completed: 2, total: 2 }), {}, POLL_TIMEOUT)).toBeInTheDocument();
     // Рабочие попытки очищены: выбирать больше нечего, вместо пути — принятый комплект с новым видео.
     await waitFor(() => expect(screen.queryByRole('combobox', { name: new RegExp(texts.productionPage.packageLabel) })).not.toBeInTheDocument());
@@ -507,6 +507,24 @@ export const AcceptResult: Story = {
     await expect(await screen.findByText(texts.acceptedKit.heading)).toBeInTheDocument();
     await expect(context.canvasElement.ownerDocument.querySelectorAll('[data-plan-step]')).toHaveLength(0);
     await expect(context.canvasElement.ownerDocument.querySelector(`[data-anchor="${ANCHORS.productionWorkflow}"]`)).not.toBeNull();
+  }
+};
+
+export const RetryAcceptanceAfterPublicationError: Story = {
+  tags: ['ci'],
+  name: 'Приёмка видео · отказ сохраняет согласие, успешный повтор закрывает окно',
+  parameters: { songframe: options({ shots: acceptShots, failFirstAcceptance: true }) },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await userEvent.click(await screen.findByRole('button', { name: texts.verdictLabels.accept }));
+    const form = within(await screen.findByRole('dialog', { name: texts.acceptResultDialog.title({ shot: 'M02' }) }));
+    await userEvent.click(form.getByRole('checkbox', { name: texts.acceptResultDialog.replaceCheckbox }));
+    await userEvent.click(form.getByRole('button', { name: texts.acceptResultDialog.replace }));
+    await form.findByText(/Не удалось опубликовать комплект/, {}, POLL_TIMEOUT);
+    await expect(form.getByRole('checkbox', { name: texts.acceptResultDialog.replaceCheckbox })).toBeChecked();
+    await userEvent.click(form.getByRole('button', { name: texts.acceptResultDialog.replace }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), POLL_TIMEOUT);
+    await expect(counts(context)).toHaveTextContent('Приёмок комплекта: 2.');
   }
 };
 

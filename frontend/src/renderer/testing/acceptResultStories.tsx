@@ -60,6 +60,7 @@ export function AcceptResultStory({
   const [target, setTarget] = useState<AcceptTarget | null>(null);
   const [options, setOptions] = useState<AcceptOptions>({ mode: 'full' });
   const [job, setJob] = useState<JobInfo | null>(null);
+  const [starting, setStarting] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [calls, setCalls] = useState(0);
@@ -114,10 +115,10 @@ export function AcceptResultStory({
     }
   };
   const confirm = async (): Promise<void> => {
-    if (!target || backend.current.running) return;
+    if (!target || starting || backend.current.running) return;
     const shown = target;
     const epoch = backend.current.epoch;
-    setTarget(null);
+    setStarting(true);
     setNotice(null);
     try {
       const started = await acceptShownResult(session.api, DELIVERY_PROJECT, shown, options);
@@ -131,10 +132,15 @@ export function AcceptResultStory({
         backend.current.failed = true;
         setJob({ ...started, status: fail ? 'failed' : 'done', finishedAt: '2026-10-30T09:00:01.000Z', code: fail ? 1 : 0 });
         if (fail) setNotice('Приёмка завершилась с ошибкой. Прежний комплект и оригинал попытки сохранены; повторите приёмку.');
-        else setAccepted(true);
+        else {
+          setAccepted(true);
+          setTarget(null);
+        }
       }, delay);
     } catch (error) {
       if (epoch === backend.current.epoch) setNotice(error instanceof Error ? error.message : String(error));
+    } finally {
+      if (epoch === backend.current.epoch) setStarting(false);
     }
   };
   const reset = (): void => {
@@ -151,6 +157,7 @@ export function AcceptResultStory({
     setTarget(null);
     setOptions({ mode: 'full' });
     setJob(null);
+    setStarting(false);
     setAccepted(false);
     setNotice(null);
     setCalls(0);
@@ -169,7 +176,7 @@ export function AcceptResultStory({
           <Typography>Оригинал попытки сохранён.</Typography>
           {accepted && hasAsset ? <Typography>Прежний комплект сохранён в assets/replaced/M02.</Typography> : null}
           {job ? <Alert severity={job.status === 'failed' ? 'error' : job.status === 'done' ? 'success' : 'info'}>Задание приёмки: {job.status}.</Alert> : null}
-          {notice ? <Alert severity="error">{notice}</Alert> : null}
+          {notice && !target ? <Alert severity="error">{notice}</Alert> : null}
           <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }}>
             <ActionButton
               variant="contained"
@@ -209,6 +216,8 @@ export function AcceptResultStory({
       <AcceptResultDialog
         target={target}
         options={options}
+        busy={starting || job?.status === 'running'}
+        error={notice}
         onOptions={setOptions}
         onClose={() => setTarget(null)}
         onPreview={(options) => session.api.production.cutPreview(DELIVERY_PROJECT, target!.dir, options)}

@@ -2,10 +2,10 @@
 import { useState } from 'react';
 import { Button } from '@mui/material';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { projectTexts } from '@shared/texts/project';
 import { commonTexts } from '@shared/texts/common';
-import { editBundleApi, EDIT_BUNDLE_PROJECT as PROJECT } from '../../../testing/editBundleStories';
+import { editBundleApi, EDIT_BUNDLE_PROJECT as PROJECT, EXTERNAL_EDIT_BUNDLE } from '../../../testing/editBundleStories';
 import type { StoryOptions } from '../../../testing/storybook';
 import { EditBundleCard } from './EditBundleCard';
 
@@ -70,5 +70,27 @@ export const RestoreFinishedBundle: Story = {
     const canvas = within(canvasElement);
     await canvas.findByText(projectTexts.bundle.summary({ shots: 6, videos: 5, copied: 5 }));
     await expect(canvas.getByRole('button', { name: commonTexts.openFolder })).toBeVisible();
+  }
+};
+
+const openedExternal: string[] = [];
+export const ExternalBundleWithBraces: Story = {
+  name: 'Внешний пакет · фигурные скобки в пути к готовой папке',
+  tags: ['ci'],
+  parameters: {
+    songframe: {
+      createApi: () => ({
+        ...editBundleApi(PROJECT, 'done', EXTERNAL_EDIT_BUNDLE),
+        shell: { openPath: async (path: string) => void openedExternal.push(path) }
+      })
+    }
+  },
+  play: async ({ canvasElement }) => {
+    openedExternal.length = 0;
+    const canvas = within(canvasElement);
+    await canvas.findByText(projectTexts.bundle.summary({ shots: 6, videos: 5, copied: 5 }));
+    await expect(canvas.queryByText(projectTexts.bundle.builtList)).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.openFolder }));
+    await waitFor(() => expect(openedExternal).toEqual([EXTERNAL_EDIT_BUNDLE]));
   }
 };

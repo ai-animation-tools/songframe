@@ -29,7 +29,17 @@ const generationLine = ({ inputs, prompt, editSource }: OwnVideoGeneration): str
   }`;
 
 /** Модель страницы: Go отклоняет не MP4 до создания попытки, MP4 с источником — загружает. */
-function OwnVideoStory({ file, unaccepted = null, originals = [] }: { file: string; unaccepted?: string | null; originals?: AttemptOriginal[] }) {
+function OwnVideoStory({
+  file,
+  unaccepted = null,
+  originals = [],
+  busy = false
+}: {
+  file: string;
+  unaccepted?: string | null;
+  originals?: AttemptOriginal[];
+  busy?: boolean;
+}) {
   const [open, setOpen] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [uploaded, setUploaded] = useState<string | null>(null);
@@ -47,7 +57,7 @@ function OwnVideoStory({ file, unaccepted = null, originals = [] }: { file: stri
         {uploaded ?? `Файл диалога: ${file}`}
       </Alert>
       {open ? (
-        <OwnVideoDialog shot="M04" unaccepted={unaccepted} originals={originals} busy={false} error={error} onClose={() => setOpen(false)} onUpload={upload} />
+        <OwnVideoDialog shot="M04" unaccepted={unaccepted} originals={originals} busy={busy} error={error} onClose={() => setOpen(false)} onUpload={upload} />
       ) : null}
     </Stack>
   );
@@ -72,6 +82,17 @@ type Context = Parameters<NonNullable<Story['play']>>[0];
 
 const screenOf = ({ canvasElement }: Context) => within(canvasElement.ownerDocument.body);
 const dialog = async (context: Context) => screenOf(context).findByRole('dialog', { name: texts.title({ shot: 'M04' }) });
+
+export const WaitingForUpload: Story = {
+  name: 'Загрузка запускается · у недоступной отмены есть причина',
+  args: { busy: true },
+  play: async (context) => {
+    const body = within(await dialog(context));
+    const cancel = body.getByRole('button', { name: commonTexts.cancel });
+    await expect(cancel).toBeDisabled();
+    await expect(cancel).toHaveAttribute('title', commonTexts.waitForCurrentOperation);
+  }
+};
 
 /** Выбрать файл диалогом и указать источник. */
 async function fill(context: Context, source: string) {

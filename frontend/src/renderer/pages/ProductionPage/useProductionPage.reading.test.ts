@@ -1,9 +1,11 @@
 /** Настоящий хук: управляемые ответы и эффекты проверяют чтение и автопереход без Go, файлов и медиапроцессов. */
 import type * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { JobInfo, ProductionView, ShotProduction } from '@shared/types';
+import type { AcceptOptions, JobInfo, ProductionView, ResultMedia, ShotProduction } from '@shared/types';
 import { HookHarness, deferred, settle } from '../../testing/hookHarness';
 import { keyframePackage } from '../../testing/keyframeStories';
+import { AcceptResultDialog } from './components/AcceptResultDialog';
+import type { ConfirmationDialog } from '../../components/ConfirmationDialog';
 import { useProductionPage } from './useProductionPage';
 
 vi.mock('react', async (original) => ({ ...(await original<typeof React>()), ...(await import('../../testing/hookHarness')).hookMocks }));
@@ -16,7 +18,17 @@ const fixture = vi.hoisted(() => ({
 vi.mock('../../state', () => ({ useApp: () => ({ state: { current: fixture.project }, ...fixture }) }));
 vi.mock('../../hooks/useProjectFps', () => ({ useProjectFps: () => 30 }));
 vi.mock('react-router-dom', () => ({ useSearchParams: () => [new URLSearchParams('shot=M01')], useNavigate: () => vi.fn() }));
-const api = { view: vi.fn(), jobs: vi.fn(), media: vi.fn(), cleanup: vi.fn() };
+const api = {
+  view: vi.fn(),
+  jobs: vi.fn(),
+  media: vi.fn(),
+  cleanup: vi.fn(),
+  accept: vi.fn(),
+  reopen: vi.fn(),
+  decide: vi.fn(),
+  park: vi.fn(),
+  submit: vi.fn()
+};
 let harness: HookHarness;
 let snapshot: ProductionView;
 let jobs: JobInfo[];
@@ -90,12 +102,171 @@ beforeEach(() => {
   api.jobs.mockImplementation(async () => jobs);
   api.media.mockResolvedValue(null);
   api.cleanup.mockResolvedValue([]);
-  vi.stubGlobal('window', { api: { production: { view: api.view, resultMedia: api.media, acceptCleanup: api.cleanup }, jobs: { list: api.jobs } } });
+  vi.stubGlobal('window', {
+    api: {
+      production: {
+        view: api.view,
+        resultMedia: api.media,
+        acceptCleanup: api.cleanup,
+        accept: api.accept,
+        reopenQuestion: api.reopen,
+        decide: api.decide,
+        park: api.park,
+        submit: api.submit
+      },
+      jobs: { list: api.jobs }
+    }
+  });
 });
 afterEach(() => {
   harness.unmount();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+describe('Сохранность формы приёмки', () => {
+  const media: ResultMedia = { seconds: 2, width: 1080, height: 1920, frameRate: '25/1' };
+  const edited: AcceptOptions = {
+    mode: 'cut',
+    cutStart: 0.5,
+    cutEnd: 2,
+    speedParts: [
+      { end: 1.25, speed: '0.5' },
+      { end: 2, speed: '0.5' }
+    ],
+    holdFirst: 0,
+    replaceExisting: true
+  };
+  const received = () => {
+    publishUpload();
+    return { ...snapshot.shots[0].packages[0], timing: { frames: 90, window_seconds: 3, request_seconds: 3 } };
+  };
+
+  it.each([
+    ['неверная скорость', { mode: 'cut', cutStart: 0, cutEnd: 3, speed: 'abc' }, true],
+    ['короткий участок', { mode: 'cut', cutStart: 0, cutEnd: 2, speed: '1' }, true],
+    ['длинный участок', { mode: 'cut', cutStart: 0, cutEnd: 4, speed: '1' }, true],
+    ['выход за оригинал', { mode: 'cut', cutStart: 3, cutEnd: 6, speed: '1' }, true],
+    ['известное несовпадение целого оригинала', { mode: 'full' }, true],
+    ['точное попадание в окно', { mode: 'cut', cutStart: 1, cutEnd: 4, speed: '1' }, false]
+  ] satisfies [string, AcceptOptions, boolean][])('%s: невозможность подтверждения объяснена', (_name, options, blocked) => {
+    const dialog = harness.render(() =>
+      AcceptResultDialog({
+        target: { shot: 'M01', dir, fps: 30, resultToken: 'uploaded', originalFrames: 150, windowFrames: 90 },
+        options,
+        onOptions: vi.fn(),
+        onClose: vi.fn(),
+        onConfirm: vi.fn()
+      })
+    );
+    const props = dialog.props as React.ComponentProps<typeof ConfirmationDialog>;
+    expect(props.confirmDisabled).toBe(blocked);
+    if (blocked) expect(props.confirmDisabledReason).toBeTruthy();
+  });
+
+  it.each(['untouched', 'options', 'invalid-field'] as const)('добавляет метаданные, сохраняя ввод %s', async (input) => {
+    const page = await init();
+    const metadata = deferred<ResultMedia>();
+    api.media.mockReturnValueOnce(metadata.promise);
+    page.openAccept(received(), true);
+    if (input === 'options') render().updateAcceptOptions(edited);
+    if (input === 'invalid-field') render().markAcceptEdited();
+    metadata.resolve(media);
+    const form = (await draw()).acceptance;
+    expect(form?.target).toMatchObject({ originalFrames: 60, frameMismatch: { width: 1080 } });
+    const expected = {
+      untouched: { mode: 'cut', cutEnd: 2, holdLast: 30 },
+      options: edited,
+      'invalid-field': { mode: 'full', cutEnd: 0, holdLast: 0 }
+    };
+    expect(form?.options).toMatchObject(expected[input]);
+  });
+
+  it('поздние метаданные закрытого окна не меняют новое окно того же результата', async () => {
+    const page = await init();
+    const metadata = deferred<ResultMedia>();
+    api.media.mockReturnValueOnce(metadata.promise);
+    const pkg = received();
+    page.openAccept(pkg, false);
+    render().closeAccept();
+    render().openAccept(pkg, false);
+    const newer = (await draw()).acceptance;
+    metadata.resolve(media);
+    expect((await draw()).acceptance).toEqual(newer);
+  });
+
+  it.each(['startup', 'failed', 'interrupted'] as const)('при %s сохраняет ввод и закрывается только после успешного повтора', async (failure) => {
+    const page = await init();
+    const pkg = received();
+    page.openAccept(pkg, true);
+    render().updateAcceptOptions(edited);
+    const initial = deferred<JobInfo>();
+    const running = { ...job('running', 'tool'), id: 'accept-first' };
+    api.accept.mockReturnValueOnce(initial.promise);
+    const form = render();
+    const first = form.confirmAccept();
+    await form.confirmAccept();
+    form.closeAccept();
+    expect(render().acceptBusy).toBe(true);
+    expect(api.accept).toHaveBeenCalledExactlyOnceWith(fixture.project, 'M01', dir, { ...edited, expectedResultToken: 'uploaded' });
+    expect(render().busyFor(dir)).toBe(true);
+    expect(render().busyFor('synthetic-other-attempt')).toBe(false);
+    if (failure === 'startup') initial.reject(new Error('Отказ запуска приёмки'));
+    else initial.resolve(running);
+    await first;
+    if (failure !== 'startup') {
+      expect(render().acceptBusy).toBe(true);
+      jobs = [{ ...running, status: failure, error: 'Ошибка публикации' }];
+      await render().reload();
+    }
+    let after = await draw();
+    expect(after.acceptBusy).toBe(false);
+    expect(after.acceptance?.error).toBeTruthy();
+    expect(after.acceptance?.options).toEqual(edited);
+    api.accept.mockResolvedValueOnce({ ...running, id: 'accept-second' });
+    await after.confirmAccept();
+    expect(api.accept).toHaveBeenCalledTimes(2);
+    expect(api.accept.mock.calls[0]).toEqual(api.accept.mock.calls[1]);
+    after = await draw();
+    expect(after.acceptBusy).toBe(true);
+    jobs = [{ ...running, id: 'accept-second', status: 'done' }];
+    await after.reload();
+    expect((await draw()).acceptance).toBeNull();
+  });
+
+  it('записывает решение об очереди после восстановления вопроса и чтения нового токена', async () => {
+    const pkg = received();
+    pkg.request = { ...pkg.request!, sha256: 'same-request', attemptStatus: 'prepared' };
+    const parked = { ...pkg, dir: '/synthetic/production/plan/awaiting/M01/test', relative: 'plan/awaiting/M01/test' };
+    api.reopen.mockImplementation(async () => {
+      snapshot.shots[0].packages = [{ ...pkg, decisionToken: 'fresh-question' }];
+    });
+    api.park.mockImplementation(async () => {
+      snapshot.shots[0].packages = [parked];
+    });
+    const page = await init();
+    page.decide(pkg, 'park');
+    await draw();
+    expect(api.reopen).toHaveBeenCalledExactlyOnceWith(fixture.project, dir);
+    expect(api.decide).toHaveBeenCalledExactlyOnceWith(fixture.project, dir, 'park', '', 'fresh-question', undefined);
+    expect(api.decide.mock.invocationCallOrder[0]).toBeGreaterThan(api.reopen.mock.invocationCallOrder[0]);
+    expect(api.park.mock.invocationCallOrder[0]).toBeGreaterThan(api.decide.mock.invocationCallOrder[0]);
+    expect(render().packageSelection).toBe(parked.dir);
+  });
+
+  it('отправку запускает только подтверждение показанного запроса, с его токенами', async () => {
+    const pkg = { ...received(), decisionToken: 'shown-question' };
+    pkg.request = { ...pkg.request!, sha256: 'shown-request' };
+    const page = await init();
+    page.decide(pkg, 'send');
+    expect(api.submit).not.toHaveBeenCalled();
+    await expect(render().confirmRequest('new-quote', 'old-quote')).rejects.toThrow();
+    expect(api.submit).not.toHaveBeenCalled();
+    api.submit.mockResolvedValue(job('running', 'submit'));
+    await render().confirmRequest('new-quote', 'new-quote');
+    expect(api.submit).toHaveBeenCalledExactlyOnceWith(fixture.project, dir, 'shown-request', 'shown-question', 'new-quote', 'new-quote');
+    expect(render().confirmSend).toBeNull();
+  });
 });
 
 describe('Чтение производства и защита автопереходов', () => {
@@ -240,10 +411,10 @@ describe('Чтение производства и защита автопере
     await startUpload();
     jobs = [job('done', 'submit')];
     let page = await poll();
-    expect(page.acceptDialog).toBeNull();
+    expect(page.acceptance).toBeNull();
     publishUpload();
     page = await poll();
-    expect(page.acceptDialog).toMatchObject({ shot: 'M01', dir });
+    expect(page.acceptance?.target).toMatchObject({ shot: 'M01', dir });
   });
   it.each(['other-shot', 'return', 'other-attempt', 'filter'] as const)('завершение загрузки не открывает окно после выбора %s', async (choice) => {
     await startUpload();
@@ -270,7 +441,7 @@ describe('Чтение производства и защита автопере
     const page = await poll();
     expect(page.selected).toBe(selected);
     expect(page.packageSelection).toBe(selection);
-    expect(page.acceptDialog).toBeNull();
+    expect(page.acceptance).toBeNull();
     expect(api.media).not.toHaveBeenCalled();
   });
   it.each(['failed', 'interrupted'] as const)('загрузка %s не открывает приёмку даже при оставшемся готовом результате', async (status) => {
@@ -278,7 +449,7 @@ describe('Чтение производства и защита автопере
     publishUpload();
     jobs = [job(status, 'submit')];
     const page = await poll();
-    expect(page.acceptDialog).toBeNull();
+    expect(page.acceptance).toBeNull();
   });
   it('ответ запуска загрузки после ухода не создаёт автопереход', async () => {
     const page = await init();
@@ -288,7 +459,7 @@ describe('Чтение производства и защита автопере
     publishUpload();
     const next = await poll();
     expect(next.selected).toBe('M02');
-    expect(next.acceptDialog).toBeNull();
+    expect(next.acceptance).toBeNull();
   });
   it.each(['return', 'filter', 'other-attempt'] as const)('повтор до снимка не оставляет скрытый переход после %s', async (choice) => {
     const page = await init();
@@ -343,7 +514,7 @@ describe('Чтение производства и защита автопере
       await draw();
     }
     expect(current()).toBe(false);
-    expect(render().acceptDialog).toBeNull();
+    expect(render().acceptance).toBeNull();
   });
   it.each(['resolve', 'reject'] as const)('поздний %s jobs.list не затирает более новый результат', async (completion) => {
     const page = await init();

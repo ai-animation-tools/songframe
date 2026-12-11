@@ -124,11 +124,14 @@ export function MontageTimeline({
       }
     const start = (active.audio.start_frame / fps) * pps - scroll;
     const end = (active.audio.end_frame_exclusive / fps) * pps - scroll;
-    context.fillStyle = 'rgba(76,175,80,0.22)';
-    context.fillRect(start, 22, end - start, 100);
-    context.fillStyle = theme.palette.success.main;
-    context.fillRect(start, 22, 3, 100);
-    context.fillRect(end - 3, 22, 3, 100);
+    // У пустого диапазона ещё нет ручек: жест по волне создаёт выделение.
+    if (end > start) {
+      context.fillStyle = 'rgba(76,175,80,0.22)';
+      context.fillRect(start, 22, end - start, 100);
+      context.fillStyle = theme.palette.success.main;
+      context.fillRect(start, 22, 3, 100);
+      context.fillRect(end - 3, 22, 3, 100);
+    }
     const secondsStep = pps >= 100 ? 1 : pps >= 30 ? 5 : 10;
     context.fillStyle = theme.palette.text.secondary;
     context.font = '11px sans-serif';
@@ -341,16 +344,14 @@ export function MontageTimeline({
             ref={canvasRef}
             style={{ display: 'block', position: 'sticky', left: 0, width, height: 140, cursor: 'crosshair' }}
             onPointerDown={(event) => {
+              const { start_frame: start, end_frame_exclusive: end } = draft.audio;
+              if (end === start) {
+                begin(event, 'range');
+                return;
+              }
               const at = absoluteFrame(event.clientX);
               const tolerance = (8 / pps) * fps;
-              begin(
-                event,
-                Math.abs(at - draft.audio.start_frame) < tolerance
-                  ? 'audio-start'
-                  : Math.abs(at - draft.audio.end_frame_exclusive) < tolerance
-                    ? 'audio-end'
-                    : 'range'
-              );
+              begin(event, Math.abs(at - start) < tolerance ? 'audio-start' : Math.abs(at - end) < tolerance ? 'audio-end' : 'range');
             }}
           />
           <Box

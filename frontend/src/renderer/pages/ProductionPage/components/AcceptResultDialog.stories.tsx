@@ -43,6 +43,7 @@ async function done(canvasElement: HTMLElement): Promise<void> {
   const canvas = within(canvasElement);
   await canvas.findByText('Задание приёмки: done.', {}, { timeout: 4000 });
   await expect(canvas.getByText('Принятый комплект: новый результат.')).toBeInTheDocument();
+  await closed(canvasElement);
 }
 
 export const CutDefault: Story = {
@@ -528,7 +529,9 @@ export const ResultChanged: Story = {
     let dialog = await open(canvasElement);
     await userEvent.click(dialog.getByRole('checkbox', { name: texts.replaceCheckbox }));
     await userEvent.click(dialog.getByRole('button', { name: texts.replace }));
-    await canvas.findByText('Результат изменился. Обновите пакет и просмотрите его перед приёмкой.');
+    await dialog.findByText('Результат изменился. Обновите пакет и просмотрите его перед приёмкой.');
+    await expect(dialog.getByRole('checkbox', { name: texts.replaceCheckbox })).toBeChecked();
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.cancel }));
     await closed(canvasElement);
     await expect(canvas.getByText('Принятый комплект: прежний результат.')).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: 'Обновить пакет и просмотреть результат' }));
@@ -543,46 +546,43 @@ export const ResultChanged: Story = {
 };
 export const FailureRetry: Story = {
   name: 'Ошибка задания · старый комплект и оригинал сохраняются до повтора',
+  tags: ['ci'],
   args: { failFirst: true, hasAsset: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    let dialog = await open(canvasElement);
+    const dialog = await open(canvasElement);
     await userEvent.click(dialog.getByRole('checkbox', { name: texts.replaceCheckbox }));
     await userEvent.click(dialog.getByRole('button', { name: texts.replace }));
     await canvas.findByText('Задание приёмки: failed.', {}, { timeout: 4000 });
     await expect(canvas.getByText('Принятый комплект: прежний результат.')).toBeInTheDocument();
     await expect(canvas.getByText('Оригинал попытки сохранён.')).toBeInTheDocument();
-    await closed(canvasElement);
-    dialog = await open(canvasElement);
-    await expect(dialog.getByRole('checkbox', { name: texts.replaceCheckbox })).not.toBeChecked();
-    await userEvent.click(dialog.getByRole('checkbox', { name: texts.replaceCheckbox }));
+    await expect(dialog.getByRole('checkbox', { name: texts.replaceCheckbox })).toBeChecked();
     await userEvent.click(dialog.getByRole('button', { name: texts.replace }));
     await done(canvasElement);
     await expect(canvas.getByText('Вызовы production.accept: 2.')).toBeInTheDocument();
   }
 };
 export const InvalidCut: Story = {
-  name: 'Неверные границы · отказ до задания, начало позже конца в итоге, исправленный повтор',
+  name: 'Неверные границы · причина блокировки и исправление в той же форме',
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    let dialog = await open(canvasElement);
+    const dialog = await open(canvasElement);
     await userEvent.clear(dialog.getByRole('spinbutton', { name: texts.cutEnd }));
+    await expect(dialog.getByRole('button', { name: texts.accept })).toHaveAttribute('title', texts.cutInputsInvalid);
     await userEvent.type(dialog.getByRole('spinbutton', { name: texts.cutEnd }), '0');
-    await userEvent.click(dialog.getByRole('button', { name: texts.accept }));
-    await canvas.findByText('Конец участка должен быть позже начала.');
-    await closed(canvasElement);
+    await expect(dialog.getByRole('button', { name: texts.accept })).toBeDisabled();
+    await expect(dialog.getByTestId('accept-cut-result')).toHaveTextContent(texts.cutResultInvalid);
+    await expect(canvas.getByText('Вызовы production.accept: 0.')).toBeInTheDocument();
     await expect(canvas.queryByText(/Задание приёмки:/)).not.toBeInTheDocument();
     await expect(canvas.queryByText('Принятый комплект: новый результат.')).not.toBeInTheDocument();
-    dialog = await open(canvasElement);
     await userEvent.clear(dialog.getByRole('spinbutton', { name: texts.cutStart }));
     await userEvent.type(dialog.getByRole('spinbutton', { name: texts.cutStart }), '200');
     // Начало позже конца: итог называет причину ещё до «Принять».
     await expect(dialog.getByTestId('accept-cut-result')).toHaveTextContent(texts.cutResultInvalid);
-    await userEvent.click(dialog.getByRole('button', { name: commonTexts.cancel }));
-    await closed(canvasElement);
-    dialog = await open(canvasElement);
-    await expect(dialog.getByRole('spinbutton', { name: texts.cutStart })).toHaveValue(0);
-    await expect(dialog.getByRole('spinbutton', { name: texts.cutEnd })).toHaveValue(150);
+    await userEvent.clear(dialog.getByRole('spinbutton', { name: texts.cutStart }));
+    await userEvent.type(dialog.getByRole('spinbutton', { name: texts.cutStart }), '0');
+    await userEvent.clear(dialog.getByRole('spinbutton', { name: texts.cutEnd }));
+    await userEvent.type(dialog.getByRole('spinbutton', { name: texts.cutEnd }), '150');
     await userEvent.click(dialog.getByRole('button', { name: texts.accept }));
     await done(canvasElement);
   }
@@ -649,14 +649,11 @@ export const Running: Story = {
     await userEvent.dblClick(dialog.getByRole('button', { name: texts.replace }));
     await canvas.findByText('Задание приёмки: running.');
     await expect(canvas.getByText('Принятый комплект: прежний результат.')).toBeInTheDocument();
-    await closed(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Открыть приёмку' })).toBeDisabled();
+    await expect(dialog.getByRole('progressbar', { name: texts.pending })).toBeInTheDocument();
+    await expect(dialog.getByRole('button', { name: texts.replace })).toBeDisabled();
+    await expect(dialog.getByRole('button', { name: commonTexts.cancel })).toBeDisabled();
     await expect(canvas.getByText('Вызовы production.accept: 1.')).toBeInTheDocument();
-    await userEvent.click(canvas.getByRole('button', { name: 'Сбросить модель' }));
-    await expect(canvas.queryByText('Задание приёмки: running.')).not.toBeInTheDocument();
-    await new Promise((resolve) => setTimeout(resolve, 1700));
-    await expect(canvas.getByText('Принятый комплект: прежний результат.')).toBeInTheDocument();
-    await expect(canvas.getByText('Вызовы production.accept: 0.')).toBeInTheDocument();
+    await done(canvasElement);
   }
 };
 

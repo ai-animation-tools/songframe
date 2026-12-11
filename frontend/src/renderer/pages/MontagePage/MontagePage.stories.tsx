@@ -6,7 +6,15 @@ import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
 import type { JobInfo } from '@shared/types';
 import { montageTexts } from '@shared/texts/montage';
 import { draftDialogOptions } from '../../testing/dialogDraftStories';
-import { MONTAGE_BLOCKED_REASON, montageDraft, montageReviewView, montageView, montageSources, MONTAGE_PROJECT } from '../../testing/montageStories';
+import {
+  dragMusicFromZero,
+  MONTAGE_BLOCKED_REASON,
+  montageDraft,
+  montageReviewView,
+  montageView,
+  montageSources,
+  MONTAGE_PROJECT
+} from '../../testing/montageStories';
 import { MontagePage } from './MontagePage';
 const options = draftDialogOptions(true);
 const meta = {
@@ -35,6 +43,19 @@ function RerenderedPage(): ReactElement {
   );
 }
 const SAVED_DRAFT = { id: '2fe903c0-b6d3-4176-9692-dda994878f85', name: 'Проба клипа', updatedAt: '2026-11-06T08:46:11.000Z' };
+export const FirstMusicRange: Story = {
+  name: 'Новая проба · первое выделение музыки с нуля',
+  tags: ['ci'],
+  parameters: { songframe: { route: '/project/montage' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('spinbutton', { name: montageTexts.audioEnd })).toHaveValue(0);
+    await dragMusicFromZero(canvasElement.querySelector('canvas')!);
+    await expect(canvas.getByRole('spinbutton', { name: montageTexts.audioStart })).toHaveValue(0);
+    await expect(canvas.getByRole('spinbutton', { name: montageTexts.audioEnd })).toHaveValue(10);
+    await expect(canvas.getByText(montageTexts.unsavedChanges)).toBeInTheDocument();
+  }
+};
 /** Страница открыта без выбранных сцен: дорожка приходит только из сохранённого черновика. */
 const savedDraftApi = (removed: string[] = []) => ({
   montage: {

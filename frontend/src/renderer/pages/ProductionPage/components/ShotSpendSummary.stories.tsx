@@ -220,6 +220,7 @@ export const UnknownCharge: Story = {
     const dialog = await openDialog(canvasElement);
     await expect(dialog.getByText(texts.unknown({ count: 1 }))).toBeInTheDocument();
     await userEvent.click(dialog.getByRole('button', { name: `${texts.set}: ${texts.videoSent({ source: provider })}` }));
+    await expect(dialog.getByRole('button', { name: texts.save })).toHaveAttribute('title', productionTexts.manualGeneration.costInvalid);
     await enterCost(dialog, '20', 'кредиты');
     await waitFor(() => expect(chips.getByText('20 кредитов')).toBeInTheDocument());
     await expect(dialog.getByText(texts.userAmount)).toBeInTheDocument();

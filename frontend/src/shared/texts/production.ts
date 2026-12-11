@@ -650,24 +650,19 @@ export const productionTexts = {
     title: ({ shot }: { shot: string }) => `Принять результат ${shot}`,
     replace: 'Заменить комплект',
     accept: labels.accept,
+    pending: 'Дождитесь завершения приёмки.',
+    fullMismatch: 'Выберите участок оригинала и подгоните его под окно плана.',
+    cutInputsInvalid: 'Исправьте отмеченные поля участка.',
     resultUnconfirmed: 'Данные показанного результата не подтверждены: обновите попытку и откройте приёмку заново.',
     speechRequired: 'Это речевой план: сначала подготовьте WAV речи в блоке «Речь» этой попытки.',
     replacementRequired: 'Отметьте «Заменить принятый комплект этим результатом».',
     replacementDescription: ({ shot }: { shot: string }) =>
       `У плана ${shot} уже есть принятый комплект. Новый результат займёт его место в assets/shots, а прежний комплект целиком переедет в assets/replaced/${shot}: оригинал, монтаж, опоры и промпт сохранятся, но в сборку он больше не войдёт. Аниматик после замены нужно пересобрать.`,
     replaceCheckbox: 'Заменить принятый комплект этим результатом',
-    durationMismatch: ({
-      original,
-      window,
-      holdLast
-    }: {
-      original: { frames: number; seconds: string };
-      window: { frames: number; seconds: string };
-      holdLast: boolean;
-    }) =>
-      `Длина оригинала (${cutFramesTime(original)}) не совпадает с окном плана (${cutFramesTime(window)}), поэтому принять его целиком нельзя. Предложен участок ${holdLast ? 'с удержанием последнего кадра' : 'по длине окна'}; при необходимости поправьте его.`,
+    durationMismatch: ({ original, window }: { original: { frames: number; seconds: string }; window: { frames: number; seconds: string } }) =>
+      `Длина оригинала (${cutFramesTime(original)}) не совпадает с окном плана (${cutFramesTime(window)}), поэтому принять его целиком нельзя. Подгоните участок под окно плана.`,
     frameMismatch: ({ width, height, rate, fps }: { width: number; height: number; rate: string; fps: number }) =>
-      `Видео ${width}×${height}, ${rate} к/с не совпадает с кадром проекта 1920×1080 и частотой ${fps} к/с, поэтому принять его целиком нельзя. Видео будет приведено к кадру проекта; участок предложен по длине окна плана, при необходимости поправьте его.`,
+      `Видео ${width}×${height}, ${rate} к/с не совпадает с кадром проекта 1920×1080 и частотой ${fps} к/с, поэтому принять его целиком нельзя. При сборке участка видео будет приведено к кадру и частоте проекта.`,
     section: 'Монтажный участок',
     full: `Оригинал целиком совпадает с окном плана`,
     cut: `Участок оригинала (кадры проекта, конец исключительно)`,

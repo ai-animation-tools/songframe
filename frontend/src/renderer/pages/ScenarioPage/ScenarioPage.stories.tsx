@@ -1847,7 +1847,7 @@ export const ViewpointSaveBusy: Story = {
 
 /** Сохранение с переносом приёмки закрывает ту же точку и обе поверхности карты. */
 export const ViewpointRelockAfterSave: Story = {
-  name: 'Точка принятого плана · сохранение keep заново закрывает карту и отдельную камеру',
+  name: 'Точка и общие правила · причины сохранения, повтор и блокировка карты',
   tags: ['!autodocs', 'ci'],
   parameters: {
     songframe: scenarioPageOptions({ variant: 'produced', route: '/project/scenario?shot=M02', accepted: ['M02'], placed: ['M02'], failScenesSaveOnce: true })
@@ -1855,6 +1855,8 @@ export const ViewpointRelockAfterSave: Story = {
   play: async (context) => {
     const screen = await ready(context);
     await editorHeading(screen, 'M02');
+    await userEvent.click(partsBlock(screen));
+    await userEvent.type(field(screen, scenarioTexts.fields.globalVisualRules), ' Мягче свет на лицах.');
     await userEvent.click(viewpointBlock(screen));
     await userEvent.click(screen.getByRole('button', { name: viewpointTexts.unlock }));
     const unlock = within(await screen.findByRole('dialog', { name: viewpointTexts.unlockTitle({ shot: 'M02' }) }));
@@ -1869,6 +1871,7 @@ export const ViewpointRelockAfterSave: Story = {
     await waitFor(() => expect(scenarioCameraWindowInspection().states.at(-1)?.viewpoint.fov).toBe(16));
     await userEvent.click(map.getByRole('button', { name: commonTexts.save }));
     const save = within(await screen.findByRole('dialog', { name: scenarioTexts.save.productionTitle }));
+    await expect(save.getByText([scenarioTexts.main.impactViewpoint, scenarioTexts.main.impactVisualRules].join(', '))).toBeVisible();
     await userEvent.click(within(save.getByRole('radiogroup', { name: 'M02' })).getByRole('radio', { name: scenarioTexts.check.dialog.keep }));
     await userEvent.click(save.getByRole('button', { name: commonTexts.save }));
     await screen.findByText('Не удалось сохранить сценарий. Изменения состояния остались в форме.');

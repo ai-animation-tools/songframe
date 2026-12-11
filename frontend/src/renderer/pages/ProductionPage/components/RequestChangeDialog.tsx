@@ -1,4 +1,5 @@
 import { productionTexts } from '@shared/texts/production';
+import { commonTexts } from '@shared/texts/common';
 /**
  * «Изменить» на вопросе «Отправить»: пользователь выбирает модель команды видео и значения её выбираемых
  * параметров, приложение собирает запрос заново без агента. Варианты и текущий запрос читает Go
@@ -87,9 +88,10 @@ export function RequestChangeDialog({
       confirmLabel={texts.confirm}
       confirmIcon={<EditIcon />}
       confirmDisabled={busy || !!reason}
-      confirmDisabledReason={reason}
+      confirmDisabledReason={busy ? commonTexts.waitForCurrentOperation : reason}
       closeDisabled={busy}
       cancelDisabled={busy}
+      cancelDisabledReason={commonTexts.waitForCurrentOperation}
       onClose={onClose}
       onConfirm={() => void onConfirm({ model, parameters }).then((done) => done && onClose())}
     >

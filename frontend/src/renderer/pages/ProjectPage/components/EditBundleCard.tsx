@@ -296,16 +296,29 @@ export function EditBundleCard({ project }: { project: string }): ReactElement {
   );
 }
 
-/** Вывод export_edit_bundle это JSON со сводкой; берём последний объект из журнала задания. */
+/** export_edit_bundle печатает JSON с корневыми скобками на отдельных строках. Компактные записи также читаются целиком. */
 function parseSummary(log: string): { target: string; shots: number; videos: number; copied: number } | null {
-  const match = log.match(/\{[^{}]*"target"[^{}]*\}/g);
-  if (!match) return null;
-  try {
-    const data = JSON.parse(match[match.length - 1]) as { target: string; shots: number; videos: number; copied_files: number };
-    return { target: data.target, shots: data.shots, videos: data.videos, copied: data.copied_files };
-  } catch {
-    return null;
+  const lines = log.split(/\r?\n/);
+  let end = -1;
+  for (let index = lines.length - 1; index >= 0; index--) {
+    const line = lines[index].trimEnd();
+    if (line === '}') end = index;
+    if (!line.startsWith('{')) continue;
+    const record = line === '{' && end > index ? lines.slice(index, end + 1).join('\n') : line;
+    end = -1;
+    try {
+      const data = JSON.parse(record) as { target: string; shots: number; videos: number; copied_files: number } | null;
+      if (
+        typeof data?.target === 'string' &&
+        data.target &&
+        [data.shots, data.videos, data.copied_files].every((count) => Number.isInteger(count) && count >= 0)
+      )
+        return { target: data.target, shots: data.shots, videos: data.videos, copied: data.copied_files };
+    } catch {
+      // Текст журнала и обрезанные записи не описывают готовый пакет.
+    }
   }
+  return null;
 }
 
 /** Сводка и список Go могут использовать разные разделители Windows; сравниваем границы папок целиком. */

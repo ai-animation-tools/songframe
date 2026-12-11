@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
 import { productionTexts } from '@shared/texts/production';
+import { commonTexts } from '@shared/texts/common';
 import type { ManualCostUnit, ShotSpend, SpendEntry } from '@shared/types';
 import { ActionButton } from '../../../components';
 import { spendAmount, spendSource } from '../../../components/SpendChips';
@@ -105,17 +106,22 @@ function CostEditor({
           </MenuItem>
         ))}
       </TextField>
-      <Button variant="contained" disabled={busy || !valid} onClick={() => onSave(value, unit)}>
+      <ActionButton
+        variant="contained"
+        disabled={busy || !valid}
+        disabledReason={busy ? commonTexts.waitForSaving : productionTexts.manualGeneration.costInvalid}
+        onClick={() => onSave(value, unit)}
+      >
         {texts.save}
-      </Button>
+      </ActionButton>
       {onClear ? (
-        <Button disabled={busy} onClick={onClear}>
+        <ActionButton disabled={busy} disabledReason={commonTexts.waitForSaving} onClick={onClear}>
           {texts.clear}
-        </Button>
+        </ActionButton>
       ) : null}
-      <Button disabled={busy} onClick={onCancel}>
+      <ActionButton disabled={busy} disabledReason={commonTexts.waitForSaving} onClick={onCancel}>
         {texts.cancel}
-      </Button>
+      </ActionButton>
     </Stack>
   );
 }
@@ -233,7 +239,14 @@ export function ShotSpendDialog({
                   />
                 ) : (
                   <Box sx={{ mt: 1 }}>
-                    <ActionButton size="small" variant="outlined" startIcon={<EditIcon />} disabled={busy} onClick={() => setEditing('kit')}>
+                    <ActionButton
+                      size="small"
+                      variant="outlined"
+                      startIcon={<EditIcon />}
+                      disabled={busy}
+                      disabledReason={commonTexts.waitForSaving}
+                      onClick={() => setEditing('kit')}
+                    >
                       {texts.priceAccepted}
                     </ActionButton>
                   </Box>
@@ -262,15 +275,16 @@ export function ShotSpendDialog({
                           </Box>
                           <EntryAmount entry={entry} />
                           {entry.editable && editing !== key ? (
-                            <Button
+                            <ActionButton
                               size="small"
                               startIcon={<EditIcon />}
                               disabled={busy}
+                              disabledReason={commonTexts.waitForSaving}
                               onClick={() => setEditing(key)}
                               aria-label={`${entry.amount === null ? texts.set : texts.edit}: ${entryLabel(entry)}`}
                             >
                               {entry.amount === null ? texts.set : texts.edit}
-                            </Button>
+                            </ActionButton>
                           ) : null}
                         </Stack>
                         {editing === key ? (

@@ -21,6 +21,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strings"
 	"unicode/utf16"
 
 	"songframe/internal/acceptance"
@@ -39,13 +40,17 @@ const (
 
 // Тексты scenarioTexts.main и productionTexts.main.acceptance (frontend/src/shared/texts).
 const (
-	textImpactNewShot      = "новый план в сценарии"
-	textImpactStaging      = "изменена постановка плана"
-	textImpactViewpoint    = "изменена только точка съёмки"
-	textImpactBounds       = "сдвинуты границы плана"
-	textImpactInitialState = "изменилось начальное состояние"
-	textImpactGlobalRules  = "изменены общие правила или направление части"
-	textInvalidSaveMode    = "Неизвестный режим сохранения сценария."
+	textImpactNewShot          = "новый план в сценарии"
+	textImpactStaging          = "изменена постановка плана"
+	textImpactViewpoint        = "изменена только точка съёмки"
+	textImpactViewpointMixed   = "изменена точка съёмки"
+	textImpactBounds           = "сдвинуты границы плана"
+	textImpactInitialState     = "изменилось начальное состояние"
+	textImpactGlobalRules      = "изменены общие правила или направление части"
+	textImpactVisual           = "изменены общие визуальные правила"
+	textImpactDirection        = "изменено направление части"
+	textImpactStateLinkChanged = "изменена ссылка на состояние"
+	textInvalidSaveMode        = "Неизвестный режим сохранения сценария."
 )
 
 func textImpactInherited(source string) string {
@@ -152,89 +157,73 @@ func findScene(registry any, id string) (any, bool) {
 	return nil, false
 }
 
-// withoutBounds — план без start_frame и end_frame_exclusive для сравнения постановки; extra —
-// ещё поля, которые не участвуют в сравнении.
-func withoutBounds(scene any, extra ...string) string {
+// stagingJSON сравнивает прочие поля постановки по тем же правилам, что отпечаток.
+func stagingJSON(scene any) string {
 	rest := dynvalue.Spread(scene)
-	rest.Delete("start_frame")
-	rest.Delete("end_frame_exclusive")
-	for _, key := range extra {
+	for _, key := range []string{"start_frame", "end_frame_exclusive", "viewpoint", "state_from"} {
 		rest.Delete(key)
 	}
-	return dynvalue.Stringify(rest)
+	return scenario.CanonicalJSON(rest)
 }
 
-// stateJSON — компактный JSON вычисленного состояния плана id; второй результат — значение есть.
-func stateJSON(registry any, initial *dynvalue.Object, id string) (string, bool, error) {
-	states, err := scenario.ResolveStates(registry, initial)
-	if err != nil {
-		return "", false, err
-	}
-	state, ok := states.Value(id).(scenario.ResolvedState)
-	if !ok {
-		return "", false, nil
-	}
-	return dynvalue.Stringify(state.Object()), true, nil
+// fieldChanged сохраняет различие отсутствующего поля и явного null внутри входа отпечатка.
+func fieldChanged(before, after any, key string) bool {
+	left, right := dynvalue.Get(before, key), dynvalue.Get(after, key)
+	return (left == dynvalue.Undefined) != (right == dynvalue.Undefined) || scenario.CanonicalJSON(left) != scenario.CanonicalJSON(right)
 }
 
-// reasonOf — формальная причина изменения отпечатка плана: новый план, изменённая постановка,
-// сдвиг границ, изменённое унаследованное или начальное состояние, сменившаяся только ссылка
-// state_from при прежнем состоянии (объединение планов убрало код, на который она указывала),
-// иначе общие правила. Смысловые связи свободного текста не угадываются.
-func reasonOf(project string, before, after any, id string) (string, error) {
-	initial, err := initialStates(project)
-	if err != nil {
-		return "", err
+// reasonAt перечисляет независимые изменения того же входа, который дал новый отпечаток.
+// Смысловые связи свободного текста не угадываются, а своя правка состояния входит в постановку.
+func reasonAt(previous, next scenario.SceneFingerprintInput) string {
+	if previous.Payload == nil {
+		return textImpactNewShot
 	}
-	return reasonAt(before, after, initial, id)
-}
-
-// reasonAt — reasonOf при начальном состоянии кастинга initial.
-func reasonAt(before, after any, initial *dynvalue.Object, id string) (string, error) {
-	previous, found := findScene(before, id)
-	next, _ := findScene(after, id)
-	if !found {
-		return textImpactNewShot, nil
+	before, after := previous.Payload.Value("scene"), next.Payload.Value("scene")
+	reasons := []string{}
+	if stagingJSON(before) != stagingJSON(after) {
+		reasons = append(reasons, textImpactStaging)
+	} else if fieldChanged(before, after, "viewpoint") {
+		reasons = append(reasons, textImpactViewpointMixed)
 	}
-	linkOnly := false
-	if withoutBounds(previous) != withoutBounds(next) {
-		// Точка съёмки описывает, откуда снят план: её правка отдельно названа, чтобы видео,
-		// которое уже снято с этой точки, можно было осознанно оставить принятым.
-		if withoutBounds(previous, "viewpoint") == withoutBounds(next, "viewpoint") {
-			return textImpactViewpoint, nil
+	if fieldChanged(before, after, "start_frame") || fieldChanged(before, after, "end_frame_exclusive") {
+		reasons = append(reasons, textImpactBounds)
+	}
+	linkChanged := fieldChanged(before, after, "state_from")
+	stateChanged := fieldChanged(previous.Payload, next.Payload, "state")
+	visualChanged := fieldChanged(previous.Payload, next.Payload, "visual_direction")
+	directionChanged := fieldChanged(previous.Payload, next.Payload, "sequence_direction")
+	// Если локальная постановка тоже правит состояние, включаем наследование только для
+	// изменившихся значений источника, которые не скрыты своими правками в обеих версиях.
+	if stateChanged && (!fieldChanged(before, after, "state_changes") || previous.InheritanceChanged(next)) {
+		source := stateSource(after)
+		if len(reasons) > 0 || visualChanged || directionChanged {
+			source = next.InheritedFrom
 		}
-		if withoutBounds(previous, "state_from") != withoutBounds(next, "state_from") {
-			return textImpactStaging, nil
+		if source != "" {
+			reasons = append(reasons, textImpactInherited(source))
+		} else {
+			reasons = append(reasons, textImpactInitialState)
 		}
-		linkOnly = true
-	}
-	if !dynvalue.StrictEqual(dynvalue.Get(previous, "start_frame"), dynvalue.Get(next, "start_frame")) ||
-		!dynvalue.StrictEqual(dynvalue.Get(previous, "end_frame_exclusive"), dynvalue.Get(next, "end_frame_exclusive")) {
-		return textImpactBounds, nil
-	}
-	was, wasOK, err := stateJSON(before, initial, id)
-	if err != nil {
-		return "", err
-	}
-	now, nowOK, err := stateJSON(after, initial, id)
-	if err != nil {
-		return "", err
-	}
-	if was != now || wasOK != nowOK {
-		from := dynvalue.Get(next, "state_from")
-		source := from
-		if _, isString := from.(string); !isString {
-			source = dynvalue.Coalesce(dynvalue.Get(from, "scene"), nil)
+	} else if linkChanged {
+		if source := stateSource(after); !stateChanged && source != "" {
+			reasons = append(reasons, textImpactStateLink(source))
+		} else {
+			reasons = append(reasons, textImpactStateLinkChanged)
 		}
-		if dynvalue.Truthy(source) {
-			return textImpactInherited(dynvalue.ToString(source)), nil
-		}
-		return textImpactInitialState, nil
 	}
-	if linkOnly {
-		return textImpactStateLink(stateSource(next)), nil
+	if len(reasons) == 0 && visualChanged != directionChanged {
+		return textImpactGlobalRules
 	}
-	return textImpactGlobalRules, nil
+	if visualChanged {
+		reasons = append(reasons, textImpactVisual)
+	}
+	if directionChanged {
+		reasons = append(reasons, textImpactDirection)
+	}
+	if len(reasons) == 1 && reasons[0] == textImpactViewpointMixed {
+		return textImpactViewpoint
+	}
+	return strings.Join(reasons, ", ")
 }
 
 // stateSource — код плана, на который ссылается state_from (строка или {scene, phase}); пусто — начальное состояние.
@@ -246,13 +235,24 @@ func stateSource(scene any) string {
 	return dynvalue.ToString(dynvalue.Coalesce(dynvalue.Get(from, "scene"), ""))
 }
 
-// affectedShots — планы, чей отпечаток различается у сохранённого реестра и черновика, плюс
-// производные от них планы, с формальной причиной reasonOf. Начальное состояние кастинга одно
-// для обеих сторон: сценарий его не меняет. Без прежнего реестра или при невычислимых отпечатках — пусто.
-func affectedShots(project string, before, after any) ([]affected, error) {
-	initial, _ := initialStates(project)
-	return changedShots(before, after, fingerprintsOf(project, before), fingerprintsOf(project, after),
-		func(id string) (string, error) { return reasonAt(before, after, initial, id) })
+// affectedShots сравнивает снимки сохранённого сценария и черновика при одном состоянии кастинга.
+// Оценка и перенос используют те же отпечатки, что разбор причин. Повреждённый реестр не даёт оценки.
+func affectedShots(project string, before, after any) ([]affected, *dynvalue.Object, *dynvalue.Object, error) {
+	if before == nil || after == nil {
+		return nil, nil, nil, nil
+	}
+	initial, err := initialStates(project)
+	if err != nil {
+		return nil, nil, nil, nil
+	}
+	previous, wasErr := scenario.SnapshotSceneFingerprints(before, initial)
+	next, nowErr := scenario.SnapshotSceneFingerprints(after, initial)
+	if wasErr != nil || nowErr != nil {
+		return nil, nil, nil, nil
+	}
+	shots, err := changedShots(before, after, previous.Fingerprints, next.Fingerprints,
+		func(id string) (string, error) { return reasonAt(previous.Inputs[id], next.Inputs[id]), nil })
+	return shots, previous.Fingerprints, next.Fingerprints, err
 }
 
 // AffectedSceneIDs возвращает планы с изменёнными отпечатками и производные от них тем же
@@ -322,11 +322,11 @@ func changedShots(before, after any, previous, next *dynvalue.Object, reason fun
 // же, что на страницах планов; план вне сохранённого реестра — planned без производства. Ничего не пишет.
 func SaveImpact(project string, draft any) (Impact, error) {
 	saved := readRegistry(project)
-	shots, err := affectedShots(project, saved, draft)
+	shots, previous, next, err := affectedShots(project, saved, draft)
 	if err != nil {
 		return Impact{}, err
 	}
-	return impactOf(project, shots, draft, fingerprintsOf(project, saved), fingerprintsOf(project, draft))
+	return impactOf(project, shots, draft, previous, next)
 }
 
 // writableStatus — текущий plan/production-status.json для записи, nil без файла;
@@ -679,13 +679,11 @@ func saveKeeping(project string, data any, keep func(string) bool) (*dynvalue.Ob
 		return nil, err
 	}
 	if keep != nil {
-		previous := fingerprintsOf(project, before)
-		next := fingerprintsOf(project, prepared)
+		shots, previous, next, err := affectedShots(project, before, prepared)
+		if err != nil {
+			return nil, err
+		}
 		if previous != nil && next != nil {
-			shots, err := affectedShots(project, before, prepared)
-			if err != nil {
-				return nil, err
-			}
 			if err := keepFingerprints(project, prepared, shots, previous, next, keep); err != nil {
 				return nil, err
 			}

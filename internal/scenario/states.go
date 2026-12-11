@@ -52,6 +52,7 @@ type tracked struct {
 // resolved — состояние плана: до правок первого кадра (incoming), на первом и на последнем кадре.
 type resolved struct {
 	before, after, incoming tracked
+	source                  string
 }
 
 // phaseState выбирает состояние по фазе: ключ приводится к строке, а неизвестная фаза даёт
@@ -339,6 +340,7 @@ func resolveTracked(data any, initial *dynvalue.Object) (*dynvalue.Object, error
 			}
 			value = resolved{before: first, after: last, incoming: base}
 		}
+		value.source, _ = source.(string)
 		visiting = visiting[:len(visiting)-1]
 		done.set(sid, value)
 		return value, nil

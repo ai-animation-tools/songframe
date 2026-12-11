@@ -24,7 +24,7 @@ import type { ProductionEditInput } from '@shared/production-workflow';
 import type { ManualVideo, OwnVideoGeneration } from '@shared/types';
 import { useApp } from '../../state';
 import { useProductionPage } from './useProductionPage';
-import { acceptShownResult, attemptOriginals, unacceptedResults } from './decisions';
+import { attemptOriginals, unacceptedResults } from './decisions';
 import type { PlanPath } from './planPath';
 import { PageActionBar } from '../../components/PageActionBar';
 import { ProductionQueue } from './components/ProductionQueue';
@@ -64,8 +64,12 @@ export function ProductionPage(): ReactElement {
     setFilter,
     queued,
     openQueuedPackage,
-    acceptDialog,
-    setAcceptDialog,
+    acceptance,
+    acceptBusy,
+    closeAccept,
+    confirmAccept,
+    markAcceptEdited,
+    updateAcceptOptions,
     openAccept,
     recutDialog,
     setRecutDialog,
@@ -75,8 +79,6 @@ export function ProductionPage(): ReactElement {
     confirmRecut,
     acceptAfterUpload,
     captureNavigation,
-    acceptOptions,
-    setAcceptOptions,
     confirmSend,
     setConfirmSend,
     confirmRequest,
@@ -409,16 +411,16 @@ export function ProductionPage(): ReactElement {
       />
 
       <AcceptResultDialog
-        target={acceptDialog}
-        options={acceptOptions}
-        onOptions={setAcceptOptions}
-        onClose={() => setAcceptDialog(null)}
-        onPreview={(options) => window.api.production.cutPreview(project, acceptDialog!.dir, options)}
-        onConfirm={() => {
-          const target = acceptDialog!;
-          setAcceptDialog(null);
-          void act(productionTexts.productionPage.acceptanceStarted, () => acceptShownResult(window.api, project, target, acceptOptions), target.dir);
-        }}
+        key={acceptance?.id}
+        target={acceptance?.target ?? null}
+        options={acceptance?.options ?? { mode: 'full' }}
+        busy={acceptBusy}
+        error={acceptance?.error}
+        onOptions={updateAcceptOptions}
+        onDraftEdit={markAcceptEdited}
+        onClose={closeAccept}
+        onPreview={acceptance ? (options) => window.api.production.cutPreview(project, acceptance.target.dir, options) : undefined}
+        onConfirm={() => void confirmAccept()}
       />
       <AcceptResultDialog
         kind="recut"

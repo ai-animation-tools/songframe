@@ -26,7 +26,22 @@ import LastPageIcon from '@mui/icons-material/LastPage';
  * считают части по отдельности (partsResultFrames), подгонка двигает конец последней части.
  */
 import { useState, type ReactElement } from 'react';
-import { Alert, AlertTitle, Box, Button, Checkbox, FormControlLabel, IconButton, MenuItem, Stack, Switch, TextField, Tooltip, Typography } from '@mui/material';
+import {
+  Alert,
+  AlertTitle,
+  Box,
+  Button,
+  Checkbox,
+  FormControlLabel,
+  IconButton,
+  LinearProgress,
+  MenuItem,
+  Stack,
+  Switch,
+  TextField,
+  Tooltip,
+  Typography
+} from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import type { AcceptOptions, AcceptSpeedPart, CutPreview } from '@shared/types';
@@ -35,28 +50,50 @@ import { cutResultFrames, cutSeconds, DEFAULT_FPS, fitCutEnd, fitCutSpeed, parts
 import { ActionButton } from '../../../components/ActionButton';
 import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
 import { NumberField } from '../../../components/NumberField';
+import { LinkedText } from '../../../components/LinkedText';
 import { CutPreviewPanel } from './CutPreviewPanel';
 
 export function AcceptResultDialog({
   target,
   options,
   onOptions,
+  onDraftEdit,
   onClose,
   onConfirm,
   onPreview,
+  busy = false,
+  error,
   kind = 'accept'
 }: {
   target: AcceptTarget | null;
   options: AcceptOptions;
   onOptions(value: AcceptOptions): void;
+  /** Неразобранный ввод тоже принадлежит пользователю, хотя в AcceptOptions его ещё нет. */
+  onDraftEdit?(): void;
   onClose(): void;
   onConfirm(): void;
+  /** Пока выполняется приёмка, отправленный участок фиксирован. При отказе причина остаётся в форме. */
+  busy?: boolean;
+  error?: string | null;
   /** Предпросмотр участка (production.cutPreview); без него кнопки предпросмотра нет. */
   onPreview?(options: AcceptOptions): Promise<CutPreview>;
   /** accept — приёмка результата попытки; recut — новый участок уже принятого плана из оригинала комплекта. */
   kind?: 'accept' | 'recut';
 }): ReactElement {
   const recut = kind === 'recut';
+  const [invalidFields, setInvalidFields] = useState<ReadonlySet<string>>(() => new Set());
+  const fieldValidity =
+    (field: string) =>
+    (valid: boolean): void => {
+      if (!valid) onDraftEdit?.();
+      setInvalidFields((current) => {
+        if (current.has(field) === !valid) return current;
+        const next = new Set(current);
+        if (valid) next.delete(field);
+        else next.add(field);
+        return next;
+      });
+    };
   // Пояснение последней подгонки конца: видно, пока параметры окна те же, что подгонка поставила.
   const [fitNote, setFitNote] = useState<{ key: string; text: string } | null>(null);
   // У нового участка принятого плана выбора «целиком» нет: несовпадение длины оригинала с окном ни о чём не предупреждает.
@@ -247,8 +284,27 @@ export function AcceptResultDialog({
           holdLast: options.holdLast ?? 0
         }
       : { mode: 'cut', cutStart: 0, cutEnd: cutSeconds(target?.windowFrames ?? 0, fps), speed: '1', holdFirst: 0, holdLast: 0 };
-  const previewReason =
-    !target?.windowFrames || (options.mode === 'cut' && cutResult?.severity !== 'success') ? productionTexts.acceptResultDialog.previewMismatch : null;
+  const texts = productionTexts.acceptResultDialog;
+  const invalidInput = !recut && options.mode === 'cut' && invalidFields.size > 0;
+  const previewReason = invalidInput
+    ? texts.cutInputsInvalid
+    : !target?.windowFrames || (options.mode === 'cut' && cutResult?.severity !== 'success')
+      ? texts.previewMismatch
+      : null;
+  // Go требует точной длины окна для участка. При неизвестной длине окончательное решение остаётся у Go.
+  const cutProblem = beyond ? texts.beyondReason : !recut && (cutResult?.severity === 'error' || cutResult?.severity === 'warning') ? cutResult.text : null;
+  const confirmReason =
+    (busy && texts.pending) ||
+    (invalidInput && texts.cutInputsInvalid) ||
+    (options.mode === 'full' && mismatch && texts.fullMismatch) ||
+    cutProblem ||
+    (!recut &&
+      (!target?.resultToken
+        ? texts.resultUnconfirmed
+        : target.speechMissing
+          ? texts.speechRequired
+          : target.hasAsset && !options.replaceExisting && texts.replacementRequired)) ||
+    null;
   return (
     <ConfirmationDialog
       open={!!target}
@@ -265,19 +321,18 @@ export function AcceptResultDialog({
       }
       confirmIcon={<CheckCircleIcon />}
       confirmColor="error"
-      // У нового участка принятого плана источник — сам комплект: токена результата и согласия на замену нет.
-      confirmDisabled={beyond || (!recut && (!target?.resultToken || !!target?.speechMissing || (!!target?.hasAsset && !options.replaceExisting)))}
-      confirmDisabledReason={
-        beyond
-          ? productionTexts.acceptResultDialog.beyondReason
-          : !target?.resultToken
-            ? productionTexts.acceptResultDialog.resultUnconfirmed
-            : target.speechMissing
-              ? productionTexts.acceptResultDialog.speechRequired
-              : productionTexts.acceptResultDialog.replacementRequired
-      }
+      confirmDisabled={!!confirmReason}
+      confirmDisabledReason={confirmReason}
+      cancelDisabled={busy}
+      cancelDisabledReason={busy ? texts.pending : null}
     >
-      <Stack spacing={2} sx={{ mt: 1 }}>
+      {busy ? <LinearProgress aria-label={texts.pending} sx={{ mt: 1 }} /> : null}
+      {error ? (
+        <Alert severity="error" sx={{ mt: 1 }}>
+          <LinkedText text={error} />
+        </Alert>
+      ) : null}
+      <Stack component="fieldset" disabled={busy} spacing={2} sx={{ m: 0, mt: 1, p: 0, minWidth: 0, border: 0 }}>
         {target?.hasAsset ? <Alert severity="warning">{productionTexts.acceptResultDialog.replacementDescription({ shot: target.shot })}</Alert> : null}
         {target?.hasAsset ? (
           <FormControlLabel
@@ -298,8 +353,7 @@ export function AcceptResultDialog({
           <Alert severity="info">
             {productionTexts.acceptResultDialog.durationMismatch({
               original: length(target?.originalFrames ?? 0),
-              window: length(target?.windowFrames ?? 0),
-              holdLast: target && target.originalFrames! < target.windowFrames!
+              window: length(target?.windowFrames ?? 0)
             })}
           </Alert>
         ) : null}
@@ -308,6 +362,7 @@ export function AcceptResultDialog({
             select
             size="small"
             label={productionTexts.acceptResultDialog.section}
+            disabled={busy}
             value={options.mode}
             onChange={(e) => {
               const mode = e.target.value as AcceptOptions['mode'];
@@ -331,11 +386,13 @@ export function AcceptResultDialog({
           <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 1 }}>
             <NumberField
               label={productionTexts.acceptResultDialog.cutStart}
+              onValidityChange={fieldValidity('start')}
               onChange={(frame) => frame !== undefined && onOptions({ ...options, cutStart: fromInput(frame) })}
               {...boundary(options.cutStart)}
             />
             <NumberField
               label={productionTexts.acceptResultDialog.cutEnd}
+              onValidityChange={fieldValidity('end')}
               onChange={(frame) => frame !== undefined && onOptions(setCutEnd(fromInput(frame)))}
               {...boundary(options.cutEnd)}
             />
@@ -351,6 +408,7 @@ export function AcceptResultDialog({
             )}
             <NumberField
               label={productionTexts.acceptResultDialog.holdFirst}
+              onValidityChange={fieldValidity('hold-first')}
               value={options.holdFirst ?? 0}
               onChange={(frames) => frames !== undefined && onOptions({ ...options, holdFirst: frames })}
               min={0}
@@ -358,6 +416,7 @@ export function AcceptResultDialog({
             />
             <NumberField
               label={productionTexts.acceptResultDialog.holdLast}
+              onValidityChange={fieldValidity('hold-last')}
               value={options.holdLast ?? 0}
               onChange={(frames) => frames !== undefined && onOptions({ ...options, holdLast: frames })}
               min={0}
@@ -388,6 +447,7 @@ export function AcceptResultDialog({
                       ) : (
                         <NumberField
                           label={texts.partEnd({ index: index + 1 })}
+                          onValidityChange={fieldValidity(`part-${index}`)}
                           onChange={(frame) =>
                             frame !== undefined &&
                             onOptions(withParts(parts.map((item, position) => (position === index ? { ...item, end: fromInput(frame) } : item))))

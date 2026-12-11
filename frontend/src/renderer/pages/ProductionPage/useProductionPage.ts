@@ -15,6 +15,7 @@ import {
   relocatedPackage,
   reviewMontageRoute,
   sendConfirmedRequest,
+  acceptShownResult,
   acceptTargetFor,
   defaultAcceptOptions,
   withResultMedia,
@@ -35,6 +36,18 @@ interface OperationResult {
   /** Намерение от начала операции и показанный путь: поздний результат не заменяет новый выбор. */
   navigation?: () => boolean;
   initialPackage?: string;
+}
+
+// Один экземпляр формы владеет вводом, уточнениями источника и итогом своего задания.
+interface AcceptanceForm {
+  id: number;
+  project: string;
+  target: AcceptTarget;
+  options: AcceptOptions;
+  edited?: boolean;
+  starting?: boolean;
+  job?: JobInfo;
+  error?: string;
 }
 
 // Завершённый ответ запуска не заменяется более старым снимком незавершённого опроса.
@@ -69,7 +82,12 @@ export function useProductionPage() {
   );
   const [filter, setFilter] = useState<ProductionFilter>('all');
   const fps = useProjectFps();
-  const [acceptDialog, setAcceptDialog] = useState<AcceptTarget | null>(null);
+  const [acceptForm, setAcceptForm] = useState<AcceptanceForm | null>(null);
+  const acceptSequence = useRef(0);
+  const acceptSubmitting = useRef<number | null>(null);
+  const acceptance = acceptForm?.project === project ? acceptForm : null;
+  const acceptJob = acceptance?.job ? operationJob(acceptance, jobs) : undefined;
+  const acceptBusy = !!acceptance?.starting || acceptJob?.status === 'running';
   // «Изменить участок» принятого плана: то же окно приёмки, заполненное прежним участком комплекта.
   const [recutDialog, setRecutDialog] = useState<AcceptTarget | null>(null);
   const [recutOptions, setRecutOptions] = useState<AcceptOptions>({ mode: 'cut' });
@@ -99,31 +117,22 @@ export function useProductionPage() {
     },
     [fps, project]
   );
-  const [acceptOptions, setAcceptOptions] = useState<AcceptOptions>({ mode: 'full', cutStart: 0, cutEnd: 0, speed: '1', holdFirst: 0, holdLast: 0 });
-  // Приёмка открывается с участком под окно плана, если длина оригинала заведомо другая.
-  // Ключ открытого окна приёмки: поздний ответ ffprobe не открывает закрытое окно и не трогает другое.
-  const acceptOpened = useRef<string | null>(null);
-  useEffect(() => {
-    if (!acceptDialog) acceptOpened.current = null;
-  }, [acceptDialog]);
   // Затем окно уточняется настоящими длиной, кадром и частотой оригинала: своё видео и ручная генерация
   // запроса к сервису не имеют, и «целиком» для них обычно недоступно.
   const openAccept = useCallback(
     (pkg: PackageView, hasAsset: boolean, lipsync = false) => {
       const target = acceptTargetFor(pkg, hasAsset, fps, lipsync);
-      const key = `${target.dir}:${target.resultToken ?? ''}`;
-      acceptOpened.current = key;
-      setAcceptOptions(defaultAcceptOptions(target));
-      setAcceptDialog(target);
+      const id = ++acceptSequence.current;
+      setAcceptForm({ id, project, target, options: defaultAcceptOptions(target) });
       window.api.production
         .resultMedia(project, pkg.dir)
         .then((media) => {
-          // Окно уже закрыто или открыто для другого результата: уточнять нечего.
-          if (!media || acceptOpened.current !== key) return;
-          const exact = withResultMedia(target, media);
-          // Перечень удаляемых попыток мог прийти раньше: уточнение его сохраняет.
-          setAcceptDialog((current) => (current ? { ...exact, cleanup: current.cleanup } : current));
-          setAcceptOptions(defaultAcceptOptions(exact));
+          if (!media) return;
+          setAcceptForm((current) => {
+            if (current?.id !== id) return current;
+            const exact = withResultMedia(current.target, media);
+            return { ...current, target: exact, options: current.edited ? current.options : defaultAcceptOptions(exact) };
+          });
         })
         // Без ffprobe окно остаётся при оценке по запросу; Go всё равно проверит оригинал при приёмке.
         .catch(() => undefined);
@@ -131,14 +140,28 @@ export function useProductionPage() {
       window.api.production
         .acceptCleanup(project, pkg.shot, pkg.dir)
         .then((cleanup) => {
-          if (acceptOpened.current !== key) return;
-          setAcceptDialog((current) => (current ? { ...current, cleanup } : current));
+          setAcceptForm((current) => (current?.id === id ? { ...current, target: { ...current.target, cleanup } } : current));
         })
         // Без перечня приёмка не меняется: окно лишь не называет удаляемые оплаченные попытки.
         .catch(() => undefined);
     },
     [fps, project]
   );
+  // Готовность определяет собственное задание формы. Поздний итог не закрывает новое окно для того же результата.
+  useEffect(() => {
+    if (!acceptance || !acceptJob || acceptJob.status === 'running') return;
+    const { id } = acceptance;
+    if (acceptSubmitting.current === id) acceptSubmitting.current = null;
+    setAcceptForm((current) => {
+      if (current?.id !== id || current.job?.id !== acceptJob.id) return current;
+      if (acceptJob.status === 'done') return null;
+      return {
+        ...current,
+        job: undefined,
+        error: productionTexts.useProductionPage.jobFailed({ title: acceptJob.title, error: acceptJob.error, code: acceptJob.code })
+      };
+    });
+  }, [acceptance, acceptJob]);
   // Видео, загруженное пользователем (своё или ручной генерации), ждёт приёмки: окно «Принять результат»
   // открывается само, когда задание загрузки завершилось и снимок попытки показывает скачанный результат.
   // Ожидание одно на страницу: новая загрузка заменяет прежнюю, отказ задания или смена проекта его снимают.
@@ -245,7 +268,8 @@ export function useProductionPage() {
     setWorkflowBusy({});
     setConfirmSend(null);
     setConfirmRegenerate(null);
-    setAcceptDialog(null);
+    setAcceptForm(null);
+    acceptSubmitting.current = null;
     setAcceptAfter(null);
   }, [project]);
 
@@ -326,7 +350,7 @@ export function useProductionPage() {
   // от завершения задания на один опрос, поэтому окно ждёт скачанного результата в самой попытке.
   // Отмена окна оставляет вопрос попытки открытым: «Принять» на шаге «Результат» открывает его снова.
   useEffect(() => {
-    if (!acceptAfter || acceptAfter.project !== project) return;
+    if (!acceptAfter || acceptAfter.project !== project || acceptance) return;
     // Уход и возврат тоже отменяют автопереход: новый черновик не принадлежит прежней загрузке.
     if (!acceptAfter.currentShot() || (acceptAfter.navigation && !acceptAfter.navigation())) {
       // Пока новая папка ещё не пришла в снимке, показан прежний путь. Закрепляем его,
@@ -360,7 +384,7 @@ export function useProductionPage() {
     setSelected(target.id);
     setSelectedPackages((current) => ({ ...current, [`${project}\0${target.id}`]: pkg.dir }));
     openAccept(pkg, !!target.asset, target.lipsync);
-  }, [acceptAfter, view, jobs, project, openAccept, selected, packageSelection, rememberedPackage, filter, navigationScope]);
+  }, [acceptAfter, acceptance, view, jobs, project, openAccept, selected, packageSelection, rememberedPackage, filter, navigationScope]);
   const acceptAfterUpload = useCallback(
     (job: JobInfo, dir: string, shotId: string) => setAcceptAfter({ project, job, dir, shot: shotId, currentShot: shotScope.capture(`${project}\0${shotId}`) }),
     [project, shotScope]
@@ -429,6 +453,34 @@ export function useProductionPage() {
       return current() && completed;
     } finally {
       if (current()) setBusyPackages((current) => current.filter((value) => value !== dir));
+    }
+  };
+
+  /** До завершения задания держим отправленный ввод; отказ старта и отказ публикации разрешают повтор в той же форме. */
+  const confirmAccept = async (): Promise<void> => {
+    if (!acceptance || acceptBusy || acceptSubmitting.current === acceptance.id) return;
+    const { id, target, options } = acceptance;
+    acceptSubmitting.current = id;
+    setAcceptForm((current) => (current?.id === id ? { ...current, starting: true, edited: true, error: undefined } : current));
+    const started = await act(
+      productionTexts.productionPage.acceptanceStarted,
+      async () => {
+        try {
+          const job = await acceptShownResult(window.api, project, target, options);
+          setAcceptForm((current) => (current?.id === id ? { ...current, starting: false, job } : current));
+          return job;
+        } catch (reason) {
+          const error = describeError(reason);
+          setAcceptForm((current) => (current?.id === id ? { ...current, starting: false, error } : current));
+          throw reason;
+        }
+      },
+      target.dir,
+      target.shot
+    );
+    if (!started && acceptSubmitting.current === id) {
+      acceptSubmitting.current = null;
+      setAcceptForm((current) => (current?.id === id ? { ...current, starting: false } : current));
     }
   };
 
@@ -666,8 +718,21 @@ export function useProductionPage() {
     setFilter: changeFilter,
     queued,
     openQueuedPackage,
-    acceptDialog,
-    setAcceptDialog,
+    acceptance,
+    acceptBusy,
+    closeAccept: () => {
+      if (!acceptance || acceptSubmitting.current === acceptance.id) return;
+      setAcceptForm((current) => (current?.id === acceptance.id ? null : current));
+    },
+    confirmAccept,
+    markAcceptEdited: () => {
+      if (!acceptance || acceptSubmitting.current === acceptance.id) return;
+      setAcceptForm((current) => (current?.id === acceptance.id && !current.edited ? { ...current, edited: true } : current));
+    },
+    updateAcceptOptions: (options: AcceptOptions) => {
+      if (!acceptance || acceptSubmitting.current === acceptance.id) return;
+      setAcceptForm((current) => (current?.id === acceptance.id ? { ...current, options, edited: true } : current));
+    },
     openAccept,
     recutDialog,
     setRecutDialog,
@@ -677,8 +742,6 @@ export function useProductionPage() {
     confirmRecut,
     acceptAfterUpload,
     captureNavigation: () => navigationScope.capture(),
-    acceptOptions,
-    setAcceptOptions,
     confirmSend,
     setConfirmSend,
     confirmRequest,

@@ -33,7 +33,7 @@ const OPTIONS: ProductionRequestOptions = {
   marked: false
 };
 
-function RequestChangeStory({ rejectFirst = false }: { rejectFirst?: boolean }) {
+function RequestChangeStory({ rejectFirst = false, busy = false }: { rejectFirst?: boolean; busy?: boolean }) {
   const [open, setOpen] = useState(true);
   const [saved, setSaved] = useState<ProductionRequestChange | null>(null);
   const [rejected, setRejected] = useState<string | null>(null);
@@ -54,7 +54,7 @@ function RequestChangeStory({ rejectFirst = false }: { rejectFirst?: boolean }) 
           shot="M02"
           packageDir="/mock/Клип/plan/batches/M02-attempt-01"
           provider="test"
-          busy={false}
+          busy={busy}
           onClose={() => setOpen(false)}
           onConfirm={async (change) => {
             // Как ошибка Go: окно остаётся открытым с выбором, причина видна на странице.
@@ -87,6 +87,19 @@ type Context = Parameters<NonNullable<Story['play']>>[0];
 
 const screenOf = ({ canvasElement }: Context) => within(canvasElement.ownerDocument.body);
 const dialog = async (context: Context) => within(await screenOf(context).findByRole('dialog', { name: texts.title({ shot: 'M02' }) }));
+
+export const WaitingForRequest: Story = {
+  name: 'Пересборка запроса · подтверждение и отмена объясняют ожидание',
+  args: { busy: true },
+  play: async (context) => {
+    const view = await dialog(context);
+    for (const name of [texts.confirm, commonTexts.cancel]) {
+      const button = view.getByRole('button', { name });
+      await expect(button).toBeDisabled();
+      await expect(button).toHaveAttribute('title', commonTexts.waitForCurrentOperation);
+    }
+  }
+};
 const choose = async (context: Context, field: HTMLElement, option: string): Promise<void> => {
   await userEvent.click(field);
   await userEvent.click(await screenOf(context).findByRole('option', { name: option }));

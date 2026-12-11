@@ -93,7 +93,14 @@ export const IncompatibleAcceptedVideo: Story = {
         mode: 'production',
         productionVersion: 'compatible-window',
         shots: [
-          { id: 'M01', reason: 'Сдвинуты границы плана.', state: 'completed', produced: true, accepted: true, nothingToKeep: true },
+          {
+            id: 'M01',
+            reason: [scenarioTexts.main.impactViewpoint, scenarioTexts.main.impactBoundsChanged, scenarioTexts.main.impactPartDirection].join(', '),
+            state: 'completed',
+            produced: true,
+            accepted: true,
+            nothingToKeep: true
+          },
           { id: 'M02', reason: 'Изменён источник производного плана.', state: 'completed', produced: true, accepted: true, acceptanceLost: true }
         ]
       }}
@@ -105,6 +112,9 @@ export const IncompatibleAcceptedVideo: Story = {
   play: async ({ canvasElement }) => {
     const screen = within(canvasElement.ownerDocument.body);
     const dialog = within(await screen.findByRole('dialog', { name: scenarioTexts.save.productionTitle }));
+    await expect(
+      dialog.getByText([scenarioTexts.main.impactViewpoint, scenarioTexts.main.impactBoundsChanged, scenarioTexts.main.impactPartDirection].join(', '))
+    ).toBeVisible();
     // Текущая приёмка видна по статусу, но не обещает переноса в несовместимое будущее окно.
     await expect(dialog.getByText(scenarioTexts.save.nothingToKeep)).toBeVisible();
     await expect(dialog.queryByRole('radiogroup', { name: 'M01' })).not.toBeInTheDocument();

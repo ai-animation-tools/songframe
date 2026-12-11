@@ -11,6 +11,7 @@ import { useState, type ReactElement } from 'react';
 import { Alert, Stack, Typography } from '@mui/material';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import { productionTexts } from '@shared/texts/production';
+import { commonTexts } from '@shared/texts/common';
 import type { ManualVideo, OwnVideoGeneration } from '@shared/types';
 import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
 import { LinkedText } from '../../../components/LinkedText';
@@ -51,7 +52,7 @@ export function OwnVideoDialog({
   const [state, setState] = useState<{ video: ManualVideo | null; problem: string | null }>({ video: null, problem: null });
   const [generation, setGeneration] = useState<{ value: OwnVideoGeneration; problem: string | null }>({ value: NO_GENERATION, problem: null });
   // Сначала причина формы видео (файл, источник), затем ошибка входов генерации.
-  const reason = busy ? productionTexts.productionWorkflowPanel.loadingReason : (state.problem ?? (replace ? null : generation.problem));
+  const reason = busy ? commonTexts.waitForCurrentOperation : (state.problem ?? (replace ? null : generation.problem));
   return (
     <ConfirmationDialog
       open
@@ -64,6 +65,7 @@ export function OwnVideoDialog({
       confirmDisabled={busy || !state.video || (!replace && !!generation.problem)}
       confirmDisabledReason={reason}
       cancelDisabled={busy}
+      cancelDisabledReason={commonTexts.waitForCurrentOperation}
       onClose={onClose}
       onConfirm={() => {
         if (state.video) onUpload(state.video, replace ? NO_GENERATION : generation.value);
@@ -82,14 +84,14 @@ export function OwnVideoDialog({
         ) : null}
         <ManualVideoForm
           busy={busy}
-          busyReason={productionTexts.productionWorkflowPanel.loadingReason}
+          busyReason={commonTexts.waitForCurrentOperation}
           sourceHint={texts.sourceHint}
           onChange={(video, problem) => setState({ video, problem })}
         />
         {replace ? null : (
           <OwnVideoGenerationForm
             busy={busy}
-            busyReason={productionTexts.productionWorkflowPanel.loadingReason}
+            busyReason={commonTexts.waitForCurrentOperation}
             originals={originals}
             onChange={(value, problem) => setGeneration({ value, problem })}
           />

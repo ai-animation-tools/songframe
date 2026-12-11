@@ -629,6 +629,54 @@ export const SavedLookStaleAndBind: Story = {
   }
 };
 
+// Каждый запуск refresh устанавливает собственный барьер, включая повтор истории и смену темы.
+let completeSavedLookRefresh: (() => void) | null = null;
+
+export const SavedLookBindDuringRefresh: Story = {
+  name: 'Сохранённый образ — позднее обновление не отменяет привязку',
+  tags: ['ci'],
+  parameters: {
+    songframe: referencePageOptions('sources', {
+      savedLooks: {
+        looks: [{ id: '8', name: 'Готовый механик' }],
+        waitForRefresh: () => new Promise<void>((resolve) => (completeSavedLookRefresh = resolve))
+      }
+    })
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const refresh = await canvas.findByRole('button', { name: savedLooksTexts.refresh });
+    await userEvent.click(refresh);
+    await expect(refresh).toBeDisabled();
+    await expect(canvas.getByText(savedLooksTexts.loading)).toBeVisible();
+    const dialog = await openSavedLook(canvasElement);
+    const panel = within(dialog);
+    await userEvent.click(panel.getByRole('tab', { name: savedLooksTexts.tabChoose }));
+    await userEvent.click(panel.getByRole('radio', { name: 'Готовый механик' }));
+    await userEvent.click(panel.getByRole('button', { name: savedLooksTexts.bind }));
+    await expect(await panel.findByText(savedLooksTexts.readyNotice({ name: 'Готовый механик' }))).toBeVisible();
+    await userEvent.click(panel.getByRole('button', { name: commonTexts.close }));
+    await expect(await canvas.findByText(`${savedLooksTexts.status.ready}: Готовый механик`)).toBeVisible();
+    await expect(savedLooksStoryCalls()).toEqual([
+      ['view', true],
+      ['bind', 'hero', '8', false]
+    ]);
+
+    if (!completeSavedLookRefresh) throw new Error('Обновление библиотеки не началось.');
+    completeSavedLookRefresh();
+    // Кадр пропускает цепочку старого ответа и React commit: статус проверяется уже после её завершения.
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    await expect(canvas.getByText(`${savedLooksTexts.status.ready}: Готовый механик`)).toBeVisible();
+    await expect(refresh).toBeEnabled();
+    await expect(canvas.queryByText(savedLooksTexts.loading)).not.toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: savedLooksTexts.openDialog }));
+    const reopened = await within(canvasElement.ownerDocument.body).findByRole('dialog', {
+      name: savedLooksTexts.dialogTitle({ name: REFERENCE_PAGE_NAME })
+    });
+    await expect(within(reopened).getByText(savedLooksTexts.readyNotice({ name: 'Готовый механик' }))).toBeVisible();
+  }
+};
+
 export const SavedLookOtherHero: Story = {
   name: 'Сохранённый образ — выбор по группам, образ другого героя только после подтверждения',
   tags: ['ci'],

@@ -2,7 +2,9 @@ package savedlooks
 
 import (
 	"context"
+	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -42,8 +44,9 @@ var now = time.Now
 
 // cacheEntry — последняя библиотека аккаунта провайдера и время её получения.
 type cacheEntry struct {
-	library mediaapi.SavedLookLibrary
-	at      time.Time
+	provider string
+	library  mediaapi.SavedLookLibrary
+	at       time.Time
 }
 
 // cache — библиотеки в памяти приложения по каталогу состояния и провайдеру: у каждого провайдера
@@ -51,9 +54,28 @@ type cacheEntry struct {
 var (
 	cacheMu sync.Mutex
 	cache   = map[string]cacheEntry{}
+	// cacheGeneration отделяет ответы списка, начатые до завершения смены входа.
+	cacheGeneration = map[string]uint64{}
 )
 
 func (s Store) cacheKey(provider string) string { return s.path(provider) }
+
+// Forget сбрасывает библиотеки провайдера во всех каталогах состояния. Начатый ранее список
+// больше не может ни вернуть прежний аккаунт вызывающему, ни восстановить его в памяти.
+// Привязки на диске сохраняются: при возвращении в аккаунт они снова будут доступны.
+func Forget(provider string) {
+	provider = strings.ToLower(strings.TrimSpace(provider))
+	cacheMu.Lock()
+	defer cacheMu.Unlock()
+	cacheGeneration[provider]++
+	for key, entry := range cache {
+		if entry.provider == provider {
+			delete(cache, key)
+		}
+	}
+}
+
+var errAccountChanged = errors.New("Вход к провайдеру изменился во время получения образов: повторите действие.")
 
 // cloneLibrary — копия библиотеки: вызывающие не должны менять память кэша.
 func cloneLibrary(library mediaapi.SavedLookLibrary) mediaapi.SavedLookLibrary {
@@ -64,7 +86,7 @@ func cloneLibrary(library mediaapi.SavedLookLibrary) mediaapi.SavedLookLibrary {
 func (s Store) remember(provider string, library mediaapi.SavedLookLibrary, at time.Time) {
 	cacheMu.Lock()
 	defer cacheMu.Unlock()
-	cache[s.cacheKey(provider)] = cacheEntry{library: cloneLibrary(library), at: at}
+	cache[s.cacheKey(provider)] = cacheEntry{provider: strings.ToLower(strings.TrimSpace(provider)), library: cloneLibrary(library), at: at}
 }
 
 // LocalReport пересчитывает фактические образы по текущим привязкам и последней библиотеке в
@@ -97,13 +119,23 @@ func (s Store) LocalReport(provider, project string) (Report, bool, error) {
 // удалении образа через AddLook и RemoveLook не меняется: оно говорит, когда список видел сервис.
 // Ошибка — когда библиотеки нет вовсе (или Fresh и сервис не ответил).
 func (s Store) Library(ctx context.Context, looks mediaapi.SavedLooks, provider string, timeout time.Duration, policy Policy) (mediaapi.SavedLookLibrary, Info, error) {
+	provider = strings.ToLower(strings.TrimSpace(provider))
 	cacheMu.Lock()
 	entry, known := cache[s.cacheKey(provider)]
-	cacheMu.Unlock()
+	generation := cacheGeneration[provider]
 	if known && policy == Cached && now().Sub(entry.at) < LibraryTTL {
+		cacheMu.Unlock()
 		return cloneLibrary(entry.library), Info{At: entry.at}, nil
 	}
+	cacheMu.Unlock()
 	library, err := looks.ListSavedLooks(ctx, timeout)
+	cacheMu.Lock()
+	defer cacheMu.Unlock()
+	// Проверка нужна до обработки ошибки: прежняя библиотека при сбое тоже принадлежит
+	// старому входу и после Forget не может служить запасным ответом.
+	if cacheGeneration[provider] != generation {
+		return mediaapi.SavedLookLibrary{}, Info{}, errAccountChanged
+	}
 	if err != nil {
 		if known && policy != Fresh {
 			return cloneLibrary(entry.library), Info{At: entry.at, Err: err}, nil
@@ -111,7 +143,7 @@ func (s Store) Library(ctx context.Context, looks mediaapi.SavedLooks, provider 
 		return mediaapi.SavedLookLibrary{}, Info{}, err
 	}
 	at := now()
-	s.remember(provider, library, at)
+	cache[s.cacheKey(provider)] = cacheEntry{provider: provider, library: cloneLibrary(library), at: at}
 	return library, Info{At: at}, nil
 }
 

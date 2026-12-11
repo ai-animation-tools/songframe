@@ -23,6 +23,8 @@ export interface SavedLooksStoryOptions {
   listError?: string;
   /** Сбой обновления списка при уже известной библиотеке: статусы прежние, время и причина — в виде (previous). */
   previousError?: string;
+  /** Задерживает ответ явного refresh со снимком до ожидания; действие окна может завершиться раньше. */
+  waitForRefresh?: () => Promise<void>;
   /** Образы аккаунта; owners — владельцы по другим героям (образ другого героя), по умолчанию нет. */
   looks?: { id: string; name: string; owners?: SavedLookOwner[] }[];
   /** Код референса → подходящие ему образы (общий снимок); привязанный образ подходит всегда. */
@@ -112,8 +114,12 @@ export function createSavedLooksModel(options: SavedLooksStoryOptions, reference
   };
   return {
     view: async (_project: string, refresh?: boolean) => {
-      if (refresh) calls.push(['view', true]);
-      return view();
+      const snapshot = view();
+      if (refresh) {
+        calls.push(['view', true]);
+        await options.waitForRefresh?.();
+      }
+      return snapshot;
     },
     shot: async (_project: string, _shot: string, method?: 'references' | 'edit') => shot(method === 'references'),
     create: async (_project: string, reference: string, input: SavedLookInput) => {

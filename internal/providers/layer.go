@@ -17,6 +17,7 @@ import (
 	"songframe/internal/mediaproviders"
 	"songframe/internal/process"
 	"songframe/internal/providers/agentexec"
+	"songframe/internal/savedlooks"
 )
 
 // Тексты строк «Среды» и проверки команд.
@@ -349,6 +350,9 @@ func (l *Layer) Login(ctx context.Context, provider any, onURL func(LoginURL)) (
 	}
 	// Браузер открывает приложение: адаптер только ждёт ответа и сообщает адрес.
 	answer := loginer.Login(cancelled, mediaapi.LoginOptions{OpenBrowser: false, Timeout: loginWaitTimeout, Report: report})
+	// Адаптер мог заменить сеанс до ошибки завершающего шага или отмены ожидания.
+	// Поэтому при любом исходе входа прежняя библиотека и её поздние ответы уже недействительны.
+	savedlooks.Forget(paid.ID)
 	if cancelled.Err() != nil && loginCtx.Err() == nil {
 		return LoginResult{Message: textLoginCancelled(title)}, nil
 	}

@@ -25,6 +25,7 @@ import (
 
 	"songframe/internal/dynvalue"
 	"songframe/internal/process"
+	"songframe/internal/status"
 )
 
 // Тексты проблем projectsTexts.main (frontend/src/shared/texts/projects.ts): форма показывает их
@@ -157,6 +158,11 @@ func materialize(template fs.FS, target string, values Placeholders) error {
 	if err := CopyTemplate(template, staging, values); err != nil {
 		return err
 	}
+	// Открытие проекта использует этот же читатель: повреждённый или неполный маркер
+	// нельзя публиковать, иначе выбранная папка останется занятой после отказа Open.
+	if status.ReadMarker(staging) == nil {
+		return errors.New("В шаблоне нет корректного plan/project.json с названием проекта.")
+	}
 	// Цель могли занять, пока шаблон копировался: rename поверх пустой папки в Linux удался бы молча.
 	if dynvalue.Exists(target) {
 		return errors.New(targetExists)
@@ -286,9 +292,16 @@ func fileExtension(name string) string {
 }
 
 // CopyTemplate рекурсивно копирует дерево шаблона в target (папка создаётся при необходимости):
-// текстовые файлы проходят подстановку, остальные копируются байт в байт. Значения не экранируются
-// для JSON: название с кавычкой даёт нечитаемый plan/project.json.
+// текстовые файлы проходят подстановку, остальные копируются байт в байт. Строковые значения
+// JSON экранируются, а Markdown получает обычный текст; оформление шаблона не меняется.
 func CopyTemplate(template fs.FS, target string, values Placeholders) error {
+	// В JSON строковые плейсхолдеры уже окружены кавычками шаблона. Числовой fps
+	// передаётся проверенной последовательностью цифр и не требует внешних кавычек.
+	jsonValues := make(Placeholders, len(values))
+	for key, value := range values {
+		quoted := dynvalue.Quote(value)
+		jsonValues[key] = quoted[1 : len(quoted)-1]
+	}
 	return fs.WalkDir(template, ".", func(name string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return fmt.Errorf("Шаблон проекта не найден: %s: %w", name, err)
@@ -302,7 +315,11 @@ func CopyTemplate(template fs.FS, target string, values Placeholders) error {
 			return err
 		}
 		if isText(path.Base(name)) {
-			data = []byte(RenderPlaceholders(dynvalue.DecodeUTF8(data), values))
+			fileValues := values
+			if path.Ext(name) == ".json" {
+				fileValues = jsonValues
+			}
+			data = []byte(RenderPlaceholders(dynvalue.DecodeUTF8(data), fileValues))
 		}
 		// Новый файл создаётся с правами 0666 с учётом umask.
 		return os.WriteFile(destination, data, 0o666)

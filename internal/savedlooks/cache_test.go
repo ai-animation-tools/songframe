@@ -2,6 +2,8 @@ package savedlooks
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -9,6 +11,96 @@ import (
 	"songframe/internal/mediatest"
 	"songframe/internal/toolrt"
 )
+
+// librarySource подставляет только бесплатное чтение списка; остальные операции тест не вызывает.
+type librarySource struct {
+	mediaapi.SavedLooks
+	list func() (mediaapi.SavedLookLibrary, error)
+}
+
+func (s librarySource) ListSavedLooks(context.Context, time.Duration) (mediaapi.SavedLookLibrary, error) {
+	return s.list()
+}
+
+// TestForgetSeparatesProvidersAndStateDirectories — смена входа сбрасывает память провайдера
+// во всех каталогах состояния, сохраняя библиотеки другого провайдера.
+func TestForgetSeparatesProvidersAndStateDirectories(t *testing.T) {
+	stores := []Store{{Dir: t.TempDir()}, {Dir: t.TempDir()}}
+	account, calls := "account-a", 0
+	source := librarySource{list: func() (mediaapi.SavedLookLibrary, error) {
+		calls++
+		return mediaapi.SavedLookLibrary{Account: account}, nil
+	}}
+	for _, store := range stores {
+		for _, provider := range []string{"test", "other"} {
+			if _, _, err := store.Library(context.Background(), source, provider, 0, Cached); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	Forget(" TEST ")
+	account = "account-b"
+	for _, store := range stores {
+		for _, provider := range []string{"test", "other"} {
+			library, _, err := store.Library(context.Background(), source, provider, 0, Cached)
+			want := "account-b"
+			if provider == "other" {
+				want = "account-a"
+			}
+			if err != nil || library.Account != want {
+				t.Fatalf("%s: библиотека %+v, ошибка %v", provider, library, err)
+			}
+		}
+	}
+	if calls != 6 {
+		t.Fatalf("ожидались четыре начальных списка и два после смены входа, получено %d", calls)
+	}
+}
+
+// TestForgetRejectsLateLibrary — старый успешный ответ и прежние данные при сбое не возвращаются
+// после смены входа и не затирают уже полученную библиотеку нового аккаунта.
+func TestForgetRejectsLateLibrary(t *testing.T) {
+	for _, policy := range []Policy{Cached, Refresh, Fresh} {
+		for _, failed := range []bool{false, true} {
+			t.Run(fmt.Sprintf("policy-%d/failed-%t", policy, failed), func(t *testing.T) {
+				store := Store{Dir: t.TempDir()}
+				store.remember("test", mediaapi.SavedLookLibrary{Account: "account-a"}, time.Now().Add(-LibraryTTL))
+				started, release, done := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+				source := librarySource{list: func() (mediaapi.SavedLookLibrary, error) {
+					close(started)
+					<-release
+					if failed {
+						return mediaapi.SavedLookLibrary{}, errors.New("Сбой прежнего запроса.")
+					}
+					return mediaapi.SavedLookLibrary{Account: "account-a"}, nil
+				}}
+				go func() {
+					library, info, err := store.Library(context.Background(), source, "test", 0, policy)
+					if library.Account != "" || len(library.Looks) != 0 || !info.At.IsZero() || info.Err != nil {
+						done <- fmt.Errorf("поздний ответ вернул данные прежнего входа: %+v %+v", library, info)
+						return
+					}
+					done <- err
+				}()
+				<-started
+				Forget("test")
+				current := librarySource{list: func() (mediaapi.SavedLookLibrary, error) {
+					return mediaapi.SavedLookLibrary{Account: "account-b"}, nil
+				}}
+				if _, _, err := store.Library(context.Background(), current, "test", 0, Cached); err != nil {
+					t.Fatal(err)
+				}
+				close(release)
+				if err := <-done; !errors.Is(err, errAccountChanged) {
+					t.Fatalf("поздний ответ: %v", err)
+				}
+				if library, _, err := store.Library(context.Background(), source, "test", 0, Cached); err != nil || library.Account != "account-b" {
+					t.Fatalf("память нового входа затёрта: %+v %v", library, err)
+				}
+			})
+		}
+	}
+}
 
 // cacheFixture — тестовый провайдер, каталог привязок, проект с референсом hero и управляемые часы.
 type cacheFixture struct {

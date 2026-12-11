@@ -196,7 +196,16 @@ export function AppProvider({ children, onReady }: { children: ReactNode; onRead
   const openProject = useCallback(
     async (path: string) => {
       invalidateAiAccess();
-      const next = await window.api.projects.open(path);
+      const current = scope.current;
+      let next: ProjectStatus;
+      try {
+        next = await window.api.projects.open(path);
+      } catch (error) {
+        // Отказ выбора не закрывает прежний проект: перечитываем его доступность тем же путём,
+        // что после успеха. Поздний отказ не вмешивается в более новый выбор или настройки.
+        if (current === scope.current) await refresh().catch(() => undefined);
+        throw error;
+      }
       await refresh();
       return next;
     },
@@ -205,7 +214,15 @@ export function AppProvider({ children, onReady }: { children: ReactNode; onRead
 
   const closeProject = useCallback(async () => {
     invalidateAiAccess();
-    await window.api.projects.close();
+    const current = scope.current;
+    try {
+      await window.api.projects.close();
+    } catch (error) {
+      // Ошибка закрытия тоже оставляет фактический выбор у Go; сбой повторного чтения
+      // сохраняет блокировку AI и не подменяет исходную причину отказа.
+      if (current === scope.current) await refresh().catch(() => undefined);
+      throw error;
+    }
     await refresh();
   }, [refresh, invalidateAiAccess]);
 

@@ -102,9 +102,8 @@ func TestSavedLooksService(t *testing.T) {
 	}
 }
 
-// TestSavedLooksCache — библиотека аккаунта берётся из памяти: повторный вид, вид после действия,
-// отвязка и удаление не просят список у провайдера; создание и привязка записывают аккаунт в привязку
-// и берут один свежий список; явное обновление тоже просит список.
+// TestSavedLooksCache — повторный вид, вид после действия и отвязка берут библиотеку из памяти;
+// создание, привязка и удаление берут один свежий список, явное обновление тоже просит список.
 func TestSavedLooksCache(t *testing.T) {
 	ctx := context.Background()
 	service, err := mediatest.New(t.TempDir(), nil)
@@ -135,10 +134,10 @@ func TestSavedLooksCache(t *testing.T) {
 	if view, err = looks.Bind(ctx, project, "hero", "look-1", false); err != nil || view.Report.States[0].Status != savedlooks.StatusReady || lists() != listsBeforeCreate+2 {
 		t.Fatalf("привязка %+v %v, списков %d", view, err, lists())
 	}
-	if view, err = looks.Remove(ctx, project, "look-1"); err != nil || len(view.Report.Looks) != 0 || lists() != listsBeforeCreate+2 {
+	if view, err = looks.Remove(ctx, project, "look-1"); err != nil || len(view.Report.Looks) != 0 || lists() != listsBeforeCreate+3 {
 		t.Fatalf("удаление %+v %v, списков %d", view, err, lists())
 	}
-	if _, err := looks.View(ctx, project, true); err != nil || lists() != listsBeforeCreate+3 {
+	if _, err := looks.View(ctx, project, true); err != nil || lists() != listsBeforeCreate+4 {
 		t.Fatalf("явное обновление: списков %d, %v", lists(), err)
 	}
 }

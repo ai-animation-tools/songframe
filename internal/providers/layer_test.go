@@ -20,6 +20,7 @@ import (
 	"songframe/internal/mediaapi"
 	"songframe/internal/mediaproviders"
 	"songframe/internal/providers/kling"
+	"songframe/internal/savedlooks"
 	"songframe/internal/tools"
 )
 
@@ -66,6 +67,50 @@ func withFake(t *testing.T, fake *fakePaid) {
 	t.Helper()
 	t.Cleanup(mediaproviders.Register("test", mediaproviders.Info{Title: "Тестовый сервис", Kinds: []string{"image", "video"}, Paid: true}))
 	t.Cleanup(mediaadapters.Register("test", fake))
+}
+
+// loginLibrarySource выдаёт локальный список аккаунта без CLI, сети и остальных операций адаптера.
+type loginLibrarySource struct {
+	mediaapi.SavedLooks
+	account string
+	calls   int
+}
+
+func (s *loginLibrarySource) ListSavedLooks(context.Context, time.Duration) (mediaapi.SavedLookLibrary, error) {
+	s.calls++
+	return mediaapi.SavedLookLibrary{Account: s.account}, nil
+}
+
+// TestLoginInvalidatesSavedLooks — после успешного, неуспешного и отменённого входа память
+// перечитывается: адаптер может сменить сеанс до отказа завершающего шага.
+func TestLoginInvalidatesSavedLooks(t *testing.T) {
+	for _, outcome := range []string{"success", "failure", "cancelled"} {
+		t.Run(outcome, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			source := &loginLibrarySource{account: "account-a"}
+			store := savedlooks.Store{Dir: t.TempDir()}
+			if _, _, err := store.Library(ctx, source, "test", 0, savedlooks.Cached); err != nil {
+				t.Fatal(err)
+			}
+			fake := &fakePaid{login: func(context.Context, mediaapi.LoginOptions) mediaapi.LoginResult {
+				source.account = "account-b"
+				if outcome == "cancelled" {
+					cancel()
+				}
+				return mediaapi.LoginResult{OK: outcome == "success"}
+			}}
+			withFake(t, fake)
+			result, err := NewLayer(Options{}).Login(ctx, " TEST ", nil)
+			if err != nil || result.OK != (outcome == "success") {
+				t.Fatalf("вход: %+v %v", result, err)
+			}
+			library, _, err := store.Library(context.Background(), source, "test", 0, savedlooks.Cached)
+			if err != nil || library.Account != "account-b" || source.calls != 2 {
+				t.Fatalf("библиотека после входа: %+v %v, списков %d", library, err, source.calls)
+			}
+		})
+	}
 }
 
 func TestProviderAuthSharesCurrentCheck(t *testing.T) {

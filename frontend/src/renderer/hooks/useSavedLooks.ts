@@ -37,9 +37,15 @@ export function useSavedLooks(project: string | null, revision?: string) {
   );
 
   useEffect(() => {
+    // Вид принадлежит проекту; смена revision того же проекта сохраняет его до нового ответа.
+    setView(null);
+    setLoading(false);
+    setLoadError(null);
+  }, [project]);
+
+  useEffect(() => {
     if (!project) {
       generation.current++;
-      setView(null);
       return;
     }
     load(project, false);
@@ -59,7 +65,11 @@ export function useSavedLooks(project: string | null, revision?: string) {
   const run = useCallback(
     async (action: (project: string) => Promise<SavedLooksView>): Promise<string | null> => {
       if (!project) return null;
-      const current = generation.current;
+      // Действие заменяет прежнее чтение, включая его индикатор и ошибку: отсечённый finally их не очистит.
+      // Занятость самого действия показывает окно образа, а loading относится только к чтению библиотеки.
+      const current = ++generation.current;
+      setLoading(false);
+      setLoadError(null);
       try {
         const next = await action(project);
         if (generation.current === current) setView(next);

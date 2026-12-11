@@ -193,9 +193,8 @@ func (s *SavedLooksService) View(ctx context.Context, project string, refresh bo
 }
 
 // prepare — провайдер, библиотека, привязки, референс описи и текущий аккаунт для изменяющего
-// действия. policy — как получить библиотеку: создание и привязка записывают аккаунт в привязку,
-// поэтому берут свежий список (аккаунт могли сменить, пока библиотека лежала в памяти); отвязке
-// хватает памяти. Полученный список обновляет память.
+// действия. Создание, привязка и удаление берут свежий список: аккаунт могли сменить, пока
+// библиотека лежала в памяти. Отвязке хватает памяти. Полученный список обновляет память.
 func (s *SavedLooksService) prepare(ctx context.Context, project, reference string, policy savedlooks.Policy) (string, mediaapi.SavedLooks, savedlooks.Store, *savedlooks.Reference, mediaapi.SavedLookLibrary, error) {
 	provider, looks, err := s.library(project)
 	if err == nil && looks == nil {
@@ -336,12 +335,16 @@ func (s *SavedLooksService) Unbind(ctx context.Context, project, reference strin
 
 // Remove — savedLooks.remove: удаляет образ из аккаунта провайдера и все привязки к нему.
 // Необратимо: renderer вызывает только после отдельного подтверждения с именем образа.
+// Перед удалением проверяет ID в свежей библиотеке текущего аккаунта, без прежних данных при сбое.
 func (s *SavedLooksService) Remove(ctx context.Context, project, look string) (SavedLooksView, error) {
 	ctx, cancel := context.WithTimeout(ctx, savedLooksTimeout)
 	defer cancel()
-	provider, looks, store, _, library, err := s.prepare(ctx, project, "", savedlooks.Cached)
+	provider, looks, store, _, library, err := s.prepare(ctx, project, "", savedlooks.Fresh)
 	if err != nil {
 		return wire.Done(SavedLooksView{}, err)
+	}
+	if !slices.ContainsFunc(library.Looks, func(item mediaapi.SavedLook) bool { return item.ID == look }) {
+		return wire.Done(SavedLooksView{}, errLookNotInAccount)
 	}
 	if err := looks.DeleteSavedLook(ctx, look, savedLooksTimeout); err != nil {
 		return wire.Done(SavedLooksView{}, err)

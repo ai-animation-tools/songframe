@@ -71,7 +71,10 @@ func copyFile(ctx context.Context, source, destination string) error {
 type copier struct {
 	ctx          context.Context
 	root, target string
-	copied       map[string]any
+	// liveRoot нужен только внешним относительным ссылкам: перенос рабочей копии
+	// не должен перенаправлять «../песня» в соседей временного каталога.
+	liveRoot string
+	copied   map[string]any
 }
 
 // parentOf — родитель пути отсечением последнего компонента, без разбора «..»: filepath.Dir
@@ -100,10 +103,19 @@ func (c *copier) take(path any) (any, error) {
 		return nil, err
 	}
 	source := toolrt.JoinPath(c.root, text)
+	if c.liveRoot != "" && !filepath.IsLocal(filepath.FromSlash(text)) {
+		source = toolrt.JoinPath(c.liveRoot, text)
+	}
+	// Снимок хранит файлы, без пустых промежуточных папок. Для чтения схлопываем
+	// «sub/../», сохраняя исходную запись пути в таблицах и относительном назначении.
+	source = toolrt.ResolvePath(source)
 	if !toolrt.IsFile(source) {
 		return nil, toolrt.New(toolrt.ValueError, textFileMissing+text)
 	}
 	destination := toolrt.JoinPath(c.target, "media", text)
+	if !toolrt.IsRelativeTo(toolrt.ResolvePath(destination), c.target) {
+		return nil, toolrt.New(toolrt.OSError, "Копия материала должна оставаться внутри папки пакета: "+text)
+	}
 	if err := makeDirs(parentOf(destination)); err != nil {
 		return nil, err
 	}
@@ -121,35 +133,44 @@ func (c *copier) take(path any) (any, error) {
 
 // copyAll — песня, референсы и файлы планов копируются в media/, пути в bundle
 // переписываются на относительные к пакету. Возвращает число разных скопированных файлов.
-func copyAll(ctx context.Context, bundle *toolrt.Dict, root, target string) (int, error) {
-	c := &copier{ctx: ctx, root: root, target: target, copied: map[string]any{}}
-	song, err := c.take(bundle.Value("song"))
-	if err != nil {
+func copyAll(ctx context.Context, bundle *toolrt.Dict, root, target, liveRoot string) (int, error) {
+	c := &copier{ctx: ctx, root: root, target: target, liveRoot: liveRoot, copied: map[string]any{}}
+	if err := visitMedia(bundle, c.take, true); err != nil {
 		return 0, err
+	}
+	return len(c.copied), nil
+}
+
+// visitMedia задаёт единый состав файлов для проверки ссылок и копирования: оба
+// режима обязаны читать те же источники и не терять дополнительные входы плана.
+func visitMedia(bundle *toolrt.Dict, take func(any) (any, error), rewrite bool) error {
+	song, err := take(bundle.Value("song"))
+	if err != nil {
+		return err
 	}
 	bundle.Set("song", song)
 	references, ok := bundle.Value("references").(*toolrt.Dict)
 	if !ok {
-		return 0, toolrt.Raise(toolrt.AttributeError, "ожидается объект, получено: %s", toolrt.TypeName(bundle.Value("references")))
+		return toolrt.Raise(toolrt.AttributeError, "ожидается объект, получено: %s", toolrt.TypeName(bundle.Value("references")))
 	}
 	for _, key := range references.Keys() {
 		reference := references.Value(key)
 		path, err := toolrt.GetItem(reference, "path")
 		if err != nil {
-			return 0, err
+			return err
 		}
-		taken, err := c.take(path)
+		taken, err := take(path)
 		if err != nil {
-			return 0, err
+			return err
 		}
 		reference.(*toolrt.Dict).Set("path", taken)
 	}
 	for _, row := range rowsOf(bundle) {
 		for _, key := range []string{"original", "accepted_clip", "rebuild_input", "prompt", "request", "speech_wav", "audio_recipe", "card"} {
 			if value := row.Value(key); toolrt.Truthy(value) {
-				taken, err := c.take(value)
+				taken, err := take(value)
 				if err != nil {
-					return 0, err
+					return err
 				}
 				row.Set(key, taken)
 			}
@@ -157,13 +178,15 @@ func copyAll(ctx context.Context, bundle *toolrt.Dict, root, target string) (int
 		inputs, _ := row.Value("inputs").([]any)
 		taken := make([]any, 0, len(inputs))
 		for _, input := range inputs {
-			path, err := c.take(input)
+			path, err := take(input)
 			if err != nil {
-				return 0, err
+				return err
 			}
 			taken = append(taken, path)
 		}
-		row.Set("inputs", taken)
+		if rewrite {
+			row.Set("inputs", taken)
+		}
 	}
-	return len(c.copied), nil
+	return nil
 }

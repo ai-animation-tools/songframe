@@ -20,6 +20,7 @@ import (
 	"songframe/internal/acceptshot"
 	"songframe/internal/builtoutput"
 	"songframe/internal/dynvalue"
+	"songframe/internal/exportbundle"
 	"songframe/internal/jobs"
 	"songframe/internal/mediafile"
 	"songframe/internal/mediaproviders"
@@ -30,6 +31,7 @@ import (
 	"songframe/internal/savedlooks"
 	"songframe/internal/shotworkflow"
 	"songframe/internal/spend"
+	"songframe/internal/toolrt"
 	"songframe/internal/tools"
 )
 
@@ -1904,28 +1906,62 @@ type Bundle struct {
 // ListBundles — собранные пакеты внутри plan/batches: папки с bundle.json, новые сверху. Пакеты
 // вне проекта приложение не отслеживает.
 func ListBundles(project string) ([]Bundle, error) {
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	return listBundlesLocked(project)
+}
+
+// listBundlesLocked обходит только контейнеры: готовый либо рабочий пакет завершает
+// ветку. Ссылки и папки незавершённых экспортов не становятся результатами карточки.
+func listBundlesLocked(project string) ([]Bundle, error) {
 	folder := filepath.Join(project, "plan", "batches")
 	result := []Bundle{}
 	if !dynvalue.Exists(folder) {
 		return result, nil
 	}
-	entries, err := dynvalue.ReadDir(folder)
-	if err != nil {
-		return nil, err
-	}
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			continue
+	// Общий корень тоже проверяется без разыменования: ссылка на чужое дерево не является списком.
+	for _, path := range []string{filepath.Join(project, "plan"), folder} {
+		info, err := os.Lstat(path)
+		if err != nil {
+			return nil, err
 		}
-		path := filepath.Join(folder, entry.Name(), "bundle.json")
+		if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+			return result, nil
+		}
+	}
+	err := filepath.WalkDir(folder, func(directory string, entry os.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if !entry.IsDir() {
+			return nil
+		}
+		if directory == folder {
+			return nil
+		}
+		if dynvalue.Exists(filepath.Join(directory, exportbundle.StageMarker)) {
+			return filepath.SkipDir
+		}
+		for _, marker := range []string{"workflow.json", "request.json", "request/request.json"} {
+			if dynvalue.Exists(filepath.Join(directory, filepath.FromSlash(marker))) {
+				return filepath.SkipDir
+			}
+		}
+		path := filepath.Join(directory, "bundle.json")
+		if !dynvalue.Exists(path) {
+			return nil
+		}
+		if _, err := builtoutput.Checked(project, path, builtoutput.BundleFile); err != nil {
+			return filepath.SkipDir
+		}
 		bundle := readJSON(path)
 		shots, isList := dynvalue.AsArray(dynvalue.Get(bundle, "shots"))
 		if !dynvalue.Truthy(bundle) || !isList {
-			continue
+			return filepath.SkipDir
 		}
 		info, err := os.Stat(path)
 		if err != nil {
-			return nil, dynvalue.FsError("stat", path, err)
+			return err
 		}
 		created := info.ModTime().UTC().Format("2006-01-02T15:04:05.000Z")
 		videos := 0
@@ -1934,36 +1970,58 @@ func ListBundles(project string) ([]Bundle, error) {
 				videos++
 			}
 		}
-		result = append(result, Bundle{Dir: filepath.Join(folder, entry.Name()), CreatedAt: &created, Shots: len(shots), Videos: videos,
-			Copied: dynvalue.Exists(filepath.Join(folder, entry.Name(), "media"))})
+		result = append(result, Bundle{Dir: directory, CreatedAt: &created, Shots: len(shots), Videos: videos,
+			Copied: dynvalue.Exists(filepath.Join(directory, "media"))})
+		return filepath.SkipDir
+	})
+	if err != nil {
+		return nil, err
 	}
 	slices.SortStableFunc(result, func(a, b Bundle) int {
 		if *a.CreatedAt < *b.CreatedAt {
 			return 1
 		}
-		return -1
+		if *a.CreatedAt > *b.CreatedAt {
+			return -1
+		}
+		return strings.Compare(a.Dir, b.Dir)
 	})
 	return result, nil
 }
 
-// ExportBundle — пакет для монтажёра в пустую папку
-// target; внутри проекта допускается только plan/batches. Папка создаётся сразу, задание вида tool
-// запоминается за ней, и до его конца RemoveBundle отказывает. С копированием первым идёт
-// необязательный шаг update_scene_views: в пакет входят карточки неготовых планов, а их рисует
-// обновление представлений; его сбой не отменяет сборку.
-//
-// plan/batches проверяется по границе компонента пути: соседняя папка вроде plan/batches-x
-// отклоняется сразу, без создания папки и запуска инструмента.
+// ExportBundle резервирует пустое назначение до запуска задания. Проверка занятости
+// и запись ID идут под одним замком; инструмент считает карточки в собственной копии.
 func (s *Service) ExportBundle(project, requested string, copyMedia bool) (jobs.Info, error) {
-	target := dynvalue.Resolve(requested)
 	if !filepath.IsAbs(requested) {
 		return jobs.Info{}, errors.New(textBundleAbsolutePathRequired)
 	}
+	target := toolrt.ResolvePath(requested)
+	root := toolrt.ResolvePath(project)
 	separator := string(filepath.Separator)
-	root := dynvalue.Resolve(project)
 	batches := filepath.Join(root, "plan", "batches")
+	if target == root {
+		return jobs.Info{}, errors.New(textBundleFolderNotEmpty(target))
+	}
 	if strings.HasPrefix(target, root+separator) && target != batches && !strings.HasPrefix(target, batches+separator) {
 		return jobs.Info{}, errors.New(textBundlePathInvalid)
+	}
+	if err := exportbundle.CheckTarget(root, target); err != nil {
+		return jobs.Info{}, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for path, id := range s.bundleJobs {
+		if exportbundle.TargetsOverlap(path, target) && s.running(id) {
+			return jobs.Info{}, errors.New(textBundleBusy)
+		}
+	}
+	lock := projectfs.LockProject(root)
+	defer lock.Unlock()
+	if err := projectfs.CheckWrite(root); err != nil {
+		return jobs.Info{}, err
+	}
+	if err := exportbundle.CheckTarget(root, target); err != nil {
+		return jobs.Info{}, err
 	}
 	if dynvalue.Exists(target) {
 		entries, err := dynvalue.ReadDir(target)
@@ -1978,14 +2036,10 @@ func (s *Service) ExportBundle(project, requested string, copyMedia bool) (jobs.
 		return jobs.Info{}, dynvalue.FsError("mkdir", target, err)
 	}
 	args := []string{"--out", target}
-	steps := []jobs.Step{}
 	if copyMedia {
 		args = append(args, "--copy")
-		steps = append(steps, s.toolStep(project, "update_scene_views", []string{}, textBundleViewsStep, true, nil))
 	}
-	steps = append(steps, s.toolStep(project, "export_edit_bundle", args, textBundleExportStep, false, nil))
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	steps := []jobs.Step{s.toolStep(project, "export_edit_bundle", args, textBundleExportStep, false, nil)}
 	info, err := s.start(jobs.KindTool, textBundleJob(copyMedia), project, steps)
 	if err != nil {
 		return jobs.Info{}, err
@@ -1997,25 +2051,29 @@ func (s *Service) ExportBundle(project, requested string, copyMedia bool) (jobs.
 // RemoveBundle — удаление собранного пакета для монтажёра после завершения сборки; весь пакет
 // содержит только экспорт и его копии медиа. Рабочий пакет сцены так не удаляется.
 func (s *Service) RemoveBundle(project, path string) error {
-	directory, err := builtoutput.Checked(project, path, builtoutput.Directory)
+	directory, err := builtoutput.Checked(project, path, builtoutput.BundleDirectory)
 	if err != nil {
 		return err
 	}
 	s.mu.Lock()
-	busy := s.running(s.bundleJobs[directory])
-	s.mu.Unlock()
+	defer s.mu.Unlock()
+	busy := false
+	for path, id := range s.bundleJobs {
+		if exportbundle.TargetsOverlap(path, directory) && s.running(id) {
+			busy = true
+			break
+		}
+	}
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	if err := projectfs.CheckWrite(project); err != nil {
+		return err
+	}
 	if busy {
 		return errors.New(textBundleBusy)
 	}
-	if _, err := builtoutput.Checked(project, filepath.Join(directory, "bundle.json"), builtoutput.File); err != nil {
+	if _, err := builtoutput.Checked(project, filepath.Join(directory, "bundle.json"), builtoutput.BundleFile); err != nil {
 		return err
-	}
-	bundles, err := ListBundles(project)
-	if err != nil {
-		return err
-	}
-	if !slices.ContainsFunc(bundles, func(bundle Bundle) bool { return dynvalue.Resolve(bundle.Dir) == directory }) {
-		return errors.New(textBundleMissing)
 	}
 	// Старые рабочие пакеты определяются по запросу, даже если workflow.json ещё не использовался.
 	for _, marker := range []string{"workflow.json", "request.json", filepath.Join("request", "request.json")} {
@@ -2023,6 +2081,14 @@ func (s *Service) RemoveBundle(project, path string) error {
 			return errors.New(textScenePackageNotBundle)
 		}
 	}
+	bundles, err := listBundlesLocked(project)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(bundles, func(bundle Bundle) bool { return dynvalue.Resolve(bundle.Dir) == directory }) {
+		return errors.New(textBundleMissing)
+	}
+	defer lock.Changed()
 	return removeAll(directory)
 }
 

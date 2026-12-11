@@ -10,8 +10,7 @@
 // в CSV и JSON, округление до шести знаков, краткие и дополненные нулями записи чисел, таймкоды
 // через точные дроби и десятичное деление (28 значащих цифр, затем половина вверх), CSV с
 // окончаниями \r\n и кавычками только по необходимости, кавычки атрибутов XML, URI файлов,
-// порядок ключей bundle.json, порядок записи файлов (отказ на середине оставляет уже
-// записанное), тексты разбора аргументов и отказов: ValueError печатается, OSError, KeyError и
+// порядок ключей bundle.json, тексты разбора аргументов и отказов: ValueError печатается, OSError, KeyError и
 // JSONDecodeError скрываются общей фразой, прочие исключения — необработанная ошибка (toolrt.Unhandled).
 // Пути копий в bundle.json и CSV пишутся через «/» на любой ОС, чтобы пакет переносился между
 // Linux и Windows.
@@ -23,8 +22,11 @@ package exportbundle
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 
+	"songframe/internal/projectfs"
 	"songframe/internal/toolcli"
 	"songframe/internal/toolrt"
 )
@@ -129,29 +131,58 @@ func run(ctx context.Context, root, out string, copyMedia bool, printer *toolcli
 	return printer.Print(text)
 }
 
-// export проверяет папку, собирает данные, копирует медиа и записывает файлы пакета в порядке,
-// зафиксированном эталоном. Папка создаётся до чтения проекта, поэтому отказ по данным оставляет
-// её пустой.
+// export собирает комплект в соседней временной папке и публикует только готовую
+// папку после повторной сверки источников. Ошибка и отмена оставляют назначение пустым.
 func export(ctx context.Context, root, out string, copyMedia bool) (*toolrt.Dict, error) {
 	root = toolrt.ResolvePath(root)
 	target := toolrt.ResolvePath(out)
-	batches := toolrt.ResolvePath(toolrt.JoinPath(root, "plan/batches"))
-	if toolrt.IsRelativeTo(target, root) && !toolrt.IsRelativeTo(target, batches) {
-		return nil, toolrt.New(toolrt.ValueError, textOutsideProject)
+	release, err := reserveTarget(target)
+	if err != nil {
+		return nil, err
 	}
-	if toolrt.Exists(target) {
-		entries, err := toolrt.IterDir(target)
-		if err != nil {
-			return nil, err
-		}
-		if len(entries) > 0 {
-			return nil, toolrt.New(toolrt.ValueError, textFolderNotEmpty)
-		}
+	defer release()
+	if err := CheckTarget(root, target); err != nil {
+		return nil, err
+	}
+	if err := emptyTarget(target); err != nil {
+		return nil, err
 	}
 	if err := makeDirs(target); err != nil {
 		return nil, err
 	}
-	bundle, err := collect(root)
+	workspace, err := os.MkdirTemp(filepath.Dir(target), StagePrefix)
+	if err != nil {
+		return nil, toolrt.OSErrorFrom(err, target)
+	}
+	defer os.RemoveAll(workspace)
+	if err := os.WriteFile(filepath.Join(workspace, StageMarker), nil, 0o600); err != nil {
+		return nil, err
+	}
+	stage := filepath.Join(workspace, "bundle")
+	if err := os.Mkdir(stage, 0o777); err != nil {
+		return nil, err
+	}
+	source, snapshot, err := sourceStage(root, target, workspace)
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(source)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if copyMedia {
+		// Карточки рассчитываются только в копии. Как у сопутствующего шага задания,
+		// ошибка подготовки сама по себе не мешает выгрузить уже имеющиеся материалы.
+		_ = prepareViews(source)
+	}
+	bundle, err := collect(source)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkVideoSources(source, bundle); err != nil {
+		return nil, err
+	}
+	external, err := checkMedia(source, root, bundle)
 	if err != nil {
 		return nil, err
 	}
@@ -161,40 +192,71 @@ func export(ctx context.Context, root, out string, copyMedia bool) (*toolrt.Dict
 		place.portable = root
 	}
 	if copyMedia {
-		if copied, err = copyAll(ctx, bundle, root, target); err != nil {
+		if copied, err = copyAll(ctx, bundle, source, stage, root); err != nil {
+			return nil, err
+		}
+		if err := checkVideoSources(stage, bundle); err != nil {
 			return nil, err
 		}
 		place.root, place.portable = target, target
 	}
-	if err := writeCSV(rowsOf(bundle), toolrt.JoinPath(target, "shots.csv"), shotColumns(bundleFPS(bundle))); err != nil {
+	if err := writeBundle(stage, bundle, place, copied); err != nil {
 		return nil, err
 	}
-	if err := writeCSV(listOf(bundle, "lyrics"), toolrt.JoinPath(target, "lyrics.csv"), lyricColumns); err != nil {
+	if err := beforeBundlePublish(root, target, stage); err != nil {
 		return nil, err
 	}
-	if err := writeEDL(bundle, toolrt.JoinPath(target, "timeline.edl")); err != nil {
+	lock := projectfs.LockProject(root)
+	defer lock.Unlock()
+	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if err := writeFCPXML(bundle, toolrt.JoinPath(target, "timeline.fcpxml"), place); err != nil {
+	if err := projectfs.CheckWrite(root); err != nil {
 		return nil, err
+	}
+	if err := snapshot.Verify(root); err != nil {
+		return nil, toolrt.New(toolrt.ValueError, err.Error())
+	}
+	if err := verifyExternal(external); err != nil {
+		return nil, err
+	}
+	if err := CheckTarget(root, target); err != nil {
+		return nil, err
+	}
+	if err := publishBundle(stage, target); err != nil {
+		return nil, err
+	}
+	if toolrt.IsRelativeTo(target, root) {
+		lock.Changed()
+	}
+	shots := rowsOf(bundle)
+	return toolcli.Record("target", target, "shots", toolrt.NewInt(int64(len(shots))),
+		"videos", toolrt.NewInt(int64(videoCount(shots))), "copied_files", toolrt.NewInt(int64(copied))), nil
+}
+
+// writeBundle пишет все документы в staging; FCPXML при этом ссылается на конечную
+// папку. Ни один промежуточный путь задания не попадает в переносимый результат.
+func writeBundle(stage string, bundle *toolrt.Dict, place mediaPlace, copied int) error {
+	if err := writeCSV(rowsOf(bundle), toolrt.JoinPath(stage, "shots.csv"), shotColumns(bundleFPS(bundle))); err != nil {
+		return err
+	}
+	if err := writeCSV(listOf(bundle, "lyrics"), toolrt.JoinPath(stage, "lyrics.csv"), lyricColumns); err != nil {
+		return err
+	}
+	if err := writeEDL(bundle, toolrt.JoinPath(stage, "timeline.edl")); err != nil {
+		return err
+	}
+	if err := writeFCPXML(bundle, toolrt.JoinPath(stage, "timeline.fcpxml"), place); err != nil {
+		return err
 	}
 	document, err := toolcli.JSON(bundle)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	if err := writeText(toolrt.JoinPath(target, "bundle.json"), document+"\n"); err != nil {
-		return nil, err
+	if err := writeText(toolrt.JoinPath(stage, "bundle.json"), document+"\n"); err != nil {
+		return err
 	}
-	if err := writeText(toolrt.JoinPath(target, "README.md"), readme(bundle, copied)); err != nil {
-		return nil, err
-	}
-	shots := rowsOf(bundle)
-	return toolcli.Record(
-		"target", target,
-		"shots", toolrt.NewInt(int64(len(shots))),
-		"videos", toolrt.NewInt(int64(videoCount(shots))),
-		"copied_files", toolrt.NewInt(int64(copied)),
-	), nil
+	return writeText(toolrt.JoinPath(stage, "README.md"), readme(bundle, copied))
 }
 
 // rowsOf — строки планов пакета.

@@ -257,8 +257,8 @@ func TestExportBundleGolden(t *testing.T) {
 	}
 }
 
-// TestExportBundleJob — настоящее задание с копированием: сбой необязательного шага представлений
-// не отменяет сборку, сводка попадает в журнал, пакет виден в списке и удаляется после завершения.
+// TestExportBundleJob — задание с копированием готовит представления внутри инструмента;
+// сводка попадает в журнал, пакет виден в списке и удаляется после завершения.
 func TestExportBundleJob(t *testing.T) {
 	root := t.TempDir()
 	project := filepath.Join(root, "Проект клипа")
@@ -271,9 +271,10 @@ func TestExportBundleJob(t *testing.T) {
 	manager := jobs.New(filepath.Join(root, "jobs-state"), jobs.Options{SkipRestore: true})
 	t.Cleanup(func() { _ = manager.Shutdown(context.Background(), "конец теста") })
 	service := production.New(production.Options{Jobs: manager, Run: func(ctx context.Context, project, name string, args []string) (tools.Result, error) {
-		if name == "update_scene_views" {
+		if name != "export_edit_bundle" {
+			t.Errorf("экспорт запускает посторонний инструмент: %s", name)
 			code := 1
-			return tools.Result{Code: &code, Stderr: "сбой представлений\n"}, nil
+			return tools.Result{Code: &code}, nil
 		}
 		return tools.RunContext(ctx, project, name, args)
 	}})

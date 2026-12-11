@@ -122,12 +122,6 @@
         "title": "Пакет для монтажёра с медиа",
         "steps": [
           {
-            "tool": "update_scene_views",
-            "args": [],
-            "required": false,
-            "label": "карточки и представления"
-          },
-          {
             "tool": "export_edit_bundle",
             "args": [
               "--out",
@@ -152,12 +146,6 @@
         "kind": "tool",
         "title": "Пакет для монтажёра с медиа",
         "steps": [
-          {
-            "tool": "update_scene_views",
-            "args": [],
-            "required": false,
-            "label": "карточки и представления"
-          },
           {
             "tool": "export_edit_bundle",
             "args": [
@@ -210,7 +198,7 @@
       "export": {
         "target": "<tmp>/project/plan/batches"
       },
-      "error": "Папка не пуста: <tmp>/project/plan/batches",
+      "error": "Укажите отдельную папку пакета внутри plan/batches, а не сам plan/batches.",
       "exists": {}
     },
     {

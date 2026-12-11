@@ -108,6 +108,12 @@ func SnapshotProject(root string) (*Snapshot, error) {
 	return snapshotProject(root, snapshotFile)
 }
 
+// SnapshotProjectExcluding сохраняет обычный состав снимка без выходов самого задания.
+// Повторная сверка использует тот же отбор: staging экспорта не становится входом публикации.
+func SnapshotProjectExcluding(root string, exclude func(string) bool) (*Snapshot, error) {
+	return snapshotProject(root, func(name string) bool { return snapshotFile(name) && (exclude == nil || !exclude(name)) })
+}
+
 // SnapshotProjectSelected читает только входы конкретного решения. Оценка сохранения
 // не должна перечитывать архивные медиа и производные представления ради своей версии.
 func SnapshotProjectSelected(root string, include func(string) bool) (*Snapshot, error) {

@@ -161,7 +161,6 @@ const (
 	textBundleAbsolutePathRequired   = "Укажите абсолютный путь папки пакета."
 	textBundlePathInvalid            = "Внутри проекта пакет можно собирать только в plan/batches; иначе выберите папку вне проекта."
 	textBundleExportStep             = "Сборка пакета для монтажёра"
-	textBundleViewsStep              = "карточки и представления"
 	textBundleBusy                   = "Пакет ещё собирается. Дождитесь завершения задания."
 	textBundleMissing                = "Собранный пакет не найден. Обновите список."
 	textScenePackageNotBundle        = "Нельзя удалить рабочий пакет плана как пакет для монтажёра."

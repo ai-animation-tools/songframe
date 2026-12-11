@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"encoding/xml"
 	"fmt"
+	"image/png"
 	"io"
 	"io/fs"
 	"math"
@@ -36,6 +37,9 @@ type bundleFile struct {
 	SHA256 string  `json:"sha256"`
 	Bytes  int     `json:"bytes"`
 	Dir    bool    `json:"dir"`
+	// RenderedPNG проверяет результат подготовки карточки по её публичному размеру,
+	// а не закрепляет байты растеризатора. Для копий существующих файлов остаются SHA и размер.
+	RenderedPNG []int `json:"rendered_png"`
 }
 
 type bundleCase struct {
@@ -298,6 +302,13 @@ func TestExportGolden(t *testing.T) {
 					}
 					if strings.HasSuffix(path, ".fcpxml") {
 						wellFormed(t, content)
+					}
+				case len(want.RenderedPNG) == 2:
+					decoded, err := png.Decode(strings.NewReader(content))
+					if err != nil {
+						t.Errorf("%s: пересчитанная карточка не является PNG: %v", path, err)
+					} else if size := decoded.Bounds().Size(); size.X != want.RenderedPNG[0] || size.Y != want.RenderedPNG[1] {
+						t.Errorf("%s: размер карточки %v, ожидался %v", path, size, want.RenderedPNG)
 					}
 				default:
 					sum := sha256.Sum256([]byte(content))

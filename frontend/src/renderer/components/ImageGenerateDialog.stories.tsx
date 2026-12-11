@@ -677,22 +677,19 @@ export const ReferenceRetryEditedPrompt: Story = {
     await userEvent.click(within(confirmation).getByRole('button', { name: commonTexts.cancel }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: sourcesTexts.confirmPromptTitle })).not.toBeInTheDocument());
 
-    // Правка после результата оставляет кандидата, но снимает подготовленную цену прежней сессии.
+    // Правка снимает кандидат и цену; исходный оригинал остаётся в архиве.
     const prompt = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: sourcesTexts.referenceImagePrompt });
     const addition = ' Взгляд на дверь пекарни.';
     const edited = `${prompt.value}${addition}`;
     await userEvent.type(prompt, addition);
     await expect(prompt).toHaveValue(edited);
     await expect(prompt).toHaveFocus();
-    await expect(screen.getByText(sourcesTexts.retryPromptChanged)).toBeInTheDocument();
-    await expect(screen.getByRole('img', { name: IMAGE_STORY_TARGET })).toBeInTheDocument();
-    await expect(screen.getByRole('button', { name: sourcesTexts.accept })).toBeEnabled();
-    await expect(moreButton(screen)).toHaveAccessibleName(sourcesTexts.more);
-    await expect(screen.queryByText(sourcesTexts.requestSha({ sha: '' }).trim(), { exact: false })).not.toBeInTheDocument();
-    await expect(imageStoryInspection().closes).toEqual([]);
+    await expect(screen.queryByRole('img', { name: IMAGE_STORY_TARGET })).not.toBeInTheDocument();
+    await expect(screen.getByRole('button', { name: sourcesTexts.accept })).toBeDisabled();
+    await expect(imageStoryInspection().closes).toEqual([oldSession.id]);
 
-    // «Ещё» с новым текстом создаёт новую сессию с теми же опорами и ждёт отдельного подтверждения.
-    await userEvent.click(moreButton(screen));
+    // Новый текст готовит новую сессию с выбранными опорами и ждёт отдельного согласия.
+    await prepare(context);
     confirmation = await screen.findByRole('dialog', { name: sourcesTexts.confirmPromptTitle });
     await expect(within(confirmation).getByRole('textbox', { name: sourcesTexts.confirmedPrompt })).toHaveValue(edited);
     await expect(within(confirmation).getAllByText(upload, { exact: false }).length).toBeGreaterThan(0);
@@ -952,5 +949,77 @@ export const ReadyWithSpendFailure: Story = {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await expect(imageStoryInspection()).toMatchObject({ generations: 1, attachments: ['character-oleg'] });
     await expect(imageStoryInspection().sessions[0].error).toBeNull();
+  }
+};
+
+/** Архив выбирается явно после повторного открытия; готовый оригинал принимается обычной кнопкой. */
+async function restoreArchived(context: PlayContext, downloaded = false): Promise<void> {
+  const screen = screenOf(context);
+  await userEvent.click(screen.getByRole('button', { name: commonTexts.cancel }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Открыть генерацию' }));
+  await expandReferenceSection(screen, sourcesTexts.referenceArchive);
+  const radio = await screen.findByRole('radio');
+  await expect(radio).not.toBeChecked();
+  await expect(screen.getByRole('button', { name: sourcesTexts.referenceArchiveResume })).toBeDisabled();
+  await userEvent.click(radio);
+  await expect(screen.getByRole('textbox', { name: sourcesTexts.referenceArchivePrompt })).toHaveValue('  Архивный портрет механика сбоку.\n');
+  await userEvent.click(screen.getByRole('button', { name: downloaded ? sourcesTexts.referenceArchiveOpen : sourcesTexts.referenceArchiveResume }));
+  await waitFor(() => expect(screen.getByRole('button', { name: sourcesTexts.accept })).toBeEnabled());
+  await expect(screen.getByRole('textbox', { name: sourcesTexts.referenceImagePrompt })).toHaveValue('  Архивный портрет механика сбоку.\n');
+  await expect(imageStoryInspection()).toMatchObject({
+    creates: [],
+    preparations: 0,
+    generations: 0,
+    attachments: [],
+    resumes: [{ project: IMAGE_STORY_PROJECT, sessionId: 'archived-image', attemptId: 'attempt-1' }]
+  });
+  await userEvent.click(screen.getByRole('button', { name: sourcesTexts.accept }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+}
+
+export const ArchivedReceiving: Story = {
+  tags: ['ci'],
+  name: 'Архив — получение после закрытия без повторной оплаты, исходный промпт и ракурс',
+  parameters: { songframe: imageStoryOptions({ archive: 'submitted' }) },
+  play: async (context) => {
+    await restoreArchived(context);
+    await expect(imageStoryInspection()).toMatchObject({
+      attachments: ['character-oleg'],
+      attachedViews: ['side'],
+      creates: [],
+      preparations: 0,
+      generations: 0
+    });
+  }
+};
+
+export const ArchivedDownloadedWithoutView: Story = {
+  tags: ['ci'],
+  name: 'Архив — локальный результат без ракурса принимается как «Другое»',
+  globals: { theme: 'dark' },
+  parameters: { songframe: imageStoryOptions({ archive: 'downloaded', archiveWithoutView: true }) },
+  play: async (context) => {
+    await restoreArchived(context, true);
+    await expect(imageStoryInspection()).toMatchObject({
+      attachments: ['character-oleg'],
+      attachedViews: ['other'],
+      creates: [],
+      preparations: 0,
+      generations: 0
+    });
+  }
+};
+
+export const ArchivedUnknown: Story = {
+  tags: ['ci'],
+  name: 'Архив — неизвестный исход без ID объяснён и не отправляется повторно',
+  parameters: { songframe: imageStoryOptions({ archive: 'unknown' }) },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await expandReferenceSection(screen, sourcesTexts.referenceArchive);
+    await userEvent.click(await screen.findByRole('radio'));
+    await expect(screen.getByText('Не сохранён ID отправки. Новая отправка автоматически не выполняется.')).toBeVisible();
+    await expect(screen.getByRole('button', { name: sourcesTexts.referenceArchiveResume })).toBeDisabled();
+    await expect(imageStoryInspection()).toMatchObject({ creates: [], preparations: 0, generations: 0, resumes: [] });
   }
 };

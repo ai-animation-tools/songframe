@@ -26,6 +26,7 @@ import (
 	"songframe/internal/mediaadapters"
 	"songframe/internal/mediaapi"
 	"songframe/internal/mediarequest"
+	"songframe/internal/projectfs"
 	"songframe/internal/requestsnapshot"
 	"songframe/internal/sceneregistry"
 	"songframe/internal/shotworkflow"
@@ -510,10 +511,12 @@ type Options struct {
 	LocalDir string
 }
 
-// Regenerate создаёт новый пакет и подготовленную попытку по сохранённому
-// запросу; результат — сведения для таблицы и JSON.
-func Regenerate(ctx context.Context, root, shot string, options Options) (*toolrt.Dict, error) {
-	source := options.Source
+// savedSource читает запрос и отпечаток его постановки под одной границей проекта.
+// Отсутствующий отпечаток нельзя заменить текущим: повтор тогда ложно скроет устаревание.
+func savedSource(root, shot, sourceName string) (*toolrt.Dict, string, string, error) {
+	lock := projectfs.LockProject(root)
+	defer lock.Unlock()
+	source := sourceName
 	if source == "" {
 		source = "auto"
 	}
@@ -527,10 +530,10 @@ func Regenerate(ctx context.Context, root, shot string, options Options) (*toolr
 			// Последний запрос задаёт источник повтора: его повреждение нельзя скрывать снимком assets.
 			var err error
 			if spec, err = specFromFrozen(request, shot); err != nil {
-				return nil, err
+				return nil, "", "", err
 			}
 		} else if source == "package" {
-			return nil, lookup("У плана " + shot + " нет пакета с подготовленной попыткой.")
+			return nil, "", "", lookup("У плана " + shot + " нет пакета с подготовленной попыткой.")
 		}
 	}
 	if spec == nil && (source == "auto" || source == "asset") {
@@ -541,7 +544,7 @@ func Regenerate(ctx context.Context, root, shot string, options Options) (*toolr
 		case toolrt.Is(err, lookupError):
 			errorsList = append(errorsList, err.Error())
 		default:
-			return nil, err
+			return nil, "", "", err
 		}
 	}
 	if spec == nil {
@@ -549,7 +552,61 @@ func Regenerate(ctx context.Context, root, shot string, options Options) (*toolr
 		if message == "" {
 			message = "У плана " + shot + " нет сохранённого запроса."
 		}
-		return nil, lookup(message)
+		return nil, "", "", lookup(message)
+	}
+
+	path := toolrt.JoinPath(packageDir, "workflow.json")
+	if packageDir == "" {
+		path = toolrt.JoinPath(root, "plan", "production-status.json")
+	}
+	value, damaged := toolrt.ReadJSON(path)
+	document := dict(value)
+	if packageDir == "" && document != nil {
+		document = dict(document.Value("shots"))
+		if document != nil {
+			document = dict(document.Value(shot))
+		}
+	}
+	digest := ""
+	if document != nil {
+		digest, _ = document.Value("scene_sha256").(string)
+	}
+	if damaged || !sceneregistry.SHA256.MatchString(digest) {
+		return nil, "", "", lookup(shot + ": не удалось прочитать отпечаток исходной постановки. Повтор остановлен; сохранённый запрос и оригинал остаются без изменений.")
+	}
+	return spec, packageDir, digest, nil
+}
+
+// inheritFingerprint переносит происхождение запроса, сохраняя остальные поля нового пакета.
+func inheritFingerprint(root, directory, digest string) error {
+	lock := projectfs.LockProject(root)
+	defer lock.Unlock()
+	if err := projectfs.CheckWrite(root); err != nil {
+		return err
+	}
+	path := toolrt.JoinPath(directory, "workflow.json")
+	value, err := toolrt.LoadJSONFile(path)
+	if err != nil {
+		return err
+	}
+	document := dict(value)
+	if document == nil {
+		return lookup("Не удалось прочитать workflow.json новой попытки.")
+	}
+	document.Set("scene_sha256", digest)
+	if err := toolrt.WriteJSONAtomic(path, document); err != nil {
+		return err
+	}
+	lock.Changed()
+	return nil
+}
+
+// Regenerate создаёт новый пакет и подготовленную попытку по сохранённому
+// запросу; результат — сведения для таблицы и JSON.
+func Regenerate(ctx context.Context, root, shot string, options Options) (*toolrt.Dict, error) {
+	spec, packageDir, digest, err := savedSource(root, shot, options.Source)
+	if err != nil {
+		return nil, err
 	}
 	if err := validateSavedSpec(ctx, spec, shot); err != nil {
 		return nil, err
@@ -580,6 +637,9 @@ func Regenerate(ctx context.Context, root, shot string, options Options) (*toolr
 		init = append(init, "--retry-of", packageDir)
 	}
 	if err := workflow(root, init...); err != nil {
+		return nil, err
+	}
+	if err := inheritFingerprint(root, directory, digest); err != nil {
 		return nil, err
 	}
 	speechSource := toolrt.JoinPath(root, "assets", "shots", shot)

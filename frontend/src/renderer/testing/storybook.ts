@@ -162,6 +162,8 @@ export function createStoryApi(overrides: ApiOverrides = {}): StoryApiSession {
       install: guardedAsync(merged.updates.install)
     },
     referenceImages: {
+      list: guardedAsync(merged.referenceImages.list),
+      resume: guardedAsync(merged.referenceImages.resume),
       inspect: guardedAsync(merged.referenceImages.inspect),
       context: guardedAsync(merged.referenceImages.context),
       create: guardedAsync(merged.referenceImages.create),

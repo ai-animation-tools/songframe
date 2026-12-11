@@ -557,8 +557,8 @@ func framesReason(c *Context, derived, common string, imagePhase, framesApproved
 // refresh пересчитывает устаревание записи и переводит предложение
 // выполнявшегося задания в итоговый статус (interrupted, cancelled, failed, ready, invalid).
 // Запись пишется только при смене статуса running. После записи итогового статуса предложения
-// опор рабочая папка задания в каталоге состояния удаляется (releaseImageJob): больше её никто
-// не читает. Возвращает задание агента записи или nil.
+// опор рабочая папка удаляется только после закрепления кандидатов или неудачи исполнения.
+// При invalid полученный исходник остаётся до отклонения/замены предложения. Возвращает задание агента записи или nil.
 func (w *Workflow) refresh(c *Context, stored *Stored) (*agents.Job, error) {
 	if stored == nil {
 		return nil, nil
@@ -626,7 +626,7 @@ func (w *Workflow) refresh(c *Context, stored *Stored) (*agents.Job, error) {
 		return job, err
 	}
 	// Итоговый статус записан: кандидаты скопированы в проект или собирать больше нечего.
-	if stored.ImageJob() {
+	if stored.ImageJob() && stored.Status() != "invalid" {
 		releaseImageJob(w.options.LocalDir, stored.JobID())
 	}
 	return job, nil

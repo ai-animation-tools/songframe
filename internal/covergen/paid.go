@@ -14,10 +14,12 @@ import (
 	"songframe/internal/mediaapi"
 	"songframe/internal/mediafile"
 	"songframe/internal/mediaproviders"
+	"songframe/internal/mediarequest"
 	"songframe/internal/promptlog"
 	"songframe/internal/providers"
 	"songframe/internal/providers/agentexec"
 	"songframe/internal/spend"
+	"songframe/internal/toolrt"
 	"songframe/internal/tools"
 )
 
@@ -507,4 +509,65 @@ func failure(stderr, fallback string) error {
 		return errors.New(text)
 	}
 	return errors.New(fallback)
+}
+
+// ResumePaid получает оригинал существующего запроса через общий PaidMedia.Resume.
+// Цена, согласие и submit принадлежат прежней отправке и здесь не выполняются повторно.
+func ResumePaid(ctx context.Context, reference providers.PreparedRequest, options PaidOptions) (output string, resultErr error) {
+	if options.Run == nil {
+		options.Run = tools.RunContext
+	}
+	info, _ := mediaproviders.Lookup(reference.Provider)
+	request, state, err := mediarequest.LoadAttempt(reference.RequestDir, true)
+	if err != nil {
+		return "", err
+	}
+	promptValue, err := toolrt.Item(request.Value("prompt"), "path")
+	if err != nil {
+		return "", err
+	}
+	promptPath, _ := promptValue.(string)
+	prompt, err := os.ReadFile(filepath.Join(reference.RequestDir, filepath.FromSlash(promptPath)))
+	if err != nil {
+		return "", err
+	}
+	attempt := &paidAttempt{options: options, texts: referenceTexts, title: info.Title, project: reference.Project, prepared: reference, spendNote: string(prompt)}
+	defer func() {
+		if err := attempt.recordSpend(); err != nil {
+			if output != "" && resultErr == nil {
+				resultErr = &spendRecordError{cause: err}
+			} else {
+				resultErr = errors.Join(resultErr, err)
+			}
+		}
+	}()
+	_, err = options.Media.Resume(ctx, reference, func(ctx context.Context, action string, saved providers.PreparedRequest) error {
+		if action != "resume" {
+			return errors.New("Продолжение получения не разрешает новую отправку.")
+		}
+		if state.Value("status") == "downloaded" {
+			return ctx.Err()
+		}
+		watchCtx, cancel := context.WithTimeout(ctx, watchTimeout)
+		defer cancel()
+		result, err := options.Run(watchCtx, reference.Project, "media_request", []string{"watch", "--work-dir", saved.RequestDir, "--max-minutes", "15"})
+		if err != nil {
+			return err
+		}
+		if result.Code == nil || *result.Code != 0 {
+			return failure(result.Stderr, referenceTexts.watchFailed)
+		}
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+	artifacts, err := options.Media.Collect(reference)
+	if err != nil {
+		return "", err
+	}
+	if len(artifacts) != 1 || artifacts[0].Kind != mediaproviders.Image {
+		return "", errors.New(referenceTexts.singleImageRequired(info.Title))
+	}
+	return artifacts[0].Path, nil
 }

@@ -36,6 +36,8 @@ type Result struct {
 	ID     string `json:"id"`
 	Path   string `json:"path"`
 	Prompt string `json:"prompt"`
+	// View берётся из квитанции использованной попытки.
+	View string `json:"view,omitempty"`
 }
 
 // now — время updated_at описи; точка подмены для эталонов.

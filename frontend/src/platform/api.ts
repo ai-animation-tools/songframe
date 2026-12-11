@@ -467,6 +467,7 @@ function toAgentJob({ diagnostic, ...job }: agentModels.Job): AgentJob {
  */
 const toCoverSession = ({ parameters, ...session }: covergen.Session): CoverGenerationSession => ({
   ...session,
+  ...(session.view ? { view: session.view as CoverGenerationSession['view'] } : { view: undefined }),
   status: session.status as CoverGenerationSession['status'],
   provider: session.provider as CoverGenerationSession['provider'],
   quote: session.quote ? { ...session.quote, verdict: session.quote.verdict as NonNullable<CoverGenerationSession['quote']>['verdict'] } : null,
@@ -474,6 +475,7 @@ const toCoverSession = ({ parameters, ...session }: covergen.Session): CoverGene
 });
 /** Необязательный SHA опоры передаётся только при наличии: отсутствие поля и null в Go равнозначны. */
 const toGenerationInput = (input: ReferenceImageGenerationInput): referenceimage.GenerationInput => ({
+  ...(input.view ? { view: input.view } : {}),
   images: input.images.map((image) => ({ path: image.path, label: image.label, ...(image.sha256 === undefined ? {} : { sha256: image.sha256 }) }))
 });
 
@@ -877,6 +879,9 @@ export function createApi(b: Bindings): Api {
   // изображений (диагностика до 10 с), подготовка ждёт каталог моделей и цену, поэтому без срока
   // ожидания оболочки; генерация идёт в Go в фоне, состояние читается через view. Закрытие ждёт
   // остановки работы сессии.
+  api.referenceImages.list = (project) => call('referenceImages.list', async () => (await b.referenceImages()).List(project));
+  api.referenceImages.resume = (project, sessionId, attemptId) =>
+    call('referenceImages.resume', async () => toCoverSession(await (await b.referenceImages()).Resume(project, sessionId, attemptId)), false);
   api.referenceImages.inspect = (input) => call('referenceImages.inspect', async () => (await b.referenceImages()).Inspect(toGenerationInput(input)));
   api.referenceImages.create = (project, prompt, input) =>
     call(
@@ -889,7 +894,11 @@ export function createApi(b: Bindings): Api {
     call('referenceImages.generate', async () => toCoverSession(await (await b.referenceImages()).Generate(id, requestSha, approval)), false);
   api.referenceImages.view = (id) => call('referenceImages.view', async () => toCoverSession(await (await b.referenceImages()).View(id)));
   api.referenceImages.close = (id) => call('referenceImages.close', async () => (await b.referenceImages()).Close(id), false);
-  api.referenceImages.accept = (id) => call('referenceImages.accept', async () => (await b.referenceImages()).Accept(id));
+  api.referenceImages.accept = (id) =>
+    call('referenceImages.accept', async () => {
+      const result = await (await b.referenceImages()).Accept(id);
+      return { ...result, view: result.view as CoverGenerationSession['view'] };
+    });
   api.referenceImages.attach = (id, entityId, view) => call('referenceImages.attach', async () => (await b.referenceImages()).Attach(id, entityId, view ?? ''));
   api.referenceImages.context = (project, drafts) => call('referenceImages.context', async () => (await b.referenceImages()).Context(project, drafts ?? null));
 

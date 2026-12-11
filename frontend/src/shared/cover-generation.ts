@@ -1,4 +1,5 @@
 import type { ReferenceImageGenerationInput } from './reference-image-generation';
+import type { ReferenceView } from './types';
 import type { MediaProviderId } from './media-providers';
 
 /** Копия опоры, зафиксированная для согласованного запроса изображения. */
@@ -12,6 +13,8 @@ export interface GenerationReferenceImage {
 export interface CoverGenerationSession {
   id: string;
   prompt: string;
+  /** Ракурс сессии сохраняется с использованным промптом. */
+  view?: ReferenceView;
   /** Явно выбранные опоры запроса референса. */
   referenceImages?: GenerationReferenceImage[];
   status: 'idle' | 'generating' | 'ready' | 'failed' | 'accepted';
@@ -31,6 +34,17 @@ export interface CoverGenerationSession {
   } | null;
   /** Параметры подготовленного платного запроса в порядке request.json; нет поля — запрос не подготовлен или исполнитель не платный. */
   parameters?: Record<string, unknown>;
+}
+
+/** Попытка из архива текущего проекта; problem объясняет запрет получения без новой отправки. */
+export interface ImageGenerationArchiveAttempt {
+  sessionId: string;
+  attemptId: string;
+  prompt: string;
+  provider: string;
+  status: string;
+  problem?: string;
+  number: number;
 }
 
 export interface CoverGenerationApproval {

@@ -28,6 +28,11 @@ export interface ContextDrafts {
  */
 export interface GenerationInput {
     "images": InputImage[];
+
+    /**
+     * View — ракурс, вошедший в промпт этой сессии, а не текущее значение редактора.
+     */
+    "view"?: string;
 }
 
 /**
@@ -48,4 +53,9 @@ export interface Result {
     "id": string;
     "path": string;
     "prompt": string;
+
+    /**
+     * View берётся из квитанции использованной попытки.
+     */
+    "view"?: string;
 }

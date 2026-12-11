@@ -22,6 +22,8 @@ export function unconfiguredStoryApi(): Api {
       install: async () => unconfigured('updates.install')
     },
     referenceImages: {
+      list: async () => [],
+      resume: async () => unconfigured('referenceImages.resume'),
       inspect: async () => unconfigured('referenceImages.inspect'),
       context: async () => unconfigured('referenceImages.context'),
       create: async () => unconfigured('referenceImages.create'),

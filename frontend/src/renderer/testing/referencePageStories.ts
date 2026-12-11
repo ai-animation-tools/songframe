@@ -12,6 +12,7 @@ import {
   IMAGE_STORY_PROJECT,
   IMAGE_STORY_IDEA,
   IMAGE_STORY_LYRICS,
+  type ImageModelOptions,
   type ImageModelInspection
 } from './imageStories';
 
@@ -101,6 +102,7 @@ export interface ReferencePageModelOptions {
   firstReference?: boolean;
   stateFields?: boolean;
   generating?: boolean;
+  archive?: ImageModelOptions['archive'];
   multipleImages?: boolean;
   emptySelection?: boolean;
   /** У сущности два изображения одного вида: с заметкой и без — подписи чипов различаются без путей. */
@@ -153,7 +155,7 @@ export function referencePageOptions(page: 'sources' | 'cast', options: Referenc
     route: page === 'cast' ? '/project/cast?entity=hero' : '/project/sources',
     app: { state, online: true, aiAccess: imageStoryAccess(), agentProvider: 'codex' },
     createApi: () => {
-      const images = createImageModel({ generating: options.generating });
+      const images = createImageModel({ generating: options.generating, archive: options.archive });
       inspection = images.inspect;
       let savedManifest = structuredClone(manifest);
       let savedCast = structuredClone(cast);

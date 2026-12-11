@@ -374,7 +374,7 @@ func proposalStatus(t *testing.T, run *framesRun) string {
 }
 
 // Рабочая папка задания опор удаляется, как только запись предложения получила итоговый статус:
-// кандидаты скопированы в проект (ready) или собирать нечего (invalid, failed).
+// кандидаты скопированы в проект (ready) или исполнитель упал; invalid сохраняет исходник.
 func TestKeyframeJobFolderReleasedAfterRefresh(t *testing.T) {
 	for _, test := range []struct {
 		name, scenario string
@@ -397,8 +397,12 @@ func TestKeyframeJobFolderReleasedAfterRefresh(t *testing.T) {
 			if status := proposalStatus(t, run); status != test.status {
 				t.Fatalf("статус %s, ожидался %s", status, test.status)
 			}
-			if names := jobFolderNames(t, run.local); len(names) != 0 {
-				t.Fatalf("рабочая папка осталась: %v", names)
+			want := 0
+			if test.status == "invalid" {
+				want = 1
+			}
+			if names := jobFolderNames(t, run.local); len(names) != want {
+				t.Fatalf("рабочие папки %v, ожидалось %d", names, want)
 			}
 			if test.status == "ready" && !dynvalue.Exists(filepath.Join(Store{}.CopiesDir(run.project, "M01"), "K01.png")) {
 				t.Fatal("кандидат не скопирован в проект")
@@ -772,5 +776,67 @@ func TestKeyframeImagesMandatoryOverLimit(t *testing.T) {
 	}
 	if entries, _ := os.ReadDir(filepath.Join(images.LocalDir, ImageJobsFolder)); len(entries) != 0 {
 		t.Fatalf("осталась рабочая папка: %v", entries)
+	}
+}
+
+// TestInvalidFrameOriginalSurvivesRefreshAndRestart проходит настоящий refresh с подставным
+// агентом. Изображение с неверным расширением, сбой контракта и смена опор не удаляют байты.
+func TestInvalidFrameOriginalSurvivesRefreshAndRestart(t *testing.T) {
+	for _, reason := range []string{"расширение", "контракт", "опоры"} {
+		t.Run(reason, func(t *testing.T) {
+			run := framesScenario(t, "agent-generate", 11)
+			names := jobFolderNames(t, run.local)
+			if len(names) != 1 {
+				t.Fatal(names)
+			}
+			directory := filepath.Join(run.local, ImageJobsFolder, names[0])
+			original := filepath.Join(directory, "received.jpg")
+			if err := os.WriteFile(original, tinyPNG, 0644); err != nil {
+				t.Fatal(err)
+			}
+			job := run.agents.last(t)
+			job.Result = `{"schemaVersion":1,"stage":"frames","images":[{"id":"K01","path":"received.jpg"}]}`
+			if reason == "контракт" {
+				job.Result = `{"schemaVersion":9,"stage":"frames","images":[]}`
+			}
+			if reason == "опоры" {
+				raw, err := readJSON(filepath.Join(directory, "job.json"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				inputs, _ := dynvalue.AsArray(dynvalue.Get(raw, "inputs"))
+				if len(inputs) == 0 {
+					t.Fatal("нет опор в задании")
+				}
+				path, _ := dynvalue.Get(inputs[0], "path").(string)
+				if err := os.WriteFile(path, []byte("изменённый исходник"), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for pass := 0; pass < 2; pass++ {
+				if pass == 1 {
+					run.workflow = run.create()
+					(&KeyframeImages{LocalDir: run.local}).sweepOnce()
+				}
+				if _, err := run.workflow.View(run.project, "M01", filepath.Join(run.project, "plan", "batches", "M01-attempt-01")); err != nil {
+					t.Fatal(err)
+				}
+				if status := proposalStatus(t, run); status != "invalid" {
+					t.Fatal(status)
+				}
+				data, err := os.ReadFile(original)
+				if err != nil || string(data) != string(tinyPNG) {
+					t.Fatalf("исходник потерян: %v", err)
+				}
+			}
+			stored := (Store{}).Read(run.project, "M01")
+			if err := (Store{}).WriteDiscarded(run.project, "M01", stored.Proposal().Value("id").(string)); err != nil {
+				t.Fatal(err)
+			}
+			(&KeyframeImages{LocalDir: run.local}).sweepOnce()
+			if _, err := os.Stat(directory); !os.IsNotExist(err) {
+				t.Fatalf("отклонённое задание не убрано: %v", err)
+			}
+		})
 	}
 }

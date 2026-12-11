@@ -1,4 +1,4 @@
-import type { ImageGenerationApi, CoverGenerationSession, GenerationReferenceImage } from './cover-generation';
+import type { ImageGenerationApi, CoverGenerationSession, GenerationReferenceImage, ImageGenerationArchiveAttempt } from './cover-generation';
 import type { ReferenceView } from './types';
 
 /** Принятый полный оригинал остаётся в сессии до сохранения исходников или привязки к сущности. */
@@ -6,6 +6,8 @@ export interface ReferenceImageResult {
   id: string;
   path: string;
   prompt: string;
+  /** Ракурс использованной попытки; нет поля — не указан. */
+  view?: ReferenceView;
 }
 
 /** Контекст доступен конструктору отдельно и не добавляется к отправляемому промпту автоматически. */
@@ -30,9 +32,14 @@ export interface ReferenceImageOption {
 /** Только явно выбранные опоры; видимый отредактированный промпт передаётся отдельной строкой. */
 export interface ReferenceImageGenerationInput {
   images: { path: string; label: string; sha256?: string }[];
+  view?: ComposerView;
 }
 
 export type ReferenceImageGenerationApi = Omit<ImageGenerationApi, 'create'> & {
+  /** Архив проекта читается без запуска генерации и не привязывает попытку к текущему объекту. */
+  list(project: string): Promise<ImageGenerationArchiveAttempt[]>;
+  /** Получает ранее оплаченный результат либо открывает уже скачанный оригинал. */
+  resume(project: string, sessionId: string, attemptId: string): Promise<CoverGenerationSession>;
   /** Локальное чтение опор позволяет показать номера после объединения одинаковых изображений. */
   inspect(input: ReferenceImageGenerationInput): Promise<GenerationReferenceImage[]>;
   context(project: string, drafts?: ReferenceImageContextDrafts): Promise<ReferenceImageContext>;

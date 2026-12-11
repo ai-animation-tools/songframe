@@ -61,13 +61,38 @@ func (s *ReferenceImagesService) View(id string) (covergen.Session, error) {
 	return wire.Done(s.routes.generator.View(id))
 }
 
+// List читает архивные попытки текущего проекта, не создавая запросов и не меняя исходники.
+func (s *ReferenceImagesService) List(project string) ([]covergen.ArchiveAttempt, error) {
+	return wire.Done(s.routes.generator.List(project))
+}
+
+// Resume получает прежний запрос по сохранённому провайдеру: настройки новой генерации
+// и её согласования к уже отправленной попытке не применяются.
+func (s *ReferenceImagesService) Resume(ctx context.Context, project, sessionID, attemptID string) (covergen.Session, error) {
+	if ctx != nil && ctx.Err() != nil {
+		return covergen.Session{}, ctx.Err()
+	}
+	session, err := s.routes.generator.Resume(project, sessionID, attemptID)
+	if err != nil {
+		return covergen.Session{}, err
+	}
+	s.mu.Lock()
+	delete(s.attached, session.ID)
+	s.mu.Unlock()
+	s.routes.own(window(ctx), session.ID)
+	s.routes.mu.Lock()
+	s.routes.projects[session.ID] = project
+	s.routes.mu.Unlock()
+	return wire.Fill(session), nil
+}
+
 // Accept принимает полный оригинал; он остаётся в архиве попытки проекта.
 func (s *ReferenceImagesService) Accept(id string) (referenceimage.Result, error) {
 	return s.routes.generator.AcceptReference(id)
 }
 
 // Attach принимает оригинал и добавляет его в исходники и к сохранённой сущности кастинга, не
-// заменяя прежние изображения; view — ракурс из окна генерации, пустой — вид по умолчанию. Повтор
+// заменяя прежние изображения; ракурс берётся из попытки, параметр view не меняет её происхождение. Повтор
 // для той же сущности ничего не меняет.
 func (s *ReferenceImagesService) Attach(id, entityID, view string) error {
 	s.mu.Lock()
@@ -75,7 +100,7 @@ func (s *ReferenceImagesService) Attach(id, entityID, view string) error {
 	if previous, ok := s.attached[id]; ok && previous != entityID {
 		return errors.New(textTargetChanged)
 	}
-	result, err := s.routes.generator.AcceptReference(id)
+	result, err := s.routes.generator.ReferenceAttachment(id)
 	if err != nil {
 		return err
 	}
@@ -83,7 +108,7 @@ func (s *ReferenceImagesService) Attach(id, entityID, view string) error {
 	if err != nil {
 		return err
 	}
-	if err := referenceimage.Attach(project, entityID, result, view); err != nil {
+	if err := referenceimage.Attach(project, entityID, result, result.View); err != nil {
 		return err
 	}
 	s.attached[id] = entityID

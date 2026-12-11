@@ -32,6 +32,8 @@ export function apiSkeleton(): Api {
       access: stub('ai.access')
     },
     referenceImages: {
+      list: stub('referenceImages.list'),
+      resume: stub('referenceImages.resume'),
       inspect: stub('referenceImages.inspect'),
       prepare: stub('referenceImages.prepare'),
       generate: stub('referenceImages.generate'),

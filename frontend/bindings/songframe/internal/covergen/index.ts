@@ -3,6 +3,7 @@
 
 export type {
     Approval,
+    ArchiveAttempt,
     Image,
     Quote,
     Session

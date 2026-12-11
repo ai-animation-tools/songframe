@@ -642,7 +642,7 @@ func (k *KeyframeImages) sweepOnce() {
 
 // sweepStale удаляет рабочие папки заданий опор, которые уже не соберут: без читаемого job.json
 // (сбой Start или аварийное завершение) и те, чьё задание не ждёт ни одна запись предложения
-// running в проекте из job.json (pendingImageJob). Незавершённое задание после перезапуска
+// running/invalid в проекте из job.json (pendingImageJob). Незавершённое задание после перезапуска
 // по-прежнему собирается: его запись остаётся running до первого вида плана, и папка сохраняется.
 // Трогаются только подпапки с именем-UUID (jobFolderName): других владельцев у
 // <LocalDir>/image-jobs нет — обложки и референсы держат свои image-jobs в папке своей сессии
@@ -672,7 +672,7 @@ func (k *KeyframeImages) sweepStale() {
 }
 
 // pendingImageJob — в папке записей проекта project есть предложение опор задания jobID со
-// статусом running: проход производства ещё соберёт его кандидатов (Workflow.refresh). Записи
+// статусом running или invalid: проход ещё соберёт кандидатов либо сохраняет отвергнутый проверкой исходник. Записи
 // читаются как есть, без проверки формы: достаточно связи по jobId. Нечитаемая папка записей и
 // пустые project или jobID — «не ждёт».
 func pendingImageJob(project, jobID string) bool {
@@ -693,7 +693,9 @@ func pendingImageJob(project, jobID string) bool {
 		if err != nil || dynvalue.Get(value, "imageJob") != true {
 			continue
 		}
-		if dynvalue.GetPath(value, "proposal", "jobId") == jobID && dynvalue.GetPath(value, "proposal", "status") == "running" {
+		status := dynvalue.GetPath(value, "proposal", "status")
+		if dynvalue.GetPath(value, "proposal", "jobId") == jobID && (status == "running" || status == "invalid") {
+			// Отказ проверки не является отклонением полученного оригинала пользователем.
 			return true
 		}
 	}

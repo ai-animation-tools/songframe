@@ -30,6 +30,13 @@ func NewReferenceImageGenerator(access *agents.AccessChecker, layer *providers.L
 		AssertSelection: assert,
 		ReadImage:       covergen.ReadImage,
 		Reference:       true,
+		Resume: func(ctx context.Context, reference providers.PreparedRequest) (string, error) {
+			media, err := layer.RequirePaidMedia(reference.Provider, "image")
+			if err != nil {
+				return "", err
+			}
+			return covergen.ResumePaid(ctx, reference, covergen.PaidOptions{Media: media})
+		},
 		Prepare: func(ctx context.Context, input covergen.CandidateInput) (*covergen.Candidate, error) {
 			return covergen.PrepareProject(ctx, input, covergen.ProjectOptions{
 				AssertSelection: assert,

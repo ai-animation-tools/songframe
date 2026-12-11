@@ -324,6 +324,27 @@ export const sourcesTexts = {
   removeKind: ({ label }: { label: string }) => `Удалить тип «${label}»`,
   promptReadError: ({ path }: { path: string }) => `Не удалось прочитать source/${path}. Верните файл и повторите чтение либо введите промпт заново.`,
   kindInUse: ({ label }: { label: string }) => `Тип «${label}» используется референсами: сначала смените их тип.`,
+  referenceArchive: 'Архив попыток этого проекта',
+  referenceArchiveHint:
+    'Выберите прежнюю попытку. Получение результата не отправляет новый запрос и не оплачивается повторно. Изображение добавится к текущему объекту только после «Принять».',
+  referenceArchiveEmpty: 'В этом проекте пока нет архивных попыток.',
+  referenceArchiveLoading: 'Чтение архива попыток…',
+  referenceArchivePrompt: 'Исходный промпт попытки',
+  referenceArchiveSelect: 'Выберите попытку из архива',
+  referenceArchiveResume: 'Продолжить получение',
+  referenceArchiveOpen: 'Открыть результат',
+  referenceArchiveAttempt: ({ number, provider, status }: { number: number; provider: string; status: string }) =>
+    `Попытка ${number} · ${provider} · ${status}`,
+  referenceArchiveStatus: (status: string) =>
+    (
+      ({
+        prepared: 'Запрос подготовлен',
+        submitted: 'Ожидает результата',
+        downloaded: 'Результат сохранён',
+        failed: 'Получение прервано',
+        unknown: 'Исход отправки неизвестен'
+      }) as Record<string, string>
+    )[status] ?? 'Состояние неизвестно',
   coverRefreshError: ({ reason }: { reason: string }) => `Не удалось обновить состояние: ${reason}. Проверка продолжится автоматически.`,
   generationCostLabel: ({ action, credits }: { action: string; credits: string }) => `${action} · ${credits}`,
   // В JSX отсутствующее название/модель выводилось пустым узлом; сохраняем этот результат.

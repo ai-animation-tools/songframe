@@ -1,6 +1,12 @@
 /** Локальные сессии витрины проходят настоящий hook; подготовка никогда не создаёт кандидата. */
 import type { AiAccess } from '@shared/ai-access';
-import type { CoverGenerationApproval, ImageGenerationApi, CoverGenerationSession, GenerationReferenceImage } from '@shared/cover-generation';
+import type {
+  CoverGenerationApproval,
+  ImageGenerationApi,
+  CoverGenerationSession,
+  GenerationReferenceImage,
+  ImageGenerationArchiveAttempt
+} from '@shared/cover-generation';
 import type { ReferenceImageGenerationApi, ReferenceImageGenerationInput } from '@shared/reference-image-generation';
 import { registerMediaProviderForTests } from '@shared/media-providers';
 import { referenceGenerationMessages } from '@shared/texts/reference-images';
@@ -48,6 +54,9 @@ export interface ImageModelOptions {
   spendWriteFailure?: boolean;
   failAttachmentOnce?: boolean;
   delayAttachment?: boolean;
+  /** Сохранённая попытка позволяет проверить восстановление без новой генерации. */
+  archive?: 'submitted' | 'downloaded' | 'unknown' | 'prepared';
+  archiveWithoutView?: boolean;
 }
 
 export interface ImageModelInspection {
@@ -55,6 +64,8 @@ export interface ImageModelInspection {
   closes: string[];
   creates: { mode: 'reference'; project: string; prompt: string; input?: ReferenceImageGenerationInput }[];
   generations: number;
+  preparations: number;
+  resumes: { project: string; sessionId: string; attemptId: string }[];
   attachments: string[];
   /** Ракурс каждой привязки по порядку; null — не задан. */
   attachedViews: (string | null)[];
@@ -84,8 +95,47 @@ export function createImageModel(options: ImageModelOptions = {}): {
   completeAttachment(): void;
   dispose(): void;
 } {
-  const inspection: ImageModelInspection = { contexts: [], closes: [], creates: [], generations: 0, attachments: [], attachedViews: [], sessions: [] };
+  const inspection: ImageModelInspection = {
+    contexts: [],
+    closes: [],
+    creates: [],
+    generations: 0,
+    preparations: 0,
+    resumes: [],
+    attachments: [],
+    attachedViews: [],
+    sessions: []
+  };
   const sessions = new Map<string, CoverGenerationSession>();
+  const archived = new Map<string, { attempt: ImageGenerationArchiveAttempt; session: CoverGenerationSession }>();
+  if (options.archive) {
+    const status = options.archive;
+    archived.set('archived-image:attempt-1', {
+      attempt: {
+        sessionId: 'archived-image',
+        attemptId: 'attempt-1',
+        number: 1,
+        prompt: '  Архивный портрет механика сбоку.\n',
+        provider: options.provider ?? TEST_PROVIDER,
+        status,
+        ...(['unknown', 'prepared'].includes(status) ? { problem: 'Не сохранён ID отправки. Новая отправка автоматически не выполняется.' } : {})
+      },
+      session: {
+        id: 'archived-image',
+        prompt: '  Архивный портрет механика сбоку.\n',
+        view: options.archiveWithoutView ? 'other' : 'side',
+        status: status === 'downloaded' ? 'ready' : 'generating',
+        image: status === 'downloaded' ? { path: IMAGE_STORY_PATH, width: 64, height: 36 } : null,
+        error: null,
+        provider: options.provider ?? TEST_PROVIDER,
+        model: 'test-image',
+        preparing: false,
+        requestSha: null,
+        approvalToken: null,
+        quote: null
+      }
+    });
+  }
   const accepted = new Set<string>();
   const polls = new Map<string, number>();
   const pending = new Set<() => void>();
@@ -125,6 +175,7 @@ export function createImageModel(options: ImageModelOptions = {}): {
     const session: CoverGenerationSession = {
       id,
       prompt,
+      ...(input?.view ? { view: input.view } : {}),
       status: 'idle',
       image: null,
       error: null,
@@ -149,6 +200,7 @@ export function createImageModel(options: ImageModelOptions = {}): {
   const prepare: ImageGenerationApi['prepare'] = async (id) => {
     const session = sessionOf(id);
     preparation++;
+    inspection.preparations++;
     if (options.preparePending) {
       // Незавершённую подготовку можно закрыть; cleanup завершит Promise после ухода истории.
       await new Promise<void>((resolve) => pending.add(resolve));
@@ -181,6 +233,17 @@ export function createImageModel(options: ImageModelOptions = {}): {
     session.quote = null;
     delete session.parameters;
     polls.set(id, 0);
+    archived.set(`${id}:attempt-${preparation}`, {
+      attempt: {
+        sessionId: id,
+        attemptId: `attempt-${preparation}`,
+        number: preparation,
+        prompt: session.prompt,
+        provider: session.provider,
+        status: 'submitted'
+      },
+      session: snapshot(session)
+    });
     return snapshot(session);
   };
   const view: ImageGenerationApi['view'] = async (id) => {
@@ -196,6 +259,11 @@ export function createImageModel(options: ImageModelOptions = {}): {
             ? IMAGE_SPEND_ERROR
             : null;
       session.image = session.status === 'ready' ? { path: IMAGE_STORY_PATH, width: 64, height: 36 } : null;
+      for (const archivedAttempt of archived.values())
+        if (archivedAttempt.session.id === id && archivedAttempt.attempt.status === 'submitted') {
+          archivedAttempt.session = snapshot(session);
+          archivedAttempt.attempt.status = session.status === 'ready' ? 'downloaded' : 'failed';
+        }
     }
     return snapshot(session);
   };
@@ -215,6 +283,15 @@ export function createImageModel(options: ImageModelOptions = {}): {
       })
     );
   const referenceImages: ReferenceImageGenerationApi = {
+    list: async () => [...archived.values()].map(({ attempt }) => structuredClone(attempt)),
+    resume: async (project, sessionId, attemptId) => {
+      const stored = archived.get(`${sessionId}:${attemptId}`);
+      if (!stored || stored.attempt.problem) throw new Error(stored?.attempt.problem ?? 'Попытка не найдена.');
+      inspection.resumes.push({ project, sessionId, attemptId });
+      const session = snapshot(stored.session);
+      sessions.set(sessionId, session);
+      return snapshot(session);
+    },
     inspect: async (input) => {
       if (options.failInspectOnce && ++imageInspections === 1) throw new Error(referenceGenerationMessages.referenceInputsInvalid);
       return inspectInputs(input);
@@ -254,7 +331,7 @@ export function createImageModel(options: ImageModelOptions = {}): {
       // Повтор записи расхода при приёмке не создаёт второго платного запроса.
       session.error = null;
       accepted.add(id);
-      return { id, path: IMAGE_STORY_PATH, prompt: session.prompt };
+      return { id, path: IMAGE_STORY_PATH, prompt: session.prompt, ...(session.view ? { view: session.view } : {}) };
     },
     attach: async (id, entityId, view) => {
       ready(id);
@@ -285,6 +362,7 @@ export function createImageModel(options: ImageModelOptions = {}): {
       for (const resolve of pending) resolve();
       pending.clear();
       sessions.clear();
+      archived.clear();
       accepted.clear();
       polls.clear();
     }

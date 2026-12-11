@@ -19,6 +19,20 @@ export interface Approval {
 }
 
 /**
+ * ArchiveAttempt описывает существующий платный запрос; список ничего не подготавливает
+ * и не меняет. Problem запрещает продолжение без подмены его новой платной отправкой.
+ */
+export interface ArchiveAttempt {
+    "sessionId": string;
+    "attemptId": string;
+    "prompt": string;
+    "provider": string;
+    "status": string;
+    "problem"?: string;
+    "number": number;
+}
+
+/**
  * Image — изображение сессии: абсолютный путь кандидата (или принятой обложки) и размеры.
  */
 export interface Image {
@@ -45,6 +59,11 @@ export interface Quote {
 export interface Session {
     "id": string;
     "prompt": string;
+
+    /**
+     * View принадлежит промпту сессии; пустой — ракурс не указан.
+     */
+    "view"?: string;
 
     /**
      * ReferenceImages — закреплённые копии выбранных опор в папке сессии (references/R001.ext …).

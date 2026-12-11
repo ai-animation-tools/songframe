@@ -11,6 +11,7 @@ import (
 	"songframe/internal/dynvalue"
 	"songframe/internal/mediaapi"
 	"songframe/internal/mediafile"
+	"songframe/internal/sources"
 )
 
 // InputImage — опора, явно выбранная пользователем: абсолютный путь, нейтральная подпись и, если
@@ -26,6 +27,8 @@ type InputImage struct {
 // ввод.
 type GenerationInput struct {
 	Images []InputImage `json:"images"`
+	// View — ракурс, вошедший в промпт этой сессии, а не текущее значение редактора.
+	View string `json:"view,omitempty"`
 }
 
 var sha256Pattern = regexp.MustCompile(`^[a-f0-9]{64}$`)
@@ -37,6 +40,9 @@ var sha256Pattern = regexp.MustCompile(`^[a-f0-9]{64}$`)
 // изображения — с размерами и своим расширением. Любой другой отказ — TextReferenceInputsInvalid.
 // Итог дополнительно проверяется mediafile.CheckedReferences (обычный файл, не ссылка).
 func Inspect(input GenerationInput) ([]mediaapi.ReferenceImage, error) {
+	if input.View != "" && (!sources.IsReferenceView(input.View) || input.View == "other" || input.View == "sheet") {
+		return nil, errors.New(mediafile.TextReferenceInputsInvalid)
+	}
 	if input.Images == nil {
 		return nil, errors.New(mediafile.TextReferenceInputsInvalid)
 	}

@@ -463,3 +463,25 @@ export const InitialStateWithoutChoice: Story = {
     await expect(referencePageSnapshot().cast.entities[0].initial_state.coat).toBe('зелёная');
   }
 };
+
+export const ArchivedReference: Story = {
+  tags: ['ci'],
+  name: 'Архив изображений — получить и принять к текущей сущности',
+  parameters: { songframe: referencePageOptions('cast', { archive: 'submitted' }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement),
+      screen = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: sourcesTexts.generateReferenceImage }));
+    const dialog = within(await screen.findByRole('dialog', { name: sourcesTexts.createReferenceImage }));
+    await userEvent.click(dialog.getByRole('button', { name: sourcesTexts.referenceArchive }));
+    await userEvent.click(await dialog.findByRole('radio'));
+    await expect(dialog.getByRole('textbox', { name: sourcesTexts.referenceArchivePrompt })).toHaveValue('  Архивный портрет механика сбоку.\n');
+    await userEvent.click(dialog.getByRole('button', { name: sourcesTexts.referenceArchiveResume }));
+    await waitFor(() => expect(dialog.getByRole('button', { name: sourcesTexts.accept })).toBeEnabled());
+    await expect(referencePageInspection()).toMatchObject({ creates: [], generations: 0, preparations: 0, attachments: [] });
+    await userEvent.click(dialog.getByRole('button', { name: sourcesTexts.accept }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(referencePageInspection()).toMatchObject({ attachments: ['hero'], attachedViews: ['side'], creates: [], generations: 0, preparations: 0 });
+    await expect(await screen.findByText(castTexts.imageAttached)).toBeVisible();
+  }
+};

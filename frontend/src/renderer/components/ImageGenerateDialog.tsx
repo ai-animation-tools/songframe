@@ -14,6 +14,8 @@ import {
   DialogContent,
   DialogTitle,
   FormControlLabel,
+  Radio,
+  RadioGroup,
   Stack,
   TextField,
   Typography
@@ -91,6 +93,10 @@ export function ImageGenerateDialog({
   const selectedInput = supports.input;
   const {
     session,
+    archive,
+    archiveLoading,
+    archiveError,
+    resume,
     working,
     accepting,
     attachmentPending,
@@ -104,7 +110,9 @@ export function ImageGenerateDialog({
     invalidate,
     editPrompt,
     promptChanged
-  } = useImageGeneration(project, selectedInput);
+  } = useImageGeneration(project, { ...selectedInput, ...(composer.options.view ? { view: composer.options.view } : {}) });
+  const [archiveChoice, setArchiveChoice] = useState('');
+  const archiveAttempt = archive.find((attempt) => JSON.stringify([attempt.sessionId, attempt.attemptId]) === archiveChoice);
   const [gallery, setGallery] = useState<{ key: string; index: number; images: { imagePath: string; label: string }[] } | null>(null);
   // При ответе create галерея старого набора закрывается до обновления внутреннего индекса.
   const galleryKey = JSON.stringify({ session: session?.id ?? null, images: referenceOptions });
@@ -139,8 +147,8 @@ export function ImageGenerateDialog({
     action();
   };
   /**
-   * Правка только текста. До первой попытки она сбрасывает запрос целиком, как смена опор. После попытки
-   * кандидат остаётся, а подготовка, цена и согласия снимаются: «Ещё» создаст новую сессию с теми же опорами.
+   * Правка текста снимает прежний кандидат, подготовку, цену и согласия.
+   * Опоры остаются выбранными, исходник прежнего кандидата хранится в архиве.
    */
   const changePrompt = (action: () => void): void => {
     if (!attempted) {
@@ -319,6 +327,101 @@ export function ImageGenerateDialog({
             <Typography variant="body2" color="text.secondary">
               {session ? sourcesTexts.referenceContextFixed : sourcesTexts.referencePromptHint}
             </Typography>
+            <Accordion disableGutters variant="outlined" slotProps={{ transition: { unmountOnExit: true } }} sx={{ '&:before': { display: 'none' } }}>
+              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                <Typography variant="subtitle2">{sourcesTexts.referenceArchive}</Typography>
+              </AccordionSummary>
+              <AccordionDetails>
+                <Stack spacing={2}>
+                  <Typography variant="body2" color="text.secondary">
+                    {sourcesTexts.referenceArchiveHint}
+                  </Typography>
+                  {archiveLoading && <Typography role="status">{sourcesTexts.referenceArchiveLoading}</Typography>}
+                  {archiveError && <Alert severity="error">{archiveError}</Alert>}
+                  {!archiveLoading && !archiveError && archive.length === 0 && <Typography variant="body2">{sourcesTexts.referenceArchiveEmpty}</Typography>}
+                  <RadioGroup
+                    aria-label={sourcesTexts.referenceArchiveSelect}
+                    value={archiveChoice}
+                    onChange={(event) => setArchiveChoice(event.target.value)}
+                    sx={{ maxHeight: 320, overflowY: 'auto' }}
+                  >
+                    {archive.map((attempt) => {
+                      const key = JSON.stringify([attempt.sessionId, attempt.attemptId]);
+                      return (
+                        <FormControlLabel
+                          key={key}
+                          value={key}
+                          disabled={editingBlocked}
+                          control={<Radio />}
+                          sx={{ alignItems: 'flex-start', '& .MuiFormControlLabel-label': { minWidth: 0, py: 1 } }}
+                          label={
+                            <Stack spacing={0.5}>
+                              <Typography variant="body2">
+                                {sourcesTexts.referenceArchiveAttempt({
+                                  number: attempt.number,
+                                  provider: mediaProviderInfo(attempt.provider, 'image')?.title ?? attempt.provider,
+                                  status: sourcesTexts.referenceArchiveStatus(attempt.status)
+                                })}
+                              </Typography>
+                              <Typography
+                                variant="caption"
+                                color="text.secondary"
+                                sx={{
+                                  whiteSpace: 'pre-wrap',
+                                  overflowWrap: 'anywhere',
+                                  display: '-webkit-box',
+                                  WebkitLineClamp: 3,
+                                  WebkitBoxOrient: 'vertical',
+                                  overflow: 'hidden'
+                                }}
+                              >
+                                {attempt.prompt}
+                              </Typography>
+                            </Stack>
+                          }
+                        />
+                      );
+                    })}
+                  </RadioGroup>
+                  {archiveAttempt && (
+                    <>
+                      <TextField
+                        label={sourcesTexts.referenceArchivePrompt}
+                        value={archiveAttempt.prompt}
+                        multiline
+                        fullWidth
+                        minRows={3}
+                        maxRows={8}
+                        slotProps={{ input: { readOnly: true } }}
+                      />
+                      {archiveAttempt.problem && <Alert severity="warning">{archiveAttempt.problem}</Alert>}
+                    </>
+                  )}
+                  {archive.length > 0 && (
+                    <Box>
+                      <ActionButton
+                        startIcon={<RefreshIcon />}
+                        disabled={!archiveAttempt || !!archiveAttempt.problem || editingBlocked}
+                        disabledReason={
+                          archiveAttempt?.problem ?? (editingBlocked ? sourcesTexts.referenceConstructorBusy : sourcesTexts.referenceArchiveSelect)
+                        }
+                        onClick={() => {
+                          if (!archiveAttempt || editingBlocked) return;
+                          setConfirmation(null);
+                          setAgreedToken(null);
+                          setGallery(null);
+                          void resume(archiveAttempt).then((restored) => {
+                            if (restored && alive.current) composer.edit(restored.prompt);
+                          });
+                        }}
+                      >
+                        {archiveAttempt?.status === 'downloaded' ? sourcesTexts.referenceArchiveOpen : sourcesTexts.referenceArchiveResume}
+                      </ActionButton>
+                    </Box>
+                  )}
+                </Stack>
+              </AccordionDetails>
+            </Accordion>
             {supports.loading && (
               <Typography role="status" variant="body2">
                 {sourcesTexts.referenceSupportsLoading}
@@ -534,8 +637,8 @@ export function ImageGenerateDialog({
             disabledReason={acceptReason}
             onClick={() => {
               void accept(async (result) => {
-                // Ракурс из конструктора становится видом изображения при привязке.
-                await onAccepted({ ...result, view: composer.options.view });
+                // Ответ принадлежит реальной попытке, включая сохранённый ракурс.
+                await onAccepted(result);
                 if (alive.current) onClose();
               });
             }}

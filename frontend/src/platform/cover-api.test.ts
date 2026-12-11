@@ -52,6 +52,7 @@ function bindings(referenceImages: Record<string, unknown>): Bindings {
 const session: CoverGenerationSession = {
   id: 'session-1',
   prompt: 'Референс лодки.',
+  view: 'front',
   referenceImages: [{ path: '/tmp/songframe-cover-1/references/R001.png', label: 'Лодка', sha256: 'a'.repeat(64), bytes: 120 }],
   status: 'idle',
   image: null,
@@ -64,7 +65,37 @@ const session: CoverGenerationSession = {
   quote: { credits: 3, balance: 100, verdict: 'ok' }
 };
 
-describe('window.api.referenceImages и window.api.referenceImages', () => {
+describe('window.api.referenceImages', () => {
+  it('передаёт архивные DTO и возобновляет получение без подготовки и оплаты', async () => {
+    const attempts = [
+      { sessionId: 'old-session', attemptId: 'attempt-2', prompt: '  Исходный промпт\n', provider: 'test', status: 'submitted', number: 2 },
+      {
+        sessionId: 'unknown-session',
+        attemptId: 'attempt-1',
+        prompt: 'Другой запрос',
+        provider: 'test',
+        status: 'unknown',
+        problem: 'Не сохранён ID отправки',
+        number: 1
+      }
+    ];
+    const service = {
+      List: vi.fn(async () => attempts),
+      Resume: vi.fn(async () => ({ ...session, prompt: attempts[0].prompt, view: 'side' })),
+      Create: vi.fn(),
+      Prepare: vi.fn(),
+      Generate: vi.fn()
+    };
+    const api = createApi(bindings(service));
+    await expect(api.referenceImages.list('/клип')).resolves.toEqual(attempts);
+    expect(service.List).toHaveBeenCalledExactlyOnceWith('/клип');
+    await expect(api.referenceImages.resume('/клип', 'old-session', 'attempt-2')).resolves.toMatchObject({ prompt: attempts[0].prompt, view: 'side' });
+    expect(service.Resume).toHaveBeenCalledExactlyOnceWith('/клип', 'old-session', 'attempt-2');
+    expect(service.Create).not.toHaveBeenCalled();
+    expect(service.Prepare).not.toHaveBeenCalled();
+    expect(service.Generate).not.toHaveBeenCalled();
+  });
+
   it('передаёт сессии, согласие и полный оригинал как есть', async () => {
     const service = {
       Inspect: vi.fn(async () => session.referenceImages),
@@ -76,10 +107,10 @@ describe('window.api.referenceImages и window.api.referenceImages', () => {
       Close: vi.fn(async () => undefined)
     };
     const api = createApi(bindings(service));
-    const input = { images: [{ path: '/клип/source/boat.png', label: 'Лодка' }] };
+    const input = { images: [{ path: '/клип/source/boat.png', label: 'Лодка' }], view: 'front' as const };
     await expect(api.referenceImages.inspect(input)).resolves.toEqual(session.referenceImages);
     await expect(api.referenceImages.create('/клип', 'Референс лодки.', input)).resolves.toEqual(session);
-    expect(service.Create).toHaveBeenCalledWith('/клип', 'Референс лодки.', { images: [{ path: '/клип/source/boat.png', label: 'Лодка' }] });
+    expect(service.Create).toHaveBeenCalledWith('/клип', 'Референс лодки.', { images: [{ path: '/клип/source/boat.png', label: 'Лодка' }], view: 'front' });
     expect(Object.keys(service.Create.mock.calls[0]?.[2]?.images[0] ?? {})).toEqual(['path', 'label']);
     await api.referenceImages.create('/клип', 'Без опор.');
     expect(service.Create).toHaveBeenLastCalledWith('/клип', 'Без опор.', null);

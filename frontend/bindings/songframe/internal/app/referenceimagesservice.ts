@@ -30,7 +30,7 @@ export function Accept(id: string): $CancellablePromise<referenceimage$0.Result>
 
 /**
  * Attach принимает оригинал и добавляет его в исходники и к сохранённой сущности кастинга, не
- * заменяя прежние изображения; view — ракурс из окна генерации, пустой — вид по умолчанию. Повтор
+ * заменяя прежние изображения; ракурс берётся из попытки, параметр view не меняет её происхождение. Повтор
  * для той же сущности ничего не меняет.
  */
 export function Attach(id: string, entityID: string, view: string): $CancellablePromise<void> {
@@ -73,10 +73,25 @@ export function Inspect(input: referenceimage$0.GenerationInput): $CancellablePr
 }
 
 /**
+ * List читает архивные попытки текущего проекта, не создавая запросов и не меняя исходники.
+ */
+export function List(project: string): $CancellablePromise<covergen$0.ArchiveAttempt[]> {
+    return $Call.ByID(2180644389, project);
+}
+
+/**
  * Prepare готовит следующую попытку и цену; запрос генерации не отправляется.
  */
 export function Prepare(id: string): $CancellablePromise<covergen$0.Session> {
     return $Call.ByID(2364802264, id);
+}
+
+/**
+ * Resume получает прежний запрос по сохранённому провайдеру: настройки новой генерации
+ * и её согласования к уже отправленной попытке не применяются.
+ */
+export function Resume(project: string, sessionID: string, attemptID: string): $CancellablePromise<covergen$0.Session> {
+    return $Call.ByID(175519838, project, sessionID, attemptID);
 }
 
 /**

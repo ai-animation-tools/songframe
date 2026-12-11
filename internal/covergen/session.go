@@ -35,6 +35,7 @@ import (
 	"songframe/internal/mediaproviders"
 	"songframe/internal/projectfile"
 	"songframe/internal/projectfs"
+	"songframe/internal/providers"
 	"songframe/internal/providers/agentexec"
 	"songframe/internal/referenceimage"
 	"songframe/internal/spend"
@@ -80,6 +81,8 @@ type Quote struct {
 type Session struct {
 	ID     string `json:"id"`
 	Prompt string `json:"prompt"`
+	// View принадлежит промпту сессии; пустой — ракурс не указан.
+	View string `json:"view,omitempty"`
 	// ReferenceImages — закреплённые копии выбранных опор в папке сессии (references/R001.ext …).
 	ReferenceImages []mediaapi.ReferenceImage `json:"referenceImages"`
 	Status          string                    `json:"status"`
@@ -167,6 +170,8 @@ type Options struct {
 	CropImage func(input, output string, crop Crop) error
 	// Prepare — подготовка запроса провайдером изображений проекта (PrepareProject).
 	Prepare func(ctx context.Context, input CandidateInput) (*Candidate, error)
+	// Resume продолжает только сохранённую платную попытку; новая подготовка и отправка запрещены.
+	Resume func(context.Context, providers.PreparedRequest) (string, error)
 	// AllowMedia разрешает медиасерверу окна папку архива с копиями опор и результатами.
 	// Явное разрешение позволяет показать превью и в отдельно открытом окне.
 	// Ошибка не мешает генерации; nil — не нужно (тесты).
@@ -181,6 +186,8 @@ type prepared struct {
 	candidate  *Candidate
 	workDir    string
 	references []mediaapi.ReferenceImage
+	// resumed исключает проверки текущего редактора: запрос уже зафиксирован и оплачен.
+	resumed bool
 }
 
 // record — сессия и её служебное состояние. Все поля защищены Generator.mu; done закрывается по
@@ -196,6 +203,10 @@ type record struct {
 	// original удерживает полный результат после обрезки: UI по-прежнему получает квадрат,
 	// а архивная квитанция связывает попытку с оригиналом и его исходными размерами.
 	original *Image
+	// receipt сохраняет расширения прочитанной квитанции при обновлении её состояния.
+	receipt *dynvalue.Object
+	// attemptID различает оригиналы нескольких попыток одной сессии при привязке к исходникам.
+	attemptID string
 }
 
 // Generator — сессии одной формы (обложки или референса).
@@ -359,6 +370,9 @@ func (g *Generator) Create(project, prompt string, input *referenceimage.Generat
 		_ = g.options.AllowMedia(root)
 	}
 	session := Session{ID: id, Prompt: prompt, ReferenceImages: []mediaapi.ReferenceImage{}, Status: StatusIdle, Provider: provider.(string)}
+	if input != nil {
+		session.View = input.View
+	}
 	if model != "" {
 		session.Model = &model
 	}
@@ -568,6 +582,7 @@ func (g *Generator) Generate(id, requestSha string, approval *Approval) (Session
 		return Session{}, err
 	}
 	item.prepared = nil
+	item.attemptID = filepath.Base(attempt.workDir)
 	item.session.ApprovalToken = nil
 	// Каждая отправка остаётся в собственной папке: «Ещё» не уничтожает
 	// полученные оригиналы, оплаченные запросы и сведения незавершённых попыток.
@@ -609,21 +624,23 @@ func (g *Generator) run(ctx context.Context, item *record, attempt *prepared, al
 	g.mu.Unlock()
 	t := g.texts
 	image, err := func() (*Image, error) {
-		if err := g.options.AssertSelection(project); err != nil {
-			return nil, err
-		}
-		provider, err := currentProvider(project)
-		if err != nil {
-			return nil, err
-		}
-		if provider != attempt.candidate.Provider {
-			return nil, errors.New(t.providerChanged)
-		}
-		if _, err := mediafile.CheckedReferences(sessionReferences); err != nil {
-			return nil, err
-		}
-		if _, err := mediafile.CheckedReferences(attempt.references); err != nil {
-			return nil, err
+		if !attempt.resumed {
+			if err := g.options.AssertSelection(project); err != nil {
+				return nil, err
+			}
+			provider, err := currentProvider(project)
+			if err != nil {
+				return nil, err
+			}
+			if provider != attempt.candidate.Provider {
+				return nil, errors.New(t.providerChanged)
+			}
+			if _, err := mediafile.CheckedReferences(sessionReferences); err != nil {
+				return nil, err
+			}
+			if _, err := mediafile.CheckedReferences(attempt.references); err != nil {
+				return nil, err
+			}
 		}
 		output, err := attempt.candidate.Generate(ctx, allowUnknownCost)
 		var warning *spendRecordError
@@ -822,7 +839,26 @@ func (g *Generator) AcceptReference(id string) (referenceimage.Result, error) {
 	if err := g.archive(item); err != nil {
 		return referenceimage.Result{}, err
 	}
-	return referenceimage.Result{ID: id, Path: item.session.Image.Path, Prompt: item.session.Prompt}, nil
+	return referenceimage.Result{ID: id, Path: item.session.Image.Path, Prompt: item.session.Prompt, View: item.session.View}, nil
+}
+
+// ReferenceAttachment возвращает принятый оригинал с ключом конкретной попытки для
+// referenceimage.Attach. Ключ окна остаётся прежним: разные оригиналы не подменяют друг друга.
+func (g *Generator) ReferenceAttachment(id string) (referenceimage.Result, error) {
+	result, err := g.AcceptReference(id)
+	if err != nil {
+		return referenceimage.Result{}, err
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	item, err := g.record(id)
+	if err != nil {
+		return referenceimage.Result{}, err
+	}
+	if item.attemptID != "" {
+		result.ID = id + "-" + item.attemptID
+	}
+	return result, nil
 }
 
 // Project — канонический путь проекта сессии.
@@ -855,7 +891,30 @@ func (g *Generator) archive(item *record) error {
 	if receipt.Image != nil {
 		receipt.Image.Path = archivePath(item.root, receipt.Image.Path)
 	}
-	return projectfs.WriteJSON(filepath.Join(item.root, "session.json"), receipt)
+	lock := projectfs.LockProject(item.project)
+	defer lock.Unlock()
+	if err := projectfs.CheckWrite(item.project); err != nil {
+		return err
+	}
+	var value any = receipt
+	if item.receipt != nil {
+		// Обновляются только известные поля; посторонние расширения сохраняют свои значения.
+		data, err := json.Marshal(receipt)
+		if err != nil {
+			return err
+		}
+		parsed, err := dynvalue.Parse(data)
+		if err != nil {
+			return err
+		}
+		known := parsed.(*dynvalue.Object)
+		value = mergeArchiveReceipt(item.receipt, known)
+	}
+	if err := projectfs.WriteJSON(filepath.Join(item.root, "session.json"), value); err != nil {
+		return err
+	}
+	lock.Changed()
+	return nil
 }
 
 // Close — cover.close: отменяет подготовку или генерацию, дожидается её завершения, затем
@@ -879,6 +938,10 @@ func (g *Generator) Close(id string) error {
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	// Второе закрытие старого окна не должно удалить уже повторно открытую сессию того же ID.
+	if g.sessions[id] != item {
+		return nil
+	}
 	if err := g.archive(item); err != nil {
 		return err
 	}

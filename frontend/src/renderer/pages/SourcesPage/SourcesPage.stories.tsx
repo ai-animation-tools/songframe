@@ -783,3 +783,29 @@ export const TrackCoverPreview: Story = {
     await expect(referencePageSnapshot().sourceSaves).toBe(0);
   }
 };
+
+export const ArchivedReference: Story = {
+  tags: ['ci'],
+  name: 'Архив изображений — локальный оригинал добавляется в черновик с прежним промптом и ракурсом',
+  globals: { theme: 'dark' },
+  parameters: { songframe: referencePageOptions('sources', { archive: 'downloaded' }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement),
+      screen = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: new RegExp(REFERENCE_PAGE_NAME) }));
+    const before = referencePageSnapshot();
+    await userEvent.click(canvas.getByRole('button', { name: sourcesTexts.generateReferenceImage }));
+    const dialog = within(await screen.findByRole('dialog', { name: sourcesTexts.createReferenceImage }));
+    await userEvent.click(dialog.getByRole('button', { name: sourcesTexts.referenceArchive }));
+    await userEvent.click(await dialog.findByRole('radio'));
+    await userEvent.click(dialog.getByRole('button', { name: sourcesTexts.referenceArchiveOpen }));
+    await waitFor(() => expect(dialog.getByRole('button', { name: sourcesTexts.accept })).toBeEnabled());
+    await expect(referencePageSnapshot()).toEqual(before);
+    await userEvent.click(dialog.getByRole('button', { name: sourcesTexts.accept }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(canvas.getAllByRole('textbox', { name: sourcesTexts.imagePrompt }).at(-1)).toHaveValue('  Архивный портрет механика сбоку.\n');
+    await expect(canvas.getAllByRole('combobox', { name: sourcesTexts.view }).at(-1)).toHaveTextContent('Сбоку');
+    await expect(referencePageSnapshot()).toEqual(before);
+    await expect(referencePageInspection()).toMatchObject({ creates: [], preparations: 0, generations: 0, attachments: [] });
+  }
+};

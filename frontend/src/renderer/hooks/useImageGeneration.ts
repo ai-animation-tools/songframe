@@ -2,7 +2,7 @@ import { sourcesTexts } from '@shared/texts/sources';
 /** Общий цикл изображений: подготовка и согласование всегда предшествуют единственной отправке. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReferenceImageGenerationInput } from '@shared/reference-image-generation';
-import type { CoverGenerationApproval, CoverGenerationSession } from '@shared/cover-generation';
+import type { CoverGenerationApproval, CoverGenerationSession, ImageGenerationArchiveAttempt } from '@shared/cover-generation';
 import type { ReferenceView } from '@shared/types';
 import { MEDIA_PROVIDERS } from '@shared/media-providers';
 import { priceAllowsGeneration } from '@shared/generation-consent';
@@ -13,7 +13,7 @@ export interface ImageGenerationResult {
   id: string;
   path: string;
   prompt?: string;
-  /** Ракурс, выбранный в конструкторе референса; null или нет — не задан. */
+  /** Ракурс использованной попытки, включая восстановленную из архива; null или нет — не задан. */
   view?: ReferenceView | null;
 }
 
@@ -22,6 +22,9 @@ export function useImageGeneration(project: string, referenceInput?: ReferenceIm
   const { describeError, notify, aiAccess } = useApp();
   // Референс готовит провайдер изображений проекта; выбранный агент на неё не влияет.
   const blockedReason = aiActionProblem(aiAccess, 'image');
+  const [archive, setArchive] = useState<ImageGenerationArchiveAttempt[]>([]);
+  const [archiveLoading, setArchiveLoading] = useState(true);
+  const [archiveError, setArchiveError] = useState<string | null>(null);
   const [session, setSession] = useState<CoverGenerationSession | null>(null);
   const [working, setWorking] = useState(false);
   const [accepting, setAccepting] = useState(false);
@@ -61,6 +64,27 @@ export function useImageGeneration(project: string, referenceInput?: ReferenceIm
       }
     };
   }, [release, notify, describeError]);
+
+  // Архив читается при каждом открытии окна; поздний ответ не обновляет уже закрытый диалог.
+  useEffect(() => {
+    let cancelled = false;
+    setArchiveLoading(true);
+    setArchiveError(null);
+    api
+      .list(project)
+      .then((attempts) => {
+        if (!cancelled) setArchive(attempts);
+      })
+      .catch((failure) => {
+        if (!cancelled) setArchiveError(describeError(failure));
+      })
+      .finally(() => {
+        if (!cancelled) setArchiveLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [api, project, describeError]);
 
   const update = useCallback((next: CoverGenerationSession): boolean => {
     if (!alive.current) return false;
@@ -109,7 +133,7 @@ export function useImageGeneration(project: string, referenceInput?: ReferenceIm
     // Запрос получает только явно выбранные опоры.
     const created = await api.create(project, text, referenceInput ?? { images: [] });
     id.current = created.id;
-    // Закрытие диалога может опередить create: полученный позднее каталог всё равно удаляется.
+    // Закрытие диалога может опередить create: полученная позднее сессия всё равно закрывается с сохранением архива.
     if (!update(created)) {
       await release(created.id);
       return null;
@@ -140,6 +164,25 @@ export function useImageGeneration(project: string, referenceInput?: ReferenceIm
     if (previous) void release(previous).catch((failure) => notify(describeError(failure), 'error'));
   };
 
+  /** Получение архива не готовит новую попытку: исходный промпт и ракурс принадлежат сохранённой сессии. */
+  const resume = (attempt: ImageGenerationArchiveAttempt): Promise<CoverGenerationSession | null | undefined> =>
+    perform(async () => {
+      if (attempt.problem || referenceResult.current || session?.status === 'generating') return null;
+      const previous = id.current;
+      dropSession();
+      if (previous) await release(previous);
+      // Один ID может открываться несколько раз; прежний close не должен поглотить закрытие новой сессии.
+      closed.current.delete(attempt.sessionId);
+      const restored = await api.resume(project, attempt.sessionId, attempt.attemptId);
+      id.current = restored.id;
+      if (!update(restored)) {
+        await release(restored.id);
+        return null;
+      }
+      setSessionPrompt(restored.prompt);
+      return restored;
+    });
+
   /** Новый текст или набор опор снимает согласование и кандидат до следующего render. */
   const invalidate = (): boolean => {
     if (!editable()) return false;
@@ -147,15 +190,8 @@ export function useImageGeneration(project: string, referenceInput?: ReferenceIm
     return true;
   };
 
-  /**
-   * Правка текста после попытки: кандидат и ошибка прежней попытки остаются на виду, а подготовленный
-   * запрос, его цена и согласования сразу перестают действовать. Новую сессию создаёт только «Ещё».
-   */
-  const editPrompt = (): boolean => {
-    if (!editable()) return false;
-    setPreparedSha(null);
-    return true;
-  };
+  /** Правка промпта снимает кандидат и согласие; его исходник остаётся в архиве. */
+  const editPrompt = (): boolean => invalidate();
 
   /** Текст редактора расходится с тем, по которому создана текущая сессия. */
   const promptChanged = (prompt: string): boolean => sessionPrompt !== null && requestPrompt(prompt) !== sessionPrompt;
@@ -168,6 +204,8 @@ export function useImageGeneration(project: string, referenceInput?: ReferenceIm
    */
   const next = (prompt?: string): Promise<CoverGenerationSession | null | undefined> =>
     perform(async () => {
+      // Правка в окне подтверждения уже сняла старую сессию до текущего render.
+      if (!id.current && prompt?.trim()) return create(prompt);
       if (!session || id.current !== session.id) return null;
       if (prompt === undefined || !promptChanged(prompt)) return prepare(session.id);
       if (!prompt.trim() || accepting || referenceResult.current) return null;
@@ -241,6 +279,10 @@ export function useImageGeneration(project: string, referenceInput?: ReferenceIm
 
   return {
     session,
+    archive,
+    archiveLoading,
+    archiveError,
+    resume,
     working,
     accepting,
     attachmentPending,

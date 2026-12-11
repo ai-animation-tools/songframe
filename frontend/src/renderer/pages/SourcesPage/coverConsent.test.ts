@@ -61,6 +61,10 @@ vi.mock('../../hooks/useReferenceImageComposer', () => ({
 vi.mock('../../hooks/useImageGeneration', () => ({
   useImageGeneration: () => ({
     session: fixture.session,
+    archive: [],
+    archiveLoading: false,
+    archiveError: null,
+    resume: vi.fn(),
     preparedSha: fixture.session?.requestSha,
     working: false,
     accepting: false,
@@ -261,10 +265,10 @@ describe('согласование изображения референса с 
       expect(tree.map((node) => text(node.props.children as ReactNode))).toContain('Изображение для: Герой <&>');
       expect(button(tree, 'Принять').props.disabled).toBe(false);
       click(button(tree, 'Принять'));
-      const [apply] = fixture.accept.mock.calls[0] as [(result: { id: string; path: string; prompt: string }) => Promise<void>];
+      const [apply] = fixture.accept.mock.calls[0] as [(result: { id: string; path: string; prompt: string; view?: 'side' }) => Promise<void>];
       expect(onClose).not.toHaveBeenCalled();
-      await apply({ id: 'reference-session', path: '/tmp/wide.png', prompt: 'Герой' });
-      expect(onAccepted).toHaveBeenCalledExactlyOnceWith({ id: 'reference-session', path: '/tmp/wide.png', prompt: 'Герой', view: null });
+      await apply({ id: 'reference-session', path: '/tmp/wide.png', prompt: 'Герой', view: 'side' });
+      expect(onAccepted).toHaveBeenCalledExactlyOnceWith({ id: 'reference-session', path: '/tmp/wide.png', prompt: 'Герой', view: 'side' });
       expect(onClose).toHaveBeenCalledTimes(1);
     } finally {
       restore();

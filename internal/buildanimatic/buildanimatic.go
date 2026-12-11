@@ -8,8 +8,10 @@
 // план кодируется в отдельный фрагмент (кэш plan/animatic/.cache/segments), фрагменты склеиваются
 // копированием видеопотока, песня накладывается один раз, главы и название — FFmetadata. До
 // успешного завершения всех проверок прежний latest не меняется; затем в него переносятся
-// ровно три файла (MP4, manifest.json, README.md), и в конце запуска обновляются текстовые
-// представления проекта (internal/projectviews).
+// ровно три файла (MP4, manifest.json, README.md) общим журналом с восстановлением,
+// и в конце запуска обновляются текстовые представления проекта (internal/projectviews).
+// Выбранные медиа закрепляются отдельными копиями под projectfs; кодирование идёт вне
+// блокировки, финальная сверка повторяет выбор материалов и сохраняет семантический допуск.
 //
 // Внешние программы — только FFmpeg/ffprobe через internal/mediacmd (общий запуск без консоли с
 // отменой через context); параметры кодирования Encode и тексты отказов run/probe общие с
@@ -33,11 +35,11 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
 	"songframe/internal/filedigest"
 	"songframe/internal/mediacmd"
+	"songframe/internal/projectfs"
 	"songframe/internal/projectviews"
 	"songframe/internal/sceneregistry"
 	"songframe/internal/shoteffects"
@@ -287,7 +289,20 @@ func PreparePlan(ctx context.Context, root string) ([]*toolrt.Dict, *toolrt.Dict
 	return prepared.shots, toolcli.Record("path", prepared.track, "sha256", prepared.trackSHA), nil
 }
 
+// preparePlan сохраняет читающий вход API: выбор файлов, затем проверка звука.
 func preparePlan(ctx context.Context, root string) (*plan, error) {
+	prepared, err := selectPlan(root)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkPlanAudio(ctx, root, prepared); err != nil {
+		return nil, err
+	}
+	return prepared, nil
+}
+
+// selectPlan выбирает материалы без запуска кодеков; его можно вызвать под LockProject.
+func selectPlan(root string) (*plan, error) {
 	project, err := sceneregistry.LoadProject(root, false)
 	if err != nil {
 		return nil, err
@@ -352,24 +367,6 @@ func preparePlan(ctx context.Context, root string) (*plan, error) {
 	track, err := local(root, "source/track.mp3")
 	if err != nil {
 		return nil, err
-	}
-	duration, err := decodedAudioDuration(ctx, track)
-	if err != nil {
-		return nil, err
-	}
-	end, err := toolrt.NewDecimal(shots[len(shots)-1].Value("end"))
-	if err != nil {
-		return nil, err
-	}
-	difference, err := duration.Sub(end)
-	if err != nil {
-		return nil, err
-	}
-	step, _ := toolrt.DecimalInt(1).Div(toolrt.DecimalInt(fps))
-	if order, err := difference.Abs().Cmp(step); err != nil {
-		return nil, err
-	} else if order > 0 {
-		return nil, toolrt.New(toolrt.ValueError, textEndMismatch)
 	}
 	trackSHA, err := sha(track)
 	if err != nil {
@@ -713,13 +710,31 @@ func mediaCounts(shots []*toolrt.Dict) (video, cards, keyframes int64) {
 // 1920×1080 и удерживается окно плана; карточка опор — удержание первой опоры, растворение в
 // последнюю и удержание последней (40 / 20 / 40 % окна). Новый фрагмент проверяется ffprobe.
 func segment(ctx context.Context, cache *artifactCache, root string, shot *toolrt.Dict, toolchain string, fps int64) (string, error) {
+	pinned, err := os.MkdirTemp("", "songframe-segment-source-")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(pinned)
+	lock := projectfs.LockProject(root)
+	err = pinShot(root, pinned, shot)
+	lock.Unlock()
+	if err != nil {
+		return "", err
+	}
+	return segmentPinned(ctx, cache, pinned, shot, toolchain, fps)
+}
+
+// segmentPinned кодирует только отдельную копию, уже сопоставленную с рецептом кэша.
+func segmentPinned(ctx context.Context, cache *artifactCache, root string, shot *toolrt.Dict, toolchain string, fps int64) (string, error) {
 	media := shot.Value("media")
 	vf := "setpts=PTS-STARTPTS,setsar=1"
 	if media == "card" || media == "keyframes" {
 		vf = "scale=1920:1080:flags=lanczos,setsar=1,setpts=PTS-STARTPTS"
 	}
+	// Схема рецепта удостоверяет рендер отдельной копии: производные без этой
+	// гарантии не разделяют с ним ключ кэша, даже при совпадающем пути источника.
 	recipe := toolcli.Record(
-		"schema", toolrt.NewInt(2), "sha256", shot.Value("sha256"), "media", media, "frames", shot.Value("frames"),
+		"schema", toolrt.NewInt(3), "sha256", shot.Value("sha256"), "media", media, "frames", shot.Value("frames"),
 		"filter", vf, "encode", toolcli.Strings(mediacmd.Encode(fps)), "toolchain", toolchain,
 	)
 	if media == "keyframes" {
@@ -789,6 +804,14 @@ func segment(ctx context.Context, cache *artifactCache, root string, shot *toolr
 		if !ok {
 			return nil, toolrt.New(toolrt.ValueError, textSegmentInvalid)
 		}
+		// Квитанция не удостоверяет вход сама по себе: перед её записью сверяем
+		// именно копии, которые прочитал исполнитель, включая последнюю опору.
+		if err := verifyPinnedShot(root, shot); err != nil {
+			return nil, err
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		return toolcli.Record("frames", frames), nil
 	}
 	return cache.obtain("segments", recipe, ".mp4", produce)
@@ -808,26 +831,67 @@ var metadataSpecial = regexp.MustCompile(`([\\=;#])`)
 // latest заменяется только после всех проверок; временные файлы сборки удаляются в любом случае.
 func Build(ctx context.Context, root string, planOnly bool, out func(line string) error) (*toolrt.Dict, error) {
 	root = toolrt.ResolvePath(root)
-	registryDigest, err := sceneregistry.AnimaticDigestFile(toolrt.JoinPath(root, "plan/scenes.json"))
+	// Проверка без сборки не требует места под копии всего клипа. Отдельные
+	// источники нужны только кодированию; planOnly сохраняет читающий контракт.
+	pinned := root
+	var err error
+	if !planOnly {
+		pinned, err = os.MkdirTemp("", "songframe-animatic-sources-")
+		if err != nil {
+			return nil, err
+		}
+		defer os.RemoveAll(pinned)
+	}
+	var registryDigest string
+	var project, inputs *toolrt.Dict
+	var prepared *plan
+	// Выбор, отпечатки и отдельные копии относятся к одной короткой границе.
+	// Проверка звука и всё кодирование начинаются после освобождения замка.
+	err = func() error {
+		lock := projectfs.LockProject(root)
+		defer lock.Unlock()
+		if !planOnly {
+			if err := projectfs.CheckWrite(root); err != nil {
+				return err
+			}
+		}
+		var err error
+		registryDigest, err = sceneregistry.AnimaticDigestFile(toolrt.JoinPath(root, "plan/scenes.json"))
+		if err != nil {
+			return err
+		}
+		project, err = sceneregistry.LoadProject(root, false)
+		if err != nil {
+			return err
+		}
+		inputs, err = projectviews.ProjectInputs(project, true)
+		if err != nil {
+			return err
+		}
+		prepared, err = selectPlan(root)
+		if err != nil {
+			return err
+		}
+		if err := checkSelectedMaterials(root, prepared.shots, prepared, registryDigest, inputs); err != nil {
+			return err
+		}
+		if planOnly {
+			return nil
+		}
+		for _, shot := range prepared.shots {
+			if err := pinShot(root, pinned, shot); err != nil {
+				return err
+			}
+		}
+		return pinMaterial(root, pinned, prepared.track, prepared.trackSHA)
+	}()
 	if err != nil {
 		return nil, err
 	}
-	project, err := sceneregistry.LoadProject(root, false)
-	if err != nil {
+	if err := checkPlanAudio(ctx, pinned, prepared); err != nil {
 		return nil, err
 	}
-	inputs, err := projectviews.ProjectInputs(project, true)
-	if err != nil {
-		return nil, err
-	}
-	videoName, err := item(project, "animatic_video")
-	if err != nil {
-		return nil, err
-	}
-	prepared, err := preparePlan(ctx, root)
-	if err != nil {
-		return nil, err
-	}
+	videoName := project.Value("animatic_video")
 	shots := prepared.shots
 	video, cards, keyframes := mediaCounts(shots)
 	if planOnly {
@@ -846,7 +910,7 @@ func Build(ctx context.Context, root string, planOnly bool, out func(line string
 	}
 	parts := make([]string, 0, len(shots))
 	for _, shot := range shots {
-		part, err := segment(ctx, cache, root, shot, toolchain, prepared.fps)
+		part, err := segmentPinned(ctx, cache, pinned, shot, toolchain, prepared.fps)
 		if err != nil {
 			return nil, err
 		}
@@ -859,7 +923,7 @@ func Build(ctx context.Context, root string, planOnly bool, out func(line string
 			return nil, err
 		}
 	}
-	result, err := assemble(ctx, root, cache, shots, prepared, project, inputs, toolrt.Str(videoName), registryDigest, toolchain)
+	result, err := assemble(ctx, root, pinned, cache, shots, prepared, project, inputs, toolrt.Str(videoName), registryDigest, toolchain)
 	if err != nil {
 		return nil, err
 	}
@@ -881,9 +945,8 @@ func Build(ctx context.Context, root string, planOnly bool, out func(line string
 
 // assemble — вторая половина build(): склейка во временной папке кэша, проверки результата и
 // неизменности входов, публикация трёх файлов в latest. Возвращает записанный манифест.
-func assemble(ctx context.Context, root string, cache *artifactCache, shots []*toolrt.Dict, prepared *plan, project *toolrt.Dict,
+func assemble(ctx context.Context, root, pinned string, cache *artifactCache, shots []*toolrt.Dict, prepared *plan, project *toolrt.Dict,
 	inputs *toolrt.Dict, videoName, registryDigest, toolchain string) (*toolrt.Dict, error) {
-	base := toolrt.JoinPath(root, "plan/animatic")
 	if err := os.MkdirAll(cache.directory, 0o777); err != nil {
 		return nil, toolrt.OSErrorFrom(err, cache.directory)
 	}
@@ -921,7 +984,7 @@ func assemble(ctx context.Context, root string, cache *artifactCache, shots []*t
 		return nil, err
 	}
 	video := toolrt.JoinPath(work, videoName)
-	track := toolrt.JoinPath(root, prepared.track)
+	track := toolrt.JoinPath(pinned, prepared.track)
 	if _, err := run(ctx, mediacmd.FFmpeg(),
 		"-v", "error", "-nostdin", "-n", "-f", "concat", "-safe", "0", "-i", listing, "-i", track, "-i", metadata,
 		"-map", "0:v:0", "-map", "1:a:0", "-map_metadata", "2", "-map_chapters", "2",
@@ -948,6 +1011,16 @@ func assemble(ctx context.Context, root string, cache *artifactCache, shots []*t
 	if _, err := run(ctx, mediacmd.FFmpeg(), "-v", "error", "-threads", "2", "-i", video, "-f", "null", "-"); err != nil {
 		return nil, err
 	}
+	// Сверка и журнал разделяют общую короткую границу: после проверки
+	// входов другой писатель не может вклиниться между файлами latest.
+	lock := projectfs.LockProject(root)
+	defer lock.Unlock()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if err := projectfs.CheckWrite(root); err != nil {
+		return nil, err
+	}
 	if err := checkInputs(root, shots, prepared, registryDigest, inputs); err != nil {
 		return nil, err
 	}
@@ -965,7 +1038,8 @@ func assemble(ctx context.Context, root string, cache *artifactCache, shots []*t
 	if err := writeText(toolrt.JoinPath(work, "README.md"), readme(videoName)); err != nil {
 		return nil, err
 	}
-	if err := publish(base, work, videoName); err != nil {
+	lock.Changed()
+	if err := publish(root, work, videoName); err != nil {
 		return nil, err
 	}
 	return manifest, nil
@@ -1103,7 +1177,7 @@ func checkInputs(root string, shots []*toolrt.Dict, prepared *plan, registryDige
 	if !toolrt.Equal(current, inputs) {
 		return toolrt.New(toolrt.ValueError, textProjectChanged)
 	}
-	return nil
+	return checkSelectedMaterials(root, shots, prepared, registryDigest, inputs)
 }
 
 // manifestOf — манифест latest/manifest.json; порядок полей зафиксирован эталоном.
@@ -1166,62 +1240,6 @@ func floatItem(container any, key string) (float64, error) {
 		return 0, err
 	}
 	return toolrt.Float(value)
-}
-
-// publish — перенос трёх файлов готовой сборки в latest, удаление index.html и
-// прежнего MP4 из манифеста при смене имени. Список склейки и описание глав остаются во временной
-// папке. Прежний манифест читается до переноса: повреждённый JSON останавливает публикацию.
-func publish(base, work, videoName string) error {
-	latest := toolrt.JoinPath(base, "latest")
-	if err := os.Mkdir(latest, 0o777); err != nil && !(os.IsExist(err) && toolrt.IsDir(latest)) {
-		return toolrt.OSErrorFrom(err, latest)
-	}
-	previousManifest := toolrt.JoinPath(latest, "manifest.json")
-	var previous any
-	if toolrt.IsFile(previousManifest) {
-		value, err := toolrt.LoadJSONFile(previousManifest)
-		if err != nil {
-			return err
-		}
-		if previous, err = get(value, "video_file", nil); err != nil {
-			return err
-		}
-	}
-	for _, name := range []string{videoName, "manifest.json", "README.md"} {
-		from, to := toolrt.JoinPath(work, name), toolrt.JoinPath(latest, name)
-		if err := os.Rename(from, to); err != nil {
-			return toolrt.OSErrorFrom(err, from)
-		}
-	}
-	// index.html не входит в сборку; если он лежит в latest, убираем его после успешной проверки.
-	if err := unlinkMissingOK(toolrt.JoinPath(latest, "index.html")); err != nil {
-		return err
-	}
-	// При смене настроенного имени прежний результат не становится архивом. Удаляем только
-	// известный MP4 из манифеста, после публикации новой сборки.
-	if toolrt.Truthy(previous) && !toolrt.Equal(previous, videoName) {
-		name, ok := previous.(string)
-		if !ok {
-			return toolrt.Raise(toolrt.TypeError, "путь должен быть строкой, получено: %s", toolrt.TypeName(previous))
-		}
-		if toolrt.PathName(name) == name && strings.HasSuffix(name, ".mp4") {
-			if err := unlinkMissingOK(toolrt.JoinPath(latest, name)); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-// unlinkMissingOK удаляет файл; отсутствующий файл не ошибка, каталог — OSError EISDIR.
-func unlinkMissingOK(path string) error {
-	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
-		if toolrt.IsDir(path) {
-			return toolrt.OSErrorFrom(syscall.EISDIR, path)
-		}
-		return toolrt.OSErrorFrom(err, path)
-	}
-	return nil
 }
 
 // Parser — разбор аргументов инструмента build_animatic.
@@ -1288,6 +1306,13 @@ func Run(ctx context.Context, root string, args []string) toolcli.Output {
 // writeDocuments — запись представлений project_views после сборки: файл пишется, только если его
 // нет или текст отличается (сравнение после чтения в текстовом режиме, как read_text).
 func writeDocuments(root string) error {
+	// Производные тексты читаются и записываются под общей границей: поздний
+	// расчёт не должен заменить представления другого писателя проекта.
+	lock := projectfs.LockProject(root)
+	defer lock.Unlock()
+	if err := projectfs.CheckWrite(root); err != nil {
+		return err
+	}
 	sources := projectviews.NewSources(root)
 	prepared, err := projectviews.Prepare(sources)
 	if err != nil {
@@ -1308,7 +1333,12 @@ func writeDocuments(root string) error {
 				continue
 			}
 		}
-		if err := writeText(path, document.Text); err != nil {
+		data, err := toolrt.EncodeUTF8(toolrt.TextMode(document.Text))
+		if err != nil {
+			return err
+		}
+		lock.Changed()
+		if err := projectfs.WriteFile(path, data, 0o666); err != nil {
 			return err
 		}
 	}

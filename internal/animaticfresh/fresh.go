@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"songframe/internal/acceptance"
 	"songframe/internal/dynvalue"
 	"songframe/internal/filedigest"
 	"songframe/internal/projectfile"
@@ -351,8 +352,10 @@ func normalizeFrames(frames any) (any, error) {
 
 // selectFrames выбирает опоры плана так же, как approved_keyframes в update_scene_views: первая
 // подходящая очередь plan/awaiting/<план>, затем рабочие пакеты plan/batches в порядке имён.
-// Подходит workflow этого плана, не принятый, со всеми утверждёнными и существующими опорами.
+// Подходит workflow текущей постановки этого плана, не принятый, со всеми утверждёнными
+// и существующими опорами; неизвестный текущий отпечаток не создаёт дополнительного отказа.
 func selectFrames(project, shot string) (any, error) {
+	current := acceptance.CurrentShotFingerprint(project, shot)
 	batches := filepath.Join(project, "plan", "batches")
 	candidates := []string{filepath.Join(project, "plan", "awaiting", shot, "workflow.json")}
 	if dynvalue.Exists(batches) {
@@ -376,6 +379,11 @@ func selectFrames(project, shot string) (any, error) {
 		keyframes, isArray := dynvalue.AsArray(dynvalue.Get(workflow, "keyframes"))
 		if !dynvalue.StrictEqual(dynvalue.Get(workflow, "shot"), shot) || dynvalue.StrictEqual(dynvalue.Get(workflow, "stage"), "accepted") ||
 			!isArray || len(keyframes) == 0 {
+			continue
+		}
+		// Свежесть сравнивает те же опоры, что карточки: согласование прежней постановки
+		// не переносится на новую, а неизвестная постановка не меняет прежние правила чтения.
+		if current != "" && !dynvalue.StrictEqual(dynvalue.Get(workflow, "scene_sha256"), current) {
 			continue
 		}
 		approved := true

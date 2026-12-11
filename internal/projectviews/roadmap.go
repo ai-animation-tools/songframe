@@ -1,6 +1,7 @@
 package projectviews
 
 import (
+	"errors"
 	"math/big"
 	"strings"
 
@@ -195,33 +196,16 @@ func readAnimatic(sources *Sources, project *toolrt.Dict, work any) (animaticSta
 	}
 	var manifest any = toolrt.NewDict()
 	if present {
-		path := latest.(string)
-		document, err := sources.JSON(path)
+		document, compiled, err := readCompiledAnimatic(sources, latest.(string))
+		// Непригодная производная квитанция не блокирует обновление карточек.
+		// Ошибки канонического статуса и файловой системы остаются видимыми.
+		if toolrt.IsAny(err, toolrt.ValueError, toolrt.KeyError, toolrt.TypeError, toolrt.AttributeError) {
+			return result, nil
+		}
 		if err != nil {
 			return result, err
 		}
-		shots, err := get(document, "shots")
-		if err != nil {
-			return result, err
-		}
-		list, err := toolrt.Iter(shots)
-		if err != nil {
-			return result, err
-		}
-		for _, shot := range list {
-			id, err := get(shot, "id")
-			if err != nil {
-				return result, err
-			}
-			hash, err := toolrt.HashKey(id)
-			if err != nil {
-				return result, err
-			}
-			result.compiled[hash] = shot
-		}
-		if manifest, err = sources.JSON(path); err != nil {
-			return result, err
-		}
+		manifest, result.compiled = document, compiled
 	}
 	hashes, err := dictGet(manifest, "source_hashes", nil)
 	if err != nil {
@@ -261,6 +245,35 @@ func readAnimatic(sources *Sources, project *toolrt.Dict, work any) (animaticSta
 	return result, nil
 }
 
+// readCompiledAnimatic разбирает только производную квитанцию, отдельно от статуса проекта.
+func readCompiledAnimatic(sources *Sources, path string) (any, map[string]any, error) {
+	document, err := sources.JSON(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	shots, err := get(document, "shots")
+	if err != nil {
+		return nil, nil, err
+	}
+	list, err := toolrt.Iter(shots)
+	if err != nil {
+		return nil, nil, err
+	}
+	compiled := map[string]any{}
+	for _, shot := range list {
+		id, err := get(shot, "id")
+		if err != nil {
+			return nil, nil, err
+		}
+		hash, err := toolrt.HashKey(id)
+		if err != nil {
+			return nil, nil, err
+		}
+		compiled[hash] = shot
+	}
+	return document, compiled, nil
+}
+
 // animaticFresh использует общую с интерфейсом проверку MP4 и входов, затем проверяет
 // сохранённые утверждения сценария без опроса заданий и изменения записи прохода.
 func animaticFresh(sources *Sources, project *toolrt.Dict, latest string, hashes any) (bool, error) {
@@ -277,6 +290,12 @@ func animaticFresh(sources *Sources, project *toolrt.Dict, latest string, hashes
 		return false, nil
 	}
 	fresh, err := animaticfresh.Fresh(sources.Root, manifest)
+	// Неверные типы полей производной квитанции равнозначны отсутствию свежей
+	// сборки. Проверка канонического сценарного утверждения ниже остаётся отдельной.
+	var typeError *dynvalue.TypeError
+	if errors.As(err, &typeError) || toolrt.IsAny(err, toolrt.ValueError, toolrt.KeyError, toolrt.TypeError, toolrt.AttributeError) {
+		return false, nil
+	}
 	if err != nil || !fresh {
 		return false, err
 	}

@@ -3,6 +3,7 @@ package sceneviews
 import (
 	"path/filepath"
 
+	"songframe/internal/acceptance"
 	"songframe/internal/animaticcards"
 	"songframe/internal/projectviews"
 	"songframe/internal/sceneregistry"
@@ -10,12 +11,13 @@ import (
 	"songframe/internal/toolrt"
 )
 
-// approvedKeyframes — опоры пакета плана, если все они приняты и
+// approvedKeyframes — опоры пакета текущей постановки плана, если все они приняты и
 // их файлы на месте; очередь plan/awaiting/<план> приоритетнее рабочих папок plan/batches/*
 // (по имени), принятые пакеты (stage accepted) не считаются. Нечитаемый как UTF-8 или JSON
 // workflow.json пропускается (ValueError), прочие ошибки чтения и неверная форма — исключения
 // toolrt. nil — подходящего пакета нет.
 func approvedKeyframes(root, sid string) ([]*toolrt.Dict, error) {
+	current := acceptance.CurrentShotFingerprint(root, sid)
 	batches := toolrt.Glob(toolrt.JoinPath(root, "plan/batches"), "*/workflow.json")
 	toolrt.SortPaths(batches)
 	candidates := append([]string{toolrt.JoinPath(root, "plan/awaiting", sid, "workflow.json")}, batches...)
@@ -43,6 +45,12 @@ func approvedKeyframes(root, sid string) ([]*toolrt.Dict, error) {
 		}
 		stage, _ := toolrt.DictGet(data, "stage", nil)
 		if !toolrt.Equal(shot, sid) || toolrt.Equal(stage, "accepted") {
+			continue
+		}
+		// Утверждение опор относится к постановке пакета; прежняя попытка после пересъёмки
+		// не заменяет текстовую карточку. Неизвестный текущий отпечаток не создаёт нового отказа.
+		stored, _ := toolrt.DictGet(data, "scene_sha256", nil)
+		if current != "" && !toolrt.Equal(stored, current) {
 			continue
 		}
 		framesValue, _ := toolrt.DictGet(data, "keyframes", nil)

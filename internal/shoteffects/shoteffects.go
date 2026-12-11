@@ -28,9 +28,11 @@ package shoteffects
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -55,6 +57,14 @@ const (
 	// temporaryPattern — незаконченный ролик рендера: у каждого рендера своё имя, поэтому два
 	// рендера одного плана не пишут в один файл и не публикуют чужой недописанный ролик.
 	temporaryPattern = "render-*.tmp.mp4"
+)
+
+// Внешние операции отделены от публикации: её отказы проверяются на синтетических
+// источниках без запуска декодера и кодировщика.
+var (
+	ffmpegVersion   = effects.FFmpegVersion
+	renderVideo     = effects.Render
+	openVideoSource = openSource
 )
 
 // Step — эффект цепочки, как его задаёт пользователь: идентификатор и заданные значения (остальные —
@@ -315,22 +325,61 @@ func Read(root, shot string) (State, error) {
 	return state, nil
 }
 
-// Render накладывает цепочку steps на принятое видео плана и сохраняет результат. Ролик пишется во
-// временный файл и получает своё имя только целиком, рецепт — после него; прежние ролики плана
-// удаляются, занятый плеером — при следующем рендере. log получает строки хода работы.
-func Render(ctx context.Context, root, shot string, steps []Step, log func(string)) (State, error) {
+// pinSource под общей границей проекта закрепляет отдельную копию принятого видео.
+// Копия сохраняет байты и при замене пути, и при перезаписи исходника на месте; повторные
+// открытия порций реверса всегда читают одну версию. Её каталог удаляет вызывающий.
+func pinSource(root, shot string) (kit, string, error) {
+	lock := projectfs.LockProject(root)
+	defer lock.Unlock()
+	if err := projectfs.CheckWrite(root); err != nil {
+		return kit{}, "", err
+	}
 	current, err := readKit(root, shot)
 	if err != nil {
-		return State{}, err
+		return kit{}, "", err
 	}
+	directory, err := os.MkdirTemp("", "songframe-effect-source-")
+	if err != nil {
+		return kit{}, "", err
+	}
+	pinned := filepath.Join(directory, "source.mp4")
+	source := filepath.Join(root, filepath.FromSlash(current.video.Path))
+	if err := projectfs.CopyVerifiedFile(source, pinned, current.video.SHA256); err != nil {
+		_ = os.RemoveAll(directory)
+		return kit{}, "", err
+	}
+	return current, pinned, nil
+}
+
+// actualDigest перечитывает байты без кэша по размеру и времени файла: одинаковые
+// метаданные не доказывают, что исходник остался прежним после рендера.
+func actualDigest(path string) (string, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+	hash := sha256.New()
+	if _, err := io.Copy(hash, file); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(hash.Sum(nil)), nil
+}
+
+// Render накладывает цепочку steps на закреплённые байты принятого видео вне общей блокировки.
+// Перед публикацией под тем же замком повторно сверяются выбор источника и его фактические
+// байты: отказ сохраняет прежний рецепт и ролик, убирая временные материалы операции.
+// Прежние ролики удаляются только после записи рецепта; log получает строки хода работы.
+func Render(ctx context.Context, root, shot string, steps []Step, log func(string)) (State, error) {
 	applied, err := Apply(steps)
 	if err != nil {
 		return State{}, err
 	}
-	source := filepath.Join(root, filepath.FromSlash(current.video.Path))
-	if digest, ok := filedigest.File(source); !ok || digest != current.video.SHA256 {
-		return State{}, errors.New(textKitVideoChanged(shot))
+	current, source, err := pinSource(root, shot)
+	if err != nil {
+		return State{}, err
 	}
+	defer os.RemoveAll(filepath.Dir(source))
 	chainSteps := make([]effects.Step, 0, len(applied))
 	for _, step := range applied {
 		chainSteps = append(chainSteps, effects.Step{ID: step.Effect, Params: step.Params})
@@ -340,7 +389,7 @@ func Render(ctx context.Context, root, shot string, steps []Step, log func(strin
 	if err != nil {
 		return State{}, err
 	}
-	version, err := effects.FFmpegVersion(ctx)
+	version, err := ffmpegVersion(ctx)
 	if err != nil {
 		return State{}, err
 	}
@@ -353,14 +402,16 @@ func Render(ctx context.Context, root, shot string, steps []Step, log func(strin
 		return State{}, err
 	}
 	output := file.Name()
-	file.Close()
-	video, err := openSource(ctx, source, size, effects.Reversed(chainSteps))
+	defer os.Remove(output)
+	if err := file.Close(); err != nil {
+		return State{}, err
+	}
+	video, err := openVideoSource(ctx, source, size, effects.Reversed(chainSteps))
 	if err != nil {
-		_ = os.Remove(output)
 		return State{}, err
 	}
 	step := max(1, current.frames/10)
-	renderErr := effects.Render(ctx, effects.Job{Source: video, Chain: chain, FPS: current.fps, Output: output}, func(done, total int) {
+	renderErr := renderVideo(ctx, effects.Job{Source: video, Chain: chain, FPS: current.fps, Output: output}, func(done, total int) {
 		if log != nil && (done%step == 0 || done == total) {
 			log(textProgress(done, total))
 		}
@@ -369,25 +420,41 @@ func Render(ctx context.Context, root, shot string, steps []Step, log func(strin
 		renderErr = closeErr
 	}
 	if renderErr != nil {
-		_ = os.Remove(output)
 		return State{}, renderErr
 	}
-	digest, ok := filedigest.File(output)
-	if !ok {
-		return State{}, fmt.Errorf("не прочитать %s", output)
+	digest, err := actualDigest(output)
+	if err != nil {
+		return State{}, err
 	}
-	// Готовый эффект и его рецепт публикуются вместе относительно прочих писателей проекта.
-	// Рендер выше не удерживает блокировку; выбор источника проверяется правилами самого эффекта.
+	// Сверяется только вход этого эффекта: изменения других планов не отменяют готовый
+	// результат. Хеш читается заново, чтобы кэш по размеру и времени не скрыл замену байтов.
 	lock := projectfs.LockProject(root)
 	defer lock.Unlock()
-	if err := projectfs.CheckWrite(root); err != nil {
-		_ = os.Remove(output)
+	if err := ctx.Err(); err != nil {
 		return State{}, err
+	}
+	if err := projectfs.CheckWrite(root); err != nil {
+		return State{}, err
+	}
+	latest, err := readKit(root, shot)
+	if err != nil {
+		return State{}, err
+	}
+	if latest != current {
+		return State{}, errors.New(textSourceChanged)
+	}
+	liveSource := filepath.Join(root, filepath.FromSlash(current.video.Path))
+	if actual, err := actualDigest(liveSource); err != nil || actual != current.video.SHA256 {
+		return State{}, errors.New(textKitVideoChanged(shot))
 	}
 	lock.Changed()
 	name := outputPrefix + digest[:12] + ".mp4"
 	target := filepath.Join(directory, name)
-	if existing, ok := filedigest.File(target); ok && existing == digest {
+	_, targetErr := os.Stat(target)
+	if targetErr != nil && !errors.Is(targetErr, os.ErrNotExist) {
+		return State{}, targetErr
+	}
+	if existing, err := actualDigest(target); err == nil && existing == digest {
 		_ = os.Remove(output)
 	} else if err := os.Rename(output, target); err != nil {
 		return State{}, err
@@ -399,6 +466,11 @@ func Render(ctx context.Context, root, shot string, steps []Step, log func(strin
 	}
 	data, _ := json.MarshalIndent(recipe, "", "  ")
 	if err := projectfs.WriteFile(filepath.Join(directory, recipeName), append(data, '\n'), 0o644); err != nil {
+		// Новый ролик пока никому не принадлежит. Файл, существовавший до этой операции,
+		// оставляем: его может использовать прежний рецепт или открытый плеер.
+		if errors.Is(targetErr, os.ErrNotExist) {
+			_ = os.Remove(target)
+		}
 		return State{}, err
 	}
 	removeOld(directory, name)

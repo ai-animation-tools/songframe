@@ -1,5 +1,5 @@
 // Package scenarioapply — хранилище многофайловой публикации семейства «сценарий» (кастинг,
-// сценарий, исходники, производные виды и метаданные их утверждения) с журналом и
+// сценарий, исходники, производные виды, полный аниматик и метаданные их утверждения) с журналом и
 // восстановлением после сбоя. Медиа копируются потоком, каталогам сохраняются наличие и права.
 // Перенос рабочего пакета в очередь публикует его workflow, переименование папки и расход
 // тем же журналом: оригиналы остаются внутри пакета, его точный состав проверяется при откате.
@@ -82,10 +82,13 @@ func relativePath(path string) bool {
 // RelativePath — путь файла относительно проекта с прямыми слешами; общий для пакетов сценария.
 func RelativePath(path string) bool { return relativePath(path) }
 
+// animaticOutput ограничивает общий журнал готовым комплектом полной сборки.
+var animaticOutput = regexp.MustCompile(`^plan/animatic/latest/(?:[^/]+\.mp4|manifest\.json|README\.md|index\.html)$`)
+
 // AllowedTarget — может ли публикация сценария менять этот файл проекта.
 func AllowedTarget(path string) bool {
 	return relativePath(path) && (slices.Contains(canonical, path) || slices.Contains(fixedViews, path) ||
-		strings.HasPrefix(path, "source/") ||
+		strings.HasPrefix(path, "source/") || animaticOutput.MatchString(path) ||
 		shotReadme.MatchString(path) || animaticCard.MatchString(path) ||
 		(packageWorkflow.MatchString(path) && !strings.Contains(path, "/proposals/")))
 }
@@ -166,7 +169,7 @@ func sameDigest(left, right *string) bool {
 }
 
 // Change — замена одного файла публикации: Next — новые байты, SourcePath — готовый файл
-// вне изменяемого проекта. Без обоих источников файл удаляется. NextMode задаёт точные права;
+// из отдельного staging, не меняемого публикацией. Без обоих источников файл удаляется. NextMode задаёт точные права;
 // nil у байтовой записи сохраняет обычные правила projectfs.WriteFile.
 type Change struct {
 	Path       string

@@ -216,16 +216,17 @@ func clamp255(v int) int {
 
 // containSize — размер изображения, вписанного в рамку width×height: пропорции сохраняются, по
 // длинной стороне — ровно рамка, по другой — округление к чётному от float-выражения в
-// показанном порядке операций (размеры зафиксированы эталоном).
+// показанном порядке операций (размеры зафиксированы эталоном). Вычисляемая сторона — не меньше
+// одного пикселя: очень узкий референс должен оставаться видимым после уменьшения.
 func containSize(sourceWidth, sourceHeight, width, height int) (int, int) {
 	imageRatio := float64(sourceWidth) / float64(sourceHeight)
 	destRatio := float64(width) / float64(height)
 	if imageRatio != destRatio {
 		if imageRatio > destRatio {
-			if newHeight := int(math.RoundToEven(float64(sourceHeight) / float64(sourceWidth) * float64(width))); newHeight != height {
+			if newHeight := max(1, int(math.RoundToEven(float64(sourceHeight)/float64(sourceWidth)*float64(width)))); newHeight != height {
 				height = newHeight
 			}
-		} else if newWidth := int(math.RoundToEven(float64(sourceWidth) / float64(sourceHeight) * float64(height))); newWidth != width {
+		} else if newWidth := max(1, int(math.RoundToEven(float64(sourceWidth)/float64(sourceHeight)*float64(height)))); newWidth != width {
 			width = newWidth
 		}
 	}
@@ -235,6 +236,10 @@ func containSize(sourceWidth, sourceHeight, width, height int) (int, int) {
 // contain вписывает RGB-изображение в рамку фильтром Ланцоша без обрезки и растяжения.
 // Ширина или высота меньше 1 — ValueError.
 func contain(source rgbImage, width, height int) (rgbImage, error) {
+	// Невалидная рамка остаётся ошибкой: ограничение вычисляемой стороны не должно её исправлять.
+	if width < 1 || height < 1 {
+		return rgbImage{}, toolrt.New(toolrt.ValueError, "размеры изображения должны быть больше нуля")
+	}
 	width, height = containSize(source.width, source.height, width, height)
 	return resizeLanczos(source, width, height)
 }

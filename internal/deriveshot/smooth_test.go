@@ -23,8 +23,8 @@ func recipeOf(t *testing.T, text string) any {
 }
 
 // Без smooth цепочка fit прежняя и подсчёт не запускается; со smooth неповторяющиеся кадры встают
-// равномерно до последнего кадра плана и дорисовываются; на участке из одного такого кадра остаётся
-// прежняя цепочка.
+// равномерно до последнего кадра плана и дорисовываются. Выбранные края сохраняются
+// даже на участке из одного неповторяющегося кадра.
 func TestRecipePlanSmooth(t *testing.T) {
 	fps := toolrt.NewInt(30)
 	never := func(string) (int64, error) { t.Fatal("подсчёт без smooth"); return 0, nil }
@@ -44,12 +44,12 @@ func TestRecipePlanSmooth(t *testing.T) {
 		t.Fatal(err)
 	}
 	if prefix != "fps=30,trim=start_frame=40:end_frame=70,setpts=PTS-STARTPTS" || smooth.unique != 21 ||
-		!strings.Contains(smooth.filter, ","+decimate+",setpts=N*119/(20*30*TB),minterpolate=fps=30:") || !strings.Contains(smooth.filter, ",tpad=stop_mode=clone:stop=120,scale=") {
+		!strings.Contains(smooth.filter, decimate+",tpad=start_mode=clone:start=1:stop_mode=clone:stop=2,") || !strings.Contains(smooth.filter, "setpts=(N-1)*119,minterpolate=fps=30:") {
 		t.Fatalf("smooth: %q %q %d", prefix, smooth.filter, smooth.unique)
 	}
 	single, err := recipePlan(recipeOf(t, `{"mode":"fit","start_frame":40,"end_frame_exclusive":70,"smooth":true}`), toolrt.NewInt(120), toolrt.NewInt(174), fps,
 		func(string) (int64, error) { return 1, nil })
-	if err != nil || single.filter != legacy {
+	if err != nil || !strings.Contains(single.filter, "[fitlast]trim=start_frame=29,") || strings.Contains(single.filter, "minterpolate=") {
 		t.Fatalf("один кадр: %v %q", err, single.filter)
 	}
 	for _, text := range []string{

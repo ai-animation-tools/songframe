@@ -617,14 +617,7 @@ func prepareShot(ctx context.Context, root string, config any, byID map[string]r
 	if len(parts) > 0 {
 		filters = append(filters, partsGraph(parts, rate))
 	} else if kind == "video" {
-		filters = append(filters,
-			"fps="+rate,
-			"trim=start_frame="+start.String()+":end_frame="+end.String(),
-			"setpts=(PTS-STARTPTS)/"+speedString,
-			"fps="+rate,
-			"tpad=stop_mode=clone:stop=1",
-			"trim=end_frame="+motion.String(),
-		)
+		filters = append(filters, speedFilters(start, end, speedString, motion, rate)...)
 	} else {
 		filters = append(filters, "trim=end_frame="+motion.String())
 	}
@@ -779,17 +772,26 @@ func partsGraph(parts []speedPart, rate string) string {
 	for index, part := range parts {
 		output := fmt.Sprintf("[p%d]", index)
 		outputs += output
-		graph = append(graph, labels[index]+strings.Join([]string{
-			"fps=" + rate,
-			"trim=start_frame=" + part.start.String() + ":end_frame=" + part.end.String(),
-			"setpts=(PTS-STARTPTS)/" + part.text,
-			"fps=" + rate,
-			"tpad=stop_mode=clone:stop=1",
-			"trim=end_frame=" + part.motion.String(),
-		}, ",")+output)
+		graph = append(graph, labels[index]+strings.Join(speedFilters(part.start, part.end, part.text, part.motion, rate), ",")+output)
 	}
 	graph = append(graph, fmt.Sprintf("%sconcat=n=%d:v=1:a=0", outputs, len(parts)))
 	return strings.Join(graph, ";")
+}
+
+// speedFilters задаёт одну сетку для одиночной скорости и каждой части. Запас последнего кадра
+// подаётся до изменения времени: иначе fps может потерять весь короткий участок на границе EOF.
+// Число кадров задаёт общий расчёт с округлением половины вверх, trim завершает запас повторов.
+func speedFilters(start, end *big.Int, speed string, motion *big.Int, rate string) []string {
+	return []string{
+		"fps=" + rate,
+		"trim=start_frame=" + start.String() + ":end_frame=" + end.String(),
+		"tpad=stop_mode=clone:stop=-1",
+		"settb=AVTB",
+		"setpts=(PTS-STARTPTS)/" + speed,
+		"fps=" + rate + ":round=near",
+		"trim=end_frame=" + motion.String(),
+		"setpts=N/(" + rate + "*TB)",
+	}
 }
 
 // acceptedEdit — принятый монтаж готовой сцены из её манифеста; повреждённый или чужой монтаж
@@ -1166,14 +1168,17 @@ func render(ctx context.Context, plan *toolrt.Dict, root, temporary string) erro
 		length = addInt(length, subInt(bigInt(shots[index].(*toolrt.Dict).Value("frames").(toolrt.Int)), overlapFrames))
 	}
 	graph = append(graph, "["+strconv.Itoa(len(shots))+":a]"+audio.Value("filter").(string)+"[music]")
+	// Ограничение внутри видеографа даёт AAC дописать весь обрезанный звук.
+	// Выходной -frames:v иначе может завершить оба потока раньше последнего аудиопакета.
+	graph = append(graph, "["+current+"]trim=end_frame="+total.String()+"[reviewvideo]")
 	target := filepath.Join(temporary, "review.mp4")
 	argv = append(argv,
 		"-filter_complex_threads", "1",
 		"-filter_complex", strings.Join(graph, ";"),
-		"-map", "["+current+"]",
+		"-map", "[reviewvideo]",
 		"-map", "[music]",
-		"-frames:v", total.String(),
-		"-r", "30",
+		// Выходная сетка совпадает с планом и проверкой результата, как в mediacmd.Encode.
+		"-r", rate,
 		"-c:v", "libx264",
 		"-threads", "2",
 		"-preset", "fast",

@@ -315,13 +315,10 @@ func recipePlan(recipe, framesValue, sourceFrames any, fps toolrt.Int, unique un
 				return nil, err
 			}
 		}
-		if count > 1 {
-			// Неповторяющиеся кадры встают равномерно так, что последний приходится на последний
-			// кадр плана, промежутки дорисовываются; tpad страхует длину, лишнее отрезает -frames:v.
-			stages = append(stages, decimate, "setpts=N*"+new(big.Int).Sub(frames.Big(), big.NewInt(1)).String()+"/("+
-				strconv.FormatInt(count-1, 10)+"*"+rate+"*TB)", fmt.Sprintf(interpolate, rate), "tpad=stop_mode=clone:stop="+frames.String())
+		if smooth {
+			stages = append(stages, smoothFit(length, frames, count, rate))
 		} else {
-			// Без «плавно» или на участке из одного неповторяющегося кадра — повтор и пропуск кадров.
+			// Без «плавно» — прежний повтор и пропуск кадров.
 			stages = append(stages, "setpts=PTS*"+frames.String()+"/"+length.String(), "fps="+rate+":round=near")
 		}
 	case "still", "repeat":
@@ -332,6 +329,38 @@ func recipePlan(recipe, framesValue, sourceFrames any, fps toolrt.Int, unique un
 	}
 	stages = append(stages, "scale=1920:1080:force_original_aspect_ratio=decrease", "pad=1920:1080:(ow-iw)/2:(oh-ih)/2", "setsar=1")
 	return &cutPlan{filter: strings.Join(stages, ","), first: first, last: last, factor: factor, unique: count}, nil
+}
+
+// smoothFit оставляет выбранные края точными даже при удалении похожего последнего кадра
+// через mpdecimate. Интерполятор получает повторы до обоих краёв, чтобы его окно движения
+// не съело короткий участок; его служебные края заменяются исходными перед склейкой.
+func smoothFit(length, frames toolrt.Int, count int64, rate string) string {
+	if frames.Big().Cmp(big.NewInt(1)) == 0 {
+		return "trim=end_frame=1,setpts=N/(" + rate + "*TB)"
+	}
+	last := new(big.Int).Sub(length.Big(), big.NewInt(1)).String()
+	firstEdge := "trim=end_frame=1,setpts=PTS-STARTPTS"
+	lastEdge := "trim=start_frame=" + last + ",setpts=PTS-STARTPTS"
+	if frames.Big().Cmp(big.NewInt(2)) == 0 {
+		return "split=2[fitfirst][fitlast];[fitfirst]" + firstEdge + "[fithead];[fitlast]" + lastEdge +
+			"[fittail];[fithead][fittail]concat=n=2:v=1:a=0,settb=1/" + rate + ",setpts=N"
+	}
+	end := new(big.Int).Sub(frames.Big(), big.NewInt(1)).String()
+	middle := ""
+	if count > 1 {
+		// Точная временная сетка сохраняет равномерное положение неповторяющихся кадров.
+		// Копии с отрицательным временем дают контекст первому выбранному кадру.
+		middle = decimate + ",tpad=start_mode=clone:start=1:stop_mode=clone:stop=2," +
+			"settb=expr=1/(" + rate + "*" + strconv.FormatInt(count-1, 10) + ")," +
+			"setpts=(N-1)*" + end + "," + fmt.Sprintf(interpolate, rate) + ",trim=start=0,"
+	} else {
+		// На почти неподвижном участке промежуток удерживает первый кадр; последний
+		// выбранный кадр всё равно берётся отдельно, а не теряется при отборе повторов.
+		middle = "trim=end_frame=1,tpad=stop_mode=clone:stop=-1,"
+	}
+	return "split=3[fitfirst][fitmotion][fitlast];[fitfirst]" + firstEdge + "[fithead];[fitlast]" + lastEdge +
+		"[fittail];[fitmotion]" + middle + "trim=start_frame=1:end_frame=" + end +
+		",setpts=PTS-STARTPTS[fitbody];[fithead][fitbody][fittail]concat=n=3:v=1:a=0,settb=1/" + rate + ",setpts=N"
 }
 
 // sourceContext — итог snapshot: контекст пробы current и прочитанные вместе с ним реестр, сцена,

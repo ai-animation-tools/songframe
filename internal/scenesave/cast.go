@@ -1,6 +1,7 @@
 package scenesave
 
 import (
+	"errors"
 	"slices"
 	"strings"
 
@@ -103,8 +104,12 @@ func changedEntities(previousCast, nextCast any, previous, next *dynvalue.Object
 // castShots — планы сохранённого реестра registry, чей отпечаток меняет замена кастинга
 // previousCast на nextCast, и отпечатки до и после. Причина пустая, если ни одна изменённая
 // сущность к плану не относится (sceneEntities); сущность вида world относится ко всем планам.
-// Иначе причина называет изменённые сущности плана. Без реестра или при невычислимых отпечатках — пусто.
+// Иначе причина называет изменённые сущности плана. Новые нарушения точек отклоняются до
+// расчёта переноса, даже если отпечатки не изменились. Без реестра или при невычислимых отпечатках — пусто.
 func castShots(registry, previousCast, nextCast any) ([]affected, *dynvalue.Object, *dynvalue.Object, error) {
+	if problems := scenario.NewCastViewpointProblems(registry, previousCast, nextCast); len(problems) > 0 {
+		return nil, nil, nil, errors.New("Кастинг не сохранён: изменения нарушают точки съёмки.\n" + strings.Join(problems, "\n"))
+	}
 	previousInitial, previousErr := cast.InitialStates(previousCast)
 	nextInitial, nextErr := cast.InitialStates(nextCast)
 	previous := fingerprintsAt(registry, previousInitial, previousErr)

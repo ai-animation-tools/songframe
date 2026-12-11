@@ -123,6 +123,40 @@ func castVehicles(castValue any) []string {
 	return vehicles
 }
 
+// NewCastViewpointProblems называет только нарушения точек, появившиеся при замене кастинга.
+// Проверка использует те же правила точки, что ValidateScenes; референсы плана дополнительно
+// сверяются с сущностями кастинга, чтобы смена их кода не оставляла на схеме исчезнувшего героя.
+// Прежние ошибки точки не мешают исправлять кастинг, постановка и оба документа не меняются.
+func NewCastViewpointProblems(data, previousCast, nextCast any) []string {
+	problemsAt := func(scene, castValue any) []string {
+		entities, _ := dynvalue.AsArray(dynvalue.Get(castValue, "entities"))
+		shot := dynvalue.ToString(dynvalue.Get(scene, "id"))
+		problems := viewpointProblems(shot, dynvalue.Get(scene, "viewpoint"),
+			castLocations(castValue), castVehicles(castValue), shotReferences(scene))
+		subjects, _ := dynvalue.AsArray(dynvalue.GetPath(scene, "viewpoint", "subjects"))
+		for _, subject := range subjects {
+			id, ok := dynvalue.Get(subject, "entity").(string)
+			if ok && !slices.ContainsFunc(entities, func(entity any) bool {
+				return dynvalue.StrictEqual(dynvalue.Get(entity, "id"), id)
+			}) {
+				problems = append(problems, shot+": герой точки съёмки «"+id+"» отсутствует в кастинге.")
+			}
+		}
+		return problems
+	}
+	problems := []string{}
+	scenes, _ := dynvalue.AsArray(dynvalue.Get(data, "scenes"))
+	for _, scene := range scenes {
+		previous := problemsAt(scene, previousCast)
+		for _, problem := range problemsAt(scene, nextCast) {
+			if !slices.Contains(previous, problem) {
+				problems = append(problems, problem)
+			}
+		}
+	}
+	return problems
+}
+
 // isPose — объект {start, end?} с позами ViewpointPoses.
 func isPose(value any) bool {
 	record, ok := dynvalue.AsObject(value)

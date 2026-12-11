@@ -305,7 +305,11 @@ export function CastPage(): ReactElement {
               savedLook={
                 view.manifest?.references.some((reference) => reference.id === entity.id) ? (savedLookState(looks.view, entity.id) ?? undefined) : undefined
               }
-              onOpenSavedLook={() => navigate(linkLocation({ path: '/project/sources', anchor: referenceAnchor(entity.id) }, location))}
+              leaveDisabledReason={dirty ? castTexts.saveFirst : null}
+              onOpenSavedLook={() => {
+                // Уход теряет черновик всего кастинга, даже если изменена другая карточка.
+                if (!dirty) navigate(linkLocation({ path: '/project/sources', anchor: referenceAnchor(entity.id) }, location));
+              }}
               expanded={expanded === entity.id}
               onExpandedChange={(open) => setExpanded(open ? entity.id : null)}
               onUpdate={(patch) => update(entity.id, patch)}

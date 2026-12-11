@@ -102,6 +102,7 @@ export const effectsTexts = {
   applied: 'Эффект применён.',
   busy: 'Дождитесь конца задания эффекта.',
   noChanges: 'Изменений нет',
+  invalidParameters: 'Исправьте числовые параметры эффекта.',
   noSteps: 'Добавьте хотя бы один эффект',
   shotProblem: 'Комплект плана повреждён',
   retry: 'Повторить',

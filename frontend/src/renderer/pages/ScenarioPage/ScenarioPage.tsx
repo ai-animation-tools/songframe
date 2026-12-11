@@ -107,6 +107,7 @@ export function ScenarioPage(): ReactElement {
     <Stack spacing={2} inert={busy || undefined} aria-busy={busy} sx={{ width: '100%', minWidth: 0, pb: 8 }}>
       <PageActionBar barRef={barRef}>
         <ScenarioToolbar
+          numberInputsValid={scenario.numberInputsValid}
           scenes={scenes}
           busy={busy || workflow.busy}
           hasShots={hasShots}
@@ -137,6 +138,7 @@ export function ScenarioPage(): ReactElement {
         hasShots={hasShots}
         scenesDirty={scenesDirty}
         editorBusy={busy}
+        draftSaveProblem={scenario.numberInputsValid ? undefined : scenarioTexts.toolbar.fixNumberInput}
         scenesInputProblem={scenario.scenesInputProblem}
         reviseRequest={reviseRequest}
         shots={(view?.scenes?.scenes ?? []).map((shot) => ({ id: shot.id, action: shot.action }))}
@@ -151,6 +153,7 @@ export function ScenarioPage(): ReactElement {
         onRevise={(ids, note, issue) => setReviseRequest((current) => ({ ids, note, issue, seq: (current?.seq ?? 0) + 1 }))}
         scenesDirty={scenesDirty}
         editorBusy={busy}
+        draftSaveProblem={scenario.numberInputsValid ? undefined : scenarioTexts.toolbar.fixNumberInput}
         entityName={(id) => cast?.entities.find((entity) => entity.id === id)?.name ?? id}
         onOpenShot={(shot, issue) =>
           issue.group === 'state'
@@ -189,6 +192,8 @@ export function ScenarioPage(): ReactElement {
           </Paper>
         ) : (
           <ScenarioPartsEditor
+            resetKey={scenario.editorResetKey}
+            onNumberValidityChange={scenario.setNumberValidity}
             scenes={scenes}
             setScenes={setScenes}
             expanded={partsOpen ?? !hasShots}
@@ -204,8 +209,9 @@ export function ScenarioPage(): ReactElement {
         )}
         {scenes && hasShots ? (
           <SceneRegistry
+            onNumberValidityChange={scenario.setNumberValidity}
             busy={busy || workflow.busy}
-            resetKey={view.scenes}
+            resetKey={scenario.editorResetKey}
             stickyTop={stickyTop}
             scenes={scenes}
             setScenes={setScenes}
@@ -217,7 +223,15 @@ export function ScenarioPage(): ReactElement {
             leaveReason={unsavedDraftsReason(scenesDirty)}
             saveButton={
               <ScenarioSaveButton
-                state={{ scenes, busy: busy || workflow.busy, hasShots, scenesDirty, referencesStale: view.referencesStale, problems }}
+                state={{
+                  numberInputsValid: scenario.numberInputsValid,
+                  scenes,
+                  busy: busy || workflow.busy,
+                  hasShots,
+                  scenesDirty,
+                  referencesStale: view.referencesStale,
+                  problems
+                }}
                 saveScenes={saveScenes}
               />
             }

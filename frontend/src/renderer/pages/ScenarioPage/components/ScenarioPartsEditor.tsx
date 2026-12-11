@@ -1,5 +1,5 @@
 import { scenarioTexts } from '@shared/texts/scenario';
-import type { ReactElement } from 'react';
+import { useRef, type ReactElement } from 'react';
 import { Accordion, AccordionDetails, AccordionSummary, Alert, AlertTitle, Box, Button, List, ListItem, Stack, TextField, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
@@ -16,6 +16,8 @@ import { ScenarioPartEditor } from './ScenarioPartEditor';
  * нет, блок показывает и проблемы частей: черновик с ними сохраняется, построение планов ждёт исправления.
  */
 export function ScenarioPartsEditor({
+  resetKey,
+  onNumberValidityChange,
   scenes,
   setScenes,
   expanded,
@@ -28,6 +30,9 @@ export function ScenarioPartsEditor({
   updatePart,
   partsFromTiming
 }: {
+  /** Сохранённая основа и отмена сбрасывают незавершённый числовой ввод. */
+  resetKey?: object | null;
+  onNumberValidityChange?(key: string, valid: boolean): void;
   scenes: ScenesFile;
   setScenes(value: ScenesFile): void;
   expanded: boolean;
@@ -41,6 +46,15 @@ export function ScenarioPartsEditor({
   updatePart(index: number, patch: Partial<TreatmentSequence>): void;
   partsFromTiming(): void;
 }): ReactElement {
+  // Код части редактируется, а индекс сдвигается при удалении. Локальные ключи удерживают ввод остальных
+  // частей на своих местах и снимают регистрацию ошибки только у действительно удалённой строки.
+  const partKeys = useRef<number[]>([]);
+  const nextPartKey = useRef(0);
+  while (partKeys.current.length < scenes.sequences.length) partKeys.current.push(++nextPartKey.current);
+  const replaceParts = (): void => {
+    partKeys.current = [];
+    partsFromTiming();
+  };
   const shotsIn = (part: string): number => scenes.scenes.filter((shot) => shot.sequence === part).length;
   const timingReason = busy ? scenarioTexts.save.wait : scenarioTexts.prerequisites.timing;
   const anyShots = scenes.scenes.length > 0;
@@ -96,12 +110,17 @@ export function ScenarioPartsEditor({
           >
             {scenes.sequences.map((part, index) => (
               <ScenarioPartEditor
-                key={index}
+                key={partKeys.current[index]}
+                resetKey={resetKey}
+                onNumberValidityChange={onNumberValidityChange}
                 part={part}
                 shots={shotsIn(part.id)}
                 entityOptions={entityOptions}
                 onChange={(patch) => updatePart(index, patch)}
-                onRemove={() => setScenes({ ...scenes, sequences: scenes.sequences.filter((_s, i) => i !== index) })}
+                onRemove={() => {
+                  partKeys.current.splice(index, 1);
+                  setScenes({ ...scenes, sequences: scenes.sequences.filter((_s, i) => i !== index) });
+                }}
               />
             ))}
           </Box>
@@ -140,13 +159,13 @@ export function ScenarioPartsEditor({
                 disabledReason={anyShots ? scenarioTexts.treatment.partHasShots : timingReason}
                 size="medium"
                 startIcon={<TimelineIcon />}
-                onConfirm={partsFromTiming}
+                onConfirm={replaceParts}
                 confirmLabel={scenarioTexts.toolbar.replacePartsConfirm}
               >
                 {scenarioTexts.toolbar.partsFromTiming}
               </DestructiveButton>
             ) : (
-              <ActionButton startIcon={<TimelineIcon />} onClick={partsFromTiming} disabled={busy || !hasTiming} disabledReason={timingReason}>
+              <ActionButton startIcon={<TimelineIcon />} onClick={replaceParts} disabled={busy || !hasTiming} disabledReason={timingReason}>
                 {scenarioTexts.toolbar.partsFromTiming}
               </ActionButton>
             )}

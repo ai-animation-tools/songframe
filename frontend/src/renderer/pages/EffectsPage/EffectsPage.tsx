@@ -133,6 +133,10 @@ export function EffectsPage(): ReactElement {
           others={others}
           draft={page.draft}
           dirty={page.dirty}
+          invalidFields={page.invalidFields}
+          editorRevisions={page.editorRevisions}
+          onFieldValidity={page.fieldValidity}
+          onResetStep={page.resetStep}
           frame={page.frame}
           mode={page.mode}
           full={page.full}

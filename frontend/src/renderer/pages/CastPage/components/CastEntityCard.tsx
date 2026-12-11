@@ -1,7 +1,7 @@
 import { castTexts } from '@shared/texts/cast';
 import { sourcesTexts } from '@shared/texts/sources';
 import type { ReactElement } from 'react';
-import { Accordion, AccordionDetails, AccordionSummary, Avatar, Box, Button, Chip, Stack, TextField, Typography } from '@mui/material';
+import { Accordion, AccordionDetails, AccordionSummary, Avatar, Box, Chip, Stack, TextField, Typography } from '@mui/material';
 import FaceRetouchingNaturalOutlinedIcon from '@mui/icons-material/FaceRetouchingNaturalOutlined';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
@@ -19,6 +19,7 @@ import { NumberField } from '../../../components/NumberField';
 import { SavedLookChip } from '../../../components/SavedLookChip';
 import type { SavedLookState } from '@shared/saved-looks';
 import { savedLooksTexts } from '@shared/texts/saved-looks';
+import { ActionButton } from '../../../components/ActionButton';
 
 interface CastEntityCardProps {
   entity: CastEntity;
@@ -41,6 +42,8 @@ interface CastEntityCardProps {
   savedLook?: SavedLookState;
   /** Переход к референсу на «Исходниках», где образ создаётся и привязывается (кнопка в раскрытой карточке). */
   onOpenSavedLook?: () => void;
+  /** Несохранённые правки всей страницы запрещают уход через кнопку образа и ссылку общего описания. */
+  leaveDisabledReason?: string | null;
 }
 
 /** Карточка объединяет сведения о сущности, её изображения и редактор начального состояния. */
@@ -61,7 +64,8 @@ export function CastEntityCard({
   generationDisabledReason,
   hasSharedDescription = false,
   savedLook,
-  onOpenSavedLook
+  onOpenSavedLook,
+  leaveDisabledReason
 }: CastEntityCardProps): ReactElement {
   const thumb = entity.images[0] ? window.api.shell.fileUrl(imagePaths[entity.images[0]] ?? '') : undefined;
   const stateCount = Object.keys(entity.initial_state).length;
@@ -203,7 +207,9 @@ export function CastEntityCard({
             value={entity.appearance}
             onChange={(e) => onUpdate({ appearance: e.target.value })}
             placeholder={entity.kind === WORLD ? castTexts.worldAppearancePlaceholder : castTexts.appearancePlaceholder}
-            helperText={hasSharedDescription ? <LinkedText text={castTexts.sharedDescriptionHint} /> : castTexts.localDescriptionHint}
+            helperText={
+              hasSharedDescription ? <LinkedText text={castTexts.sharedDescriptionHint} disabledReason={leaveDisabledReason} /> : castTexts.localDescriptionHint
+            }
           />
           <CastEntityImages images={entity.images} imagePaths={imagePaths} imageOptions={imageOptions} onChange={(images) => onUpdate({ images })} />
           <AiProblemAlert kinds={['image']} />
@@ -212,9 +218,15 @@ export function CastEntityCard({
               {sourcesTexts.generateReferenceImage}
             </ImageGenerateButton>
             {savedLook && onOpenSavedLook ? (
-              <Button variant="outlined" startIcon={<FaceRetouchingNaturalOutlinedIcon />} onClick={onOpenSavedLook}>
+              <ActionButton
+                variant="outlined"
+                startIcon={<FaceRetouchingNaturalOutlinedIcon />}
+                disabled={!!leaveDisabledReason}
+                disabledReason={leaveDisabledReason}
+                onClick={onOpenSavedLook}
+              >
                 {savedLooksTexts.openFromCast}
-              </Button>
+              </ActionButton>
             ) : null}
           </Box>
           <Box>

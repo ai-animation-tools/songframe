@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { castTexts } from '@shared/texts/cast';
 import { savedLooksTexts } from '@shared/texts/saved-looks';
+import { commonTexts } from '@shared/texts/common';
 import { CastStory, castStoryOptions } from '../../../testing/castStories';
 
 const meta = {
@@ -177,6 +178,46 @@ export const SavedLook: Story = {
       for (const item of card.querySelectorAll('.MuiChip-root')) expect(item.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right);
     });
     await userEvent.click(canvas.getByRole('button', { name: savedLooksTexts.openFromCast }));
+    await expect(await canvas.findByText('Переход к референсу на «Исходниках»')).toBeVisible();
+  }
+};
+
+export const UnsavedReferenceNavigation: Story = {
+  name: 'Переход к референсу · черновик блокирует кнопку и ссылку до успешного сохранения',
+  tags: ['ci'],
+  args: { savedLook: 'ready', failSaveOnce: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const screen = within(canvasElement.ownerDocument.body);
+    const appearance = canvas.getByRole<HTMLTextAreaElement>('textbox', { name: castTexts.appearance });
+    const initial = appearance.value;
+    const open = () => canvas.getByRole('button', { name: savedLooksTexts.openFromCast });
+    const link = () => canvas.getByRole('link', { name: '«Исходники»' });
+    await expect(open()).toBeEnabled();
+    await expect(link()).toHaveAttribute('href', '/project/sources');
+    await userEvent.type(appearance, ' Новая деталь.');
+    await expect(open()).toBeDisabled();
+    await expect(link()).toHaveAttribute('aria-disabled', 'true');
+    await expect(link()).not.toHaveAttribute('href');
+    await userEvent.hover(open().parentElement!);
+    await expect(await screen.findByRole('tooltip')).toHaveTextContent(castTexts.saveFirst);
+    await userEvent.unhover(open().parentElement!);
+    // Возврат к сохранённому тексту снимает запрет без записи.
+    await userEvent.clear(appearance);
+    await userEvent.type(appearance, initial);
+    await expect(open()).toBeEnabled();
+    await expect(link()).toHaveAttribute('href', '/project/sources');
+    await userEvent.type(appearance, ' Новая деталь.');
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
+    await canvas.findByText('Не удалось сохранить кастинг. Черновик сохранён в форме; повторите сохранение.');
+    await expect(appearance).toHaveValue(`${initial} Новая деталь.`);
+    await expect(open()).toBeDisabled();
+    await expect(link()).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
+    await canvas.findByText('Кастинг сохранён в локальную модель.');
+    await expect(open()).toBeEnabled();
+    await expect(link()).toHaveAttribute('href', '/project/sources');
+    await userEvent.click(open());
     await expect(await canvas.findByText('Переход к референсу на «Исходниках»')).toBeVisible();
   }
 };

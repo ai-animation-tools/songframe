@@ -348,6 +348,7 @@ export const scenarioTexts = {
     kept: 'Файлы меняются только после применения предложения. Принятые видео сохраняются и остаются в монтаже, пока планы не сняты заново.'
   },
   toolbar: {
+    fixNumberInput: 'Заполните числовые поля допустимыми значениями.',
     fixRegistry: ({ count }: { count: number }) => `Исправьте проблемы сценария: ${count}.`,
     noChanges: commonTexts.noChangesToSave,
     problems: ({ count }: { count: number }) => `Проблем: ${count}`,
@@ -658,6 +659,7 @@ export const scenarioTexts = {
     unlockConfirm: 'Изменить'
   },
   shot: {
+    fixBoundaryBeforeSwitch: 'Исправьте границу текущего плана перед переходом к другому плану.',
     timing: ({ start, end, seconds, frames }: { start: string; end: string; seconds: string; frames: number }) =>
       `${start}–${end} · ${seconds} с · ${countLabel(frames, 'кадр', 'кадра', 'кадров')}`,
     nextBoundary: 'Граница со следующим, с',

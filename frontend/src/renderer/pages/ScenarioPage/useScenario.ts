@@ -1,5 +1,5 @@
 import { scenarioTexts } from '@shared/texts/scenario';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { CastProperty, ScenarioSaveImpact, ScenarioView, ScenesFile, ScenesSaveMode, TreatmentSequence } from '@shared/types';
 import { DEFAULT_FPS, FRAME_RATES } from '@shared/video';
@@ -63,7 +63,38 @@ export function useScenario() {
     load().catch((error) => setLoadError(describeError(error)));
   }, [load, notify, describeError]);
 
-  const scenesDirty = JSON.stringify(scenes) !== JSON.stringify(view?.scenes ?? null);
+  // Сохранённая основа и явный отказ от черновика заново закрывают принятые планы во всех редакторах.
+  const [discardRevision, setDiscardRevision] = useState(0);
+  const editorResetKey = useMemo(() => ({ scenes: view?.scenes, discardRevision }), [view?.scenes, discardRevision]);
+
+  // Ошибка строки числового поля — тоже несохранённый ввод, хотя числовой документ ещё прежний.
+  const [invalidNumbers, setInvalidNumbers] = useState<Set<string>>(() => new Set());
+  const numberInputsValid = invalidNumbers.size === 0;
+  const setNumberValidity = useCallback((key: string, valid: boolean): void => {
+    setInvalidNumbers((current) => {
+      if (current.has(key) === !valid) return current;
+      const next = new Set(current);
+      if (valid) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }, []);
+  const scenesDirty = !numberInputsValid || JSON.stringify(scenes) !== JSON.stringify(view?.scenes ?? null);
+
+  // Выбор в списке, шкале, отчёте и ссылке использует одну защиту. Ошибочная граница живёт в поле
+  // текущего плана: переход не должен размонтировать её и тем самым разрешить запись прежнего числа.
+  const selectionState = useRef({ selected, invalidNumbers, notify });
+  selectionState.current = { selected, invalidNumbers, notify };
+  const selectShot = useCallback((action: SetStateAction<string | null>): boolean => {
+    const current = selectionState.current;
+    const next = typeof action === 'function' ? action(current.selected) : action;
+    if (next !== current.selected && current.selected && current.invalidNumbers.has(`${current.selected}:boundary`)) {
+      current.notify(scenarioTexts.shot.fixBoundaryBeforeSwitch, 'warning');
+      return false;
+    }
+    setSelected(next);
+    return true;
+  }, []);
 
   // Несохранённые правки сценария (и расстановка точки съёмки в нём) страхуются временным файлом вне клипа.
   const draftBackup = useDraftBackup<ScenesFile | null>({
@@ -88,23 +119,26 @@ export function useScenario() {
   useEffect(() => {
     const shot = requestedShot(scenesRef.current, shotParam);
     if (!shot) return;
-    setSelected(shot);
-    setRevealShot({ shot, target: 'shot' });
-  }, [shotParam, scenesReady]);
+    if (selectShot(shot)) setRevealShot({ shot, target: 'shot' });
+  }, [shotParam, scenesReady, selectShot]);
 
   // Переход из отчёта проверки сценария: выбрать план в черновике и прокрутить к его постановке.
-  const openShot = useCallback((shot: string) => {
-    if (!requestedShot(scenesRef.current, shot)) return;
-    setSelected(shot);
-    setRevealShot({ shot, target: 'shot' });
-  }, []);
+  const openShot = useCallback(
+    (shot: string) => {
+      if (!requestedShot(scenesRef.current, shot)) return;
+      if (selectShot(shot)) setRevealShot({ shot, target: 'shot' });
+    },
+    [selectShot]
+  );
 
   // Источник значения врезки: выбрать план в черновике (правки других планов остаются) и прокрутить к его блоку состояния.
-  const openShotState = useCallback<OpenShotState>((shot, entity, phase) => {
-    if (!requestedShot(scenesRef.current, shot)) return;
-    setSelected(shot);
-    setRevealShot({ shot, target: 'state', entity, phase });
-  }, []);
+  const openShotState = useCallback<OpenShotState>(
+    (shot, entity, phase) => {
+      if (!requestedShot(scenesRef.current, shot)) return;
+      if (selectShot(shot)) setRevealShot({ shot, target: 'state', entity, phase });
+    },
+    [selectShot]
+  );
 
   // Проверка, врезка и затронутые планы пересчитываются по текущему черновику сценария, не по файлу.
   useEffect(() => {
@@ -194,8 +228,14 @@ export function useScenario() {
   // Диалог согласует черновик до чтения агентного контекста; ошибка сохранения отменяет запуск.
   const resolveWorkflowDrafts = async (action: 'save' | 'discard'): Promise<boolean> => {
     if (action === 'discard') {
+      setInvalidNumbers(new Set());
+      setDiscardRevision((current) => current + 1);
       setScenes(structuredClone(view?.scenes ?? null));
       return true;
+    }
+    if (!numberInputsValid) {
+      notify(scenarioTexts.toolbar.fixNumberInput, 'warning');
+      return false;
     }
     if (scenesDirty && scenes) return requestScenesSave('production', true);
     return activeProject.current === project;
@@ -278,6 +318,11 @@ export function useScenario() {
   // проверка, утверждение и проход ждут подтверждённой записи того же снимка и версии производства.
   const requestScenesSave = async (mode: ScenesSaveMode, waitForConfirmation = false): Promise<boolean> => {
     if (!scenes) return false;
+    // Любой вход сохранения, включая продолжение агентного действия, проверяет видимый числовой ввод.
+    if (!numberInputsValid) {
+      notify(scenarioTexts.toolbar.fixNumberInput, 'warning');
+      return false;
+    }
     const draft = scenes;
     setBusy(true);
     try {
@@ -344,7 +389,7 @@ export function useScenario() {
     scenes,
     setScenes,
     selected,
-    setSelected,
+    setSelected: selectShot,
     revealShot,
     clearReveal,
     openShotState,
@@ -359,6 +404,9 @@ export function useScenario() {
     propertiesOf,
     duration,
     scenesDirty,
+    editorResetKey,
+    numberInputsValid,
+    setNumberValidity,
     draftBackup,
     acceptWorkflowUpdate,
     resolveWorkflowDrafts,

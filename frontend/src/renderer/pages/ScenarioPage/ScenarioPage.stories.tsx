@@ -1921,3 +1921,242 @@ export const ViewpointSaveBusy: Story = {
     await userEvent.click(dialog.getByRole('button', { name: commonTexts.close }));
   }
 };
+
+/** Сохранение с переносом приёмки закрывает ту же точку и обе поверхности карты. */
+export const ViewpointRelockAfterSave: Story = {
+  name: 'Точка принятого плана · сохранение keep заново закрывает карту и отдельную камеру',
+  tags: ['!autodocs', 'ci'],
+  parameters: {
+    songframe: scenarioPageOptions({ variant: 'produced', route: '/project/scenario?shot=M02', accepted: ['M02'], placed: ['M02'], failScenesSaveOnce: true })
+  },
+  play: async (context) => {
+    const screen = await ready(context);
+    await editorHeading(screen, 'M02');
+    await userEvent.click(viewpointBlock(screen));
+    await userEvent.click(screen.getByRole('button', { name: viewpointTexts.unlock }));
+    const unlock = within(await screen.findByRole('dialog', { name: viewpointTexts.unlockTitle({ shot: 'M02' }) }));
+    await userEvent.click(unlock.getByRole('button', { name: viewpointTexts.unlockConfirm }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await userEvent.click(screen.getByRole('button', { name: viewpointTexts.openMap }));
+    const mapElement = await screen.findByRole('dialog', { name: viewpointTexts.fullscreenTitle({ shot: 'M02' }) });
+    const map = within(mapElement);
+    await userEvent.click(map.getByRole('button', { name: viewpointTexts.cameraOpen }));
+    await waitFor(() => expect(scenarioCameraWindowInspection().states.at(-1)?.editable).toBe(true));
+    scenarioCameraWindowMessage({ type: 'fov', fov: 16 });
+    await waitFor(() => expect(scenarioCameraWindowInspection().states.at(-1)?.viewpoint.fov).toBe(16));
+    await userEvent.click(map.getByRole('button', { name: commonTexts.save }));
+    const save = within(await screen.findByRole('dialog', { name: scenarioTexts.save.productionTitle }));
+    await userEvent.click(within(save.getByRole('radiogroup', { name: 'M02' })).getByRole('radio', { name: scenarioTexts.check.dialog.keep }));
+    await userEvent.click(save.getByRole('button', { name: commonTexts.save }));
+    await screen.findByText('Не удалось сохранить сценарий. Изменения состояния остались в форме.');
+    await waitFor(() => expect(scenarioCameraWindowInspection().states.at(-1)?.editable).toBe(true));
+    await userEvent.click(save.getByRole('button', { name: commonTexts.save }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: scenarioTexts.save.productionTitle })).not.toBeInTheDocument());
+    await waitFor(() => expect(scenarioCameraWindowInspection().states.at(-1)?.editable).toBe(false));
+    scenarioCameraWindowMessage({ type: 'fov', fov: 55 });
+    await expect(scenarioCameraWindowInspection().states.at(-1)?.viewpoint.fov).toBe(16);
+    await openCameraFields(map);
+    await expect(map.getByRole('combobox', { name: viewpointTexts.size })).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(map.getByRole('button', { name: commonTexts.close }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(screen.getByText(viewpointTexts.lockedHint)).toBeVisible();
+    await expect(screen.queryByRole('button', { name: viewpointTexts.openMap })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: viewpointTexts.unlock }));
+    const again = within(await screen.findByRole('dialog', { name: viewpointTexts.unlockTitle({ shot: 'M02' }) }));
+    await userEvent.click(again.getByRole('button', { name: commonTexts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(field(screen, scenarioTexts.fields.camera)).toBeDisabled();
+  }
+};
+
+/** Настоящая страница сохраняет замечание из отчёта до успешного старта, включая отказы сохранения и агента. */
+export const ReviseInputSurvivesFailures: Story = {
+  name: 'Замечание доработки · возврат, ошибки сохранения и старта сохраняют текст и проблему',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ check: 'report', route: '/project/scenario?shot=M04', failScenesSaveOnce: true, failStartOnce: true }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    await editorHeading(screen, 'M04');
+    const notice = (await screen.findByText(scenarioTexts.check.shotNotice({ shot: 'M04' }))).closest('[role="alert"]') as HTMLElement;
+    await userEvent.click(within(notice).getByRole('button', { name: scenarioTexts.check.toReport }));
+    const panel = await checkPanel(screen);
+    await userEvent.click(await panel.findByRole('button', { name: scenarioTexts.check.revise }));
+    const dialog = within(await screen.findByRole('dialog', { name: scenarioTexts.revise.dialogTitle }));
+    const note = dialog.getByRole('textbox', { name: scenarioTexts.revise.note }) as HTMLTextAreaElement;
+    await userEvent.type(note, ' Уточнение автора.');
+    const text = note.value;
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await userEvent.type(field(screen, scenarioTexts.fields.action), ' Правка перед доработкой.');
+    await userEvent.click(screen.getByRole('button', { name: scenarioTexts.revise.title }));
+    const resumed = within(await screen.findByRole('dialog', { name: scenarioTexts.revise.dialogTitle }));
+    await expect(resumed.getByRole('textbox', { name: scenarioTexts.revise.note })).toHaveValue(text);
+    await userEvent.click(resumed.getByRole('button', { name: scenarioTexts.revise.prepare }));
+    const drafts = within(await screen.findByRole('dialog', { name: commonTexts.unsavedChanges }));
+    await userEvent.click(drafts.getByRole('button', { name: scenarioTexts.drafts.returnToEditor }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const reopen = async () => {
+      await userEvent.click(screen.getByRole('button', { name: scenarioTexts.revise.title }));
+      const again = within(await screen.findByRole('dialog', { name: scenarioTexts.revise.dialogTitle }));
+      await expect(again.getByRole('textbox', { name: scenarioTexts.revise.note })).toHaveValue(text);
+      await expect(again.getByRole('checkbox', { name: /M04/ })).toBeChecked();
+      await userEvent.click(again.getByRole('button', { name: scenarioTexts.revise.prepare }));
+    };
+    await reopen();
+    let conflict = within(await screen.findByRole('dialog', { name: commonTexts.unsavedChanges }));
+    await userEvent.click(conflict.getByRole('button', { name: scenarioTexts.drafts.saveAndContinue }));
+    await screen.findByText('Не удалось сохранить сценарий. Изменения состояния остались в форме.');
+    // Отказ сохранения оставляет открытым выбор черновика и не создаёт задание.
+    await waitFor(() => expect(conflict.getByRole('button', { name: scenarioTexts.drafts.returnToEditor })).toBeEnabled());
+    await expect(screen.getByTestId('page-model-agent')).toHaveTextContent('Запусков агента: 0.');
+    await userEvent.click(conflict.getByRole('button', { name: scenarioTexts.drafts.returnToEditor }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await reopen();
+    conflict = within(await screen.findByRole('dialog', { name: commonTexts.unsavedChanges }));
+    await userEvent.click(conflict.getByRole('button', { name: scenarioTexts.drafts.saveAndContinue }));
+    await screen.findByText('Не удалось запустить доработку. Повторите запуск.');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await reopen();
+    await waitFor(() => expect(screen.getByTestId('page-model-agent')).toHaveTextContent('Запусков агента: 1.'));
+    await applyScenes(context);
+    await expect(await panel.findByText(scenarioTexts.check.fixed)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: scenarioTexts.revise.title }));
+    const empty = within(await screen.findByRole('dialog', { name: scenarioTexts.revise.dialogTitle }));
+    await expect(empty.getByRole('textbox', { name: scenarioTexts.revise.note })).toHaveValue('');
+    await userEvent.click(empty.getByRole('button', { name: commonTexts.cancel }));
+  }
+};
+
+/** Ни обычное сохранение, ни сохранение перед агентным действием не подставляют прежнее число. */
+export const InvalidPartNumbers: Story = {
+  name: 'Числа частей · пустота и диапазон блокируют сохранение до исправления',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ variant: 'noShots' }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    await userEvent.type(screen.getAllByRole('textbox', { name: scenarioTexts.fields.title })[0], ' Правка.');
+    const numeric = (name: string) => screen.getAllByRole('spinbutton', { name })[0] as HTMLInputElement;
+    for (const name of [scenarioTexts.fields.startSeconds, scenarioTexts.fields.endSeconds, scenarioTexts.fields.maxShotShortSeconds]) {
+      const input = numeric(name);
+      const value = input.value;
+      await userEvent.clear(input);
+      await expect(input).toHaveAttribute('aria-invalid', 'true');
+      await expect(saveButton(screen)).toBeDisabled();
+      await expect(scenarioStateInspection().saves).toHaveLength(0);
+      await userEvent.type(input, value);
+      await waitFor(() => expect(saveButton(screen)).toBeEnabled());
+    }
+    const maximum = numeric(scenarioTexts.fields.maxShotShortSeconds);
+    await userEvent.clear(maximum);
+    await userEvent.type(maximum, '1');
+    await expect(maximum).toHaveValue(1);
+    await expect(saveButton(screen)).toBeDisabled();
+    // Альтернативный вход предлагает исправить ввод или явно отказаться от него.
+    await userEvent.click(screen.getByRole('button', { name: scenarioTexts.workflow.createTreatment }));
+    const confirmation = within(await screen.findByRole('dialog', { name: scenarioTexts.workflow.confirmTitle.treatment }));
+    await userEvent.click(confirmation.getByRole('button', { name: scenarioTexts.workflow.createTreatment }));
+    const conflict = within(await screen.findByRole('dialog', { name: commonTexts.unsavedChanges }));
+    await expect(conflict.getByRole('button', { name: scenarioTexts.drafts.saveAndContinue })).toBeDisabled();
+    await userEvent.click(conflict.getByRole('button', { name: scenarioTexts.drafts.returnToEditor }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(maximum).toHaveValue(1);
+    await userEvent.clear(maximum);
+    await userEvent.type(maximum, '8');
+    await waitFor(() => expect(saveButton(screen)).toBeEnabled());
+    await userEvent.click(saveButton(screen));
+    await waitFor(() => expect(scenarioStateInspection().saves).toHaveLength(1));
+    await expect(scenarioStateInspection().saved.scenes!.sequences[0].max_shot_seconds).toBe(8);
+  }
+};
+
+export const InvalidShotBoundary: Story = {
+  name: 'Граница плана · ошибочный ввод блокирует запись и переход до исправления',
+  tags: ['!autodocs', 'ci'],
+  play: async (context) => {
+    const screen = await ready(context);
+    const boundary = screen.getByRole('spinbutton', { name: scenarioTexts.shot.nextBoundary }) as HTMLInputElement;
+    const value = boundary.value;
+    await userEvent.clear(boundary);
+    await expect(boundary).toHaveAttribute('aria-invalid', 'true');
+    await expect(saveButton(screen)).toBeDisabled();
+    await userEvent.type(boundary, '999');
+    await expect(saveButton(screen)).toBeDisabled();
+    await expect(scenarioStateInspection().saves).toHaveLength(0);
+    row(context, 'M02').focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(row(context, 'M01')).toHaveAttribute('aria-current', 'true');
+    await expect(boundary).toHaveValue(999);
+    await screen.findByText(scenarioTexts.shot.fixBoundaryBeforeSwitch);
+    // Тот же запрет действует для ссылки ?shot= на уже открытой странице.
+    await userEvent.click(screen.getByRole('link', { name: 'Ссылка на план M02' }));
+    await expect(row(context, 'M01')).toHaveAttribute('aria-current', 'true');
+    await expect(boundary).toHaveValue(999);
+    await userEvent.clear(boundary);
+    await userEvent.type(boundary, value);
+    await selectByKeyboard(context, 'M02');
+    await selectByKeyboard(context, 'M01');
+    await userEvent.type(field(screen, scenarioTexts.fields.action), ' Правка с правильной границей.');
+    await waitFor(() => expect(saveButton(screen)).toBeEnabled());
+    await userEvent.click(saveButton(screen));
+    await waitFor(() => expect(scenarioStateInspection().saves).toHaveLength(1));
+  }
+};
+
+export const ViewpointRelockAfterDiscard: Story = {
+  name: 'Точка принятого плана · явный сброс требует нового подтверждения',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ variant: 'produced', route: '/project/scenario?shot=M02', accepted: ['M02'], placed: ['M02'] }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    await editorHeading(screen, 'M02');
+    await userEvent.click(viewpointBlock(screen));
+    await userEvent.click(screen.getByRole('button', { name: viewpointTexts.unlock }));
+    const unlock = within(await screen.findByRole('dialog', { name: viewpointTexts.unlockTitle({ shot: 'M02' }) }));
+    await userEvent.click(unlock.getByRole('button', { name: viewpointTexts.unlockConfirm }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await userEvent.click(screen.getByRole('button', { name: viewpointTexts.openMap }));
+    const map = within(await screen.findByRole('dialog', { name: viewpointTexts.fullscreenTitle({ shot: 'M02' }) }));
+    await userEvent.click(map.getByRole('button', { name: viewpointTexts.cameraOpen }));
+    scenarioCameraWindowMessage({ type: 'fov', fov: 16 });
+    await waitFor(() => expect(scenarioCameraWindowInspection().states.at(-1)?.viewpoint.fov).toBe(16));
+    await userEvent.click(map.getByRole('button', { name: commonTexts.close }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await userEvent.click(screen.getByRole('button', { name: scenarioTexts.workflow.createTreatment }));
+    const confirmation = within(await screen.findByRole('dialog', { name: scenarioTexts.workflow.confirmTitle.treatment }));
+    await userEvent.click(confirmation.getByRole('button', { name: scenarioTexts.workflow.createTreatment }));
+    const conflict = within(await screen.findByRole('dialog', { name: commonTexts.unsavedChanges }));
+    await userEvent.click(conflict.getByRole('button', { name: scenarioTexts.drafts.discardAndContinue }));
+    await waitFor(() => expect(screen.getByTestId('page-model-agent')).toHaveTextContent('Запусков агента: 1.'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await userEvent.click(screen.getByRole('button', { name: commonTexts.stop }));
+    await waitFor(() => expect(screen.queryByText(scenarioTexts.page.agentEditingPaused)).not.toBeInTheDocument());
+    await expect(screen.getByText(viewpointTexts.lockedHint)).toBeVisible();
+    await expect(screen.queryByRole('button', { name: viewpointTexts.openMap })).not.toBeInTheDocument();
+    await expect(scenarioStateInspection().saves).toHaveLength(0);
+  }
+};
+
+export const InvalidPartRemoval: Story = {
+  name: 'Числа частей · удаление снимает только ошибку удалённой части',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ variant: 'noShots' }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    const fields = () => screen.getAllByRole('spinbutton', { name: scenarioTexts.fields.maxShotShortSeconds });
+    await userEvent.clear(fields()[0]);
+    await userEvent.clear(fields()[1]);
+    await userEvent.type(fields()[1], '1');
+    const part = scenarioStateInspection().saved.scenes!.sequences[0];
+    await userEvent.click(screen.getByRole('button', { name: scenarioTexts.treatment.deletePart(part) }));
+    const dialog = within(await screen.findByRole('dialog', { name: `${scenarioTexts.treatment.deletePart(part)}?` }));
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.delete }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(fields()[0]).toHaveValue(1);
+    await expect(saveButton(screen)).toBeDisabled();
+    await userEvent.clear(fields()[0]);
+    await userEvent.type(fields()[0], '6');
+    // Доменные замечания к частям без планов не отменяют пригодности числового ввода.
+    await waitFor(() => expect(saveButton(screen)).toBeEnabled());
+    await expect(scenarioStateInspection().saves).toHaveLength(0);
+  }
+};

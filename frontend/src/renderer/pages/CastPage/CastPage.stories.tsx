@@ -26,12 +26,72 @@ import {
 import { CastPage } from './CastPage';
 import { componentsTexts } from '@shared/texts/components';
 import { expectImplicitCloseBlocked } from '../../testing/dialogStories';
+import { savedLooksTexts } from '@shared/texts/saved-looks';
+import { ANCHOR_HIGHLIGHT_ATTR } from '../../hooks/useAnchorTarget';
 
 const meta = { title: 'Страницы/Состав', component: CastPage, tags: ['!autodocs'], parameters: { songframe: referencePageOptions('cast') } } satisfies Meta<
   typeof CastPage
 >;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+export const UnsavedReferenceNavigation: Story = {
+  name: 'Переход к референсу · кнопка и ссылка берегут черновик при ошибке сохранения',
+  tags: ['ci'],
+  parameters: { songframe: referencePageOptions('cast', { savedLooks: {}, failCastSaveOnce: true }) },
+  render: () => <ReferencePagesJourney />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const screen = within(canvasElement.ownerDocument.body);
+    const appearance = await canvas.findByRole<HTMLTextAreaElement>('textbox', { name: castTexts.appearance });
+    const initial = appearance.value;
+    const before = referencePageSnapshot();
+    const open = () => canvas.getByRole('button', { name: savedLooksTexts.openFromCast });
+    const link = () => canvas.getByRole('link', { name: '«Исходники»' });
+    await waitFor(() => expect(open()).toBeEnabled());
+    await userEvent.type(appearance, ' Новая деталь.');
+    await expect(open()).toBeDisabled();
+    await expect(link()).toHaveAttribute('aria-disabled', 'true');
+    await expect(link()).not.toHaveAttribute('href');
+    // Запрет действует и на мышь, и на клавиатуру; сохранённые документы не меняются.
+    await userEvent.click(link());
+    link().focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(appearance).toHaveValue(`${initial} Новая деталь.`);
+    await expect(referencePageSnapshot()).toEqual(before);
+    await expect(link()).toHaveFocus();
+    await expect(await screen.findByRole('tooltip')).toHaveTextContent(castTexts.saveFirst);
+    await userEvent.click(appearance);
+    await userEvent.clear(appearance);
+    await userEvent.type(appearance, initial);
+    await expect(open()).toBeEnabled();
+    await expect(link()).toHaveAttribute('href', '/project/sources');
+    await expect(referencePageSnapshot()).toEqual(before);
+    await userEvent.clear(appearance);
+    await userEvent.type(appearance, REFERENCE_PAGE_SHARED_DESCRIPTION);
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
+    await screen.findByText(REFERENCE_PAGE_SAVE_ERROR);
+    await expect(appearance).toHaveValue(REFERENCE_PAGE_SHARED_DESCRIPTION);
+    await expect(open()).toBeDisabled();
+    await expect(link()).toHaveAttribute('aria-disabled', 'true');
+    await expect(referencePageSnapshot().cast).toEqual(before.cast);
+    await expect(referencePageSnapshot().manifest).toEqual(before.manifest);
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
+    await screen.findByText(castTexts.saved);
+    await expect(open()).toBeEnabled();
+    await userEvent.click(open());
+    // Настоящий переход выделяет нужный референс; раскрытие показывает сохранённое описание.
+    await waitFor(() => expect(canvasElement.querySelector('[data-anchor="reference-hero"]')).toHaveAttribute(ANCHOR_HIGHLIGHT_ATTR));
+    await userEvent.click(await canvas.findByRole('button', { name: new RegExp(REFERENCE_PAGE_NAME) }));
+    await expect(await canvas.findByRole('textbox', { name: sourcesTexts.entityDescription })).toHaveValue(REFERENCE_PAGE_SHARED_DESCRIPTION);
+    await userEvent.click(canvas.getByRole('button', { name: 'Открыть кастинг' }));
+    await canvas.findByRole('textbox', { name: castTexts.appearance });
+    await expect(link()).toHaveAttribute('href', '/project/sources');
+    await userEvent.click(link());
+    await userEvent.click(await canvas.findByRole('button', { name: new RegExp(REFERENCE_PAGE_NAME) }));
+    await expect(await canvas.findByRole('textbox', { name: sourcesTexts.entityDescription })).toHaveValue(REFERENCE_PAGE_SHARED_DESCRIPTION);
+  }
+};
 
 export const ReferenceIdentity: Story = {
   tags: ['ci'],

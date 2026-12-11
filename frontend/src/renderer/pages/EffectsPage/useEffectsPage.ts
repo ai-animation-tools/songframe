@@ -30,6 +30,9 @@ export function useEffectsPage() {
   const [view, setView] = useState<EffectsView | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, EffectStep[]>>({});
+  // Локальный ошибочный текст отсутствует в числовом рецепте, но тоже запрещает применение и требует сброса.
+  const [invalidFields, setInvalidFields] = useState<Record<string, Record<string, true>>>({});
+  const [editorRevisions, setEditorRevisions] = useState<Record<string, Record<string, number>>>({});
   const [frames, setFrames] = useState<Record<string, number>>({});
   const [mode, setMode] = useState<PreviewMode>('after');
   // Кадр открыт на весь экран: превью запрашивается в полном размере.
@@ -64,6 +67,8 @@ export function useEffectsPage() {
   useEffect(() => {
     setView(null);
     setDrafts({});
+    setInvalidFields({});
+    setEditorRevisions({});
     setFrames({});
     setJob(null);
     void load();
@@ -89,16 +94,55 @@ export function useEffectsPage() {
 
   const saved = useMemo(() => (selected ? editableSteps(selected.steps) : []), [selected]);
   const draft = selected ? (drafts[selected.shot] ?? saved) : [];
-  const dirty = !!selected && !sameSteps(draft, saved);
+  const invalidParameters = !!selected && Object.keys(invalidFields[selected.shot] ?? {}).length > 0;
+  const dirty = !!selected && (!sameSteps(draft, saved) || invalidParameters);
   // Планы с непримененным черновиком: отметка на карточке и вопрос при смене плана.
   const dirtyShots = useMemo(
-    () => new Set(shots.filter((shot) => drafts[shot.shot] && !sameSteps(drafts[shot.shot], editableSteps(shot.steps))).map((shot) => shot.shot)),
-    [drafts, shots]
+    () =>
+      new Set(
+        shots
+          .filter(
+            (shot) => Object.keys(invalidFields[shot.shot] ?? {}).length > 0 || (drafts[shot.shot] && !sameSteps(drafts[shot.shot], editableSteps(shot.steps)))
+          )
+          .map((shot) => shot.shot)
+      ),
+    [drafts, invalidFields, shots]
   );
   const frame = selected ? Math.min(frames[selected.shot] ?? Math.floor(selected.frames / 2), Math.max(0, selected.frames - 1)) : 0;
 
   const change = (steps: EffectStep[]): void => {
     if (selected) setDrafts((value) => ({ ...value, [selected.shot]: steps }));
+  };
+  const selectedShot = selected?.shot;
+  /** Ключи полей принадлежат своему плану; повторный отчёт того же флага не запускает ещё один рендер. */
+  const fieldValidity = useCallback(
+    (field: string, valid: boolean): void => {
+      if (!selectedShot || current.current !== project) return;
+      setInvalidFields((previous) => {
+        const fields = previous[selectedShot] ?? {};
+        if (!!fields[field] === !valid) return previous;
+        const next = { ...fields };
+        if (valid) delete next[field];
+        else next[field] = true;
+        return { ...previous, [selectedShot]: next };
+      });
+    },
+    [project, selectedShot]
+  );
+  /** Явный сброс или копирование заменяет и строку поля, даже если его прежнее число совпало с новым. */
+  const resetEditors = (effects: string[]): void => {
+    if (!selectedShot) return;
+    setEditorRevisions((previous) => {
+      const next = { ...previous[selectedShot] };
+      for (const effect of effects) next[effect] = (next[effect] ?? 0) + 1;
+      return { ...previous, [selectedShot]: next };
+    });
+    setInvalidFields((previous) => ({
+      ...previous,
+      [selectedShot]: Object.fromEntries(
+        Object.entries(previous[selectedShot] ?? {}).filter(([field]) => !effects.some((effect) => field.startsWith(`${effect}:`)))
+      )
+    }));
   };
   const setFrame = (value: number): void => {
     if (selected) setFrames((frames) => ({ ...frames, [selected.shot]: value }));
@@ -163,7 +207,7 @@ export function useEffectsPage() {
   const jobForShot = job && selected && job.shot === selected.shot ? job.info : null;
 
   const apply = async (): Promise<void> => {
-    if (!selected || busy) return;
+    if (!selected || busy || invalidParameters) return;
     const asked = project;
     setPending(true);
     setActionError(null);
@@ -214,11 +258,20 @@ export function useEffectsPage() {
         (view?.kinds ?? []).map((kind) => kind.id)
       )
     );
+    resetEditors(editableSteps(source.steps).map((step) => step.effect));
     notify(texts.copied({ shot: source.shot }), 'info');
   };
 
   const reasons = {
-    apply: busy ? texts.busy : !draft.length ? texts.noSteps : !dirty && selected?.applied && !selected.stale ? texts.noChanges : null,
+    apply: busy
+      ? texts.busy
+      : invalidParameters
+        ? texts.invalidParameters
+        : !draft.length
+          ? texts.noSteps
+          : !dirty && selected?.applied && !selected.stale
+            ? texts.noChanges
+            : null,
     reset: busy ? texts.busy : !dirty ? texts.noChanges : null,
     remove: busy ? texts.busy : null
   };
@@ -235,7 +288,19 @@ export function useEffectsPage() {
     dirty,
     dirtyShots,
     change,
-    reset: () => selected && !busy && change(saved),
+    invalidFields: selected ? (invalidFields[selected.shot] ?? {}) : {},
+    editorRevisions: selected ? (editorRevisions[selected.shot] ?? {}) : {},
+    fieldValidity,
+    reset: () => {
+      if (!selected || busy) return;
+      change(saved);
+      resetEditors(draft.map((step) => step.effect));
+    },
+    resetStep: (effect: string) => {
+      if (!selected || busy) return;
+      change(draft.map((step) => (step.effect === effect ? { effect, given: {} } : step)));
+      resetEditors([effect]);
+    },
     frame,
     setFrame,
     mode,

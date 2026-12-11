@@ -1,5 +1,5 @@
 import { scenarioTexts } from '@shared/texts/scenario';
-import type { ReactElement } from 'react';
+import { useId, type ReactElement } from 'react';
 import { Autocomplete, Box, Checkbox, FormControlLabel, Paper, TextField } from '@mui/material';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import type { TreatmentSequence } from '@shared/types';
@@ -12,12 +12,17 @@ import type { EntityOption } from '../types';
  * с планами код и удаление закрыты: состав частей с планами меняет новый проход «Создать сценарий».
  */
 export function ScenarioPartEditor({
+  resetKey,
+  onNumberValidityChange,
   part,
   shots,
   entityOptions,
   onChange,
   onRemove
 }: {
+  resetKey?: object | null;
+  /** Регистрация по экземпляру поля снимается при удалении части и не зависит от её редактируемого кода. */
+  onNumberValidityChange?(key: string, valid: boolean): void;
   part: TreatmentSequence;
   /** Число планов сценария в этой части. */
   shots: number;
@@ -25,6 +30,7 @@ export function ScenarioPartEditor({
   onChange(patch: Partial<TreatmentSequence>): void;
   onRemove(): void;
 }): ReactElement {
+  const inputId = useId();
   return (
     <Paper variant="outlined" sx={{ p: 2, minWidth: 0, containerType: 'inline-size', containerName: 'scenario-part' }}>
       {/* Число полей в строке зависит от ширины самой части, включая двухколоночный режим частей. */}
@@ -48,6 +54,8 @@ export function ScenarioPartEditor({
         />
         <TextField label={scenarioTexts.fields.title} value={part.title} onChange={(e) => onChange({ title: e.target.value })} />
         <NumberField
+          resetKey={resetKey}
+          onValidityChange={(valid) => onNumberValidityChange?.(`${inputId}:start`, valid)}
           label={scenarioTexts.fields.startSeconds}
           value={part.start}
           size="medium"
@@ -55,6 +63,8 @@ export function ScenarioPartEditor({
           onChange={(start) => start !== undefined && onChange({ start })}
         />
         <NumberField
+          resetKey={resetKey}
+          onValidityChange={(valid) => onNumberValidityChange?.(`${inputId}:end`, valid)}
           label={scenarioTexts.fields.endSeconds}
           value={part.end}
           size="medium"
@@ -62,6 +72,8 @@ export function ScenarioPartEditor({
           onChange={(end) => end !== undefined && onChange({ end })}
         />
         <NumberField
+          resetKey={resetKey}
+          onValidityChange={(valid) => onNumberValidityChange?.(`${inputId}:max`, valid)}
           label={scenarioTexts.fields.maxShotShortSeconds}
           value={part.max_shot_seconds ?? 6}
           size="medium"

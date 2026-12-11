@@ -52,6 +52,8 @@ export type ScenarioPageVariant = 'regular' | 'long' | 'produced' | 'proposal' |
 export interface ScenarioPageOptions {
   variant?: ScenarioPageVariant;
   failScenesSaveOnce?: boolean;
+  /** Первый старт доработки отклонён до создания задания; введённое замечание должно сохраниться. */
+  failStartOnce?: boolean;
   /** Существующие планы ждут повторного утверждения кастинга и частей, без повторного запуска агента. */
   needsApproval?: boolean;
   /** Начальный маршрут демонстрационного роутера, например с ?shot=M03. */
@@ -562,6 +564,7 @@ export function scenarioPageOptions({
   route = '/project/scenario',
   links = ['M02', 'M05'],
   failScenesSaveOnce = false,
+  failStartOnce = false,
   needsApproval = false,
   gappedTiming = false,
   referencesStale = false,
@@ -669,6 +672,7 @@ export function scenarioPageOptions({
         }
       };
       let failedSceneSave = false;
+      let failedStart = false;
       // Запись сценария: части в нём — тоже входы утверждения пары, их изменение снимает утверждение.
       const productionVersion = () => `scenario-production-${model.productionRevision}`;
       const write = (scenes: ScenesFile, mode: ScenesSaveMode, keep: string[], expectedProduction: string): ScenesFile => {
@@ -925,6 +929,10 @@ export function scenarioPageOptions({
           },
           start: async ({ project, pass, note, selectedIds, checkIssue }) => {
             validate(project);
+            if (failStartOnce && !failedStart) {
+              failedStart = true;
+              throw new Error('Не удалось запустить доработку. Повторите запуск.');
+            }
             const view = model.workflow;
             if (view.busy || !(pass === 'treatment' ? view.canStartTreatment : pass === 'scenes' ? view.canStartScenes : view.canRevise))
               throw new Error('Сначала согласуйте входы сценария.');

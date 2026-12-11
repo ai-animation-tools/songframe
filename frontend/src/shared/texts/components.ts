@@ -2,6 +2,12 @@
 import { commonTexts } from './common';
 
 export const componentsTexts = {
+  numberField: {
+    required: 'Введите число.',
+    invalid: 'Введите корректное число.',
+    minimum: ({ min }: { min: number }) => `Введите число не меньше ${min}.`,
+    maximum: ({ max }: { max: number }) => `Введите число не больше ${max}.`
+  },
   videoPlayer: {
     fullscreen: 'На весь экран'
   },

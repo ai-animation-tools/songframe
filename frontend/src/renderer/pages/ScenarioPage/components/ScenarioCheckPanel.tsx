@@ -79,6 +79,7 @@ export function ScenarioCheckPanel({
   reviseReason,
   scenesDirty,
   editorBusy,
+  draftSaveProblem,
   focus,
   entityName,
   onOpenShot,
@@ -92,6 +93,8 @@ export function ScenarioCheckPanel({
   reviseReason: string | null;
   scenesDirty: boolean;
   editorBusy: boolean;
+  /** Видимый незавершённый ввод нельзя записать перед действием; остаются возврат и явный сброс. */
+  draftSaveProblem?: string;
   /** Проблема, к которой перешли из карточки плана: раскрывается и прокручивается в видимую область. */
   focus: CheckIssueFocus | null;
   entityName(id: string): string;
@@ -307,6 +310,7 @@ export function ScenarioCheckPanel({
       <ScenarioDraftConflictDialog
         open={afterDrafts !== null}
         busy={resolving || editorBusy}
+        saveBlockedReason={draftSaveProblem}
         onResolve={(action) => void resolve(action)}
         onClose={() => setAfterDrafts(null)}
       />

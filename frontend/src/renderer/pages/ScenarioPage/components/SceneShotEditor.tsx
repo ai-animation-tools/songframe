@@ -41,6 +41,8 @@ const noop = (): void => undefined;
  * строки песни достаются половинам, какие коды исчезают и не длиннее ли объединённый план предела запроса видео.
  */
 export function SceneShotEditor({
+  resetKey,
+  onNumberValidityChange,
   shot,
   shotIndex,
   scenes,
@@ -62,6 +64,9 @@ export function SceneShotEditor({
   cast = null,
   schemes = null
 }: {
+  /** Общая граница сохранённой основы и отмены черновика. */
+  resetKey?: object | null;
+  onNumberValidityChange?(key: string, valid: boolean): void;
   shot: SceneShot;
   shotIndex: number;
   scenes: ScenesFile;
@@ -175,6 +180,9 @@ export function SceneShotEditor({
           ))}
         </TextField>
         <NumberField
+          key={shot.id}
+          resetKey={resetKey}
+          onValidityChange={(valid) => onNumberValidityChange?.(`${shot.id}:boundary`, valid)}
           label={scenarioTexts.shot.nextBoundary}
           value={Math.round((shot.end_frame_exclusive / scenes.fps) * 100) / 100}
           onChange={(seconds) => seconds !== undefined && setBoundary(seconds * scenes.fps)}
@@ -208,6 +216,7 @@ export function SceneShotEditor({
       />
       <ViewpointBlock
         key={shot.id}
+        resetKey={resetKey}
         shot={shot.id}
         viewpoint={shot.viewpoint}
         references={shot.references}

@@ -1,6 +1,6 @@
 /** Настоящая страница «Эффекты» на локальной модели Go-сервиса: превью, применение, копирование и снятие эффекта. */
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
 import { effectsTexts as texts } from '@shared/texts/effects';
 import { EFFECTS_KIT_PROBLEM, EFFECTS_STALE_REASON, effectsPageInspection, effectsPageOptions } from '../../testing/effectsPageStories';
 import { EffectsPage } from './EffectsPage';
@@ -366,6 +366,99 @@ export const UnappliedLeave: Story = {
     await canvas.findByText(texts.unapplied);
     await expect(screen.queryByRole('dialog', { name: texts.leave.title({ shot: 'M01' }) })).toBeNull();
     await expect(await canvas.findByRole('button', { name: /^Зерно/ })).toBeVisible();
+  }
+};
+
+export const NumericInputGuard: Story = {
+  name: 'Числовой ввод · пустота и диапазон запрещают применение старого числа',
+  tags: ['ci'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText(texts.status.fresh);
+    const grain = canvas.getByRole('spinbutton', { name: 'Сила зерна' });
+    const time = canvas.getByRole('spinbutton', { name: texts.time.title({ title: 'Начало движения' }) });
+    // Причина блокировки меняет обёртку ActionButton и DOM-кнопку: после перехода ищем актуальную.
+    const apply = () => canvas.getByRole('button', { name: texts.apply });
+    // При другой пригодной правке локальная пустота всё равно не позволяет отправить прежнее зерно.
+    fireEvent.change(canvas.getByRole('spinbutton', { name: 'Наезд (+) или отъезд (−), доля' }), { target: { value: '0.14' } });
+    await userEvent.clear(grain);
+    await expect(grain).toHaveAttribute('aria-invalid', 'true');
+    await expect(apply()).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: texts.previewBefore }));
+    await expect(apply()).toBeDisabled();
+    await expect(effectsPageInspection().renders).toHaveLength(0);
+    fireEvent.change(grain, { target: { value: '0.3' } });
+    await expect(grain).toHaveAttribute('aria-invalid', 'true');
+    await expect(apply()).toBeDisabled();
+    await userEvent.clear(time);
+    fireEvent.change(grain, { target: { value: '0.04' } });
+    // Исправления одного поля недостаточно: второе обязательное поле всё ещё пусто.
+    await expect(apply()).toBeDisabled();
+    fireEvent.change(time, { target: { value: '0.5' } });
+    await expect(apply()).toBeEnabled();
+    await userEvent.click(apply());
+    await waitFor(() => expect(effectsPageInspection().renders).toHaveLength(1));
+    await expect(effectsPageInspection().renders[0].steps.find((step) => step.effect === 'grain')?.given.amount).toBe(0.04);
+    await expect(effectsPageInspection().renders[0].steps.find((step) => step.effect === 'push')?.given.amount).toBe(0.14);
+    await body(canvasElement).findByText(texts.applied, undefined, WAIT);
+    await canvas.findByText(texts.status.fresh, undefined, WAIT);
+  }
+};
+
+export const NumericInputReset: Story = {
+  name: 'Числовой ввод · сброс эффекта, полный сброс и удаление снимают ошибки',
+  tags: ['ci'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText(texts.status.fresh);
+    const grain = () => canvas.getByRole('spinbutton', { name: 'Сила зерна' });
+    await userEvent.clear(grain());
+    const card = within(grain().closest('.MuiAccordion-root') as HTMLElement);
+    // В рецепте зерна нет заданных параметров, но локальный пустой ввод можно сбросить.
+    await expect(card.getByRole('button', { name: texts.resetStep })).toBeEnabled();
+    await userEvent.click(card.getByRole('button', { name: texts.resetStep }));
+    await waitFor(() => expect(grain()).toHaveValue(0.025));
+    await expect(canvas.getByRole('button', { name: texts.apply })).toBeDisabled();
+    await userEvent.clear(grain());
+    await expect(canvas.getByRole('button', { name: texts.reset })).toBeEnabled();
+    await userEvent.click(canvas.getByRole('button', { name: texts.reset }));
+    await waitFor(() => expect(grain()).toHaveValue(0.025));
+    await expect(canvas.queryByText(texts.unapplied)).toBeNull();
+    await userEvent.clear(grain());
+    await userEvent.click(canvas.getByRole('button', { name: texts.removeStep({ title: 'Зерно' }) }));
+    await waitFor(() => expect(canvas.queryByRole('spinbutton', { name: 'Сила зерна' })).toBeNull());
+    await expect(canvas.getByRole('button', { name: texts.apply })).toBeEnabled();
+    await expect(effectsPageInspection().renders).toHaveLength(0);
+  }
+};
+
+export const NumericInputCopy: Story = {
+  name: 'Числовой ввод · копирование заменяет только свои ошибки, время исправляется кадром',
+  tags: ['ci'],
+  parameters: { songframe: effectsPageOptions({ shot: 'M02' }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const screen = body(canvasElement);
+    await canvas.findByText(texts.status.none);
+    await userEvent.click(canvas.getByRole('button', { name: texts.add }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Свет' }));
+    fireEvent.change(canvas.getByRole('spinbutton', { name: 'Сила' }), { target: { value: '25' } });
+    await userEvent.click(canvas.getByRole('button', { name: texts.copyFrom }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: /^M01/ }));
+    // В M01 нет света: его ошибочный ввод остаётся, хотя наезд и зерно скопированы.
+    await expect(canvas.getByRole('spinbutton', { name: 'Сила' })).toHaveValue(25);
+    await expect(canvas.getByRole('button', { name: texts.apply })).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: texts.copyFrom }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: /^M03/ }));
+    await waitFor(() => expect(canvas.getByRole('spinbutton', { name: 'Сила' })).toHaveValue(7));
+    await expect(canvas.getByRole('button', { name: texts.apply })).toBeEnabled();
+    const timeTitle = texts.time.title({ title: 'Полная сила' });
+    fireEvent.change(canvas.getByRole('spinbutton', { name: timeTitle }), { target: { value: '10' } });
+    await expect(canvas.getByRole('button', { name: texts.apply })).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: texts.time.toFrame({ title: 'Полная сила' }) }));
+    await expect(canvas.getByRole('spinbutton', { name: timeTitle })).toHaveAttribute('aria-invalid', 'false');
+    await expect(canvas.getByRole('button', { name: texts.apply })).toBeEnabled();
+    await expect(effectsPageInspection().renders).toHaveLength(0);
   }
 };
 

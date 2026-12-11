@@ -16,6 +16,7 @@ import { coveredArea, revealAnchor } from '../../../hooks/useAnchorTarget';
 
 /** Собирает реестр из списка, шкалы и редакторов выбранного плана. */
 export function SceneRegistry({
+  onNumberValidityChange,
   resetKey,
   scenes,
   setScenes,
@@ -43,6 +44,7 @@ export function SceneRegistry({
   maxVideoSeconds = null
 }: {
   resetKey?: object | null;
+  onNumberValidityChange?(key: string, valid: boolean): void;
   scenes: ScenesFile;
   setScenes: Dispatch<SetStateAction<ScenesFile | null>>;
   /** Отступ закреплённого списка под шапкой и панелью действий страницы. */
@@ -135,6 +137,8 @@ export function SceneRegistry({
             {shotNotice}
             <Box ref={editorRef} sx={{ minWidth: 0 }}>
               <SceneShotEditor
+                resetKey={resetKey}
+                onNumberValidityChange={onNumberValidityChange}
                 shot={shot}
                 shotIndex={shotIndex}
                 scenes={scenes}

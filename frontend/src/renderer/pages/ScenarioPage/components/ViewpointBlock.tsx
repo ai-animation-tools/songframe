@@ -700,6 +700,7 @@ function CameraWindowButton({
  * сохранения. Схемы читаются при первом раскрытии (requestSchemes).
  */
 export function ViewpointBlock({
+  resetKey,
   shot,
   viewpoint,
   references,
@@ -714,6 +715,8 @@ export function ViewpointBlock({
   sources = [],
   onChange
 }: {
+  /** Сохранение и отмена черновика требуют нового подтверждения правки принятой точки. */
+  resetKey?: object | null;
   /** Код плана: для текста подтверждения. */
   shot: string;
   viewpoint: SceneViewpoint | undefined;
@@ -736,7 +739,9 @@ export function ViewpointBlock({
   onChange(viewpoint: SceneViewpoint | undefined): void;
 }): ReactElement {
   const [expanded, setExpanded] = useState(false);
-  const [unlocked, setUnlocked] = useState(false);
+  // Та же граница, что у основного редактора: карта и отдельная камера получают закрытое состояние сразу.
+  const [unlockKey, setUnlockKey] = useState<{ key: object | null | undefined } | null>(null);
+  const unlocked = unlockKey !== null && unlockKey.key === resetKey;
   const [confirm, setConfirm] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   useEffect(() => {
@@ -1078,7 +1083,7 @@ export function ViewpointBlock({
         onClose={() => setConfirm(false)}
         onConfirm={() => {
           setConfirm(false);
-          setUnlocked(true);
+          setUnlockKey({ key: resetKey });
         }}
       />
     </Accordion>

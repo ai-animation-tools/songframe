@@ -14,6 +14,8 @@ const BUSY_REASON = commonTexts.operationPending;
 
 /** Что решает доступность сохранения сценария: одно правило для панели страницы и окна во весь экран. */
 export interface ScenarioSaveState {
+  /** Видимые числовые поля заполнены и находятся в допустимых границах. */
+  numberInputsValid?: boolean;
   scenes: ScenesFile | null;
   busy: boolean;
   /** В сценарии есть планы: без них проблемы частей не мешают сохранению, а пересчитывать нечего. */
@@ -25,7 +27,7 @@ export interface ScenarioSaveState {
 }
 
 /** Доступность сохранения и её причина для подсказки; blocking — проблемы, которые надо исправить до записи. */
-function saveAvailability({ scenes, busy, hasShots, scenesDirty, referencesStale, problems }: ScenarioSaveState): {
+function saveAvailability({ scenes, busy, hasShots, scenesDirty, referencesStale, problems, numberInputsValid = true }: ScenarioSaveState): {
   disabled: boolean;
   reason: string | null;
   shownProblems: number;
@@ -35,15 +37,17 @@ function saveAvailability({ scenes, busy, hasShots, scenesDirty, referencesStale
   const shownProblems = scenes ? problems.length : 0;
   // Сценарий из одних частей сохраняется черновиком и с проблемами; с планами проблемы надо исправить.
   const blocking = hasShots ? shownProblems : 0;
-  const disabled = busy || !scenes || !savable || blocking > 0;
+  const disabled = busy || !scenes || !savable || blocking > 0 || !numberInputsValid;
   // Причина недоступности сохранения видна в подсказке, даже если список проблем прокручен из вида.
   const reason = busy
     ? BUSY_REASON
-    : blocking && savable
-      ? scenarioTexts.toolbar.fixRegistry({ count: blocking })
-      : savable
-        ? null
-        : scenarioTexts.toolbar.noChanges;
+    : !numberInputsValid
+      ? scenarioTexts.toolbar.fixNumberInput
+      : blocking && savable
+        ? scenarioTexts.toolbar.fixRegistry({ count: blocking })
+        : savable
+          ? null
+          : scenarioTexts.toolbar.noChanges;
   return { disabled, reason, shownProblems };
 }
 
@@ -59,6 +63,7 @@ export function ScenarioSaveButton({ state, saveScenes }: { state: ScenarioSaveS
 
 /** Панель сценария: признак правок, число проблем, пересчёт границ и сохранение одного документа. */
 export function ScenarioToolbar({
+  numberInputsValid = true,
   scenes,
   busy,
   hasShots,
@@ -70,6 +75,8 @@ export function ScenarioToolbar({
   boundsProblem,
   recalculateBounds
 }: {
+  /** Видимые числовые поля заполнены и находятся в допустимых границах. */
+  numberInputsValid?: boolean;
   scenes: ScenesFile | null;
   busy: boolean;
   /** В сценарии есть планы: без них проблемы частей не мешают сохранению, а пересчитывать нечего. */
@@ -87,7 +94,7 @@ export function ScenarioToolbar({
   /** Окна планов по сохранённым частям и разметке — в черновик сценария, постановка прежняя. */
   recalculateBounds(): Promise<void>;
 }): ReactElement {
-  const state: ScenarioSaveState = { scenes, busy, hasShots, scenesDirty, referencesStale, problems };
+  const state: ScenarioSaveState = { scenes, busy, hasShots, scenesDirty, referencesStale, problems, numberInputsValid };
   const { disabled: saveDisabled, reason: saveReason, shownProblems } = saveAvailability(state);
   // «Без производства» имеет смысл, только когда сохранение затрагивает планы с материалами.
   const keepDisabled = saveDisabled || keepUseless;

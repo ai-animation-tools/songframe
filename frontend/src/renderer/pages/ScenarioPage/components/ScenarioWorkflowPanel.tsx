@@ -25,6 +25,7 @@ export function ScenarioWorkflowPanel({
   hasShots,
   scenesDirty,
   editorBusy,
+  draftSaveProblem,
   scenesInputProblem,
   reviseRequest = null,
   shots = [],
@@ -37,6 +38,8 @@ export function ScenarioWorkflowPanel({
   hasShots: boolean;
   scenesDirty: boolean;
   editorBusy: boolean;
+  /** Видимый незавершённый ввод нельзя записать перед действием; остаются возврат и явный сброс. */
+  draftSaveProblem?: string;
   /** Чего не хватает для подробного сценария: разметки или кастинга с изображениями. */
   scenesInputProblem?: string | null;
   /** Доработка, открытая из отчёта проверки: планы, замечание и номер проблемы; seq различает повторные запросы. */
@@ -92,8 +95,11 @@ export function ScenarioWorkflowPanel({
    */
   const begin = (pass: ScenarioPass, ids?: string[], confirm = true): void => {
     if (pass === 'revise') {
-      setReviseIssue(undefined);
-      setReviseIds(ids?.length ? ids : selected ? [selected] : []);
+      // Неотправленное замечание из отчёта остаётся связано с исходной проблемой и её планами.
+      if (reviseIssue === undefined || !note.trim()) {
+        setReviseIssue(undefined);
+        setReviseIds(ids?.length ? ids : selected ? [selected] : []);
+      }
       setRevise(true);
     } else if (confirm || acceptedShots.length) setConfirmPass(pass);
     else guard(() => workflow.start(pass));
@@ -261,7 +267,7 @@ export function ScenarioWorkflowPanel({
         <ScenarioDraftConflictDialog
           open={!!pendingAction}
           busy={resolving || editorBusy}
-          saveBlockedReason={saveBlocked ? scenarioTexts.drafts.applyNeedsSaved : undefined}
+          saveBlockedReason={saveBlocked ? scenarioTexts.drafts.applyNeedsSaved : draftSaveProblem}
           onResolve={(action) => void resolve(action)}
           onClose={() => setPendingAction(null)}
         />
@@ -301,11 +307,15 @@ export function ScenarioWorkflowPanel({
             if (!text || !reviseIds.length) return;
             setRevise(false);
             const issue = reviseIssue;
-            setReviseIssue(undefined);
-            // Запущенное замечание не остаётся в поле: иначе следующее открытие окна сразу разрешило бы
-            // повторную доработку тем же текстом. Отмена окна, напротив, сохраняет текст как черновик.
-            setNote('');
-            guard(() => workflow.start('revise', text, reviseIds, issue));
+            const ids = [...reviseIds];
+            // Разрешение черновика и старт могут завершиться отменой или ошибкой. До успешного старта
+            // замечание и связь с проблемой остаются для повтора, после старта прежний текст очищается.
+            guard(async () => {
+              if ((await workflow.start('revise', text, ids, issue)) && activeProject.current === project) {
+                setNote('');
+                setReviseIssue(undefined);
+              }
+            });
           }}
         />
         {proposal && preview && (

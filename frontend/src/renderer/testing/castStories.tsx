@@ -259,7 +259,15 @@ export function CastStory({ variant = 'regular', mode = 'entities', collapsed = 
               expanded={expanded === entity.id}
               onExpandedChange={(open) => setExpanded(open ? entity.id : null)}
               savedLook={savedLook ? { reference: entity.id, status: savedLook, look: '7', name: 'Образ с очень длинным именем', matches: ['7'] } : undefined}
-              onOpenSavedLook={savedLook ? () => setNotice({ text: 'Переход к референсу на «Исходниках»' }) : undefined}
+              hasSharedDescription={Boolean(savedLook)}
+              leaveDisabledReason={dirty ? castTexts.saveFirst : null}
+              onOpenSavedLook={
+                savedLook
+                  ? () => {
+                      if (!dirty) setNotice({ text: 'Переход к референсу на «Исходниках»' });
+                    }
+                  : undefined
+              }
               onUpdate={(patch) => update(entity.id, patch)}
               onRename={(id) => {
                 if (draft.entities.some((other) => other !== entity && other.id === id)) {

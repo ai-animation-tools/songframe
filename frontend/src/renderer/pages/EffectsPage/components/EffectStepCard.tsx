@@ -7,7 +7,7 @@
  * доли; отметки моментов и строки песни — на общей шкале под превью страницы. Источник и луч (beam
  * реестра) ставятся ручками на общем превью: здесь их поля и переключатель ручек.
  */
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { Accordion, AccordionDetails, AccordionSummary, Box, Chip, FormControlLabel, IconButton, Stack, Switch, Tooltip, Typography } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
@@ -39,11 +39,13 @@ function ParamField({
   spec,
   value,
   disabled,
+  onValidityChange,
   onChange
 }: {
   spec: EffectParamSpec;
   value: number;
   disabled?: boolean;
+  onValidityChange(valid: boolean): void;
   onChange(value: number): void;
 }): ReactElement {
   return (
@@ -54,6 +56,7 @@ function ParamField({
       max={spec.max}
       step={spec.step}
       disabled={disabled}
+      onValidityChange={onValidityChange}
       helperText={texts.paramHelper({ hint: spec.hint, min: spec.min, max: spec.max, value: spec.default })}
       onChange={(next) => next !== undefined && onChange(roundToStep(next, spec.step))}
     />
@@ -82,15 +85,18 @@ function PlanTimeField({
   step,
   plan,
   disabled,
+  onValidityChange,
   onChange
 }: {
   spec: EffectParamSpec;
   step: EffectStep;
   plan: EffectPlanContext;
   disabled?: boolean;
+  onValidityChange(valid: boolean): void;
   onChange(step: EffectStep): void;
 }): ReactElement {
   const duration = planSeconds(plan.shot);
+  const [resetKey, setResetKey] = useState({});
   const title = texts.time.title({ title: spec.title });
   const set = (seconds: number): void => onChange(withValue(step, spec, secondsToFraction(seconds, plan.shot)));
   return (
@@ -102,6 +108,8 @@ function PlanTimeField({
         max={Math.round(duration * 100) / 100}
         step={0.1}
         disabled={disabled}
+        onValidityChange={onValidityChange}
+        resetKey={resetKey}
         helperText={texts.time.helper({
           hint: spec.hint,
           max: formatSeconds(duration),
@@ -111,7 +119,15 @@ function PlanTimeField({
       />
       <Tooltip title={texts.time.toFrame({ title: spec.title })}>
         <span>
-          <IconButton aria-label={texts.time.toFrame({ title: spec.title })} disabled={disabled} onClick={() => set(plan.frame / plan.shot.fps)}>
+          <IconButton
+            aria-label={texts.time.toFrame({ title: spec.title })}
+            disabled={disabled}
+            onClick={() => {
+              set(plan.frame / plan.shot.fps);
+              // Кадр превью может совпасть с прежним числом: явная подстановка всё равно очищает ошибочный текст.
+              setResetKey({});
+            }}
+          >
             <MyLocationIcon />
           </IconButton>
         </span>
@@ -125,6 +141,9 @@ export function EffectStepCard({
   step,
   plan,
   disabled,
+  invalid,
+  onFieldValidity,
+  onReset,
   onChange,
   onRemove
 }: {
@@ -133,6 +152,9 @@ export function EffectStepCard({
   /** План с кадром превью: без него моменты и луч задаются обычными полями. */
   plan?: EffectPlanContext;
   disabled?: boolean;
+  invalid: boolean;
+  onFieldValidity(name: string, valid: boolean): void;
+  onReset(): void;
   onChange(step: EffectStep): void;
   onRemove(): void;
 }): ReactElement {
@@ -140,7 +162,14 @@ export function EffectStepCard({
   const beamNames = beam ? [beam.x, beam.y, beam.direction, beam.cone, beam.radius] : [];
   const timeNames = plan ? kind.planTime : [];
   const field = (spec: EffectParamSpec): ReactElement => (
-    <ParamField key={spec.name} spec={spec} value={stepValue(step, spec)} disabled={disabled} onChange={(value) => onChange(withValue(step, spec, value))} />
+    <ParamField
+      key={spec.name}
+      spec={spec}
+      value={stepValue(step, spec)}
+      disabled={disabled}
+      onValidityChange={(valid) => onFieldValidity(spec.name, valid)}
+      onChange={(value) => onChange(withValue(step, spec, value))}
+    />
   );
   const beamSpecs = kind.params.filter((spec) => beamNames.includes(spec.name));
   const timeSpecs = kind.params.filter((spec) => timeNames.includes(spec.name));
@@ -181,7 +210,15 @@ export function EffectStepCard({
             </Typography>
             <Box sx={FIELDS}>
               {timeSpecs.map((spec) => (
-                <PlanTimeField key={spec.name} spec={spec} step={step} plan={plan} disabled={disabled} onChange={onChange} />
+                <PlanTimeField
+                  key={spec.name}
+                  spec={spec}
+                  step={step}
+                  plan={plan}
+                  disabled={disabled}
+                  onValidityChange={(valid) => onFieldValidity(spec.name, valid)}
+                  onChange={onChange}
+                />
               ))}
             </Box>
           </Box>
@@ -192,9 +229,9 @@ export function EffectStepCard({
             <ActionButton
               startIcon={<RestartAltIcon />}
               title={texts.resetStepHint}
-              disabled={disabled || !changed}
+              disabled={disabled || (!changed && !invalid)}
               disabledReason={disabled ? texts.busy : texts.noChanges}
-              onClick={() => onChange({ effect: step.effect, given: {} })}
+              onClick={onReset}
             >
               {texts.resetStep}
             </ActionButton>

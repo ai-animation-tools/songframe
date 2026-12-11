@@ -58,6 +58,10 @@ export function EffectShotPanel({
   others,
   draft,
   dirty,
+  invalidFields,
+  editorRevisions,
+  onFieldValidity,
+  onResetStep,
   frame,
   mode,
   full,
@@ -84,6 +88,11 @@ export function EffectShotPanel({
   others: EffectShot[];
   draft: EffectStep[];
   dirty: boolean;
+  /** Ошибочный ввод по ключу «эффект:параметр»; ревизия заменяет поля при явном сбросе. */
+  invalidFields: Record<string, true>;
+  editorRevisions: Record<string, number>;
+  onFieldValidity(field: string, valid: boolean): void;
+  onResetStep(effect: string): void;
   frame: number;
   mode: PreviewMode;
   /** Кадр открыт на весь экран: превью приходит в полном размере. */
@@ -416,11 +425,14 @@ export function EffectShotPanel({
             const kind = byId.get(step.effect);
             return kind ? (
               <EffectStepCard
-                key={step.effect}
+                key={`${step.effect}:${editorRevisions[step.effect] ?? 0}`}
                 kind={kind}
                 step={step}
                 plan={{ shot, frame, handles, onHandles: showHandlesOnFrame }}
                 disabled={busy}
+                invalid={kind.params.some((spec) => invalidFields[`${step.effect}:${spec.name}`])}
+                onFieldValidity={(name, valid) => onFieldValidity(`${step.effect}:${name}`, valid)}
+                onReset={() => onResetStep(step.effect)}
                 onChange={(next) => onChange(draft.map((item, position) => (position === index ? next : item)))}
                 onRemove={() => onChange(draft.filter((_, position) => position !== index))}
               />

@@ -187,3 +187,26 @@ export const ProviderUnavailable: Story = {
     await expect(button).toHaveAttribute('title', expect.stringContaining('Программа Тестовый сервис не найдена'));
   }
 };
+
+/** Уже записанное решение продолжает только возврат: загрузка и подтверждение отсутствия не повторяются. */
+export const ResetInterrupted: Story = {
+  name: 'Возврат к запросу прерван · завершение без новой отправки',
+  parameters: {
+    songframe: resultStoryOptions(
+      {
+        pkg: {
+          ...receivingPackage('prepared', { unknown: true }),
+          request: { ...receivingPackage('prepared', { unknown: true }).request!, notCreatedRecovery: true }
+        }
+      },
+      true
+    )
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole('button', { name: productionTexts.packageResume.upload })).not.toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: productionTexts.packageResume.finishReset }));
+    await expect(canvas.queryByRole('button', { name: productionTexts.packageResume.finishReset })).not.toBeInTheDocument();
+    await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('отправка: 0');
+  }
+};

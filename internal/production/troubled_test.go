@@ -4,30 +4,25 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"songframe/internal/acceptance"
+	"songframe/internal/dynvalue"
 	"songframe/internal/jobs"
+	"songframe/internal/shotstatus"
 	"testing"
 )
 
-// TestTroubledState — план без комплекта: устаревший после правки постановки пакет даёт «попытка устарела»,
-// любая другая проблема пакета — «проблема», даже рядом с устаревшим.
-func TestTroubledState(t *testing.T) {
-	outdated := &PackageView{Problems: []string{SceneChanged}}
-	broken := &PackageView{Problems: []string{"workflow.json не читается."}}
-	clean := &PackageView{Problems: []string{}}
-	cases := []struct {
-		name     string
-		packages []*PackageView
-		want     string
-	}{
-		{"без пакетов", nil, ""},
-		{"без проблем", []*PackageView{clean}, ""},
-		{"устарел", []*PackageView{clean, outdated}, StateOutdated},
-		{"повреждён", []*PackageView{broken}, StateUnknown},
-		{"устарел и повреждён", []*PackageView{outdated, broken}, StateUnknown},
-	}
-	for _, item := range cases {
-		if got := troubledState(item.packages); got != item.want {
-			t.Errorf("%s: %q, ожидалось %q", item.name, got, item.want)
+// TestLocalStatusProblemsStaySeparate сохраняет подробную проблему материалов на пакете,
+// но общий статус берёт из лёгкой сводки документов. Предметные проверки сервиса не ослабляются.
+func TestLocalStatusProblemsStaySeparate(t *testing.T) {
+	for _, state := range []string{StateProgress, StateOutdated, StateUnknown} {
+		root := t.TempDir()
+		pkg := &PackageView{Shot: "M08", Relative: "plan/batches/M08-attempt-01", StageLabel: "ожидает решения", workflow: dynvalue.NewObject(), Problems: []string{"непригодный материал"}}
+		shot, err := shotProduction(root, map[string]any{"id": "M08"}, "M08", []*PackageView{pkg}, nil, 30, acceptance.Result{}, "", shotstatus.ShotState{State: state, SelectedPath: pkg.Relative})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if shot.State != state || len(shot.Packages[0].Problems) != 1 {
+			t.Fatalf("утрачен статус или причина: %+v", shot)
 		}
 	}
 }

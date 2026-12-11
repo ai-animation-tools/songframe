@@ -1,6 +1,6 @@
 {
   "code": 2,
   "stdout": "",
-  "stderr": "использование: shot_status [-h]\n                           [--filter {all,planned,progress,completed,stale,unknown}]\n                           [--json] [--next] [--independent Mxx [Mxx ...]]\nshot_status: ошибка: неизвестные аргументы: x\n",
+  "stderr": "использование: shot_status [-h]\n                           [--filter {all,planned,progress,completed,stale,outdated,unknown}]\n                           [--json] [--next] [--independent Mxx [Mxx ...]]\nshot_status: ошибка: неизвестные аргументы: x\n",
   "unhandled": false
 }

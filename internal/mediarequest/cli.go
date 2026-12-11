@@ -71,7 +71,7 @@ var Parser = toolsubcmd.Parser{
 			{Name: "--interval", Float: true},
 		}},
 		{Name: "status", Options: []toolsubcmd.Option{{Name: "--work-dir", Required: true}}},
-		{Name: "not-created", Options: []toolsubcmd.Option{{Name: "--work-dir", Required: true}}},
+		{Name: "not-created", Options: []toolsubcmd.Option{{Name: "--work-dir", Required: true}, {Name: "--dir"}, {Name: "--complete-workflow", Flag: true}}},
 	},
 }
 
@@ -253,7 +253,11 @@ func run(ctx context.Context, root string, args toolsubcmd.Result, printer *tool
 			result, err = AttachManual(root, value("--work-dir"), value("--file"), meta)
 		}
 	case "not-created":
-		result, err = NotCreated(root, value("--work-dir"))
+		if args.Bools["--complete-workflow"] {
+			result, err = CompleteNotCreated(root, value("--dir"), value("--work-dir"))
+		} else {
+			result, err = NotCreated(root, value("--work-dir"), value("--dir"))
+		}
 	case "resume":
 		result, err = Resume(ctx, root, value("--work-dir"), value("--generation-id"), args.Float("--wait-seconds", 0), args.Float("--interval", 15), args.Float("--timeout", 60))
 	default:

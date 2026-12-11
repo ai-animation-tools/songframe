@@ -1007,6 +1007,8 @@ export interface PackageView {
     parameters: Record<string, unknown>;
     inputs: { slot?: string; role?: string; path: string; imagePath: string }[];
     attemptStatus: string | null;
+    /** Решение об отсутствии генерации записано; нужно завершить возврат к новому подтверждению. */
+    notCreatedRecovery?: boolean;
     /** Замороженный текст из папки попытки; может отличаться от черновика пакета. */
     promptText?: string | null;
     /** Образы сущностей замороженного запроса: какой образ аккаунта уходит у какого героя; нет — запрос без образов. */

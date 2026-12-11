@@ -617,7 +617,11 @@ func Accept(ctx context.Context, root, packageDir string, options AcceptOptions)
 		return nil, err
 	}
 	target := filepath.Join(root, "assets", "shots", shot)
-	if _, err := os.Stat(target); err == nil && !options.Replace {
+	exists, err := acceptshot.KitExists(target)
+	if err != nil {
+		return nil, err
+	}
+	if exists && !options.Replace {
 		return nil, errors.New(textReplaceRequired(shot))
 	}
 	sceneDigest, currentDigest, err := acceptshot.AcceptanceFingerprint(registry, shot, workflow, root)
@@ -653,7 +657,7 @@ func Accept(ctx context.Context, root, packageDir string, options AcceptOptions)
 		_ = os.RemoveAll(staging)
 		return nil, err
 	}
-	archive, err := acceptshot.PublishKit(ctx, root, shot, staging, sceneDigest, false, true, baseline)
+	archive, err := acceptshot.PublishKit(ctx, root, shot, staging, sceneDigest, false, exists, baseline)
 	if err != nil {
 		return nil, err
 	}

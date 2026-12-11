@@ -29,6 +29,7 @@ import (
 
 	"songframe/internal/mediaadapters"
 	"songframe/internal/mediaapi"
+	"songframe/internal/projectfs"
 	"songframe/internal/requestsnapshot"
 	"songframe/internal/toolrt"
 )
@@ -439,6 +440,9 @@ func Submit(ctx context.Context, root, directory, confirmation string, quoted *f
 		}
 		if !toolrt.Equal(confirmation, state.Value("request_sha256")) {
 			return valueError(textConfirm)
+		}
+		if notCreatedResolved(state) && notCreatedTracked(state) {
+			return valueError("Сначала завершите возврат к новому вопросу об отправке.")
 		}
 		service, err := adapterOf(request)
 		if err != nil {
@@ -1052,17 +1056,103 @@ func resolveUnknown(state *toolrt.Dict, resolution string) error {
 	return nil
 }
 
+// notCreatedResolved признаёт только последнее явно записанное решение без результата.
+// Обычный prepared и попытка с новым исходом не разрешают продолжить прежний возврат.
+func notCreatedResolved(state *toolrt.Dict) bool {
+	if state.Value("status") != "prepared" || toolrt.Truthy(state.Value("generation_id")) || toolrt.Truthy(state.Value("downloads")) || state.Has("pending_originals") {
+		return false
+	}
+	history, ok := state.Value("unknown_outcomes").([]any)
+	if !ok || len(history) == 0 {
+		return false
+	}
+	last, ok := history[len(history)-1].(*toolrt.Dict)
+	return ok && last.Value("resolution") == "not_created" && last.Value("workflow_restored") != true
+}
+
+// notCreatedTracked отличает возврат производственного workflow от самостоятельной
+// попытки инструмента, у которой workflow нет и новое подтверждение задаёт вызывающий.
+func notCreatedTracked(state *toolrt.Dict) bool {
+	history, _ := state.Value("unknown_outcomes").([]any)
+	if len(history) == 0 {
+		return false
+	}
+	last, ok := history[len(history)-1].(*toolrt.Dict)
+	return ok && last.Has("workflow_restored")
+}
+
+// NotCreatedResolved читает подтверждённое решение для продолжения незавершённого
+// возврата workflow; tracked обозначает явную привязку к владельцу workflow.
+// Проверка запроса остаётся у LoadAttempt; чтение не изменяет файлы.
+func NotCreatedResolved(directory string) (resolved, tracked bool, err error) {
+	_, state, err := LoadAttempt(directory, false)
+	if err != nil {
+		return false, false, err
+	}
+	return notCreatedResolved(state), notCreatedTracked(state), nil
+}
+
 // NotCreated — пользователь не нашёл генерацию в истории сервиса; попытка снова
-// готова к одной отправке после нового согласия.
-func NotCreated(root, directory string) (*toolrt.Dict, error) {
+// готова к одной отправке после нового согласия. Необязательный packageDirs привязывает
+// возврат к workflow: до CompleteNotCreated такая попытка не отправляется.
+func NotCreated(root, directory string, packageDirs ...string) (*toolrt.Dict, error) {
 	workDir, err := WorkPath(root, directory)
 	if err != nil {
 		return nil, err
 	}
+	lock := projectfs.LockProject(root)
+	defer lock.Unlock()
+	if err := projectfs.CheckWrite(root); err != nil {
+		return nil, err
+	}
 	var result *toolrt.Dict
 	err = withLock(workDir, func() error {
-		_, state, err := unknownAttempt(workDir)
+		_, state, err := LoadAttempt(workDir, false)
 		if err != nil {
+			return err
+		}
+		tracked := len(packageDirs) > 0 && packageDirs[0] != ""
+		if tracked {
+			packagePath, err := WorkPath(root, packageDirs[0])
+			if err != nil {
+				return err
+			}
+			if workDir == packagePath || !toolrt.IsRelativeTo(workDir, packagePath) {
+				return valueError("Запрос не принадлежит указанной попытке.")
+			}
+			value, err := readJSON(filepath.Join(packagePath, "workflow.json"))
+			if err != nil {
+				return err
+			}
+			workflow, ok := value.(*toolrt.Dict)
+			if !ok {
+				return valueError("Повреждён документ рабочего процесса попытки.")
+			}
+			key := "request_dir"
+			if _, ok := workflow.Value("stage").(string); !ok {
+				return valueError("Не определён этап попытки.")
+			}
+			if strings.HasPrefix(toolrt.Str(workflow.Value("stage")), "image_") {
+				key = "image_request_dir"
+			}
+			active, _ := workflow.Value(key).(string)
+			if active == "" || filepath.IsAbs(active) || toolrt.ResolvePath(filepath.Join(packagePath, active)) != workDir {
+				return valueError("Запрос не принадлежит указанной попытке.")
+			}
+		}
+		if notCreatedResolved(state) {
+			if tracked && !notCreatedTracked(state) {
+				history := state.Value("unknown_outcomes").([]any)
+				history[len(history)-1].(*toolrt.Dict).Set("workflow_restored", false)
+				if err := writeState(workDir, state); err != nil {
+					return err
+				}
+				lock.Changed()
+			}
+			result = state
+			return nil
+		}
+		if _, _, err := unknownAttempt(workDir); err != nil {
 			return err
 		}
 		if state.Has("pending_originals") {
@@ -1072,9 +1162,75 @@ func NotCreated(root, directory string) (*toolrt.Dict, error) {
 		if err := resolveUnknown(state, "not_created"); err != nil {
 			return err
 		}
+		if tracked {
+			history := state.Value("unknown_outcomes").([]any)
+			history[len(history)-1].(*toolrt.Dict).Set("workflow_restored", false)
+		}
 		if err := writeState(workDir, state); err != nil {
 			return err
 		}
+		lock.Changed()
+		result = state
+		return nil
+	})
+	return result, err
+}
+
+// CompleteNotCreated завершает уже подтверждённый возврат после записи нового вопроса.
+// Отметка меняет ту же запись решения, поэтому последующие park/send не выглядят как обрыв.
+func CompleteNotCreated(root, packageDir, directory string) (*toolrt.Dict, error) {
+	work, err := WorkPath(root, directory)
+	if err != nil {
+		return nil, err
+	}
+	lock := projectfs.LockProject(root)
+	defer lock.Unlock()
+	if err := projectfs.CheckWrite(root); err != nil {
+		return nil, err
+	}
+	var result *toolrt.Dict
+	err = withLock(work, func() error {
+		request, state, err := LoadAttempt(work, false)
+		if err != nil {
+			return err
+		}
+		if !notCreatedResolved(state) {
+			return valueError(textNotUnknown)
+		}
+		packagePath, err := WorkPath(root, packageDir)
+		if err != nil {
+			return err
+		}
+		if work == packagePath || !toolrt.IsRelativeTo(work, packagePath) {
+			return valueError("Запрос не принадлежит указанной попытке.")
+		}
+		workflowValue, err := readJSON(filepath.Join(packagePath, "workflow.json"))
+		if err != nil {
+			return err
+		}
+		workflow, ok := workflowValue.(*toolrt.Dict)
+		if !ok {
+			return valueError("Повреждён документ рабочего процесса попытки.")
+		}
+		stage, key := "request_choice", "request_dir"
+		if request.Value("kind") == "image" {
+			stage, key = "image_request_choice", "image_request_dir"
+		}
+		pending, ok := workflow.Value("pending_decision").(*toolrt.Dict)
+		active, _ := workflow.Value(key).(string)
+		if workflow.Value("stage") != stage || !ok || pending.Value("stage") != stage || active == "" || filepath.IsAbs(active) || toolrt.ResolvePath(filepath.Join(packagePath, active)) != work {
+			return valueError("Возврат к новому вопросу об отправке ещё не завершён.")
+		}
+		allowed, err := toolrt.Contains(pending.Value("options"), "send")
+		if err != nil || !allowed {
+			return valueError("Нет нового вопроса с подтверждением отправки.")
+		}
+		history := state.Value("unknown_outcomes").([]any)
+		history[len(history)-1].(*toolrt.Dict).Set("workflow_restored", true)
+		if err := writeState(work, state); err != nil {
+			return err
+		}
+		lock.Changed()
 		result = state
 		return nil
 	})

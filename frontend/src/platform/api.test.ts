@@ -78,6 +78,12 @@ describe('Граница window.api', () => {
     await expect(api.production.view('/project')).resolves.toStrictEqual(view);
   });
 
+  it('передаёт признак незавершённого возврата из DTO производства', async () => {
+    const view = { shots: [{ id: 'M08', packages: [{ request: { attemptStatus: 'prepared', notCreatedRecovery: true } }] }], problems: [], broken: [] };
+    const api = createApi(bindings({ production: { View: async () => structuredClone(view) } }));
+    await expect(api.production.view('/project')).resolves.toStrictEqual(view);
+  });
+
   afterEach(() => vi.useRealTimers());
 
   it('возвращает снимок Go без изменения null и массивов и включает fileUrl после первого app.state', async () => {

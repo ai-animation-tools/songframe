@@ -608,6 +608,11 @@ export interface Request {
     "attemptStatus": string | null;
     "generationId": string | null;
     "manualResult": boolean;
+
+    /**
+     * NotCreatedRecovery — решение уже записано, но возврат к новому вопросу ещё не завершён.
+     */
+    "notCreatedRecovery"?: boolean;
     "creditsConsumed": number | null;
 
     /**

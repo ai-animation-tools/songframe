@@ -552,6 +552,7 @@ export function ProductionPath({
 
   /** Содержимое шага: current — рабочий вид, иначе только чтение материалов. */
   const body = (key: PlanStepKey, current: boolean): ReactNode => {
+    if (current && pkg?.request?.notCreatedRecovery) return resume;
     const asked = !!pkg?.pendingDecision && questionStep(pkg.pendingDecision.stage) === key;
     switch (key) {
       case 'description':

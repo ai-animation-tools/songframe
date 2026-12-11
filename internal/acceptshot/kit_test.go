@@ -35,3 +35,42 @@ func TestKitExists(t *testing.T) {
 		t.Fatalf("комплект: %v %v", exists, err)
 	}
 }
+
+// TestLocalKitInspection отличает данные от пустого назначения общей проверкой без очистки.
+// Сборка из опор использует её до журнальной публикации и не удаляет папку при чтении.
+func TestLocalKitInspection(t *testing.T) {
+	root := t.TempDir()
+	for _, kind := range []string{"нет", "пустая", "данные", "файл"} {
+		target := filepath.Join(root, kind)
+		if kind == "пустая" || kind == "данные" {
+			if err := os.Mkdir(target, 0755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if kind == "данные" {
+			if err := os.WriteFile(filepath.Join(target, "заметка.txt"), []byte("сохранить"), 0644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if kind == "файл" {
+			if err := os.WriteFile(target, []byte("сохранить"), 0644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		exists, err := KitExists(target)
+		if kind == "файл" {
+			if err == nil {
+				t.Fatal("файл принят за пустую папку")
+			}
+			continue
+		}
+		if err != nil || exists != (kind == "данные") {
+			t.Fatalf("%s: %v %v", kind, exists, err)
+		}
+		if kind == "пустая" {
+			if _, err := os.Stat(target); err != nil {
+				t.Fatal("проверка удалила папку")
+			}
+		}
+	}
+}

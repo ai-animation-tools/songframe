@@ -1,6 +1,6 @@
 {
   "code": 2,
   "stdout": "",
-  "stderr": "использование: shot_status [-h]\n                           [--filter {all,planned,progress,completed,stale,unknown}]\n                           [--json] [--next] [--independent Mxx [Mxx ...]]\nshot_status: ошибка: аргумент --filter: нужно одно значение\n",
+  "stderr": "использование: shot_status [-h]\n                           [--filter {all,planned,progress,completed,stale,outdated,unknown}]\n                           [--json] [--next] [--independent Mxx [Mxx ...]]\nshot_status: ошибка: аргумент --filter: нужно одно значение\n",
   "unhandled": false
 }

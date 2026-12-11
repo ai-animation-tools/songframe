@@ -5,6 +5,7 @@ import { Alert, Stack, Typography } from '@mui/material';
 import DownloadIcon from '@mui/icons-material/Download';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import BlockIcon from '@mui/icons-material/Block';
+import RestoreIcon from '@mui/icons-material/Restore';
 import { AiButton } from '../../../components/AiButton';
 import { ActionButton } from '../../../components/ActionButton';
 import { BUSY_REASON } from '../constants';
@@ -49,6 +50,23 @@ export function PackageResume({
 }): ReactElement | null {
   const [confirmNotCreated, setConfirmNotCreated] = useState(false);
   const request = pkg.request;
+  // Решение уже принято: повторяет только незавершённый возврат, без поиска оригинала и отправки.
+  if (request?.notCreatedRecovery)
+    return (
+      <Stack spacing={1} sx={{ mb: 2 }}>
+        <Alert severity="warning">{productionTexts.packageResume.resetPending}</Alert>
+        <ActionButton
+          variant="contained"
+          startIcon={<RestoreIcon />}
+          disabled={busy}
+          disabledReason={busyReason}
+          onClick={onNotCreated}
+          sx={{ alignSelf: 'start' }}
+        >
+          {productionTexts.packageResume.finishReset}
+        </ActionButton>
+      </Stack>
+    );
   if (
     !request ||
     (!RESUMABLE.includes(request.attemptStatus ?? '') &&

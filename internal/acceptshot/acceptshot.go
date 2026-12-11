@@ -1638,11 +1638,10 @@ func promptCounterpart(data attemptData) *promptVariant {
 	return variant
 }
 
-// kitExists сообщает, что в target (assets/shots/Mxx) уже лежит принятый комплект. Пустая папка комплектом не
-// считается и удаляется: её оставляют откаты клипа, когда Git убирает файлы комплекта, но не каталог. Приложение
-// судит о принятом плане по manifest.json и такую попытку запускает без --replace, поэтому пустая папка не должна
-// останавливать приёмку.
-func kitExists(target string) (bool, error) {
+// KitExists сообщает, что в target (assets/shots/Mxx) уже лежит принятый комплект. Пустая папка комплектом не
+// считается: её оставляют откаты клипа, когда Git убирает файлы, но не каталог.
+// Проверка общая для видео и сборки из опор и ничего не удаляет; публикацией владеет PublishKit.
+func KitExists(target string) (bool, error) {
 	entries, err := os.ReadDir(target)
 	if os.IsNotExist(err) {
 		return false, nil
@@ -1653,5 +1652,18 @@ func kitExists(target string) (bool, error) {
 	if len(entries) > 0 {
 		return true, nil
 	}
-	return false, os.Remove(target)
+	return false, nil
+}
+
+// kitExists сохраняет очистку пустого назначения обычной приёмки. Общая проверка
+// KitExists доступна другим путям без записи до журнальной публикации.
+func kitExists(target string) (bool, error) {
+	exists, err := KitExists(target)
+	if err != nil || exists {
+		return exists, err
+	}
+	if err := os.Remove(target); err != nil && !os.IsNotExist(err) {
+		return false, err
+	}
+	return false, nil
 }

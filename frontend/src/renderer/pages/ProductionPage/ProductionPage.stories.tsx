@@ -3252,3 +3252,22 @@ export const FailedTextRetryKeepsParameters: Story = {
     );
   }
 };
+
+/** Повторный вход на страницу не прячет действие завершения возврата после отказа записи. */
+export const InterruptedRequestReset: Story = {
+  name: 'Возврат к запросу прерван · действие сохраняется на странице',
+  parameters: {
+    songframe: options({
+      shots: () => {
+        const pkg = receivingPackage('prepared', { unknown: true });
+        return baseShots({ packages: [{ ...pkg, stage: 'submitted', request: { ...pkg.request!, notCreatedRecovery: true } }] });
+      }
+    })
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await expect(await screen.findByRole('button', { name: texts.packageResume.finishReset }, POLL_TIMEOUT)).toBeEnabled();
+    await expect(screen.queryByRole('button', { name: texts.packageResume.upload })).not.toBeInTheDocument();
+    await expect(counts(context)).toHaveTextContent('Отправок генерации: 0.');
+  }
+};

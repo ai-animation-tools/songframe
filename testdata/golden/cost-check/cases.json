@@ -1192,8 +1192,8 @@
     ],
     "expected": [
       {
-        "code": 0,
-        "stdout": "{\n  \"model\": \"test-video-fast\",\n  \"kind\": \"video\",\n  \"command\": \"image_to_video\",\n  \"parameters\": {\n    \"duration\": 7,\n    \"resolution\": \"1080p\"\n  },\n  \"outputs\": 1,\n  \"estimate_credits\": 70.0,\n  \"estimate_source\": \"наблюдение, пересчёт по секундам\",\n  \"balance_credits\": 1824.0,\n  \"balance_source\": \"тестовый сервис\",\n  \"verdict\": \"ok\",\n  \"verdict_label\": \"средств достаточно\",\n  \"reasons\": []\n}\n",
+        "code": 2,
+        "stdout": "{\n  \"model\": \"test-video-fast\",\n  \"kind\": \"video\",\n  \"command\": \"image_to_video\",\n  \"parameters\": {\n    \"duration\": 7,\n    \"resolution\": \"1080p\"\n  },\n  \"outputs\": 1,\n  \"estimate_credits\": null,\n  \"estimate_source\": null,\n  \"balance_credits\": 1824.0,\n  \"balance_source\": \"тестовый сервис\",\n  \"verdict\": \"cost_or_balance_unknown\",\n  \"verdict_label\": \"стоимость или баланс неизвестны\",\n  \"reasons\": [\n    \"цена test-video-fast при 1080p не задана и не наблюдалась\"\n  ]\n}\n",
         "stderr": "",
         "unhandled": false,
         "interrupted": false,
@@ -1214,8 +1214,8 @@
         ]
       },
       {
-        "code": 0,
-        "stdout": "{\n  \"model\": \"test-video-fast\",\n  \"kind\": \"video\",\n  \"command\": \"image_to_video\",\n  \"parameters\": {\n    \"duration\": 7,\n    \"resolution\": \"1080p\"\n  },\n  \"outputs\": 1,\n  \"estimate_credits\": 66.0,\n  \"estimate_source\": \"наблюдение за прежним запросом\",\n  \"balance_credits\": 1824.0,\n  \"balance_source\": \"тестовый сервис\",\n  \"verdict\": \"ok\",\n  \"verdict_label\": \"средств достаточно\",\n  \"reasons\": []\n}\n",
+        "code": 2,
+        "stdout": "{\n  \"model\": \"test-video-fast\",\n  \"kind\": \"video\",\n  \"command\": \"image_to_video\",\n  \"parameters\": {\n    \"duration\": 7,\n    \"resolution\": \"1080p\"\n  },\n  \"outputs\": 1,\n  \"estimate_credits\": null,\n  \"estimate_source\": null,\n  \"balance_credits\": 1824.0,\n  \"balance_source\": \"тестовый сервис\",\n  \"verdict\": \"cost_or_balance_unknown\",\n  \"verdict_label\": \"стоимость или баланс неизвестны\",\n  \"reasons\": [\n    \"цена test-video-fast при 1080p не задана и не наблюдалась\"\n  ]\n}\n",
         "stderr": "",
         "unhandled": false,
         "interrupted": false,
@@ -1236,8 +1236,8 @@
         ]
       },
       {
-        "code": 0,
-        "stdout": "{\n  \"model\": \"test-video-fast\",\n  \"kind\": \"video\",\n  \"command\": \"image_to_video\",\n  \"parameters\": {\n    \"duration\": 7,\n    \"resolution\": \"1080p\"\n  },\n  \"outputs\": 1,\n  \"estimate_credits\": 105.0,\n  \"estimate_source\": \"наблюдение, пересчёт по секундам\",\n  \"balance_credits\": 1824.0,\n  \"balance_source\": \"тестовый сервис\",\n  \"verdict\": \"ok\",\n  \"verdict_label\": \"средств достаточно\",\n  \"reasons\": []\n}\n",
+        "code": 2,
+        "stdout": "{\n  \"model\": \"test-video-fast\",\n  \"kind\": \"video\",\n  \"command\": \"image_to_video\",\n  \"parameters\": {\n    \"duration\": 7,\n    \"resolution\": \"1080p\"\n  },\n  \"outputs\": 1,\n  \"estimate_credits\": null,\n  \"estimate_source\": null,\n  \"balance_credits\": 1824.0,\n  \"balance_source\": \"тестовый сервис\",\n  \"verdict\": \"cost_or_balance_unknown\",\n  \"verdict_label\": \"стоимость или баланс неизвестны\",\n  \"reasons\": [\n    \"цена test-video-fast при 1080p не задана и не наблюдалась\"\n  ]\n}\n",
         "stderr": "",
         "unhandled": false,
         "interrupted": false,
@@ -1338,7 +1338,7 @@
     "expected": [
       {
         "code": 0,
-        "stdout": "Наблюдение записано: {\"model\": \"test-video\", \"kind\": \"video\", \"resolution\": \"1080p\", \"duration\": 7, \"outputs\": 1, \"credits\": 49.0}\n",
+        "stdout": "Наблюдение записано: {\"model\": \"test-video\", \"command\": \"image_to_video\", \"video_signature\": \"{\\\"command\\\":\\\"image_to_video\\\",\\\"inputs\\\":[],\\\"outputs\\\":1,\\\"parameters\\\":{\\\"duration\\\":7,\\\"resolution\\\":\\\"1080p\\\"}}\", \"kind\": \"video\", \"resolution\": \"1080p\", \"duration\": 7, \"outputs\": 1, \"credits\": 49.0}\n",
         "stderr": "",
         "unhandled": false,
         "interrupted": false,
@@ -1348,7 +1348,7 @@
           "project/plan/batches/M32-attempt-01/request/request.json": "{\"schema_version\": 1, \"shot\": \"M32\", \"kind\": \"video\", \"provider\": \"test\", \"command\": \"image_to_video\", \"model\": \"test-video\", \"parameters\": {\"duration\": 7, \"resolution\": \"1080p\"}, \"outputs\": 1}",
           "project/plan/project.json": "{\"schema_version\": 1, \"name\": \"Пробный клип\"}\n",
           "project/pricing.json": "{\"schema_version\": 1, \"currency\": \"credits\", \"models\": {\"test-video\": {\"base_credits\": 2, \"per_second\": {\"1080p\": 7, \"720p\": null}}, \"test-video-fast\": {\"base_credits\": 0, \"per_second\": {\"1080p\": null}}, \"test-image-fixed\": {\"per_image\": 3}}, \"observed\": []}",
-          "state/providers/test/pricing-observations.json": "{\n  \"schema_version\": 1,\n  \"observed\": [\n    {\n      \"model\": \"test-video\",\n      \"kind\": \"video\",\n      \"resolution\": \"1080p\",\n      \"duration\": 7,\n      \"outputs\": 1,\n      \"credits\": 49.0\n    }\n  ]\n}\n"
+          "state/providers/test/pricing-observations.json": "{\n  \"schema_version\": 1,\n  \"observed\": [\n    {\n      \"model\": \"test-video\",\n      \"command\": \"image_to_video\",\n      \"video_signature\": \"{\\\"command\\\":\\\"image_to_video\\\",\\\"inputs\\\":[],\\\"outputs\\\":1,\\\"parameters\\\":{\\\"duration\\\":7,\\\"resolution\\\":\\\"1080p\\\"}}\",\n      \"kind\": \"video\",\n      \"resolution\": \"1080p\",\n      \"duration\": 7,\n      \"outputs\": 1,\n      \"credits\": 49.0\n    }\n  ]\n}\n"
         },
         "dirs": [
           "project/plan",
@@ -1361,7 +1361,7 @@
       },
       {
         "code": 0,
-        "stdout": "Наблюдение записано: {\"model\": \"test-video\", \"kind\": \"video\", \"resolution\": \"1080p\", \"duration\": 7, \"outputs\": 1, \"credits\": 49.0}\n",
+        "stdout": "Наблюдение записано: {\"model\": \"test-video\", \"command\": \"image_to_video\", \"video_signature\": \"{\\\"command\\\":\\\"image_to_video\\\",\\\"inputs\\\":[],\\\"outputs\\\":1,\\\"parameters\\\":{\\\"duration\\\":7,\\\"resolution\\\":\\\"1080p\\\"}}\", \"kind\": \"video\", \"resolution\": \"1080p\", \"duration\": 7, \"outputs\": 1, \"credits\": 49.0}\n",
         "stderr": "",
         "unhandled": false,
         "interrupted": false,
@@ -1371,7 +1371,7 @@
           "project/plan/batches/M32-attempt-01/request/request.json": "{\"schema_version\": 1, \"shot\": \"M32\", \"kind\": \"video\", \"provider\": \"test\", \"command\": \"image_to_video\", \"model\": \"test-video\", \"parameters\": {\"duration\": 7, \"resolution\": \"1080p\"}, \"outputs\": 1}",
           "project/plan/project.json": "{\"schema_version\": 1, \"name\": \"Пробный клип\"}\n",
           "project/pricing.json": "{\"schema_version\": 1, \"currency\": \"credits\", \"models\": {\"test-video\": {\"base_credits\": 2, \"per_second\": {\"1080p\": 7, \"720p\": null}}, \"test-video-fast\": {\"base_credits\": 0, \"per_second\": {\"1080p\": null}}, \"test-image-fixed\": {\"per_image\": 3}}, \"observed\": []}",
-          "state/providers/test/pricing-observations.json": "{\n  \"schema_version\": 1,\n  \"observed\": [\n    {\n      \"model\": \"test-video\",\n      \"kind\": \"video\",\n      \"resolution\": \"1080p\",\n      \"duration\": 7,\n      \"outputs\": 1,\n      \"credits\": 49.0\n    }\n  ]\n}\n"
+          "state/providers/test/pricing-observations.json": "{\n  \"schema_version\": 1,\n  \"observed\": [\n    {\n      \"model\": \"test-video\",\n      \"command\": \"image_to_video\",\n      \"video_signature\": \"{\\\"command\\\":\\\"image_to_video\\\",\\\"inputs\\\":[],\\\"outputs\\\":1,\\\"parameters\\\":{\\\"duration\\\":7,\\\"resolution\\\":\\\"1080p\\\"}}\",\n      \"kind\": \"video\",\n      \"resolution\": \"1080p\",\n      \"duration\": 7,\n      \"outputs\": 1,\n      \"credits\": 49.0\n    }\n  ]\n}\n"
         },
         "dirs": [
           "project/plan",
@@ -1396,7 +1396,7 @@
           "project/plan/batches/M32-attempt-01/request/request.json": "{\"schema_version\": 1, \"shot\": \"M32\", \"kind\": \"video\", \"provider\": \"test\", \"command\": \"image_to_video\", \"model\": \"test-video\", \"parameters\": {\"duration\": 7, \"resolution\": \"1080p\"}, \"outputs\": 1}",
           "project/plan/project.json": "{\"schema_version\": 1, \"name\": \"Пробный клип\"}\n",
           "project/pricing.json": "{\"schema_version\": 1, \"currency\": \"credits\", \"models\": {\"test-video\": {\"base_credits\": 2, \"per_second\": {\"1080p\": 7, \"720p\": null}}, \"test-video-fast\": {\"base_credits\": 0, \"per_second\": {\"1080p\": null}}, \"test-image-fixed\": {\"per_image\": 3}}, \"observed\": []}",
-          "state/providers/test/pricing-observations.json": "{\n  \"schema_version\": 1,\n  \"observed\": [\n    {\n      \"model\": \"test-video\",\n      \"kind\": \"video\",\n      \"resolution\": \"1080p\",\n      \"duration\": 7,\n      \"outputs\": 1,\n      \"credits\": 49.0\n    }\n  ]\n}\n"
+          "state/providers/test/pricing-observations.json": "{\n  \"schema_version\": 1,\n  \"observed\": [\n    {\n      \"model\": \"test-video\",\n      \"command\": \"image_to_video\",\n      \"video_signature\": \"{\\\"command\\\":\\\"image_to_video\\\",\\\"inputs\\\":[],\\\"outputs\\\":1,\\\"parameters\\\":{\\\"duration\\\":7,\\\"resolution\\\":\\\"1080p\\\"}}\",\n      \"kind\": \"video\",\n      \"resolution\": \"1080p\",\n      \"duration\": 7,\n      \"outputs\": 1,\n      \"credits\": 49.0\n    }\n  ]\n}\n"
         },
         "dirs": [
           "project/plan",
@@ -1419,7 +1419,7 @@
           "project/plan/batches/M32-attempt-01/request/request.json": "{\"schema_version\": 1, \"shot\": \"M32\", \"kind\": \"video\", \"provider\": \"test\", \"command\": \"image_to_video\", \"model\": \"test-video\", \"parameters\": {\"duration\": 7, \"resolution\": \"1080p\"}, \"outputs\": 1}",
           "project/plan/project.json": "{\"schema_version\": 1, \"name\": \"Пробный клип\"}\n",
           "project/pricing.json": "{\"schema_version\": 1, \"currency\": \"credits\", \"models\": {\"test-video\": {\"base_credits\": 2, \"per_second\": {\"1080p\": 7, \"720p\": null}}, \"test-video-fast\": {\"base_credits\": 0, \"per_second\": {\"1080p\": null}}, \"test-image-fixed\": {\"per_image\": 3}}, \"observed\": []}",
-          "state/providers/test/pricing-observations.json": "{\n  \"schema_version\": 1,\n  \"observed\": [\n    {\n      \"model\": \"test-video\",\n      \"kind\": \"video\",\n      \"resolution\": \"1080p\",\n      \"duration\": 7,\n      \"outputs\": 1,\n      \"credits\": 49.0\n    }\n  ]\n}\n"
+          "state/providers/test/pricing-observations.json": "{\n  \"schema_version\": 1,\n  \"observed\": [\n    {\n      \"model\": \"test-video\",\n      \"command\": \"image_to_video\",\n      \"video_signature\": \"{\\\"command\\\":\\\"image_to_video\\\",\\\"inputs\\\":[],\\\"outputs\\\":1,\\\"parameters\\\":{\\\"duration\\\":7,\\\"resolution\\\":\\\"1080p\\\"}}\",\n      \"kind\": \"video\",\n      \"resolution\": \"1080p\",\n      \"duration\": 7,\n      \"outputs\": 1,\n      \"credits\": 49.0\n    }\n  ]\n}\n"
         },
         "dirs": [
           "project/plan",
@@ -1504,8 +1504,8 @@
     ],
     "expected": [
       {
-        "code": 0,
-        "stdout": "{\n  \"model\": \"test-video-fast\",\n  \"kind\": \"video\",\n  \"command\": \"image_to_video\",\n  \"parameters\": {\n    \"duration\": 7,\n    \"resolution\": \"1080p\"\n  },\n  \"outputs\": 1,\n  \"estimate_credits\": 30.0,\n  \"estimate_source\": \"наблюдение за прежним запросом\",\n  \"balance_credits\": 1824.0,\n  \"balance_source\": \"тестовый сервис\",\n  \"verdict\": \"ok\",\n  \"verdict_label\": \"средств достаточно\",\n  \"reasons\": []\n}\n",
+        "code": 2,
+        "stdout": "{\n  \"model\": \"test-video-fast\",\n  \"kind\": \"video\",\n  \"command\": \"image_to_video\",\n  \"parameters\": {\n    \"duration\": 7,\n    \"resolution\": \"1080p\"\n  },\n  \"outputs\": 1,\n  \"estimate_credits\": null,\n  \"estimate_source\": null,\n  \"balance_credits\": 1824.0,\n  \"balance_source\": \"тестовый сервис\",\n  \"verdict\": \"cost_or_balance_unknown\",\n  \"verdict_label\": \"стоимость или баланс неизвестны\",\n  \"reasons\": [\n    \"цена test-video-fast при 1080p не задана и не наблюдалась\"\n  ]\n}\n",
         "stderr": "",
         "unhandled": false,
         "interrupted": false,
@@ -1528,7 +1528,7 @@
       },
       {
         "code": 0,
-        "stdout": "Наблюдение записано: {\"model\": \"test-video-fast\", \"kind\": \"video\", \"resolution\": \"1080p\", \"duration\": 7, \"outputs\": 1, \"credits\": 49.0}\n",
+        "stdout": "Наблюдение записано: {\"model\": \"test-video-fast\", \"command\": \"image_to_video\", \"video_signature\": \"{\\\"command\\\":\\\"image_to_video\\\",\\\"inputs\\\":[],\\\"outputs\\\":1,\\\"parameters\\\":{\\\"duration\\\":7,\\\"resolution\\\":\\\"1080p\\\"}}\", \"kind\": \"video\", \"resolution\": \"1080p\", \"duration\": 7, \"outputs\": 1, \"credits\": 49.0}\n",
         "stderr": "",
         "unhandled": false,
         "interrupted": false,
@@ -1539,7 +1539,7 @@
           "project/plan/project.json": "{\"schema_version\": 1, \"name\": \"Пробный клип\"}\n",
           "project/pricing.json": "{\"schema_version\": 1, \"currency\": \"credits\", \"models\": {\"test-video\": {\"base_credits\": 2, \"per_second\": {\"1080p\": 7, \"720p\": null}}, \"test-video-fast\": {\"base_credits\": 0, \"per_second\": {\"1080p\": null}}, \"test-image-fixed\": {\"per_image\": 3}}, \"observed\": []}",
           "service/pricing.json": "{\"schema_version\": 1, \"models\": {\"test-video-fast\": {\"per_second\": {\"1080p\": null}}}, \"observed\": [{\"model\": \"test-video-fast\", \"kind\": \"video\", \"resolution\": \"1080p\", \"duration\": 7, \"outputs\": 1, \"credits\": 30}]}",
-          "state/providers/test/pricing-observations.json": "{\n  \"schema_version\": 1,\n  \"observed\": [\n    {\n      \"model\": \"test-video-fast\",\n      \"kind\": \"video\",\n      \"resolution\": \"1080p\",\n      \"duration\": 7,\n      \"outputs\": 1,\n      \"credits\": 49.0\n    }\n  ]\n}\n"
+          "state/providers/test/pricing-observations.json": "{\n  \"schema_version\": 1,\n  \"observed\": [\n    {\n      \"model\": \"test-video-fast\",\n      \"command\": \"image_to_video\",\n      \"video_signature\": \"{\\\"command\\\":\\\"image_to_video\\\",\\\"inputs\\\":[],\\\"outputs\\\":1,\\\"parameters\\\":{\\\"duration\\\":7,\\\"resolution\\\":\\\"1080p\\\"}}\",\n      \"kind\": \"video\",\n      \"resolution\": \"1080p\",\n      \"duration\": 7,\n      \"outputs\": 1,\n      \"credits\": 49.0\n    }\n  ]\n}\n"
         },
         "dirs": [
           "project/plan",
@@ -1565,7 +1565,7 @@
           "project/plan/project.json": "{\"schema_version\": 1, \"name\": \"Пробный клип\"}\n",
           "project/pricing.json": "{\"schema_version\": 1, \"currency\": \"credits\", \"models\": {\"test-video\": {\"base_credits\": 2, \"per_second\": {\"1080p\": 7, \"720p\": null}}, \"test-video-fast\": {\"base_credits\": 0, \"per_second\": {\"1080p\": null}}, \"test-image-fixed\": {\"per_image\": 3}}, \"observed\": []}",
           "service/pricing.json": "{\"schema_version\": 1, \"models\": {\"test-video-fast\": {\"per_second\": {\"1080p\": null}}}, \"observed\": [{\"model\": \"test-video-fast\", \"kind\": \"video\", \"resolution\": \"1080p\", \"duration\": 7, \"outputs\": 1, \"credits\": 30}]}",
-          "state/providers/test/pricing-observations.json": "{\n  \"schema_version\": 1,\n  \"observed\": [\n    {\n      \"model\": \"test-video-fast\",\n      \"kind\": \"video\",\n      \"resolution\": \"1080p\",\n      \"duration\": 7,\n      \"outputs\": 1,\n      \"credits\": 49.0\n    }\n  ]\n}\n"
+          "state/providers/test/pricing-observations.json": "{\n  \"schema_version\": 1,\n  \"observed\": [\n    {\n      \"model\": \"test-video-fast\",\n      \"command\": \"image_to_video\",\n      \"video_signature\": \"{\\\"command\\\":\\\"image_to_video\\\",\\\"inputs\\\":[],\\\"outputs\\\":1,\\\"parameters\\\":{\\\"duration\\\":7,\\\"resolution\\\":\\\"1080p\\\"}}\",\n      \"kind\": \"video\",\n      \"resolution\": \"1080p\",\n      \"duration\": 7,\n      \"outputs\": 1,\n      \"credits\": 49.0\n    }\n  ]\n}\n"
         },
         "dirs": [
           "project/plan",
@@ -1591,7 +1591,7 @@
           "project/plan/project.json": "{\"schema_version\": 1, \"name\": \"Пробный клип\"}\n",
           "project/pricing.json": "{\"schema_version\": 1, \"currency\": \"credits\", \"models\": {\"test-video\": {\"base_credits\": 2, \"per_second\": {\"1080p\": 7, \"720p\": null}}, \"test-video-fast\": {\"base_credits\": 0, \"per_second\": {\"1080p\": null}}, \"test-image-fixed\": {\"per_image\": 3}}, \"observed\": []}",
           "service/pricing.json": "{\"schema_version\": 1, \"models\": {\"test-video-fast\": {\"per_second\": {\"1080p\": null}}}, \"observed\": [{\"model\": \"test-video-fast\", \"kind\": \"video\", \"resolution\": \"1080p\", \"duration\": 7, \"outputs\": 1, \"credits\": 30}]}",
-          "state/providers/test/pricing-observations.json": "{\n  \"schema_version\": 1,\n  \"observed\": [\n    {\n      \"model\": \"test-video-fast\",\n      \"kind\": \"video\",\n      \"resolution\": \"1080p\",\n      \"duration\": 7,\n      \"outputs\": 1,\n      \"credits\": 49.0\n    }\n  ]\n}\n"
+          "state/providers/test/pricing-observations.json": "{\n  \"schema_version\": 1,\n  \"observed\": [\n    {\n      \"model\": \"test-video-fast\",\n      \"command\": \"image_to_video\",\n      \"video_signature\": \"{\\\"command\\\":\\\"image_to_video\\\",\\\"inputs\\\":[],\\\"outputs\\\":1,\\\"parameters\\\":{\\\"duration\\\":7,\\\"resolution\\\":\\\"1080p\\\"}}\",\n      \"kind\": \"video\",\n      \"resolution\": \"1080p\",\n      \"duration\": 7,\n      \"outputs\": 1,\n      \"credits\": 49.0\n    }\n  ]\n}\n"
         },
         "dirs": [
           "project/plan",

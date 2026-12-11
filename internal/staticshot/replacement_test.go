@@ -83,3 +83,56 @@ func TestStaticReplaceKeepsPreviousKit(t *testing.T) {
 		t.Fatalf("не тот материал: %v", err)
 	}
 }
+
+// TestStaticLocalEmptyTarget принимает синтетическую пробу при отсутствующем или пустом
+// назначении без согласия на замену; непустую папку сохраняет при отказе. Кодировщик не вызывается.
+func TestStaticLocalEmptyTarget(t *testing.T) {
+	for _, kind := range []string{"нет папки", "пустая папка", "папка с данными"} {
+		t.Run(kind, func(t *testing.T) {
+			root, directory := project(t)
+			local := t.TempDir()
+			previous := mediaadapters.StateDir
+			mediaadapters.StateDir = func() (string, error) { return local, nil }
+			t.Cleanup(func() { mediaadapters.StateDir = previous })
+			syntheticPreview(t, root, directory, "синтетическая проба без кодека")
+			target := filepath.Join(root, "assets/shots/M03")
+			if kind != "нет папки" {
+				if err := os.MkdirAll(target, 0755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if kind == "папка с данными" {
+				if err := os.WriteFile(filepath.Join(target, "заметка.txt"), []byte("сохранить"), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			before, err := golden.TreeDigest(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := Accept(context.Background(), root, directory, AcceptOptions{})
+			if kind == "папка с данными" {
+				if err == nil {
+					t.Fatal("данные заменены без согласия")
+				}
+				after, readErr := golden.TreeDigest(root)
+				if readErr != nil || after != before {
+					t.Fatalf("отказ изменил проект: %v", readErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if result.Value("replaced") != nil {
+				t.Fatal("пустое назначение записано как прежний комплект")
+			}
+			if _, err := assetpackage.ValidatePackage(filepath.Join(target, "manifest.json"), "M03", root); err != nil {
+				t.Fatal(err)
+			}
+			if data, err := os.ReadFile(filepath.Join(target, "original.mp4")); err != nil || string(data) != "синтетическая проба без кодека" {
+				t.Fatalf("оригинал: %v", err)
+			}
+		})
+	}
+}

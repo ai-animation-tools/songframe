@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"songframe/internal/acceptance"
+	"songframe/internal/shotstatus"
 )
 
 // TestAcceptedAssetVersion — версия плеера следует отпечатку принятого видео в манифесте,
@@ -25,7 +26,7 @@ func TestAcceptedAssetVersion(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, "manifest.json"), data, 0o644); err != nil {
 			t.Fatal(err)
 		}
-		shot, err := shotProduction(project, map[string]any{"id": "M01"}, "M01", nil, nil, 30, acceptance.Result{}, "")
+		shot, err := shotProduction(project, map[string]any{"id": "M01"}, "M01", nil, nil, 30, acceptance.Result{}, "", shotstatus.ShotState{State: StateStale})
 		if err != nil {
 			t.Fatal(err)
 		}

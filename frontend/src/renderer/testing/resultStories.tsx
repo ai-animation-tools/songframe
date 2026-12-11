@@ -190,7 +190,7 @@ function createResultSession(options: ResultModelOptions): StoryApiSession {
             ...pkg,
             stage: prepared.stage,
             stageLabel: prepared.stageLabel,
-            request: { ...pkg.request!, attemptStatus: 'prepared', creditsConsumed: null },
+            request: { ...pkg.request!, attemptStatus: 'prepared', creditsConsumed: null, notCreatedRecovery: false },
             pendingDecision: prepared.pendingDecision,
             decision: null,
             resultToken: undefined

@@ -14,6 +14,7 @@ import (
 	"songframe/internal/mediaproviders"
 	"songframe/internal/projectfile"
 	"songframe/internal/providers"
+	"songframe/internal/shotstatus"
 	"songframe/internal/spend"
 )
 
@@ -123,7 +124,7 @@ func existingAssetFile(assetDir string, path any) (*string, error) {
 }
 
 // packages — все пакеты plan/batches и plan/awaiting (новые сверху) и повреждённые папки.
-func listPackages(project string, fingerprint fingerprintFunc) ([]*PackageView, []Broken, error) {
+func listPackages(project string, fingerprint fingerprintFunc, damaged map[string]Broken) ([]*PackageView, []Broken, error) {
 	var packages []*PackageView
 	broken := []Broken{}
 	for _, base := range []string{"plan/batches", "plan/awaiting"} {
@@ -140,6 +141,11 @@ func listPackages(project string, fingerprint fingerprintFunc) ([]*PackageView, 
 				continue
 			}
 			dir := filepath.Join(folder, entry.Name())
+			if item, found := damaged[base+"/"+entry.Name()]; found {
+				item.Dir = dir
+				broken = append(broken, item)
+				continue
+			}
 			view, err := readPackage(project, dir, fingerprint)
 			if err != nil {
 				return nil, nil, err
@@ -153,8 +159,12 @@ func listPackages(project string, fingerprint fingerprintFunc) ([]*PackageView, 
 			// попытки плана без workflow.json (не проба стыков и не монтаж).
 			packageLike := base == "plan/awaiting" ||
 				(match != nil && !dynvalue.Exists(filepath.Join(dir, "montage.json")) && !dynvalue.Exists(filepath.Join(dir, "review.json")))
-			if packageLike && !dynvalue.Exists(filepath.Join(dir, "workflow.json")) {
-				item := Broken{Dir: dir, Relative: base + "/" + entry.Name(), Reason: textBrokenWorkflowMissing}
+			if packageLike {
+				reason := textBrokenWorkflowMissing
+				if dynvalue.Exists(filepath.Join(dir, "workflow.json")) {
+					reason = textBrokenWorkflowUnreadable
+				}
+				item := Broken{Dir: dir, Relative: base + "/" + entry.Name(), Reason: reason}
 				if match != nil {
 					item.Shot = &match[1]
 				}
@@ -277,7 +287,9 @@ func regenerateProblem(project, shot string, packages []*PackageView, selected s
 	if !dynvalue.Truthy(snapshot) || !(dynvalue.IsRecord(snapshot) || dynvalue.IsArray(snapshot)) {
 		return textRetrySnapshotUnreadable(shot)
 	}
-	if dynvalue.Get(snapshot, "mode") == "manual" {
+	// Снимок приёмки хранит происхождение ручного видео в manual_generation,
+	// а mode остаётся только в запросе рабочей попытки.
+	if dynvalue.Get(snapshot, "mode") == "manual" || dynvalue.Truthy(dynvalue.Get(snapshot, "manual_generation")) {
 		return textRetryManualAttempt(shot)
 	}
 	return compare(dynvalue.Get(snapshot, "provider"))
@@ -317,8 +329,22 @@ func ViewProduction(project string) (View, error) {
 		view.Problems = append(view.Problems, TextScenarioRequired)
 		return view, nil
 	}
+	lightSnapshot, err := shotstatus.ReadSnapshot(project)
+	if err != nil {
+		return View{}, err
+	}
+	lightStates := lightSnapshot.States
+	damaged := map[string]Broken{}
+	for _, item := range lightSnapshot.Broken {
+		broken := Broken{Relative: item.Path, Reason: item.Reason}
+		if item.Shot != "" {
+			shotID := item.Shot
+			broken.Shot = &shotID
+		}
+		damaged[item.Path] = broken
+	}
 	fingerprint := projectFingerprint(project)
-	packages, broken, err := listPackages(project, fingerprint)
+	packages, broken, err := listPackages(project, fingerprint, damaged)
 	if err != nil {
 		return View{}, err
 	}
@@ -367,7 +393,7 @@ func ViewProduction(project string) (View, error) {
 			return View{}, err
 		}
 		known[id] = true
-		shot, err := shotProduction(project, scene, id, packages, titles, fps, accepted, selected)
+		shot, err := shotProduction(project, scene, id, packages, titles, fps, accepted, selected, lightStates[id])
 		if err != nil {
 			return View{}, err
 		}
@@ -404,7 +430,7 @@ func ViewProduction(project string) (View, error) {
 
 // shotProduction — ShotProduction одного плана реестра.
 func shotProduction(project string, scene any, id string, packages []*PackageView, titles map[string]any, fps float64,
-	accepted acceptance.Result, selected string) (*ShotProduction, error) {
+	accepted acceptance.Result, selected string, light shotstatus.ShotState) (*ShotProduction, error) {
 	assetDir := filepath.Join(project, "assets", "shots", id)
 	manifest := readJSON(filepath.Join(assetDir, "manifest.json"))
 	hasManifest := dynvalue.Truthy(manifest)
@@ -418,6 +444,11 @@ func shotProduction(project string, scene any, id string, packages []*PackageVie
 			mine = append(mine, pkg)
 		}
 	}
+	// Сводка и выбор попытки принадлежат общему лёгкому читателю. Глубокие
+	// проблемы пакета остаются на нём и продолжают блокировать предметные действия.
+	sort.SliceStable(mine, func(i, j int) bool {
+		return mine[i].Relative == light.SelectedPath && mine[j].Relative != light.SelectedPath
+	})
 	// completed обозначает художественную приёмку по текущей постановке; наличие готового файла
 	// показывается отдельно.
 	acceptedState := ""
@@ -427,13 +458,8 @@ func shotProduction(project string, scene any, id string, packages []*PackageVie
 			acceptedState = value
 		}
 	}
-	state := acceptedState
-	if state == "" {
-		state = StatePlanned
-		if len(mine) > 0 {
-			state = StateProgress
-		}
-	}
+	state := light.State
+
 	staleCode := accepted.Reasons[id]
 	var staleReason, staleCodeField *string
 	if acceptedState == acceptance.Stale && staleCode != "" {
@@ -474,9 +500,7 @@ func shotProduction(project string, scene any, id string, packages []*PackageVie
 			break
 		}
 	}
-	if troubled := troubledState(mine); troubled != "" && !hasManifest {
-		state = troubled
-	}
+
 	var attentionText *string
 	for _, pkg := range mine {
 		if text := attention(pkg); text != "" {

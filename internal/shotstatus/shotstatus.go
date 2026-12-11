@@ -10,9 +10,12 @@
 package shotstatus
 
 import (
+	"os"
 	"sort"
 	"strings"
 
+	"songframe/internal/acceptance"
+	"songframe/internal/dynvalue"
 	"songframe/internal/sceneregistry"
 	"songframe/internal/toolcli"
 	"songframe/internal/toolregex"
@@ -24,7 +27,7 @@ var Parser = toolrt.ArgParser{
 	Prog:        "shot_status",
 	Description: "Статусы планов по сценарию, assets, очереди и рабочим попыткам; @link README.md",
 	Flags: []toolrt.Flag{
-		{Name: "--filter", Value: true, Choices: []string{"all", "planned", "progress", "completed", "stale", "unknown"}},
+		{Name: "--filter", Value: true, Choices: []string{"all", "planned", "progress", "completed", "stale", "outdated", "unknown"}},
 		{Name: "--json", Help: "Машиночитаемый вывод для приложения."},
 		{Name: "--next", Help: "Только кандидат next и очередь."},
 		{Name: "--independent", Plus: true, Metavar: "Mxx", Help: "Проверить независимость партии планов."},
@@ -33,12 +36,13 @@ var Parser = toolrt.ArgParser{
 
 // statusOrder и statusLabels — подписи статусов плана: порядок ключей задаёт порядок сводки таблицы.
 var (
-	statusOrder  = []string{"planned", "progress", "completed", "stale", "unknown"}
+	statusOrder  = []string{"planned", "progress", "completed", "stale", "outdated", "unknown"}
 	statusLabels = map[string]string{
 		"planned":   "запланирована",
 		"progress":  "в работе",
 		"completed": "готова",
 		"stale":     "постановка изменена",
+		"outdated":  "попытка по прежней постановке",
 		"unknown":   "статус не установлен",
 	}
 )
@@ -64,6 +68,7 @@ var stageLabels = map[string]string{
 // attemptLabels — подписи состояний исполнения attempt.json.
 var attemptLabels = map[string]string{
 	"prepared":               "запрос на подтверждении",
+	"manual_pending":         "ожидает загрузки своего видео",
 	"submitting":             "исход отправки неизвестен",
 	"submission_unknown":     "исход отправки неизвестен",
 	"submitted":              "генерируется",
@@ -86,22 +91,8 @@ var waitLabels = map[string]string{
 // shotPrefix — код плана в начале имени папки без учёта регистра.
 var shotPrefix = toolregex.MustCompile(`^(m\d{2}(?:\.\d+)?)(?![\d.])`, toolregex.IgnoreCase)
 
-// label — подпись по ключу: только строковый ключ может совпасть со строковым ключом
-// словаря, нехешируемый ключ (список, словарь) — TypeError.
-func label(labels map[string]string, key any) (string, bool, error) {
-	if _, err := toolrt.HashKey(key); err != nil {
-		return "", false, err
-	}
-	text, isString := key.(string)
-	if !isString {
-		return "", false, nil
-	}
-	found, ok := labels[text]
-	return found, ok, nil
-}
-
-// document — результат readJSON: значение, отсутствие файла (nil) или повреждение (damaged;
-// документ `false` тоже считается повреждённым).
+// document — результат readJSON: значение, отсутствие файла (nil) или ошибка чтения/разбора.
+// Проверку формы объекта выполняет packageState, сохраняя повреждение в диагностике папки.
 type document struct {
 	value   any
 	damaged bool
@@ -112,9 +103,6 @@ func readJSON(path string) document {
 	value, damaged := toolrt.ReadJSON(path)
 	return document{value: value, damaged: damaged}
 }
-
-// isFalse — документ повреждён или равен false.
-func (d document) isFalse() bool { return d.damaged || d.value == false }
 
 // isNone — файла нет (значение nil без повреждения).
 func (d document) isNone() bool { return !d.damaged && d.value == nil }
@@ -131,11 +119,16 @@ func (d document) dict() *toolrt.Dict {
 // pkg — состояние рабочего пакета: план (nil — не определён), подпись этапа, признак неизвестного
 // состояния, вид (awaiting/batch) и путь от корня проекта.
 type pkg struct {
-	shot    any
-	stage   string
-	unknown bool
-	kind    string
-	path    string
+	shot       any
+	stage      string
+	unknown    bool
+	kind       string
+	path       string
+	modified   int64
+	pending    string
+	hasPending bool
+	outdated   bool
+	broken     string
 }
 
 // shotOf — план пакета: поле shot документов или код в имени папки.
@@ -155,93 +148,110 @@ func shotOf(directory string, documents ...*toolrt.Dict) any {
 	return nil
 }
 
-// childPath — путь value внутри directory: value должен быть строкой, иначе TypeError.
-func childPath(directory string, value any) (string, error) {
-	text, ok := value.(string)
-	if !ok {
-		return "", toolrt.Raise(toolrt.TypeError, "операция «/» неприменима: путь и %s", toolrt.TypeName(value))
-	}
-	return toolrt.JoinPath(directory, text), nil
-}
-
 // packageState — этап одного пакета очереди или попытки; nil — в папке
-// нет ни одного документа пакета.
-func packageState(directory string) (*pkg, error) {
+// нет workflow.json. Отсутствие документа в распознанной папке учитывает workPackages.
+func packageState(directory string, fingerprints map[string]string) (*pkg, error) {
 	workflow := readJSON(toolrt.JoinPath(directory, "workflow.json"))
-	// Свежий пакет хранит request_dir: null до заморозки запроса; это обычное состояние, а не ошибка.
-	var requestName any
-	if document := workflow.dict(); document != nil {
-		requestName = document.Value("request_dir")
-	}
-	if !toolrt.Truthy(requestName) {
-		requestName = "request"
-	}
-	requestDir, err := childPath(directory, requestName)
-	if err != nil {
-		return nil, err
-	}
-	attempt := readJSON(toolrt.JoinPath(requestDir, "attempt.json"))
-	if attempt.isNone() {
-		attempt = readJSON(toolrt.JoinPath(directory, "attempt.json"))
-	}
-	request := readJSON(toolrt.JoinPath(requestDir, "request.json"))
-	if request.isNone() {
-		request = readJSON(toolrt.JoinPath(directory, "request.json"))
-	}
-	if workflow.isFalse() || attempt.isFalse() || request.isFalse() {
-		return &pkg{shot: shotOf(directory), stage: "файлы пакета повреждены", unknown: true}, nil
-	}
-	if workflow.isNone() && attempt.isNone() && request.isNone() {
+	if workflow.isNone() && !toolrt.IsFile(toolrt.JoinPath(directory, "workflow.json")) {
 		return nil, nil
 	}
-	shot := shotOf(directory, workflow.dict(), request.dict())
-	var stage any
-	// Состояние исполнения принадлежит attempt.json и важнее этапа подготовки,
-	// кроме ещё не отправленного запроса.
-	attemptDoc, workflowDoc := attempt.dict(), workflow.dict()
-	status := any(nil)
-	if attemptDoc != nil {
-		status = attemptDoc.Value("status")
+	result := &pkg{shot: shotOf(directory, workflow.dict())}
+	broken := func(reason string) (*pkg, error) {
+		result.unknown, result.stage, result.broken = true, reason, reason
+		return result, nil
 	}
-	if found, _ := toolrt.Contains([]any{nil, "prepared"}, status); attemptDoc != nil && !found {
-		text, ok, err := label(attemptLabels, status)
-		if err != nil {
-			return nil, err
+	workflowDoc := workflow.dict()
+	if workflowDoc == nil {
+		return broken("workflow.json повреждён: ожидается объект")
+	}
+	shot, hasShot := workflowDoc.Value("shot").(string)
+	raw, hasStage := workflowDoc.Value("stage").(string)
+	if !hasShot || shot == "" || !hasStage || raw == "" {
+		return broken("workflow.json повреждён: нужны строки shot и stage")
+	}
+	stage, known := stageLabels[raw]
+	if !known {
+		return broken("workflow.json повреждён: неизвестный этап " + raw)
+	}
+	// Некорректная форма рабочих документов остаётся диагностикой одной попытки:
+	// соседние попытки и принятый комплект должны оставаться доступными.
+	for _, key := range []string{"keyframes", "keyframe_notes", "image_requests"} {
+		if value, exists := workflowDoc.Get(key); exists {
+			if _, ok := value.([]any); !ok {
+				return broken("workflow.json повреждён: " + key + " должен быть списком")
+			}
 		}
+	}
+	if pending := workflowDoc.Value("pending_decision"); toolrt.Truthy(pending) {
+		question, ok := pending.(*toolrt.Dict)
 		if !ok {
-			text = "состояние попытки: " + toolrt.Str(status)
+			return broken("workflow.json повреждён: pending_decision должен быть объектом")
 		}
-		stage = text
-	} else if workflowDoc != nil {
-		raw := workflowDoc.Value("stage")
-		text, ok, err := label(stageLabels, raw)
-		if err != nil {
-			return nil, err
+		text, ok := question.Value("question").(string)
+		if !ok {
+			return broken("workflow.json повреждён: question должен быть строкой")
 		}
-		switch {
-		case ok:
-			stage = text
-		case toolrt.Truthy(raw):
-			stage = "этап: " + toolrt.Str(raw)
-		}
-		if toolrt.Equal(raw, "keyframes_review") && toolrt.Truthy(workflowDoc.Value("current_keyframe")) {
-			stage = "кадр " + toolrt.Str(workflowDoc.Value("current_keyframe")) + " на согласовании"
-		}
-		wait, ok, err := label(waitLabels, workflowDoc.Value("wait_reason"))
-		if err != nil {
-			return nil, err
-		}
-		if ok {
-			stage = toolrt.Str(stage) + "; " + wait
-		}
-	} else if attemptDoc != nil {
-		stage = attemptLabels["prepared"]
+		result.pending, result.hasPending = text, true
 	}
-	result := &pkg{shot: shot, unknown: stage == nil || shot == nil, stage: "этап не определён"}
-	if text, ok := stage.(string); ok && text != "" {
-		result.stage = text
+	requestKey := "request_dir"
+	image := strings.HasPrefix(raw, "image_")
+	if image {
+		requestKey = "image_request_dir"
+	}
+	active := workflowDoc.Value(requestKey)
+	if active != nil {
+		if _, ok := active.(string); !ok {
+			return broken("workflow.json повреждён: " + requestKey + " должен быть строкой")
+		}
+	}
+	if toolrt.Truthy(active) {
+		name := active.(string)
+		requestDir := toolrt.JoinPath(directory, name)
+		request, attempt := readJSON(toolrt.JoinPath(requestDir, "request.json")), readJSON(toolrt.JoinPath(requestDir, "attempt.json"))
+		if request.dict() == nil || attempt.dict() == nil {
+			return broken("документы активного запроса отсутствуют или повреждены")
+		}
+		provider, providerOK := request.dict().Value("provider").(string)
+		kind, kindOK := request.dict().Value("kind").(string)
+		if !providerOK || strings.TrimSpace(provider) == "" || !kindOK || (image && kind != "image") || (!image && kind != "video") {
+			return broken("документ активного запроса повреждён: провайдер или вид медиа")
+		}
+		status, ok := attempt.dict().Value("status").(string)
+		if !ok || attemptLabels[status] == "" {
+			return broken("состояние активной попытки не определено")
+		}
+		// Состояние исполнения относится к выбранному workflow запросу, включая изображение.
+		// Неактивные request-папки и файлы в корне пакета не подменяют его документы.
+		if status != "prepared" {
+			stage = attemptLabels[status]
+		}
+	}
+	if raw == "description_review" && workflowDoc.Value("description_approved") == true {
+		stage = "описание принято"
+	}
+	if prompt, ok := workflowDoc.Value("prompt").(*toolrt.Dict); ok && raw == "prompt_review" && prompt.Value("approved") == true {
+		stage = "видеопромпт утверждён"
+	}
+	if raw == "keyframes_review" && toolrt.Truthy(workflowDoc.Value("current_keyframe")) {
+		stage = "кадр " + toolrt.Str(workflowDoc.Value("current_keyframe")) + " на согласовании"
+	}
+	if wait, ok := workflowDoc.Value("wait_reason").(string); ok && waitLabels[wait] != "" {
+		stage += "; " + waitLabels[wait]
+	}
+	result.stage = stage
+	if raw != "accepted" && fingerprints[shot] != "" && !toolrt.Equal(workflowDoc.Value("scene_sha256"), fingerprints[shot]) {
+		result.outdated = true
 	}
 	return result, nil
+}
+
+// workflowTime — время документа пакета; без доступного workflow порядок задаёт путь.
+func workflowTime(directory string) int64 {
+	info, err := os.Stat(toolrt.JoinPath(directory, "workflow.json"))
+	if err != nil {
+		return 0
+	}
+	return info.ModTime().UnixNano()
 }
 
 // packages — пакеты по ключу плана в порядке первого появления.
@@ -268,27 +278,28 @@ func packageKey(state *pkg, folder string) string {
 
 // workPackages — пакеты очереди и рабочих папок по планам и пробы
 // review_pending (ключ — HashKey кода плана из рецепта).
-func workPackages(root string) (*packages, map[string][]string, error) {
+func workPackages(root string, fingerprints map[string]string) (*packages, map[string][]string, error) {
 	result := &packages{items: map[string][]*pkg{}}
 	reviews := map[string][]string{}
 	relative := func(path string) string {
 		text, _ := toolrt.RelativeTo(path, root)
 		return text
 	}
-	awaiting := toolrt.Glob(toolrt.JoinPath(root, "plan", "awaiting"), "M*")
+	awaiting := toolrt.Glob(toolrt.JoinPath(root, "plan", "awaiting"), "*")
 	toolrt.SortPaths(awaiting)
 	for _, folder := range awaiting {
 		if !toolrt.IsDir(folder) {
 			continue
 		}
-		state, err := packageState(folder)
+		state, err := packageState(folder, fingerprints)
 		if err != nil {
 			return nil, nil, err
 		}
 		if state == nil {
-			state = &pkg{shot: toolrt.PathName(folder), stage: "пакет очереди без файлов", unknown: true}
+			state = &pkg{shot: shotOf(folder), stage: "пакет очереди без workflow.json", unknown: true, broken: "пакет очереди без workflow.json"}
 		}
 		state.kind, state.path = "awaiting", relative(folder)
+		state.modified = workflowTime(folder)
 		result.add(packageKey(state, folder), state)
 	}
 	batches := toolrt.Glob(toolrt.JoinPath(root, "plan", "batches"), "*")
@@ -297,12 +308,22 @@ func workPackages(root string) (*packages, map[string][]string, error) {
 		if !toolrt.IsDir(folder) {
 			continue
 		}
-		state, err := packageState(folder)
+		state, err := packageState(folder, fingerprints)
 		if err != nil {
 			return nil, nil, err
 		}
+		// Документы запроса без workflow распознают оставшуюся папку попытки даже без
+		// кода в имени. Их содержимое не становится состоянием активного запроса.
+		orphan := false
+		for _, name := range []string{"request.json", "attempt.json", "request/request.json", "request/attempt.json"} {
+			orphan = orphan || toolrt.IsFile(toolrt.JoinPath(folder, name))
+		}
+		if state == nil && (shotOf(folder) != nil || orphan) && !toolrt.IsFile(toolrt.JoinPath(folder, "montage.json")) && !toolrt.IsFile(toolrt.JoinPath(folder, "review.json")) {
+			state = &pkg{shot: shotOf(folder), stage: "папка попытки без workflow.json", unknown: true, broken: "папка попытки без workflow.json"}
+		}
 		if state != nil {
 			state.kind, state.path = "batch", relative(folder)
+			state.modified = workflowTime(folder)
 			result.add(packageKey(state, folder), state)
 		}
 		// Рецепты проб обходятся в порядке каталога, без сортировки.
@@ -332,6 +353,14 @@ func workPackages(root string) (*packages, map[string][]string, error) {
 			}
 		}
 	}
+	for _, own := range result.items {
+		sort.SliceStable(own, func(i, j int) bool {
+			if own[i].modified != own[j].modified {
+				return own[i].modified > own[j].modified
+			}
+			return own[i].path < own[j].path
+		})
+	}
 	return result, reviews, nil
 }
 
@@ -349,6 +378,8 @@ type result struct {
 	queue      []string
 	next       any
 	unassigned *toolrt.Dict
+	states     map[string]ShotState
+	broken     []BrokenPackage
 }
 
 // staleStage — подпись устаревшего комплекта по коду причины единого правила приёмки.
@@ -390,15 +421,33 @@ func collect(root string) (*result, error) {
 	if err != nil {
 		return nil, err
 	}
-	work, reviews, err := workPackages(root)
+	// Приёмка уже вычисляет текущие отпечатки один раз. Тот же результат нужен пакетам:
+	// повторный расчёт по каждому плану и чтение полного production-вида здесь не требуются.
+	text, err := toolrt.DumpsJSON(data, toolrt.DumpOptions{Compact: true})
 	if err != nil {
 		return nil, err
 	}
-	acceptance, err := sceneregistry.ProjectShotAcceptance(root, data)
+	registry, err := dynvalue.Parse([]byte(text))
 	if err != nil {
 		return nil, err
 	}
-	output := &result{queue: []string{}, unassigned: toolrt.NewDict()}
+	accepted, err := acceptance.Compute(root, registry)
+	if err != nil {
+		return nil, err
+	}
+	work, reviews, err := workPackages(root, accepted.Fingerprints)
+	if err != nil {
+		return nil, err
+	}
+	output := &result{queue: []string{}, unassigned: toolrt.NewDict(), states: map[string]ShotState{}, broken: []BrokenPackage{}}
+	for _, key := range work.order {
+		for _, attempt := range work.items[key] {
+			if attempt.broken != "" {
+				shot, _ := attempt.shot.(string)
+				output.broken = append(output.broken, BrokenPackage{Shot: shot, Path: attempt.path, Reason: attempt.broken})
+			}
+		}
+	}
 	ids := map[string]bool{}
 	for _, scene := range items {
 		sid := scene.Value("id").(string)
@@ -411,34 +460,28 @@ func collect(root string) (*result, error) {
 		for _, path := range reviews[mustHash(sid)] {
 			notes = append(notes, "проба: "+path)
 		}
-		state, _ := acceptance.States.Get(sid)
-		var status, stage string
-		switch {
-		case toolrt.Equal(state, sceneregistry.Completed):
-			// Комплект принят по текущей постановке; незавершённая альтернатива не отменяет
-			// готовность и показывается примечанием.
-			status, stage = "completed", "выбранный комплект в assets"
-		case toolrt.Equal(state, sceneregistry.Stale):
-			// Код причины приходит из единого правила, а не вычисляется повторно по соседним статусам.
-			derived := scene.Value("derived_from")
-			if !toolrt.Truthy(derived) {
-				derived = toolrt.NewDict()
+		state, selected := resolveState(accepted.Accepted[sid], own)
+		output.states[sid] = state
+		status, stage := state.State, "постановка в сценарии, работа не начата"
+		switch status {
+		case "completed":
+			stage = "выбранный комплект в assets"
+		case "stale":
+			source := ""
+			if derived, ok := scene.Value("derived_from").(*toolrt.Dict); ok {
+				source, _ = derived.Value("shot").(string)
 			}
-			source, err := get(derived, "shot")
-			if err != nil {
-				return nil, err
+			stage = staleStage(accepted.Reasons[sid], source)
+			if selected != nil {
+				stage += "; новая работа: " + selected.stage
 			}
-			reason, _ := acceptance.Reasons.Get(sid)
-			status, stage = "stale", staleStage(reason, toolrt.Str(source))
-			if len(own) > 0 {
-				stage += "; новая работа: " + own[0].stage
-			}
-		case anyUnknown(own):
-			status, stage = "unknown", own[0].stage
-		case len(own) > 0:
-			status, stage = "progress", own[0].stage
 		default:
-			status, stage = "planned", "постановка в сценарии, работа не начата"
+			if selected != nil {
+				stage = selected.stage
+			}
+		}
+		if selected != nil && state.PendingPath != "" {
+			stage += "; ждёт ответа: " + selected.pending
 		}
 		output.rows = append(output.rows, row{
 			id: sid, interval: scene.Value("interval"), duration: scene.Value("duration"),
@@ -474,16 +517,6 @@ func collect(root string) (*result, error) {
 func mustHash(text string) string {
 	key, _ := toolrt.HashKey(text)
 	return key
-}
-
-// anyUnknown — хотя бы у одного пакета состояние неизвестно.
-func anyUnknown(own []*pkg) bool {
-	for _, state := range own {
-		if state.unknown {
-			return true
-		}
-	}
-	return false
 }
 
 // document — JSON результата collect для --json; порядок полей зафиксирован эталоном.

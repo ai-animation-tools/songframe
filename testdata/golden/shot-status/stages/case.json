@@ -12,5 +12,11 @@
   "stubbedMedia": [],
   "args": [],
   "remove": [],
-  "mkdir": []
+  "mkdir": [],
+  "mtime": {
+    "plan/batches/M04-attempt-01/workflow.json": 1700000000,
+    "plan/batches/M04-attempt-02/workflow.json": 1700000010,
+    "plan/batches/M05-attempt-01/workflow.json": 1700000000,
+    "plan/batches/M05-attempt-02/workflow.json": 1700000010
+  }
 }

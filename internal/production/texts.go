@@ -403,3 +403,6 @@ func textFrameOutside(frame, frames int) string {
 }
 
 const textSpeedPartsFull = "Скорость по частям задаётся только участку оригинала."
+
+// textBrokenWorkflowUnreadable объясняет, почему распознанная попытка не исчезает из списка.
+const textBrokenWorkflowUnreadable = "workflow.json повреждён или не содержит данных попытки."

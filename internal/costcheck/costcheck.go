@@ -273,6 +273,12 @@ func parametersOnly(value any) any {
 // запроса (команда, параметры без промпта и секретов, число результатов, flag/slot входов) в
 // canonical JSON; содержимое и подпись role входов тариф не задают.
 func ImageSignature(request *toolrt.Dict) (string, error) {
+	return requestSignature(request)
+}
+
+// requestSignature связывает наблюдение с полной тарифной конфигурацией медиа.
+// Длительность и число результатов сравниваются точно: наблюдение не объявляет линейный тариф.
+func requestSignature(request *toolrt.Dict) (string, error) {
 	inputs := []any{}
 	list, err := toolrt.Iter(get(request, "inputs", []any{}))
 	if err != nil {
@@ -462,62 +468,27 @@ func EstimateCost(pricing, request *toolrt.Dict) (Estimate, error) {
 		credits := (base + *perSecond**duration) * float64(outputs)
 		return Estimate{Credits: &credits, Source: "таблица цен", Missing: []string{}}, nil
 	}
+	signature, err := requestSignature(request)
+	if err != nil {
+		return Estimate{}, err
+	}
 	all, err := toolrt.Iter(pricing.Value("observed"))
 	if err != nil {
 		return Estimate{}, err
 	}
-	observed := []any{}
-	for _, item := range all {
-		ok, err := matches(item, "model", model)
-		if err != nil {
-			return Estimate{}, err
-		}
-		itemKind, _ := field(item, "kind", "video")
-		itemResolution, _ := field(item, "resolution", nil)
-		credits, _ := field(item, "credits", nil)
-		if ok && toolrt.Equal(itemKind, "video") && toolrt.Str(itemResolution) == *resolution && number(credits) != nil {
-			observed = append(observed, item)
-		}
-	}
 	var exact any
-	for _, item := range observed {
-		durationItem, _ := field(item, "duration", nil)
-		if itemDuration := number(durationItem); itemDuration == nil || *itemDuration != *duration {
-			continue
-		}
-		outputsItem, _ := field(item, "outputs", toolrt.NewInt(1))
-		count, err := toInt(outputsItem)
+	for _, item := range all {
+		matched, err := matches(item, "model", model, "kind", "video", "video_signature", signature)
 		if err != nil {
 			return Estimate{}, err
 		}
-		if count == 1 {
-			exact = item
+		credits, _ := field(item, "credits", nil)
+		if matched && number(credits) != nil {
+			exact = credits
 		}
 	}
 	if exact != nil {
-		creditsValue, _ := field(exact, "credits", nil)
-		credits := *number(creditsValue) * float64(outputs)
-		return Estimate{Credits: &credits, Source: "наблюдение за прежним запросом", Missing: []string{}}, nil
-	}
-	if len(observed) > 0 {
-		last := observed[len(observed)-1]
-		creditsValue, _ := field(last, "credits", nil)
-		durationItem, _ := field(last, "duration", nil)
-		outputsItem, _ := field(last, "outputs", toolrt.NewInt(1))
-		lastDuration := number(durationItem)
-		if lastDuration == nil {
-			return Estimate{}, toolrt.New(toolrt.TypeError, "операция «/» неприменима: дробное число и null")
-		}
-		count, err := toInt(outputsItem)
-		if err != nil {
-			return Estimate{}, err
-		}
-		if *lastDuration == 0 || count == 0 {
-			return Estimate{}, toolrt.New(toolrt.ZeroDivisionError, "деление на ноль")
-		}
-		perSecond := *number(creditsValue) / *lastDuration / float64(count)
-		credits := perSecond * *duration * float64(outputs)
-		return Estimate{Credits: &credits, Source: "наблюдение, пересчёт по секундам", Missing: []string{}}, nil
+		return Estimate{Credits: number(exact), Source: "наблюдение за прежним запросом", Missing: []string{}}, nil
 	}
 	return Estimate{Missing: []string{"цена " + toolrt.Str(model) + " при " + *resolution + " не задана и не наблюдалась"}}, nil
 }
@@ -652,6 +623,12 @@ func Learn(root, workDir, pricing, localDir string) (*toolrt.Dict, error) {
 		if err != nil {
 			return nil, err
 		}
+		signature, err := requestSignature(request)
+		if err != nil {
+			return nil, err
+		}
+		observation.Set("command", request.Value("command"))
+		observation.Set("video_signature", signature)
 		observation.Set("kind", kind)
 		observation.Set("resolution", resolution)
 		observation.Set("duration", duration)

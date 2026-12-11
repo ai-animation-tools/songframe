@@ -16,6 +16,7 @@ import (
 	"songframe/internal/dynvalue"
 	"songframe/internal/filedigest"
 	"songframe/internal/mediaapi"
+	"songframe/internal/mediarequest"
 	"songframe/internal/shotworkflow"
 	"songframe/internal/sourceinputs"
 	"songframe/internal/speech"
@@ -119,13 +120,15 @@ type Request struct {
 	Model          json.RawMessage `json:"model,omitempty"`
 	ModelSelection json.RawMessage `json:"modelSelection,omitempty"`
 	// PromptText — зафиксированный текст запроса; в подтверждении показывается он, а не черновик.
-	PromptText      *string         `json:"promptText"`
-	Parameters      json.RawMessage `json:"parameters"`
-	Inputs          []RequestInput  `json:"inputs"`
-	AttemptStatus   *string         `json:"attemptStatus"`
-	GenerationID    *string         `json:"generationId"`
-	ManualResult    bool            `json:"manualResult"`
-	CreditsConsumed *float64        `json:"creditsConsumed"`
+	PromptText    *string         `json:"promptText"`
+	Parameters    json.RawMessage `json:"parameters"`
+	Inputs        []RequestInput  `json:"inputs"`
+	AttemptStatus *string         `json:"attemptStatus"`
+	GenerationID  *string         `json:"generationId"`
+	ManualResult  bool            `json:"manualResult"`
+	// NotCreatedRecovery — решение уже записано, но возврат к новому вопросу ещё не завершён.
+	NotCreatedRecovery bool     `json:"notCreatedRecovery,omitempty"`
+	CreditsConsumed    *float64 `json:"creditsConsumed"`
 	// Mode — "manual" у пакета ручной генерации (видео создаётся вне приложения); поле опускается у
 	// обычного запроса. ManualGeneration — attempt.json manual_generation загруженного видео как есть.
 	Mode             string          `json:"mode,omitempty"`
@@ -564,6 +567,18 @@ func readPackage(project, dir string, fingerprint fingerprintFunc) (*PackageView
 		Decision:        rawOrNull(dynvalue.Get(parsed, "decision")),
 		KeyframeNotes:   dynvalue.Raw(dynvalue.Coalesce(dynvalue.Get(parsed, "keyframe_notes"), &dynvalue.Array{})),
 		Preview:         preview, workflow: workflow,
+	}
+	if request != nil && request.AttemptStatus != nil && *request.AttemptStatus == "prepared" {
+		if resolved, tracked, err := mediarequest.NotCreatedResolved(request.Dir); err == nil && resolved {
+			target := "request_choice"
+			if request.Kind == "image" {
+				target = "image_request_choice"
+			}
+			pending := view.Pending()
+			// Прежний обрыв узнаётся по этапу; завершённый самостоятельный запрос
+			// без привязки workflow не превращается в вечное восстановление.
+			request.NotCreatedRecovery = tracked || stage == "submitted" || stage == "image_submitted" || (stage == target && pending == nil)
+		}
 	}
 	// Сбой расчёта токенов результата и решения — проблема пакета с текстом ошибки, а не отказ вызова.
 	func() {

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // Случаи проверок проекта (lint-registry, check-assets, check-workspace, shot-status) хранят не
@@ -20,10 +21,12 @@ type overlaySpec struct {
 	Project *string  `json:"project"`
 	Remove  []string `json:"remove"`
 	Mkdir   []string `json:"mkdir"`
+	// Mtime задаёт время изменения файлов: путь от корня проекта → целые Unix-секунды.
+	Mtime map[string]int64 `json:"mtime"`
 }
 
 // BuildProject собирает вход случая в t.TempDir()/project: копия <base>/project, поверх — overlay/
-// случая, затем удаление путей remove и создание пустых каталогов mkdir. Для случая без проекта
+// случая, затем удаление путей remove, создание каталогов mkdir и явные времена mtime. Для случая без проекта
 // (project: null) возвращает несуществующий путь с тем же basename. Эталон в testdata не меняется.
 func (c Case) BuildProject(t testing.TB) string {
 	t.Helper()
@@ -54,6 +57,14 @@ func (c Case) BuildProject(t testing.TB) string {
 	for _, path := range spec.Mkdir {
 		if err := os.MkdirAll(filepath.Join(target, filepath.FromSlash(path)), 0o755); err != nil {
 			t.Fatal(err)
+		}
+	}
+	// Время — часть входа только у случаев, которые его явно задают. Оно применяется
+	// после наложения и удаления файлов; обычные случаи сохраняют прежний порядок копирования.
+	for name, seconds := range spec.Mtime {
+		stamp := time.Unix(seconds, 0)
+		if err := os.Chtimes(filepath.Join(target, filepath.FromSlash(name)), stamp, stamp); err != nil {
+			t.Fatalf("mtime %s/%s, файл %s: %v", c.Domain, c.Name, name, err)
 		}
 	}
 	return target

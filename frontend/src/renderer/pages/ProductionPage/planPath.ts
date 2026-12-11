@@ -120,6 +120,7 @@ function currentStep(shot: ShotProduction, pkg: PackageView | null, workflow: Pr
   const proposal = workflow?.proposal;
   if (proposal && proposal.status !== 'applied') return PROPOSAL_STEPS[proposal.stage];
   if (!pkg) return shot.asset && !newAttempt ? 'result' : 'description';
+  if (pkg.request?.notCreatedRecovery) return pkg.request.kind === 'image' ? 'frames' : 'request';
   const asked = pkg.pendingDecision ? questionStep(pkg.pendingDecision.stage) : null;
   // У правки нет шагов описания и опор: их вопросы относятся к видеопромпту.
   if (asked) return editAttempt(pkg) && (asked === 'description' || asked === 'frames') ? 'prompt' : asked;
@@ -225,6 +226,7 @@ function nowState(
   const proposal = workflow?.proposal;
   if (proposal?.status === 'running') return wait(proposal.stage === 'frames' ? texts.frameWorking : texts.agentWorking);
   if (proposal && proposal.status !== 'applied') return action(proposal.status === 'ready' && !proposal.stale ? texts.proposalReady : texts.proposalProblem);
+  if (pkg?.request?.notCreatedRecovery) return action(productionTexts.packageResume.finishReset);
   const pending = pkg?.pendingDecision;
   if (pending?.frame) return action(texts.frameQuestion({ frame: pending.frame }));
   if (pending && pending.stage === 'request_choice') return action(texts.sendRequest);

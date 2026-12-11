@@ -343,6 +343,9 @@ func (s *Service) ready(project, directory, expectedSha, decisionToken string) (
 		*view.Request.SHA256 == "" || *view.Request.SHA256 != expectedSha || !sha256Text.MatchString(expectedSha) {
 		return nil, errors.New(textRequestChanged)
 	}
+	if view.Request.NotCreatedRecovery {
+		return nil, errors.New(textAttemptNotPrepared)
+	}
 	if !slices.Contains([]string{"request_choice", "ready", "image_request_choice"}, view.Stage) || view.attemptStatus() != "prepared" {
 		return nil, errors.New(textAttemptNotPrepared)
 	}
@@ -532,7 +535,8 @@ func (s *Service) Decide(project, packageDir, verdict, note, decisionToken, note
 	defer release()
 	args := []string{"decide", "--dir", directory, "--verdict", verdict}
 	if note != "" {
-		args = append(args, "--note", note)
+		// Свободный текст с дефиса остаётся значением, а не новой опцией CLI.
+		args = append(args, "--note="+note)
 	}
 	pending := view.Pending()
 	// Охват замечания важен только при доработке опоры: оно уходит в генерацию этой опоры или и
@@ -1552,7 +1556,8 @@ func (s *Service) startAttachLocked(project, directory string, view *PackageView
 		args = append(args, "--cost-amount", strconv.FormatFloat(*result.CostAmount, 'f', -1, 64), "--cost-unit", result.CostUnit)
 	}
 	if note := dynvalue.Trim(result.Note); note != "" {
-		args = append(args, "--note", note)
+		// Свободный текст с дефиса остаётся значением, а не новой опцией CLI.
+		args = append(args, "--note="+note)
 	}
 	steps := append(before, s.toolStep(project, "media_request", args, textAttachManualStep, false, nil))
 	steps = append(steps, s.resumeSteps(project, directory, view.Request.Dir, false)...)
@@ -1568,9 +1573,25 @@ func (s *Service) startAttachLocked(project, directory string, view *PackageView
 // требует новой оценки и согласия.
 func (s *Service) MarkNotCreated(project, packageDir string) error {
 	s.mu.Lock()
-	directory, view, err := s.unknownAttemptLocked(project, packageDir)
+	directory, err := s.availableLocked(project, packageDir)
+	var view *PackageView
+	if err == nil {
+		view, err = mustPackage(project, directory)
+	}
+	if err == nil && (view == nil || view.Request == nil) {
+		err = errors.New(textUnknownSubmissionOnly)
+	}
+	if err == nil && !view.Request.NotCreatedRecovery {
+		directory, view, err = s.unknownAttemptLocked(project, packageDir)
+	}
 	if err == nil {
 		s.operations[directory] = true
+		// Прежняя цена и согласие не переходят через решение об отсутствии генерации.
+		for token, record := range s.quotes {
+			if record.directory == directory {
+				delete(s.quotes, token)
+			}
+		}
 	}
 	s.mu.Unlock()
 	if err != nil {
@@ -1578,7 +1599,7 @@ func (s *Service) MarkNotCreated(project, packageDir string) error {
 	}
 	defer s.release(directory)
 	image := view.Request.Kind == "image"
-	result, err := s.run(project, "media_request", "not-created", "--work-dir", view.Request.Dir)
+	result, err := s.run(project, "media_request", "not-created", "--dir", directory, "--work-dir", view.Request.Dir)
 	if err != nil {
 		return err
 	}
@@ -1603,12 +1624,23 @@ func (s *Service) MarkNotCreated(project, packageDir string) error {
 			return failure(back, textReturnToRequestFailed)
 		}
 	}
-	question, err := s.run(project, "shot_workflow", "ask", "--dir", directory, "--stage", stage)
+	// При отказе завершающей отметки уже записанный новый вопрос сохраняется.
+	pending := view.Pending()
+	if view.Stage != stage || pending == nil || pending.Stage != stage || !slices.Contains(pending.Options, "send") {
+		question, err := s.run(project, "shot_workflow", "ask", "--dir", directory, "--stage", stage)
+		if err != nil {
+			return err
+		}
+		if !ok(question) {
+			return failure(question, textRequestQuestionFailed)
+		}
+	}
+	complete, err := s.run(project, "media_request", "not-created", "--complete-workflow", "--dir", directory, "--work-dir", view.Request.Dir)
 	if err != nil {
 		return err
 	}
-	if !ok(question) {
-		return failure(question, textRequestQuestionFailed)
+	if !ok(complete) {
+		return failure(complete, textReturnToRequestFailed)
 	}
 	return nil
 }

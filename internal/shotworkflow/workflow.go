@@ -1429,6 +1429,7 @@ func allowedTransition(current, target string) bool {
 		switch current + ">" + target {
 		case "description_review>image_request_choice", "keyframes_review>image_request_choice",
 			"image_request_choice>image_submitted", "image_submitted>image_downloaded",
+			"image_submitted>image_request_choice",
 			"image_request_choice>keyframes_review", "image_downloaded>keyframes_review":
 			return true
 		}
@@ -1474,6 +1475,8 @@ func (t *workflowTool) setStage(dirArg, stage string, waitReason, requestDir *st
 			return nil, err
 		}
 		generation, _ := get(attempt, "generation_id", nil)
+		// Возврат изображения после not-created допустим только для prepared без ID;
+		// неизвестная либо уже созданная отправка сохраняет запрет повторного submit.
 		if stage == "image_request_choice" && (!is(status, "prepared") || toolrt.Truthy(generation)) {
 			return nil, valueError("Отправленный запрос нельзя вернуть к новому submit; используйте resume.")
 		}

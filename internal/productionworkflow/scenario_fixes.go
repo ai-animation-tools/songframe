@@ -281,6 +281,15 @@ func (w *Workflow) FixScenario(project, shot, packageDir, id string) (View, erro
 	if stored == nil || stored.ID() != id || stored.PackageDir() != c.PackageDir || stored.Status() != "invalid" {
 		return View{}, errors.New(textFixUnavailable)
 	}
+	// Значения исправления рассчитаны по снимку отказа: свежую постановку нельзя
+	// перезаписать старым предложением. Как Apply, сверяем файлы и локальные данные владельцев.
+	same, err := w.sameSnapshot(c.Project, shot, stored)
+	if err != nil {
+		return View{}, err
+	}
+	if !same {
+		return View{}, errors.New(textProposalStale)
+	}
 	fixes := fixesOf(stored.Proposal())
 	if len(fixes) == 0 {
 		return View{}, errors.New(textFixUnavailable)

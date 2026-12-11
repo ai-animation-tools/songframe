@@ -377,7 +377,7 @@ func (w *Workflow) view(project string) (View, *inputs, error) {
 		Busy:              busy,
 		CanStartTreatment: !busy && noProblems,
 		CanStartScenes:    !busy && noProblems && treatmentApproved,
-		CanRevise:         !busy && noProblems && treatmentApproved && input.scenesValid,
+		CanRevise:         !busy && noProblems && treatmentApproved && input.scenesRevisable,
 		CanStartBounds:    !busy && noProblems && treatmentApproved && len(arrayItems(dynvalue.Get(input.documents.Scenes, "scenes"))) > 0,
 		CanApproveScenes:  !busy && noProblems && treatmentApproved && input.scenesReady && scenesNeedReview,
 		CanApproveCurrent: !busy && noProblems && input.pairValid && !treatmentApproved,
@@ -774,22 +774,29 @@ func (w *Workflow) apply(project, id string) (string, error) {
 			} else {
 				state.Set("needsScenesReview", false)
 			}
-		} else {
+		} else if published.scenesReady {
 			state.Set("scenesApproval", scenesApproval(published))
 			clearScenesReview(state)
+		} else {
+			// Частичная доработка может оставить пометки у соседа: её применение
+			// сохраняет черновик, но не утверждает весь сценарий за пользователя.
+			markScenesReview(state, published.approval, nil)
 		}
 		proposal.Set("status", "applied")
 		proposal.Set("after", after.object())
 		changes := stateChanges(state)
 		if link := stored.Value("checkIssue"); link != dynvalue.Undefined {
-			if err := markCheckIssueFixed(stage, link); err != nil {
-				return nil, err
-			}
-			data, err := scenarioapply.ReadFile(stage, CheckPath)
+			marked, err := markCheckIssueFixed(stage, link, before, after)
 			if err != nil {
 				return nil, err
 			}
-			changes = append(changes, scenarioapply.Change{Path: CheckPath, Next: data})
+			if marked {
+				data, err := scenarioapply.ReadFile(stage, CheckPath)
+				if err != nil {
+					return nil, err
+				}
+				changes = append(changes, scenarioapply.Change{Path: CheckPath, Next: data})
+			}
 		}
 		return changes, nil
 	}

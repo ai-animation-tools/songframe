@@ -3,9 +3,11 @@ package productionworkflow
 import (
 	"context"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"songframe/internal/dynvalue"
+	"songframe/internal/providers"
 )
 
 // refuse запускает описание плана shot и завершает задание ответом result; возвращает запись.
@@ -22,6 +24,52 @@ func refuse(t *testing.T, run *goldenRun, shot, result string) *Stored {
 		t.Fatal(err)
 	}
 	return run.workflow.store.Read(run.project, shot)
+}
+
+// TestScenarioFixesRejectsChangedInputs сохраняет отказ и свежие данные при прямом вызове
+// исправления по старому снимку. Локальный каталог также участвует в проверке без запроса к сервису.
+func TestScenarioFixesRejectsChangedInputs(t *testing.T) {
+	for _, change := range []string{"scenario", "catalogue", "catalogue-unavailable"} {
+		t.Run(change, func(t *testing.T) {
+			run := ownRun(t)
+			blocked := `{"schemaVersion":1,"stage":"blocked","reason":"Состояние расходится с действием.","problems":[{"phase":"before","entity":"boat","property":"dirt","conflict":"Нужна сухая поверхность.","fix":"сухая"}]}`
+			stored := refuse(t, run, "M03", blocked)
+			wantError := textProposalStale
+			switch change {
+			case "scenario":
+				registry, err := readJSON(filepath.Join(run.project, "plan", "scenes.json"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				scenes, _ := dynvalue.AsArray(dynvalue.Get(registry, "scenes"))
+				for _, scene := range scenes {
+					if dynvalue.Get(scene, "id") == "M03" {
+						scene.(*dynvalue.Object).Set("state_changes", mustParse(t, []byte(`{"before":{"boat":{"dirt":"свежая правка пользователя"}}}`)))
+					}
+				}
+				if err := writeProjectJSON(filepath.Join(run.project, "plan", "scenes.json"), registry); err != nil {
+					t.Fatal(err)
+				}
+			case "catalogue":
+				for _, command := range videoCmds {
+					run.config.CapabilityProblems = append(run.config.CapabilityProblems, providers.CatalogProblem{Command: command, Message: "Модель недоступна."})
+				}
+				if _, err := run.workflow.options.Catalog.Read(context.Background(), run.project, "test", "video"); err != nil {
+					t.Fatal(err)
+				}
+			case "catalogue-unavailable":
+				run.workflow.options.Catalog = &providers.Catalogs{}
+				wantError = "Локальные объявления модели пока неизвестны: обновите возможности провайдера."
+			}
+			before, localBefore := treeBytes(t, run.project), treeBytes(t, run.local)
+			if _, err := run.workflow.FixScenario(run.project, "M03", "", stored.ID()); err == nil || err.Error() != wantError {
+				t.Fatalf("исправление по изменённому входу: %v", err)
+			}
+			if !reflect.DeepEqual(before, treeBytes(t, run.project)) || !reflect.DeepEqual(localBefore, treeBytes(t, run.local)) {
+				t.Fatal("отказ изменил проект или сохранённое предложение")
+			}
+		})
+	}
 }
 
 // TestScenarioFixes — отказ описания со списком противоречий: контекст описания несёт источники

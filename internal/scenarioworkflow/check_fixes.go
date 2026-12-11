@@ -9,6 +9,7 @@ import (
 	"songframe/internal/cast"
 	"songframe/internal/dynvalue"
 	"songframe/internal/production"
+	"songframe/internal/projectfs"
 	"songframe/internal/scenario"
 	"songframe/internal/scenarioapply"
 	"songframe/internal/scenesave"
@@ -352,22 +353,31 @@ func (w *Workflow) ResolveCheckIssue(input CheckResolveInput) (CheckView, error)
 	if err != nil {
 		return CheckView{}, err
 	}
-	if view.Status != CheckReady || view.Report == nil {
-		return CheckView{}, errors.New(textCheckFixNoReport)
-	}
-	if input.Issue < 0 || input.Issue >= len(view.Report.Issues) {
-		return CheckView{}, errors.New(textCheckFixUnknown(input.Issue + 1))
-	}
-	if view.Report.Issues[input.Issue].Fixed {
-		return CheckView{}, errors.New(textCheckFixDone(view.Report.Issues[input.Issue].Title))
-	}
-	record := readCheck(inputs.project)
-	resolved := slices.DeleteFunc(record.resolved(), func(index int) bool { return index == input.Issue })
-	if input.Resolved {
-		resolved = append(resolved, input.Issue)
-	}
-	record.setNumbers("resolved", resolved)
-	if err := writeCheck(inputs.project, record); err != nil {
+	// Применение готовит копию без mu. Ручная отметка читает и меняет актуальный
+	// отчёт в той же короткой границе проекта, что и финальная публикация.
+	err = func() error {
+		lock := projectfs.LockProject(inputs.project)
+		defer lock.Unlock()
+		record := readCheck(inputs.project)
+		if record == nil || record.status() != CheckReady || record.report() == nil {
+			return errors.New(textCheckFixNoReport)
+		}
+		report := record.report()
+		if input.Issue < 0 || input.Issue >= len(report.Issues) {
+			return errors.New(textCheckFixUnknown(input.Issue + 1))
+		}
+		if report.Issues[input.Issue].Fixed {
+			return errors.New(textCheckFixDone(report.Issues[input.Issue].Title))
+		}
+		resolved := slices.DeleteFunc(record.resolved(), func(index int) bool { return index == input.Issue })
+		if input.Resolved {
+			resolved = append(resolved, input.Issue)
+		}
+		record.setNumbers("resolved", resolved)
+		defer lock.Changed()
+		return writeCheckLocked(inputs.project, record)
+	}()
+	if err != nil {
 		return CheckView{}, err
 	}
 	view, _, err = w.checkView(inputs.project)
@@ -394,22 +404,54 @@ func checkIssueLink(project string, issue *int) *dynvalue.Object {
 	return link
 }
 
-// markCheckIssueFixed — применённая доработка, запущенная из проблемы отчёта, отмечает её
-// исправленной, если отчёт тот же (то же задание проверки). Отпечатки отчёта не переносятся:
-// агент мог изменить и другое, поэтому отчёт честно становится устаревшим. Функция пишет только
-// в staging: отказ отменяет подготовку всей публикации, а не оставляет сценарий без отметки.
-func markCheckIssueFixed(project string, link any) error {
+// markCheckIssueFixed отмечает открытую проблему того же отчёта только после фактической
+// правки постановки её планов. Отпечатки отчёта не переносятся: художественную достаточность
+// оценивает человек. Запись идёт в staging и публикуется вместе со сценарием либо откатывается.
+func markCheckIssueFixed(project string, link any, before, after Documents) (bool, error) {
 	index, ok := dynvalue.Get(link, "index").(float64)
 	record := readCheck(project)
-	if !ok || record == nil || !dynvalue.StrictEqual(record.doc.Value("jobId"), dynvalue.Get(link, "job")) {
+	if !ok || !dynvalue.IsInteger(index) || record == nil || record.status() != CheckReady ||
+		!dynvalue.StrictEqual(record.doc.Value("jobId"), dynvalue.Get(link, "job")) {
+		return false, nil
+	}
+	report := record.report()
+	if report == nil || index < 0 || index >= float64(len(report.Issues)) {
+		return false, nil
+	}
+	issue := report.Issues[int(index)]
+	if issue.Fixed || issue.Resolved || !issueStagingChanged(issue.Shots, before.Scenes, after.Scenes) {
+		return false, nil
+	}
+	record.setNumbers("fixed", append(record.fixed(), int(index)))
+	if err := writeCheck(project, record); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+// issueStagingChanged сравнивает собственные поля постановки указанных в проблеме планов.
+// Изменение только соседа и его унаследованного влияния не подтверждает исправление проблемы.
+func issueStagingChanged(shots []string, before, after any) bool {
+	find := func(document any, id string) any {
+		for _, shot := range arrayItems(dynvalue.Get(document, "scenes")) {
+			if dynvalue.Get(shot, "id") == id {
+				return shot
+			}
+		}
 		return nil
 	}
-	fixed := record.fixed()
-	if slices.Contains(fixed, int(index)) {
-		return nil
+	for _, id := range shots {
+		previous, next := find(before, id), find(after, id)
+		if previous == nil || next == nil {
+			continue
+		}
+		for _, field := range stagingFields {
+			if !deepEqual(dynvalue.Get(previous, field), dynvalue.Get(next, field)) {
+				return true
+			}
+		}
 	}
-	record.setNumbers("fixed", append(fixed, int(index)))
-	return writeCheck(project, record)
+	return false
 }
 
 // checkFixChanges собирает только документы, которые меняет исправление с keep. Платные

@@ -142,6 +142,12 @@ func writeCheck(project string, record *checkRecord) error {
 	lock := projectfs.LockProject(project)
 	defer lock.Unlock()
 	defer lock.Changed()
+	return writeCheckLocked(project, record)
+}
+
+// writeCheckLocked записывает отчёт под уже взятой границей проекта. Владелец изменения
+// держит её от чтения отчёта до записи, чтобы ручная отметка не затёрла опубликованный fixed.
+func writeCheckLocked(project string, record *checkRecord) error {
 	if err := projectfs.CheckWrite(project); err != nil {
 		return err
 	}

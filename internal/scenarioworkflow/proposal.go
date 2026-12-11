@@ -297,6 +297,13 @@ func arrayItems(value any) []any {
 // (ручной черновик может быть неполным). Все проблемы — одной ошибкой, по строке на проблему:
 // интерфейс показывает их списком; незаполненные планы сводятся в один первый пункт.
 func checkReadyScenes(scenes, castValue any, duration, fps float64) error {
+	return checkScenesReadiness(scenes, castValue, duration, fps, nil)
+}
+
+// checkScenesReadiness сохраняет общие проверки документа и зависимостей. nil требует
+// заполнить все планы, пустой список проверяет вход доработки, непустой — выбранные планы.
+// Обязательные поля сохраняемого черновика по-прежнему проверяет scenario.ValidateScenes.
+func checkScenesReadiness(scenes, castValue any, duration, fps float64, selected []string) error {
 	problems, err := scenario.ValidateScenes(scenes, castValue, fps, duration)
 	if err != nil {
 		return err
@@ -332,7 +339,7 @@ func checkReadyScenes(scenes, castValue any, duration, fps float64) error {
 				empty = true
 			}
 		}
-		if empty || placeholder.MatchString(dynvalue.Stringify(shot)) {
+		if (selected == nil || slices.Contains(selected, id)) && (empty || placeholder.MatchString(dynvalue.Stringify(shot))) {
 			unfilled = append(unfilled, id)
 		}
 		changes := shot.Value("state_changes").(*dynvalue.Object)
@@ -481,7 +488,11 @@ func proposalDocuments(raw, pass string, before Documents, scaffold any, selecte
 		}
 		scenes = candidate
 	}
-	if err := checkReadyScenes(scenes, before.Cast, duration, fps); err != nil {
+	var readinessScope []string
+	if pass == "revise" {
+		readinessScope = selected
+	}
+	if err := checkScenesReadiness(scenes, before.Cast, duration, fps, readinessScope); err != nil {
 		return Documents{}, err
 	}
 	return Documents{Cast: before.Cast, Treatment: before.Treatment, Scenes: scenes}, nil

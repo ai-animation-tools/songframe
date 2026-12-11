@@ -206,6 +206,49 @@ func TestRetryWithFramesRefusals(t *testing.T) {
 	}
 }
 
+// TestRetryFramesRejectsReferences проверяет прямые вызовы обоих повторов: утверждённые
+// референсы не становятся опорами, а отказ сохраняет исходную попытку и не создаёт новую.
+func TestRetryFramesRejectsReferences(t *testing.T) {
+	for _, firstOnly := range []bool{false, true} {
+		t.Run(map[bool]string{false: "all", true: "first"}[firstOnly], func(t *testing.T) {
+			run := ownRun(t)
+			source := paidAttempt(t, run, "downloaded")
+			workflow, err := packageDocument(source, textWorkflowNotCreated)
+			if err != nil {
+				t.Fatal(err)
+			}
+			frames := keyframes(workflow)
+			reference := dynvalue.DeepClone(frames[0]).(*dynvalue.Object)
+			reference.Set("id", "R01")
+			workflow.Set("generation_method", methodReferences)
+			workflow.Set("references", &dynvalue.Array{Items: []any{reference}})
+			workflow.Set("keyframes", &dynvalue.Array{})
+			if err := writeProjectJSON(filepath.Join(source, "workflow.json"), workflow); err != nil {
+				t.Fatal(err)
+			}
+			c, err := ReadContext(run.project, "M01", source)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if approved, err := c.FramesApproved(); err != nil || !approved || !c.ReferencesMethod {
+				t.Fatalf("утверждённые референсы: %v, %v", approved, err)
+			}
+			before := treeBytes(t, run.project)
+			if firstOnly {
+				_, err = run.workflow.RetryFirstFrame(context.Background(), run.project, "M01", source)
+			} else {
+				_, err = run.workflow.RetryWithFrames(context.Background(), run.project, "M01", source)
+			}
+			if err == nil || err.Error() != unavailableText(firstOnly) {
+				t.Fatalf("повтор попытки по референсам: %v", err)
+			}
+			if !reflect.DeepEqual(before, treeBytes(t, run.project)) {
+				t.Fatal("отказ изменил проект или создал новую попытку")
+			}
+		})
+	}
+}
+
 // Новая попытка только с первой опорой переносит описание, K01 теми же байтами и её строку плана
 // опор, кадр другого плана и срез речи; K02 и видеопромпт двух опор не переносятся, выбор опор —
 // одна, поэтому опоры новой попытки утверждены, а промпт пишется заново. Доступна и до отправки,

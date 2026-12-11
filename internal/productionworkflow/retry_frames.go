@@ -32,8 +32,8 @@ var inFlightStatuses = []string{"submitting", "submission_unknown", "submitted",
 
 // RetryWithFrames — productionWorkflow.retryWithFrames: новая попытка плана shot с описанием,
 // опорами и срезом речи пакета packageDir. Доступна, когда описание принято, все опоры утверждены
-// и совпадают с файлами, а вернуть опору на месте уже нельзя; не для попытки своего видео и не во
-// время задания плана или неизвестного исхода отправки. Возвращает вид новой попытки.
+// и совпадают с файлами, а вернуть опору на месте уже нельзя; не для попытки по референсам,
+// своего видео и не во время задания плана или неизвестного исхода отправки. Возвращает вид новой попытки.
 func (w *Workflow) RetryWithFrames(ctx context.Context, project, shot, packageDir string) (View, error) {
 	return w.retryAttempt(ctx, project, shot, packageDir, false)
 }
@@ -106,6 +106,11 @@ func retryFramesAllowed(c *Context, firstOnly bool) error {
 	}
 	if c.EditMethod {
 		return errors.New(textEditRetryUnavailable)
+	}
+	// Утверждение референсов занимает место утверждения опор в общем проходе,
+	// но перенос опор не копирует способ и входы попытки по референсам.
+	if c.ReferencesMethod {
+		return errors.New(unavailableText(firstOnly))
 	}
 	if firstOnly && (c.SingleFrame || len(keyframes(c.Workflow)) < 2) {
 		return errors.New(textRetryFirstFrameUnavailable)

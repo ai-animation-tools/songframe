@@ -213,11 +213,13 @@ func TestLinkedCheckReportIsPartOfProposalPublication(t *testing.T) {
 		t.Fatal(err)
 	}
 	note := "Уточнить действие по замечанию"
-	view, err := w.Start(StartInput{Project: project, Pass: "revise", Note: &note, SelectedIDs: []string{"M03"}, CheckIssue: new(int)})
+	view, err := w.Start(StartInput{Project: project, Pass: "revise", Note: &note, SelectedIDs: []string{"M02"}, CheckIssue: new(int)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.options.Agents.(*fakeAgents).update(func(job *AgentJob) { job.Status, job.ExitCode, job.Result = "completed", new(int), revisePatch })
+	w.options.Agents.(*fakeAgents).update(func(job *AgentJob) {
+		job.Status, job.ExitCode, job.Result = "completed", new(int), strings.ReplaceAll(revisePatch, "M03", "M02")
+	})
 	view, err = w.View(project)
 	if err != nil || view.Proposal == nil {
 		t.Fatalf("предложение: %+v %v", view, err)

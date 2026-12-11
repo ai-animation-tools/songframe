@@ -354,7 +354,9 @@ type inputs struct {
 	// проблемы документов сценария.
 	problems, documentProblems []string
 	pairValid, scenesValid     bool
-	scenesReady                bool
+	// scenesRevisable — общие входы пригодны; пометки выбранных планов исправляет агент.
+	scenesRevisable bool
+	scenesReady     bool
 	// treatmentDraft — части сценария прочитаны черновиком с проблемами ValidateTreatment.
 	treatmentDraft bool
 }
@@ -450,6 +452,7 @@ func readInputs(path string) (*inputs, error) {
 			result.scenesValid = len(sceneProblems) == 0
 		}
 		if result.scenesValid && result.documents.Cast != nil && result.duration != nil {
+			result.scenesRevisable = checkScenesReadiness(result.documents.Scenes, result.documents.Cast, *result.duration, scenario.ExpectedFPS(project, result.documents.Scenes), []string{}) == nil
 			if err := checkReadyScenes(result.documents.Scenes, result.documents.Cast, *result.duration, scenario.ExpectedFPS(project, result.documents.Scenes)); err != nil {
 				result.documentProblems = append(result.documentProblems, strings.Split(err.Error(), "\n")...)
 			} else {

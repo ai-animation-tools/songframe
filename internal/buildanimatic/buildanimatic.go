@@ -240,7 +240,7 @@ func streamOf(info any, kind string) (any, error) {
 }
 
 // videoMatches — совпадают ли width, height, r_frame_rate и целое nb_frames потока с 1920, 1080,
-// «30/1» и frames.
+// частотой fps в записи «число/1» и frames.
 // Поля читаются до сравнения, поэтому отсутствующее поле — KeyError, а нечисловой nb_frames —
 // ValueError.
 func videoMatches(stream any, frames any, fps int64) (bool, error) {

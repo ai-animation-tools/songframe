@@ -177,7 +177,7 @@ func copyGeneration(pkg *toolrt.Dict, sourceDirectory, target, root string) (*to
 	return generation, nil
 }
 
-// divided — value / 30 числом с плавающей точкой.
+// divided — value / fps числом с плавающей точкой.
 func divided(value, fps toolrt.Int) (float64, error) { return toolrt.TrueDiv(value, fps) }
 
 // ratioFloat — ближайшее к дроби число двойной точности.

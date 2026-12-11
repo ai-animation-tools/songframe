@@ -91,7 +91,7 @@ func entityFacts(input *inputs) []entityFact {
 				viewpoint = &parsed
 			}
 		}
-		scope := scenario.PlanEntities(scene)
+		scope := scenario.PlanEntities(scene, castValue)
 		for position := range facts {
 			fact := &facts[position]
 			if !scope[fact.entity] {

@@ -2,6 +2,7 @@ package cast
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"regexp"
 	"slices"
@@ -216,7 +217,29 @@ func Validate(cast any) ([]string, error) {
 	if worlds > 1 {
 		problems = append(problems, textWorldMustBeUnique)
 	}
+	// Формат проверяется до записи, даже если свойство пока не используется в состоянии.
+	if kinds, ok := dynvalue.AsObject(properties); ok {
+		for _, kind := range kinds.Keys() {
+			items, _ := dynvalue.AsArray(kinds.Value(kind))
+			for _, item := range items {
+				if template, ok := dynvalue.Get(item, "checklist").(string); ok {
+					if err := CheckChecklist(kind, dynvalue.ToString(dynvalue.Get(item, "key")), template); err != nil {
+						problems = append(problems, err.Error())
+					}
+				}
+			}
+		}
+	}
 	return problems, nil
+}
+
+// CheckChecklist проверяет вопрос словаря тем же форматтером, что используется обеими врезками.
+// Проверочное строковое значение не интерпретируется как часть шаблона.
+func CheckChecklist(kind, key, template string) error {
+	if _, err := FormatChecklist(template, "значение"); err != nil {
+		return fmt.Errorf("Словарь типа %s, свойство %s: неверный шаблон проверки: %v. Используйте {value}; буквальные скобки — {{ и }}.", kind, key, err)
+	}
+	return nil
 }
 
 // EnsureProperties дополняет словари свойств: каждому типу сущности без словаря добавляется

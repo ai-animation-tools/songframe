@@ -2080,3 +2080,100 @@ export const InvalidPartRemoval: Story = {
     await expect(scenarioStateInspection().saves).toHaveLength(0);
   }
 };
+
+/** Отказ объединения сохраняет весь несохранённый снимок, а исправление источника позволяет повторить действие. */
+async function rejectMergeAndRetry(context: Context, conflict: 'direct' | 'indirect' | 'same'): Promise<void> {
+  const screen = await ready(context);
+  await editorHeading(screen, 'M01');
+  await userEvent.type(field(screen, scenarioTexts.fields.action), ' Ручная правка перед объединением.');
+  await waitFor(() => expect(scenarioStateInspection().draft).toContain('Ручная правка перед объединением.'), { timeout: 3000 });
+  const before = scenarioStateInspection();
+  const fields = [scenarioTexts.shot.original, scenarioTexts.fields.camera, scenarioTexts.fields.action, scenarioTexts.shot.continuity];
+  const values = fields.map((name) => field(screen, name).value);
+  const list = () => [...documentOf(context).querySelectorAll('[data-shot-id]')].map((element) => element.getAttribute('data-shot-id'));
+  const ids = list();
+  const source = screen.getByRole('combobox', { name: scenarioTexts.state.inherit }).textContent;
+  const merge = async (): Promise<void> => {
+    await userEvent.click(screen.getByRole('button', { name: scenarioTexts.shot.mergeNext }));
+    const dialog = within(await screen.findByRole('dialog', { name: scenarioTexts.shot.mergeTitle({ shot: 'M01' }) }));
+    await userEvent.click(dialog.getByRole('button', { name: scenarioTexts.shot.mergeConfirm }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  };
+  await merge();
+  const warning =
+    conflict === 'same' ? scenarioTexts.shot.mergeStateSame({ shot: 'M01' }) : scenarioTexts.shot.mergeStateRemoved({ shot: 'M01', source: 'M02' });
+  await expect(await screen.findByText(warning)).toBeVisible();
+  // Сравнивается точный JSON черновика со всеми полями, а не только сохранённый файл модели.
+  await expect(scenarioStateInspection()).toEqual(before);
+  await expect(list()).toEqual(ids);
+  await expect(row(context, 'M01')).toHaveAttribute('aria-current', 'true');
+  await expect(fields.map((name) => field(screen, name).value)).toEqual(values);
+  await expect(screen.getByRole('combobox', { name: scenarioTexts.state.inherit }).textContent).toBe(source);
+  await expect(screen.getByRole('button', { name: scenarioTexts.shot.mergeNext })).toBeEnabled();
+  await expect(screen.getByRole('button', { name: scenarioTexts.shot.split })).toBeEnabled();
+  await userEvent.click(screen.getByRole('combobox', { name: scenarioTexts.state.inherit }));
+  await userEvent.click(await screen.findByRole('option', { name: scenarioTexts.state.start }));
+  await merge();
+  await waitFor(() => expect(documentOf(context).querySelector('[data-shot-id="M02"]')).toBeNull());
+  await expect(row(context, 'M01')).toHaveAttribute('aria-current', 'true');
+  await expect(list()).toEqual(ids.filter((id) => id !== 'M02'));
+  await expect(field(screen, scenarioTexts.fields.action).value).toContain('Ручная правка перед объединением.');
+  await expect(field(screen, scenarioTexts.fields.action).value).toMatch(/^ЗАПОЛНИТЬ: свести в одну постановку — /);
+  await expect(scenarioStateInspection().saved).toEqual(before.saved);
+  await expect(scenarioStateInspection().saves).toEqual([]);
+}
+
+export const G20MergeDirectStateRefusal: Story = {
+  name: 'Г20 · объединение · отказ по прямой зависимости и успешный повтор',
+  tags: ['ci', '!autodocs'],
+  parameters: { songframe: scenarioPageOptions({ mergeStateConflict: 'direct' }) },
+  play: async (context) => rejectMergeAndRetry(context, 'direct')
+};
+
+export const G20MergeIndirectStateRefusal: Story = {
+  name: 'Г20 · объединение · отказ по цепочке через внешний план и успешный повтор',
+  tags: ['ci', '!autodocs'],
+  parameters: { songframe: scenarioPageOptions({ mergeStateConflict: 'indirect' }) },
+  play: async (context) => rejectMergeAndRetry(context, 'indirect')
+};
+
+export const G20MergeSameStateRefusal: Story = {
+  name: 'Г20 · объединение · отказ same с изменениями и успешный повтор',
+  tags: ['ci', '!autodocs'],
+  parameters: { songframe: scenarioPageOptions({ mergeStateConflict: 'same' }) },
+  play: async (context) => rejectMergeAndRetry(context, 'same')
+};
+
+export const G20ConstructorState: Story = {
+  name: 'Г20 · constructor в сценарии · строка, null и возврат наследования',
+  tags: ['ci', '!autodocs'],
+  parameters: { songframe: scenarioPageOptions({ constructorField: true }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    await editorHeading(screen, 'M01');
+    const texts = componentsTexts.stateEditor;
+    const before = scenarioStateInspection();
+    const entity = documentOf(context).querySelector<HTMLElement>('[data-state-entity="before:hero"]')!;
+    const scope = within(entity);
+    await userEvent.click(scope.getAllByRole('button')[0]);
+    const input = () => scope.getByRole('combobox', { name: 'Конструктор' });
+    await expect(input()).toHaveValue('собственная строка');
+    await waitFor(() => expect(input()).toHaveAttribute('placeholder', 'унаследованная строка'), { timeout: 3000 });
+    await userEvent.click(scope.getByRole('button', { name: texts.removeProperty({ label: 'Конструктор' }) }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await userEvent.click(dialog.getByRole('button', { name: texts.remove }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(input()).toBeDisabled();
+    await waitFor(() => expect(scenarioStateInspection().draft).toContain('"constructor":null'), { timeout: 3000 });
+    await userEvent.click(scope.getByRole('button', { name: texts.restoreProperty({ label: 'Конструктор' }) }));
+    await expect(input()).toBeEnabled();
+    await expect(input()).toHaveValue('');
+    await waitFor(() => expect(input()).toHaveAttribute('placeholder', 'унаследованная строка'), { timeout: 3000 });
+    await userEvent.click(saveButton(screen));
+    await waitFor(() => expect(scenarioStateInspection().saves).toEqual(['production']));
+    const saved = scenarioStateInspection().saved;
+    await expect(saved.scenes!.scenes[0].state_changes.before).toBeUndefined();
+    await expect(saved.scenes!.scenes.slice(1)).toEqual(before.saved.scenes!.scenes.slice(1));
+    await expect(saved.cast).toEqual(before.saved.cast);
+  }
+};

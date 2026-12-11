@@ -139,3 +139,48 @@ describe('деление плана', () => {
     expect(nextShotId(list, 'M07.1')).toBe('M07.2');
   });
 });
+
+/** Конфликтующий граф отклоняется до получения нового списка; исходный документ не меняется. */
+describe('контракт состояния объединения', () => {
+  it.each(['M02', { scene: 'M02', phase: 'before' as const }, { scene: 'M02', phase: 'same' as const }])(
+    'отклоняет наследование удаляемого плана %j',
+    (state_from) => {
+      const list = [shot('M01', 0, 30, { state_from }), shot('M02', 30, 60)];
+      const snapshot = structuredClone(list);
+      expect(() => mergeShots(list, 0, 1)).toThrow('удаляемого M02');
+      expect(list).toEqual(snapshot);
+    }
+  );
+  it('находит зависимость через внешний план и неявное наследование', () => {
+    const list = [shot('M01', 0, 30, { state_from: 'M03' }), shot('M02', 30, 60), shot('M03', 60, 90)];
+    delete (list[2] as Partial<SceneShot>).state_from;
+    expect(() => mergeShots(list, 0, 1)).toThrow('удаляемого M02');
+  });
+  it('отклоняет same с новыми изменениями, включая удаление свойства', () => {
+    for (const value of ['сидит', null]) {
+      const list = [
+        shot('M00', 0, 30),
+        shot('M01', 30, 60, { state_from: { scene: 'M00', phase: 'same' } }),
+        shot('M02', 60, 90, { state_changes: { after: { hero: { pose: value } } } })
+      ];
+      const snapshot = structuredClone(list);
+      expect(() => mergeShots(list, 1, 1)).toThrow('повтор');
+      expect(list).toEqual(snapshot);
+    }
+  });
+  it('сохраняет same без собственных изменений и внешние ссылки', () => {
+    const list = [shot('M00', 0, 30), shot('M01', 30, 60, { state_from: { scene: 'M00', phase: 'same' } }), shot('M02', 60, 90)];
+    expect(mergeShots(list, 1, 1)[1]).toMatchObject({ state_from: { scene: 'M00', phase: 'same' }, state_changes: {} });
+  });
+  it('отклоняет непригодный исходный граф и пустой блок у same', () => {
+    expect(() => mergeShots([shot('M01', 0, 30, { state_from: 'missing' }), shot('M02', 30, 60)], 0, 1)).toThrow('неизвестный');
+    expect(() => mergeShots([shot('M01', 0, 30, { state_from: 'M01' }), shot('M02', 30, 60)], 0, 1)).toThrow('цикл');
+    expect(() =>
+      mergeShots(
+        [shot('M00', 0, 30), shot('M01', 30, 60, { state_from: { scene: 'M00', phase: 'same' }, state_changes: { before: {} } }), shot('M02', 60, 90)],
+        1,
+        1
+      )
+    ).toThrow('повтор');
+  });
+});

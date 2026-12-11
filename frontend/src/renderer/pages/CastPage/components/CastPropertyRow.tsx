@@ -46,7 +46,6 @@ export function CastPropertyRow({
 }: CastPropertyRowProps): ReactElement {
   const name = property.label.trim() || property.key || castTexts.unlabeledProperty;
   const labelProblem = propertyLabelProblem(property.label);
-  const checklistWithoutValue = Boolean(property.checklist?.trim()) && !property.checklist?.includes('{value}');
   const removeDescription = fresh
     ? castTexts.removeFreshPropertyDescription
     : castTexts.removePropertyDescription({ kind: kindLabel, key: property.key, usage });
@@ -170,7 +169,7 @@ export function CastPropertyRow({
             value={property.checklist ?? ''}
             onChange={(e) => onChange({ checklist: e.target.value })}
             placeholder={castTexts.propertyChecklistPlaceholder}
-            helperText={castTexts.checklistHelp({ withoutValue: checklistWithoutValue })}
+            helperText={castTexts.checklistHelp}
             slotProps={{ inputLabel: { shrink: true } }}
           />
         </Box>

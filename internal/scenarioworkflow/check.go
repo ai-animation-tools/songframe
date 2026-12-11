@@ -512,7 +512,7 @@ func checkContext(initial *inputs, images []checkImage, imagesProblem string, ac
 		if !ok || detail.State.Before == nil {
 			continue
 		}
-		scope := scenario.PlanEntities(scene)
+		scope := scenario.PlanEntities(scene, castValue)
 		for _, entity := range detail.State.Before.Keys() {
 			values, _ := dynvalue.AsObject(detail.State.Before.Value(entity))
 			if !scope[entity] || values == nil {

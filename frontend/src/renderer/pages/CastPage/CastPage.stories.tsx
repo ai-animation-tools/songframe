@@ -18,6 +18,7 @@ import {
   REFERENCE_PAGE_SHARED_DESCRIPTION,
   REFERENCE_PAGE_SAVE_ERROR,
   REFERENCE_PAGE_PRODUCTION_CHANGED,
+  REFERENCE_PAGE_TEMPLATE_ERROR,
   referencePageChangeProduction,
   referencePageSnapshot,
   referencePageInspection,
@@ -543,5 +544,67 @@ export const ArchivedReference: Story = {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await expect(referencePageInspection()).toMatchObject({ attachments: ['hero'], attachedViews: ['side'], creates: [], generations: 0, preparations: 0 });
     await expect(await screen.findByText(castTexts.imageAttached)).toBeVisible();
+  }
+};
+
+export const G20ConstructorState: Story = {
+  name: 'Г20 · constructor в составе · пустое поле, строка и сохранение',
+  tags: ['ci'],
+  parameters: { songframe: referencePageOptions('cast', { constructorField: true }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const screen = within(canvasElement.ownerDocument.body);
+    const texts = componentsTexts.stateEditor;
+    const before = referencePageSnapshot();
+    await userEvent.click(await canvas.findByRole('combobox', { name: texts.dictionaryProperty }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Конструктор' }));
+    await userEvent.click(canvas.getByRole('button', { name: texts.addDictionaryProperty }));
+    const input = canvas.getByRole('combobox', { name: 'Конструктор' });
+    await expect(input).toHaveFocus();
+    await expect(input).toHaveValue('');
+    await expect(referencePageSnapshot()).toEqual(before);
+    await expect(canvas.getByRole('button', { name: commonTexts.save })).toBeDisabled();
+    await userEvent.type(input, 'строка кастинга');
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
+    await screen.findByText(castTexts.saved);
+    await expect(referencePageSnapshot().cast.entities[0].initial_state).toEqual({ constructor: 'строка кастинга' });
+    await expect(canvas.getByRole('combobox', { name: 'Конструктор' })).toHaveValue('строка кастинга');
+    await expect(referencePageSnapshot().castSaves).toBe(1);
+  }
+};
+
+export const G20ChecklistTemplateRetry: Story = {
+  name: 'Г20 · шаблон проверки · отказ без потери черновика и повтор с {{А}}',
+  tags: ['ci'],
+  parameters: { songframe: referencePageOptions('cast', { stateFields: true, checklistTemplate: true }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const screen = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: new RegExp(castTexts.propertiesTitle) }));
+    const edit = () => canvas.getByRole('button', { name: castTexts.editProperty({ name: 'Куртка' }) });
+    await userEvent.click(await canvas.findByRole('button', { name: castTexts.editProperty({ name: 'Куртка' }) }));
+    const template = () => canvas.getByRole('textbox', { name: castTexts.propertyChecklist });
+    await expect(template()).toHaveValue('Куртка: {value}');
+    await userEvent.clear(template());
+    // В фигурных скобках userEvent.type ищет клавиши; paste вводит именно текст шаблона.
+    await userEvent.click(template());
+    await userEvent.paste('Литерал {А}');
+    const before = referencePageSnapshot();
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
+    await expect(await screen.findByText(REFERENCE_PAGE_TEMPLATE_ERROR)).toBeVisible();
+    await expect(template()).toHaveValue('Литерал {А}');
+    await expect(referencePageSnapshot()).toEqual(before);
+    await expect(canvas.getByText(commonTexts.unsavedChanges)).toBeInTheDocument();
+    await userEvent.clear(template());
+    await userEvent.click(template());
+    await userEvent.paste('Литерал {{А}}');
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
+    await screen.findByText(castTexts.saved);
+    await expect(referencePageSnapshot().cast.properties.character[0].checklist).toBe('Литерал {{А}}');
+    await expect(referencePageSnapshot().cast.entities).toEqual(before.cast.entities);
+    await expect(referencePageSnapshot().manifest).toEqual(before.manifest);
+    await expect(referencePageSnapshot().castSaves).toBe(1);
+    await userEvent.click(edit());
+    await expect(template()).toHaveValue('Литерал {{А}}');
   }
 };

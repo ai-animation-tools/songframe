@@ -42,7 +42,15 @@ export function useSceneDraft(
   /** Объединяет выбранный план с count следующими; выбранным остаётся объединённый план с прежним кодом. */
   const merge = (count: number): void => {
     if (!scenes || !shot || shotIndex + count >= scenes.scenes.length) return;
-    setScenes({ ...scenes, scenes: mergeShots(scenes.scenes, shotIndex, count) });
+    let merged: SceneShot[];
+    try {
+      merged = mergeShots(scenes.scenes, shotIndex, count);
+    } catch (error) {
+      // Отказ не меняет ни черновик, ни выбранный план; автор может исправить наследование.
+      notify(error instanceof Error ? error.message : String(error), 'warning');
+      return;
+    }
+    setScenes({ ...scenes, scenes: merged });
     setSelected(shot.id);
   };
   const setDelta = (phase: 'before' | 'after', entity: string, value: Record<string, string | null>): void => {

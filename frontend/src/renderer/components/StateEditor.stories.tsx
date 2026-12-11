@@ -16,8 +16,16 @@ const catalog = [
   { key: 'pose', label: 'Поза' },
   { key: 'helmet', label: 'Шлем' }
 ];
-function Preview({ scene = false, empty = false }: { scene?: boolean; empty?: boolean }) {
-  const initial: Record<string, string | null> = scene ? { coat: 'мокрая', scar: 'на щеке' } : empty ? {} : { coat: 'синяя', scar: 'на щеке' };
+function Preview({ scene = false, empty = false, constructorMode }: { scene?: boolean; empty?: boolean; constructorMode?: 'manual' | 'dictionary' | 'owned' }) {
+  const initial: Record<string, string | null> = constructorMode
+    ? constructorMode === 'owned'
+      ? { constructor: 'собственная строка' }
+      : {}
+    : scene
+      ? { coat: 'мокрая', scar: 'на щеке' }
+      : empty
+        ? {}
+        : { coat: 'синяя', scar: 'на щеке' };
   const [saved, setSaved] = useState<Record<string, string | null>>(initial);
   const [value, setValue] = useState<Record<string, string | null>>(initial);
   const [epoch, setEpoch] = useState(0);
@@ -26,10 +34,12 @@ function Preview({ scene = false, empty = false }: { scene?: boolean; empty?: bo
       <StateEditor
         resetKey={saved}
         key={epoch}
-        properties={catalog}
+        properties={
+          constructorMode === 'manual' ? [] : constructorMode ? [{ key: 'constructor', label: 'Конструктор', values: ['строка из словаря'] }] : catalog
+        }
         value={value}
-        baseline={scene ? { coat: 'сухая', pose: 'сидит' } : {}}
-        allowRemove={scene}
+        baseline={constructorMode === 'owned' ? { constructor: 'унаследованная строка' } : scene ? { coat: 'сухая', pose: 'сидит' } : {}}
+        allowRemove={scene || constructorMode === 'owned'}
         onChange={setValue}
       />
       <Box>
@@ -133,5 +143,67 @@ export const Inheritance: Story = {
     await expect(canvas.getByRole('combobox', { name: 'Куртка' })).toBeEnabled();
     await expect(canvas.getByTestId('state-draft')).not.toHaveTextContent('coat');
     await expect(canvas.getByRole('combobox', { name: 'Поза' })).toHaveAttribute('placeholder', 'сидит');
+  }
+};
+
+/** Одноимённое свойство прототипа не подменяет пустое пользовательское поле. */
+async function addConstructor(canvasElement: HTMLElement, dictionary: boolean): Promise<void> {
+  const canvas = within(canvasElement);
+  const screen = within(canvasElement.ownerDocument.body);
+  if (dictionary) {
+    await userEvent.click(canvas.getByRole('combobox', { name: texts.dictionaryProperty }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Конструктор' }));
+    await userEvent.click(canvas.getByRole('button', { name: texts.addDictionaryProperty }));
+  } else {
+    await userEvent.type(canvas.getByRole('textbox', { name: texts.customKey }), 'constructor');
+    await userEvent.click(canvas.getByRole('button', { name: texts.addCustomProperty }));
+  }
+  const input = canvas.getByRole('combobox', { name: dictionary ? 'Конструктор' : 'constructor' });
+  await expect(input).toHaveFocus();
+  await expect(input).toHaveValue('');
+  await expect(canvas.getByTestId('state-draft')).toHaveTextContent(/^\{\}$/);
+  await userEvent.type(input, 'своя строка');
+  await expect(canvas.getByTestId('state-draft')).toHaveTextContent('{"constructor":"своя строка"}');
+  await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
+  await userEvent.click(canvas.getByRole('button', { name: 'Открыть сохранённое состояние' }));
+  await expect(canvas.getByRole('combobox', { name: dictionary ? 'Конструктор' : 'constructor' })).toHaveValue('своя строка');
+  await expect(canvas.getByTestId('state-saved')).toHaveTextContent('{"constructor":"своя строка"}');
+}
+
+export const G20ConstructorManual: Story = {
+  name: 'Г20 · constructor вручную · пустые данные и строка после открытия',
+  tags: ['ci'],
+  args: { constructorMode: 'manual' },
+  play: async ({ canvasElement }) => addConstructor(canvasElement, false)
+};
+
+export const G20ConstructorDictionary: Story = {
+  name: 'Г20 · constructor из словаря · пустые данные и строка после открытия',
+  tags: ['ci'],
+  args: { constructorMode: 'dictionary' },
+  play: async ({ canvasElement }) => addConstructor(canvasElement, true)
+};
+
+export const G20ConstructorInheritance: Story = {
+  name: 'Г20 · constructor · своя строка, null и возврат наследования',
+  tags: ['ci'],
+  args: { constructorMode: 'owned' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const input = () => canvas.getByRole('combobox', { name: 'Конструктор' });
+    await expect(input()).toHaveValue('собственная строка');
+    await expect(input()).toHaveAttribute('placeholder', 'унаследованная строка');
+    await confirm(canvasElement, texts.removeProperty({ label: 'Конструктор' }), texts.remove);
+    await expect(input()).toBeDisabled();
+    await expect(canvas.getByTestId('state-draft')).toHaveTextContent('{"constructor":null}');
+    await userEvent.click(canvas.getByRole('button', { name: texts.restoreProperty({ label: 'Конструктор' }) }));
+    await expect(input()).toBeEnabled();
+    await expect(input()).toHaveValue('');
+    await expect(input()).toHaveAttribute('placeholder', 'унаследованная строка');
+    await expect(canvas.getByTestId('state-draft')).toHaveTextContent(/^\{\}$/);
+    await userEvent.type(input(), 'новая строка');
+    await confirm(canvasElement, texts.undoProperty({ label: 'Конструктор' }), texts.undo);
+    await expect(input()).toHaveValue('');
+    await expect(canvas.getByTestId('state-draft')).toHaveTextContent(/^\{\}$/);
   }
 };

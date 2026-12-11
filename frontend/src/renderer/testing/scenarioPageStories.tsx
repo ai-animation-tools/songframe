@@ -84,6 +84,10 @@ export interface ScenarioPageOptions {
   leftDraft?: boolean;
   /** Герой кастинга — машина (вид «Транспорт»): на карте у стоящей машины поле «куда смотрит передом». */
   vehicleHero?: boolean;
+  /** Конфликт объединения с M02: источник удаляется прямо, через M04 или нарушается повтор same. */
+  mergeStateConflict?: 'direct' | 'indirect' | 'same';
+  /** Своё значение constructor поверх строки из начального состояния кастинга. */
+  constructorField?: boolean;
 }
 
 /** Демонстрационный отчёт проверки: по одной проблеме каждой важности, самая важная записана последней. */
@@ -494,7 +498,11 @@ function pageBrief(scenes: ScenesFile, cast: CastFile | null, shot: string, phas
   const { result, inherited } = resolveState(scenes, cast, shot, phase);
   // Сущности кадра плана, как у scenario.BuildBrief: мир, references плана и сущности state_changes той же фазы.
   const record = scenes.scenes.find((item) => item.id === shot);
-  const inPlan = new Set(['world', ...(record?.references ?? []), ...Object.keys(record?.state_changes[phase] ?? {})]);
+  const inPlan = new Set([
+    ...(cast?.entities.filter((entity) => entity.kind === 'world').map((entity) => entity.id) ?? ['world']),
+    ...(record?.references ?? []),
+    ...Object.keys(record?.state_changes[phase] ?? {})
+  ]);
   const labels: BriefResult['labels'] = {};
   const lines: string[] = [];
   const scope: string[] = [];
@@ -564,7 +572,9 @@ export function scenarioPageOptions({
   check = 'none',
   videoProvider = false,
   leftDraft = false,
-  vehicleHero = false
+  vehicleHero = false,
+  mergeStateConflict,
+  constructorField = false
 }: ScenarioPageOptions = {}): StoryOptions {
   const state: AppState = {
     packaged: false,
@@ -591,6 +601,20 @@ export function scenarioPageOptions({
       if (referencesStale) Object.assign(saved, { referencesStale: true, problems: [scenarioTexts.main.referencesRefresh] });
       if (videoProvider) saved.videoProvider = TEST_PROVIDER;
       if (vehicleHero && saved.cast) saved.cast.entities[0].kind = 'vehicle';
+      if (mergeStateConflict && saved.scenes) {
+        const [first, second, , outside] = saved.scenes.scenes;
+        // Внешний источник независим от первого: исходные три графа корректны до попытки объединения.
+        second.state_from = null;
+        outside.state_from = mergeStateConflict === 'indirect' ? second.id : null;
+        first.state_from = mergeStateConflict === 'direct' ? second.id : mergeStateConflict === 'indirect' ? outside.id : { scene: outside.id, phase: 'same' };
+        first.state_changes = {};
+        second.state_changes = { after: { hero: { coat: 'мокрая после второго плана' } } };
+      }
+      if (constructorField && saved.cast && saved.scenes) {
+        saved.cast.properties.character.push({ key: 'constructor', label: 'Конструктор' });
+        Object.assign(saved.cast.entities[0].initial_state, { constructor: 'унаследованная строка' });
+        saved.scenes.scenes[0].state_changes.before = { hero: { constructor: 'собственная строка' } };
+      }
       for (const shot of saved.scenes?.scenes ?? [])
         if (placed.includes(shot.id))
           shot.viewpoint = { location: 'gate', side: 'south', size: 'medium', camera: { start: [0, -8] }, subjects: [{ entity: 'hero', start: [0, 3] }] };

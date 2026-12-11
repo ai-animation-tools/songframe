@@ -35,8 +35,21 @@ type Brief struct {
 // врезки переносится в промпт опоры, поэтому герои вне плана в него не попадают. То же правило у
 // инструмента continuity_brief (internal/continuitybrief). Поля неожиданной формы пропускаются: их
 // показывает проверка реестра.
-func planScope(scene any, phase string) map[string]bool {
-	scope := map[string]bool{cast.WorldID: true}
+func planScope(scene, castValue any, phase string) map[string]bool {
+	scope := map[string]bool{}
+	// Без кастинга тип узнать неоткуда: отдельный контракт врезки сохраняет код мира по умолчанию.
+	if castValue == nil || castValue == dynvalue.Undefined {
+		scope[cast.WorldID] = true
+	}
+	// Тип мира задаёт его роль; код остаётся пользовательским адресом состояния.
+	entities, _ := dynvalue.AsArray(dynvalue.Get(castValue, "entities"))
+	for _, entity := range entities {
+		if dynvalue.StrictEqual(dynvalue.Get(entity, "kind"), cast.WorldID) {
+			if id, ok := dynvalue.Get(entity, "id").(string); ok {
+				scope[id] = true
+			}
+		}
+	}
 	if references, ok := dynvalue.AsArray(dynvalue.Get(scene, "references")); ok {
 		for _, item := range references {
 			if id, isString := item.(string); isString {
@@ -78,37 +91,6 @@ func newVocabulary(items []any) (*vocabulary, error) {
 		result.props[name] = property{label: dynvalue.Get(item, "label"), checklist: dynvalue.Get(item, "checklist")}
 	}
 	return result, nil
-}
-
-// replaceFirst — String.prototype.replace со строковым образцом: первая подстановка, в строке
-// замены действуют шаблоны $$, $&, $` и $'.
-func replaceFirst(text, pattern, replacement string) string {
-	index := strings.Index(text, pattern)
-	if index < 0 {
-		return text
-	}
-	var builder strings.Builder
-	for i := 0; i < len(replacement); i++ {
-		if replacement[i] != '$' || i+1 >= len(replacement) {
-			builder.WriteByte(replacement[i])
-			continue
-		}
-		switch replacement[i+1] {
-		case '$':
-			builder.WriteByte('$')
-		case '&':
-			builder.WriteString(pattern)
-		case '`':
-			builder.WriteString(text[:index])
-		case '\'':
-			builder.WriteString(text[index+len(pattern):])
-		default:
-			builder.WriteByte('$')
-			continue
-		}
-		i++
-	}
-	return text[:index] + builder.String() + text[index+len(pattern):]
 }
 
 // sliceUTF16 — первые limit кодовых единиц UTF-16 текста и признак, что текст длиннее limit.
@@ -217,7 +199,9 @@ func BuildBrief(data, castValue any, sid, phase string) (Brief, error) {
 			known = append(known, id)
 		}
 	}
-	sort.SliceStable(known, func(i, j int) bool { return known[i] == cast.WorldID && known[j] != cast.WorldID })
+	sort.SliceStable(known, func(i, j int) bool {
+		return dynvalue.StrictEqual(names[known[i]].kind, cast.WorldID) && !dynvalue.StrictEqual(names[known[j]].kind, cast.WorldID)
+	})
 	var others []string
 	for _, id := range state.Keys() {
 		if !namesHas(id) {
@@ -225,7 +209,7 @@ func BuildBrief(data, castValue any, sid, phase string) (Brief, error) {
 		}
 	}
 	sortUTF16(others)
-	inScope := planScope(scene, phase)
+	inScope := planScope(scene, castValue, phase)
 	order := []string{}
 	for _, id := range append(known, others...) {
 		if inScope[id] {
@@ -268,7 +252,11 @@ func BuildBrief(data, castValue any, sid, phase string) (Brief, error) {
 			}
 			parts = append(parts, strings.ToLower(label)+": "+value)
 			if ok && dynvalue.Truthy(item.checklist) {
-				checklist = append(checklist, displayName+": "+replaceFirst(dynvalue.ToString(item.checklist), "{value}", value))
+				question, err := cast.FormatChecklist(dynvalue.ToString(item.checklist), value)
+				if err != nil {
+					return Brief{}, err
+				}
+				checklist = append(checklist, displayName+": "+question)
 			}
 		}
 		description = append(description, displayName+": "+strings.Join(parts, "; ")+".")
@@ -331,9 +319,9 @@ func ProjectBrief(project string, data any, sid, phase string) (Brief, error) {
 
 // PlanEntities — сущности плана в обеих фазах (объединение planScope первого и последнего кадра):
 // мир, «В кадре» и сущности его state_changes. Так отбирает состояние проверка сценария агентом.
-func PlanEntities(scene any) map[string]bool {
-	result := planScope(scene, "before")
-	for id := range planScope(scene, "after") {
+func PlanEntities(scene, castValue any) map[string]bool {
+	result := planScope(scene, castValue, "before")
+	for id := range planScope(scene, castValue, "after") {
 		result[id] = true
 	}
 	return result

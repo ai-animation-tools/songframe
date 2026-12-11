@@ -144,7 +144,7 @@ func entityNames(castData *toolrt.Dict) (map[string]entity, []string) {
 // entityOrder — мир первым, дальше порядок кастинга, затем сущности, которых в
 // кастинге нет (по алфавиту кодовых точек).
 func entityOrder(castData *toolrt.Dict, state *toolrt.Dict) []string {
-	_, known := entityNames(castData)
+	names, known := entityNames(castData)
 	ordered := []string{}
 	inCast := map[string]bool{}
 	for _, id := range known {
@@ -154,7 +154,7 @@ func entityOrder(castData *toolrt.Dict, state *toolrt.Dict) []string {
 		}
 	}
 	sort.SliceStable(ordered, func(a, b int) bool {
-		return ordered[a] == castregistry.WorldID && ordered[b] != castregistry.WorldID
+		return names[ordered[a]].kind == castregistry.WorldID && names[ordered[b]].kind != castregistry.WorldID
 	})
 	rest := []string{}
 	for _, id := range state.Keys() {
@@ -215,7 +215,7 @@ func describe(castData *toolrt.Dict, state *toolrt.Dict) ([]string, error) {
 }
 
 // checklist — вопросы «да или нет» по свойствам с шаблоном checklist в словаре (значение
-// подставляет formatValue); остальные свойства не спрашиваются.
+// подставляет cast.FormatChecklist); остальные свойства не спрашиваются.
 func checklist(castData *toolrt.Dict, state *toolrt.Dict) ([]string, error) {
 	names, _ := entityNames(castData)
 	vocab, err := labels(castData)
@@ -234,7 +234,7 @@ func checklist(castData *toolrt.Dict, state *toolrt.Dict) ([]string, error) {
 			if !ok {
 				return nil, toolrt.Raise(toolrt.AttributeError, "ожидается строка, получено: %s", toolrt.TypeName(item.Value("checklist")))
 			}
-			text, err := formatValue(template, values.Value(key))
+			text, err := cast.FormatChecklist(template, values.Value(key))
 			if err != nil {
 				return nil, err
 			}
@@ -276,8 +276,19 @@ func actionHeading(scene *toolrt.Dict) (string, error) {
 // не попадают: состояние из абзаца переносится в промпт опоры, и упоминание героя вне кадра может
 // появить его на изображении. То же правило у врезки страницы «Сценарий» (scenario.BuildBrief).
 // Поля неожиданной формы пропускаются: их показывает проверка реестра.
-func planScope(scene *toolrt.Dict, phase string) map[string]bool {
-	scope := map[string]bool{castregistry.WorldID: true}
+func planScope(scene, castData *toolrt.Dict, phase string) map[string]bool {
+	scope := map[string]bool{}
+	// Без кастинга сохраняется договор врезки для состояния мира с кодом по умолчанию.
+	if castData == nil {
+		scope[castregistry.WorldID] = true
+	}
+	// Мир включается по типу, а состояние хранится под его фактическим кодом.
+	names, _ := entityNames(castData)
+	for id, entity := range names {
+		if entity.kind == castregistry.WorldID {
+			scope[id] = true
+		}
+	}
 	if scene == nil {
 		return scope
 	}
@@ -330,7 +341,7 @@ func Brief(data *toolrt.Dict, castData *toolrt.Dict, sid, phase string, initial 
 			break
 		}
 	}
-	stateDict := scopedState(state.(*toolrt.Dict), planScope(scene, phase))
+	stateDict := scopedState(state.(*toolrt.Dict), planScope(scene, castData, phase))
 	description, err := describe(castData, stateDict)
 	if err != nil {
 		return nil, err

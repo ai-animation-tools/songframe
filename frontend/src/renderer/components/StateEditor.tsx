@@ -81,8 +81,9 @@ export function StateEditor({
       sx={{ display: 'grid', gridTemplateColumns: compact ? 'minmax(0, 1fr)' : { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, gap: 1, minWidth: 0 }}
     >
       {rows.map((row) => {
-        const current = value[row.key];
-        const inherited = baseline[row.key];
+        // Допустимое имя constructor не должно читать функцию прототипа вместо отсутствующего значения.
+        const current = Object.hasOwn(value, row.key) ? value[row.key] : undefined;
+        const inherited = Object.hasOwn(baseline, row.key) ? baseline[row.key] : undefined;
         const removed = current === null;
         const own = Object.hasOwn(value, row.key);
         return (

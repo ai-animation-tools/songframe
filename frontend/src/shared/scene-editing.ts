@@ -1,4 +1,5 @@
 import type { LyricsLine, SceneShot, StateDelta, StateFrom, TimingLine } from './types';
+import { scenarioTexts } from './texts/scenario';
 
 /**
  * Объединение и деление планов в черновике сценария. Коды планов не перенумеровываются: к коду привязаны принятые
@@ -167,6 +168,29 @@ function mergeDeltas(deltas: readonly (StateDelta | undefined)[]): StateDelta | 
 }
 
 /**
+ * Проверяет только зависимости объединения, не вычисляя значения состояния вторым алгоритмом.
+ * Цепь первого плана не должна заходить в удаляемую часть: remap замкнёт её обратно в первый.
+ */
+function mergeStateProblem(list: readonly SceneShot[], first: SceneShot, removed: ReadonlySet<string>, changes: SceneShot['state_changes']): string | null {
+  const seen = new Set<string>();
+  let current: SceneShot | undefined = first;
+  while (current) {
+    if (removed.has(current.id)) return scenarioTexts.shot.mergeStateRemoved({ shot: first.id, source: current.id });
+    if (seen.has(current.id)) return scenarioTexts.shot.mergeStateInvalid({ shot: first.id });
+    seen.add(current.id);
+    const from: StateFrom | undefined = current.state_from;
+    // Отсутствующий ключ наследует предыдущий план исходного списка, как scenario.ResolveStates.
+    const source: string | null = from === undefined ? (list[list.indexOf(current) - 1]?.id ?? null) : typeof from === 'string' ? from : (from?.scene ?? null);
+    if (source === null) break;
+    current = list.find((shot) => shot.id === source);
+    if (!current) return scenarioTexts.shot.mergeStateInvalid({ shot: first.id });
+  }
+  if (typeof first.state_from === 'object' && first.state_from?.phase === 'same' && (changes.before || changes.after))
+    return scenarioTexts.shot.mergeStateSame({ shot: first.id });
+  return null;
+}
+
+/**
  * Объединяет план index с count следующими. Окно — от начала первого до конца последнего; строки песни, название
  * и заметки склеиваются по порядку, разные камера, действие и непрерывность склеиваются с пометкой FILL_MARKER,
  * чтобы ничего не потерялось и план оставался незаполненным, пока автор не сведёт их; референсы объединяются, липсинк включён, если он был хоть у одного. Состояние
@@ -194,6 +218,8 @@ export function mergeShots(list: readonly SceneShot[], index: number, count: num
     lipsync: group.some((shot) => shot.lipsync),
     state_changes: { ...(first.state_changes.before ? { before: first.state_changes.before } : {}), ...(after ? { after } : {}) }
   };
+  const problem = mergeStateProblem(list, first, removed, merged.state_changes);
+  if (problem) throw new Error(problem);
   // Сборкой из опор объединённый план остаётся, только если все части собираются из опор и липсинка нет.
   if (group.every((shot) => shot.static_shot) && !merged.lipsync) merged.static_shot = true;
   else delete merged.static_shot;

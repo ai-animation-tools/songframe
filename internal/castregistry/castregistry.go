@@ -21,7 +21,7 @@ import (
 const (
 	CastPath       = "plan/cast.json"
 	SourceManifest = "source/manifest.json"
-	// WorldID — зарезервированный тип и код сущности мира.
+	// WorldID — тип мира и его код по умолчанию, а не обязательный ID сущности.
 	WorldID = "world"
 )
 

@@ -29,6 +29,8 @@ export const REFERENCE_PAGE_PROFILE = 'characters/profile/story-image.png';
 export const REFERENCE_PAGE_BACK = 'characters/back/story-image.png';
 export const REFERENCE_PAGE_SHARED_DESCRIPTION = 'Светлая куртка, короткие волосы; сохранять лицо и пропорции.';
 export const REFERENCE_PAGE_SAVE_ERROR = 'Не удалось сохранить общее описание. Повторите сохранение.';
+export const REFERENCE_PAGE_TEMPLATE_ERROR =
+  "Словарь типа character, свойство coat: неверный шаблон проверки: нет ключа 'А'. Используйте {value}; буквальные скобки — {{ и }}.";
 export const REFERENCE_PAGE_PRODUCTION_CHANGED = 'Производство изменилось. Повторите сохранение и заново выберите, какие материалы оставить.';
 export const REFERENCE_PAGE_FOREIGN = 'locations/garden/story-image.png';
 export const REFERENCE_PAGE_DRAFT_IDEA = 'Несохранённая идея: герой ремонтирует старые ворота.';
@@ -101,6 +103,10 @@ export interface ReferencePageModelOptions {
   /** У героя ещё нет референса: проверяем перенос сохранённой внешности при первом добавлении. */
   firstReference?: boolean;
   stateFields?: boolean;
+  /** Допустимое поле constructor выбирается при пустом начальном состоянии. */
+  constructorField?: boolean;
+  /** Два конкретных ответа сервиса для ошибочного и исправленного буквального шаблона, без собственного форматтера. */
+  checklistTemplate?: boolean;
   generating?: boolean;
   archive?: ImageModelOptions['archive'];
   multipleImages?: boolean;
@@ -181,6 +187,13 @@ export function referencePageOptions(page: 'sources' | 'cast', options: Referenc
         });
       }
 
+      if (options.constructorField) {
+        savedCast.properties.character = [{ key: 'constructor', label: 'Конструктор' }];
+        savedCast.entities[0].initial_state = {};
+      }
+
+      if (options.checklistTemplate) savedCast.properties.character[0].checklist = 'Куртка: {value}';
+
       let lyricsText = IMAGE_STORY_LYRICS;
       let ideaText = IMAGE_STORY_IDEA;
       let sourceSaves = 0;
@@ -216,6 +229,9 @@ export function referencePageOptions(page: 'sources' | 'cast', options: Referenc
       const writeCast = async (input: CastFile, keep: string[], expectedProduction: string): Promise<CastFile> => {
         // Как decisionToken производства: отказ предшествует любой записи и не считается попыткой сохранения.
         if (!expectedProduction || expectedProduction !== productionVersion()) throw new Error(REFERENCE_PAGE_PRODUCTION_CHANGED);
+        // Узкий отказ воспроизводит ответ cast.CheckChecklist; синтаксис шаблона вычисляет только Go.
+        if (options.checklistTemplate && input.properties.character.some((property) => property.checklist === 'Литерал {А}'))
+          throw new Error(REFERENCE_PAGE_TEMPLATE_ERROR);
         castSaves++;
         if (options.failCastSaveOnce && castSaves === 1) throw new Error(REFERENCE_PAGE_SAVE_ERROR);
         // Как ответ Go: JSON без незаданных полей (рост undefined уходит из сущности).

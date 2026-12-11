@@ -52,6 +52,8 @@ export type ScenarioPageVariant = 'regular' | 'long' | 'produced' | 'proposal' |
 export interface ScenarioPageOptions {
   variant?: ScenarioPageVariant;
   failScenesSaveOnce?: boolean;
+  /** Существующие планы ждут повторного утверждения кастинга и частей, без повторного запуска агента. */
+  needsApproval?: boolean;
   /** Начальный маршрут демонстрационного роутера, например с ?shot=M03. */
   route?: string;
   /** Планы, для которых под страницей есть демонстрационные ссылки ?shot= (переход на уже открытой странице). */
@@ -524,6 +526,8 @@ interface PageModel {
   workflow: ScenarioWorkflowView;
   check: ScenarioCheckView;
   checkStarts: number;
+  /** Утверждения пары после разрешения несохранённого черновика. */
+  approvals: number;
   /** Внесённые правки проверки: номера проблем и планы, оставленные принятыми. */
   checkFixes: { issues: number[]; keep: string[] }[];
   /** Проблема отчёта, из которой запущена текущая доработка: применение отмечает её исправленной. */
@@ -558,6 +562,7 @@ export function scenarioPageOptions({
   route = '/project/scenario',
   links = ['M02', 'M05'],
   failScenesSaveOnce = false,
+  needsApproval = false,
   gappedTiming = false,
   referencesStale = false,
   leadPause = false,
@@ -601,7 +606,7 @@ export function scenarioPageOptions({
       if (pausedLine) pausedLine.start = LEAD_PAUSE_LINE_START;
       const movedLine = lineMoved ? saved.timing?.lines.find((line) => line.source_line === 3) : undefined;
       if (movedLine) Object.assign(movedLine, { start: 7, end: 8.8 });
-      const approved = variant !== 'noShots' && variant !== 'noScenario';
+      const approved = variant !== 'noShots' && variant !== 'noScenario' && !needsApproval;
       const workflow: ScenarioWorkflowView = {
         project: SCENARIO_PAGE_PROJECT,
         busy: false,
@@ -611,7 +616,7 @@ export function scenarioPageOptions({
         canApproveCurrent: !approved,
         canApproveScenes: false,
         treatmentApproved: approved,
-        scenesNeedReview: false,
+        scenesNeedReview: needsApproval,
         changedInputs: [],
         acceptedShots: [...accepted],
         problems: [],
@@ -636,6 +641,7 @@ export function scenarioPageOptions({
           job: check === 'staleReport' ? { ...scenarioJob('completed'), id: 'scenario-check-job', task: 'ai-clip-scenario:check' } : null
         },
         checkStarts: 0,
+        approvals: 0,
         checkFixes: [],
         checkIssue: null,
         links,
@@ -980,6 +986,7 @@ export function scenarioPageOptions({
           },
           approveCurrent: async (project) => {
             validate(project);
+            model.approvals++;
             Object.assign(model.workflow, { treatmentApproved: true, canApproveCurrent: false });
             capabilities();
             model.publish();
@@ -1192,6 +1199,9 @@ function ScenarioPageModelPanel(): ReactElement {
         <Typography variant="body2" data-testid="page-model-agent">
           Запусков агента: {model.starts}. Применений: {model.applies}. Остановок: {model.cancels}. Проверок сценария: {model.checkStarts}. Правок проверки:{' '}
           {model.checkFixes.length ? model.checkFixes.map((fix) => `${fix.issues.join(',')} (оставлены: ${fix.keep.join(',') || 'нет'})`).join('; ') : 'нет'}.
+        </Typography>
+        <Typography variant="body2" data-testid="page-model-approvals">
+          Утверждений кастинга и частей: {model.approvals}.
         </Typography>
         <Typography variant="body2" data-testid="page-model-scaffold">
           Пересчётов границ: {model.scaffolds.length}

@@ -84,6 +84,37 @@ export const Production: Story = {
   }
 };
 
+export const IncompatibleAcceptedVideo: Story = {
+  name: 'Несовместимое видео · без приёмки, попытка отдельно',
+  tags: ['ci'],
+  render: () => (
+    <ScenesSaveDialog
+      request={{
+        mode: 'production',
+        productionVersion: 'compatible-window',
+        shots: [
+          { id: 'M01', reason: 'Сдвинуты границы плана.', state: 'completed', produced: true, accepted: true, nothingToKeep: true },
+          { id: 'M02', reason: 'Изменён источник производного плана.', state: 'completed', produced: true, accepted: true, acceptanceLost: true }
+        ]
+      }}
+      busy={false}
+      onConfirm={() => undefined}
+      onClose={() => undefined}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement.ownerDocument.body);
+    const dialog = within(await screen.findByRole('dialog', { name: scenarioTexts.save.productionTitle }));
+    // Текущая приёмка видна по статусу, но не обещает переноса в несовместимое будущее окно.
+    await expect(dialog.getByText(scenarioTexts.save.nothingToKeep)).toBeVisible();
+    await expect(dialog.queryByRole('radiogroup', { name: 'M01' })).not.toBeInTheDocument();
+    const attempt = within(dialog.getByRole('radiogroup', { name: 'M02' }));
+    await expect(attempt.queryByRole('radio', { name: scenarioTexts.check.dialog.keep })).not.toBeInTheDocument();
+    await userEvent.click(attempt.getByRole('radio', { name: scenarioTexts.save.attemptContinue }));
+    await expect(dialog.getByText(scenarioTexts.save.attemptContinueHint)).toBeVisible();
+  }
+};
+
 export const ProductionKeepOne: Story = {
   name: 'Обычное сохранение · M01 оставлен принятым, M02 переснимается',
   tags: ['ci'],
@@ -129,7 +160,7 @@ export const ProductionBulkChoice: Story = {
 };
 
 export const ProductionNothingToKeep: Story = {
-  name: 'Обычное сохранение · M03 устарел до правки: выбора нет, только статус',
+  name: 'Обычное сохранение · M03 устарел до правки: выбора нет, причина показана',
   tags: ['ci'],
   args: { outdated: true },
   play: async ({ canvasElement }) => {
@@ -138,7 +169,7 @@ export const ProductionNothingToKeep: Story = {
     const dialog = within(await screen.findByRole('dialog', { name: scenarioTexts.save.productionTitle }));
     // У устаревшего до правки плана нет переключателя: перенос ему ничего не даст, а сохранение его не ухудшит.
     await expect(dialog.queryByRole('radiogroup', { name: 'M03' })).not.toBeInTheDocument();
-    await expect(dialog.queryByText(scenarioTexts.save.nothingToKeep)).not.toBeInTheDocument();
+    await expect(dialog.getByText(scenarioTexts.save.nothingToKeep)).toBeVisible();
     await expect(dialog.getAllByRole('radiogroup')).toHaveLength(2);
     // Общие кнопки переключают только планы с выбором.
     await userEvent.click(dialog.getByRole('button', { name: scenarioTexts.save.keepAll }));

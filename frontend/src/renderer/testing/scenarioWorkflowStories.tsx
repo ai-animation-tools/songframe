@@ -141,7 +141,9 @@ export function scenarioProposal(pass: ScenarioPass = 'treatment', overrides: Pa
     stale: false,
     before,
     after,
-    changedIds: pass === 'treatment' ? [] : ['M01'],
+    // Собственный JSON M02 прежний, но состояние первого кадра унаследовано от изменённого M01.
+    // Оценка Go включает оба отпечатка; сравнение не должно прятать зависимый план вне selectedIds.
+    changedIds: pass === 'treatment' ? [] : ['M01', 'M02'],
     ...overrides
   };
 }

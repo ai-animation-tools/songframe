@@ -3,6 +3,7 @@ package scenesave
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"songframe/internal/dynvalue"
 	"songframe/internal/golden"
 	"songframe/internal/scenario"
+	"songframe/internal/scenarioapply"
 )
 
 // derivedCase — копия проекта эталона статуса name: принятые M01 и M02 и принятый производный от
@@ -289,5 +291,124 @@ func TestKeepDerivedImpactAfterFailure(t *testing.T) {
 				t.Fatalf("после повтора M03 = %q (%q)", result.Accepted["M03"], result.Reasons["M03"])
 			}
 		})
+	}
+}
+
+// TestKeepRequiresCompatibleVideo проверяет исходный дефект окна и его соседние случаи.
+// Оценка и настоящий Saver обязаны различать пригодность видео и перенос рабочей попытки;
+// отказ от переноса приёмки не меняет историческую квитанцию и байты ролика.
+func TestKeepRequiresCompatibleVideo(t *testing.T) {
+	for _, kind := range []string{"длина", "fps", "нет кадров", "видео изменилось", "источник", "обычный вместо производного", "производный вместо обычного", "совместимое видео"} {
+		for _, attempt := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/попытка=%t", kind, attempt), func(t *testing.T) {
+				project := derivedCase(t, "mini-complete")
+				draft := editSourceAction(t, project)
+				id := "M01"
+				shots := sceneList(draft)
+				first, _ := dynvalue.AsObject(shots[0])
+				second, _ := dynvalue.AsObject(shots[1])
+				third, _ := dynvalue.AsObject(shots[2])
+				switch kind {
+				case "длина":
+					stitch := dynvalue.ToNumber(first.Value("end_frame_exclusive")) + 1
+					first.Set("end_frame_exclusive", stitch)
+					second.Set("start_frame", stitch)
+				case "fps":
+					// Реестр остаётся на сетке проекта, но квитанция видео имеет другую сетку.
+					manifest, _ := dynvalue.ReadJSONFile(filepath.Join(project, "assets", "shots", id, "manifest.json"))
+					edit, _ := dynvalue.AsObject(dynvalue.Get(manifest, "accepted_edit"))
+					edit.Set("fps", 25.0)
+					writeSyntheticJSON(t, project, "assets/shots/"+id+"/manifest.json", manifest)
+				case "нет кадров":
+					manifest, _ := dynvalue.ReadJSONFile(filepath.Join(project, "assets", "shots", id, "manifest.json"))
+					edit, _ := dynvalue.AsObject(dynvalue.Get(manifest, "accepted_edit"))
+					edit.Delete("frames")
+					writeSyntheticJSON(t, project, "assets/shots/"+id+"/manifest.json", manifest)
+				case "видео изменилось":
+					if err := os.WriteFile(filepath.Join(project, "assets", "shots", id, "video.mp4"), []byte("другой синтетический ролик"), 0o644); err != nil {
+						t.Fatal(err)
+					}
+				case "производный вместо обычного":
+					link := dynvalue.NewObject()
+					link.Set("shot", "M02")
+					first.Set("derived_from", link)
+					third.Delete("derived_from")
+				case "источник":
+					id = "M03"
+					link := dynvalue.NewObject()
+					link.Set("shot", "M02")
+					third.Set("derived_from", link)
+				case "обычный вместо производного":
+					id = "M03"
+					third.Delete("derived_from")
+				}
+				if attempt {
+					workflow := dynvalue.NewObject()
+					workflow.Set("shot", id)
+					workflow.Set("stage", "description")
+					workflow.Set("scene_sha256", current(t, project, id))
+					writeSyntheticJSON(t, project, "plan/batches/compat-attempt/workflow.json", workflow)
+				}
+				beforeManifest := readBytes(t, project, "assets/shots/"+id+"/manifest.json")
+				beforeVideo := readBytes(t, project, "assets/shots/"+id+"/video.mp4")
+				saver := Saver{Journal: scenarioapply.NewStore(t.TempDir())}
+				impact, err := saver.SaveImpact(project, dynvalue.DeepClone(draft))
+				if err != nil {
+					t.Fatal(err)
+				}
+				compatible := kind == "совместимое видео"
+				found := false
+				for _, shot := range impact.Shots {
+					if shot.ID == "M03" && (kind == "длина" || kind == "fps" || kind == "нет кадров" || kind == "видео изменилось") && !shot.NothingToKeep {
+						t.Fatalf("оценка обещает приёмку зависимого плана: %+v", shot)
+					}
+					if shot.ID != id {
+						continue
+					}
+					found = true
+					if shot.NothingToKeep != (!compatible && !attempt) || shot.AcceptanceLost != (!compatible && attempt) {
+						t.Fatalf("оценка: %+v", shot)
+					}
+				}
+				if !found {
+					t.Fatal("план пропущен оценкой")
+				}
+				keep := []string{id}
+				if id == "M01" {
+					keep = append(keep, "M03")
+				}
+				if _, err := saver.SaveScenesKeeping(project, draft, keep, impact.ProductionVersion); err != nil {
+					t.Fatal(err)
+				}
+				if kind == "длина" || kind == "fps" || kind == "нет кадров" || kind == "видео изменилось" {
+					result := acceptanceOf(t, project)
+					if result.Accepted["M03"] != acceptance.Stale || sourceReview(t, project, "M03") != nil {
+						t.Fatalf("зависимый план или source_review перенесён при несовместимом источнике: %s", result.Accepted["M03"])
+					}
+				}
+				got := acceptanceOf(t, project).Accepted[id]
+				if (got == acceptance.Completed) != compatible {
+					t.Fatalf("приёмка после keep: %s", got)
+				}
+				if attempt && packageFingerprint(t, project, "batches/compat-attempt") != current(t, project, id) {
+					t.Fatal("попытка не перенесена")
+				}
+				if !bytes.Equal(beforeManifest, readBytes(t, project, "assets/shots/"+id+"/manifest.json")) || !bytes.Equal(beforeVideo, readBytes(t, project, "assets/shots/"+id+"/video.mp4")) {
+					t.Fatal("изменён оригинал или квитанция")
+				}
+			})
+		}
+	}
+}
+
+// writeSyntheticJSON записывает только синтетические документы временного проекта.
+func writeSyntheticJSON(t *testing.T, project, name string, value any) {
+	t.Helper()
+	path := filepath.Join(project, filepath.FromSlash(name))
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(dynvalue.StringifyIndent(value, "  ")+"\n"), 0o644); err != nil {
+		t.Fatal(err)
 	}
 }

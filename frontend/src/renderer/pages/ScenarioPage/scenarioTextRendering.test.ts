@@ -91,6 +91,28 @@ describe('Видимые тексты и границы JSX сценария', (
     expect(render(createElement(BriefChecklist, { before: [], after: [] }))).toBe('');
   });
 
+  it('показывает неизменённый JSON зависимого плана вне выбранных целей по оценке Go', () => {
+    const dependent = { ...shot, id: 'M02', state_from: 'M01' };
+    const omitted = { ...shot, id: 'M03' };
+    const before = { ...scenes, scenes: [shot, dependent, omitted] };
+    const after = { ...before, scenes: [{ ...shot, state_changes: { after: { hero: { coat: 'мокрая' } } } }, dependent, omitted] };
+    const rendered = text(render(createElement(ScenarioScenesComparison, { before, after, selectedIds: ['M01'], changedIds: ['M01', 'M02'] })));
+    // Источником списка служат отпечатки API: собственные поля зависимого плана могут совпадать целиком.
+    expect(rendered).toContain(scenarioTexts.comparison.shotTitle({ id: 'M02', changed: true }) + scenarioTexts.comparison.unchanged);
+    expect(rendered).not.toContain(scenarioTexts.comparison.shotTitle({ id: 'M03', changed: false }));
+    expect(after.scenes[1]).toEqual(before.scenes[1]);
+  });
+
+  it('сохраняет в сравнении общие правила и удалённый план из объединения before/after', () => {
+    const before = { ...scenes, visual_direction: 'Тёплый свет', scenes: [shot, { ...shot, id: 'M02', action: 'План исчезнет' }] };
+    const after = { ...scenes, visual_direction: 'Холодный свет' };
+    const rendered = text(render(createElement(ScenarioScenesComparison, { before, after, selectedIds: ['M01'], changedIds: ['M01', 'M02'] })));
+    expect(rendered).toContain(scenarioTexts.comparison.globalRules);
+    expect(rendered).toContain('Тёплый светХолодный свет');
+    expect(rendered).toContain(scenarioTexts.comparison.shotTitle({ id: 'M02', changed: true }));
+    expect(rendered).toContain('План исчезнет');
+  });
+
   it('сохраняет заголовки кадров и полный счётчик скрытых свойств', () => {
     const html = render(
       createElement(BriefComparisonTable, {

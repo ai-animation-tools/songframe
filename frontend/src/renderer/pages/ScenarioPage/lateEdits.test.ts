@@ -52,6 +52,7 @@ async function loaded() {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
+  app.state.current = '/synthetic/scenario';
   harness = new HookHarness();
   disk = '';
   api.view.mockResolvedValue({
@@ -201,6 +202,130 @@ describe('поздние правки сценария', () => {
     state = render();
     expect(state.scenes).toEqual(late);
     expect(state.scenesDirty).toBe(true);
+  });
+});
+
+describe('обычное сохранение перед проверкой и проходом', () => {
+  /** Затронутый принятый план требует того же выбора, что и кнопка сохранения страницы. */
+  async function waitingSave() {
+    let state = await loaded();
+    const sent = { ...base, logline: 'Сохранить перед продолжением', scenes: [shot] };
+    state.setScenes(sent);
+    state = render();
+    api.saveImpact.mockResolvedValue({ productionVersion: 'shown-version', shots: [{ id: 'S01', produced: true, accepted: true }] });
+    const continuation = vi.fn();
+    const waiting = state.resolveWorkflowDrafts('save').then((saved) => {
+      if (saved) continuation();
+      return saved;
+    });
+    await settle();
+    state = render();
+    expect(state.saveRequest?.scenes).toEqual(sent);
+    expect(state.busy).toBe(false);
+    expect(continuation).not.toHaveBeenCalled();
+    expect(api.saveScenes).not.toHaveBeenCalled();
+    expect(api.saveScenesKeeping).not.toHaveBeenCalled();
+    return { state, sent, waiting, continuation };
+  }
+
+  it.each([{ keep: [] }, { keep: ['S01'] }])('продолжает только после подтверждения и записи показанного снимка, $keep', async ({ keep }) => {
+    const { state, sent, waiting, continuation } = await waitingSave();
+    api.saveScenes.mockResolvedValue(sent);
+    api.saveScenesKeeping.mockResolvedValue(sent);
+    await state.confirmSaveScenes(keep);
+    expect(await waiting).toBe(true);
+    expect(continuation).toHaveBeenCalledTimes(1);
+    if (keep.length) expect(api.saveScenesKeeping).toHaveBeenCalledWith(app.state.current, sent, keep, 'shown-version');
+    else expect(api.saveScenes).toHaveBeenCalledWith(app.state.current, sent, 'production', 'shown-version');
+    expect(render().saveRequest).toBeNull();
+  });
+
+  it('отмена возвращает к прежнему черновику без записи и продолжения', async () => {
+    const { state, sent, waiting, continuation } = await waitingSave();
+    state.cancelSaveScenes();
+    expect(await waiting).toBe(false);
+    expect(continuation).not.toHaveBeenCalled();
+    expect(render().scenes).toEqual(sent);
+    expect(render().scenesDirty).toBe(true);
+    expect(render().saveRequest).toBeNull();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(parseDraft(disk)?.document).toEqual(sent);
+  });
+
+  it('нормализованный ответ после перерисовки во время refresh разрешает продолжение без ложной поздней правки', async () => {
+    const { state, sent, waiting, continuation } = await waitingSave();
+    api.saveScenes.mockResolvedValue({ ...sent, references: { room: { name: 'Комната', path: 'source/synthetic.png' } } });
+    // Настоящий refresh может перерисовать страницу до возврата из writeScenes: ref уже содержит saved, а не draft.
+    app.refresh.mockImplementationOnce(async () => {
+      render();
+    });
+    await state.confirmSaveScenes();
+    expect(await waiting).toBe(true);
+    expect(continuation).toHaveBeenCalledTimes(1);
+    expect(render().scenesDirty).toBe(false);
+  });
+
+  it('ошибка записи держит ожидание и выбор для успешного повтора', async () => {
+    const { state, sent, waiting, continuation } = await waitingSave();
+    api.saveScenesKeeping.mockRejectedValueOnce(new Error('нет места')).mockResolvedValueOnce(sent);
+    await state.confirmSaveScenes(['S01']);
+    expect(render().saveRequest?.productionVersion).toBe('shown-version');
+    expect(continuation).not.toHaveBeenCalled();
+    expect(render().scenesDirty).toBe(true);
+    await render().confirmSaveScenes(['S01']);
+    expect(await waiting).toBe(true);
+    expect(continuation).toHaveBeenCalledTimes(1);
+  });
+
+  it('новая версия требует нового окна и нового решения перед продолжением', async () => {
+    const { state, sent, waiting, continuation } = await waitingSave();
+    api.saveScenesKeeping.mockRejectedValueOnce(new Error('Производство изменилось'));
+    await state.confirmSaveScenes(['S01']);
+    expect(continuation).not.toHaveBeenCalled();
+    render().cancelSaveScenes();
+    expect(await waiting).toBe(false);
+    api.saveImpact.mockResolvedValue({ productionVersion: 'new-version', shots: [{ id: 'S01', produced: true, accepted: true }] });
+    const next = render().resolveWorkflowDrafts('save');
+    await settle();
+    expect(render().saveRequest?.productionVersion).toBe('new-version');
+    api.saveScenes.mockResolvedValue(sent);
+    await render().confirmSaveScenes([]);
+    expect(await next).toBe(true);
+    expect(api.saveScenes).toHaveBeenCalledWith(app.state.current, sent, 'production', 'new-version');
+  });
+
+  it.each(['dialog', 'write'] as const)('поздняя правка при ожидании %s сохраняется и не разрешает продолжение', async (phase) => {
+    const { state, sent, waiting, continuation } = await waitingSave();
+    const reply = deferred<ScenesFile>();
+    api.saveScenesKeeping.mockReturnValue(reply.promise);
+    const writing = phase === 'write' ? state.confirmSaveScenes(['S01']) : null;
+    await settle();
+    const late = { ...sent, logline: 'Правка после открытия окна' };
+    render().setScenes(late);
+    render();
+    const saving = writing ?? render().confirmSaveScenes(['S01']);
+    reply.resolve(sent);
+    await saving;
+    expect(await waiting).toBe(false);
+    expect(continuation).not.toHaveBeenCalled();
+    expect(render().scenes).toEqual(late);
+    expect(render().view?.scenes).toEqual(sent);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(parseDraft(disk)?.document).toEqual(late);
+  });
+
+  it.each(['project', 'unmount'] as const)('завершает ожидание без продолжения при %s', async (reason) => {
+    const { waiting, continuation } = await waitingSave();
+    if (reason === 'unmount') harness.unmount();
+    else {
+      app.state.current = '/synthetic/other';
+      render();
+      expect(render().saveRequest).toBeNull();
+    }
+    expect(await waiting).toBe(false);
+    expect(continuation).not.toHaveBeenCalled();
+    expect(api.saveScenes).not.toHaveBeenCalled();
+    expect(api.saveScenesKeeping).not.toHaveBeenCalled();
   });
 });
 

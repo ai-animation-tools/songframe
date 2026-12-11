@@ -12,6 +12,7 @@ import (
 	"songframe/internal/dynvalue"
 	"songframe/internal/projectfile"
 	"songframe/internal/scenario"
+	"songframe/internal/scenesave"
 )
 
 // Проверка недоверенного JSON агента: ответ агента разбирается в дерево dynvalue и проверяется
@@ -489,38 +490,26 @@ func initialFrom(castValue any) *dynvalue.Object {
 	return result
 }
 
-// changedSceneIds — планы предложения, чья постановка или вычисленное
-// состояние отличается от прежнего реестра (в том числе унаследованное от изменённого плана).
-// Некорректный прежний реестр не мешает: его состояния считаются пустыми.
+// changedSceneIds показывает последствия по общему правилу оценки сохранения: собственная
+// постановка, общие правила, состояние и материал источника. Некорректный прежний реестр
+// не мешает предложению: все планы нового реестра считаются затронутыми.
 func changedSceneIds(before, after Documents) ([]string, error) {
 	if after.Scenes == nil {
 		return []string{}, nil
 	}
-	previous := map[string]any{}
-	for _, scene := range arrayItems(dynvalue.Get(before.Scenes, "scenes")) {
-		// При повторе кода остаётся последний план.
-		previous[dynvalue.ToString(dynvalue.Get(scene, "id"))] = scene
-	}
-	var beforeStates any = dynvalue.NewObject()
+	var previous *dynvalue.Object
 	if before.Scenes != nil {
-		if states, err := scenario.ResolveStates(before.Scenes, initialFrom(before.Cast)); err == nil {
-			beforeStates = states
+		if initial, err := cast.InitialStates(before.Cast); err == nil {
+			previous, _ = scenario.SceneFingerprints(before.Scenes, initial)
 		}
 	}
-	afterStates, err := scenario.ResolveStates(after.Scenes, initialFrom(after.Cast))
+	initial, err := cast.InitialStates(after.Cast)
 	if err != nil {
 		return nil, err
 	}
-	changed := []string{}
-	for _, scene := range arrayItems(dynvalue.Get(after.Scenes, "scenes")) {
-		id := dynvalue.ToString(dynvalue.Get(scene, "id"))
-		old, known := previous[id]
-		if !known {
-			old = dynvalue.Undefined
-		}
-		if !deepEqual(old, scene) || !deepEqual(dynvalue.Get(beforeStates, id), afterStates.Value(id)) {
-			changed = append(changed, id)
-		}
+	next, err := scenario.SceneFingerprints(after.Scenes, initial)
+	if err != nil {
+		return nil, err
 	}
-	return changed, nil
+	return scenesave.AffectedSceneIDs(before.Scenes, after.Scenes, previous, next)
 }

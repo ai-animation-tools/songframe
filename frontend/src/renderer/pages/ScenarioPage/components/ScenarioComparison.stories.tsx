@@ -3,7 +3,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { commonTexts } from '@shared/texts/common';
 import { scenarioTexts } from '@shared/texts/scenario';
-import { ScenarioComparisonStory, scenarioWorkflowOptions } from '../../../testing/scenarioWorkflowStories';
+import { ScenarioComparisonStory, scenarioDocuments, scenarioWorkflowOptions } from '../../../testing/scenarioWorkflowStories';
+import { ScenarioScenesComparison } from './ScenarioScenesComparison';
 
 const meta = {
   title: 'Сценарий/Сравнение предложения',
@@ -54,17 +55,44 @@ export const Scenes: Story = {
 };
 export const ReviseContinuity: Story = {
   name: 'Доработка M01 · изменение состояния перед M02',
+  tags: ['ci'],
   parameters: { songframe: scenarioWorkflowOptions('revise') },
   play: async ({ canvasElement }) => {
     const screen = within(canvasElement.ownerDocument.body);
     const dialog = within(await screen.findByRole('dialog', { name: /Предложение для сценария/ }));
     await waitFor(() => expect(dialog.getByText(scenarioTexts.comparison.stateBefore({ shot: 'M02' }))).toBeVisible());
     await expect(dialog.getByText(scenarioTexts.comparison.allowedTargets({ ids: ['M01'] }))).toBeVisible();
+    // Отпечаток M02 изменён наследованием: его собственные поля совпадают, но план остаётся в списке последствий.
+    const dependent = dialog.getByRole('button', {
+      name: `${scenarioTexts.comparison.shotTitle({ id: 'M02', changed: true })} ${scenarioTexts.comparison.unchanged}`
+    });
+    await expect(dependent).toBeVisible();
+    await userEvent.click(dependent);
+    const unchangedActions = dialog.getAllByText('Герой поворачивает голову к окну.');
+    await expect(unchangedActions).toHaveLength(2);
+    for (const cell of unchangedActions) await expect(cell).toBeVisible();
     await new Promise<void>((resolve) => setTimeout(resolve, 250));
     await userEvent.click(dialog.getByRole('button', { name: scenarioTexts.proposal.discard }));
     const confirmation = within(await screen.findByRole('dialog', { name: `${scenarioTexts.proposal.discard}?` }));
     await userEvent.click(confirmation.getByRole('button', { name: commonTexts.cancel }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: `${scenarioTexts.proposal.discard}?` })).not.toBeInTheDocument());
     await expect(screen.getByTestId('scenario-counts')).toHaveTextContent('Применений: 0. Отклонений: 0.');
+  }
+};
+
+export const GlobalRulesAndRemovedShot: Story = {
+  name: 'Общие правила и удалённый план · обе стороны сравнения сохранены',
+  tags: ['ci'],
+  render: () => {
+    const before = scenarioDocuments().scenes!;
+    const after = { ...before, visual_direction: 'Холодный рассеянный свет.', scenes: [before.scenes[0]] };
+    return <ScenarioScenesComparison before={before} after={after} selectedIds={['M01']} changedIds={['M01', 'M02']} />;
+  },
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement);
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(scenarioTexts.comparison.globalRules) }));
+    await expect(screen.getByText('Холодный рассеянный свет.')).toBeVisible();
+    await expect(screen.getByText('Объёмная 3D-анимация, тёплый вечерний свет слева.')).toBeVisible();
+    await expect(screen.getByText('Герой поворачивает голову к окну.')).toBeVisible();
   }
 };

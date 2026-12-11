@@ -1178,6 +1178,120 @@ export const AgentWithDrafts: Story = {
   }
 };
 
+/** Направление части задевает принятые M01 и M02: выбор последствий обязателен и перед агентным действием. */
+async function changeProducedPart(screen: Screen): Promise<void> {
+  await userEvent.click(partsBlock(screen));
+  await userEvent.type(screen.getAllByRole('textbox', { name: scenarioTexts.treatment.direction })[0], ' Дождь стихает.');
+}
+
+/** Второй диалог принадлежит настоящему useScenario: до него конфликт черновиков ещё ничего не записал. */
+async function saveDraftBeforeAction(screen: Screen): Promise<Screen> {
+  const conflict = within(await screen.findByRole('dialog', { name: commonTexts.unsavedChanges }));
+  await userEvent.click(conflict.getByRole('button', { name: scenarioTexts.drafts.saveAndContinue }));
+  const production = within(await screen.findByRole('dialog', { name: scenarioTexts.save.productionTitle }));
+  await expect(production.getByRole('button', { name: commonTexts.save })).toBeEnabled();
+  await expect(screen.getByTestId('page-model-saves')).toHaveTextContent('Сохранений сценария: 0.');
+  return production;
+}
+
+/** Обычный выбор по плану должен попасть в saveScenesKeeping раньше проверки, прохода и утверждения. */
+async function keepSecondShot(production: Screen): Promise<void> {
+  await userEvent.click(within(production.getByRole('radiogroup', { name: 'M02' })).getByRole('radio', { name: scenarioTexts.check.dialog.keep }));
+  await userEvent.click(production.getByRole('button', { name: commonTexts.save }));
+}
+
+export const CheckWithProducedDraft: Story = {
+  name: 'Проверка с черновиком · выбор приёмки предшествует запуску',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ variant: 'produced' }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    await changeProducedPart(screen);
+    await userEvent.click(screen.getByRole('button', { name: scenarioTexts.check.start }));
+    const production = await saveDraftBeforeAction(screen);
+    await expect(screen.getByTestId('page-model-agent')).toHaveTextContent('Проверок сценария: 0.');
+    await keepSecondShot(production);
+    await waitFor(() => expect(screen.getByTestId('page-model-agent')).toHaveTextContent('Проверок сценария: 1.'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(screen.getByTestId('page-model-saves')).toHaveTextContent('Сохранений сценария: 1 (production). Оставлены принятыми: M02.');
+    await expect(unsavedChip(screen)).not.toBeInTheDocument();
+  }
+};
+
+export const AgentWithProducedDraft: Story = {
+  name: 'Проход с черновиком · выбранный keep записан до запуска агента',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ variant: 'produced' }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    // Собственная постановка M01 не меняет утверждение частей: проход остаётся допустимым после записи.
+    await userEvent.type(field(screen, scenarioTexts.fields.action), ' Останавливается раньше.');
+    await confirmScenes(screen, await screen.findByRole('button', { name: scenarioTexts.workflow.createScenes }));
+    const production = await saveDraftBeforeAction(screen);
+    await expect(screen.getByTestId('page-model-agent')).toHaveTextContent('Запусков агента: 0.');
+    await userEvent.click(production.getByRole('radio', { name: scenarioTexts.check.dialog.keep }));
+    await userEvent.click(production.getByRole('button', { name: commonTexts.save }));
+    await waitFor(() => expect(screen.getByTestId('page-model-agent')).toHaveTextContent('Запусков агента: 1.'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(screen.getByTestId('page-model-saves')).toHaveTextContent('Сохранений сценария: 1 (production). Оставлены принятыми: M01.');
+  }
+};
+
+export const ApproveWithProducedDraft: Story = {
+  name: 'Утверждение с черновиком · последствия согласованы до утверждения пары',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ variant: 'produced', needsApproval: true }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    await changeProducedPart(screen);
+    await userEvent.click(await screen.findByRole('button', { name: scenarioTexts.workflow.approveTreatment }));
+    const production = await saveDraftBeforeAction(screen);
+    await expect(screen.getByTestId('page-model-approvals')).toHaveTextContent('Утверждений кастинга и частей: 0.');
+    await keepSecondShot(production);
+    await waitFor(() => expect(screen.getByTestId('page-model-approvals')).toHaveTextContent('Утверждений кастинга и частей: 1.'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(screen.getByTestId('page-model-saves')).toHaveTextContent('Оставлены принятыми: M02.');
+  }
+};
+
+export const DraftProductionFailureAndCancel: Story = {
+  name: 'Проверка с черновиком · ошибка, отмена и повтор сохраняют решение пользователя',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ variant: 'produced', failScenesSaveOnce: true }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    await changeProducedPart(screen);
+    await userEvent.click(screen.getByRole('button', { name: scenarioTexts.check.start }));
+    const production = await saveDraftBeforeAction(screen);
+    await keepSecondShot(production);
+    await screen.findByText('Не удалось сохранить сценарий. Изменения состояния остались в форме.');
+    await expect(production.getByRole('radio', { name: scenarioTexts.check.dialog.keep, checked: true })).toBeInTheDocument();
+    await expect(screen.getByTestId('page-model-agent')).toHaveTextContent('Проверок сценария: 0.');
+    await expect(screen.getByTestId('page-model-saves')).toHaveTextContent('Сохранений сценария: 0.');
+    // Busy временно заменяет кнопку обёрткой подсказки: фокус теряется при замене узла. Ждём естественного
+    // восстановления FocusTrap MUI; Escape на BODY закрыл бы только уведомление, а не верхнее окно.
+    await waitFor(() => {
+      expect(production.getByRole('button', { name: commonTexts.save })).toBeEnabled();
+      const container = screen.getByRole('dialog', { name: scenarioTexts.save.productionTitle }).parentElement;
+      expect(container).not.toBeNull();
+      expect(container).toContainElement(documentOf(context).activeElement as HTMLElement);
+    });
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: scenarioTexts.save.productionTitle })).not.toBeInTheDocument());
+    const conflict = within(await screen.findByRole('dialog', { name: commonTexts.unsavedChanges }));
+    await expect(conflict.getByRole('button', { name: scenarioTexts.drafts.returnToEditor })).toBeEnabled();
+    await userEvent.click(conflict.getByRole('button', { name: scenarioTexts.drafts.returnToEditor }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(unsavedChip(screen)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: scenarioTexts.check.start }));
+    const retry = await saveDraftBeforeAction(screen);
+    await expect(within(retry.getByRole('radiogroup', { name: 'M02' })).getByRole('radio', { name: scenarioTexts.check.dialog.reshoot })).toBeChecked();
+    await keepSecondShot(retry);
+    await waitFor(() => expect(screen.getByTestId('page-model-agent')).toHaveTextContent('Проверок сценария: 1.'));
+    await expect(screen.getByTestId('page-model-saves')).toHaveTextContent('Сохранений сценария: 1 (production). Оставлены принятыми: M02.');
+  }
+};
+
 /** Открывает сравнение готового предложения и подтверждает применение сценария. */
 async function applyScenes(context: Context): Promise<void> {
   const screen = screenOf(context);

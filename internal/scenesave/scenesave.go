@@ -73,10 +73,10 @@ type ImpactShot struct {
 	// Accepted — у плана есть принятый комплект; при Produced без Accepted есть только попытка в работе.
 	Accepted bool `json:"accepted"`
 	// NothingToKeep — производство есть, но перенос (keepFingerprints) ничего не сохранит: принятый
-	// комплект устарел ещё до правки, а непринятых пакетов по прежней постановке нет. Окно выбора
+	// комплект устарел или несовместим с будущим окном/источником, а непринятых пакетов по прежней постановке нет. Окно выбора
 	// такому плану не предлагает. Поле есть только при true.
 	NothingToKeep bool `json:"nothingToKeep,omitempty"`
-	// AcceptanceLost — у плана есть принятый комплект, но он устарел ещё до правки, а перенос
+	// AcceptanceLost — у плана есть принятый комплект, но он устарел или несовместим с будущей постановкой, а перенос
 	// продолжит только попытку по прежней постановке: окно подписывает выбор как выбор о попытке,
 	// а не о принятом видео. Поле есть только при true.
 	AcceptanceLost bool `json:"acceptanceLost,omitempty"`
@@ -253,6 +253,28 @@ func affectedShots(project string, before, after any) ([]affected, error) {
 	initial, _ := initialStates(project)
 	return changedShots(before, after, fingerprintsOf(project, before), fingerprintsOf(project, after),
 		func(id string) (string, error) { return reasonAt(before, after, initial, id) })
+}
+
+// AffectedSceneIDs возвращает планы с изменёнными отпечатками и производные от них тем же
+// правилом, что оценка сохранения. Сценарный проход передаёт отпечатки обоих снимков кастинга:
+// сравнение предложения не должно скрывать последствия общих правил и зависимого материала.
+func AffectedSceneIDs(before, after any, previous, next *dynvalue.Object) ([]string, error) {
+	if before == nil || previous == nil {
+		ids := []string{}
+		for _, scene := range sceneList(after) {
+			ids = append(ids, dynvalue.ToString(dynvalue.Get(scene, "id")))
+		}
+		return ids, nil
+	}
+	shots, err := changedShots(before, after, previous, next, func(string) (string, error) { return textImpactStaging, nil })
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(shots))
+	for _, shot := range shots {
+		ids = append(ids, shot.id)
+	}
+	return ids, nil
 }
 
 // changedShots — планы after, чей отпечаток в next отличается от previous, с причиной reason, плюс
@@ -531,6 +553,29 @@ type keepPlan struct {
 	attempt    bool
 }
 
+// compatibleAcceptance сверяет комплект с будущим окном теми же данными, что читает сборка:
+// ID, фактическое видео, FPS и число кадров. Исторический источник производного комплекта
+// менять нельзя: source_review подтверждает новый отпечаток прежнего источника, но не его замену.
+func compatibleAcceptance(project string, registry, scene any) bool {
+	id, _ := dynvalue.Get(scene, "id").(string)
+	manifest, ok := dynvalue.ReadJSONFile(filepath.Join(project, "assets", "shots", id, "manifest.json"))
+	if !ok || acceptance.ReadAcceptedVideo(project, id) == nil {
+		return false
+	}
+	start, end := dynvalue.Get(scene, "start_frame"), dynvalue.Get(scene, "end_frame_exclusive")
+	if !dynvalue.IsInteger(start) || !dynvalue.IsInteger(end) || dynvalue.ToNumber(end) <= dynvalue.ToNumber(start) ||
+		!dynvalue.StrictEqual(dynvalue.GetPath(manifest, "accepted_edit", "fps"), dynvalue.Get(registry, "fps")) ||
+		!dynvalue.StrictEqual(dynvalue.GetPath(manifest, "accepted_edit", "frames"), dynvalue.ToNumber(end)-dynvalue.ToNumber(start)) {
+		return false
+	}
+	source := dynvalue.GetPath(scene, "derived_from", "shot")
+	derived := dynvalue.StrictEqual(dynvalue.Get(manifest, "kind"), "derived_video")
+	if dynvalue.Truthy(source) || derived {
+		return derived && dynvalue.Truthy(source) && dynvalue.StrictEqual(dynvalue.GetPath(manifest, "generation", "source_shot"), source)
+	}
+	return true
+}
+
 // keepPlans — то же правило, что у самого переноса, для оценки сохранения: окно выбора не должно
 // обещать перенос, который ничего не даст. Принятие сохраняется, если комплект свеж до правки
 // (state — состояние плана по сохранённому реестру, у производного плана — и по источнику) или
@@ -551,7 +596,9 @@ func keepPlans(project string, shots []affected, states map[string]production.Sh
 		was, _ := previous.Value(shot.id).(string)
 		now, _ := next.Value(shot.id).(string)
 		plan := result[shot.id]
-		plan.acceptance = state.Accepted && (state.State == production.StateCompleted || now != "" && now != was && stored[shot.id] == now)
+		scene, _ := findScene(registry, shot.id)
+		plan.acceptance = compatibleAcceptance(project, registry, scene) && state.Accepted &&
+			(state.State == production.StateCompleted || now != "" && now != was && stored[shot.id] == now)
 		result[shot.id] = plan
 	}
 	status, _ := dynvalue.ReadJSONFile(filepath.Join(project, statusPath))
@@ -567,7 +614,7 @@ func keepPlans(project string, shots []affected, states map[string]production.Sh
 		// реестра план выглядит устаревшим по источнику, но сохранение вернёт его принятым.
 		own, _ := next.Value(id).(string)
 		sourceNow, _ := next.Value(source).(string)
-		if !plan.acceptance && states[id].Accepted && own != "" && stored[id] == own && result[source].acceptance &&
+		if !plan.acceptance && compatibleAcceptance(project, registry, scene) && states[id].Accepted && own != "" && stored[id] == own && result[source].acceptance &&
 			sourceNow != "" && dynvalue.StrictEqual(dynvalue.GetPath(status, "shots", id, "source_review", "source_scene_sha256"), sourceNow) {
 			plan.acceptance = true
 		}
@@ -675,6 +722,14 @@ func keepFingerprintsLocked(project string, registry any, shots []affected, prev
 		return nil, err
 	}
 	stored := acceptedFingerprints(project)
+	states, err := production.ShotStates(project)
+	if err != nil {
+		return nil, err
+	}
+	plans, err := keepPlans(project, shots, states, registry, previous, next)
+	if err != nil {
+		return nil, err
+	}
 	set := map[string]bool{}
 	ids := []string{}
 	updates := map[string]string{}
@@ -685,7 +740,7 @@ func keepFingerprintsLocked(project string, registry any, shots []affected, prev
 		set[shot.id] = true
 		was, _ := previous.Value(shot.id).(string)
 		now, _ := next.Value(shot.id).(string)
-		if stored[shot.id] != "" && stored[shot.id] == was && now != "" {
+		if plans[shot.id].acceptance && stored[shot.id] != "" && stored[shot.id] == was && now != "" {
 			ids = append(ids, shot.id)
 			updates[shot.id] = now
 		}
@@ -695,7 +750,7 @@ func keepFingerprintsLocked(project string, registry any, shots []affected, prev
 	moved := func(id string) bool {
 		was, _ := previous.Value(id).(string)
 		now, _ := next.Value(id).(string)
-		return updates[id] != "" || set[id] && now != "" && now != was && stored[id] == now
+		return updates[id] != "" || plans[id].acceptance && set[id] && now != "" && now != was && stored[id] == now
 	}
 	reviews := sourceReviews(project, registry, moved, previous, next)
 	if err := writeAcceptedFingerprintsLocked(project, ids, updates, reviews, lock); err != nil {

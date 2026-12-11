@@ -30,6 +30,9 @@ export function useScenario() {
   // Последний расчёт затронутых планов для текущего черновика: по нему заранее блокируется «Сохранить без производства».
   const [impact, setImpact] = useState<ScenarioSaveImpact | null>(null);
   const [saveRequest, setSaveRequest] = useState<ScenesSaveRequest | null>(null);
+  // Продолжение проверки/прохода ждёт именно записи, а не открытия окна последствий.
+  // Отмена и смена проекта завершают ожидание отказом, сохраняя черновик редактора.
+  const workflowSave = useRef<((saved: boolean) => void) | null>(null);
   const boundsRunning = useRef(false);
   const [params] = useSearchParams();
   const shotParam = params.get(SHOT_PARAM);
@@ -39,6 +42,12 @@ export function useScenario() {
 
   useEffect(() => {
     activeProject.current = project;
+    setSaveRequest(null);
+    return () => {
+      activeProject.current = '';
+      workflowSave.current?.(false);
+      workflowSave.current = null;
+    };
   }, [project]);
 
   const load = useCallback(async () => {
@@ -188,26 +197,8 @@ export function useScenario() {
       setScenes(structuredClone(view?.scenes ?? null));
       return true;
     }
-    setBusy(true);
-    try {
-      if (scenesDirty && scenes) {
-        // Перед запуском агента сценарий сохраняется обычным образом: изменённая постановка требует нового производства.
-        const evaluated = await window.api.scenario.saveImpact(project, scenes);
-        const saved = await window.api.scenario.saveScenes(project, scenes, 'production', evaluated.productionVersion);
-        if (activeProject.current !== project) return false;
-        // Ответ относится к отправленному снимку: поздняя правка остаётся несохранённой и со страховкой.
-        setScenes((current) => (current === scenes ? saved : current));
-        setView((current) => scenesSavedView(current, saved));
-        if (scenesRef.current !== scenes) return false;
-      }
-      await refresh();
-      return activeProject.current === project;
-    } catch (error) {
-      notify(describeError(error), 'error');
-      return false;
-    } finally {
-      setBusy(false);
-    }
+    if (scenesDirty && scenes) return requestScenesSave('production', true);
+    return activeProject.current === project;
   };
 
   // Пустой сценарий для ручного заполнения: только части, планы появятся вторым проходом агента.
@@ -262,14 +253,14 @@ export function useScenario() {
 
   // Записывает черновик и версию производства, по которым показан список затронутых планов. keep — принятые планы, которые
   // остаются принятыми при обычном сохранении (выбор «Оставить принятым» в окне подтверждения).
-  const writeScenes = async (draft: ScenesFile, mode: ScenesSaveMode, keep: string[], productionVersion: string): Promise<void> => {
+  const writeScenes = async (draft: ScenesFile, mode: ScenesSaveMode, keep: string[], productionVersion: string): Promise<boolean> => {
     const saved =
       mode === 'production' && keep.length
         ? await window.api.scenario.saveScenesKeeping(project, draft, keep, productionVersion)
         : await window.api.scenario.saveScenes(project, draft, mode, productionVersion);
     // Проблемы записанного сценария нужны сразу: фоновая проверка черновика могла ещё не закончиться.
     const found = saved.scenes.length ? [] : await window.api.scenario.validateScenes(project, saved).catch((error: unknown) => [describeError(error)]);
-    if (activeProject.current !== project) return;
+    if (activeProject.current !== project) return false;
     // Обновляем основу страховки, но не стираем правки, поступившие после снимка для Save/диалога.
     setScenes((current) => (current === draft ? saved : current));
     setView((current) => scenesSavedView(current, saved));
@@ -278,42 +269,67 @@ export function useScenario() {
     // Черновик частей с проблемами записан: это не ошибка, список остаётся над частями.
     if (found.length) notify(scenarioTexts.notice.treatmentSavedDraft, 'info');
     else notify(mode === 'keep' ? scenarioTexts.notice.scenesSavedKeep : scenarioTexts.notice.scenesSaved, 'success');
+    // После refresh редактор уже мог принять нормализованный ответ saved. Только третий снимок означает
+    // позднюю правку: она остаётся в страховке и требует отдельного решения перед продолжением.
+    return activeProject.current === project && (scenesRef.current === draft || scenesRef.current === saved);
   };
 
-  // Перед записью расчёт затронутых планов повторяется: черновик мог измениться после фонового расчёта.
-  const saveScenes = async (mode: ScenesSaveMode): Promise<void> => {
-    if (!scenes) return;
+  // Перед записью расчёт повторяется. Обычная кнопка заканчивает обработку открытием окна;
+  // проверка, утверждение и проход ждут подтверждённой записи того же снимка и версии производства.
+  const requestScenesSave = async (mode: ScenesSaveMode, waitForConfirmation = false): Promise<boolean> => {
+    if (!scenes) return false;
     const draft = scenes;
     setBusy(true);
     try {
       const value = await window.api.scenario.saveImpact(project, draft);
-      if (activeProject.current !== project) return;
+      if (activeProject.current !== project) return false;
       setImpact(value);
-      // Окно и «Без производства» имеют смысл, только если перенос что-то сохранит: устаревшее до правки он не вернёт,
-      // и сохранение его не ухудшит.
+      // Окно и «Без производства» имеют смысл, только если перенос сохранит пригодные материалы:
+      // устаревшие либо несовместимые с новым окном, FPS или источником выбором keep не исправить.
       const keepable = value.shots.some((shot) => shot.produced && !shot.nothingToKeep);
-      if (!keepable && mode === 'production') await writeScenes(draft, mode, [], value.productionVersion);
+      if (!keepable && mode === 'production') return await writeScenes(draft, mode, [], value.productionVersion);
       else if (mode === 'keep' && !keepable) notify(KEEP_NOTHING_REASON, 'info');
-      else setSaveRequest({ mode, scenes: draft, shots: value.shots, productionVersion: value.productionVersion });
+      else {
+        const request = { mode, scenes: draft, shots: value.shots, productionVersion: value.productionVersion };
+        if (waitForConfirmation)
+          return new Promise<boolean>((resolve) => {
+            workflowSave.current = resolve;
+            setSaveRequest(request);
+          });
+        setSaveRequest(request);
+      }
+      return false;
     } catch (error) {
       notify(describeError(error), 'error');
+      return false;
     } finally {
+      // Ожидание пользовательского выбора не держит busy: иначе кнопки открытого окна были бы заблокированы.
       setBusy(false);
     }
+  };
+  const saveScenes = async (mode: ScenesSaveMode): Promise<void> => {
+    await requestScenesSave(mode);
   };
   const confirmSaveScenes = async (keep: string[] = []): Promise<void> => {
     if (!saveRequest) return;
     setBusy(true);
     try {
-      await writeScenes(saveRequest.scenes, saveRequest.mode, keep, saveRequest.productionVersion);
+      const saved = await writeScenes(saveRequest.scenes, saveRequest.mode, keep, saveRequest.productionVersion);
+      if (activeProject.current !== project) return;
       setSaveRequest(null);
+      workflowSave.current?.(saved);
+      workflowSave.current = null;
     } catch (error) {
       notify(describeError(error), 'error');
     } finally {
       setBusy(false);
     }
   };
-  const cancelSaveScenes = (): void => setSaveRequest(null);
+  const cancelSaveScenes = (): void => {
+    setSaveRequest(null);
+    workflowSave.current?.(false);
+    workflowSave.current = null;
+  };
   // Последний известный расчёт; без него кнопка доступна, а нажатие пересчитывает затронутые планы.
   const keepUseless = !!impact && !impact.shots.some((shot) => shot.produced && !shot.nothingToKeep);
 

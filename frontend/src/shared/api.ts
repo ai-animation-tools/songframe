@@ -517,6 +517,8 @@ export interface Api {
     /** Задания этого и прошлых сеансов; у прошлых log пуст, хвост журнала даёт get. */
     list(): Promise<JobInfo[]>;
     get(id: string): Promise<JobInfo | null>;
+    /** Повторяет только сохранение истории и журнала, не запуская задание заново. */
+    saveHistory(id: string): Promise<JobInfo>;
     /** Сведения задания и его журнал с диска одним текстом для копирования. */
     copyText(id: string): Promise<string>;
   };

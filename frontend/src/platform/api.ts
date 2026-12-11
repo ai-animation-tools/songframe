@@ -250,10 +250,10 @@ export const nativeBindings: Bindings = {
 /**
  * Go-перечисления (jobs.Kind, Status, StepStatus) генерируются как TS enum с теми же строками,
  * а контракт объявляет строковые объединения; значения совпадают, сужается только тип.
- * Необязательные error и modelDownload Go опускает (omitempty, указатели); генератор пишет их
+ * Необязательные error, storageError и modelDownload Go опускает (omitempty, указатели); генератор пишет их
  * как `?: T | null`, а контракт — как `?: T`, поэтому поля копируются только при наличии.
  */
-function toJob({ modelDownload, error, ...info }: jobs.Info): JobInfo {
+function toJob({ modelDownload, error, storageError, ...info }: jobs.Info): JobInfo {
   const job: JobInfo = {
     ...info,
     kind: info.kind as JobInfo['kind'],
@@ -261,6 +261,7 @@ function toJob({ modelDownload, error, ...info }: jobs.Info): JobInfo {
     steps: info.steps.map((step) => ({ ...step, status: step.status as JobStepInfo['status'] }))
   };
   if (error != null) job.error = error;
+  if (storageError != null) job.storageError = storageError;
   if (modelDownload) job.modelDownload = { ...modelDownload, model: modelDownload.model as NonNullable<JobInfo['modelDownload']>['model'] };
   return job;
 }
@@ -832,6 +833,7 @@ export function createApi(b: Bindings): Api {
       return info === null ? null : toJob(info);
     });
   api.jobs.copyText = (id) => call('jobs.copyText', async () => (await b.jobs()).CopyText(id));
+  api.jobs.saveHistory = (id) => call('jobs.saveHistory', async () => toJob(await (await b.jobs()).SaveHistory(id)));
 
   // Диагностика, аккаунт, модели и запуск вызывают CLI (до 10 с на команду): срок ожидания оболочки
   // не ставится, чтобы медленный CLI не показал ложную ошибку связи. Отказ Go приходит текстом

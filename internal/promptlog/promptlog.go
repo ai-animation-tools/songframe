@@ -169,12 +169,21 @@ func Begin(project string, record Record) error {
 // End дописывает итог отправки id: статус, ответ, ошибку и, у платной, сведения генерации.
 // Отправка без записи Begin (журнал не был записан) пропускается.
 func End(project, id, status, response, failure string, paid *Paid) error {
+	return finishRecord(project, id, status, response, failure, paid, false)
+}
+
+// finishRecord снимает живое выполнение даже при отказе чтения. Агентный журнал
+// дополнительно сохраняет окончательную запись при восстановлении из старой истории.
+func finishRecord(project, id, status, response, failure string, paid *Paid, onlyRunning bool) error {
 	live.Lock()
 	delete(live.ids, id)
 	live.Unlock()
 	record, err := Read(project, id)
 	if err != nil || record == nil {
 		return err
+	}
+	if onlyRunning && record.Status != StatusRunning {
+		return nil
 	}
 	finished := Now()
 	record.Status, record.FinishedAt = status, &finished

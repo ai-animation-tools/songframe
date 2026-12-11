@@ -4,6 +4,7 @@ import (
 	"log"
 
 	"songframe/internal/agents"
+	"songframe/internal/projectfs"
 )
 
 // AgentJournal — журнал отправок для менеджера агентов (agents.Options.Journal): задание
@@ -30,12 +31,15 @@ func (AgentJournal) Begin(job agents.Job, prompt, context string, images []strin
 }
 
 // End — итог задания job: статус, ответ агента (result) и причина сбоя.
+// Завершённая запись неизменна: устаревшая running-история после сбоя не затирает ответ.
 func (AgentJournal) End(job agents.Job) {
+	lock := projectfs.LockProject(job.Project)
+	defer lock.Unlock()
 	failure := job.Message
 	if job.Diagnostic != "" && failure != "" {
 		failure = "[" + job.Diagnostic + "] " + failure
 	}
-	if err := End(job.Project, job.ID, job.Status, job.Result, failure, nil); err != nil {
+	if err := finishRecord(job.Project, job.ID, job.Status, job.Result, failure, nil, true); err != nil {
 		log.Printf("Не удалось записать итог отправки агента %s в журнал проекта: %v", job.ID, err)
 	}
 }

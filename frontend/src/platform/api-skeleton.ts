@@ -305,6 +305,7 @@ export function apiSkeleton(): Api {
     jobs: {
       list: stub('jobs.list'),
       get: stub('jobs.get'),
+      saveHistory: stub('jobs.saveHistory'),
       copyText: stub('jobs.copyText')
     },
     diagnostics: {

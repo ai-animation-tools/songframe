@@ -96,6 +96,8 @@ type Info struct {
 	// Log — хвост журнала. У заданий прошлых сеансов в List пуст, Get читает его из файла.
 	Log  string `json:"log"`
 	Code *int   `json:"code"`
+	// StorageError — отказ хранения текущего сеанса; не меняет результат предметного действия.
+	StorageError *string `json:"storageError,omitempty"`
 	// Error — причина первого обязательного сбоя, пригодная для показа без журнала.
 	Error           *string        `json:"error,omitempty"`
 	Steps           []StepInfo     `json:"steps"`
@@ -118,6 +120,7 @@ func (info Info) clone() Info {
 	result.Project = cloneString(info.Project)
 	result.FinishedAt = cloneString(info.FinishedAt)
 	result.Error = cloneString(info.Error)
+	result.StorageError = cloneString(info.StorageError)
 	if info.Code != nil {
 		code := *info.Code
 		result.Code = &code

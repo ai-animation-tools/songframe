@@ -10,6 +10,7 @@ describe('окружение историй', () => {
     expect(() => session.api.diagnostics.reportRendererError({ kind: 'error', message: 'ошибка' })).toThrow('diagnostics.reportRendererError');
     expect(() => session.api.montageWindow.send({ type: 'ready' })).toThrow('montageWindow.send');
     await expect(session.api.projects.close()).rejects.toThrow('projects.close');
+    await expect(session.api.jobs.saveHistory('synthetic')).rejects.toThrow('jobs.saveHistory');
   });
 
   it('отделяет все шесть подписок, отписывает слушателей и очищает сессию', () => {
@@ -73,5 +74,13 @@ describe('окружение историй', () => {
     );
     expect(storyFileUrl(STORY_IMAGE_PATH, 'https://example.test/demo/iframe.html')).toBe('https://example.test/demo/media/story-image.png');
     expect(storyFileUrl('/чужой/проект/private.png', base)).toContain('/media/missing-story-file');
+  });
+
+  it('не вызывает сохранение истории после закрытия витрины', async () => {
+    const saveHistory = vi.fn();
+    const session = createStoryApi({ jobs: { saveHistory } });
+    session.dispose();
+    await expect(session.api.jobs.saveHistory('synthetic')).rejects.toThrow('сессия истории уже закрыта');
+    expect(saveHistory).not.toHaveBeenCalled();
   });
 });

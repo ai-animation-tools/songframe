@@ -96,6 +96,13 @@ export const componentsTexts = {
     interruptedExplanation: ({ message }: { message: string }) =>
       `${message}. Результат задания неизвестен: проверьте его на рабочей странице и при необходимости запустите заново.`,
     emptyLog: 'Журнал пуст.',
+    saveHistory: 'Сохранить историю',
+    savingHistory: 'Сохраняем историю…',
+    savingHistoryReason: 'История этого задания уже сохраняется.',
+    storageWarning: 'История задания сохранена не полностью',
+    storageExplanation: 'Итог задания не меняется. Повторное сохранение истории не запускает задание заново.',
+    historySaved: 'История задания сохранена.',
+    historySaveFailed: ({ reason }: { reason: string }) => `Не удалось сохранить историю: ${reason}`,
     collapseLog: 'Свернуть журнал',
     fullLog: 'Весь журнал'
   },

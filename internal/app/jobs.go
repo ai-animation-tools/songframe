@@ -28,3 +28,9 @@ func (s *JobsService) Get(id string) *jobs.Info {
 
 // CopyText — сведения задания и журнал с диска одним текстом для копирования.
 func (s *JobsService) CopyText(id string) (string, error) { return s.manager.CopyText(id) }
+
+// SaveHistory повторяет только сохранение сведений и журнала без повторного запуска действия.
+func (s *JobsService) SaveHistory(id string) (jobs.Info, error) {
+	info, err := s.manager.SaveHistory(id)
+	return wire.Fill(info), err
+}

@@ -12,8 +12,9 @@ import (
 
 // PaidSubmit отправляет платный запрос папки requestDir через submit и записывает отправку в журнал:
 // до вызова — замороженный промпт, параметры и входы запроса, после — итог по attempt.json
-// (номер генерации, списание, отказ) или причину сбоя. Отмена — cancelled. Сбой записи журнала
-// не мешает отправке: он пишется в лог процесса.
+// (номер генерации, списание, отказ) или причину сбоя. Ошибка при отмене — cancelled;
+// успешный возврат отправки остаётся completed. Сбой записи журнала не мешает отправке:
+// он пишется в лог процесса.
 func PaidSubmit(ctx context.Context, project, requestDir string, place *Place, submit func() error) error {
 	id := NewID("paid")
 	record, ok := paidRecord(project, requestDir)
@@ -30,7 +31,7 @@ func PaidSubmit(ctx context.Context, project, requestDir string, place *Place, s
 	}
 	status, failure := StatusCompleted, ""
 	switch {
-	case ctx.Err() != nil:
+	case err != nil && ctx.Err() != nil:
 		status, failure = StatusCancelled, ctx.Err().Error()
 	case err != nil:
 		status, failure = StatusFailed, err.Error()

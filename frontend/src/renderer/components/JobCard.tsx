@@ -1,13 +1,17 @@
 /** Карточка задания: состояние, шаги с кодами завершения и журнал инструментов. */
 
 import { componentsTexts } from '@shared/texts/components';
-import { type ReactElement, useState } from 'react';
-import { Box, Button, Chip, LinearProgress, Typography } from '@mui/material';
+import { type ReactElement, useEffect, useRef, useState } from 'react';
+import { Alert, AlertTitle, Box, Button, Chip, LinearProgress, Typography } from '@mui/material';
+import SaveOutlinedIcon from '@mui/icons-material/SaveOutlined';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import { JOB_INTERRUPTED_MESSAGE, type JobInfo, type JobStepInfo } from '@shared/types';
 import { JobStatusIcon } from './JobStatusIcon';
 import { DateTime } from './DateTime';
+import { ActionButton } from './ActionButton';
+import { RequestScope } from '../hooks/requestScope';
+import { describeError } from '../state';
 
 function statusChip(job: JobInfo): { color: 'success' | 'error' | 'warning'; label: string } {
   if (job.status === 'done') return { color: 'success', label: componentsTexts.job.success };
@@ -22,8 +26,34 @@ function stepColor(step: JobStepInfo): 'default' | 'success' | 'error' | 'info' 
   return 'default';
 }
 
-export function JobCard({ job, lines = 14, expanded = false }: { job: JobInfo; lines?: number; expanded?: boolean }): ReactElement {
+export function JobCard({ job: input, lines = 14, expanded = false }: { job: JobInfo; lines?: number; expanded?: boolean }): ReactElement {
   const [full, setFull] = useState(expanded);
+  const [saving, setSaving] = useState(false);
+  const savingClick = useRef(false);
+  const scope = useRef(new RequestScope()).current;
+  scope.update(input);
+  const [saved, setSaved] = useState<{ source: JobInfo; job: JobInfo } | null>(null);
+  const [failure, setFailure] = useState<{ source: JobInfo; reason: string } | null>(null);
+  useEffect(() => () => scope.invalidate(), [scope]);
+  // Ответ сохранения применим только к исходному снимку: опрос или смена задания имеют приоритет.
+  const job = saved?.source === input ? saved.job : input;
+  const saveFailure = failure?.source === input ? failure.reason : null;
+  const saveHistory = async (): Promise<void> => {
+    if (savingClick.current) return;
+    savingClick.current = true;
+    setSaving(true);
+    setFailure(null);
+    const current = scope.capture(input);
+    try {
+      const next = await window.api.jobs.saveHistory(input.id);
+      if (current()) setSaved({ source: input, job: next });
+    } catch (error) {
+      if (current()) setFailure({ source: input, reason: describeError(error) });
+    } finally {
+      savingClick.current = false;
+      setSaving(false);
+    }
+  };
   const text = job.log.trim();
   const shown = full ? text : text.split('\n').slice(-lines).join('\n');
   return (
@@ -58,6 +88,34 @@ export function JobCard({ job, lines = 14, expanded = false }: { job: JobInfo; l
         <Typography variant="body2" color="warning.main" sx={{ mt: 0.5 }}>
           {componentsTexts.job.interruptedExplanation({ message: JOB_INTERRUPTED_MESSAGE })}
         </Typography>
+      ) : null}
+      {job.storageError ? (
+        <Alert severity="warning" sx={{ mt: 1 }}>
+          <AlertTitle>{componentsTexts.job.storageWarning}</AlertTitle>
+          <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+            {job.storageError}
+          </Typography>
+          <Typography variant="body2">{componentsTexts.job.storageExplanation}</Typography>
+          {saveFailure && (
+            <Typography variant="body2" sx={{ mt: 0.5 }}>
+              {componentsTexts.job.historySaveFailed({ reason: saveFailure })}
+            </Typography>
+          )}
+          <ActionButton
+            size="small"
+            startIcon={<SaveOutlinedIcon />}
+            disabled={saving}
+            disabledReason={componentsTexts.job.savingHistoryReason}
+            onClick={() => void saveHistory()}
+            sx={{ mt: 1 }}
+          >
+            {saving ? componentsTexts.job.savingHistory : componentsTexts.job.saveHistory}
+          </ActionButton>
+        </Alert>
+      ) : saved?.source === input ? (
+        <Alert severity="success" sx={{ mt: 1 }}>
+          {componentsTexts.job.historySaved}
+        </Alert>
       ) : null}
       <Typography
         component="pre"

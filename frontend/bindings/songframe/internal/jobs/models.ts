@@ -26,6 +26,11 @@ export interface Info {
     "code": number | null;
 
     /**
+     * StorageError — отказ хранения текущего сеанса; не меняет результат предметного действия.
+     */
+    "storageError"?: string | null;
+
+    /**
      * Error — причина первого обязательного сбоя, пригодная для показа без журнала.
      */
     "error"?: string | null;

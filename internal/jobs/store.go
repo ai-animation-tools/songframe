@@ -3,6 +3,7 @@ package jobs
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"log"
 	"math"
@@ -36,13 +37,114 @@ type record struct {
 	Error         *string        `json:"error,omitempty"`
 }
 
-// saveInfo атомарно записывает сведения. Сбой записи не останавливает задание:
-// он попадает только в служебный журнал процесса.
-func saveInfo(directory string, info Info) {
+// saveInfo атомарно записывает сведения и возвращает отказ владельцу задания.
+// Сбой истории не меняет предметный результат; первая запись обязательна до запуска.
+func saveInfo(directory string, info Info) error {
 	value := record{info.ID, info.Project, info.Kind, info.Title, info.Status, info.StartedAt, info.FinishedAt, info.Code, info.Steps, info.ModelDownload, info.Error}
-	if err := projectfs.WriteJSON(filepath.Join(directory, info.ID+".json"), value); err != nil {
-		log.Printf("Не удалось сохранить сведения задания: %v", err)
+	return projectfs.WriteJSON(filepath.Join(directory, info.ID+".json"), value)
+}
+
+// saveInfoLocked удерживает отказ отдельно от кода и ошибки предметного действия.
+// Вызывается под mu; успешная поздняя запись снимает только предупреждение сведений.
+func (m *Manager) saveInfoLocked(j *job) {
+	j.infoErr = saveInfo(m.directory, j.info)
+}
+
+// flushLogLocked дописывает несохранённый суффикс с известной позиции. После частичной
+// записи повтор заменяет те же байты, поэтому журнал не дублируется и не обрезается до хвоста.
+func (m *Manager) flushLogLocked(j *job, sync bool) {
+	if j.logErr != nil {
+		// После отказа Write/Sync повторяем все неподтверждённые байты, включая ранее принятые ОС.
+		j.writtenLog = 0
+		sync = true
 	}
+	if j.logFile == nil {
+		j.logFile, j.logErr = os.OpenFile(m.LogPath(j.info.ID), os.O_WRONLY|os.O_CREATE, 0o600)
+		if j.logErr != nil {
+			return
+		}
+	}
+	if j.writtenLog < int64(len(j.pendingLog)) {
+		data := []byte(j.pendingLog[j.writtenLog:])
+		n, err := j.logFile.WriteAt(data, j.logOffset+j.writtenLog)
+		if err == nil && n != len(data) {
+			err = io.ErrShortWrite
+		}
+		if err != nil {
+			j.logErr = err
+			j.writtenLog = 0
+			_ = j.logFile.Close()
+			j.logFile = nil
+			return
+		}
+		j.writtenLog += int64(n)
+	}
+	if !sync {
+		return
+	}
+	j.logErr = m.syncLog(j.logFile)
+	if j.logErr != nil {
+		j.writtenLog = 0
+		return
+	}
+	// Только успешный Sync подтверждает позицию; до него суффикс остаётся в памяти.
+	j.logOffset += int64(len(j.pendingLog))
+	j.pendingLog = ""
+	j.writtenLog = 0
+}
+
+// closeLogLocked завершает файл журнала, сохраняя сбой Sync/Close для явного повтора.
+func (m *Manager) closeLogLocked(j *job) {
+	m.flushLogLocked(j, true)
+	if j.logFile != nil {
+		if err := j.logFile.Close(); err != nil && j.logErr == nil {
+			j.logErr = err
+		}
+		j.logFile = nil
+	}
+}
+
+// storageWarningLocked не смешивает недоступную историю с результатом операции.
+// Предупреждение живёт в сеансе: несохранённый текст удерживается до успешной записи.
+func storageWarningLocked(j *job) *string {
+	parts := []string{}
+	if j.infoErr != nil {
+		parts = append(parts, "Сведения задания: "+j.infoErr.Error())
+	}
+	if j.logErr != nil {
+		parts = append(parts, "Журнал задания: "+j.logErr.Error())
+	}
+	if len(parts) == 0 {
+		return nil
+	}
+	text := "История задания сохранена не полностью. " + strings.Join(parts, " ") + " Устраните причину и сохраните историю до закрытия программы; действие повторять не нужно."
+	return &text
+}
+
+// SaveHistory повторяет только запись текущих сведений и несохранённого журнала.
+// Run и подписчики предметного завершения не вызываются; статус, код и время не меняются.
+func (m *Manager) SaveHistory(id string) (Info, error) {
+	m.mu.Lock()
+	j, ok := m.jobs[id]
+	if !ok {
+		m.mu.Unlock()
+		return Info{}, ErrNotFound
+	}
+	if j.info.PreviousSession {
+		// В прошлом сеансе несохранённого суффикса нет; не открываем его журнал с нулевой позиции.
+		m.saveInfoLocked(j)
+	} else if j.info.Status == StatusRunning {
+		m.flushLogLocked(j, true)
+		m.saveInfoLocked(j)
+	} else {
+		m.closeLogLocked(j)
+		m.saveInfoLocked(j)
+	}
+	result := m.snapshotLocked(j)
+	err := errors.Join(j.infoErr, j.logErr)
+	m.mu.Unlock()
+	m.emit(Change{ID: result.ID, Project: result.Project, Status: result.Status})
+	return result, err
 }
 
 // loadSaved читает сведения прошлых сеансов: новые сверху, не больше limit; лишние удаляются
@@ -95,7 +197,9 @@ func loadSaved(directory string, limit int, now string) []Info {
 				job.Steps[step].Status = StepFailed
 			}
 		}
-		saveInfo(directory, *job)
+		if err := saveInfo(directory, *job); err != nil {
+			log.Printf("Не удалось сохранить прерванное задание: %v", err)
+		}
 	}
 	return jobs
 }

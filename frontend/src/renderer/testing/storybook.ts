@@ -429,6 +429,7 @@ export function createStoryApi(overrides: ApiOverrides = {}): StoryApiSession {
     jobs: {
       list: guardedAsync(merged.jobs.list),
       get: guardedAsync(merged.jobs.get),
+      saveHistory: guardedAsync(merged.jobs.saveHistory),
       copyText: guardedAsync(merged.jobs.copyText)
     },
     diagnostics: {

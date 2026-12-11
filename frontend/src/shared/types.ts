@@ -1192,6 +1192,8 @@ export interface JobInfo {
   code: number | null;
   /** Причина первого обязательного сбоя, пригодная для показа без открытия журнала. */
   error?: string;
+  /** Ошибка сохранения истории текущего сеанса; не меняет итог предметного задания. */
+  storageError?: string;
   steps: JobStepInfo[];
   /** Загрузка весов относится к приложению, а не к данным текущего клипа. */
   modelDownload?: { model: 'song-timing-v1' | VocalModelId; directory: string };

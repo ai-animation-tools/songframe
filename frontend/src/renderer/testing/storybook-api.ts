@@ -341,6 +341,7 @@ export function unconfiguredStoryApi(): Api {
     jobs: {
       list: async () => unconfigured('jobs.list'),
       get: async () => unconfigured('jobs.get'),
+      saveHistory: async () => unconfigured('jobs.saveHistory'),
       copyText: async () => unconfigured('jobs.copyText')
     },
     diagnostics: {

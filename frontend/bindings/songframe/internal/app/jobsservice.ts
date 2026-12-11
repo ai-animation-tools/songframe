@@ -36,3 +36,10 @@ export function Get(id: string): $CancellablePromise<jobs$0.Info | null> {
 export function List(): $CancellablePromise<jobs$0.Info[]> {
     return $Call.ByID(1426213156);
 }
+
+/**
+ * SaveHistory повторяет только сохранение сведений и журнала без повторного запуска действия.
+ */
+export function SaveHistory(id: string): $CancellablePromise<jobs$0.Info> {
+    return $Call.ByID(2854519467, id);
+}

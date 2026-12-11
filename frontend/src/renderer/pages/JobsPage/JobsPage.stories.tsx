@@ -3,10 +3,12 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { commonTexts } from '@shared/texts/common';
 import { jobsTexts } from '@shared/texts/jobs';
+import { componentsTexts } from '@shared/texts/components';
 import type { PreviousSessionInfo } from '@shared/types';
 import { draftDialogOptions } from '../../testing/dialogDraftStories';
 import { checkDraftDialog } from '../../testing/dialogDraftPlay';
 import { JobsPage } from './JobsPage';
+import { createJobHistoryStory } from '../../testing/jobHistoryStories';
 const meta = { title: 'Страницы/Задания', component: JobsPage, tags: ['!autodocs'], parameters: { songframe: draftDialogOptions(true) } } satisfies Meta<
   typeof JobsPage
 >;
@@ -63,5 +65,39 @@ export const PreviousSessionClean: Story = {
     const canvas = within(canvasElement);
     await canvas.findByText(jobsTexts.empty);
     await expect(canvas.queryByText(jobsTexts.previousCrashTitle)).not.toBeInTheDocument();
+  }
+};
+
+let historyModel = createJobHistoryStory();
+export const SaveToolHistory: Story = {
+  name: 'История инструмента · отказ сохранения и явный повтор',
+  tags: ['ci'],
+  parameters: {
+    songframe: {
+      ...draftDialogOptions(true),
+      createApi: () => {
+        historyModel = createJobHistoryStory();
+        return {
+          ...draftDialogOptions(true).createApi?.(),
+          ...historyModel.api,
+          agents: { list: async () => [] },
+          diagnostics: { previousSession: async () => null }
+        };
+      }
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: componentsTexts.job.saveHistory }));
+    await expect(canvas.getByRole('button', { name: componentsTexts.job.savingHistory })).toBeDisabled();
+    historyModel.finish();
+    await expect(await canvas.findByText(componentsTexts.job.historySaveFailed({ reason: 'Каталог истории пока недоступен.' }))).toBeVisible();
+    await expect(historyModel.calls()).toBe(1);
+    await userEvent.click(canvas.getByRole('button', { name: componentsTexts.job.saveHistory }));
+    historyModel.finish();
+    await expect(await canvas.findByText(componentsTexts.job.historySaved)).toBeVisible();
+    await expect(canvas.queryByText(componentsTexts.job.storageWarning)).not.toBeInTheDocument();
+    await expect(canvas.getByText(componentsTexts.job.success)).toBeVisible();
+    await expect(historyModel.calls()).toBe(2);
   }
 };

@@ -85,6 +85,8 @@ type Options struct {
 type Manager struct {
 	directory string
 	now       func() time.Time
+	// syncLog — сброс журнала; отдельная зависимость позволяет проверить отказ отложенной записи.
+	syncLog func(*os.File) error
 
 	mu        sync.Mutex
 	jobs      map[string]*job
@@ -105,6 +107,12 @@ type job struct {
 	done     chan struct{}
 	logFile  *os.File
 	lastLog  time.Time
+	// Ошибки хранения и несохранённый суффикс принадлежат менеджеру, не предметному действию.
+	infoErr    error
+	logErr     error
+	pendingLog string
+	logOffset  int64
+	writtenLog int64
 }
 
 // cancelReason — причина отмены задания; её текст становится JobInfo.error.
@@ -117,6 +125,7 @@ func (c *cancelReason) Error() string { return c.text }
 func New(localDir string, options Options) *Manager {
 	m := &Manager{
 		directory: filepath.Join(localDir, "jobs"),
+		syncLog:   func(file *os.File) error { return file.Sync() },
 		now:       options.Now,
 		jobs:      map[string]*job{},
 		listeners: map[uint64]func(Change){},
@@ -146,7 +155,7 @@ func (m *Manager) timestamp() string {
 
 // Start регистрирует задание, сохраняет сведения и запускает шаги по очереди в отдельной
 // горутине. Возвращает снимок только что созданного задания (status running).
-// Ошибка — только неверные параметры или невозможность создать каталог заданий;
+// Ошибка — неверные параметры или невозможность сохранить начальные сведения и журнал;
 // тогда задание не регистрируется.
 func (m *Manager) Start(spec Spec) (Info, error) {
 	if spec.Title == "" || spec.Kind == "" {
@@ -186,8 +195,24 @@ func (m *Manager) Start(spec Spec) (Info, error) {
 		info.Steps[index] = StepInfo{Label: step.label(), Tool: step.Tool, Status: StepPending}
 	}
 	j := &job{info: info, sequence: m.sequence, cancel: cancel, done: make(chan struct{})}
+	// До регистрации и первого Run должны существовать обе постоянные записи.
+	m.flushLogLocked(j, true)
+	if j.logErr != nil {
+		if j.logFile != nil {
+			_ = j.logFile.Close()
+		}
+		m.mu.Unlock()
+		cancel(nil)
+		return Info{}, fmt.Errorf("не удалось подготовить журнал задания: %w", j.logErr)
+	}
+	if err := saveInfo(m.directory, j.info); err != nil {
+		_ = j.logFile.Close()
+		_ = os.Remove(m.LogPath(id))
+		m.mu.Unlock()
+		cancel(nil)
+		return Info{}, err
+	}
 	m.jobs[id] = j
-	saveInfo(m.directory, j.info)
 	snapshot := m.snapshotLocked(j)
 	m.mu.Unlock()
 	m.emit(Change{ID: id, Project: info.Project, Status: StatusRunning})
@@ -233,11 +258,8 @@ func (m *Manager) run(ctx context.Context, j *job, steps []Step) {
 	finished := m.timestamp()
 	j.info.Code = &code
 	j.info.FinishedAt = &finished
-	saveInfo(m.directory, j.info)
-	if j.logFile != nil {
-		j.logFile.Close()
-		j.logFile = nil
-	}
+	m.closeLogLocked(j)
+	m.saveInfoLocked(j)
 	final := m.snapshotLocked(j)
 	listeners := make([]func(Info, string), 0, len(m.finished))
 	for _, listener := range m.finished {
@@ -316,35 +338,25 @@ func (m *Manager) runStep(ctx context.Context, j *job, step Step) (int, string) 
 func (m *Manager) update(j *job, change func()) {
 	m.mu.Lock()
 	change()
-	saveInfo(m.directory, j.info)
+	m.saveInfoLocked(j)
 	event := Change{ID: j.info.ID, Project: cloneString(j.info.Project), Status: j.info.Status}
 	m.mu.Unlock()
 	m.emit(event)
 }
 
-// write дописывает текст в <id>.log и хвост в памяти. Ошибка файла журнала не останавливает
-// задание: хвост в памяти и сведения остаются, причина уходит в служебный журнал.
+// write дописывает текст в хвост и очередь записи. Поздний отказ файла оставляет
+// суффикс в памяти и отдельное предупреждение; предметное действие не повторяется.
 func (m *Manager) write(j *job, text string) {
 	if text == "" {
 		return
 	}
 	m.mu.Lock()
-	if j.logFile == nil {
-		file, err := os.OpenFile(filepath.Join(m.directory, j.info.ID+".log"), os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
-		if err != nil {
-			log.Printf("Не удалось открыть журнал задания %s: %v", j.info.ID, err)
-		} else {
-			j.logFile = file
-		}
-	}
-	if j.logFile != nil {
-		if _, err := j.logFile.WriteString(text); err != nil {
-			log.Printf("Не удалось записать журнал задания %s: %v", j.info.ID, err)
-		}
-	}
-	j.tail = lastRunes(j.tail+text, LogTail)
+	hadWarning := storageWarningLocked(j) != nil
+	j.pendingLog += text
 	now := time.Now()
-	publish := now.Sub(j.lastLog) >= logEventInterval
+	m.flushLogLocked(j, now.Sub(j.lastLog) >= logEventInterval)
+	j.tail = lastRunes(j.tail+text, LogTail)
+	publish := now.Sub(j.lastLog) >= logEventInterval || hadWarning != (storageWarningLocked(j) != nil)
 	if publish {
 		j.lastLog = now
 	}
@@ -358,6 +370,7 @@ func (m *Manager) write(j *job, text string) {
 // snapshotLocked возвращает копию для вызывающего; вызывается под mu.
 func (m *Manager) snapshotLocked(j *job) Info {
 	info := j.info.clone()
+	info.StorageError = storageWarningLocked(j)
 	if !info.PreviousSession {
 		info.Log = strings.ToValidUTF8(trimBrokenStart([]byte(j.tail)), "\uFFFD")
 	}

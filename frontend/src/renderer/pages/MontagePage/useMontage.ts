@@ -5,6 +5,7 @@ import type { JobInfo } from '@shared/types';
 import { useApp } from '../../state';
 import {
   addClip,
+  applyProblem,
   clipLength,
   historyReducer,
   initialDraft,
@@ -56,11 +57,13 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
     setSeekVersion((value) => value + 1);
   };
   const [job, setJob] = useState<JobInfo | null>(null);
+  const operation = useRef(false);
+  const locked = useRef(false);
+  locked.current = busy || job?.status === 'running';
   const [jobAction, setJobAction] = useState<'export' | 'apply' | null>(null);
   const [video, setVideo] = useState<string | null>(null);
   const [applyOpen, setApplyOpen] = useState(false);
   const draft = history.present;
-  const commit = useCallback((next: MontageDraft) => dispatch({ type: 'commit', draft: next }), []);
   const snapshot = useCallback(
     (next: MontageDraft): MontageDraft => ({
       ...next,
@@ -77,6 +80,24 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
     []
   );
 
+  // Жест может завершиться после чтения метаданных. Его старый снимок получает длины той же
+  // выбранной версии до записи истории; отмена и повтор меняют монтаж, а не знание об исходнике.
+  const commit = useCallback(
+    (next: MontageDraft) => {
+      if (!alive.current || !context() || operation.current || locked.current) return;
+      dispatch({ type: 'commit', draft: snapshot(next) });
+    },
+    [snapshot, context]
+  );
+  // История защищена у владельца, поэтому поздний обработчик кнопки или клавиши не обходит busy.
+  const editHistory = useCallback(
+    (action: { type: 'undo' | 'redo' }) => {
+      if (!alive.current || !context() || operation.current || locked.current) return;
+      dispatch(action);
+    },
+    [context]
+  );
+
   /** scenes — сцены начальной пробы; по умолчанию выбранные при открытии страницы. */
   const load = useCallback(
     async (scenes: string[] = shots): Promise<void> => {
@@ -84,6 +105,7 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
       ++catalogVersion.current;
       ++draftVersion.current;
       setError(null);
+      locked.current = true;
       setBusy(true);
       try {
         const next = await api().view(project);
@@ -151,7 +173,9 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
   }, []);
 
   const operate = async (action: () => Promise<void>): Promise<void> => {
+    if (!alive.current || !context() || operation.current || locked.current) return;
     const request = requestId.current;
+    operation.current = true;
     setBusy(true);
     try {
       await action();
@@ -159,6 +183,7 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
       // Панель и плеер закреплены, поэтому итог операции виден только в уведомлении.
       if (alive.current && context() && requestId.current === request) notify(describeError(cause), 'error');
     } finally {
+      operation.current = false;
       if (alive.current && context() && requestId.current === request) setBusy(false);
     }
   };
@@ -238,7 +263,9 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
     });
   const apply = (): Promise<void> =>
     operate(async () => {
-      if (view && selectedSourceProblem(draft, view)) throw new Error(selectedSourceProblem(draft, view)!);
+      if (!view) return;
+      const problem = applyProblem(draft, view);
+      if (problem) throw new Error(problem);
       const started = await api().apply(project, draft);
       if (!alive.current) return;
       setJob(started);
@@ -289,18 +316,18 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
   useEffect(() => {
     if (view?.scenarioStatus !== 'ready') return;
     const handler = (event: KeyboardEvent): void => {
-      if (event.defaultPrevented || applyOpen || busy || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+      if (event.defaultPrevented || applyOpen || operation.current || locked.current || !(event.ctrlKey || event.metaKey) || event.altKey) return;
       if (overlayOpen()) return;
       if ((event.target as HTMLElement)?.closest('input, textarea, select, [contenteditable="true"]')) return;
       // Физическая клавиша, а не символ: в русской раскладке Ctrl+Z приходит как «я», Ctrl+Y — как «н».
       const redo = event.code === 'KeyY' || (event.code === 'KeyZ' && event.shiftKey);
       if (event.code !== 'KeyZ' && !redo) return;
       event.preventDefault();
-      dispatch({ type: redo ? 'redo' : 'undo' });
+      editHistory({ type: redo ? 'redo' : 'undo' });
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [applyOpen, busy, view?.scenarioStatus]);
+  }, [applyOpen, editHistory, view?.scenarioStatus]);
 
   // Стабильный обработчик позволяет каталогу пропускать кадровые обновления плеера.
   const addSource = useCallback(
@@ -362,7 +389,7 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
     draft,
     history,
     commit,
-    dispatch,
+    dispatch: editHistory,
     selected,
     setSelected,
     frame,
@@ -384,6 +411,10 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
     apply,
     applyOpen,
     setApplyOpen,
+    applyProblem: view ? applyProblem(draft, view) : montageTexts.addClipRequired,
+    requestApply: () => {
+      if (!operation.current && !locked.current && view && !applyProblem(draft, view)) setApplyOpen(true);
+    },
     job,
     jobAction,
     video,

@@ -1,6 +1,7 @@
 /** Ручные ответы каталога проверяют отсутствие неявной замены монтажного черновика. */
 import type * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { JobInfo } from '@shared/types';
 import type { MontageDraft, MontageView } from '@shared/montage';
 import { HookHarness, deferred, settle } from '../../testing/hookHarness';
 import { useMontage } from './useMontage';
@@ -20,11 +21,12 @@ vi.mock('react', async (original) => {
 const notify = vi.fn();
 const describeError = (reason: unknown) => String(reason);
 vi.mock('../../state', () => ({ useApp: () => ({ notify, describeError }) }));
-const api = { montage: { view: vi.fn(), load: vi.fn(), save: vi.fn() } };
+const api = { montage: { view: vi.fn(), load: vi.fn(), save: vi.fn(), apply: vi.fn(), export: vi.fn() } };
 const shots = ['M01'];
 const preferred = {};
 let project: string;
 let harness: HookHarness;
+const listeners = new Set<(event: KeyboardEvent) => void>();
 const catalogue = (sha256 = 'current-1'): MontageView => ({
   scenarioStatus: 'ready',
   fps: 24,
@@ -48,7 +50,13 @@ beforeEach(async () => {
   harness = new HookHarness();
   project = '/synthetic/alpha';
   api.montage.view.mockResolvedValue(catalogue());
-  vi.stubGlobal('window', { api, addEventListener: vi.fn(), removeEventListener: vi.fn() });
+  listeners.clear();
+  vi.stubGlobal('window', {
+    api,
+    addEventListener: (_name: string, handler: (event: KeyboardEvent) => void) => listeners.add(handler),
+    removeEventListener: (_name: string, handler: (event: KeyboardEvent) => void) => listeners.delete(handler)
+  });
+  vi.stubGlobal('document', { querySelector: () => null });
   render();
   await settle();
   render();
@@ -125,5 +133,132 @@ describe('адресное обновление каталога монтажа'
     pending.resolve(catalogue('current-2'));
     await reading;
     expect(render().draft.clips[0].source_sha256).toBe('current-1');
+  });
+});
+
+// Поздний commit — тот же вход, которым таймлайн завершает жест над старым снимком.
+describe('метаданные во время монтажного жеста', () => {
+  it('сохраняет длину и расширения после жеста, отмены и повтора', () => {
+    const gesture = structuredClone(render().draft);
+    gesture.clips[0].source_frames = null;
+    render().commit(gesture);
+    const base = structuredClone(render().draft);
+    render().onMetadata(base.clips[0].path, 144, base.clips[0].source_sha256);
+    const before = render();
+    const next = { ...base, audio: { ...base.audio, start_frame: 5, end_frame_exclusive: 53 }, note: 'сохранить' };
+    before.commit(next);
+    const after = render();
+    expect(after.draft.clips[0].source_frames).toBe(144);
+    expect(after.draft.audio).toEqual(next.audio);
+    expect(after.draft).toMatchObject({ note: 'сохранить' });
+    expect(after.history.past).toHaveLength(before.history.past.length + 1);
+    after.dispatch({ type: 'undo' });
+    expect(render().draft.audio).toEqual(base.audio);
+    expect(render().draft.clips[0].source_frames).toBe(144);
+    render().dispatch({ type: 'redo' });
+    expect(render().draft.audio).toEqual(next.audio);
+    expect(render().draft.clips[0].source_frames).toBe(144);
+  });
+
+  it('отмена жеста не создаёт правку, повтор метаданных не нужен', () => {
+    const before = render();
+    const clip = before.draft.clips[0];
+    before.onMetadata(clip.path, 144, clip.source_sha256);
+    // pointercancel не вызывает commit; вернулась только информация о выбранном источнике.
+    const after = render();
+    expect(after.draft.clips[0].source_frames).toBe(144);
+    expect(after.history.past).toHaveLength(before.history.past.length);
+    expect(after.dirty).toBe(false);
+    after.commit({ ...before.draft, name: 'Следующий жест' });
+    expect(render().draft.clips[0].source_frames).toBe(144);
+  });
+
+  it('кэш другого материала по прежнему пути не дописывает длину старой версии', () => {
+    const before = render();
+    const clip = before.draft.clips[0];
+    before.onMetadata(clip.path, 12, 'другая версия');
+    before.commit({ ...before.draft, name: 'Старая версия' });
+    expect(render().draft.clips[0].source_frames).toBe(clip.source_frames);
+    expect(render().draft.clips[0].source_end_frame_exclusive).toBe(clip.source_end_frame_exclusive);
+  });
+});
+
+describe('входы применения монтажа', () => {
+  it('не открывает подтверждение и не запускает API для известного неверного окна', async () => {
+    const before = render();
+    before.commit({ ...before.draft, audio: { ...before.draft.audio, start_frame: 1, end_frame_exclusive: 49 } });
+    render().requestApply();
+    expect(render().applyOpen).toBe(false);
+    await render().apply();
+    expect(api.montage.apply).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledWith(expect.stringContaining('начало первого'), 'error');
+  });
+
+  it('открывает подтверждение пригодного монтажа', () => {
+    render().requestApply();
+    expect(render().applyOpen).toBe(true);
+  });
+});
+
+const runningJob: JobInfo = {
+  id: 'synthetic-job',
+  kind: 'tool',
+  project: '/synthetic/alpha',
+  title: 'Монтаж',
+  status: 'running',
+  startedAt: '',
+  finishedAt: null,
+  log: '',
+  code: null,
+  steps: []
+};
+
+/** Долгое задание и незавершённый API блокируют самих владельцев правок, включая старые обработчики. */
+describe('общая занятость монтажного редактора', () => {
+  it.each(['export', 'apply'] as const)('защищает историю, жест и повторный запуск во время %s', async (action) => {
+    render().commit({ ...render().draft, name: 'Зафиксированная проба' });
+    const before = render();
+    const captured = structuredClone(before.draft);
+    if (action === 'export') api.montage.export.mockResolvedValue({ job: runningJob, video: 'plan/batches/probe.mp4' });
+    else api.montage.apply.mockResolvedValue(runningJob);
+    await (action === 'export' ? before.exportVideo() : before.apply());
+    const active = render();
+    expect(active.job?.status).toBe('running');
+    active.dispatch({ type: 'undo' });
+    before.dispatch({ type: 'redo' });
+    before.commit({ ...captured, name: 'Поздний жест', audio: { ...captured.audio, start_frame: 2 } });
+    const preventDefault = vi.fn();
+    for (const code of ['KeyZ', 'KeyY'])
+      for (const shiftKey of [false, true]) {
+        for (const handler of listeners)
+          handler({ code, ctrlKey: true, shiftKey, target: { closest: () => null }, preventDefault } as unknown as KeyboardEvent);
+      }
+    await active.exportVideo();
+    await active.apply();
+    active.requestApply();
+    const after = render();
+    expect(after.draft).toEqual(captured);
+    expect(after.history).toEqual(active.history);
+    expect(after.applyOpen).toBe(false);
+    expect(preventDefault).not.toHaveBeenCalled();
+    expect(api.montage.export).toHaveBeenCalledTimes(action === 'export' ? 1 : 0);
+    expect(api.montage.apply).toHaveBeenCalledTimes(action === 'apply' ? 1 : 0);
+  });
+
+  it('блокирует синхронные старые обработчики до первого ответа API, после завершения снова разрешает правки', async () => {
+    render().commit({ ...render().draft, name: 'До сохранения' });
+    const before = render();
+    const pending = deferred<{ id: string; name: string; updatedAt: string }>();
+    api.montage.save.mockReturnValue(pending.promise);
+    const saving = before.save();
+    before.dispatch({ type: 'undo' });
+    before.commit({ ...before.draft, name: 'Слишком поздно' });
+    await before.save();
+    expect(api.montage.save).toHaveBeenCalledTimes(1);
+    expect(render().draft).toEqual(before.draft);
+    pending.resolve({ id: 'saved', name: before.draft.name, updatedAt: '' });
+    await saving;
+    render().commit({ ...render().draft, name: 'После сохранения' });
+    expect(render().draft.name).toBe('После сохранения');
   });
 });

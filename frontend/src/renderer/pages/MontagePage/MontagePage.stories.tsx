@@ -270,3 +270,62 @@ export const ChangedMaterialRefresh: Story = {
     await expect(within(material).getByRole('button', { name: montageTexts.replaceCurrent })).toBeEnabled();
   }
 };
+
+export const WorkingAttemptBlocksApply: Story = {
+  name: 'Рабочая попытка · известная причина недоступности применения до подтверждения',
+  tags: ['ci'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const screen = within(canvasElement.ownerDocument.body);
+    await canvas.findByRole('textbox', { name: montageTexts.draftName });
+    await expect(canvas.getByRole('button', { name: montageTexts.exportVideo })).toBeEnabled();
+    await userEvent.click(canvas.getByRole('button', { name: montageTexts.more }));
+    const apply = await screen.findByRole('menuitem', { name: new RegExp(montageTexts.applyToScenes) });
+    await expect(apply).toHaveAttribute('aria-disabled', 'true');
+    await expect(apply).toHaveTextContent(montageTexts.applyAcceptedVideo);
+    await expect(screen.queryByRole('dialog', { name: montageTexts.applyTitle })).toBeNull();
+  }
+};
+
+// Задание существует только в модели: работающий экспорт не исполняет медиа и не заканчивается сам по таймеру.
+const montageRunningJob = {
+  id: 'montage-busy-story',
+  kind: 'tool' as const,
+  title: 'Экспорт монтажной пробы',
+  status: 'running' as const,
+  project: MONTAGE_PROJECT,
+  startedAt: '2026-01-01T10:00:00Z',
+  finishedAt: null,
+  code: null,
+  log: '',
+  steps: []
+};
+export const RunningJobLocksAllEdits: Story = {
+  name: 'Идущее задание · клавиши истории и поля музыки заблокированы',
+  tags: ['ci'],
+  parameters: {
+    songframe: {
+      createApi: () => ({
+        montage: { view: async () => structuredClone(montageView()), export: async () => ({ job: montageRunningJob, video: 'plan/batches/synthetic.mp4' }) },
+        jobs: { get: async () => montageRunningJob }
+      })
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const name = await canvas.findByRole('textbox', { name: montageTexts.draftName });
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Проба перед экспортом');
+    await userEvent.tab();
+    await userEvent.click(canvas.getByRole('button', { name: montageTexts.exportVideo }));
+    await waitFor(() => expect(canvas.getByRole('button', { name: montageTexts.undo })).toBeDisabled());
+    await expect(canvas.getByRole('spinbutton', { name: montageTexts.audioStart })).toBeDisabled();
+    await expect(canvas.getByRole('spinbutton', { name: montageTexts.audioEnd })).toBeDisabled();
+    pressHistoryKey('KeyZ', 'я');
+    pressHistoryKey('KeyY', 'н');
+    await userEvent.tab();
+    fireEvent.blur(canvas.getByRole('spinbutton', { name: montageTexts.audioStart }));
+    await expect(canvas.getByRole('textbox', { name: montageTexts.draftName })).toHaveValue('Проба перед экспортом');
+    await expect(canvas.getByRole('spinbutton', { name: montageTexts.audioStart })).toHaveValue(0);
+  }
+};

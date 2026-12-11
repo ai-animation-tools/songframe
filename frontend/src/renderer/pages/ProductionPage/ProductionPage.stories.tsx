@@ -34,7 +34,7 @@ import {
   type ProductionPageModelOptions
 } from '../../testing/productionPageStories';
 import { derivedShotTexts } from '@shared/texts/derived-shot';
-import { derivedPreview } from '../../testing/derivedStories';
+import { DERIVED_BUILD_FAILURE, derivedPreview } from '../../testing/derivedStories';
 import { attemptLabel } from './planPath';
 import { emptySpend, spendEntry } from '../../testing/spendStories';
 
@@ -3097,5 +3097,38 @@ export const DerivedTargetConfirmation: Story = {
     await expect(dialog.getByText(derivedShotTexts.replaceDescription({ shot: 'M02' }))).toBeVisible();
     await userEvent.click(dialog.getByRole('button', { name: commonTexts.cancel }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: derivedShotTexts.replaceTitle })).toBeNull());
+  }
+};
+
+export const DerivedFailedRebuildKeepsPreview: Story = {
+  tags: ['ci'],
+  name: 'Производный план · сбой пересборки сохраняет последнюю пробу',
+  parameters: {
+    songframe: options(
+      {
+        shots: () => baseShots().map((shot) => (shot.id === 'M02' ? { ...shot, derivedFrom: 'M01' } : shot)),
+        derived: { view: { preview: derivedPreview(), hasAsset: false }, failBuildOnce: true }
+      },
+      '/project/production?shot=M02'
+    )
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    const video = () => context.canvasElement.querySelector(`video[aria-label="${derivedShotTexts.previewVideo}"]`) as HTMLVideoElement;
+    await screen.findByText(derivedShotTexts.preview, {}, POLL_TIMEOUT);
+    const previous = video().src;
+    await userEvent.click(await screen.findByRole('button', { name: derivedShotTexts.rebuild }, POLL_TIMEOUT));
+    await waitFor(() => expect(screen.getByRole('button', { name: derivedShotTexts.accept })).toBeDisabled(), POLL_TIMEOUT);
+    await expect(video().src).toBe(previous);
+    await screen.findByText(DERIVED_BUILD_FAILURE, {}, POLL_TIMEOUT);
+    await expect(video().src).toBe(previous);
+    await waitFor(() => expect(screen.getByRole('button', { name: derivedShotTexts.accept })).toBeEnabled(), POLL_TIMEOUT);
+    // Возврат на план вновь читает последнее задание и прежнюю пробу из одной модели API.
+    await userEvent.click(screen.getByText('M01', { selector: 'p' }));
+    await shotHeading(context, 'M01');
+    await userEvent.click(screen.getByText('M02', { selector: 'p' }));
+    await screen.findByText(derivedShotTexts.preview, {}, POLL_TIMEOUT);
+    await expect(video().src).toBe(previous);
+    await expect(await screen.findByText(DERIVED_BUILD_FAILURE, {}, POLL_TIMEOUT)).toBeInTheDocument();
   }
 };

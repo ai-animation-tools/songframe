@@ -11,6 +11,7 @@ import {
   createDerivedScenario,
   derivedPreview,
   DERIVED_ACCEPT_FAILURE,
+  DERIVED_BUILD_FAILURE,
   DERIVED_STORY_PROJECT,
   type DerivedScenarioCall,
   type DerivedScenarioOptions
@@ -176,6 +177,26 @@ export const SaveBuildAccept: Story = {
   }
 };
 export const FreshCandidate: Story = { name: 'Свежий кандидат · приёмка через задание', parameters: scenario({ view: { preview: derivedPreview() } }) };
+
+export const FailedRebuildKeepsPreview: Story = {
+  name: 'Сбой повторной сборки · последняя готовая проба доступна',
+  tags: ['ci'],
+  parameters: scenario({ view: { preview: derivedPreview() }, failBuildOnce: true }),
+  play: async (context) => {
+    const canvas = canvasOf(context);
+    const video = () => context.canvasElement.querySelector(`video[aria-label="${panelTexts.previewVideo}"]`) as HTMLVideoElement;
+    await canvas.findByText(panelTexts.preview);
+    const previous = video().src;
+    await userEvent.click(await enabledButton(context, panelTexts.rebuild));
+    // Новое задание блокирует приёмку, но не убирает уже готовое видео.
+    await waitFor(() => expect(canvas.getByRole('button', { name: panelTexts.accept })).toBeDisabled(), JOB_TIMEOUT);
+    await expect(video().src).toBe(previous);
+    await canvas.findByText(DERIVED_BUILD_FAILURE, {}, JOB_TIMEOUT);
+    await expect(video().src).toBe(previous);
+    await enabledButton(context, panelTexts.accept);
+    await enabledButton(context, panelTexts.rebuild);
+  }
+};
 export const Replacement: Story = {
   name: 'Замена принятого комплекта · отмена и подтверждение',
   // Диалог переводит фокус и обрабатывает Escape: последовательность выполняется только в Canvas.

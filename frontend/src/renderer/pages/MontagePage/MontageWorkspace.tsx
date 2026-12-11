@@ -215,7 +215,7 @@ export function MontageWorkspace({ project, shots, preferred = {} }: { project: 
         exportProblem={exportProblem}
         exportProblemLabel={exportProblemLabel}
         stale={page.stale}
-        applyBlockedReason={page.sourceProblem ?? view.blockedReason ?? null}
+        applyBlockedReason={boundsProblem ?? page.applyProblem}
         onUndo={() => page.dispatch({ type: 'undo' })}
         onRedo={() => page.dispatch({ type: 'redo' })}
         onSave={() => void page.save()}
@@ -223,7 +223,7 @@ export function MontageWorkspace({ project, shots, preferred = {} }: { project: 
         onReopen={() => requestOpen('__refresh')}
         onRemoveDraft={() => setRemoveDraftOpen(true)}
         onExport={() => void page.exportVideo()}
-        onApply={() => page.setApplyOpen(true)}
+        onApply={page.requestApply}
         onShowProblem={() => lengthStatus.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
         onOpenVideo={() => setVideoOpen(true)}
         onSaveVideo={() => void page.saveVideo()}
@@ -398,6 +398,7 @@ export function MontageWorkspace({ project, shots, preferred = {} }: { project: 
         {/* Длинная дорожка прокручивается под закреплённым блоком и не прячется за ним в конце страницы. */}
         <Paper
           variant="outlined"
+          inert={locked}
           sx={{
             p: 2,
             height: timelineHeight,
@@ -421,7 +422,7 @@ export function MontageWorkspace({ project, shots, preferred = {} }: { project: 
               onDropSource={page.addSource}
               onMove={(id, before) => commit({ ...draft, clips: moveClip(draft.clips, id, before) })}
             />
-            <MontageAudioRange draft={draft} trackFrames={trackFrames} onChange={commit} />
+            <MontageAudioRange draft={draft} trackFrames={trackFrames} disabled={locked} onChange={commit} />
             {exportProblem ? (
               <Alert ref={lengthStatus} severity="warning">
                 {exportProblem}
@@ -472,7 +473,7 @@ export function MontageWorkspace({ project, shots, preferred = {} }: { project: 
         open={page.applyOpen}
         draft={draft}
         view={view}
-        busy={page.busy}
+        busy={locked}
         onClose={() => page.setApplyOpen(false)}
         onApply={() => void page.apply()}
       />

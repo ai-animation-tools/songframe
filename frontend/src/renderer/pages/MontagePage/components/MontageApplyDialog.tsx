@@ -5,7 +5,7 @@ import type { ReactElement } from 'react';
 import { Alert, Stack, Typography } from '@mui/material';
 import type { MontageDraft, MontageView } from '@shared/montage';
 import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
-import { clipLength, frameLabel } from '../model';
+import { applyProblem, clipLength, frameLabel } from '../model';
 import { useProjectFps } from '../../../hooks/useProjectFps';
 
 /** Применение отделено от черновика и экспорта: пользователь видит новые границы перед изменением сцен. */
@@ -25,6 +25,7 @@ export function MontageApplyDialog({
   onApply: () => void;
 }): ReactElement {
   const fps = useProjectFps();
+  const problem = applyProblem(draft, view);
   let cursor = draft.audio.start_frame;
   return (
     <ConfirmationDialog
@@ -35,8 +36,8 @@ export function MontageApplyDialog({
       confirmLabel={montageTexts.applyToScenes}
       confirmIcon={<Check />}
       confirmColor="error"
-      confirmDisabled={busy || !!view.blockedReason}
-      confirmDisabledReason={busy ? commonTexts.operationPending : view.blockedReason}
+      confirmDisabled={busy || !!problem}
+      confirmDisabledReason={busy ? commonTexts.operationPending : problem}
       cancelDisabled={busy}
       cancelDisabledReason={commonTexts.operationPending}
       closeDisabled={busy}

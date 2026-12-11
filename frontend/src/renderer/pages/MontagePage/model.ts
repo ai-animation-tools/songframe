@@ -163,6 +163,35 @@ export function selectedSourceProblem(draft: MontageDraft, view: MontageView): s
   return null;
 }
 
+/** Проверяем известные редактору условия до диалога и повторно перед отправкой.
+ * Целостность комплектов и фактические байты окончательно проверяет Go под общей границей проекта.
+ */
+export function applyProblem(draft: MontageDraft, view: MontageView): string | null {
+  if (view.blockedReason) return view.blockedReason;
+  const sourceProblem = selectedSourceProblem(draft, view);
+  if (sourceProblem) return sourceProblem;
+  if (!draft.clips.length) return montageTexts.addClipRequired;
+  if (draft.clips.some((clip) => clip.kind === 'video' && clip.source_frames === null)) return montageTexts.awaitVideoLength;
+  const length = montageLength(draft.clips);
+  const audioLength = draft.audio.end_frame_exclusive - draft.audio.start_frame;
+  if (length !== audioLength) return montageTexts.lengthMismatch({ audioLength, length });
+  if (draft.base_scenes_sha256 !== view.scenesSha256 || draft.clips.some((clip) => draft.base_manifest_sha256[clip.scene] !== view.manifestSha256[clip.scene]))
+    return montageTexts.staleApply;
+  for (const clip of draft.clips) {
+    const source = view.sources.find(
+      (source) => source.scene === clip.scene && source.kind === clip.kind && samePath(source.path, clip.path) && source.sha256 === clip.source_sha256
+    );
+    // Рабочий original ещё не принят: флаг original сам по себе не разрешает применение.
+    if (clip.kind !== 'video' || !source || source.attempt) return montageTexts.applyAcceptedVideo;
+    if (clip.source_frames !== null && clip.source_end_frame_exclusive > clip.source_frames) return montageTexts.sourceBoundsRequired;
+  }
+  const positions = draft.clips.map((clip) => view.scenes.findIndex((scene) => scene.id === clip.scene));
+  if (positions.some((position, index) => position < 0 || position !== positions[0] + index)) return montageTexts.applyNeighbours;
+  if (draft.audio.start_frame !== view.scenes[positions[0]].startFrame || draft.audio.end_frame_exclusive !== view.scenes[positions.at(-1)!].endFrame)
+    return montageTexts.applyOuterBounds;
+  return null;
+}
+
 /** Явный повторный выбор меняет только версию песни, сохраняя окна и дополнительные поля. */
 export function selectCurrentTrack(draft: MontageDraft, view: MontageView): MontageDraft {
   if (!view.trackPath || !view.trackSha256) return draft;

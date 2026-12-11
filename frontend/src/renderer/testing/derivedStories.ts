@@ -78,6 +78,9 @@ function derivedJob(operation: 'build' | 'accept', shot: string, sequence: numbe
 /** Текст первого сбоя приёмки при failAcceptOnce; история сверяет его с показанной ошибкой. */
 export const DERIVED_ACCEPT_FAILURE = 'Не удалось обновить представления. Кандидат сохранён: повторите приёмку без новой сборки.';
 
+/** Сбой повторной сборки оставляет последнюю целую пробу доступной для просмотра. */
+export const DERIVED_BUILD_FAILURE = 'Не удалось собрать новую пробу. Последняя готовая проба сохранена.';
+
 /** Вызов сборки или приёмки в том виде, в каком его получила модель, до проверок. */
 export type DerivedScenarioCall = { operation: 'build' } | { operation: 'accept'; id: string; resultToken: string; targetVersion: string; replace: boolean };
 
@@ -86,6 +89,7 @@ export interface DerivedScenarioOptions {
   initialDelay?: number;
   failLoadOnce?: boolean;
   failAcceptOnce?: boolean;
+  failBuildOnce?: boolean;
   /** Второй опрос получает новые байты по тому же адресу: панель должна сменить узел плеера. */
   sourceChangeOnPoll?: boolean;
   /** Необязательный наблюдатель: истории показывают счётчики, чтобы проверить отсутствие лишних вызовов. */
@@ -105,6 +109,7 @@ export function createDerivedScenario(options: DerivedScenarioOptions = {}): {
   let sequence = 0;
   let failedLoad = false;
   let failedAccept = false;
+  let failedBuild = false;
   const get = (shot: string): DerivedShotView => {
     let view = views.get(shot);
     if (!view) {
@@ -178,10 +183,18 @@ export function createDerivedScenario(options: DerivedScenarioOptions = {}): {
       await wait(400);
       executable(view);
       view.recipe = recipe;
-      view.preview = null;
+      // Как и при сбое приёмки, последнее целое видео живёт независимо от нового задания.
+      // Смена рецепта отзывает свежесть прежней пробы, но не убирает её из просмотра.
+      if (view.preview && JSON.stringify(view.preview.recipe) !== JSON.stringify(recipe))
+        view.preview = { ...view.preview, fresh: false, problem: texts.previewStale };
       const current = ++sequence;
       view.job = derivedJob('build', shot, current);
       later(1000, () => {
+        if (options.failBuildOnce && !failedBuild) {
+          failedBuild = true;
+          terminal(view, DERIVED_BUILD_FAILURE);
+          return;
+        }
         view.preview = derivedPreview({
           id: `preview-${shot}-${current}`,
           candidatePath: `/mock/plan/derived/${shot}/preview-${current}/video.mp4`,

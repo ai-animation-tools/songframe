@@ -255,7 +255,7 @@ func checkProject(project, shot string) (string, error) {
 func directory(project, shot string) string { return filepath.Join(project, "plan", "derived", shot) }
 
 // latestRun — latest.json: последняя запущенная операция плана.
-type latestRun struct{ id, jobID string }
+type latestRun struct{ id, jobID, previewID string }
 
 // latest — запись с проверенными полями либо nil.
 func latest(project, shot string) *latestRun {
@@ -266,7 +266,12 @@ func latest(project, shot string) *latestRun {
 	if value == nil || !idOK || !idPattern.MatchString(id) || !jobOK || !(dynvalue.StrictEqual(operation, "build") || dynvalue.StrictEqual(operation, "accept")) {
 		return nil
 	}
-	return &latestRun{id: id, jobID: job}
+	// Старые записи без previewId продолжают ссылаться на свой результат. Чтение их не меняет.
+	previewID, _ := dynvalue.Get(value, "previewId").(string)
+	if !idPattern.MatchString(previewID) {
+		previewID = ""
+	}
+	return &latestRun{id: id, jobID: job, previewID: previewID}
 }
 
 // active — выполняющееся задание derive_shot этого проекта: пока оно идёт, другие операции запрещены.
@@ -482,7 +487,13 @@ func (w *Workflow) View(project, shot string) (*View, error) {
 	}
 	var preview *Preview
 	if run != nil {
-		preview = viewPreview(canonical, shot, run, registry, recipe, problem, targetFrames, sourceState{shot: sourceShot, snapshot: snapshot, scores: scores})
+		source := sourceState{shot: sourceShot, snapshot: snapshot, scores: scores}
+		preview = viewPreview(canonical, shot, run, registry, recipe, problem, targetFrames, source)
+		// Новая папка появляется только после целой публикации. До неё последняя проверенная
+		// проба остаётся доступной и получает обычную проверку свежести по нынешним входам.
+		if preview == nil && run.previewID != "" && run.previewID != run.id {
+			preview = viewPreview(canonical, shot, &latestRun{id: run.previewID}, registry, recipe, problem, targetFrames, source)
+		}
 	}
 	var sourcePath *string
 	sourceVersion := ""
@@ -560,13 +571,19 @@ func (w *Workflow) blocked(view *View) error {
 	return nil
 }
 
-// remember — запись latest.json после старта задания. Намеренно мимо шлюза записи: запущенная
+// remember хранит последнее задание отдельно от доступной пробы под общей границей проекта.
+// Запись после старта задания намеренно идёт мимо шлюза: запущенная
 // приёмка могла уже завести журнал publishing, и шлюз ложно отказал бы при живой публикации.
-func remember(project, shot, id, jobID, operation string) error {
+func remember(project, shot, id, jobID, operation, previewID string) error {
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
 	value := dynvalue.NewObject()
 	value.Set("id", id)
 	value.Set("jobId", jobID)
 	value.Set("operation", operation)
+	if previewID != "" {
+		value.Set("previewId", previewID)
+	}
 	return projectfs.WriteFile(filepath.Join(directory(project, shot), "latest.json"), encode(value), 0)
 }
 
@@ -604,7 +621,11 @@ func (w *Workflow) Build(project, shot string, value any) (*View, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := remember(view.Project, shot, id, job.ID, "build"); err != nil {
+	previousID := ""
+	if view.Preview != nil {
+		previousID = view.Preview.ID
+	}
+	if err := remember(view.Project, shot, id, job.ID, "build", previousID); err != nil {
 		return nil, err
 	}
 	return w.View(view.Project, shot)
@@ -645,7 +666,7 @@ func (w *Workflow) Accept(project, shot, id, token, targetVersion string, replac
 	if err != nil {
 		return nil, err
 	}
-	if err := remember(view.Project, shot, id, job.ID, "accept"); err != nil {
+	if err := remember(view.Project, shot, id, job.ID, "accept", ""); err != nil {
 		return nil, err
 	}
 	return w.View(view.Project, shot)

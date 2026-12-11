@@ -1,3 +1,4 @@
+import { commonTexts } from '@shared/texts/common';
 import { montageTexts } from '@shared/texts/montage';
 import { Sync } from '@mui/icons-material';
 import type { ReactElement } from 'react';
@@ -11,10 +12,12 @@ import { useProjectFps } from '../../../hooks/useProjectFps';
 export function MontageAudioRange({
   draft,
   trackFrames,
+  disabled = false,
   onChange
 }: {
   draft: MontageDraft;
   trackFrames: number | null;
+  disabled?: boolean;
   onChange: (draft: MontageDraft) => void;
 }): ReactElement {
   const fps = useProjectFps();
@@ -25,6 +28,7 @@ export function MontageAudioRange({
       <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap" alignItems="center">
         <TextField
           key={`audio-start-${draft.audio.start_frame}`}
+          disabled={disabled}
           size="small"
           type="number"
           label={montageTexts.audioStart}
@@ -32,6 +36,8 @@ export function MontageAudioRange({
           defaultValue={draft.audio.start_frame}
           slotProps={{ htmlInput: { min: 0, max: draft.audio.end_frame_exclusive - 1, step: 1 } }}
           onBlur={(event) => {
+            // Поздний blur после запуска задания не меняет уже отправленный снимок.
+            if (disabled) return;
             const value = Number(event.target.value);
             if (Number.isFinite(value))
               onChange({ ...draft, audio: { ...draft.audio, start_frame: Math.max(0, Math.min(draft.audio.end_frame_exclusive - 1, Math.round(value))) } });
@@ -39,6 +45,7 @@ export function MontageAudioRange({
         />
         <TextField
           key={`audio-end-${draft.audio.end_frame_exclusive}`}
+          disabled={disabled}
           size="small"
           type="number"
           label={montageTexts.audioEnd}
@@ -46,6 +53,8 @@ export function MontageAudioRange({
           defaultValue={draft.audio.end_frame_exclusive}
           slotProps={{ htmlInput: { min: draft.audio.start_frame + 1, max: trackFrames ?? undefined, step: 1 } }}
           onBlur={(event) => {
+            // Поздний blur после запуска задания не меняет уже отправленный снимок.
+            if (disabled) return;
             const value = Number(event.target.value);
             if (Number.isFinite(value))
               onChange({
@@ -62,9 +71,11 @@ export function MontageAudioRange({
         startIcon={<Sync />}
         size="small"
         sx={{ alignSelf: 'flex-start' }}
-        disabled={!length || pastTrackEnd}
-        disabledReason={!length ? montageTexts.addClipsToTrack : montageTexts.videoPastTrack}
-        onClick={() => onChange({ ...draft, audio: { ...draft.audio, end_frame_exclusive: draft.audio.start_frame + length } })}
+        disabled={disabled || !length || pastTrackEnd}
+        disabledReason={disabled ? commonTexts.operationPending : !length ? montageTexts.addClipsToTrack : montageTexts.videoPastTrack}
+        onClick={() => {
+          if (!disabled) onChange({ ...draft, audio: { ...draft.audio, end_frame_exclusive: draft.audio.start_frame + length } });
+        }}
       >
         {montageTexts.fitAudioToVideo}
       </ActionButton>

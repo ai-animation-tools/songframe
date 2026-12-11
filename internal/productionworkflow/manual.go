@@ -31,6 +31,10 @@ func manualReason(c *Context, derived, common string, imagePhase bool) (string, 
 		return textSentAttemptNeedsRetry, nil
 	case len(c.Problems) > 0:
 		return c.Problems[0], nil
+	case len(c.OriginProblems) > 0:
+		return c.OriginProblems[0], nil
+	case len(c.OriginMissing) > 0:
+		return c.OriginMissing[0], nil
 	case imagePhase:
 		return textResolveImageFirst, nil
 	case dynvalue.Truthy(c.workflowValue("request_dir")):

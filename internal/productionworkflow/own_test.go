@@ -1,12 +1,16 @@
 package productionworkflow
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"fmt"
 	"image"
 	"image/png"
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -16,6 +20,7 @@ import (
 	"songframe/internal/mediaproviders"
 	"songframe/internal/mediatest"
 	"songframe/internal/production"
+	"songframe/internal/shotworkflow"
 	"songframe/internal/tools"
 )
 
@@ -730,5 +735,75 @@ func TestSceneChangedReviseStage(t *testing.T) {
 	}
 	if got := reviseStage(); got != "description" {
 		t.Fatalf("этап доработки при изменённой постановке: %v", got)
+	}
+}
+
+// Смена промпта и сокращение плана опор сохраняют файлы через владельца истории,
+// но не передают их следующему исполнителю как основу. Отказ после архива откатывает пакет.
+func TestDescriptionFrameHistory(t *testing.T) {
+	for _, reject := range []bool{false, true} {
+		t.Run(fmt.Sprint(reject), func(t *testing.T) {
+			run := ownRun(t)
+			ctx := context.Background()
+			c, err := ReadContext(run.project, "M01", "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			seconds := math.Floor(c.Window) + 1
+			input := OwnInput{Project: run.project, Shot: "M01", Stage: "description", Description: "Начало движения.", RequestSeconds: seconds, Keyframes: ownFrames(3, seconds)}
+			view, err := run.workflow.SaveOwn(ctx, input)
+			if err != nil {
+				t.Fatal(err)
+			}
+			dir := *view.PackageDir
+			runTool(t, run.project, "shot_workflow", "decide", "--dir", dir, "--verdict", "approve")
+			source := filepath.Join(run.project, "source", "locations", "pier.png")
+			for _, id := range []string{"K01", "K02", "K03"} {
+				runTool(t, run.project, "shot_workflow", "approve", "--dir", dir, id, source)
+			}
+			before := treeBytes(t, dir)
+			input.PackageDir = dir
+			input.Keyframes = ownFrames(2, seconds)
+			input.Keyframes[0].Prompt = "Другая точка съёмки."
+			if reject {
+				original := run.workflow.options.Run
+				run.workflow.options.Run = func(ctx context.Context, project, name string, args []string) (tools.Result, error) {
+					if name == "shot_workflow" && len(args) > 0 && args[0] == "ask" {
+						return tools.Result{}, errors.New("Подставной отказ после архива")
+					}
+					return original(ctx, project, name, args)
+				}
+			}
+			_, err = run.workflow.SaveOwn(ctx, input)
+			if reject {
+				if err == nil {
+					t.Fatal("ожидался отказ применения")
+				}
+				if after := treeBytes(t, dir); !reflect.DeepEqual(before, after) {
+					t.Fatal("отказ изменил прежние файлы пакета")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			c, err = ReadContext(run.project, "M01", dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, id := range []string{"K01", "K02", "K03"} {
+				variants, err := shotworkflow.FrameVariants(dir, id)
+				if err != nil || len(variants) != 1 {
+					t.Fatalf("история %s: %v, %v", id, variants, err)
+				}
+				data, err := os.ReadFile(variants[0].ImagePath)
+				if err != nil || !bytes.Equal(data, before["frames/"+id+".png"]) {
+					t.Fatalf("байты истории %s: %v", id, err)
+				}
+				if previousFrameFile(c, id) != "" {
+					t.Fatalf("%s навязывает старый кадр новому промпту", id)
+				}
+			}
+		})
 	}
 }

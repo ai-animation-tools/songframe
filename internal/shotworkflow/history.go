@@ -66,8 +66,24 @@ func stamp() string {
 }
 
 // archiveFrame переносит собственный файл опоры в историю, если новый кандидат с другим SHA
-// (next) его заменит. Опора без файла, копия другой опоры и тот же файл не архивируются.
-func archiveFrame(directory string, keyframe *toolrt.Dict, next string) error {
+// (next) его заменит. После withdraw запись пути пуста, но собственные файлы ещё принадлежат
+// этой опоре: сохраняем их до замены, как и файл с непустым path. protected временно удерживает
+// возвращаемый вариант вне обрезки, пока он не станет текущим.
+func archiveFrame(directory string, keyframe *toolrt.Dict, next string, protected ...string) error {
+	if !toolrt.Truthy(keyframe.Value("path")) {
+		for _, suffix := range imageSuffixes {
+			copy := record("id", keyframe.Value("id"), "path", "frames/"+toolrt.Str(keyframe.Value("id"))+suffix)
+			for _, field := range []string{"provider", "generator_prompt"} {
+				if value := keyframe.Value(field); value != nil {
+					copy.Set(field, value)
+				}
+			}
+			if err := archiveFrame(directory, copy, next, protected...); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
 	current := ownFramePath(directory, keyframe)
 	if current == "" || !toolrt.IsFile(current) {
 		return nil
@@ -104,10 +120,43 @@ func archiveFrame(directory string, keyframe *toolrt.Dict, next string) error {
 		return err
 	}
 	target := filepath.Join(folder, name+variantSuffix)
-	if err := os.WriteFile(target, append(data, '\n'), 0o666); err != nil {
+	if err := projectfs.WriteFile(target, append(data, '\n'), 0o666); err != nil {
+		if restoreErr := os.Rename(filepath.Join(folder, image), current); restoreErr != nil {
+			return toolrt.OSErrorFrom(restoreErr, current)
+		}
 		return toolrt.OSErrorFrom(err, target)
 	}
-	return pruneVariants(folder, id)
+	return pruneVariants(folder, id, protected...)
+}
+
+// ArchiveFrames сохраняет файлы изменённых или удалённых из плана опор в прежних вариантах.
+// Производство вызывает владельца архива до plan-keyframes и сброса записей; внешний журнал
+// применения возвращает и файлы, и записи истории при отказе последующих шагов.
+func ArchiveFrames(directory string, ids []string) error {
+	lock := projectfs.LockFileProject(filepath.Join(directory, "workflow.json"))
+	if lock != nil {
+		defer lock.Unlock()
+		defer lock.Changed()
+	}
+	data, err := load(directory)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		frame, err := keyframeOf(data, id)
+		if err != nil {
+			return err
+		}
+		if err := archiveFrame(directory, frame, ""); err != nil {
+			return err
+		}
+		// Одинаковый JPEG, загруженный как .jpg и .jpeg, может оставить второе имя
+		// с теми же байтами. После смены постановки ни одно из них не является основой.
+		if err := archiveFrame(directory, record("id", id), ""); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // variantNames — имена записей вариантов опоры id от старых к новым (время в имени сортируется).
@@ -130,9 +179,11 @@ func variantNames(folder, id string) ([]string, error) {
 	return names, nil
 }
 
-// pruneVariants оставляет historyKeep последних вариантов опоры id.
-func pruneVariants(folder, id string) error {
+// pruneVariants оставляет historyKeep последних вариантов опоры id и временно защищённые:
+// выбранный для возврата файл покинет историю сразу после архивирования текущего.
+func pruneVariants(folder, id string, protected ...string) error {
 	names, err := variantNames(folder, id)
+	names = slices.DeleteFunc(names, func(name string) bool { return slices.Contains(protected, name) })
 	if err != nil || len(names) <= historyKeep {
 		return err
 	}
@@ -222,7 +273,7 @@ func RestoreFrameVariant(directory, id, name string) error {
 	if digest != entry.SHA256 {
 		return valueError(id + ": файл прежнего варианта изменён после сохранения.")
 	}
-	if err := archiveFrame(directory, keyframe, digest); err != nil {
+	if err := archiveFrame(directory, keyframe, digest, name); err != nil {
 		return err
 	}
 	target := filepath.Join(directory, "frames", id+strings.ToLower(filepath.Ext(entry.Image)))

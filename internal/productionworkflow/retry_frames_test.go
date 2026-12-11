@@ -3,12 +3,19 @@ package productionworkflow
 import (
 	"bytes"
 	"context"
+	"errors"
+	"fmt"
+	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"songframe/internal/dynvalue"
+	"songframe/internal/mediaapi"
 	"songframe/internal/mediatest"
+	"songframe/internal/shotworkflow"
+	"songframe/internal/tools"
 )
 
 // paidAttempt — попытка M01-attempt-01 после отправки видео: принятое описание, две
@@ -337,5 +344,165 @@ func TestRetryFirstFrameRefusals(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(run.project, "plan", "batches", "M01-attempt-02")); !os.IsNotExist(err) {
 		t.Fatal("отказ создал попытку")
+	}
+}
+
+// Повтор обеими кнопками переносит собственные referencePaths/copyOf, а после удаления
+// прежней попытки кадр читается с подписью источника. Прочие поля и файлы источника неизменны.
+func TestRetryContinuityPaths(t *testing.T) {
+	for _, firstOnly := range []bool{false, true} {
+		t.Run(fmt.Sprint(firstOnly), func(t *testing.T) {
+			run := ownRun(t)
+			source := paidAttempt(t, run, "downloaded")
+			oldPath := rel(run.project, filepath.Join(source, "continuity", "M00-last.png"))
+			raw, err := readJSON(filepath.Join(source, "keyframe-prompts.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			rows, _ := dynvalue.AsArray(raw)
+			row := rows[0].(*dynvalue.Object)
+			row.Set("referencePaths", &dynvalue.Array{Items: []any{oldPath, "source/locations/pier.png"}})
+			row.Set("copyOf", oldPath)
+			row.Set("extra", "Пользовательская запись")
+			if err := writeProjectJSON(filepath.Join(source, "keyframe-prompts.json"), raw); err != nil {
+				t.Fatal(err)
+			}
+			before := treeBytes(t, source)
+			view, err := run.workflow.retryAttempt(context.Background(), run.project, "M01", source, firstOnly)
+			if err != nil {
+				t.Fatal(err)
+			}
+			target := *view.PackageDir
+			if !reflect.DeepEqual(before, treeBytes(t, source)) {
+				t.Fatal("исходная попытка изменена")
+			}
+			c, err := ReadContext(run.project, "M01", target)
+			if err != nil {
+				t.Fatal(err)
+			}
+			newPath := rel(run.project, filepath.Join(target, "continuity", "M00-last.png"))
+			first := c.FramePrompts.Items[0]
+			refs, _ := dynvalue.AsArray(dynvalue.Get(first, "referencePaths"))
+			if len(refs) != 2 || refs[0] != newPath || refs[1] != "source/locations/pier.png" || dynvalue.Get(first, "copyOf") != newPath || dynvalue.Get(first, "extra") != "Пользовательская запись" {
+				t.Fatalf("план опор: %s", dynvalue.Stringify(first))
+			}
+			// При доработке оплаченной попытки один лишь префикс не снимает утверждение.
+			original, err := ReadContext(run.project, "M01", source)
+			if err != nil {
+				t.Fatal(err)
+			}
+			moved, _ := relocateShotFramePrompts(run.project, source, target, original.FramePrompts)
+			planned, _ := dynvalue.AsArray(moved)
+			if reset := descriptionFrameResets(original, target, planned, nil); reset["K01"] || reset["K02"] {
+				t.Fatalf("перенос сбросил опоры: %v", reset)
+			}
+			planned[0].(*dynvalue.Object).Set("prompt", "Другой ракурс")
+			if !descriptionFrameResets(original, target, planned, nil)["K01"] {
+				t.Fatal("изменённый промпт не сбросил опору")
+			}
+			if err := os.RemoveAll(source); err != nil {
+				t.Fatal(err)
+			}
+			file, err := os.ReadFile(filepath.Join(run.project, filepath.FromSlash(newPath)))
+			if err != nil || !bytes.Equal(file, mediatest.BuiltinPNG) {
+				t.Fatalf("перенесённый кадр: %v", err)
+			}
+			entities := addShotFrameEntities(c, map[string]mediaapi.ReferenceEntity{})
+			if entities[newPath].ID != "M00" || entities[newPath].Kind != shotFrameKind {
+				t.Fatalf("подпись: %v", entities)
+			}
+		})
+	}
+}
+
+// Нормализация не меняет чужую попытку, source, copyOf по ID, null и неизвестные поля.
+func TestRelocateContinuityBoundaries(t *testing.T) {
+	run := ownRun(t)
+	raw, err := dynvalue.Parse([]byte(`[{"id":"K01","referencePaths":["plan/batches/other/continuity/M00-last.png","source/locations/pier.png"],"copyOf":"K02","extra":null},{"id":"K02","referencePaths":null}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	moved, changed := relocateShotFramePrompts(run.project, filepath.Join(run.project, "plan/batches/old"), filepath.Join(run.project, "plan/batches/new"), raw)
+	if changed || !dynvalue.DeepStrictEqual(raw, moved) {
+		t.Fatal("изменены чужие пути или дополнительные поля")
+	}
+}
+
+// Доработка оплаченной попытки проходит полный SaveOwn: новый префикс continuity
+// сохраняет утверждение, изменённый промпт уводит файл в историю, отказ откатывает новую папку.
+func TestPaidDescriptionContinuityTransfer(t *testing.T) {
+	for _, reject := range []bool{false, true} {
+		t.Run(fmt.Sprint(reject), func(t *testing.T) {
+			run := ownRun(t)
+			ctx := context.Background()
+			c, err := ReadContext(run.project, "M02", "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			seconds := math.Floor(c.Window) + 1
+			source := filepath.Join(run.project, "plan/batches/M02-attempt-01")
+			target := filepath.Join(run.project, "plan/batches/M02-attempt-02")
+			input := OwnInput{Project: run.project, Shot: "M02", Stage: "description", Description: "Начало движения.", RequestSeconds: seconds, Keyframes: ownFrames(2, seconds)}
+			input.Keyframes[0].ReferencePaths = []string{rel(run.project, filepath.Join(source, "continuity/M01-last.png"))}
+			if _, err := run.workflow.SaveOwn(ctx, input); err != nil {
+				t.Fatal(err)
+			}
+			runTool(t, run.project, "shot_workflow", "decide", "--dir", source, "--verdict", "approve")
+			for _, id := range []string{"K01", "K02"} {
+				runTool(t, run.project, "shot_workflow", "approve", "--dir", source, id, filepath.Join(run.project, "source/locations/pier.png"))
+			}
+			workflow, err := packageDocument(source, textWorkflowMissing)
+			if err != nil {
+				t.Fatal(err)
+			}
+			workflow.Set("stage", "downloaded")
+			if err := writeProjectJSON(filepath.Join(source, "workflow.json"), workflow); err != nil {
+				t.Fatal(err)
+			}
+			before := treeBytes(t, source)
+			input.PackageDir = source
+			input.Keyframes[0].ReferencePaths = []string{rel(run.project, filepath.Join(target, "continuity/M01-last.png"))}
+			input.Keyframes[1].Prompt = "Другая точка съёмки."
+			if reject {
+				original := run.workflow.options.Run
+				run.workflow.options.Run = func(ctx context.Context, project, name string, args []string) (tools.Result, error) {
+					if name == "shot_workflow" && len(args) > 0 && args[0] == "ask" {
+						return tools.Result{}, errors.New("Подставной отказ после переноса")
+					}
+					return original(ctx, project, name, args)
+				}
+			}
+			_, err = run.workflow.SaveOwn(ctx, input)
+			if !reflect.DeepEqual(before, treeBytes(t, source)) {
+				t.Fatal("оплаченная попытка изменена")
+			}
+			if reject {
+				if err == nil {
+					t.Fatal("ожидался отказ применения")
+				}
+				if _, err := os.Stat(target); !os.IsNotExist(err) {
+					t.Fatalf("недописанная попытка осталась: %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			next, err := ReadContext(run.project, "M02", target)
+			if err != nil {
+				t.Fatal(err)
+			}
+			frames := keyframes(next.Workflow)
+			if dynvalue.Get(frames[0], "approved") != true || dynvalue.Get(frames[1], "approved") != false {
+				t.Fatalf("утверждения после переноса: %s", dynvalue.Stringify(next.Workflow))
+			}
+			variants, err := shotworkflow.FrameVariants(target, "K02")
+			if err != nil || len(variants) != 1 {
+				t.Fatalf("история изменённой опоры: %v %v", variants, err)
+			}
+			if data, err := os.ReadFile(variants[0].ImagePath); err != nil || !bytes.Equal(data, before["frames/K02.png"]) {
+				t.Fatalf("архив перенесённой опоры: %v", err)
+			}
+		})
 	}
 }

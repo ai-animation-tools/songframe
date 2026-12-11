@@ -59,7 +59,7 @@ func (l *ProjectLock) Changed() { l.state.revision++ }
 func (l *ProjectLock) Unlock() { l.state.mu.Unlock() }
 
 // Snapshot — байтовый снимок входов и представлений: исчезновение, появление и замена
-// файла одинаково отменяют публикацию старой копии. Из рабочих попыток входят workflow и опоры, но не журналы заданий и временное видео.
+// файла одинаково отменяют публикацию старой копии. Из рабочих попыток входят workflow, опоры и происхождение кадров, но не журналы заданий и временное видео.
 type Snapshot struct {
 	files map[string][32]byte
 	// include сохраняет отбор входов для повторной сверки того же снимка.
@@ -85,10 +85,12 @@ func snapshotExcluded(name string) bool {
 }
 
 // snapshotFile исключает из рабочих попыток журналы заданий и видео: представления
-// читают только workflow и опорные изображения, включая появление нового кандидата.
+// читают workflow, опорные изображения и происхождение кадров, включая появление нового кандидата.
 func snapshotFile(name string) bool {
 	if strings.HasPrefix(name, "plan/batches/") || strings.HasPrefix(name, "plan/awaiting/") {
-		if filepath.Base(name) == "workflow.json" {
+		// Квитанция continuity участвует в том же снимке, что её PNG: представления
+		// не публикуются по смеси старой связи с источником и нового изображения.
+		if filepath.Base(name) == "workflow.json" || (filepath.Base(name) == "manifest.json" && filepath.Base(filepath.Dir(name)) == "continuity") {
 			return true
 		}
 		switch strings.ToLower(filepath.Ext(name)) {

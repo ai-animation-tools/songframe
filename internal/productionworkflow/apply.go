@@ -12,6 +12,7 @@ import (
 	"songframe/internal/production"
 	"songframe/internal/projectfs"
 	"songframe/internal/providers"
+	"songframe/internal/shotworkflow"
 )
 
 // Применение готового предложения к пакету. Проверки
@@ -110,6 +111,11 @@ func replacesAskedFrame(c *Context, after any) bool {
 // неотправленного запроса (promptReplacesRequest). Применение задаст вопрос заново о новом тексте.
 func replacesAskedText(c *Context, proposal *dynvalue.Object) bool {
 	stage, _ := proposal.Value("stage").(string)
+	// Явная доработка устаревшего заимствованного кадра заменяет и открытый вопрос:
+	// продолжать его по прежнему источнику нельзя, а оплаченный пакет здесь не меняется.
+	if stage == "description" && !c.Paid && (len(c.OriginProblems) > 0 || len(c.OriginMissing) > 0) {
+		return true
+	}
 	if proposal.Value("own") == true {
 		return ownReplacesQuestion(c, stage)
 	}
@@ -386,6 +392,7 @@ func (w *Workflow) applyDescription(ctx context.Context, plan *applyPlan) error 
 		return w.applyReferences(ctx, plan, target)
 	}
 	keyframes, _ := dynvalue.AsArray(after.Value("keyframes"))
+	previousOrigins := frameOriginVersions(c)
 	// Кадры других планов, которые опоры назвали референсами, — в пакет до остальных файлов: без
 	// FFmpeg или принятого видео описание не применяется.
 	if err := w.placeShotFrames(ctx, c.Project, target, keyframes); err != nil {
@@ -412,6 +419,25 @@ func (w *Workflow) applyDescription(ctx context.Context, plan *applyPlan) error 
 			args = append(args, "--middle", dynvalue.ToString(dynvalue.Get(frame, "timeSeconds"))+":опора "+dynvalue.ToString(dynvalue.Get(frame, "id")))
 		}
 	}
+	// Архивируем до plan-keyframes: он может удалить опору или обнулить её путь и отметки.
+	// Архив остаётся историей, а не основой для генерации по изменённому промпту.
+	reset := descriptionFrameResets(c, target, keyframes, previousOrigins)
+	ids := []string{}
+	current, err := packageDocument(target, textWorkflowNotCreated)
+	if err != nil {
+		return err
+	}
+	currentFrames, _ := dynvalue.AsArray(current.Value("keyframes"))
+	for _, item := range currentFrames {
+		if id := dynvalue.ToString(dynvalue.Get(item, "id")); reset[id] {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) > 0 {
+		if err := shotworkflow.ArchiveFrames(target, ids); err != nil {
+			return err
+		}
+	}
 	if err := w.run(ctx, c.Project, "shot_workflow", args...); err != nil {
 		return err
 	}
@@ -428,16 +454,13 @@ func (w *Workflow) applyDescription(ctx context.Context, plan *applyPlan) error 
 		approved = dynvalue.NewObject()
 	}
 	// Сброшенные опоры: копия (copyOf) сбрасывается вместе с источником, даже если сама не изменилась.
-	reset := map[any]bool{}
 	for _, item := range frames {
 		frame, isObject := item.(*dynvalue.Object)
 		if !isObject {
 			return errors.New(textWorkflowFrameInvalid)
 		}
 		id := frame.Value("id")
-		planned := findByID(keyframes, id)
-		if !dynvalue.DeepStrictEqual(findByID(c.FramePrompts.Items, id), planned) || (isFrameCopy(planned) && reset[dynvalue.Get(planned, "copyOf")]) {
-			reset[id] = true
+		if reset[dynvalue.ToString(id)] {
 			frame.Set("approved", false)
 			frame.Set("path", nil)
 			frame.Set("sha256", nil)
@@ -454,6 +477,34 @@ func (w *Workflow) applyDescription(ctx context.Context, plan *applyPlan) error 
 		workflow.Delete("keyframe_count")
 	}
 	return w.finishDescription(ctx, plan, target, workflow)
+}
+
+// descriptionFrameResets учитывает смену постановки, удаление опор и зависимые копии.
+// Сравнение идёт до plan-keyframes, пока записи ещё содержат владельцев прежних файлов.
+func descriptionFrameResets(c *Context, target string, planned []any, origins map[string]production.FrameOrigin) map[string]bool {
+	previous, _ := relocateShotFramePrompts(c.Project, c.PackageDir, target, c.FramePrompts)
+	previousRows, _ := dynvalue.AsArray(previous)
+	reset := map[string]bool{}
+	for _, old := range keyframes(c.Workflow) {
+		id := dynvalue.Get(old, "id")
+		next := findByID(planned, id)
+		reset[dynvalue.ToString(id)] = !dynvalue.DeepStrictEqual(findByID(previousRows, id), next)
+		if origins != nil {
+			for _, name := range ownShotFrameNames(c.Project, target, next) {
+				current, ok := production.ReadFrameOrigin(target, name)
+				if !ok || origins[name] != current {
+					reset[dynvalue.ToString(id)] = true
+				}
+			}
+		}
+	}
+	for _, next := range planned {
+		id := dynvalue.ToString(dynvalue.Get(next, "id"))
+		if isFrameCopy(next) && reset[dynvalue.ToString(dynvalue.Get(next, "copyOf"))] {
+			reset[id] = true
+		}
+	}
+	return reset
 }
 
 // applyReferences — описание попытки по референсам: description.md, длительность запроса без

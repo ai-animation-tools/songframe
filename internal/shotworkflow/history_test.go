@@ -229,3 +229,140 @@ func TestReopenFrameWithoutNote(t *testing.T) {
 		t.Fatalf("решение %v", data.Value("decision"))
 	}
 }
+
+// Снятие кандидата и возврат утверждённой опоры обнуляют path, но новый файл обязан
+// сохранить прежние байты в истории. Самый старый из пяти возвращается без обрезки себя.
+func TestFrameHistoryAfterWithdrawAndOldestRestore(t *testing.T) {
+	for _, reopen := range []bool{false, true} {
+		t.Run(fmt.Sprint(reopen), func(t *testing.T) {
+			fixedNow(t)
+			directory := writeFrameNotePackage(t)
+			outside := t.TempDir()
+			tool := &workflowTool{}
+			for index := range 6 {
+				source := writeImage(t, filepath.Join(outside, "next.png"), fmt.Sprintf("вариант %d", index))
+				if _, err := tool.approve(directory, "K01", source, !reopen); err != nil {
+					t.Fatal(err)
+				}
+				if index < 5 {
+					data, err := load(directory)
+					if err != nil {
+						t.Fatal(err)
+					}
+					frame, err := keyframeOf(data, "K01")
+					if err != nil {
+						t.Fatal(err)
+					}
+					if reopen {
+						if err := ReopenFrame(directory, "K01", "Другой свет", "frame"); err != nil {
+							t.Fatal(err)
+						}
+					} else {
+						if err := withdraw(data, frame); err != nil {
+							t.Fatal(err)
+						}
+						if _, err := save(directory, data); err != nil {
+							t.Fatal(err)
+						}
+					}
+				}
+			}
+			variants, err := FrameVariants(directory, "K01")
+			if err != nil || len(variants) != historyKeep {
+				t.Fatalf("история: %v, %v", variants, err)
+			}
+			oldest := variants[len(variants)-1]
+			if err := RestoreFrameVariant(directory, "K01", oldest.Name); err != nil {
+				t.Fatal(err)
+			}
+			if got := frameBytes(t, directory, "K01"); got != "вариант 0" {
+				t.Fatalf("возвращён %q", got)
+			}
+			variants, err = FrameVariants(directory, "K01")
+			if err != nil || len(variants) != historyKeep {
+				t.Fatalf("история после возврата: %v, %v", variants, err)
+			}
+			if got, err := os.ReadFile(variants[0].ImagePath); err != nil || string(got) != "вариант 5" {
+				t.Fatalf("заменённый текущий: %q, %v", got, err)
+			}
+		})
+	}
+}
+
+// Повреждённый выбранный вариант и отказ создания архива оставляют прежние байты на месте.
+func TestFrameHistoryRefusalsPreserveFiles(t *testing.T) {
+	fixedNow(t)
+	directory := writeFrameNotePackage(t)
+	outside := t.TempDir()
+	tool := &workflowTool{}
+	for _, value := range []string{"первый", "второй"} {
+		if _, err := tool.approve(directory, "K01", writeImage(t, filepath.Join(outside, "next.png"), value), true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	variants, err := FrameVariants(directory, "K01")
+	if err != nil || len(variants) != 1 {
+		t.Fatalf("история: %v %v", variants, err)
+	}
+	writeImage(t, variants[0].ImagePath, "чужие байты")
+	original, err := os.ReadFile(filepath.Join(directory, "workflow.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := RestoreFrameVariant(directory, "K01", variants[0].Name); err == nil || !strings.Contains(err.Error(), "изменён") {
+		t.Fatalf("повреждённый вариант: %v", err)
+	}
+	current, err := os.ReadFile(filepath.Join(directory, "workflow.json"))
+	if err != nil || string(current) != string(original) || frameBytes(t, directory, "K01") != "второй" {
+		t.Fatalf("отказ изменил текущую опору: %v", err)
+	}
+	data, err := os.ReadFile(variants[0].ImagePath)
+	if err != nil || string(data) != "чужие байты" {
+		t.Fatalf("отказ уничтожил выбранный файл: %v", err)
+	}
+	// Нефайловая цель записи метаданных заставляет архив вернуть перемещённый оригинал.
+	// Время больше не движется: имя совпадает с созданной директорией.
+	at := Now()
+	Now = func() string { return at }
+	name := "K01-" + stamp()
+	if err := os.MkdirAll(filepath.Join(historyDir(directory), name+variantSuffix), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tool.approve(directory, "K01", writeImage(t, filepath.Join(outside, "next.png"), "третий"), true); err == nil {
+		t.Fatal("ожидался отказ метаданных архива")
+	}
+	if frameBytes(t, directory, "K01") != "второй" {
+		t.Fatal("ошибка архива потеряла оригинал")
+	}
+}
+
+// Один JPEG под двумя допустимыми расширениями не должен оставлять скрытую основу
+// прежней постановки: описание архивирует все собственные имена, не трогая соседнюю опору.
+func TestArchiveFramesAllOwnNames(t *testing.T) {
+	fixedNow(t)
+	directory := writeFrameNotePackage(t)
+	outside := t.TempDir()
+	tool := &workflowTool{}
+	for _, suffix := range []string{".jpg", ".jpeg"} {
+		source := writeImage(t, filepath.Join(outside, "same"+suffix), "один JPEG")
+		if _, err := tool.approve(directory, "K01", source, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	neighbor := writeImage(t, filepath.Join(directory, "frames/K02.png"), "сосед")
+	if err := ArchiveFrames(directory, []string{"K01"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, suffix := range []string{".jpg", ".jpeg"} {
+		if _, err := os.Stat(filepath.Join(directory, "frames/K01"+suffix)); !os.IsNotExist(err) {
+			t.Fatalf("осталась старая основа %s: %v", suffix, err)
+		}
+	}
+	variants, err := FrameVariants(directory, "K01")
+	if err != nil || len(variants) != 2 {
+		t.Fatalf("сохранённые имена: %v %v", variants, err)
+	}
+	if data, err := os.ReadFile(neighbor); err != nil || string(data) != "сосед" {
+		t.Fatalf("изменён сосед: %v", err)
+	}
+}

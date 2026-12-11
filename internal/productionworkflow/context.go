@@ -85,6 +85,10 @@ type Context struct {
 	Paid bool
 	// Problems — что мешает подготовке: настройки видео, липсинк провайдера.
 	Problems []string
+	// OriginProblems — подтверждённая смена/повреждение источника; не мешает доработке описания.
+	OriginProblems []string
+	// OriginMissing не показывается при чтении старых попыток, но запрещает новый запрос.
+	OriginMissing []string
 	// Manual — видео плана создаёт пользователь вне приложения по пакету ручной генерации:
 	// речевой план у провайдера без липсинка (SingleFrame) или попытка, для которой выбран способ
 	// «Вручную вне приложения» (workflow generation_method manual). Агентского этапа request,
@@ -383,6 +387,8 @@ func ReadContext(path, shot, requested string) (*Context, error) {
 	context.Scene = scene
 	if context.PackageDir != "" {
 		context.Paid = PackageVideoPaid(context.PackageDir)
+		origins := production.CheckFrameOrigins(project, context.PackageDir)
+		context.OriginProblems, context.OriginMissing = origins.Problems, origins.Missing
 	}
 	context.DerivedFrom = derivedshot.Source(scene)
 	return context, nil

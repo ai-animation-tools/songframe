@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { commonTexts } from '@shared/texts/common';
 import { productionTexts } from '@shared/texts/production';
-import { PANEL_SAVED_NOTE, WorkflowPanelStory, workflowPanelOptions } from '../../../testing/workflowPanelStories';
+import { PANEL_ORIGIN_PROBLEM, PANEL_SAVED_NOTE, WorkflowPanelStory, workflowPanelOptions } from '../../../testing/workflowPanelStories';
 import { WORKFLOW_STORY_DESCRIPTION, WORKFLOW_STORY_PROJECT } from '../../../testing/productionWorkflowStories';
 
 const labels = productionTexts.productionWorkflowPanel;
@@ -418,5 +418,20 @@ export const MissingJobResult: Story = {
       await expect(counts(context)).toHaveTextContent('Применений: 0.');
       await expect(screen.getByTestId('workflow-saved')).toHaveTextContent('Исходные материалы сохранены.');
     }
+  }
+};
+
+/** Открытый вопрос не скрывает разрешённый сервером путь обновления заимствованного кадра. */
+export const ChangedContinuitySource: Story = {
+  name: 'Изменён источник картинки · описание доступно при вопросе об отправке',
+  tags: ['ci'],
+  parameters: { songframe: workflowPanelOptions('originChanged') },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await expect(await screen.findByText(PANEL_ORIGIN_PROBLEM)).toBeVisible();
+    const note = await screen.findByRole('textbox', { name: labels.note });
+    await expect(note).toBeVisible();
+    await userEvent.type(note, 'Использовать актуальный конец предыдущего плана.');
+    await expect(screen.getByRole('button', { name: labels.revise })).toBeEnabled();
   }
 };

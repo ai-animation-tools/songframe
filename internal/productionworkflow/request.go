@@ -157,6 +157,8 @@ func requestAllowed(c *Context, change *RequestChange) error {
 		return errors.New(textPackageUnavailable)
 	case len(c.Problems) > 0:
 		return errors.New(strings.Join(c.Problems, " "))
+	case len(c.OriginProblems) > 0 || len(c.OriginMissing) > 0:
+		return errors.New(strings.Join(append(slices.Clone(c.OriginProblems), c.OriginMissing...), " "))
 	case c.Paid:
 		return errors.New(textSentAttemptNeedsRetry)
 	case c.Manual:

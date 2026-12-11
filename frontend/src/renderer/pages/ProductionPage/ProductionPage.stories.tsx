@@ -15,6 +15,7 @@ import type { AcceptedKit, ShotProduction } from '@shared/types';
 import { ANCHORS } from '../../components/linkTargets';
 import { formatClock } from '../../format';
 import { keyframePackage } from '../../testing/keyframeStories';
+import { PANEL_ORIGIN_PROBLEM } from '../../testing/workflowPanelStories';
 import { workflowAgentJob, workflowProposal } from '../../testing/productionWorkflowStories';
 import { STORY_IMAGE_PATH, STORY_TRACK_PATH, STORY_VIDEO_PATH } from '../../testing/storybook';
 import { preparedPackage, queuedPackage } from '../../testing/productionQueueStories';
@@ -2974,5 +2975,32 @@ export const EditUnavailable: Story = {
     await expect(await screen.findByText(texts.acceptedKit.heading, {}, POLL_TIMEOUT)).toBeInTheDocument();
     await expect(screen.getByRole('button', { name: texts.acceptedKit.recut })).toBeInTheDocument();
     await expect(screen.queryByRole('button', { name: texts.editVideo.open })).not.toBeInTheDocument();
+  }
+};
+
+/** Предупреждение относится к незавершённой попытке; путь исправления — на шаге описания. */
+export const ChangedContinuitySource: Story = {
+  tags: ['ci'],
+  name: 'Изменён источник картинки · новый запрос остановлен, описание можно доработать',
+  parameters: {
+    songframe: options({
+      shots: () => baseShots({ packages: [{ ...preparedPackage(), problems: [PANEL_ORIGIN_PROBLEM] }] }),
+      workflowView: () => ({
+        canContinue: false,
+        canRevise: true,
+        reviseStage: 'description' as const,
+        problems: [PANEL_ORIGIN_PROBLEM],
+        reasons: { prepare: null, continue: PANEL_ORIGIN_PROBLEM, frames: PANEL_ORIGIN_PROBLEM }
+      })
+    })
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await expect(await screen.findAllByText(PANEL_ORIGIN_PROBLEM)).not.toHaveLength(0);
+    const description = within(planStep(context, 'description'));
+    await userEvent.click(await description.findByRole('button', { name: new RegExp(steps.titles.description) }, POLL_TIMEOUT));
+    await expect(await description.findByRole('button', { name: texts.productionWorkflowPanel.reviseOpenFor.description })).toBeVisible();
+    await userEvent.click(description.getByRole('button', { name: texts.productionWorkflowPanel.reviseOpenFor.description }));
+    await expect(await description.findByRole('textbox', { name: texts.productionWorkflowPanel.note })).toBeVisible();
   }
 };

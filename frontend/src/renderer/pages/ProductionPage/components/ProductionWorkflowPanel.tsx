@@ -170,6 +170,9 @@ export function ProductionWorkflowPanel({
   };
   const proposal = view?.proposal;
   const reviseStage = view?.reviseStage ?? undefined;
+  // Сервер разрешает исправить описание при устаревшем кадре источника, даже если
+  // следующий шаг — промпт или ещё открыт вопрос. Иначе путь исправления исчезнет из панели.
+  const descriptionRevision = reviseStage === 'description';
   // Кнопка просмотра есть только у законченного ответа: идущее задание и применённое предложение нечего решать.
   const reviewable = !!proposal && proposal.status !== 'running' && proposal.status !== 'applied';
   // Опора агента применяется сама; окно нужно, только если применить её нельзя.
@@ -396,7 +399,7 @@ export function ProductionWorkflowPanel({
       ) : null}
       {/* Пока видеопромпта нет и ничего не возвращено на доработку, дорабатывать нечего: доработка повторила бы
           «Подготовить видеопромпт» с указаниями. */}
-      {parts.revise && view?.canRevise && !(promptNext && decision?.verdict !== 'revise') && !reviewable && !questionOpen ? (
+      {parts.revise && view?.canRevise && (descriptionRevision || (!(promptNext && decision?.verdict !== 'revise') && !questionOpen)) && !reviewable ? (
         reviseOpen || savedNote ? (
           <Stack spacing={1} ref={reviseArea}>
             <TextField

@@ -325,6 +325,12 @@ var sha256Text = regexp.MustCompile(`^[a-f0-9]{64}$`)
 
 // ready — пакет готов к оценке или отправке показанного запроса expectedSha.
 func (s *Service) ready(project, directory, expectedSha, decisionToken string) (*PackageView, error) {
+	// Оценка и отправка нового запроса повторно сверяют заимствованные кадры: источник
+	// мог измениться уже после подготовки запроса, пока пользователь выбирал отправку.
+	origins := CheckFrameOrigins(project, directory)
+	if len(origins.Problems) > 0 || len(origins.Missing) > 0 {
+		return nil, errors.New(strings.Join(append(origins.Problems, origins.Missing...), " "))
+	}
 	view, err := mustPackage(project, directory)
 	if err != nil {
 		return nil, err

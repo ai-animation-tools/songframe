@@ -1,7 +1,6 @@
 package productionworkflow
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -16,7 +15,6 @@ import (
 	"songframe/internal/dynvalue"
 	"songframe/internal/mediaapi"
 	"songframe/internal/mediacmd"
-	"songframe/internal/projectfs"
 )
 
 // Кадры других планов для сверки непрерывности описания. Врезка непрерывности передаёт состояние
@@ -346,53 +344,7 @@ func isShotFramePath(path string) bool {
 // байтами не перезаписывается. Путь кадра проверен при разборе ответа (allowedPaths задания),
 // поэтому здесь разбирается только имя.
 func (w *Workflow) placeShotFrames(ctx context.Context, project, target string, keyframes []any) error {
-	folder := rel(project, filepath.Join(target, "continuity")) + "/"
-	placed := map[string]bool{}
-	for _, frame := range keyframes {
-		references, _ := dynvalue.AsArray(dynvalue.Get(frame, "referencePaths"))
-		paths := slices.Clone(references)
-		if source, ok := dynvalue.Get(frame, "copyOf").(string); ok {
-			paths = append(paths, source)
-		}
-		for _, reference := range paths {
-			text, _ := reference.(string)
-			name, inside := strings.CutPrefix(text, folder)
-			match := shotFrameFile.FindStringSubmatch(name)
-			if !inside || match == nil || placed[name] {
-				continue
-			}
-			placed[name] = true
-			video := acceptedVideo(project, match[1])
-			if video == "" {
-				return errors.New(textShotFrameUnavailable(match[1]))
-			}
-			if err := w.placeShotFrame(ctx, video, match[2], filepath.Join(target, "continuity", name)); err != nil {
-				return errors.New(textShotFrameFailed(match[1], err.Error()))
-			}
-		}
-	}
-	return nil
-}
-
-// placeShotFrame — кадр во временный файл, затем атомарная запись в target, если байты другие.
-func (w *Workflow) placeShotFrame(ctx context.Context, video, position, target string) error {
-	directory, err := os.MkdirTemp("", "songframe-shot-frame-")
-	if err != nil {
-		return err
-	}
-	defer os.RemoveAll(directory)
-	temporary := filepath.Join(directory, "frame.png")
-	if err := w.options.ExtractFrame(ctx, video, position, temporary, 0); err != nil {
-		return err
-	}
-	data, err := os.ReadFile(temporary)
-	if err != nil {
-		return err
-	}
-	if current, err := os.ReadFile(target); err == nil && bytes.Equal(current, data) {
-		return nil
-	}
-	return projectfs.WriteFile(target, data, 0)
+	return w.placeShotFrameOrigins(ctx, project, target, keyframes)
 }
 
 // shotFrameKind — вид подписи референса «кадр другого плана» в задании опор провайдера-агента.
@@ -417,4 +369,48 @@ func addShotFrameEntities(c *Context, entities map[string]mediaapi.ReferenceEnti
 		}
 	}
 	return entities
+}
+
+// relocateShotFramePrompts переносит только собственные continuity-пути плана опор.
+// Формат остаётся проектным: source-пути, копии по ID и чужие пакеты не меняются;
+// неизвестные поля строк и различия null/отсутствия сохраняются клонированием.
+func relocateShotFramePrompts(project, from, to string, value any) (any, bool) {
+	if from == "" || from == to {
+		return value, false
+	}
+	result := dynvalue.DeepClone(value)
+	rows, ok := dynvalue.AsArray(result)
+	if !ok {
+		return value, false
+	}
+	old := rel(project, filepath.Join(from, "continuity")) + "/"
+	next := rel(project, filepath.Join(to, "continuity")) + "/"
+	changed := false
+	move := func(value any) any {
+		text, ok := value.(string)
+		if !ok {
+			return value
+		}
+		name, own := strings.CutPrefix(text, old)
+		if !own || !shotFrameFile.MatchString(name) {
+			return value
+		}
+		changed = true
+		return next + name
+	}
+	for _, value := range rows {
+		row, ok := value.(*dynvalue.Object)
+		if !ok {
+			continue
+		}
+		if refs, ok := row.Value("referencePaths").(*dynvalue.Array); ok {
+			for index, value := range refs.Items {
+				refs.Items[index] = move(value)
+			}
+		}
+		if source := row.Value("copyOf"); source != dynvalue.Undefined {
+			row.Set("copyOf", move(source))
+		}
+	}
+	return result, changed
 }

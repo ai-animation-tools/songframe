@@ -322,12 +322,12 @@ func (w *Workflow) view(project, shot, packageDir string) (View, error) {
 	decision := c.workflowValue("decision")
 	frameRevision := dynvalue.Get(decision, "stage") == "keyframes_review" && dynvalue.Get(decision, "verdict") == "revise"
 	proposalPending := relevant.active()
-	enabled := !busy && !proposalPending && len(c.Problems) == 0 && !pending && !c.Paid
+	enabled := !busy && !proposalPending && len(c.OriginProblems) == 0 && len(c.Problems) == 0 && !pending && !c.Paid
 	stage, _ := c.workflowValue("stage").(string)
 	imagePhase := strings.HasPrefix(stage, "image_")
 	// Неприменённое предложение блокирует опоры сразу, а не отказом после выбора файла; причину
 	// reasons.frames уже называет.
-	imageEnabled := !busy && !proposalPending && !slices.ContainsFunc(c.Problems, func(problem string) bool { return !strings.HasPrefix(problem, textVideoSettingsIncomplete) }) &&
+	imageEnabled := !busy && !proposalPending && len(c.OriginProblems) == 0 && !slices.ContainsFunc(c.Problems, func(problem string) bool { return !strings.HasPrefix(problem, textVideoSettingsIncomplete) }) &&
 		!pending && !c.Paid && !imagePhase
 	scenarioApproved := w.options.IsScenarioApproved(canonical)
 	framesApproved, err := c.FramesApproved()
@@ -391,11 +391,16 @@ func (w *Workflow) view(project, shot, packageDir string) (View, error) {
 		// сохранённый ответ «вернуть». Исключение — вопрос об отправке неотправленного запроса:
 		// утверждённый видеопромпт дорабатывается и при нём (ниже, по этапу доработки).
 		CanRevise: derived == "" && !busy && !proposalPending && !imagePhase && c.PackageDir != "" && len(c.Problems) == 0 &&
-			(!pending || promptReplacesRequest(c)),
+			(!pending || promptReplacesRequest(c) || len(c.OriginProblems) > 0 || len(c.OriginMissing) > 0),
 		CanGenerateFrames: derived == "" && !c.SceneChanged && imageEnabled && c.PackageDir != "" && !framesApproved && dynvalue.Truthy(nextFrame) &&
 			(descriptionApproved || frameRevision),
 		Paid: c.Paid, FramePrompts: dynvalue.Raw(c.FramePrompts), NextFrame: dynvalue.Raw(nextFrame),
 		ApprovedFrameIDs: dynvalue.Raw(&dynvalue.Array{Items: c.ApprovedFrameIDs()}), Problems: c.Problems, Proposal: json.RawMessage("null"), Job: job,
+	}
+	// Старые попытки без квитанции молчат при чтении. Известная проблема показывается
+	// только у незавершённой попытки до оплаты; получению уже отправленного она не мешает.
+	if !c.Paid {
+		view.Problems = append(slices.Clone(c.Problems), c.OriginProblems...)
 	}
 	view.ReferencesAvailable = w.referencesReason(c) == ""
 	// Без режима правки причина тоже отдаётся: в решении о результате «Исправить деталь» выключена с ней, а не скрыта.
@@ -432,7 +437,7 @@ func (w *Workflow) view(project, shot, packageDir string) (View, error) {
 			}
 		}
 		// При вопросе об отправке дорабатывается только видеопромпт: другой этап сначала требует ответа.
-		if pending && revise != "prompt" {
+		if pending && revise != "prompt" && len(c.OriginProblems) == 0 && len(c.OriginMissing) == 0 {
 			view.CanRevise = false
 		} else {
 			view.ReviseStage = optional(revise)
@@ -482,6 +487,8 @@ func prepareReason(derived string, busy, imagePhase, scenarioApproved bool, prob
 // continueReason — reasons.continue: почему пакет нельзя продолжить следующим этапом.
 func continueReason(c *Context, derived, common string, imagePhase bool, nextStage, speechMismatch string, framesApproved, descriptionApproved bool) string {
 	switch {
+	case len(c.OriginProblems) > 0:
+		return strings.Join(c.OriginProblems, " ")
 	case derived != "":
 		return derived
 	case c.PackageDir == "":
@@ -521,6 +528,8 @@ func continueReason(c *Context, derived, common string, imagePhase bool, nextSta
 // framesReason — reasons.frames: почему следующую опору нельзя создать.
 func framesReason(c *Context, derived, common string, imagePhase, framesApproved, descriptionReady bool, undecided any) string {
 	switch {
+	case len(c.OriginProblems) > 0:
+		return strings.Join(c.OriginProblems, " ")
 	case derived != "":
 		return derived
 	case c.PackageDir == "":
@@ -885,7 +894,7 @@ func (c *Context) reviseStage(next string) (string, error) {
 	// Попытку по изменённой постановке продолжает только новое описание (continuedStage): доработка
 	// тоже начинается с него, иначе «Доработать описание» откроется в шаге, который сервер отклонит.
 	// У попытки правки описания нет: её доработка остаётся видеопромптом.
-	if c.SceneChanged && !c.EditMethod {
+	if (c.SceneChanged || len(c.OriginProblems) > 0 || len(c.OriginMissing) > 0) && !c.EditMethod {
 		return "description", nil
 	}
 	// Запрос собирает приложение (PrepareRequest): доработка с замечанием начинается с промпта.
@@ -927,7 +936,8 @@ func (w *Workflow) continuedStage(c *Context, input StartInput) (string, error) 
 	// ниже, когда он известен.
 	pending := dynvalue.Truthy(c.workflowValue("pending_decision"))
 	promptRevision := !input.own && input.Action == "revise" && promptReplacesRequest(c)
-	if pending && !(input.own && input.Stage != nil && ownReplacesQuestion(c, *input.Stage)) && !promptRevision {
+	originRevision := input.Action == "revise" && (len(c.OriginProblems) > 0 || len(c.OriginMissing) > 0)
+	if pending && !(input.own && input.Stage != nil && ownReplacesQuestion(c, *input.Stage)) && !promptRevision && !originRevision {
 		return "", errors.New(textResolveQuestionFirst)
 	}
 	next, err := c.StageFor()
@@ -942,8 +952,11 @@ func (w *Workflow) continuedStage(c *Context, input StartInput) (string, error) 
 			return "", err
 		}
 	}
-	if pending && promptRevision && stage != "prompt" {
+	if pending && promptRevision && stage != "prompt" && !(originRevision && stage == "description") {
 		return "", errors.New(textResolveQuestionFirst)
+	}
+	if (len(c.OriginProblems) > 0 || len(c.OriginMissing) > 0) && stage != "description" {
+		return "", errors.New(strings.Join(append(slices.Clone(c.OriginProblems), c.OriginMissing...), " "))
 	}
 	if stage == "" {
 		return "", errors.New(textDescriptionOrFramesReview)

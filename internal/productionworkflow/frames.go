@@ -15,6 +15,7 @@ import (
 	"songframe/internal/mediaapi"
 	"songframe/internal/mediafile"
 	"songframe/internal/mediaproviders"
+	"songframe/internal/production"
 )
 
 // framesPlan — проверенный запуск следующей опоры: контекст плана, описание опоры из плана
@@ -75,6 +76,9 @@ func (w *Workflow) planFrames(project, shot, packageDir string) (*framesPlan, er
 	c, err := w.ensureFramesAvailable(project, shot, packageDir)
 	if err != nil {
 		return nil, err
+	}
+	if origins := production.CheckFrameOrigins(c.Project, c.PackageDir); len(origins.Problems) > 0 || len(origins.Missing) > 0 {
+		return nil, errors.New(strings.Join(append(origins.Problems, origins.Missing...), " "))
 	}
 	hashes, err := Snapshot(c.Project, c.PackageDir, c.PackageDir, c.AllowedPaths)
 	if err != nil {

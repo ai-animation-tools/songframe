@@ -119,3 +119,30 @@ func TestPublicationLockSharesCanonicalRoot(t *testing.T) {
 		t.Fatal("второй писатель не дождался освобождения")
 	}
 }
+
+// Квитанция и PNG одного кадра участвуют в общей границе: смена только происхождения
+// отменяет публикацию представлений, даже если изображение осталось прежним.
+func TestPublicationContinuityOriginSnapshot(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "plan/batches/attempt/continuity/manifest.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(`{"schema_version":1,"frames":{}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	lock := LockProject(root)
+	snapshot, err := SnapshotProject(root)
+	lock.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(`{"schema_version":1,"frames":{"M01-last.png":{"source":"новая версия"}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	lock = LockProject(root)
+	defer lock.Unlock()
+	if err := snapshot.Verify(root); err == nil {
+		t.Fatal("смена происхождения не попала в общий снимок")
+	}
+}

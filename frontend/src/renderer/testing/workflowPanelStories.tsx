@@ -22,6 +22,7 @@ function PanelHost({
   packageDir,
   decisionToken,
   decision,
+  questionOpen,
   onBusyChange,
   onApplied,
   onWriteOwn
@@ -30,6 +31,7 @@ function PanelHost({
   packageDir: string | undefined;
   decisionToken: string;
   decision: PackageView['decision'];
+  questionOpen?: boolean;
   onBusyChange(busy: boolean): void;
   onApplied(packageDir: string | null): Promise<void>;
   /** Открытие своего текста: на странице его редактор открывает путь плана. */
@@ -62,6 +64,7 @@ function PanelHost({
         decisionToken={decisionToken}
         decision={decision}
         packageBusy={false}
+        questionOpen={questionOpen}
         reviseOpen={reviseOpen}
         onReviseOpen={setReviseOpen}
         onAcceptProposal={() => workflow.apply()}
@@ -87,6 +90,8 @@ export type WorkflowPanelMode =
   | 'conflicts'
   | 'failedJob'
   | 'revision'
+  /** Источник картинки изменился, описание доступно при открытом вопросе запроса. */
+  | 'originChanged'
   | 'paid'
   | 'derived'
   | 'blocked'
@@ -117,6 +122,9 @@ export const WORKFLOW_CONFLICTS: ProductionScenarioProblem[] = [
       '«Действие»: «Мира останавливается у края крыльца» — по точке съёмки крыльцо под нижним краем кадра, Мира в 4 м видна по пояс. Подвиньте камеру на карте «Точки съёмки» дальше или ниже, чтобы крыльцо попало в кадр.'
   }
 ];
+/** Смена принятого источника останавливает только продолжение незавершённой попытки. */
+export const PANEL_ORIGIN_PROBLEM =
+  'Принятое видео источника кадра «Последний кадр плана M01» изменено или недоступно. Доработайте описание перед подготовкой нового запроса.';
 export const PANEL_SAVED_NOTE = 'Сохранить свет слева, убрать лишнее движение камеры.';
 interface PanelModel {
   mode: WorkflowPanelMode;
@@ -174,7 +182,7 @@ export function workflowPanelOptions(mode: WorkflowPanelMode = 'empty'): StoryOp
       const snapshot = () => structuredClone(model.view);
       const initial = (): ProductionWorkflowView => {
         const ready = ['ready', 'applyFailure', 'invalid', 'stale', 'refused', 'conflicts'].includes(mode);
-        const hasPackage = ['revision', 'paid', 'frames', 'next'].includes(mode);
+        const hasPackage = ['revision', 'paid', 'frames', 'next', 'originChanged'].includes(mode);
         const view = workflowView({ packageDir: hasPackage ? WORKFLOW_STORY_PACKAGE : null, imageProvider: TEST_AGENT_PROVIDER });
         if (ready) {
           view.canPrepare = mode === 'invalid' || mode === 'refused' || mode === 'conflicts';
@@ -192,6 +200,17 @@ export function workflowPanelOptions(mode: WorkflowPanelMode = 'empty'): StoryOp
         }
         if (mode === 'manual') Object.assign(view, { manual: true, singleFrame: true });
         if (mode === 'failedJob') view.job = workflowAgentJob({ status: 'failed', exitCode: 1, message: 'Программа завершилась до ответа.' });
+        if (mode === 'originChanged')
+          Object.assign(view, {
+            stage: 'request_choice',
+            nextStage: 'request',
+            canPrepare: false,
+            canContinue: false,
+            canRevise: true,
+            reviseStage: 'description',
+            problems: [PANEL_ORIGIN_PROBLEM],
+            reasons: { ...view.reasons, continue: PANEL_ORIGIN_PROBLEM }
+          });
         if (mode === 'revision') Object.assign(view, { canRevise: true, canPrepare: false, stage: 'needs_revision' });
         // Как в Go: отправленная попытка не продолжается, но возврат с замечанием остаётся.
         if (mode === 'paid') Object.assign(view, { paid: true, canPrepare: false, canRevise: true, stage: 'submitted' });
@@ -560,6 +579,7 @@ export function WorkflowPanelStory() {
         packageDir={model.dir}
         decisionToken={`question-${model.question}`}
         decision={decision}
+        questionOpen={model.mode === 'originChanged'}
         onBusyChange={onBusyChange}
         onApplied={onApplied}
         onWriteOwn={() => {

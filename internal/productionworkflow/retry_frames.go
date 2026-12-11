@@ -162,6 +162,19 @@ func (w *Workflow) copyAttempt(ctx context.Context, c *Context, target string, f
 			return err
 		}
 	}
+	// Копии кадров уже находятся в target: план опор должен ссылаться на них же.
+	promptsPath := filepath.Join(target, "keyframe-prompts.json")
+	if dynvalue.Exists(promptsPath) {
+		raw, err := readJSON(promptsPath)
+		if err != nil {
+			return err
+		}
+		if moved, changed := relocateShotFramePrompts(c.Project, c.PackageDir, target, raw); changed {
+			if err := writeProjectJSON(promptsPath, moved); err != nil {
+				return err
+			}
+		}
+	}
 	workflow, err := packageDocument(target, textWorkflowNotCreated)
 	if err != nil {
 		return err

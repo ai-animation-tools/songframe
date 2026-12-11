@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -588,6 +589,11 @@ func readPackage(project, dir string, fingerprint fingerprintFunc) (*PackageView
 			view.SceneChanged = true
 			problems = append(problems, SceneChanged)
 		}
+	}
+	// Принятый и уже отправленный материал сохраняет доступность получения и просмотра.
+	// Здесь видна только подтверждённая проблема; отсутствие квитанции проверит новая отправка.
+	if !slices.Contains([]string{"submitted", "downloaded", "edit_review", "accepted", "image_submitted", "image_downloaded"}, stage) {
+		problems = append(problems, CheckFrameOrigins(project, dir).Problems...)
 	}
 	view.Problems = problems
 	return view, nil

@@ -1,0 +1,331 @@
+package productionworkflow
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"math"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"songframe/internal/dynvalue"
+	"songframe/internal/mediatest"
+	"songframe/internal/production"
+	"songframe/internal/shotworkflow"
+	"songframe/internal/tools"
+)
+
+// continuityReady проходит реальные сохранение описания, утверждение опоры и промпта.
+// Кадр зависит от байтов синтетического видео; кодек и внешний сервис не запускаются.
+func continuityReady(t *testing.T) (*goldenRun, *Workflow, OwnInput, string) {
+	t.Helper()
+	run := ownRun(t)
+	w := requestWorkflow(t, run)
+	c, err := ReadContext(run.project, "M02", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seconds := math.Floor(c.Window) + 1
+	w.options.ExtractFrame = func(_ context.Context, video, position, target string, _ int) error {
+		data, err := os.ReadFile(video)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(target, append(bytes.Clone(mediatest.BuiltinPNG), data...), 0o600)
+	}
+	dir := filepath.Join(run.project, "plan/batches/M02-attempt-01")
+	input := OwnInput{Project: run.project, Shot: "M02", Stage: "description", Description: "Продолжение предыдущего плана.", RequestSeconds: seconds, Keyframes: ownFrames(1, seconds)}
+	input.Keyframes[0].ReferencePaths = []string{rel(run.project, filepath.Join(dir, "continuity/M01-last.png"))}
+	if _, err := w.SaveOwn(context.Background(), input); err != nil {
+		t.Fatal(err)
+	}
+	runTool(t, run.project, "shot_workflow", "decide", "--dir", dir, "--verdict", "approve")
+	old, err := os.ReadFile(filepath.Join(dir, "continuity/M01-last.png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := filepath.Join(t.TempDir(), "frame.png")
+	if err := os.WriteFile(source, old, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	runTool(t, run.project, "shot_workflow", "approve", "--dir", dir, "K01", source)
+	if _, err := w.SaveOwn(context.Background(), OwnInput{Project: run.project, Shot: "M02", PackageDir: dir, Stage: "prompt", Prompt: "Движение продолжается."}); err != nil {
+		t.Fatal(err)
+	}
+	runTool(t, run.project, "shot_workflow", "decide", "--dir", dir, "--verdict", "approve")
+	input.PackageDir = dir
+	return run, w, input, dir
+}
+
+// replaceContinuityVideo имитирует публикацию нового принятого монтажа тем же владельцем
+// файлов: ролик и его дескриптор согласованы, имя остаётся прежним.
+func replaceContinuityVideo(t *testing.T, project string) {
+	t.Helper()
+	data := []byte("новая версия с другим последним кадром")
+	if err := os.WriteFile(filepath.Join(project, "assets/shots/M01/video.mp4"), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(project, "assets/shots/M01/manifest.json")
+	manifest, err := readJSON(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	video := dynvalue.Get(dynvalue.Get(manifest, "accepted_edit"), "video").(*dynvalue.Object)
+	video.Set("sha256", digestHex(data))
+	if err := writeProjectJSON(path, manifest); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Изменение реального принятого источника останавливает новый запрос, оставляя описание
+// доступным для исправления. Обновление описания сохраняет старую опору в истории и снимает
+// зависимое утверждение; приёмка/просмотр готовых материалов не получают этих предупреждений.
+func TestContinuityOriginsLifecycle(t *testing.T) {
+	run, w, input, dir := continuityReady(t)
+	metadataPath := filepath.Join(dir, "continuity", production.FrameOriginsFile)
+	metadata, err := readJSON(metadataPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	metadata.(*dynvalue.Object).Set("extra", &dynvalue.Array{Items: []any{}})
+	dynvalue.Get(metadata, "frames").(*dynvalue.Object).Value("M01-last.png").(*dynvalue.Object).Set("extra", nil)
+	if err := writeProjectJSON(metadataPath, metadata); err != nil {
+		t.Fatal(err)
+	}
+	original := treeBytes(t, dir)
+	origin, ok := production.ReadFrameOrigin(dir, "M01-last.png")
+	if !ok {
+		t.Fatal("происхождение не записано")
+	}
+	if filepath.IsAbs(origin.SourceVideoPath) {
+		t.Fatal("в квитанцию попал абсолютный путь")
+	}
+	replaceContinuityVideo(t, run.project)
+	before := treeBytes(t, run.project)
+	view, err := w.View(run.project, "M02", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(view.Problems) != 1 || view.CanContinue || !view.CanRevise || view.ReviseStage == nil || *view.ReviseStage != "description" {
+		t.Fatalf("нет доступного исправления: %+v", view)
+	}
+	if !reflect.DeepEqual(before, treeBytes(t, run.project)) {
+		t.Fatal("чтение изменило проект")
+	}
+	_, err = w.PrepareRequest(context.Background(), run.project, "M02", dir, nil)
+	if err == nil || !strings.Contains(err.Error(), "Доработайте описание") {
+		t.Fatalf("старый кадр прошёл в запрос: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "request-01")); !os.IsNotExist(err) {
+		t.Fatalf("отказ создал запрос: %v", err)
+	}
+	// Явная доработка заменяет производный кадр, снимает утверждение и удерживает старые байты.
+	if _, err := w.SaveOwn(context.Background(), input); err != nil {
+		t.Fatalf("доработка заблокирована: %v", err)
+	}
+	preserved, err := readJSON(metadataPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if extra, ok := dynvalue.Get(preserved, "extra").(*dynvalue.Array); !ok || len(extra.Items) != 0 {
+		t.Fatal("расширение корня квитанции потеряно")
+	}
+	record := dynvalue.Get(preserved, "frames").(*dynvalue.Object).Value("M01-last.png").(*dynvalue.Object)
+	if !record.Has("extra") || record.Value("extra") != nil {
+		t.Fatal("расширение строки квитанции потеряно")
+	}
+	updated, ok := production.ReadFrameOrigin(dir, "M01-last.png")
+	if !ok || updated.SourceVideoSHA256 == origin.SourceVideoSHA256 {
+		t.Fatal("версия источника не обновлена")
+	}
+	current, err := ReadContext(run.project, "M02", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dynvalue.Get(keyframes(current.Workflow)[0], "approved") != false {
+		t.Fatal("новая версия удержала старое утверждение")
+	}
+	variants, err := shotworkflow.FrameVariants(dir, "K01")
+	if err != nil || len(variants) != 1 {
+		t.Fatalf("история: %v %v", variants, err)
+	}
+	if data, err := os.ReadFile(variants[0].ImagePath); err != nil || !bytes.Equal(data, original["frames/K01.png"]) {
+		t.Fatalf("прежняя опора потеряна: %v", err)
+	}
+	if problems := production.CheckFrameOrigins(run.project, dir); len(problems.Problems)+len(problems.Missing) != 0 {
+		t.Fatalf("доработка не сняла проблему: %+v", problems)
+	}
+}
+
+// Без квитанции старая попытка молчит при открытии и не меняет дерево. Только подготовка
+// нового запроса требует явного описания; уже принятый материал не получает предупреждений.
+func TestContinuityOriginsLegacyAndAccepted(t *testing.T) {
+	run, w, _, dir := continuityReady(t)
+	if err := os.Remove(filepath.Join(dir, "continuity", production.FrameOriginsFile)); err != nil {
+		t.Fatal(err)
+	}
+	before := treeBytes(t, run.project)
+	view, err := w.View(run.project, "M02", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(view.Problems) != 0 {
+		t.Fatalf("предупреждение при открытии старого: %v", view.Problems)
+	}
+	if _, err := w.PrepareRequest(context.Background(), run.project, "M02", dir, nil); err == nil || !strings.Contains(err.Error(), "нет сведений") {
+		t.Fatalf("старое происхождение придумано: %v", err)
+	}
+	if !reflect.DeepEqual(before, treeBytes(t, run.project)) {
+		t.Fatal("чтение/отказ переписали старый проект")
+	}
+	workflow, err := packageDocument(dir, textWorkflowMissing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	workflow.Set("stage", "accepted")
+	if err := writeProjectJSON(filepath.Join(dir, "workflow.json"), workflow); err != nil {
+		t.Fatal(err)
+	}
+	if check := production.CheckFrameOrigins(run.project, dir); len(check.Problems)+len(check.Missing) != 0 {
+		t.Fatalf("готовый материал получил предупреждение: %+v", check)
+	}
+}
+
+// Источник изменён подставным извлекателем посреди подготовки: публикация отклоняется,
+// готовый пакет сохраняется. Отказ после записи PNG и квитанции откатывает оба вместе.
+func TestContinuityOriginsPublicationRefusals(t *testing.T) {
+	for _, during := range []bool{false, true} {
+		t.Run(map[bool]string{true: "источник", false: "после публикации"}[during], func(t *testing.T) {
+			run, w, input, dir := continuityReady(t)
+			before := treeBytes(t, dir)
+			if during {
+				original := w.options.ExtractFrame
+				w.options.ExtractFrame = func(ctx context.Context, video, position, target string, side int) error {
+					if err := original(ctx, video, position, target, side); err != nil {
+						return err
+					}
+					replaceContinuityVideo(t, run.project)
+					return nil
+				}
+			} else {
+				replaceContinuityVideo(t, run.project)
+				original := w.options.Run
+				w.options.Run = func(ctx context.Context, project, name string, args []string) (tools.Result, error) {
+					if name == "shot_workflow" && len(args) > 0 && args[0] == "ask" {
+						return tools.Result{}, errors.New("Подставной отказ после квитанции")
+					}
+					return original(ctx, project, name, args)
+				}
+			}
+			if _, err := w.SaveOwn(context.Background(), input); err == nil {
+				t.Fatal("ожидался отказ")
+			}
+			if !reflect.DeepEqual(before, treeBytes(t, dir)) {
+				t.Fatal("отказ изменил прежние PNG, квитанцию или опору")
+			}
+		})
+	}
+}
+
+// Источник может измениться после подготовки, пока вопрос об отправке ещё открыт.
+// Доработка описания заменяет вопрос, сохраняя прежний неизменяемый запрос без отправки.
+func TestContinuityOriginsPreparedRequestRecovery(t *testing.T) {
+	run, w, input, dir := continuityReady(t)
+	if _, err := w.PrepareRequest(context.Background(), run.project, "M02", dir, nil); err != nil {
+		t.Fatalf("актуальный кадр не прошёл: %v", err)
+	}
+	requestBefore := treeBytes(t, filepath.Join(dir, "request-01"))
+	replaceContinuityVideo(t, run.project)
+	view, err := w.View(run.project, "M02", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !view.CanRevise || view.ReviseStage == nil || *view.ReviseStage != "description" {
+		t.Fatal("вопрос запроса закрыл доработку описания")
+	}
+	if _, err := w.SaveOwn(context.Background(), input); err != nil {
+		t.Fatalf("доработка при вопросе об отправке: %v", err)
+	}
+	if !reflect.DeepEqual(requestBefore, treeBytes(t, filepath.Join(dir, "request-01"))) {
+		t.Fatal("прежний запрос переписан")
+	}
+}
+
+// Повтор переносит исходное происхождение, не приписывая старому PNG нынешнее видео.
+// Старый оплаченный пакет остаётся пригодным для просмотра, а новый показывает проблему.
+func TestContinuityOriginsRetryPreservesVersion(t *testing.T) {
+	run, w, _, dir := continuityReady(t)
+	origin, ok := production.ReadFrameOrigin(dir, "M01-last.png")
+	if !ok {
+		t.Fatal("нет происхождения")
+	}
+	workflow, err := packageDocument(dir, textWorkflowMissing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	workflow.Set("stage", "downloaded")
+	if err := writeProjectJSON(filepath.Join(dir, "workflow.json"), workflow); err != nil {
+		t.Fatal(err)
+	}
+	replaceContinuityVideo(t, run.project)
+	before := treeBytes(t, dir)
+	paid, err := w.View(run.project, "M02", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(paid.Problems) != 0 {
+		t.Fatalf("полученный материал заблокирован: %v", paid.Problems)
+	}
+	pkg, err := production.ReadPackage(run.project, dir)
+	if err != nil || pkg == nil || len(pkg.Problems) != 0 {
+		t.Fatalf("просмотр оплаченного: %+v %v", pkg, err)
+	}
+	view, err := w.RetryWithFrames(context.Background(), run.project, "M02", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// retry отдаёт вид ещё внутри своей busy-границы; перечитываем после выхода операции.
+	view, err = w.View(run.project, "M02", *view.PackageDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(view.Problems) != 1 || view.CanContinue || !view.CanRevise {
+		t.Fatalf("повтор забыл источник: %+v", view)
+	}
+	next, ok := production.ReadFrameOrigin(*view.PackageDir, "M01-last.png")
+	if !ok || origin != next {
+		t.Fatal("повтор подменил происхождение")
+	}
+	if !reflect.DeepEqual(before, treeBytes(t, dir)) {
+		t.Fatal("повтор изменил оплаченный пакет")
+	}
+}
+
+// Отмена после готового извлечения не публикует даже пригодные производные файлы.
+func TestContinuityOriginsCancellationKeepsFiles(t *testing.T) {
+	run, w, _, dir := continuityReady(t)
+	before := treeBytes(t, dir)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	original := w.options.ExtractFrame
+	w.options.ExtractFrame = func(ctx context.Context, video, position, target string, side int) error {
+		if err := original(ctx, video, position, target, side); err != nil {
+			return err
+		}
+		cancel()
+		return nil
+	}
+	c, err := ReadContext(run.project, "M02", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.placeShotFrames(ctx, run.project, dir, c.FramePrompts.Items); !errors.Is(err, context.Canceled) {
+		t.Fatalf("отмена проигнорирована: %v", err)
+	}
+	if !reflect.DeepEqual(before, treeBytes(t, dir)) {
+		t.Fatal("отмена переписала пакет")
+	}
+}

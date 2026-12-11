@@ -1332,7 +1332,14 @@ func (w *Workflow) PendingProposals(path string) map[string]Summary {
 			continue
 		}
 		if status == "ready" || status == "invalid" || status == "failed" {
-			stale := dynvalue.Get(proposal, "stale") == true
+			// Сводка читает текущие входы, как окно предложения: сохранённый stale
+			// относится к моменту завершения задания и после правки проекта уже неверен.
+			stored := w.store.Read(project, shot)
+			stale := true
+			if stored != nil {
+				same, err := SameSnapshot(project, stored)
+				stale = err != nil || !same || imagesChanged(stored)
+			}
 			summary := dynvalue.NewObject()
 			summary.Set("stage", dynvalue.Get(proposal, "stage"))
 			summary.Set("status", status)

@@ -97,12 +97,20 @@ func readJSONFile(path string) (any, bool) {
 	return value, err == nil
 }
 
-// writeState — запись без pending в StatePath и предложение в PendingPath (без предложения файл
-// удаляется). JSON с отступом в два пробела и переводом строки, атомарная замена; папка plan/ у
-// проекта уже есть, папку предложений создаёт projectfs.WriteFile. Оба файла лежат в проекте, поэтому запись проходит
-// шлюз projectfs.CheckWrite, как и остальные файлы: поверх незавершённой многофайловой операции она
-// не пишется. Предложение пишется первым: запись утверждений меняется последней.
+// writeState сохраняет утверждения и предложение при явном действии пользователя.
+// Опрос задания использует writePending: прочитанная как пустая повреждённая запись
+// утверждений не должна становиться побочным результатом завершения агента.
 func writeState(project string, state *dynvalue.Object) error {
+	return writeStateChanges(project, stateChanges(state))
+}
+
+// writePending сохраняет только временное предложение, не трогая утверждения проекта.
+func writePending(project string, state *dynvalue.Object) error {
+	return writeStateChanges(project, stateChanges(state)[:1])
+}
+
+// writeStateChanges проводит выбранные записи через общую короткую границу проекта.
+func writeStateChanges(project string, changes []scenarioapply.Change) error {
 	lock := projectfs.LockProject(project)
 	defer lock.Unlock()
 	defer lock.Changed()
@@ -110,7 +118,6 @@ func writeState(project string, state *dynvalue.Object) error {
 	if err := projectfs.CheckWrite(project); err != nil {
 		return err
 	}
-	changes := stateChanges(state)
 	for _, change := range changes {
 		path := filepath.Join(project, filepath.FromSlash(change.Path))
 		if change.Next == nil {

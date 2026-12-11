@@ -247,7 +247,7 @@ func (w *Workflow) refresh(input *inputs, state *dynvalue.Object) (*AgentJob, er
 			proposal.Set("message", err.Error())
 		}
 	}
-	if err := writeState(input.project, state); err != nil {
+	if err := writePending(input.project, state); err != nil {
 		return nil, err
 	}
 	return job, nil

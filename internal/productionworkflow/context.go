@@ -225,6 +225,11 @@ func ReadContext(path, shot, requested string) (*Context, error) {
 		}
 	}
 	castFile := cast.Read(project)
+	// Повреждение не равно отсутствию: без диагностики агент продолжил бы попытку
+	// с пустым кастингом и потерял бы сведения о героях, уже известных проекту.
+	if castFile.Damaged {
+		return nil, errors.New(textCastDamaged)
+	}
 	allowed := map[string]bool{}
 	addSource := func(path any) error {
 		text, ok := path.(string)

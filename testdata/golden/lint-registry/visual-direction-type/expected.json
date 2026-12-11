@@ -1,6 +1,6 @@
 {
   "code": 1,
-  "stdout": "",
-  "stderr": "Ошибка: ожидается строка, получено: целое число\n",
-  "unhandled": true
+  "stdout": "ОШИБКА  plan/scenes.json · $.visual_direction: ожидается строка, найдено целое число\nОшибок: 1, предупреждений: 0.\n",
+  "stderr": "",
+  "unhandled": false
 }

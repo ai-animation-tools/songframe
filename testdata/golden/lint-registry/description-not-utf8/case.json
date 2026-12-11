@@ -1,5 +1,5 @@
 {
-  "description": "Описание не в UTF-8: UnicodeDecodeError — необработанная ошибка.",
+  "description": "Ошибка UTF-8 описания попадает в полный отчёт с именем файла.",
   "call": "lint_registry",
   "project": "project",
   "base": "checks-base",

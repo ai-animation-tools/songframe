@@ -1,6 +1,6 @@
 {
   "code": 1,
-  "stdout": "",
-  "stderr": "Ошибка: ожидается объект, получено: строка\n",
-  "unhandled": true
+  "stdout": "{\n  \"errors\": [\n    {\n      \"level\": \"error\",\n      \"file\": \"plan/scenes.json\",\n      \"where\": \"$.scenes\",\n      \"message\": \"ожидается список, найдено объект\"\n    }\n  ],\n  \"warnings\": [\n    {\n      \"level\": \"warning\",\n      \"file\": \"plan/production-status.json\",\n      \"where\": \"shots.M01\",\n      \"message\": \"отпечаток принятия плана, которого нет в сценарии\"\n    },\n    {\n      \"level\": \"warning\",\n      \"file\": \"plan/production-status.json\",\n      \"where\": \"shots.M02\",\n      \"message\": \"отпечаток принятия плана, которого нет в сценарии\"\n    }\n  ]\n}\n",
+  "stderr": "",
+  "unhandled": false
 }

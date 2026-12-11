@@ -20,7 +20,8 @@ import (
 // чужую позу. Человек этого не видит, потому что значение записано один раз далеко от плана.
 //
 // Проверка вычисляет состояние первого кадра каждого плана (scenario.ResolveDetailed) и для сущностей
-// «В кадре (референсы)» сравнивает локации плана с локациями, где значение было задано: в плане-
+// «В кадре (референсы)» сравнивает локацию точки съёмки (без неё — локации референсов)
+// с локациями, где значение было задано: в плане-
 // источнике, а для начального состояния кастинга — в первом плане, где сущность появилась. Если общих
 // локаций нет, значение, вероятно, застряло. Это предупреждение, а не ошибка: персонажа могли
 // перенести без смены позы. Одно значение, которое тянется через несколько планов, даёт одно
@@ -48,8 +49,8 @@ type staleFinding struct {
 	more                            []string
 }
 
-// lintStaleState — предупреждения о значениях обстановки, унаследованных через смену места. Реестр
-// или кастинг неожиданной формы пропускаются молча: их ошибки сообщают другие проверки.
+// lintStaleState проверяет граф независимо от наличия кастинга, затем предупреждает об
+// унаследованной обстановке. Неразрешимый граф даёт ошибку: выводы о позе по нему недостоверны.
 func lintStaleState(root string, r *Report) {
 	raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(sceneregistry.ScenesPath)))
 	if err != nil {
@@ -57,6 +58,21 @@ func lintStaleState(root string, r *Report) {
 	}
 	registry, err := dynvalue.Parse(raw)
 	if err != nil {
+		return
+	}
+	// Неверную форму списка и ID уже называет схема.
+	scenes, ok := dynvalue.AsArray(dynvalue.Get(registry, "scenes"))
+	if !ok {
+		return
+	}
+	for _, scene := range scenes {
+		if _, ok := dynvalue.Get(scene, "id").(string); !ok {
+			return
+		}
+	}
+	// Граф не зависит от начальных значений: даже без кастинга нельзя сообщать об отсутствии ошибок.
+	if _, err := scenario.ResolveDetailed(registry, dynvalue.NewObject()); err != nil {
+		r.error(sceneregistry.ScenesPath, "state_from", err.Error())
 		return
 	}
 	read := cast.Read(root)
@@ -72,7 +88,6 @@ func lintStaleState(root string, r *Report) {
 	if err != nil {
 		return
 	}
-	scenes, _ := dynvalue.AsArray(dynvalue.Get(registry, "scenes"))
 	locations := map[string][]string{}
 	order := []string{}
 	firstSeen := map[string]string{}
@@ -94,6 +109,14 @@ func lintStaleState(root string, r *Report) {
 				locations[id] = append(locations[id], key)
 			} else if _, seen := firstSeen[key]; !seen && entities[key].kind != "" {
 				firstSeen[key] = id
+			}
+		}
+		if viewpoint := dynvalue.Get(scene, "viewpoint"); viewpoint != dynvalue.Undefined {
+			// Заданная точка является владельцем места. При неверной локации нельзя
+			// уверенно выводить перенос обстановки из приложенных картинок.
+			locations[id] = nil
+			if location, ok := dynvalue.Get(viewpoint, "location").(string); ok && entities[location].kind == "location" {
+				locations[id] = []string{location}
 			}
 		}
 	}

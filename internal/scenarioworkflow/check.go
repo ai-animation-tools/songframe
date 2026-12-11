@@ -592,8 +592,8 @@ func addStateRun(states *dynvalue.Object, entity, property string, value any, fr
 }
 
 // registryWarnings — предупреждения проверки реестра («место: текст»): механические подсказки,
-// которые агент проверяет по смыслу. Сбой инструмента даёт пустой список — проверка сценария от
-// него не зависит.
+// которые агент проверяет по смыслу. Ошибки независимых производственных файлов остаются
+// в полном отчёте lint и не стирают warnings; сбой самого вызова даёт пустой список.
 func registryWarnings(project string) []string {
 	result := []string{}
 	output, err := tools.Run(project, "lint_registry", []string{"--json"})

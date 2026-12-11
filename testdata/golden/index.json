@@ -2675,7 +2675,7 @@
   {
     "domain": "lint-registry",
     "name": "scenes-schema",
-    "description": "Нарушения схемы реестра: fps, лишнее поле, код плана, тип, enum, minItems.",
+    "description": "Ошибки схемы не обходятся как корректные узлы; отсутствие источника состояния диагностируется отдельно.",
     "covers": [
       "const",
       "additionalProperties",
@@ -2708,9 +2708,9 @@
   {
     "domain": "lint-registry",
     "name": "visual-direction-type",
-    "description": "visual_direction числом: TypeError поиска по шаблону — необработанная ошибка.",
+    "description": "Нестроковое визуальное направление даёт ошибку схемы без исключения поиска.",
     "covers": [
-      "TypeError"
+      "структурированная диагностика неверной формы"
     ]
   },
   {
@@ -2769,7 +2769,7 @@
   {
     "domain": "lint-registry",
     "name": "scenes-scenes-dict",
-    "description": "scenes — словарь: derived_from без списка.",
+    "description": "Неверный тип списка планов даёт JSON-ошибку схемы; независимые проверки продолжаются.",
     "covers": [
       "scenes not list"
     ]
@@ -2812,9 +2812,9 @@
   {
     "domain": "lint-registry",
     "name": "cast-entity-string",
-    "description": "Сущность кастинга строкой: AttributeError validate_cast — необработанная ошибка.",
+    "description": "Неверная сущность кастинга даёт структурированные ошибки схемы и структуры без аварийного завершения.",
     "covers": [
-      "AttributeError"
+      "структурированная диагностика неверной формы"
     ]
   },
   {
@@ -2844,7 +2844,7 @@
   {
     "domain": "lint-registry",
     "name": "description-not-utf8",
-    "description": "Описание не в UTF-8: UnicodeDecodeError — необработанная ошибка.",
+    "description": "Ошибка UTF-8 описания попадает в полный отчёт с именем файла.",
     "covers": [
       "UnicodeDecodeError"
     ]
@@ -2911,9 +2911,9 @@
   {
     "domain": "lint-registry",
     "name": "snapshot-list",
-    "description": "Снимок — список: множество ключей из элементов.",
+    "description": "Снимок запроса должен быть объектом; список даёт адресную ошибку отчёта.",
     "covers": [
-      "set(snapshot)"
+      "структурированная диагностика неверной формы"
     ]
   },
   {

@@ -487,7 +487,9 @@ func (p publisher) prepareScenes(project string, input Publication) ([]scenarioa
 		}
 		return nil
 	}
-	if err := run("lint_registry"); err != nil {
+	// Рабочие запросы других планов диагностирует полная проверка производства.
+	// Здесь проверяется будущая постановка и её собственные входы.
+	if err := run("lint_registry", "--scenario-only"); err != nil {
 		return nil, err
 	}
 	for _, scene := range arrayItems(dynvalue.Get(input.After.Scenes, "scenes")) {

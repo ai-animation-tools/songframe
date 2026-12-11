@@ -1,10 +1,10 @@
 {
-  "description": "Снимок — список: множество ключей из элементов.",
+  "description": "Снимок запроса должен быть объектом; список даёт адресную ошибку отчёта.",
   "call": "lint_registry",
   "project": "project",
   "base": "checks-base",
   "covers": [
-    "set(snapshot)"
+    "структурированная диагностика неверной формы"
   ],
   "stubbedMedia": [],
   "args": [],

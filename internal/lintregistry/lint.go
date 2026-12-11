@@ -5,9 +5,9 @@
 //
 // Вывод зафиксирован эталоном testdata/golden/lint-registry: строки «ОШИБКА/предупреждение  файл · место: текст»
 // и итог, либо JSON {errors, warnings} с --json; код 1 при ошибках (и предупреждениях с --strict).
-// Данные неожиданной формы дают исключение toolrt (необработанная ошибка, код 1), зафиксированное тем же
-// эталоном. Пакет только читает файлы проекта; схемы встроены в бинарник, регулярные выражения —
-// internal/toolregex.
+// Повреждённые узлы попадают в отчёт, а независимые проверки продолжаются. Публикация
+// использует --scenario-only для сценария и его входов; полный отчёт сохраняет диагностику
+// производства. Пакет только читает проект; схемы встроены, выражения — internal/toolregex.
 package lintregistry
 
 import (
@@ -35,6 +35,7 @@ var Parser = toolrt.ArgParser{
 	Flags: []toolrt.Flag{
 		{Name: "--json"},
 		{Name: "--strict", Help: "Предупреждения тоже считать ошибками"},
+		{Name: "--scenario-only", Help: "Проверить сценарий, кастинг и описание без производственных файлов"},
 	},
 }
 
@@ -67,6 +68,12 @@ var (
 	markdownLink = toolregex.MustCompile(`\]\(([^)]+)\)`, 0)
 	// imageLink — путь изображения по расширению png, jpg, jpeg или webp без учёта регистра.
 	imageLink = toolregex.MustCompile(`\.(png|jpe?g|webp)$`, toolregex.IgnoreCase)
+	// archiveMention называет архив без предположения о технической истории.
+	archiveMention = toolregex.MustCompile(`\bархив[а-я]*`, toolregex.IgnoreCase)
+	// archiveTechnical отличает архив результатов производства от места действия.
+	archiveTechnical = toolregex.MustCompile(`assets/|manifest\.json|\b(?:генераци[а-я]*|проб[аы]|дубл[а-я]*|кандидат[а-я]*|v\d+)\b`, toolregex.IgnoreCase)
+	// archiveLocation — явное употребление архива как места; неоднозначный остаток даёт подсказку.
+	archiveLocation = toolregex.MustCompile(`\b(?:в|из|у|к|по|перед|возле|внутри) (?:[а-я]+ ){0,2}архив|\b(?:двер[а-я]*|здани[а-я]*|зал[а-я]*|коридор[а-я]*) архив`, toolregex.IgnoreCase)
 	// derivedLinks — имена производных представлений, на которые постановка не ссылается.
 	derivedLinks = toolregex.MustCompile(`edit-list\.md|production-status\.json|storyboard\.md|ROADMAP\.md`, 0)
 )
@@ -136,11 +143,14 @@ func (r *Report) schemaError(file, message string) {
 }
 
 // readJSON — JSON файла проекта name: отсутствующий файл — nil; ValueError (JSON, UTF-8)
-// — ошибка отчёта и nil; прочие ошибки чтения (каталог, права) — исключение.
+// — ошибка отчёта и nil; прочие ошибки чтения тоже записываются с именем файла.
 func readJSON(root, name string, r *Report) (any, error) {
 	value, err := toolrt.LoadJSONFile(toolrt.JoinPath(root, name))
 	switch {
 	case err == nil:
+		if value == nil {
+			r.error(name, "$", "ожидается объект, найдено null")
+		}
 		return value, nil
 	case toolrt.Is(err, toolrt.FileNotFoundError):
 		return nil, nil
@@ -148,7 +158,8 @@ func readJSON(root, name string, r *Report) (any, error) {
 		r.error(name, "$", "JSON не разбирается: "+err.Error())
 		return nil, nil
 	}
-	return nil, err
+	r.error(name, "$", "файл не читается: "+err.Error())
+	return nil, nil
 }
 
 // expectString — текст для поиска регулярным выражением; нестроковое значение — исключение
@@ -174,11 +185,52 @@ func historyHits(value any) ([]string, error) {
 		if !ok {
 			continue
 		}
+		if entry.label == "упоминание архива" {
+			// Обычное первое упоминание не скрывает технический архив в следующем предложении.
+			ok = false
+			for _, candidate := range entry.pattern.FindAll(text) {
+				if _, technical := archiveTechnical.Search(archiveClause(text, candidate.Start(), candidate.End())); technical {
+					match, ok = candidate, true
+					break
+				}
+			}
+			if !ok {
+				continue
+			}
+		}
 		start := max(0, match.Start()-30)
 		end := min(len(runes), match.End()+30)
 		hits = append(hits, entry.label+": «…"+toolrt.Strip(toolrt.FromRunes(runes[start:end]))+"…»")
 	}
 	return hits, nil
+}
+
+// archiveClause ограничивает контекст одним предложением: техническая заметка по соседству
+// не превращает обычный архив из другого предложения в производственную хронику.
+func archiveClause(text string, start, end int) string {
+	runes := toolrt.Runes(text)
+	boundary := func(r rune) bool { return strings.ContainsRune(".;!?\n", r) }
+	for start > 0 && !boundary(runes[start-1]) {
+		start--
+	}
+	for end < len(runes) && !boundary(runes[end]) {
+		end++
+	}
+	return toolrt.FromRunes(runes[start:end])
+}
+
+// lintArchiveAmbiguity оставляет неоднозначный архив подсказкой. Место действия разрешено,
+// явную техническую хронику показывает historyHits с прежней строгостью поля.
+func lintArchiveAmbiguity(text, where string, r *Report) {
+	for _, match := range archiveMention.FindAll(text) {
+		clause := archiveClause(text, match.Start(), match.End())
+		_, technical := archiveTechnical.Search(clause)
+		_, location := archiveLocation.Search(clause)
+		if !technical && !location {
+			r.warning(sceneregistry.ScenesPath, where, "неоднозначное упоминание архива: проверьте, что это постановка, а не история производства")
+			return
+		}
+	}
 }
 
 // links — цели всех ссылок Markdown текста по порядку.
@@ -207,7 +259,9 @@ func lintScenes(root string, r *Report) (any, error) {
 		return nil, err
 	}
 	if data == nil {
-		r.error(sceneregistry.ScenesPath, "$", textFileMissing)
+		if len(r.Errors) == 0 {
+			r.error(sceneregistry.ScenesPath, "$", textFileMissing)
+		}
 		return nil, nil
 	}
 	for _, message := range validateSchema(data, "scenes") {
@@ -218,49 +272,41 @@ func lintScenes(root string, r *Report) (any, error) {
 		return data, nil
 	}
 	lintFPS(root, sceneregistry.ScenesPath, "$.fps", document.Value("fps"), r)
-	direction, _ := get(document, "visual_direction", "")
-	targets, err := links(direction)
-	if err != nil {
-		return nil, err
-	}
-	// Ссылки на изображения внутри assets означают, что действующий референс живёт не в source.
-	for _, target := range targets {
-		if _, image := imageLink.Search(target); strings.Contains(target, "assets/") && image {
-			r.error(sceneregistry.ScenesPath, "visual_direction", "референс-изображение в assets вместо source: "+target)
-		} else if strings.Contains(target, "assets/") {
-			r.warning(sceneregistry.ScenesPath, "visual_direction", "ссылка на принятый материал как ориентир непрерывности: "+target)
+	// Схема уже назвала неверный тип. Семантика читает только пригодные узлы,
+	// чтобы повреждённое поле не скрыло находки соседнего плана или документа.
+	if direction, ok := document.Value("visual_direction").(string); ok {
+		targets, _ := links(direction)
+		for _, target := range targets {
+			if _, image := imageLink.Search(target); strings.Contains(target, "assets/") && image {
+				r.error(sceneregistry.ScenesPath, "visual_direction", "референс-изображение в assets вместо source: "+target)
+			} else if strings.Contains(target, "assets/") {
+				r.warning(sceneregistry.ScenesPath, "visual_direction", "ссылка на принятый материал как ориентир непрерывности: "+target)
+			}
+		}
+		lintArchiveAmbiguity(direction, "visual_direction", r)
+		hits, _ := historyHits(direction)
+		for _, hit := range hits {
+			r.warning(sceneregistry.ScenesPath, "visual_direction", hit)
 		}
 	}
-	hits, err := historyHits(direction)
-	if err != nil {
-		return nil, err
-	}
-	for _, hit := range hits {
-		r.warning(sceneregistry.ScenesPath, "visual_direction", hit)
-	}
-	sequencesValue, _ := get(document, "sequences", []any{})
-	sequences, err := toolrt.Iter(sequencesValue)
-	if err != nil {
-		return nil, err
-	}
-	for _, sequence := range sequences {
-		id, err := get(sequence, "id", nil)
-		if err != nil {
-			return nil, err
+	sequences, _ := document.Value("sequences").([]any)
+	for _, value := range sequences {
+		sequence, ok := value.(*toolrt.Dict)
+		if !ok {
+			continue
 		}
+		text, ok := sequence.Value("direction").(string)
+		if !ok {
+			continue
+		}
+		id, _ := get(sequence, "id", nil)
 		where := "sequences[" + toolrt.Str(id) + "].direction"
-		text, _ := get(sequence, "direction", "")
-		hits, err := historyHits(text)
-		if err != nil {
-			return nil, err
-		}
+		lintArchiveAmbiguity(text, where, r)
+		hits, _ := historyHits(text)
 		for _, hit := range hits {
 			r.error(sceneregistry.ScenesPath, where, hit)
 		}
-		targets, err := links(text)
-		if err != nil {
-			return nil, err
-		}
+		targets, _ := links(text)
 		for _, target := range targets {
 			if strings.Contains(target, "assets/") {
 				r.error(sceneregistry.ScenesPath, where, "ссылка в assets: "+target)
@@ -269,73 +315,55 @@ func lintScenes(root string, r *Report) (any, error) {
 			}
 		}
 	}
-	referencesValue, _ := get(document, "references", toolrt.NewDict())
-	referenceKeys, err := toolrt.SetOf(referencesValue)
-	if err != nil {
-		return nil, err
-	}
-	scenesValue, _ := get(document, "scenes", []any{})
-	scenes, err := toolrt.Iter(scenesValue)
-	if err != nil {
-		return nil, err
-	}
-	for _, scene := range scenes {
-		sidValue, err := get(scene, "id", "?")
-		if err != nil {
-			return nil, err
+	references, _ := document.Value("references").(*toolrt.Dict)
+	scenes, _ := document.Value("scenes").([]any)
+	safeScenes := []any{}
+	for _, value := range scenes {
+		scene, ok := value.(*toolrt.Dict)
+		if !ok {
+			continue
 		}
+		safeScenes = append(safeScenes, scene)
+		sidValue, _ := get(scene, "id", "?")
 		sid := toolrt.Str(sidValue)
 		for _, field := range []string{"action", "continuity", "notes"} {
-			text, _ := get(scene, field, "")
-			if !toolrt.Truthy(text) {
-				text = ""
-			}
-			hits, err := historyHits(text)
-			if err != nil {
-				return nil, err
-			}
-			for _, hit := range hits {
-				r.error(sceneregistry.ScenesPath, sid+"."+field, hit)
+			if text, ok := scene.Value(field).(string); ok {
+				lintArchiveAmbiguity(text, sid+"."+field, r)
+				hits, _ := historyHits(text)
+				for _, hit := range hits {
+					r.error(sceneregistry.ScenesPath, sid+"."+field, hit)
+				}
 			}
 		}
-		keysValue, _ := get(scene, "references", []any{})
-		keys, err := toolrt.Iter(keysValue)
-		if err != nil {
-			return nil, err
-		}
-		for _, key := range keys {
-			if toolrt.Equal(key, "—") {
+		keys, _ := scene.Value("references").([]any)
+		for _, value := range keys {
+			key, ok := value.(string)
+			if !ok || key == "—" || references == nil {
 				continue
 			}
-			found, err := referenceKeys.Has(key)
-			if err != nil {
-				return nil, err
-			}
-			if !found {
-				r.error(sceneregistry.ScenesPath, sid+".references", "неизвестный референс "+toolrt.Str(key))
+			if !references.Has(key) {
+				r.error(sceneregistry.ScenesPath, sid+".references", "неизвестный референс "+key)
 			}
 		}
-		card, _ := get(scene, "card", toolrt.NewDict())
-		primary, err := get(card, "primary_reference", nil)
-		if err != nil {
-			return nil, err
-		}
-		found, err := referenceKeys.Has(primary)
-		if err != nil {
-			return nil, err
-		}
-		if !found {
-			r.error(sceneregistry.ScenesPath, sid+".card", textCardReference)
+		if card, ok := scene.Value("card").(*toolrt.Dict); ok && references != nil {
+			if primary, ok := card.Value("primary_reference").(string); ok && !references.Has(primary) {
+				r.error(sceneregistry.ScenesPath, sid+".card", textCardReference)
+			}
 		}
 	}
-	// Форму derived_from проверяет схема; здесь только ссылки на другие планы.
-	var list any = []any{}
-	if items, ok := document.Value("scenes").([]any); ok {
-		list = items
+	// Проверка ссылок получает только словари со строковыми ID: остальные узлы
+	// уже отмечены схемой, и их нельзя использовать как ключи графа.
+	graphScenes := []any{}
+	for _, value := range safeScenes {
+		if scene := value.(*toolrt.Dict); scene.Has("id") {
+			if _, ok := scene.Value("id").(string); ok {
+				graphScenes = append(graphScenes, scene)
+			}
+		}
 	}
-	problems, err := sceneregistry.DerivedFromProblems(list)
+	problems, err := sceneregistry.DerivedFromProblems(graphScenes)
 	if err != nil {
-		return nil, err
+		return data, err
 	}
 	for _, problem := range problems {
 		if problem.Message != sceneregistry.DerivedFormat {
@@ -343,11 +371,9 @@ func lintScenes(root string, r *Report) (any, error) {
 			r.error(sceneregistry.ScenesPath, toolrt.Str(problem.Shot)+".derived_from", message)
 		}
 	}
-	// Форму static_shot проверяет схема; здесь — несовместимость плана из опор с липсинком и
-	// производным планом (то же правило, что при сохранении сценария).
-	for _, item := range list.([]any) {
-		scene, ok := item.(*toolrt.Dict)
-		if !ok || scene.Value("static_shot") != true {
+	for _, value := range safeScenes {
+		scene := value.(*toolrt.Dict)
+		if scene.Value("static_shot") != true {
 			continue
 		}
 		path := toolrt.Str(scene.Value("id")) + ".static_shot"
@@ -361,8 +387,8 @@ func lintScenes(root string, r *Report) (any, error) {
 }
 
 // castReferences — референсы кастинга по id сущности (имя, путь первого изображения в source/,
-// краткое имя) для сверки с реестром. KeyError и TypeError перехватываются
-// (ok=false — сверка пропускается), AttributeError (сущность не словарь) — нет.
+// краткое имя) для сверки с реестром. Непригодная ветка не даёт достоверной карты:
+// сверка пропускается, а её форму отдельно показывает схема.
 // nonString — у сущности с изображением нестроковый id: такой ключ не совпадёт с JSON-картой.
 func castReferences(cast *toolrt.Dict) (result *toolrt.Dict, nonString, ok bool, err error) {
 	result = toolrt.NewDict()
@@ -374,14 +400,20 @@ func castReferences(cast *toolrt.Dict) (result *toolrt.Dict, nonString, ok bool,
 		return nil, false, false, err
 	}
 	for _, value := range entities {
-		images, err := get(value, "images", nil)
+		entity, valid := value.(*toolrt.Dict)
+		if !valid {
+			return nil, false, false, nil
+		}
+		images, err := get(entity, "images", nil)
 		if err != nil {
 			return caught(err)
 		}
 		if !toolrt.Truthy(images) {
 			continue
 		}
-		entity := value.(*toolrt.Dict)
+		if _, ok := images.([]any); !ok {
+			return nil, false, false, nil
+		}
 		name, err := toolrt.Item(entity, "name")
 		if err != nil {
 			return caught(err)
@@ -428,9 +460,25 @@ func lintCast(root string, scenes any, r *Report) error {
 	for _, message := range validateSchema(data, "cast") {
 		r.schemaError(castregistry.CastPath, message)
 	}
-	problems, err := castregistry.Validate(data)
+	// Валидатор кастинга проверяет семантику всего документа. Неверные images уже
+	// названы схемой; исключаем только эту ветку в независимой копии, чтобы она
+	// не скрыла повтор ID или отсутствие имени у других сущностей. Исходник не меняется.
+	validation := toolrt.DeepCopy(data)
+	if document, ok := validation.(*toolrt.Dict); ok {
+		entities, _ := document.Value("entities").([]any)
+		for _, value := range entities {
+			if entity, ok := value.(*toolrt.Dict); ok {
+				if images := entity.Value("images"); toolrt.Truthy(images) {
+					if _, ok := images.([]any); !ok {
+						entity.Set("images", []any{})
+					}
+				}
+			}
+		}
+	}
+	problems, err := castregistry.Validate(validation)
 	if err != nil {
-		return err
+		r.error(castregistry.CastPath, "$", err.Error())
 	}
 	for _, problem := range problems {
 		r.error(castregistry.CastPath, "$", problem)
@@ -453,9 +501,9 @@ func lintCast(root string, scenes any, r *Report) error {
 		if !toolrt.Truthy(imagesValue) {
 			imagesValue = []any{}
 		}
-		images, err := toolrt.Iter(imagesValue)
-		if err != nil {
-			return err
+		images, ok := imagesValue.([]any)
+		if !ok {
+			continue
 		}
 		for _, image := range images {
 			if text, isString := image.(string); isString && !toolrt.IsFile(toolrt.JoinPath(root, "source", text)) {
@@ -534,36 +582,32 @@ func lintDescription(root string, data any, r *Report) error {
 	}
 	text, err := toolrt.ReadText(path)
 	if err != nil {
-		return err
+		r.error("source/description.md", "$", err.Error())
+		return nil
+	}
+	if _, ok := document.Value("scenes").([]any); !ok {
+		return nil
 	}
 	used := usedReferences(document)
 	text = foldMention(text)
 	referencesValue, _ := get(document, "references", toolrt.NewDict())
 	references, ok := referencesValue.(*toolrt.Dict)
 	if !ok {
-		return toolrt.Raise(toolrt.AttributeError, "ожидается объект, получено: %s", toolrt.TypeName(referencesValue))
+		return nil
 	}
 	for _, key := range references.Keys() {
-		reference := references.Value(key)
-		name, err := get(reference, "name", "")
-		if err != nil {
-			return err
-		}
-		pathValue, _ := get(reference, "path", "")
-		location, isString := pathValue.(string)
-		if !isString {
-			return toolrt.Raise(toolrt.AttributeError, "ожидается строка, получено: %s", toolrt.TypeName(pathValue))
-		}
-		if !strings.HasPrefix(location, "source/heroes/") || !toolrt.Truthy(name) {
+		reference, ok := references.Value(key).(*toolrt.Dict)
+		if !ok {
 			continue
 		}
-		title, isString := name.(string)
-		if !isString {
-			return toolrt.Raise(toolrt.AttributeError, "ожидается строка, получено: %s", toolrt.TypeName(name))
+		title, nameOK := reference.Value("name").(string)
+		location, pathOK := reference.Value("path").(string)
+		if !nameOK || !pathOK || !strings.HasPrefix(location, "source/heroes/") {
+			continue
 		}
 		words := strings.FieldsFunc(title, toolrt.IsSpace)
 		if len(words) == 0 {
-			return toolrt.Raise(toolrt.IndexError, "индекс за пределами списка")
+			continue
 		}
 		if !used[key] && !strings.Contains(text, foldMention(words[0])) {
 			r.warning("source/description.md", key, textHeroUnused(title))
@@ -577,6 +621,10 @@ func lintSnapshot(root, name string, r *Report) error {
 	snapshot, err := readJSON(root, name, r)
 	if err != nil || snapshot == nil {
 		return err
+	}
+	if _, ok := snapshot.(*toolrt.Dict); !ok {
+		r.error(name, "$", "ожидается объект, найдено "+toolrt.TypeName(snapshot))
+		return nil
 	}
 	keys, err := toolrt.SetOf(snapshot)
 	if err != nil {
@@ -660,11 +708,6 @@ func lintSnapshot(root, name string, r *Report) error {
 	return nil
 }
 
-// pathOperandError — исключение toolrt TypeError соединения пути с нестроковым компонентом.
-func pathOperandError(value any) error {
-	return toolrt.Raise(toolrt.TypeError, "операция «/» неприменима: путь и %s", toolrt.TypeName(value))
-}
-
 // lintAssets — манифесты assets/shots/M*/manifest.json и их снимки запроса.
 func lintAssets(root string, r *Report) error {
 	manifests := toolrt.Glob(toolrt.JoinPath(root, "assets", "shots"), "M*/manifest.json")
@@ -695,9 +738,8 @@ func lintAssets(root string, r *Report) error {
 			if edit, ok := document.Value("accepted_edit").(*toolrt.Dict); ok {
 				lintFPS(root, name, "$.accepted_edit.fps", edit.Value("fps"), r)
 			}
-			generation, _ := get(document, "generation", toolrt.NewDict())
-			if request, err = get(generation, "request", nil); err != nil {
-				return err
+			if generation, ok := document.Value("generation").(*toolrt.Dict); ok {
+				request = generation.Value("request")
 			}
 		}
 		requestDict, ok := request.(*toolrt.Dict)
@@ -706,14 +748,15 @@ func lintAssets(root string, r *Report) error {
 		}
 		location, isString := requestDict.Value("path").(string)
 		if !isString {
-			return pathOperandError(requestDict.Value("path"))
+			continue
 		}
 		snapshot, err := toolrt.RelativeTo(toolrt.JoinPath(filepath.Dir(manifest), location), root)
 		if err != nil {
-			return err
+			r.error(name, "$.generation.request.path", err.Error())
+			continue
 		}
 		if err := lintSnapshot(root, snapshot, r); err != nil {
-			return err
+			r.error(snapshot, "$", err.Error())
 		}
 	}
 	return nil
@@ -811,14 +854,11 @@ func lintProductionStatus(root string, data any, r *Report) error {
 	ids := toolrt.NewSet()
 	if document, isDict := data.(*toolrt.Dict); isDict {
 		scenesValue, _ := get(document, "scenes", []any{})
-		scenes, err := toolrt.Iter(scenesValue)
-		if err != nil {
-			return err
-		}
+		scenes, _ := scenesValue.([]any)
 		for _, scene := range scenes {
 			if entry, ok := scene.(*toolrt.Dict); ok {
-				if err := ids.Add(entry.Value("id")); err != nil {
-					return err
+				if id, ok := entry.Value("id").(string); ok {
+					_ = ids.Add(id)
 				}
 			}
 		}
@@ -833,29 +873,42 @@ func lintProductionStatus(root string, data any, r *Report) error {
 	return nil
 }
 
-// Lint — полный отчёт проекта. Ошибка — необработанное исключение toolrt (строка «Ошибка: …» и код 1
-// в выводе инструмента).
-func Lint(root string) (*Report, error) {
+// Lint возвращает полный отчёт проекта, сохраняя находки независимых документов.
+func Lint(root string) (*Report, error) { return lint(root, false) }
+
+// lint разделяет предмет публикации и полную проверку производства. Ошибка чтения
+// остаётся ошибкой с именем файла; она не превращается в отсутствие данных или пустой отчёт.
+func lint(root string, scenarioOnly bool) (*Report, error) {
 	r := &Report{}
 	data, err := lintScenes(root, r)
 	if err != nil {
-		return nil, err
+		r.error(sceneregistry.ScenesPath, "$", err.Error())
 	}
-	if err := lintCast(root, data, r); err != nil {
-		return nil, err
-	}
-	if err := lintDescription(root, data, r); err != nil {
-		return nil, err
+	for _, check := range []struct {
+		file string
+		run  func() error
+	}{
+		{castregistry.CastPath, func() error { return lintCast(root, data, r) }},
+		{"source/description.md", func() error { return lintDescription(root, data, r) }},
+	} {
+		if err := check.run(); err != nil {
+			r.error(check.file, "$", err.Error())
+		}
 	}
 	lintStaleState(root, r)
-	if err := lintAssets(root, r); err != nil {
-		return nil, err
-	}
-	if err := lintProductionStatus(root, data, r); err != nil {
-		return nil, err
-	}
-	if err := lintPackages(root, r); err != nil {
-		return nil, err
+	if !scenarioOnly {
+		for _, check := range []struct {
+			file string
+			run  func() error
+		}{
+			{"assets/shots", func() error { return lintAssets(root, r) }},
+			{sceneregistry.ProductionStatus, func() error { return lintProductionStatus(root, data, r) }},
+			{"plan/batches", func() error { return lintPackages(root, r) }},
+		} {
+			if err := check.run(); err != nil {
+				r.error(check.file, "$", err.Error())
+			}
+		}
 	}
 	return r, nil
 }
@@ -893,7 +946,7 @@ func Run(root string, args []string) toolcli.Output {
 		return *exit
 	}
 	printer := &toolcli.Printer{}
-	report, err := Lint(root)
+	report, err := lint(root, parsed.Bools["--scenario-only"])
 	if err != nil {
 		return printer.Crash(err)
 	}

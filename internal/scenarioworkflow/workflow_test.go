@@ -216,7 +216,7 @@ func TestApplyFaults(t *testing.T) {
 		}
 	}
 	faults := []fault{
-		{"lint", "revise", failTool("lint_registry")},
+		{"lint", "revise", failTool("lint_registry", "--scenario-only")},
 		{"brief", "revise", failTool("continuity_brief", "M03", "--phase", "after", "--json")},
 		{"views", "revise", failTool("update_scene_views")},
 		{"views-check", "revise", failTool("update_scene_views", "--check")},

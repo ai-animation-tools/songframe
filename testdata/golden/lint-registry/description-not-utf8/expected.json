@@ -1,6 +1,6 @@
 {
   "code": 1,
-  "stdout": "",
-  "stderr": "Ошибка: текст не в UTF-8: байт 0xff в позиции 0, неверный начальный байт\n",
-  "unhandled": true
+  "stdout": "ОШИБКА  source/description.md · $: текст не в UTF-8: байт 0xff в позиции 0, неверный начальный байт\nОшибок: 1, предупреждений: 0.\n",
+  "stderr": "",
+  "unhandled": false
 }

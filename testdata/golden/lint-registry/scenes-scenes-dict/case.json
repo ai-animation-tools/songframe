@@ -1,5 +1,5 @@
 {
-  "description": "scenes — словарь: derived_from без списка.",
+  "description": "Неверный тип списка планов даёт JSON-ошибку схемы; независимые проверки продолжаются.",
   "call": "lint_registry",
   "project": "project",
   "base": "checks-base",

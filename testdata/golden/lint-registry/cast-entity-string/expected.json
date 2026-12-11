@@ -1,6 +1,6 @@
 {
   "code": 1,
-  "stdout": "",
-  "stderr": "Ошибка: ожидается объект, получено: строка\n",
-  "unhandled": true
+  "stdout": "ОШИБКА  plan/cast.json · $.entities[5]: ожидается объект, найдено строка\nОШИБКА  plan/cast.json · $: entities: элемент не объект.\nОшибок: 2, предупреждений: 0.\n",
+  "stderr": "",
+  "unhandled": false
 }

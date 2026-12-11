@@ -1,6 +1,6 @@
 {
   "code": 2,
   "stdout": "",
-  "stderr": "использование: lint_registry [-h] [--json] [--strict]\nlint_registry: ошибка: аргумент --json: лишнее значение '1'\n",
+  "stderr": "использование: lint_registry [-h] [--json] [--strict] [--scenario-only]\nlint_registry: ошибка: аргумент --json: лишнее значение '1'\n",
   "unhandled": false
 }

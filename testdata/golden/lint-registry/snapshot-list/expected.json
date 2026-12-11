@@ -1,6 +1,6 @@
 {
   "code": 1,
-  "stdout": "",
-  "stderr": "Ошибка: ожидается объект, получено: список\n",
-  "unhandled": true
+  "stdout": "ОШИБКА  assets/shots/M02/generation-request.json · $: ожидается объект, найдено список\nОшибок: 1, предупреждений: 0.\n",
+  "stderr": "",
+  "unhandled": false
 }

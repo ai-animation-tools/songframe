@@ -1,10 +1,10 @@
 {
-  "description": "Сущность кастинга строкой: AttributeError validate_cast — необработанная ошибка.",
+  "description": "Неверная сущность кастинга даёт структурированные ошибки схемы и структуры без аварийного завершения.",
   "call": "lint_registry",
   "project": "project",
   "base": "checks-base",
   "covers": [
-    "AttributeError"
+    "структурированная диагностика неверной формы"
   ],
   "stubbedMedia": [],
   "args": [],

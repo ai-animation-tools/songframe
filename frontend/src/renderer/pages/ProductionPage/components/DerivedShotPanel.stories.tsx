@@ -278,3 +278,18 @@ export const SwitchShot: Story = {
   render: (args) => <SwitchingPanel {...args} />,
   parameters: scenario({ view: { preview: derivedPreview(), hasAsset: true } })
 };
+
+export const SourceVersionChange: Story = {
+  tags: ['ci'],
+  name: 'Версия источника меняется при открытой панели',
+  parameters: scenario({ sourceChangeOnPoll: true }),
+  play: async (context) => {
+    const source = () => context.canvasElement.querySelector('video[aria-label="Принятый клип источника"]') as HTMLVideoElement;
+    await waitFor(() => expect(source()?.src).toContain('?v=source-v1'));
+    const before = source();
+    before.currentTime = 1;
+    await waitFor(() => expect(source().src).toContain('?v=source-v2'), JOB_TIMEOUT);
+    await expect(source()).not.toBe(before);
+    await expect(source().currentTime).toBe(0);
+  }
+};

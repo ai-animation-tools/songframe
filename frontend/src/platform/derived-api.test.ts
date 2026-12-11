@@ -17,6 +17,7 @@ const view = {
   sourceShot: 'M03',
   sourceTitle: 'Двор',
   sourcePath: '/клип/assets/shots/M03/video.mp4',
+  sourceVersion: 'source-v2',
   sourceFrames: 150,
   targetFrames: 90,
   recipe,

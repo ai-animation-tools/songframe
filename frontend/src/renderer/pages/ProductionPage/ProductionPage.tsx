@@ -68,6 +68,7 @@ export function ProductionPage(): ReactElement {
     recutOptions,
     setRecutOptions,
     openRecut,
+    confirmRecut,
     acceptAfterUpload,
     acceptOptions,
     setAcceptOptions,
@@ -228,7 +229,7 @@ export function ProductionPage(): ReactElement {
                         onNewAttempt={shot.derivedFrom || (!shot.packages.length && !shot.asset) ? undefined : () => selectPackage('__new__')}
                         note={selectedPackage ? noteFor(selectedPackage) : ''}
                         setNote={(value) => selectedPackage && setNoteFor(selectedPackage, value)}
-                        busy={selectedPackage ? busyFor(selectedPackage.dir) : false}
+                        busy={busyFor('') || (!!selectedPackage && busyFor(selectedPackage.dir))}
                         busyReason={BUSY_REASON}
                         providers={view.tools.providers}
                         speechBusy={!!selectedPackage && (busyFor(selectedPackage.dir) || workflowBusyFor(selectedPackage.dir))}
@@ -394,11 +395,7 @@ export function ProductionPage(): ReactElement {
         onOptions={setRecutOptions}
         onClose={() => setRecutDialog(null)}
         onPreview={(options) => window.api.production.recutPreview(project, recutDialog!.shot, options)}
-        onConfirm={() => {
-          const target = recutDialog!;
-          setRecutDialog(null);
-          void act(productionTexts.productionPage.recutStarted, () => window.api.production.recut(project, target.shot, recutOptions), target.dir, target.shot);
-        }}
+        onConfirm={() => void confirmRecut()}
       />
     </Stack>
   );

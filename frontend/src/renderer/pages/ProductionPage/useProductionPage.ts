@@ -335,6 +335,14 @@ export function useProductionPage() {
     }
   };
 
+  /** Переобрезка принадлежит всему плану: карточка и принятый комплект слушают пустой ключ операции. */
+  const confirmRecut = async (): Promise<void> => {
+    if (!recutDialog) return;
+    const target = recutDialog;
+    setRecutDialog(null);
+    await act(productionTexts.productionPage.recutStarted, () => window.api.production.recut(project, target.shot, recutOptions), '', target.shot);
+  };
+
   const noteFor = (pkg: PackageView): string => notes[decisionNoteKey(pkg)] ?? '';
   const setNoteFor = (pkg: PackageView, value: string): void => setNotes((current) => ({ ...current, [decisionNoteKey(pkg)]: value }));
 
@@ -567,6 +575,7 @@ export function useProductionPage() {
     recutOptions,
     setRecutOptions,
     openRecut,
+    confirmRecut,
     acceptAfterUpload,
     acceptOptions,
     setAcceptOptions,

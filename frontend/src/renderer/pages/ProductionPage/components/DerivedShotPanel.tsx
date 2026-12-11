@@ -62,8 +62,12 @@ export function DerivedShotPanel({ project, shot, onApplied }: { project: string
                 controls
                 preload="metadata"
                 aria-label={texts.sourceVideo}
-                key={view.sourcePath}
-                src={window.api.shell.fileUrl(view.sourcePath)}
+                key={`${view.sourcePath}:${view.sourceVersion ?? ''}`}
+                src={
+                  view.sourceVersion
+                    ? `${window.api.shell.fileUrl(view.sourcePath)}?v=${encodeURIComponent(view.sourceVersion)}`
+                    : window.api.shell.fileUrl(view.sourcePath)
+                }
                 sx={{ width: '100%', maxHeight: 300, borderRadius: 1, bgcolor: 'common.black' }}
               />
             ) : null}

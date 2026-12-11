@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AssetEdit } from '@shared/types';
-import { acceptedCaption } from './AcceptedAsset';
+import { AcceptedAsset, acceptedCaption } from './AcceptedAsset';
 
 const edit = (overrides: Partial<AssetEdit> = {}): AssetEdit => ({
   fps: 30,
@@ -32,5 +34,17 @@ describe('подпись принятого участка', () => {
     expect(acceptedCaption(edit({ sourceInterval: null, speed: '1.25', holdFirst: 0.5, holdLast: 1 }), size)).toBe(
       '1920×1080, 30/1 FPS, кадров: 102, 3.40 с · оригинал целиком, скорость 1.25, удержание первого кадра 0.5 с, удержание последнего кадра 1 с'
     );
+  });
+});
+
+/** Проверяем границу плеера: адрес меняется даже при неизменном пути video.mp4. */
+describe('версия принятого видео', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it('передаёт отпечаток в адрес только принятого участка', () => {
+    vi.stubGlobal('window', { api: { shell: { fileUrl: (path: string) => `songframe-file://${path}` } } });
+    const asset = { dir: '/kit', video: '/video.mp4', original: '/original.mp4', version: 'second version' };
+    const html = renderToStaticMarkup(createElement(AcceptedAsset, { asset }));
+    expect(html).toContain('src="songframe-file:///video.mp4?v=second%20version"');
+    expect(html).toContain('src="songframe-file:///original.mp4"');
   });
 });

@@ -35,7 +35,7 @@ import { TEST_PROVIDER, testProviderInfo } from '@shared/testing/media-provider'
 import { ProductionPage } from '../pages/ProductionPage/ProductionPage';
 import { storyAccess } from './commonStories';
 import { assertDeliveryAcceptOptions, DELIVERY_PROJECT, deliveryJob } from './deliveryStories';
-import { createDerivedScenario } from './derivedStories';
+import { createDerivedScenario, type DerivedScenarioOptions } from './derivedStories';
 import { fragmentModel } from './fragmentStories';
 import { keyframePackage, keyframeQuestion } from './keyframeStories';
 import { productionShot } from './productionQueueStories';
@@ -233,6 +233,10 @@ export interface ProductionPageModelOptions {
   acceptedKit?: (shot: string) => AcceptedKit | null;
   /** Параметры оригинала принятого комплекта (production.kitMedia); без модели — длина оригинала неизвестна. */
   kitMedia?: (shot: string) => ResultMedia | null;
+  /** Первый новый участок завершается отказом задания и сохраняет прежний комплект. */
+  failRecut?: boolean;
+  /** Изменение источника производного плана при открытой странице. */
+  derived?: DerivedScenarioOptions;
   /** Расход плана (production.spend); без модели — отправок нет и блок «Расход» не показывается. */
   spend?: (shot: string) => ShotSpend | null;
   /** Создание опоры оставляет задание агента идущим: вид попытки показывает идущее предложение опор и задание. */
@@ -682,7 +686,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
           ...options.workflowView?.(shot, packageDir)
         });
       };
-      const derived = createDerivedScenario({ view: { project: PAGE_PROJECT } });
+      const derived = createDerivedScenario({ ...options.derived, view: { project: PAGE_PROJECT, ...options.derived?.view } });
       // Фрагмент под музыку: задание tool и видео витрины; список заданий страницы остаётся своим.
       const fragment = fragmentModel();
       const session = createStoryApi({
@@ -732,7 +736,10 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
           ? { savedLooks: createSavedLooksModel(options.savedLooks, () => (options.savedLooks?.heroes ?? []).map((hero) => hero.code)) }
           : {}),
         production: {
-          acceptedKit: async (_project, shot) => structuredClone(options.acceptedKit?.(shot) ?? null),
+          acceptedKit: async (_project, shot) => {
+            const kit = options.acceptedKit?.(shot);
+            return kit ? structuredClone({ ...kit, version: model.view.shots.find((item) => item.id === shot)?.asset?.version }) : null;
+          },
           kitMedia: async (_project, shot) => options.kitMedia?.(shot) ?? null,
           // Своё видео с телефона: другой кадр и частота, окно приёмки предлагает только участок.
           resultMedia: async (_project, dir) =>
@@ -992,11 +999,21 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             model.jobs = [...model.jobs, job];
             publish();
             later(PAGE_ACCEPT_MS, () => {
+              if (options.failRecut) {
+                model.jobs = model.jobs.map((item) =>
+                  item.id === job.id
+                    ? { ...item, status: 'failed', error: 'Не удалось опубликовать новый участок. Прежний комплект сохранён.', code: 1, finishedAt: DATE }
+                    : item
+                );
+                publish();
+                return;
+              }
               model.jobs = model.jobs.map((item) => (item.id === job.id ? { ...item, status: 'done', code: 0, finishedAt: DATE } : item));
               const edit = shot.asset?.edit;
               if (shot.asset && edit) {
                 shot.asset = {
                   ...shot.asset,
+                  version: `accepted-recut-${model.recuts}`,
                   edit: {
                     ...edit,
                     sourceInterval: [recutOptions.cutStart ?? 0, recutOptions.cutEnd ?? 0],

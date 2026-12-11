@@ -1396,6 +1396,7 @@ const acceptedOptions = (model: Partial<ProductionPageModelOptions> = {}, extra:
           asset: {
             dir: '/mock/assets/shots/M01',
             video: '/mock/story-derived-source-150.mp4',
+            version: 'accepted-v1',
             original: STORY_VIDEO_PATH,
             originalMedia: '1904×1072, 30/1 FPS, кадров: 120, 4.00 с',
             edit: {
@@ -1489,6 +1490,8 @@ export const AcceptedPlanRecut: Story = {
     await expect(within(recut.parentElement!).getByRole('button', { name: texts.acceptedKit.takeFrame })).toBeInTheDocument();
     // Рядом — переход на «Эффекты» с этим планом.
     await expect(within(recut.parentElement!).getByRole('button', { name: componentsTexts.shot.pages.effects.label })).toBeEnabled();
+    const oldVideo = accepted.querySelector('video')!;
+    oldVideo.currentTime = 1.2;
     await userEvent.click(recut);
     const dialog = within(await screen.findByRole('dialog'));
     await expect(dialog.getByText(dialogTexts.recutTitle({ shot: 'M01' }))).toBeInTheDocument();
@@ -1507,8 +1510,26 @@ export const AcceptedPlanRecut: Story = {
     await userEvent.click(dialog.getByRole('button', { name: dialogTexts.recutConfirm }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await expect(await screen.findByText(/Новых участков: 1/, {}, POLL_TIMEOUT)).toHaveTextContent('"holdFirst":30');
-    // После задания подпись принятого участка — по новому рецепту.
+    // Пока пересобирается видео, номер кадра из прежнего плеера брать нельзя.
+    await expect(screen.getByRole('button', { name: texts.acceptedKit.takeFrame })).toBeDisabled();
+    await expect(screen.getByRole('button', { name: texts.acceptedKit.recut })).toBeDisabled();
+    await expect(context.canvasElement.querySelector('[role="progressbar"]')).toBeInTheDocument();
+    // После задания новый рецепт, адрес и узел: прежнее currentTime не переезжает в новую версию.
     await expect(await screen.findByText(/участок оригинала 0\.00–5\.00 с/, {}, POLL_TIMEOUT)).toBeInTheDocument();
+    const newVideo = screen.getByText(texts.productionShotCard.acceptedVideo).closest('.MuiChip-root')!.parentElement!.querySelector('video')!;
+    await expect(newVideo).not.toBe(oldVideo);
+    await expect(newVideo.src).toContain('?v=accepted-recut-1');
+    await expect(newVideo.currentTime).toBe(0);
+    await waitFor(() => expect(screen.getByRole('button', { name: texts.acceptedKit.takeFrame })).toBeEnabled());
+    await userEvent.click(screen.getByRole('button', { name: texts.acceptedKit.takeFrame }));
+    await expect(await screen.findByText(/Взятых кадров: M01:0\./)).toBeInTheDocument();
+    // Перечитанный acceptedKit даёт новую версию опоре, а не только самому видео.
+    await waitFor(() =>
+      expect(screen.getByRole('img', { name: texts.acceptedKit.image({ index: 1, role: texts.inputRoles.first }) })).toHaveAttribute(
+        'src',
+        expect.stringContaining('v=accepted-recut-1')
+      )
+    );
   }
 };
 // Оригинал комплекта 5,2 с — 156 кадров проекта, окно плана 6 с — 180 кадров.
@@ -3002,5 +3023,46 @@ export const ChangedContinuitySource: Story = {
     await expect(await description.findByRole('button', { name: texts.productionWorkflowPanel.reviseOpenFor.description })).toBeVisible();
     await userEvent.click(description.getByRole('button', { name: texts.productionWorkflowPanel.reviseOpenFor.description }));
     await expect(await description.findByRole('textbox', { name: texts.productionWorkflowPanel.note })).toBeVisible();
+  }
+};
+
+/** Постоянная ошибка принадлежит карточке плана и переживает другое уведомление. */
+export const AcceptedPlanRecutFailure: Story = {
+  tags: ['ci'],
+  name: 'Принятый план · ошибка нового участка остаётся на странице',
+  parameters: { songframe: acceptedOptions({ acceptedKit: manualKit, failRecut: true }) },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await userEvent.click(await screen.findByRole('button', { name: texts.acceptedKit.recut }, POLL_TIMEOUT));
+    const dialog = within(await screen.findByRole('dialog'));
+    await userEvent.click(dialog.getByRole('button', { name: texts.acceptResultDialog.recutConfirm }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const failed = await waitFor(() => {
+      const alert = screen.getByText('Участок M01').closest('[role="alert"]') as HTMLElement;
+      expect(alert).toHaveTextContent('Не удалось опубликовать новый участок. Прежний комплект сохранён.');
+      return alert;
+    }, POLL_TIMEOUT);
+    // Новое уведомление вытесняет прежнее всплывающее, но ошибка задания остаётся у плана.
+    await userEvent.click(screen.getByRole('button', { name: texts.acceptedKit.copy }));
+    await expect(failed).toHaveTextContent('Не удалось опубликовать новый участок. Прежний комплект сохранён.');
+    await expect(within(failed).getByRole('link', { name: commonTexts.job.openLog })).toBeInTheDocument();
+    const accepted = screen.getByText(texts.productionShotCard.acceptedVideo).closest('.MuiChip-root')!.parentElement!;
+    await expect(accepted.querySelector('video')!.src).toContain('?v=accepted-v1');
+    await expect(screen.getByRole('button', { name: texts.acceptedKit.recut })).toBeEnabled();
+  }
+};
+
+export const DerivedSourceVersion: Story = {
+  tags: ['ci'],
+  name: 'Производный план · новая версия источника при открытой странице',
+  parameters: { songframe: options({ shots: () => baseShots(), derived: { sourceChangeOnPoll: true } }, '/project/production?shot=M03') },
+  play: async (context) => {
+    const source = () => context.canvasElement.querySelector('video[aria-label="Принятый клип источника"]') as HTMLVideoElement;
+    await waitFor(() => expect(source()?.src).toContain('?v=source-v1'));
+    const before = source();
+    before.currentTime = 1;
+    await waitFor(() => expect(source().src).toContain('?v=source-v2'), POLL_TIMEOUT);
+    await expect(source()).not.toBe(before);
+    await expect(source().currentTime).toBe(0);
   }
 };

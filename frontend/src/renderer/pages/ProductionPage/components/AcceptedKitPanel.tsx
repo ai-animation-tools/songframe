@@ -4,7 +4,7 @@
  * assets/shots/Mxx: принятое видео, как оно получено (сервис или ручная генерация с источником и примечанием),
  * исходное видео правки своего видео (плеер), опоры в порядке входов генерации с ролью по позиции (как роли по умолчанию у своего видео), видеопромпт
  * (с переводом — оба варианта переключателем, «Скопировать» копирует показанный) и срез речи. Сведения читает Go
- * (production.acceptedKit) при показе; новая попытка возвращает обычный путь шагов. У своего видео опоры и промпт есть, только если их указали при загрузке; тогда они
+ * (production.acceptedKit) при показе и смене версии принятого видео; новая попытка возвращает обычный путь шагов. У своего видео опоры и промпт есть, только если их указали при загрузке; тогда они
  * показываются так же, как у генерации, а пустой промпт не показывается. «Открыть папку» показывает папку комплекта
  * в файловом менеджере ОС. «Изменить участок» у плеера «Принятый участок» открывает окно приёмки с прежним участком: тот же оригинал
  * комплекта принимается заново с другими границами, скоростью и удержаниями; «Эффекты» рядом открывает страницу «Эффекты» с этим
@@ -12,7 +12,7 @@
  * плеера «Принятый участок» сохраняет кадр, на котором стоит этот плеер, в PNG полного размера вне клипа
  * (production.takeFrame): кадр берётся из видео без эффектов; после сохранения — путь и «Открыть папку» с кадрами клипа.
  */
-import { useEffect, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { Alert, Box, Button, Chip, Paper, Stack, Typography } from '@mui/material';
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
@@ -74,7 +74,11 @@ export function AcceptedKitPanel({
   const [active, setActive] = useState<number | null>(null);
   // Показанный вариант видеопромпта: сначала отправленный в генерацию.
   const [shownPrompt, setShownPrompt] = useState<{ shot: string; variant: PromptVariant } | null>(null);
-  const [player, setPlayer] = useState<HTMLVideoElement | null>(null);
+  // Узел относится к конкретным байтам: при смене версии прежнее currentTime больше не годится.
+  const playerKey = `${project}\0${shot.id}\0${shot.asset?.video ?? ''}\0${shot.asset?.version ?? ''}`;
+  const [storedPlayer, setPlayer] = useState<{ key: string; node: HTMLVideoElement | null } | null>(null);
+  const player = storedPlayer?.key === playerKey ? storedPlayer.node : null;
+  const acceptPlayer = useCallback((node: HTMLVideoElement | null) => setPlayer({ key: playerKey, node }), [playerKey]);
   // Сохранённый кадр относится к своему плану: при смене плана сообщение не переносится.
   const [taken, setTaken] = useState<{ shot: string; frame: AcceptedFrame; seconds: number } | null>(null);
   const [taking, setTaking] = useState(false);
@@ -94,7 +98,7 @@ export function AcceptedKitPanel({
     return () => {
       active = false;
     };
-  }, [project, shot.id, describeError]);
+  }, [project, shot.id, shot.asset?.version, describeError]);
 
   if (!shot.asset) return null;
   const kitDir = shot.asset.dir;
@@ -123,7 +127,7 @@ export function AcceptedKitPanel({
   };
   const edit = shot.asset.edit;
   const takeFrame = async (): Promise<void> => {
-    if (!edit || !player) return;
+    if (busy || taking || !edit || !player) return;
     // Показанный кадр — тот, в чьём интервале стоит плеер; малый запас против погрешности currentTime.
     const frame = Math.min(edit.frames - 1, Math.max(0, Math.floor(player.currentTime * edit.fps + 1e-3)));
     setTaking(true);
@@ -179,15 +183,15 @@ export function AcceptedKitPanel({
           title={null}
           // Происхождение оригинала известно и до загрузки комплекта: его несёт вид плана.
           ownVideo={kit ? kit.ownVideo === true : !!shot.asset.ownVideo}
-          onAcceptedVideo={setPlayer}
+          onAcceptedVideo={acceptPlayer}
           acceptedActions={
             <>
               <ActionButton
                 size="small"
                 startIcon={<PhotoCameraIcon />}
                 title={texts.takeFrameHint}
-                disabled={!edit || !shot.asset.video || !player || taking}
-                disabledReason={taking ? texts.takeFrameBusy : texts.takeFrameNoVideo}
+                disabled={busy || !edit || !shot.asset.video || !player || taking}
+                disabledReason={busy ? (busyReason ?? null) : taking ? texts.takeFrameBusy : texts.takeFrameNoVideo}
                 onClick={() => void takeFrame()}
               >
                 {texts.takeFrame}

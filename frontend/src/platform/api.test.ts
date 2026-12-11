@@ -70,6 +70,12 @@ function bindings(
 }
 
 describe('Граница window.api', () => {
+  it('передаёт версию принятого видео из DTO без потери в адаптере', async () => {
+    const view = { shots: [{ id: 'M01', asset: { video: '/video.mp4', version: 'accepted-v2' } }], problems: [], broken: [] };
+    const api = createApi(bindings({ production: { View: async () => structuredClone(view) } }));
+    await expect(api.production.view('/project')).resolves.toStrictEqual(view);
+  });
+
   afterEach(() => vi.useRealTimers());
 
   it('возвращает снимок Go без изменения null и массивов и включает fileUrl после первого app.state', async () => {

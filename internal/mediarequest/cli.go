@@ -49,6 +49,7 @@ var Parser = toolsubcmd.Parser{
 			{Name: "--file", Required: true, Plus: true},
 		}},
 		{Name: "attach-manual", Options: []toolsubcmd.Option{
+			{Name: "--replace", Flag: true},
 			{Name: "--work-dir", Required: true},
 			{Name: "--file", Required: true},
 			{Name: "--source", Required: true},
@@ -88,12 +89,18 @@ const textHidden = "Ошибка локальных данных или файл
 // получает строки watch по мере смены статусов (nil — только в stdout результата); строки
 // попадают и в stdout.
 func Run(ctx context.Context, root string, args []string, report func(string)) toolcli.Output {
+	return RunWithLocalDir(ctx, root, args, report, mediaadapters.StateDir)
+}
+
+// RunWithLocalDir получает профиль вызывающего приложения лениво: он нужен
+// только журналу замены. Остальные команды сохраняют работу без доступа к профилю.
+func RunWithLocalDir(ctx context.Context, root string, args []string, report func(string), resolveLocalDir func() (string, error)) toolcli.Output {
 	parsed, exit := Parser.Parse(args)
 	if exit != nil {
 		return toolcli.Output{Code: exit.Code, Stdout: toolrt.TextMode(exit.Stdout), Stderr: toolrt.TextMode(exit.Stderr)}
 	}
 	printer := &toolcli.Printer{}
-	output, err := run(ctx, root, parsed, printer, report)
+	output, err := run(ctx, root, parsed, printer, report, resolveLocalDir)
 	if err != nil {
 		if ctx.Err() != nil && errors.Is(err, ctx.Err()) {
 			return toolcli.Output{Code: 1, Stdout: printer.String(), Stderr: toolrt.TextMode(err.Error() + "\n")}
@@ -136,7 +143,7 @@ func adapterFunction(provider string) (mediaadapters.Adapter, error) {
 }
 
 // run — действие и печать результата; ошибки разбирает Run.
-func run(ctx context.Context, root string, args toolsubcmd.Result, printer *toolcli.Printer, report func(string)) (toolcli.Output, error) {
+func run(ctx context.Context, root string, args toolsubcmd.Result, printer *toolcli.Printer, report func(string), resolveLocalDir func() (string, error)) (toolcli.Output, error) {
 	value := func(name string) string { text, _ := args.Value(name); return text }
 	var result *toolrt.Dict
 	var err error
@@ -240,7 +247,11 @@ func run(ctx context.Context, root string, args toolsubcmd.Result, printer *tool
 		if amount, ok := args.Floats["--cost-amount"]; ok {
 			meta.CostAmount = &amount
 		}
-		result, err = AttachManual(root, value("--work-dir"), value("--file"), meta)
+		if args.Bools["--replace"] {
+			result, err = replaceManual(ctx, root, value("--work-dir"), value("--file"), meta, resolveLocalDir)
+		} else {
+			result, err = AttachManual(root, value("--work-dir"), value("--file"), meta)
+		}
 	case "not-created":
 		result, err = NotCreated(root, value("--work-dir"))
 	case "resume":

@@ -18,7 +18,7 @@ import (
 	"songframe/internal/projectfs"
 )
 
-// DirectoryChange задаёт конечное состояние папки исходников. nil удаляет только пустую
+// DirectoryChange задаёт конечное состояние папки исходников или принятого комплекта. nil удаляет только пустую
 // папку; указатель задаёт точные права, включая 0000. Прежнее состояние читает сам журнал.
 type DirectoryChange struct {
 	Path     string
@@ -51,7 +51,7 @@ var copyStream = func(target, temporary, source string, mode os.FileMode) error 
 // для отката удалённого трека также нельзя читать весь прежний файл в память.
 func streamed(change Change) bool {
 	return change.SourcePath != "" || change.NextMode != nil ||
-		(change.Next == nil && strings.HasPrefix(change.Path, "source/"))
+		(change.Next == nil && (strings.HasPrefix(change.Path, "source/") || materialTarget(change.Path)))
 }
 
 // fileDigest читает содержимое ограниченным буфером; отсутствие отличается от пустого файла.
@@ -278,10 +278,10 @@ func removeOwnedTemporaries(project string, record journal) error {
 	return nil
 }
 
-// sourceDirectory ограничивает явные операции каталогами исходников; у остальных областей
+// sourceDirectory ограничивает явные операции каталогами исходников и принятых комплектов; у остальных областей
 // допускаются только недостающие родители уже разрешённой файловой цели.
 func sourceDirectory(name string) bool {
-	return relativePath(name) && (name == "source" || strings.HasPrefix(name, "source/"))
+	return relativePath(name) && (name == "source" || strings.HasPrefix(name, "source/") || acceptedMaterialDirectory.MatchString(name))
 }
 
 // prepareDirectories дополняет явные изменения недостающими родителями новых файлов.
@@ -390,13 +390,22 @@ func newDirectoryMode() (uint32, error) {
 }
 
 // validDirectoryEntries не даёт журналу объявить файлом и каталогом один путь либо
-// удалить чужую папку. Вне source разрешены только родители файлов этой же публикации.
+// удалить чужую папку. Вне исходников и выбранных комплектов разрешены только родители файлов этой же публикации.
 func validDirectoryEntries(entries []directoryEntry, files map[string]bool) error {
 	seen := map[string]bool{}
 	for _, item := range entries {
 		allowed := sourceDirectory(item.Path)
 		for name := range files {
 			allowed = allowed || relativePath(item.Path) && strings.HasPrefix(name, item.Path+"/")
+		}
+		// Архив из одних пустых папок не имеет файловых записей. Его недостающие
+		// родители всё равно принадлежат публикации; менять существующие корни этим нельзя.
+		if !allowed && item.BeforeMode == nil && item.NextMode != nil && relativePath(item.Path) {
+			for _, child := range entries {
+				if sourceDirectory(child.Path) && child.NextMode != nil && strings.HasPrefix(child.Path, item.Path+"/") {
+					allowed = true
+				}
+			}
 		}
 		if !allowed || seen[item.Path] || files[item.Path] ||
 			item.BeforeMode == nil && item.NextMode == nil ||

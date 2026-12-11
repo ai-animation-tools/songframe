@@ -35,6 +35,11 @@ export interface View {
     "sourceShot": string | null;
     "sourceTitle": string;
     "sourcePath": string | null;
+
+    /**
+     * SourceVersion — проверенный отпечаток байтов источника для обновления плеера.
+     */
+    "sourceVersion"?: string;
     "sourceFrames": number;
     "targetFrames": number;
     "recipe": json$0.RawMessage | null;

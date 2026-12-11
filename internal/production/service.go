@@ -23,7 +23,6 @@ import (
 	"songframe/internal/jobs"
 	"songframe/internal/mediafile"
 	"songframe/internal/mediaproviders"
-	"songframe/internal/mediarequest"
 	"songframe/internal/projectfile"
 	"songframe/internal/projectfs"
 	"songframe/internal/promptlog"
@@ -1507,14 +1506,12 @@ func (s *Service) AttachManual(project, packageDir string, result ManualResult) 
 	if err := CheckManualResult(result); err != nil {
 		return jobs.Info{}, err
 	}
-	return s.startAttachLocked(project, directory, view, result, s.restoreSubmission(project, directory, view.Stage, false))
+	return s.startAttachLocked(project, directory, view, result, s.restoreSubmission(project, directory, view.Stage, false), false)
 }
 
 // ReplaceManual — другое видео вместо загруженного вручную, пока результат не принят: новый файл
-// проверяется до любых записей, затем прежняя копия в попытке снимается (mediarequest.DetachManual)
-// и новое видео загружается тем же путём, что AttachManual. Описание, опоры и промпт попытки
-// остаются; сводка preview/ прежнего видео удаляется и собирается заново, проверка видео агентом
-// и решение по результату относятся к новому видео.
+// проверяется до запуска задания. Само задание готовит новый оригинал и публикует его вместе
+// с метаданными и снятием прежней сводки через общий журнал; отказ сохраняет прежний результат.
 func (s *Service) ReplaceManual(project, packageDir string, result ManualResult) (jobs.Info, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1539,22 +1536,16 @@ func (s *Service) ReplaceManual(project, packageDir string, result ManualResult)
 	if err := projectfs.CheckWrite(view.Request.Dir); err != nil {
 		return jobs.Info{}, err
 	}
-	if err := mediarequest.DetachManual(project, view.Request.Dir); err != nil {
-		return jobs.Info{}, err
-	}
-	// Сводка preview/ (контактный лист, первый и последний кадр, превью) снята с прежнего видео:
-	// без удаления она показывалась бы как сводка нового, пока задание не соберёт её заново,
-	// и оставалась бы при сбое сборки.
-	if err := os.RemoveAll(filepath.Join(view.Dir, "preview")); err != nil {
-		return jobs.Info{}, err
-	}
-	return s.startAttachLocked(project, directory, view, result, nil)
+	return s.startAttachLocked(project, directory, view, result, nil, true)
 }
 
 // startAttachLocked — задание загрузки видео ручной генерации в попытку (под s.mu): attach-manual,
 // затем те же шаги, что после получения результата сервиса (этап downloaded, вопрос, сводка).
-func (s *Service) startAttachLocked(project, directory string, view *PackageView, result ManualResult, before []jobs.Step) (jobs.Info, error) {
+func (s *Service) startAttachLocked(project, directory string, view *PackageView, result ManualResult, before []jobs.Step, replace bool) (jobs.Info, error) {
 	args := []string{"attach-manual", "--work-dir", view.Request.Dir, "--file", result.File, "--source", result.Source}
+	if replace {
+		args = append(args, "--replace")
+	}
 	if result.CostAmount != nil {
 		args = append(args, "--cost-amount", strconv.FormatFloat(*result.CostAmount, 'f', -1, 64), "--cost-unit", result.CostUnit)
 	}

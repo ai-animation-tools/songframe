@@ -1,5 +1,5 @@
 // Package scenarioapply — хранилище многофайловой публикации семейства «сценарий» (кастинг,
-// сценарий, исходники, производные виды, полный аниматик и метаданные их утверждения) с журналом и
+// сценарий, исходники, производные виды, полный аниматик, принятые комплекты и ручные результаты попыток) с журналом и
 // восстановлением после сбоя. Медиа копируются потоком, каталогам сохраняются наличие и права.
 // Перенос рабочего пакета в очередь публикует его workflow, переименование папки и расход
 // тем же журналом: оригиналы остаются внутри пакета, его точный состав проверяется при откате.
@@ -85,12 +85,25 @@ func RelativePath(path string) bool { return relativePath(path) }
 // animaticOutput ограничивает общий журнал готовым комплектом полной сборки.
 var animaticOutput = regexp.MustCompile(`^plan/animatic/latest/(?:[^/]+\.mp4|manifest\.json|README\.md|index\.html)$`)
 
+// acceptedMaterial ограничивает публикацию готовым комплектом, его прежней копией
+// и ручным результатом попытки. Правила относительного пути по-прежнему проверяются отдельно.
+var acceptedMaterial = regexp.MustCompile(`^(?:assets/(?:shots/M\d{2}(?:\.\d+)?|replaced/M\d{2}(?:\.\d+)?/\d{8}T\d{6}Z)/.+|plan/(?:batches|awaiting)/[^/]+/(?:request-\d+/(?:attempt\.json|original\.mp4)|preview/.+))$`)
+
+// acceptedMaterialDirectory сохраняет пустые папки и права именно выбранных комплектов,
+// не разрешая явное удаление корней assets или чужих рабочих каталогов.
+var acceptedMaterialDirectory = regexp.MustCompile(`^assets/(?:shots/M\d{2}(?:\.\d+)?|replaced/M\d{2}(?:\.\d+)?/\d{8}T\d{6}Z)(?:/.+)?$`)
+
 // AllowedTarget — может ли публикация сценария менять этот файл проекта.
 func AllowedTarget(path string) bool {
 	return relativePath(path) && (slices.Contains(canonical, path) || slices.Contains(fixedViews, path) ||
-		strings.HasPrefix(path, "source/") || animaticOutput.MatchString(path) ||
+		strings.HasPrefix(path, "source/") || animaticOutput.MatchString(path) || materialTarget(path) ||
 		shotReadme.MatchString(path) || animaticCard.MatchString(path) ||
 		(packageWorkflow.MatchString(path) && !strings.Contains(path, "/proposals/")))
+}
+
+// materialTarget исключает служебный каталог предложений из области ручных результатов.
+func materialTarget(path string) bool {
+	return acceptedMaterial.MatchString(path) && !strings.HasPrefix(path, "plan/batches/proposals/") && !strings.HasPrefix(path, "plan/awaiting/proposals/")
 }
 
 // lstat — lstat без ошибки для отсутствующего пути.
@@ -409,8 +422,8 @@ func (s Store) Publish(project string, changes []Change) error {
 	return s.PublishTree(project, changes, nil)
 }
 
-// PublishTree публикует файлы и изменения папок одним журналом. Папки нужны исходникам:
-// успешное удаление последнего вида и откат первого сохранения сохраняют точный состав дерева.
+// PublishTree публикует файлы и изменения папок одним журналом. При удалении последнего
+// файла и откате первого сохранения исходников или комплекта сохраняется точный состав дерева.
 func (s Store) PublishTree(project string, changes []Change, directories []DirectoryChange) error {
 	lock := projectfs.LockProject(project)
 	defer lock.Unlock()

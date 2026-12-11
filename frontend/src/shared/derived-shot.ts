@@ -29,6 +29,8 @@ export interface DerivedShotView {
   sourceShot: string | null;
   sourceTitle: string;
   sourcePath: string | null;
+  /** Проверенный отпечаток принятого видео источника; путь может остаться прежним. */
+  sourceVersion?: string;
   sourceFrames: number;
   targetFrames: number;
   recipe: DerivedShotRecipe | null;

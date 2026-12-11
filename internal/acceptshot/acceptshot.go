@@ -32,7 +32,6 @@ import (
 	"songframe/internal/plural"
 	"songframe/internal/projectfs"
 	"songframe/internal/sceneregistry"
-	"songframe/internal/sceneviews"
 	"songframe/internal/toolcli"
 	"songframe/internal/toolrt"
 )
@@ -200,14 +199,19 @@ func writeJSON(path string, value any) error {
 // loadJSON читает и разбирает JSON-файл общим toolrt.LoadJSONFile.
 func loadJSON(path string) (any, error) { return toolrt.LoadJSONFile(path) }
 
+// mediaRun и mediaProbe позволяют проверять публикацию на подставных исполнителях,
+// сохраняя единственный штатный запуск кодеков в mediacmd.
+var mediaRun = mediacmd.AnimaticRun
+var mediaProbe = mediacmd.AnimaticProbe
+
 // run — run(args) build_animatic (общий mediacmd.AnimaticRun).
 func run(ctx context.Context, program string, args ...string) ([]byte, error) {
-	return mediacmd.AnimaticRun(ctx, program, args...)
+	return mediaRun(ctx, program, args...)
 }
 
 // probe — probe(path) build_animatic (общий mediacmd.AnimaticProbe).
 func probe(ctx context.Context, path string) (*toolrt.Dict, error) {
-	return mediacmd.AnimaticProbe(ctx, path)
+	return mediaProbe(ctx, path)
 }
 
 // attemptData — разрешённый источник приёмки: пакет, папка попытки, запрос, состояние и workflow.
@@ -925,17 +929,46 @@ func cleanWork(root, shot, packageDir, workDir string, review *string) ([]any, e
 func Accept(ctx context.Context, root, shot string, options Options) (*toolrt.Dict, error) {
 	root = toolrt.ResolvePath(root)
 	lock := projectfs.LockProject(root)
-	baseline, snapshotErr := projectfs.SnapshotProject(root)
-	lock.Unlock()
-	if snapshotErr != nil {
-		return nil, snapshotErr
-	}
-	held := false
+	held := true
 	defer func() {
 		if held {
 			lock.Unlock()
 		}
 	}()
+	if err := projectfs.CheckWrite(root); err != nil {
+		return nil, err
+	}
+	data, err := resolvePackage(options.Package, options.WorkDir, root)
+	if err != nil {
+		return nil, err
+	}
+	selected := data.packageDir
+	if selected == "" {
+		selected = data.workDir
+	}
+	relative, err := filepath.Rel(root, selected)
+	if err != nil {
+		return nil, err
+	}
+	prefix := filepath.ToSlash(relative) + "/"
+	// В отличие от снимка представлений, приёмке принадлежат также запрос,
+	// журнал попытки и оригинал. Копия закрепляет их до освобождения общей границы.
+	baseline, err := projectfs.SnapshotProjectIncluding(root, func(name string) bool {
+		return strings.HasPrefix(name, prefix) && filepath.Base(name) != ".lock"
+	})
+	if err != nil {
+		return nil, err
+	}
+	frozen, err := os.MkdirTemp("", "songframe-accept-input-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(frozen)
+	if err := CopyKit(data.workDir, frozen); err != nil {
+		return nil, err
+	}
+	lock.Unlock()
+	held = false
 	registry, err := sceneregistry.Load(root)
 	if err != nil {
 		return nil, err
@@ -971,11 +1004,7 @@ func Accept(ctx context.Context, root, shot string, options Options) (*toolrt.Di
 		return nil, toolrt.Raise(toolrt.TypeError, "число кадров плана должно быть целым")
 	}
 	frames := toolrt.NewInt(frames64)
-	data, err := resolvePackage(options.Package, options.WorkDir, root)
-	if err != nil {
-		return nil, err
-	}
-	promptFile, inputFiles, err := frozenRequestFiles(data.request, data.workDir)
+	promptFile, inputFiles, err := frozenRequestFiles(data.request, frozen)
 	if err != nil {
 		return nil, err
 	}
@@ -999,7 +1028,7 @@ func Accept(ctx context.Context, root, shot string, options Options) (*toolrt.Di
 	if err != nil {
 		return nil, err
 	}
-	original := toolrt.JoinPath(data.workDir, toolrt.Str(firstPath))
+	original := toolrt.JoinPath(frozen, toolrt.Str(firstPath))
 	if !toolrt.IsFile(original) {
 		return nil, valueError("Скачанный оригинал не найден в попытке.")
 	}
@@ -1034,30 +1063,13 @@ func Accept(ctx context.Context, root, shot string, options Options) (*toolrt.Di
 	if err := os.MkdirAll(staging, 0o755); err != nil {
 		return nil, toolrt.OSErrorFrom(err, staging)
 	}
-	video, replaced, err := buildKit(ctx, root, shot, frames, sceneregistry.FPS(registry.Value("fps")), staging, target, original, promptFile, inputFiles, data, lipsync, options, func() error {
-		lock = projectfs.LockProject(root)
-		held = true
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if err := projectfs.CheckWrite(root); err != nil {
-			return err
-		}
-		if err := baseline.Verify(root); err != nil {
-			return err
-		}
-		lock.Changed()
-		return nil
-	})
+	defer os.RemoveAll(staging)
+	video, err := buildKit(ctx, root, shot, frames, sceneregistry.FPS(registry.Value("fps")), staging, original, promptFile, inputFiles, data, lipsync, options)
 	if err != nil {
-		_ = os.RemoveAll(staging)
 		return nil, err
 	}
-	// Сразу после переноса: комплект без отпечатка считается принятым по прежней постановке (stale).
-	if err := sceneregistry.WriteAcceptedFingerprintsLocked(root, toolcli.Record(shot, sceneDigest), true); err != nil {
-		return nil, err
-	}
-	if _, err := assetpackage.ValidatePackage(toolrt.JoinPath(target, "manifest.json"), shot, root); err != nil {
+	replaced, err := PublishKit(ctx, root, shot, staging, sceneDigest, options.UpdateViews, true, baseline)
+	if err != nil {
 		return nil, err
 	}
 	relativeTarget, _ := toolrt.RelativeTo(target, root)
@@ -1090,14 +1102,16 @@ func Accept(ctx context.Context, root, shot string, options Options) (*toolrt.Di
 		}
 	}
 	result.Set("warnings", warnings)
-	if options.UpdateViews {
-		views := sceneviews.RunLocked(root, []string{})
-		if views.Code != 0 {
-			return nil, toolrt.New("CalledProcessError", "команда завершилась с кодом "+strconv.Itoa(views.Code)+": update_scene_views")
-		}
-	}
 	if options.Clean {
-		cleaned, err := cleanWork(root, shot, data.packageDir, data.workDir, options.Review)
+		cleaned, err := func() ([]any, error) {
+			lock := projectfs.LockProject(root)
+			defer lock.Unlock()
+			if err := projectfs.CheckWrite(root); err != nil {
+				return nil, err
+			}
+			lock.Changed()
+			return cleanWork(root, shot, data.packageDir, data.workDir, options.Review)
+		}()
 		if err != nil {
 			return nil, err
 		}
@@ -1106,18 +1120,17 @@ func Accept(ctx context.Context, root, shot string, options Options) (*toolrt.Di
 	return result, nil
 }
 
-// buildKit собирает комплект в staging и переносит его на место target
-// (прежний комплект уходит в assets/replaced). Возвращает описатель video и путь прежнего комплекта.
-func buildKit(ctx context.Context, root, shot string, frames toolrt.Int, fps int64, staging, target, original, promptFile string,
-	inputFiles []string, data attemptData, lipsync bool, options Options, beforePublish func() error) (*toolrt.Dict, string, error) {
+// buildKit собирает и проверяет медиа в отдельном staging; публикацией владеет PublishKit.
+func buildKit(ctx context.Context, root, shot string, frames toolrt.Int, fps int64, staging, original, promptFile string,
+	inputFiles []string, data attemptData, lipsync bool, options Options) (*toolrt.Dict, error) {
 	request, attempt, workflow := data.request, data.attempt, data.workflow
 	count, _ := strconv.ParseInt(frames.String(), 10, 64)
 	if err := copyFile(original, toolrt.JoinPath(staging, "original.mp4")); err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	probed, err := probe(ctx, toolrt.JoinPath(staging, "original.mp4"))
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	var media *toolrt.Dict
 	streams, _ := probed.Value("streams").([]any)
@@ -1128,7 +1141,7 @@ func buildKit(ctx context.Context, root, shot string, frames toolrt.Int, fps int
 		}
 	}
 	if media == nil {
-		return nil, "", toolrt.New("StopIteration", "")
+		return nil, toolrt.New("StopIteration", "")
 	}
 	originalMedia := toolrt.NewDict()
 	for _, key := range []string{"width", "height", "r_frame_rate", "duration", "nb_frames"} {
@@ -1145,18 +1158,18 @@ func buildKit(ctx context.Context, root, shot string, frames toolrt.Int, fps int
 		item := dict(requestInputs[index])
 		digest, err := assetpackage.FileSHA256(source)
 		if err != nil {
-			return nil, "", err
+			return nil, err
 		}
 		if _, ok := names[digest]; !ok {
 			order++
 			names[digest] = "generation-input-" + strconv.Itoa(order) + strings.ToLower(toolrt.PathSuffix(source))
 			if err := copyFile(source, toolrt.JoinPath(staging, names[digest])); err != nil {
-				return nil, "", err
+				return nil, err
 			}
 		}
 		entry, err := descriptor(staging, names[digest])
 		if err != nil {
-			return nil, "", err
+			return nil, err
 		}
 		slot := item.Value("slot")
 		if !toolrt.Truthy(slot) {
@@ -1176,7 +1189,7 @@ func buildKit(ctx context.Context, root, shot string, frames toolrt.Int, fps int
 		inputs = append(inputs, entry)
 	}
 	if err := copyFile(promptFile, toolrt.JoinPath(staging, "generation-prompt.txt")); err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	// Второй вариант видеопромпта попытки (оригинал или перевод, не отправленный в генерацию)
 	// сохраняется рядом: пользователь видит в комплекте оба текста.
@@ -1184,23 +1197,23 @@ func buildKit(ctx context.Context, root, shot string, frames toolrt.Int, fps int
 	var counterpartDesc *toolrt.Dict
 	if counterpart != nil {
 		if err := copyFile(counterpart.source, toolrt.JoinPath(staging, counterpart.name)); err != nil {
-			return nil, "", err
+			return nil, err
 		}
 		if counterpartDesc, err = descriptor(staging, counterpart.name); err != nil {
-			return nil, "", err
+			return nil, err
 		}
 	}
 	var audioEntry any
 	if options.Audio != "" {
 		if err := copyFile(options.Audio, toolrt.JoinPath(staging, "speech.wav")); err != nil {
-			return nil, "", err
+			return nil, err
 		}
 		if audioEntry, err = descriptor(staging, "speech.wav"); err != nil {
-			return nil, "", err
+			return nil, err
 		}
 		if options.AudioRecipe != "" {
 			if err := copyFile(options.AudioRecipe, toolrt.JoinPath(staging, "audio-recipe.json")); err != nil {
-				return nil, "", err
+				return nil, err
 			}
 		}
 	}
@@ -1216,35 +1229,35 @@ func buildKit(ctx context.Context, root, shot string, frames toolrt.Int, fps int
 		// (например, видео, созданное вне приложения) приводится к 1920×1080 участком.
 		if !toolrt.Equal(originalMedia.Value("r_frame_rate"), grid) || nbFrames != count ||
 			!toolrt.Equal(originalMedia.Value("width"), toolrt.NewInt(1920)) || !toolrt.Equal(originalMedia.Value("height"), toolrt.NewInt(1080)) {
-			return nil, "", valueError("Полный оригинал не совпадает с окном, кадром 1920×1080 и FPS; задайте участок.")
+			return nil, valueError("Полный оригинал не совпадает с окном, кадром 1920×1080 и FPS; задайте участок.")
 		}
 		if err := copyFile(toolrt.JoinPath(staging, "original.mp4"), toolrt.JoinPath(staging, "video.mp4")); err != nil {
-			return nil, "", err
+			return nil, err
 		}
 		plan = fullPlan(frames, fps)
 	} else {
 		if plan, err = planEdit(ctx, shot, toolrt.JoinPath(staging, "original.mp4"), frames, fps, root, options); err != nil {
-			return nil, "", err
+			return nil, err
 		}
 		if err := renderEdit(ctx, toolrt.JoinPath(staging, "original.mp4"), plan.filter, frames, toolrt.JoinPath(staging, "video.mp4"), fps); err != nil {
-			return nil, "", err
+			return nil, err
 		}
 	}
 	speed, err := speedRecord(plan, fps)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	video, err := descriptor(staging, "video.mp4")
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	originalDesc, err := descriptor(staging, "original.mp4")
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	promptDesc, err := descriptor(staging, "generation-prompt.txt")
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	snapshotInputs := []any{}
 	for _, raw := range inputs {
@@ -1255,7 +1268,7 @@ func buildKit(ctx context.Context, root, shot string, frames toolrt.Int, fps int
 	for _, key := range []string{"provider", "command", "model"} {
 		value, err := toolrt.Item(request, key)
 		if err != nil {
-			return nil, "", err
+			return nil, err
 		}
 		if key == "provider" {
 			snapshot.Set("schema_version", toolrt.NewInt(1))
@@ -1288,7 +1301,7 @@ func buildKit(ctx context.Context, root, shot string, frames toolrt.Int, fps int
 			"ID задания неизвестен.")
 	}
 	if err := writeJSON(toolrt.JoinPath(staging, "generation-request.json"), snapshot); err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	generationInputs := []any{}
 	for _, raw := range inputs {
@@ -1303,7 +1316,7 @@ func buildKit(ctx context.Context, root, shot string, frames toolrt.Int, fps int
 	// Промпты опор, референсы и описание плана — из попытки: по ним видно, как получены кадры.
 	frameData, err := collectPreparation(root, data, staging)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	prepPairs := []any{"schema_version", toolrt.NewInt(1), "shot", shot, "path_base", "asset_directory"}
 	if frameData.description != "" {
@@ -1313,7 +1326,7 @@ func buildKit(ctx context.Context, root, shot string, frames toolrt.Int, fps int
 		"generation_inputs", generationInputs, "frame_prompts", frameData.prompts, "references", frameData.references, "notes", notes,
 		"reproduction_note", "Точные байты кадров сохранены. Повтор генерации по промпту не гарантирует тех же пикселей.")...)
 	if err := writeJSON(toolrt.JoinPath(staging, "preparation.json"), prep); err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	unique := toolrt.NewDict()
 	for _, raw := range inputs {
@@ -1328,23 +1341,23 @@ func buildKit(ctx context.Context, root, shot string, frames toolrt.Int, fps int
 	files = append(files, frameData.files...)
 	requestDesc, err := descriptor(staging, "generation-request.json")
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	prepDesc, err := descriptor(staging, "preparation.json")
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	versionOutput, err := run(ctx, mediacmd.FFmpeg(), "-version")
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	versionText, err := toolrt.DecodeUTF8(versionOutput)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	lines := toolrt.SplitLines(versionText)
 	if len(lines) == 0 {
-		return nil, "", toolrt.New(toolrt.IndexError, "индекс за пределами списка")
+		return nil, toolrt.New(toolrt.IndexError, "индекс за пределами списка")
 	}
 	sourceFPS := originalMedia.Value("r_frame_rate")
 	conversion := "Исходная частота кадров совпадает со шкалой."
@@ -1399,22 +1412,9 @@ func buildKit(ctx context.Context, root, shot string, frames toolrt.Int, fps int
 		manifest.Value("generation").(*toolrt.Dict).Set("own_video", true)
 	}
 	if err := writeJSON(toolrt.JoinPath(staging, "manifest.json"), manifest); err != nil {
-		return nil, "", err
+		return nil, err
 	}
-	// Рендер завершён; только теперь удерживаем общий проект до конца приёмки.
-	if err := beforePublish(); err != nil {
-		return nil, "", err
-	}
-	replaced := ""
-	if toolrt.Exists(target) {
-		if replaced, err = retireKit(root, shot); err != nil {
-			return nil, "", err
-		}
-	}
-	if err := os.Rename(staging, target); err != nil {
-		return nil, "", toolrt.OSErrorFrom(err, staging)
-	}
-	return video, replaced, nil
+	return video, nil
 }
 
 // speedRecord — accepted_edit.speed участка plan: множитель, точная дробь, длина выбранного

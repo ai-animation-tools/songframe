@@ -96,7 +96,8 @@ func approvedKeyframes(root, sid string) ([]*toolrt.Dict, error) {
 			if err != nil {
 				return nil, err
 			}
-			result = append(result, orderedRecord("id", id, "role", role, "time_seconds", seconds, "path", relative, "sha256", digest))
+			// Квитанция хранит проектные пути через «/», как манифест сборки и проверка свежести.
+			result = append(result, orderedRecord("id", id, "role", role, "time_seconds", seconds, "path", filepath.ToSlash(relative), "sha256", digest))
 		}
 		return result, nil
 	}

@@ -47,6 +47,7 @@ export function acceptedCaption(edit: AssetEdit, size: { width: number; height: 
 /** Бейдж нужен, только когда видео два: иначе различать нечего. Под плеером — параметры видео. */
 function LabeledVideo({
   path,
+  version,
   label,
   color,
   caption,
@@ -54,6 +55,7 @@ function LabeledVideo({
   children
 }: {
   path: string;
+  version?: string;
   label: string | null;
   color: 'info' | 'success';
   /** Подпись под плеером; функция получает размер кадра, когда видео загрузило метаданные. */
@@ -78,12 +80,15 @@ function LabeledVideo({
     node.addEventListener('loadedmetadata', update);
     return () => node.removeEventListener('loadedmetadata', update);
   }, [node]);
-  useEffect(() => onVideo?.(node), [node, onVideo]);
+  useEffect(() => {
+    onVideo?.(node);
+    return () => onVideo?.(null);
+  }, [node, onVideo]);
   const text = typeof caption === 'function' ? caption(size) : caption;
   return (
     <Box sx={{ minWidth: 0 }}>
       {label ? <Chip size="small" color={color} label={label} sx={{ mb: 1 }} /> : null}
-      <VideoPlayer path={path} videoRef={typeof caption === 'function' || onVideo ? setNode : undefined} actions={children} />
+      <VideoPlayer path={path} version={version} videoRef={typeof caption === 'function' || onVideo ? setNode : undefined} actions={children} />
       {text ? (
         <Typography component="p" variant="caption" color="text.secondary" sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>
           {text}
@@ -140,7 +145,9 @@ export function AcceptedAsset({
         {original ? <LabeledVideo path={original} label={originalLabel} color="info" caption={asset.originalMedia ?? null} /> : null}
         {asset.video ? (
           <LabeledVideo
+            key={`${asset.video}:${asset.version ?? ''}`}
             path={asset.video}
+            version={asset.version}
             label={original ? productionTexts.productionShotCard.acceptedVideo : null}
             color="success"
             caption={asset.edit ? (size) => acceptedCaption(asset.edit!, size) : null}

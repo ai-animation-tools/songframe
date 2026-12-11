@@ -68,21 +68,23 @@ type Preview struct {
 // View — DerivedShotView: всё, что показывает страница производного плана. Recipe — сохранённый
 // проверенный рецепт формы либо nil; Job — текущее или последнее задание инструмента.
 type View struct {
-	Project      string           `json:"project"`
-	Shot         string           `json:"shot"`
-	Title        string           `json:"title"`
-	Action       string           `json:"action"`
-	SourceShot   *string          `json:"sourceShot"`
-	SourceTitle  string           `json:"sourceTitle"`
-	SourcePath   *string          `json:"sourcePath"`
-	SourceFrames float64          `json:"sourceFrames"`
-	TargetFrames float64          `json:"targetFrames"`
-	Recipe       *json.RawMessage `json:"recipe"`
-	Preview      *Preview         `json:"preview"`
-	Job          *jobs.Info       `json:"job"`
-	Problem      *string          `json:"problem"`
-	ToolsProblem *string          `json:"toolsProblem"`
-	HasAsset     bool             `json:"hasAsset"`
+	Project     string  `json:"project"`
+	Shot        string  `json:"shot"`
+	Title       string  `json:"title"`
+	Action      string  `json:"action"`
+	SourceShot  *string `json:"sourceShot"`
+	SourceTitle string  `json:"sourceTitle"`
+	SourcePath  *string `json:"sourcePath"`
+	// SourceVersion — проверенный отпечаток байтов источника для обновления плеера.
+	SourceVersion string           `json:"sourceVersion,omitempty"`
+	SourceFrames  float64          `json:"sourceFrames"`
+	TargetFrames  float64          `json:"targetFrames"`
+	Recipe        *json.RawMessage `json:"recipe"`
+	Preview       *Preview         `json:"preview"`
+	Job           *jobs.Info       `json:"job"`
+	Problem       *string          `json:"problem"`
+	ToolsProblem  *string          `json:"toolsProblem"`
+	HasAsset      bool             `json:"hasAsset"`
 }
 
 // Workflow — операции страницы производного плана. Состояния не хранит: всё читается из проекта
@@ -473,29 +475,32 @@ func (w *Workflow) View(project, shot string) (*View, error) {
 		preview = viewPreview(canonical, shot, run, registry, recipe, problem, targetFrames, sourceState{shot: sourceShot, snapshot: snapshot, scores: scores})
 	}
 	var sourcePath *string
+	sourceVersion := ""
 	if snapshot != nil {
 		sourcePath = &snapshot.VideoPath
+		sourceVersion = snapshot.AcceptedVideoSha256
 	}
 	var dtoSource *string
 	if text, ok := sourceShot.(string); ok {
 		dtoSource = &text
 	}
 	return &View{
-		Project:      canonical,
-		Shot:         shot,
-		Title:        displayText(dynvalue.Get(target, "title"), sequenceTitle(registry, dynvalue.Get(target, "sequence")), shot),
-		Action:       displayText(dynvalue.Get(target, "action")),
-		SourceShot:   dtoSource,
-		SourceTitle:  displayText(dynvalue.Get(source, "title"), sequenceTitle(registry, dynvalue.Get(source, "sequence")), sourceShot),
-		SourcePath:   sourcePath,
-		SourceFrames: sourceFrames,
-		TargetFrames: finite(targetFrames),
-		Recipe:       recipeRaw(recipe),
-		Preview:      preview,
-		Job:          job,
-		Problem:      optional(problem),
-		ToolsProblem: optional(toolsProblem),
-		HasAsset:     dynvalue.Exists(filepath.Join(canonical, "assets", "shots", shot, "manifest.json")),
+		Project:       canonical,
+		Shot:          shot,
+		Title:         displayText(dynvalue.Get(target, "title"), sequenceTitle(registry, dynvalue.Get(target, "sequence")), shot),
+		Action:        displayText(dynvalue.Get(target, "action")),
+		SourceShot:    dtoSource,
+		SourceTitle:   displayText(dynvalue.Get(source, "title"), sequenceTitle(registry, dynvalue.Get(source, "sequence")), sourceShot),
+		SourcePath:    sourcePath,
+		SourceVersion: sourceVersion,
+		SourceFrames:  sourceFrames,
+		TargetFrames:  finite(targetFrames),
+		Recipe:        recipeRaw(recipe),
+		Preview:       preview,
+		Job:           job,
+		Problem:       optional(problem),
+		ToolsProblem:  optional(toolsProblem),
+		HasAsset:      dynvalue.Exists(filepath.Join(canonical, "assets", "shots", shot, "manifest.json")),
 	}, nil
 }
 

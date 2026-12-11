@@ -1123,6 +1123,8 @@ export interface ShotProduction {
   asset: {
     dir: string;
     video: string | null;
+    /** Отпечаток принятого видео: обновляет плеер и сведения комплекта после замены файла. */
+    version?: string;
     original: string | null;
     originalMedia?: string | null;
     edit?: AssetEdit;

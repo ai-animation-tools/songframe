@@ -77,6 +77,20 @@ func currentKeyframePaths(root string) ([]string, error) {
 	return paths, nil
 }
 
+// TestApprovedKeyframePortablePath проверяет сырой путь квитанции, не маскируя разделитель
+// ОС нормализацией в тесте: запись должна переноситься вместе с папкой проекта.
+func TestApprovedKeyframePortablePath(t *testing.T) {
+	root, current := currentKeyframeProject(t)
+	currentKeyframePackage(t, root, "plan/awaiting/T01", current, "keyframes_review", true, true)
+	frames, err := approvedKeyframes(root, "T01")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(frames) != 1 || frames[0].Value("path") != "plan/awaiting/T01/frame.png" {
+		t.Fatalf("квитанция должна хранить проектный путь через /: %v", frames)
+	}
+}
+
 // TestCurrentKeyframeSelection фиксирует актуальность и прежние правила приоритета:
 // старое согласование пропускается, а утверждённая свежая очередь остаётся первой.
 func TestCurrentKeyframeSelection(t *testing.T) {

@@ -20,8 +20,10 @@ import (
 // Asset — принятые материалы плана в assets/shots/Mxx: пути только к существующим файлам и
 // параметры пары видео для подписей под плеерами (AssetMedia).
 type Asset struct {
-	Dir           string    `json:"dir"`
-	Video         *string   `json:"video"`
+	Dir   string  `json:"dir"`
+	Video *string `json:"video"`
+	// Version связывает плеер и чтение комплекта с отпечатком принятого видео.
+	Version       string    `json:"version,omitempty"`
 	Original      *string   `json:"original"`
 	OriginalMedia *string   `json:"originalMedia"`
 	Edit          AssetEdit `json:"edit"`
@@ -518,7 +520,7 @@ func shotProduction(project string, scene any, id string, packages []*PackageVie
 		}
 		originalMedia, edit := AssetMedia(manifest, fps)
 		shot.Asset = &Asset{Dir: assetDir, Video: video, Original: original, OriginalMedia: originalMedia, Edit: edit,
-			OwnVideo: dynvalue.StrictEqual(dynvalue.GetPath(manifest, "generation", "own_video"), true)}
+			Version: kitVersion(manifest), OwnVideo: dynvalue.StrictEqual(dynvalue.GetPath(manifest, "generation", "own_video"), true)}
 		if card, found := CardFrameFor(project, assetDir, manifest); found {
 			shot.Asset.Frame = &card.Path
 			shot.Asset.FrameVersion = optional(card.Version)

@@ -157,6 +157,11 @@ export interface AcceptedSpeech {
 export interface Asset {
     "dir": string;
     "video": string | null;
+
+    /**
+     * Version связывает плеер и чтение комплекта с отпечатком принятого видео.
+     */
+    "version"?: string;
     "original": string | null;
     "originalMedia": string | null;
     "edit": AssetEdit;

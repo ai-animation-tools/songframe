@@ -45,6 +45,7 @@ export function derivedView(overrides: Partial<DerivedShotView> = {}): DerivedSh
     sourceShot: 'M01',
     sourceTitle: 'Подъезд к даче — непрерывный длинный проход камеры вдоль забора',
     sourcePath: DERIVED_SOURCE_PATH,
+    sourceVersion: 'source-v1',
     sourceFrames: 150,
     targetFrames: 92,
     recipe: structuredClone(DERIVED_RECIPE),
@@ -83,6 +84,8 @@ export interface DerivedScenarioOptions {
   initialDelay?: number;
   failLoadOnce?: boolean;
   failAcceptOnce?: boolean;
+  /** Второй опрос получает новые байты по тому же адресу: панель должна сменить узел плеера. */
+  sourceChangeOnPoll?: boolean;
   /** Необязательный наблюдатель: истории показывают счётчики, чтобы проверить отсутствие лишних вызовов. */
   onCall?(call: DerivedScenarioCall): void;
 }
@@ -136,6 +139,7 @@ export function createDerivedScenario(options: DerivedScenarioOptions = {}): { a
       steps: view.job.steps.map((step) => ({ ...step, status: failure ? 'failed' : 'done', code: failure ? 1 : 0 }))
     };
   };
+  const reads = new Map<string, number>();
   const derivedShots: DerivedShotApi = {
     async view(_project, shot) {
       if (options.initialDelay) await wait(options.initialDelay);
@@ -144,6 +148,9 @@ export function createDerivedScenario(options: DerivedScenarioOptions = {}): { a
         failedLoad = true;
         throw new Error('Не удалось прочитать рецепт. Повторите загрузку: сохранённые данные доступны.');
       }
+      const count = (reads.get(shot) ?? 0) + 1;
+      reads.set(shot, count);
+      if (options.sourceChangeOnPoll && count > 1) get(shot).sourceVersion = 'source-v2';
       return snapshot(get(shot));
     },
     async save(_project, shot, value) {

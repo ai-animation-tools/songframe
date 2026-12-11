@@ -2,6 +2,8 @@ package acceptshot
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 
@@ -9,7 +11,6 @@ import (
 	"songframe/internal/mediacmd"
 	"songframe/internal/projectfs"
 	"songframe/internal/sceneregistry"
-	"songframe/internal/sceneviews"
 	"songframe/internal/toolrt"
 )
 
@@ -20,18 +21,10 @@ const (
 	textRecutNoOriginal = ": в комплекте нет оригинала original.mp4."
 )
 
-// Recut — новый участок принятого плана shot из оригинала его комплекта (assets/shots/Mxx/
-// original.mp4) без повторной загрузки и новой попытки. Рендер тот же, что у приёмки участка
-// (planEdit, renderEdit) в текущее окно плана. В комплекте меняются только video.mp4 и рецепт
-// участка в manifest.json (accepted_edit: ролик, кадры, интервал, скорость, удержания, рецепт
-// пересборки); оригинал, опоры, промпт, сведения о получении видео и запись отпечатка постановки
-// в production-status.json остаются. Прежний ролик не сохраняется: он пересобирается из того же
-// оригинала по прежнему рецепту и есть в истории Git клипа. Журнал расхода не меняется.
-//
-// Ролик и манифест пишутся во временные файлы комплекта и ставятся на место переименованием;
-// если манифест не встал, прежний ролик возвращается. Эффект поверх плана после смены ролика
-// устаревает сам (его источник — SHA принятого видео) и ждёт на странице «Эффекты» с прежними
-// параметрами.
+// Recut готовит новый участок из сохранённого original.mp4 вне общей блокировки.
+// Каждый результат занимает отдельную ревизию с предыдущим манифестом: источники и история
+// прежнего монтажа остаются пригодными для чтения. Новый комплект проверяется до публикации,
+// а файлы и виды сохраняются существующим журналом с восстановлением после обрыва.
 func Recut(ctx context.Context, root, shot string, cut CutPreview) (*toolrt.Dict, error) {
 	root = toolrt.ResolvePath(root)
 	lock := projectfs.LockProject(root)
@@ -87,27 +80,46 @@ func Recut(ctx context.Context, root, shot string, cut CutPreview) (*toolrt.Dict
 		speedText = "1"
 	}
 	options := Options{Cut: &bounds, Speed: speedText, SpeedParts: cut.SpeedParts, HoldFirst: toolrt.NewInt(cut.HoldFirst), HoldLast: toolrt.NewInt(cut.HoldLast)}
-	// Выбор источника зафиксирован; рендер не удерживает общую границу.
+	// Отдельная копия закрепляет байты оригинала и старых ревизий до освобождения границы.
+	candidate, err := os.MkdirTemp("", "songframe-recut-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(candidate)
+	if err := CopyKit(kit, candidate); err != nil {
+		return nil, err
+	}
+	if _, err := assetpackage.ValidatePackage(filepath.Join(candidate, "manifest.json"), shot, root); err != nil {
+		return nil, err
+	}
+	var id [16]byte
+	if _, err := rand.Read(id[:]); err != nil {
+		return nil, err
+	}
+	revision := hex.EncodeToString(id[:])
+	folder := filepath.Join(candidate, "revisions", revision)
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		return nil, err
+	}
+	if err := copyFile(filepath.Join(candidate, "manifest.json"), filepath.Join(folder, "previous-manifest.json")); err != nil {
+		return nil, err
+	}
+	original = filepath.Join(candidate, "original.mp4")
 	lock.Unlock()
 	held = false
 	plan, err := planEdit(ctx, shot, original, frames, fps, root, options)
 	if err != nil {
 		return nil, err
 	}
-	partial := toolrt.JoinPath(kit, ".recut-video.mp4")
-	// Отказ повторной сверки после рендера убирает оба временных результата.
-	defer os.Remove(partial)
-	_ = os.Remove(partial)
+	videoName := "revisions/" + revision + "/video.mp4"
+	partial := filepath.Join(candidate, filepath.FromSlash(videoName))
 	if err := renderEdit(ctx, original, plan.filter, frames, partial, fps); err != nil {
-		_ = os.Remove(partial)
 		return nil, err
 	}
-	video, err := descriptor(kit, filepath.Base(partial))
+	video, err := descriptor(candidate, videoName)
 	if err != nil {
-		_ = os.Remove(partial)
 		return nil, err
 	}
-	video.Set("path", "video.mp4")
 	speed, err := speedRecord(plan, fps)
 	if err != nil {
 		_ = os.Remove(partial)
@@ -133,61 +145,47 @@ func Recut(ctx context.Context, root, shot string, cut CutPreview) (*toolrt.Dict
 	edit.Set("hold_first_seconds", intFloat(plan.holdFirst)/float64(fps))
 	edit.Set("hold_last_seconds", intFloat(plan.holdLast)/float64(fps))
 	edit.Set("montage_source", toolrt.DeepCopy(video))
-	if rebuild := dict(edit.Value("rebuild")); rebuild != nil {
-		stage := toolrt.NewDict()
-		stage.Set("input", "original.mp4")
-		stage.Set("filter", plan.filter)
-		stage.Set("frames", count)
-		rebuild.Set("stages", []any{stage})
-		if lines := toolrt.SplitLines(versionText); len(lines) > 0 {
-			rebuild.Set("ffmpeg_version", lines[0])
+	// Новая обрезка берёт оригинал генерации; источник и история старого Apply
+	// сохраняются в прежних файлах и предыдущем манифесте, а не переназначаются задним числом.
+	originalDesc, err := descriptor(candidate, "original.mp4")
+	if err != nil {
+		return nil, err
+	}
+	stage := toolrt.NewDict()
+	stage.Set("input", "original.mp4")
+	stage.Set("filter", plan.filter)
+	stage.Set("frames", count)
+	rebuild := dict(edit.Value("rebuild"))
+	if rebuild == nil {
+		rebuild = toolrt.NewDict()
+		edit.Set("rebuild", rebuild)
+	}
+	rebuild.Set("source", originalDesc)
+	rebuild.Set("stages", []any{stage})
+	if lines := toolrt.SplitLines(versionText); len(lines) > 0 {
+		rebuild.Set("ffmpeg_version", lines[0])
+	}
+	previous, err := descriptor(candidate, "revisions/"+revision+"/previous-manifest.json")
+	if err != nil {
+		return nil, err
+	}
+	montageRevision := toolrt.NewDict()
+	montageRevision.Set("id", revision)
+	montageRevision.Set("previous_manifest", previous)
+	edit.Set("montage_revision", montageRevision)
+	if generation := dict(manifest.Value("generation")); generation != nil {
+		if media := dict(generation.Value("original_media")); media != nil {
+			edit.Set("source_fps", media.Value("r_frame_rate"))
 		}
 	}
 	edit.Set("source_frame_interval_exclusive", []any{toolrt.IntFromBig(plan.start), toolrt.IntFromBig(plan.end)})
-	manifestPartial := toolrt.JoinPath(kit, ".recut-manifest.json")
-	defer os.Remove(manifestPartial)
-	if err := writeJSON(manifestPartial, manifest); err != nil {
-		_ = os.Remove(partial)
-		_ = os.Remove(manifestPartial)
+	if err := writeJSON(filepath.Join(candidate, "manifest.json"), manifest); err != nil {
 		return nil, err
 	}
-	target := toolrt.JoinPath(kit, "video.mp4")
-	lock = projectfs.LockProject(root)
-	held = true
-	if err := ctx.Err(); err != nil {
+	if _, err := PublishKit(ctx, root, shot, candidate, "", true, false, baseline); err != nil {
 		return nil, err
 	}
-	if err := projectfs.CheckWrite(root); err != nil {
-		return nil, err
-	}
-	if err := baseline.Verify(root); err != nil {
-		return nil, err
-	}
-	lock.Changed()
-	previous := toolrt.JoinPath(kit, ".recut-previous.mp4")
-	_ = os.Remove(previous)
-	if err := os.Rename(target, previous); err != nil {
-		_ = os.Remove(partial)
-		_ = os.Remove(manifestPartial)
-		return nil, toolrt.OSErrorFrom(err, target)
-	}
-	if err := os.Rename(partial, target); err != nil {
-		_ = os.Rename(previous, target)
-		_ = os.Remove(manifestPartial)
-		return nil, toolrt.OSErrorFrom(err, target)
-	}
-	if err := os.Rename(manifestPartial, manifestPath); err != nil {
-		_ = os.Rename(previous, target)
-		_ = os.Remove(manifestPartial)
-		return nil, toolrt.OSErrorFrom(err, manifestPath)
-	}
-	_ = os.Remove(previous)
-	if _, err := assetpackage.ValidatePackage(manifestPath, shot, root); err != nil {
-		return nil, err
-	}
-	if views := sceneviews.RunLocked(root, []string{}); views.Code != 0 {
-		return nil, toolrt.New("CalledProcessError", "команда завершилась с кодом "+toolrt.Str(toolrt.NewInt(int64(views.Code)))+": update_scene_views")
-	}
+
 	relative, _ := toolrt.RelativeTo(kit, root)
 	result := toolrt.NewDict()
 	result.Set("shot", shot)

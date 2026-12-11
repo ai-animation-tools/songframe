@@ -26,6 +26,7 @@ function view(): DerivedShotView {
     sourceShot: 'M01',
     sourceTitle: 'Источник',
     sourcePath: '/source.mp4',
+    sourceVersion: 'source-v2',
     sourceFrames: 300,
     targetFrames: 90,
     recipe,
@@ -91,7 +92,7 @@ describe('панель производного плана', () => {
     expect(html).toContain('Олег &lt;не телепортируется&gt;');
     expect(html).toContain('aria-label="Принятый клип источника"');
     expect(html).toContain('aria-label="Предпросмотр производного плана"');
-    expect(html).toContain('src="songframe-file:///source.mp4"');
+    expect(html).toContain('src="songframe-file:///source.mp4?v=source-v2"');
     expect(html).toContain('src="songframe-file:///preview.mp4"');
     expect(button(html, 'Собрать заново')).not.toContain('disabled=""');
     expect(button(html, 'Принять результат')).not.toContain('disabled=""');

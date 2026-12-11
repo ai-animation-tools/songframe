@@ -83,6 +83,8 @@ func projectPath(project string, name any) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// Разделители сохранённой квитанции не зависят от ОС, на которой читают проект.
+	text = strings.ReplaceAll(text, `\`, "/")
 	path := dynvalue.Resolve(project, text)
 	local := dynvalue.Relative(project, path)
 	if dynvalue.IsAbs(text) || local == ".." || strings.HasPrefix(local, ".."+string(filepath.Separator)) {
@@ -343,7 +345,12 @@ func normalizeFrames(frames any) (any, error) {
 		}
 		object := dynvalue.NewObject()
 		for _, key := range []string{"id", "role", "time_seconds", "path", "sha256"} {
-			object.Set(key, dynvalue.Get(frame, key))
+			value := dynvalue.Get(frame, key)
+			// Путь опоры сравнивается одинаково для обеих ОС; остальные поля и неверные типы сохраняются.
+			if text, ok := value.(string); key == "path" && ok {
+				value = strings.ReplaceAll(text, `\`, "/")
+			}
+			object.Set(key, value)
 		}
 		result.Items[index] = object
 	}

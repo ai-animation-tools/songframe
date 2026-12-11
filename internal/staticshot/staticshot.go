@@ -578,7 +578,21 @@ type AcceptOptions struct {
 func Accept(ctx context.Context, root, packageDir string, options AcceptOptions) (*toolrt.Dict, error) {
 	root = toolrt.ResolvePath(root)
 	lock := projectfs.LockProject(root)
-	baseline, snapshotErr := projectfs.SnapshotProject(root)
+	directory, pathErr := packagePath(root, packageDir)
+	if pathErr != nil {
+		lock.Unlock()
+		return nil, pathErr
+	}
+	relative, pathErr := filepath.Rel(root, directory)
+	if pathErr != nil {
+		lock.Unlock()
+		return nil, pathErr
+	}
+	prefix := filepath.ToSlash(relative) + "/"
+	// Рецепт и готовая проба входят в решение о приёмке наряду с утверждёнными опорами.
+	baseline, snapshotErr := projectfs.SnapshotProjectIncluding(root, func(name string) bool {
+		return strings.HasPrefix(name, prefix) && filepath.Base(name) != ".lock"
+	})
 	lock.Unlock()
 	if snapshotErr != nil {
 		return nil, snapshotErr
@@ -587,7 +601,6 @@ func Accept(ctx context.Context, root, packageDir string, options AcceptOptions)
 	if err != nil {
 		return nil, err
 	}
-	directory, _ := packagePath(root, packageDir)
 	if view.Preview == nil {
 		return nil, errors.New(textPreviewMissing)
 	}
@@ -640,47 +653,24 @@ func Accept(ctx context.Context, root, packageDir string, options AcceptOptions)
 		_ = os.RemoveAll(staging)
 		return nil, err
 	}
-	lock = projectfs.LockProject(root)
-	defer lock.Unlock()
-	if err := ctx.Err(); err != nil {
+	archive, err := acceptshot.PublishKit(ctx, root, shot, staging, sceneDigest, false, true, baseline)
+	if err != nil {
 		return nil, err
 	}
-	if err := projectfs.CheckWrite(root); err != nil {
-		return nil, err
-	}
-	if err := baseline.Verify(root); err != nil {
-		return nil, err
-	}
-	lock.Changed()
 	var replaced any
-	if _, err := os.Stat(target); err == nil {
-		archive, err := acceptshot.RetireKit(root, shot)
-		if err != nil {
-			_ = os.RemoveAll(staging)
-			return nil, err
-		}
+	if archive != "" {
 		replaced, _ = toolrt.RelativeTo(archive, root)
-	}
-	if err := os.Rename(staging, target); err != nil {
-		return nil, toolrt.OSErrorFrom(err, staging)
-	}
-	// Сразу после переноса: комплект без отпечатка считается принятым по прежней постановке.
-	if err := sceneregistry.WriteAcceptedFingerprintsLocked(root, toolcli.Record(shot, sceneDigest), true); err != nil {
-		return nil, err
-	}
-	if _, err := assetpackage.ValidatePackage(filepath.Join(target, "manifest.json"), shot, root); err != nil {
-		return nil, err
 	}
 	warnings := []any{}
 	if sceneDigest != currentDigest {
 		warnings = append(warnings, textSceneChanged(shot))
 	}
-	relative, _ := toolrt.RelativeTo(target, root)
+	relative, _ = toolrt.RelativeTo(target, root)
 	video := manifest.Value("accepted_edit").(*toolrt.Dict).Value("video").(*toolrt.Dict)
 	result := toolcli.Record("shot", shot, "target", relative, "frames", toolrt.NewInt(int64(view.Frames)),
 		"video_sha256", video.Value("sha256"), "scene_sha256", sceneDigest, "replaced", replaced, "cleaned", []any{}, "warnings", warnings)
 	if options.Clean {
-		cleaned, err := acceptshot.CleanWorkLocked(root, shot, directory)
+		cleaned, err := acceptshot.CleanWork(root, shot, directory)
 		if err != nil {
 			return nil, err
 		}

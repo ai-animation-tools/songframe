@@ -1,0 +1,132 @@
+import type * as React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { JobInfo, ProductionView, ShotProduction } from '@shared/types';
+import { useProductionPage } from './useProductionPage';
+
+const fixture = vi.hoisted(() => ({
+  states: [] as unknown[],
+  refs: [] as { current: unknown }[],
+  stateIndex: 0,
+  refIndex: 0,
+  notify: vi.fn(),
+  refresh: vi.fn(async () => undefined),
+  describeError: (reason: unknown) => (reason instanceof Error ? reason.message : String(reason))
+}));
+// Хук выполняет реальные операции и хранит их по ключу плана; таймеры и DOM этому контракту не нужны.
+vi.mock('react', async (original) => ({
+  ...(await original<typeof React>()),
+  useState: (initial: unknown) => {
+    const index = fixture.stateIndex++;
+    if (!(index in fixture.states)) fixture.states[index] = typeof initial === 'function' ? initial() : initial;
+    return [
+      fixture.states[index],
+      (value: unknown) => {
+        fixture.states[index] = typeof value === 'function' ? value(fixture.states[index]) : value;
+      }
+    ];
+  },
+  useRef: (initial: unknown) => fixture.refs[fixture.refIndex++] ?? (fixture.refs[fixture.refIndex - 1] = { current: initial }),
+  useEffect: () => undefined,
+  useCallback: (value: unknown) => value,
+  useMemo: (calculate: () => unknown) => calculate()
+}));
+vi.mock('react-router-dom', () => ({ useSearchParams: () => [new URLSearchParams('shot=M01')], useNavigate: () => vi.fn() }));
+vi.mock('../../state', () => ({
+  useApp: () => ({ state: { current: '/project' }, notify: fixture.notify, refresh: fixture.refresh, describeError: fixture.describeError })
+}));
+vi.mock('../../hooks/useProjectFps', () => ({ useProjectFps: () => 30 }));
+
+const shot = (): ShotProduction => ({
+  id: 'M01',
+  original: 'План',
+  lipsync: false,
+  derivedFrom: null,
+  title: 'План',
+  start: 0,
+  end: 3,
+  state: 'completed',
+  stageLabel: '',
+  staleReason: null,
+  regenerateProblem: null,
+  attention: null,
+  packages: [],
+  asset: {
+    dir: '/project/assets/shots/M01',
+    video: '/video.mp4',
+    original: '/original.mp4',
+    version: 'before',
+    edit: { fps: 30, frames: 90, duration: 3, sourceInterval: [0, 3], stillAt: null, speed: '1', speedParts: [], holdFirst: 0, holdLast: 0, note: '' }
+  }
+});
+const api = { view: vi.fn(), recut: vi.fn(), kitMedia: vi.fn(), jobs: vi.fn() };
+const job: JobInfo = {
+  id: 'recut-1',
+  kind: 'tool',
+  title: 'Участок M01',
+  status: 'running',
+  steps: [],
+  startedAt: '2026-01-01T00:00:00Z',
+  finishedAt: null,
+  log: '',
+  code: null
+};
+function Draw() {
+  fixture.stateIndex = fixture.refIndex = 0;
+  return useProductionPage();
+}
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((yes) => {
+    resolve = yes;
+  });
+  return { promise, resolve };
+}
+beforeEach(() => {
+  fixture.states = [];
+  fixture.refs = [];
+  vi.clearAllMocks();
+  api.view.mockResolvedValue({ shots: [shot()], broken: [], problems: [], tools: { providers: {} } } as ProductionView);
+  api.kitMedia.mockResolvedValue(null);
+  api.jobs.mockResolvedValue([job]);
+  vi.stubGlobal('window', { api: { production: { view: api.view, recut: api.recut, kitMedia: api.kitMedia }, jobs: { list: api.jobs } } });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('переобрезка принятого плана', () => {
+  it('показывает занятость запуска и задания под ключом плана, затем перечитывает версию видео', async () => {
+    const pending = deferred<JobInfo>();
+    api.recut.mockReturnValue(pending.promise);
+    Draw().openRecut(shot());
+    const running = Draw().confirmRecut();
+    expect(Draw().busyFor('')).toBe(true);
+    expect(Draw().operationFor().running).toBe(true);
+    expect(Draw().operationFor('/project/assets/shots/M01').running).toBeUndefined();
+    pending.resolve(job);
+    await running;
+    expect(Draw().operationFor().job).toEqual(job);
+    expect(Draw().busyFor('')).toBe(true);
+    const next = shot();
+    next.asset!.version = 'after';
+    api.view.mockResolvedValue({ shots: [next] });
+    await Draw().load();
+    expect(Draw().shot?.asset?.version).toBe('after');
+  });
+
+  it('сохраняет отказ запуска у плана после закрытия диалога', async () => {
+    api.recut.mockRejectedValue(new Error('Не удалось собрать новый участок.'));
+    Draw().openRecut(shot());
+    await Draw().confirmRecut();
+    expect(Draw().recutDialog).toBeNull();
+    expect(Draw().operationFor().error).toBe('Не удалось собрать новый участок.');
+    expect(Draw().busyFor('')).toBe(false);
+  });
+
+  it('оставляет отказ фонового задания доступным карточке плана', async () => {
+    api.recut.mockResolvedValue(job);
+    api.jobs.mockResolvedValue([{ ...job, status: 'failed', error: 'Ошибка публикации участка.' }]);
+    Draw().openRecut(shot());
+    await Draw().confirmRecut();
+    expect(Draw().operationFor().job).toMatchObject({ status: 'failed', error: 'Ошибка публикации участка.' });
+    expect(Draw().busyFor('')).toBe(false);
+  });
+});

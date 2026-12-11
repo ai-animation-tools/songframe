@@ -109,7 +109,7 @@ var LocalDir = func() (string, error) { return mediaadapters.StateDir() }
 // (export_edit_bundle): получают контекст отмены задания.
 var contextual = map[string]contextTool{
 	"media_request": func(ctx context.Context, root string, args []string) toolcli.Output {
-		return mediarequest.Run(ctx, root, args, nil)
+		return mediarequest.RunWithLocalDir(ctx, root, args, nil, LocalDir)
 	},
 	"cost_check":         withLocalDir(costcheck.Run),
 	"regenerate_shot":    withLocalDir(regenerateshot.Run),

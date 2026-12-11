@@ -203,7 +203,7 @@ export function MontageWorkspace({ project, shots, preferred = {} }: { project: 
         locked={locked}
         running={running}
         jobAction={page.jobAction}
-        jobFailed={job?.status === 'failed'}
+        jobFailed={job?.status === 'failed' || job?.status === 'interrupted'}
         exportReady={page.exportReady}
         busy={page.busy}
         name={draft.name}

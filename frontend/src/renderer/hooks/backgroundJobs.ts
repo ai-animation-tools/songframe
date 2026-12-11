@@ -1,9 +1,43 @@
 /** Какая страница сама сообщает об итоге задания: на других страницах итог показывает общий наблюдатель. */
+import { useEffect } from 'react';
 import { commonTexts } from '@shared/texts/common';
 import { notificationsTexts } from '@shared/texts/notifications';
 import { navigationTexts } from '@shared/texts/navigation';
 import type { JobInfo, JobKind } from '@shared/types';
 import type { AgentJob } from '@shared/agents';
+
+type ResultChannel = 'tool' | 'agent';
+
+/** Реестр только живых предметных наблюдателей; освобождение экземпляра отзывает его IDs. */
+export class ResultOwners {
+  private entries = new Map<symbol, { project: string; route: string; channel: ResultChannel; ids: readonly string[] }>();
+
+  /** Регистрация принадлежит экземпляру страницы и снимается его cleanup, включая смену проекта. */
+  register(project: string, route: string, channel: ResultChannel, ids: readonly string[]): () => void {
+    const token = Symbol();
+    this.entries.set(token, { project, route, channel, ids });
+    return () => {
+      this.entries.delete(token);
+    };
+  }
+
+  /** Один маршрут не означает владения: нужен тот же проект, канал и реально прочитанное задание. */
+  has(project: string | null, route: string, channel: ResultChannel, id: string | undefined): boolean {
+    return (
+      !!project &&
+      !!id &&
+      [...this.entries.values()].some((owner) => owner.project === project && owner.route === route && owner.channel === channel && owner.ids.includes(id))
+    );
+  }
+}
+
+export const resultOwners = new ResultOwners();
+
+/** Страница регистрирует лишь IDs, чей результат она действительно читает и показывает. */
+export function useJobResultOwner(project: string, route: string, ids: readonly string[], channel: ResultChannel = 'tool'): void {
+  const key = JSON.stringify([...new Set(ids)].sort());
+  useEffect(() => resultOwners.register(project, route, channel, JSON.parse(key) as string[]), [project, route, channel, key]);
+}
 
 const OWNER_ROUTES: Record<JobKind, string[]> = {
   submit: ['/project/production'],
@@ -28,16 +62,29 @@ export function isDerivedJob(job: Partial<Pick<JobInfo, 'steps'>>): boolean {
   return !!job.steps?.some((step) => step.tool === 'derive_shot');
 }
 
-/** Общий наблюдатель переживает уход с производства; короткое задание может закончиться между двумя опросами. */
-export function newDerivedResult(job: JobInfo, previousStatus: string | undefined, observerStartedAt: number): boolean {
+/** Новый итог учитывается и без промежуточного running; старую историю при входе не объявляем заново. */
+export function newFinishedResult(
+  job: { status: string; startedAt: string; previousSession?: boolean },
+  previousStatus: string | undefined,
+  observerStartedAt: number
+): boolean {
   return (
-    isDerivedJob(job) &&
     job.status !== 'running' &&
-    (previousStatus === 'running' || (previousStatus === undefined && Date.parse(job.startedAt) >= observerStartedAt))
+    (previousStatus === 'running' || (previousStatus === undefined && !job.previousSession && Date.parse(job.startedAt) >= observerStartedAt))
   );
 }
 
-export function ownerShowsResult(job: Pick<JobInfo, 'kind'> & Partial<Pick<JobInfo, 'steps'>>, route: string): boolean {
+/** Производная проба использует те же правила короткого задания, что остальные операции. */
+export function newDerivedResult(job: JobInfo, previousStatus: string | undefined, observerStartedAt: number): boolean {
+  return isDerivedJob(job) && newFinishedResult(job, previousStatus, observerStartedAt);
+}
+
+export function ownerShowsResult(
+  job: Pick<JobInfo, 'kind'> & Partial<Pick<JobInfo, 'steps' | 'id' | 'project'>>,
+  route: string,
+  project: string | null = null
+): boolean {
+  if ((job.project != null && job.project !== project) || !resultOwners.has(project, route, 'tool', job.id)) return false;
   if (job.steps?.some((step) => ['align_lyrics', 'separate_vocals'].includes(step.tool))) return route === '/project/timing';
   // Ролик с эффектом плана: итог показывает страница «Эффекты».
   if (job.steps?.some((step) => step.tool === 'shot_effects')) return route === '/project/effects';
@@ -66,8 +113,12 @@ function agentPage(task: string): { route: string; page: string } {
     : { route: '/project/production', page: navigationTexts.pages.production };
 }
 
-export function agentOwnerShowsResult(job: Pick<AgentJob, 'task'>, route: string): boolean {
-  return agentPage(job.task).route === route;
+export function agentOwnerShowsResult(
+  job: Pick<AgentJob, 'task'> & Partial<Pick<AgentJob, 'id' | 'project'>>,
+  route: string,
+  project: string | null = null
+): boolean {
+  return job.project === project && resultOwners.has(project, route, 'agent', job.id) && agentPage(job.task).route === route;
 }
 
 export function agentFinishedNotice(job: Pick<AgentJob, 'task' | 'status'>): { message: string; severity: 'success' | 'warning' | 'error' } {

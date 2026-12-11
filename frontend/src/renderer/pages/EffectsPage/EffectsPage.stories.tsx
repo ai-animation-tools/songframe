@@ -1,6 +1,9 @@
 /** Настоящая страница «Эффекты» на локальной модели Go-сервиса: превью, применение, копирование и снятие эффекта. */
+import { useState } from 'react';
+import { Button } from '@mui/material';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
+import { commonTexts } from '@shared/texts/common';
 import { effectsTexts as texts } from '@shared/texts/effects';
 import { EFFECTS_KIT_PROBLEM, EFFECTS_STALE_REASON, effectsPageInspection, effectsPageOptions } from '../../testing/effectsPageStories';
 import { EffectsPage } from './EffectsPage';
@@ -478,5 +481,33 @@ export const StickyPreview: Story = {
     await expect(rect.top).toBeGreaterThanOrEqual(0);
     await expect(within(panel).getByRole('slider', { name: texts.time.scale })).toBeVisible();
     await expect(last.getBoundingClientRect().top).toBeGreaterThanOrEqual(rect.bottom);
+  }
+};
+
+/** Ключ пересоздаёт только страницу; локальный сервис продолжает выполнять оба задания. */
+function ReopenedEffects() {
+  const [revision, setRevision] = useState(0);
+  return (
+    <>
+      <Button onClick={() => setRevision((value) => value + 1)}>Повторно открыть страницу</Button>
+      <EffectsPage key={revision} />
+    </>
+  );
+}
+
+export const RestoreRunningEffects: Story = {
+  name: 'Повторный вход · завершение двух эффектов и ошибка другого плана',
+  tags: ['ci'],
+  parameters: { songframe: effectsPageOptions({ state: 'running' }) },
+  render: () => <ReopenedEffects />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(canvas.getByRole('button', { name: texts.apply })).toBeDisabled());
+    await userEvent.click(canvas.getByRole('button', { name: 'Повторно открыть страницу' }));
+    await canvas.findByText(commonTexts.job.done({ title: 'Эффект M01' }), undefined, WAIT);
+    const drawer = await openShots(canvasElement);
+    await userEvent.click(drawer.getByRole('button', { name: /M02/ }));
+    await canvas.findAllByText('Не удалось сохранить эффект второго плана.', undefined, WAIT);
+    await expect(canvas.getByRole('link', { name: commonTexts.job.openLog })).toHaveAttribute('href', '/jobs?job=restored-M02');
   }
 };

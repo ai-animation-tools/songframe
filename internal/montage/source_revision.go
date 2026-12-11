@@ -214,7 +214,13 @@ func (s *Service) Export(project string, draft any) (Export, error) {
 		return Export{}, err
 	}
 	started = true
-	return Export{Job: job, Video: video}, nil
+	result := Export{Job: job, Video: video}
+	// Неудавшийся Start оставляет предыдущую связь, успешный запуск заменяет её даже
+	// при быстром завершении: актуальный статус ViewProject получит у менеджера.
+	s.mu.Lock()
+	s.exports[projectKey(project)] = result
+	s.mu.Unlock()
+	return result, nil
 }
 
 // verifyExportStart освобождает общую границу до длительного подставного или штатного runner.

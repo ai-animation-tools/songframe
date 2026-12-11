@@ -2,6 +2,7 @@ import { checksTexts } from '@shared/texts/checks';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CheckId, CheckInfo, JobInfo, ReviewInfo, ShotProduction } from '@shared/types';
 import { useApp } from '../../state';
+import { useJobResultOwner } from '../../hooks/backgroundJobs';
 import type { CheckOutcome } from './types';
 import { selectShot, type ShotSelection } from './shot-selection';
 
@@ -24,6 +25,15 @@ export function useChecksPage() {
   const removingReview = useRef(false);
   /** Последнее задание каждой проверки: по нему строка показывает итог. */
   const [lastJob, setLastJob] = useState<Record<string, string>>({});
+
+  // Готовый ID из первого списка ещё не означает, что страница покажет его итог.
+  // Владение возникает после running или привязки к конкретной строке проверки.
+  const observed = useRef({ project, ids: new Set<string>() });
+  if (observed.current.project !== project) observed.current = { project, ids: new Set<string>() };
+  for (const job of jobs) {
+    if (job.project === project && (job.status === 'running' || Object.values(lastJob).includes(job.id))) observed.current.ids.add(job.id);
+  }
+  useJobResultOwner(project, '/project/checks', [...observed.current.ids]);
 
   const loadJobs = useCallback(async () => setJobs((await window.api.jobs.list()).filter((j) => JOB_KINDS.has(j.kind))), []);
   const loadReviews = useCallback(async () => setReviews(await window.api.checks.listReviews(project)), [project]);

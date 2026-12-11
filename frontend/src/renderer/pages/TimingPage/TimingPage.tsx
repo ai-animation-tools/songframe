@@ -16,6 +16,7 @@ import { type ReactElement, useCallback, useEffect, useLayoutEffect, useMemo, us
 import { Alert, AlertTitle, Button, Stack, Typography } from '@mui/material';
 import type { JobInfo, TimingLine, TimingSection, TimingView } from '@shared/types';
 import { useApp } from '../../state';
+import { useJobResultOwner } from '../../hooks/backgroundJobs';
 import { Link as RouterLink } from 'react-router-dom';
 import { TimingGenerateDialog, TimingPlayer, TimingToolbar } from './components';
 import { emptyTiming } from './timing';
@@ -71,8 +72,14 @@ export function TimingPage(): ReactElement {
       mounted.current = false;
     };
   }, []);
+  const loadSequence = useRef(0);
+  const editSequence = useRef(0);
   const currentProject = useRef(project);
-  currentProject.current = project;
+  const projectRevision = useRef(0);
+  if (currentProject.current !== project) {
+    currentProject.current = project;
+    projectRevision.current++;
+  }
   const [loadError, setLoadError] = useState<string | null>(null);
   const headerHeight = useHeaderHeight();
   const [viewProject, setViewProject] = useState(project);
@@ -117,8 +124,12 @@ export function TimingPage(): ReactElement {
   const [history, setHistory] = useState(emptyTimingHistory<TimingSnapshot>);
   const snapshot: TimingSnapshot = { lines, candidates, lineOrder, sections, boundaryDrafts, dirty };
   /** Записывает черновик до правки; step объединяет правки одного жеста в один шаг. */
-  const record = (step: string | null = null): void => setHistory((current) => recordTimingStep(current, snapshot, step, sameTimingSnapshot));
+  const record = (step: string | null = null): void => {
+    editSequence.current++;
+    setHistory((current) => recordTimingStep(current, snapshot, step, sameTimingSnapshot));
+  };
   const restore = (state: TimingSnapshot): void => {
+    editSequence.current++;
     setLines(state.lines);
     setCandidates(state.candidates);
     setLineOrder(state.lineOrder);
@@ -237,9 +248,20 @@ export function TimingPage(): ReactElement {
   };
 
   const load = useCallback(async () => {
+    const request = ++loadSequence.current;
+    const edits = editSequence.current;
     setLoadError(null);
-    const next = await window.api.timing.view(project);
-    if (!mounted.current || currentProject.current !== project) return;
+    const current = () => mounted.current && currentProject.current === project && request === loadSequence.current && edits === editSequence.current;
+    let next: TimingView;
+    try {
+      next = await window.api.timing.view(project);
+    } catch (error) {
+      // Устаревает и отказ: он не закрывает свежую разметку ошибкой прежнего чтения.
+      if (current()) throw error;
+      return;
+    }
+    // Позднее чтение не отменяет ручную правку и не возвращает предыдущий проект после A → B → A.
+    if (!current()) return;
     setView(next);
     setViewProject(project);
     const loaded = selectLyricTimings(next.timing?.lines ?? [], next.lyrics).lines;
@@ -256,12 +278,6 @@ export function TimingPage(): ReactElement {
     setSelected(null);
     setHistory(emptyTimingHistory());
   }, [project]);
-
-  useEffect(() => {
-    load().catch((error) => {
-      if (mounted.current && currentProject.current === project) setLoadError(describeError(error));
-    });
-  }, [load, project, describeError]);
 
   const removeLine = (id: number): void => {
     player.stopLine();
@@ -339,15 +355,16 @@ export function TimingPage(): ReactElement {
 
   // Успех показываем только после чтения записанного файла. Ошибка чтения оставляет повтор в окне.
   const readGenerationResult = useCallback(async (): Promise<void> => {
-    if (!generationJob || resultRead.current === generationJob.id) return;
+    if (!generationJob || generationJob.project !== project || resultRead.current === generationJob.id) return;
+    const owner = projectRevision.current;
     resultRead.current = generationJob.id;
     setGenerationWorking(true);
     setGenerationError(null);
     try {
       await load();
-      if (!mounted.current || currentProject.current !== project) return;
+      if (!mounted.current || currentProject.current !== project || projectRevision.current !== owner) return;
       await refresh();
-      if (!mounted.current || currentProject.current !== project) return;
+      if (!mounted.current || currentProject.current !== project || projectRevision.current !== owner) return;
       setResultReady(true);
       // После успешной разметки окно закрывается, а следующее открытие начинается
       // с чистого окна без журнала прошлого задания: итог — в уведомлении и на странице.
@@ -356,9 +373,9 @@ export function TimingPage(): ReactElement {
       setGenerationJob(null);
       notify(songTimingTexts.ready, 'success');
     } catch (reason) {
-      if (mounted.current && currentProject.current === project) setGenerationError(describeError(reason));
+      if (mounted.current && currentProject.current === project && projectRevision.current === owner) setGenerationError(describeError(reason));
     } finally {
-      if (mounted.current && currentProject.current === project) {
+      if (mounted.current && currentProject.current === project && projectRevision.current === owner) {
         resultRead.current = null;
         setGenerationWorking(false);
       }
@@ -375,6 +392,8 @@ export function TimingPage(): ReactElement {
     setResultReady(false);
     resultRead.current = null;
     setGenerateOpen(false);
+    // Список предшествует view: terminal до списка уже попадает в чтение результата,
+    // а замеченное running остаётся под наблюдением, даже если завершится во время view.
     void window.api.jobs
       .list()
       .then((jobs) => {
@@ -388,11 +407,21 @@ export function TimingPage(): ReactElement {
       })
       .catch(() => {
         /* Ошибка восстановления не запрещает обычный просмотр документа. */
+      })
+      .then(async () => {
+        if (!active) return;
+        try {
+          await load();
+        } catch (error) {
+          if (active && mounted.current && currentProject.current === project) setLoadError(describeError(error));
+        }
       });
+    const requests = loadSequence;
     return () => {
       active = false;
+      requests.current++;
     };
-  }, [project]);
+  }, [project, load, describeError]);
 
   useEffect(() => {
     if (generationJob?.status !== 'running') return;
@@ -439,6 +468,7 @@ export function TimingPage(): ReactElement {
 
   const stopGeneration = async (): Promise<boolean> => {
     if (!generationJob || generationWorking) return false;
+    const owner = projectRevision.current;
     setGenerationWorking(true);
     setGenerationError(null);
     try {
@@ -446,24 +476,25 @@ export function TimingPage(): ReactElement {
       // abort только запрашивает остановку. Закрывать окно разрешаем после завершения записи/процесса.
       while (job.status === 'running') {
         await new Promise((resolve) => setTimeout(resolve, 250));
-        if (!mounted.current || currentProject.current !== project) return false;
+        if (!mounted.current || currentProject.current !== project || projectRevision.current !== owner) return false;
         const next = await window.api.jobs.get(job.id);
         if (!next) throw new Error(songTimingTexts.noJob);
         job = next;
       }
-      if (!mounted.current || currentProject.current !== project) return false;
+      if (!mounted.current || currentProject.current !== project || projectRevision.current !== owner) return false;
       setGenerationJob(job);
       setGenerating(false);
       return true;
     } catch (reason) {
-      if (mounted.current && currentProject.current === project) setGenerationError(describeError(reason));
+      if (mounted.current && currentProject.current === project && projectRevision.current === owner) setGenerationError(describeError(reason));
       return false;
     } finally {
-      if (mounted.current && currentProject.current === project) setGenerationWorking(false);
+      if (mounted.current && currentProject.current === project && projectRevision.current === owner) setGenerationWorking(false);
     }
   };
   const generate = async (): Promise<void> => {
     if (dirty || busy || generating || generationWorking || !canGenerate) return;
+    const owner = projectRevision.current;
     setGenerationWorking(true);
     setGenerationError(null);
     setResultReady(false);
@@ -471,15 +502,21 @@ export function TimingPage(): ReactElement {
     try {
       // Разметка всегда идёт по вокалу: модель выравнивания и устройство не выбираются.
       const job = await window.api.timing.start(project, { reset: resetAll, vocals: true });
-      if (!mounted.current || currentProject.current !== project) return;
+      if (!mounted.current || currentProject.current !== project || projectRevision.current !== owner) return;
       setGenerationJob(job);
       setGenerating(job.status === 'running');
     } catch (error) {
-      if (mounted.current && currentProject.current === project) setGenerationError(describeError(error));
+      if (mounted.current && currentProject.current === project && projectRevision.current === owner) setGenerationError(describeError(error));
     } finally {
-      if (mounted.current && currentProject.current === project) setGenerationWorking(false);
+      if (mounted.current && currentProject.current === project && projectRevision.current === owner) setGenerationWorking(false);
     }
   };
+
+  useJobResultOwner(
+    project,
+    '/project/timing',
+    !loadError && !generationError && view && viewProject === project && generationJob?.project === project ? [generationJob.id] : []
+  );
 
   // Пока данные страницы не готовы, общий прелоадер оболочки показывает индикатор.
   usePageLoading((!view || viewProject !== project) && !loadError);

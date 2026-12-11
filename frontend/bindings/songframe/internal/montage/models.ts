@@ -97,4 +97,9 @@ export interface View {
     "saved": Saved[];
     "problems": string[];
     "blockedReason"?: string | null;
+
+    /**
+     * LastExport доступен только в текущем сеансе; отсутствие сохраняет прежний DTO каталога.
+     */
+    "lastExport"?: Export | null;
 }

@@ -2,6 +2,7 @@ import { scenarioTexts } from '@shared/texts/scenario';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ScenarioPass, ScenarioWorkflowView } from '@shared/scenario-workflow';
 import { useApp } from '../../state';
+import { useJobResultOwner } from '../../hooks/backgroundJobs';
 import { proposalNotice } from './workflowNotice';
 
 /** Опрос восстанавливает предложение после перезапуска и не затрагивает черновики редакторов. */
@@ -12,6 +13,8 @@ export function useScenarioWorkflow(project: string, onApplied: (pass: ScenarioP
   const [pollError, setPollError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [pollingRevision, setPollingRevision] = useState(0);
+
+  useJobResultOwner(project, '/project/scenario', view?.job?.project === project && !pollError ? [view.job.id] : [], 'agent');
   const generation = useRef(0);
   const applying = useRef(false);
   const lastProposal = useRef<ScenarioWorkflowView['proposal']>(null);

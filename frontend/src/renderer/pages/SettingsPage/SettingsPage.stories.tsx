@@ -2,6 +2,8 @@
  * Настройки: блок агента работает на локальной модели agents, обновление приложения —
  * на локальной модели updates, переход к компонентам доступен всегда.
  */
+import { useState } from 'react';
+import { Button } from '@mui/material';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { AGENT_PROVIDERS } from '@shared/agent-providers';
@@ -224,5 +226,34 @@ export const PurchasesList: Story = {
     await userEvent.type(form.getByRole('textbox', { name: purchasesTexts.dialog.usd }), '55');
     await userEvent.click(form.getByRole('button', { name: commonTexts.save }));
     await expect(await canvas.findByText(purchasesTexts.amount({ usd: 55, units: 4500, unit: 'RUB' }))).toBeVisible();
+  }
+};
+
+/** Пересоздаёт страницу, сохраняя сессию локальной модели обновлений. */
+function ReopenedSettings() {
+  const [generation, setGeneration] = useState(0);
+  return (
+    <>
+      <Button onClick={() => setGeneration((value) => value + 1)}>Повторно открыть настройки</Button>
+      <SettingsPage key={generation} />
+    </>
+  );
+}
+
+export const UpdateRemount: Story = {
+  name: 'Обновление · возврат во время скачивания восстанавливает готовый пакет',
+  parameters: { songframe: { shell: 'page', route: '/settings', createApi: withUpdates(CONFIGURED, { steps: 20 }) } },
+  render: () => <ReopenedSettings />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: updatesTexts.check }));
+    await userEvent.click(await canvas.findByRole('button', { name: updatesTexts.download }));
+    await canvas.findByRole('progressbar', { name: updatesTexts.downloading });
+    await userEvent.click(canvas.getByRole('button', { name: 'Повторно открыть настройки' }));
+    await canvas.findByRole('progressbar', { name: updatesTexts.downloading });
+    await expect(await canvas.findByText(updatesTexts.ready({ version: '1.1.0' }), {}, { timeout: 5000 })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: updatesTexts.install })).toBeEnabled();
+    await expect(updates.downloads()).toBe(1);
+    await expect(updates.installs()).toBe(0);
   }
 };

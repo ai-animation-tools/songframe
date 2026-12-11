@@ -6,6 +6,8 @@ import type { VocalModelId } from '@shared/vocals';
 import { makeVocalStoryView, addVocalStoryResult, syntheticVocalAudio } from './vocalStories';
 
 export type TimingLocalVariant =
+  | 'finished-before-read'
+  | 'vocal-finished-before-read'
   | 'vocal-cancel-pending'
   | 'vocal-cached'
   | 'vocal-delete-failure'
@@ -181,7 +183,26 @@ export function createTimingLocalModel(variant: TimingLocalVariant, read: () => 
       }
     },
     jobs: {
-      list: async () => structuredClone(jobs),
+      list: async () => {
+        // Быстрое задание завершилось перед первым списком: последующее чтение обязано
+        // получить новый документ/кэш, хотя running этот экземпляр страницы не увидит.
+        if (jobs.length === 0 && ['finished-before-read', 'vocal-finished-before-read'].includes(variant)) {
+          if (variant === 'vocal-finished-before-read') {
+            makePreparationJob('voc-ft', false);
+            addVocalStoryResult(vocals, 'voc-ft');
+          } else {
+            makeJob();
+            const next = structuredClone(read());
+            next.timing!.lines[0] = { ...next.timing!.lines[0], start: 12, end: 16 };
+            next.timing!.status = texts.ready;
+            save(next);
+          }
+          jobs[0].status = 'done';
+          jobs[0].steps[0].status = 'done';
+          jobs[0].finishedAt = new Date().toISOString();
+        }
+        return structuredClone(jobs);
+      },
       get: async (id) => {
         const job = jobs.find((value) => value.id === id);
         if (!job) return null;

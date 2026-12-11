@@ -12,6 +12,8 @@ import type { JobInfo } from '@shared/types';
 import { editableSteps, mergeSteps, sameSteps, type EffectShot, type EffectStep, type EffectsView } from '@shared/effects';
 import { effectsTexts as texts } from '@shared/texts/effects';
 import { useApp } from '../../state';
+import { useJobResultOwner } from '../../hooks/backgroundJobs';
+import { RequestScope } from '../../hooks/requestScope';
 
 /** Ширина кадра превью: вдвое меньше кадра ролика, этого хватает для подбора на глаз. */
 export const PREVIEW_WIDTH = 960;
@@ -43,8 +45,23 @@ export function useEffectsPage() {
     error: null,
     loading: false
   });
-  // Задание рендера и его план: одно за раз со страницы, итог показывается у своего плана.
-  const [job, setJob] = useState<{ shot: string; info: JobInfo } | null>(null);
+  // Связь задания с планом берём у effects.view до исчезновения jobId из завершённого снимка.
+  const [jobs, setJobs] = useState<Record<string, JobInfo>>({});
+
+  useJobResultOwner(
+    project,
+    '/project/effects',
+    loadError
+      ? []
+      : Object.values(jobs)
+          .filter((job) => job.project === project)
+          .map((job) => job.id)
+  );
+  const observed = useRef(new Map<string, string>());
+  const announced = useRef(new Set<string>());
+  const scope = useRef(new RequestScope()).current;
+  scope.update(project);
+  const loadVersion = useRef(0);
   const [pending, setPending] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   // Пока снимается эффект, плеер ролика с эффектом убран: в Windows открытый файл не удалить.
@@ -53,16 +70,18 @@ export function useEffectsPage() {
   current.current = project;
 
   const load = useCallback(async () => {
-    const asked = project;
+    const valid = scope.capture(project);
+    const version = ++loadVersion.current;
     try {
       const next = await window.api.effects.view(project);
-      if (current.current !== asked) return;
+      if (!valid() || version !== loadVersion.current) return;
+      for (const shot of next.shots) if (shot.jobId && !announced.current.has(shot.jobId)) observed.current.set(shot.jobId, shot.shot);
       setView(next);
       setLoadError(null);
     } catch (failure) {
-      if (current.current === asked) setLoadError(describeError(failure));
+      if (valid() && version === loadVersion.current) setLoadError(describeError(failure));
     }
-  }, [describeError, project]);
+  }, [describeError, project, scope]);
 
   useEffect(() => {
     setView(null);
@@ -70,9 +89,13 @@ export function useEffectsPage() {
     setInvalidFields({});
     setEditorRevisions({});
     setFrames({});
-    setJob(null);
-    void load();
-  }, [load]);
+    setJobs({});
+    setPending(false);
+    setReleasing(false);
+    setActionError(null);
+    setLoadError(null);
+    observed.current.clear();
+  }, [project]);
 
   const shots = useMemo(() => view?.shots ?? [], [view]);
   const requested = params.get('shot');
@@ -177,53 +200,73 @@ export function useEffectsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- шаги черновика — новый массив на каждом рендере, сравнивается их JSON в ключе.
   }, [previewKey]);
 
-  // Задание рендера: запущенное здесь или идущее на открытом плане (из снимка, страница открыта заново).
-  const running = job?.info.status === 'running' ? job : selected?.jobId ? { shot: selected.shot, id: selected.jobId } : null;
-  const runningId = running ? ('info' in running ? running.info.id : running.id) : null;
-  const runningShot = running?.shot ?? null;
+  // Опрос принадлежит проекту, а не выбранной карточке: ошибки соседних планов тоже видны.
+  // Следующий цикл начинается после ответа; cleanup и поколение проекта отзывают поздние ответы.
   useEffect(() => {
-    if (!runningId || !runningShot) return;
+    const valid = scope.capture(project);
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     const poll = async (): Promise<void> => {
-      const info = await window.api.jobs.get(runningId).catch(() => null);
-      if (!active) return;
-      if (info) setJob({ shot: runningShot, info });
-      if (info && info.status !== 'running') {
-        if (info.status === 'done') notify(texts.applied, 'success');
+      try {
         await load();
-        return;
+        if (!active || !valid()) return;
+        let completed = false;
+        for (const [id, shot] of observed.current) {
+          const info = await window.api.jobs.get(id).catch((failure: unknown) => {
+            if (active && valid()) setLoadError(describeError(failure));
+            return null;
+          });
+          if (!active || !valid()) return;
+          if (!info) continue;
+          setJobs((previous) => ({ ...previous, [shot]: info }));
+          if (info.status !== 'running') {
+            observed.current.delete(id);
+            completed = true;
+            if (!announced.current.has(id)) {
+              announced.current.add(id);
+              if (info.status === 'done') notify(texts.applied, 'success');
+              else notify(info.error || info.title, 'error');
+            }
+          }
+        }
+        if (completed) await load();
+      } catch (failure) {
+        if (active && valid()) setLoadError(describeError(failure));
+      } finally {
+        if (active && valid()) timer = setTimeout(() => void poll(), JOB_POLL_MS);
       }
-      timer = setTimeout(() => void poll(), JOB_POLL_MS);
     };
-    timer = setTimeout(() => void poll(), JOB_POLL_MS);
+    void poll();
     return () => {
       active = false;
       clearTimeout(timer);
+      scope.invalidate();
     };
-  }, [load, notify, runningId, runningShot]);
+  }, [describeError, load, notify, project, scope]);
 
-  const busy = pending || !!runningId;
-  const jobForShot = job && selected && job.shot === selected.shot ? job.info : null;
+  const busy = pending || shots.some((shot) => !!shot.jobId) || Object.values(jobs).some((info) => info.status === 'running');
+  const jobForShot = selected ? (jobs[selected.shot] ?? null) : null;
 
   const apply = async (): Promise<void> => {
     if (!selected || busy || invalidParameters) return;
-    const asked = project;
+    const valid = scope.capture(project);
     setPending(true);
     setActionError(null);
     try {
       const info = await window.api.effects.render(project, selected.shot, draft);
-      if (current.current === asked) setJob({ shot: selected.shot, info });
+      if (!valid()) return;
+      observed.current.set(info.id, selected.shot);
+      setJobs((previous) => ({ ...previous, [selected.shot]: info }));
     } catch (failure) {
-      if (current.current === asked) setActionError(describeError(failure));
+      if (valid()) setActionError(describeError(failure));
     } finally {
-      if (current.current === asked) setPending(false);
+      if (valid()) setPending(false);
     }
   };
 
   const remove = async (): Promise<void> => {
     if (!selected || busy) return;
-    const asked = project;
+    const valid = scope.capture(project);
     setPending(true);
     setActionError(null);
     setReleasing(true);
@@ -231,7 +274,7 @@ export function useEffectsPage() {
       // Плеер успевает отпустить файл до удаления.
       await new Promise((resolve) => setTimeout(resolve, 0));
       const next = await window.api.effects.remove(project, selected.shot);
-      if (current.current !== asked) return;
+      if (!valid()) return;
       setView(next);
       setDrafts((value) => {
         const rest = { ...value };
@@ -240,9 +283,9 @@ export function useEffectsPage() {
       });
       notify(texts.removed, 'success');
     } catch (failure) {
-      if (current.current === asked) setActionError(describeError(failure));
+      if (valid()) setActionError(describeError(failure));
     } finally {
-      if (current.current === asked) {
+      if (valid()) {
         setPending(false);
         setReleasing(false);
       }

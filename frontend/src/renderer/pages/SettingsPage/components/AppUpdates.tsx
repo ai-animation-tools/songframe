@@ -1,5 +1,5 @@
 /** Обновление по кнопке: renderer видит только состояние, адрес пакета и путь к файлу остаются в Go. */
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { Alert, LinearProgress, Paper, Stack, Typography } from '@mui/material';
 import DownloadIcon from '@mui/icons-material/Download';
 import FolderOpenIcon from '@mui/icons-material/FolderOpen';
@@ -21,27 +21,66 @@ export function AppUpdates(): ReactElement {
   const [view, setView] = useState<UpdateView | null>(null);
   const [running, setRunning] = useState<Action | null>(null);
   const [confirm, setConfirm] = useState(false);
-  const poll = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
+  const lifetime = useRef({ active: false, readSequence: 0, actionSequence: 0 });
 
-  useEffect(() => {
-    // Состояние живёт в Go: после перехода между страницами скачивание и найденная версия не теряются.
-    void window.api.updates.view().then(setView);
-    return () => clearInterval(poll.current);
+  /** Опрос читает только Go-состояние; старый снимок не заменяет результат завершившегося действия. */
+  const read = useCallback(async () => {
+    const scope = lifetime.current;
+    const sequence = ++scope.readSequence;
+    const next = await window.api.updates.view();
+    if (scope.active && sequence === scope.readSequence) setView(next);
   }, []);
-
-  async function run(action: Action): Promise<void> {
-    setRunning(action);
-    if (action === 'download') poll.current = setInterval(() => void window.api.updates.view().then(setView), 500);
-    try {
-      setView(await window.api.updates[action]());
-    } finally {
-      clearInterval(poll.current);
-      setRunning(null);
-    }
-  }
+  useEffect(() => {
+    const scope = { active: true, readSequence: 0, actionSequence: 0 };
+    lifetime.current = scope;
+    // Состояние живёт в Go: повторный вход восстанавливает и прогресс, и его дальнейшее наблюдение.
+    void read().catch(() => undefined);
+    return () => {
+      scope.active = false;
+    };
+  }, [read]);
 
   const status = view?.status;
   const downloading = status === 'downloading' || running === 'download';
+  useEffect(() => {
+    if (!downloading) return;
+    let cancelled = false;
+    let polling = false;
+    const update = async (): Promise<void> => {
+      if (cancelled || polling) return;
+      polling = true;
+      try {
+        await read();
+      } catch {
+        // Временный отказ чтения не завершает загрузку: следующий опрос восстановит состояние Go.
+      } finally {
+        polling = false;
+      }
+    };
+    const timer = setInterval(() => void update(), 500);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [downloading, read]);
+
+  async function run(action: Action): Promise<void> {
+    const scope = lifetime.current;
+    const sequence = ++scope.actionSequence;
+    scope.readSequence++;
+    setRunning(action);
+    try {
+      const next = await window.api.updates[action]();
+      if (scope.active && sequence === scope.actionSequence) {
+        // Ответ действия новее уже начатого polling; его поздний снимок больше не применяется.
+        scope.readSequence++;
+        setView(next);
+      }
+    } finally {
+      if (scope.active && sequence === scope.actionSequence) setRunning(null);
+    }
+  }
+
   const canDownload = !!view?.version && (status === 'available' || (status === 'error' && running === null));
   const busyReason = running || downloading ? commonTexts.waitForCurrentOperation : null;
   const networkReason = online ? busyReason : updatesTexts.offline;

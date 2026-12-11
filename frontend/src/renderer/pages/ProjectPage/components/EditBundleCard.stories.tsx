@@ -1,19 +1,17 @@
 /** Карточка пакета монтажа: список собранных пакетов и запуск новой сборки. */
+import { useState } from 'react';
+import { Button } from '@mui/material';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 import { projectTexts } from '@shared/texts/project';
-import type { BundleInfo } from '@shared/types';
+import { commonTexts } from '@shared/texts/common';
+import { editBundleApi, EDIT_BUNDLE_PROJECT as PROJECT } from '../../../testing/editBundleStories';
 import type { StoryOptions } from '../../../testing/storybook';
 import { EditBundleCard } from './EditBundleCard';
 
-const PROJECT = '/mock/bundle-project';
-const BUNDLES: BundleInfo[] = [
-  { dir: `${PROJECT}/plan/batches/edit-bundle-20261104-1200`, createdAt: '2026-11-04T12:00:00.000Z', shots: 6, videos: 5, copied: true }
-];
-
-/** listBundles отдаёт один собранный пакет. */
-function bundleOptions(): StoryOptions {
-  return { createApi: () => ({ production: { listBundles: async () => structuredClone(BUNDLES) } }) };
+/** Модель хранит задания дольше компонента и не обращается к Go. */
+function bundleOptions(initial: 'ready' | 'running' | 'done' | 'failed' = 'ready'): StoryOptions {
+  return { createApi: () => editBundleApi(PROJECT, initial) };
 }
 
 const meta = {
@@ -34,5 +32,43 @@ export const BuildAvailable: Story = {
     await canvas.findByText(projectTexts.bundle.builtList);
     await expect(canvas.getByText(projectTexts.bundle.videos({ videos: 5, shots: 6 }))).toBeVisible();
     await expect(canvas.getByRole('button', { name: projectTexts.bundle.build })).toBeEnabled();
+  }
+};
+
+/** Пересоздаёт карточку, сохраняя один экземпляр API истории. */
+function ReopenedBundle() {
+  const [revision, setRevision] = useState(0);
+  return (
+    <>
+      <Button onClick={() => setRevision((value) => value + 1)}>Повторно открыть карточку</Button>
+      <EditBundleCard project={PROJECT} key={revision} />
+    </>
+  );
+}
+
+export const RestoreRunningBundle: Story = {
+  name: 'Повторный вход · идущая сборка получает сводку и список',
+  tags: ['ci'],
+  parameters: { songframe: bundleOptions('running') },
+  render: () => <ReopenedBundle />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('button', { name: projectTexts.bundle.building });
+    await userEvent.click(canvas.getByRole('button', { name: 'Повторно открыть карточку' }));
+    await canvas.findByRole('button', { name: projectTexts.bundle.building });
+    await canvas.findByText(projectTexts.bundle.summary({ shots: 6, videos: 5, copied: 5 }), undefined, { timeout: 8000 });
+    await expect(canvas.getByRole('button', { name: commonTexts.openFolder })).toBeVisible();
+    await expect(canvas.getByText(projectTexts.bundle.builtList)).toBeVisible();
+  }
+};
+
+export const RestoreFinishedBundle: Story = {
+  name: 'Возврат после окончания · журнал восстанавливает сводку',
+  tags: ['ci'],
+  parameters: { songframe: bundleOptions('done') },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText(projectTexts.bundle.summary({ shots: 6, videos: 5, copied: 5 }));
+    await expect(canvas.getByRole('button', { name: commonTexts.openFolder })).toBeVisible();
   }
 };

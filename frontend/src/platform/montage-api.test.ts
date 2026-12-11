@@ -39,6 +39,14 @@ function harness(montage: Record<string, unknown>) {
 }
 
 describe('montage поверх MontageService', () => {
+  it('передаёт последний экспорт из каталога вместе с актуальным заданием', async () => {
+    const lastExport = { job: { ...goJob, status: 'done' }, video: 'plan/batches/review-manual-session/review.mp4' };
+    const view = { scenarioStatus: 'ready', problems: [], lastExport };
+    const View = vi.fn(async () => view);
+    await expect(harness({ View }).montage.view('/клип')).resolves.toStrictEqual(view);
+    expect(View).toHaveBeenCalledWith('/клип');
+  });
+
   it('передаёт черновик без изменений, сохраняет новый черновик с id null', async () => {
     const saved = { id: 'id-1', name: draft.name, updatedAt: '2026-11-05T12:00:00.000Z' };
     const Save = vi.fn(async () => saved);

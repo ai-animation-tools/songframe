@@ -15,6 +15,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sync"
 
 	"songframe/internal/dynvalue"
 	"songframe/internal/jobs"
@@ -29,10 +30,14 @@ type Starter interface {
 }
 
 // Service — операции монтажа, которым нужен менеджер заданий (экспорт и применение).
-// Сам сервис состояния не хранит.
+// Последний экспорт каждого проекта хранится только до завершения сеанса приложения.
 type Service struct {
 	jobs Starter
 	run  Runner
+	mu   sync.Mutex
+	// exports связывает путь результата с заданием: переход страницы не теряет наблюдение,
+	// а файлы проекта и журнал заданий не получают нового сохраняемого состояния.
+	exports map[string]Export
 }
 
 // Runner подменяет исполнение инструмента целиком; проверки монтажа не требуют кодеков.
@@ -46,13 +51,49 @@ func NewWithRunner(starter Starter, run Runner) *Service {
 	if run == nil {
 		run = tools.RunContext
 	}
-	return &Service{jobs: starter, run: run}
+	return &Service{jobs: starter, run: run, exports: map[string]Export{}}
 }
 
 // Export — результат экспорта: задание сборки и путь будущего MP4 от корня проекта.
 type Export struct {
 	Job   jobs.Info `json:"job"`
 	Video string    `json:"video"`
+}
+
+// projectKey объединяет повторные открытия одного каталога, включая путь через ссылку.
+// Нормализация нужна только для памяти сеанса и не изменяет сохраняемые пути проекта.
+func projectKey(project string) string {
+	root, err := filepath.Abs(project)
+	if err != nil {
+		root = filepath.Clean(project)
+	}
+	if resolved, err := filepath.EvalSymlinks(root); err == nil {
+		root = resolved
+	}
+	return root
+}
+
+// ViewProject дополняет каталог последним экспортом этого проекта, не записывая файлы.
+// Статус берётся заново у менеджера, поэтому завершение до первого чтения тоже видно.
+func (s *Service) ViewProject(project string) (*View, error) {
+	view, err := ViewProject(project)
+	if err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	last, found := s.exports[projectKey(project)]
+	s.mu.Unlock()
+	if found {
+		if reader, ok := s.jobs.(interface {
+			Get(string) (jobs.Info, bool)
+		}); ok {
+			if current, exists := reader.Get(last.Job.ID); exists {
+				last.Job = current
+			}
+		}
+		view.LastExport = &last
+	}
+	return view, nil
 }
 
 // draftPath — путь черновика plan/montage/<uuid>.json; id не в форме UUID — ошибка.

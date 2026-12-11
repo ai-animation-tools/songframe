@@ -3,6 +3,7 @@ import type { JobInfo } from '@shared/types';
 import { VOCAL_MODELS, type VocalModelId, type VocalPreparationView } from '@shared/vocals';
 import { songTimingTexts as texts } from '@shared/texts/song-timing';
 import { useApp } from '../../../state';
+import { useJobResultOwner } from '../../../hooks/backgroundJobs';
 
 interface Props {
   project: string;
@@ -22,6 +23,8 @@ export function useVocalPreparation({ project, onReady, onJob, onBusy }: Props) 
   const operation = useRef(false);
   const request = useRef(Symbol());
   const readError = useRef(false);
+  const restoring = useRef(true);
+  const lifetime = useRef(Symbol());
   const update = useCallback(
     (next: VocalPreparationView) => {
       setView(next);
@@ -52,11 +55,18 @@ export function useVocalPreparation({ project, onReady, onJob, onBusy }: Props) 
   }, [project, update, onReady, describeError]);
   useEffect(() => {
     mounted.current = true;
+    lifetime.current = Symbol();
+    operation.current = false;
+    restoring.current = true;
     onReady(false);
     onBusy?.(true);
-    void Promise.all([read(), window.api.jobs.list()])
-      .then(([, jobs]) => {
-        if (!mounted.current) return;
+    let active = true;
+    // Сначала восстанавливаем наблюдение, затем читаем кэш: завершение между этими
+    // ответами не оставляет страницу с прежним вокалом без идущего задания.
+    void window.api.jobs
+      .list()
+      .then((jobs) => {
+        if (!active) return;
         const current =
           jobs.find(
             (item) =>
@@ -68,18 +78,26 @@ export function useVocalPreparation({ project, onReady, onJob, onBusy }: Props) 
         onJob(current);
       })
       .catch((reason) => {
-        if (mounted.current) {
+        if (active) {
           readError.current = false;
           setError(describeError(reason));
         }
       })
+      .then(async () => {
+        if (active) {
+          restoring.current = false;
+          await read();
+        }
+      })
       .finally(() => {
-        if (mounted.current) {
+        if (active) {
+          restoring.current = false;
           setBusy(false);
           onBusy?.(false);
         }
       });
     return () => {
+      active = false;
       mounted.current = false;
       request.current = Symbol();
       onReady(false);
@@ -88,14 +106,15 @@ export function useVocalPreparation({ project, onReady, onJob, onBusy }: Props) 
     };
   }, [project, read, onReady, onJob, onBusy, describeError]);
   useEffect(() => {
+    let active = true;
     let polling = false;
     const refresh = async (): Promise<void> => {
-      if (polling || operation.current) return;
+      if (!active || polling || operation.current || restoring.current) return;
       polling = true;
       try {
         if (job?.status === 'running') {
           const next = await window.api.jobs.get(job.id);
-          if (!mounted.current) return;
+          if (!active || !mounted.current) return;
           setJob(next);
           onJob(next);
           if (!next || next.status === 'failed' || next.status === 'interrupted') {
@@ -106,7 +125,7 @@ export function useVocalPreparation({ project, onReady, onJob, onBusy }: Props) 
         }
         await read();
       } catch (reason) {
-        if (mounted.current) {
+        if (active && mounted.current) {
           readError.current = false;
           setError(describeError(reason));
         }
@@ -117,6 +136,7 @@ export function useVocalPreparation({ project, onReady, onJob, onBusy }: Props) 
     const timer = setInterval(() => void refresh(), 1000);
     window.addEventListener('focus', refresh);
     return () => {
+      active = false;
       clearInterval(timer);
       window.removeEventListener('focus', refresh);
     };
@@ -124,6 +144,7 @@ export function useVocalPreparation({ project, onReady, onJob, onBusy }: Props) 
   const act = async (action: () => Promise<JobInfo | VocalPreparationView>, invalidateOnError = false): Promise<boolean> => {
     if (operation.current || busy) return false;
     operation.current = true;
+    const owner = lifetime.current;
     request.current = Symbol();
     setBusy(true);
     onBusy?.(true);
@@ -131,7 +152,7 @@ export function useVocalPreparation({ project, onReady, onJob, onBusy }: Props) 
     setError('');
     try {
       const next = await action();
-      if (!mounted.current) return false;
+      if (!mounted.current || lifetime.current !== owner) return false;
       if ('results' in next) update(next);
       else {
         setJob(next);
@@ -140,20 +161,25 @@ export function useVocalPreparation({ project, onReady, onJob, onBusy }: Props) 
       }
       return true;
     } catch (reason) {
-      if (mounted.current) {
+      if (mounted.current && lifetime.current === owner) {
         readError.current = invalidateOnError;
         if (invalidateOnError) onReady(false);
         setError(describeError(reason));
       }
       return false;
     } finally {
-      operation.current = false;
-      if (mounted.current) {
+      if (mounted.current && lifetime.current === owner) {
+        operation.current = false;
         setBusy(false);
         onBusy?.(false);
       }
     }
   };
+  useJobResultOwner(
+    project,
+    '/project/timing',
+    view && !readError.current && job && (job.project === project || VOCAL_MODELS.some((model) => model.id === job.modelDownload?.model)) ? [job.id] : []
+  );
   return {
     view,
     job,

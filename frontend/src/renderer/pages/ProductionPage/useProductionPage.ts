@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { AcceptOptions, BrokenPackage, JobInfo, KeyframeNoteScope, PackageView, ProductionView, ShotProduction } from '@shared/types';
 import { useApp } from '../../state';
+import { useJobResultOwner } from '../../hooks/backgroundJobs';
 import { VERDICT_LABELS, type ProductionFilter } from './constants';
 import { defaultAttempt, initialAttempt } from './planPath';
 import {
@@ -160,6 +161,16 @@ export function useProductionPage() {
     return { ...operation, job: operationJob(operation, jobs) };
   };
 
+  useJobResultOwner(
+    project,
+    '/project/production',
+    Object.entries(operations)
+      .filter(([key]) => key.split('\0')[0] === project)
+      .flatMap(([, operation]) => {
+        const job = operationJob(operation, jobs);
+        return job?.project === project ? [job.id] : [];
+      })
+  );
   const selectPackage = useCallback(
     (dir: string) => {
       setSelectedPackages((current) => ({ ...current, [selectionKey]: dir }));

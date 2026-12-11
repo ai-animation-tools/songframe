@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import type { MontageApi, MontageDraft, MontageSource, MontageView } from '@shared/montage';
 import type { JobInfo } from '@shared/types';
 import { useApp } from '../../state';
+import { useJobResultOwner } from '../../hooks/backgroundJobs';
 import {
   addClip,
   applyProblem,
@@ -62,6 +63,8 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
   locked.current = busy || job?.status === 'running';
   const [jobAction, setJobAction] = useState<'export' | 'apply' | null>(null);
   const [video, setVideo] = useState<string | null>(null);
+
+  useJobResultOwner(project, '/project/montage', job?.project === project && !error ? [job.id] : []);
   const [applyOpen, setApplyOpen] = useState(false);
   const draft = history.present;
   const snapshot = useCallback(
@@ -122,8 +125,11 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
         setFrame(0);
         // Открытие черновика — явная перемотка, даже если путь музыки и границы участка совпадают.
         setSeekVersion((value) => value + 1);
-        setJob(null);
-        setVideo(null);
+        // Сервис хранит связь экспорта в сеансе: возврат к странице восстанавливает
+        // именно её задание и конечный MP4, независимо от заново открытого черновика.
+        setJob(next.lastExport?.job ?? null);
+        setJobAction(next.lastExport ? 'export' : null);
+        setVideo(next.lastExport?.video ?? null);
       } catch (cause) {
         if (!alive.current || !context() || request !== requestId.current) return;
         if (loaded.current) notify(describeError(cause), 'error');
@@ -234,7 +240,7 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
   // Итог задания сообщается один раз: при старте уже завершённого задания или на последнем опросе.
   const reportJob = useCallback(
     async (next: JobInfo, action: 'export' | 'apply'): Promise<void> => {
-      if (next.status === 'failed') {
+      if (next.status === 'failed' || next.status === 'interrupted') {
         const reason = next.error ?? montageTexts.jobDetails;
         notify(action === 'export' ? montageTexts.exportFailed(reason) : montageTexts.applyFailed(reason), 'error');
         return;
@@ -245,11 +251,11 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
         return;
       }
       const refreshed = await api().view(project);
-      if (!alive.current) return;
+      if (!alive.current || !context()) return;
       setView(refreshed);
       notify(montageTexts.applied, 'success');
     },
-    [project, notify]
+    [project, notify, context]
   );
   const exportVideo = (): Promise<void> =>
     operate(async () => {
@@ -290,19 +296,19 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
     const poll = async (): Promise<void> => {
       try {
         const next = await window.api.jobs.get(jobId);
-        if (cancelled || !alive.current) return;
+        if (cancelled || !alive.current || !context()) return;
         if (!next) {
           notify(montageTexts.jobMissing, 'error');
           return;
         }
         if (next.status !== 'running' && jobAction) {
           await reportJob(next, jobAction);
-          if (cancelled || !alive.current) return;
+          if (cancelled || !alive.current || !context()) return;
         }
         setJob(next);
         if (next.status !== 'running') return;
       } catch (cause) {
-        if (!cancelled && alive.current) notify(describeError(cause), 'error');
+        if (!cancelled && alive.current && context()) notify(describeError(cause), 'error');
       }
       if (!cancelled) timer = setTimeout(() => void poll(), 1200);
     };
@@ -311,7 +317,7 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [jobId, jobStatus, jobAction, notify, describeError, reportJob]);
+  }, [jobId, jobStatus, jobAction, notify, describeError, reportJob, context]);
 
   useEffect(() => {
     if (view?.scenarioStatus !== 'ready') return;

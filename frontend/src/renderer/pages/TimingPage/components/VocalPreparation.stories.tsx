@@ -294,3 +294,16 @@ export const DeleteInUse: Story = {
     await expect(timingLocalInspection().deletions).toHaveLength(0);
   }
 };
+
+export const FinishedBeforeInitialRead: Story = {
+  name: 'Повторный вход · выделение завершилось до первого списка заданий',
+  tags: ['ci'],
+  parameters: { songframe: timingPageOptions({ local: 'vocal-finished-before-read' }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('button', { name: `${texts.vocalSelect}: Voc FT` })).toBeEnabled();
+    await expect(canvas.getByText('Разметка заблокирована')).toBeVisible();
+    await expect(timingLocalInspection().separations).toEqual([]);
+    await expect(timingLocalInspection().starts).toEqual([]);
+  }
+};

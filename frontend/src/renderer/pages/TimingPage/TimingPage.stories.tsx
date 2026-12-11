@@ -1187,3 +1187,30 @@ export const PairDraftAndSeekRegressions: Story = {
     await expect(timingPageInspection().saved).toEqual(before);
   }
 };
+
+export const FinishedBeforeInitialRead: Story = {
+  name: 'Возврат · разметка завершилась до первого списка заданий',
+  tags: ['ci'],
+  parameters: { songframe: timingPageOptions({ local: 'finished-before-read' }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await selectSource(canvasElement, 2);
+    await expect(canvas.getByRole('textbox', { name: 'Начало строки 2' })).toHaveValue('12');
+    await expect(canvas.getByRole('textbox', { name: 'Конец строки 2' })).toHaveValue('16');
+    await expect(timingLocalInspection().starts).toEqual([]);
+    await expect(canvas.getByRole('button', { name: commonTexts.save })).toBeDisabled();
+  }
+};
+
+export const VocalFinishedBeforeInitialRead: Story = {
+  name: 'Возврат · готовый вокал прочитан после первого списка заданий',
+  tags: ['ci'],
+  parameters: { songframe: timingPageOptions({ local: 'vocal-finished-before-read' }) },
+  play: async ({ canvasElement }) => {
+    await openAutomatic(canvasElement);
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: timingTexts.generateTitle }));
+    await expect(await dialog.findByRole('button', { name: `${songTimingTexts.vocalSelect}: Voc FT` })).toBeEnabled();
+    await expect(timingLocalInspection().separations).toEqual([]);
+    await expect(timingLocalInspection().starts).toEqual([]);
+  }
+};

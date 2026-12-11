@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { AnimaticShot, AnimaticView, JobInfo } from '@shared/types';
 import { useApp } from '../../state';
+import { useJobResultOwner } from '../../hooks/backgroundJobs';
 
 export function useAnimaticPage() {
   const { state, notify, describeError, refresh } = useApp();
@@ -12,6 +13,20 @@ export function useAnimaticPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [view, setView] = useState<AnimaticView | null>(null);
   const [jobs, setJobs] = useState<JobInfo[]>([]);
+  const lifetime = useRef({ project, active: false, viewSequence: 0, jobsSequence: 0 });
+  const observedJobs = useRef<JobInfo[]>([]);
+  useEffect(() => {
+    const scope = { project, active: true, viewSequence: 0, jobsSequence: 0 };
+    lifetime.current = scope;
+    observedJobs.current = [];
+    setJobs([]);
+    setView(null);
+    return () => {
+      scope.active = false;
+    };
+  }, [project]);
+
+  useJobResultOwner(project, '/project/animatic', loadError || !view ? [] : jobs.filter((job) => job.project === project).map((job) => job.id));
   const [time, setTime] = useState(0);
   const [params, setParams] = useSearchParams();
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -21,40 +36,85 @@ export function useAnimaticPage() {
   const [engaged, setEngaged] = useState(false);
   const engage = useCallback(() => setEngaged(true), []);
 
+  /** Ответы принадлежат открытому проекту и последнему чтению: уход со страницы их отзывает. */
   const load = useCallback(async () => {
+    const scope = lifetime.current;
+    if (!scope.active || scope.project !== project) return;
+    const sequence = ++scope.viewSequence;
     setLoadError(null);
     try {
-      setView(await window.api.animatic.view(project));
+      const next = await window.api.animatic.view(project);
+      if (scope.active && sequence === scope.viewSequence) setView(next);
     } catch (error) {
-      setLoadError(describeError(error));
+      if (scope.active && sequence === scope.viewSequence) setLoadError(describeError(error));
     }
   }, [project, describeError]);
-  const loadJobs = useCallback(async () => setJobs((await window.api.jobs.list()).filter((j) => j.kind === 'animatic')), []);
+  const loadJobs = useCallback(async () => {
+    const scope = lifetime.current;
+    if (!scope.active || scope.project !== project) return;
+    const sequence = ++scope.jobsSequence;
+    try {
+      const next = (await window.api.jobs.list()).filter((job) => job.kind === 'animatic' && job.project === project);
+      if (!scope.active || sequence !== scope.jobsSequence) return;
+      observedJobs.current = next;
+      setJobs(next);
+    } catch (error) {
+      if (scope.active && sequence === scope.jobsSequence) notify(describeError(error), 'error');
+    }
+  }, [project, describeError, notify]);
   useEffect(() => {
-    void load();
-    void loadJobs();
+    // Сначала фиксируем задания, затем читаем результат: завершение до первого списка
+    // уже попадёт в view, а замеченное running продолжит наблюдаться до конечного статуса.
+    let cancelled = false;
+    void loadJobs().then(() => {
+      if (!cancelled) return load();
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [load, loadJobs]);
 
-  const running = jobs.some((j) => j.status === 'running');
+  const running = jobs.some((job) => job.project === project && job.status === 'running');
   useEffect(() => {
     if (!running) return;
-    const handle = setInterval(async () => {
-      const before = jobs.filter((j) => j.status === 'running').map((j) => j.id);
-      const after = await window.api.jobs.list();
-      setJobs(after.filter((j) => j.kind === 'animatic'));
-      const finished = after.filter((j) => before.includes(j.id) && j.status !== 'running');
-      if (finished.length) {
-        await load();
-        await refresh();
-        const failed = finished.filter((j) => j.status === 'failed');
-        notify(
-          failed.length ? animaticTexts.jobFailed({ title: failed[0].title }) : animaticTexts.jobReady({ title: finished[0].title }),
-          failed.length ? 'error' : 'success'
-        );
+    const scope = lifetime.current;
+    let cancelled = false;
+    let polling = false;
+    // Восстановленное задание опрашивается без повторного запуска; чужие проекты не блокируют сборку.
+    const update = async (): Promise<void> => {
+      if (polling) return;
+      polling = true;
+      const sequence = ++scope.jobsSequence;
+      try {
+        const before = observedJobs.current.filter((job) => job.status === 'running').map((job) => job.id);
+        const next = (await window.api.jobs.list()).filter((job) => job.kind === 'animatic' && job.project === project);
+        if (cancelled || !scope.active || sequence !== scope.jobsSequence) return;
+        observedJobs.current = next;
+        const finished = next.filter((job) => before.includes(job.id) && job.status !== 'running');
+        if (finished.length) {
+          await load();
+          if (cancelled || !scope.active) return;
+          await refresh();
+          if (cancelled || !scope.active) return;
+          const failed = finished.filter((job) => job.status === 'failed' || job.status === 'interrupted');
+          notify(
+            failed.length ? animaticTexts.jobFailed({ title: failed[0].title }) : animaticTexts.jobReady({ title: finished[0].title }),
+            failed.length ? 'error' : 'success'
+          );
+        }
+        if (!cancelled && scope.active && sequence === scope.jobsSequence) setJobs(next);
+      } catch (error) {
+        if (!cancelled && scope.active && sequence === scope.jobsSequence) notify(describeError(error), 'error');
+      } finally {
+        polling = false;
       }
-    }, 2000);
-    return () => clearInterval(handle);
-  }, [running, jobs, load, loadJobs, refresh, notify]);
+    };
+    const handle = setInterval(() => void update(), 2000);
+    return () => {
+      cancelled = true;
+      clearInterval(handle);
+    };
+  }, [running, project, load, refresh, notify, describeError]);
 
   const shots = useMemo(() => view?.shots ?? [], [view]);
   const current = useMemo(

@@ -22,6 +22,7 @@ export interface UpdatesStoryModel {
 export interface UpdatesStorySession {
   api: ApiOverrides;
   installs: () => number;
+  downloads: () => number;
 }
 
 const RELEASE = 'https://github.com/ai-animation-tools/songframe/releases/tag/v';
@@ -30,6 +31,7 @@ export function updatesStoryApi(initial: UpdatesStoryModel = {}): UpdatesStorySe
   const model = { currentVersion: '1.0.0', latest: '1.1.0', installable: true, steps: 3, ...initial };
   let view: UpdateView = { status: 'idle', currentVersion: model.currentVersion };
   let installs = 0;
+  let downloads = 0;
   const release = (): Pick<UpdateView, 'version' | 'releaseUrl' | 'installable'> => ({
     version: model.latest,
     releaseUrl: `${RELEASE}${model.latest}`,
@@ -37,6 +39,7 @@ export function updatesStoryApi(initial: UpdatesStoryModel = {}): UpdatesStorySe
   });
   return {
     installs: () => installs,
+    downloads: () => downloads,
     api: {
       updates: {
         view: async () => ({ ...view }),
@@ -48,6 +51,7 @@ export function updatesStoryApi(initial: UpdatesStoryModel = {}): UpdatesStorySe
           return { ...view };
         },
         download: async () => {
+          downloads++;
           for (let step = 0; step < model.steps; step++) {
             view = { status: 'downloading', currentVersion: model.currentVersion, ...release(), progress: step / model.steps };
             await new Promise((resolve) => setTimeout(resolve, 120));

@@ -11,11 +11,14 @@ import BuildIcon from '@mui/icons-material/Build';
 import type { BundleInfo, JobInfo } from '@shared/types';
 import { joinPath } from '../../../format';
 import { useApp } from '../../../state';
+import { useJobResultOwner } from '../../../hooks/backgroundJobs';
 import { ActionButton, DateTime, JobStatus } from '../../../components';
 import { DestructiveButton } from '../../../components/DestructiveButton';
 import { bundleName, renewedBundleTarget } from '../bundleTarget';
+import { RequestScope } from '../../../hooks/requestScope';
 
-export function EditBundleCard({ project }: { project: string }): ReactElement {
+/** Состояние пакета восстанавливается из менеджера заданий, а не из времени жизни карточки. */
+export function useEditBundleCard(project: string) {
   const { notify, describeError } = useApp();
   const [target, setTarget] = useState(() => joinPath(project, 'plan', 'batches', bundleName()));
   const [copy, setCopy] = useState(true);
@@ -25,40 +28,126 @@ export function EditBundleCard({ project }: { project: string }): ReactElement {
   const [deletingBundle, setDeletingBundle] = useState<string | null>(null);
   const removingBundle = useRef(false);
 
-  const load = useCallback(async () => setBundles(await window.api.production.listBundles(project)), [project]);
-  useEffect(() => {
-    load().catch(() => undefined);
-  }, [load]);
+  const scope = useRef(new RequestScope()).current;
+  scope.update(project);
+  const loadVersion = useRef(0);
+  const announced = useRef(new Set<string>());
+  const operation = useRef(false);
+  const readEpoch = useRef(0);
+  const hiddenJobs = useRef(new Set<string>());
+  const [readError, setReadError] = useState<string | null>(null);
 
-  // После завершения задания обновляем список пакетов; подробный журнал остаётся на общей странице.
+  useJobResultOwner(project, '/project', job?.project === project && !readError ? [job.id] : []);
+
+  const load = useCallback(async () => {
+    const current = scope.capture(project);
+    const version = ++loadVersion.current;
+    const next = await window.api.production.listBundles(project);
+    if (current() && version === loadVersion.current) setBundles(next);
+    return next;
+  }, [project, scope]);
+
+  // Последовательное чтение jobs.get возвращает и журнал прошлой сессии, которого нет в jobs.list.
+  // Читаем список пакетов после задания: завершение между двумя ответами тоже даёт свежий результат.
   useEffect(() => {
-    if (!job || job.status !== 'running') return;
-    const handle = setInterval(async () => {
-      const next = await window.api.jobs.get(job.id);
-      if (next) setJob(next);
-      if (next && next.status !== 'running') {
-        // Занятая папка не годится для следующей сборки: имя с отметкой времени сразу обновляется.
-        setTarget(renewedBundleTarget);
-        await load();
-        notify(next.status === 'done' ? projectTexts.bundle.built : projectTexts.bundle.failed, next.status === 'done' ? 'success' : 'error');
+    const current = scope.capture(project);
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    setTarget(joinPath(project, 'plan', 'batches', bundleName()));
+    setBundles([]);
+    setJob(null);
+    setBusy(true);
+    setDeletingBundle(null);
+    setReadError(null);
+    removingBundle.current = false;
+    operation.current = false;
+    const read = async (): Promise<void> => {
+      const epoch = readEpoch.current;
+      const fresh = () => active && current() && epoch === readEpoch.current && !operation.current && !removingBundle.current;
+      try {
+        // Пока запуск или удаление ждёт ответа, снимок jobs может описывать ещё прежнее состояние.
+        if (operation.current || removingBundle.current) return;
+        const jobs = await window.api.jobs.list();
+        if (!fresh()) return;
+        const relevant = jobs
+          .filter(
+            (item) =>
+              item.project === project &&
+              item.kind === 'tool' &&
+              item.steps.some((step) => step.tool === 'export_edit_bundle') &&
+              !hiddenJobs.current.has(item.id)
+          )
+          .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+        const latest = relevant.find((item) => item.status === 'running') ?? relevant[0];
+        const next = latest ? await window.api.jobs.get(latest.id) : null;
+        if (!fresh()) return;
+        const bundles = await load();
+        if (!fresh()) return;
+        setReadError(null);
+        const summary = next?.status === 'done' ? parseSummary(next.log) : null;
+        // Go перечисляет все внутренние готовые пакеты; журнал удалённого результата остаётся в истории.
+        // Внешние папки в listBundles не входят и таким сравнением не проверяются.
+        if (
+          next &&
+          summary &&
+          normalizedBundlePath(summary.target).startsWith(`${normalizedBundlePath(project)}/plan/batches/`) &&
+          !bundles.some((bundle) => normalizedBundlePath(bundle.dir) === normalizedBundlePath(summary.target))
+        ) {
+          hiddenJobs.current.add(next.id);
+          setJob(null);
+          return;
+        }
+        setJob(next);
+        if (next && next.status !== 'running' && !announced.current.has(next.id)) {
+          announced.current.add(next.id);
+          setTarget(renewedBundleTarget);
+          notify(next.status === 'done' ? projectTexts.bundle.built : projectTexts.bundle.failed, next.status === 'done' ? 'success' : 'error');
+        }
+      } catch (error) {
+        if (fresh()) setReadError(describeError(error));
+      } finally {
+        if (active && current()) {
+          if (!operation.current && !removingBundle.current) setBusy(false);
+          timer = setTimeout(() => void read(), 1500);
+        }
       }
-    }, 1500);
-    return () => clearInterval(handle);
-  }, [job, load, notify]);
+    };
+    void read();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      scope.invalidate();
+    };
+  }, [project, scope, load, notify, describeError]);
 
   const pickFolder = async (): Promise<void> => {
+    const current = scope.capture(project);
     const folder = await window.api.dialog.pickFolder({ title: projectTexts.bundle.pickFolder });
-    if (folder) setTarget(joinPath(folder, bundleName()));
+    if (current() && folder) setTarget(joinPath(folder, bundleName()));
   };
 
   const run = async (): Promise<void> => {
+    if (busy || operation.current || deletingBundle || job?.status === 'running') return;
+    const current = scope.capture(project);
+    operation.current = true;
+    readEpoch.current++;
+    loadVersion.current++;
     setBusy(true);
     try {
-      setJob(await window.api.production.exportBundle(project, { target, copy }));
+      const next = await window.api.production.exportBundle(project, { target, copy });
+      if (current()) {
+        // Отзываем и чтение, которое могло попасть между отправкой команды и принятием её ответа.
+        readEpoch.current++;
+        loadVersion.current++;
+        setJob(next);
+      }
     } catch (error) {
-      notify(describeError(error), 'error');
+      if (current()) notify(describeError(error), 'error');
     } finally {
-      setBusy(false);
+      if (current()) {
+        operation.current = false;
+        setBusy(false);
+      }
     }
   };
 
@@ -75,24 +164,42 @@ export function EditBundleCard({ project }: { project: string }): ReactElement {
 
   /** Удаляем папку собранного пакета вместе с копиями; исходники проекта остаются на месте. */
   const removeBundle = async (bundle: BundleInfo): Promise<void> => {
-    if (removingBundle.current) return;
+    if (removingBundle.current || busy || job?.status === 'running') return;
+    const current = scope.capture(project);
     removingBundle.current = true;
+    readEpoch.current++;
+    loadVersion.current++;
     setDeletingBundle(bundle.dir);
     try {
       await window.api.production.removeBundle(project, bundle.dir);
+      if (!current()) return;
+      readEpoch.current++;
+      loadVersion.current++;
       setBundles((current) => current.filter((item) => item.dir !== bundle.dir));
       // Сводка удалённого результата больше не предлагает открыть несуществующую папку.
-      if (summary?.target === bundle.dir) setJob(null);
+      if (summary?.target === bundle.dir) {
+        if (job) hiddenJobs.current.add(job.id);
+        setJob(null);
+      }
       await load();
-      notify(projectTexts.bundle.removed, 'success');
+      if (current()) notify(projectTexts.bundle.removed, 'success');
     } catch (error) {
-      notify(describeError(error), 'error');
+      if (current()) notify(describeError(error), 'error');
     } finally {
-      removingBundle.current = false;
-      setDeletingBundle(null);
+      if (current()) {
+        removingBundle.current = false;
+        setDeletingBundle(null);
+      }
     }
   };
 
+  return { target, setTarget, copy, setCopy, bundles, job, busy, deletingBundle, readError, pickFolder, run, summary, operationReason, removeBundle };
+}
+
+export function EditBundleCard({ project }: { project: string }): ReactElement {
+  const { notify, describeError } = useApp();
+  const { target, setTarget, copy, setCopy, bundles, job, busy, deletingBundle, readError, pickFolder, run, summary, operationReason, removeBundle } =
+    useEditBundleCard(project);
   return (
     <Paper variant="outlined" sx={{ p: 2 }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
@@ -128,9 +235,10 @@ export function EditBundleCard({ project }: { project: string }): ReactElement {
           {job?.status === 'running' ? projectTexts.bundle.building : projectTexts.bundle.build}
         </ActionButton>
       </Box>
+      {readError ? <Alert severity="error">{readError}</Alert> : null}
       {job ? (
         <Box sx={{ mt: 1.5 }}>
-          {job.status === 'failed' ? <Alert severity="error">{projectTexts.bundle.buildFailed}</Alert> : null}
+          {job.status === 'failed' || job.status === 'interrupted' ? <Alert severity="error">{projectTexts.bundle.buildFailed}</Alert> : null}
           {summary ? (
             <Alert
               severity="success"
@@ -198,4 +306,9 @@ function parseSummary(log: string): { target: string; shots: number; videos: num
   } catch {
     return null;
   }
+}
+
+/** Сводка и список Go могут использовать разные разделители Windows; сравниваем границы папок целиком. */
+function normalizedBundlePath(path: string): string {
+  return path.replaceAll('\\', '/').replace(/\/+$/, '');
 }

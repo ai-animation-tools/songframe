@@ -4,7 +4,34 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { LinkedText } from '../components/LinkedText';
 import { describe, expect, it } from 'vitest';
-import { agentFinishedNotice, agentOwnerShowsResult, finishedNotice, newDerivedResult, ownerShowsResult, routeOf } from './backgroundJobs';
+import {
+  agentFinishedNotice,
+  agentOwnerShowsResult as actualAgentOwnerShowsResult,
+  finishedNotice,
+  newDerivedResult,
+  ownerShowsResult as actualOwnerShowsResult,
+  resultOwners,
+  ResultOwners,
+  routeOf
+} from './backgroundJobs';
+
+// Прежние проверки маршрутов исполняются с явно живым наблюдателем этого задания.
+function ownerShowsResult(job: Parameters<typeof actualOwnerShowsResult>[0], route: string): boolean {
+  const stop = resultOwners.register('/synthetic/alpha', route, 'tool', ['observed']);
+  try {
+    return actualOwnerShowsResult({ ...job, id: 'observed', project: '/synthetic/alpha' }, route, '/synthetic/alpha');
+  } finally {
+    stop();
+  }
+}
+function agentOwnerShowsResult(job: Parameters<typeof actualAgentOwnerShowsResult>[0], route: string): boolean {
+  const stop = resultOwners.register('/synthetic/alpha', route, 'agent', ['observed']);
+  try {
+    return actualAgentOwnerShowsResult({ ...job, id: 'observed', project: '/synthetic/alpha' }, route, '/synthetic/alpha');
+  } finally {
+    stop();
+  }
+}
 
 describe('общий наблюдатель заданий', () => {
   it('не дублирует итог на странице, которая сообщает сама', () => {
@@ -95,4 +122,39 @@ it('подготовка вокала сообщает итог на стран�
   const job = { kind: 'tool' as const, steps: [{ tool: 'separate_vocals' }] as JobInfo['steps'] };
   expect(ownerShowsResult(job, '/project/timing')).toBe(true);
   expect(ownerShowsResult(job, '/project')).toBe(false);
+});
+
+describe('живой владелец результата', () => {
+  it('без регистрации совпадения маршрута недостаточно', () => {
+    expect(actualOwnerShowsResult({ id: 'unowned', project: '/synthetic/alpha', kind: 'tool' }, '/project', '/synthetic/alpha')).toBe(false);
+    expect(actualAgentOwnerShowsResult({ id: 'unowned', project: '/synthetic/alpha', task: 'ai-clip-scenario' }, '/project/scenario', '/synthetic/alpha')).toBe(
+      false
+    );
+  });
+  it('сверяет проект, канал, ID и cleanup каждого экземпляра', () => {
+    const owners = new ResultOwners();
+    const first = owners.register('A', '/project', 'tool', ['job']);
+    const second = owners.register('A', '/project', 'tool', ['job']);
+    expect(owners.has('A', '/project', 'tool', 'job')).toBe(true);
+    expect(owners.has('B', '/project', 'tool', 'job')).toBe(false);
+    expect(owners.has('A', '/project', 'agent', 'job')).toBe(false);
+    expect(owners.has('A', '/project', 'tool', 'other')).toBe(false);
+    expect(owners.has(null, '/project', 'tool', 'job')).toBe(false);
+    first();
+    expect(owners.has('A', '/project', 'tool', 'job')).toBe(true);
+    second();
+    expect(owners.has('A', '/project', 'tool', 'job')).toBe(false);
+  });
+  it.each(['tool', 'agent'] as const)('проект чужого задания не принадлежит открытому владельцу %s', (channel) => {
+    const stop = resultOwners.register('B', '/project/production', channel, ['job']);
+    try {
+      expect(
+        channel === 'tool'
+          ? actualOwnerShowsResult({ id: 'job', project: 'A', kind: 'submit' }, '/project/production', 'B')
+          : actualAgentOwnerShowsResult({ id: 'job', project: 'A', task: 'ai-clip-scene:prepare' }, '/project/production', 'B')
+      ).toBe(false);
+    } finally {
+      stop();
+    }
+  });
 });

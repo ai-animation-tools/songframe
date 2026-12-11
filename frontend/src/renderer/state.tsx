@@ -11,11 +11,11 @@ import RefreshIcon from '@mui/icons-material/Refresh';
 import { shellTexts } from '@shared/texts/shell';
 import { LinkedText } from './components/LinkedText';
 import { CRASH_NOTICE } from './diagnostics';
-import type { AppState, JobInfo, ProjectStatus } from '@shared/types';
-import type { AgentJob, AgentSettings } from '@shared/agents';
+import type { AppState, ProjectStatus } from '@shared/types';
+import type { AgentSettings } from '@shared/agents';
 import type { AiAccess } from '@shared/ai-access';
 import { offlineAccess, useOnline } from './network';
-import { agentFinishedNotice, agentOwnerShowsResult, finishedNotice, newDerivedResult, ownerShowsResult, routeOf } from './hooks/backgroundJobs';
+import { agentFinishedNotice, agentOwnerShowsResult, finishedNotice, newFinishedResult, ownerShowsResult, routeOf } from './hooks/backgroundJobs';
 
 type Severity = 'success' | 'info' | 'warning' | 'error';
 
@@ -104,38 +104,49 @@ export function AppProvider({ children, onReady }: { children: ReactNode; onRead
 
   // Задания выполняются в Go и переживают уход со страницы: об итоге сообщаем и там, где пользователь сейчас.
   useEffect(() => {
-    let known = new Map<string, string>();
-    let first = true;
+    const knownJobs = new Map<string, string>();
+    const knownAgents = new Map<string, string>();
     const observerStartedAt = Date.now();
+    let active = true;
+    let polling = false;
     const handle = setInterval(async () => {
-      let jobs: JobInfo[];
-      let agentJobs: AgentJob[];
+      if (polling) return;
+      polling = true;
       try {
-        [jobs, agentJobs] = await Promise.all([window.api.jobs.list(), window.api.agents.list()]);
-      } catch {
-        return;
-      }
-      const route = routeOf(window.location.hash);
-      // Завершённое задание могло изменить файлы проекта: статус в шапке пересчитывается сразу, а не при следующем общем обновлении.
-      const derivedResults = new Set(jobs.filter((job) => newDerivedResult(job, known.get(job.id), observerStartedAt)).map((job) => job.id));
-      if (derivedResults.size || (!first && [...jobs, ...agentJobs].some((job) => known.get(job.id) === 'running' && job.status !== 'running')))
-        void refreshStatus();
-      for (const job of jobs) {
-        if ((!derivedResults.has(job.id) && (first || known.get(job.id) !== 'running' || job.status === 'running')) || ownerShowsResult(job, route)) continue;
-        const notice = finishedNotice(job);
-        notify(notice.message, notice.severity);
-      }
-      if (!first) {
-        for (const job of agentJobs) {
-          if (known.get(job.id) !== 'running' || job.status === 'running' || agentOwnerShowsResult(job, route)) continue;
+        const [toolsResult, agentsResult] = await Promise.allSettled([window.api.jobs.list(), window.api.agents.list()]);
+        if (!active) return;
+        // Отказ одного канала не освобождает ещё идущий запрос другого. Успешный
+        // снимок обрабатывается независимо, пропущенная история остаётся для повтора.
+        const jobs = toolsResult.status === 'fulfilled' ? toolsResult.value : [];
+        const agentJobs = agentsResult.status === 'fulfilled' ? agentsResult.value : [];
+        const route = routeOf(window.location.hash);
+        // В том числе короткое задание меняет файлы между опросами. Пропущенный снимок
+        // списка не стирает уже замеченный итог и не создаёт повторного уведомления.
+        const finishedJobs = jobs.filter((job) => newFinishedResult(job, knownJobs.get(job.id), observerStartedAt));
+        const finishedAgents = agentJobs.filter((job) => newFinishedResult(job, knownAgents.get(job.id), observerStartedAt));
+        if (finishedJobs.length || finishedAgents.length) void refreshStatus();
+        for (const job of finishedJobs) {
+          if (ownerShowsResult(job, route, currentPath.current)) continue;
+          const notice = finishedNotice(job);
+          notify(notice.message, notice.severity);
+        }
+        for (const job of finishedAgents) {
+          if (agentOwnerShowsResult(job, route, currentPath.current)) continue;
           const notice = agentFinishedNotice(job);
           notify(notice.message, notice.severity);
         }
+        for (const job of jobs) knownJobs.set(job.id, job.status);
+        for (const job of agentJobs) knownAgents.set(job.id, job.status);
+      } catch {
+        // Следующий опрос восстанавливает наблюдение без повторного запуска действия.
+      } finally {
+        polling = false;
       }
-      first = false;
-      known = new Map([...jobs, ...agentJobs].map((job) => [job.id, job.status]));
     }, 3000);
-    return () => clearInterval(handle);
+    return () => {
+      active = false;
+      clearInterval(handle);
+    };
   }, [notify, refreshStatus]);
 
   const invalidateAiAccess = useCallback(() => {

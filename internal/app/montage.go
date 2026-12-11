@@ -56,7 +56,7 @@ const (
 // страница заранее выключает применение, в котором Apply откажет, а правка, сохранение и проба
 // остаются доступны.
 func (s *MontageService) View(project string) (*montage.View, error) {
-	view, err := montage.ViewProject(project)
+	view, err := s.montage.ViewProject(project)
 	if err != nil {
 		return wire.Done(view, err)
 	}

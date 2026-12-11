@@ -150,8 +150,10 @@ function initialView(state: AnimaticPageState): AnimaticView {
 export function animaticPageOptions({
   state = 'built',
   failing = false,
-  loadFailures = 0
-}: { state?: AnimaticPageState; failing?: boolean; loadFailures?: number } = {}): StoryOptions {
+  loadFailures = 0,
+  restoredRunning = false,
+  foreignRunning = false
+}: { state?: AnimaticPageState; failing?: boolean; loadFailures?: number; restoredRunning?: boolean; foreignRunning?: boolean } = {}): StoryOptions {
   return {
     shell: 'page',
     route: '/project/animatic',
@@ -173,13 +175,18 @@ export function animaticPageOptions({
       let view = initialView(state);
       let failuresLeft = loadFailures;
       const jobs: JobInfo[] = [];
-      const pending = new Set<string>();
+      const pending = new Map<string, number>();
       const planOnlyJobs = new Set<string>();
       let counter = 0;
       // Первый опрос после запуска видит задание выполняющимся, следующий — завершённым.
       const advance = (): void => {
         for (const job of jobs) {
-          if (job.status !== 'running' || pending.delete(job.id)) continue;
+          if (job.status !== 'running' || job.project !== ANIMATIC_PAGE_PROJECT) continue;
+          const remaining = pending.get(job.id) ?? 0;
+          if (remaining > 0) {
+            pending.set(job.id, remaining - 1);
+            continue;
+          }
           const [views, buildStep] = job.steps;
           views.status = 'done';
           views.code = 0;
@@ -199,6 +206,31 @@ export function animaticPageOptions({
             };
         }
       };
+      /** Восстановление и remount читают то же задание, не вызывая animatic.build повторно. */
+      const startJob = (planOnly: boolean, project = ANIMATIC_PAGE_PROJECT, reads = 1): JobInfo => {
+        counter += 1;
+        const job: JobInfo = {
+          id: `animatic-${counter}`,
+          project,
+          kind: 'animatic',
+          title: planOnly ? notificationsTexts.animaticCheckTitle : animaticTexts.main.buildTitle,
+          status: 'running',
+          startedAt: '2026-11-04T12:00:00.000Z',
+          finishedAt: null,
+          log: '',
+          code: null,
+          steps: [
+            { label: animaticTexts.main.updateViewsStep, tool: 'update_scene_views', status: 'running', code: null },
+            { label: planOnly ? animaticTexts.main.checkInputsStep : animaticTexts.main.buildStep, tool: 'build_animatic', status: 'pending', code: null }
+          ]
+        };
+        jobs.unshift(job);
+        pending.set(job.id, reads);
+        if (planOnly) planOnlyJobs.add(job.id);
+        return structuredClone(job);
+      };
+      if (restoredRunning) startJob(false, ANIMATIC_PAGE_PROJECT, 2);
+      if (foreignRunning) startJob(false, '/mock/Другой проект');
       return {
         animatic: {
           view: async (project) => {
@@ -211,26 +243,7 @@ export function animaticPageOptions({
           },
           build: async (_project, planOnly) => {
             inspection.builds.push(planOnly);
-            counter += 1;
-            const job: JobInfo = {
-              id: `animatic-${counter}`,
-              project: ANIMATIC_PAGE_PROJECT,
-              kind: 'animatic',
-              title: planOnly ? notificationsTexts.animaticCheckTitle : animaticTexts.main.buildTitle,
-              status: 'running',
-              startedAt: '2026-11-04T12:00:00.000Z',
-              finishedAt: null,
-              log: '',
-              code: null,
-              steps: [
-                { label: animaticTexts.main.updateViewsStep, tool: 'update_scene_views', status: 'running', code: null },
-                { label: planOnly ? animaticTexts.main.checkInputsStep : animaticTexts.main.buildStep, tool: 'build_animatic', status: 'pending', code: null }
-              ]
-            };
-            jobs.unshift(job);
-            pending.add(job.id);
-            if (planOnly) planOnlyJobs.add(job.id);
-            return structuredClone(job);
+            return startJob(planOnly);
           }
         },
         jobs: {

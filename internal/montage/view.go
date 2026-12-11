@@ -80,6 +80,8 @@ type View struct {
 	Saved          []Saved         `json:"saved"`
 	Problems       []string        `json:"problems"`
 	BlockedReason  *string         `json:"blockedReason,omitempty"`
+	// LastExport доступен только в текущем сеансе; отсутствие сохраняет прежний DTO каталога.
+	LastExport *Export `json:"lastExport,omitempty"`
 
 	// manifests — те же снимки для проверок Apply.
 	manifests map[string]string

@@ -1,4 +1,6 @@
 /** Настоящая страница аниматика на локальной модели Go-сервиса: сборка и самостоятельный просмотр всех планов. */
+import { useState } from 'react';
+import { Button } from '@mui/material';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { animaticTexts } from '@shared/texts/animatic';
@@ -228,5 +230,44 @@ export const LoadErrorRetry: Story = {
     await userEvent.click(canvas.getByRole('button', { name: commonTexts.retry }));
     await canvas.findByText(animaticTexts.header.built);
     await expect(canvas.queryByText(animaticTexts.main.manifestCorrupt)).toBeNull();
+  }
+};
+
+/** Повторно открывает страницу поверх прежней модели Go, как переход из другой страницы. */
+function ReopenedAnimatic() {
+  const [generation, setGeneration] = useState(0);
+  return (
+    <>
+      <Button onClick={() => setGeneration((value) => value + 1)}>Повторно открыть аниматик</Button>
+      <AnimaticPage key={generation} />
+    </>
+  );
+}
+
+export const RestoredBuild: Story = {
+  name: 'Повторный вход · идущая сборка до готового результата',
+  tags: ['ci'],
+  parameters: { songframe: animaticPageOptions({ state: 'none', restoredRunning: true }) },
+  render: () => <ReopenedAnimatic />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(canvas.getByRole('button', { name: commonTexts.build })).toBeDisabled());
+    await userEvent.click(canvas.getByRole('button', { name: 'Повторно открыть аниматик' }));
+    await waitFor(() => expect(canvas.getByRole('link', { name: commonTexts.job.openLog })).toHaveAttribute('href', '/jobs?job=animatic-1'));
+    await canvas.findByText(animaticTexts.header.built, undefined, JOB_TIMEOUT);
+    await waitFor(() => expect(canvas.getByRole('button', { name: commonTexts.rebuild })).toBeEnabled());
+    await expect(animaticPageInspection().builds).toEqual([]);
+  }
+};
+
+export const ForeignBuild: Story = {
+  name: 'Сборка другого проекта · текущая проба доступна',
+  tags: ['ci'],
+  parameters: { songframe: animaticPageOptions({ state: 'none', foreignRunning: true }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText(animaticTexts.header.notBuilt);
+    await expect(canvas.getByRole('button', { name: commonTexts.build })).toBeEnabled();
+    await expect(canvas.queryByRole('link', { name: commonTexts.job.openLog })).toBeNull();
   }
 };

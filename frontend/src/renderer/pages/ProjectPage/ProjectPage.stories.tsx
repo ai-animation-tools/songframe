@@ -3,7 +3,10 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
 import { commonTexts } from '@shared/texts/common';
 import { projectsTexts } from '@shared/texts/projects';
-import { draftDialogOptions } from '../../testing/dialogDraftStories';
+import { useState } from 'react';
+import { Button } from '@mui/material';
+import { editBundleApi } from '../../testing/editBundleStories';
+import { DRAFT_PROJECT, draftDialogOptions } from '../../testing/dialogDraftStories';
 import { checkDraftDialog } from '../../testing/dialogDraftPlay';
 import { MEDIA_PROVIDERS, type MediaModel } from '@shared/media-providers';
 import { navigationTexts } from '@shared/texts/navigation';
@@ -490,5 +493,42 @@ export const ProjectCover: Story = {
   },
   play: async ({ canvasElement }) => {
     await expect(await within(canvasElement).findByRole('img', { name: sourcesTexts.cover })).toBeVisible();
+  }
+};
+
+/** Повторный вход в страницу не пересоздаёт менеджер заданий модели. */
+function ReopenedProjectWithBundle() {
+  const [revision, setRevision] = useState(0);
+  return (
+    <>
+      <Button onClick={() => setRevision((value) => value + 1)}>Повторно открыть проект</Button>
+      <ProjectPage key={revision} />
+    </>
+  );
+}
+
+export const RestoreProjectBundle: Story = {
+  name: 'Пакет монтажа · возврат в проект во время сборки',
+  tags: ['ci'],
+  parameters: {
+    songframe: (() => {
+      const base = readyWithoutAnimaticOptions();
+      return {
+        ...base,
+        createApi: () => {
+          const api = base.createApi!() as ApiOverrides;
+          const bundle = editBundleApi(DRAFT_PROJECT, 'running');
+          return { ...api, jobs: bundle.jobs, production: { ...api.production, ...bundle.production } };
+        }
+      };
+    })()
+  },
+  render: () => <ReopenedProjectWithBundle />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('button', { name: projectTexts.bundle.building });
+    await userEvent.click(canvas.getByRole('button', { name: 'Повторно открыть проект' }));
+    await canvas.findByText(projectTexts.bundle.summary({ shots: 6, videos: 5, copied: 5 }), undefined, { timeout: 8000 });
+    await expect(canvas.getByRole('button', { name: commonTexts.openFolder })).toBeVisible();
   }
 };

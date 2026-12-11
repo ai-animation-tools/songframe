@@ -82,6 +82,8 @@ export interface MontageView {
   problems: string[];
   /** Причина недоступности применения к планам: сценарий нужно утвердить заново. Та же строка есть в problems со ссылкой на «Сценарий». */
   blockedReason?: string | null;
+  /** Последняя ручная проба этого проекта; связь с заданием живёт только в сеансе приложения. */
+  lastExport?: MontageExport | null;
 }
 
 export interface MontageExport {

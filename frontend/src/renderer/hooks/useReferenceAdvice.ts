@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { castTexts } from '@shared/texts/cast';
 import type { ReferenceAdviceView } from '@shared/scenario-workflow';
 import { useApp } from '../state';
+import { useJobResultOwner } from './backgroundJobs';
 
 /** Интервал опроса: совет готовится минуты, а признак устаревания меняется от сохранений на других страницах. */
 const POLL_MS = 1000;
@@ -16,6 +17,8 @@ export function useReferenceAdvice(project: string) {
   const [view, setView] = useState<ReferenceAdviceView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+
+  useJobResultOwner(project, '/project/cast', view?.job?.project === project && !error ? [view.job.id] : [], 'agent');
   const generation = useRef(0);
   const lastStatus = useRef<ReferenceAdviceView['status'] | null>(null);
 

@@ -3,6 +3,7 @@ import { useState, type ReactElement } from 'react';
 import { Button } from '@mui/material';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
+import type { JobInfo } from '@shared/types';
 import { montageTexts } from '@shared/texts/montage';
 import { draftDialogOptions } from '../../testing/dialogDraftStories';
 import { MONTAGE_BLOCKED_REASON, montageDraft, montageReviewView, montageView, montageSources, MONTAGE_PROJECT } from '../../testing/montageStories';
@@ -327,5 +328,55 @@ export const RunningJobLocksAllEdits: Story = {
     fireEvent.blur(canvas.getByRole('spinbutton', { name: montageTexts.audioStart }));
     await expect(canvas.getByRole('textbox', { name: montageTexts.draftName })).toHaveValue('Проба перед экспортом');
     await expect(canvas.getByRole('spinbutton', { name: montageTexts.audioStart })).toHaveValue(0);
+  }
+};
+
+/** Новый экземпляр читает связь экспорта из владельца Go, а не из состояния прежней страницы. */
+function ReturnedMontage(): ReactElement {
+  const [visit, setVisit] = useState(0);
+  return (
+    <>
+      <Button onClick={() => setVisit((value) => value + 1)}>Вернуться в монтаж</Button>
+      <MontagePage key={visit} />
+    </>
+  );
+}
+export const ReturnedExport: Story = {
+  name: 'Возврат во время экспорта · готовый MP4 снова доступен',
+  tags: ['ci'],
+  render: () => <ReturnedMontage />,
+  parameters: {
+    songframe: {
+      createApi: () => {
+        let completed = false;
+        const job = (): JobInfo => ({
+          id: 'manual-export',
+          project: MONTAGE_PROJECT,
+          kind: 'review',
+          title: 'Ручная проба',
+          status: completed ? 'done' : 'running',
+          startedAt: new Date().toISOString(),
+          finishedAt: null,
+          log: '',
+          code: null,
+          steps: [{ tool: 'build_review', label: 'Сборка', status: completed ? 'done' : 'running', code: null }]
+        });
+        return {
+          montage: { view: async () => ({ ...montageView(), lastExport: { job: job(), video: 'plan/batches/review-manual-story/review.mp4' } }) },
+          jobs: {
+            get: async () => {
+              completed = true;
+              return job();
+            }
+          }
+        };
+      }
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('textbox', { name: montageTexts.draftName });
+    await userEvent.click(canvas.getByRole('button', { name: 'Вернуться в монтаж' }));
+    await expect(await canvas.findByText(montageTexts.exportReady)).toBeVisible();
   }
 };

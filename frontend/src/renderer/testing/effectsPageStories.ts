@@ -194,7 +194,7 @@ export function effectsPageInspection(): EffectsPageInspection {
   return activeInspection();
 }
 
-export type EffectsPageState = 'shots' | 'empty';
+export type EffectsPageState = 'shots' | 'empty' | 'running';
 
 export function effectsPageOptions({ state = 'shots', shot }: { state?: EffectsPageState; shot?: string } = {}): StoryOptions {
   return {
@@ -208,6 +208,25 @@ export function effectsPageOptions({ state = 'shots', shot }: { state?: EffectsP
       activeInspection = () => inspection;
       let shots = state === 'empty' ? [] : initialShots();
       const jobs = new Map<string, { info: JobInfo; shot: string; steps: EffectStep[]; polls: number }>();
+      // При повторном входе оба задания уже живут у сервиса, выбранная карточка не владеет ими.
+      if (state === 'running') {
+        for (const id of ['M01', 'M02']) {
+          const info: JobInfo = {
+            id: `restored-${id}`,
+            project: EFFECTS_PAGE_PROJECT,
+            kind: 'tool',
+            title: `Эффект ${id}`,
+            status: 'running',
+            startedAt: '2026-12-10T12:00:00.000Z',
+            finishedAt: null,
+            log: '',
+            code: null,
+            steps: [{ tool: 'shot_effects', label: `Эффект ${id}`, status: 'running', code: null }]
+          };
+          jobs.set(info.id, { info, shot: id, steps: [PUSH_IN], polls: 0 });
+          shots = shots.map((item) => (item.shot === id ? { ...item, jobId: info.id } : item));
+        }
+      }
       const view = (): EffectsView => structuredClone({ kinds: EFFECT_KINDS, shots });
       const find = (id: string): EffectShot => {
         const found = shots.find((item) => item.shot === id);
@@ -259,25 +278,29 @@ export function effectsPageOptions({ state = 'shots', shot }: { state?: EffectsP
             const job = jobs.get(id);
             if (!job) return null;
             job.polls += 1;
-            if (job.info.status === 'running' && job.polls > 1) {
+            if (job.info.status === 'running' && job.polls > (state === 'running' ? 3 : 1)) {
+              const status = state === 'running' && job.shot === 'M02' ? 'failed' : 'done';
               job.info = {
                 ...job.info,
-                status: 'done',
+                status,
+                error: status === 'failed' ? 'Не удалось сохранить эффект второго плана.' : undefined,
                 code: 0,
                 finishedAt: '2026-11-22T12:00:10.000Z',
-                steps: job.info.steps.map((step) => ({ ...step, status: 'done', code: 0 }))
+                steps: job.info.steps.map((step) => ({ ...step, status, code: status === 'done' ? 0 : 1 }))
               };
               shots = shots.map((item) =>
                 item.shot === job.shot
-                  ? {
-                      ...item,
-                      jobId: '',
-                      applied: true,
-                      stale: '',
-                      steps: job.steps.map(applied),
-                      output: STORY_VIDEO_PATH,
-                      version: `${job.info.id}`.padEnd(64, '0')
-                    }
+                  ? status === 'failed'
+                    ? { ...item, jobId: '' }
+                    : {
+                        ...item,
+                        jobId: '',
+                        applied: true,
+                        stale: '',
+                        steps: job.steps.map(applied),
+                        output: STORY_VIDEO_PATH,
+                        version: `${job.info.id}`.padEnd(64, '0')
+                      }
                   : item
               );
             }

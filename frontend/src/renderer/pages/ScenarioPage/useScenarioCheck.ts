@@ -2,6 +2,7 @@ import { scenarioTexts } from '@shared/texts/scenario';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ScenarioCheckFixPreview, ScenarioCheckView } from '@shared/scenario-workflow';
 import { useApp } from '../../state';
+import { useJobResultOwner } from '../../hooks/backgroundJobs';
 
 /** Интервал опроса: проверка идёт минуты, отчёт и признак устаревания меняются от сохранений на странице. */
 const POLL_MS = 1000;
@@ -17,6 +18,8 @@ export function useScenarioCheck(project: string, onFixed: () => Promise<void>) 
   const [view, setView] = useState<ScenarioCheckView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+
+  useJobResultOwner(project, '/project/scenario', view?.job?.project === project && !error ? [view.job.id] : [], 'agent');
   const generation = useRef(0);
   const lastStatus = useRef<ScenarioCheckView['status'] | null>(null);
 

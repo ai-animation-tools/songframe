@@ -11,6 +11,7 @@ import type {
   ProductionWorkflowView
 } from '@shared/production-workflow';
 import { useApp } from '../../state';
+import { useJobResultOwner } from '../../hooks/backgroundJobs';
 import { PRODUCTION_PASS_LABELS } from './constants';
 import { compositionImages } from './composition';
 
@@ -57,6 +58,8 @@ export function useProductionWorkflow(project: string, shot: string, packageDir:
   const [view, setView] = useState<ProductionWorkflowView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+
+  useJobResultOwner(project, '/project/production', view?.job?.project === project && !error ? [view.job.id] : [], 'agent');
   const context = `${project}\0${shot}\0${packageDir ?? ''}`;
   const contextRef = useRef(context);
   contextRef.current = context;

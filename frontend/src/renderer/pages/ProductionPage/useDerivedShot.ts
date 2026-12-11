@@ -12,7 +12,8 @@ export function useDerivedShot(project: string, shot: string, onApplied: () => P
   const [draft, setDraft] = useState<DerivedRecipeDraft>(() => recipeDraft(null));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [replacement, setReplacement] = useState<string | null>(null);
+  // Согласие связывает показанного кандидата и целевой комплект, который пользователь разрешил заменить.
+  const [replacement, setReplacement] = useState<{ id: string; resultToken: string; targetVersion: string } | null>(null);
   const confirmationScope = useRef(new RequestScope()).current;
   const currentConfirmation = confirmationScope.capture();
   const scope = useRef(new RequestScope()).current;
@@ -52,13 +53,22 @@ export function useDerivedShot(project: string, shot: string, onApplied: () => P
       if (!current() || request !== version.current || operation.current) return;
       const previous = latest.current;
       const dirty = previous.view?.shot === shot && JSON.stringify(previous.draft) !== JSON.stringify(recipeDraft(previous.view.recipe));
+      if (
+        previous.view?.targetVersion !== next.targetVersion ||
+        previous.view?.preview?.id !== next.preview?.id ||
+        previous.view?.preview?.resultToken !== next.preview?.resultToken
+      ) {
+        confirmationScope.invalidate();
+        setReplacement(null);
+      }
+      latest.current = { view: next, draft: dirty ? previous.draft : recipeDraft(next.recipe), pending: previous.pending };
       setView({ key, view: next });
       if (!dirty) setDraft(recipeDraft(next.recipe));
       setError(null);
     } catch (error) {
       if (current() && request === version.current) setError(describeError(error));
     }
-  }, [currentContext, project, shot, describeError, key]);
+  }, [currentContext, project, shot, describeError, key, confirmationScope]);
 
   useEffect(() => {
     operation.current = false;
@@ -102,7 +112,17 @@ export function useDerivedShot(project: string, shot: string, onApplied: () => P
     if (snapshot.view !== view) return;
     const checked = derivedActionReasons(view, snapshot.draft, snapshot.pending || view.job?.status === 'running');
     if (checked[kind] || !checked.recipe) return;
-    if (kind === 'accept' && (!view.preview || (view.hasAsset && (!replace || !currentConfirmation() || replacement !== view.preview.id)))) return;
+    if (
+      kind === 'accept' &&
+      (!view.preview ||
+        (view.targetExists &&
+          (!replace ||
+            !currentConfirmation() ||
+            replacement?.id !== view.preview.id ||
+            replacement.resultToken !== view.preview.resultToken ||
+            replacement.targetVersion !== view.targetVersion)))
+    )
+      return;
     operation.current = true;
     ++version.current;
     setPending(true);
@@ -112,7 +132,7 @@ export function useDerivedShot(project: string, shot: string, onApplied: () => P
         ? window.api.derivedShots.save(project, shot, checked.recipe)
         : kind === 'build'
           ? window.api.derivedShots.build(project, shot, checked.recipe)
-          : window.api.derivedShots.accept(project, shot, view.preview!.id, view.preview!.resultToken, replace));
+          : window.api.derivedShots.accept(project, shot, view.preview!.id, view.preview!.resultToken, view.targetVersion, replace));
       if (!current()) return;
       latest.current = { view: next, draft: recipeDraft(next.recipe), pending: true };
       setView({ key, view: next });
@@ -146,9 +166,9 @@ export function useDerivedShot(project: string, shot: string, onApplied: () => P
       derivedActionReasons(view, latest.current.draft, busy).accept
     )
       return;
-    if (view.hasAsset) {
+    if (view.targetExists) {
       confirmationScope.invalidate();
-      setReplacement(view.preview.id);
+      setReplacement({ id: view.preview.id, resultToken: view.preview.resultToken, targetVersion: view.targetVersion });
     } else void run('accept');
   };
 
@@ -165,7 +185,11 @@ export function useDerivedShot(project: string, shot: string, onApplied: () => P
     save: () => run('save'),
     build: () => run('build'),
     requestAccept,
-    replacement: !!replacement && replacement === view?.preview?.id,
+    replacement:
+      !!replacement &&
+      replacement.id === view?.preview?.id &&
+      replacement.resultToken === view.preview.resultToken &&
+      replacement.targetVersion === view.targetVersion,
     closeReplacement: () => {
       if (currentContext() && !operation.current) {
         confirmationScope.invalidate();

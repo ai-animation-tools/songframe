@@ -39,6 +39,7 @@ function callLog() {
   };
 }
 const calls = callLog();
+const replaceTargets = new WeakMap<object, () => void>();
 
 function summary(builds: number, accepts: readonly string[]): string {
   return `Вызовы build: ${builds}. Вызовы accept: ${accepts.length}. Кандидаты приёмки: ${accepts.join(', ') || '—'}.`;
@@ -57,6 +58,7 @@ function scenario(options: DerivedScenarioOptions = {}, log?: ReturnType<typeof 
         log?.reset();
         const model = createDerivedScenario(log ? { ...options, onCall: log.record } : options);
         const session = createStoryApi(model.api);
+        replaceTargets.set(session.api, () => model.replaceTarget('M02'));
         session.onCleanup(model.dispose);
         return session;
       }
@@ -291,5 +293,29 @@ export const SourceVersionChange: Story = {
     await waitFor(() => expect(source().src).toContain('?v=source-v2'), JOB_TIMEOUT);
     await expect(source()).not.toBe(before);
     await expect(source().currentTime).toBe(0);
+  }
+};
+
+export const TargetVersionChange: Story = {
+  name: 'Та же проба · смена целевого комплекта отзывает подтверждение',
+  tags: ['ci', '!autodocs'],
+  render: (args) => <CountedPanel {...args} />,
+  parameters: scenario({ view: { preview: derivedPreview(), hasAsset: true } }, calls),
+  play: async (context) => {
+    await replacementDialog(context);
+    replaceTargets.get(window.api)!();
+    await waitFor(() => expect(screenOf(context).queryByRole('dialog', { name: panelTexts.replaceTitle })).toBeNull(), JOB_TIMEOUT);
+    await counted(context, 0, []);
+    const dialog = await replacementDialog(context);
+    await userEvent.click(dialog.getByRole('button', { name: panelTexts.replace }));
+    await waitFor(() =>
+      expect(calls.get()).toContainEqual({
+        operation: 'accept',
+        id: 'preview-1',
+        resultToken: 'a'.repeat(64),
+        targetVersion: 'target-external-1',
+        replace: true
+      })
+    );
   }
 };

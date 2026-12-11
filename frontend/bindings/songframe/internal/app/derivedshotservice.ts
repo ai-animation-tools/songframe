@@ -22,10 +22,10 @@ import * as derivedworkflow$0 from "../derivedworkflow/models.js";
 
 /**
  * Accept — derivedShots:accept: задание приёмки показанной свежей пробы. replace подтверждает
- * замену уже принятого комплекта.
+ * замену уже принятого комплекта; targetVersion относится к показанной пользователю цели.
  */
-export function Accept(project: string, shot: string, previewID: string, resultToken: string, replace: boolean): $CancellablePromise<derivedworkflow$0.View | null> {
-    return $Call.ByID(2457298519, project, shot, previewID, resultToken, replace);
+export function Accept(project: string, shot: string, previewID: string, resultToken: string, targetVersion: string, replace: boolean): $CancellablePromise<derivedworkflow$0.View | null> {
+    return $Call.ByID(2457298519, project, shot, previewID, resultToken, targetVersion, replace);
 }
 
 /**

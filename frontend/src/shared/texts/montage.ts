@@ -3,6 +3,13 @@ import { commonTexts } from './common';
 
 /** Дословные подписи ручного монтажа; формат проекта и медиа этим словарём не задаётся. @link ../../../docs/ui/texts.md */
 export const montageTexts = {
+  sourceBoundsRequired: 'Выбранный материал короче сохранённого участка. Исправьте границы выбранного материала.',
+  sourceBoundsLabel: 'Исправьте границы материала',
+  sourceVersionRequired: 'Материал пробы изменился или его версия не сохранена. Выберите этот материал заново в каталоге.',
+  trackVersionRequired: 'Версия песни изменилась или не сохранена. Используйте текущую песню, сохранив монтажные границы.',
+  useCurrentTrack: 'Использовать текущую песню',
+  sourcesNeedSelection: 'Выберите материалы заново',
+
   jobPending: 'Дождитесь завершения задания.',
   closeDialogToWatch: 'Закройте открытое окно, чтобы продолжить просмотр.',
   audioPastEnd: 'Выделение музыки выходит за конец трека. Уменьшите конец участка.',
@@ -102,7 +109,7 @@ export const montageTexts = {
   playerSuspended: 'Закройте открытое окно или дождитесь завершения текущей операции.',
   emptyAudioRange: 'Музыкальный участок пуст: задайте его начало и конец.',
   noVideoAtPosition: 'На этой позиции нет видео',
-  trackOpenFailed: 'Не удалось открыть музыкальную дорожку.',
+  trackOpenFailed: 'Песня изменилась или недоступна. Выберите текущую песню заново.',
   pause: commonTexts.player.pause,
   play: commonTexts.player.play,
   toStart: 'В начало',
@@ -175,7 +182,7 @@ export const montageTexts = {
   videoSaved: (path: string) => `Проба сохранена: ${path}`,
   draftStatus: ({ name, fps }: { name: string; fps: number }) => `Проба «${name}» · ${countLabel(fps, 'кадр', 'кадра', 'кадров')}/с`,
   showExportProblem: (reason: string) => `${reason} Нажмите, чтобы показать сведения под дорожкой.`,
-  videoOpenFailed: ({ scene, path }: { scene: string; path: string }) => `Не удалось открыть видео ${scene}: ${path}`,
+  videoOpenFailed: ({ scene, path }: { scene: string; path: string }) => `Видео ${scene} изменилось или недоступно: ${path}. Выберите материал заново.`,
   removeDescription: (scene: string | undefined) => `Фрагмент плана «${scene}» будет удалён из монтажа. Исходный файл сохранится.`,
   selectScene: (scene: string) => `Выбрать план ${scene}`,
   replaceDescription: ({ scene, label }: { scene: string; label: string }) =>

@@ -45,7 +45,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -99,7 +101,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -153,7 +157,9 @@
             "job": null,
             "problem": "Материал источника устарел. Сначала подготовьте и примите актуальный источник на странице «Производство».",
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -207,7 +213,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": "Для сборки нужен доступный FFmpeg. Проверьте страницу «Среда».",
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -240,7 +248,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": "Для сборки нужен доступный FFmpeg. Проверьте страницу «Среда».",
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n"
@@ -311,7 +321,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"still\",\n    \"frame\": 3\n  }\n}\n"
@@ -344,7 +356,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"trim\",\n    \"start_frame\": 1\n  }\n}\n"
@@ -379,7 +393,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"repeat\",\n    \"start_frame\": 1,\n    \"end_frame_exclusive\": 5\n  }\n}\n"
@@ -634,7 +650,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -698,7 +716,8 @@
           "token": "y",
           "error": "Дождитесь завершения текущей операции с производным планом.",
           "changed": {},
-          "removed": []
+          "removed": [],
+          "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403"
         },
         {
           "op": "view",
@@ -741,7 +760,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -818,7 +839,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -899,7 +922,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"still\",\n    \"frame\": 1\n  }\n}\n",
@@ -1032,7 +1057,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -1086,7 +1113,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -1135,7 +1164,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"trim\",\n    \"start_frame\": 0\n  }\n}\n",
@@ -1240,7 +1271,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -1352,7 +1385,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -1431,7 +1466,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -1543,7 +1580,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -1556,7 +1595,8 @@
           "error": "У плана уже есть принятый комплект. Подтвердите его замену.",
           "id": "<uuid1>",
           "changed": {},
-          "removed": []
+          "removed": [],
+          "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403"
         },
         {
           "op": "accept",
@@ -1615,7 +1655,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "id": "<uuid1>",
           "changed": {
@@ -1636,6 +1678,8 @@
                     "plan/derived/M01/<uuid1>",
                     "--confirm",
                     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "--target-version",
+                    "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
                     "--replace",
                     "--json"
                   ],
@@ -1643,7 +1687,8 @@
                 }
               ]
             }
-          ]
+          ],
+          "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403"
         },
         {
           "op": "accept",
@@ -1653,7 +1698,8 @@
           "error": "Дождитесь завершения текущей операции с производным планом.",
           "id": "<uuid1>",
           "changed": {},
-          "removed": []
+          "removed": [],
+          "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403"
         },
         {
           "op": "view",
@@ -1710,7 +1756,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -1787,7 +1835,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -1899,7 +1949,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -1963,7 +2015,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": false
+            "hasAsset": false,
+            "targetVersion": "missing",
+            "targetExists": false
           },
           "changed": {},
           "removed": []
@@ -2025,7 +2079,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": false
+            "hasAsset": false,
+            "targetVersion": "missing",
+            "targetExists": false
           },
           "id": "<uuid1>",
           "changed": {
@@ -2046,13 +2102,16 @@
                     "plan/derived/M01/<uuid1>",
                     "--confirm",
                     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "--target-version",
+                    "missing",
                     "--json"
                   ],
                   "label": "Принять производный комплект и обновить представления"
                 }
               ]
             }
-          ]
+          ],
+          "targetVersion": "missing"
         }
       ]
     },
@@ -2125,7 +2184,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -2237,7 +2298,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -2250,7 +2313,8 @@
           "token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "error": "Сначала соберите готовый предпросмотр производного плана.",
           "changed": {},
-          "removed": []
+          "removed": [],
+          "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403"
         },
         {
           "op": "accept",
@@ -2260,7 +2324,8 @@
           "error": "Сначала соберите готовый предпросмотр производного плана.",
           "id": "<uuid1>",
           "changed": {},
-          "removed": []
+          "removed": [],
+          "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403"
         }
       ]
     },
@@ -2295,7 +2360,8 @@
           "token": "y",
           "error": "Сначала соберите готовый предпросмотр производного плана.",
           "changed": {},
-          "removed": []
+          "removed": [],
+          "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403"
         }
       ]
     },
@@ -2369,7 +2435,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -2481,7 +2549,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -2544,7 +2614,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"still\",\n    \"frame\": 0\n  }\n}\n"
@@ -2559,7 +2631,8 @@
           "error": "Источник, постановка, музыка или настройки изменились. Соберите и просмотрите новый результат.",
           "id": "<uuid1>",
           "changed": {},
-          "removed": []
+          "removed": [],
+          "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403"
         },
         {
           "op": "save",
@@ -2621,7 +2694,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n"
@@ -2683,7 +2758,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -2759,7 +2836,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -2871,7 +2950,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -2936,7 +3017,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"end_frame_exclusive\": 60,\n    \"mode\": \"fit\",\n    \"start_frame\": 0\n  }\n}\n"
@@ -2998,7 +3081,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -3074,7 +3159,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -3186,7 +3273,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -3246,7 +3335,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -3322,7 +3413,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -3434,7 +3527,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -3499,7 +3594,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -3576,7 +3673,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -3688,7 +3787,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -3752,7 +3853,9 @@
             },
             "problem": "У источника нет доступного принятого видео. Откройте источник на странице «Производство».",
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -3829,7 +3932,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -3941,7 +4046,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -3992,7 +4099,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -4005,7 +4114,8 @@
           "token": "y",
           "error": "Сначала соберите готовый предпросмотр производного плана.",
           "changed": {},
-          "removed": []
+          "removed": [],
+          "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403"
         }
       ]
     },
@@ -4078,7 +4188,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -4190,7 +4302,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -4241,7 +4355,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -4317,7 +4433,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -4429,7 +4547,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -4479,7 +4599,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -4555,7 +4677,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -4667,7 +4791,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -4718,7 +4844,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -4794,7 +4922,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -4906,7 +5036,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -4957,7 +5089,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -5033,7 +5167,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -5145,7 +5281,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -5196,7 +5334,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -5272,7 +5412,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -5384,7 +5526,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -5435,7 +5579,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -5511,7 +5657,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -5623,7 +5771,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -5674,7 +5824,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -5750,7 +5902,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -5862,7 +6016,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -5913,7 +6069,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -5989,7 +6147,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -6101,7 +6261,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -6152,7 +6314,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -6228,7 +6392,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -6340,7 +6506,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -6391,7 +6559,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -6467,7 +6637,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -6579,7 +6751,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -6630,7 +6804,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -6706,7 +6882,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -6818,7 +6996,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -6869,7 +7049,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -6945,7 +7127,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -7057,7 +7241,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -7122,7 +7308,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -7198,7 +7386,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -7310,7 +7500,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -7375,7 +7567,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -7451,7 +7645,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -7563,7 +7759,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -7628,7 +7826,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -7704,7 +7904,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -7816,7 +8018,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -7881,7 +8085,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -7957,7 +8163,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -8069,7 +8277,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -8134,7 +8344,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -8210,7 +8422,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -8322,7 +8536,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -8387,7 +8603,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -8464,7 +8682,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -8576,7 +8796,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -8641,7 +8863,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -8717,7 +8941,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -8829,7 +9055,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -8893,7 +9121,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -8969,7 +9199,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -9081,7 +9313,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -9146,7 +9380,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -9222,7 +9458,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -9334,7 +9572,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -9399,7 +9639,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -9475,7 +9717,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -9587,7 +9831,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -9651,7 +9897,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -9731,7 +9979,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -9843,7 +10093,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -9908,7 +10160,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -9984,7 +10238,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -10096,7 +10352,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -10166,7 +10424,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -10242,7 +10502,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -10354,7 +10616,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -10419,7 +10683,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -10495,7 +10761,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -10607,7 +10875,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -10672,7 +10942,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -10749,7 +11021,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -10861,7 +11135,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -10926,7 +11202,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "66589d237012b1db4155f3edff55a2657b7f09e7ec24dc2006898505e4c2e57f",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -11002,7 +11280,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -11114,7 +11394,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -11179,7 +11461,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "66589d237012b1db4155f3edff55a2657b7f09e7ec24dc2006898505e4c2e57f",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -11224,7 +11508,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "66589d237012b1db4155f3edff55a2657b7f09e7ec24dc2006898505e4c2e57f",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -11300,7 +11586,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -11412,7 +11700,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -11477,7 +11767,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "66589d237012b1db4155f3edff55a2657b7f09e7ec24dc2006898505e4c2e57f",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -11524,7 +11816,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "9671bb5a6dc7111992ebe6ff44f7c9b12d1450009c59e66e0e92e83c940442f6",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -11600,7 +11894,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -11712,7 +12008,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -11777,7 +12075,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "66589d237012b1db4155f3edff55a2657b7f09e7ec24dc2006898505e4c2e57f",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -11824,7 +12124,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "2218a20571296cce5bd5259691c948374179160d7f067ce055feb9826a61431f",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -11900,7 +12202,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -12012,7 +12316,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -12077,7 +12383,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "66589d237012b1db4155f3edff55a2657b7f09e7ec24dc2006898505e4c2e57f",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -12123,7 +12431,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": false
+            "hasAsset": false,
+            "targetVersion": "missing",
+            "targetExists": false
           },
           "changed": {},
           "removed": []
@@ -12199,7 +12509,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -12311,7 +12623,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -12376,7 +12690,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "66589d237012b1db4155f3edff55a2657b7f09e7ec24dc2006898505e4c2e57f",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -12423,7 +12739,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "66589d237012b1db4155f3edff55a2657b7f09e7ec24dc2006898505e4c2e57f",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -12499,7 +12817,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -12611,7 +12931,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -12676,7 +12998,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "66589d237012b1db4155f3edff55a2657b7f09e7ec24dc2006898505e4c2e57f",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -12723,7 +13047,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "66589d237012b1db4155f3edff55a2657b7f09e7ec24dc2006898505e4c2e57f",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -12799,7 +13125,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -12911,7 +13239,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -12976,7 +13306,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "66589d237012b1db4155f3edff55a2657b7f09e7ec24dc2006898505e4c2e57f",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -13023,7 +13355,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "66589d237012b1db4155f3edff55a2657b7f09e7ec24dc2006898505e4c2e57f",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -13099,7 +13433,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -13211,7 +13547,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -13276,7 +13614,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "66589d237012b1db4155f3edff55a2657b7f09e7ec24dc2006898505e4c2e57f",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -13327,7 +13667,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "66589d237012b1db4155f3edff55a2657b7f09e7ec24dc2006898505e4c2e57f",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -13403,7 +13745,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -13515,7 +13859,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -13580,7 +13926,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "66589d237012b1db4155f3edff55a2657b7f09e7ec24dc2006898505e4c2e57f",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -13627,7 +13975,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "53b5956547f7812201ead44d4b38b13ace21b2c3b65b4c193a5ef23340b6c3ae",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -13703,7 +14053,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -13815,7 +14167,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -13880,7 +14234,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "66589d237012b1db4155f3edff55a2657b7f09e7ec24dc2006898505e4c2e57f",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -13927,7 +14283,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "ae06534583697b4bd5e6156c9d4ceed168c5ceccb3fd1f97764610332891bf4e",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -14125,7 +14483,9 @@
             "job": null,
             "problem": "Для плана не выбран источник derived_from в сценарии.",
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "7b034696a4f16fd99e51303ed868d1b458dd59afbf0ba87da8ab72093ce3bb3c",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -14191,7 +14551,9 @@
             "job": null,
             "problem": "Источник отсутствует, совпадает с целью или сам является производным планом.",
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -14245,7 +14607,9 @@
             "job": null,
             "problem": "Источник отсутствует, совпадает с целью или сам является производным планом.",
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -14298,7 +14662,9 @@
             "job": null,
             "problem": "Источник отсутствует, совпадает с целью или сам является производным планом.",
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -14352,7 +14718,9 @@
             "job": null,
             "problem": "Для производного плана с липсинком изменение монтажа не гарантирует синхронизацию речи. Снимите отметку «Липсинк» в сценарии или используйте самостоятельную генерацию.",
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -14416,7 +14784,9 @@
             "job": null,
             "problem": "У источника нет доступного принятого видео. Откройте источник на странице «Производство».",
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -14469,7 +14839,9 @@
             "job": null,
             "problem": "У источника нет доступного принятого видео. Откройте источник на странице «Производство».",
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -14523,7 +14895,9 @@
             "job": null,
             "problem": "У источника нет доступного принятого видео. Откройте источник на странице «Производство».",
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -14577,7 +14951,9 @@
             "job": null,
             "problem": "У источника нет доступного принятого видео. Откройте источник на странице «Производство».",
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -14631,7 +15007,9 @@
             "job": null,
             "problem": "Материал источника устарел. Сначала подготовьте и примите актуальный источник на странице «Производство».",
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -14685,7 +15063,9 @@
             "job": null,
             "problem": "Материал источника устарел. Сначала подготовьте и примите актуальный источник на странице «Производство».",
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -14739,7 +15119,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -14793,7 +15175,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -14847,7 +15231,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -14901,7 +15287,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -14977,7 +15365,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -15089,7 +15479,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -15122,7 +15514,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -15198,7 +15592,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -15310,7 +15706,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -15343,7 +15741,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -15419,7 +15819,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -15531,7 +15933,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -15564,7 +15968,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -15640,7 +16046,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {
             "plan/derived/M01/draft.json": "{\n  \"schema_version\": 1,\n  \"shot\": \"M01\",\n  \"source_shot\": \"M02\",\n  \"recipe\": {\n    \"mode\": \"fit\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  }\n}\n",
@@ -15752,7 +16160,9 @@
             },
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []
@@ -15785,7 +16195,9 @@
             "job": null,
             "problem": null,
             "toolsProblem": null,
-            "hasAsset": true
+            "hasAsset": true,
+            "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+            "targetExists": true
           },
           "changed": {},
           "removed": []

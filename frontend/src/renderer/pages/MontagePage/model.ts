@@ -1,3 +1,4 @@
+import { secondsToFrames } from '@shared/video';
 import { montageTexts } from '@shared/texts/montage';
 import type { MontageClip, MontageDraft, MontageScene, MontageSource, MontageView } from '@shared/montage';
 
@@ -86,10 +87,25 @@ export function sourceClip(source: MontageSource, length: number): MontageClip {
     id: source.scene,
     scene: source.scene,
     path: source.path,
+    source_sha256: source.sha256,
     kind: source.kind,
     source_start_frame: 0,
     source_end_frame_exclusive: Math.max(1, Math.min(length, source.frames ?? length)),
     source_frames: source.frames
+  };
+}
+
+/** Повторный выбор сохраняет монтажные окна и расширения, меняя только выбранный материал и его длину. */
+export function selectClipSource(previous: MontageClip, source: MontageSource): MontageClip {
+  return { ...previous, path: source.path, kind: source.kind, source_sha256: source.sha256, source_frames: source.frames };
+}
+
+/** Явный повторный выбор обновляет снимок только своей сцены; реестр и остальные окна не перебазируются. */
+export function reselectDraftSource(draft: MontageDraft, source: MontageSource, manifestSha256: string | undefined): MontageDraft {
+  return {
+    ...draft,
+    clips: draft.clips.map((clip) => (clip.scene === source.scene ? selectClipSource(clip, source) : clip)),
+    base_manifest_sha256: manifestSha256 ? { ...draft.base_manifest_sha256, [source.scene]: manifestSha256 } : draft.base_manifest_sha256
   };
 }
 
@@ -117,16 +133,40 @@ export function initialDraft(view: MontageView, selected: string[], trackPath: s
   return {
     schema_version: 1,
     name: montageTexts.defaultName,
-    audio: { path: trackPath, start_frame: start, end_frame_exclusive: scenes.at(-1)?.endFrame ?? start },
+    audio: { path: trackPath, source_sha256: view.trackSha256 ?? undefined, start_frame: start, end_frame_exclusive: scenes.at(-1)?.endFrame ?? start },
     clips,
     base_scenes_sha256: view.scenesSha256,
     base_manifest_sha256: { ...view.manifestSha256 }
   };
 }
 
-export function projectMediaUrl(project: string, relative: string): string {
+/** Без сохранённой версии выбранный путь не становится воспроизводимым источником. */
+export function projectMediaUrl(project: string, relative: string, sha256?: string): string | undefined {
+  if (!sha256) return undefined;
   const separator = project.includes('\\') ? '\\' : '/';
-  return window.api.shell.fileUrl(`${project.replace(/[\\/]+$/, '')}${separator}${relative.replace(/^[\\/]+/, '')}`);
+  const url = window.api.shell.fileUrl(`${project.replace(/[\\/]+$/, '')}${separator}${relative.replace(/^[\\/]+/, '')}`);
+  return `${url}${url.includes('?') ? '&' : '?'}sha256=${encodeURIComponent(sha256)}`;
+}
+
+/** Старый черновик остаётся редактируемым, но текущий каталог не подменяет выбранные байты. */
+export function selectedSourceProblem(draft: MontageDraft, view: MontageView): string | null {
+  if (!draft.audio.source_sha256 || draft.audio.path !== view.trackPath || draft.audio.source_sha256 !== view.trackSha256)
+    return montageTexts.trackVersionRequired;
+  if (view.duration !== null && draft.audio.end_frame_exclusive > secondsToFrames(view.duration, view.fps)) return montageTexts.audioPastEnd;
+  for (const clip of draft.clips) {
+    const source = view.sources.find(
+      (source) => source.scene === clip.scene && source.kind === clip.kind && samePath(source.path, clip.path) && source.sha256 === clip.source_sha256
+    );
+    if (!clip.source_sha256 || !source) return montageTexts.sourceVersionRequired;
+    if (clip.kind === 'video' && source.frames !== null && clip.source_end_frame_exclusive > source.frames) return montageTexts.sourceBoundsRequired;
+  }
+  return null;
+}
+
+/** Явный повторный выбор меняет только версию песни, сохраняя окна и дополнительные поля. */
+export function selectCurrentTrack(draft: MontageDraft, view: MontageView): MontageDraft {
+  if (!view.trackPath || !view.trackSha256) return draft;
+  return { ...draft, audio: { ...draft.audio, path: view.trackPath, source_sha256: view.trackSha256 } };
 }
 
 /** Время кадра «мм:сс:кк» на сетке fps проекта. */
@@ -142,7 +182,8 @@ export interface DraftHistory {
   present: MontageDraft;
   future: MontageDraft[];
 }
-export type HistoryAction = { type: 'commit' | 'reset'; draft: MontageDraft } | { type: 'undo' | 'redo' } | { type: 'metadata'; path: string; frames: number };
+export type HistoryAction =
+  { type: 'commit' | 'reset'; draft: MontageDraft } | { type: 'undo' | 'redo' } | { type: 'metadata'; path: string; frames: number; sha256?: string };
 export function historyReducer(state: DraftHistory, action: HistoryAction): DraftHistory {
   if (action.type === 'reset') return { past: [], present: action.draft, future: [] };
   if (action.type === 'commit')
@@ -154,17 +195,15 @@ export function historyReducer(state: DraftHistory, action: HistoryAction): Draf
   if (action.type === 'redo')
     return state.future.length ? { past: [...state.past, state.present], present: state.future[0], future: state.future.slice(1) } : state;
   if (action.type !== 'metadata') return state;
-  // Метаданные не являются монтажной правкой: обновляем и историю, чтобы undo не возвращал неизвестную длину.
+  // Метаданные своей версии уточняют только длину. Монтажные окна и неизвестные поля сохраняются даже у слишком короткого нового материала.
   const enrich = (draft: MontageDraft): MontageDraft => ({
     ...draft,
     clips: draft.clips.map((clip) =>
-      clip.path !== action.path
+      clip.path !== action.path || !action.sha256 || clip.source_sha256 !== action.sha256
         ? clip
         : {
             ...clip,
-            source_frames: action.frames,
-            source_start_frame: Math.min(clip.source_start_frame, action.frames - 1),
-            source_end_frame_exclusive: Math.min(clip.source_end_frame_exclusive, action.frames)
+            source_frames: action.frames
           }
     )
   });

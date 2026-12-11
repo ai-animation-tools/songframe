@@ -47,8 +47,8 @@ func (s *DerivedShotService) Build(project, shot string, recipe json.RawMessage)
 }
 
 // Accept — derivedShots:accept: задание приёмки показанной свежей пробы. replace подтверждает
-// замену уже принятого комплекта.
-func (s *DerivedShotService) Accept(project, shot, previewID, resultToken string, replace bool) (*derivedworkflow.View, error) {
+// замену уже принятого комплекта; targetVersion относится к показанной пользователю цели.
+func (s *DerivedShotService) Accept(project, shot, previewID, resultToken, targetVersion string, replace bool) (*derivedworkflow.View, error) {
 	projectgit.Before(context.Background(), project, projectgit.OperationDerivedAccept)
-	return wire.Done(s.workflow.Accept(project, shot, previewID, resultToken, replace))
+	return wire.Done(s.workflow.Accept(project, shot, previewID, resultToken, targetVersion, replace))
 }

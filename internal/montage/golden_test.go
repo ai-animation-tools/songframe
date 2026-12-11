@@ -269,6 +269,21 @@ func TestMontageGolden(t *testing.T) {
 						}
 						files[folder+"/"+name] = string(data)
 					}
+					// Пинованные входы — заданная часть контракта Export. Читаем только
+					// перечисленные ожиданием файлы sources, без общего снимка папки.
+					if expectedFiles, ok := expected["files"].(map[string]any); ok {
+						for name := range expectedFiles {
+							if !strings.Contains(name, "/sources/") {
+								continue
+							}
+							actual := folder + "/sources/" + filepath.Base(name)
+							data, err := os.ReadFile(filepath.Join(m.project, filepath.FromSlash(actual)))
+							if err != nil {
+								t.Fatal(err)
+							}
+							files[actual] = string(data)
+						}
+					}
 					outcome["files"] = files
 				case "apply":
 					info, err := service.Apply(m.project, draft())

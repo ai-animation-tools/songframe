@@ -125,7 +125,7 @@ func TestDerivedShotFlow(t *testing.T) {
 	if view.Preview == nil || !view.Preview.Fresh || view.Preview.Accepted {
 		t.Fatalf("проба: %+v", view.Preview)
 	}
-	view, err = service.Accept(project, "M05", view.Preview.ID, view.Preview.ResultToken, true)
+	view, err = service.Accept(project, "M05", view.Preview.ID, view.Preview.ResultToken, view.TargetVersion, true)
 	if err != nil {
 		t.Fatal(err)
 	}

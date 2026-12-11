@@ -14,6 +14,7 @@ import (
 
 	"songframe/internal/dynvalue"
 	"songframe/internal/projectfile"
+	"songframe/internal/projectfs"
 	"songframe/internal/timing"
 )
 
@@ -28,12 +29,14 @@ type Scene struct {
 // Source — MontageSource: видео или карточка сцены, которые можно положить на дорожку. Path —
 // от корня проекта; Frames — известная длина в кадрах частоты проекта или null.
 type Source struct {
-	ID       string   `json:"id"`
-	Scene    string   `json:"scene"`
-	Title    string   `json:"title"`
-	Label    string   `json:"label"`
-	Path     string   `json:"path"`
-	Kind     string   `json:"kind"`
+	ID    string `json:"id"`
+	Scene string `json:"scene"`
+	Title string `json:"title"`
+	Label string `json:"label"`
+	Path  string `json:"path"`
+	Kind  string `json:"kind"`
+	// Sha256 удостоверяет фактические байты выбранного файла, а не только запись манифеста.
+	Sha256   string   `json:"sha256"`
 	Frames   *float64 `json:"frames"`
 	Original bool     `json:"original"`
 	// Attempt — скачанный результат рабочего пакета, ещё не принятый в assets (поле есть только
@@ -177,11 +180,18 @@ var (
 )
 
 // ViewProject собирает каталог монтажа. Читает только небольшие JSON и метаданные
-// файлов: инструменты и FFmpeg не запускаются, байты видеороликов не перечитываются (полные платные
-// оригиналы не хешируются). Сценарий без готового реестра останавливает каталог до музыки и
+// файлов и фактические отпечатки доступных материалов: инструменты и кодеки не запускаются. Сценарий без готового реестра останавливает каталог до музыки и
 // материалов; ошибки отдельных комплектов, пакетов и черновиков становятся problems. Ошибка —
 // только сбой чтения самого проекта (например, каталог пакетов оказался файлом).
 func ViewProject(project string) (*View, error) {
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	return viewProjectLocked(project)
+}
+
+// viewProjectLocked обслуживает уже заблокированный выбор источников Export/Apply.
+// Список сохранённых черновиков читает loadDraftLocked без повторного захвата замка.
+func viewProjectLocked(project string) (*View, error) {
 	view := &View{
 		ScenarioStatus: "missing", LyricLines: []LyricLine{}, Scenes: []Scene{}, Sources: []Source{},
 		ManifestSha256: json.RawMessage("{}"), Saved: []Saved{}, Problems: []string{}, manifests: map[string]string{},
@@ -251,13 +261,22 @@ func ViewProject(project string) (*View, error) {
 			view.Problems = append(view.Problems, scene+": "+err.Error())
 			return
 		}
+		digest, err := fileHash(filepath.Join(project, filepath.FromSlash(path)))
+		if err != nil {
+			view.Problems = append(view.Problems, scene+": "+err.Error())
+			return
+		}
+		// Длина описывает байты квитанции. Подмена по прежнему имени не получает её автоматически.
+		if expected, ok := object.Value("sha256").(string); !ok || !strings.EqualFold(expected, digest) {
+			frames = nil
+		}
 		for _, source := range view.Sources {
 			if source.Scene == scene && source.Path == path {
 				return
 			}
 		}
 		view.Sources = append(view.Sources, Source{
-			ID: scene + ":" + path, Scene: scene, Title: title, Label: label, Path: path, Kind: "video",
+			ID: scene + ":" + path, Scene: scene, Title: title, Label: label, Path: path, Kind: "video", Sha256: digest,
 			Frames: frames, Original: original, Attempt: attempt,
 		})
 	}
@@ -327,8 +346,13 @@ func ViewProject(project string) (*View, error) {
 		}
 		path := "plan/animatic/cards/" + scene.ID + ".png"
 		if dynvalue.Exists(filepath.Join(project, filepath.FromSlash(path))) {
+			digest, err := fileHash(filepath.Join(project, filepath.FromSlash(path)))
+			if err != nil {
+				view.Problems = append(view.Problems, scene.ID+": "+err.Error())
+				continue
+			}
 			view.Sources = append(view.Sources, Source{
-				ID: scene.ID + ":" + path, Scene: scene.ID, Title: scene.Title, Label: textSceneCard, Path: path, Kind: "card",
+				ID: scene.ID + ":" + path, Scene: scene.ID, Title: scene.Title, Label: textSceneCard, Path: path, Kind: "card", Sha256: digest,
 			})
 		} else {
 			view.Problems = append(view.Problems, textSceneMediaMissing(scene.ID, path))
@@ -346,7 +370,7 @@ func ViewProject(project string) (*View, error) {
 				continue
 			}
 			id := strings.TrimSuffix(file, ".json")
-			draft, err := Load(project, id)
+			draft, err := loadDraftLocked(project, id)
 			if err == nil {
 				var info os.FileInfo
 				if info, err = os.Stat(filepath.Join(folder, file)); err == nil {
@@ -471,6 +495,16 @@ func viewLyrics(project string, view *View) error {
 	}
 	view.TrackSha256 = timingView.TrackSha256
 	view.Duration = timingView.Duration
+	if view.TrackPath != nil {
+		digest, err := fileHash(filepath.Join(project, filepath.FromSlash(*view.TrackPath)))
+		if err != nil {
+			return err
+		}
+		if timingView.TrackSha256 == nil || !strings.EqualFold(*timingView.TrackSha256, digest) {
+			view.Duration = nil
+		}
+		view.TrackSha256 = &digest
+	}
 	view.Problems = append(view.Problems, timingView.Problems...)
 	saved, err := dynvalue.Parse(timingView.Timing)
 	if err != nil {

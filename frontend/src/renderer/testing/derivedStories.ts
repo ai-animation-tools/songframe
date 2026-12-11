@@ -54,6 +54,8 @@ export function derivedView(overrides: Partial<DerivedShotView> = {}): DerivedSh
     problem: null,
     toolsProblem: null,
     hasAsset: false,
+    targetExists: overrides.targetExists ?? overrides.hasAsset ?? false,
+    targetVersion: overrides.hasAsset ? 'target-existing' : 'target-absent',
     ...overrides
   };
 }
@@ -77,7 +79,7 @@ function derivedJob(operation: 'build' | 'accept', shot: string, sequence: numbe
 export const DERIVED_ACCEPT_FAILURE = 'Не удалось обновить представления. Кандидат сохранён: повторите приёмку без новой сборки.';
 
 /** Вызов сборки или приёмки в том виде, в каком его получила модель, до проверок. */
-export type DerivedScenarioCall = { operation: 'build' } | { operation: 'accept'; id: string; resultToken: string; replace: boolean };
+export type DerivedScenarioCall = { operation: 'build' } | { operation: 'accept'; id: string; resultToken: string; targetVersion: string; replace: boolean };
 
 export interface DerivedScenarioOptions {
   view?: Partial<DerivedShotView>;
@@ -92,7 +94,11 @@ export interface DerivedScenarioOptions {
 
 /** Настоящий useDerivedShot видит running и получает квитанцию только следующим опросом через 1800 мс.
  * Очистка отменяет даже незавершённые ответы: соседняя история не наследует задания и кандидаты. */
-export function createDerivedScenario(options: DerivedScenarioOptions = {}): { api: { derivedShots: DerivedShotApi }; dispose(): void } {
+export function createDerivedScenario(options: DerivedScenarioOptions = {}): {
+  api: { derivedShots: DerivedShotApi };
+  replaceTarget(shot: string): void;
+  dispose(): void;
+} {
   const views = new Map<string, DerivedShotView>();
   const timers = new Map<ReturnType<typeof setTimeout>, () => void>();
   let disposed = false;
@@ -187,15 +193,17 @@ export function createDerivedScenario(options: DerivedScenarioOptions = {}): { a
       });
       return snapshot(view);
     },
-    async accept(_project, shot, id, resultToken, replace) {
-      options.onCall?.({ operation: 'accept', id, resultToken, replace });
+    async accept(_project, shot, id, resultToken, targetVersion, replace = false) {
+      options.onCall?.({ operation: 'accept', id, resultToken, targetVersion, replace });
       const view = get(shot);
       executable(view);
       if (!view.preview || view.preview.id !== id || view.preview.resultToken !== resultToken) throw new Error(texts.previewMissing);
       if (!view.preview.fresh) throw new Error(texts.previewStale);
-      if (view.hasAsset && !replace) throw new Error(texts.replacementRequired);
+      if (view.targetVersion !== targetVersion) throw new Error('Целевой комплект изменился. Подтвердите замену заново.');
+      if (view.targetExists && !replace) throw new Error(texts.replacementRequired);
       await wait(400);
       executable(view);
+      if (view.targetVersion !== targetVersion) throw new Error('Целевой комплект изменился. Подтвердите замену заново.');
       view.job = derivedJob('accept', shot, ++sequence);
       later(1100, () => {
         if (options.failAcceptOnce && !failedAccept) {
@@ -204,6 +212,8 @@ export function createDerivedScenario(options: DerivedScenarioOptions = {}): { a
           return;
         }
         view.hasAsset = true;
+        view.targetExists = true;
+        view.targetVersion = `target-accepted-${sequence}`;
         view.preview = { ...view.preview!, accepted: true };
         terminal(view);
       });
@@ -212,6 +222,12 @@ export function createDerivedScenario(options: DerivedScenarioOptions = {}): { a
   };
   return {
     api: { derivedShots },
+    replaceTarget(shot) {
+      const view = get(shot);
+      view.targetExists = true;
+      view.hasAsset = true;
+      view.targetVersion = `target-external-${++sequence}`;
+    },
     dispose() {
       disposed = true;
       for (const [timer, cancel] of timers) {

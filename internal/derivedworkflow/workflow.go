@@ -18,6 +18,7 @@ import (
 	"strings"
 
 	"songframe/internal/acceptance"
+	"songframe/internal/deriveshot"
 	"songframe/internal/dynvalue"
 	"songframe/internal/filedigest"
 	"songframe/internal/jobs"
@@ -85,6 +86,9 @@ type View struct {
 	Problem       *string          `json:"problem"`
 	ToolsProblem  *string          `json:"toolsProblem"`
 	HasAsset      bool             `json:"hasAsset"`
+	// TargetVersion и TargetExists удостоверяют именно показанную папку, включая отсутствие.
+	TargetVersion string `json:"targetVersion"`
+	TargetExists  bool   `json:"targetExists"`
 }
 
 // Workflow — операции страницы производного плана. Состояния не хранит: всё читается из проекта
@@ -412,6 +416,12 @@ func (w *Workflow) View(project, shot string) (*View, error) {
 	if err != nil {
 		return nil, err
 	}
+	lock := projectfs.LockProject(canonical)
+	defer lock.Unlock()
+	targetVersion, targetExists, err := deriveshot.TargetVersion(canonical, shot)
+	if err != nil {
+		return nil, err
+	}
 	registry := read(filepath.Join(canonical, "plan", "scenes.json"))
 	scenes, _ := dynvalue.AsArray(dynvalue.Get(registry, "scenes"))
 	target := findByID(scenes, shot)
@@ -501,6 +511,8 @@ func (w *Workflow) View(project, shot string) (*View, error) {
 		Problem:       optional(problem),
 		ToolsProblem:  optional(toolsProblem),
 		HasAsset:      dynvalue.Exists(filepath.Join(canonical, "assets", "shots", shot, "manifest.json")),
+		TargetVersion: targetVersion,
+		TargetExists:  targetExists,
 	}, nil
 }
 
@@ -599,7 +611,7 @@ func (w *Workflow) Build(project, shot string, value any) (*View, error) {
 }
 
 // Accept — запускает приёмку показанной свежей пробы.
-func (w *Workflow) Accept(project, shot, id, token string, replace bool) (*View, error) {
+func (w *Workflow) Accept(project, shot, id, token, targetVersion string, replace bool) (*View, error) {
 	view, err := w.View(project, shot)
 	if err != nil {
 		return nil, err
@@ -614,10 +626,15 @@ func (w *Workflow) Accept(project, shot, id, token string, replace bool) (*View,
 	if !preview.Fresh {
 		return nil, errors.New(textPreviewStale)
 	}
-	if view.HasAsset && !replace && !preview.Accepted {
+	// Идемпотентный повтор уже принятой пробы решает журнал инструмента: он проверяет
+	// целое after-дерево. Новое согласие на другую цель всё равно требует её свежей версии.
+	if targetVersion == "" || (targetVersion != deriveshot.MissingTargetVersion && !shaPattern.MatchString(targetVersion)) || (!preview.Accepted && targetVersion != view.TargetVersion) {
+		return nil, errors.New("Комплект плана изменился. Заново подтвердите замену; пробу пересобирать не нужно.")
+	}
+	if view.TargetExists && !replace && !preview.Accepted {
 		return nil, errors.New(textReplacementRequired)
 	}
-	args := []string{"accept", "--work-dir", "plan/derived/" + shot + "/" + id, "--confirm", token}
+	args := []string{"accept", "--work-dir", "plan/derived/" + shot + "/" + id, "--confirm", token, "--target-version", targetVersion}
 	if replace {
 		args = append(args, "--replace")
 	}

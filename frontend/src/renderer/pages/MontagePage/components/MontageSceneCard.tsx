@@ -70,7 +70,7 @@ export function MontageSceneCard({
       ) : null}
       <Stack spacing={1} sx={{ mt: sources.length ? 1.5 : 0 }}>
         {sources.map((source) => {
-          const selected = used?.path === source.path;
+          const selected = used?.path === source.path && used.source_sha256 === source.sha256;
           const color = materialColor(source);
           return (
             <Box

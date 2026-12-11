@@ -2,7 +2,7 @@ package montage
 
 import (
 	"errors"
-	"path/filepath"
+	"strings"
 
 	"songframe/internal/dynvalue"
 )
@@ -15,12 +15,10 @@ type checkedDraft struct {
 	clips  []*dynvalue.Object
 }
 
-// validate проверяет черновик монтажа. Незавершённый черновик
-// (complete=false) проверяется структурно: снимок SHA, переносимые пути (с checkFiles — и наличие
-// файлов), кадровые границы, неповторяющиеся сцены и фрагменты, длина участка в пределах известной
-// длины исходника. Полный (complete) дополнительно требует сцены текущего реестра, равенство длины
-// видеодорожки участку музыки, текущий трек и участок внутри песни. Возвращается первая ошибка;
-// порядок проверок зафиксирован эталоном.
+// validate проверяет форму и кадровые окна черновика без присвоения новых метаданных.
+// Редактируемый режим сохраняет окна даже при противоречивой старой длине: они исправляются
+// в редакторе. Полный режим требует версии всех источников, доступные файлы, известные планы,
+// пригодные длины и музыкальный диапазон; фактические байты затем сверяет draftSources.
 func validate(project string, value any, complete bool, view *View, checkFiles bool) (checkedDraft, error) {
 	object, ok := dynvalue.AsObject(value)
 	if !ok {
@@ -44,6 +42,9 @@ func validate(project string, value any, complete bool, view *View, checkFiles b
 		}
 	}
 	if _, err := projectPath(project, audio.Value("path"), checkFiles); err != nil {
+		return checkedDraft{}, err
+	}
+	if _, err := sourceVersion(audio, complete); err != nil {
 		return checkedDraft{}, err
 	}
 	start, end := audio.Value("start_frame"), audio.Value("end_frame_exclusive")
@@ -73,6 +74,9 @@ func validate(project string, value any, complete bool, view *View, checkFiles b
 		if _, err := projectPath(project, clip.Value("path"), checkFiles); err != nil {
 			return checkedDraft{}, err
 		}
+		if _, err := sourceVersion(clip, complete); err != nil {
+			return checkedDraft{}, err
+		}
 		first, last := clip.Value("source_start_frame"), clip.Value("source_end_frame_exclusive")
 		if !isFrame(first) || !isFrame(last) || last.(float64) <= first.(float64) {
 			return checkedDraft{}, errors.New(textInvalidClipBounds(scene))
@@ -89,25 +93,16 @@ func validate(project string, value any, complete bool, view *View, checkFiles b
 		if view != nil {
 			for _, source := range view.Sources {
 				if dynvalue.StrictEqual(path, source.Path) && source.Scene == scene && dynvalue.StrictEqual(kind, source.Kind) {
-					if source.Frames != nil {
+					if expected, _ := clip.Value("source_sha256").(string); source.Frames != nil && strings.EqualFold(expected, source.Sha256) {
 						limit = *source.Frames
 					}
 					break
 				}
 			}
 		}
-		// При сохранении известная длина проверяется и при source_frames=null. Изменённый комплект
-		// не подменяет метаданные старого черновика: его всё ещё можно открыть и сохранить.
-		if checkFiles && view == nil && kind == "video" {
-			known, err := manifestLimit(project, scene, path, snapshot, gridFPS(project, view))
-			if err != nil {
-				return checkedDraft{}, err
-			}
-			if known != nil {
-				limit = *known
-			}
-		}
-		if bound, ok := number(limit); ok && kind == "video" && last.(float64) > bound {
+		// Редактируемый черновик сохраняет собственную длину и версию: текущий манифест
+		// не обогащает исчезнувший либо изменённый материал новыми метаданными.
+		if bound, ok := number(limit); complete && ok && kind == "video" && last.(float64) > bound {
 			return checkedDraft{}, errors.New(textSourceBoundsExceeded(scene))
 		}
 		if complete {
@@ -137,61 +132,4 @@ func validate(project string, value any, complete bool, view *View, checkFiles b
 		}
 	}
 	return result, nil
-}
-
-// gridFPS — частота кадров шкалы черновика: из вида, если он передан, иначе из реестра сцен.
-func gridFPS(project string, view *View) float64 {
-	if view != nil {
-		return view.FPS
-	}
-	return readRegistry(project).fps
-}
-
-// manifestLimit — известная длина выбранного видео по текущему манифесту сцены, если снимок
-// черновика совпадает с ним: original (по original_media) или принятый клип (frames) в кадрах
-// частоты fps. Иначе nil.
-func manifestLimit(project, scene string, path any, snapshot *dynvalue.Object, fps float64) (*float64, error) {
-	dir := filepath.Join(project, "assets", "shots", scene)
-	manifestPath := filepath.Join(dir, "manifest.json")
-	if !dynvalue.Exists(manifestPath) {
-		return nil, nil
-	}
-	digest, err := fileHash(manifestPath)
-	if err != nil {
-		return nil, err
-	}
-	if !dynvalue.StrictEqual(snapshot.Value(scene), digest) {
-		return nil, nil
-	}
-	manifest, err := readObject(manifestPath, labelSceneMaterials)
-	if err != nil {
-		return nil, err
-	}
-	generation, edit := section(manifest, "generation"), section(manifest, "accepted_edit")
-	var editFrames *float64
-	if value, ok := number(edit.Value("frames")); ok && isFrame(value) {
-		editFrames = &value
-	}
-	var limit *float64
-	for _, candidate := range []struct {
-		descriptor any
-		frames     *float64
-	}{{generation.Value("original"), originalFrames(generation.Value("original_media"), fps)}, {edit.Value("video"), editFrames}} {
-		descriptor, ok := dynvalue.AsObject(candidate.descriptor)
-		if !ok {
-			continue
-		}
-		name, ok := descriptor.Value("path").(string)
-		if !ok {
-			continue
-		}
-		base := dir
-		if dynvalue.StrictEqual(descriptor.Value("root"), "source") {
-			base = filepath.Join(project, "source")
-		}
-		if dynvalue.StrictEqual(path, portable(project, join(base, name))) && candidate.frames != nil {
-			limit = candidate.frames
-		}
-	}
-	return limit, nil
 }

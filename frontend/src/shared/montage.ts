@@ -7,6 +7,8 @@ export interface MontageClip {
   scene: string;
   /** Путь от корня выбранного проекта, без привязки к компьютеру. */
   path: string;
+  /** Отпечаток выбранных байтов; отсутствует у старого черновика до явного выбора. */
+  source_sha256?: string;
   kind: 'video' | 'card';
   source_start_frame: number;
   source_end_frame_exclusive: number;
@@ -17,9 +19,9 @@ export interface MontageClip {
 export interface MontageDraft {
   schema_version: 1;
   name: string;
-  audio: { path: string; start_frame: number; end_frame_exclusive: number };
+  audio: { path: string; start_frame: number; end_frame_exclusive: number; source_sha256?: string };
   clips: MontageClip[];
-  /** Снимок реестра и комплектов нужен только для явного применения к сценам. */
+  /** Снимок реестра и комплектов дополняет версии выбранных байтов при применении. */
   base_scenes_sha256: string;
   base_manifest_sha256: Record<string, string>;
 }
@@ -30,6 +32,8 @@ export interface MontageSource {
   title: string;
   label: string;
   path: string;
+  /** Фактический отпечаток текущего материала каталога. */
+  sha256: string;
   kind: 'video' | 'card';
   frames: number | null;
   /** Оригинал разрешает расширять монтаж в пределах полного ролика. */

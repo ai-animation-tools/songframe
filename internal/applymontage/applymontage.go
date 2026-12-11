@@ -373,7 +373,7 @@ func prepareDraft(ctx context.Context, value any, root string) (*toolrt.Dict, pr
 	if audio == nil {
 		return nil, prepared{}, valueError(textNoAudio)
 	}
-	if unknownKeys(audio, "path", "start_frame", "end_frame_exclusive") {
+	if unknownKeys(audio, "path", "start_frame", "end_frame_exclusive", "source_sha256") {
 		return nil, prepared{}, valueError(textAudioFields)
 	}
 	start, err := integer(audio.Value("start_frame"), "audio.start_frame", 0)
@@ -431,7 +431,7 @@ func prepareDraft(ctx context.Context, value any, root string) (*toolrt.Dict, pr
 		if !known {
 			return nil, prepared{}, valueError(textVideoOnly)
 		}
-		if unknownKeys(clip, "id", "scene", "path", "kind", "source_start_frame", "source_end_frame_exclusive", "source_frames") {
+		if unknownKeys(clip, "id", "scene", "path", "kind", "source_start_frame", "source_end_frame_exclusive", "source_frames", "source_sha256") {
 			return nil, prepared{}, valueError(textClipFields)
 		}
 		// Код из реестра — строка (sceneregistry.Validate), значит и сцена участка — строка.
@@ -524,6 +524,9 @@ func prepareDraft(ctx context.Context, value any, root string) (*toolrt.Dict, pr
 		return nil, prepared{}, valueError(textFillWindow)
 	}
 	if err := assertBaseline(draft, root); err != nil {
+		return nil, prepared{}, err
+	}
+	if err := verifyDraftMaterials(root, draft); err != nil {
 		return nil, prepared{}, err
 	}
 	plan, err := buildreview.Prepare(ctx, toolcli.Record(
@@ -918,6 +921,11 @@ func Apply(ctx context.Context, draftValue any, rootPath string, updateViews boo
 	publishing := false
 	err = func() error {
 		if err := stageProject(root, stage); err != nil {
+			return err
+		}
+		// Выбранные версии заменяют возможные жёсткие ссылки staging отдельными копиями:
+		// чужая запись в прежний inode во время рендера не меняет материал монтажа.
+		if err := pinDraftMaterials(root, stage, draft); err != nil {
 			return err
 		}
 		// Копия согласована с общим снимком; длительный рендер не удерживает проект.

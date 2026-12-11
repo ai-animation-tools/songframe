@@ -21,8 +21,9 @@ export type MontageWindowMessage =
   | { type: 'ready' }
   | { type: 'state'; state: MontageWindowState }
   | { type: 'frame'; frame: number }
-  | { type: 'metadata'; path: string; frames: number }
+  | { type: 'metadata'; path: string; frames: number; sha256?: string }
   | { type: 'trackFrames'; frames: number }
+  | { type: 'sourceUnavailable' }
   | { type: 'preferences'; loop: boolean; volume: number }
   | { type: 'command'; action: 'toggle' | 'previousFrame' | 'nextFrame' };
 

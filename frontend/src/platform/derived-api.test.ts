@@ -18,6 +18,7 @@ const view = {
   sourceTitle: 'Двор',
   sourcePath: '/клип/assets/shots/M03/video.mp4',
   sourceVersion: 'source-v2',
+  targetVersion: 'target-v3',
   sourceFrames: 150,
   targetFrames: 90,
   recipe,
@@ -25,7 +26,8 @@ const view = {
   job: null,
   problem: null,
   toolsProblem: null,
-  hasAsset: false
+  hasAsset: false,
+  targetExists: false
 };
 
 /** Задание Go: поля modelDownload и error адаптер не передаёт в контракт. */
@@ -68,9 +70,15 @@ describe('derivedShots поверх DerivedShotService', () => {
     expect(built.job?.id).toBe('job-1');
     expect(built.job).not.toHaveProperty('modelDownload');
     expect(built.job).not.toHaveProperty('error');
-    await api.derivedShots.accept('/клип', 'M05', 'id-1', 'a'.repeat(64), true);
+    await api.derivedShots.accept('/клип', 'M05', 'id-1', 'a'.repeat(64), 'target-v3', true);
     expect(Build).toHaveBeenCalledWith('/клип', 'M05', recipe);
-    expect(Accept).toHaveBeenCalledWith('/клип', 'M05', 'id-1', 'a'.repeat(64), true);
+    expect(Accept).toHaveBeenCalledWith('/клип', 'M05', 'id-1', 'a'.repeat(64), 'target-v3', true);
+  });
+
+  it('первое принятие передаёт показанное отсутствие цели и replace=false по умолчанию', async () => {
+    const Accept = vi.fn(async () => view);
+    await harness({ Accept }).derivedShots.accept('/клип', 'M05', 'candidate', 'result', 'target-absent');
+    expect(Accept).toHaveBeenCalledExactlyOnceWith('/клип', 'M05', 'candidate', 'result', 'target-absent', false);
   });
 
   it('ошибка Go — SERVICE_FAILED с текстом сервиса', async () => {

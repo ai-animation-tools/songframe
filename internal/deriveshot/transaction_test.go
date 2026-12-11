@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"songframe/internal/assetpackage"
+	"songframe/internal/projectfs"
 	"songframe/internal/toolrt"
 )
 
@@ -63,7 +64,13 @@ func findCase(t *testing.T, file goldenFile, name string) goldenCase {
 
 // accept запускает приёмку; args — дополнительные флаги.
 func (f *fixture) accept(ctx context.Context, args ...string) (code int, message string) {
-	output := Run(ctx, f.project, append([]string{"accept", "--work-dir", f.work, "--confirm", f.token, "--json"}, args...))
+	lock := projectfs.LockProject(f.project)
+	version, _, err := TargetVersion(f.project, "M05")
+	lock.Unlock()
+	if err != nil {
+		return 1, err.Error()
+	}
+	output := Run(ctx, f.project, append([]string{"accept", "--work-dir", f.work, "--confirm", f.token, "--target-version", version, "--json"}, args...))
 	var result struct {
 		Message string `json:"message"`
 	}

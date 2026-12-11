@@ -71,13 +71,14 @@ func makeDraft(t *testing.T, root string, intervals ...interval) *toolrt.Dict {
 			"path", "assets/shots/"+item.scene+"/"+original.Value("path").(string), "kind", "video",
 			"source_start_frame", toolrt.NewInt(item.start), "source_end_frame_exclusive", toolrt.NewInt(item.end),
 			"source_frames", nil,
+			"source_sha256", digest("assets/shots/"+item.scene+"/"+original.Value("path").(string)),
 		))
 		hashes.Set(item.scene, digest(name))
 	}
 	first, last := intervals[0].scene, intervals[len(intervals)-1].scene
 	return toolcli.Record(
 		"schema_version", toolrt.NewInt(1), "name", "Ручной монтаж", "clips", clips,
-		"audio", toolcli.Record("path", "source/track.mp3", "start_frame", scenes[first].Value("start_frame"),
+		"audio", toolcli.Record("path", "source/track.mp3", "source_sha256", digest("source/track.mp3"), "start_frame", scenes[first].Value("start_frame"),
 			"end_frame_exclusive", scenes[last].Value("end_frame_exclusive")),
 		"base_scenes_sha256", digest("plan/scenes.json"), "base_manifest_sha256", hashes,
 	)

@@ -24,7 +24,7 @@
         {
           "op": "write",
           "path": "source/manifest.json",
-          "text": "{\"schema_version\":1,\"track\":{\"path\":\"track.mp3\",\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"duration_seconds\":4}}"
+          "text": "{\"schema_version\":1,\"track\":{\"path\":\"track.mp3\",\"sha256\":\"44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4\",\"duration_seconds\":4}}"
         },
         {
           "op": "write",
@@ -44,7 +44,7 @@
         {
           "op": "write",
           "path": "assets/shots/M01/manifest.json",
-          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\"},\"frames\":30,\"fps\":30}}"
+          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\",\"sha256\":\"ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\",\"sha256\":\"16f7107755511f9a32a42c7f6ab429d532e6fb05de0fb09c73f78008fe35aa53\"},\"frames\":30,\"fps\":30}}"
         },
         {
           "op": "write",
@@ -59,7 +59,7 @@
         {
           "op": "write",
           "path": "assets/shots/M02/manifest.json",
-          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\"},\"frames\":30,\"fps\":30}}"
+          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\",\"sha256\":\"a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\",\"sha256\":\"111957728e3aa14dd3fddfff3ced98f61f69026bfdc6e1343650c73c24436fbf\"},\"frames\":30,\"fps\":30}}"
         },
         {
           "op": "write",
@@ -72,7 +72,7 @@
             "scenarioStatus": "ready",
             "fps": 30,
             "trackPath": "source/track.mp3",
-            "trackSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trackSha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4",
             "duration": 4,
             "lyricLines": [],
             "lyricProblem": "Разметка строк песни недоступна. Создайте её на странице «Тайминги».",
@@ -105,7 +105,8 @@
                 "path": "assets/shots/M01/original.mp4",
                 "kind": "video",
                 "frames": 60,
-                "original": true
+                "original": true,
+                "sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "M01:assets/shots/M01/video.mp4",
@@ -115,7 +116,8 @@
                 "path": "assets/shots/M01/video.mp4",
                 "kind": "video",
                 "frames": 30,
-                "original": false
+                "original": false,
+                "sha256": "16f7107755511f9a32a42c7f6ab429d532e6fb05de0fb09c73f78008fe35aa53"
               },
               {
                 "id": "M02:assets/shots/M02/original.mp4",
@@ -125,7 +127,8 @@
                 "path": "assets/shots/M02/original.mp4",
                 "kind": "video",
                 "frames": 60,
-                "original": true
+                "original": true,
+                "sha256": "a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d"
               },
               {
                 "id": "M02:assets/shots/M02/video.mp4",
@@ -135,7 +138,8 @@
                 "path": "assets/shots/M02/video.mp4",
                 "kind": "video",
                 "frames": 30,
-                "original": false
+                "original": false,
+                "sha256": "111957728e3aa14dd3fddfff3ced98f61f69026bfdc6e1343650c73c24436fbf"
               },
               {
                 "id": "M03:plan/animatic/cards/M03.png",
@@ -145,13 +149,14 @@
                 "path": "plan/animatic/cards/M03.png",
                 "kind": "card",
                 "frames": null,
-                "original": false
+                "original": false,
+                "sha256": "7262aaa0afc9171d89327e0f560b95c36d942e6ff0205fb0149f9671163d573b"
               }
             ],
             "scenesSha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "manifestSha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             },
             "saved": [],
             "problems": []
@@ -183,7 +188,7 @@
         {
           "op": "write",
           "path": "source/manifest.json",
-          "text": "{\"schema_version\":1,\"track\":{\"path\":\"track.mp3\",\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"duration_seconds\":4}}"
+          "text": "{\"schema_version\":1,\"track\":{\"path\":\"track.mp3\",\"sha256\":\"44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4\",\"duration_seconds\":4}}"
         },
         {
           "op": "write",
@@ -203,7 +208,7 @@
         {
           "op": "write",
           "path": "assets/shots/M01/manifest.json",
-          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\"},\"frames\":30,\"fps\":30}}"
+          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\",\"sha256\":\"ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\",\"sha256\":\"16f7107755511f9a32a42c7f6ab429d532e6fb05de0fb09c73f78008fe35aa53\"},\"frames\":30,\"fps\":30}}"
         },
         {
           "op": "write",
@@ -218,7 +223,7 @@
         {
           "op": "write",
           "path": "assets/shots/M02/manifest.json",
-          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\"},\"frames\":30,\"fps\":30}}"
+          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\",\"sha256\":\"a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\",\"sha256\":\"111957728e3aa14dd3fddfff3ced98f61f69026bfdc6e1343650c73c24436fbf\"},\"frames\":30,\"fps\":30}}"
         },
         {
           "op": "write",
@@ -228,7 +233,7 @@
         {
           "op": "write",
           "path": "plan/audio/timing.json",
-          "text": "{\"version\":2,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"lines\":[{\"id\":7,\"source_line\":2,\"start\":1.25,\"end\":2.5},{\"id\":8,\"source_line\":3,\"start\":2.5,\"end\":3.0166}],\"sections\":[]}"
+          "text": "{\"version\":2,\"sha256\":\"44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4\",\"lines\":[{\"id\":7,\"source_line\":2,\"start\":1.25,\"end\":2.5},{\"id\":8,\"source_line\":3,\"start\":2.5,\"end\":3.0166}],\"sections\":[]}"
         },
         {
           "op": "view",
@@ -236,7 +241,7 @@
             "scenarioStatus": "ready",
             "fps": 30,
             "trackPath": "source/track.mp3",
-            "trackSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trackSha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4",
             "duration": 4,
             "lyricLines": [
               {
@@ -282,7 +287,8 @@
                 "path": "assets/shots/M01/original.mp4",
                 "kind": "video",
                 "frames": 60,
-                "original": true
+                "original": true,
+                "sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "M01:assets/shots/M01/video.mp4",
@@ -292,7 +298,8 @@
                 "path": "assets/shots/M01/video.mp4",
                 "kind": "video",
                 "frames": 30,
-                "original": false
+                "original": false,
+                "sha256": "16f7107755511f9a32a42c7f6ab429d532e6fb05de0fb09c73f78008fe35aa53"
               },
               {
                 "id": "M02:assets/shots/M02/original.mp4",
@@ -302,7 +309,8 @@
                 "path": "assets/shots/M02/original.mp4",
                 "kind": "video",
                 "frames": 60,
-                "original": true
+                "original": true,
+                "sha256": "a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d"
               },
               {
                 "id": "M02:assets/shots/M02/video.mp4",
@@ -312,7 +320,8 @@
                 "path": "assets/shots/M02/video.mp4",
                 "kind": "video",
                 "frames": 30,
-                "original": false
+                "original": false,
+                "sha256": "111957728e3aa14dd3fddfff3ced98f61f69026bfdc6e1343650c73c24436fbf"
               },
               {
                 "id": "M03:plan/animatic/cards/M03.png",
@@ -322,13 +331,14 @@
                 "path": "plan/animatic/cards/M03.png",
                 "kind": "card",
                 "frames": null,
-                "original": false
+                "original": false,
+                "sha256": "7262aaa0afc9171d89327e0f560b95c36d942e6ff0205fb0149f9671163d573b"
               }
             ],
             "scenesSha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "manifestSha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             },
             "saved": [],
             "problems": []
@@ -345,7 +355,7 @@
             "scenarioStatus": "ready",
             "fps": 30,
             "trackPath": "source/track.mp3",
-            "trackSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trackSha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4",
             "duration": 4,
             "lyricLines": [],
             "lyricProblem": "Разметка относится к другому треку. Проверьте её на странице «Тайминги».",
@@ -378,7 +388,8 @@
                 "path": "assets/shots/M01/original.mp4",
                 "kind": "video",
                 "frames": 60,
-                "original": true
+                "original": true,
+                "sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "M01:assets/shots/M01/video.mp4",
@@ -388,7 +399,8 @@
                 "path": "assets/shots/M01/video.mp4",
                 "kind": "video",
                 "frames": 30,
-                "original": false
+                "original": false,
+                "sha256": "16f7107755511f9a32a42c7f6ab429d532e6fb05de0fb09c73f78008fe35aa53"
               },
               {
                 "id": "M02:assets/shots/M02/original.mp4",
@@ -398,7 +410,8 @@
                 "path": "assets/shots/M02/original.mp4",
                 "kind": "video",
                 "frames": 60,
-                "original": true
+                "original": true,
+                "sha256": "a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d"
               },
               {
                 "id": "M02:assets/shots/M02/video.mp4",
@@ -408,7 +421,8 @@
                 "path": "assets/shots/M02/video.mp4",
                 "kind": "video",
                 "frames": 30,
-                "original": false
+                "original": false,
+                "sha256": "111957728e3aa14dd3fddfff3ced98f61f69026bfdc6e1343650c73c24436fbf"
               },
               {
                 "id": "M03:plan/animatic/cards/M03.png",
@@ -418,13 +432,14 @@
                 "path": "plan/animatic/cards/M03.png",
                 "kind": "card",
                 "frames": null,
-                "original": false
+                "original": false,
+                "sha256": "7262aaa0afc9171d89327e0f560b95c36d942e6ff0205fb0149f9671163d573b"
               }
             ],
             "scenesSha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "manifestSha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             },
             "saved": [],
             "problems": [
@@ -435,7 +450,7 @@
         {
           "op": "write",
           "path": "plan/audio/timing.json",
-          "text": "{\"version\":2,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"lines\":[{\"id\":7,\"source_line\":1,\"start\":1.25,\"end\":2.5}],\"sections\":[]}"
+          "text": "{\"version\":2,\"sha256\":\"44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4\",\"lines\":[{\"id\":7,\"source_line\":1,\"start\":1.25,\"end\":2.5}],\"sections\":[]}"
         },
         {
           "op": "view",
@@ -443,7 +458,7 @@
             "scenarioStatus": "ready",
             "fps": 30,
             "trackPath": "source/track.mp3",
-            "trackSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trackSha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4",
             "duration": 4,
             "lyricLines": [],
             "lyricProblem": "Разметка не соответствует тексту или содержит неверные границы. Проверьте её на странице «Тайминги».",
@@ -476,7 +491,8 @@
                 "path": "assets/shots/M01/original.mp4",
                 "kind": "video",
                 "frames": 60,
-                "original": true
+                "original": true,
+                "sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "M01:assets/shots/M01/video.mp4",
@@ -486,7 +502,8 @@
                 "path": "assets/shots/M01/video.mp4",
                 "kind": "video",
                 "frames": 30,
-                "original": false
+                "original": false,
+                "sha256": "16f7107755511f9a32a42c7f6ab429d532e6fb05de0fb09c73f78008fe35aa53"
               },
               {
                 "id": "M02:assets/shots/M02/original.mp4",
@@ -496,7 +513,8 @@
                 "path": "assets/shots/M02/original.mp4",
                 "kind": "video",
                 "frames": 60,
-                "original": true
+                "original": true,
+                "sha256": "a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d"
               },
               {
                 "id": "M02:assets/shots/M02/video.mp4",
@@ -506,7 +524,8 @@
                 "path": "assets/shots/M02/video.mp4",
                 "kind": "video",
                 "frames": 30,
-                "original": false
+                "original": false,
+                "sha256": "111957728e3aa14dd3fddfff3ced98f61f69026bfdc6e1343650c73c24436fbf"
               },
               {
                 "id": "M03:plan/animatic/cards/M03.png",
@@ -516,13 +535,14 @@
                 "path": "plan/animatic/cards/M03.png",
                 "kind": "card",
                 "frames": null,
-                "original": false
+                "original": false,
+                "sha256": "7262aaa0afc9171d89327e0f560b95c36d942e6ff0205fb0149f9671163d573b"
               }
             ],
             "scenesSha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "manifestSha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             },
             "saved": [],
             "problems": [
@@ -533,7 +553,7 @@
         {
           "op": "write",
           "path": "plan/audio/timing.json",
-          "text": "{\"version\":2,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"lines\":[{\"id\":7,\"source_line\":2,\"start\":1.25,\"end\":1.25}],\"sections\":[]}"
+          "text": "{\"version\":2,\"sha256\":\"44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4\",\"lines\":[{\"id\":7,\"source_line\":2,\"start\":1.25,\"end\":1.25}],\"sections\":[]}"
         },
         {
           "op": "view",
@@ -541,7 +561,7 @@
             "scenarioStatus": "ready",
             "fps": 30,
             "trackPath": "source/track.mp3",
-            "trackSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trackSha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4",
             "duration": 4,
             "lyricLines": [],
             "lyricProblem": "Разметка не соответствует тексту или содержит неверные границы. Проверьте её на странице «Тайминги».",
@@ -574,7 +594,8 @@
                 "path": "assets/shots/M01/original.mp4",
                 "kind": "video",
                 "frames": 60,
-                "original": true
+                "original": true,
+                "sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "M01:assets/shots/M01/video.mp4",
@@ -584,7 +605,8 @@
                 "path": "assets/shots/M01/video.mp4",
                 "kind": "video",
                 "frames": 30,
-                "original": false
+                "original": false,
+                "sha256": "16f7107755511f9a32a42c7f6ab429d532e6fb05de0fb09c73f78008fe35aa53"
               },
               {
                 "id": "M02:assets/shots/M02/original.mp4",
@@ -594,7 +616,8 @@
                 "path": "assets/shots/M02/original.mp4",
                 "kind": "video",
                 "frames": 60,
-                "original": true
+                "original": true,
+                "sha256": "a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d"
               },
               {
                 "id": "M02:assets/shots/M02/video.mp4",
@@ -604,7 +627,8 @@
                 "path": "assets/shots/M02/video.mp4",
                 "kind": "video",
                 "frames": 30,
-                "original": false
+                "original": false,
+                "sha256": "111957728e3aa14dd3fddfff3ced98f61f69026bfdc6e1343650c73c24436fbf"
               },
               {
                 "id": "M03:plan/animatic/cards/M03.png",
@@ -614,13 +638,14 @@
                 "path": "plan/animatic/cards/M03.png",
                 "kind": "card",
                 "frames": null,
-                "original": false
+                "original": false,
+                "sha256": "7262aaa0afc9171d89327e0f560b95c36d942e6ff0205fb0149f9671163d573b"
               }
             ],
             "scenesSha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "manifestSha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             },
             "saved": [],
             "problems": []
@@ -629,7 +654,7 @@
         {
           "op": "write",
           "path": "plan/audio/timing.json",
-          "text": "{\"version\":2,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"lines\":[{\"id\":7,\"source_line\":2,\"start\":\"1\",\"end\":2.5}],\"sections\":[]}"
+          "text": "{\"version\":2,\"sha256\":\"44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4\",\"lines\":[{\"id\":7,\"source_line\":2,\"start\":\"1\",\"end\":2.5}],\"sections\":[]}"
         },
         {
           "op": "view",
@@ -637,7 +662,7 @@
             "scenarioStatus": "ready",
             "fps": 30,
             "trackPath": "source/track.mp3",
-            "trackSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trackSha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4",
             "duration": 4,
             "lyricLines": [],
             "lyricProblem": "Разметка не соответствует тексту или содержит неверные границы. Проверьте её на странице «Тайминги».",
@@ -670,7 +695,8 @@
                 "path": "assets/shots/M01/original.mp4",
                 "kind": "video",
                 "frames": 60,
-                "original": true
+                "original": true,
+                "sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "M01:assets/shots/M01/video.mp4",
@@ -680,7 +706,8 @@
                 "path": "assets/shots/M01/video.mp4",
                 "kind": "video",
                 "frames": 30,
-                "original": false
+                "original": false,
+                "sha256": "16f7107755511f9a32a42c7f6ab429d532e6fb05de0fb09c73f78008fe35aa53"
               },
               {
                 "id": "M02:assets/shots/M02/original.mp4",
@@ -690,7 +717,8 @@
                 "path": "assets/shots/M02/original.mp4",
                 "kind": "video",
                 "frames": 60,
-                "original": true
+                "original": true,
+                "sha256": "a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d"
               },
               {
                 "id": "M02:assets/shots/M02/video.mp4",
@@ -700,7 +728,8 @@
                 "path": "assets/shots/M02/video.mp4",
                 "kind": "video",
                 "frames": 30,
-                "original": false
+                "original": false,
+                "sha256": "111957728e3aa14dd3fddfff3ced98f61f69026bfdc6e1343650c73c24436fbf"
               },
               {
                 "id": "M03:plan/animatic/cards/M03.png",
@@ -710,13 +739,14 @@
                 "path": "plan/animatic/cards/M03.png",
                 "kind": "card",
                 "frames": null,
-                "original": false
+                "original": false,
+                "sha256": "7262aaa0afc9171d89327e0f560b95c36d942e6ff0205fb0149f9671163d573b"
               }
             ],
             "scenesSha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "manifestSha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             },
             "saved": [],
             "problems": []
@@ -725,7 +755,7 @@
         {
           "op": "write",
           "path": "plan/audio/timing.json",
-          "text": "{\"version\":2,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"lines\":[],\"sections\":[]}"
+          "text": "{\"version\":2,\"sha256\":\"44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4\",\"lines\":[],\"sections\":[]}"
         },
         {
           "op": "view",
@@ -733,7 +763,7 @@
             "scenarioStatus": "ready",
             "fps": 30,
             "trackPath": "source/track.mp3",
-            "trackSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trackSha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4",
             "duration": 4,
             "lyricLines": [],
             "lyricProblem": "В разметке пока нет строк песни. Добавьте их на странице «Тайминги».",
@@ -766,7 +796,8 @@
                 "path": "assets/shots/M01/original.mp4",
                 "kind": "video",
                 "frames": 60,
-                "original": true
+                "original": true,
+                "sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "M01:assets/shots/M01/video.mp4",
@@ -776,7 +807,8 @@
                 "path": "assets/shots/M01/video.mp4",
                 "kind": "video",
                 "frames": 30,
-                "original": false
+                "original": false,
+                "sha256": "16f7107755511f9a32a42c7f6ab429d532e6fb05de0fb09c73f78008fe35aa53"
               },
               {
                 "id": "M02:assets/shots/M02/original.mp4",
@@ -786,7 +818,8 @@
                 "path": "assets/shots/M02/original.mp4",
                 "kind": "video",
                 "frames": 60,
-                "original": true
+                "original": true,
+                "sha256": "a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d"
               },
               {
                 "id": "M02:assets/shots/M02/video.mp4",
@@ -796,7 +829,8 @@
                 "path": "assets/shots/M02/video.mp4",
                 "kind": "video",
                 "frames": 30,
-                "original": false
+                "original": false,
+                "sha256": "111957728e3aa14dd3fddfff3ced98f61f69026bfdc6e1343650c73c24436fbf"
               },
               {
                 "id": "M03:plan/animatic/cards/M03.png",
@@ -806,13 +840,14 @@
                 "path": "plan/animatic/cards/M03.png",
                 "kind": "card",
                 "frames": null,
-                "original": false
+                "original": false,
+                "sha256": "7262aaa0afc9171d89327e0f560b95c36d942e6ff0205fb0149f9671163d573b"
               }
             ],
             "scenesSha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "manifestSha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             },
             "saved": [],
             "problems": []
@@ -821,7 +856,7 @@
         {
           "op": "write",
           "path": "plan/audio/timing.json",
-          "text": "{\"version\":2,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"lines\":{},\"sections\":[]}"
+          "text": "{\"version\":2,\"sha256\":\"44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4\",\"lines\":{},\"sections\":[]}"
         },
         {
           "op": "view",
@@ -829,7 +864,7 @@
             "scenarioStatus": "ready",
             "fps": 30,
             "trackPath": "source/track.mp3",
-            "trackSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trackSha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4",
             "duration": 4,
             "lyricLines": [],
             "lyricProblem": "Разметка строк песни недоступна. Создайте её на странице «Тайминги».",
@@ -862,7 +897,8 @@
                 "path": "assets/shots/M01/original.mp4",
                 "kind": "video",
                 "frames": 60,
-                "original": true
+                "original": true,
+                "sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "M01:assets/shots/M01/video.mp4",
@@ -872,7 +908,8 @@
                 "path": "assets/shots/M01/video.mp4",
                 "kind": "video",
                 "frames": 30,
-                "original": false
+                "original": false,
+                "sha256": "16f7107755511f9a32a42c7f6ab429d532e6fb05de0fb09c73f78008fe35aa53"
               },
               {
                 "id": "M02:assets/shots/M02/original.mp4",
@@ -882,7 +919,8 @@
                 "path": "assets/shots/M02/original.mp4",
                 "kind": "video",
                 "frames": 60,
-                "original": true
+                "original": true,
+                "sha256": "a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d"
               },
               {
                 "id": "M02:assets/shots/M02/video.mp4",
@@ -892,7 +930,8 @@
                 "path": "assets/shots/M02/video.mp4",
                 "kind": "video",
                 "frames": 30,
-                "original": false
+                "original": false,
+                "sha256": "111957728e3aa14dd3fddfff3ced98f61f69026bfdc6e1343650c73c24436fbf"
               },
               {
                 "id": "M03:plan/animatic/cards/M03.png",
@@ -902,13 +941,14 @@
                 "path": "plan/animatic/cards/M03.png",
                 "kind": "card",
                 "frames": null,
-                "original": false
+                "original": false,
+                "sha256": "7262aaa0afc9171d89327e0f560b95c36d942e6ff0205fb0149f9671163d573b"
               }
             ],
             "scenesSha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "manifestSha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             },
             "saved": [],
             "problems": [
@@ -927,7 +967,7 @@
             "scenarioStatus": "ready",
             "fps": 30,
             "trackPath": "source/track.mp3",
-            "trackSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trackSha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4",
             "duration": 4,
             "lyricLines": [
               {
@@ -967,7 +1007,8 @@
                 "path": "assets/shots/M01/original.mp4",
                 "kind": "video",
                 "frames": 60,
-                "original": true
+                "original": true,
+                "sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "M01:assets/shots/M01/video.mp4",
@@ -977,7 +1018,8 @@
                 "path": "assets/shots/M01/video.mp4",
                 "kind": "video",
                 "frames": 30,
-                "original": false
+                "original": false,
+                "sha256": "16f7107755511f9a32a42c7f6ab429d532e6fb05de0fb09c73f78008fe35aa53"
               },
               {
                 "id": "M02:assets/shots/M02/original.mp4",
@@ -987,7 +1029,8 @@
                 "path": "assets/shots/M02/original.mp4",
                 "kind": "video",
                 "frames": 60,
-                "original": true
+                "original": true,
+                "sha256": "a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d"
               },
               {
                 "id": "M02:assets/shots/M02/video.mp4",
@@ -997,7 +1040,8 @@
                 "path": "assets/shots/M02/video.mp4",
                 "kind": "video",
                 "frames": 30,
-                "original": false
+                "original": false,
+                "sha256": "111957728e3aa14dd3fddfff3ced98f61f69026bfdc6e1343650c73c24436fbf"
               },
               {
                 "id": "M03:plan/animatic/cards/M03.png",
@@ -1007,13 +1051,14 @@
                 "path": "plan/animatic/cards/M03.png",
                 "kind": "card",
                 "frames": null,
-                "original": false
+                "original": false,
+                "sha256": "7262aaa0afc9171d89327e0f560b95c36d942e6ff0205fb0149f9671163d573b"
               }
             ],
             "scenesSha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "manifestSha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             },
             "saved": [],
             "problems": []
@@ -1029,7 +1074,7 @@
             "scenarioStatus": "ready",
             "fps": 30,
             "trackPath": "source/track.mp3",
-            "trackSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trackSha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4",
             "duration": 4,
             "lyricLines": [],
             "lyricProblem": "Разметка не соответствует тексту или содержит неверные границы. Проверьте её на странице «Тайминги».",
@@ -1062,7 +1107,8 @@
                 "path": "assets/shots/M01/original.mp4",
                 "kind": "video",
                 "frames": 60,
-                "original": true
+                "original": true,
+                "sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "M01:assets/shots/M01/video.mp4",
@@ -1072,7 +1118,8 @@
                 "path": "assets/shots/M01/video.mp4",
                 "kind": "video",
                 "frames": 30,
-                "original": false
+                "original": false,
+                "sha256": "16f7107755511f9a32a42c7f6ab429d532e6fb05de0fb09c73f78008fe35aa53"
               },
               {
                 "id": "M02:assets/shots/M02/original.mp4",
@@ -1082,7 +1129,8 @@
                 "path": "assets/shots/M02/original.mp4",
                 "kind": "video",
                 "frames": 60,
-                "original": true
+                "original": true,
+                "sha256": "a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d"
               },
               {
                 "id": "M02:assets/shots/M02/video.mp4",
@@ -1092,7 +1140,8 @@
                 "path": "assets/shots/M02/video.mp4",
                 "kind": "video",
                 "frames": 30,
-                "original": false
+                "original": false,
+                "sha256": "111957728e3aa14dd3fddfff3ced98f61f69026bfdc6e1343650c73c24436fbf"
               },
               {
                 "id": "M03:plan/animatic/cards/M03.png",
@@ -1102,13 +1151,14 @@
                 "path": "plan/animatic/cards/M03.png",
                 "kind": "card",
                 "frames": null,
-                "original": false
+                "original": false,
+                "sha256": "7262aaa0afc9171d89327e0f560b95c36d942e6ff0205fb0149f9671163d573b"
               }
             ],
             "scenesSha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "manifestSha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             },
             "saved": [],
             "problems": [
@@ -1142,7 +1192,7 @@
         {
           "op": "write",
           "path": "source/manifest.json",
-          "text": "{\"schema_version\":1,\"track\":{\"path\":\"track.mp3\",\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"duration_seconds\":4}}"
+          "text": "{\"schema_version\":1,\"track\":{\"path\":\"track.mp3\",\"sha256\":\"44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4\",\"duration_seconds\":4}}"
         },
         {
           "op": "write",
@@ -1162,7 +1212,7 @@
         {
           "op": "write",
           "path": "assets/shots/M01/manifest.json",
-          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\"},\"frames\":30,\"fps\":30}}"
+          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\",\"sha256\":\"ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\",\"sha256\":\"16f7107755511f9a32a42c7f6ab429d532e6fb05de0fb09c73f78008fe35aa53\"},\"frames\":30,\"fps\":30}}"
         },
         {
           "op": "write",
@@ -1177,7 +1227,7 @@
         {
           "op": "write",
           "path": "assets/shots/M02/manifest.json",
-          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\"},\"frames\":30,\"fps\":30}}"
+          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\",\"sha256\":\"a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\",\"sha256\":\"111957728e3aa14dd3fddfff3ced98f61f69026bfdc6e1343650c73c24436fbf\"},\"frames\":30,\"fps\":30}}"
         },
         {
           "op": "write",
@@ -1404,7 +1454,7 @@
         {
           "op": "write",
           "path": "source/manifest.json",
-          "text": "{\"schema_version\":1,\"track\":{\"path\":\"track.mp3\",\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"duration_seconds\":4}}"
+          "text": "{\"schema_version\":1,\"track\":{\"path\":\"track.mp3\",\"sha256\":\"44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4\",\"duration_seconds\":4}}"
         },
         {
           "op": "write",
@@ -1424,7 +1474,7 @@
         {
           "op": "write",
           "path": "assets/shots/M01/manifest.json",
-          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\"},\"frames\":30,\"fps\":30}}"
+          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\",\"sha256\":\"ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\",\"sha256\":\"16f7107755511f9a32a42c7f6ab429d532e6fb05de0fb09c73f78008fe35aa53\"},\"frames\":30,\"fps\":30}}"
         },
         {
           "op": "write",
@@ -1439,7 +1489,7 @@
         {
           "op": "write",
           "path": "assets/shots/M02/manifest.json",
-          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\"},\"frames\":30,\"fps\":30}}"
+          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\",\"sha256\":\"a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\",\"sha256\":\"111957728e3aa14dd3fddfff3ced98f61f69026bfdc6e1343650c73c24436fbf\"},\"frames\":30,\"fps\":30}}"
         },
         {
           "op": "write",
@@ -1459,12 +1509,12 @@
         {
           "op": "write",
           "path": "assets/shots/M02/manifest.json",
-          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\"},\"original_media\":{\"r_frame_rate\":\"30000/1001\",\"nb_frames\":\"100\"}},\"accepted_edit\":{\"video\":{\"path\":\"missing.mp4\"},\"frames\":0}}"
+          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\",\"sha256\":\"a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d\"},\"original_media\":{\"r_frame_rate\":\"30000/1001\",\"nb_frames\":\"100\"}},\"accepted_edit\":{\"video\":{\"path\":\"missing.mp4\"},\"frames\":0}}"
         },
         {
           "op": "write",
           "path": "assets/shots/M04/manifest.json",
-          "text": "{\"generation\":{\"original\":{\"path\":\"clip.mp4\",\"root\":\"source\"},\"original_media\":{\"duration\":\"x\",\"r_frame_rate\":\"25\",\"nb_frames\":50}},\"accepted_edit\":{\"video\":{\"path\":\"../M02/video.mp4\"},\"frames\":12.5}}"
+          "text": "{\"generation\":{\"original\":{\"path\":\"clip.mp4\",\"root\":\"source\",\"sha256\":\"c5ab7cabec73f4897c64c26e38ab83e052baf64b1b10a030e4a1368c60f355db\"},\"original_media\":{\"duration\":\"x\",\"r_frame_rate\":\"25\",\"nb_frames\":50}},\"accepted_edit\":{\"video\":{\"path\":\"../M02/video.mp4\"},\"frames\":12.5}}"
         },
         {
           "op": "write",
@@ -1487,7 +1537,7 @@
             "scenarioStatus": "ready",
             "fps": 30,
             "trackPath": "source/track.mp3",
-            "trackSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trackSha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4",
             "duration": 4,
             "lyricLines": [],
             "lyricProblem": "Разметка строк песни недоступна. Создайте её на странице «Тайминги».",
@@ -1538,7 +1588,8 @@
                 "path": "assets/shots/M02/original.mp4",
                 "kind": "video",
                 "frames": 100,
-                "original": true
+                "original": true,
+                "sha256": "a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d"
               },
               {
                 "id": "M04:source/clip.mp4",
@@ -1548,7 +1599,8 @@
                 "path": "source/clip.mp4",
                 "kind": "video",
                 "frames": 60,
-                "original": true
+                "original": true,
+                "sha256": "c5ab7cabec73f4897c64c26e38ab83e052baf64b1b10a030e4a1368c60f355db"
               },
               {
                 "id": "M04:assets/shots/M02/video.mp4",
@@ -1558,7 +1610,8 @@
                 "path": "assets/shots/M02/video.mp4",
                 "kind": "video",
                 "frames": null,
-                "original": false
+                "original": false,
+                "sha256": "111957728e3aa14dd3fddfff3ced98f61f69026bfdc6e1343650c73c24436fbf"
               },
               {
                 "id": "M03:plan/animatic/cards/M03.png",
@@ -1568,14 +1621,15 @@
                 "path": "plan/animatic/cards/M03.png",
                 "kind": "card",
                 "frames": null,
-                "original": false
+                "original": false,
+                "sha256": "7262aaa0afc9171d89327e0f560b95c36d942e6ff0205fb0149f9671163d573b"
               }
             ],
             "scenesSha256": "569c1b899898bca31cac8d8f15b3850d19509da93e0bf15b640adfc7826cbb10",
             "manifestSha256": {
               "M01": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-              "M02": "249ceec910bad84d41c8274455dd9fd3b66b62f98e29a285987c79e6395ca70b",
-              "M04": "6fcb0795277daadbd8490f02a4f03041efac8b9401e36ce5eb3cc3fc151e6448",
+              "M02": "266dd48c94d9ff1942e3dbc3f7dedda8803853bb642c9593adbcdbb6ce59a07d",
+              "M04": "b07700b87d59fad6602cd67df3a3c04c3a3a7aa72acbf09095b2e2b68487cd91",
               "M05": "68a31318947284ba78d9b532e50f067611fcf331fca351c19f330f03243da239",
               "M06": "e7812aa37daae52b5077ba24f199285b95bf690614e5af0f001a669fdca5b398"
             },
@@ -1619,7 +1673,7 @@
         {
           "op": "write",
           "path": "source/manifest.json",
-          "text": "{\"schema_version\":1,\"track\":{\"path\":\"track.mp3\",\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"duration_seconds\":4}}"
+          "text": "{\"schema_version\":1,\"track\":{\"path\":\"track.mp3\",\"sha256\":\"44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4\",\"duration_seconds\":4}}"
         },
         {
           "op": "write",
@@ -1639,7 +1693,7 @@
         {
           "op": "write",
           "path": "assets/shots/M01/manifest.json",
-          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\"},\"frames\":30,\"fps\":30}}"
+          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\",\"sha256\":\"ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\",\"sha256\":\"16f7107755511f9a32a42c7f6ab429d532e6fb05de0fb09c73f78008fe35aa53\"},\"frames\":30,\"fps\":30}}"
         },
         {
           "op": "write",
@@ -1654,7 +1708,7 @@
         {
           "op": "write",
           "path": "assets/shots/M02/manifest.json",
-          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\"},\"frames\":30,\"fps\":30}}"
+          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\",\"sha256\":\"a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\",\"sha256\":\"111957728e3aa14dd3fddfff3ced98f61f69026bfdc6e1343650c73c24436fbf\"},\"frames\":30,\"fps\":30}}"
         },
         {
           "op": "write",
@@ -1772,7 +1826,7 @@
             "scenarioStatus": "ready",
             "fps": 30,
             "trackPath": "source/track.mp3",
-            "trackSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trackSha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4",
             "duration": 4,
             "lyricLines": [],
             "lyricProblem": "Разметка строк песни недоступна. Создайте её на странице «Тайминги».",
@@ -1805,7 +1859,8 @@
                 "path": "assets/shots/M01/original.mp4",
                 "kind": "video",
                 "frames": 60,
-                "original": true
+                "original": true,
+                "sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "M01:assets/shots/M01/video.mp4",
@@ -1815,7 +1870,8 @@
                 "path": "assets/shots/M01/video.mp4",
                 "kind": "video",
                 "frames": 30,
-                "original": false
+                "original": false,
+                "sha256": "16f7107755511f9a32a42c7f6ab429d532e6fb05de0fb09c73f78008fe35aa53"
               },
               {
                 "id": "M02:assets/shots/M02/original.mp4",
@@ -1825,7 +1881,8 @@
                 "path": "assets/shots/M02/original.mp4",
                 "kind": "video",
                 "frames": 60,
-                "original": true
+                "original": true,
+                "sha256": "a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d"
               },
               {
                 "id": "M02:assets/shots/M02/video.mp4",
@@ -1835,7 +1892,8 @@
                 "path": "assets/shots/M02/video.mp4",
                 "kind": "video",
                 "frames": 30,
-                "original": false
+                "original": false,
+                "sha256": "111957728e3aa14dd3fddfff3ced98f61f69026bfdc6e1343650c73c24436fbf"
               },
               {
                 "id": "M02:plan/batches/M02-noattempt/request/original.mp4",
@@ -1846,7 +1904,8 @@
                 "kind": "video",
                 "frames": null,
                 "original": true,
-                "attempt": true
+                "attempt": true,
+                "sha256": "664409512c093aa8e3e5ef1a7485f34c8c1529017eef511d2103f9d9abde1983"
               },
               {
                 "id": "M03:plan/batches/M03-attempt/requests/video-01/download.mp4",
@@ -1857,7 +1916,8 @@
                 "kind": "video",
                 "frames": null,
                 "original": true,
-                "attempt": true
+                "attempt": true,
+                "sha256": "5a51067f81900ac8f09995e9b41fe4f69ebdcf571f5a4b7a1d81bd98f62b741d"
               },
               {
                 "id": "M03:plan/batches/M03-attempt/requests/video-01/original-2.mp4",
@@ -1868,7 +1928,8 @@
                 "kind": "video",
                 "frames": null,
                 "original": true,
-                "attempt": true
+                "attempt": true,
+                "sha256": "67fda251734b9e1a37118826207fce1666c8eac2f7905b902f13deb30eac46e2"
               },
               {
                 "id": "M03:plan/batches/M03-attempt/requests/video-01/original.mp4",
@@ -1879,7 +1940,8 @@
                 "kind": "video",
                 "frames": null,
                 "original": true,
-                "attempt": true
+                "attempt": true,
+                "sha256": "123b030778ccaa873be3ef4a9a9ecd3bd17510b08d447a02d12596bfd53e0246"
               },
               {
                 "id": "M02:plan/awaiting/M02-wait/request/download.mp4",
@@ -1890,13 +1952,14 @@
                 "kind": "video",
                 "frames": null,
                 "original": true,
-                "attempt": true
+                "attempt": true,
+                "sha256": "0038dba73ca3c9351b69a74ddb1bceca5cfbc0859a5363875b15667e9c73e13f"
               }
             ],
             "scenesSha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "manifestSha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             },
             "saved": [],
             "problems": [
@@ -1934,7 +1997,7 @@
         {
           "op": "write",
           "path": "source/manifest.json",
-          "text": "{\"schema_version\":1,\"track\":{\"path\":\"track.mp3\",\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"duration_seconds\":4}}"
+          "text": "{\"schema_version\":1,\"track\":{\"path\":\"track.mp3\",\"sha256\":\"44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4\",\"duration_seconds\":4}}"
         },
         {
           "op": "write",
@@ -1954,7 +2017,7 @@
         {
           "op": "write",
           "path": "assets/shots/M01/manifest.json",
-          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\"},\"frames\":30,\"fps\":30}}"
+          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\",\"sha256\":\"ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\",\"sha256\":\"16f7107755511f9a32a42c7f6ab429d532e6fb05de0fb09c73f78008fe35aa53\"},\"frames\":30,\"fps\":30}}"
         },
         {
           "op": "write",
@@ -1969,7 +2032,7 @@
         {
           "op": "write",
           "path": "assets/shots/M02/manifest.json",
-          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\"},\"frames\":30,\"fps\":30}}"
+          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\",\"sha256\":\"a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\",\"sha256\":\"111957728e3aa14dd3fddfff3ced98f61f69026bfdc6e1343650c73c24436fbf\"},\"frames\":30,\"fps\":30}}"
         },
         {
           "op": "write",
@@ -2008,8 +2071,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "result": {
@@ -2018,7 +2081,7 @@
             "updatedAt": "<time>"
           },
           "files": {
-            "plan/montage/<uuid1>.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Новая проба\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 90\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\",\n    \"M02\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\"\n  }\n}\n"
+            "plan/montage/<uuid1>.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Новая проба\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 90\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e\",\n    \"M02\": \"ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc\"\n  }\n}\n"
           }
         },
         {
@@ -2027,7 +2090,7 @@
             "scenarioStatus": "ready",
             "fps": 30,
             "trackPath": "source/track.mp3",
-            "trackSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trackSha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4",
             "duration": 4,
             "lyricLines": [],
             "lyricProblem": "Разметка строк песни недоступна. Создайте её на странице «Тайминги».",
@@ -2060,7 +2123,8 @@
                 "path": "assets/shots/M01/original.mp4",
                 "kind": "video",
                 "frames": 60,
-                "original": true
+                "original": true,
+                "sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "M01:assets/shots/M01/video.mp4",
@@ -2070,7 +2134,8 @@
                 "path": "assets/shots/M01/video.mp4",
                 "kind": "video",
                 "frames": 30,
-                "original": false
+                "original": false,
+                "sha256": "16f7107755511f9a32a42c7f6ab429d532e6fb05de0fb09c73f78008fe35aa53"
               },
               {
                 "id": "M02:assets/shots/M02/original.mp4",
@@ -2080,7 +2145,8 @@
                 "path": "assets/shots/M02/original.mp4",
                 "kind": "video",
                 "frames": 60,
-                "original": true
+                "original": true,
+                "sha256": "a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d"
               },
               {
                 "id": "M02:assets/shots/M02/video.mp4",
@@ -2090,7 +2156,8 @@
                 "path": "assets/shots/M02/video.mp4",
                 "kind": "video",
                 "frames": 30,
-                "original": false
+                "original": false,
+                "sha256": "111957728e3aa14dd3fddfff3ced98f61f69026bfdc6e1343650c73c24436fbf"
               },
               {
                 "id": "M03:plan/animatic/cards/M03.png",
@@ -2100,13 +2167,14 @@
                 "path": "plan/animatic/cards/M03.png",
                 "kind": "card",
                 "frames": null,
-                "original": false
+                "original": false,
+                "sha256": "7262aaa0afc9171d89327e0f560b95c36d942e6ff0205fb0149f9671163d573b"
               }
             ],
             "scenesSha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "manifestSha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             },
             "saved": [
               {
@@ -2150,8 +2218,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "id": "<uuid1>",
@@ -2161,7 +2229,7 @@
             "updatedAt": "<time>"
           },
           "files": {
-            "plan/montage/<uuid1>.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Замена\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\",\n    \"M02\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\"\n  }\n}\n"
+            "plan/montage/<uuid1>.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Замена\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e\",\n    \"M02\": \"ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc\"\n  }\n}\n"
           }
         },
         {
@@ -2197,8 +2265,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           }
         },
@@ -2254,8 +2322,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "id": "00000000-0000-4000-8000-000000000001",
@@ -2301,8 +2369,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "id": "00000000-0000-4000-8000-000000000002",
@@ -2332,7 +2400,7 @@
             "scenarioStatus": "ready",
             "fps": 30,
             "trackPath": "source/track.mp3",
-            "trackSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trackSha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4",
             "duration": 4,
             "lyricLines": [],
             "lyricProblem": "Разметка строк песни недоступна. Создайте её на странице «Тайминги».",
@@ -2365,7 +2433,8 @@
                 "path": "assets/shots/M01/original.mp4",
                 "kind": "video",
                 "frames": 60,
-                "original": true
+                "original": true,
+                "sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "M01:assets/shots/M01/video.mp4",
@@ -2375,7 +2444,8 @@
                 "path": "assets/shots/M01/video.mp4",
                 "kind": "video",
                 "frames": 30,
-                "original": false
+                "original": false,
+                "sha256": "16f7107755511f9a32a42c7f6ab429d532e6fb05de0fb09c73f78008fe35aa53"
               },
               {
                 "id": "M02:assets/shots/M02/original.mp4",
@@ -2385,7 +2455,8 @@
                 "path": "assets/shots/M02/original.mp4",
                 "kind": "video",
                 "frames": 60,
-                "original": true
+                "original": true,
+                "sha256": "a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d"
               },
               {
                 "id": "M02:assets/shots/M02/video.mp4",
@@ -2395,7 +2466,8 @@
                 "path": "assets/shots/M02/video.mp4",
                 "kind": "video",
                 "frames": 30,
-                "original": false
+                "original": false,
+                "sha256": "111957728e3aa14dd3fddfff3ced98f61f69026bfdc6e1343650c73c24436fbf"
               },
               {
                 "id": "M03:plan/animatic/cards/M03.png",
@@ -2405,13 +2477,14 @@
                 "path": "plan/animatic/cards/M03.png",
                 "kind": "card",
                 "frames": null,
-                "original": false
+                "original": false,
+                "sha256": "7262aaa0afc9171d89327e0f560b95c36d942e6ff0205fb0149f9671163d573b"
               }
             ],
             "scenesSha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "manifestSha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             },
             "saved": [
               {
@@ -2448,7 +2521,7 @@
         {
           "op": "write",
           "path": "source/manifest.json",
-          "text": "{\"schema_version\":1,\"track\":{\"path\":\"track.mp3\",\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"duration_seconds\":4}}"
+          "text": "{\"schema_version\":1,\"track\":{\"path\":\"track.mp3\",\"sha256\":\"44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4\",\"duration_seconds\":4}}"
         },
         {
           "op": "write",
@@ -2468,7 +2541,7 @@
         {
           "op": "write",
           "path": "assets/shots/M01/manifest.json",
-          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\"},\"frames\":30,\"fps\":30}}"
+          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\",\"sha256\":\"ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\",\"sha256\":\"16f7107755511f9a32a42c7f6ab429d532e6fb05de0fb09c73f78008fe35aa53\"},\"frames\":30,\"fps\":30}}"
         },
         {
           "op": "write",
@@ -2483,7 +2556,7 @@
         {
           "op": "write",
           "path": "assets/shots/M02/manifest.json",
-          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\"},\"frames\":30,\"fps\":30}}"
+          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\",\"sha256\":\"a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\",\"sha256\":\"111957728e3aa14dd3fddfff3ced98f61f69026bfdc6e1343650c73c24436fbf\"},\"frames\":30,\"fps\":30}}"
         },
         {
           "op": "write",
@@ -2522,8 +2595,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "id": "00000000-0000-4000-8000-000000000001",
@@ -2533,7 +2606,7 @@
             "updatedAt": "<time>"
           },
           "files": {
-            "plan/montage/00000000-0000-4000-8000-000000000001.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Первый\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\",\n    \"M02\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\"\n  }\n}\n"
+            "plan/montage/00000000-0000-4000-8000-000000000001.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Первый\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e\",\n    \"M02\": \"ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc\"\n  }\n}\n"
           }
         },
         {
@@ -2568,8 +2641,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "id": "00000000-0000-4000-8000-000000000002",
@@ -2579,7 +2652,7 @@
             "updatedAt": "<time>"
           },
           "files": {
-            "plan/montage/00000000-0000-4000-8000-000000000002.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Второй\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\",\n    \"M02\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\"\n  }\n}\n"
+            "plan/montage/00000000-0000-4000-8000-000000000002.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Второй\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e\",\n    \"M02\": \"ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc\"\n  }\n}\n"
           }
         },
         {
@@ -2598,7 +2671,7 @@
             "scenarioStatus": "ready",
             "fps": 30,
             "trackPath": "source/track.mp3",
-            "trackSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "trackSha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4",
             "duration": 4,
             "lyricLines": [],
             "lyricProblem": "Разметка строк песни недоступна. Создайте её на странице «Тайминги».",
@@ -2631,7 +2704,8 @@
                 "path": "assets/shots/M01/original.mp4",
                 "kind": "video",
                 "frames": 60,
-                "original": true
+                "original": true,
+                "sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "M01:assets/shots/M01/video.mp4",
@@ -2641,7 +2715,8 @@
                 "path": "assets/shots/M01/video.mp4",
                 "kind": "video",
                 "frames": 30,
-                "original": false
+                "original": false,
+                "sha256": "16f7107755511f9a32a42c7f6ab429d532e6fb05de0fb09c73f78008fe35aa53"
               },
               {
                 "id": "M02:assets/shots/M02/original.mp4",
@@ -2651,7 +2726,8 @@
                 "path": "assets/shots/M02/original.mp4",
                 "kind": "video",
                 "frames": 60,
-                "original": true
+                "original": true,
+                "sha256": "a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d"
               },
               {
                 "id": "M02:assets/shots/M02/video.mp4",
@@ -2661,7 +2737,8 @@
                 "path": "assets/shots/M02/video.mp4",
                 "kind": "video",
                 "frames": 30,
-                "original": false
+                "original": false,
+                "sha256": "111957728e3aa14dd3fddfff3ced98f61f69026bfdc6e1343650c73c24436fbf"
               },
               {
                 "id": "M03:plan/animatic/cards/M03.png",
@@ -2671,13 +2748,14 @@
                 "path": "plan/animatic/cards/M03.png",
                 "kind": "card",
                 "frames": null,
-                "original": false
+                "original": false,
+                "sha256": "7262aaa0afc9171d89327e0f560b95c36d942e6ff0205fb0149f9671163d573b"
               }
             ],
             "scenesSha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "manifestSha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             },
             "saved": [
               {
@@ -2718,7 +2796,7 @@
         {
           "op": "write",
           "path": "source/manifest.json",
-          "text": "{\"schema_version\":1,\"track\":{\"path\":\"track.mp3\",\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"duration_seconds\":4}}"
+          "text": "{\"schema_version\":1,\"track\":{\"path\":\"track.mp3\",\"sha256\":\"44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4\",\"duration_seconds\":4}}"
         },
         {
           "op": "write",
@@ -2738,7 +2816,7 @@
         {
           "op": "write",
           "path": "assets/shots/M01/manifest.json",
-          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\"},\"frames\":30,\"fps\":30}}"
+          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\",\"sha256\":\"ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\",\"sha256\":\"16f7107755511f9a32a42c7f6ab429d532e6fb05de0fb09c73f78008fe35aa53\"},\"frames\":30,\"fps\":30}}"
         },
         {
           "op": "write",
@@ -2753,7 +2831,7 @@
         {
           "op": "write",
           "path": "assets/shots/M02/manifest.json",
-          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\"},\"frames\":30,\"fps\":30}}"
+          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\",\"sha256\":\"a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\",\"sha256\":\"111957728e3aa14dd3fddfff3ced98f61f69026bfdc6e1343650c73c24436fbf\"},\"frames\":30,\"fps\":30}}"
         },
         {
           "op": "write",
@@ -2792,8 +2870,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "id": "00000000-0000-4000-8000-000000000001",
@@ -2803,13 +2881,13 @@
             "updatedAt": "<time>"
           },
           "files": {
-            "plan/montage/00000000-0000-4000-8000-000000000001.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Новая проба\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/video.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": 30\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\",\n    \"M02\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\"\n  }\n}\n"
+            "plan/montage/00000000-0000-4000-8000-000000000001.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Новая проба\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/video.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": 30\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e\",\n    \"M02\": \"ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc\"\n  }\n}\n"
           }
         },
         {
           "op": "write",
           "path": "assets/shots/M01/manifest.json",
-          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\"},\"frames\":15,\"fps\":30}}"
+          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\",\"sha256\":\"ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\",\"sha256\":\"16f7107755511f9a32a42c7f6ab429d532e6fb05de0fb09c73f78008fe35aa53\"},\"frames\":15,\"fps\":30}}"
         },
         {
           "op": "load",
@@ -2844,8 +2922,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           }
         },
@@ -2882,8 +2960,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "result": {
@@ -2892,7 +2970,7 @@
             "updatedAt": "<time>"
           },
           "files": {
-            "plan/montage/00000000-0000-4000-8000-000000000001.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Новая проба\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/video.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": 30\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\",\n    \"M02\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\"\n  }\n}\n"
+            "plan/montage/00000000-0000-4000-8000-000000000001.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Новая проба\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/video.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": 30\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e\",\n    \"M02\": \"ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc\"\n  }\n}\n"
           }
         },
         {
@@ -2907,7 +2985,40 @@
         {
           "op": "load",
           "id": "00000000-0000-4000-8000-000000000001",
-          "error": "Файл проекта не найден: assets/shots/M02/original.mp4"
+          "result": {
+            "schema_version": 1,
+            "name": "Новая проба",
+            "audio": {
+              "path": "source/track.mp3",
+              "start_frame": 0,
+              "end_frame_exclusive": 60
+            },
+            "clips": [
+              {
+                "id": "clip-M01",
+                "scene": "M01",
+                "path": "assets/shots/M01/video.mp4",
+                "kind": "video",
+                "source_start_frame": 0,
+                "source_end_frame_exclusive": 30,
+                "source_frames": 30
+              },
+              {
+                "id": "clip-M02",
+                "scene": "M02",
+                "path": "assets/shots/M02/original.mp4",
+                "kind": "video",
+                "source_start_frame": 0,
+                "source_end_frame_exclusive": 30,
+                "source_frames": null
+              }
+            ],
+            "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
+            "base_manifest_sha256": {
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
+            }
+          }
         },
         {
           "op": "save",
@@ -2941,14 +3052,18 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "166a81c5f5637a5984600680c58564db00e468cda2705dce2070cb5615e178ef",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "f65a9f6761e249519be88ae9f1d21b8d876d7a023b31921fe561da7a7c1537e6",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "id": "00000000-0000-4000-8000-000000000001",
-          "error": "M01: выбранный участок выходит за пределы исходника.",
           "files": {
-            "plan/montage/00000000-0000-4000-8000-000000000001.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Новая проба\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/video.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": 30\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\",\n    \"M02\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\"\n  }\n}\n"
+            "plan/montage/00000000-0000-4000-8000-000000000001.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Новая проба\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/video.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/relocated.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"f65a9f6761e249519be88ae9f1d21b8d876d7a023b31921fe561da7a7c1537e6\",\n    \"M02\": \"ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc\"\n  }\n}\n"
+          },
+          "result": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Новая проба",
+            "updatedAt": "<time>"
           }
         }
       ]
@@ -2985,7 +3100,7 @@
         {
           "op": "write",
           "path": "source/manifest.json",
-          "text": "{\"schema_version\":1,\"track\":{\"path\":\"track.mp3\",\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"duration_seconds\":4}}"
+          "text": "{\"schema_version\":1,\"track\":{\"path\":\"track.mp3\",\"sha256\":\"44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4\",\"duration_seconds\":4}}"
         },
         {
           "op": "write",
@@ -3005,7 +3120,7 @@
         {
           "op": "write",
           "path": "assets/shots/M01/manifest.json",
-          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\"},\"frames\":30,\"fps\":30}}"
+          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\",\"sha256\":\"ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\",\"sha256\":\"16f7107755511f9a32a42c7f6ab429d532e6fb05de0fb09c73f78008fe35aa53\"},\"frames\":30,\"fps\":30}}"
         },
         {
           "op": "write",
@@ -3020,7 +3135,7 @@
         {
           "op": "write",
           "path": "assets/shots/M02/manifest.json",
-          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\"},\"frames\":30,\"fps\":30}}"
+          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\",\"sha256\":\"a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\",\"sha256\":\"111957728e3aa14dd3fddfff3ced98f61f69026bfdc6e1343650c73c24436fbf\"},\"frames\":30,\"fps\":30}}"
         },
         {
           "op": "write",
@@ -3069,8 +3184,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "Некорректная структура монтажного черновика."
@@ -3102,8 +3217,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "Некорректная структура монтажного черновика."
@@ -3121,8 +3236,8 @@
             "clips": {},
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "Некорректная структура монтажного черновика."
@@ -3159,8 +3274,8 @@
             ],
             "base_scenes_sha256": "abc",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "Черновик не содержит снимок сценария и манифестов."
@@ -3350,8 +3465,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "Укажите относительный путь от корня проекта через /."
@@ -3388,8 +3503,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "Укажите относительный путь от корня проекта через /."
@@ -3426,8 +3541,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "Укажите относительный путь от корня проекта через /."
@@ -3464,8 +3579,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "Укажите относительный путь от корня проекта через /."
@@ -3502,8 +3617,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "Укажите относительный путь от корня проекта через /."
@@ -3540,8 +3655,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "Недопустимый путь проекта: source//track.mp3"
@@ -3578,8 +3693,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "Недопустимый путь проекта: source/./track.mp3"
@@ -3616,8 +3731,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "Недопустимый путь проекта: assets/../«ролик» & <1>.mp4"
@@ -3654,11 +3769,18 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Файл проекта не найден: assets/«ролик» & <1>.mp4"
+          "result": {
+            "id": "<uuid2>",
+            "name": "Новая проба",
+            "updatedAt": "<time>"
+          },
+          "files": {
+            "plan/montage/<uuid2>.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Новая проба\",\n  \"audio\": {\n    \"path\": \"assets/«ролик» & <1>.mp4\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e\",\n    \"M02\": \"ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc\"\n  }\n}\n"
+          }
         },
         {
           "op": "save",
@@ -3692,11 +3814,18 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Файл проекта не найден: assets/shots"
+          "result": {
+            "id": "<uuid3>",
+            "name": "Новая проба",
+            "updatedAt": "<time>"
+          },
+          "files": {
+            "plan/montage/<uuid3>.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Новая проба\",\n  \"audio\": {\n    \"path\": \"assets/shots\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e\",\n    \"M02\": \"ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc\"\n  }\n}\n"
+          }
         },
         {
           "op": "save",
@@ -3730,8 +3859,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "Некорректные кадровые границы музыки."
@@ -3768,8 +3897,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "Некорректные кадровые границы музыки."
@@ -3806,8 +3935,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "Некорректные кадровые границы музыки."
@@ -3844,8 +3973,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "Коды планов и идентификаторы фрагментов должны быть неповторяющимися."
@@ -3882,8 +4011,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "Коды планов и идентификаторы фрагментов должны быть неповторяющимися."
@@ -3920,8 +4049,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "Коды планов и идентификаторы фрагментов должны быть неповторяющимися."
@@ -3958,8 +4087,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "Коды планов и идентификаторы фрагментов должны быть неповторяющимися."
@@ -3988,8 +4117,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "Коды планов и идентификаторы фрагментов должны быть неповторяющимися."
@@ -4026,8 +4155,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "M01: неизвестный вид материала."
@@ -4064,8 +4193,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "Недопустимый путь проекта: ../video.mp4"
@@ -4102,8 +4231,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "M01: задайте целые кадровые границы непустого участка."
@@ -4140,8 +4269,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "M01: задайте целые кадровые границы непустого участка."
@@ -4178,8 +4307,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "M01: задайте целые кадровые границы непустого участка."
@@ -4216,8 +4345,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "M01: некорректная длина исходника."
@@ -4254,8 +4383,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "M01: некорректная длина исходника."
@@ -4291,8 +4420,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "M01: некорректная длина исходника."
@@ -4329,8 +4458,8 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "M01: карточка должна начинаться с кадра 0."
@@ -4367,11 +4496,18 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "M01: выбранный участок выходит за пределы исходника."
+          "result": {
+            "id": "<uuid4>",
+            "name": "Новая проба",
+            "updatedAt": "<time>"
+          },
+          "files": {
+            "plan/montage/<uuid4>.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Новая проба\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 61,\n      \"source_frames\": null\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e\",\n    \"M02\": \"ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc\"\n  }\n}\n"
+          }
         },
         {
           "op": "save",
@@ -4405,11 +4541,18 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "M01: выбранный участок выходит за пределы исходника."
+          "result": {
+            "id": "<uuid5>",
+            "name": "Новая проба",
+            "updatedAt": "<time>"
+          },
+          "files": {
+            "plan/montage/<uuid5>.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Новая проба\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/video.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 31,\n      \"source_frames\": null\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e\",\n    \"M02\": \"ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc\"\n  }\n}\n"
+          }
         },
         {
           "op": "save",
@@ -4443,11 +4586,18 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "M01: выбранный участок выходит за пределы исходника."
+          "result": {
+            "id": "<uuid6>",
+            "name": "Новая проба",
+            "updatedAt": "<time>"
+          },
+          "files": {
+            "plan/montage/<uuid6>.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Новая проба\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"source/track.mp3\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 21,\n      \"source_frames\": 20\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e\",\n    \"M02\": \"ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc\"\n  }\n}\n"
+          }
         },
         {
           "op": "save",
@@ -4481,17 +4631,17 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "result": {
-            "id": "<uuid2>",
+            "id": "<uuid7>",
             "name": "Новая проба",
             "updatedAt": "<time>"
           },
           "files": {
-            "plan/montage/<uuid2>.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Новая проба\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 21,\n      \"source_frames\": 20\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\",\n    \"M02\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\"\n  }\n}\n"
+            "plan/montage/<uuid7>.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Новая проба\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 21,\n      \"source_frames\": 20\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e\",\n    \"M02\": \"ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc\"\n  }\n}\n"
           }
         },
         {
@@ -4527,16 +4677,16 @@
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
               "M01": "0000000000000000000000000000000000000000000000000000000000000000",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "result": {
-            "id": "<uuid3>",
+            "id": "<uuid8>",
             "name": "Новая проба",
             "updatedAt": "<time>"
           },
           "files": {
-            "plan/montage/<uuid3>.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Новая проба\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n    \"M02\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\"\n  }\n}\n"
+            "plan/montage/<uuid8>.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Новая проба\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n    \"M02\": \"ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc\"\n  }\n}\n"
           }
         },
         {
@@ -4572,16 +4722,16 @@
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
               "M01": "0000000000000000000000000000000000000000000000000000000000000000",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "result": {
-            "id": "<uuid4>",
+            "id": "<uuid9>",
             "name": "Новая проба",
             "updatedAt": "<time>"
           },
           "files": {
-            "plan/montage/<uuid4>.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Новая проба\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 70,\n      \"source_frames\": null\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n    \"M02\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\"\n  }\n}\n"
+            "plan/montage/<uuid9>.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Новая проба\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 70,\n      \"source_frames\": null\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n    \"M02\": \"ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc\"\n  }\n}\n"
           }
         },
         {
@@ -4597,20 +4747,20 @@
             "clips": [],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             },
             "extra": {
               "любое": "поле"
             }
           },
           "result": {
-            "id": "<uuid5>",
+            "id": "<uuid10>",
             "name": "Новая проба",
             "updatedAt": "<time>"
           },
           "files": {
-            "plan/montage/<uuid5>.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Новая проба\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  },\n  \"clips\": [],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\",\n    \"M02\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\"\n  },\n  \"extra\": {\n    \"любое\": \"поле\"\n  }\n}\n"
+            "plan/montage/<uuid10>.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Новая проба\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  },\n  \"clips\": [],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e\",\n    \"M02\": \"ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc\"\n  },\n  \"extra\": {\n    \"любое\": \"поле\"\n  }\n}\n"
           }
         },
         {
@@ -4645,11 +4795,11 @@
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "M01: выбранный участок выходит за пределы исходника."
+          "error": "Суммарная длина монтажа слишком велика."
         }
       ]
     },
@@ -4681,7 +4831,7 @@
         {
           "op": "write",
           "path": "source/manifest.json",
-          "text": "{\"schema_version\":1,\"track\":{\"path\":\"track.mp3\",\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"duration_seconds\":4}}"
+          "text": "{\"schema_version\":1,\"track\":{\"path\":\"track.mp3\",\"sha256\":\"44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4\",\"duration_seconds\":4}}"
         },
         {
           "op": "write",
@@ -4701,7 +4851,7 @@
         {
           "op": "write",
           "path": "assets/shots/M01/manifest.json",
-          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\"},\"frames\":30,\"fps\":30}}"
+          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\",\"sha256\":\"ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\",\"sha256\":\"16f7107755511f9a32a42c7f6ab429d532e6fb05de0fb09c73f78008fe35aa53\"},\"frames\":30,\"fps\":30}}"
         },
         {
           "op": "write",
@@ -4716,7 +4866,7 @@
         {
           "op": "write",
           "path": "assets/shots/M02/manifest.json",
-          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\"},\"frames\":30,\"fps\":30}}"
+          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\",\"sha256\":\"a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\",\"sha256\":\"111957728e3aa14dd3fddfff3ced98f61f69026bfdc6e1343650c73c24436fbf\"},\"frames\":30,\"fps\":30}}"
         },
         {
           "op": "write",
@@ -4731,7 +4881,8 @@
             "audio": {
               "path": "source/track.mp3",
               "start_frame": 15,
-              "end_frame_exclusive": 75
+              "end_frame_exclusive": 75,
+              "source_sha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4"
             },
             "clips": [
               {
@@ -4741,7 +4892,8 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "clip-M02",
@@ -4750,13 +4902,14 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d"
               }
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "result": {
@@ -4769,8 +4922,11 @@
             "video": "plan/batches/review-manual-<uuid1>/review.mp4"
           },
           "files": {
-            "plan/batches/review-manual-<uuid1>/montage.json": "{\n  \"schema_version\": 1,\n  \"name\": \"«Проба» & <черновик>\\nC:\\\\видео\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 15,\n    \"end_frame_exclusive\": 75\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\",\n    \"M02\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\"\n  }\n}\n",
-            "plan/batches/review-manual-<uuid1>/review-spec.json": "{\n  \"schema_version\": 1,\n  \"shots\": [\n    {\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30\n    },\n    {\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30\n    }\n  ],\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 15\n  }\n}\n"
+            "plan/batches/review-manual-<uuid1>/montage.json": "{\n  \"schema_version\": 1,\n  \"name\": \"«Проба» & <черновик>\\nC:\\\\видео\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 15,\n    \"end_frame_exclusive\": 75,\n    \"source_sha256\": \"44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4\"\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null,\n      \"source_sha256\": \"ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521\"\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null,\n      \"source_sha256\": \"a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d\"\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e\",\n    \"M02\": \"ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc\"\n  }\n}\n",
+            "plan/batches/review-manual-<uuid1>/review-spec.json": "{\n  \"schema_version\": 1,\n  \"shots\": [\n    {\n      \"scene\": \"M01\",\n      \"path\": \"plan/batches/review-manual-<uuid1>/sources/input-000.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30\n    },\n    {\n      \"scene\": \"M02\",\n      \"path\": \"plan/batches/review-manual-<uuid1>/sources/input-001.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30\n    }\n  ],\n  \"audio\": {\n    \"path\": \"plan/batches/review-manual-<uuid1>/sources/input-002.mp3\",\n    \"start_frame\": 15\n  }\n}\n",
+            "plan/batches/review-manual-<uuid1>/sources/input-000.mp4": "оригинал M01",
+            "plan/batches/review-manual-<uuid1>/sources/input-001.mp4": "оригинал M02",
+            "plan/batches/review-manual-<uuid1>/sources/input-002.mp3": "песня"
           },
           "started": {
             "kind": "review",
@@ -4783,7 +4939,7 @@
                   "--spec",
                   "<project>/plan/batches/review-manual-<uuid1>/review-spec.json",
                   "--output",
-                  "<project>/plan/batches/review-manual-<uuid1>/review.mp4"
+                  "<project>/plan/batches/review-manual-<uuid1>/pending-review.mp4"
                 ],
                 "label": "Сборка ручной пробы"
               }
@@ -4798,7 +4954,8 @@
             "audio": {
               "path": "source/track.mp3",
               "start_frame": 0,
-              "end_frame_exclusive": 61
+              "end_frame_exclusive": 61,
+              "source_sha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4"
             },
             "clips": [
               {
@@ -4808,7 +4965,8 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "clip-M02",
@@ -4817,13 +4975,14 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d"
               }
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "Длина видеодорожки должна совпадать с выбранным участком музыки."
@@ -4836,13 +4995,14 @@
             "audio": {
               "path": "source/track.mp3",
               "start_frame": 0,
-              "end_frame_exclusive": 60
+              "end_frame_exclusive": 60,
+              "source_sha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4"
             },
             "clips": [],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "Длина видеодорожки должна совпадать с выбранным участком музыки."
@@ -4855,7 +5015,8 @@
             "audio": {
               "path": "source/track.mp3",
               "start_frame": 0,
-              "end_frame_exclusive": 60
+              "end_frame_exclusive": 60,
+              "source_sha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4"
             },
             "clips": [
               {
@@ -4865,7 +5026,8 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "clip-M07",
@@ -4874,13 +5036,14 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d"
               }
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "В сценарии больше нет плана M07."
@@ -4898,7 +5061,8 @@
             "audio": {
               "path": "source/other.mp3",
               "start_frame": 0,
-              "end_frame_exclusive": 60
+              "end_frame_exclusive": 60,
+              "source_sha256": "437a0fb09c6ae7816fb4345de805003cfadef98b40c0edd486010cd99be1dd4f"
             },
             "clips": [
               {
@@ -4908,7 +5072,8 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "clip-M02",
@@ -4917,13 +5082,14 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d"
               }
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "Выбранная музыка не совпадает с текущим треком проекта."
@@ -4936,7 +5102,8 @@
             "audio": {
               "path": "source/track.mp3",
               "start_frame": 61,
-              "end_frame_exclusive": 121
+              "end_frame_exclusive": 121,
+              "source_sha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4"
             },
             "clips": [
               {
@@ -4946,7 +5113,8 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "clip-M02",
@@ -4955,13 +5123,14 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d"
               }
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "Выбранный участок выходит за пределы музыки."
@@ -4974,7 +5143,8 @@
             "audio": {
               "path": "source/track.mp3",
               "start_frame": 0,
-              "end_frame_exclusive": 60
+              "end_frame_exclusive": 60,
+              "source_sha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4"
             },
             "clips": [
               {
@@ -4984,7 +5154,8 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "card-M03",
@@ -4993,13 +5164,14 @@
                 "kind": "card",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "7262aaa0afc9171d89327e0f560b95c36d942e6ff0205fb0149f9671163d573b"
               }
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "result": {
@@ -5012,8 +5184,11 @@
             "video": "plan/batches/review-manual-<uuid2>/review.mp4"
           },
           "files": {
-            "plan/batches/review-manual-<uuid2>/montage.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Новая проба\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    },\n    {\n      \"id\": \"card-M03\",\n      \"scene\": \"M03\",\n      \"path\": \"plan/animatic/cards/M03.png\",\n      \"kind\": \"card\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\",\n    \"M02\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\"\n  }\n}\n",
-            "plan/batches/review-manual-<uuid2>/review-spec.json": "{\n  \"schema_version\": 1,\n  \"shots\": [\n    {\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30\n    },\n    {\n      \"scene\": \"M03\",\n      \"path\": \"plan/animatic/cards/M03.png\",\n      \"kind\": \"card\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30\n    }\n  ],\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0\n  }\n}\n"
+            "plan/batches/review-manual-<uuid2>/montage.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Новая проба\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60,\n    \"source_sha256\": \"44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4\"\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null,\n      \"source_sha256\": \"ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521\"\n    },\n    {\n      \"id\": \"card-M03\",\n      \"scene\": \"M03\",\n      \"path\": \"plan/animatic/cards/M03.png\",\n      \"kind\": \"card\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null,\n      \"source_sha256\": \"7262aaa0afc9171d89327e0f560b95c36d942e6ff0205fb0149f9671163d573b\"\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e\",\n    \"M02\": \"ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc\"\n  }\n}\n",
+            "plan/batches/review-manual-<uuid2>/review-spec.json": "{\n  \"schema_version\": 1,\n  \"shots\": [\n    {\n      \"scene\": \"M01\",\n      \"path\": \"plan/batches/review-manual-<uuid2>/sources/input-000.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30\n    },\n    {\n      \"scene\": \"M03\",\n      \"path\": \"plan/batches/review-manual-<uuid2>/sources/input-001.png\",\n      \"kind\": \"card\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30\n    }\n  ],\n  \"audio\": {\n    \"path\": \"plan/batches/review-manual-<uuid2>/sources/input-002.mp3\",\n    \"start_frame\": 0\n  }\n}\n",
+            "plan/batches/review-manual-<uuid2>/sources/input-000.mp4": "оригинал M01",
+            "plan/batches/review-manual-<uuid2>/sources/input-001.png": "карточка",
+            "plan/batches/review-manual-<uuid2>/sources/input-002.mp3": "песня"
           },
           "started": {
             "kind": "review",
@@ -5026,7 +5201,7 @@
                   "--spec",
                   "<project>/plan/batches/review-manual-<uuid2>/review-spec.json",
                   "--output",
-                  "<project>/plan/batches/review-manual-<uuid2>/review.mp4"
+                  "<project>/plan/batches/review-manual-<uuid2>/pending-review.mp4"
                 ],
                 "label": "Сборка ручной пробы"
               }
@@ -5056,7 +5231,8 @@
             "audio": {
               "path": "source/track.mp3",
               "start_frame": 0,
-              "end_frame_exclusive": 60
+              "end_frame_exclusive": 60,
+              "source_sha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4"
             },
             "clips": [
               {
@@ -5066,7 +5242,8 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "try-M03",
@@ -5075,13 +5252,14 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": 20
+                "source_frames": 20,
+                "source_sha256": "fdbe2b4a7d48ad3ad2e93f52ce4404b5507082af29de73a14f097ce3b58e5251"
               }
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "M03: выбранный участок выходит за пределы исходника."
@@ -5094,7 +5272,8 @@
             "audio": {
               "path": "source/track.mp3",
               "start_frame": 0,
-              "end_frame_exclusive": 60
+              "end_frame_exclusive": 60,
+              "source_sha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4"
             },
             "clips": [
               {
@@ -5104,7 +5283,8 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": 10
+                "source_frames": 10,
+                "source_sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "clip-M02",
@@ -5113,13 +5293,14 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d"
               }
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "result": {
@@ -5132,8 +5313,11 @@
             "video": "plan/batches/review-manual-<uuid3>/review.mp4"
           },
           "files": {
-            "plan/batches/review-manual-<uuid3>/montage.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Новая проба\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": 10\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\",\n    \"M02\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\"\n  }\n}\n",
-            "plan/batches/review-manual-<uuid3>/review-spec.json": "{\n  \"schema_version\": 1,\n  \"shots\": [\n    {\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30\n    },\n    {\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30\n    }\n  ],\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0\n  }\n}\n"
+            "plan/batches/review-manual-<uuid3>/montage.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Новая проба\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60,\n    \"source_sha256\": \"44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4\"\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": 10,\n      \"source_sha256\": \"ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521\"\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null,\n      \"source_sha256\": \"a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d\"\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e\",\n    \"M02\": \"ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc\"\n  }\n}\n",
+            "plan/batches/review-manual-<uuid3>/review-spec.json": "{\n  \"schema_version\": 1,\n  \"shots\": [\n    {\n      \"scene\": \"M01\",\n      \"path\": \"plan/batches/review-manual-<uuid3>/sources/input-000.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30\n    },\n    {\n      \"scene\": \"M02\",\n      \"path\": \"plan/batches/review-manual-<uuid3>/sources/input-001.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30\n    }\n  ],\n  \"audio\": {\n    \"path\": \"plan/batches/review-manual-<uuid3>/sources/input-002.mp3\",\n    \"start_frame\": 0\n  }\n}\n",
+            "plan/batches/review-manual-<uuid3>/sources/input-000.mp4": "оригинал M01",
+            "plan/batches/review-manual-<uuid3>/sources/input-001.mp4": "оригинал M02",
+            "plan/batches/review-manual-<uuid3>/sources/input-002.mp3": "песня"
           },
           "started": {
             "kind": "review",
@@ -5146,7 +5330,7 @@
                   "--spec",
                   "<project>/plan/batches/review-manual-<uuid3>/review-spec.json",
                   "--output",
-                  "<project>/plan/batches/review-manual-<uuid3>/review.mp4"
+                  "<project>/plan/batches/review-manual-<uuid3>/pending-review.mp4"
                 ],
                 "label": "Сборка ручной пробы"
               }
@@ -5156,7 +5340,7 @@
         {
           "op": "write",
           "path": "source/manifest.json",
-          "text": "{\"schema_version\":1,\"track\":{\"path\":\"track.mp3\",\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}}"
+          "text": "{\"schema_version\":1,\"track\":{\"path\":\"track.mp3\",\"sha256\":\"44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4\"}}"
         },
         {
           "op": "export",
@@ -5166,7 +5350,8 @@
             "audio": {
               "path": "source/track.mp3",
               "start_frame": 900,
-              "end_frame_exclusive": 960
+              "end_frame_exclusive": 960,
+              "source_sha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4"
             },
             "clips": [
               {
@@ -5176,7 +5361,8 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "clip-M02",
@@ -5185,13 +5371,14 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d"
               }
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "result": {
@@ -5204,8 +5391,11 @@
             "video": "plan/batches/review-manual-<uuid4>/review.mp4"
           },
           "files": {
-            "plan/batches/review-manual-<uuid4>/montage.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Новая проба\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 900,\n    \"end_frame_exclusive\": 960\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\",\n    \"M02\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\"\n  }\n}\n",
-            "plan/batches/review-manual-<uuid4>/review-spec.json": "{\n  \"schema_version\": 1,\n  \"shots\": [\n    {\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30\n    },\n    {\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30\n    }\n  ],\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 900\n  }\n}\n"
+            "plan/batches/review-manual-<uuid4>/montage.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Новая проба\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 900,\n    \"end_frame_exclusive\": 960,\n    \"source_sha256\": \"44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4\"\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null,\n      \"source_sha256\": \"ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521\"\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null,\n      \"source_sha256\": \"a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d\"\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e\",\n    \"M02\": \"ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc\"\n  }\n}\n",
+            "plan/batches/review-manual-<uuid4>/review-spec.json": "{\n  \"schema_version\": 1,\n  \"shots\": [\n    {\n      \"scene\": \"M01\",\n      \"path\": \"plan/batches/review-manual-<uuid4>/sources/input-000.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30\n    },\n    {\n      \"scene\": \"M02\",\n      \"path\": \"plan/batches/review-manual-<uuid4>/sources/input-001.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30\n    }\n  ],\n  \"audio\": {\n    \"path\": \"plan/batches/review-manual-<uuid4>/sources/input-002.mp3\",\n    \"start_frame\": 900\n  }\n}\n",
+            "plan/batches/review-manual-<uuid4>/sources/input-000.mp4": "оригинал M01",
+            "plan/batches/review-manual-<uuid4>/sources/input-001.mp4": "оригинал M02",
+            "plan/batches/review-manual-<uuid4>/sources/input-002.mp3": "песня"
           },
           "started": {
             "kind": "review",
@@ -5218,7 +5408,7 @@
                   "--spec",
                   "<project>/plan/batches/review-manual-<uuid4>/review-spec.json",
                   "--output",
-                  "<project>/plan/batches/review-manual-<uuid4>/review.mp4"
+                  "<project>/plan/batches/review-manual-<uuid4>/pending-review.mp4"
                 ],
                 "label": "Сборка ручной пробы"
               }
@@ -5237,7 +5427,8 @@
             "audio": {
               "path": "source/track.mp3",
               "start_frame": 0,
-              "end_frame_exclusive": 60
+              "end_frame_exclusive": 60,
+              "source_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
             },
             "clips": [
               {
@@ -5247,7 +5438,8 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "clip-M02",
@@ -5256,13 +5448,14 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d"
               }
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "Файл проекта не найден: source/track.mp3"
@@ -5292,7 +5485,7 @@
         {
           "op": "write",
           "path": "source/manifest.json",
-          "text": "{\"schema_version\":1,\"track\":{\"path\":\"track.mp3\",\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"duration_seconds\":4}}"
+          "text": "{\"schema_version\":1,\"track\":{\"path\":\"track.mp3\",\"sha256\":\"44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4\",\"duration_seconds\":4}}"
         },
         {
           "op": "write",
@@ -5312,7 +5505,7 @@
         {
           "op": "write",
           "path": "assets/shots/M01/manifest.json",
-          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\"},\"frames\":30,\"fps\":30}}"
+          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\",\"sha256\":\"ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\",\"sha256\":\"16f7107755511f9a32a42c7f6ab429d532e6fb05de0fb09c73f78008fe35aa53\"},\"frames\":30,\"fps\":30}}"
         },
         {
           "op": "write",
@@ -5327,7 +5520,7 @@
         {
           "op": "write",
           "path": "assets/shots/M02/manifest.json",
-          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\"},\"frames\":30,\"fps\":30}}"
+          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\",\"sha256\":\"a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\",\"sha256\":\"111957728e3aa14dd3fddfff3ced98f61f69026bfdc6e1343650c73c24436fbf\"},\"frames\":30,\"fps\":30}}"
         },
         {
           "op": "write",
@@ -5342,7 +5535,8 @@
             "audio": {
               "path": "source/track.mp3",
               "start_frame": 0,
-              "end_frame_exclusive": 60
+              "end_frame_exclusive": 60,
+              "source_sha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4"
             },
             "clips": [
               {
@@ -5352,7 +5546,8 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "clip-M02",
@@ -5361,13 +5556,14 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d"
               }
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "result": {
@@ -5377,7 +5573,7 @@
             "status": "running"
           },
           "files": {
-            "plan/batches/apply-manual-<uuid1>/montage.json": "{\n  \"schema_version\": 1,\n  \"name\": \"«Проба» & <черновик>\\nC:\\\\видео\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\",\n    \"M02\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\"\n  }\n}\n"
+            "plan/batches/apply-manual-<uuid1>/montage.json": "{\n  \"schema_version\": 1,\n  \"name\": \"«Проба» & <черновик>\\nC:\\\\видео\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60,\n    \"source_sha256\": \"44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4\"\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null,\n      \"source_sha256\": \"ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521\"\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null,\n      \"source_sha256\": \"a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d\"\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e\",\n    \"M02\": \"ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc\"\n  }\n}\n"
           },
           "started": {
             "kind": "tool",
@@ -5408,7 +5604,8 @@
             "audio": {
               "path": "source/track.mp3",
               "start_frame": 0,
-              "end_frame_exclusive": 60
+              "end_frame_exclusive": 60,
+              "source_sha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4"
             },
             "clips": [
               {
@@ -5418,7 +5615,8 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "clip-M02",
@@ -5427,13 +5625,14 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d"
               }
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "result": {
@@ -5443,7 +5642,7 @@
             "status": "running"
           },
           "files": {
-            "plan/batches/apply-manual-<uuid2>/montage.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Новая проба\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\",\n    \"M02\": \"b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83\"\n  }\n}\n"
+            "plan/batches/apply-manual-<uuid2>/montage.json": "{\n  \"schema_version\": 1,\n  \"name\": \"Новая проба\",\n  \"audio\": {\n    \"path\": \"source/track.mp3\",\n    \"start_frame\": 0,\n    \"end_frame_exclusive\": 60,\n    \"source_sha256\": \"44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4\"\n  },\n  \"clips\": [\n    {\n      \"id\": \"clip-M01\",\n      \"scene\": \"M01\",\n      \"path\": \"assets/shots/M01/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null,\n      \"source_sha256\": \"ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521\"\n    },\n    {\n      \"id\": \"clip-M02\",\n      \"scene\": \"M02\",\n      \"path\": \"assets/shots/M02/original.mp4\",\n      \"kind\": \"video\",\n      \"source_start_frame\": 0,\n      \"source_end_frame_exclusive\": 30,\n      \"source_frames\": null,\n      \"source_sha256\": \"a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d\"\n    }\n  ],\n  \"base_scenes_sha256\": \"64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25\",\n  \"base_manifest_sha256\": {\n    \"M01\": \"1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e\",\n    \"M02\": \"ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc\"\n  }\n}\n"
           },
           "started": {
             "kind": "tool",
@@ -5464,7 +5663,7 @@
         {
           "op": "write",
           "path": "assets/shots/M01/manifest.json",
-          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\"},\"frames\":30,\"fps\":30},\"note\":\"Изменено\"}"
+          "text": "{\"generation\":{\"original\":{\"path\":\"original.mp4\",\"sha256\":\"ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521\"},\"original_media\":{\"duration\":\"2.000\",\"r_frame_rate\":\"24/1\",\"nb_frames\":\"48\"}},\"accepted_edit\":{\"video\":{\"path\":\"video.mp4\",\"sha256\":\"16f7107755511f9a32a42c7f6ab429d532e6fb05de0fb09c73f78008fe35aa53\"},\"frames\":30,\"fps\":30},\"note\":\"Изменено\"}"
         },
         {
           "op": "apply",
@@ -5474,7 +5673,8 @@
             "audio": {
               "path": "source/track.mp3",
               "start_frame": 0,
-              "end_frame_exclusive": 60
+              "end_frame_exclusive": 60,
+              "source_sha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4"
             },
             "clips": [
               {
@@ -5484,7 +5684,8 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "clip-M02",
@@ -5493,13 +5694,14 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d"
               }
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "1c496f717c7bff2bbbb8e681b78e28010ee4b0027b0d11b4dd59f76a2c19880e",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "Манифесты комплектов изменились: заново откройте материалы перед применением."
@@ -5517,7 +5719,8 @@
             "audio": {
               "path": "source/track.mp3",
               "start_frame": 0,
-              "end_frame_exclusive": 60
+              "end_frame_exclusive": 60,
+              "source_sha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4"
             },
             "clips": [
               {
@@ -5527,7 +5730,8 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "clip-M02",
@@ -5536,13 +5740,14 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d"
               }
             ],
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": {
-              "M01": "b348a05701e24c68c9a4fd32d2c8b1318c0303c422beb34ef29e9ee0d3cfd9f5",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "89cb8b5ab260944cd502c7dab85fcc9ca0ef23036f34b23f9a642fc631fa2f6a",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "Сценарий изменился: заново откройте материалы перед применением."
@@ -5555,7 +5760,8 @@
             "audio": {
               "path": "source/track.mp3",
               "start_frame": 0,
-              "end_frame_exclusive": 60
+              "end_frame_exclusive": 60,
+              "source_sha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4"
             },
             "clips": [
               {
@@ -5565,7 +5771,8 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "card-M03",
@@ -5574,13 +5781,14 @@
                 "kind": "card",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "7262aaa0afc9171d89327e0f560b95c36d942e6ff0205fb0149f9671163d573b"
               }
             ],
             "base_scenes_sha256": "ee375ddcfb4497df387b52110ff0ff8f040a11a3ac4771a034a762190331f5b1",
             "base_manifest_sha256": {
-              "M01": "b348a05701e24c68c9a4fd32d2c8b1318c0303c422beb34ef29e9ee0d3cfd9f5",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "89cb8b5ab260944cd502c7dab85fcc9ca0ef23036f34b23f9a642fc631fa2f6a",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "Манифесты комплектов изменились: заново откройте материалы перед применением."
@@ -5593,7 +5801,8 @@
             "audio": {
               "path": "source/track.mp3",
               "start_frame": 0,
-              "end_frame_exclusive": 60
+              "end_frame_exclusive": 60,
+              "source_sha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4"
             },
             "clips": [
               {
@@ -5603,7 +5812,8 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "clip-M02",
@@ -5612,12 +5822,13 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d"
               }
             ],
             "base_scenes_sha256": "ee375ddcfb4497df387b52110ff0ff8f040a11a3ac4771a034a762190331f5b1",
             "base_manifest_sha256": {
-              "M01": "b348a05701e24c68c9a4fd32d2c8b1318c0303c422beb34ef29e9ee0d3cfd9f5"
+              "M01": "89cb8b5ab260944cd502c7dab85fcc9ca0ef23036f34b23f9a642fc631fa2f6a"
             }
           },
           "error": "Манифесты комплектов изменились: заново откройте материалы перед применением."
@@ -5630,7 +5841,8 @@
             "audio": {
               "path": "source/track.mp3",
               "start_frame": 0,
-              "end_frame_exclusive": 59
+              "end_frame_exclusive": 59,
+              "source_sha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4"
             },
             "clips": [
               {
@@ -5640,7 +5852,8 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "ace9488291d428142309f332138b6286d655e7a3ba420574b890f357816bd521"
               },
               {
                 "id": "clip-M02",
@@ -5649,13 +5862,14 @@
                 "kind": "video",
                 "source_start_frame": 0,
                 "source_end_frame_exclusive": 30,
-                "source_frames": null
+                "source_frames": null,
+                "source_sha256": "a16e9f2a3d63eea2552115ba9f44bee286a3f6b30651a63d1aef081a1674264d"
               }
             ],
             "base_scenes_sha256": "ee375ddcfb4497df387b52110ff0ff8f040a11a3ac4771a034a762190331f5b1",
             "base_manifest_sha256": {
-              "M01": "b348a05701e24c68c9a4fd32d2c8b1318c0303c422beb34ef29e9ee0d3cfd9f5",
-              "M02": "b013f2b76044348c08ce988183909376a63989882c350f0961936c65375fca83"
+              "M01": "89cb8b5ab260944cd502c7dab85fcc9ca0ef23036f34b23f9a642fc631fa2f6a",
+              "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
           "error": "Длина видеодорожки должна совпадать с выбранным участком музыки."

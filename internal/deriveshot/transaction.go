@@ -27,6 +27,7 @@ const (
 	textBackupBroken      = "Повреждена резервная копия "
 	textOtherShot         = "Рабочая папка относится к другому плану."
 	textAcceptedChanged   = "Ранее принятый результат уже изменён; соберите новую пробу."
+	textTargetChanged     = "Комплект плана изменился после показа подтверждения. Заново подтвердите замену; пробу пересобирать не нужно."
 	textReplaceRequired   = "У плана уже есть комплект; для замены требуется --replace."
 	textRaceChanged       = "Выбранный комплект или статус производства изменился. Повторите приёмку."
 	textGenerationChanged = "Изменился исходник комплекта: "
@@ -368,6 +369,43 @@ func treeDigest(directory string) (any, error) {
 	}
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:]), nil
+}
+
+// MissingTargetVersion — явная показанная версия отсутствующей папки комплекта.
+// Пустая строка не означает отсутствие и никогда не отключает проверку согласия.
+const MissingTargetVersion = "missing"
+
+// TargetVersion вычисляет версию целой папки тем же treeDigest, которым пользуется журнал.
+// Вызывающий удерживает projectfs: версия и факт существования должны описывать одну цель.
+func TargetVersion(root, shot string) (string, bool, error) {
+	if !sceneregistry.ShotID.MatchString(shot) {
+		return "", false, valueError("Неверный код целевого плана.")
+	}
+	target := toolrt.JoinPath(root, "assets/shots", shot)
+	info, err := os.Stat(target)
+	if os.IsNotExist(err) {
+		return MissingTargetVersion, false, nil
+	}
+	if err != nil {
+		return "", false, toolrt.OSErrorFrom(err, target)
+	}
+	if !info.IsDir() {
+		return "", false, valueError("Путь целевого комплекта должен быть папкой.")
+	}
+	digest, err := treeDigest(target)
+	if err != nil {
+		return "", false, err
+	}
+	if digest == nil {
+		return MissingTargetVersion, false, nil
+	}
+	return digest.(string), true, nil
+}
+
+// validTargetVersion проверяет лишь форму подтверждения: сравнение фактических байтов
+// происходит под общей границей приёмки, а не при разборе аргументов.
+func validTargetVersion(value string) bool {
+	return value == MissingTargetVersion || sceneregistry.SHA256.MatchString(value)
 }
 
 // saveJournal — запись журнала: файл заменяется одним rename.
@@ -863,7 +901,10 @@ func prepareStage(result *checkedResult, status *toolrt.Dict, journal *toolrt.Di
 // accept публикует показанные байты пробы workDir транзакцией.
 // Отмена задания действует до начала публикации и оставляет журнал failed; начатая публикация
 // завершается (несколько rename) либо откатывается по журналу.
-func accept(ctx context.Context, workDir, confirm string, replace bool, root string) (*toolrt.Dict, error) {
+func accept(ctx context.Context, workDir, confirm, targetVersion string, replace bool, root string) (*toolrt.Dict, error) {
+	if !validTargetVersion(targetVersion) {
+		return nil, valueError(textTargetChanged)
+	}
 	lock := projectfs.LockProject(root)
 	held := true
 	defer func() {
@@ -897,8 +938,15 @@ func accept(ctx context.Context, workDir, confirm string, replace bool, root str
 	if err != nil || repeated != nil {
 		return repeated, err
 	}
+	currentVersion, targetExists, err := TargetVersion(root, shot)
+	if err != nil {
+		return nil, err
+	}
+	if currentVersion != targetVersion {
+		return nil, valueError(textTargetChanged)
+	}
 	target := toolrt.JoinPath(root, "assets/shots", shot)
-	if toolrt.Exists(target) && !replace {
+	if targetExists && !replace {
 		return nil, valueError(textReplaceRequired)
 	}
 	statusPath := toolrt.JoinPath(root, sceneregistry.ProductionStatus)

@@ -3,7 +3,7 @@ import { commonTexts } from '@shared/texts/common';
 import { montageTexts } from '@shared/texts/montage';
 import { Refresh, OpenInNew, CallReceived } from '@mui/icons-material';
 import { usePageLoading } from '../../components/PageLoader';
-import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useId, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Alert, Box, Button, FormControl, InputLabel, MenuItem, Paper, Select, Stack, TextField, Typography } from '@mui/material';
 import { VideoLibrary } from '@mui/icons-material';
 import type { MontageSource } from '@shared/montage';
@@ -34,6 +34,7 @@ import { useThemeMode } from '../../theme';
 import { useDetachedMontage } from './useDetachedMontage';
 import { useHeaderHeight } from '../../components/headerHeight';
 import { LinkedText } from '../../components/LinkedText';
+import { joinPath } from '../../format';
 import { useStoredNumber } from '../../hooks/useStoredNumber';
 import { SplitHandle } from '../../components/SplitHandle';
 import { useProjectFps } from '../../hooks/useProjectFps';
@@ -81,6 +82,9 @@ export function MontageWorkspace({ project, shots, preferred = {} }: { project: 
   const [videoOpen, setVideoOpen] = useState(false);
   const lengthStatus = useRef<HTMLDivElement>(null);
   const { view, draft, commit, job } = page;
+  useEffect(() => {
+    setTrackFrames(null);
+  }, [draft.audio.path, draft.audio.source_sha256]);
   const running = job?.status === 'running';
   const locked = page.busy || running;
   const lockedReason = running ? montageTexts.jobPending : commonTexts.operationPending;
@@ -106,15 +110,24 @@ export function MontageWorkspace({ project, shots, preferred = {} }: { project: 
       page.setSelected(null);
     }
   });
-  const trackUrl = draft.audio.path ? projectMediaUrl(project, draft.audio.path) : null;
+  const trackUrl = draft.audio.path ? (projectMediaUrl(project, draft.audio.path, draft.audio.source_sha256) ?? null) : null;
   const suspended =
-    sourcesOpen || page.applyOpen || videoOpen || pendingOpen !== null || removeDraftOpen || remove.target !== null || material !== null || locked;
-  const suspendedReason = locked ? lockedReason : montageTexts.closeDialogToWatch;
+    !!page.sourceProblem ||
+    sourcesOpen ||
+    page.applyOpen ||
+    videoOpen ||
+    pendingOpen !== null ||
+    removeDraftOpen ||
+    remove.target !== null ||
+    material !== null ||
+    locked;
+  const suspendedReason = page.sourceProblem ?? (locked ? lockedReason : montageTexts.closeDialogToWatch);
   const detachedPlayer = useDetachedMontage(
     { project, fps, draft, trackUrl, frame: page.frame, seekVersion: page.seekVersion, selectedClipId: page.selected, suspended, theme, loop, volume },
     {
       onFrame: page.setFrame,
       onMetadata: page.onMetadata,
+      onSourceUnavailable: () => void page.refreshSources(),
       onTrackFrames: setTrackFrames,
       onPreferences: (nextLoop, nextVolume) => {
         setLoop(nextLoop);
@@ -133,6 +146,7 @@ export function MontageWorkspace({ project, shots, preferred = {} }: { project: 
         title: clip.scene,
         label: clip.path,
         path: clip.path,
+        sha256: clip.source_sha256 ?? '',
         kind: clip.kind,
         frames: clip.source_frames,
         original: false
@@ -201,7 +215,7 @@ export function MontageWorkspace({ project, shots, preferred = {} }: { project: 
         exportProblem={exportProblem}
         exportProblemLabel={exportProblemLabel}
         stale={page.stale}
-        applyBlockedReason={view.blockedReason ?? null}
+        applyBlockedReason={page.sourceProblem ?? view.blockedReason ?? null}
         onUndo={() => page.dispatch({ type: 'undo' })}
         onRedo={() => page.dispatch({ type: 'redo' })}
         onSave={() => void page.save()}
@@ -228,6 +242,20 @@ export function MontageWorkspace({ project, shots, preferred = {} }: { project: 
           {attemptsOnTrack.map((item) => (
             <div key={item.scene}>{montageTexts.attemptOnTrack({ scene: item.scene, label: item.label })}</div>
           ))}
+        </Alert>
+      ) : null}
+      {page.sourceProblem ? (
+        <Alert
+          severity="warning"
+          action={
+            page.trackNeedsSelection && view.trackPath && view.trackSha256 ? (
+              <Button disabled={locked} onClick={page.useCurrentTrack}>
+                {montageTexts.useCurrentTrack}
+              </Button>
+            ) : undefined
+          }
+        >
+          {page.sourceProblem}
         </Alert>
       ) : null}
       {page.stale ? <Alert severity="warning">{montageTexts.staleDraft}</Alert> : null}
@@ -270,6 +298,7 @@ export function MontageWorkspace({ project, shots, preferred = {} }: { project: 
                   seekVersion={page.seekVersion}
                   onFrame={page.setFrame}
                   onMetadata={page.onMetadata}
+                  onSourceUnavailable={() => void page.refreshSources()}
                   onTrackFrames={setTrackFrames}
                   loop={loop}
                   volume={volume}
@@ -432,7 +461,7 @@ export function MontageWorkspace({ project, shots, preferred = {} }: { project: 
       {page.video && page.exportReady ? (
         <MontageExportDialog
           open={videoOpen}
-          url={projectMediaUrl(project, page.video)}
+          url={window.api.shell.fileUrl(joinPath(project, page.video))}
           busy={page.busy}
           onClose={() => setVideoOpen(false)}
           onSave={() => void page.saveVideo()}

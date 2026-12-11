@@ -21,26 +21,27 @@ import (
 // goldenStep — шаг эталона: вход (write/append/remove/rmtree/copy), управление окружением или
 // действие Workflow с исходом result/error, изменением дерева и запущенными заданиями.
 type goldenStep struct {
-	Op        string            `json:"op"`
-	Path      string            `json:"path"`
-	Text      string            `json:"text"`
-	From      string            `json:"from"`
-	To        string            `json:"to"`
-	Index     int               `json:"index"`
-	Status    string            `json:"status"`
-	Available bool              `json:"available"`
-	Shot      string            `json:"shot"`
-	Project   *string           `json:"project"`
-	Recipe    json.RawMessage   `json:"recipe"`
-	ID        string            `json:"id"`
-	Token     string            `json:"token"`
-	Replace   bool              `json:"replace"`
-	Result    json.RawMessage   `json:"result"`
-	Error     *string           `json:"error"`
-	Changed   map[string]string `json:"changed"`
-	Removed   []string          `json:"removed"`
-	Started   json.RawMessage   `json:"started"`
-	Tree      map[string]string `json:"tree"`
+	Op            string            `json:"op"`
+	Path          string            `json:"path"`
+	Text          string            `json:"text"`
+	From          string            `json:"from"`
+	To            string            `json:"to"`
+	Index         int               `json:"index"`
+	Status        string            `json:"status"`
+	Available     bool              `json:"available"`
+	Shot          string            `json:"shot"`
+	Project       *string           `json:"project"`
+	Recipe        json.RawMessage   `json:"recipe"`
+	ID            string            `json:"id"`
+	Token         string            `json:"token"`
+	TargetVersion string            `json:"targetVersion"`
+	Replace       bool              `json:"replace"`
+	Result        json.RawMessage   `json:"result"`
+	Error         *string           `json:"error"`
+	Changed       map[string]string `json:"changed"`
+	Removed       []string          `json:"removed"`
+	Started       json.RawMessage   `json:"started"`
+	Tree          map[string]string `json:"tree"`
 }
 
 // goldenFile — сценарии эталона testdata/golden/derived-workflow/cases.json.
@@ -319,7 +320,7 @@ func TestDerivedWorkflowGolden(t *testing.T) {
 				case "build":
 					result, failure = flow.Build(path, step.Shot, parseRecipe(t, step.Recipe))
 				case "accept":
-					result, failure = flow.Accept(path, step.Shot, id, token, step.Replace)
+					result, failure = flow.Accept(path, step.Shot, id, token, step.TargetVersion, step.Replace)
 				case "recover":
 					failure = RecoverApplications(project)
 				default:

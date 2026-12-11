@@ -202,10 +202,28 @@ function MontageWindowHarness({ fps }: { fps: number }): ReactElement {
     () => ({
       schema_version: 1,
       name: 'Проба переноса',
-      audio: { path: 'track.stub', start_frame: 2 * fps, end_frame_exclusive: 14 * fps },
+      audio: { path: 'track.stub', source_sha256: 'synthetic-track', start_frame: 2 * fps, end_frame_exclusive: 14 * fps },
       clips: [
-        { id: 'a', scene: 'M01', kind: 'video', path: 'first.stub', source_start_frame: fps, source_end_frame_exclusive: 7 * fps, source_frames: null },
-        { id: 'b', scene: 'M02', kind: 'video', path: 'second.stub', source_start_frame: 3 * fps, source_end_frame_exclusive: 9 * fps, source_frames: null }
+        {
+          id: 'a',
+          scene: 'M01',
+          kind: 'video',
+          path: 'first.stub',
+          source_sha256: 'synthetic-first',
+          source_start_frame: fps,
+          source_end_frame_exclusive: 7 * fps,
+          source_frames: null
+        },
+        {
+          id: 'b',
+          scene: 'M02',
+          kind: 'video',
+          path: 'second.stub',
+          source_sha256: 'synthetic-second',
+          source_start_frame: 3 * fps,
+          source_end_frame_exclusive: 9 * fps,
+          source_frames: null
+        }
       ],
       base_scenes_sha256: 'synthetic',
       base_manifest_sha256: {}

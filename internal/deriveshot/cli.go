@@ -28,6 +28,7 @@ func Parser() *toolrt.Command {
 			{Name: "accept", Actions: []toolrt.Action{
 				{Name: "--work-dir", Required: true},
 				{Name: "--confirm", Required: true},
+				{Name: "--target-version", Required: true},
 				{Name: "--replace", Kind: toolrt.StoreTrue},
 				jsonFlag,
 			}},
@@ -53,7 +54,7 @@ func Run(ctx context.Context, root string, argv []string) toolcli.Output {
 			return build(ctx, args["shot"].(string), args["recipe"].(string), args["work_dir"].(string), root)
 		case "accept":
 			replace, _ := args["replace"].(bool)
-			return accept(ctx, args["work_dir"].(string), args["confirm"].(string), replace, root)
+			return accept(ctx, args["work_dir"].(string), args["confirm"].(string), args["target_version"].(string), replace, root)
 		}
 		return Recover(root)
 	}()

@@ -134,7 +134,7 @@ export function DerivedShotPanel({ project, shot, onApplied }: { project: string
             {view.preview ? (
               <>
                 <Divider />
-                <DerivedShotPreview preview={view.preview} hasAsset={view.hasAsset} disabledReason={reasons.accept} onAccept={form.requestAccept} />
+                <DerivedShotPreview preview={view.preview} targetExists={view.targetExists} disabledReason={reasons.accept} onAccept={form.requestAccept} />
               </>
             ) : null}
           </>

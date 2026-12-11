@@ -178,10 +178,18 @@ func (s *Server) allowed(path string) bool {
 }
 
 // ContainsURL проверяет, что второе окно открывает разрешённый файл этого сервера, а не
-// произвольную страницу: иной host, query или fragment адрес не принимают.
+// произвольную страницу: иной host, fragment и посторонние query не принимаются.
+// Единственный sha256 связывает выбранный материал монтажа с ожидаемыми байтами.
 func (s *Server) ContainsURL(address string) bool {
 	parsed, err := url.Parse(address)
-	if err != nil || parsed.RawQuery != "" || parsed.Fragment != "" || parsed.Scheme+"://"+parsed.Host != s.baseURL {
+	if err != nil || parsed.Fragment != "" || parsed.Scheme+"://"+parsed.Host != s.baseURL {
+		return false
+	}
+	query, err := url.ParseQuery(parsed.RawQuery)
+	if err != nil || len(query) > 1 || len(query) == 1 && query["sha256"] == nil {
+		return false
+	}
+	if _, err := expectedSHA(query); err != nil {
 		return false
 	}
 	path, ok := filePath(parsed.Path)
@@ -242,6 +250,20 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if !exists {
 		http.NotFound(w, r)
+		return
+	}
+	query, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		http.Error(w, "Неверная версия материала.", http.StatusBadRequest)
+		return
+	}
+	expected, err := expectedSHA(query)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if expected != "" {
+		s.serveVersioned(w, r, path, expected)
 		return
 	}
 	file, err := os.Open(path)

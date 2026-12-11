@@ -43,7 +43,10 @@ export function MontagePlayerPage(): ReactElement {
     setFrame(value);
     window.api.montageWindow.send({ type: 'frame', frame: value });
   }, []);
-  const onMetadata = useCallback((path: string, frames: number) => window.api.montageWindow.send({ type: 'metadata', path, frames }), []);
+  const onMetadata = useCallback(
+    (path: string, frames: number, sha256?: string) => window.api.montageWindow.send({ type: 'metadata', path, frames, sha256 }),
+    []
+  );
   const onTrackFrames = useCallback((frames: number) => window.api.montageWindow.send({ type: 'trackFrames', frames }), []);
   const onPreferences = useCallback((loop: boolean, volume: number) => {
     setState((current) => (current ? { ...current, loop, volume } : current));
@@ -69,6 +72,7 @@ export function MontagePlayerPage(): ReactElement {
         command={command}
         onFrame={onFrame}
         onMetadata={onMetadata}
+        onSourceUnavailable={() => window.api.montageWindow.send({ type: 'sourceUnavailable' })}
         onTrackFrames={onTrackFrames}
         videoMaxWidth="min(100%, max(200px, calc((100vh - 150px) * 1.7778)))"
       />

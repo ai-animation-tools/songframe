@@ -778,8 +778,12 @@ export function createApi(b: Bindings): Api {
     view: (project, shot) => call('derivedShots.view', async () => derivedView((await b.derivedShots()).View(project, shot))),
     save: (project, shot, recipe) => call('derivedShots.save', async () => derivedView((await b.derivedShots()).Save(project, shot, recipe)), false),
     build: (project, shot, recipe) => call('derivedShots.build', async () => derivedView((await b.derivedShots()).Build(project, shot, recipe)), false),
-    accept: (project, shot, previewId, resultToken, replace) =>
-      call('derivedShots.accept', async () => derivedView((await b.derivedShots()).Accept(project, shot, previewId, resultToken, replace)), false)
+    accept: (project, shot, previewId, resultToken, targetVersion, replace = false) =>
+      call(
+        'derivedShots.accept',
+        async () => derivedView((await b.derivedShots()).Accept(project, shot, previewId, resultToken, targetVersion, replace)),
+        false
+      )
   };
 
   // Эффекты плана: Go отдаёт снимок страницы целиком; рендер — задание, превью — data: URL кадра.

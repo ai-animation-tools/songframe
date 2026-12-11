@@ -31,6 +31,7 @@ export function montageSources(): MontageSource[] {
       scene: 'M01',
       title: MONTAGE_SCENES[0].title,
       label: 'Полный ролик · запас до и после принятого участка',
+      sha256: 'demo-source',
       path: MONTAGE_SOURCE,
       kind: 'video',
       frames: 150,
@@ -41,6 +42,7 @@ export function montageSources(): MontageSource[] {
       scene: 'M01',
       title: MONTAGE_SCENES[0].title,
       label: 'Принятый монтаж сцены',
+      sha256: 'demo-source',
       path: 'assets/shots/M01/story-derived-preview-62.mp4',
       kind: 'video',
       frames: 62,
@@ -51,6 +53,7 @@ export function montageSources(): MontageSource[] {
       scene: 'M01',
       title: MONTAGE_SCENES[0].title,
       label: 'Утверждённая опора K01',
+      sha256: 'demo-source',
       path: STORY_IMAGE_PATH,
       kind: 'card',
       frames: null,
@@ -61,6 +64,7 @@ export function montageSources(): MontageSource[] {
       scene: 'M02',
       title: MONTAGE_SCENES[1].title,
       label: 'Новая генерация · результат ещё не принят',
+      sha256: 'demo-source',
       path: 'plan/batches/M02-attempt/story-derived-source-150.mp4?scene=M02',
       kind: 'video',
       frames: 150,
@@ -74,10 +78,28 @@ export function montageDraft(): MontageDraft {
   return {
     schema_version: 1,
     name: 'Проверка соседнего стыка',
-    audio: { path: STORY_TRACK_PATH, start_frame: 0, end_frame_exclusive: 90 },
+    audio: { path: STORY_TRACK_PATH, source_sha256: 'demo-track', start_frame: 0, end_frame_exclusive: 90 },
     clips: [
-      { id: 'M01', scene: 'M01', path: MONTAGE_SOURCE, kind: 'video', source_start_frame: 15, source_end_frame_exclusive: 60, source_frames: 150 },
-      { id: 'M02', scene: 'M02', path: montageSources()[3].path, kind: 'video', source_start_frame: 30, source_end_frame_exclusive: 75, source_frames: 150 }
+      {
+        id: 'M01',
+        scene: 'M01',
+        path: MONTAGE_SOURCE,
+        kind: 'video',
+        source_sha256: 'demo-source',
+        source_start_frame: 15,
+        source_end_frame_exclusive: 60,
+        source_frames: 150
+      },
+      {
+        id: 'M02',
+        scene: 'M02',
+        path: montageSources()[3].path,
+        kind: 'video',
+        source_sha256: 'demo-source',
+        source_start_frame: 30,
+        source_end_frame_exclusive: 75,
+        source_frames: 150
+      }
     ],
     base_scenes_sha256: 'demo-scenes',
     base_manifest_sha256: { M01: 'demo-M01', M02: 'demo-M02' }
@@ -231,7 +253,7 @@ export function MontagePreviewStory({ noTrack = false, missingVideo = false, sus
         fps={fps}
         project={MONTAGE_PROJECT}
         draft={draft}
-        trackUrl={noTrack ? null : projectMediaUrl(MONTAGE_PROJECT, STORY_TRACK_PATH)}
+        trackUrl={noTrack ? null : (projectMediaUrl(MONTAGE_PROJECT, STORY_TRACK_PATH, draft.audio.source_sha256) ?? null)}
         frame={frame}
         seekVersion={seekVersion}
         selectedClipId="M01"

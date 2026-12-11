@@ -113,7 +113,7 @@ func TestPublicationDerivedKeepsNewNeighbourReadme(t *testing.T) {
 		lock.Unlock()
 		written <- err
 	}()
-	_, err = accept(ctx, f.work, f.token, false, f.project)
+	_, err = accept(ctx, f.work, f.token, MissingTargetVersion, false, f.project)
 	if err == nil || !strings.Contains(err.Error(), "Проект изменился во время подготовки") {
 		t.Fatalf("приёмка не отказала по общей свежести: %v", err)
 	}

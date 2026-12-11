@@ -76,8 +76,28 @@ describe('Кадровый монтаж', () => {
       lyricProblem: null,
       scenes: [{ id: 'M01', title: 'Сцена', startFrame: 0, endFrame: 60 }],
       sources: [
-        { id: 'original', scene: 'M01', title: 'Сцена', label: 'Оригинал', path: 'original.mp4', kind: 'video', frames: 120, original: true },
-        { id: 'accepted', scene: 'M01', title: 'Сцена', label: 'Монтаж', path: 'revisions/accepted.mp4', kind: 'video', frames: 60, original: false }
+        {
+          id: 'original',
+          scene: 'M01',
+          title: 'Сцена',
+          label: 'Оригинал',
+          path: 'original.mp4',
+          sha256: 'original-sha',
+          kind: 'video',
+          frames: 120,
+          original: true
+        },
+        {
+          id: 'accepted',
+          scene: 'M01',
+          title: 'Сцена',
+          label: 'Монтаж',
+          path: 'revisions/accepted.mp4',
+          sha256: 'accepted-sha',
+          kind: 'video',
+          frames: 60,
+          original: false
+        }
       ],
       scenesSha256: 'base',
       manifestSha256: {},

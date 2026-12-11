@@ -77,7 +77,7 @@
         "steps": [
           {
             "code": 0,
-            "stdout": "использование: derive_shot accept [-h] --work-dir WORK_DIR --confirm CONFIRM\n                                  [--replace] [--json]\n\nпараметры:\n  -h, --help           показать справку и выйти\n  --work-dir WORK_DIR\n  --confirm CONFIRM\n  --replace\n  --json\n",
+            "stdout": "использование: derive_shot accept [-h] --work-dir WORK_DIR --confirm CONFIRM\n                                  --target-version TARGET_VERSION [--replace]\n                                  [--json]\n\nпараметры:\n  -h, --help            показать справку и выйти\n  --work-dir WORK_DIR\n  --confirm CONFIRM\n  --target-version TARGET_VERSION\n  --replace\n  --json\n",
             "stderr": ""
           }
         ],
@@ -209,7 +209,9 @@
           "args": [
             "accept",
             "--work-dir",
-            "w"
+            "w",
+            "--target-version",
+            "missing"
           ]
         }
       ],
@@ -218,7 +220,7 @@
           {
             "code": 2,
             "stdout": "",
-            "stderr": "использование: derive_shot accept [-h] --work-dir WORK_DIR --confirm CONFIRM\n                                  [--replace] [--json]\nderive_shot accept: ошибка: обязательные аргументы: --confirm\n"
+            "stderr": "использование: derive_shot accept [-h] --work-dir WORK_DIR --confirm CONFIRM\n                                  --target-version TARGET_VERSION [--replace]\n                                  [--json]\nderive_shot accept: ошибка: обязательные аргументы: --confirm\n"
           }
         ],
         "changed": {},
@@ -265,7 +267,9 @@
         {
           "args": [
             "accept",
-            "--work-dir"
+            "--work-dir",
+            "--target-version",
+            "missing"
           ]
         }
       ],
@@ -274,7 +278,7 @@
           {
             "code": 2,
             "stdout": "",
-            "stderr": "использование: derive_shot accept [-h] --work-dir WORK_DIR --confirm CONFIRM\n                                  [--replace] [--json]\nderive_shot accept: ошибка: аргумент --work-dir: нужно одно значение\n"
+            "stderr": "использование: derive_shot accept [-h] --work-dir WORK_DIR --confirm CONFIRM\n                                  --target-version TARGET_VERSION [--replace]\n                                  [--json]\nderive_shot accept: ошибка: аргумент --work-dir: нужно одно значение\n"
           }
         ],
         "changed": {},
@@ -3220,7 +3224,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "1347ae24b6558b3731fc1b1056344723c77e50ee12c3ce5b4f068df97fbdede8",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         }
       ],
@@ -3449,7 +3455,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "80ceaa4554e5a0d9df34b91f3aa373c53380633d5543bb66a4c64838522a14f1",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         }
       ],
@@ -3678,7 +3686,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "7ebb78e00506eacea25f356df053c1dda2ed8e1d49efd4b3626493828947633b",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         }
       ],
@@ -3908,7 +3918,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         }
       ],
@@ -4136,7 +4148,9 @@
             "--work-dir",
             "plan/derived/M05/run-1",
             "--confirm",
-            "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959"
+            "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
+            "--target-version",
+            "missing"
           ]
         }
       ],
@@ -4365,7 +4379,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         },
         {
@@ -4375,7 +4391,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "cc586f702a99137304c5a819f355a4471e59160303c0b8dc575cd2d7e0eea46e"
           ]
         }
       ],
@@ -4609,7 +4627,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         },
         {
@@ -4619,7 +4639,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "b89d4db3157dfbfea19dff9209f1518c3c0376c6c4f41cc05c387386b0dd315b"
           ],
           "setup": [
             {
@@ -4863,7 +4885,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         },
         {
@@ -4892,7 +4916,9 @@
             "plan/derived/M05/run-2",
             "--confirm",
             "958d5d16803cfba84529d7c7a2413962becd9911bb58ee134384eb4da2d5ceef",
-            "--json"
+            "--json",
+            "--target-version",
+            "cc586f702a99137304c5a819f355a4471e59160303c0b8dc575cd2d7e0eea46e"
           ]
         }
       ],
@@ -5181,7 +5207,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         },
         {
@@ -5229,7 +5257,9 @@
             "--confirm",
             "958d5d16803cfba84529d7c7a2413962becd9911bb58ee134384eb4da2d5ceef",
             "--replace",
-            "--json"
+            "--json",
+            "--target-version",
+            "2afc6f81505bf830cd696458e54c8bd7d4c37346fcdf4b0ec96c248e9a873154"
           ]
         }
       ],
@@ -5634,7 +5664,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "0000000000000000000000000000000000000000000000000000000000000000",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         }
       ],
@@ -5728,7 +5760,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "0000000000000000000000000000000000000000000000000000000000000000",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         }
       ],
@@ -5766,7 +5800,9 @@
             "plan/other",
             "--confirm",
             "0000000000000000000000000000000000000000000000000000000000000000",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         }
       ],
@@ -5823,7 +5859,9 @@
             "plan/derived/M01/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ],
           "setup": [
             {
@@ -5944,7 +5982,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ],
           "setup": [
             {
@@ -6064,7 +6104,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ],
           "setup": [
             {
@@ -6184,7 +6226,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ],
           "setup": [
             {
@@ -6304,7 +6348,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ],
           "setup": [
             {
@@ -6424,7 +6470,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ],
           "setup": [
             {
@@ -6529,7 +6577,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ],
           "setup": [
             {
@@ -6649,7 +6699,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ],
           "setup": [
             {
@@ -6769,7 +6821,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ],
           "setup": [
             {
@@ -6892,7 +6946,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ],
           "setup": [
             {
@@ -7015,7 +7071,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ],
           "setup": [
             {
@@ -7138,7 +7196,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ],
           "setup": [
             {
@@ -7261,7 +7321,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ],
           "setup": [
             {
@@ -7384,7 +7446,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ],
           "setup": [
             {
@@ -7505,7 +7569,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ],
           "setup": [
             {
@@ -7645,7 +7711,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "2d1a3dd52cfca44c765d20d49e87ecafc29292bff6b915befbd09865930763e6",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ],
           "setup": [
             {
@@ -7762,7 +7830,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "49945fbb56155b7433c131d913d676ff06c0470492fc12c7bdb5a7c2803953cb",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ],
           "setup": [
             {
@@ -7887,7 +7957,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "ff890429c6ac6aeba463f7ca8bd087742fecc3b1571b4ff6cb6fb9ec26013067",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ],
           "setup": [
             {
@@ -8012,7 +8084,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "66770fab8a4faef3d6130f60391369b1348bb08e31b8f3f18c86d7b67f999712",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ],
           "setup": [
             {
@@ -8137,7 +8211,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "be74f1bbb7226123db9ce4591ddbede9a904519f9dda64ea35b3ef4471a8d840",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ],
           "setup": [
             {
@@ -8262,7 +8338,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "22b59063a7f152e1354876be65afa5b06135e7d704c7bb47d72a0ec839f49ba6",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ],
           "setup": [
             {
@@ -8387,7 +8465,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "d0b5ae0fcc560beda78634f735927228eeacdd266f89d9cd1057bf99a83743d7",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ],
           "setup": [
             {
@@ -8548,7 +8628,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "75451b8fa6ac594b32dbe5498375f90da9e8690928552f8d758738561742dba0",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         }
       ],
@@ -8850,7 +8932,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "ac96b0edd8bef43b2d6e248ab8013a28d6cf5075e1fc1b5b271fb303357ba2e8",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         }
       ],
@@ -9126,7 +9210,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "47ae06ac0b4201eec300cfea6a9393a248fe154588cb496c580a2a80ceb06905",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         }
       ],
@@ -9376,7 +9462,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "7e06a11a87eb04fa34c7dc90f4e95af7ec1bb34a7f5eff1b3ba5531628745e10",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         }
       ],
@@ -9618,7 +9706,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "2feef47f886bed67453675b20eb4fe5ddec4cc648c392fb0f9cb8d8339e9825a",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         }
       ],
@@ -9857,7 +9947,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "b21ab0817669a1a871eb68876d35f35152efbe03e6da2e1ad7cbd0ed8abcf65d",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         }
       ],
@@ -10103,7 +10195,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "3315b665afed839c43a2603fb3a2467c8ee8015509ceec20ca76f4d28d219c3a",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ],
           "setup": [
             {
@@ -10233,7 +10327,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ],
           "setup": [
             {
@@ -10365,7 +10461,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         },
         {
@@ -10543,7 +10641,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         },
         {
@@ -10573,7 +10673,9 @@
             "--confirm",
             "958d5d16803cfba84529d7c7a2413962becd9911bb58ee134384eb4da2d5ceef",
             "--replace",
-            "--json"
+            "--json",
+            "--target-version",
+            "cc586f702a99137304c5a819f355a4471e59160303c0b8dc575cd2d7e0eea46e"
           ]
         },
         {
@@ -10930,7 +11032,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         },
         {
@@ -10960,7 +11064,9 @@
             "--confirm",
             "958d5d16803cfba84529d7c7a2413962becd9911bb58ee134384eb4da2d5ceef",
             "--replace",
-            "--json"
+            "--json",
+            "--target-version",
+            "cc586f702a99137304c5a819f355a4471e59160303c0b8dc575cd2d7e0eea46e"
           ]
         },
         {
@@ -11310,7 +11416,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         },
         {
@@ -11340,7 +11448,9 @@
             "--confirm",
             "958d5d16803cfba84529d7c7a2413962becd9911bb58ee134384eb4da2d5ceef",
             "--replace",
-            "--json"
+            "--json",
+            "--target-version",
+            "cc586f702a99137304c5a819f355a4471e59160303c0b8dc575cd2d7e0eea46e"
           ]
         },
         {
@@ -11691,7 +11801,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         },
         {
@@ -11943,7 +12055,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         },
         {
@@ -12195,7 +12309,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         },
         {
@@ -12225,7 +12341,9 @@
             "--confirm",
             "958d5d16803cfba84529d7c7a2413962becd9911bb58ee134384eb4da2d5ceef",
             "--replace",
-            "--json"
+            "--json",
+            "--target-version",
+            "cc586f702a99137304c5a819f355a4471e59160303c0b8dc575cd2d7e0eea46e"
           ]
         },
         {
@@ -12638,7 +12756,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         },
         {
@@ -12890,7 +13010,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         },
         {
@@ -12920,7 +13042,9 @@
             "--confirm",
             "958d5d16803cfba84529d7c7a2413962becd9911bb58ee134384eb4da2d5ceef",
             "--replace",
-            "--json"
+            "--json",
+            "--target-version",
+            "cc586f702a99137304c5a819f355a4471e59160303c0b8dc575cd2d7e0eea46e"
           ]
         },
         {
@@ -13333,7 +13457,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         },
         {
@@ -13580,7 +13706,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         },
         {
@@ -13827,7 +13955,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         },
         {
@@ -14067,7 +14197,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         },
         {
@@ -14314,7 +14446,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         },
         {
@@ -14324,7 +14458,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ],
           "setup": [
             {
@@ -14597,7 +14733,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "missing"
           ]
         },
         {
@@ -14607,7 +14745,9 @@
             "plan/derived/M05/run-1",
             "--confirm",
             "8d821cb50977083ed023cf7ae7196e7d128c11b9feb535b5794f295eae671959",
-            "--json"
+            "--json",
+            "--target-version",
+            "cc586f702a99137304c5a819f355a4471e59160303c0b8dc575cd2d7e0eea46e"
           ],
           "setup": [
             {

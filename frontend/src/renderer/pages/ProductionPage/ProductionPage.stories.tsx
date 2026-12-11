@@ -33,6 +33,8 @@ import {
   productionPageOptions,
   type ProductionPageModelOptions
 } from '../../testing/productionPageStories';
+import { derivedShotTexts } from '@shared/texts/derived-shot';
+import { derivedPreview } from '../../testing/derivedStories';
 import { attemptLabel } from './planPath';
 import { emptySpend, spendEntry } from '../../testing/spendStories';
 
@@ -3073,5 +3075,27 @@ export const DerivedSourceVersion: Story = {
     await waitFor(() => expect(source().src).toContain('?v=source-v2'), POLL_TIMEOUT);
     await expect(source()).not.toBe(before);
     await expect(source().currentTime).toBe(0);
+  }
+};
+
+export const DerivedTargetConfirmation: Story = {
+  tags: ['ci'],
+  name: 'Производный план · подтверждение замены показанного целевого комплекта',
+  parameters: {
+    songframe: options(
+      {
+        shots: () => baseShots().map((shot) => (shot.id === 'M02' ? { ...shot, derivedFrom: 'M01' } : shot)),
+        derived: { view: { preview: derivedPreview(), hasAsset: false, targetExists: true, targetVersion: 'unrecognized-target' } }
+      },
+      '/project/production?shot=M02'
+    )
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await userEvent.click(await screen.findByRole('button', { name: derivedShotTexts.replace }, POLL_TIMEOUT));
+    const dialog = within(await screen.findByRole('dialog', { name: derivedShotTexts.replaceTitle }));
+    await expect(dialog.getByText(derivedShotTexts.replaceDescription({ shot: 'M02' }))).toBeVisible();
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: derivedShotTexts.replaceTitle })).toBeNull());
   }
 };

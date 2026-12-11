@@ -4,8 +4,9 @@ import type { MontageWindowState } from '@shared/montage-window';
 
 interface Callbacks {
   onFrame(frame: number): void;
-  onMetadata(path: string, frames: number): void;
+  onMetadata(path: string, frames: number, sha256?: string): void;
   onTrackFrames(frames: number): void;
+  onSourceUnavailable?(): void;
   onPreferences(loop: boolean, volume: number): void;
   onError(error: unknown): void;
 }
@@ -27,7 +28,8 @@ export function useDetachedMontage(snapshot: MontageWindowState, callbacks: Call
         ready.current = true;
         api.send({ type: 'state', state: current.current.snapshot });
       } else if (message.type === 'frame') current.current.callbacks.onFrame(message.frame);
-      else if (message.type === 'metadata') current.current.callbacks.onMetadata(message.path, message.frames);
+      else if (message.type === 'metadata') current.current.callbacks.onMetadata(message.path, message.frames, message.sha256);
+      else if (message.type === 'sourceUnavailable') current.current.callbacks.onSourceUnavailable?.();
       else if (message.type === 'trackFrames') current.current.callbacks.onTrackFrames(message.frames);
       else if (message.type === 'preferences') current.current.callbacks.onPreferences(message.loop, message.volume);
     });

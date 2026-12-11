@@ -37,8 +37,8 @@ export function MontageMaterialDialog({
   /** Масштаб опоры в процентах; null — вписать. */
   const [zoom, setZoom] = useState<number | null>(null);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const url = projectMediaUrl(project, source.path);
-  const failed = failedUrl === url;
+  const url = projectMediaUrl(project, source.path, source.sha256);
+  const failed = !url || failedUrl === url;
   const isImage = source.kind === 'card';
   const title = montageTexts.sceneTitle({ scene: source.scene, title: source.title });
 
@@ -63,7 +63,7 @@ export function MontageMaterialDialog({
 
   const attachVideo = useCallback(
     (video: HTMLVideoElement | null) => {
-      if (!video) return;
+      if (!video || !url) return;
       // Portal монтирует содержимое позже диалога; callback привязан к самому video и восстанавливает src после очистки StrictMode.
       if (video.getAttribute('src') !== url) video.src = url;
       return () => {
@@ -144,23 +144,23 @@ export function MontageMaterialDialog({
         {isImage ? (
           failed ? null : (
             <ZoomableImage
-              src={url}
+              src={url!}
               alt={montageTexts.sourceLabel({ title, label: source.label })}
               zoom={zoom}
               onZoomChange={setZoom}
-              onError={() => setFailedUrl(url)}
+              onError={() => setFailedUrl(url ?? null)}
             />
           )
         ) : (
           <Box
             component="video"
             ref={attachVideo}
-            src={url}
+            src={url!}
             controls
             playsInline
             preload="metadata"
             aria-label={montageTexts.sourceLabel({ title, label: source.label })}
-            onError={() => setFailedUrl(url)}
+            onError={() => setFailedUrl(url ?? null)}
             sx={{ display: failed ? 'none' : 'block', width: '100%', height: '100%', objectFit: 'contain', bgcolor: '#000' }}
           />
         )}

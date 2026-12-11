@@ -57,6 +57,11 @@ export interface Source {
     "label": string;
     "path": string;
     "kind": string;
+
+    /**
+     * Sha256 удостоверяет фактические байты выбранного файла, а не только запись манифеста.
+     */
+    "sha256": string;
     "frames": number | null;
     "original": boolean;
 

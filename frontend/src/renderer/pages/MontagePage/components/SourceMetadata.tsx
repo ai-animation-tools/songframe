@@ -12,22 +12,22 @@ export function SourceMetadata({
 }: {
   project: string;
   sources: MontageSource[];
-  onMetadata: (path: string, frames: number) => void;
+  onMetadata: (path: string, frames: number, sha256?: string) => void;
 }): ReactElement {
   const fps = useProjectFps();
   return (
     <div hidden>
       {sources
-        .filter((source) => source.kind === 'video' && source.frames === null)
+        .filter((source) => source.kind === 'video' && source.frames === null && !!source.sha256)
         .map((source) => (
           <video
-            key={source.path}
+            key={`${source.path}:${source.sha256}`}
             preload="metadata"
             muted
-            src={projectMediaUrl(project, source.path)}
+            src={projectMediaUrl(project, source.path, source.sha256)}
             onLoadedMetadata={(event) => {
               const duration = event.currentTarget.duration;
-              if (Number.isFinite(duration) && duration > 0) onMetadata(source.path, Math.max(1, secondsToFrames(duration, fps)));
+              if (Number.isFinite(duration) && duration > 0) onMetadata(source.path, Math.max(1, secondsToFrames(duration, fps)), source.sha256);
             }}
           />
         ))}

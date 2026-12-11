@@ -33,7 +33,9 @@ function view(): DerivedShotView {
     job: null,
     problem: null,
     toolsProblem: null,
+    targetVersion: 'target-absent',
     hasAsset: false,
+    targetExists: false,
     preview: {
       id: 'preview',
       videoPath: '/preview.mp4',
@@ -122,7 +124,7 @@ describe('панель производного плана', () => {
   });
 
   it('для замены передаёт общему подтверждению последствия и обычную локальную кнопку', () => {
-    form({ ...view(), hasAsset: true }).replacement = true;
+    form({ ...view(), hasAsset: true, targetExists: true }).replacement = true;
     const html = render();
     expect(html).toContain('Принятый комплект M02 будет заменён');
     expect(fixture.confirmation?.confirmColor).toBe('error');

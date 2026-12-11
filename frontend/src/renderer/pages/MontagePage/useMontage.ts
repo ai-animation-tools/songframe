@@ -1,10 +1,21 @@
 import { montageTexts } from '@shared/texts/montage';
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { MontageApi, MontageDraft, MontageSource, MontageView } from '@shared/montage';
 import type { JobInfo } from '@shared/types';
 import { useApp } from '../../state';
-import { addClip, clipLength, historyReducer, initialDraft, montageLength, sourceClip } from './model';
+import {
+  addClip,
+  clipLength,
+  historyReducer,
+  initialDraft,
+  montageLength,
+  sourceClip,
+  selectedSourceProblem,
+  selectCurrentTrack,
+  reselectDraftSource
+} from './model';
 import { overlayOpen } from './useMontageRemove';
+import { RequestScope } from '../../hooks/requestScope';
 
 const EMPTY: MontageDraft = {
   schema_version: 1,
@@ -21,6 +32,12 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
   const { describeError, notify } = useApp();
   const alive = useRef(true);
   const requestId = useRef(0);
+  const scope = useRef(new RequestScope()).current;
+  scope.update(project);
+  const context = useMemo(() => scope.capture(project), [scope, project]);
+  const catalogVersion = useRef(0);
+  const draftVersion = useRef(0);
+  const refreshingSources = useRef<number | null>(null);
   const metadata = useRef<Record<string, number>>({});
   // Ошибка первого чтения заменяет страницу; после загрузки ошибки операций уходят в уведомления.
   const loaded = useRef(false);
@@ -48,13 +65,11 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
     (next: MontageDraft): MontageDraft => ({
       ...next,
       clips: next.clips.map((clip) => {
-        const frames = metadata.current[clip.path];
+        const frames = metadata.current[`${clip.path}\0${clip.source_sha256}`];
         return frames
           ? {
               ...clip,
-              source_frames: frames,
-              source_start_frame: Math.min(clip.source_start_frame, frames - 1),
-              source_end_frame_exclusive: Math.min(clip.source_end_frame_exclusive, frames)
+              source_frames: frames
             }
           : clip;
       })
@@ -66,11 +81,13 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
   const load = useCallback(
     async (scenes: string[] = shots): Promise<void> => {
       const request = ++requestId.current;
+      ++catalogVersion.current;
+      ++draftVersion.current;
       setError(null);
       setBusy(true);
       try {
         const next = await api().view(project);
-        if (!alive.current || request !== requestId.current) return;
+        if (!alive.current || !context() || request !== requestId.current) return;
         setView(next);
         loaded.current = true;
         setSources(next.sources);
@@ -86,29 +103,51 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
         setJob(null);
         setVideo(null);
       } catch (cause) {
-        if (!alive.current || request !== requestId.current) return;
+        if (!alive.current || !context() || request !== requestId.current) return;
         if (loaded.current) notify(describeError(cause), 'error');
         else setError(describeError(cause));
       } finally {
-        if (alive.current && request === requestId.current) setBusy(false);
+        if (alive.current && context() && request === requestId.current) setBusy(false);
       }
     },
-    [project, shots, preferred, snapshot, describeError, notify]
+    [project, shots, preferred, snapshot, describeError, notify, context]
   );
   useEffect(() => {
     alive.current = true;
     void load();
+    const catalogRequests = catalogVersion;
+    const draftRequests = draftVersion;
     return () => {
       alive.current = false;
       requestId.current += 1;
+      ++catalogRequests.current;
+      ++draftRequests.current;
+      refreshingSources.current = null;
     };
   }, [load]);
 
-  const onMetadata = useCallback((path: string, frames: number): void => {
-    if (!alive.current || metadata.current[path] === frames) return;
-    metadata.current[path] = frames;
-    setSources((current) => current.map((source) => (source.path === path ? { ...source, frames } : source)));
-    dispatch({ type: 'metadata', path, frames });
+  /** Ошибка выбранного файла перечитывает каталог, сохраняя черновик, undo, baseline и монтажные окна. */
+  const refreshSources = useCallback(async (): Promise<void> => {
+    if (!alive.current || !context() || refreshingSources.current !== null) return;
+    const request = ++catalogVersion.current;
+    refreshingSources.current = request;
+    try {
+      const next = await api().view(project);
+      if (!alive.current || !context() || request !== catalogVersion.current) return;
+      setView(next);
+      setSources(next.sources);
+    } catch (cause) {
+      if (alive.current && context() && request === catalogVersion.current) notify(describeError(cause), 'error');
+    } finally {
+      if (refreshingSources.current === request) refreshingSources.current = null;
+    }
+  }, [project, context, notify, describeError]);
+
+  const onMetadata = useCallback((path: string, frames: number, sha256?: string): void => {
+    if (!alive.current || !sha256 || metadata.current[`${path}\0${sha256}`] === frames) return;
+    metadata.current[`${path}\0${sha256}`] = frames;
+    setSources((current) => current.map((source) => (source.path === path && source.sha256 === sha256 ? { ...source, frames } : source)));
+    dispatch({ type: 'metadata', path, frames, sha256 });
   }, []);
 
   const operate = async (action: () => Promise<void>): Promise<void> => {
@@ -118,9 +157,9 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
       await action();
     } catch (cause) {
       // Панель и плеер закреплены, поэтому итог операции виден только в уведомлении.
-      if (alive.current && requestId.current === request) notify(describeError(cause), 'error');
+      if (alive.current && context() && requestId.current === request) notify(describeError(cause), 'error');
     } finally {
-      if (alive.current && requestId.current === request) setBusy(false);
+      if (alive.current && context() && requestId.current === request) setBusy(false);
     }
   };
   const save = (asNew = false): Promise<void> =>
@@ -148,8 +187,15 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
     });
   const open = (id: string): Promise<void> =>
     operate(async () => {
-      const saved = snapshot(await api().load(project, id));
-      if (!alive.current) return;
+      const request = ++draftVersion.current;
+      const catalog = ++catalogVersion.current;
+      const [savedValue, next] = await Promise.all([api().load(project, id), api().view(project)]);
+      if (!alive.current || !context() || request !== draftVersion.current) return;
+      if (catalog === catalogVersion.current) {
+        setView(next);
+        setSources(next.sources);
+      }
+      const saved = snapshot(savedValue);
       dispatch({ type: 'reset', draft: saved });
       setSavedId(id);
       setBaseline(saved);
@@ -182,6 +228,7 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
   );
   const exportVideo = (): Promise<void> =>
     operate(async () => {
+      if (view && selectedSourceProblem(draft, view)) throw new Error(selectedSourceProblem(draft, view)!);
       const exported = await api().export(project, draft);
       if (!alive.current) return;
       setJob(exported.job);
@@ -191,6 +238,7 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
     });
   const apply = (): Promise<void> =>
     operate(async () => {
+      if (view && selectedSourceProblem(draft, view)) throw new Error(selectedSourceProblem(draft, view)!);
       const started = await api().apply(project, draft);
       if (!alive.current) return;
       setJob(started);
@@ -262,7 +310,7 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
       const existing = draft.clips.find((clip) => clip.scene === source.scene);
       const canonical = view.scenes.find((scene) => scene.id === source.scene);
       const clip = sourceClip(source, existing ? clipLength(existing) : canonical ? canonical.endFrame - canonical.startFrame : (source.frames ?? 1));
-      if (existing) commit({ ...draft, clips: draft.clips.map((item) => (item.id === existing.id ? { ...clip, id: existing.id } : item)) });
+      if (existing) commit(reselectDraftSource(draft, source, view.manifestSha256[source.scene]));
       else commit(addClip(draft, clip, before, canonical));
       // При замене сохраняется id фрагмента на дорожке, поэтому выделение должно ссылаться на него же.
       setSelected(existing?.id ?? clip.id);
@@ -275,25 +323,35 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
     !!view &&
     (draft.base_scenes_sha256 !== view.scenesSha256 || draft.clips.some((clip) => draft.base_manifest_sha256[clip.scene] !== view.manifestSha256[clip.scene]));
   const unknown = draft.clips.some((clip) => clip.kind === 'video' && clip.source_frames === null);
-  const exportProblem = !draft.clips.length
-    ? montageTexts.addClipRequired
-    : !draft.audio.path
-      ? montageTexts.noTrack
-      : unknown
-        ? montageTexts.awaitVideoLength
-        : length !== audioLength
-          ? montageTexts.lengthMismatch({ audioLength, length })
-          : null;
+  const sourceProblem = view ? selectedSourceProblem(draft, view) : null;
+  const trackNeedsSelection = !!view && (!draft.audio.source_sha256 || draft.audio.path !== view.trackPath || draft.audio.source_sha256 !== view.trackSha256);
+  const exportProblem =
+    sourceProblem ??
+    (!draft.clips.length
+      ? montageTexts.addClipRequired
+      : !draft.audio.path
+        ? montageTexts.noTrack
+        : unknown
+          ? montageTexts.awaitVideoLength
+          : length !== audioLength
+            ? montageTexts.lengthMismatch({ audioLength, length })
+            : null);
   // Короткая причина для чипа панели; полный текст остаётся под дорожкой и в подсказке кнопки.
-  const exportProblemLabel = !draft.clips.length
-    ? montageTexts.noClips
-    : !draft.audio.path
-      ? montageTexts.noMusic
-      : unknown
-        ? montageTexts.waitingLength
-        : length !== audioLength
-          ? montageTexts.lengthsDiffer
-          : null;
+  const exportProblemLabel = sourceProblem
+    ? sourceProblem === montageTexts.sourceBoundsRequired
+      ? montageTexts.sourceBoundsLabel
+      : sourceProblem === montageTexts.audioPastEnd
+        ? montageTexts.pastEndLabel
+        : montageTexts.sourcesNeedSelection
+    : !draft.clips.length
+      ? montageTexts.noClips
+      : !draft.audio.path
+        ? montageTexts.noMusic
+        : unknown
+          ? montageTexts.waitingLength
+          : length !== audioLength
+            ? montageTexts.lengthsDiffer
+            : null;
   return {
     project,
     view,
@@ -321,6 +379,7 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
     removeDraft,
     addSource,
     onMetadata,
+    refreshSources,
     exportVideo,
     apply,
     applyOpen,
@@ -331,6 +390,11 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
     exportReady: !!video && job?.status === 'done' && jobAction === 'export',
     saveVideo,
     stale,
+    sourceProblem,
+    trackNeedsSelection,
+    useCurrentTrack: () => {
+      if (view) commit(selectCurrentTrack(draft, view));
+    },
     exportProblem,
     exportProblemLabel,
     length,

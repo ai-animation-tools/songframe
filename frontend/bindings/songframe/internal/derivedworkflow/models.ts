@@ -48,4 +48,10 @@ export interface View {
     "problem": string | null;
     "toolsProblem": string | null;
     "hasAsset": boolean;
+
+    /**
+     * TargetVersion и TargetExists удостоверяют именно показанную папку, включая отсутствие.
+     */
+    "targetVersion": string;
+    "targetExists": boolean;
 }

@@ -39,13 +39,17 @@ export interface DerivedShotView {
   problem: string | null;
   toolsProblem: string | null;
   hasAsset: boolean;
+  /** Папка цели существует, даже если в ней нет распознанного принятого комплекта. */
+  targetExists: boolean;
+  /** Версия целевого комплекта либо признак его отсутствия, показанные перед принятием. */
+  targetVersion: string;
 }
 
 export interface DerivedShotApi {
   view(project: string, shot: string): Promise<DerivedShotView>;
   save(project: string, shot: string, recipe: DerivedShotRecipe): Promise<DerivedShotView>;
   build(project: string, shot: string, recipe: DerivedShotRecipe): Promise<DerivedShotView>;
-  accept(project: string, shot: string, previewId: string, resultToken: string, replace: boolean): Promise<DerivedShotView>;
+  accept(project: string, shot: string, previewId: string, resultToken: string, targetVersion: string, replace?: boolean): Promise<DerivedShotView>;
 }
 
 /** На границе API проверяем форму до доступа к полям; дробные кадры и лишние параметры не исполняются. */

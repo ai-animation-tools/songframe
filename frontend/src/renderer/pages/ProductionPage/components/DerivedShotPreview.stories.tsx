@@ -22,9 +22,9 @@ function PreviewDemo(args: PreviewProps): ReactElement {
       <DerivedShotPreview
         {...args}
         preview={{ ...args.preview, accepted }}
-        hasAsset={args.hasAsset || accepted}
+        targetExists={args.targetExists || accepted}
         disabledReason={accepted ? texts.alreadyAccepted : args.disabledReason}
-        onAccept={() => (args.hasAsset ? setConfirmation(true) : accept())}
+        onAccept={() => (args.targetExists ? setConfirmation(true) : accept())}
       />
       <ConfirmationDialog
         open={confirmation}
@@ -44,20 +44,20 @@ const meta = {
   title: 'Производство/Производный план/Предпросмотр',
   component: DerivedShotPreview,
   render: (args) => <PreviewDemo {...args} />,
-  args: { preview: derivedPreview(), hasAsset: false, disabledReason: null, onAccept: () => {} },
+  args: { preview: derivedPreview(), targetExists: false, disabledReason: null, onAccept: () => {} },
   parameters: { controls: { disable: true }, songframe: {} }
 } satisfies Meta<typeof DerivedShotPreview>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Fresh: Story = { name: 'Свежая проба · отдельная приёмка' };
-export const Replace: Story = { name: 'Замена · подтвердить или отменить', args: { hasAsset: true } };
+export const Replace: Story = { name: 'Замена · подтвердить или отменить', args: { targetExists: true } };
 export const Stale: Story = {
   name: 'Устаревшая проба · просмотр доступен',
   args: { preview: derivedPreview({ fresh: false, problem: derivedMainTexts.previewStale }), disabledReason: derivedMainTexts.previewStale }
 };
 export const Accepted: Story = {
   name: 'Проба уже принята',
-  args: { preview: derivedPreview({ accepted: true }), hasAsset: true, disabledReason: texts.alreadyAccepted }
+  args: { preview: derivedPreview({ accepted: true }), targetExists: true, disabledReason: texts.alreadyAccepted }
 };
 export const Hold: Story = { name: 'Стоп-кадр · фраза об удержании', args: { preview: derivedPreview({ recipe: { mode: 'still', frame: 12 } }) } };

@@ -70,7 +70,9 @@ function shotView(project = '/a'): DerivedShotView {
     job: null,
     problem: null,
     toolsProblem: null,
-    hasAsset: false
+    hasAsset: false,
+    targetExists: false,
+    targetVersion: 'target-absent'
   };
 }
 function Draw(project = '/a', shot = 'M02') {
@@ -104,7 +106,7 @@ beforeEach(() => {
   api.view.mockResolvedValue(shotView());
   api.save.mockImplementation(async (project, _shot, recipe) => ({ ...shotView(project), recipe }));
   api.build.mockResolvedValue({ ...shotView(), job });
-  api.accept.mockResolvedValue({ ...shotView(), hasAsset: true, preview: { ...shotView().preview!, accepted: true } });
+  api.accept.mockResolvedValue({ ...shotView(), hasAsset: true, targetExists: true, preview: { ...shotView().preview!, accepted: true } });
   vi.stubGlobal('window', { api: { derivedShots: api } });
 });
 afterEach(() => {
@@ -238,15 +240,15 @@ describe('локальная сборка производного плана', 
     form.requestAccept();
     await settle();
     expect(api.accept.mock.calls).toEqual([
-      ['/a', 'M02', 'preview-1', 'token-1', false],
-      ['/a', 'M02', 'preview-1', 'token-1', false]
+      ['/a', 'M02', 'preview-1', 'token-1', 'target-absent', false],
+      ['/a', 'M02', 'preview-1', 'token-1', 'target-absent', false]
     ]);
     expect(api.build).not.toHaveBeenCalled();
     expect(onApplied).toHaveBeenCalledOnce();
   });
 
   it('замена требует отдельного подтверждения; отменённый callback и двойной клик не принимают результат', async () => {
-    let form = await loaded({ ...shotView(), hasAsset: true });
+    let form = await loaded({ ...shotView(), hasAsset: true, targetExists: true, targetVersion: 'target-v1' });
     form.requestAccept();
     expect(api.accept).not.toHaveBeenCalled();
     form = Draw();
@@ -259,14 +261,96 @@ describe('локальная сборка производного плана', 
     form.requestAccept();
     form = Draw();
     await Promise.all([form.confirmReplacement(), form.confirmReplacement()]);
-    expect(api.accept).toHaveBeenCalledExactlyOnceWith('/a', 'M02', 'preview-1', 'token-1', true);
+    expect(api.accept).toHaveBeenCalledExactlyOnceWith('/a', 'M02', 'preview-1', 'token-1', 'target-v1', true);
   });
 
   it('изменение формы немедленно отзывает согласие на замену, даже до следующего render', async () => {
-    let form = await loaded({ ...shotView(), hasAsset: true });
+    let form = await loaded({ ...shotView(), hasAsset: true, targetExists: true, targetVersion: 'target-v1' });
     form.requestAccept();
     form = Draw();
     form.change({ ...form.draft, start: '22' });
+    await form.confirmReplacement();
+    expect(api.accept).not.toHaveBeenCalled();
+    expect(Draw().replacement).toBe(false);
+  });
+
+  it('смена цели при том же кандидате отзывает старый callback и передаёт новую версию только после нового подтверждения', async () => {
+    let form = await loaded({ ...shotView(), hasAsset: true, targetExists: true, targetVersion: 'target-v1' });
+    form.requestAccept();
+    form = Draw();
+    const oldConfirm = form.confirmReplacement;
+    api.view.mockResolvedValue({ ...shotView(), hasAsset: true, targetExists: true, targetVersion: 'target-v2' });
+    await form.retry();
+    await oldConfirm();
+    expect(api.accept).not.toHaveBeenCalled();
+    form = Draw();
+    expect(form.replacement).toBe(false);
+    form.requestAccept();
+    form = Draw();
+    await form.confirmReplacement();
+    expect(api.accept).toHaveBeenCalledExactlyOnceWith('/a', 'M02', 'preview-1', 'token-1', 'target-v2', true);
+  });
+
+  it('опрос той же версии сохраняет открытое подтверждение', async () => {
+    let form = await loaded({ ...shotView(), hasAsset: true, targetExists: true, targetVersion: 'target-v1' });
+    form.requestAccept();
+    api.view.mockResolvedValue({ ...shotView(), hasAsset: true, targetExists: true, targetVersion: 'target-v1' });
+    await Draw().retry();
+    form = Draw();
+    expect(form.replacement).toBe(true);
+    await form.confirmReplacement();
+    expect(api.accept).toHaveBeenCalledExactlyOnceWith('/a', 'M02', 'preview-1', 'token-1', 'target-v1', true);
+  });
+
+  it('исчезновение комплекта отзывает подтверждение и первое принятие передаёт признак отсутствия', async () => {
+    let form = await loaded({ ...shotView(), hasAsset: true, targetExists: true, targetVersion: 'target-v1' });
+    form.requestAccept();
+    const oldConfirm = Draw().confirmReplacement;
+    api.view.mockResolvedValue(shotView());
+    await Draw().retry();
+    await oldConfirm();
+    expect(api.accept).not.toHaveBeenCalled();
+    form = Draw();
+    expect(form.replacement).toBe(false);
+    form.requestAccept();
+    await settle();
+    expect(api.accept).toHaveBeenCalledExactlyOnceWith('/a', 'M02', 'preview-1', 'token-1', 'target-absent', false);
+  });
+
+  it('существующая нераспознанная папка требует подтверждения замены с показанной версией', async () => {
+    let form = await loaded({ ...shotView(), hasAsset: false, targetExists: true, targetVersion: 'unrecognized-folder' });
+    form.requestAccept();
+    expect(api.accept).not.toHaveBeenCalled();
+    form = Draw();
+    expect(form.replacement).toBe(true);
+    await form.confirmReplacement();
+    expect(api.accept).toHaveBeenCalledExactlyOnceWith('/a', 'M02', 'preview-1', 'token-1', 'unrecognized-folder', true);
+  });
+
+  it('появление комплекта перед первым принятием не позволяет старому callback заменить новую цель', async () => {
+    const old = await loaded();
+    api.view.mockResolvedValue({ ...shotView(), hasAsset: true, targetExists: true, targetVersion: 'target-v1' });
+    await old.retry();
+    old.requestAccept();
+    expect(api.accept).not.toHaveBeenCalled();
+    const form = Draw();
+    form.requestAccept();
+    expect(Draw().replacement).toBe(true);
+    expect(api.accept).not.toHaveBeenCalled();
+  });
+
+  it('новый resultToken при прежнем id кандидата отзывает старое подтверждение', async () => {
+    let form = await loaded({ ...shotView(), hasAsset: true, targetExists: true, targetVersion: 'target-v1' });
+    form.requestAccept();
+    form = Draw();
+    api.view.mockResolvedValue({
+      ...shotView(),
+      hasAsset: true,
+      targetExists: true,
+      targetVersion: 'target-v1',
+      preview: { ...shotView().preview!, resultToken: 'token-2' }
+    });
+    await form.retry();
     await form.confirmReplacement();
     expect(api.accept).not.toHaveBeenCalled();
     expect(Draw().replacement).toBe(false);
@@ -293,7 +377,7 @@ describe('локальная сборка производного плана', 
     Draw('/b');
     await loaded(shotView('/b'));
     await loaded(shotView('/a'));
-    late.resolve({ ...shotView(), hasAsset: true });
+    late.resolve({ ...shotView(), hasAsset: true, targetExists: true, targetVersion: 'target-v1' });
     await settle();
     expect(onApplied).not.toHaveBeenCalled();
     await old.save();

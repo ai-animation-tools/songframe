@@ -25,8 +25,10 @@ interface Props {
   onPreferences: (loop: boolean, volume: number) => void;
   command?: { id: number; action: 'toggle' | 'previousFrame' | 'nextFrame' } | null;
   onFrame: (frame: number) => void;
-  onMetadata: (path: string, frames: number) => void;
+  onMetadata: (path: string, frames: number, sha256?: string) => void;
   onTrackFrames: (frames: number) => void;
+  /** Обновляет только каталог после отказа чтения выбранной версии, не заменяя монтаж. */
+  onSourceUnavailable?: () => void;
   suspended: boolean;
   /** Почему воспроизведение приостановлено; показывается в подсказках выключенных кнопок плеера. */
   suspendedReason?: string;
@@ -40,7 +42,7 @@ export function MontagePreview({
   fps,
   project,
   draft,
-  trackUrl,
+  trackUrl: providedTrackUrl,
   frame,
   seekVersion,
   selectedClipId,
@@ -51,11 +53,16 @@ export function MontagePreview({
   onFrame,
   onMetadata,
   onTrackFrames,
+  onSourceUnavailable,
   suspended,
   suspendedReason = montageTexts.playerSuspended,
   videoMaxWidth,
   actions
 }: Props): ReactElement {
+  const trackUrl = draft.audio.source_sha256 ? providedTrackUrl : null;
+  const missingVersion = !draft.audio.source_sha256 || draft.clips.some((clip) => !clip.source_sha256);
+  const blocked = suspended || missingVersion;
+  const blockedReason = missingVersion ? montageTexts.sourcesNeedSelection : suspendedReason;
   const audioRef = useRef<HTMLAudioElement>(null);
   const videoRefs = useRef<Array<HTMLVideoElement | null>>([null, null]);
   const videoStarts = useRef(new WeakSet<HTMLVideoElement>());
@@ -135,7 +142,7 @@ export function MontagePreview({
   };
   const toggle = (): void => {
     const playback = playbackRef.current;
-    if (!playback || !length || suspended) return;
+    if (!playback || !length || blocked) return;
     if (!playback.isPlaying()) {
       if (frame >= length - 1) seek(0);
       setError(null);
@@ -145,7 +152,7 @@ export function MontagePreview({
 
   const previewCut = (): void => {
     const playback = playbackRef.current;
-    if (!playback || !cutWindow || suspended) return;
+    if (!playback || !cutWindow || blocked) return;
     playback.pause();
     previewWindow.current = cutWindow;
     setError(null);
@@ -156,7 +163,7 @@ export function MontagePreview({
   // Команды из другого окна выполняются один раз и используют актуальное состояние плеера.
   const runCommand = useRef<(action: 'toggle' | 'previousFrame' | 'nextFrame') => void>(() => undefined);
   runCommand.current = (action) => {
-    if (suspended) return;
+    if (blocked) return;
     if (action === 'toggle') toggle();
     else {
       playbackRef.current?.pause();
@@ -201,8 +208,8 @@ export function MontagePreview({
   }, [trackUrl, fps]);
 
   useEffect(() => {
-    if (suspended) playbackRef.current?.pause();
-  }, [suspended, trackUrl]);
+    if (blocked) playbackRef.current?.pause();
+  }, [blocked, trackUrl]);
 
   useEffect(() => {
     // Громкость относится только к предпросмотру и не меняет монтаж или экспорт.
@@ -257,15 +264,19 @@ export function MontagePreview({
             muted
             playsInline
             preload="auto"
-            src={source?.kind === 'video' ? projectMediaUrl(project, source.path) : undefined}
+            src={source?.kind === 'video' ? projectMediaUrl(project, source.path, source.source_sha256) : undefined}
             onLoadedMetadata={(event) => {
               const video = event.currentTarget;
-              if (source && Number.isFinite(video.duration) && video.duration > 0) onMetadata(source.path, Math.max(1, secondsToFrames(video.duration, fps)));
+              if (source && Number.isFinite(video.duration) && video.duration > 0)
+                onMetadata(source.path, Math.max(1, secondsToFrames(video.duration, fps)), source.source_sha256);
               syncVideosRef.current();
             }}
             onLoadedData={() => syncVideosRef.current()}
             onError={() => {
-              if (source?.kind === 'video') setError(montageTexts.videoOpenFailed({ scene: source.scene, path: source.path }));
+              if (source?.kind === 'video') {
+                setError(montageTexts.videoOpenFailed({ scene: source.scene, path: source.path }));
+                onSourceUnavailable?.();
+              }
             }}
             style={{
               position: 'absolute',
@@ -279,7 +290,11 @@ export function MontagePreview({
         ))}
         {clip?.kind === 'card' ? (
           <img
-            src={projectMediaUrl(project, clip.path)}
+            src={projectMediaUrl(project, clip.path, clip.source_sha256)}
+            onError={() => {
+              setError(montageTexts.sourceVersionRequired);
+              onSourceUnavailable?.();
+            }}
             alt={clip.scene}
             style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain' }}
           />
@@ -320,14 +335,15 @@ export function MontagePreview({
           onError={() => {
             playbackRef.current?.pause();
             setError(montageTexts.trackOpenFailed);
+            onSourceUnavailable?.();
           }}
         />
       ) : null}
       <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
         <ActionIconButton
           aria-label={playing ? montageTexts.pause : montageTexts.play}
-          disabled={!trackUrl || !length || suspended}
-          disabledReason={noTrackReason ?? emptyReason ?? suspendedReason}
+          disabled={!trackUrl || !length || blocked}
+          disabledReason={noTrackReason ?? emptyReason ?? blockedReason}
           onClick={toggle}
           sx={{
             color: 'primary.contrastText',
@@ -338,20 +354,15 @@ export function MontagePreview({
         >
           {playing ? <Pause /> : <PlayArrow />}
         </ActionIconButton>
-        <ActionIconButton
-          aria-label={montageTexts.toStart}
-          disabled={!length || suspended}
-          disabledReason={emptyReason ?? suspendedReason}
-          onClick={() => seek(0)}
-        >
+        <ActionIconButton aria-label={montageTexts.toStart} disabled={!length || blocked} disabledReason={emptyReason ?? blockedReason} onClick={() => seek(0)}>
           <SkipPrevious />
         </ActionIconButton>
         {/* Шаг по кадрам — часть управления воспроизведением: иконки того же размера, что и запуск. */}
         <ActionIconButton
           aria-label={montageTexts.previousFrame}
           title={montageTexts.previousFrameHint}
-          disabled={!length || suspended}
-          disabledReason={emptyReason ?? suspendedReason}
+          disabled={!length || blocked}
+          disabledReason={emptyReason ?? blockedReason}
           onClick={() => {
             playbackRef.current?.pause();
             seek(frame - 1);
@@ -362,8 +373,8 @@ export function MontagePreview({
         <ActionIconButton
           aria-label={montageTexts.nextFrame}
           title={montageTexts.nextFrameHint}
-          disabled={!length || suspended}
-          disabledReason={emptyReason ?? suspendedReason}
+          disabled={!length || blocked}
+          disabledReason={emptyReason ?? blockedReason}
           onClick={() => {
             playbackRef.current?.pause();
             seek(frame + 1);
@@ -374,8 +385,8 @@ export function MontagePreview({
         <ActionButton
           startIcon={<MovieFilterOutlined />}
           title={montageTexts.previewCutHint}
-          disabled={!trackUrl || !cutWindow || suspended}
-          disabledReason={noTrackReason ?? (cutWindow ? suspendedReason : montageTexts.selectCut)}
+          disabled={!trackUrl || !cutWindow || blocked}
+          disabledReason={noTrackReason ?? (cutWindow ? blockedReason : montageTexts.selectCut)}
           onClick={previewCut}
         >
           {montageTexts.previewCut}

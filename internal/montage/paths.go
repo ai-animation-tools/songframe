@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
@@ -50,12 +51,19 @@ func number(value any) (float64, bool) {
 
 // fileHash — SHA-256 содержимого файла (hex); ошибка чтения — ReadError.
 func fileHash(path string) (string, error) {
-	data, err := os.ReadFile(path)
+	file, err := os.Open(path)
 	if err != nil {
 		return "", ReadError(path, err)
 	}
-	sum := sha256.Sum256(data)
-	return hex.EncodeToString(sum[:]), nil
+	hash := sha256.New()
+	_, err = io.Copy(hash, file)
+	if closeErr := file.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return "", ReadError(path, err)
+	}
+	return hex.EncodeToString(hash.Sum(nil)), nil
 }
 
 // ReadError — текст ошибки чтения файла (dynvalue.FsError): каталог даёт EISDIR без пути,

@@ -21,6 +21,7 @@ function bindings(
     sources?: Record<string, unknown>;
     savedLooks?: Record<string, unknown>;
     animatic?: Record<string, unknown>;
+    montage?: Record<string, unknown>;
     checks?: Record<string, unknown>;
     production?: Record<string, unknown>;
   } = {}
@@ -58,7 +59,7 @@ function bindings(
     animatic: overrides.animatic ? service(overrides.animatic) : missing,
     promptLog: missing,
     projectHistory: missing,
-    montage: missing,
+    montage: overrides.montage ? service(overrides.montage) : missing,
     montageWindow: missing,
     cameraWindow: missing,
     derivedShots: missing,
@@ -267,6 +268,12 @@ describe('Граница window.api', () => {
     expect(started).toHaveProperty('newField', 'новое поле Go');
     expect(started.packageDir).toBe('plan/batches/M01-01');
     expect(started.job).not.toHaveProperty('error');
+  });
+
+  it('передаёт фактическую версию источника каталога монтажа без потери DTO', async () => {
+    const view = { sources: [{ id: 'M01:accepted', scene: 'M01', path: 'assets/shots/M01/video.mp4', sha256: 'b'.repeat(64), extraField: 'поле Go' }] };
+    const api = createApi(bindings({ montage: { View: async () => structuredClone(view) } }));
+    await expect(api.montage.view('/клип')).resolves.toEqual(view);
   });
 
   it('сохраняет привязку фрагмента к диапазону и отдельному файлу задания', async () => {

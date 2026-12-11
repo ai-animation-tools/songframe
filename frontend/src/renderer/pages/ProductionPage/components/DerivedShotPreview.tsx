@@ -11,12 +11,13 @@ import { useProjectFps } from '../../../hooks/useProjectFps';
 /** Предпросмотр не заменяет комплект: даже после окончания сборки нужно отдельное явное принятие. */
 export function DerivedShotPreview({
   preview,
-  hasAsset,
+  targetExists,
   disabledReason,
   onAccept
 }: {
   preview: Preview;
-  hasAsset: boolean;
+  /** Даже нераспознанная папка требует явного согласия на замену. */
+  targetExists: boolean;
   disabledReason: string | null;
   onAccept(): void;
 }): ReactElement {
@@ -44,13 +45,13 @@ export function DerivedShotPreview({
       <Box>
         <ActionButton
           variant="contained"
-          color={hasAsset ? 'error' : 'primary'}
+          color={targetExists ? 'error' : 'primary'}
           startIcon={<CheckIcon />}
           disabled={!!disabledReason}
           disabledReason={disabledReason}
           onClick={onAccept}
         >
-          {hasAsset ? texts.replace : texts.accept}
+          {targetExists ? texts.replace : texts.accept}
         </ActionButton>
       </Box>
     </Stack>

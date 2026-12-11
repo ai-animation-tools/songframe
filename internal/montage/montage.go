@@ -30,10 +30,24 @@ type Starter interface {
 
 // Service — операции монтажа, которым нужен менеджер заданий (экспорт и применение).
 // Сам сервис состояния не хранит.
-type Service struct{ jobs Starter }
+type Service struct {
+	jobs Starter
+	run  Runner
+}
+
+// Runner подменяет исполнение инструмента целиком; проверки монтажа не требуют кодеков.
+type Runner func(context.Context, string, string, []string) (tools.Result, error)
 
 // New связывает монтаж с менеджером заданий.
-func New(starter Starter) *Service { return &Service{jobs: starter} }
+func New(starter Starter) *Service { return NewWithRunner(starter, nil) }
+
+// NewWithRunner задаёт исполнитель инструмента; nil сохраняет штатный tools.RunContext.
+func NewWithRunner(starter Starter, run Runner) *Service {
+	if run == nil {
+		run = tools.RunContext
+	}
+	return &Service{jobs: starter, run: run}
+}
 
 // Export — результат экспорта: задание сборки и путь будущего MP4 от корня проекта.
 type Export struct {
@@ -57,8 +71,17 @@ func ParseDraft(data json.RawMessage) (any, error) {
 	return dynvalue.Parse(data)
 }
 
-// Load читает сохранённый черновик и возвращает его после проверки структуры и файлов.
+// Load проверяет структуру сохранённого черновика без подстановки текущих материалов.
+// Исчезнувший или заменённый файл не мешает открыть запись для исправления.
 func Load(project, id string) (any, error) {
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	return loadDraftLocked(project, id)
+}
+
+// loadDraftLocked читает запись внутри уже удерживаемой общей границы каталога/экспорта.
+// Согласованное чтение доступно и при запрете записи в проект.
+func loadDraftLocked(project, id string) (any, error) {
 	path, err := draftPath(project, id)
 	if err != nil {
 		return nil, err
@@ -67,7 +90,7 @@ func Load(project, id string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := validate(project, value, false, nil, true); err != nil {
+	if _, err := validate(project, value, false, nil, false); err != nil {
 		return nil, err
 	}
 	return value, nil
@@ -94,7 +117,12 @@ func Save(project string, draft any, id *string) (Saved, error) {
 	if err != nil {
 		return Saved{}, err
 	}
-	if _, err := validate(project, draft, false, nil, true); err != nil {
+	if _, err := validate(project, draft, false, nil, false); err != nil {
+		return Saved{}, err
+	}
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	if err := projectfs.CheckWrite(project); err != nil {
 		return Saved{}, err
 	}
 	if dynvalue.Exists(path) {
@@ -113,6 +141,7 @@ func Save(project string, draft any, id *string) (Saved, error) {
 	if err != nil {
 		return Saved{}, dynvalue.FsError("stat", path, err)
 	}
+	lock.Changed()
 	return Saved{ID: name, Name: dynvalue.Get(draft, "name").(string), UpdatedAt: isoTime(info)}, nil
 }
 
@@ -134,65 +163,25 @@ func RemoveDraft(project, id string) error {
 	return nil
 }
 
-// Export — экспорт пробы: полный черновик (длины, сцены, трек) записывается в
-// plan/batches/review-manual-<uuid>/montage.json вместе с рецептом review-spec.json, и запускается
-// задание review с шагом build_review. Пути рецепта остаются от корня проекта; инструменту
-// передаются абсолютные --spec и --output.
-func (s *Service) Export(project string, draft any) (Export, error) {
-	view, err := ViewProject(project)
-	if err != nil {
-		return Export{}, err
-	}
-	checked, err := validate(project, draft, true, view, true)
-	if err != nil {
-		return Export{}, err
-	}
-	folder := "plan/batches/review-manual-" + RandomUUID()
-	spec := folder + "/review-spec.json"
-	video := folder + "/review.mp4"
-	if err := writeDraft(project, folder+"/montage.json", draft); err != nil {
-		return Export{}, err
-	}
-	shots := &dynvalue.Array{Items: []any{}}
-	for _, clip := range checked.clips {
-		shot := dynvalue.NewObject()
-		for _, key := range []string{"scene", "path", "kind", "source_start_frame", "source_end_frame_exclusive"} {
-			shot.Set(key, clip.Value(key))
-		}
-		shots.Items = append(shots.Items, shot)
-	}
-	audio := dynvalue.NewObject()
-	audio.Set("path", checked.audio.Value("path"))
-	audio.Set("start_frame", checked.audio.Value("start_frame"))
-	recipe := dynvalue.NewObject()
-	recipe.Set("schema_version", 1.0)
-	recipe.Set("shots", shots)
-	recipe.Set("audio", audio)
-	if err := writeDraft(project, spec, recipe); err != nil {
-		return Export{}, err
-	}
-	args := []string{"--spec", filepath.Join(project, filepath.FromSlash(spec)), "--output", filepath.Join(project, filepath.FromSlash(video))}
-	job, err := s.jobs.Start(jobs.Spec{
-		Kind: jobs.KindReview, Title: textExportTitle(checked.name), Project: project,
-		Steps: []jobs.Step{ToolStep(project, "build_review", textExportStep, args)},
-	})
-	if err != nil {
-		return Export{}, err
-	}
-	return Export{Job: job, Video: video}, nil
-}
-
 // Apply — применение монтажа: полный черновик со снимком текущих реестра и манифестов
 // выбранных сцен записывается в plan/batches/apply-manual-<uuid>/montage.json, и запускается
 // задание tool с шагом apply_montage --spec <относительный путь>. Устаревший снимок — ошибка до
 // записи. Проверку сценария (reviewProblem) выполняет сервис приложения.
 func (s *Service) Apply(project string, draft any) (jobs.Info, error) {
-	view, err := ViewProject(project)
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	if err := projectfs.CheckWrite(project); err != nil {
+		return jobs.Info{}, err
+	}
+	view, err := viewProjectLocked(project)
 	if err != nil {
 		return jobs.Info{}, err
 	}
 	checked, err := validate(project, draft, true, view, true)
 	if err != nil {
+		return jobs.Info{}, err
+	}
+	if _, err := draftSources(project, checked); err != nil {
 		return jobs.Info{}, err
 	}
 	if !dynvalue.StrictEqual(checked.object.Value("base_scenes_sha256"), view.ScenesSha256) {
@@ -212,17 +201,22 @@ func (s *Service) Apply(project string, draft any) (jobs.Info, error) {
 	}
 	return s.jobs.Start(jobs.Spec{
 		Kind: jobs.KindTool, Title: textApplyTitle(checked.name), Project: project,
-		Steps: []jobs.Step{ToolStep(project, "apply_montage", textApplyStep, []string{"--spec", spec})},
+		Steps: []jobs.Step{toolStep(project, "apply_montage", textApplyStep, []string{"--spec", spec}, s.run)},
 	})
 }
 
 // ToolStep — шаг задания с инструментом, выполняемым в процессе (tools.RunContext): потоки — в
 // журнал, ненулевой код — сбой шага с текстом stderr (или stdout), отмена — остановка.
 func ToolStep(project, tool, label string, args []string) jobs.Step {
+	return toolStep(project, tool, label, args, tools.RunContext)
+}
+
+// toolStep сохраняет общий контракт журнала и ошибок при подстановке исполнителя сервиса.
+func toolStep(project, tool, label string, args []string, run Runner) jobs.Step {
 	return jobs.Step{
 		Tool: tool, Label: label, Args: args,
 		Run: func(ctx context.Context, journal *jobs.StepContext) error {
-			result, err := tools.RunContext(ctx, project, tool, args)
+			result, err := run(ctx, project, tool, args)
 			if err != nil {
 				return err
 			}

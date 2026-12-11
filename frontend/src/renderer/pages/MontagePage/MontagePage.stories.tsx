@@ -2,10 +2,10 @@
 import { useState, type ReactElement } from 'react';
 import { Button } from '@mui/material';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
 import { montageTexts } from '@shared/texts/montage';
 import { draftDialogOptions } from '../../testing/dialogDraftStories';
-import { MONTAGE_BLOCKED_REASON, montageDraft, montageReviewView, montageView, MONTAGE_PROJECT } from '../../testing/montageStories';
+import { MONTAGE_BLOCKED_REASON, montageDraft, montageReviewView, montageView, montageSources, MONTAGE_PROJECT } from '../../testing/montageStories';
 import { MontagePage } from './MontagePage';
 const options = draftDialogOptions(true);
 const meta = {
@@ -186,5 +186,87 @@ export const ScenarioReviewBlocksApply: Story = {
     await expect(apply).toHaveTextContent(MONTAGE_BLOCKED_REASON);
     await expect(screen.getByRole('menuitem', { name: montageTexts.reopenMaterials })).not.toHaveAttribute('aria-disabled');
     await userEvent.keyboard('{Escape}');
+  }
+};
+
+export const LegacyDraftReselect: Story = {
+  name: 'Черновик без версий · явный выбор песни и материалов сохраняет монтаж',
+  tags: ['ci'],
+  parameters: {
+    songframe: {
+      route: '/project/montage',
+      createApi: () => ({
+        montage: {
+          ...savedDraftApi().montage,
+          load: async () => {
+            const value = { ...montageDraft(), name: SAVED_DRAFT.name };
+            delete value.audio.source_sha256;
+            value.clips.forEach((clip) => {
+              delete clip.source_sha256;
+            });
+            return value;
+          }
+        }
+      })
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const screen = within(canvasElement.ownerDocument.body);
+    await openSavedDraft(canvasElement);
+    await expect(canvas.getByText(montageTexts.trackVersionRequired)).toBeVisible();
+    await expect(canvasElement.querySelector('audio')).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: montageTexts.useCurrentTrack }));
+    await expect(canvas.getByText(montageTexts.sourceVersionRequired)).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: montageTexts.sceneMaterials }));
+    for (const source of [montageSources()[0], montageSources()[3]]) {
+      const material = screen.getByText(source.label).parentElement!;
+      await userEvent.click(within(material).getByRole('button', { name: montageTexts.replaceCurrent }));
+      const confirm = within(await screen.findByRole('dialog', { name: `${montageTexts.replaceCurrent}?` }));
+      await userEvent.click(confirm.getByRole('button', { name: montageTexts.replaceOnTrack }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: `${montageTexts.replaceCurrent}?` })).toBeNull());
+    }
+    await userEvent.click(screen.getByRole('button', { name: montageTexts.closeSources }));
+    await waitFor(() => expect(canvas.queryByText(montageTexts.sourceVersionRequired)).toBeNull());
+    await expect(canvas.getByRole('textbox', { name: montageTexts.draftName })).toHaveValue(SAVED_DRAFT.name);
+  }
+};
+
+export const ChangedMaterialRefresh: Story = {
+  name: 'Материал изменился после чтения · каталог обновляется без потери пробы',
+  tags: ['ci'],
+  parameters: {
+    songframe: {
+      createApi: () => {
+        let reads = 0;
+        return {
+          montage: {
+            view: async () => {
+              const value = montageView();
+              if (++reads > 1) value.sources = value.sources.map((source) => (source.id === 'M01-accepted' ? { ...source, sha256: 'changed-source' } : source));
+              return structuredClone(value);
+            }
+          }
+        };
+      }
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const screen = within(canvasElement.ownerDocument.body);
+    const preview = await waitFor(() => {
+      const video = canvasElement.querySelector('video[preload="auto"]');
+      expect(video).not.toBeNull();
+      return video!;
+    });
+    // Отказ hash-aware источника сообщает, что прежние выбранные байты больше недоступны.
+    fireEvent.error(preview);
+    await expect(await canvas.findByText(montageTexts.sourceVersionRequired)).toBeVisible();
+    await expect(canvas.getAllByText('M01').length).toBeGreaterThan(0);
+    await expect(canvas.getByRole('textbox', { name: montageTexts.draftName })).toHaveValue(montageTexts.defaultName);
+    await userEvent.click(canvas.getByRole('button', { name: montageTexts.sceneMaterials }));
+    const material = screen.getByText(montageSources()[1].label).parentElement!;
+    // Тот же путь с новой версией снова доступен для явного выбора, а не помечен «на дорожке».
+    await expect(within(material).getByRole('button', { name: montageTexts.replaceCurrent })).toBeEnabled();
   }
 };

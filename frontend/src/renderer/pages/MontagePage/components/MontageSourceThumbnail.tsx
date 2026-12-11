@@ -23,10 +23,10 @@ export function MontageSourceThumbnail({
   onOpen(): void;
 }): ReactElement {
   const containerRef = useRef<HTMLButtonElement>(null);
-  const url = projectMediaUrl(project, source.path);
+  const url = projectMediaUrl(project, source.path, source.sha256);
   const [poster, setPoster] = useState<{ url: string; image: string } | null>(null);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const imageUrl = source.kind === 'card' ? url : poster?.url === url ? poster.image : undefined;
+  const imageUrl = source.kind === 'card' ? url : poster && poster.url === url ? poster.image : undefined;
   const failed = failedUrl === url;
   const alt = montageTexts.sourceLabel({ title: sceneLabel, label: source.label });
   const showImage = Boolean(imageUrl) && !failed;
@@ -35,7 +35,7 @@ export function MontageSourceThumbnail({
 
   useEffect(() => {
     const container = containerRef.current;
-    if (source.kind !== 'video' || !container) return;
+    if (source.kind !== 'video' || !container || !url) return;
     let disposed = false;
     let finished = false;
     let request: ReturnType<typeof requestSourceThumbnail> | null = null;
@@ -63,7 +63,7 @@ export function MontageSourceThumbnail({
           request = null;
           if (error instanceof Error && error.name === 'AbortError') return;
           finished = true;
-          setFailedUrl(url);
+          setFailedUrl(url ?? null);
           observer?.disconnect();
         }
       );
@@ -111,7 +111,7 @@ export function MontageSourceThumbnail({
           alt={alt}
           loading="lazy"
           draggable={false}
-          onError={() => setFailedUrl(url)}
+          onError={() => setFailedUrl(url ?? null)}
           sx={{ display: 'block', width: '100%', height: '100%', objectFit: 'contain' }}
         />
       ) : (

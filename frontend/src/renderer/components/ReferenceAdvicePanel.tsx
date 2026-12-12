@@ -81,7 +81,15 @@ function AdviceItem({ item }: { item: ReferenceAdviceItem }): ReactElement {
  * сущностям и «Сохранить в файл». Одна запись совета общая для «Кастинга» и «Исходников»; без сценария
  * совет помечен «Предварительно».
  */
-export function ReferenceAdvicePanel({ project, defaultExpanded = false }: { project: string; defaultExpanded?: boolean }): ReactElement {
+export function ReferenceAdvicePanel({
+  project,
+  defaultExpanded = false,
+  leaveDisabledReason
+}: {
+  project: string;
+  defaultExpanded?: boolean;
+  leaveDisabledReason?: string | null;
+}): ReactElement {
   const advice = useReferenceAdvice(project);
   const view = advice.view;
   const running = view?.status === 'running';
@@ -121,7 +129,7 @@ export function ReferenceAdvicePanel({ project, defaultExpanded = false }: { pro
           )}
           {advice.error && (
             <Alert severity="error">
-              <LinkedText text={advice.error} />
+              <LinkedText text={advice.error} disabledReason={leaveDisabledReason} />
             </Alert>
           )}
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>

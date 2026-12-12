@@ -280,7 +280,7 @@ export function EntityShotsPanel(props: EntityShotsPanelProps): ReactElement {
             </Typography>
             {error ? (
               <Alert severity="error">
-                <LinkedText text={error} />
+                <LinkedText text={error} disabledReason={props.leaveDisabledReason} />
               </Alert>
             ) : null}
             {view && !view.hasScenes ? <Alert severity="info">{texts.noScenes}</Alert> : null}

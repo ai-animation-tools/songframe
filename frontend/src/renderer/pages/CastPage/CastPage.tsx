@@ -212,6 +212,8 @@ export function CastPage(): ReactElement {
   // Статусы образов только показываются; создание и привязка — у референса на «Исходниках».
   const looks = useSavedLooks(project);
   usePageLoading(!view && !loadError);
+  // Ссылки из сообщений и карточек используют один признак несохранённых правок.
+  const leaveDisabledReason = dirty ? castTexts.saveFirst : null;
   if (loadError)
     return (
       <Alert
@@ -222,7 +224,7 @@ export function CastPage(): ReactElement {
           </Button>
         }
       >
-        <LinkedText text={loadError} />
+        <LinkedText text={loadError} disabledReason={leaveDisabledReason} />
       </Alert>
     );
 
@@ -246,22 +248,22 @@ export function CastPage(): ReactElement {
       ) : null}
       {view.problems.length ? (
         <Alert severity="warning">
-          <LinkedText text={view.problems.join(' ')} />
+          <LinkedText text={view.problems.join(' ')} disabledReason={leaveDisabledReason} />
         </Alert>
       ) : null}
       {!view.manifest ? (
         <Alert severity="info">
-          <LinkedText text={castTexts.sourcesMissing} />
+          <LinkedText text={castTexts.sourcesMissing} disabledReason={leaveDisabledReason} />
         </Alert>
       ) : null}
-      {project ? <ReferenceAdvicePanel project={project} /> : null}
+      {project ? <ReferenceAdvicePanel project={project} leaveDisabledReason={leaveDisabledReason} /> : null}
       {project && view.cast ? (
         <EntityShotsPanel
           project={project}
           revision={view}
           imagePaths={view.imagePaths}
           kindLabel={(kind) => kinds.find((item) => item.id === kind)?.label ?? kind}
-          leaveDisabledReason={dirty ? castTexts.saveFirst : null}
+          leaveDisabledReason={leaveDisabledReason}
           onOpenEntity={(id) => {
             setExpanded(id);
             setRevealEntity(id);
@@ -305,7 +307,7 @@ export function CastPage(): ReactElement {
               savedLook={
                 view.manifest?.references.some((reference) => reference.id === entity.id) ? (savedLookState(looks.view, entity.id) ?? undefined) : undefined
               }
-              leaveDisabledReason={dirty ? castTexts.saveFirst : null}
+              leaveDisabledReason={leaveDisabledReason}
               onOpenSavedLook={() => {
                 // Уход теряет черновик всего кастинга, даже если изменена другая карточка.
                 if (!dirty) navigate(linkLocation({ path: '/project/sources', anchor: referenceAnchor(entity.id) }, location));
@@ -344,6 +346,7 @@ export function CastPage(): ReactElement {
           properties={cast.properties}
           savedProperties={view.cast.properties}
           problem={propertiesProblem}
+          leaveDisabledReason={leaveDisabledReason}
           onChange={(properties) => setCast((c) => c && { ...c, properties })}
         />
       ) : null}

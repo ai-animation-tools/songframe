@@ -94,6 +94,69 @@ export const UnsavedReferenceNavigation: Story = {
   }
 };
 
+const CAST_DIAGNOSTIC = 'Проверьте планы на странице «Сценарий».';
+const ADVICE_DIAGNOSTIC = 'Не удалось прочитать совет. Проверьте проект на странице «Проверки».';
+const SHOTS_DIAGNOSTIC = 'Не удалось прочитать таблицу. Проверьте данные на странице «Проект».';
+
+export const UnsavedMessageNavigation: Story = {
+  name: 'Ссылки сообщений кастинга · черновик сохраняется до записи или возврата',
+  tags: ['ci'],
+  parameters: {
+    songframe: referencePageOptions('cast', {
+      missingManifest: true,
+      castProblems: [CAST_DIAGNOSTIC],
+      adviceError: ADVICE_DIAGNOSTIC,
+      entityShotsError: SHOTS_DIAGNOSTIC
+    })
+  },
+  render: () => <ReferencePagesJourney />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const screen = within(canvasElement.ownerDocument.body);
+    const role = await canvas.findByRole<HTMLInputElement>('textbox', { name: castTexts.role });
+    const initial = role.value;
+    const missingSources = () => within(canvas.getByText(/^Исходников ещё нет/)).getByRole('link', { name: '«Исходники»' });
+    const save = () => canvas.getByRole('button', { name: commonTexts.save });
+    await expect(missingSources()).toHaveAttribute('href', '/project/sources');
+    await userEvent.type(role, ' Новая деталь.');
+    await userEvent.click(missingSources());
+    // В исходном сценарии здесь уже открывалась страница исходников и поле кастинга исчезало.
+    await expect(canvas.getByRole('textbox', { name: castTexts.role })).toHaveValue(`${initial} Новая деталь.`);
+    await expect(missingSources()).toHaveAttribute('aria-disabled', 'true');
+    await expect(missingSources()).not.toHaveAttribute('href');
+    missingSources().focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(role).toHaveValue(`${initial} Новая деталь.`);
+    await expect(await screen.findByRole('tooltip')).toHaveTextContent(castTexts.saveFirst);
+
+    for (const name of [castTexts.advice.title, castTexts.entityShots.title, castTexts.propertiesTitle]) {
+      await userEvent.click(canvas.getByRole('button', { name: new RegExp(name) }));
+    }
+    const otherLinks = [
+      await within(canvas.getByText(/^Проверьте планы/)).findByRole('link', { name: '«Сценарий»' }),
+      await within(await canvas.findByText(/^Не удалось прочитать совет/)).findByRole('link', { name: '«Проверки»' }),
+      await within(await canvas.findByText(/^Не удалось прочитать таблицу/)).findByRole('link', { name: '«Проект»' }),
+      await within(canvas.getByText(/^Свойства типа задают/)).findByRole('link', { name: '«Сценарий»' })
+    ];
+    for (const link of otherLinks) {
+      await expect(link).toHaveAttribute('aria-disabled', 'true');
+      await expect(link).not.toHaveAttribute('href');
+    }
+    await userEvent.clear(role);
+    await userEvent.type(role, initial);
+    await expect(missingSources()).toHaveAttribute('href', '/project/sources');
+    await expect(save()).toBeDisabled();
+    await userEvent.type(role, ' Сохранённая деталь.');
+    await userEvent.click(save());
+    await screen.findByText(castTexts.saved);
+    await expect(missingSources()).toHaveAttribute('href', '/project/sources');
+    await userEvent.click(missingSources());
+    await expect(canvas.queryByRole('textbox', { name: castTexts.role })).not.toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: 'Открыть кастинг' }));
+    await expect(await canvas.findByRole('textbox', { name: castTexts.role })).toHaveValue(`${initial} Сохранённая деталь.`);
+  }
+};
+
 export const ReferenceIdentity: Story = {
   tags: ['ci'],
   name: 'Референс — внешность и опоры сохранённой сущности',

@@ -116,6 +116,11 @@ export interface ReferencePageModelOptions {
   failSourceSaveOnce?: boolean;
   failCastSaveOnce?: boolean;
   failCastRead?: boolean;
+  /** Кастинг сохранился, а описи исходников нет. */
+  missingManifest?: boolean;
+  castProblems?: string[];
+  adviceError?: string;
+  entityShotsError?: string;
   /** Код референса → планы с готовыми материалами, как в sources.view: файлы при смене типа остаются на месте. */
   pinnedReferences?: Record<string, string[]>;
   /** Сохранённые образы провайдера видео; нет — провайдер их не хранит. */
@@ -260,7 +265,7 @@ export function referencePageOptions(page: 'sources' | 'cast', options: Referenc
         ...(options.savedLooks ? { savedLooks: createSavedLooksModel(options.savedLooks, () => savedManifest.references.map((ref) => ref.id)) } : {}),
         sources: {
           view: async (): Promise<SourcesView> => ({
-            manifest: structuredClone(savedManifest),
+            manifest: options.missingManifest ? null : structuredClone(savedManifest),
             lyricsText,
             ideaText,
             coverPath: null,
@@ -313,7 +318,12 @@ export function referencePageOptions(page: 'sources' | 'cast', options: Referenc
         cast: {
           view: async (): Promise<CastView> => {
             if (options.failCastRead) throw new Error('Не удалось прочитать кастинг для проверки удаления.');
-            return { cast: projectDescriptions(), manifest: structuredClone(savedManifest), imagePaths: paths(), problems: [] };
+            return {
+              cast: projectDescriptions(),
+              manifest: options.missingManifest ? null : structuredClone(savedManifest),
+              imagePaths: paths(),
+              problems: options.castProblems ?? []
+            };
           },
           save: async (_project, input, version) => writeCast(input, [], version),
           saveKeeping: async (_project, input, keep, version) => writeCast(input, keep, version),
@@ -344,31 +354,41 @@ export function referencePageOptions(page: 'sources' | 'cast', options: Referenc
             return structuredClone(savedCast);
           }
         },
-        ...(options.entityShots
-          ? {
-              scenarioWorkflow: {
-                // Как Go: строка на сущность без мира сцены, изображения в порядке карточки с видом и примечанием из описи.
-                entityShots: async (): Promise<EntityShotsView> => ({
-                  hasScenes: true,
-                  rows: savedCast.entities
-                    .filter((entity) => entity.kind !== 'world')
-                    .map((entity) => ({
-                      entity: entity.id,
-                      name: entity.name,
-                      kind: entity.kind,
-                      shots: ['M01', 'M02'],
-                      closeShots: ['M02'],
-                      cameraSides: [{ side: 'south', count: 2 }],
-                      images: entity.images.map((path) => {
-                        const file = savedManifest.references.flatMap((ref) => ref.files).find((item) => item.path === path);
-                        return { path, view: file?.view ?? '', label: entity.name, note: file?.note ?? '' };
-                      }),
-                      savedLook: null
-                    }))
-                })
+        scenarioWorkflow: {
+          ...(options.adviceError
+            ? {
+                adviceView: async () => {
+                  throw new Error(options.adviceError);
+                }
               }
-            }
-          : {}),
+            : {}),
+          ...(options.entityShots || options.entityShotsError
+            ? {
+                // Как Go: строка на сущность без мира сцены, изображения в порядке карточки с видом и примечанием из описи.
+                entityShots: async (): Promise<EntityShotsView> => {
+                  if (options.entityShotsError) throw new Error(options.entityShotsError);
+                  return {
+                    hasScenes: true,
+                    rows: savedCast.entities
+                      .filter((entity) => entity.kind !== 'world')
+                      .map((entity) => ({
+                        entity: entity.id,
+                        name: entity.name,
+                        kind: entity.kind,
+                        shots: ['M01', 'M02'],
+                        closeShots: ['M02'],
+                        cameraSides: [{ side: 'south', count: 2 }],
+                        images: entity.images.map((path) => {
+                          const file = savedManifest.references.flatMap((ref) => ref.files).find((item) => item.path === path);
+                          return { path, view: file?.view ?? '', label: entity.name, note: file?.note ?? '' };
+                        }),
+                        savedLook: null
+                      }))
+                  };
+                }
+              }
+            : {})
+        },
         shell: {
           readText: async (path) => {
             if (options.originalPrompt && path.endsWith(REFERENCE_PAGE_ORIGINAL_PROMPT_PATH)) return REFERENCE_PAGE_ORIGINAL_PROMPT;

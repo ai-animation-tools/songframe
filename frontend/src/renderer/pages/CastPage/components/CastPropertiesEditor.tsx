@@ -18,11 +18,21 @@ interface CastPropertiesEditorProps {
   savedProperties: Record<string, CastProperty[]>;
   /** Первая проблема словаря, мешающая сохранению. */
   problem: string | null;
+  /** Причина запрета перехода из подсказки словаря на страницу «Сценарий». */
+  leaveDisabledReason?: string | null;
   onChange: (properties: Record<string, CastProperty[]>) => void;
 }
 
 /** Свёрнутый по умолчанию редактор словаря свойств: вкладка на тип, строки свойств и добавление. */
-export function CastPropertiesEditor({ kinds, entities, properties, savedProperties, problem, onChange }: CastPropertiesEditorProps): ReactElement {
+export function CastPropertiesEditor({
+  kinds,
+  entities,
+  properties,
+  savedProperties,
+  problem,
+  leaveDisabledReason,
+  onChange
+}: CastPropertiesEditorProps): ReactElement {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -91,7 +101,7 @@ export function CastPropertiesEditor({ kinds, entities, properties, savedPropert
       <AccordionDetails>
         <Stack spacing={2}>
           <Typography variant="body2" color="text.secondary">
-            <LinkedText text={castTexts.propertiesHelp} />
+            <LinkedText text={castTexts.propertiesHelp} disabledReason={leaveDisabledReason} />
           </Typography>
           {problem ? <Alert severity="error">{problem}</Alert> : null}
           {!kind ? (

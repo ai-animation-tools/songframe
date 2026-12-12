@@ -7,8 +7,8 @@ import (
 	"os"
 )
 
-// identity вне Linux: размер и mtime. Windows не отдаёт inode/ctime через os.FileInfo; замена файла
-// с тем же размером и временем изменения — исключительный случай для проектных медиа.
-func identity(info os.FileInfo) string {
-	return fmt.Sprintf("%d:%d", info.Size(), info.ModTime().UnixNano())
+// identity вне Linux использует размер и mtime. Такого ключа недостаточно для проверки
+// файла, восстановленного с прежними метаданными.
+func identity(info os.FileInfo) (string, bool) {
+	return fmt.Sprintf("%d:%d", info.Size(), info.ModTime().UnixNano()), false
 }

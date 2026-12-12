@@ -1,7 +1,12 @@
 #!/bin/sh
 # Загрузить профиль AppArmor пакета, если AppArmor включён; без него запуск не требует профиля.
 set -e
-if [ "$1" = configure ] && [ -x /sbin/apparmor_parser ] && aa-enabled --quiet 2>/dev/null; then
-  apparmor_parser -r -T -W /etc/apparmor.d/songframe || true
+if [ "$1" = configure ] && aa-enabled --quiet 2>/dev/null; then
+  # Без загруженного профиля dpkg должен оставить пакет для повторной настройки.
+  apparmor_parser -r -T -W /etc/apparmor.d/songframe || {
+    status=$?
+    printf '%s\n' 'SongFrame: не удалось загрузить профиль AppArmor /etc/apparmor.d/songframe. Устраните причину и повторите настройку: sudo dpkg --configure songframe.' >&2
+    exit "$status"
+  }
 fi
 exit 0

@@ -111,7 +111,7 @@ func toSlash(path string) string {
 func InputProblems(project string, manifest *dynvalue.Object) ([]string, error) {
 	var problems []string
 	sources := dynvalue.Coalesce(manifest.Value("source_hashes"), dynvalue.NewObject())
-	check := func(name, digest any) error {
+	checkWith := func(name, digest any, read func(string) (string, bool)) error {
 		path, err := projectPath(project, name)
 		if err != nil {
 			return err
@@ -120,11 +120,18 @@ func InputProblems(project string, manifest *dynvalue.Object) ([]string, error) 
 		label := dynvalue.ToString(name)
 		if !isString || !sha256Pattern.MatchString(text) {
 			problems = append(problems, inputHashMissing(label))
-		} else if path == "" || !dynvalue.StrictEqual(digestOf(path), text) {
+			return nil
+		}
+		if path == "" {
+			problems = append(problems, inputChanged(label))
+			return nil
+		}
+		if actual, ok := read(path); !ok || actual != text {
 			problems = append(problems, inputChanged(label))
 		}
 		return nil
 	}
+	check := func(name, digest any) error { return checkWith(name, digest, filedigest.File) }
 	in := func(key any) (bool, error) { return dynvalue.HasProperty(sources, key) }
 	currentProject := readJSON(filepath.Join(project, "plan", "project.json"))
 	if !manifest.Has("project_inputs") {
@@ -290,7 +297,7 @@ func InputProblems(project string, manifest *dynvalue.Object) ([]string, error) 
 		}
 	}
 	if videoFile := manifest.Value("video_file"); dynvalue.Truthy(videoFile) {
-		if err := check("plan/animatic/latest/"+dynvalue.ToString(videoFile), manifest.Value("video_sha256")); err != nil {
+		if err := checkWith("plan/animatic/latest/"+dynvalue.ToString(videoFile), manifest.Value("video_sha256"), filedigest.FileCurrent); err != nil {
 			return nil, err
 		}
 	}

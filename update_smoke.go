@@ -113,12 +113,18 @@ func runUpdateSmoke(ctx context.Context, input, output string) error {
 		CurrentVersion: appversion.Version, Kind: kind, Directory: directory, AppImage: appImage,
 		Client: &http.Client{Transport: releaseTransport{release: release, data: payload}},
 		Launch: func(file string) error {
+			if err := updates.LaunchInstaller(file); err != nil {
+				return err
+			}
 			report.Launched = true
-			return updates.LaunchInstaller(file)
+			return nil
 		},
 		Relaunch: func(path string) error {
+			if err := updates.RelaunchAppImage(path, "--smoke", "--smoke-report", request.RelaunchReport, "--smoke-timeout", "60s"); err != nil {
+				return err
+			}
 			report.Relaunched = true
-			return updates.RelaunchAppImage(path, "--smoke", "--smoke-report", request.RelaunchReport, "--smoke-timeout", "60s")
+			return nil
 		},
 		Quit:   func() {},
 		Reveal: func(string) error { return fmt.Errorf("показ файла не ожидается") },
@@ -136,6 +142,9 @@ func runUpdateSmoke(ctx context.Context, input, output string) error {
 	}
 	if _, err := result.Write(append(encoded, '\n')); err != nil {
 		return err
+	}
+	if report.Install.Status == updates.StatusError {
+		return fmt.Errorf("update-smoke: сбой на шаге установки: %s", report.Install.Message)
 	}
 	if !(report.Relaunched || report.Launched) || report.Download.Status != updates.StatusReady {
 		return fmt.Errorf("update-smoke: обновление не дошло до перезапуска")

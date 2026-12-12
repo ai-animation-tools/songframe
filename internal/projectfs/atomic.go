@@ -123,13 +123,24 @@ func WriteFileFrom(path string, source io.Reader, perm os.FileMode) error {
 // WriteFileFromTemporary использует заранее внесённое в журнал имя временного файла рядом
 // с целью. После обрыва процесса владелец журнала может убрать именно свой незавершённый файл.
 func WriteFileFromTemporary(path, temporary string, source io.Reader, perm os.FileMode) error {
-	if filepath.Dir(path) != filepath.Dir(temporary) || filepath.Clean(path) == filepath.Clean(temporary) {
-		return writeFailed(path, errors.New("временный файл должен находиться рядом с целью"))
-	}
-	return writeFile(path, temporary, perm, true, func(file *os.File) error {
+	return writeFileWithTemporary(path, temporary, perm, true, func(file *os.File) error {
 		_, err := io.Copy(file, source)
 		return err
 	})
+}
+
+// WriteFileWithTemporary пишет поток во временный файл рядом с целью. До возврата из fill
+// владелец потока может проверить размер и отпечаток. Права применяются как в WriteFile.
+func WriteFileWithTemporary(path, temporary string, perm os.FileMode, fill func(io.Writer) error) error {
+	return writeFileWithTemporary(path, temporary, perm, false, func(file *os.File) error { return fill(file) })
+}
+
+// writeFileWithTemporary проверяет расположение именованного временного файла перед записью.
+func writeFileWithTemporary(path, temporary string, perm os.FileMode, exactMode bool, fill func(*os.File) error) error {
+	if filepath.Dir(path) != filepath.Dir(temporary) || filepath.Clean(path) == filepath.Clean(temporary) {
+		return writeFailed(path, errors.New("временный файл должен находиться рядом с целью"))
+	}
+	return writeFile(path, temporary, perm, exactMode, fill)
 }
 
 // writeFile — общая атомарная оболочка для байтов и потоков. Обычная запись сохраняет

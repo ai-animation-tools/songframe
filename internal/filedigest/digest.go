@@ -1,10 +1,9 @@
 // Package filedigest считает SHA-256 файлов проекта с кэшем в памяти процесса.
 //
 // Статус проекта сверяет хеши принятых клипов и входов аниматика при каждом обращении; в готовом
-// клипе это сотни мегабайт MP4. Запись кэша действительна, пока
-// не изменилась identity файла (устройство, inode, размер, mtime и ctime в наносекундах), поэтому
-// замена файла с прежними размером и mtime всё равно видна по inode и ctime. На диск проекта кэш
-// ничего не пишет; доступ из нескольких горутин защищён мьютексом.
+// клипе это сотни мегабайт MP4. На Linux замена с прежними размером и mtime видна по inode
+// и ctime. Там, где доступно только сравнение размера и mtime, FileCurrent перечитывает
+// байты. На диск проекта кэш ничего не пишет; доступ из нескольких горутин защищён мьютексом.
 //
 // Здесь же распознаётся текстовый указатель Git LFS (lfs.go): если клип склонирован без
 // `git lfs pull`, вместо медиа лежит указатель, и сверка SHA-256 исходников и комплектов планов
@@ -36,12 +35,27 @@ var (
 // File возвращает hex SHA-256 обычного файла (ссылки разыменовываются). ok=false, если пути нет,
 // это не файл или чтение не удалось; запись кэша для такого пути удаляется.
 func File(path string) (string, bool) {
+	return digestFile(path, false)
+}
+
+// FileCurrent сверяет байты файла, обходя кэш, если ключ основан только на размере и mtime.
+// Проверка итогового MP4 использует этот путь, чтобы увидеть восстановленный файл в том же сеансе.
+func FileCurrent(path string) (string, bool) {
+	return digestFile(path, true)
+}
+
+// digestFile сохраняет общий порядок чтения и сброса кэша при ошибке.
+func digestFile(path string, requireStrongIdentity bool) (string, bool) {
 	info, err := os.Stat(path)
 	if err != nil || !info.Mode().IsRegular() {
 		forget(path)
 		return "", false
 	}
-	id := identity(info)
+	id, strong := identity(info)
+	if requireStrongIdentity && !strong {
+		digest, err := compute(path)
+		return digest, err == nil
+	}
 	mutex.Lock()
 	cached, found := cache[path]
 	mutex.Unlock()

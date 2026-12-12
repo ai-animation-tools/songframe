@@ -89,7 +89,7 @@ func number(value any) float64 {
 }
 
 // ViewAnimatic читает latest, проверяет свежесть по реестру и фактическим входам
-// (inputProblems), собирает список планов для плеера и состояние принятия. Ничего не пишет;
+// (inputProblems) и собирает список планов для плеера. Ничего не пишет;
 // ошибка — повреждённый манифест (например, план null или нестроковый путь карточки).
 func ViewAnimatic(project string) (View, error) {
 	result, _, err := inspect(project)

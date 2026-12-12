@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"songframe/internal/sceneregistry"
@@ -43,6 +44,44 @@ func statusProject(t *testing.T) string {
 	}
 	write(manifestFile, data)
 	return root
+}
+
+// TestAnimaticRefreshReadsRestoredVideo проверяет повторное чтение в одном сеансе.
+// Замена синтетического MP4 оставляет прежние размер и mtime.
+func TestAnimaticRefreshReadsRestoredVideo(t *testing.T) {
+	root := statusProject(t)
+	before, err := ViewAnimatic(root)
+	if err != nil || before.Built == nil || !before.Built.Fresh {
+		t.Fatalf("исходный аниматик должен быть свежим: %+v, %v", before, err)
+	}
+	video := *before.Built.VideoPath
+	info, err := os.Stat(video)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(video)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data[0] ^= 1
+	if err := os.WriteFile(video, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(video, info.ModTime(), info.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := os.Stat(video)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if restored.Size() != info.Size() || !restored.ModTime().Equal(info.ModTime()) {
+		t.Fatal("у восстановленного файла изменились размер или mtime")
+	}
+	after, err := ViewAnimatic(root)
+	want := "Вход аниматика изменён или отсутствует: plan/animatic/latest/sample.mp4. Нужна пересборка."
+	if err != nil || after.Built == nil || after.Built.Fresh || !slices.Equal(after.Problems, []string{want}) {
+		t.Fatalf("восстановленный аниматик должен устареть: %+v, %v", after, err)
+	}
 }
 
 // TestAnimaticIgnoresProductionDecision проверяет read-only вид самостоятельной пробы:

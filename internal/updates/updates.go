@@ -27,6 +27,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"songframe/internal/projectfs"
 )
 
 // Repository — единственный канал выпусков: публичный songframe.
@@ -315,7 +317,7 @@ func (m *Manager) Check(ctx context.Context) View {
 }
 
 // Download скачивает пакет найденного выпуска в .part и публикует его переименованием
-// только после совпадения размера и SHA-256. Прежние пакеты удаляются: они занимают
+// после сверки размера и SHA-256 и сброса файла. Прежние пакеты удаляются: они занимают
 // сотни мегабайт. Размер больше заявленного прерывает загрузку сразу.
 func (m *Manager) Download(ctx context.Context) View {
 	return m.exclusive(textDownloadFailed, func() (View, error) {
@@ -359,7 +361,8 @@ func (m *Manager) Download(ctx context.Context) View {
 	})
 }
 
-// fetch пишет тело ответа в file.part, считая SHA-256 и прогресс, затем переименовывает.
+// fetch пишет тело ответа в file.part, считая SHA-256 и прогресс. projectfs публикует
+// файл после проверки содержимого и сброса на диск.
 func (m *Manager) fetch(ctx context.Context, found *Package, file string) error {
 	ctx, cancel := context.WithTimeout(ctx, downloadTimeout)
 	defer cancel()
@@ -375,23 +378,17 @@ func (m *Manager) fetch(ctx context.Context, found *Package, file string) error 
 	if response.StatusCode != http.StatusOK {
 		return userError(textDownloadFailed)
 	}
-	partial := file + ".part"
-	output, err := os.OpenFile(partial, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
-	if err != nil {
-		return err
-	}
-	hash := sha256.New()
-	size, err := m.copy(io.MultiWriter(output, hash), response.Body, found.Size)
-	if closeErr := output.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	if size != found.Size || hex.EncodeToString(hash.Sum(nil)) != found.SHA256 {
-		return userError(textHashMismatch)
-	}
-	return os.Rename(partial, file)
+	return projectfs.WriteFileWithTemporary(file, file+".part", 0o644, func(output io.Writer) error {
+		hash := sha256.New()
+		size, err := m.copy(io.MultiWriter(output, hash), response.Body, found.Size)
+		if err != nil {
+			return err
+		}
+		if size != found.Size || hex.EncodeToString(hash.Sum(nil)) != found.SHA256 {
+			return userError(textHashMismatch)
+		}
+		return nil
+	})
 }
 
 // copy переносит данные блоками и обновляет долю скачанного; лишние байты — несовпадение.
@@ -456,35 +453,20 @@ func (m *Manager) Install() View {
 	})
 }
 
-// replace копирует пакет в target.update рядом с AppImage и переименовывает поверх него.
+// replace копирует пакет в target.update рядом с AppImage. Новый файл заменяет прежний
+// только после записи со всеми правами и успешного сброса на диск.
 func replace(file, target string) error {
 	replacement := target + ".update"
-	err := func() error {
-		source, err := os.Open(file)
-		if err != nil {
-			return err
-		}
-		defer source.Close()
-		output, err := os.OpenFile(replacement, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o755)
-		if err != nil {
-			return err
-		}
-		if _, err := io.Copy(output, source); err != nil {
-			output.Close()
-			return err
-		}
-		if err := output.Close(); err != nil {
-			return err
-		}
-		if err := os.Chmod(replacement, 0o755); err != nil {
-			return err
-		}
-		return os.Rename(replacement, target)
-	}()
-	if err != nil {
-		_ = os.Remove(replacement)
+	// После прерванной установки это имя может остаться занятым её копией.
+	if err := os.Remove(replacement); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
 	}
-	return err
+	source, err := os.Open(file)
+	if err != nil {
+		return err
+	}
+	defer source.Close()
+	return projectfs.WriteFileFromTemporary(target, replacement, source, 0o755)
 }
 
 // DetectKind определяет поставку запущенного приложения: Windows — установщик, переменная

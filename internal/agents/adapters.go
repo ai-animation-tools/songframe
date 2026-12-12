@@ -375,8 +375,10 @@ type codexAdapter struct {
 	// messages — уже полученный текст каждого agent_message по id: Codex присылает полный текст
 	// заново, а наружу уходит только приращение.
 	messages map[string]string
-	// completedMessage — последнее завершённое сообщение: результатом служит оно, а не commentary.
+	// completedMessage — последнее завершённое сообщение. Если Codex не прислал его,
+	// результатом служит последний непустой снимок сообщения, без склейки с прогрессом.
 	completedMessage string
+	lastMessage      string
 }
 
 func (a *codexAdapter) Provider() string { return Codex }
@@ -454,6 +456,9 @@ func (a *codexAdapter) Parse(value *dynvalue.Object) ([]Update, error) {
 		return session(value.Value("thread_id")), nil
 	case "turn.completed":
 		result := a.completedMessage
+		if result == "" {
+			result = a.lastMessage
+		}
 		return []Update{{Type: UpdateCompleted, Result: &result}}, nil
 	case "turn.failed":
 		// Фатален только turn.failed. Событие error верхнего уровня Codex шлёт и при переподключении
@@ -470,14 +475,16 @@ func (a *codexAdapter) Parse(value *dynvalue.Object) ([]Update, error) {
 		case itemType == "agent_message":
 			id := text(item.Value("id"))
 			message := text(item.Value("text"))
-			// Промежуточные сообщения остаются прогрессом; результат — последнее полное сообщение.
-			if kind == "item.completed" {
-				a.completedMessage = message
-			}
 			previous := a.messages[id]
-			a.messages[id] = message
 			if !strings.HasPrefix(message, previous) {
 				return nil, agentError(CodeProtocolError, "Codex изменил уже полученный текст сообщения.")
+			}
+			a.messages[id] = message
+			if message != "" {
+				a.lastMessage = message
+			}
+			if kind == "item.completed" {
+				a.completedMessage = message
 			}
 			delta := message[len(previous):]
 			if delta == "" {

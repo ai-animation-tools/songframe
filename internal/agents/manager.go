@@ -88,8 +88,14 @@ type Place struct {
 // и вложениями при запуске и его итог с ответом при завершении, включая прерванные прошлым
 // запуском. Вызывается под блокировкой менеджера; ошибки записи журнал обрабатывает сам.
 type Journal interface {
-	Begin(job Job, prompt, context string, images []string, place *Place)
+	Begin(job Job, prompt, context string, attachments []ImageAttachment, place *Place)
 	End(job Job)
+}
+
+// ImageAttachment — путь и отпечаток уже прочитанного вложения для истории и журнала.
+type ImageAttachment struct {
+	Path   string
+	SHA256 string
 }
 
 // Event — AgentEvent контракта: приращение (text_delta, tool_*) или снимок задания (started,
@@ -293,12 +299,13 @@ func (m *Manager) StartImages(input StartInput, workDir string, config Settings)
 	return m.begin(input, directory, &config)
 }
 
-// begin проверяет ввод, резервирует проект и создаёт запись задания. Весь путь до записи истории
-// идёт под mu: два быстрых клика не создают два запроса к одному проекту.
+// begin готовит вложения до общей блокировки. Проверка занятости, связь с предложением и
+// создание задания остаются одной операцией: два быстрых клика не запускают два задания проекта.
 func (m *Manager) begin(input StartInput, workDir string, imageConfig *Settings) (Job, error) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.stopping {
+	stopping := m.stopping
+	m.mu.Unlock()
+	if stopping {
 		return Job{}, agentError(CodeInterrupted, textApplicationStopping)
 	}
 	if err := validate(input); err != nil {
@@ -310,6 +317,19 @@ func (m *Manager) begin(input StartInput, workDir string, imageConfig *Settings)
 	}
 	if workDir != "" && len(images) > 0 {
 		return Job{}, agentError(CodeInvalidInput, textImageAttachmentsReadOnly)
+	}
+	attachments := make([]ImageAttachment, len(images))
+	for index, image := range images {
+		sum := sha256.Sum256(image.Data)
+		attachments[index] = ImageAttachment{Path: image.Path, SHA256: hex.EncodeToString(sum[:])}
+	}
+	hashes := InputHashes{Prompt: hashText(input.Prompt), Context: contextHash(input.Context, attachments)}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	// Пока читались вложения, менеджер мог завершить работу или принять другое задание.
+	if m.stopping {
+		return Job{}, agentError(CodeInterrupted, textApplicationStopping)
 	}
 	project, err := dynvalue.Realpath(input.Project)
 	if err != nil {
@@ -370,7 +390,7 @@ func (m *Manager) begin(input StartInput, workDir string, imageConfig *Settings)
 		Model:         config.Model,
 		RetryOf:       input.RetryOf,
 		Permissions:   permissions,
-		InputHashes:   InputHashes{Prompt: hashText(input.Prompt), Context: contextHash(input.Context, images)},
+		InputHashes:   hashes,
 		Status:        StatusRunning,
 		Phase:         phaseChecking,
 		StartedAt:     timestamp(time.Now()),
@@ -384,7 +404,7 @@ func (m *Manager) begin(input StartInput, workDir string, imageConfig *Settings)
 		return Job{}, err
 	}
 	if m.options.Journal != nil {
-		m.options.Journal.Begin(*job, composePrompt(workDir != "", instructions, input.Prompt, ""), input.Context, input.Images, input.Place)
+		m.options.Journal.Begin(*job, composePrompt(workDir != "", instructions, input.Prompt, ""), input.Context, attachments, input.Place)
 	}
 	m.jobs[job.ID] = job
 	m.order = append(m.order, job.ID)
@@ -877,14 +897,13 @@ func hashText(data string) string {
 
 // contextHash — хеш контекста; с вложениями значимы их содержимое и порядок, а не имя
 // временного файла: хеш компактного JSON {context, images: [sha256 байтов]} (dynvalue.Stringify).
-func contextHash(context string, images []Image) string {
-	if len(images) == 0 {
+func contextHash(context string, attachments []ImageAttachment) string {
+	if len(attachments) == 0 {
 		return hashText(context)
 	}
 	hashes := &dynvalue.Array{}
-	for _, image := range images {
-		sum := sha256.Sum256(image.Data)
-		hashes.Items = append(hashes.Items, hex.EncodeToString(sum[:]))
+	for _, attachment := range attachments {
+		hashes.Items = append(hashes.Items, attachment.SHA256)
 	}
 	value := dynvalue.NewObject()
 	value.Set("context", context)

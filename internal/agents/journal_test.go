@@ -15,7 +15,7 @@ type recordingJournal struct {
 	ends   []Job
 }
 
-func (j *recordingJournal) Begin(job Job, prompt, context string, images []string, place *Place) {
+func (j *recordingJournal) Begin(job Job, prompt, context string, attachments []ImageAttachment, place *Place) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	shot := ""

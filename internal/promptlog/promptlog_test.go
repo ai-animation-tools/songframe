@@ -2,12 +2,15 @@ package promptlog
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"songframe/internal/agents"
 )
@@ -23,6 +26,58 @@ func writeJSON(t *testing.T, path string, value any) {
 	}
 }
 
+// unavailableAgent останавливает синтетическое задание на диагностике, до создания процесса.
+type unavailableAgent struct{ agents.Adapter }
+
+func (unavailableAgent) Check(context.Context, agents.Settings) (agents.CheckResult, error) {
+	return agents.CheckResult{}, errors.New("подставной отказ диагностики")
+}
+
+// TestAgentJournalUsesAttachmentSnapshot удаляет вложение после проверки его байтов.
+// Менеджер и журнал должны сохранить отпечатки одного снимка даже после удаления.
+func TestAgentJournalUsesAttachmentSnapshot(t *testing.T) {
+	project, local := t.TempDir(), t.TempDir()
+	writeJSON(t, filepath.Join(project, "plan", "project.json"), map[string]any{})
+	writeJSON(t, filepath.Join(local, agents.SettingsFile), map[string]any{"agent": agents.Settings{Provider: agents.Claude}})
+	image := filepath.Join(project, "frame.png")
+	data := []byte{137, 80, 78, 71, 13, 10, 26, 10, 42}
+	if err := os.WriteFile(image, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	manager := agents.NewManager(agents.NewSettingsStore(local), agents.Options{
+		Journal: AgentJournal{},
+		Adapter: func(string) agents.Adapter { return unavailableAgent{} },
+	})
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := manager.ShutdownAndWait(ctx); err != nil {
+			t.Error(err)
+		}
+	})
+	job, err := manager.Start(agents.StartInput{
+		Project: project, Task: "Проверка", Prompt: "Проверь кадр", Context: "Контекст",
+		Images:      []string{image},
+		BeforeStart: func(string) error { return os.Remove(image) },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	record, err := Read(project, job.ID)
+	if err != nil || record == nil {
+		t.Fatalf("не удалось прочитать запись отправки: %v", err)
+	}
+	digest := sha256.Sum256(data)
+	digestText := hex.EncodeToString(digest[:])
+	contextDigest := sha256.Sum256([]byte(`{"context":"Контекст","images":["` + digestText + `"]}`))
+	if job.InputHashes.Context != hex.EncodeToString(contextDigest[:]) {
+		t.Fatal("история использовала другой снимок вложения")
+	}
+	if len(record.Attachments) != 1 || record.Attachments[0] != (Attachment{Path: "frame.png", SHA256: digestText}) {
+		t.Fatal("журнал потерял отпечаток вложения, уже прочитанного менеджером")
+	}
+}
+
 // TestAgentRecord — задание агента: одна запись с полным промптом без секретов, контекстом,
 // вложением внутри проекта (путь от проекта) и вне его (только имя), затем итог с ответом.
 // Незавершённая запись другого запуска показывается прерванной.
@@ -30,13 +85,14 @@ func TestAgentRecord(t *testing.T) {
 	project := t.TempDir()
 	inside := filepath.Join(project, "plan", "frame.png")
 	outside := filepath.Join(t.TempDir(), "copy.png")
-	for _, file := range []string{inside, outside} {
-		writeJSON(t, file, "png")
-	}
+	digest := strings.Repeat("a", 64)
 	job := agents.Job{ID: "00000000-0000-4000-8000-00000000000a", Project: project, Provider: "claude", Task: "Сцена M02",
 		Permissions: agents.PermissionsReadOnly, StartedAt: "2026-11-12T10:00:00.000Z"}
 	journal := AgentJournal{}
-	journal.Begin(job, "Промпт с ключом sk-abcdefghijklmnop", "Контекст", []string{inside, outside}, &agents.Place{Page: "production", Shot: "M02"})
+	journal.Begin(job, "Промпт с ключом sk-abcdefghijklmnop", "Контекст", []agents.ImageAttachment{
+		{Path: inside, SHA256: digest},
+		{Path: outside, SHA256: digest},
+	}, &agents.Place{Page: "production", Shot: "M02"})
 	list, err := List(project)
 	if err != nil || len(list) != 1 || list[0].Status != StatusRunning || list[0].Place.Shot != "M02" {
 		t.Fatalf("после запуска %+v %v", list, err)
@@ -51,8 +107,8 @@ func TestAgentRecord(t *testing.T) {
 		strings.Contains(record.Prompt, "sk-abcdefghijklmnop") || !strings.Contains(record.Prompt, "[скрыто]") || record.Context != "Контекст" {
 		t.Fatalf("итог %+v", record)
 	}
-	if len(record.Attachments) != 2 || record.Attachments[0].Path != "plan/frame.png" || record.Attachments[1].Path != "copy.png" || len(record.Attachments[0].SHA256) != 64 {
-		t.Fatalf("вложения %+v", record.Attachments)
+	if len(record.Attachments) != 2 || record.Attachments[0].Path != "plan/frame.png" || record.Attachments[1].Path != "copy.png" || record.Attachments[0].SHA256 != digest {
+		t.Fatal("пути или отпечатки вложений не сохранены")
 	}
 	if list, _ := List(project); len(list) != 1 {
 		t.Fatalf("записей %d", len(list))

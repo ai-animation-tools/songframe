@@ -7,6 +7,7 @@ package agentexec
 
 import (
 	"context"
+	"sync"
 
 	"songframe/internal/agents"
 	"songframe/internal/mediaapi"
@@ -29,14 +30,15 @@ type Images interface {
 	RequestSha(job agents.Job) (string, error)
 }
 
-// Prepared — подготовленный запрос опор: SHA согласуется до отправки. Data — зафиксированный запрос
-// адаптера; отправка принимает именно этот объект, повторная отправка того же объекта запрещена.
+// Prepared — подготовленный запрос опор: SHA согласуется до отправки. Отправка расходует
+// именно этот объект. Признак использования живёт вместе с ним.
 type Prepared struct {
 	Provider   string
 	Kind       string
 	RequestSha string
 	Input      mediaapi.ImagesInput
 	References []Reference
+	used       bool
 }
 
 // Reference — референс запроса: путь внутри проекта и SHA-256 его байтов.
@@ -46,7 +48,34 @@ type Reference struct {
 }
 
 // Permit — подтверждение пользователя для SHA; расходуется одной отправкой (по указателю).
-type Permit struct{ RequestSha string }
+type Permit struct {
+	RequestSha string
+	used       bool
+}
+
+// submissionMu защищает только признаки использования. Одна блокировка позволяет проверить
+// и отметить обе стороны вместе, даже если конкурирующие отправки разделяют только одну из них.
+var submissionMu sync.Mutex
+
+// Used сообщает, расходовали ли запрос или подтверждение. После проверки файлов вызывающий
+// заново проверяет оба признака в Consume.
+func (p *Prepared) Used(permit *Permit) bool {
+	submissionMu.Lock()
+	defer submissionMu.Unlock()
+	return p.used || permit.used
+}
+
+// Consume расходует запрос и подтверждение вместе, до запуска. Если один из них уже использован,
+// второй остаётся пригодным для своей отправки.
+func (p *Prepared) Consume(permit *Permit) bool {
+	submissionMu.Lock()
+	defer submissionMu.Unlock()
+	if p.used || permit.used {
+		return false
+	}
+	p.used, permit.used = true, true
+	return true
+}
 
 // Executor — исполнитель опор провайдера-агента: возможности, подготовка, одноразовая отправка и
 // сбор результата задания (в том числе после перезапуска).

@@ -303,13 +303,17 @@ func Attach(project string, files []string) []Attachment {
 			sum := sha256.Sum256(data)
 			digest = hex.EncodeToString(sum[:])
 		}
-		shown := filepath.Base(file)
-		if relative, err := filepath.Rel(project, file); err == nil && !strings.HasPrefix(relative, "..") && !filepath.IsAbs(relative) {
-			shown = filepath.ToSlash(relative)
-		}
-		result = append(result, Attachment{Path: shown, SHA256: digest})
+		result = append(result, Attachment{Path: attachmentPath(project, file), SHA256: digest})
 	}
 	return result
+}
+
+// attachmentPath оставляет в журнале путь от проекта или только имя внешнего файла.
+func attachmentPath(project, file string) string {
+	if relative, err := filepath.Rel(project, file); err == nil && !strings.HasPrefix(relative, "..") && !filepath.IsAbs(relative) {
+		return filepath.ToSlash(relative)
+	}
+	return filepath.Base(file)
 }
 
 // NewID — номер новой записи для отправки без собственного номера задания (платные запросы).

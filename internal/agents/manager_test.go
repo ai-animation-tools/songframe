@@ -104,6 +104,35 @@ func hangingCodex(child bool) map[string]fakeScenario {
 	return map[string]fakeScenario{"codex": {Rules: append(append([]fakeRule{}, codexReady...), rule)}}
 }
 
+// TestManagerCodexFinalWithoutItemCompleted проверяет итог задания и сохранённой истории:
+// turn.completed завершает ход, даже если итоговый текст пришёл только снимками.
+func TestManagerCodexFinalWithoutItemCompleted(t *testing.T) {
+	rules := append(append([]fakeRule{}, codexReady...), fakeRule{Prefix: []string{"-a"}, Lines: []string{
+		`{"type":"item.started","item":{"id":"progress","type":"agent_message","text":"Сверяю ввод."}}`,
+		`{"type":"item.started","item":{"id":"answer","type":"agent_message","text":"От"}}`,
+		`{"type":"item.updated","item":{"id":"answer","type":"agent_message","text":"Ответ целиком."}}`,
+		`{"type":"item.started","item":{"id":"empty","type":"agent_message","text":""}}`,
+		`{"type":"turn.completed"}`,
+	}})
+	manager, _, local := testManager(t, &Settings{Provider: Codex}, map[string]fakeScenario{"codex": {Rules: rules}}, Options{})
+	events := watch(manager)
+	job, err := manager.Start(StartInput{Project: testProject(t, "{}"), Task: "Синтетическая проверка", Prompt: "Проверь ввод"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	final := events.wait(t)
+	want := "Ответ целиком."
+	if final.Type != EventCompleted || final.Job == nil || final.Job.Result != want {
+		t.Fatalf("итог завершённого хода: %+v, задание: %+v", final, final.Job)
+	}
+	for _, saved := range NewHistory(local).Read() {
+		if saved.ID == job.ID && saved.Status == StatusCompleted && saved.Result == want {
+			return
+		}
+	}
+	t.Fatal("полный ответ отсутствует в истории")
+}
+
 func alive(pid int) bool { return syscall.Kill(pid, 0) == nil }
 
 func TestManagerCancelKillsTree(t *testing.T) {

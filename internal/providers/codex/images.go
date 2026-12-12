@@ -18,7 +18,6 @@ import (
 	"errors"
 	"os"
 	"regexp"
-	"sync"
 	"time"
 
 	"songframe/internal/agents"
@@ -70,15 +69,12 @@ type ImageOptions struct {
 // ImageExecutor — исполнитель опор Codex. Подготовка и отправка отделены от восстановления
 // существующего задания (CollectJob). Безопасен для параллельного вызова.
 type ImageExecutor struct {
-	options   ImageOptions
-	mu        sync.Mutex
-	submitted map[*Prepared]bool
-	consumed  map[*Permit]bool
+	options ImageOptions
 }
 
 // NewImageExecutor создаёт исполнителя опор.
 func NewImageExecutor(options ImageOptions) *ImageExecutor {
-	return &ImageExecutor{options: options, submitted: map[*Prepared]bool{}, consumed: map[*Permit]bool{}}
+	return &ImageExecutor{options: options}
 }
 
 // Provider — id провайдера, которого исполняет executor.
@@ -263,10 +259,7 @@ func (e *ImageExecutor) Prepare(input mediaapi.ImagesInput) (*Prepared, error) {
 // запуска: ошибка Start не разрешает неявный повтор, а новые Prepared/Permit допускают отдельно
 // согласованную генерацию тех же входов. Изменение входов после согласования — отказ.
 func (e *ImageExecutor) Submit(prepared *Prepared, permit *Permit) (mediaapi.AgentExecutionRef, error) {
-	e.mu.Lock()
-	used := e.submitted[prepared] || e.consumed[permit]
-	e.mu.Unlock()
-	if used {
+	if prepared.Used(permit) {
 		return mediaapi.AgentExecutionRef{}, errors.New(textPreparationUsed)
 	}
 	if prepared.Provider != ID || prepared.Kind != Kind || permit.RequestSha != prepared.RequestSha {
@@ -279,14 +272,9 @@ func (e *ImageExecutor) Submit(prepared *Prepared, permit *Permit) (mediaapi.Age
 	if again.RequestSha != prepared.RequestSha {
 		return mediaapi.AgentExecutionRef{}, errors.New(textRequestChanged)
 	}
-	e.mu.Lock()
-	if e.submitted[prepared] || e.consumed[permit] {
-		e.mu.Unlock()
+	if !prepared.Consume(permit) {
 		return mediaapi.AgentExecutionRef{}, errors.New(textPreparationUsed)
 	}
-	e.submitted[prepared] = true
-	e.consumed[permit] = true
-	e.mu.Unlock()
 	// Модель проекта относится только к этому провайдеру изображений; без неё выбор остаётся программе.
 	model, err := projectImageModel(prepared.Input.Project)
 	if err != nil {

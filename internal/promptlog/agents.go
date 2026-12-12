@@ -12,15 +12,18 @@ import (
 // Сбой записи журнала не останавливает задание агента: он пишется в лог процесса.
 type AgentJournal struct{}
 
-// Begin — запись running по заданию job.
-func (AgentJournal) Begin(job agents.Job, prompt, context string, images []string, place *agents.Place) {
+// Begin — запись running по заданию job. Отпечатки получены от менеджера при чтении вложений.
+func (AgentJournal) Begin(job agents.Job, prompt, context string, attachments []agents.ImageAttachment, place *agents.Place) {
 	kind := KindAgent
 	if job.Permissions == agents.PermissionsWorkspaceWrite {
 		kind = KindAgentImages
 	}
 	record := Record{
 		ID: job.ID, Kind: kind, Title: job.Task, Executor: job.Provider, Model: job.Model, StartedAt: job.StartedAt,
-		Prompt: prompt, Context: context, Attachments: Attach(job.Project, images),
+		Prompt: prompt, Context: context, Attachments: make([]Attachment, len(attachments)),
+	}
+	for index, attachment := range attachments {
+		record.Attachments[index] = Attachment{Path: attachmentPath(job.Project, attachment.Path), SHA256: attachment.SHA256}
 	}
 	if place != nil {
 		record.Place = &Place{Page: place.Page, Shot: place.Shot}

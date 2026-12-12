@@ -61,8 +61,49 @@ func TestCodeMapRequiresCoveredFiles(t *testing.T) {
 			Areas[n] = a
 		}
 		_, err := RenderCodeMap(repoRoot)
-		if err == nil || !strings.Contains(err.Error(), "файл "+missing+" не назван") {
+		if err == nil || !strings.Contains(err.Error(), "путь "+missing+" не назван") {
 			t.Fatalf("карта без %s в Paths должна давать ошибку покрытия, получено: %v", missing, err)
 		}
+	}
+}
+
+// TestCodeMapRequiresNestedSharedOwner сверяет принятие вложенного модуля с владельцем,
+// отказ без него и покрытие двух агрегатов по каталогу. Тестовые модули в карту не попадают.
+func TestCodeMapRequiresNestedSharedOwner(t *testing.T) {
+	root := t.TempDir()
+	const (
+		nested      = "frontend/src/shared/feature/rules/value.ts"
+		flat        = "frontend/src/shared/value.ts"
+		texts       = "frontend/src/shared/texts"
+		testSupport = "frontend/src/shared/testing"
+	)
+	for _, dir := range []string{"internal/app", pagesDir} {
+		if err := os.MkdirAll(filepath.Join(root, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{nested, flat, texts + "/labels.ts", testSupport + "/helpers.ts", "frontend/src/shared/feature/rules/value.test.ts"} {
+		path := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("export const value = 1;\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	saved := Areas
+	t.Cleanup(func() { Areas = saved })
+	paths := []string{nested, flat, texts, testSupport}
+	for _, missing := range paths {
+		t.Run(missing, func(t *testing.T) {
+			Areas = []Area{{Title: "Общие модули", Paths: slices.DeleteFunc(slices.Clone(paths), func(path string) bool { return path == missing })}}
+			if _, err := RenderCodeMap(root); err == nil || !strings.Contains(err.Error(), missing+" не назван") {
+				t.Fatalf("ожидался отказ из-за отсутствия владельца %s, получено: %v", missing, err)
+			}
+		})
+	}
+	Areas = []Area{{Title: "Общие модули", Paths: paths}}
+	if _, err := RenderCodeMap(root); err != nil {
+		t.Fatal(err)
 	}
 }

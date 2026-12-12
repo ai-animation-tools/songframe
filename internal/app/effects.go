@@ -13,6 +13,7 @@ import (
 	"songframe/internal/montage"
 	"songframe/internal/production"
 	"songframe/internal/shoteffects"
+	"songframe/internal/wire"
 )
 
 // EffectsService реализует window.api.effects (страница «Эффекты»): принятые планы с их эффектами,
@@ -98,6 +99,11 @@ func (s *EffectsService) busyLocked(key string) string {
 
 // View — effects:view: эффекты из реестра и принятые планы проекта по порядку сценария.
 func (s *EffectsService) View(project string) (EffectsView, error) {
+	return wire.Done(s.view(project))
+}
+
+// view собирает снимок страницы для открытия и для ответа после снятия эффекта.
+func (s *EffectsService) view(project string) (EffectsView, error) {
 	shots, err := shoteffects.List(project)
 	if err != nil {
 		return EffectsView{}, err
@@ -200,7 +206,7 @@ func (s *EffectsService) Render(project, shot string, steps []shoteffects.Step) 
 		return jobs.Info{}, err
 	}
 	s.running[key] = info.ID
-	return info, nil
+	return wire.Fill(info), nil
 }
 
 // Remove — effects:remove: эффект плана убирается, монтаж снова берёт принятое видео.
@@ -214,5 +220,5 @@ func (s *EffectsService) Remove(project, shot string) (EffectsView, error) {
 	if err := shoteffects.Remove(project, shot); err != nil {
 		return EffectsView{}, err
 	}
-	return s.View(project)
+	return wire.Done(s.view(project))
 }

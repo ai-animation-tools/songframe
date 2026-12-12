@@ -22,12 +22,20 @@ const CodeMapFile = "docs/code-map.md"
 // pagesDir — каталог страниц интерфейса; каждая его папка обязана быть в одной из Areas.
 const pagesDir = "frontend/src/renderer/pages"
 
-// coveredFiles — каталоги, каждый файл которых обязан быть назван в Paths хотя бы одной области:
-// пакет internal/app и каталог frontend/src/shared принадлежат областям целиком, но каждый их файл
-// реализует сервис или контракт конкретной области, и без строки в карте его владельца не найти.
-var coveredFiles = []struct{ dir, suffix, test string }{
-	{"internal/app", ".go", "_test.go"},
-	{"frontend/src/shared", ".ts", ".test.ts"},
+// coveredFiles задаёт проверку файлов сервисов и общих модулей. Для internal/app
+// достаточно одного уровня, поскольку вложенный Go-пакет проверяется как пакет.
+var coveredFiles = []struct {
+	dir, suffix, test string
+	recursive         bool
+}{
+	{"internal/app", ".go", "_test.go", false},
+	{"frontend/src/shared", ".ts", ".test.ts", true},
+}
+
+// sharedGroups перечисляет каталоги, которые указываются в Paths целиком.
+var sharedGroups = map[string]bool{
+	"frontend/src/shared/texts":   true,
+	"frontend/src/shared/testing": true,
 }
 
 // pathGroups — подписи строк путей области по началу пути, в порядке вывода; путь попадает в
@@ -39,19 +47,31 @@ var pathGroups = []struct{ title, prefix string }{
 	{"Промпты агента", "resources/skills/"},
 }
 
-// filesToCover возвращает файлы каталогов coveredFiles (пути от корня), без тестов и вложенных папок.
+// filesToCover возвращает пути, которым нужна строка в карте. Тестовые файлы
+// пропускаются, а для явно выделенной группы достаточно строки самого каталога.
 func filesToCover(root string) ([]string, error) {
 	var files []string
+	repo := os.DirFS(root)
 	for _, c := range coveredFiles {
-		entries, err := os.ReadDir(filepath.Join(root, filepath.FromSlash(c.dir)))
+		err := fs.WalkDir(repo, c.dir, func(path string, entry fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if entry.IsDir() {
+				if sharedGroups[path] {
+					files = append(files, path)
+					return fs.SkipDir
+				}
+				if path != c.dir && !c.recursive {
+					return fs.SkipDir
+				}
+			} else if strings.HasSuffix(path, c.suffix) && !strings.HasSuffix(path, c.test) {
+				files = append(files, path)
+			}
+			return nil
+		})
 		if err != nil {
 			return nil, err
-		}
-		for _, e := range entries {
-			if e.IsDir() || !strings.HasSuffix(e.Name(), c.suffix) || strings.HasSuffix(e.Name(), c.test) {
-				continue
-			}
-			files = append(files, c.dir+"/"+e.Name())
 		}
 	}
 	return files, nil
@@ -194,7 +214,7 @@ func relLink(target string) string {
 func cell(s string) string { return strings.ReplaceAll(s, "|", `\|`) }
 
 // RenderCodeMap собирает карту кода из Areas и проверяет её инварианты: каждый Go-пакет и каждая
-// страница принадлежат ровно одной области, каждый файл каталогов coveredFiles назван в Paths
+// страница принадлежат ровно одной области, каждый путь из filesToCover назван в Paths
 // хотя бы одной области, перечисленные пути и документы существуют, у пакетов и страниц есть
 // описания. Нарушения возвращаются одной ошибкой со списком.
 func RenderCodeMap(root string) (string, error) {
@@ -259,7 +279,7 @@ func RenderCodeMap(root string) (string, error) {
 	}
 	for _, f := range covered {
 		if !named[f] {
-			fail("файл %s не назван в Paths ни одной области internal/repodocs/areas.go", f)
+			fail("путь %s не назван в Paths ни одной области internal/repodocs/areas.go", f)
 		}
 	}
 

@@ -30,5 +30,5 @@ func (s *SchemesService) Save(project string, document schemes.Document) (scheme
 // факты видны до сохранения и запуска. Ничего не пишет.
 func (s *SchemesService) Frame(project string, viewpoint viewframe.Viewpoint) (viewframe.Frame, error) {
 	frame, _ := viewframe.ForProject(project, viewpoint, viewframe.ReadCast(cast.Read(project).Value))
-	return frame, nil
+	return wire.Fill(frame), nil
 }

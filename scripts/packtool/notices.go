@@ -3,7 +3,7 @@ package main
 // Лицензионные материалы поставки: LICENSE проекта, MIT-уведомление Forktopus для bootstrap
 // AppImage, copyright исходных Debian-пакетов вложенных библиотек, лицензии Go-модулей из
 // module cache и runtime-зависимостей frontend. Состав каталога — часть поставки, поэтому
-// обход и перезапись файлов детерминированы: порядок зависимостей frontend берётся из
+// обход и размещение файлов детерминированы: порядок зависимостей frontend берётся из
 // package.json, как при разрешении модулей Node.
 
 import (
@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -204,8 +205,9 @@ func frontendNotices(notices string) error {
 	}
 	dependencies, _ := metadata.get("dependencies")
 	visited := map[string]bool{}
+	copies := map[string]int{}
 	for _, dependency := range dependencies.(object) {
-		if err := frontendPackage(dependency.Key, root, notices, visited); err != nil {
+		if err := frontendPackage(dependency.Key, root, notices, visited, copies); err != nil {
 			return err
 		}
 	}
@@ -230,9 +232,10 @@ func readOrderedJSON(path string) (object, error) {
 }
 
 // frontendPackage разрешает зависимость как Node — от ближайшего node_modules к корневому —
-// и записывает её name/version/license и файлы лицензий в frontend/<name>. Один каталог
-// пакета обходится один раз; одноимённые пакеты разных версий пишут в один каталог по порядку.
-func frontendPackage(name, parent, notices string, visited map[string]bool) error {
+// и записывает её метаданные и лицензии в frontend/<name>/<version>. Каждый каталог
+// источника обходится один раз. Дополнительные копии той же версии получают свои каталоги,
+// поскольку их уведомления могут различаться даже при совпадающем номере версии.
+func frontendPackage(name, parent, notices string, visited map[string]bool, copies map[string]int) error {
 	directory := parent
 	for !isFile(filepath.Join(directory, "node_modules", name, "package.json")) {
 		if directory == filepath.Dir(directory) {
@@ -249,12 +252,21 @@ func frontendPackage(name, parent, notices string, visited map[string]bool) erro
 	if err != nil {
 		return err
 	}
+	value, _ := metadata.get("version")
+	version, ok := value.(string)
+	if !ok || version == "" || version == "." || version == ".." || strings.ContainsAny(version, `/\:`) {
+		return fmt.Errorf("%s: версия frontend-пакета должна быть именем каталога", packageDir)
+	}
 	summary := object{}
 	for _, key := range []string{"name", "version", "license"} {
 		value, _ := metadata.get(key)
 		summary = append(summary, field{key, value})
 	}
-	target := filepath.Join(notices, "frontend", name)
+	target := filepath.Join(notices, "frontend", name, version)
+	copies[target]++
+	if number := copies[target]; number > 1 {
+		target = filepath.Join(target, "copies", strconv.Itoa(number))
+	}
 	if err := os.MkdirAll(target, 0o777); err != nil {
 		return err
 	}
@@ -268,7 +280,7 @@ func frontendPackage(name, parent, notices string, visited map[string]bool) erro
 	dependencies, _ := metadata.get("dependencies")
 	nested, _ := dependencies.(object)
 	for _, dependency := range nested {
-		if err := frontendPackage(dependency.Key, packageDir, notices, visited); err != nil {
+		if err := frontendPackage(dependency.Key, packageDir, notices, visited, copies); err != nil {
 			return err
 		}
 	}

@@ -98,7 +98,7 @@ func (s *SpendService) ExportCSV(ctx context.Context, project string, ids []stri
 	if s.saveDialog == nil {
 		return nil, errors.New("нативное приложение ещё не запущено")
 	}
-	destination, err := s.saveDialog(window(ctx))
+	destination, err := fileDialogResult(s.saveDialog(window(ctx)))
 	if err != nil || destination == "" {
 		return nil, err
 	}

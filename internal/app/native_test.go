@@ -1,12 +1,17 @@
 package app
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/wailsapp/wails/v3/pkg/application"
 	"songframe/internal/diagnostics"
+	"songframe/internal/scenarioworkflow"
 )
 
 // TestNativePreviewLifecycle проверяет реальные переходы сервиса без зависимости от оконного менеджера.
@@ -133,6 +138,128 @@ func TestDialogOptions(t *testing.T) {
 	}
 	if _, err := dialogOptions(&PickOptions{Filters: []PickFilter{{Extensions: []string{"mp3;*"}}}}, false); err == nil {
 		t.Fatal("инъекция фильтра принята")
+	}
+}
+
+// TestFileDialogSelectionContract подставляет ответы файловых диалогов без запуска Wails.
+// Отказ и отмена не регистрируют путь и не создают диагностический отчёт.
+func TestFileDialogSelectionContract(t *testing.T) {
+	failure := errors.New("dialog failed after message: cancelled by user")
+	for _, mode := range []struct {
+		name     string
+		err      error
+		selected bool
+		wantErr  error
+	}{
+		{name: "пустой выбор"},
+		{name: "отмена Windows", err: errors.New("cancelled by user"), selected: true},
+		{name: "ошибка", err: failure, selected: true, wantErr: failure},
+		{name: "путь выбран", selected: true},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			dir := t.TempDir()
+			service, err := NewNativeService(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = service.ServiceShutdown() })
+			path := filepath.Join(dir, "отчёт.txt")
+			second := filepath.Join(dir, "другой.txt")
+			single := ""
+			var many []string
+			if mode.selected {
+				single, many = path, []string{second, path}
+			}
+			service.promptOpen = func(*application.OpenFileDialogOptions) (string, error) { return single, mode.err }
+			service.promptOpenMany = func(*application.OpenFileDialogOptions) ([]string, error) { return many, mode.err }
+			service.promptSave = func(*application.SaveFileDialogOptions) (string, error) { return single, mode.err }
+			var registered []string
+			service.allowFile = func(path string) { registered = append(registered, path) }
+			chosen := mode.selected && mode.err == nil
+
+			for _, action := range []struct {
+				name string
+				call func() (*string, error)
+			}{
+				{"папка", func() (*string, error) { return service.PickFolder(nil) }},
+				{"компонент", func() (*string, error) { return service.PickComponentFile("ffmpeg") }},
+				{"отчёт", service.SaveReport},
+			} {
+				t.Run(action.name, func(t *testing.T) {
+					got, err := action.call()
+					if err != mode.wantErr || (got != nil) != chosen || (got != nil && *got != path) {
+						t.Fatalf("выбор пути: %v, %v", got, err)
+					}
+				})
+			}
+			for _, multiple := range []bool{false, true} {
+				got, err := service.PickFiles(&PickOptions{Multiple: multiple})
+				if err != mode.wantErr || (err == nil && got == nil) {
+					t.Fatalf("выбор файлов: %v, %v", got, err)
+				}
+				var want []string
+				if chosen {
+					want = []string{path}
+					if multiple {
+						want = many
+					}
+				}
+				if !slices.Equal(got, want) {
+					t.Fatalf("выбор файлов: %v, ожидалось %v", got, want)
+				}
+			}
+			_, statErr := os.Stat(path)
+			if chosen {
+				if statErr != nil || !slices.Equal(registered, []string{path, second, path}) {
+					t.Fatalf("запись отчёта: %v, зарегистрировано: %v", statErr, registered)
+				}
+			} else if !os.IsNotExist(statErr) || len(registered) != 0 {
+				t.Fatalf("побочные эффекты отказа или отмены: %v, %v", statErr, registered)
+			}
+		})
+	}
+}
+
+// TestSaveAdviceDialogSelectionContract проверяет публичный сценарий экспорта на готовом синтетическом совете.
+func TestSaveAdviceDialogSelectionContract(t *testing.T) {
+	project := t.TempDir()
+	advice := filepath.Join(project, filepath.FromSlash(scenarioworkflow.AdvicePath))
+	if err := os.MkdirAll(filepath.Dir(advice), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	record := `{"schemaVersion":1,"status":"ready","entities":[],"report":{"schemaVersion":1,"summary":"Снимите глиняный чайник крупным планом.","items":[]}}`
+	if err := os.WriteFile(advice, []byte(record), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	service := NewScenarioWorkflowService(scenarioworkflow.New(scenarioworkflow.Options{LocalDir: t.TempDir(), Agents: noAgents{}}))
+	path := filepath.Join(t.TempDir(), "совет.md")
+	failed := errors.New("файловый диалог недоступен")
+	for _, mode := range []struct {
+		name    string
+		err     error
+		wantErr error
+	}{
+		{name: "отмена", err: errors.New("cancelled by user")},
+		{name: "ошибка", err: failed, wantErr: failed},
+		{name: "запись"},
+	} {
+		t.Run(mode.name, func(t *testing.T) {
+			service.saveDialog = func(application.Window) (string, error) { return path, mode.err }
+			got, err := service.SaveAdvice(context.Background(), project)
+			if err != mode.wantErr {
+				t.Fatalf("сохранение совета: %v", err)
+			}
+			body, readErr := os.ReadFile(path)
+			if mode.err != nil {
+				if got != nil || !os.IsNotExist(readErr) {
+					t.Fatalf("файл после отказа или отмены: %v, %v", got, readErr)
+				}
+				return
+			}
+			if got == nil || *got != path || readErr != nil || !strings.Contains(string(body), "глиняный чайник") {
+				t.Fatalf("итог экспорта: %v, %q, %v", got, body, readErr)
+			}
+		})
 	}
 }
 

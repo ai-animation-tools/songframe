@@ -28,6 +28,8 @@ describe('Запись задания в журнале', () => {
     expect(html).toContain('прервано');
     expect(html).toContain('Прошлый сеанс');
     expect(html).toContain(JOB_INTERRUPTED_MESSAGE);
+    expect(html).toContain('Читаем журнал задания…');
+    expect(html).not.toContain('Журнал пуст');
     expect(html).toContain('dateTime="2026-10-28T08:20:30.000Z"');
     expect(html).not.toContain('role="progressbar"');
   });

@@ -65,6 +65,9 @@ export function AppProvider({ children, onReady }: { children: ReactNode; onRead
   const currentPath = useRef<string | null>(null);
   const [toast, setToast] = useState<{ message: string; severity: Severity; persist?: boolean } | null>(null);
   const [startupError, setStartupError] = useState<string | null>(null);
+  const [startupRetried, setStartupRetried] = useState(false);
+  const [previousCrash, setPreviousCrash] = useState(false);
+  const crashNoticeRequest = useRef<Promise<void> | null>(null);
   const readySent = useRef(false);
 
   const notify = useCallback(
@@ -73,15 +76,40 @@ export function AppProvider({ children, onReady }: { children: ReactNode; onRead
   );
   const online = useOnline();
 
-  // Go отдаёт сведения об аварийном прошлом сеансе один раз за запуск.
-  useEffect(() => {
-    window.api.diagnostics
+  // Успешный ответ, включая null, потребляет одноразовое уведомление Go. Отказ оставляет чтение доступным.
+  const readCrashNotice = useCallback((recovering = false) => {
+    crashNoticeRequest.current ??= window.api.diagnostics
       .crashNotice()
-      .then((notice) => {
-        if (notice?.crashed) notify(CRASH_NOTICE, 'warning', { persist: true });
+      .then(async (notice) => {
+        // Таймаут renderer не отменяет вызов Go. Если первый ответ потерялся после
+        // потребления уведомления, при восстановлении сведения ещё доступны для журнала.
+        const info = recovering && notice === null ? await window.api.diagnostics.previousSession() : notice;
+        setPreviousCrash(info?.crashed === true);
       })
-      .catch(() => undefined);
-  }, [notify]);
+      .catch(() => {
+        crashNoticeRequest.current = null;
+      });
+    return crashNoticeRequest.current;
+  }, []);
+  useEffect(() => {
+    void readCrashNotice();
+  }, [readCrashNotice]);
+  const profileReady = state !== null;
+  useEffect(() => {
+    if (!startupRetried || !profileReady) return;
+    let active = true;
+    // Восстановление профиля может обогнать первоначальный ответ. Ждём его, чтобы не потребить предупреждение дважды.
+    void Promise.resolve(crashNoticeRequest.current).then(() => {
+      if (active) void readCrashNotice(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [startupRetried, profileReady, readCrashNotice]);
+  useEffect(() => {
+    // Раннее успешное чтение запоминается. Показываем предупреждение после выхода из экрана восстановления.
+    if (profileReady && previousCrash) notify(CRASH_NOTICE, 'warning', { persist: true });
+  }, [profileReady, previousCrash, notify]);
 
   const refreshStatus = useCallback(async () => {
     const path = currentPath.current;
@@ -279,6 +307,7 @@ export function AppProvider({ children, onReady }: { children: ReactNode; onRead
                 onClick={() => {
                   setStartupError(null);
                   setLoading(true);
+                  setStartupRetried(true);
                   start();
                 }}
               >

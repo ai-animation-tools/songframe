@@ -1,5 +1,6 @@
 /** Локальная модель повторного сохранения: первый отказ, затем успех без повторного запуска задания. */
 import type { JobInfo } from '@shared/types';
+import type { AgentEvent, AgentJob } from '@shared/agents';
 import type { ApiOverrides } from './storybook';
 
 export const historyStoryJob: JobInfo = {
@@ -49,6 +50,54 @@ export function createJobHistoryStory() {
     finish: () => {
       if (!finish) throw new Error('Нет ожидающего сохранения истории.');
       finish();
+    }
+  };
+}
+
+/** Модель прежнего журнала: List знает карточку, первый Get отказывает, повтор читает текст. */
+export function createToolLogStory(): ApiOverrides {
+  const { storageError: _storageError, ...previous } = { ...historyStoryJob, previousSession: true };
+  let reads = 0;
+  return {
+    jobs: {
+      list: async () => [{ ...previous, log: '' }],
+      get: async (id) => {
+        if (id !== previous.id) return null;
+        if (++reads === 1) throw new Error('Временный отказ чтения.');
+        return { ...previous, log: 'Текст задания прошлого сеанса.' };
+      }
+    }
+  };
+}
+
+/** Первое чтение списка получает событие завершения до отказа. Повтор возвращает более старую запись. */
+export function createAgentListStory(job: AgentJob): ApiOverrides {
+  const completed: AgentJob = { ...job, sequence: 3, status: 'completed', exitCode: 0, result: 'Ответ уже получен.' };
+  const older: AgentJob = { ...completed, id: 'older-agent', task: 'Предыдущее предложение', result: '', startedAt: '2026-10-30T09:00:00Z' };
+  let listener: ((event: AgentEvent) => void) | null = null;
+  let reads = 0;
+  return {
+    agents: {
+      onEvent: (subscribe) => {
+        listener = subscribe;
+        return () => {
+          if (listener === subscribe) listener = null;
+        };
+      },
+      list: async () => {
+        if (++reads === 1) {
+          listener?.({
+            jobId: completed.id,
+            project: completed.project,
+            sequence: completed.sequence,
+            phase: completed.phase,
+            type: 'completed',
+            job: completed
+          });
+          throw new Error('Временный отказ списка.');
+        }
+        return [older];
+      }
     }
   };
 }

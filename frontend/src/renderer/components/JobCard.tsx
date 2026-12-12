@@ -1,7 +1,7 @@
 /** Карточка задания: состояние, шаги с кодами завершения и журнал инструментов. */
 
 import { componentsTexts } from '@shared/texts/components';
-import { type ReactElement, useEffect, useRef, useState } from 'react';
+import { type ReactElement, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Alert, AlertTitle, Box, Button, Chip, LinearProgress, Typography } from '@mui/material';
 import SaveOutlinedIcon from '@mui/icons-material/SaveOutlined';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
@@ -26,7 +26,18 @@ function stepColor(step: JobStepInfo): 'default' | 'success' | 'error' | 'info' 
   return 'default';
 }
 
-export function JobCard({ job: input, lines = 14, expanded = false }: { job: JobInfo; lines?: number; expanded?: boolean }): ReactElement {
+/** В журнале метаданные карточки известны до чтения текста. logPlaceholder занимает место ещё недоступного текста. */
+export function JobCard({
+  job: input,
+  lines = 14,
+  expanded = false,
+  logPlaceholder
+}: {
+  job: JobInfo;
+  lines?: number;
+  expanded?: boolean;
+  logPlaceholder?: ReactNode;
+}): ReactElement {
   const [full, setFull] = useState(expanded);
   const [saving, setSaving] = useState(false);
   const savingClick = useRef(false);
@@ -117,25 +128,27 @@ export function JobCard({ job: input, lines = 14, expanded = false }: { job: Job
           {componentsTexts.job.historySaved}
         </Alert>
       ) : null}
-      <Typography
-        component="pre"
-        variant="caption"
-        sx={{
-          whiteSpace: 'pre-wrap',
-          overflowWrap: 'anywhere',
-          fontFamily: 'monospace',
-          m: 0,
-          mt: 0.5,
-          maxHeight: full ? 480 : 200,
-          overflowY: 'auto',
-          bgcolor: 'action.hover',
-          p: 1,
-          borderRadius: 1
-        }}
-      >
-        {shown || componentsTexts.job.emptyLog}
-      </Typography>
-      {text.split('\n').length > lines ? (
+      {logPlaceholder ?? (
+        <Typography
+          component="pre"
+          variant="caption"
+          sx={{
+            whiteSpace: 'pre-wrap',
+            overflowWrap: 'anywhere',
+            fontFamily: 'monospace',
+            m: 0,
+            mt: 0.5,
+            maxHeight: full ? 480 : 200,
+            overflowY: 'auto',
+            bgcolor: 'action.hover',
+            p: 1,
+            borderRadius: 1
+          }}
+        >
+          {shown || componentsTexts.job.emptyLog}
+        </Typography>
+      )}
+      {!logPlaceholder && text.split('\n').length > lines ? (
         <Button size="small" startIcon={full ? <ExpandLessIcon /> : <ExpandMoreIcon />} onClick={() => setFull(!full)}>
           {full ? componentsTexts.job.collapseLog : componentsTexts.job.fullLog}
         </Button>

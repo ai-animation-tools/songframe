@@ -1,5 +1,6 @@
 /** Единая хронология сохраняет штатные карточки и операции двух разных API заданий. */
 import { jobsTexts } from '@shared/texts/jobs';
+import { commonTexts } from '@shared/texts/common';
 import { navigationTexts } from '@shared/texts/navigation';
 import { useEffect, useState, type ReactElement } from 'react';
 import { ActionButton } from '../../components/ActionButton';
@@ -7,6 +8,7 @@ import { usePageLoading } from '../../components/PageLoader';
 import { useSearchParams } from 'react-router-dom';
 import { Alert, AlertTitle, Box, Chip, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
 import BugReportOutlinedIcon from '@mui/icons-material/BugReportOutlined';
+import ReplayIcon from '@mui/icons-material/Replay';
 import { PageActionBar } from '../../components/PageActionBar';
 import type { AgentJob } from '@shared/agents';
 import type { JobInfo, PreviousSessionInfo } from '@shared/types';
@@ -24,8 +26,9 @@ import { useJobsJournal } from './useJobsJournal';
 export function JobsPage(): ReactElement {
   const { state, notify, describeError } = useApp();
   const journal = useJobsJournal();
-  // Пока журнал читается впервые, общий прелоадер оболочки показывает индикатор.
-  usePageLoading(journal.loading && !journal.tools.length && !journal.agents.length);
+  const readFailed = journal.toolsError !== null || journal.agentsError !== null;
+  // Общий прелоадер нужен до первого результата. Повтор оставляет видимыми причину и независимые действия.
+  usePageLoading(journal.loading && !readFailed && !journal.tools.length && !journal.agents.length);
   const [saving, setSaving] = useState(false);
   // Сбой прошлого сеанса виден весь текущий сеанс; недоступность сведений не мешает странице.
   const [previousCrash, setPreviousCrash] = useState<PreviousSessionInfo | null>(null);
@@ -141,8 +144,26 @@ export function JobsPage(): ReactElement {
           })}
         </Alert>
       )}
-      {journal.error && <Alert severity="error">{jobsTexts.refreshFailed({ reason: journal.error })}</Alert>}
-      {!visible.length && <Typography color="text.secondary">{journal.loading ? jobsTexts.loading : jobsTexts.empty}</Typography>}
+      {journal.toolsError && <Alert severity="error">{jobsTexts.refreshFailed({ reason: journal.toolsError })}</Alert>}
+      {journal.agentsError && (
+        <Alert
+          severity="error"
+          action={
+            <ActionButton
+              size="small"
+              startIcon={<ReplayIcon />}
+              disabled={journal.agentsLoading}
+              disabledReason={jobsTexts.agentListReadingReason}
+              onClick={journal.retryAgents}
+            >
+              {commonTexts.retry}
+            </ActionButton>
+          }
+        >
+          {jobsTexts.agentListReadFailed({ reason: journal.agentsError })}
+        </Alert>
+      )}
+      {!visible.length && !readFailed && <Typography color="text.secondary">{journal.loading ? jobsTexts.loading : jobsTexts.empty}</Typography>}
       {visible.map((entry) => (
         <Paper
           key={`${entry.type}-${entry.job.id}`}

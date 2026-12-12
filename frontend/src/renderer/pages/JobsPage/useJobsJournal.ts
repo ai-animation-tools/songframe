@@ -37,5 +37,14 @@ export function useJobsJournal() {
     };
   }, [describeError]);
 
-  return { tools, agents: agents.jobs, error: error ?? agents.error, loading, cancel: agents.cancel };
+  return {
+    tools,
+    agents: agents.jobs,
+    toolsError: error,
+    agentsError: agents.error,
+    loading: loading || agents.loading,
+    agentsLoading: agents.loading,
+    retryAgents: agents.retry,
+    cancel: agents.cancel
+  };
 }

@@ -50,7 +50,7 @@ func componentFileOptions(component, platform string) (*application.OpenFileDial
 // PickComponentFile — один пользовательский вход для готового компонента и его архива.
 // Отмена возвращает null и не меняет подключение; сам диалог не запускает проверку или установку.
 func (s *NativeService) PickComponentFile(component string) (*string, error) {
-	if s.desktop == nil {
+	if s.promptOpen == nil {
 		return nil, fmt.Errorf("нативное приложение ещё не запущено")
 	}
 	options, err := componentFileOptions(component, runtime.GOOS)
@@ -58,7 +58,7 @@ func (s *NativeService) PickComponentFile(component string) (*string, error) {
 		return nil, err
 	}
 	options.Window = s.mainWindow
-	path, err := s.desktop.Dialog.OpenFileWithOptions(options).PromptForSingleSelection()
+	path, err := fileDialogResult(s.promptOpen(options))
 	if err != nil || path == "" {
 		return nil, err
 	}

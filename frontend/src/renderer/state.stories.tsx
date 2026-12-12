@@ -4,7 +4,9 @@ import { Button, Stack, Typography } from '@mui/material';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { JobInfo } from '@shared/types';
+import { shellTexts } from '@shared/texts/shell';
 import { AppProvider, useApp } from './state';
+import { CRASH_NOTICE } from './diagnostics';
 import { useJobResultOwner } from './hooks/backgroundJobs';
 import { draftDialogOptions } from './testing/dialogDraftStories';
 
@@ -97,5 +99,48 @@ export const OwnerUnmounted: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Уйти от владельца результата' }));
     await waitFor(() => expect(within(canvasElement.ownerDocument.body).getByText('Карточки после навигации: выполнено.')).toBeVisible(), { timeout: 5000 });
+  }
+};
+
+export const ProfileRecovered: Story = {
+  name: 'Старт · восстановление профиля возвращает предупреждение о сбое',
+  tags: ['ci'],
+  render: () => (
+    <AppProvider>
+      <Typography>Профиль открыт</Typography>
+    </AppProvider>
+  ),
+  parameters: {
+    songframe: {
+      ...options,
+      createApi: () => {
+        let stateReads = 0;
+        let noticeReads = 0;
+        return {
+          app: {
+            state: async () => {
+              if (++stateReads === 1) throw new Error('Профиль временно недоступен.');
+              return { ...structuredClone(options.app!.state!), current: null };
+            }
+          },
+          agents: { getSettings: async () => null, list: async () => [] },
+          ai: { access: async () => structuredClone(options.app!.aiAccess!) },
+          jobs: { list: async () => [] },
+          diagnostics: {
+            crashNotice: async () => {
+              if (++noticeReads === 1) throw new Error('Диагностика временно недоступна.');
+              return { crashed: true, startedAt: '2026-01-02T03:04:05Z', version: 'mock' };
+            }
+          }
+        };
+      }
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const screen = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: shellTexts.retry }));
+    await expect(await canvas.findByText('Профиль открыт')).toBeVisible();
+    await expect(await screen.findByText(CRASH_NOTICE)).toBeVisible();
   }
 };

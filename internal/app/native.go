@@ -65,7 +65,6 @@ type previewSession struct {
 // GUI подключается после application.New; проектные записи и производственные действия здесь отсутствуют.
 type NativeService struct {
 	mu               sync.Mutex
-	desktop          *application.App
 	mainWindow       *application.WebviewWindow
 	log              *diagnostics.Log
 	diagnosticMu     sync.Mutex
@@ -76,6 +75,9 @@ type NativeService struct {
 	validMediaURL    func(string) bool
 	allowFile        func(string)
 	openWindow       func(PreviewInput, func()) (func(), func(), error)
+	promptOpen       func(*application.OpenFileDialogOptions) (string, error)
+	promptOpenMany   func(*application.OpenFileDialogOptions) ([]string, error)
+	promptSave       func(*application.SaveFileDialogOptions) (string, error)
 }
 
 // NewNativeService подготавливает диагностику, но отказ диска не мешает показать экран восстановления.
@@ -109,7 +111,15 @@ func (s *NativeService) diagnosticsLog() (*diagnostics.Log, error) {
 
 // ConfigureNativeDesktop связывает сервис с Wails до запуска GUI; функция не экспортируется в bindings.
 func ConfigureNativeDesktop(s *NativeService, desktop *application.App) {
-	s.desktop = desktop
+	s.promptOpen = func(options *application.OpenFileDialogOptions) (string, error) {
+		return desktop.Dialog.OpenFileWithOptions(options).PromptForSingleSelection()
+	}
+	s.promptOpenMany = func(options *application.OpenFileDialogOptions) ([]string, error) {
+		return desktop.Dialog.OpenFileWithOptions(options).PromptForMultipleSelection()
+	}
+	s.promptSave = func(options *application.SaveFileDialogOptions) (string, error) {
+		return desktop.Dialog.SaveFileWithOptions(options).PromptForSingleSelection()
+	}
 	s.emit = func(name string, data any) { desktop.Event.Emit(name, data) }
 	s.openWindow = func(input PreviewInput, closed func()) (func(), func(), error) {
 		window := desktop.Window.NewWithOptions(application.WebviewWindowOptions{
@@ -189,9 +199,23 @@ func dialogOptions(input *PickOptions, folder bool) (*application.OpenFileDialog
 	return result, nil
 }
 
+// fileDialogResult применяется только к ответу файлового диалога. Wails на Windows возвращает
+// точный текст внутреннего ErrorCancelled, который недоступен для импорта. На остальных
+// платформах пустой выбор без ошибки уже соответствует контракту.
+func fileDialogResult[T string | []string](value T, err error) (T, error) {
+	if err == nil {
+		return value, nil
+	}
+	var empty T
+	if err.Error() == "cancelled by user" {
+		return empty, nil
+	}
+	return empty, err
+}
+
 // PickFolder показывает настоящий системный диалог; отмена сохраняет nullable-контракт.
 func (s *NativeService) PickFolder(input *PickOptions) (*string, error) {
-	if s.desktop == nil {
+	if s.promptOpen == nil {
 		return nil, fmt.Errorf("нативное приложение ещё не запущено")
 	}
 	options, err := dialogOptions(input, true)
@@ -199,7 +223,7 @@ func (s *NativeService) PickFolder(input *PickOptions) (*string, error) {
 		return nil, err
 	}
 	options.Window = s.mainWindow
-	path, err := s.desktop.Dialog.OpenFileWithOptions(options).PromptForSingleSelection()
+	path, err := fileDialogResult(s.promptOpen(options))
 	if err != nil || path == "" {
 		return nil, err
 	}
@@ -208,7 +232,7 @@ func (s *NativeService) PickFolder(input *PickOptions) (*string, error) {
 
 // PickFiles сохраняет порядок выбранных файлов и возвращает [] при отмене, никогда null.
 func (s *NativeService) PickFiles(input *PickOptions) ([]string, error) {
-	if s.desktop == nil {
+	if s.promptOpen == nil || s.promptOpenMany == nil {
 		return nil, fmt.Errorf("нативное приложение ещё не запущено")
 	}
 	options, err := dialogOptions(input, false)
@@ -216,13 +240,15 @@ func (s *NativeService) PickFiles(input *PickOptions) ([]string, error) {
 		return nil, err
 	}
 	options.Window = s.mainWindow
-	dialog := s.desktop.Dialog.OpenFileWithOptions(options)
 	if options.AllowsMultipleSelection {
-		paths, err := dialog.PromptForMultipleSelection()
+		paths, err := fileDialogResult(s.promptOpenMany(options))
+		if err != nil {
+			return nil, err
+		}
 		s.allow(paths...)
-		return wire.Fill(paths), err
+		return wire.Fill(paths), nil
 	}
-	path, err := dialog.PromptForSingleSelection()
+	path, err := fileDialogResult(s.promptOpen(options))
 	if err != nil {
 		return nil, err
 	}
@@ -272,17 +298,17 @@ func RecordNativePanic(s *NativeService, value any, stack []byte) {
 
 // SaveReport экспортирует диагностику только по выбранному в системном диалоге пути.
 func (s *NativeService) SaveReport() (*string, error) {
-	if s.desktop == nil {
+	if s.promptSave == nil {
 		return nil, fmt.Errorf("нативное приложение ещё не запущено")
 	}
 	diagnosticLog, err := s.diagnosticsLog()
 	if err != nil {
 		return nil, err
 	}
-	path, err := s.desktop.Dialog.SaveFileWithOptions(&application.SaveFileDialogOptions{
+	path, err := fileDialogResult(s.promptSave(&application.SaveFileDialogOptions{
 		Title: "Сохранить диагностический отчёт", Filename: "songframe-diagnostics.txt", Window: s.mainWindow,
 		Filters: []application.FileFilter{{DisplayName: "Текстовый отчёт", Pattern: "*.txt"}},
-	}).PromptForSingleSelection()
+	}))
 	if err != nil || path == "" {
 		return nil, err
 	}

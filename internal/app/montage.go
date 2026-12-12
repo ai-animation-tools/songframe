@@ -125,7 +125,7 @@ func (s *MontageService) SaveVideo(ctx context.Context, project, video string) (
 	if s.saveDialog == nil {
 		return nil, errors.New("нативное приложение ещё не запущено")
 	}
-	destination, err := s.saveDialog(window(ctx))
+	destination, err := fileDialogResult(s.saveDialog(window(ctx)))
 	if err != nil || destination == "" {
 		return nil, err
 	}

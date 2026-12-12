@@ -2,8 +2,9 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { Stack } from '@mui/material';
+import { Stack, Typography } from '@mui/material';
 import { componentsTexts } from '@shared/texts/components';
+import { jobsTexts } from '@shared/texts/jobs';
 import { createJobHistoryStory, historyStoryJob } from '../testing/jobHistoryStories';
 import { ActionButton } from './ActionButton';
 import { JobCard } from './JobCard';
@@ -24,6 +25,20 @@ const meta = {
 } satisfies Meta<typeof JobCard>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+export const ReadingPreviousLog: Story = {
+  name: 'Прошлый сеанс · текст журнала загружается',
+  tags: ['ci'],
+  args: {
+    job: { ...historyStoryJob, previousSession: true, log: '', storageError: undefined },
+    logPlaceholder: <Typography role="status">{jobsTexts.readingToolLog}</Typography>
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(jobsTexts.readingToolLog)).toBeVisible();
+    await expect(canvas.queryByText(componentsTexts.job.emptyLog)).not.toBeInTheDocument();
+  }
+};
 
 export const SaveHistory: Story = {
   name: 'История не сохранена · ожидание, отказ и повтор',

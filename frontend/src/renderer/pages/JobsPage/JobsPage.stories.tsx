@@ -5,10 +5,10 @@ import { commonTexts } from '@shared/texts/common';
 import { jobsTexts } from '@shared/texts/jobs';
 import { componentsTexts } from '@shared/texts/components';
 import type { PreviousSessionInfo } from '@shared/types';
-import { draftDialogOptions } from '../../testing/dialogDraftStories';
+import { draftDialogOptions, retryJob } from '../../testing/dialogDraftStories';
 import { checkDraftDialog } from '../../testing/dialogDraftPlay';
 import { JobsPage } from './JobsPage';
-import { createJobHistoryStory } from '../../testing/jobHistoryStories';
+import { createAgentListStory, createJobHistoryStory, createToolLogStory } from '../../testing/jobHistoryStories';
 const meta = { title: 'Страницы/Задания', component: JobsPage, tags: ['!autodocs'], parameters: { songframe: draftDialogOptions(true) } } satisfies Meta<
   typeof JobsPage
 >;
@@ -99,5 +99,45 @@ export const SaveToolHistory: Story = {
     await expect(canvas.queryByText(componentsTexts.job.storageWarning)).not.toBeInTheDocument();
     await expect(canvas.getByText(componentsTexts.job.success)).toBeVisible();
     await expect(historyModel.calls()).toBe(2);
+  }
+};
+
+export const RetryToolLogRead: Story = {
+  name: 'Прошлый сеанс · отказ чтения текста и повтор',
+  tags: ['ci'],
+  parameters: {
+    songframe: {
+      ...draftDialogOptions(true),
+      createApi: () => ({ ...crashOptions(null, { count: 0 }).createApi(), ...createToolLogStory() })
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(jobsTexts.toolLogReadFailed({ reason: 'Временный отказ чтения.' }))).toBeVisible();
+    await expect(canvas.queryByText(componentsTexts.job.emptyLog)).not.toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.retry }));
+    await expect(await canvas.findByText('Текст задания прошлого сеанса.')).toBeVisible();
+    await expect(canvas.queryByText(jobsTexts.toolLogReadFailed({ reason: 'Временный отказ чтения.' }))).not.toBeInTheDocument();
+  }
+};
+
+export const RetryAgentListRead: Story = {
+  name: 'Задания агентов · полученный итог переживает отказ списка',
+  tags: ['ci'],
+  parameters: {
+    songframe: {
+      ...draftDialogOptions(true),
+      createApi: () => ({ ...crashOptions(null, { count: 0 }).createApi(), ...createAgentListStory(retryJob) })
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const failure = jobsTexts.agentListReadFailed({ reason: 'Временный отказ списка.' });
+    await expect(await canvas.findByText(failure)).toBeVisible();
+    await expect(canvas.getByText('Ответ уже получен.')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.retry }));
+    await expect(await canvas.findByText('Предыдущее предложение')).toBeVisible();
+    await expect(canvas.getByText('Ответ уже получен.')).toBeVisible();
+    await expect(canvas.queryByText(failure)).not.toBeInTheDocument();
   }
 };

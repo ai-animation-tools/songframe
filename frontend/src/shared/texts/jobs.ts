@@ -18,10 +18,15 @@ export const jobsTexts = {
   previousCrash: ({ startedAt, version }: { startedAt: string | null; version: string | null }) =>
     `Сеанс${startedAt ? `, начатый ${startedAt}` : ''}${version ? ` (версия ${version})` : ''}, не дошёл до штатного выхода. Причина не всегда известна: если приложение было остановлено извне, подробностей в журнале нет. Сохраните отчёт для разработчика и отправьте ему файл.`,
   refreshFailed: ({ reason }: { reason: string }) => `Не удалось обновить журнал: ${reason}`,
+  agentListReadFailed: ({ reason }: { reason: string }) => `Не удалось прочитать список заданий агентов: ${reason}`,
+  agentListReadingReason: 'Список заданий агентов уже загружается.',
   loading: 'Читаем журнал…',
   empty: 'Заданий пока нет.',
   agent: commonTexts.agent.label,
   tool: 'Инструмент',
   globalJob: 'Общее задание приложения',
+  readingToolLog: 'Читаем журнал задания…',
+  toolLogReadFailed: ({ reason }: { reason: string }) => `Не удалось прочитать журнал задания: ${reason}`,
+  toolLogUnavailable: 'Сведения о задании недоступны.',
   copyLog: 'Скопировать журнал'
 } as const;

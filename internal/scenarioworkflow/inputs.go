@@ -578,13 +578,17 @@ func readSources(result *inputs, paths *orderedSet) error {
 	if err != nil {
 		return dynvalue.FsError("open", filepath.Join(project, "source", "text.md"), err)
 	}
-	lyrics := timing.ParseLyricsLines(dynvalue.DecodeUTF8(text))
+	lyricsText := dynvalue.DecodeUTF8(text)
+	lyrics := timing.ParseLyricsLines(lyricsText)
 	problems, err := timing.Validate(timingDocument, lyrics, &duration)
 	if err != nil {
 		return err
 	}
 	if !dynvalue.StrictEqual(timingDocument.Value("sha256"), dynvalue.GetPath(manifest, "track", "sha256")) {
 		problems = append(problems, textTimingTrackMismatch)
+	}
+	if timing.LyricsSourceChanged(timingDocument, timing.LyricsFingerprint(lyricsText)) {
+		problems = append(problems, textTimingLyricsMismatch)
 	}
 	covered := map[float64]bool{}
 	unverified := false

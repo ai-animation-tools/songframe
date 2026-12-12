@@ -1,9 +1,12 @@
 package timing
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"songframe/internal/dynvalue"
 	"songframe/internal/sources"
@@ -11,11 +14,32 @@ import (
 
 // Тексты timingTexts.main для просмотра разметки.
 const (
-	lyricsRequired   = "Сначала добавьте текст песни на странице «Исходники»."
-	unreadableTiming = "Не удалось прочитать сохранённую разметку. Восстановите её из копии или выполните автоматическую разметку заново."
-	trackChanged     = "Разметка сделана для другого трека: трек заменён после разметки."
-	lyricsChanged    = "После изменения текста часть строк разметки больше не соответствует словам песни и скрыта в редакторе. Повторите автоматическую разметку, чтобы восстановить соответствие. Сохранённая разметка пока не изменена."
+	lyricsRequired    = "Сначала добавьте текст песни на странице «Исходники»."
+	unreadableTiming  = "Не удалось прочитать сохранённую разметку. Восстановите её из копии или выполните автоматическую разметку заново."
+	trackChanged      = "Разметка сделана для другого трека: трек заменён после разметки."
+	lyricsChanged     = "После изменения текста часть строк разметки больше не соответствует словам песни и скрыта в редакторе. Повторите автоматическую разметку, чтобы восстановить соответствие. Сохранённая разметка пока не изменена."
+	trackRecalculate  = "Разметка относится к другому треку. В автоматической разметке выберите «Пересчитать все строки, включая подтверждённые»."
+	trackUnbound      = "Для сохранённой разметки нельзя подтвердить версию трека. В автоматической разметке выберите «Пересчитать все строки, включая подтверждённые»."
+	lyricsRecalculate = "Текст песни изменился. В автоматической разметке выберите «Пересчитать все строки, включая подтверждённые»."
+	lyricsUnbound     = "Для сохранённой разметки нельзя подтвердить версию текста. В автоматической разметке выберите «Пересчитать все строки, включая подтверждённые»."
 )
+
+// lyricsFingerprintKey связывает физические номера строк с текстом, на котором получена разметка.
+const lyricsFingerprintKey = "lyrics_sha256"
+
+// LyricsFingerprint возвращает отпечаток текста, который видят редактор и автоматическая
+// разметка. Начальная метка UTF-8 не принадлежит словам или нумерации.
+func LyricsFingerprint(text string) string {
+	digest := sha256.Sum256([]byte(strings.TrimPrefix(text, "\ufeff")))
+	return hex.EncodeToString(digest[:])
+}
+
+// LyricsSourceChanged распознаёт несоответствие связанной разметки тексту. У файла без поля
+// версия неизвестна, поэтому прежнее чтение возможно, а перенос строк проверяется отдельно.
+func LyricsSourceChanged(document any, fingerprint string) bool {
+	stored := dynvalue.Get(document, lyricsFingerprintKey)
+	return stored != dynvalue.Undefined && !dynvalue.StrictEqual(stored, fingerprint)
+}
 
 // View — TimingView контракта.
 type View struct {
@@ -28,6 +52,8 @@ type View struct {
 	TrackPath *string `json:"trackPath"`
 	// TrackSha256 — sha256 трека из описи исходников.
 	TrackSha256 *string `json:"trackSha256"`
+	// LyricsSha256 — версия прочитанного текста; новая ручная разметка возвращает её при записи.
+	LyricsSha256 *string `json:"lyricsSha256"`
 	// Duration — duration_seconds трека из описи исходников.
 	Duration *float64 `json:"duration"`
 	Problems []string `json:"problems"`
@@ -109,6 +135,8 @@ func ViewProject(project string) (View, error) {
 	if hasText {
 		view.Lyrics = parsed.Rows
 		view.Problems = append(view.Problems, parsed.Problems...)
+		fingerprint := LyricsFingerprint(text)
+		view.LyricsSha256 = &fingerprint
 	} else {
 		view.Problems = append(view.Problems, lyricsRequired)
 	}
@@ -129,6 +157,8 @@ func ViewProject(project string) (View, error) {
 	}
 	if dynvalue.Truthy(timing) && hasInvalidLines(timing, view.Lyrics) {
 		view.Problems = append(view.Problems, lyricsChanged)
+	} else if dynvalue.Truthy(timing) && view.LyricsSha256 != nil && LyricsSourceChanged(timing, *view.LyricsSha256) {
+		view.Problems = append(view.Problems, lyricsRecalculate)
 	}
 	if dynvalue.Truthy(timing) {
 		view.Timing = dynvalue.Raw(timing)

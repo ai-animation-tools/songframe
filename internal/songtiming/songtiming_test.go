@@ -209,7 +209,7 @@ func TestStartCancelKeepsTiming(t *testing.T) {
 	}
 	timingPath := filepath.Join(f.project, "plan", "audio", "timing.json")
 	before, _ := os.ReadFile(timingPath)
-	info, err := f.service.Start(f.project, GenerateOptions{Vocals: true})
+	info, err := f.service.Start(f.project, GenerateOptions{Vocals: true, Reset: true})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -119,7 +119,7 @@
 ### Статус и тайминги
 
 - `status/*/expected.json` — `ProjectStatus` или `{"throws"}`. `expected-open.json` — `{"error", "sameAsStatus"}`: состояние приложения подменено, поэтому у открытия фиксируются только ошибка и совпадение со статусом. `expected-acceptance.json` — итог принятия, если `plan/scenes.json` содержит планы: `fingerprints` (или `null`), `accepted` (`completed`/`stale`), `reasons`, `problem`; статус сворачивает причины в два сообщения, тест принятия сверяет сами причины.
-- `timing-view/*/expected.json` — `TimingView`.
+- `timing-view/*/expected.json` — `TimingView` с версией прочитанного текста песни.
 - `timing-save/*/` — `timing-input.json` (вход после сериализации JSON: отсутствующих полей нет), `expected.json` — `{"error", "result", "resave"}` либо `{"error", "result": null, "fileUnchanged"}`; `resave` — повторное сохранение `result` (`sameResult`, `sameBytes`). `expected-timing.json` — точные байты `plan/audio/timing.json`.
 - `timing-validation/cases.json` — `{tags?, input: {timing, lyrics, duration}, expected: string[]}`. `lyrics` — строки разбора текста `[Куплет] / Первая строка / Вторая строка / пусто / [Припев] / Огни над водой`. Тег `null-number` помечает `start: null`: оно даёт «границы не числа» и при разборе отличается от нуля.
 - `timing-draft/cases.json` — `{input, expected}`: `input` — текст, длительности контейнера и вокала, SHA трека, принятые CTC-сегменты и кандидаты (`source_line`, границы, причина, `acoustic_score`), прежний `timing.json` строкой (`null` — нет файла), `reset` — пересчёт всех строк (по умолчанию `false`); `expected` — `{error, timing}`, `timing` — точные байты (отступ 2 пробела, не-ASCII без экранирования, `\n` в конце), `error` — текст ошибки.

@@ -29,6 +29,7 @@
   ],
   "trackPath": "<project>/source/track.mp3",
   "trackSha256": "d9a1e87ce1414c8e86e5b58a38cd7efaa8e5c68e3a34e14989d1e0b8f9167640",
+  "lyricsSha256": "bc8939f30286d2e4b2c4154fa819f4c245e58563ba787f9fa345abb222ece0a0",
   "duration": 30,
   "problems": [
     "Не удалось прочитать сохранённую разметку. Восстановите её из копии или выполните автоматическую разметку заново."

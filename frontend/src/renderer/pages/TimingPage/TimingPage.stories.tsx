@@ -79,6 +79,25 @@ async function enterManual(canvasElement: HTMLElement): Promise<void> {
   await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('menuitem', { name: editorTexts.manual }));
 }
 
+export const ReplacedTrackPreservesTiming: Story = {
+  tags: ['ci'],
+  name: 'Заменённый трек · отказ записи сохраняет разметку и введённую заметку',
+  parameters: { songframe: timingPageOptions({ replacedTrack: true }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(timingTexts.main.trackChanged)).toBeVisible();
+    const previous = timingPageInspection().saved.timing;
+    await selectSource(canvasElement, 2);
+    const note = canvas.getByRole('textbox', { name: timingTexts.lineNote({ id: 2 }) });
+    await userEvent.clear(note);
+    await userEvent.type(note, 'Уточнить начало');
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
+    await expect(await canvas.findByText(timingTexts.main.trackRecalculate)).toBeVisible();
+    await expect(note).toHaveValue('Уточнить начало');
+    await expect(timingPageInspection().saved.timing).toEqual(previous);
+  }
+};
+
 export const ManualBoundaryRoundTrip: Story = {
   tags: ['ci'],
   name: 'Ручная правка · пересечение · черновик · исправление · повторное открытие',
@@ -1066,6 +1085,24 @@ export const CtrlWheelZoomsInPlace: Story = {
     // Отменённое событие не прокручивает страницу: масштаб меняется на месте.
     await expect(event.defaultPrevented).toBe(true);
     await waitFor(() => expect(Number(scale.getAttribute('aria-valuenow'))).toBeGreaterThan(before));
+  }
+};
+
+export const SpaceFromWavePlayhead: Story = {
+  tags: ['ci'],
+  name: 'Пробел после клика по пустой волне начинает звук с плейхеда',
+  parameters: { songframe: timingPageOptions({ selection: 'joined-pair' }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const selection = await readySelectionWave(canvasElement);
+    await selection.pair();
+    await selection.click(4.5);
+    await expect(canvas.getByText(selectionTexts.pair({ first: 2, second: 3 }))).toBeVisible();
+    await selection.input.keyboard('[Space]');
+    await waitFor(() => expect(selection.audio.paused).toBe(false));
+    await expect(selection.audio.currentTime).toBeGreaterThanOrEqual(4.4);
+    await selection.input.keyboard('[Space]');
+    await waitFor(() => expect(selection.audio.paused).toBe(true));
   }
 };
 

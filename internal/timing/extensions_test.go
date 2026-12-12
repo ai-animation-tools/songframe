@@ -108,6 +108,7 @@ func TestDraftPreservesRootExtensions(t *testing.T) {
 	const extra = `{"nested":[null,[],{},false,"заметка",123456789012345678901234567890],"null":null,"empty":[]}`
 	raw := `{"version":2,"status":"Прежний","source":"source/track.mp3","sha256":"test-track","duration_container":12,"duration_decoded":12,"clock":"Секунды","custom":` + extra + `,"extra_null":null,"extra_empty":[],"lines":[{"id":1,"source_line":2,"start":1,"end":3,"verified":true,"note":"Ручная заметка","custom":null}],"sections":[],"line_order":[2],"candidates":[]}`
 	previous := ParsePrevious([]byte(raw)).(*draftObject)
+	previous.set(lyricsFingerprintKey, LyricsFingerprint("[Часть]\nТихо движется свет\n"))
 	original, err := encodeDraftJSON(previous)
 	if err != nil {
 		t.Fatal(err)

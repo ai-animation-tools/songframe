@@ -27,6 +27,7 @@ let harness: HookHarness;
 const view = (note = ''): TimingView => ({
   trackPath: null,
   trackSha256: null,
+  lyricsSha256: null,
   duration: 10,
   lyrics: [{ number: 1, text: 'Текст синтетической песни', header: false }],
   problems: [],

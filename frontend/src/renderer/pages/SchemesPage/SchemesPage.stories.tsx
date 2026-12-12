@@ -264,7 +264,7 @@ export const DraftDiscard: Story = {
 };
 
 export const RememberView: Story = {
-  name: 'Масштаб схемы запоминается · другая локация и окно во весь экран его не сбрасывают',
+  name: 'Масштаб схемы запоминается · во весь экран колесо держит точку под курсором',
   tags: ['ci'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -283,7 +283,16 @@ export const RememberView: Story = {
     // Во весь экран холст больше, но масштаб тот же.
     await userEvent.click(canvas.getByRole('button', { name: commonTexts.fullscreen.open }));
     const dialog = within(await page.findByRole('dialog', { name: schemesTexts.fullscreenTitle({ location: 'Площадь' }) }));
-    await expect(scaleOf(await canvasOf(dialog, 'Площадь'))).toBe(zoomed);
+    const large = await canvasOf(dialog, 'Площадь');
+    await expect(scaleOf(large)).toBe(zoomed);
+    const signal = () => large.querySelector('[data-object-id="o4"] circle')!.getBoundingClientRect();
+    const houseWidth = () => large.querySelector('[data-object-id="o2"] path')!.getBoundingClientRect().width;
+    const start = signal();
+    const width = houseWidth();
+    fireEvent.wheel(large, { deltaY: -100, clientX: start.left + start.width / 2, clientY: start.top + start.height / 2 });
+    await waitFor(() => expect(houseWidth()).toBeGreaterThan(width));
+    await expect(signal().left).toBeCloseTo(start.left, 0);
+    await expect(signal().top).toBeCloseTo(start.top, 0);
     // «Показать всё» возвращает вписанный вид.
     await userEvent.click(dialog.getByRole('button', { name: schemesTexts.fit }));
     await waitFor(async () => expect(scaleOf(await canvasOf(dialog, 'Площадь'))).not.toBe(zoomed));

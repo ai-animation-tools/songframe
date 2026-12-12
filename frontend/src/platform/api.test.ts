@@ -18,6 +18,7 @@ function bindings(
     on?: (name: string, listener: (event: { data: unknown }) => void) => () => void;
     projects?: Record<string, unknown>;
     sources?: Record<string, unknown>;
+    timing?: Record<string, unknown>;
     savedLooks?: Record<string, unknown>;
     animatic?: Record<string, unknown>;
     montage?: Record<string, unknown>;
@@ -37,7 +38,7 @@ function bindings(
     components: missing,
     jobs: missing,
     projects: overrides.projects ? service(overrides.projects) : missing,
-    timing: missing,
+    timing: overrides.timing ? service(overrides.timing) : missing,
     sources: overrides.sources ? service(overrides.sources) : missing,
     savedLooks: overrides.savedLooks ? service(overrides.savedLooks) : missing,
     cast: missing,
@@ -71,6 +72,17 @@ function bindings(
 }
 
 describe('Граница window.api', () => {
+  it('передаёт версию текста в вид разметки и сохраняет её вместе с формой', async () => {
+    const timing = { sha256: 'track', lyrics_sha256: 'lyrics', lines: [] };
+    const view = { timing, trackSha256: 'track', lyricsSha256: 'lyrics', problems: [], lyrics: [], duration: 10, trackPath: 'track.mp3' };
+    const save = vi.fn(async () => timing);
+    const api = createApi(bindings({ timing: { View: async () => view, Save: save } }));
+    await expect(api.timing.view('/project')).resolves.toStrictEqual(view);
+    const read = await api.timing.view('/project');
+    await api.timing.save('/project', read.timing!);
+    expect(save).toHaveBeenCalledWith('/project', timing);
+  });
+
   it('передаёт версию принятого видео из DTO без потери в адаптере', async () => {
     const view = { shots: [{ id: 'M01', asset: { video: '/video.mp4', version: 'accepted-v2' } }], problems: [], broken: [] };
     const api = createApi(bindings({ production: { View: async () => structuredClone(view) } }));

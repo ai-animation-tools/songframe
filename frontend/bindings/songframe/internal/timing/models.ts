@@ -52,6 +52,11 @@ export interface View {
     "trackSha256": string | null;
 
     /**
+     * LyricsSha256 — версия прочитанного текста; новая ручная разметка возвращает её при записи.
+     */
+    "lyricsSha256": string | null;
+
+    /**
      * Duration — duration_seconds трека из описи исходников.
      */
     "duration": number | null;

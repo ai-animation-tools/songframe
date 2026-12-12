@@ -52,15 +52,10 @@ func (s *Service) align(ctx context.Context, step *jobs.StepContext, request ali
 	trackPath := filepath.Join(project, "source", "track.mp3")
 	textPath := filepath.Join(project, "source", "text.md")
 	timingPath := filepath.Join(project, filepath.FromSlash(timing.TimingPath))
-	sourceSHA, err := fileSHA256(trackPath)
-	if err != nil || sourceSHA != request.sourceSHA {
-		return errors.New(textSourceStale)
-	}
-	original, err := os.ReadFile(textPath)
+	original, previousBytes, err := alignSources(project, trackPath, textPath, timingPath, request.sourceSHA)
 	if err != nil {
-		return errors.New(textTimingSource)
+		return err
 	}
-	previousBytes, previousExists := readOptional(timingPath)
 	if !utf8.Valid(original) {
 		return errors.New("source/text.md должен быть в кодировке UTF-8.")
 	}
@@ -68,6 +63,13 @@ func (s *Service) align(ctx context.Context, step *jobs.StepContext, request ali
 	// Ошибка формата текста появляется до долгого вычисления.
 	lyrics, err := timing.LyricLines(text)
 	if err != nil {
+		return err
+	}
+	var previous any
+	if previousBytes != nil {
+		previous = timing.ParsePrevious(previousBytes)
+	}
+	if err := timing.CheckDraftSource(previous, request.sourceSHA, timing.LyricsFingerprint(text), request.reset); err != nil {
 		return err
 	}
 	paths, err := s.ready(ctx, operationAlign)
@@ -127,12 +129,7 @@ func (s *Service) align(ctx context.Context, step *jobs.StepContext, request ali
 		return err
 	}
 	recognition := timing.FromAlignment(aligned, decoded)
-	// Прежняя разметка читается и при сбросе: из неё переносятся заметки, очередь строк и ручные части.
-	var previous any
-	if previousExists {
-		previous = timing.ParsePrevious(previousBytes)
-	}
-	draft, err := timing.BuildDraft(text, recognition, duration, previous, sourceSHA, request.reset)
+	draft, err := timing.BuildDraft(text, recognition, duration, previous, request.sourceSHA, request.reset)
 	if err != nil {
 		return err
 	}
@@ -147,13 +144,13 @@ func (s *Service) align(ctx context.Context, step *jobs.StepContext, request ali
 	if !s.store.revalidate(request.resultPath, request.sourceSHA, request.vocal) {
 		return errors.New(textVocalChanged)
 	}
-	if digest, err := fileSHA256(trackPath); err != nil || digest != sourceSHA {
+	if digest, err := fileSHA256(trackPath); err != nil || digest != request.sourceSHA {
 		return errors.New(textSourceStale)
 	}
 	if current, err := os.ReadFile(textPath); err != nil || !bytes.Equal(current, original) {
 		return errors.New(textSourceStale)
 	}
-	if current, exists := readOptional(timingPath); exists != previousExists || !bytes.Equal(current, previousBytes) {
+	if current, err := readOptional(timingPath); err != nil || (current == nil) != (previousBytes == nil) || !bytes.Equal(current, previousBytes) {
 		return errors.New(textTimingChanged)
 	}
 	if err := ctx.Err(); err != nil {
@@ -169,13 +166,29 @@ func (s *Service) align(ctx context.Context, step *jobs.StepContext, request ali
 	return nil
 }
 
-// readOptional — содержимое файла и признак его наличия (ошибка чтения — как отсутствие).
-func readOptional(path string) ([]byte, bool) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, false
+// alignSources снимает согласованные входы под блокировкой проекта, пока замена исходников
+// и ручная запись разметки не могут их изменить. Акустический расчёт держит только снимок.
+func alignSources(project, trackPath, textPath, timingPath, sourceSHA string) (text, previous []byte, err error) {
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	if digest, err := fileSHA256(trackPath); err != nil || digest != sourceSHA {
+		return nil, nil, errors.New(textSourceStale)
 	}
-	return data, true
+	text, err = os.ReadFile(textPath)
+	if err != nil {
+		return nil, nil, errors.New(textTimingSource)
+	}
+	previous, err = readOptional(timingPath)
+	return text, previous, err
+}
+
+// readOptional отличает отсутствующую разметку от отказа чтения и от пустого файла.
+func readOptional(path string) ([]byte, error) {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	return data, err
 }
 
 // trackDuration — длительность контейнера по ffprobe, округлённая до миллисекунд (track_duration).

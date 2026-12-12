@@ -598,6 +598,10 @@ export function useTimingPlayer({
       }
     } else startSelection(selectionPreview, false);
   };
+  // Пустой участок волны меняет режим плейхеда без смены выделения. Клавиатура
+  // обращается к тому же свежему действию, что и кнопка под волной.
+  const selectionPlaybackRef = useRef(toggleSelectionPlayback);
+  selectionPlaybackRef.current = toggleSelectionPlayback;
   const toggleSelectionLoop = (): void => {
     if (interactionDisabled) return;
     if (rangeRef.current?.selection?.key === selectionKey && rangeRef.current.loop) stopLine();
@@ -689,13 +693,12 @@ export function useTimingPlayer({
       const current = selected === null ? null : navigationLinesRef.current.find((l) => l.id === selected);
       if (event.code === 'Space') {
         event.preventDefault();
-        toggleSelectionPlayback();
+        selectionPlaybackRef.current();
       } else if (event.key === 'Escape' && selectionKind !== 'none') {
         event.preventDefault();
         selectLine(null);
       } else if (event.key === 'Enter' && (current || selectionKind === 'range')) {
-        if (selectionKind === 'pair' || selectionKind === 'range') toggleSelectionPlayback();
-        else if (current) toggleSelectionPlayback();
+        if (selectionKind === 'pair' || selectionKind === 'range' || current) selectionPlaybackRef.current();
       } else if (event.key === '[' && current && selectionKind === 'line') {
         const patch = timingDragPatch(current, 'start', audioRef.current?.currentTime ?? 0, 0, linesRef.current, duration, manualMode);
         if (patch) updateLineRef.current(current.id, patch);

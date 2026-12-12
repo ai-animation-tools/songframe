@@ -52,6 +52,8 @@ export type ScenarioPageVariant = 'regular' | 'long' | 'produced' | 'proposal' |
 export interface ScenarioPageOptions {
   variant?: ScenarioPageVariant;
   failScenesSaveOnce?: boolean;
+  /** Первый запрос схем для точки съёмки завершается разовым отказом. */
+  failSchemesOnce?: boolean;
   /** Первый старт доработки отклонён до создания задания; введённое замечание должно сохраниться. */
   failStartOnce?: boolean;
   /** Существующие планы ждут повторного утверждения кастинга и частей, без повторного запуска агента. */
@@ -562,6 +564,7 @@ export function scenarioPageOptions({
   route = '/project/scenario',
   links = ['M02', 'M05'],
   failScenesSaveOnce = false,
+  failSchemesOnce = false,
   failStartOnce = false,
   needsApproval = false,
   boundsResult = 'changed',
@@ -593,6 +596,7 @@ export function scenarioPageOptions({
       let version = 0;
       let failedReads = variant === 'loadError' ? 1 : 0;
       let checkReads = 0;
+      let failedSchemes = false;
       const produced = new Set(variant === 'produced' ? ['M01', 'M02'] : []);
       // Состояния планов без принятого видео для «produced»: у M03 попытка готовилась по прежней постановке (в расчёте
       // сохранения ей переносить нечего), у M04 пакет повреждён. Сохранение их не трогает: модель меняет только бейджи.
@@ -804,6 +808,10 @@ export function scenarioPageOptions({
         schemes: {
           view: async (project) => {
             validate(project);
+            if (failSchemesOnce && !failedSchemes) {
+              failedSchemes = true;
+              throw new Error('Временный отказ чтения схем.');
+            }
             return {
               document: structuredClone(SCENARIO_STORY_SCHEMES),
               missing: false,

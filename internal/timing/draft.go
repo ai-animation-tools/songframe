@@ -14,9 +14,8 @@ import (
 
 // Сборка черновика plan/audio/timing.json после автоматической разметки (результат
 // зафиксирован эталоном testdata/golden/timing-draft): подтверждённые строки прежней разметки
-// переносятся без изменений, если не выбран пересчёт всех строк; ручные заметки сохраняются
-// всегда; сомнительные пути становятся кандидатами; части песни пересчитываются только в
-// автоматической части карты. Новые границы не публикуются,
+// переносятся без изменений при совпадении входов, если не выбран пересчёт всех строк.
+// Сомнительные пути становятся кандидатами. Новые границы не публикуются,
 // если они пересекаются между собой или с подтверждёнными строками.
 //
 // Акустику (выделение вокала и CTC) выполняет internal/songml; сюда приходит готовый Recognition.
@@ -233,15 +232,50 @@ func previousList(previous *draftObject, key string) ([]any, error) {
 	return items, nil
 }
 
+// CheckDraftSource допускает перенос только после сверки исходников. Вызывается до расчёта
+// акустики и при сборке, в том числе если исполнитель передаёт готовые синтетические границы.
+func CheckDraftSource(previous any, sha256, lyricsSHA string, reset bool) error {
+	if previous == nil || reset {
+		return nil
+	}
+	old, ok := previous.(*draftObject)
+	if !ok {
+		return errPrevious
+	}
+	if _, known := old.get("sha256"); !known {
+		return errPrevious
+	}
+	trackMatch, lyricsMatch := draftSourceMatch(old, sha256, lyricsSHA)
+	if !trackMatch {
+		return errors.New(trackRecalculate)
+	}
+	if _, known := old.get(lyricsFingerprintKey); !known {
+		return errors.New(lyricsUnbound)
+	}
+	if !lyricsMatch {
+		return errors.New(lyricsRecalculate)
+	}
+	return nil
+}
+
+// draftSourceMatch проверяет пригодность независимых данных ручного редактора для пересчёта.
+func draftSourceMatch(old *draftObject, sha256, lyricsSHA string) (track, lyrics bool) {
+	if old == nil {
+		return false, false
+	}
+	oldTrack, _ := old.get("sha256")
+	oldLyrics, _ := old.get(lyricsFingerprintKey)
+	return sha256 != "" && oldTrack == sha256, oldLyrics == lyricsSHA
+}
+
 // BuildDraft собирает черновик разметки по акустическому выравниванию. previous — прежний
 // timing.json в модели draftjson.go (nil — файла нет, damagedPrevious — файл непригоден). duration — длительность
 // контейнера по ffprobe, округлённая до миллисекунд. sha256 — SHA исходного трека.
 //
 // reset — пересчёт всех строк: подтверждения прежнего файла снимаются и границы всех строк
-// пересчитываются, а дополнительные поля корня, ручные заметки, очередь строк и ручные части
-// песни переносятся так же, как без сброса. Сброс — выход из прежнего файла с неожиданной структурой (errPrevious предлагает
-// именно его), поэтому при сбросе такая структура не останавливает разметку: черновик строится
-// без прежнего файла, и из него ничего не переносится.
+// пересчитываются. Ручные заметки и очередь требуют того же текста, ручные части — того же
+// трека. Дополнительные поля пригодного корня сохраняются. При сбросе непригодная
+// структура прежних данных не останавливает разметку: черновик строится без прежнего файла.
 func BuildDraft(text string, recognition Recognition, duration float64, previous any, sha256 string, reset bool) (*draftObject, error) {
 	draft, err := buildDraft(text, recognition, duration, previous, sha256, reset)
 	if reset && previous != nil && errors.Is(err, errPrevious) {
@@ -270,19 +304,31 @@ func buildDraft(text string, recognition Recognition, duration float64, previous
 	if previous != nil && !ok {
 		return nil, errPrevious
 	}
+	lyricsSHA := LyricsFingerprint(text)
+	if err := CheckDraftSource(previous, sha256, lyricsSHA, reset); err != nil {
+		return nil, err
+	}
+	sameTrack, sameLyrics := draftSourceMatch(old, sha256, lyricsSHA)
+	var oldLyrics, oldSections *draftObject
+	if sameLyrics {
+		oldLyrics = old
+	}
+	if sameTrack {
+		oldSections = old
+	}
 	segments := map[int]Segment{}
 	for _, segment := range recognition.Segments {
 		segments[segment.SourceLine] = segment
 	}
 
-	// Подтверждённые строки переносятся только без сброса; заметки — всегда.
+	// Обычный пересчёт уже подтвердил оба входа. Полный снимает все подтверждения.
 	kept := map[string]*draftObject{}
 	if !reset {
 		if kept, err = verifiedLines(old); err != nil {
 			return nil, err
 		}
 	}
-	retained, err := retainedNotes(old)
+	retained, err := retainedNotes(oldLyrics)
 	if err != nil {
 		return nil, err
 	}
@@ -301,7 +347,7 @@ func buildDraft(text string, recognition Recognition, duration float64, previous
 		}
 		note := ctcNote
 		if value, ok := retained[lineKey(line.Number)]; ok {
-			note = value
+			note = timingVerificationNote(value, false)
 		}
 		entry := newDraftObject()
 		entry.set("id", newExactInt(index+1))
@@ -346,7 +392,7 @@ func buildDraft(text string, recognition Recognition, duration float64, previous
 		entry.set("reason", item.Reason)
 		entry.set("acoustic_score", item.AcousticScore)
 		if note, ok := retained[lineKey(item.SourceLine)]; ok {
-			entry.set("note", note)
+			entry.set("note", timingVerificationNote(note, false))
 		}
 		candidates = append(candidates, entry)
 	}
@@ -366,7 +412,7 @@ func buildDraft(text string, recognition Recognition, duration float64, previous
 		member.set("id", newExactInt(numbers[number]))
 		members[lineKey(number)] = member
 	}
-	previousSections, err := sectionsOf(old)
+	previousSections, err := sectionsOf(oldSections)
 	if err != nil {
 		return nil, err
 	}
@@ -395,7 +441,7 @@ func buildDraft(text string, recognition Recognition, duration float64, previous
 	if missing != 0 {
 		status += fmt.Sprintf(" Не найдено строк: %d; укажите их границы вручную.", missing)
 	}
-	order, err := lineOrder(lines, old)
+	order, err := lineOrder(lines, oldLyrics)
 	if err != nil {
 		return nil, err
 	}
@@ -404,6 +450,7 @@ func buildDraft(text string, recognition Recognition, duration float64, previous
 	result.set("status", status)
 	result.set("source", sourceTrack)
 	result.set("sha256", sha256)
+	result.set(lyricsFingerprintKey, lyricsSHA)
 	result.set("duration_decoded", decoded)
 	result.set("duration_container", duration)
 	result.set("clock", clockText)

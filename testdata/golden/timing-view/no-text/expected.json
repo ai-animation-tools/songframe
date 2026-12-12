@@ -51,6 +51,7 @@
   "lyrics": [],
   "trackPath": "<project>/source/track.mp3",
   "trackSha256": "d9a1e87ce1414c8e86e5b58a38cd7efaa8e5c68e3a34e14989d1e0b8f9167640",
+  "lyricsSha256": null,
   "duration": 30,
   "problems": [
     "Сначала добавьте текст песни на странице «Исходники».",

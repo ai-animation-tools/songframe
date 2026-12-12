@@ -47,6 +47,13 @@ function orderedTimingStoryLines(lines: TimingLine[]): TimingLine[] {
 
 /** Повторяет нормализацию ответа Go (internal/timing), а общие правила заметок и секций берёт из рабочих чистых функций. */
 export function normalizeTimingStoryFile(timing: TimingFile, view: TimingView): TimingFile {
+  if (view.trackSha256 && view.timing && !view.timing.sha256) throw new Error(timingTexts.main.trackUnbound);
+  if ([view.timing?.sha256, timing.sha256].some((track) => track && view.trackSha256 && track !== view.trackSha256)) {
+    throw new Error(timingTexts.main.trackRecalculate);
+  }
+  if ([view.timing?.lyrics_sha256, timing.lyrics_sha256].some((lyrics) => lyrics && lyrics !== view.lyricsSha256)) {
+    throw new Error(timingTexts.main.lyricsRecalculate);
+  }
   const lines = orderedTimingStoryLines(timing.lines).map((line) =>
     withTimingVerification({ ...line, start: round(line.start), end: round(line.end), note: (line.note ?? '').trim() })
   );
@@ -61,6 +68,7 @@ export function normalizeTimingStoryFile(timing: TimingFile, view: TimingView): 
         : `${base || 'Разметка'}; подтверждено на слух ${verified} из ${lines.length} строк.`,
     source: 'source/track.mp3',
     sha256: view.trackSha256 ?? timing.sha256 ?? null,
+    ...(view.lyricsSha256 && (!view.timing || view.timing.lyrics_sha256) ? { lyrics_sha256: view.lyricsSha256 } : {}),
     duration_decoded: timing.duration_decoded ?? duration,
     duration_container: duration,
     clock: emptyTiming(duration).clock,
@@ -110,6 +118,8 @@ export function makeTimingStoryView(variant: TimingStoryVariant = 'regular', del
   return {
     timing: {
       ...emptyTiming(STORY_TIMING_DURATION),
+      sha256: delayedMedia ? 'timing-delayed' : 'timing-regular',
+      lyrics_sha256: 'demo-lyrics',
       duration_container: STORY_TRACK_CONTAINER_DURATION,
       lines: variant === 'empty' ? [] : lines,
       status: 'Черновик'
@@ -132,6 +142,7 @@ export function makeTimingStoryView(variant: TimingStoryVariant = 'regular', del
           ],
     trackPath: variant === 'missing-track' ? null : variant === 'media-error' ? '/mock/missing-timing-track.mp3' : STORY_TRACK_PATH,
     trackSha256: delayedMedia ? 'timing-delayed' : 'timing-regular',
+    lyricsSha256: 'demo-lyrics',
     duration: STORY_TIMING_DURATION,
     problems: []
   };

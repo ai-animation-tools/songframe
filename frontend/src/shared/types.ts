@@ -248,6 +248,8 @@ export interface TimingFile {
   status: string;
   source: string;
   sha256: string | null;
+  /** Версия текста, с которым связаны физические номера строк разметки. */
+  lyrics_sha256?: string;
   duration_decoded: number | null;
   duration_container: number | null;
   clock: string;
@@ -274,6 +276,8 @@ export interface TimingView {
   trackPath: string | null;
   /** Версия содержимого: путь track.mp3 остаётся прежним при замене трека. */
   trackSha256: string | null;
+  /** Версия прочитанного текста для создания новой ручной разметки. */
+  lyricsSha256: string | null;
   duration: number | null;
   problems: string[];
 }

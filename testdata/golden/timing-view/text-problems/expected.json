@@ -102,6 +102,7 @@
   ],
   "trackPath": "<project>/source/track.mp3",
   "trackSha256": "d9a1e87ce1414c8e86e5b58a38cd7efaa8e5c68e3a34e14989d1e0b8f9167640",
+  "lyricsSha256": "b2f83cc13d99dd172a10777b68d0e41375774e07200d40bcef767660b6944916",
   "duration": 30,
   "problems": [
     "Строка 3: уберите Markdown-разметку или нумерацию. Слова песни пишутся обычным текстом, секции — как [Припев].",

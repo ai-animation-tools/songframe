@@ -72,6 +72,7 @@
   ],
   "trackPath": "<project>/source/track.mp3",
   "trackSha256": "d9a1e87ce1414c8e86e5b58a38cd7efaa8e5c68e3a34e14989d1e0b8f9167640",
+  "lyricsSha256": "c9703e1200002897f97e66330f5178936f60f6b2275534532da8252681e718df",
   "duration": 30,
   "problems": [
     "В тексте песни нет ни одной строки. Добавьте слова песни под заголовком секции.",

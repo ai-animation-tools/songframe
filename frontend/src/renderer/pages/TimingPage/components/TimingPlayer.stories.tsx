@@ -55,6 +55,30 @@ export const ListenLine: Story = {
     await expect(canvas.getByRole('status')).toHaveTextContent('Строка не выбрана');
   }
 };
+export const ResumeFromEmptyWave: Story = {
+  name: 'Выбранная строка · пустая волна · пробел играет с плейхеда',
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const audio = await readyAudio(canvasElement);
+    const wave = canvasElement.querySelector('canvas')!;
+    const input = userEvent.setup({ document: canvasElement.ownerDocument });
+    const clickWave = (time: number) => {
+      const box = wave.getBoundingClientRect();
+      return input.pointer([
+        { target: wave, coords: { clientX: box.left + time * 48 - wave.parentElement!.scrollLeft, clientY: box.top + 43 }, keys: '[MouseLeft]' }
+      ]);
+    };
+    await clickWave(0.5);
+    await expect(canvas.getByRole('status')).toHaveTextContent('Выбрана строка 1');
+    await clickWave(4);
+    await input.keyboard('[Space]');
+    await waitFor(() => expect(audio.paused).toBe(false));
+    await expect(audio.currentTime).toBeGreaterThanOrEqual(3.9);
+    await input.keyboard('[Space]');
+    await waitFor(() => expect(audio.paused).toBe(true));
+  }
+};
+
 export const LoadingWaveform: Story = {
   name: 'Загрузка волны · готовый трек',
   args: { delayedMedia: true },

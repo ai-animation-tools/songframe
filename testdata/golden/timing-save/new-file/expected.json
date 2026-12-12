@@ -5,6 +5,7 @@
     "status": "Разметка; подтверждено на слух 0 из 3 строк.",
     "source": "source/track.mp3",
     "sha256": "d9a1e87ce1414c8e86e5b58a38cd7efaa8e5c68e3a34e14989d1e0b8f9167640",
+    "lyrics_sha256": "bc8939f30286d2e4b2c4154fa819f4c245e58563ba787f9fa345abb222ece0a0",
     "duration_decoded": 30,
     "duration_container": 30,
     "clock": "Секунды от начала декодированного звука, не SMPTE",

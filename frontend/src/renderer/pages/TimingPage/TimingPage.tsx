@@ -317,7 +317,12 @@ export function TimingPage(): ReactElement {
       notify(timingTexts.lyricsChanged, 'warning');
       return;
     }
-    const base = view?.timing ?? emptyTiming(duration || null);
+    // Новая разметка запоминает исходники из редактора: за время правки их могли заменить.
+    const base = view?.timing ?? {
+      ...emptyTiming(duration || null),
+      sha256: view?.trackSha256 ?? null,
+      ...(view?.lyricsSha256 ? { lyrics_sha256: view.lyricsSha256 } : {})
+    };
     const collected = collectEditorLines(
       lines.filter((line) => !candidates.some((candidate) => candidate.source_line === line.source_line)),
       boundaryDrafts

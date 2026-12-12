@@ -1,6 +1,7 @@
 /** Локальный API настоящей страницы отделяет черновик формы от снимка сохранённого timing.json. */
 import type { TimingFile, TimingView } from '@shared/types';
 import { validateTiming } from '@shared/timing-validation';
+import { timingTexts } from '@shared/texts/timing';
 import { makeTimingStoryView, normalizeTimingStoryFile } from './timingStories';
 import { timingLocalInspection, createTimingLocalModel, type TimingLocalVariant } from './timingLocalStories';
 import { createStoryApi, type StoryOptions } from './storybook';
@@ -22,12 +23,14 @@ export function timingPageInspection(): TimingPageInspection {
 /** Отсутствие audio в сценариях ввода сохраняет длительность и исключает ожидание декодера. */
 export function timingPageOptions({
   failSaveOnce = false,
+  replacedTrack = false,
   local,
   withoutLyrics = false,
   editor,
   selection
 }: {
   failSaveOnce?: boolean;
+  replacedTrack?: boolean;
   local?: TimingLocalVariant;
   withoutLyrics?: boolean;
   editor?: 'gaps' | 'candidates';
@@ -50,6 +53,10 @@ export function timingPageOptions({
       let saved = makeTimingStoryView();
       if (withoutLyrics) saved.lyrics = [];
       if (!local) saved.trackPath = null;
+      if (replacedTrack) {
+        saved.trackSha256 = 'timing-replacement';
+        saved.problems = [timingTexts.main.trackChanged];
+      }
       saved.timing!.lines = saved.timing!.lines.map((line, index) => ({
         ...line,
         ...[

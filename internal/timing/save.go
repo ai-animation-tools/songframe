@@ -12,7 +12,6 @@ import (
 
 	"songframe/internal/dynvalue"
 	"songframe/internal/projectfs"
-	"songframe/internal/sources"
 )
 
 // clock — описание часов разметки; принадлежит формату timing.json, а не текстам интерфейса.
@@ -43,6 +42,27 @@ func Prepare(project string, input any) (*dynvalue.Object, error) {
 	if err != nil {
 		return nil, err
 	}
+	stored, err := dynvalue.Parse(view.Timing)
+	if err != nil {
+		return nil, err
+	}
+	// Сверяем и снимок формы, и сохранённый документ: отсутствие поля в присланной
+	// форме не разрешает перепривязать прежние границы к новым исходникам.
+	var sha any = dynvalue.Coalesce(dynvalue.Get(input, "sha256"), nil)
+	if view.TrackSha256 != nil && *view.TrackSha256 != "" {
+		if stored != nil && !dynvalue.Truthy(dynvalue.Get(stored, "sha256")) {
+			return nil, errors.New(trackUnbound)
+		}
+		for _, document := range []any{stored, input} {
+			if previous := dynvalue.Get(document, "sha256"); dynvalue.Truthy(previous) && !dynvalue.StrictEqual(previous, *view.TrackSha256) {
+				return nil, errors.New(trackRecalculate)
+			}
+		}
+		sha = *view.TrackSha256
+	}
+	if view.LyricsSha256 != nil && (LyricsSourceChanged(stored, *view.LyricsSha256) || LyricsSourceChanged(input, *view.LyricsSha256)) {
+		return nil, errors.New(lyricsRecalculate)
+	}
 	problems, err := Validate(input, view.Lyrics, view.Duration)
 	if err != nil {
 		return nil, err
@@ -50,7 +70,6 @@ func Prepare(project string, input any) (*dynvalue.Object, error) {
 	if len(problems) > 0 {
 		return nil, errors.New(strings.Join(problems, " "))
 	}
-	manifest := sources.ReadManifest(project)
 	rawLines, _ := dynvalue.AsArray(dynvalue.Get(input, "lines"))
 	sorted := append([]any(nil), rawLines...)
 	sort.SliceStable(sorted, func(i, j int) bool {
@@ -113,12 +132,15 @@ func Prepare(project string, input any) (*dynvalue.Object, error) {
 	if err != nil {
 		return nil, err
 	}
-	sha := dynvalue.Coalesce(dynvalue.Coalesce(dynvalue.GetPath(manifest, "track", "sha256"), dynvalue.Get(input, "sha256")), nil)
 	result := dynvalue.NewObject()
 	result.Set("version", 2.0)
 	result.Set("status", timingStatus(lines, previous, sourceCount))
 	result.Set("source", "source/track.mp3")
 	result.Set("sha256", sha)
+	// У обычной правки старого файла нет свидетельства об исходном тексте.
+	if view.LyricsSha256 != nil && (stored == nil || dynvalue.Get(stored, lyricsFingerprintKey) != dynvalue.Undefined) {
+		result.Set(lyricsFingerprintKey, *view.LyricsSha256)
+	}
 	result.Set("duration_decoded", dynvalue.Coalesce(dynvalue.Get(input, "duration_decoded"), duration))
 	result.Set("duration_container", duration)
 	result.Set("clock", clock)
@@ -129,7 +151,7 @@ func Prepare(project string, input any) (*dynvalue.Object, error) {
 	// Расчётные ключи принадлежат сохранению, остальные поля — исходному документу.
 	if document, ok := dynvalue.AsObject(input); ok {
 		for _, key := range document.Keys() {
-			if result.Value(key) == dynvalue.Undefined {
+			if key != lyricsFingerprintKey && result.Value(key) == dynvalue.Undefined {
 				result.Set(key, dynvalue.DeepClone(document.Value(key)))
 			}
 		}
@@ -177,7 +199,14 @@ func withTimingVerification(line *dynvalue.Object) *dynvalue.Object {
 		result.Set("note", dynvalue.Undefined)
 		return result
 	}
-	replacement := "сверка на слух не выполнена"
+	result.Set("note", timingVerificationNote(note, verified))
+	return result
+}
+
+// timingVerificationNote меняет только служебные отметки, в том числе при переносе
+// ручного примечания на пересчитанную строку или предложение.
+func timingVerificationNote(note string, verified bool) string {
+	replacement := unverified
 	if verified {
 		replacement = "сверка на слух выполнена"
 	}
@@ -197,8 +226,7 @@ func withTimingVerification(line *dynvalue.Object) *dynvalue.Object {
 		position += size
 	}
 	builder.WriteString(note[last:])
-	result.Set("note", builder.String())
-	return result
+	return builder.String()
 }
 
 // matchVerification пробует совпадение с позиции start в порядке альтернатив шаблона: сначала «^»

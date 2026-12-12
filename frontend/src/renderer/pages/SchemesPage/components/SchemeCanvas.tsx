@@ -152,8 +152,9 @@ export function SchemeCanvas({
     setHandle(null);
   }, [tool, scheme.id]);
 
-  // Колесо без пассивного слушателя: прокрутка страницы не должна срабатывать над холстом.
-  useEffect(() => {
+  // Колесо использует размеры из того же рендера, что и фигуры. При resize меняется
+  // только расчёт якоря, выбранные центр и масштаб остаются до следующего жеста.
+  useLayoutEffect(() => {
     const svg = svgRef.current;
     if (!svg) return;
     const wheel = (event: WheelEvent): void => {
@@ -161,11 +162,11 @@ export function SchemeCanvas({
       const rect = svg.getBoundingClientRect();
       const pixel: SchemePoint = [event.clientX - rect.left, event.clientY - rect.top];
       chosen.current = true;
-      setViewport((current) => zoomViewportAt(current, pixel, event.deltaY < 0 ? 1.15 : 1 / 1.15));
+      setViewport((current) => zoomViewportAt({ ...current, width, height }, pixel, event.deltaY < 0 ? 1.15 : 1 / 1.15));
     };
     svg.addEventListener('wheel', wheel, { passive: false });
     return () => svg.removeEventListener('wheel', wheel);
-  }, []);
+  }, [width, height]);
 
   const current: Viewport = { ...viewport, width, height };
   const step = gridStep(current.scale);

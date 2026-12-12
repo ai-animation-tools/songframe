@@ -611,6 +611,20 @@ export const ViewpointSet: Story = {
   }
 };
 
+export const ViewpointSchemesRetry: Story = {
+  name: 'Точка съёмки · карта открывается после разового отказа чтения схем',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ route: '/project/scenario?shot=M03', placed: ['M03'], failSchemesOnce: true }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    await editorHeading(screen, 'M03');
+    await userEvent.click(viewpointBlock(screen));
+    await userEvent.click(await screen.findByRole('button', { name: viewpointTexts.openMap }));
+    const map = within(await screen.findByRole('dialog', { name: viewpointTexts.fullscreenTitle({ shot: 'M03' }) }));
+    await expect((await previewOf(screen, map)).querySelector('[data-camera]')).not.toBeNull();
+  }
+};
+
 export const ViewpointFullscreen: Story = {
   name: 'Точка съёмки во весь экран · сектор под курсором, перетаскивание, масштаб ползунком, «Сохранить» в шапке',
   tags: ['!autodocs', 'ci'],

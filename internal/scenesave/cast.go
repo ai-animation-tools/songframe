@@ -132,7 +132,7 @@ func castShots(registry, previousCast, nextCast any) ([]affected, *dynvalue.Obje
 		}
 		return textImpactCastState(strings.Join(names, ", ")), nil
 	}
-	shots, err := changedShots(registry, registry, previous, next, reason)
+	shots, err := changedShots(registry, registry, previous, next, false, reason)
 	return shots, previous, next, err
 }
 
@@ -170,7 +170,8 @@ func related(shots []affected) []affected {
 // сохранит у плана, если его оставить.
 func impactOf(project string, shots []affected, registry any, previous, next *dynvalue.Object) (Impact, error) {
 	result := Impact{Shots: []ImpactShot{}}
-	if len(shots) == 0 {
+	visible := related(shots)
+	if len(visible) == 0 {
 		return result, nil
 	}
 	states, err := production.ShotStates(project)
@@ -181,7 +182,7 @@ func impactOf(project string, shots []affected, registry any, previous, next *dy
 	if err != nil {
 		return Impact{}, err
 	}
-	for _, shot := range shots {
+	for _, shot := range visible {
 		item := ImpactShot{ID: shot.id, Reason: shot.reason, State: production.StatePlanned}
 		if state, ok := states[shot.id]; ok {
 			item.State, item.Produced, item.Accepted = state.State, state.Produced, state.Accepted

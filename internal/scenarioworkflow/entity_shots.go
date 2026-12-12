@@ -63,22 +63,23 @@ type entityFact struct {
 	images             []checkImage
 }
 
-// entityFacts — факты сущностей кастинга в его порядке, без мира сцены: это общие правила места и
-// времени, а не то, что рисуют по изображению. Планы сущности — только её явное присутствие в references;
-// крупность и сторона — из точки съёмки плана, план без точки или с неразборчивой точкой
-// учитывается только в shots. Изображения — castImageList (подпись и заметка из описи).
+// entityFacts — факты сущностей в порядке кастинга. Мир сцены исключается по kind: world.
+// Сущность учитывается в плане при явном присутствии в references. Крупность и сторона
+// берутся из точки съёмки. План без пригодной точки учитывается только в shots.
+// Подпись и заметку изображения возвращает castImageList.
 func entityFacts(input *inputs) []entityFact {
 	castValue := input.documents.Cast
 	facts := []entityFact{}
 	index := map[string]int{}
 	for _, entity := range arrayItems(dynvalue.Get(castValue, "entities")) {
-		id := dynvalue.ToString(dynvalue.Get(entity, "id"))
-		if id == cast.WorldID {
+		kind := dynvalue.Get(entity, "kind")
+		if dynvalue.StrictEqual(kind, cast.WorldID) {
 			continue
 		}
+		id := dynvalue.ToString(dynvalue.Get(entity, "id"))
 		index[id] = len(facts)
 		facts = append(facts, entityFact{
-			entity: id, name: dynvalue.ToString(dynvalue.Get(entity, "name")), kind: dynvalue.ToString(dynvalue.Get(entity, "kind")),
+			entity: id, name: dynvalue.ToString(dynvalue.Get(entity, "name")), kind: dynvalue.ToString(kind),
 			shots: []string{}, closeShots: []string{}, cameraSides: []SideCount{}, images: []checkImage{},
 		})
 	}

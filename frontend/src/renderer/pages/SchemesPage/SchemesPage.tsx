@@ -39,6 +39,18 @@ export function SchemesPage(): ReactElement {
   const [draft, setDraft] = useState<SchemesFile | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [invalidNumbers, setInvalidNumbers] = useState<ReadonlySet<string>>(() => new Set());
+  const [numberResetKey, setNumberResetKey] = useState({});
+  const numbersInvalid = invalidNumbers.size > 0;
+  const setNumberValidity = (field: string, valid: boolean): void => {
+    setInvalidNumbers((current) => {
+      if (current.has(field) === !valid) return current;
+      const next = new Set(current);
+      if (valid) next.delete(field);
+      else next.add(field);
+      return next;
+    });
+  };
   // Редактор выбранной локации во весь экран: он показывается в окне вместо страницы, черновик тот же.
   const [fullscreen, setFullscreen] = useState(false);
   const [params, setParams] = useSearchParams();
@@ -51,6 +63,7 @@ export function SchemesPage(): ReactElement {
     if (!current()) return;
     setView(next);
     setDraft(JSON.parse(JSON.stringify(next.document)) as SchemesFile);
+    setNumberResetKey({});
   }, [project]);
 
   useEffect(() => {
@@ -61,11 +74,14 @@ export function SchemesPage(): ReactElement {
   const locationId =
     params.get(LOCATION_PARAM) && locations.some((item) => item.id === params.get(LOCATION_PARAM)) ? params.get(LOCATION_PARAM)! : locations[0]?.id;
   const select = (location: string): void => {
+    if (numbersInvalid && location !== locationId) return;
     const next = new URLSearchParams(params);
     next.set(LOCATION_PARAM, location);
     setParams(next, { replace: true });
   };
-  const dirty = useMemo(() => !!view && !!draft && JSON.stringify(view.document) !== JSON.stringify(draft), [view, draft]);
+  // Ошибочная строка не попадает в числовую модель и во временный файл черновика.
+  const draftDirty = useMemo(() => !!view && !!draft && JSON.stringify(view.document) !== JSON.stringify(draft), [view, draft]);
+  const dirty = draftDirty || numbersInvalid;
   // Несохранённые схемы страхуются временным файлом вне клипа; повреждённый файл схем не перезаписывается и
   // не сравнивается с черновиком.
   const backup = useDraftBackup<SchemesFile | null>({
@@ -74,14 +90,19 @@ export function SchemesPage(): ReactElement {
     ready: !!view && !view.damaged,
     saved: view?.document ?? null,
     draft,
-    dirty,
-    onRestore: (document) => document && setDraft(document),
+    dirty: draftDirty,
+    onRestore: (document) => {
+      if (!document) return;
+      setDraft(document);
+      setNumberResetKey({});
+    },
     onError: (message) => notify(message, 'warning')
   });
 
-  /** Записывает черновик; true — записан (окно во весь экран после этого можно закрыть). */
+  const saveBlocked = view?.damaged ? schemesTexts.damaged : numbersInvalid ? schemesTexts.fixGeometryInput : null;
+  /** Записывает черновик только после исправления или сброса всей ошибочной строки. */
   const save = async (): Promise<boolean> => {
-    if (!draft) return false;
+    if (!draft || busy || !draftDirty || saveBlocked) return false;
     const current = scope.current.capture(project);
     setBusy(true);
     try {
@@ -115,13 +136,12 @@ export function SchemesPage(): ReactElement {
   if (!view || !draft) return <></>;
 
   const location = locations.find((item) => item.id === locationId) ?? null;
-  const saveBlocked = view.damaged ? schemesTexts.damaged : null;
   const saveButton = (
     <ActionButton
       variant="contained"
       startIcon={<SaveIcon />}
-      disabled={busy || !dirty || !!saveBlocked}
-      disabledReason={busy ? commonTexts.operationPending : !dirty ? commonTexts.noChangesToSave : saveBlocked}
+      disabled={busy || !!saveBlocked || !draftDirty}
+      disabledReason={busy ? commonTexts.operationPending : (saveBlocked ?? (!draftDirty ? commonTexts.noChangesToSave : null))}
       onClick={() => void save()}
     >
       {commonTexts.save}
@@ -130,14 +150,19 @@ export function SchemesPage(): ReactElement {
   const editor = (inDialog: boolean): ReactElement | null =>
     location ? (
       <SchemeEditor
-        key={location.id}
+        key={`${project}:${location.id}`}
         location={location}
         entities={view?.entities ?? []}
         scheme={draft.schemes.find((scheme) => scheme.location === location.id) ?? null}
         onCreate={(title) => setDraft({ ...draft, schemes: [...draft.schemes, createScheme(draft, location.id, title)] })}
         onChange={(scheme) => setDraft((current) => (current ? updateScheme(current, scheme.id, () => scheme) : current))}
         onDelete={(scheme) => setDraft({ ...draft, schemes: draft.schemes.filter((item) => item.id !== scheme.id) })}
-        onFullscreen={inDialog ? undefined : () => setFullscreen(true)}
+        onFullscreen={inDialog ? undefined : () => !numbersInvalid && setFullscreen(true)}
+        numbersInvalid={numbersInvalid}
+        numbersDisabled={busy}
+        onNumberValidityChange={setNumberValidity}
+        numberResetKey={numberResetKey}
+        onNumberReset={() => setNumberResetKey({})}
         inDialog={inDialog}
         viewStorage={`songframe.schemes.view.${project}`}
         stickyTop={inDialog ? FULLSCREEN_TOP : stickyTop}
@@ -151,7 +176,16 @@ export function SchemesPage(): ReactElement {
         <Box sx={{ flex: 1 }} />
         {saveButton}
       </PageActionBar>
-      {backup.offer ? <DraftRestoreAlert offer={backup.offer} onRestore={backup.restore} onDiscard={backup.discard} /> : null}
+      {backup.offer ? (
+        <DraftRestoreAlert
+          offer={backup.offer}
+          onRestore={() => {
+            if (numbersInvalid) notify(schemesTexts.fixGeometryInput, 'warning');
+            else backup.restore();
+          }}
+          onDiscard={backup.discard}
+        />
+      ) : null}
       {view.damaged ? <Alert severity="error">{schemesTexts.damaged}</Alert> : null}
       {view.problems.length && !view.damaged ? (
         <Alert severity="warning">
@@ -185,6 +219,8 @@ export function SchemesPage(): ReactElement {
                     component="div"
                     data-location-id={item.id}
                     aria-current={active ? 'true' : undefined}
+                    disabled={numbersInvalid && !active}
+                    title={numbersInvalid && !active ? schemesTexts.fixGeometryInput : undefined}
                     onClick={() => select(item.id)}
                     sx={{
                       display: 'block',
@@ -220,7 +256,10 @@ export function SchemesPage(): ReactElement {
         title={schemesTexts.fullscreenTitle({ location: location?.name || location?.id || '' })}
         dirty={dirty}
         actions={saveButton}
-        onClose={() => setFullscreen(false)}
+        onClose={() => {
+          if (numbersInvalid) notify(schemesTexts.fixGeometryInput, 'warning');
+          else setFullscreen(false);
+        }}
       >
         {fullscreen ? editor(true) : null}
       </FullscreenEditorDialog>

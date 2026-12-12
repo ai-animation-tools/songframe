@@ -18,23 +18,43 @@ export interface PresetAddition {
  * Кнопка «Добавить из набора»: меню заготовок по группам и окно ввода размеров «Комнаты». Сама схему не меняет:
  * готовые объекты вокруг центра at отдаёт в onAdd, а редактор вносит их в схему одной правкой.
  */
-export function SchemePresetMenu({ at, onAdd }: { at: SchemePoint; onAdd(addition: PresetAddition): void }): ReactElement {
+export function SchemePresetMenu({
+  at,
+  onAdd,
+  disabledReason
+}: {
+  at: SchemePoint;
+  onAdd(addition: PresetAddition): void;
+  disabledReason: string | null;
+}): ReactElement {
   const texts = schemesTexts.presets;
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const [roomOpen, setRoomOpen] = useState(false);
+  const [roomSession, setRoomSession] = useState<object | null>(null);
   const [room, setRoom] = useState<RoomSize>(DEFAULT_ROOM);
-  const roomValid =
-    room.width >= ROOM_LIMITS.min &&
-    room.length >= ROOM_LIMITS.min &&
-    room.height >= ROOM_LIMITS.minHeight &&
-    room.width <= ROOM_LIMITS.max &&
-    room.length <= ROOM_LIMITS.max &&
-    room.height <= ROOM_LIMITS.maxHeight;
+  const [invalidFields, setInvalidFields] = useState<ReadonlySet<keyof RoomSize>>(() => new Set());
+  const fieldValidity = (field: keyof RoomSize, valid: boolean): void => {
+    setInvalidFields((current) => {
+      if (current.has(field) === !valid) return current;
+      const next = new Set(current);
+      if (valid) next.delete(field);
+      else next.add(field);
+      return next;
+    });
+  };
+  const roomValid = invalidFields.size === 0;
+  // При повторном открытии остаются последние допустимые размеры, а ошибочная строка сбрасывается.
+  const closeRoom = (): void => setRoomSession(null);
   const close = (): void => setAnchor(null);
 
   return (
     <>
-      <ActionButton startIcon={<AddIcon />} title={texts.hint} onClick={(event) => setAnchor(event.currentTarget)}>
+      <ActionButton
+        startIcon={<AddIcon />}
+        title={texts.hint}
+        disabled={!!disabledReason}
+        disabledReason={disabledReason}
+        onClick={(event) => setAnchor(event.currentTarget)}
+      >
         {texts.add}
       </ActionButton>
       <Menu anchorEl={anchor} open={!!anchor} onClose={close} slotProps={{ list: { dense: true } }}>
@@ -64,7 +84,7 @@ export function SchemePresetMenu({ at, onAdd }: { at: SchemePoint; onAdd(additio
                 data-preset="room"
                 onClick={() => {
                   close();
-                  setRoomOpen(true);
+                  setRoomSession({});
                 }}
               >
                 {texts.room.menu}
@@ -74,16 +94,17 @@ export function SchemePresetMenu({ at, onAdd }: { at: SchemePoint; onAdd(additio
         ))}
       </Menu>
       <ConfirmationDialog
-        open={roomOpen}
+        open={!!roomSession}
         title={texts.room.title}
         description={texts.room.hint}
         confirmLabel={texts.room.confirm}
         confirmIcon={<AddIcon />}
         confirmDisabled={!roomValid}
-        confirmDisabledReason={texts.room.hint}
-        onClose={() => setRoomOpen(false)}
+        confirmDisabledReason={texts.room.invalidSizes}
+        onClose={closeRoom}
         onConfirm={() => {
-          setRoomOpen(false);
+          if (!roomValid) return;
+          closeRoom();
           onAdd({ objects: buildRoom(at, room), name: (part) => texts.parts.room[part ?? 'floor'] });
         }}
       >
@@ -94,7 +115,9 @@ export function SchemePresetMenu({ at, onAdd }: { at: SchemePoint; onAdd(additio
             min={ROOM_LIMITS.min}
             max={ROOM_LIMITS.max}
             step={0.5}
-            onChange={(value) => value !== undefined && setRoom({ ...room, width: value })}
+            resetKey={roomSession}
+            onValidityChange={(valid) => fieldValidity('width', valid)}
+            onChange={(value) => value !== undefined && setRoom((current) => ({ ...current, width: value }))}
           />
           <NumberField
             label={texts.room.length}
@@ -102,7 +125,9 @@ export function SchemePresetMenu({ at, onAdd }: { at: SchemePoint; onAdd(additio
             min={ROOM_LIMITS.min}
             max={ROOM_LIMITS.max}
             step={0.5}
-            onChange={(value) => value !== undefined && setRoom({ ...room, length: value })}
+            resetKey={roomSession}
+            onValidityChange={(valid) => fieldValidity('length', valid)}
+            onChange={(value) => value !== undefined && setRoom((current) => ({ ...current, length: value }))}
           />
           <NumberField
             label={texts.room.height}
@@ -110,7 +135,9 @@ export function SchemePresetMenu({ at, onAdd }: { at: SchemePoint; onAdd(additio
             min={ROOM_LIMITS.minHeight}
             max={ROOM_LIMITS.maxHeight}
             step={0.1}
-            onChange={(value) => value !== undefined && setRoom({ ...room, height: value })}
+            resetKey={roomSession}
+            onValidityChange={(valid) => fieldValidity('height', valid)}
+            onChange={(value) => value !== undefined && setRoom((current) => ({ ...current, height: value }))}
           />
         </Stack>
       </ConfirmationDialog>

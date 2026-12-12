@@ -82,6 +82,7 @@ export function AcceptResultDialog({
 }): ReactElement {
   const recut = kind === 'recut';
   const [invalidFields, setInvalidFields] = useState<ReadonlySet<string>>(() => new Set());
+  const [resetKeys, setResetKeys] = useState<Record<string, object>>({});
   const fieldValidity =
     (field: string) =>
     (valid: boolean): void => {
@@ -94,6 +95,11 @@ export function AcceptResultDialog({
         return next;
       });
     };
+  /** Явная подстановка заменяет ошибочную строку выбранного поля и при прежнем числовом значении. */
+  const resetNumberInputs = (...fields: string[]): void => {
+    const reset = fields.filter((field) => invalidFields.has(field));
+    if (reset.length) setResetKeys((current) => ({ ...current, ...Object.fromEntries(reset.map((field) => [field, {}])) }));
+  };
   // Пояснение последней подгонки конца: видно, пока параметры окна те же, что подгонка поставила.
   const [fitNote, setFitNote] = useState<{ key: string; text: string } | null>(null);
   // У нового участка принятого плана выбора «целиком» нет: несовпадение длины оригинала с окном ни о чём не предупреждает.
@@ -285,7 +291,7 @@ export function AcceptResultDialog({
         }
       : { mode: 'cut', cutStart: 0, cutEnd: cutSeconds(target?.windowFrames ?? 0, fps), speed: '1', holdFirst: 0, holdLast: 0 };
   const texts = productionTexts.acceptResultDialog;
-  const invalidInput = !recut && options.mode === 'cut' && invalidFields.size > 0;
+  const invalidInput = options.mode === 'cut' && invalidFields.size > 0;
   const previewReason = invalidInput
     ? texts.cutInputsInvalid
     : !target?.windowFrames || (options.mode === 'cut' && cutResult?.severity !== 'success')
@@ -387,12 +393,14 @@ export function AcceptResultDialog({
             <NumberField
               label={productionTexts.acceptResultDialog.cutStart}
               onValidityChange={fieldValidity('start')}
+              resetKey={resetKeys.start}
               onChange={(frame) => frame !== undefined && onOptions({ ...options, cutStart: fromInput(frame) })}
               {...boundary(options.cutStart)}
             />
             <NumberField
               label={productionTexts.acceptResultDialog.cutEnd}
               onValidityChange={fieldValidity('end')}
+              resetKey={resetKeys.end}
               onChange={(frame) => frame !== undefined && onOptions(setCutEnd(fromInput(frame)))}
               {...boundary(options.cutEnd)}
             />
@@ -448,6 +456,7 @@ export function AcceptResultDialog({
                         <NumberField
                           label={texts.partEnd({ index: index + 1 })}
                           onValidityChange={fieldValidity(`part-${index}`)}
+                          resetKey={resetKeys[`part-${index}`]}
                           onChange={(frame) =>
                             frame !== undefined &&
                             onOptions(withParts(parts.map((item, position) => (position === index ? { ...item, end: fromInput(frame) } : item))))
@@ -475,6 +484,7 @@ export function AcceptResultDialog({
                               // Убранная часть отдаёт свой отрезок следующей; у последней конец переходит предыдущей.
                               const next = parts.filter((_, at) => at !== index);
                               if (last) next[next.length - 1] = { ...next[next.length - 1], end: part.end };
+                              resetNumberInputs(...parts.slice(index).map((_, offset) => `part-${index + offset}`));
                               onOptions(withParts(next));
                             }}
                           >
@@ -506,6 +516,7 @@ export function AcceptResultDialog({
                 disabledReason={fitted.reason}
                 onClick={() => {
                   if (fitted.end === null) return;
+                  resetNumberInputs('end');
                   applyWithNote({ ...setCutEnd(fitted.end), holdLast: fitted.holdLast }, fitted.short, () =>
                     productionTexts.acceptResultDialog.fitEndHeld({ frames: fitted.short, speed: fitted.speed.replace('.', ',') })
                   );
@@ -547,6 +558,7 @@ export function AcceptResultDialog({
                     disabledReason={placed.reason}
                     onClick={() => {
                       if (placed.start === null) return;
+                      resetNumberInputs('start', 'end');
                       applyWithNote(
                         { ...options, cutStart: cutSeconds(placed.start, fps), cutEnd: cutSeconds(placed.end, fps), holdLast: placed.holdLast },
                         placed.short,
@@ -582,7 +594,15 @@ export function AcceptResultDialog({
             data-testid="accept-cut-result"
             action={
               beyond ? (
-                <Button color="inherit" size="small" startIcon={<LastPageIcon />} onClick={() => onOptions(setCutEnd(cutSeconds(original!, fps)))}>
+                <Button
+                  color="inherit"
+                  size="small"
+                  startIcon={<LastPageIcon />}
+                  onClick={() => {
+                    resetNumberInputs('end');
+                    onOptions(setCutEnd(cutSeconds(original!, fps)));
+                  }}
+                >
                   {productionTexts.acceptResultDialog.setLastEnd({ frame: original! })}
                 </Button>
               ) : undefined

@@ -27,6 +27,7 @@ interface CastEntityCardProps {
   kinds: SourceKind[];
   properties: CastProperty[];
   stateResetKey?: object | null;
+  onNumberValidityChange: (field: string, valid: boolean) => void;
   imagePaths: Record<string, string>;
   imageOptions: CastImageOption[];
   expanded: boolean;
@@ -53,6 +54,7 @@ export function CastEntityCard({
   kinds,
   properties,
   stateResetKey,
+  onNumberValidityChange,
   imagePaths,
   imageOptions,
   expanded,
@@ -69,6 +71,13 @@ export function CastEntityCard({
 }: CastEntityCardProps): ReactElement {
   const thumb = entity.images[0] ? window.api.shell.fileUrl(imagePaths[entity.images[0]] ?? '') : undefined;
   const stateCount = Object.keys(entity.initial_state).length;
+  // Допустимая мера совпадает с validMeasure в internal/cast/validate.go: любое положительное число до 500 м включительно.
+  const measureInput = {
+    optional: true,
+    max: 500,
+    validateValue: (value: number) => (value <= 0 ? castTexts.measurementPositive : null),
+    resetKey: stateResetKey
+  };
   return (
     <Accordion
       expanded={expanded}
@@ -150,28 +159,28 @@ export function CastEntityCard({
               />
               <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, 1fr)' }, gap: 1.5, alignItems: 'start' }}>
                 <NumberField
+                  {...measureInput}
                   label={castTexts.vehicleLength}
                   value={entity.length}
-                  optional
-                  min={0}
                   helperText={castTexts.vehicleLengthHint}
                   onChange={(length) => onUpdate({ length })}
+                  onValidityChange={(valid) => onNumberValidityChange('length', valid)}
                 />
                 <NumberField
+                  {...measureInput}
                   label={castTexts.vehicleWidth}
                   value={entity.width}
-                  optional
-                  min={0}
                   helperText={castTexts.vehicleWidthHint}
                   onChange={(width) => onUpdate({ width })}
+                  onValidityChange={(valid) => onNumberValidityChange('width', valid)}
                 />
                 <NumberField
+                  {...measureInput}
                   label={castTexts.vehicleHeight}
                   value={entity.height}
-                  optional
-                  min={0}
                   helperText={castTexts.vehicleHeightHint}
                   onChange={(height) => onUpdate({ height })}
+                  onValidityChange={(valid) => onNumberValidityChange('vehicleHeight', valid)}
                 />
               </Box>
             </Stack>
@@ -184,12 +193,12 @@ export function CastEntityCard({
                 placeholder={castTexts.rolePlaceholder}
               />
               <NumberField
+                {...measureInput}
                 label={castTexts.height}
                 value={entity.height}
-                optional
-                min={0}
                 helperText={castTexts.heightHint}
                 onChange={(height) => onUpdate({ height })}
+                onValidityChange={(valid) => onNumberValidityChange('height', valid)}
               />
             </Box>
           ) : (

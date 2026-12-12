@@ -344,7 +344,7 @@ func storyScene(s *toolrt.Dict) ([]any, error) {
 	}
 	notes, _ := toolrt.DictGet(s, "notes", "")
 	story = append(story, "**Непрерывность:** "+toolrt.Str(continuity), "", notes, "")
-	// Источник состояния: план (строка) или {scene, phase}; ссылка на сводку, а не её копия.
+	// Источник состояния: ссылка на план с фазой или отметка о начале сюжетной линии.
 	source := s.Value("state_from")
 	origin, phase := source, any("after")
 	if dict, ok := source.(*toolrt.Dict); ok {
@@ -359,7 +359,7 @@ func storyScene(s *toolrt.Dict) ([]any, error) {
 		}
 		link = "[" + toolrt.Str(origin) + "](#" + lowered + ") (" + toolrt.Str(phase) + ")"
 	}
-	story = append(story, "**Состояние:** "+link+"; сводку до/после получить инструментом `scene_registry` комплекса.", "")
+	story = append(story, "**Состояние:** "+link, "")
 	changesValue, _ := toolrt.DictGet(s, "state_changes", toolrt.NewDict())
 	changes, err := items(changesValue)
 	if err != nil {

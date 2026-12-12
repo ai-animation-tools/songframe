@@ -34,7 +34,9 @@ dev-skills/             скиллы разработки (в поставку �
 
 ### Точка входа
 
-`main.go` при запуске:
+Первым действием [main.go](../main.go) вызывает [restoreSnapEnvironment](../snap_environment.go), ещё до разбора флагов, инициализации GTK и запуска внешних программ. Если из встроенного терминала VS Code в snap обрываются вызовы Go или загрузка медиа, см. [диагностику WebKitGTK](../packaging/README.md#запуск-из-терминала-vs-code-в-snap).
+
+Дальше при обычном запуске приложение:
 
 1. определяет каталог состояния (`internal/store`) и запускает локальный медиасервер (`internal/media`);
 2. до открытия окна восстанавливает прерванные многофайловые операции: публикацию сценария и полного аниматика (`internal/scenarioapply`), применение предложения производства (`internal/productionworkflow`), применение монтажа (`internal/montage`), приёмку производного плана (`internal/derivedworkflow`). Сбой восстановления не мешает запуску, но снимает текущий проект: запись в него запрещена, пока восстановление при открытии не завершится;
@@ -159,6 +161,8 @@ FFmpeg/ffprobe, ONNX Runtime CPU и модели (выделение вокал�
 
 Сборщик поставок и отдельные проверки разработчика используют Go-инструмент `scripts/packtool` (`go run ./scripts/packtool ПОДКОМАНДА`): лицензионные материалы (`notices`), квитанции Linux-поставок (`metadata`), политика runtime AppDir (`runtime-policy`, тесты — `go test ./scripts/packtool`), подготовка и статическая проверка Windows-поставки (`windows-info`, `extract-vcruntime`, `check-windows`), рецепты обработки на выбранной паре FFmpeg/ffprobe (`media-check`, обёртка `scripts/check-media-capabilities.sh`) и синтетические медиафикстуры (`media-sources`, `media-hashes`) и значки hicolor для deb и AppImage (`icons`). В поставку инструмент не входит.
 
+Как запустить один инструмент со страницы «Проверки», какие шаги входят в общий запуск и где читать причину отказа — в [проверках проекта](production-workflow.md#страница-проверки).
+
 ## Тестовые данные
 
 Обзор — [testdata/README.md](../testdata/README.md). Все данные синтетические; настоящих клипов, профиля и платных сервисов проверкам не нужно.
@@ -213,17 +217,36 @@ FFmpeg/ffprobe, ONNX Runtime CPU и модели (выделение вокал�
 | `wails3 task check:ui` | `storybook`, затем `check:storybook` |
 | `wails3 task check:docs` | Ссылки, пути, переменные и задачи документации, актуальность карты кода (`internal/repodocs`) |
 | `wails3 task docs:map` | Перегенерировать [карту кода](code-map.md) из `internal/repodocs/areas.go` и комментариев пакетов |
-| `wails3 task check:all` | Все проверки перед коммитом с пониженным приоритетом (`nice`, `ionice`) на половине физических ядер (`taskset`): bindings, затем параллельно Go-ветвь (`gofmt`, `go vet`, `check:go:outside`, `check:race`) и frontend-ветвь (типы, Vitest, Prettier, сборка и обход витрины) |
+| `wails3 task check:all` | Полный прогон с пониженным приоритетом (`nice`, `ionice`) на половине физических ядер (`taskset`): bindings, затем параллельно Go-ветвь (`gofmt`, `go vet`, `check:go:outside`, `check:race`) и frontend-ветвь (типы, ESLint, Vitest, Prettier, сборка и обход витрины) |
 | `wails3 task check:all:steps` | Те же шаги без понижения приоритета |
 
 Из `frontend/` (`frontend/package.json`): `yarn typecheck`, `yarn lint` (`yarn lint:fix` исправляет то, что ESLint умеет сам), `yarn test [файл]`, `yarn build-storybook`, `yarn test:storybook [--grep группа]`, `yarn storybook` (dev-сервер на порту 6106, в приёмку не входит), `yarn format` (переформатирование — только отдельным поручением).
+
+### Автоматические проверки CI
+
+[CI](../.github/workflows/ci.yml) запускается для pull request и при push в `main`, если меняется хотя бы один путь вне исключений. Вручную весь набор запускается без фильтра путей через Actions → CI → Run workflow. Новый запуск для того же PR отменяет устаревший прогон.
+
+- Исключены корневые `*.md` и `LICENSE`, деревья `docs/`, `dev-skills/`, `.claude/`, `.agents/`, `www/`, `.github/ISSUE_TEMPLATE/` и файл `.github/pull_request_template.md`. Например, правка только этого руководства пропустит CI, а изменение [руководства поставок](../packaging/README.md) или встроенного Markdown в `resources/` запустит его.
+- Отдельный [Docs](../.github/workflows/docs.yml) работает на тех же событиях без фильтра путей. Локально из корня выполните `wails3 task check:docs`. В Actions тот же пакет запускается напрямую через `go test ./internal/repodocs -count=1`, без GTK и Node.
+
+В Actions откройте упавший шаг. Ниже команды для Linux из [Taskfile.yml](../Taskfile.yml) и [frontend/package.json](../frontend/package.json). Для Go нужны [окружение разработчика](#окружение-разработчика), Wails CLI версии из `go.mod` и Node для [генерации bindings](../scripts/bindings.sh). В CI используется Node 24. Для обеих проверок интерфейса перейдите в `frontend/`, выполните `corepack enable` и `yarn install --immutable`.
+
+| Задание | Как повторить нужный шаг |
+| --- | --- |
+| Go, из корня | Формат — `sh scripts/check-format.sh`. Перед `go vet ./...` и тестами пакетов вне `internal/` (`wails3 task check:go:outside`) выполните `wails3 task bindings`. Затем проверьте чистоту bindings и при необходимости повторите тесты `internal/` под детектором гонок через `wails3 task check:race`. |
+| Frontend | Prettier — `yarn format:check`, TypeScript — `yarn typecheck`, ESLint — `yarn lint`, Vitest — `yarn test`. Для отдельного теста добавьте путь к файлу. |
+| Storybook | Каждая из четырёх частей собирает витрину через `yarn build-storybook`. Установите Chromium через `yarn playwright install --only-shell chromium`. Для второй части выполните `yarn test:storybook --shard=2/4 --workers="$(nproc)"`, подставив номер из Actions. Для одной группы используйте `yarn test:storybook --grep "<группа>"`. |
+
+Если упал шаг «Закоммиченные bindings актуальны», после генерации выполните `git status --porcelain -- frontend/bindings` из корня. CI ожидает пустой вывод, включая отсутствие новых файлов. Frontend и Storybook берут bindings из Git независимо от задания Go. Локальный `wails3 task check:all` генерирует их до проверки типов и сам чистоту Git не проверяет.
+
+Сбой браузерного теста не отменяет остальные части. Ищите в Actions артефакт `storybook-browser-report-2` для второй части (срок хранения 14 дней, если отчёт создан). При сбое самой сборки смотрите вывод шага сборки. [Поставки](#поставки) CI не собирает.
 
 ### Как проверять
 
 - Во время работы гонять тесты изменённой области: `go test ./internal/<пакет> -run Имя`, `yarn test src/platform/<файл>.test.ts`, `yarn test:storybook --grep "<группа>"` после `yarn build-storybook`. После сбоя исправить и перезапустить только упавшее.
 - После правки только документации достаточно `wails3 task check:docs`; новый пакет, страница, файл сервиса в `internal/app` или общий модуль в `frontend/src/shared` требуют строки в `internal/repodocs/areas.go` и `wails3 task docs:map`.
 - Это правило распространяется и на вложенные общие модули. Тестовые файлы пропускаются, а `frontend/src/shared/texts` и `frontend/src/shared/testing` представлены в карте одной строкой на каталог.
-- Перед коммитом — один полный `wails3 task check:all`. Он сам понижает приоритет процессора и диска и занимает только половину физических ядер (`scripts/low-priority.sh`): вторая половина остаётся открытому приложению и остальной работе машины. Go и Playwright берут число потоков из доступных ядер, поэтому прогон идёт дольше, чем на всех ядрах. Тесты `internal/` в нём идут один раз, под детектором гонок: он выполняет те же тесты, что обычный `go test`.
+- При выпуске или изменениях всего приложения (общий контракт, сборка, зависимости) нужен полный `wails3 task check:all` по [правилам репозитория](../AGENTS.md#работа-в-репозитории). Он сам понижает приоритет процессора и диска и занимает только половину физических ядер (`scripts/low-priority.sh`): вторая половина остаётся открытому приложению и остальной работе машины. Go и Playwright берут число потоков из доступных ядер, поэтому прогон идёт дольше, чем на всех ядрах. Тесты `internal/` в нём идут один раз, под детектором гонок: он выполняет те же тесты, что обычный `go test`.
 
 - `go test ./...` в корне компилирует и `main.go`, которому нужен `frontend/dist`: в чистом checkout сначала `wails3 task bindings` или `build`. Пакеты `./internal/...` этого не требуют.
 - На ограниченном окружении кэш Go можно задать явно, например `GOCACHE=/tmp/songframe-build-cache`; профиль приложения от этого не меняется.

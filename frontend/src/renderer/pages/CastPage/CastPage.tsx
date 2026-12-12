@@ -29,6 +29,7 @@ import { useSavedLooks } from '../../hooks/useSavedLooks';
 import { savedLookState } from '@shared/saved-looks';
 import { linkLocation, referenceAnchor } from '../../components/linkTargets';
 import { ScenesSaveDialog, type ShotsSaveRequest } from '../../components/ScenesSaveDialog';
+import { useCastNumberValidity } from './useCastNumberValidity';
 
 export function CastPage(): ReactElement {
   const { state, refresh, notify, describeError } = useApp();
@@ -133,8 +134,10 @@ export function CastPage(): ReactElement {
     return [...fromManifest, ...[...new Set(extra)].map((k) => ({ id: k, label: k, dir: k })), { id: WORLD, label: castTexts.world, dir: '' }];
   }, [view, cast]);
   const imageOptions = useMemo(() => castImageOptions(view?.manifest ?? null), [view]);
-  const dirty = JSON.stringify(cast) !== JSON.stringify(view?.cast ?? null);
+  const { numbersValid, numberValidityOf } = useCastNumberValidity();
+  const dirty = !numbersValid || JSON.stringify(cast) !== JSON.stringify(view?.cast ?? null);
   const propertiesProblem = cast ? dictionaryProblem(cast.properties, (kind) => kinds.find((k) => k.id === kind)?.label ?? kind) : null;
+  const saveBlockedReason = numbersValid ? propertiesProblem : castTexts.fixNumberInput;
 
   const update = (id: string, patch: Partial<CastEntity>): void =>
     setCast((c) => c && { ...c, entities: c.entities.map((e) => (e.id === id ? { ...e, ...patch } : e)) });
@@ -178,7 +181,7 @@ export function CastPage(): ReactElement {
   // Сначала оценка: окно выбора нужно, только если правка начального состояния задевает планы с производством, которым
   // перенос что-то сохранит; устаревшее ещё до правки сохранение не ухудшит.
   const save = async (): Promise<void> => {
-    if (!cast) return;
+    if (!cast || saveBlockedReason) return;
     const current = projectScope.current.capture(project);
     setBusy(true);
     try {
@@ -235,7 +238,7 @@ export function CastPage(): ReactElement {
       <CastToolbar
         busy={busy}
         dirty={dirty}
-        saveBlockedReason={propertiesProblem}
+        saveBlockedReason={saveBlockedReason}
         hasManifest={Boolean(view.manifest)}
         hasCast={Boolean(cast)}
         onInit={init}
@@ -301,6 +304,7 @@ export function CastPage(): ReactElement {
               kinds={kinds}
               properties={cast.properties[entity.kind] ?? []}
               stateResetKey={view.cast}
+              onNumberValidityChange={numberValidityOf(cardKey(entity.id))}
               imagePaths={view.imagePaths}
               imageOptions={imageOptions}
               hasSharedDescription={view.manifest?.references.some((reference) => reference.id === entity.id) ?? false}

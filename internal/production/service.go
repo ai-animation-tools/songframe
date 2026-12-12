@@ -1550,7 +1550,8 @@ func (s *Service) ReplaceManual(project, packageDir string, result ManualResult)
 // startAttachLocked — задание загрузки видео ручной генерации в попытку (под s.mu): attach-manual,
 // затем те же шаги, что после получения результата сервиса (этап downloaded, вопрос, сводка).
 func (s *Service) startAttachLocked(project, directory string, view *PackageView, result ManualResult, before []jobs.Step, replace bool) (jobs.Info, error) {
-	args := []string{"attach-manual", "--work-dir", view.Request.Dir, "--file", result.File, "--source", result.Source}
+	// Как и примечание, источник может начинаться с дефиса. Передаём текст вместе с именем опции.
+	args := []string{"attach-manual", "--work-dir", view.Request.Dir, "--file", result.File, "--source=" + result.Source}
 	if replace {
 		args = append(args, "--replace")
 	}
@@ -1558,7 +1559,6 @@ func (s *Service) startAttachLocked(project, directory string, view *PackageView
 		args = append(args, "--cost-amount", strconv.FormatFloat(*result.CostAmount, 'f', -1, 64), "--cost-unit", result.CostUnit)
 	}
 	if note := dynvalue.Trim(result.Note); note != "" {
-		// Свободный текст с дефиса остаётся значением, а не новой опцией CLI.
 		args = append(args, "--note="+note)
 	}
 	steps := append(before, s.toolStep(project, "media_request", args, textAttachManualStep, false, nil))

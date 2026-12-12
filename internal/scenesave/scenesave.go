@@ -26,6 +26,7 @@ import (
 
 	"songframe/internal/acceptance"
 	"songframe/internal/cast"
+	"songframe/internal/derivedshot"
 	"songframe/internal/dynvalue"
 	"songframe/internal/production"
 	"songframe/internal/projectfs"
@@ -241,7 +242,8 @@ func affectedShots(project string, before, after any) ([]affected, *dynvalue.Obj
 	if before == nil || after == nil {
 		return nil, nil, nil, nil
 	}
-	initial, err := initialStates(project)
+	castValue := projectCast(project)
+	initial, err := cast.InitialStates(castValue)
 	if err != nil {
 		return nil, nil, nil, nil
 	}
@@ -250,14 +252,20 @@ func affectedShots(project string, before, after any) ([]affected, *dynvalue.Obj
 	if wasErr != nil || nowErr != nil {
 		return nil, nil, nil, nil
 	}
-	shots, err := changedShots(before, after, previous.Fingerprints, next.Fingerprints,
-		func(id string) (string, error) { return reasonAt(previous.Inputs[id], next.Inputs[id]), nil })
+	canKeep := inheritanceKeep(project, before, after, castValue)
+	shots, err := changedShots(before, after, previous.Fingerprints, next.Fingerprints, true, func(id string) (string, error) {
+		old, newInput := previous.Inputs[id], next.Inputs[id]
+		if canKeep(old, newInput) {
+			return "", nil
+		}
+		return reasonAt(old, newInput), nil
+	})
 	return shots, previous.Fingerprints, next.Fingerprints, err
 }
 
-// AffectedSceneIDs возвращает планы с изменёнными отпечатками и производные от них тем же
-// правилом, что оценка сохранения. Сценарный проход передаёт отпечатки обоих снимков кастинга:
-// сравнение предложения не должно скрывать последствия общих правил и зависимого материала.
+// AffectedSceneIDs возвращает планы с изменёнными отпечатками и производные от них.
+// Сценарные предложения публикуют реестр и представления без переноса приёмки. Сравнение
+// показывает последствия смены отпечатков, включая последствия для зависимого материала.
 func AffectedSceneIDs(before, after any, previous, next *dynvalue.Object) ([]string, error) {
 	if before == nil || previous == nil {
 		ids := []string{}
@@ -266,7 +274,7 @@ func AffectedSceneIDs(before, after any, previous, next *dynvalue.Object) ([]str
 		}
 		return ids, nil
 	}
-	shots, err := changedShots(before, after, previous, next, func(string) (string, error) { return textImpactStaging, nil })
+	shots, err := changedShots(before, after, previous, next, false, func(string) (string, error) { return textImpactStaging, nil })
 	if err != nil {
 		return nil, err
 	}
@@ -278,12 +286,12 @@ func AffectedSceneIDs(before, after any, previous, next *dynvalue.Object) ([]str
 }
 
 // changedShots — планы after, чей отпечаток в next отличается от previous, с причиной reason, плюс
-// производные (derived_from.shot) от планов с непустой причиной: им достаётся причина «собирается
-// из материала». Пустая причина означает «отпечаток сменился, но правка плана не касается» — её
-// дают только при сохранении кастинга; производный план с такой причиной получает причину своего
-// источника. Порядок — порядок планов after; повтор кода повторяется и в ответе. Без прежнего
+// производные (derived_from.shot) от них. Пустая причина означает автоматический перенос.
+// transferDerived включает перенос подтверждения материала при автоматическом переносе источника
+// сценария. При явной правке источника производный план получает предупреждение.
+// Порядок — порядок планов after; повтор кода повторяется и в ответе. Без прежнего
 // реестра или отпечатков (previous или next — nil) — пусто.
-func changedShots(before, after any, previous, next *dynvalue.Object, reason func(id string) (string, error)) ([]affected, error) {
+func changedShots(before, after any, previous, next *dynvalue.Object, transferDerived bool, reason func(id string) (string, error)) ([]affected, error) {
 	if before == nil || previous == nil || next == nil {
 		return nil, nil
 	}
@@ -300,10 +308,12 @@ func changedShots(before, after any, previous, next *dynvalue.Object, reason fun
 	}
 	for _, scene := range sceneList(after) {
 		id := dynvalue.ToString(dynvalue.Get(scene, "id"))
-		source, isString := dynvalue.GetPath(scene, "derived_from", "shot").(string)
-		if isString && source != "" && changed[source] != "" {
-			if changed[id] == "" {
+		source := derivedshot.Source(scene)
+		if sourceReason, sourceChanged := changed[source]; source != "" && sourceChanged && changed[id] == "" {
+			if sourceReason != "" {
 				changed[id] = textImpactDerived(source)
+			} else if transferDerived {
+				changed[id] = ""
 			}
 		}
 	}
@@ -321,6 +331,11 @@ func changedShots(before, after any, previous, next *dynvalue.Object, reason fun
 // Состояние и наличие производства берутся из производственного вида сохранённого реестра — того
 // же, что на страницах планов; план вне сохранённого реестра — planned без производства. Ничего не пишет.
 func SaveImpact(project string, draft any) (Impact, error) {
+	// У пригодного черновика сравниваем данные, которые запишет сохранение.
+	// Для черновика с ошибками сохраняем предварительную оценку по введённым значениям.
+	if prepared, err := scenario.PrepareScenes(project, draft); err == nil {
+		draft = prepared
+	}
 	saved := readRegistry(project)
 	shots, previous, next, err := affectedShots(project, saved, draft)
 	if err != nil {
@@ -534,10 +549,11 @@ func restampPackages(project string, shots map[string]bool, previous, next *dynv
 		return err
 	}
 	for _, item := range packages {
-		if !shots[item.shot] {
+		to := dynvalue.ToString(next.Value(item.shot))
+		if !shots[item.shot] || item.from == to {
 			continue
 		}
-		if _, err := restampPackage(item.directory, item.from, dynvalue.ToString(next.Value(item.shot))); err != nil {
+		if _, err := restampPackage(item.directory, item.from, to); err != nil {
 			return err
 		}
 	}
@@ -634,8 +650,8 @@ func keepPlans(project string, shots []affected, states map[string]production.Sh
 	return result, nil
 }
 
-// SaveScenesWithMode — scenario.saveScenes с режимом. production: затронутые принятые планы
-// становятся устаревшими сами, по несовпадению отпечатков. keep: планы, принятые и подготовленные
+// SaveScenesWithMode — scenario.saveScenes с режимом. production: при нерелевантном наследовании
+// принятие переносится автоматически. keep: все затронутые планы, принятые и подготовленные
 // по прежней постановке, получают новый отпечаток; ранее устаревшие остаются устаревшими, чтобы
 // правка опечатки не отменяла прежнюю сюжетную правку. Файл принятия в режиме keep проверяется до
 // записи реестра. Возвращает записанный реестр.
@@ -652,7 +668,7 @@ func SaveScenesWithMode(project string, data any, mode string) (*dynvalue.Object
 // SaveScenesKeeping — сохранение с выбором по плану: принятые планы из keep сохраняют принятие, как
 // в режиме keep, остальные задетые принятые планы становятся устаревшими, как в режиме production.
 // Так исправление проверки сценария переснимает один принятый план и оставляет другой, чьё видео
-// уже соответствует исправленным записям. Пустой keep равен режиму production.
+// уже соответствует исправленным записям. При нерелевантном наследовании перенос автоматический.
 func SaveScenesKeeping(project string, data any, keep []string) (*dynvalue.Object, error) {
 	if len(keep) == 0 {
 		return saveKeeping(project, data, nil)
@@ -660,8 +676,8 @@ func SaveScenesKeeping(project string, data any, keep []string) (*dynvalue.Objec
 	return saveKeeping(project, data, func(id string) bool { return slices.Contains(keep, id) })
 }
 
-// saveKeeping — запись реестра и перенос отпечатков принятия и пакетов на новые для планов, которые
-// keep оставляет принятыми; nil keep — без переноса (production).
+// saveKeeping — запись реестра и перенос отпечатков принятия и пакетов для планов с пустой
+// причиной или оставленных keep. nil keep означает обычное сохранение с автопереносом.
 //
 // Порядок: проверка черновика (scenario.PrepareScenes), перенос, запись файла. Перенос до записи делает сбой
 // безопасным для повтора: если упал перенос или запись, реестр на диске прежний, а повтор того же сохранения
@@ -678,15 +694,24 @@ func saveKeeping(project string, data any, keep func(string) bool) (*dynvalue.Ob
 	if err != nil {
 		return nil, err
 	}
-	if keep != nil {
-		shots, previous, next, err := affectedShots(project, before, prepared)
-		if err != nil {
-			return nil, err
+	shots, previous, next, err := affectedShots(project, before, prepared)
+	if err != nil {
+		return nil, err
+	}
+	kept := map[string]bool{}
+	for _, shot := range shots {
+		if shot.reason == "" || keep != nil && keep(shot.id) {
+			kept[shot.id] = true
 		}
-		if previous != nil && next != nil {
-			if err := keepFingerprints(project, prepared, shots, previous, next, keep); err != nil {
+	}
+	if len(kept) > 0 {
+		if keep == nil {
+			if _, err := writableStatus(project); err != nil {
 				return nil, err
 			}
+		}
+		if err := keepFingerprints(project, prepared, shots, previous, next, func(id string) bool { return kept[id] }); err != nil {
+			return nil, err
 		}
 	}
 	if err := scenario.WriteScenes(project, prepared); err != nil {

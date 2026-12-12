@@ -1,6 +1,7 @@
 /** Страница «Схемы»: локации кастинга, вкладки видов, холст редактора и запись черновика. */
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
+import { DEFAULT_ROOM } from '@shared/scheme-presets';
 import { commonTexts } from '@shared/texts/common';
 import { schemesTexts } from '@shared/texts/schemes';
 import { schemesPageOptions, schemesStorySnapshot } from '../../testing/schemesPageStories';
@@ -153,6 +154,93 @@ export const ObjectColor: Story = {
   }
 };
 
+export const ObjectNumbers: Story = {
+  name: 'Числа объекта · переходы сохраняют ошибку, исправление и сброс разрешают запись',
+  tags: ['ci'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const svg = await canvasOf(canvas, 'Площадь');
+    const roof = svg.querySelector('[data-object-id="o2"] path')!;
+    fireEvent.pointerDown(roof, { pointerId: 1 });
+    fireEvent.pointerUp(svg, { pointerId: 1 });
+    const name = await canvas.findByRole('textbox', { name: schemesTexts.objectName });
+    await userEvent.type(name, ' вечером');
+    const width = canvas.getByRole('spinbutton', { name: schemesTexts.width });
+    fireEvent.change(width, { target: { value: '0' } });
+    await expect(width).toHaveAttribute('aria-invalid', 'true');
+    await expect(saveButton(canvas)).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: commonTexts.fullscreen.open })).toBeDisabled();
+    const street = canvasElement.querySelector<HTMLElement>('[data-location-id="street"]')!;
+    await expect(street).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(street);
+    const another = svg.querySelector('[data-object-id="o1"] path')!;
+    fireEvent.pointerDown(another, { pointerId: 1 });
+    fireEvent.pointerUp(svg, { pointerId: 1 });
+    await expect(name).toHaveValue('Длинный дом вечером');
+    // Панорамирование доступно и не снимает выделение.
+    svg.scrollIntoView({ block: 'center' });
+    const box = svg.getBoundingClientRect();
+    const path = roof.getAttribute('d');
+    await userEvent.pointer({ keys: '[MouseLeft>]', target: svg, coords: { clientX: box.left + 20, clientY: box.top + 20 } });
+    await waitFor(() => expect(svg).toHaveStyle({ cursor: 'grabbing' }));
+    await userEvent.pointer({ target: svg, coords: { clientX: box.left + 70, clientY: box.top + 20 } });
+    await waitFor(() => expect(roof.getAttribute('d')).not.toBe(path));
+    await userEvent.pointer({ keys: '[/MouseLeft]', target: svg, coords: { clientX: box.left + 70, clientY: box.top + 20 } });
+    await expect(width).toHaveValue(0);
+    await userEvent.click(canvas.getByRole('button', { name: schemesTexts.displayVolume }));
+    await expect(width).toHaveValue(0);
+    await expect(saveButton(canvas)).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: schemesTexts.displayPlan }));
+    const height = canvas.getByRole('spinbutton', { name: schemesTexts.height });
+    fireEvent.change(height, { target: { value: '-1' } });
+    fireEvent.change(width, { target: { value: '0.01' } });
+    await expect(width).toHaveAttribute('aria-invalid', 'false');
+    await expect(height).toHaveAttribute('aria-invalid', 'true');
+    await expect(saveButton(canvas)).toBeDisabled();
+    await expect(schemesStorySnapshot().saves).toBe(0);
+    await userEvent.click(canvas.getByRole('button', { name: schemesTexts.resetGeometryInput }));
+    await expect(height).toHaveValue(12);
+    await expect(width).toHaveValue(0.01);
+    await expect(saveButton(canvas)).toBeEnabled();
+    await userEvent.click(saveButton(canvas));
+    await waitFor(() => expect(schemesStorySnapshot().saves).toBe(1));
+    const house = schemesStorySnapshot().document.schemes[0].objects.find((object) => object.id === 'o2');
+    await expect(house).toMatchObject({ name: 'Длинный дом вечером', height: 12, shape: { size: [0.01, 40] } });
+  }
+};
+
+export const RemoveObjectWithInvalidNumber: Story = {
+  name: 'Числа объекта · пустая ширина очищает значение, удаление объекта снимает блокировку',
+  tags: ['ci'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const svg = await canvasOf(canvas, 'Площадь');
+    const pick = (id: string): void => {
+      fireEvent.pointerDown(svg.querySelector(`[data-object-id="${id}"] path`)!, { pointerId: 1 });
+      fireEvent.pointerUp(svg, { pointerId: 1 });
+    };
+    pick('o7');
+    const width = await canvas.findByRole('spinbutton', { name: schemesTexts.lineWidth });
+    fireEvent.change(width, { target: { value: '0' } });
+    await expect(width).toHaveAttribute('aria-invalid', 'true');
+    await userEvent.clear(width);
+    await expect(saveButton(canvas)).toBeEnabled();
+    pick('o2');
+    const rotation = await canvas.findByRole('spinbutton', { name: schemesTexts.rotation });
+    await userEvent.clear(rotation);
+    await expect(saveButton(canvas)).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: schemesTexts.deleteObject }));
+    await expect(canvas.getByText(schemesTexts.noSelection)).toBeVisible();
+    await expect(saveButton(canvas)).toBeEnabled();
+    await userEvent.click(saveButton(canvas));
+    await waitFor(() => expect(schemesStorySnapshot().saves).toBe(1));
+    const objects = schemesStorySnapshot().document.schemes[0].objects;
+    await expect(objects.some((object) => object.id === 'o2')).toBe(false);
+    const line = objects.find((object) => object.id === 'o7');
+    await expect(line?.shape.type === 'line' && line.shape.width === undefined).toBe(true);
+  }
+};
+
 export const EmptyProject: Story = {
   name: 'Схем ещё нет · создание схемы',
   tags: ['ci'],
@@ -184,7 +272,7 @@ export const NoLocations: Story = {
 };
 
 export const Fullscreen: Story = {
-  name: 'Во весь экран · правки в окне, «Сохранить» в шапке, закрытие без вопросов',
+  name: 'Во весь экран · правки и сохранение в окне, ошибочный ввод остаётся до сброса',
   tags: ['ci'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -192,13 +280,23 @@ export const Fullscreen: Story = {
     await canvasOf(canvas, 'Площадь');
     await userEvent.click(canvas.getByRole('button', { name: commonTexts.fullscreen.open }));
     const dialog = within(await page.findByRole('dialog', { name: schemesTexts.fullscreenTitle({ location: 'Площадь' }) }));
-    await canvasOf(dialog, 'Площадь');
+    const svg = await canvasOf(dialog, 'Площадь');
     // В окне нет кнопки «Во весь экран», а холст выше, чем на странице.
     await expect(dialog.queryByRole('button', { name: commonTexts.fullscreen.open })).toBeNull();
     const title = dialog.getByRole('textbox', { name: schemesTexts.schemeTitle });
     await userEvent.type(title, ' вечером');
     // Правка в окне сразу уходит во временный файл.
     await waitFor(() => expect(schemesStorySnapshot().draft).toContain('Площадь вечером'));
+    fireEvent.pointerDown(svg.querySelector('[data-object-id="o2"] path')!, { pointerId: 1 });
+    fireEvent.pointerUp(svg, { pointerId: 1 });
+    const width = await dialog.findByRole('spinbutton', { name: schemesTexts.width });
+    await userEvent.clear(width);
+    await expect(dialog.getByRole('button', { name: commonTexts.save })).toBeDisabled();
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.close }));
+    await expect(width).toBeVisible();
+    await expect(width).toHaveValue(null);
+    await userEvent.click(dialog.getByRole('button', { name: schemesTexts.resetGeometryInput }));
+    await expect(width).toHaveValue(16);
     await userEvent.click(dialog.getByRole('button', { name: commonTexts.save }));
     await waitFor(() => expect(schemesStorySnapshot().saves).toBe(1));
     // Закрытие ничего не теряет и не спрашивает.
@@ -320,8 +418,18 @@ export const Volume: Story = {
     ]);
     await userEvent.click(options.getByRole('option', { name: volume.topForms.ridge }));
     const rise = canvas.getByRole('spinbutton', { name: volume.rise }) as HTMLInputElement;
-    await userEvent.clear(rise);
-    await userEvent.type(rise, '4');
+    fireEvent.change(rise, { target: { value: '0' } });
+    await expect(rise).toHaveAttribute('aria-invalid', 'true');
+    await expect(saveButton(canvas)).toBeDisabled();
+    await userEvent.click(canvas.getByRole('combobox', { name: volume.top }));
+    await userEvent.click(await page.findByRole('option', { name: volume.topForms.none }));
+    await expect(canvas.queryByRole('spinbutton', { name: volume.rise })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: schemesTexts.resetGeometryInput })).toBeNull();
+    await userEvent.click(canvas.getByRole('combobox', { name: volume.top }));
+    await userEvent.click(await page.findByRole('option', { name: volume.topForms.ridge }));
+    const newRise = canvas.getByRole('spinbutton', { name: volume.rise });
+    await userEvent.clear(newRise);
+    await userEvent.type(newRise, '4');
     await userEvent.click(canvas.getByRole('combobox', { name: volume.axis }));
     await userEvent.click(await page.findByRole('option', { name: volume.axes.y }));
     // Вид объёма: сцена построена, подпись дома над его верхом, стрелка севера и подсказка про клетку земли.
@@ -425,20 +533,43 @@ export const AddRoom: Story = {
     const canvas = within(canvasElement);
     const page = within(canvasElement.ownerDocument.body);
     await canvasOf(canvas, 'Площадь');
-    await presetMenuItem(canvasElement, canvas, schemesTexts.presets.room.menu);
-    const dialog = within(await page.findByRole('dialog', { name: schemesTexts.presets.room.title }));
+    const room = schemesTexts.presets.room;
+    const openRoom = async (): Promise<Canvas> => {
+      await presetMenuItem(canvasElement, canvas, room.menu);
+      return within(await page.findByRole('dialog', { name: room.title }));
+    };
+    const first = await openRoom();
+    const width = first.getByRole('spinbutton', { name: room.width });
+    const height = first.getByRole('spinbutton', { name: room.height });
+    const add = (): HTMLElement => first.getByRole('button', { name: room.confirm });
+    await userEvent.clear(width);
+    await expect(width).toHaveAttribute('aria-invalid', 'true');
+    await expect(add()).toBeDisabled();
+    await userEvent.clear(height);
+    await userEvent.type(height, '0');
+    await userEvent.type(width, '6');
+    await expect(height).toHaveAttribute('aria-invalid', 'true');
+    await expect(add()).toBeDisabled();
+    await userEvent.click(first.getByRole('button', { name: commonTexts.cancel }));
+    await waitFor(() => expect(page.queryByRole('dialog', { name: room.title })).not.toBeInTheDocument());
+    await expect(canvas.getByText(schemesTexts.objectsCount({ count: 7 }))).toBeVisible();
+    // Новое открытие берёт последние пригодные числа. Пустая ширина и слишком малая высота не добавили комнату.
+    const dialog = await openRoom();
+    await expect(dialog.getByRole('spinbutton', { name: room.width })).toHaveValue(6);
+    await expect(dialog.getByRole('spinbutton', { name: room.height })).toHaveValue(DEFAULT_ROOM.height);
+    await expect(dialog.getByRole('button', { name: room.confirm })).toBeEnabled();
     for (const [label, value] of [
-      [schemesTexts.presets.room.width, '6'],
-      [schemesTexts.presets.room.length, '8'],
-      [schemesTexts.presets.room.height, '3']
+      [room.length, '8'],
+      [room.height, '3']
     ]) {
       const field = dialog.getByRole('spinbutton', { name: label });
       await userEvent.clear(field);
       await userEvent.type(field, value);
     }
-    await userEvent.click(dialog.getByRole('button', { name: schemesTexts.presets.room.confirm }));
+    await expect(dialog.getByRole('button', { name: room.confirm })).toBeEnabled();
+    await userEvent.click(dialog.getByRole('button', { name: room.confirm }));
     // Пока окно закрывается, страница под ним недоступна для поиска по ролям.
-    await waitFor(() => expect(page.queryByRole('dialog', { name: schemesTexts.presets.room.title })).not.toBeInTheDocument());
+    await waitFor(() => expect(page.queryByRole('dialog', { name: room.title })).not.toBeInTheDocument());
     await expect(await canvas.findByText(schemesTexts.objectsCount({ count: 12 }))).toBeVisible();
     await userEvent.click(saveButton(canvas));
     await waitFor(() => expect(schemesStorySnapshot().saves).toBe(1));

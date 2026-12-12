@@ -43,18 +43,49 @@ export const LongNames: Story = {
   }
 };
 export const Vehicle: Story = {
-  name: 'Транспорт · длина, ширина и высота; смена типа снимает длину и ширину',
+  name: 'Транспорт · размеры, независимые ошибки, сброс и смена типа',
+  tags: ['ci'],
   args: { variant: 'vehicle' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('spinbutton', { name: castTexts.vehicleLength })).toHaveValue(7);
-    await expect(canvas.getByRole('spinbutton', { name: castTexts.vehicleWidth })).toHaveValue(null);
+    const length = () => canvas.getByRole('spinbutton', { name: castTexts.vehicleLength });
+    const width = () => canvas.getByRole('spinbutton', { name: castTexts.vehicleWidth });
+    const save = () => canvas.getByRole('button', { name: commonTexts.save });
+    await expect(length()).toHaveValue(7);
+    await expect(width()).toHaveValue(null);
     await expect(canvas.getByText(castTexts.vehicleWidthHint)).toBeVisible();
     await expect(canvas.getByRole('spinbutton', { name: castTexts.vehicleHeight })).toHaveValue(3.2);
+    await userEvent.clear(length());
+    await userEvent.type(length(), '501');
+    await userEvent.type(width(), '0');
+    await expect(length()).toHaveAttribute('aria-invalid', 'true');
+    await expect(width()).toHaveAttribute('aria-invalid', 'true');
+    await expect(save()).toBeDisabled();
+    await userEvent.clear(width());
+    await expect(width()).toHaveAttribute('aria-invalid', 'false');
+    await expect(save()).toBeDisabled();
+    await userEvent.clear(length());
+    await userEvent.type(length(), '500');
+    await expect(save()).toBeEnabled();
+    await userEvent.type(width(), '0');
+    await expect(save()).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: 'Сбросить модель' }));
+    await expect(length()).toHaveValue(7);
+    await expect(width()).toHaveValue(null);
+    await waitFor(() => expect(canvas.queryByText(commonTexts.unsavedChanges)).not.toBeInTheDocument());
+    await userEvent.type(width(), '0');
+    const heading = canvas.getByRole('button', { name: /Грузовик.*truck/ });
+    await userEvent.click(heading);
+    await waitFor(() => expect(canvas.queryByText(commonTexts.unsavedChanges)).not.toBeInTheDocument());
+    await userEvent.click(heading);
+    await expect(width()).toHaveValue(null);
+    await userEvent.type(width(), '0');
+    await expect(save()).toBeDisabled();
     await userEvent.click(canvas.getByRole('combobox', { name: 'Тип' }));
     await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: 'Предмет' }));
     await waitFor(() => expect(canvas.queryByRole('spinbutton', { name: castTexts.vehicleLength })).not.toBeInTheDocument());
     await expect(canvas.getByRole('spinbutton', { name: castTexts.height })).toHaveValue(3.2);
+    await expect(save()).toBeEnabled();
   }
 };
 export const WithoutDictionary: Story = { name: 'Нет словаря · свои свойства состояния', args: { variant: 'no-dictionary' } };

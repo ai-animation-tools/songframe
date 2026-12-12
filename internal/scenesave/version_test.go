@@ -19,7 +19,7 @@ func testSaveVersion(t *testing.T, project string, input any, kind string) strin
 	t.Helper()
 	lock := projectfs.LockProject(project)
 	defer lock.Unlock()
-	paths, err := saveVersionPaths(project)
+	paths, err := saveVersionPaths(project, kind)
 	if err != nil {
 		t.Fatal(err)
 	}

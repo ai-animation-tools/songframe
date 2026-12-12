@@ -198,6 +198,35 @@ export const AttemptSource: Story = {
   }
 };
 
+export const InvalidInputAndSourceReset: Story = {
+  name: 'Ошибочный ввод участка · подстановка из плеера и смена источника сбрасывают свои поля',
+  tags: ['ci'],
+  play: async (context) => {
+    const body = within(await dialog(context));
+    const source = (name: string) => body.findByRole('radio', { name: new RegExp(name) });
+    const start = () => body.getByRole('spinbutton', { name: texts.segment.start });
+    const end = () => body.getByRole('spinbutton', { name: texts.segment.end });
+    await userEvent.click(await source(texts.choice.accepted));
+    await userEvent.type(body.getByRole('textbox', { name: new RegExp(texts.request.label) }), 'Поменять погоду');
+    await expect(start()).toHaveValue(0);
+    await expect(startButton(body)).toBeEnabled();
+    await userEvent.type(start(), '99');
+    await expect(startButton(body)).toBeDisabled();
+    await expect(start()).toHaveAttribute('aria-invalid', 'true');
+    // Время плеера и прежняя числовая модель равны нулю, но видимая строка всё равно сбрасывается.
+    await userEvent.click(body.getByRole('button', { name: texts.segment.setStart }));
+    await waitFor(() => expect(start()).toHaveValue(0));
+    await expect(startButton(body)).toBeEnabled();
+    await userEvent.type(end(), '9');
+    await expect(end()).toHaveAttribute('aria-invalid', 'true');
+    await expect(startButton(body)).toBeDisabled();
+    await userEvent.click(await source(texts.choice.original));
+    await waitFor(() => expect(end()).toHaveValue(11));
+    await expect(end()).toHaveAttribute('aria-invalid', 'false');
+    await expect(startButton(body)).toBeEnabled();
+  }
+};
+
 export const SegmentOutOfLimit: Story = {
   name: 'Участок вне предела · ошибка и «Начать правку» недоступна',
   tags: ['ci'],

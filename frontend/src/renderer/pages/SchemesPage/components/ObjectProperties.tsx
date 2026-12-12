@@ -16,8 +16,21 @@ const FIELDS_GRID = { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, m
 const WIDE_FIELD = { gridColumn: 'span 2' } as const;
 const FULL_ROW = { gridColumn: '1 / -1' } as const;
 
+type NumberInputProps = (field: string) => { resetKey: object; disabled: boolean; onValidityChange(valid: boolean): void };
+
+/** У заданной толщины, размера и подъёма верха ноль запрещён, а положительное число может быть сколь угодно малым. */
+const positiveMeasure = (value: number): string | null => (value > 0 ? null : schemesTexts.positiveMeasure);
+
 /** Поля геометрии по типу фигуры: центр, размеры и поворот, координаты точки, ширина и флаги линии. */
-function ShapeFields({ shape, onChange }: { shape: SchemeShape; onChange(shape: SchemeShape): void }): ReactElement {
+function ShapeFields({
+  shape,
+  onChange,
+  numberInput
+}: {
+  shape: SchemeShape;
+  onChange(shape: SchemeShape): void;
+  numberInput: NumberInputProps;
+}): ReactElement {
   const pair = (point: SchemePoint, index: 0 | 1, value: number | undefined): SchemePoint =>
     index === 0 ? [value ?? point[0], point[1]] : [point[0], value ?? point[1]];
   switch (shape.type) {
@@ -30,32 +43,53 @@ function ShapeFields({ shape, onChange }: { shape: SchemeShape; onChange(shape: 
           <NumberField
             label={schemesTexts.centerX}
             value={shape.center[0]}
+            {...numberInput('center-x')}
             onChange={(value) => onChange({ ...shape, center: pair(shape.center, 0, value) })}
           />
           <NumberField
             label={schemesTexts.centerY}
             value={shape.center[1]}
+            {...numberInput('center-y')}
             onChange={(value) => onChange({ ...shape, center: pair(shape.center, 1, value) })}
           />
           <NumberField
             label={shape.type === 'rect' ? schemesTexts.width : schemesTexts.radiusX}
             value={size[0]}
-            onChange={(value) => value !== undefined && value > 0 && onChange(sized(pair(size, 0, value)))}
+            {...numberInput('size-x')}
+            validateValue={positiveMeasure}
+            onChange={(value) => onChange(sized(pair(size, 0, value)))}
           />
           <NumberField
             label={shape.type === 'rect' ? schemesTexts.depth : schemesTexts.radiusY}
             value={size[1]}
-            onChange={(value) => value !== undefined && value > 0 && onChange(sized(pair(size, 1, value)))}
+            {...numberInput('size-y')}
+            validateValue={positiveMeasure}
+            onChange={(value) => onChange(sized(pair(size, 1, value)))}
           />
-          <NumberField label={schemesTexts.rotation} value={shape.rotation ?? 0} onChange={(value) => onChange({ ...shape, rotation: value ?? 0 })} />
+          <NumberField
+            label={schemesTexts.rotation}
+            value={shape.rotation ?? 0}
+            {...numberInput('rotation')}
+            onChange={(value) => onChange({ ...shape, rotation: value ?? 0 })}
+          />
         </Box>
       );
     }
     case 'point':
       return (
         <Box sx={FIELDS_GRID}>
-          <NumberField label={schemesTexts.pointX} value={shape.at[0]} onChange={(value) => onChange({ ...shape, at: pair(shape.at, 0, value) })} />
-          <NumberField label={schemesTexts.pointY} value={shape.at[1]} onChange={(value) => onChange({ ...shape, at: pair(shape.at, 1, value) })} />
+          <NumberField
+            label={schemesTexts.pointX}
+            value={shape.at[0]}
+            {...numberInput('point-x')}
+            onChange={(value) => onChange({ ...shape, at: pair(shape.at, 0, value) })}
+          />
+          <NumberField
+            label={schemesTexts.pointY}
+            value={shape.at[1]}
+            {...numberInput('point-y')}
+            onChange={(value) => onChange({ ...shape, at: pair(shape.at, 1, value) })}
+          />
         </Box>
       );
     case 'line':
@@ -65,8 +99,10 @@ function ShapeFields({ shape, onChange }: { shape: SchemeShape; onChange(shape: 
             label={schemesTexts.lineWidth}
             value={shape.width}
             optional
+            {...numberInput('line-width')}
+            validateValue={positiveMeasure}
             helperText={schemesTexts.lineWidthHint}
-            onChange={(value) => onChange({ ...shape, width: value !== undefined && value > 0 ? value : undefined })}
+            onChange={(value) => onChange({ ...shape, width: value })}
           />
           <FormControlLabel
             control={<Checkbox checked={!!shape.smooth} onChange={(event) => onChange({ ...shape, smooth: event.target.checked })} />}
@@ -115,7 +151,15 @@ function withForm(top: SchemeTop | undefined, form: SchemeTopForm): SchemeTop {
  * Поля объёма объекта: подъём над землёй, верх и округлое тело. Показываются только допустимые для
  * фигуры формы; эллипсоид и верх взаимоисключающие.
  */
-function VolumeFields({ object, onChange }: { object: SchemeObject; onChange(object: SchemeObject): void }): ReactElement {
+function VolumeFields({
+  object,
+  onChange,
+  numberInput
+}: {
+  object: SchemeObject;
+  onChange(object: SchemeObject): void;
+  numberInput: NumberInputProps;
+}): ReactElement {
   const texts = schemesTexts.volume;
   const forms = topForms(object.shape);
   const rounded = object.shape.type === 'rect' || object.shape.type === 'ellipse';
@@ -128,6 +172,8 @@ function VolumeFields({ object, onChange }: { object: SchemeObject; onChange(obj
           label={texts.elevation}
           value={object.elevation}
           optional
+          min={0}
+          {...numberInput('elevation')}
           helperText={texts.elevationHint}
           sx={WIDE_FIELD}
           onChange={(value) => onChange({ ...object, elevation: value !== undefined && value > 0 ? value : undefined })}
@@ -156,7 +202,9 @@ function VolumeFields({ object, onChange }: { object: SchemeObject; onChange(obj
           <NumberField
             label={texts.rise}
             value={top.rise}
-            onChange={(value) => value !== undefined && value > 0 && onChange({ ...object, top: { ...top, rise: value } })}
+            {...numberInput('rise')}
+            validateValue={positiveMeasure}
+            onChange={(value) => value !== undefined && onChange({ ...object, top: { ...top, rise: value } })}
           />
         ) : null}
         {top?.form === 'ridge' ? (
@@ -216,13 +264,19 @@ export function ObjectProperties({
   object,
   entities,
   onChange,
-  onDelete
+  onDelete,
+  numberResetKey,
+  numbersDisabled,
+  onNumberValidityChange
 }: {
   object: SchemeObject | null;
   /** Сущности кастинга, с которыми можно связать объект (без локации самой схемы и мира сцены). */
   entities: readonly SchemeEntity[];
   onChange(object: SchemeObject): void;
   onDelete(): void;
+  numberResetKey: object;
+  numbersDisabled: boolean;
+  onNumberValidityChange(field: string, valid: boolean): void;
 }): ReactElement {
   if (!object) {
     return (
@@ -233,6 +287,11 @@ export function ObjectProperties({
       </Paper>
     );
   }
+  const numberInput: NumberInputProps = (field) => ({
+    resetKey: numberResetKey,
+    disabled: numbersDisabled,
+    onValidityChange: (valid) => onNumberValidityChange(field, valid)
+  });
   return (
     <Paper variant="outlined" sx={{ p: 2 }}>
       <Stack spacing={1.5}>
@@ -250,6 +309,8 @@ export function ObjectProperties({
             label={schemesTexts.height}
             value={object.height}
             optional
+            min={0}
+            {...numberInput('height')}
             onChange={(value) => onChange({ ...object, height: value !== undefined && value > 0 ? value : undefined })}
           />
           {/* Цвет нужен только человеку на холсте: любой из системной палитры, сброс — к цвету по умолчанию. */}
@@ -296,8 +357,8 @@ export function ObjectProperties({
           </TextField>
         </Box>
         <Typography variant="subtitle2">{schemesTexts.shapeType({ type: schemesTexts.tools[object.shape.type] })}</Typography>
-        <ShapeFields shape={object.shape} onChange={(shape) => onChange({ ...object, shape })} />
-        <VolumeFields object={object} onChange={onChange} />
+        <ShapeFields shape={object.shape} onChange={(shape) => onChange({ ...object, shape })} numberInput={numberInput} />
+        <VolumeFields object={object} onChange={onChange} numberInput={numberInput} />
         <Stack direction="row" spacing={1.5} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}>
           <ActionButton color="error" startIcon={<DeleteOutlineIcon />} onClick={onDelete}>
             {schemesTexts.deleteObject}

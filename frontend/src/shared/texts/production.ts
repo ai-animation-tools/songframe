@@ -899,6 +899,8 @@ export const productionTexts = {
     shot: 'План',
     shotOption: ({ id, title }: { id: string; title: string }) => (title ? `${id} · ${title}` : id),
     frame: 'Номер кадра',
+    frameInteger: 'Введите целый номер кадра.',
+    frameInvalid: 'Исправьте номер кадра.',
     frameRange: ({ last }: { last: number }) => `От 0 до ${last}`,
     first: 'Первый',
     last: 'Последний',

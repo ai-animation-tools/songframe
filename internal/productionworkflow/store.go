@@ -327,14 +327,19 @@ func (s Store) WriteDiscarded(project, shot, id string) error {
 	if err := projectfs.CheckWrite(project); err != nil {
 		return err
 	}
-	marker := dynvalue.NewObject()
-	marker.Set("schemaVersion", float64(1))
-	marker.Set("discarded", id)
-	if err := writeJSON(s.Path(project, shot), marker); err != nil {
+	if err := writeJSON(s.Path(project, shot), discardedMarker(id)); err != nil {
 		return err
 	}
 	s.prune(project, shot, nil)
 	return nil
+}
+
+// discardedMarker — единый формат отметки для обычного отклонения и публикации исправления.
+func discardedMarker(id string) *dynvalue.Object {
+	marker := dynvalue.NewObject()
+	marker.Set("schemaVersion", float64(1))
+	marker.Set("discarded", id)
+	return marker
 }
 
 // Remove удаляет запись плана вместе с копиями кандидатов (запись, которую уже нельзя показать).

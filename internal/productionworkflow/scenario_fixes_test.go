@@ -1,14 +1,136 @@
 package productionworkflow
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
 
 	"songframe/internal/dynvalue"
 	"songframe/internal/providers"
+	"songframe/internal/scenarioapply"
+	"songframe/internal/scenesave"
 )
+
+// blockedScenarioFix — подставной отказ агента с правкой одного свойства плана M03.
+const blockedScenarioFix = `{"schemaVersion":1,"stage":"blocked","reason":"Состояние расходится с действием.","problems":[{"phase":"before","entity":"boat","property":"dirt","conflict":"Нужна сухая поверхность.","fix":"сухая"}]}`
+
+// scenarioFixFile читает байты конкретного файла, чтобы отличить сохранённую пользователем
+// версию от перезаписи или пересериализации при отказе.
+func scenarioFixFile(t *testing.T, path string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+// TestScenarioFixPreservesLateSave завершает обычное сохранение страницы «Сценарий» после
+// первичной проверки отказа. Старое исправление не имеет права переписать его результат.
+func TestScenarioFixPreservesLateSave(t *testing.T) {
+	run := ownRun(t)
+	stored := refuse(t, run, "M03", blockedScenarioFix)
+	registry := filepath.Join(run.project, "plan", "scenes.json")
+	proposal := run.workflow.store.Path(run.project, "M03")
+	originalProposal := scenarioFixFile(t, proposal)
+	draft := mustParse(t, scenarioFixFile(t, registry))
+	scenes, _ := dynvalue.AsArray(dynvalue.Get(draft, "scenes"))
+	for _, scene := range scenes {
+		if dynvalue.Get(scene, "id") == "M03" {
+			scene.(*dynvalue.Object).Set("state_changes", mustParse(t, []byte(`{"before":{"boat":{"dirt":"Свежая правка пользователя"}}}`)))
+		}
+	}
+	saver := scenesave.Saver{Journal: scenarioapply.NewStore(run.local)}
+	impact, err := saver.SaveImpact(run.project, draft)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var late []byte
+	previous := beforeScenarioFixPublish
+	t.Cleanup(func() { beforeScenarioFixPublish = previous })
+	beforeScenarioFixPublish = func(project string) error {
+		if _, err := saver.SaveScenesWithMode(project, draft, scenesave.ModeProduction, impact.ProductionVersion); err != nil {
+			return err
+		}
+		late = scenarioFixFile(t, registry)
+		return nil
+	}
+
+	_, err = run.workflow.FixScenario(run.project, "M03", "", stored.ID())
+	if len(late) == 0 {
+		t.Fatalf("позднее сохранение не произошло: %v", err)
+	}
+	if !bytes.Equal(late, scenarioFixFile(t, registry)) {
+		t.Fatalf("исправление затёрло позднее сохранение: %v", err)
+	}
+	if err == nil || err.Error() != textProposalStale {
+		t.Fatalf("ожидался отказ по устаревшему предложению: %v", err)
+	}
+	if !bytes.Equal(originalProposal, scenarioFixFile(t, proposal)) {
+		t.Fatal("устаревший отказ был закрыт")
+	}
+}
+
+// TestScenarioFixRollsBackWhenDiscardFails запрещает создать временный файл только в каталоге
+// предложения. Записанные ранее в этой публикации сцены восстанавливаются, отказ можно повторить.
+func TestScenarioFixRollsBackWhenDiscardFails(t *testing.T) {
+	run := ownRun(t)
+	stored := refuse(t, run, "M03", blockedScenarioFix)
+	registry := filepath.Join(run.project, "plan", "scenes.json")
+	proposal := run.workflow.store.Path(run.project, "M03")
+	originalScenes := scenarioFixFile(t, registry)
+	originalProposal := scenarioFixFile(t, proposal)
+	dir := filepath.Dir(proposal)
+	info, err := os.Stat(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(dir, info.Mode().Perm()); err != nil {
+			t.Error(err)
+		}
+	})
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	probe, err := os.CreateTemp(dir, ".permission-probe-")
+	if err == nil {
+		probe.Close()
+		os.Remove(probe.Name())
+		t.Skip("файловая система разрешает запись в каталог без права записи")
+	}
+	if !errors.Is(err, os.ErrPermission) {
+		t.Fatalf("не удалось ограничить запись в каталог отказа: %v", err)
+	}
+
+	_, err = run.workflow.FixScenario(run.project, "M03", "", stored.ID())
+	if !errors.Is(err, os.ErrPermission) {
+		t.Fatalf("ожидался отказ записи отметки: %v", err)
+	}
+	if !bytes.Equal(originalProposal, scenarioFixFile(t, proposal)) {
+		t.Fatal("при сбое изменилась запись отказа")
+	}
+	if !bytes.Equal(originalScenes, scenarioFixFile(t, registry)) {
+		t.Fatal("сценарий изменён после сбоя записи отметки")
+	}
+	if scenarioapply.NewStore(run.local).Pending(run.project) {
+		t.Fatal("успешный откат оставил незавершённый журнал")
+	}
+
+	if err := os.Chmod(dir, info.Mode().Perm()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run.workflow.FixScenario(run.project, "M03", "", stored.ID()); err != nil {
+		t.Fatalf("повтор после исправления доступа: %v", err)
+	}
+	if bytes.Equal(originalScenes, scenarioFixFile(t, registry)) || run.workflow.store.Read(run.project, "M03") != nil {
+		t.Fatal("повтор не опубликовал сценарий и закрытие отказа")
+	}
+}
 
 // refuse запускает описание плана shot и завершает задание ответом result; возвращает запись.
 func refuse(t *testing.T, run *goldenRun, shot, result string) *Stored {

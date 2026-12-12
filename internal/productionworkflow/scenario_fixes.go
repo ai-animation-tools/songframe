@@ -9,7 +9,9 @@ import (
 	"songframe/internal/cast"
 	"songframe/internal/dynvalue"
 	"songframe/internal/production"
+	"songframe/internal/projectfs"
 	"songframe/internal/scenario"
+	"songframe/internal/scenarioapply"
 	"songframe/internal/scenesave"
 )
 
@@ -25,6 +27,10 @@ import (
 
 // blockedStage — значение stage отказа со списком противоречий.
 const blockedStage = "blocked"
+
+// beforeScenarioFixPublish позволяет в тесте завершить сохранение между первичной и финальной
+// сверками, не подменяя владельца записи сценария.
+var beforeScenarioFixPublish = func(string) error { return nil }
 
 // planFields — поля постановки, которые может назвать противоречие без исправления.
 var planFields = []string{"action", "camera", "continuity", "references", "viewpoint"}
@@ -265,10 +271,9 @@ func fixesOf(proposal *dynvalue.Object) []*dynvalue.Object {
 	return fixes
 }
 
-// FixScenario — productionWorkflow.fixScenario: исправления отказа id записываются в state_changes
-// плана shot и сохраняются, как правка постановки на странице «Сценарий» (режим production), а
-// отказ отклоняется. Исправление, которое изменило бы постановку принятого плана (через
-// наследование состояния), не вносится: такую правку пользователь делает на странице «Сценарий».
+// FixScenario — productionWorkflow.fixScenario: значения отказа id попадают в state_changes
+// плана shot, сценарий и отметка отклонения публикуются вместе. Исправление, которое изменило бы
+// постановку другого принятого плана, пользователь вносит на странице «Сценарий».
 // Новое задание описания интерфейс запускает обычной подготовкой.
 func (w *Workflow) FixScenario(project, shot, packageDir, id string) (View, error) {
 	w.mu.Lock()
@@ -294,13 +299,39 @@ func (w *Workflow) FixScenario(project, shot, packageDir, id string) (View, erro
 	if len(fixes) == 0 {
 		return View{}, errors.New(textFixUnavailable)
 	}
-	registry, err := readJSON(filepath.Join(c.Project, "plan", "scenes.json"))
-	if err != nil {
+	if err := beforeScenarioFixPublish(c.Project); err != nil {
 		return View{}, err
 	}
-	draft, ok := dynvalue.DeepClone(registry).(*dynvalue.Object)
+	if err := w.publishScenarioFix(c.Project, shot, stored, fixes); err != nil {
+		return View{}, err
+	}
+	return w.view(c.Project, shot, packageDir)
+}
+
+// publishScenarioFix перечитывает входы и оценивает затронутые планы под границей публикации.
+// Другой писатель может успеть после первой сверки, поэтому проверка действует до конца журнала.
+func (w *Workflow) publishScenarioFix(project, shot string, stored *Stored, fixes []*dynvalue.Object) error {
+	lock := projectfs.LockProject(project)
+	defer lock.Unlock()
+	current := w.store.Read(project, shot)
+	if current == nil || dynvalue.Stringify(current.Tree) != dynvalue.Stringify(stored.Tree) {
+		return errors.New(textProposalStale)
+	}
+	same, err := w.sameSnapshotLocked(project, shot, stored)
+	if err != nil {
+		return err
+	}
+	if !same {
+		return errors.New(textProposalStale)
+	}
+	registry, err := readJSON(filepath.Join(project, "plan", "scenes.json"))
+	if err != nil {
+		return err
+	}
+	// Реестр прочитан только для этой операции, до публикации его меняем лишь в памяти.
+	draft, ok := registry.(*dynvalue.Object)
 	if !ok {
-		return View{}, errors.New(textFixUnavailable)
+		return errors.New(textFixUnavailable)
 	}
 	scenes, _ := dynvalue.AsArray(draft.Value("scenes"))
 	var scene *dynvalue.Object
@@ -310,7 +341,7 @@ func (w *Workflow) FixScenario(project, shot, packageDir, id string) (View, erro
 		}
 	}
 	if scene == nil {
-		return View{}, errors.New(textFixUnavailable)
+		return errors.New(textFixUnavailable)
 	}
 	changes, _ := scene.Value("state_changes").(*dynvalue.Object)
 	if changes == nil {
@@ -337,9 +368,9 @@ func (w *Workflow) FixScenario(project, shot, packageDir, id string) (View, erro
 		changes.Delete("after")
 		changes.Set("after", after)
 	}
-	impact, err := scenesave.SaveImpact(c.Project, draft)
+	impact, err := scenesave.SaveImpact(project, draft)
 	if err != nil {
-		return View{}, err
+		return err
 	}
 	accepted := []string{}
 	for _, item := range impact.Shots {
@@ -348,13 +379,20 @@ func (w *Workflow) FixScenario(project, shot, packageDir, id string) (View, erro
 		}
 	}
 	if len(accepted) > 0 {
-		return View{}, errors.New(textFixTouchesAccepted(accepted))
+		return errors.New(textFixTouchesAccepted(accepted))
 	}
-	if _, err := scenesave.SaveScenesWithMode(c.Project, draft, scenesave.ModeProduction); err != nil {
-		return View{}, err
+	prepared, err := scenario.PrepareScenes(project, draft)
+	if err != nil {
+		return err
 	}
-	if err := w.store.WriteDiscarded(c.Project, shot, id); err != nil {
-		return View{}, err
+	files := []scenarioapply.Change{
+		{Path: "plan/scenes.json", Next: scenario.Encode(prepared)},
+		{Path: rel(project, w.store.Path(project, shot)), Next: scenario.Encode(discardedMarker(stored.ID()))},
 	}
-	return w.view(c.Project, shot, packageDir)
+	defer lock.Changed()
+	if err := scenarioapply.NewStore(w.options.LocalDir).PublishLocked(project, files); err != nil {
+		return err
+	}
+	w.store.prune(project, shot, nil)
+	return nil
 }

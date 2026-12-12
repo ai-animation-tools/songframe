@@ -95,6 +95,8 @@ export function ShotFrameDialog({
   const last = edit ? edit.frames - 1 : 0;
   // По умолчанию — последний кадр: непрерывный стык продолжает конец принятого участка.
   const [number, setNumber] = useState(last);
+  const [frameValid, setFrameValid] = useState(true);
+  const [frameReset, setFrameReset] = useState<object | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [video, setVideo] = useState<HTMLVideoElement | null>(null);
@@ -111,14 +113,19 @@ export function ShotFrameDialog({
     return () => video.removeEventListener('loadedmetadata', seek);
   }, [video, number, fps, shotId]);
 
+  /** Явный выбор кадра вытесняет ошибочную строку, даже если числовая модель уже равна кадру. */
+  const chooseFrame = (frameNumber: number): void => {
+    setNumber(frameNumber);
+    setFrameReset({});
+  };
   const chooseShot = (id: string): void => {
     const next = source.shots.find((item) => item.id === id);
     setShotId(id);
-    setNumber(next?.asset?.edit ? next.asset.edit.frames - 1 : 0);
+    chooseFrame(next?.asset?.edit ? next.asset.edit.frames - 1 : 0);
     setError(null);
   };
   const save = async (): Promise<void> => {
-    if (!shot) return;
+    if (!shot || !edit || saving || !frameValid) return;
     setSaving(true);
     setError(null);
     try {
@@ -172,15 +179,18 @@ export function ShotFrameDialog({
               min={0}
               max={last}
               step={1}
+              validateValue={(value) => (Number.isInteger(value) ? null : texts.frameInteger)}
+              onValidityChange={setFrameValid}
+              resetKey={frameReset}
               disabled={saving || !edit}
               helperText={texts.frameRange({ last })}
-              onChange={(value) => value !== undefined && Number.isInteger(value) && setNumber(value)}
+              onChange={(value) => value !== undefined && setNumber(value)}
               sx={{ width: 180 }}
             />
-            <Button size="small" disabled={saving || !edit} onClick={() => setNumber(0)}>
+            <Button size="small" disabled={saving || !edit} onClick={() => chooseFrame(0)}>
               {texts.first}
             </Button>
-            <Button size="small" disabled={saving || !edit} onClick={() => setNumber(last)}>
+            <Button size="small" disabled={saving || !edit} onClick={() => chooseFrame(last)}>
               {texts.last}
             </Button>
           </Stack>
@@ -191,7 +201,12 @@ export function ShotFrameDialog({
         <Button startIcon={<CancelOutlinedIcon />} disabled={saving} onClick={onClose}>
           {commonTexts.cancel}
         </Button>
-        <ActionButton variant="contained" disabled={saving || !shot} disabledReason={saving ? texts.saving : null} onClick={() => void save()}>
+        <ActionButton
+          variant="contained"
+          disabled={saving || !edit || !frameValid}
+          disabledReason={saving ? texts.saving : !frameValid ? texts.frameInvalid : null}
+          onClick={() => void save()}
+        >
           {commonTexts.save}
         </ActionButton>
       </DialogActions>

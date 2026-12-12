@@ -42,7 +42,7 @@ func (s Saver) publish(project string, input any, kind, expectedVersion string, 
 			return errors.New(textSaveVersionChanged)
 		}
 		var err error
-		paths, err := saveVersionPaths(project)
+		paths, err := saveVersionPaths(project, kind)
 		if err != nil {
 			return err
 		}

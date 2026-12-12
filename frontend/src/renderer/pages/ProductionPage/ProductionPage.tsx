@@ -423,6 +423,7 @@ export function ProductionPage(): ReactElement {
         onConfirm={() => void confirmAccept()}
       />
       <AcceptResultDialog
+        key={`${project}:${recutDialog?.shot ?? ''}`}
         kind="recut"
         target={recutDialog}
         options={recutOptions}

@@ -1,7 +1,7 @@
 {
   "code": 1,
   "stdout": "",
-  "stderr": "Устарели представления: ROADMAP.md\n",
+  "stderr": "Устарели представления: plan/storyboard.md, ROADMAP.md\n",
   "unhandled": false,
   "cards": [
     "plan/animatic/cards/M03.png",

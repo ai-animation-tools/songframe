@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"songframe/internal/dynvalue"
@@ -112,5 +113,72 @@ func TestEntityShotsMatchAdviceFacts(t *testing.T) {
 	}
 	if view.HasScenes || len(view.Rows) != 4 || len(view.Rows[0].Shots) != 0 || view.Rows[0].SavedLook != nil || len(view.Rows[0].Images) != 1 {
 		t.Fatalf("без сценария: %+v", view)
+	}
+}
+
+// Код мира может отличаться от world, а предмет с таким кодом учитывается по ссылкам плана.
+func TestEntityShotsAndAdviceIdentifyWorldByKind(t *testing.T) {
+	project := sampleProject(t)
+	castDoc := adviceInputObject(t, project, "plan/cast.json")
+	entities := castDoc["entities"].([]any)
+	entities[0].(map[string]any)["id"] = "ambience"
+	castDoc["entities"] = append(entities, map[string]any{
+		"id": "world", "kind": "prop", "name": "Маяк", "short_name": "Маяк",
+		"role": "", "appearance": "", "images": []any{}, "initial_state": map[string]any{},
+	})
+	adviceInputWrite(t, project, "plan/cast.json", castDoc)
+
+	scenes := adviceInputObject(t, project, "plan/scenes.json")
+	first := scenes["scenes"].([]any)[0].(map[string]any)
+	first["references"] = append(first["references"].([]any), "world")
+	adviceInputWrite(t, project, "plan/scenes.json", scenes)
+	before := treeDigest(t, project)
+
+	workflow := New(Options{LocalDir: t.TempDir(), Agents: &fakeAgents{}})
+	view, err := workflow.EntityShots(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rowIDs := make([]string, 0, len(view.Rows))
+	for _, row := range view.Rows {
+		rowIDs = append(rowIDs, row.Entity)
+		if row.Entity == "world" && (row.Kind != "prop" || !slices.Equal(row.Shots, []string{"M01"})) {
+			t.Errorf("строка предмета: %+v", row)
+		}
+	}
+	wantIDs := []string{"mira", "lev", "boat", "pier", "world"}
+	if !slices.Equal(rowIDs, wantIDs) {
+		t.Errorf("сущности таблицы: %v, ожидались %v", rowIDs, wantIDs)
+	}
+
+	input, err := readInputs(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	context, adviceIDs, err := adviceContext(input, AdviceLooks{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(adviceIDs, wantIDs) {
+		t.Errorf("допустимые коды в совете: %v, ожидались %v", adviceIDs, wantIDs)
+	}
+	parsed, err := dynvalue.Parse([]byte(context))
+	if err != nil {
+		t.Fatal(err)
+	}
+	facts := arrayItems(dynvalue.Get(parsed, "facts"))
+	factIDs := make([]string, 0, len(facts))
+	for _, fact := range facts {
+		id := dynvalue.ToString(dynvalue.Get(fact, "entity"))
+		factIDs = append(factIDs, id)
+		if id == "world" && (dynvalue.Get(fact, "kind") != "prop" || dynvalue.Stringify(dynvalue.Get(fact, "shots")) != `["M01"]`) {
+			t.Errorf("факты о предмете: %s", dynvalue.Stringify(fact))
+		}
+	}
+	if !slices.Equal(factIDs, wantIDs) {
+		t.Errorf("сущности в фактах совета: %v, ожидались %v", factIDs, wantIDs)
+	}
+	if treeDigest(t, project) != before {
+		t.Fatal("чтение изменило проект")
 	}
 }

@@ -74,6 +74,7 @@ export function SchemeCanvas({
   scheme,
   tool,
   selected,
+  editingLocked = false,
   fitSignal,
   height,
   viewKey,
@@ -87,6 +88,8 @@ export function SchemeCanvas({
   height: number;
   tool: SchemeTool;
   selected: string | null;
+  /** С ошибочной строкой двигается только вид: жесты не меняют выбранный объект или его геометрию. */
+  editingLocked?: boolean;
   /** Смена значения вписывает все объекты в холст (кнопка «Показать всё», смена схемы). */
   fitSignal: number;
   /** Ключ localStorage для вида схемы (центр и масштаб); нет — вид не запоминается. */
@@ -108,6 +111,7 @@ export function SchemeCanvas({
   const [draft, setDraft] = useState<SchemePoint[]>([]);
   const [cursor, setCursor] = useState<SchemePoint | null>(null);
   const [handle, setHandle] = useState<number | null>(null);
+  const canSelect = tool === 'select' && !editingLocked;
 
   useLayoutEffect(() => {
     const box = boxRef.current;
@@ -191,6 +195,7 @@ export function SchemeCanvas({
     onSelect(object.id);
   };
   const finishDraft = (): void => {
+    if (editingLocked) return;
     const minimum = tool === 'polygon' ? 3 : 2;
     if ((tool === 'polygon' || tool === 'line') && draft.length >= minimum) {
       add(tool === 'polygon' ? { type: 'polygon', points: draft } : { type: 'line', points: draft, smooth: false, closed: false });
@@ -201,8 +206,8 @@ export function SchemeCanvas({
   const startBackground = (event: PointerEvent): void => {
     svgRef.current?.focus({ preventScroll: true });
     const world = worldOf(event);
-    if (tool === 'select') {
-      onSelect(null);
+    if (canSelect || editingLocked) {
+      if (canSelect) onSelect(null);
       setHandle(null);
       setDrag({ kind: 'pan', from: pixelOf(event), center: viewport.center });
     } else if (tool === 'rect' || tool === 'ellipse') {
@@ -216,7 +221,7 @@ export function SchemeCanvas({
     (event.target as Element).setPointerCapture?.(event.pointerId);
   };
   const startObject = (event: PointerEvent, object: SchemeObject): void => {
-    if (tool !== 'select') return;
+    if (!canSelect) return;
     event.stopPropagation();
     svgRef.current?.focus({ preventScroll: true });
     onSelect(object.id);
@@ -234,7 +239,7 @@ export function SchemeCanvas({
   const move = (event: PointerEvent): void => {
     const world = worldOf(event);
     setCursor(world);
-    if (!drag) return;
+    if (!drag || (editingLocked && drag.kind !== 'pan')) return;
     if (drag.kind === 'pan') {
       const pixel = pixelOf(event);
       chosen.current = true;
@@ -257,7 +262,7 @@ export function SchemeCanvas({
     }
   };
   const end = (): void => {
-    if (drag?.kind === 'frame') add(createShape(drag.type, drag.from, drag.to, step * 2));
+    if (!editingLocked && drag?.kind === 'frame') add(createShape(drag.type, drag.from, drag.to, step * 2));
     setDrag(null);
   };
   const key = (event: KeyboardEvent): void => {
@@ -266,7 +271,7 @@ export function SchemeCanvas({
       setHandle(null);
       if (draft.length) return;
       if (tool !== 'select') onToolCancel();
-      else onSelect(null);
+      else if (canSelect) onSelect(null);
     } else if (event.key === 'Enter') {
       finishDraft();
     } else if ((event.key === 'Delete' || event.key === 'Backspace') && selected) {
@@ -308,7 +313,7 @@ export function SchemeCanvas({
       stroke,
       strokeWidth: active ? 2.5 : 1.5,
       onPointerDown: (event: PointerEvent) => startObject(event, object),
-      style: { cursor: tool === 'select' ? 'move' : undefined, pointerEvents: tool === 'select' ? ('auto' as const) : ('none' as const) }
+      style: { cursor: canSelect ? 'move' : undefined, pointerEvents: canSelect ? ('auto' as const) : ('none' as const) }
     };
     const { shape } = object;
     switch (shape.type) {
@@ -346,7 +351,7 @@ export function SchemeCanvas({
               strokeLinejoin="round"
               strokeLinecap="round"
               data-hit-area=""
-              style={{ ...common.style, pointerEvents: tool === 'select' ? 'stroke' : 'none' }}
+              style={{ ...common.style, pointerEvents: canSelect ? 'stroke' : 'none' }}
               onPointerDown={common.onPointerDown}
             />
           </g>
@@ -442,7 +447,7 @@ export function SchemeCanvas({
           display: 'block',
           touchAction: 'none',
           outline: 'none',
-          cursor: tool === 'select' ? (drag?.kind === 'pan' ? 'grabbing' : 'grab') : 'crosshair'
+          cursor: canSelect || editingLocked ? (drag?.kind === 'pan' ? 'grabbing' : 'grab') : 'crosshair'
         }}
         onPointerDown={startBackground}
         onPointerMove={move}
@@ -459,7 +464,7 @@ export function SchemeCanvas({
         {ordered.map((object) => (
           <g key={`label-${object.id}`}>{label(object)}</g>
         ))}
-        {selectedObject && tool === 'select'
+        {selectedObject && canSelect
           ? shapeHandles(selectedObject.shape).map((point, index) => {
               const [x, y] = screen(point);
               return (

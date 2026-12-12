@@ -11,6 +11,7 @@ import NearMeIcon from '@mui/icons-material/NearMe';
 import PentagonOutlinedIcon from '@mui/icons-material/PentagonOutlined';
 import PlaceIcon from '@mui/icons-material/Place';
 import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked';
+import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import ShowChartIcon from '@mui/icons-material/ShowChart';
 import type { Scheme, SchemeEntity, SchemeLocation, SchemePoint } from '@shared/schemes';
 import { addPresetObjects } from '@shared/scheme-presets';
@@ -111,6 +112,11 @@ export function SchemeEditor({
   onChange,
   onDelete,
   onFullscreen,
+  numbersInvalid,
+  numbersDisabled,
+  onNumberValidityChange,
+  numberResetKey,
+  onNumberReset,
   inDialog = false,
   viewStorage,
   stickyTop
@@ -125,6 +131,11 @@ export function SchemeEditor({
   onDelete(scheme: Scheme): void;
   /** Открыть редактор во весь экран; нет — кнопки нет (редактор уже в окне). */
   onFullscreen?(): void;
+  numbersInvalid: boolean;
+  numbersDisabled: boolean;
+  onNumberValidityChange(field: string, valid: boolean): void;
+  numberResetKey: object;
+  onNumberReset(): void;
   inDialog?: boolean;
   /** Префикс ключа localStorage, под которым холст запоминает вид каждой схемы. */
   viewStorage?: string;
@@ -139,6 +150,7 @@ export function SchemeEditor({
   // Схема показывается планом для правки или объёмом в 3D; свойства объекта доступны в обоих.
   const [volume, setVolume] = useState(false);
   const object = scheme?.objects.find((item) => item.id === selected) ?? null;
+  const numberProblem = numbersInvalid ? schemesTexts.fixGeometryInput : null;
   const name = location.name || location.id;
   // Центр видимой части холста: туда встают объекты заготовок. Хранится вне состояния, чтобы сдвиг вида не перерисовывал редактор.
   const viewCenter = useRef<SchemePoint>([0, 0]);
@@ -147,7 +159,7 @@ export function SchemeEditor({
   }, []);
   /** Вносит объекты заготовки в схему одной правкой и выделяет первый из них. */
   const addPreset = (addition: PresetAddition): void => {
-    if (!scheme) return;
+    if (!scheme || numbersInvalid) return;
     const { scheme: next, added } = addPresetObjects(scheme, addition.objects, addition.name);
     onChange(next);
     setSelected(added[0]?.id ?? null);
@@ -225,7 +237,7 @@ export function SchemeEditor({
                 <ToggleButtonGroup
                   size="small"
                   exclusive
-                  disabled={volume}
+                  disabled={volume || numbersInvalid}
                   value={tool}
                   onChange={(_, next: SchemeTool | null) => next && setTool(next)}
                   aria-label={schemesTexts.tools.select}
@@ -246,9 +258,9 @@ export function SchemeEditor({
                 >
                   {schemesTexts.fit}
                 </ActionButton>
-                <SchemePresetMenu at={presetAt()} onAdd={addPreset} />
+                <SchemePresetMenu at={presetAt()} onAdd={addPreset} disabledReason={numberProblem} />
                 {onFullscreen ? (
-                  <ActionButton startIcon={<OpenInFullIcon />} onClick={onFullscreen}>
+                  <ActionButton startIcon={<OpenInFullIcon />} disabled={numbersInvalid} disabledReason={numberProblem} onClick={onFullscreen}>
                     {commonTexts.fullscreen.open}
                   </ActionButton>
                 ) : null}
@@ -257,10 +269,25 @@ export function SchemeEditor({
                   {schemesTexts.deleteScheme}
                 </ActionButton>
               </Stack>
-              <Alert severity="info" variant="outlined" sx={{ py: 0 }}>
-                <AlertTitle sx={{ mb: 0 }}>{volume ? schemesTexts.displayVolume : schemesTexts.tools[tool]}</AlertTitle>
-                {volume ? schemesTexts.volumeView.modeHint : schemesTexts.toolHints[tool]}
-              </Alert>
+              {numberProblem ? (
+                <Alert
+                  severity="warning"
+                  variant="outlined"
+                  sx={{ py: 0 }}
+                  action={
+                    <ActionButton size="small" startIcon={<RestartAltIcon />} onClick={onNumberReset}>
+                      {schemesTexts.resetGeometryInput}
+                    </ActionButton>
+                  }
+                >
+                  {numberProblem}
+                </Alert>
+              ) : (
+                <Alert severity="info" variant="outlined" sx={{ py: 0 }}>
+                  <AlertTitle sx={{ mb: 0 }}>{volume ? schemesTexts.displayVolume : schemesTexts.tools[tool]}</AlertTitle>
+                  {volume ? schemesTexts.volumeView.modeHint : schemesTexts.toolHints[tool]}
+                </Alert>
+              )}
             </Stack>
           </Paper>
           <Box
@@ -277,7 +304,7 @@ export function SchemeEditor({
                 label={schemesTexts.volumeView.label({ title: scheme.title })}
                 height={canvasHeight}
                 selected={selected}
-                onSelect={setSelected}
+                onSelect={(next) => !numbersInvalid && setSelected(next)}
                 viewKey={viewStorage ? `${viewStorage}.${scheme.id}.volume` : undefined}
               />
             ) : (
@@ -285,6 +312,7 @@ export function SchemeEditor({
                 scheme={scheme}
                 tool={tool}
                 selected={selected}
+                editingLocked={numbersInvalid}
                 fitSignal={fitSignal}
                 viewKey={viewStorage ? `${viewStorage}.${scheme.id}` : undefined}
                 height={canvasHeight}
@@ -297,7 +325,11 @@ export function SchemeEditor({
             {/* Справа от холста свойства прокручиваются сами в его высоту: страница не уезжает под закреплённую панель. */}
             <Box sx={wide ? { maxHeight: canvasHeight, overflowY: 'auto' } : undefined} data-object-properties="">
               <ObjectProperties
+                key={object ? `${scheme.id}:${object.id}:${object.shape.type}` : undefined}
                 object={object}
+                numberResetKey={numberResetKey}
+                numbersDisabled={numbersDisabled}
+                onNumberValidityChange={onNumberValidityChange}
                 entities={entities.filter((item) => item.id !== location.id)}
                 onChange={(next) => onChange({ ...scheme, objects: scheme.objects.map((item) => (item.id === next.id ? next : item)) })}
                 onDelete={() => {

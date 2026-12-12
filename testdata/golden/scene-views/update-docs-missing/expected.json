@@ -1,9 +1,10 @@
 {
   "code": 0,
-  "stdout": "Обновлено представлений: 4.\n",
+  "stdout": "Обновлено представлений: 5.\n",
   "stderr": "",
   "unhandled": false,
   "files": {
+    "plan/storyboard.md": "changed",
     "ROADMAP.md": "created",
     "assets/shots/M01/README.md": "created",
     "plan/audio/timing.md": "created",

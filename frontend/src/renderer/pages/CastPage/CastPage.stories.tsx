@@ -432,22 +432,58 @@ export const LocalStateFields: Story = {
 };
 
 export const EntityHeight: Story = {
-  name: 'Рост сущности · необязательное число метров, пустое поле снимает рост',
+  name: 'Рост сущности · ошибка блокирует сохранение, пустое поле снимает рост',
   tags: ['ci'],
   parameters: { songframe: referencePageOptions('cast', { stateFields: true }) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const screen = within(canvasElement.ownerDocument.body);
-    const field = (await canvas.findAllByRole('spinbutton', { name: castTexts.height }))[0];
+    const field = await canvas.findByRole('spinbutton', { name: castTexts.height });
+    const save = () => canvas.getByRole('button', { name: commonTexts.save });
+    const before = referencePageSnapshot();
     await expect(field).toHaveValue(null);
+    // Ноль в пустом поле меняет только видимый ввод. Записывать прежний снимок с такой строкой нельзя.
+    await userEvent.type(field, '0');
+    await expect(field).toHaveAttribute('aria-invalid', 'true');
+    await expect(canvas.getByText(commonTexts.unsavedChanges)).toBeVisible();
+    await expect(save()).toBeDisabled();
+    await userEvent.hover(save().parentElement!);
+    await expect(await screen.findByRole('tooltip')).toHaveTextContent(castTexts.fixNumberInput);
+    await userEvent.unhover(save().parentElement!);
+    await expect(referencePageSnapshot()).toEqual(before);
+    await userEvent.clear(field);
     await userEvent.type(field, '1.25');
-    await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
+    await expect(save()).toBeEnabled();
+    await userEvent.click(save());
     await screen.findByText(castTexts.saved);
     await expect(referencePageSnapshot().cast.entities[0].height).toBe(1.25);
     // Пустое поле — рост не задан: ключ уходит из файла.
-    await userEvent.clear(canvas.getAllByRole('spinbutton', { name: castTexts.height })[0]);
-    await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
+    await userEvent.clear(canvas.getByRole('spinbutton', { name: castTexts.height }));
+    await userEvent.click(save());
     await waitFor(() => expect(referencePageSnapshot().cast.entities[0]).not.toHaveProperty('height'));
+  }
+};
+
+export const RemoveEntityWithInvalidHeight: Story = {
+  name: 'Рост сущности · удаление карточки освобождает сохранение',
+  tags: ['ci'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const screen = within(canvasElement.ownerDocument.body);
+    const field = await canvas.findByRole('spinbutton', { name: castTexts.height });
+    const save = () => canvas.getByRole('button', { name: commonTexts.save });
+    const removeLabel = castTexts.removeEntity({ name: REFERENCE_PAGE_NAME });
+    const before = referencePageSnapshot();
+    await userEvent.type(field, '0');
+    await expect(save()).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: removeLabel }));
+    const dialog = within(await screen.findByRole('dialog', { name: `${removeLabel}?` }));
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.delete }));
+    await waitFor(() => expect(field).not.toBeInTheDocument());
+    await waitFor(() => expect(save()).toBeEnabled());
+    await expect(referencePageSnapshot()).toEqual(before);
+    await userEvent.click(save());
+    await waitFor(() => expect(referencePageSnapshot().cast.entities.some((entity) => entity.id === 'hero')).toBe(false));
   }
 };
 

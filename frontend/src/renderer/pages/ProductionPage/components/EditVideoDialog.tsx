@@ -74,6 +74,10 @@ export function EditVideoDialog({
   const [cast, setCast] = useState<CastView | null>(null);
   const [video, setVideo] = useState<ProductionEditVideo | null>(null);
   const [segment, setSegment] = useState<Partial<EditSegment>>({});
+  const [startValid, setStartValid] = useState(true);
+  const [endValid, setEndValid] = useState(true);
+  const [startReset, setStartReset] = useState<object | null>(null);
+  const [endReset, setEndReset] = useState<object | null>(null);
   const [request, setRequest] = useState('');
   const [items, setItems] = useState<EditItem[]>([]);
   const [looks, setLooks] = useState<string[]>([]);
@@ -117,7 +121,7 @@ export function EditVideoDialog({
 
   const source = options?.sources.find((item) => item.video === video) ?? null;
   const limits = options ? { minSeconds: options.minSeconds, maxSeconds: options.maxSeconds } : null;
-  const segmentProblem = source && limits ? editSegmentProblem(segment, source.seconds, limits) : null;
+  const segmentProblem = !startValid || !endValid ? 'invalid' : source && limits ? editSegmentProblem(segment, source.seconds, limits) : null;
   const max = options?.maxInputs ?? 0;
   const count = items.length + looks.length;
   const full = !!options && count >= max;
@@ -177,7 +181,7 @@ export function EditVideoDialog({
               : null;
 
   const submit = (): void => {
-    if (!video || segment.start === undefined || segment.end === undefined) return;
+    if (reason || !video || segment.start === undefined || segment.end === undefined) return;
     onCreate({
       project,
       shot,
@@ -258,7 +262,7 @@ export function EditVideoDialog({
         {options && !kit && source ? <Typography variant="body2">{texts.attemptSource}</Typography> : null}
 
         {source && limits ? (
-          <Stack spacing={1} component="section" aria-label={texts.source.heading}>
+          <Stack key={source.video} spacing={1} component="section" aria-label={texts.source.heading}>
             <Typography variant="subtitle2">{texts.source.heading}</Typography>
             <Box sx={{ maxWidth: 640 }}>
               <VideoPlayer
@@ -272,7 +276,11 @@ export function EditVideoDialog({
                       size="small"
                       title={texts.segment.setStartHint}
                       disabled={busy}
-                      onClick={() => setSegment((current) => ({ ...current, start: fromPlayer() }))}
+                      onClick={() => {
+                        setSegment((current) => ({ ...current, start: fromPlayer() }));
+                        // Подстановка из плеера заменяет ошибочную строку начала, даже если время совпало.
+                        setStartReset({});
+                      }}
                     >
                       {texts.segment.setStart}
                     </Button>
@@ -280,7 +288,10 @@ export function EditVideoDialog({
                       size="small"
                       title={texts.segment.setEndHint}
                       disabled={busy}
-                      onClick={() => setSegment((current) => ({ ...current, end: endFromPlayer() }))}
+                      onClick={() => {
+                        setSegment((current) => ({ ...current, end: endFromPlayer() }));
+                        setEndReset({});
+                      }}
                     >
                       {texts.segment.setEnd}
                     </Button>
@@ -301,6 +312,8 @@ export function EditVideoDialog({
                 step={0.1}
                 disabled={busy}
                 onChange={(value) => setSegment((current) => ({ ...current, start: value }))}
+                onValidityChange={setStartValid}
+                resetKey={startReset}
                 sx={{ width: 160 }}
                 optional
               />
@@ -312,6 +325,8 @@ export function EditVideoDialog({
                 step={0.1}
                 disabled={busy}
                 onChange={(value) => setSegment((current) => ({ ...current, end: value }))}
+                onValidityChange={setEndValid}
+                resetKey={endReset}
                 sx={{ width: 160 }}
                 optional
               />

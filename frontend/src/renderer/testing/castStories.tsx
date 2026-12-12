@@ -12,6 +12,7 @@ import { CastEntityCard } from '../pages/CastPage/components/CastEntityCard';
 import { CastPropertiesEditor } from '../pages/CastPage/components/CastPropertiesEditor';
 import { cleanProperties, dictionaryProblem } from '../pages/CastPage/properties';
 import type { CastImageOption } from '../pages/CastPage/types';
+import { useCastNumberValidity } from '../pages/CastPage/useCastNumberValidity';
 import { storyAccess } from './commonStories';
 import { createStoryApi, STORY_IMAGE_PATH, type StoryOptions } from './storybook';
 
@@ -142,9 +143,11 @@ export function CastStory({ variant = 'regular', mode = 'entities', collapsed = 
   const [notice, setNotice] = useState<{ error?: boolean; text: string } | null>(null);
   const [epoch, setEpoch] = useState(0);
   const failed = useRef(false);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
+  const { numbersValid, numberValidityOf } = useCastNumberValidity();
+  const dirty = !numbersValid || JSON.stringify(draft) !== JSON.stringify(saved);
   const kinds = variant === 'no-kinds' ? [] : castStoryKinds;
   const problem = dictionaryProblem(draft.properties, (kind) => kinds.find((item) => item.id === kind)?.label ?? kind);
+  const saveBlockedReason = numbersValid ? problem : castTexts.fixNumberInput;
   const update = (id: string, patch: Partial<CastEntity>): void => {
     setDraft((current) => ({ ...current, entities: current.entities.map((entity) => (entity.id === id ? { ...entity, ...patch } : entity)) }));
     setNotice(null);
@@ -159,10 +162,10 @@ export function CastStory({ variant = 'regular', mode = 'entities', collapsed = 
         <ActionButton
           variant="contained"
           startIcon={<SaveIcon />}
-          disabled={!dirty || Boolean(problem)}
-          disabledReason={!dirty ? commonTexts.noChangesToSave : problem}
+          disabled={!dirty || Boolean(saveBlockedReason)}
+          disabledReason={!dirty ? commonTexts.noChangesToSave : saveBlockedReason}
           onClick={() => {
-            if (!dirty || problem) return;
+            if (!dirty || saveBlockedReason) return;
             if (failSaveOnce && !failed.current) {
               failed.current = true;
               setNotice({ error: true, text: 'Не удалось сохранить кастинг. Черновик сохранён в форме; повторите сохранение.' });
@@ -254,6 +257,7 @@ export function CastStory({ variant = 'regular', mode = 'entities', collapsed = 
               kinds={kinds}
               properties={draft.properties[entity.kind] ?? []}
               stateResetKey={saved}
+              onNumberValidityChange={numberValidityOf(`${epoch}:${entity.id}`)}
               imagePaths={imagePaths}
               imageOptions={imageOptions}
               expanded={expanded === entity.id}

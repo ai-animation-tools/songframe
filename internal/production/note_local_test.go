@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -60,28 +61,7 @@ func TestLocalManualNoteTokens(t *testing.T) {
 	for _, replace := range []bool{false, true} {
 		for _, note := range append(append([]string{}, localNotes...), "") {
 			t.Run(map[bool]string{false: "первая загрузка", true: "замена"}[replace]+"/"+note, func(t *testing.T) {
-				e := newEnv(t, "test-video")
-				dir := filepath.Join(e.project, "plan/batches/M04-attempt-01")
-				work := filepath.Join(dir, "request-01")
-				e.tool("shot_workflow", "init", "M04", "--dir", dir, "--mode", "shot")
-				if _, err := requestsnapshot.PrepareManual(work, requestsnapshot.ManualSpec{Shot: "M04", Provider: "manual", OwnVideo: true}); err != nil {
-					t.Fatal(err)
-				}
-				if err := shotworkflow.StartOwnVideo(dir, "request-01"); err != nil {
-					t.Fatal(err)
-				}
-				video := filepath.Join(t.TempDir(), "own.mp4")
-				if err := os.WriteFile(video, []byte("\x00\x00\x00\x18ftypisomсинтетический оригинал"), 0644); err != nil {
-					t.Fatal(err)
-				}
-				if replace {
-					if _, err := mediarequest.AttachManual(e.project, work, video, mediarequest.ManualMeta{Source: "Прежний источник"}); err != nil {
-						t.Fatal(err)
-					}
-					e.tool("shot_workflow", "set-stage", "--dir", dir, "submitted")
-					e.tool("shot_workflow", "set-stage", "--dir", dir, "downloaded")
-					e.tool("shot_workflow", "ask", "--dir", dir, "--stage", "downloaded")
-				}
+				e, dir, video := localManualInput(t, replace)
 				type parsedNote struct {
 					note    string
 					replace bool
@@ -131,4 +111,100 @@ func TestLocalManualNoteTokens(t *testing.T) {
 			})
 		}
 	}
+}
+
+// TestLocalManualSourceTokens проверяет состояние попытки через штатный CLI. Исполнитель
+// разрешает локальную запись результата и останавливается перед подготовкой сводки.
+func TestLocalManualSourceTokens(t *testing.T) {
+	for _, mode := range []struct {
+		name    string
+		replace bool
+	}{{"первая загрузка", false}, {"замена", true}} {
+		for _, sample := range []struct {
+			name, source, want string
+		}{
+			{"дефис", "-телефон", "-телефон"},
+			{"похож на опцию", "--replace", "--replace"},
+			{"пробелы и знак равенства", " \t--source=свой=текст \n", "--source=свой=текст"},
+			{"обычное имя", "Снято на телефон", "Снято на телефон"},
+		} {
+			t.Run(mode.name+"/"+sample.name, func(t *testing.T) {
+				e, dir, video := localManualInput(t, mode.replace)
+				stop := errors.New("остановка после локальной записи")
+				service := production.New(production.Options{Jobs: e.jobs, Run: func(ctx context.Context, root, name string, args []string) (tools.Result, error) {
+					if name == "shot_workflow" && len(args) > 0 && args[0] == "set-stage" {
+						return tools.RunContext(ctx, root, name, args)
+					}
+					if name != "media_request" || len(args) == 0 || args[0] != "attach-manual" {
+						return tools.Result{}, errors.New("запрещённый исполнитель")
+					}
+					result, err := tools.RunContext(ctx, root, name, args)
+					if err != nil || result.Code == nil || *result.Code != 0 {
+						return result, fmt.Errorf("запись источника: %s %s (%v)", result.Stderr, result.Stdout, err)
+					}
+					return result, stop
+				}})
+				attach := service.AttachManual
+				if mode.replace {
+					attach = service.ReplaceManual
+				}
+				info, err := attach(e.project, dir, production.ManualResult{File: video, Source: sample.source})
+				if err != nil {
+					t.Fatal(err)
+				}
+				ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+				defer cancel()
+				done, err := e.jobs.Wait(ctx, info.ID)
+				if err != nil || done.Status != jobs.StatusFailed || done.Error == nil || *done.Error != stop.Error() {
+					t.Fatalf("ожидалась остановка после записи источника: состояние %s, журнал %s, ошибка %v", done.Status, done.Log, err)
+				}
+				data, err := os.ReadFile(filepath.Join(dir, "request-01", "attempt.json"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				var attempt struct {
+					ManualGeneration struct {
+						Source string `json:"source"`
+					} `json:"manual_generation"`
+				}
+				if err := json.Unmarshal(data, &attempt); err != nil {
+					t.Fatal(err)
+				}
+				if attempt.ManualGeneration.Source != sample.want {
+					t.Fatalf("записан источник %q, ожидался %q", attempt.ManualGeneration.Source, sample.want)
+				}
+				if e.paid() != 0 {
+					t.Fatal("появилась отправка")
+				}
+			})
+		}
+	}
+}
+
+// localManualInput готовит пакет своего видео с синтетическим контейнером и, при замене, старым результатом.
+func localManualInput(t *testing.T, replace bool) (*env, string, string) {
+	t.Helper()
+	e := newEnv(t, "test-video")
+	dir := filepath.Join(e.project, "plan/batches/M04-attempt-01")
+	work := filepath.Join(dir, "request-01")
+	e.tool("shot_workflow", "init", "M04", "--dir", dir, "--mode", "shot")
+	if _, err := requestsnapshot.PrepareManual(work, requestsnapshot.ManualSpec{Shot: "M04", Provider: "manual", OwnVideo: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := shotworkflow.StartOwnVideo(dir, "request-01"); err != nil {
+		t.Fatal(err)
+	}
+	video := filepath.Join(t.TempDir(), "own.mp4")
+	if err := os.WriteFile(video, []byte("\x00\x00\x00\x18ftypisomсинтетический оригинал"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if replace {
+		if _, err := mediarequest.AttachManual(e.project, work, video, mediarequest.ManualMeta{Source: "Прежний источник"}); err != nil {
+			t.Fatal(err)
+		}
+		e.tool("shot_workflow", "set-stage", "--dir", dir, "submitted")
+		e.tool("shot_workflow", "set-stage", "--dir", dir, "downloaded")
+		e.tool("shot_workflow", "ask", "--dir", dir, "--stage", "downloaded")
+	}
+	return e, dir, video
 }

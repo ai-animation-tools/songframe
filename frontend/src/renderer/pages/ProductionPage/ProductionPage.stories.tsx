@@ -840,11 +840,25 @@ export const TakeShotFrame: Story = {
     await userEvent.click(take[1]);
     const dialog = within(await screen.findByRole('dialog', { name: shotFrame.title({ id: 'K02' }) }));
     await expect(dialog.getByRole('combobox', { name: shotFrame.shot })).toHaveTextContent('M01 · Подъезд к даче');
-    await expect(dialog.getByRole('spinbutton', { name: shotFrame.frame })).toHaveValue(101);
+    const number = dialog.getByRole('spinbutton', { name: shotFrame.frame });
+    const save = () => dialog.getByRole('button', { name: commonTexts.save });
+    await expect(number).toHaveValue(101);
     await expectImplicitCloseBlocked(screen.getByRole('dialog'));
+    await userEvent.clear(number);
+    await expect(save()).toBeDisabled();
+    // Быстрая кнопка восстанавливает поле, даже если его прежняя модель уже хранила последний кадр.
+    await userEvent.click(dialog.getByRole('button', { name: shotFrame.last }));
+    await waitFor(() => expect(number).toHaveValue(101));
+    await expect(save()).toBeEnabled();
+    await userEvent.clear(number);
+    await userEvent.type(number, '1.5');
+    await expect(number).toHaveAttribute('aria-invalid', 'true');
+    await expect(dialog.getByText(new RegExp(shotFrame.frameInteger))).toBeVisible();
+    await expect(save()).toBeDisabled();
+    await expect(counts(context)).toHaveTextContent('Взятых кадров: нет.');
     await userEvent.click(dialog.getByRole('button', { name: shotFrame.first }));
-    await expect(dialog.getByRole('spinbutton', { name: shotFrame.frame })).toHaveValue(0);
-    await userEvent.click(dialog.getByRole('button', { name: commonTexts.save }));
+    await expect(number).toHaveValue(0);
+    await userEvent.click(save());
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), POLL_TIMEOUT);
     await waitFor(() => expect(counts(context)).toHaveTextContent('Взятых кадров: M01:0.'), POLL_TIMEOUT);
     await expect(counts(context)).toHaveTextContent('Своих файлов опор: 1.');
@@ -1553,13 +1567,29 @@ export const AcceptedPlanRecut: Story = {
     await expect(dialog.queryByRole('checkbox')).not.toBeInTheDocument();
     await expect(dialog.getByText(dialogTexts.recutConsequences)).toBeInTheDocument();
     // Окно плана 6 с — 180 кадров: удержание первого кадра и подгонка конца.
-    await userEvent.clear(dialog.getByRole('spinbutton', { name: dialogTexts.holdFirst }));
-    await userEvent.type(dialog.getByRole('spinbutton', { name: dialogTexts.holdFirst }), '30');
-    await userEvent.click(dialog.getByRole('button', { name: dialogTexts.fitEnd }));
-    await expect(dialog.getByRole('spinbutton', { name: dialogTexts.cutEnd })).toHaveValue(150);
-    await userEvent.click(dialog.getByRole('button', { name: dialogTexts.preview }));
+    const holdFirst = dialog.getByRole('spinbutton', { name: dialogTexts.holdFirst });
+    const end = dialog.getByRole('spinbutton', { name: dialogTexts.cutEnd });
+    const fitEnd = dialog.getByRole('button', { name: dialogTexts.fitEnd });
+    const confirm = () => dialog.getByRole('button', { name: dialogTexts.recutConfirm });
+    const preview = () => dialog.getByRole('button', { name: dialogTexts.preview });
+    await userEvent.clear(holdFirst);
+    await expect(confirm()).toBeDisabled();
+    await userEvent.type(holdFirst, '30');
+    await userEvent.click(fitEnd);
+    await expect(end).toHaveValue(150);
+    await expect(preview()).toBeEnabled();
+    await userEvent.clear(end);
+    await expect(end).toHaveAttribute('aria-invalid', 'true');
+    await expect(preview()).toBeDisabled();
+    await expect(confirm()).toBeDisabled();
+    await expect(counts(context)).toHaveTextContent('Новых участков: 0');
+    // Вторая подгонка возвращает те же 150 кадров, на этот раз заменяя пустую строку.
+    await userEvent.click(fitEnd);
+    await waitFor(() => expect(end).toHaveValue(150));
+    await expect(preview()).toBeEnabled();
+    await userEvent.click(preview());
     await expect(await dialog.findByTestId('cut-preview')).toBeInTheDocument();
-    await userEvent.click(dialog.getByRole('button', { name: dialogTexts.recutConfirm }));
+    await userEvent.click(confirm());
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await expect(await screen.findByText(/Новых участков: 1/, {}, POLL_TIMEOUT)).toHaveTextContent('"holdFirst":30');
     // Пока пересобирается видео, номер кадра из прежнего плеера брать нельзя.
@@ -3004,7 +3034,18 @@ export const EditResultFix: Story = {
     await expect(dialog.queryByRole('radio')).not.toBeInTheDocument();
     await waitFor(() => expect(dialog.getByRole('spinbutton', { name: texts.editVideo.segment.end })).toHaveValue(8));
     await userEvent.type(dialog.getByRole('textbox', { name: new RegExp(texts.editVideo.request.label) }), 'Сделать небо пасмурным');
-    await userEvent.click(dialog.getByRole('button', { name: texts.editVideo.start }));
+    const end = dialog.getByRole('spinbutton', { name: texts.editVideo.segment.end });
+    const startEdit = () => dialog.getByRole('button', { name: texts.editVideo.start });
+    await expect(startEdit()).toBeEnabled();
+    await userEvent.type(end, '9');
+    await expect(end).toHaveValue(89);
+    await expect(end).toHaveAttribute('aria-invalid', 'true');
+    await expect(startEdit()).toBeDisabled();
+    await expect(counts(context)).toHaveTextContent('Правок: нет.');
+    await userEvent.clear(end);
+    await userEvent.type(end, '8');
+    await expect(startEdit()).toBeEnabled();
+    await userEvent.click(startEdit());
     // Новая попытка открывается на видеопромпте; прежняя не меняется.
     await waitFor(() => expect(counts(context)).toHaveTextContent('Правок: попытка 0–8 с, картинок 0, образов 0: Сделать небо пасмурным.'), POLL_TIMEOUT);
     await expect(await screen.findByText(texts.editVideo.started)).toBeInTheDocument();

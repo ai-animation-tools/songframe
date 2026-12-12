@@ -41,11 +41,12 @@ func proposalPublication(t *testing.T) (string, []Change) {
 	return project, changes
 }
 
-// TestProposalPublicationAllowedTargets ограничивает расширение точными метаданными и
-// workflow одного пакета: служебные папки, другие предложения и содержимое пакета запрещены.
+// TestProposalPublicationAllowedTargets ограничивает публикацию каноническими документами
+// и рабочими записями известных видов. Файлы кандидатов и чужие служебные записи запрещены.
 func TestProposalPublicationAllowedTargets(t *testing.T) {
 	for _, path := range []string{
 		"plan/scenario-workflow.json", "plan/batches/proposals/scenario.json",
+		"plan/batches/proposals/M03.json", "plan/batches/proposals/M03.2.json",
 		"plan/scenario-check.json", "plan/production-status.json",
 		"plan/batches/shot-01/workflow.json", "plan/awaiting/shot-02/workflow.json",
 	} {
@@ -55,6 +56,7 @@ func TestProposalPublicationAllowedTargets(t *testing.T) {
 	}
 	for _, path := range []string{
 		"plan/batches/proposals/workflow.json", "plan/awaiting/proposals/workflow.json",
+		"plan/batches/proposals/M03/image.png", "plan/awaiting/proposals/M03.json",
 		"plan/batches/proposals/other.json", "plan/scenario-workflow.json/child",
 		"plan/batches/shot-01/request.json", "plan/batches/shot-01/nested/workflow.json",
 		"plan/awaiting/shot-02/workflow.json/child", "plan/batches/../workflow.json",

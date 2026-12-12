@@ -49,7 +49,7 @@ func (s Saver) evaluate(project string, input any, kind string, impact func(stri
 	if err != nil {
 		return VersionedImpact{}, err
 	}
-	paths, err := saveVersionPaths(project)
+	paths, err := saveVersionPaths(project, kind)
 	if err != nil {
 		return VersionedImpact{}, err
 	}
@@ -88,16 +88,19 @@ func (paths versionPaths) add(base string, value any) {
 	paths[path.Join(base, name)] = true
 }
 
-// saveVersionPaths включает канонику, приёмку и только реально читаемые материалы активных
+// saveVersionPaths включает канонику, схемы для оценки наследования, приёмку и материалы активных
 // пакетов. Как production.packageToken, связывает документы вопроса, запрос и его файлы;
 // дополнительно связывает приёмку, ролики и рабочие workflow, которые переносит keep.
-func saveVersionPaths(project string) (versionPaths, error) {
+func saveVersionPaths(project, kind string) (versionPaths, error) {
 	paths := versionPaths{}
 	for _, name := range []string{
 		"plan/project.json", "plan/scenes.json", "plan/cast.json", "source/manifest.json",
 		"plan/audio/timing.json", "plan/production-status.json", "assets/shots/manifest.json",
 	} {
 		paths[name] = true
+	}
+	if kind == "scenario" {
+		paths["plan/schemes.json"] = true
 	}
 	for _, folder := range []string{"plan/batches", "plan/awaiting", "assets/shots"} {
 		entries, err := os.ReadDir(filepath.Join(project, filepath.FromSlash(folder)))

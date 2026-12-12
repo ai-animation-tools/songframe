@@ -138,6 +138,12 @@ export const OriginalEdges: Story = {
     await userEvent.click(dialog.getByRole('button', { name: texts.fromStart }));
     await expect(start).toHaveValue(0);
     await expect(end).toHaveValue(146);
+    await userEvent.clear(start);
+    await expect(dialog.getByRole('button', { name: texts.accept })).toBeDisabled();
+    // Подстановка «От начала оригинала» восстанавливает нулевую границу, уже записанную в модели.
+    await userEvent.click(dialog.getByRole('button', { name: texts.fromStart }));
+    await waitFor(() => expect(start).toHaveValue(0));
+    await expect(dialog.getByRole('button', { name: texts.accept })).toBeEnabled();
     // Скорость 2: участку под окно нужно 292 кадра — причина видна текстом.
     await userEvent.clear(dialog.getByRole('textbox', { name: texts.speed }));
     await userEvent.type(dialog.getByRole('textbox', { name: texts.speed }), '2');

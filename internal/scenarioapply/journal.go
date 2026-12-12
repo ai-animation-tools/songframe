@@ -60,6 +60,8 @@ var canonical = []string{
 var (
 	shotReadme   = regexp.MustCompile(`^assets/shots/M\d{2}(?:\.\d+)?/README\.md$`)
 	animaticCard = regexp.MustCompile(`^plan/animatic/cards/[^/]+\.png$`)
+	// productionRefusal — файл предложения одного плана, закрываемый вместе с правкой сценария.
+	productionRefusal = regexp.MustCompile(`^plan/batches/proposals/M\d{2}(?:\.\d+)?\.json$`)
 	// packageWorkflow — только workflow отдельного рабочего пакета; служебные proposals исключены в AllowedTarget.
 	packageWorkflow = regexp.MustCompile(`^plan/(batches|awaiting)/[^/]+/workflow\.json$`)
 	sha256Hex       = regexp.MustCompile(`^[a-f0-9]{64}$`)
@@ -97,7 +99,7 @@ var acceptedMaterialDirectory = regexp.MustCompile(`^assets/(?:shots/M\d{2}(?:\.
 func AllowedTarget(path string) bool {
 	return relativePath(path) && (slices.Contains(canonical, path) || slices.Contains(fixedViews, path) ||
 		strings.HasPrefix(path, "source/") || animaticOutput.MatchString(path) || materialTarget(path) ||
-		shotReadme.MatchString(path) || animaticCard.MatchString(path) ||
+		shotReadme.MatchString(path) || animaticCard.MatchString(path) || productionRefusal.MatchString(path) ||
 		(packageWorkflow.MatchString(path) && !strings.Contains(path, "/proposals/")))
 }
 

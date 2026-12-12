@@ -15,6 +15,7 @@ export function NumberField({
   value,
   onChange,
   onValidityChange,
+  validateValue,
   resetKey,
   optional = false,
   helperText,
@@ -33,6 +34,8 @@ export function NumberField({
   onChange(value: number | undefined): void;
   /** Пригодность видимого ввода для действия формы; закрытое и удалённое поле не удерживает блокировку. */
   onValidityChange?(valid: boolean): void;
+  /** Предметное ограничение разбираемого числа, например целый номер кадра. null разрешает ввод. */
+  validateValue?(value: number): string | null;
   /** Новая сохранённая основа или явный отказ от правок сбрасывает также локальную ошибочную строку. */
   resetKey?: object | null;
   optional?: boolean;
@@ -65,7 +68,7 @@ export function NumberField({
     if (!Number.isFinite(number)) return componentsTexts.numberField.invalid;
     if (!outsideAllowed && min !== undefined && number < min) return componentsTexts.numberField.minimum({ min });
     if (!outsideAllowed && max !== undefined && number > max) return componentsTexts.numberField.maximum({ max });
-    return null;
+    return validateValue?.(number) ?? null;
   };
   const problem = inputProblem(text, unreadable);
   const valid = !!disabled || !problem;

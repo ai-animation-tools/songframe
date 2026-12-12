@@ -1,9 +1,10 @@
 {
   "code": 0,
-  "stdout": "Обновлено представлений: 5.\n",
+  "stdout": "Обновлено представлений: 6.\n",
   "stderr": "",
   "unhandled": false,
   "files": {
+    "plan/storyboard.md": "changed",
     "ROADMAP.md": "changed",
     "plan/animatic/cards/M03.png": "created",
     "plan/animatic/cards/M04.png": "created",

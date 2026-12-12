@@ -25,6 +25,35 @@ type SceneFingerprintInput struct {
 	Payload       *dynvalue.Object
 	InheritedFrom string
 	inherited     ResolvedState
+	sources       ResolvedState
+}
+
+// ChangedStateEntities возвращает коды сущностей, для которых поменялись значения или их источники
+// хотя бы в одной фазе. Источники читает агент описания, хотя в сам отпечаток они не входят.
+func (input SceneFingerprintInput) ChangedStateEntities(next SceneFingerprintInput) map[string]bool {
+	if input.Payload == nil || next.Payload == nil {
+		return nil
+	}
+	before, beforeOK := input.Payload.Value("state").(ResolvedState)
+	after, afterOK := next.Payload.Value("state").(ResolvedState)
+	if !beforeOK || !afterOK {
+		return nil
+	}
+	changed := map[string]bool{}
+	compare := func(before, after *dynvalue.Object) {
+		for _, states := range []*dynvalue.Object{before, after} {
+			for _, id := range states.Keys() {
+				if dynvalue.Stringify(before.Value(id)) != dynvalue.Stringify(after.Value(id)) {
+					changed[id] = true
+				}
+			}
+		}
+	}
+	compare(before.Before, after.Before)
+	compare(before.After, after.After)
+	compare(input.sources.Before, next.sources.Before)
+	compare(input.sources.After, next.sources.After)
+	return changed
 }
 
 // InheritanceChanged проверяет значения источника, которые могли попасть в одну из кадровых фаз.
@@ -115,6 +144,7 @@ func sceneFingerprints(data any, initial *dynvalue.Object, inputs map[string]Sce
 			context.Set("state", ResolvedState{Before: state.before.values, After: state.after.values})
 			if inputs != nil {
 				input.InheritedFrom = state.source
+				input.sources = ResolvedState{Before: state.before.sources, After: state.after.sources}
 				input.inherited = ResolvedState{Before: state.incoming.values, After: state.incoming.values}
 				if dynvalue.StrictEqual(dynvalue.GetPath(scene, "state_from", "phase"), "same") {
 					input.inherited = ResolvedState{Before: state.before.values, After: state.after.values}

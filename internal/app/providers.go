@@ -111,6 +111,9 @@ func (s *EnvironmentService) LoginProvider(ctx context.Context, provider string)
 	return s.layer.Login(ctx, provider, func(url providers.LoginURL) { s.send(LoginURLEvent, url) })
 }
 
+// ActiveLogins восстанавливает наблюдение за входами, начатыми до открытия страницы «Окружение».
+func (s *EnvironmentService) ActiveLogins() map[string]string { return s.layer.ActiveLogins() }
+
 // CancelLogin прерывает ожидание входа.
 func (s *EnvironmentService) CancelLogin(provider string) { s.layer.CancelLogin(provider) }
 

@@ -1,6 +1,7 @@
 import { secondsToFrames } from '@shared/video';
 import { montageTexts } from '@shared/texts/montage';
 import type { MontageClip, MontageDraft, MontageScene, MontageSource, MontageView } from '@shared/montage';
+import { joinPath } from '../../format';
 
 export const clipLength = (clip: MontageClip): number => clip.source_end_frame_exclusive - clip.source_start_frame;
 export const montageLength = (clips: MontageClip[]): number => clips.reduce((sum, clip) => sum + clipLength(clip), 0);
@@ -143,8 +144,7 @@ export function initialDraft(view: MontageView, selected: string[], trackPath: s
 /** Без сохранённой версии выбранный путь не становится воспроизводимым источником. */
 export function projectMediaUrl(project: string, relative: string, sha256?: string): string | undefined {
   if (!sha256) return undefined;
-  const separator = project.includes('\\') ? '\\' : '/';
-  const url = window.api.shell.fileUrl(`${project.replace(/[\\/]+$/, '')}${separator}${relative.replace(/^[\\/]+/, '')}`);
+  const url = window.api.shell.fileUrl(joinPath(project, relative));
   return `${url}${url.includes('?') ? '&' : '?'}sha256=${encodeURIComponent(sha256)}`;
 }
 

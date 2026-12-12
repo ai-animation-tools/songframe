@@ -88,7 +88,10 @@ type authCall struct {
 }
 
 // loginCall — ожидание входа, которое отменяет повторный вход или CancelLogin.
-type loginCall struct{ cancel context.CancelFunc }
+type loginCall struct {
+	cancel context.CancelFunc
+	url    string
+}
 
 // environmentRun — текущая проверка среды: последние строки для поздних подписчиков и слушатели.
 type environmentRun struct {
@@ -340,6 +343,15 @@ func (l *Layer) Login(ctx context.Context, provider any, onURL func(LoginURL)) (
 			return
 		}
 		announce.Do(func() {
+			l.mu.Lock()
+			current := l.logins[paid.ID] == call && cancelled.Err() == nil
+			if current {
+				call.url = match[1]
+			}
+			l.mu.Unlock()
+			if !current {
+				return
+			}
 			if l.options.OpenURL != nil {
 				_ = l.options.OpenURL(match[1])
 			}
@@ -360,6 +372,18 @@ func (l *Layer) Login(ctx context.Context, provider any, onURL func(LoginURL)) (
 		answer.Message = fallback
 	}
 	return LoginResult{OK: answer.OK, Message: answer.Message}, nil
+}
+
+// ActiveLogins возвращает снимок ожидающих входов по id провайдера. Пустой URL означает,
+// что программа провайдера ещё не сообщила адрес. Ссылки живут только до окончания ожидания.
+func (l *Layer) ActiveLogins() map[string]string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	active := make(map[string]string, len(l.logins))
+	for provider, call := range l.logins {
+		active[provider] = call.url
+	}
+	return active
 }
 
 // CancelLogin отменяет ожидание входа к провайдеру. Ключ — id провайдера как есть (без

@@ -81,6 +81,7 @@ export type {
     EffectShot,
     EffectsView,
     ExportBundleOptions,
+    FileBaseInfo,
     NativeCheckConfig,
     NativeCheckItem,
     NativeCheckResult,

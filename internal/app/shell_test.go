@@ -2,10 +2,27 @@ package app
 
 import (
 	"context"
+	"runtime"
 	"testing"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
+
+// shellFileBase подставляет только адрес, поэтому тест не запускает медиасервер.
+type shellFileBase struct{ FileServer }
+
+func (shellFileBase) BaseURL() string { return "http://synthetic.invalid" }
+
+func TestShellFileBasePathRules(t *testing.T) {
+	service := NewShellService(shellFileBase{}, nil, nil, nil)
+	want := FileBaseInfo{URL: "http://synthetic.invalid", Windows: runtime.GOOS == "windows"}
+	if got, err := service.FileBase(); err != nil || got != want {
+		t.Fatalf("параметры адреса: %+v, %v", got, err)
+	}
+	if _, err := NewShellService(nil, nil, nil, nil).FileBase(); err == nil {
+		t.Fatal("адрес без медиасервера")
+	}
+}
 
 // TestOpenExternal — браузер ОС получает только веб-адреса: пути, file: и javascript: отклоняются.
 func TestOpenExternal(t *testing.T) {

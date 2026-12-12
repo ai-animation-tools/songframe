@@ -523,7 +523,7 @@ function componentFolderTitle(component?: string): string {
  */
 export function createApi(b: Bindings): Api {
   const api = apiSkeleton();
-  let fileBase: string | null = null;
+  let fileBase: { url: string; windows: boolean } | null = null;
   let fileBaseLoad: Promise<void> | null = null;
   /**
    * Базовый адрес файлов читается один раз; одновременные вызовы ждут общий запрос, а ошибка
@@ -562,7 +562,7 @@ export function createApi(b: Bindings): Api {
   api.shell.setFullscreen = (fullscreen) => call('shell.setFullscreen', async () => (await b.shell()).SetFullscreen(fullscreen));
   api.shell.fileUrl = (path) => {
     if (fileBase === null) throw new ApiError('CONNECTION_FAILED', 'shell.fileUrl', platformTexts.connectionFailed);
-    return fileUrl(fileBase, path);
+    return fileUrl(fileBase.url, path, fileBase.windows);
   };
   api.shell.onFilesDropped = (listener) =>
     subscribe<{ targetID: string; paths: string[] }>(b.events, 'native:files-dropped', (drop) => listener({ targetId: drop.targetID, paths: drop.paths }));
@@ -943,6 +943,7 @@ export function createApi(b: Bindings): Api {
     call('environment.providerAuth', async () => toProviderAuth(await (await b.environment()).ProviderAuth(provider)), false);
   api.environment.providerBalance = (provider) => call('environment.providerBalance', async () => (await b.environment()).ProviderBalance(provider), false);
   api.environment.loginProvider = (provider) => call('environment.loginProvider', async () => (await b.environment()).LoginProvider(provider), false);
+  api.environment.activeLogins = () => call('environment.activeLogins', async () => (await b.environment()).ActiveLogins());
   api.environment.cancelLogin = (provider) => call('environment.cancelLogin', async () => (await b.environment()).CancelLogin(provider));
   api.environment.onLoginUrl = (listener) => subscribe<{ provider: string; url: string }>(b.events, 'environment:loginUrl', listener);
   // Каталог моделей ждёт сервис провайдера до 35 с: срок ожидания оболочки не ставится.

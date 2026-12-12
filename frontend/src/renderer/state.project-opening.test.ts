@@ -156,3 +156,55 @@ describe('доступность AI после открытия и закрыт�
     expect(render().aiAccess).toEqual(available);
   });
 });
+
+describe('порядок ответов статуса проекта', () => {
+  const path = '/synthetic/alpha';
+
+  it.each(['refresh', 'refreshStatus'] as const)('поздний фоновый ответ не откатывает новый статус из %s', async (method) => {
+    const old = deferred<ProjectStatus>();
+    api.projects.status.mockReturnValueOnce(old.promise);
+    const pending = render().refreshStatus();
+    api.projects.status.mockResolvedValueOnce({ ...projectStatus(path), name: 'Новое название' });
+    await render()[method]();
+    old.resolve({ ...projectStatus(path), name: 'Прежнее название' });
+    await pending;
+    expect(render().status?.name).toBe('Новое название');
+  });
+
+  it('полный снимок сохраняет более свежий фоновый статус того же проекта', async () => {
+    const old = deferred<ProjectStatus>();
+    api.projects.status.mockReturnValueOnce(old.promise);
+    const pending = render().refresh();
+    await settle();
+    api.projects.status.mockResolvedValueOnce({ ...projectStatus(path), name: 'Новое название' });
+    await render().refreshStatus();
+    old.resolve({ ...projectStatus(path), name: 'Прежнее название' });
+    await pending;
+    expect(render().aiAccess).toEqual(available);
+    expect(render().status?.name).toBe('Новое название');
+  });
+
+  it('опрос прежнего проекта не отменяет снимок нового проекта', async () => {
+    const newerProject = deferred<ProjectStatus>();
+    api.projects.status.mockReturnValueOnce(newerProject.promise);
+    const pending = render().openProject('/synthetic/beta');
+    await settle();
+    await render().refreshStatus();
+    newerProject.resolve(projectStatus('/synthetic/beta'));
+    await pending;
+    expect(render().status?.path).toBe('/synthetic/beta');
+    expect(render().state?.current).toBe('/synthetic/beta');
+  });
+
+  it('возврат к прежнему пути отбрасывает ответ из старого открытия', async () => {
+    const old = deferred<ProjectStatus>();
+    api.projects.status.mockReturnValueOnce(old.promise);
+    const pending = render().refreshStatus();
+    await render().openProject('/synthetic/beta');
+    api.projects.status.mockResolvedValueOnce({ ...projectStatus(path), name: 'Текущий снимок' });
+    await render().openProject(path);
+    old.resolve(projectStatus(path));
+    await pending;
+    expect(render().status?.name).toBe('Текущий снимок');
+  });
+});

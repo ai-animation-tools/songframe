@@ -126,6 +126,17 @@ describe('версии выбранных материалов монтажа', 
     expect(url.searchParams.get('sha256')).toBe(source.sha256);
   });
 
+  it.each([
+    ['/proj\\take', '/proj\\take/source/track.mp3'],
+    ['/proj\\', '/proj\\/source/track.mp3'],
+    ['C:\\proj\\take\\', 'C:\\proj\\take\\source/track.mp3']
+  ])('сохраняет каталог %s в пути материала монтажа', (project, expected) => {
+    const fileUrl = vi.fn(() => 'https://synthetic.invalid/file');
+    vi.stubGlobal('window', { api: { shell: { fileUrl } } });
+    expect(projectMediaUrl(project, 'source/track.mp3', source.sha256)).toBeDefined();
+    expect(fileUrl).toHaveBeenCalledWith(expected);
+  });
+
   it('плеер старого черновика не открывает видео, карточку и песню без сохранённой версии', () => {
     const value = current();
     delete value.audio.source_sha256;

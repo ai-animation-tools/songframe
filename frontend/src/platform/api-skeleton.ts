@@ -317,6 +317,7 @@ export function apiSkeleton(): Api {
     environment: {
       check: stub('environment.check'),
       loginProvider: stub('environment.loginProvider'),
+      activeLogins: stub('environment.activeLogins'),
       cancelLogin: stub('environment.cancelLogin'),
       onLoginUrl: stub('environment.onLoginUrl'),
       providerAuth: stub('environment.providerAuth'),

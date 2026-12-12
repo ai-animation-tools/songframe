@@ -27,6 +27,13 @@ import * as providers$0 from "../providers/models.js";
 import * as $models from "./models.js";
 
 /**
+ * ActiveLogins восстанавливает наблюдение за входами, начатыми до открытия страницы «Окружение».
+ */
+export function ActiveLogins(): $CancellablePromise<{ [_ in string]: string }> {
+    return $Call.ByID(916918455);
+}
+
+/**
  * CancelLogin прерывает ожидание входа.
  */
 export function CancelLogin(provider: string): $CancellablePromise<void> {

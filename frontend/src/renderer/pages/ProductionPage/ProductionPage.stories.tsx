@@ -1507,6 +1507,26 @@ export const AcceptedPlan: Story = {
   }
 };
 
+export const AcceptedPlanFullscreenReturn: Story = {
+  tags: ['ci'],
+  name: 'Принятый план · быстрый выход из полного экрана сохраняет звук и позицию',
+  parameters: { songframe: acceptedOptions({ acceptedKit: manualKit }) },
+  play: async (context) => {
+    const screen = screenOf(context);
+    const accepted = (await screen.findByText(texts.productionShotCard.acceptedVideo)).closest('.MuiChip-root')!.parentElement!;
+    const video = accepted.querySelector('video')!;
+    await waitFor(() => expect(video.readyState).toBeGreaterThan(0));
+    video.currentTime = 1;
+    video.volume = 0.6;
+    video.muted = true;
+    await userEvent.click(within(accepted).getByRole('button', { name: componentsTexts.videoPlayer.fullscreen }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: componentsTexts.videoFullscreen.exit }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(video).toMatchObject({ currentTime: 1, muted: true, paused: true });
+    await expect(video.volume).toBeCloseTo(0.6);
+  }
+};
+
 export const AcceptedPlanRecut: Story = {
   tags: ['ci'],
   name: 'Принятый план · «Изменить участок» и «Эффекты» у плеера принятого участка, участок из оригинала комплекта с прежним',

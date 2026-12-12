@@ -1,5 +1,7 @@
 /** Настоящая страница «Отправки» на локальной модели журнала: фильтры, раскрытие записи и переход к месту в проекте. */
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
+import { Button } from '@mui/material';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { promptLogTexts as texts } from '@shared/texts/prompt-log';
 import { navigationTexts } from '@shared/texts/navigation';
@@ -7,6 +9,7 @@ import type { PromptLogRecord, PromptLogSummary } from '@shared/types';
 import { registerMediaProviderForTests } from '@shared/media-providers';
 import { TEST_PROVIDER, testProviderInfo } from '@shared/testing/media-provider';
 import { createStoryApi, type StoryOptions } from '../../testing/storybook';
+import { AppValueProvider, useApp } from '../../state';
 import { PromptLogPage } from './PromptLogPage';
 
 const PROJECT = '/mock/Клип у старых ворот';
@@ -166,5 +169,46 @@ export const Expanded: Story = {
     await userEvent.click(await screen.findByText(texts.title(SCENE.title)));
     await screen.findByRole('region', { name: texts.response });
     await expect(screen.getByRole('region', { name: texts.context })).toHaveTextContent('{"shot":"M02"}');
+  }
+};
+
+const NEXT_PROJECT = '/mock/Другой проект';
+const NEXT_ENTRY = { ...VIDEO, title: 'Отправка другого проекта' };
+
+/** Обычный контекст меняет путь поверх того же экземпляра страницы. */
+function ProjectSwitch() {
+  const app = useApp();
+  const [current, setCurrent] = useState(PROJECT);
+  return (
+    <AppValueProvider value={{ ...app, state: { ...app.state!, current } }}>
+      <Button onClick={() => setCurrent(NEXT_PROJECT)}>Открыть другой проект</Button>
+      <PromptLogPage />
+    </AppValueProvider>
+  );
+}
+
+export const SwitchProject: Story = {
+  name: 'Смена проекта · раскрывается отправка текущего проекта',
+  tags: ['ci'],
+  render: () => <ProjectSwitch />,
+  parameters: {
+    songframe: {
+      ...options([VIDEO]),
+      createApi: () => ({
+        promptLog: {
+          list: async (project: string) => structuredClone([project === NEXT_PROJECT ? NEXT_ENTRY : VIDEO]),
+          get: async (project: string, id: string) =>
+            project === NEXT_PROJECT && id === NEXT_ENTRY.id ? record(NEXT_ENTRY, { prompt: 'Промпт другого проекта' }) : null
+        }
+      })
+    } satisfies StoryOptions
+  },
+  play: async ({ canvasElement }) => {
+    const screen = body(canvasElement);
+    await expect(await screen.findByText(VIDEO.title)).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Открыть другой проект' }));
+    await userEvent.click(await screen.findByText(NEXT_ENTRY.title));
+    await expect(await screen.findByRole('region', { name: texts.prompt })).toHaveTextContent('Промпт другого проекта');
+    await expect(screen.queryByText(VIDEO.title)).not.toBeInTheDocument();
   }
 };

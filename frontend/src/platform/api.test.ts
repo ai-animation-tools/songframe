@@ -15,7 +15,6 @@ const state: AppState = { packaged: true, problems: [], localDir: '/isolated/pro
 function bindings(
   overrides: {
     State?: () => Promise<unknown>;
-    FileBase?: () => Promise<string>;
     on?: (name: string, listener: (event: { data: unknown }) => void) => () => void;
     projects?: Record<string, unknown>;
     sources?: Record<string, unknown>;
@@ -33,7 +32,7 @@ function bindings(
   };
   const b: Bindings = {
     app: service({ State: overrides.State ?? (async () => state), FrontendReady: async () => undefined }),
-    shell: service({ FileBase: overrides.FileBase ?? (async () => 'http://127.0.0.1:4100') }),
+    shell: service({ FileBase: async () => ({ url: 'http://127.0.0.1:4100', windows: false }) }),
     native: missing,
     components: missing,
     jobs: missing,
@@ -92,7 +91,9 @@ describe('Граница window.api', () => {
     expect(() => api.shell.fileUrl('/file')).toThrow(ApiError);
     await expect(api.app.state()).resolves.toStrictEqual(state);
     expect(read).toHaveBeenCalledOnce();
-    expect(api.shell.fileUrl('/клип/трек 1.mp3')).toBe('http://127.0.0.1:4100/file/%D0%BA%D0%BB%D0%B8%D0%BF/%D1%82%D1%80%D0%B5%D0%BA%201.mp3');
+    expect(api.shell.fileUrl('/клип\\дубль/трек 1.mp3')).toBe(
+      'http://127.0.0.1:4100/file/%D0%BA%D0%BB%D0%B8%D0%BF%5C%D0%B4%D1%83%D0%B1%D0%BB%D1%8C/%D1%82%D1%80%D0%B5%D0%BA%201.mp3'
+    );
   });
 
   it('подключает к bindings каждый метод каркаса без обращения к сервисам', () => {

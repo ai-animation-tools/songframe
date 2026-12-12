@@ -154,10 +154,25 @@ export const FullScreen: Story = {
     await userEvent.click(within(dialog).getByRole('button', { name: componentsTexts.videoFullscreen.exit }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await waitFor(() => expect(video?.currentTime).toBe(5));
-    await userEvent.click(canvas.getByRole('button', { name: componentsTexts.videoPlayer.fullscreen }));
-    await screen.findByRole('dialog');
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    // Удерживаем обработчик метаданных второго открытия, чтобы проверить именно ранний Escape.
+    const document = canvasElement.ownerDocument;
+    const holdMetadata = (event: Event): void => {
+      if ((event.target as Element).closest('[role="dialog"]')) event.stopPropagation();
+    };
+    document.addEventListener('loadedmetadata', holdMetadata, true);
+    try {
+      if (video) {
+        video.volume = 0.7;
+        video.muted = true;
+      }
+      await userEvent.click(canvas.getByRole('button', { name: componentsTexts.videoPlayer.fullscreen }));
+      await screen.findByRole('dialog');
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      await expect(video).toMatchObject({ currentTime: 5, volume: 0.7, muted: true, paused: true });
+    } finally {
+      document.removeEventListener('loadedmetadata', holdMetadata, true);
+    }
   }
 };
 

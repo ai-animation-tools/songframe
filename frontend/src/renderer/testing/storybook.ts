@@ -442,6 +442,7 @@ export function createStoryApi(overrides: ApiOverrides = {}): StoryApiSession {
       check: guardedAsync(merged.environment.check),
       loginProvider: guardedAsync(merged.environment.loginProvider),
       cancelLogin: guardedAsync(merged.environment.cancelLogin),
+      activeLogins: guardedAsync(merged.environment.activeLogins),
       onLoginUrl: guardedSync(merged.environment.onLoginUrl),
       providerAuth: guardedAsync(merged.environment.providerAuth),
       providerBalance: guardedAsync(merged.environment.providerBalance)

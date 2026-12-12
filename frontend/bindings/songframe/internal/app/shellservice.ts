@@ -11,6 +11,10 @@
 // @ts-ignore: Unused imports
 import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wailsio/runtime";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
+
 /**
  * ClipboardText возвращает текст буфера обмена ОС для пункта «Вставить» контекстного меню полей.
  * WebKit не даёт странице читать буфер без разрешения пользователя, а Wails читает его в главном
@@ -21,10 +25,10 @@ export function ClipboardText(): $CancellablePromise<string> {
 }
 
 /**
- * FileBase возвращает адрес loopback этого запуска. Адаптер получает его один раз
- * до монтирования React и дальше строит URL файлов синхронно.
+ * FileBase возвращает параметры построения адресов один раз для каждого окна.
+ * Отдельный плеер получает их без чтения профиля через AppService.
  */
-export function FileBase(): $CancellablePromise<string> {
+export function FileBase(): $CancellablePromise<$models.FileBaseInfo> {
     return $Call.ByID(437564875);
 }
 

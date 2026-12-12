@@ -16,7 +16,7 @@ describe('Общие контракты Go ↔ TS', () => {
     const raw = structuredClone(expected);
     const b = {
       app: async () => ({ State: async () => raw }),
-      shell: async () => ({ FileBase: async () => 'http://127.0.0.1:1' })
+      shell: async () => ({ FileBase: async () => ({ url: 'http://127.0.0.1:1', windows: expected.platform === 'win32' }) })
     } as unknown as Bindings;
     await expect(createApi(b).app.state()).resolves.toStrictEqual(expected);
     expect(raw).toStrictEqual(expected);

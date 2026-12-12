@@ -34,10 +34,11 @@ export function formatDateTime(value: string | number | Date): string {
   return `${part.day} ${part.month} ${part.year} ${part.hour}:${part.minute}:${part.second}`;
 }
 
-/** Соединяет путь проекта с относительным путём внутри него; разделитель берётся из пути проекта. */
+/** Соединяет абсолютный путь и относительные части, сохраняя буквальный обратный слэш в Linux. */
 export function joinPath(base: string, ...parts: string[]): string {
-  const separator = base.includes('\\') && !base.includes('/') ? '\\' : '/';
-  return [base.replace(/[\\/]+$/, ''), ...parts.map((p) => p.replace(/^[\\/]+/, ''))].join(separator);
+  const windows = /^[A-Za-z]:|^\\\\/.test(base);
+  const separator = windows && base.includes('\\') && !base.includes('/') ? '\\' : '/';
+  return [base.replace(windows ? /[\\/]+$/ : /\/+$/, ''), ...parts.map((part) => part.replace(windows ? /^[\\/]+/ : /^\/+/, ''))].join(separator);
 }
 
 /** Время трека как м:сс.сс для таблиц и подписей. */

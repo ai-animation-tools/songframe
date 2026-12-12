@@ -354,6 +354,7 @@ export function unconfiguredStoryApi(): Api {
       check: async () => unconfigured('environment.check'),
       loginProvider: async () => unconfigured('environment.loginProvider'),
       cancelLogin: async () => unconfigured('environment.cancelLogin'),
+      activeLogins: async () => ({}),
       onLoginUrl: () => unconfigured('environment.onLoginUrl'),
       providerAuth: async () => unconfigured('environment.providerAuth'),
       providerBalance: async () => unconfigured('environment.providerBalance')

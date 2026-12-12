@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -324,5 +326,33 @@ func TestFileURLEncodesSegments(t *testing.T) {
 	}
 	if path, ok := filePath(parsed.Path); !ok || path != "/srv/test/Клип ?#%/a.mp3" {
 		t.Fatalf("обратное преобразование: %q %v", path, ok)
+	}
+}
+
+// TestFileURLLinuxBackslash проверяет адрес из platform/file-url.test.ts по Go FileURL
+// и отдачу самого файла через обработчик, без listener и декодирования медиа.
+func TestFileURLLinuxBackslash(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("обратный слэш в имени на Linux")
+	}
+	const relative = `proj\take/a ?#%:+@&=$!()*.mp3`
+	const escaped = "proj%5Ctake/a%20%3F%23%25:+@&=$%21%28%29%2A.mp3"
+	const base = "http://synthetic.invalid"
+	if got := FileURL(base, "/"+relative); got != base+"/file/"+escaped {
+		t.Fatalf("адрес сегментов: %s", got)
+	}
+	root := t.TempDir()
+	path := filepath.Join(root, relative)
+	if err := os.Mkdir(filepath.Dir(path), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("synthetic"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	server := &Server{roots: map[string]struct{}{sameKey(root): {}}}
+	response := httptest.NewRecorder()
+	server.ServeHTTP(response, httptest.NewRequest(http.MethodGet, FileURL(base, root)+"/"+escaped, nil))
+	if response.Code != http.StatusOK || response.Body.String() != "synthetic" {
+		t.Fatalf("HTTP %d: %s", response.Code, response.Body)
 	}
 }

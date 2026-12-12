@@ -20,6 +20,13 @@ interface VideoState {
   playing: boolean;
 }
 
+/** Один переход связывает исходный элемент и снимок до первого восстановления в диалоге. */
+interface FullscreenView {
+  source: HTMLVideoElement;
+  sourceUrl: string;
+  initial: VideoState;
+}
+
 /** Видео с полноэкранным режимом WebKit, которого нет в стандартных типах DOM. */
 type WebkitVideo = HTMLVideoElement & { webkitExitFullscreen?: () => void };
 
@@ -34,6 +41,7 @@ function restore(video: HTMLVideoElement, state: VideoState): void {
   video.muted = state.muted;
   if (Number.isFinite(state.time)) video.currentTime = state.time;
   if (state.playing) void video.play().catch(() => undefined);
+  else if (!video.paused) video.pause();
 }
 
 /** Режим окна; отказ не мешает просмотру: диалог и так занимает всё окно. */
@@ -46,24 +54,35 @@ function setWindowFullscreen(fullscreen: boolean): void {
  * элемент, который страница выводит рядом с видео. Выход — Escape или кнопка в углу.
  */
 export function useVideoFullscreen(getVideo: () => HTMLVideoElement | null, label?: string): { open: () => void; dialog: ReactElement | null } {
-  const [state, setState] = useState<VideoState | null>(null);
+  const [view, setView] = useState<FullscreenView | null>(null);
+  const currentView = useRef<FullscreenView | null>(null);
   const fullscreen = useRef<HTMLVideoElement | null>(null);
+  const restoredVideo = useRef<HTMLVideoElement | null>(null);
   const source = useRef(getVideo);
   source.current = getVideo;
 
   const open = useCallback(() => {
     const video = source.current();
-    if (!video || !(video.currentSrc || video.src)) return;
-    const current = snapshot(video);
+    if (currentView.current || !video || !(video.currentSrc || video.src)) return;
+    const next = { source: video, sourceUrl: video.src, initial: snapshot(video) };
+    currentView.current = next;
+    restoredVideo.current = null;
     video.pause();
-    setState(current);
+    setView(next);
     setWindowFullscreen(true);
   }, []);
 
   const close = useCallback(() => {
+    const current = currentView.current;
+    if (!current) return;
+    currentView.current = null;
     const video = source.current();
-    if (fullscreen.current && video) restore(video, snapshot(fullscreen.current));
-    setState(null);
+    if (video === current.source && video.src === current.sourceUrl) {
+      // До loadedmetadata новый элемент ещё хранит значения по умолчанию.
+      const restored = restoredVideo.current;
+      restore(video, restored && fullscreen.current === restored ? snapshot(restored) : current.initial);
+    }
+    setView(null);
     setWindowFullscreen(false);
   }, []);
 
@@ -95,13 +114,18 @@ export function useVideoFullscreen(getVideo: () => HTMLVideoElement | null, labe
   }, [open]);
 
   // Страница ушла, пока видео на весь экран: окно возвращается в обычный режим.
-  const active = state !== null;
+  const active = view !== null;
   useEffect(() => {
     if (!active) return undefined;
-    return () => setWindowFullscreen(false);
+    return () => {
+      if (currentView.current) {
+        currentView.current = null;
+        setWindowFullscreen(false);
+      }
+    };
   }, [active]);
 
-  const dialog = state ? (
+  const dialog = view ? (
     <Dialog
       fullScreen
       open
@@ -110,11 +134,15 @@ export function useVideoFullscreen(getVideo: () => HTMLVideoElement | null, labe
     >
       <video
         ref={fullscreen}
-        src={state.src}
+        src={view.initial.src}
         controls
         autoFocus
         aria-label={label ?? componentsTexts.videoFullscreen.video}
-        onLoadedMetadata={(event) => restore(event.currentTarget, state)}
+        onLoadedMetadata={(event) => {
+          if (currentView.current !== view || restoredVideo.current === event.currentTarget) return;
+          restore(event.currentTarget, view.initial);
+          restoredVideo.current = event.currentTarget;
+        }}
         style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#000', display: 'block' }}
       />
       <IconButton

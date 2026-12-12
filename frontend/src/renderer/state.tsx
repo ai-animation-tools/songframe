@@ -63,6 +63,7 @@ export function AppProvider({ children, onReady }: { children: ReactNode; onRead
   const [aiAccess, setAiAccess] = useState<AiAccess | null>(null);
   const scope = useRef(0);
   const currentPath = useRef<string | null>(null);
+  const statusOrder = useRef({ issued: 0, applied: 0 });
   const [toast, setToast] = useState<{ message: string; severity: Severity; persist?: boolean } | null>(null);
   const [startupError, setStartupError] = useState<string | null>(null);
   const [startupRetried, setStartupRetried] = useState(false);
@@ -114,10 +115,14 @@ export function AppProvider({ children, onReady }: { children: ReactNode; onRead
   const refreshStatus = useCallback(async () => {
     const path = currentPath.current;
     if (!path) return;
+    const current = scope.current;
+    const request = ++statusOrder.current.issued;
     try {
       const next = await window.api.projects.status(path);
-      // Ответ по прежнему проекту не подменяет статус после переключения.
-      if (currentPath.current === path) setStatus(next);
+      if (scope.current === current && currentPath.current === path && request > statusOrder.current.applied) {
+        statusOrder.current.applied = request;
+        setStatus(next);
+      }
     } catch {
       // Статус шапки вторичен: ошибку чтения покажет страница, которая работает с этими файлами.
     }
@@ -187,12 +192,18 @@ export function AppProvider({ children, onReady }: { children: ReactNode; onRead
     const current = scope.current;
     const [next, agent] = await Promise.all([window.api.app.state(), window.api.agents.getSettings()]);
     if (current !== scope.current) return;
-    const nextStatus = next.current ? await window.api.projects.status(next.current!) : null;
+    const request = ++statusOrder.current.issued;
+    const nextStatus = next.current ? await window.api.projects.status(next.current) : null;
     if (current !== scope.current) return;
+    // У статуса общий порядок применения. При смене проекта берём его собственный
+    // снимок, даже если опрос прежнего проекта начался позже чтения нового.
+    if (currentPath.current !== next.current || request > statusOrder.current.applied) {
+      statusOrder.current.applied = request;
+      setStatus(nextStatus);
+    }
     // Локальный просмотр появляется до проверки CLI и входа; AI-действия пока остаются заблокированы.
     currentPath.current = next.current;
     setState(next);
-    setStatus(nextStatus);
     updateAgentProvider(agent?.provider ?? null);
     setLoading(false);
     setStartupError(null);

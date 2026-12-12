@@ -16,6 +16,9 @@ import { ActionButton } from '../../components/ActionButton';
 import { PageActionBar } from '../../components/PageActionBar';
 import type { ProviderAuthStatus, ProviderLogin } from './components/EnvironmentCheckRow';
 
+/** Интервал чтения локального снимка входов, включая завершение во время навигации. */
+const LOGIN_POLL_MS = 1000;
+
 export function EnvironmentPage(): ReactElement {
   const { state, refreshAiAccess, notify, describeError, online } = useApp();
   const [checks, setChecks] = useState<EnvironmentCheck[] | null>(null);
@@ -25,12 +28,15 @@ export function EnvironmentPage(): ReactElement {
   // Состояние входа по id платного провайдера: строки и кнопки входа задают проверки среды (loginProvider).
   const [auth, setAuth] = useState<Record<string, { status: ProviderAuthStatus; message?: string }>>({});
   const [loggingIn, setLoggingIn] = useState<Record<string, boolean>>({});
+  const [activeLogins, setActiveLogins] = useState<Record<string, string> | null>(null);
   // Остаток кредитов по id провайдера: запрашивается без блокировки страницы и только при выполненном входе.
   const [balances, setBalances] = useState<Record<string, ProviderBalance>>({});
   // Номер последнего запроса остатка: поздний ответ прежнего запроса не затирает свежий.
   const balanceRequest = useRef<Record<string, number>>({});
   const authInFlight = useRef(new Map<string, Promise<void>>());
   const loginInFlight = useRef(new Set<string>());
+  const latestLogins = useRef<Record<string, string> | null>(null);
+  const authWaitingForLogin = useRef(new Set<string>());
   const mounted = useRef(false);
   const inFlight = useRef<Promise<void> | null>(null);
   const lastChecks = useRef<EnvironmentCheck[] | null>(null);
@@ -98,7 +104,9 @@ export function EnvironmentPage(): ReactElement {
       const provider = check.loginProvider;
       if (!provider || authRequested.has(provider) || !check.ok || (check.status !== 'done' && check.status !== undefined)) return;
       authRequested.add(provider);
-      void checkAuth(provider);
+      // Диагностика аккаунта ждёт первый снимок ожиданий и окончание уже начатого входа.
+      if (!latestLogins.current || Object.hasOwn(latestLogins.current, provider)) authWaitingForLogin.current.add(provider);
+      else void checkAuth(provider);
     };
     const onProgress = (check: EnvironmentCheck): void => {
       if (!mounted.current || !acceptingProgress) return;
@@ -152,31 +160,70 @@ export function EnvironmentPage(): ReactElement {
     notify(missing.length ? environmentTexts.checksMissing(missing.join(', ')) : environmentTexts.allAvailable, missing.length ? 'warning' : 'success');
   };
 
-  // Адрес страницы входа приходит из Go во время ожидания и исчезает с окончанием входа.
-  const [authorizeUrls, setAuthorizeUrls] = useState<Record<string, string>>({});
-  useEffect(
-    () =>
-      window.api.environment.onLoginUrl(({ provider, url }) => {
-        if (mounted.current) setAuthorizeUrls((previous) => ({ ...previous, [provider]: url }));
-      }),
-    []
-  );
+  useEffect(() => {
+    let active = true;
+    let reading = false;
+    let timer: ReturnType<typeof setTimeout>;
+    // Событие ускоряет показ ссылки. Снимок Go восстанавливает её после навигации
+    // и позволяет заметить завершение входа, даже если исходная страница размонтирована.
+    const read = async (): Promise<void> => {
+      if (!active || reading) return;
+      clearTimeout(timer);
+      reading = true;
+      try {
+        const next = await window.api.environment.activeLogins();
+        if (!active) return;
+        const finished = new Set(Object.keys(latestLogins.current ?? {}).filter((provider) => !Object.hasOwn(next, provider)));
+        latestLogins.current = next;
+        setActiveLogins(next);
+        for (const provider of authWaitingForLogin.current) {
+          if (Object.hasOwn(next, provider)) continue;
+          authWaitingForLogin.current.delete(provider);
+          if (!finished.has(provider)) void checkAuth(provider);
+        }
+        for (const provider of finished) {
+          if (loginInFlight.current.has(provider)) continue;
+          // Перечитываем аккаунт и общий доступ после прежнего запроса, если он ещё шёл.
+          void Promise.resolve(authInFlight.current.get(provider))
+            .then(async () => {
+              if (!active) return;
+              await checkAuth(provider);
+              if (active) await refreshAiAccess();
+            })
+            .catch((reason: unknown) => {
+              if (active) notify(describeError(reason), 'error');
+            });
+        }
+      } catch {
+        // Временный отказ не снимает ожидание и не запускает вход повторно.
+      } finally {
+        reading = false;
+        if (active) timer = setTimeout(() => void read(), LOGIN_POLL_MS);
+      }
+    };
+    const stop = window.api.environment.onLoginUrl(() => void read());
+    void read();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      stop();
+    };
+  }, [checkAuth, describeError, notify, refreshAiAccess]);
 
   const login = async (provider: string): Promise<void> => {
-    if (loginInFlight.current.has(provider)) return;
+    if (!activeLogins || Object.hasOwn(activeLogins, provider) || loginInFlight.current.has(provider)) return;
     loginInFlight.current.add(provider);
     setLoggingIn((previous) => ({ ...previous, [provider]: true }));
     try {
       // Штатная программа провайдера открывает браузер сама; страница не получает и не сохраняет токены.
       const result = await window.api.environment.loginProvider(provider);
-      if (mounted.current) notify(result.message, result.ok ? 'success' : 'error');
+      notify(result.message, result.ok ? 'success' : 'error');
     } catch (reason) {
-      if (mounted.current) notify(describeError(reason), 'error');
+      notify(describeError(reason), 'error');
     } finally {
       loginInFlight.current.delete(provider);
       if (mounted.current) {
         setLoggingIn((previous) => ({ ...previous, [provider]: false }));
-        setAuthorizeUrls((previous) => Object.fromEntries(Object.entries(previous).filter(([id]) => id !== provider)));
       }
       // После любой попытки входа заново узнаём текущий аккаунт, включая отмену и ошибку браузерного входа.
       await authInFlight.current.get(provider);
@@ -191,19 +238,19 @@ export function EnvironmentPage(): ReactElement {
     loginProviders.map((provider) => [
       provider,
       {
-        status: auth[provider]?.status ?? (busy ? 'checking' : 'unknown'),
+        status: activeLogins === null ? 'checking' : (auth[provider]?.status ?? (busy ? 'checking' : 'unknown')),
         message: auth[provider]?.message,
-        loggingIn: loggingIn[provider] === true,
+        loggingIn: loggingIn[provider] === true || (activeLogins !== null && Object.hasOwn(activeLogins, provider)),
         offline: !online,
         onLogin: () => login(provider),
         onCheck: () => checkAuth(provider),
         balance: balances[provider],
-        authorizeUrl: authorizeUrls[provider],
-        onCancel: () => void window.api.environment.cancelLogin(provider)
+        authorizeUrl: activeLogins?.[provider],
+        onCancel: () => void window.api.environment.cancelLogin(provider).catch((reason: unknown) => notify(describeError(reason), 'error'))
       }
     ])
   );
-  const anyLoggingIn = Object.values(loggingIn).some(Boolean);
+  const anyLoggingIn = Object.values(loggingIn).some(Boolean) || Object.keys(activeLogins ?? {}).length > 0;
 
   return (
     <Stack spacing={2} sx={{ width: '100%', minWidth: 0 }}>

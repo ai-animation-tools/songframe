@@ -102,6 +102,14 @@ export interface ExportBundleOptions {
 }
 
 /**
+ * FileBaseInfo — адрес медиасервера и правила разделителей путей Go для всех окон.
+ */
+export interface FileBaseInfo {
+    "url": string;
+    "windows": boolean;
+}
+
+/**
  * NativeCheckConfig задаётся только явными CLI-флагами разработчика. Медиа уже
  * зарегистрированы сервером; WebView не получает произвольный доступ к каталогу.
  */

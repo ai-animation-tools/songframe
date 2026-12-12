@@ -112,6 +112,7 @@ describe('environment', () => {
           environment: {
             ProviderAuth: async (provider: string) => (calls.push(`auth ${provider}`), { status: 'authenticated' }),
             ProviderBalance: async (provider: string) => (calls.push(`balance ${provider}`), { credits: 12.5, checkedAt: '2026-11-22T10:00:00.000Z' }),
+            ActiveLogins: async () => ({ test: '', 'other-test': 'https://example.test/authorize' }),
             LoginProvider: async (provider: string) => {
               hub.emit('environment:loginUrl', { provider, url: 'https://example.test/authorize' });
               return { ok: true, message: 'Вход выполнен.' };
@@ -128,6 +129,7 @@ describe('environment', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     await expect(api.environment.providerAuth('kling')).resolves.toEqual({ status: 'authenticated' });
     await expect(api.environment.providerBalance('kling')).resolves.toEqual({ credits: 12.5, checkedAt: '2026-11-22T10:00:00.000Z' });
+    await expect(api.environment.activeLogins()).resolves.toEqual({ test: '', 'other-test': 'https://example.test/authorize' });
     await expect(api.environment.loginProvider('kling')).resolves.toEqual({ ok: true, message: 'Вход выполнен.' });
     await api.environment.cancelLogin('kling');
     off();

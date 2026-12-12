@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"runtime"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -64,13 +65,19 @@ func (s *ShellService) OpenExternal(address string) error {
 	return s.openURL(address)
 }
 
-// FileBase возвращает адрес loopback этого запуска. Адаптер получает его один раз
-// до монтирования React и дальше строит URL файлов синхронно.
-func (s *ShellService) FileBase() (string, error) {
+// FileBaseInfo — адрес медиасервера и правила разделителей путей Go для всех окон.
+type FileBaseInfo struct {
+	URL     string `json:"url"`
+	Windows bool   `json:"windows"`
+}
+
+// FileBase возвращает параметры построения адресов один раз для каждого окна.
+// Отдельный плеер получает их без чтения профиля через AppService.
+func (s *ShellService) FileBase() (FileBaseInfo, error) {
 	if s.files == nil {
-		return "", fmt.Errorf("медиасервер не запущен")
+		return FileBaseInfo{}, fmt.Errorf("медиасервер не запущен")
 	}
-	return s.files.BaseURL(), nil
+	return FileBaseInfo{URL: s.files.BaseURL(), Windows: runtime.GOOS == "windows"}, nil
 }
 
 // OpenPath открывает файл приложением по умолчанию или папку в файловом менеджере.

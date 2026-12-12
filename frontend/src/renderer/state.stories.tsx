@@ -144,3 +144,66 @@ export const ProfileRecovered: Story = {
     await expect(await screen.findByText(CRASH_NOTICE)).toBeVisible();
   }
 };
+
+/** Модель выдаёт старый фоновый ответ только после применения нового полного снимка. */
+let releaseOldStatus: () => void;
+function StatusAfterRename() {
+  const { status: view, refresh, refreshStatus } = useApp();
+  const [finished, setFinished] = useState(false);
+  const rename = async (): Promise<void> => {
+    const old = refreshStatus();
+    await refresh();
+    releaseOldStatus();
+    await old;
+    setFinished(true);
+  };
+  return (
+    <Stack spacing={2}>
+      <Typography>{view?.name}</Typography>
+      <Button disabled={!view || finished} onClick={() => void rename()}>
+        Переименовать во время проверки статуса
+      </Button>
+      {finished ? <Typography>Оба чтения завершены</Typography> : null}
+    </Stack>
+  );
+}
+
+export const DelayedStatusAfterRename: Story = {
+  name: 'Переименование · поздний фоновый статус сохраняет новое название',
+  tags: ['ci'],
+  render: () => (
+    <AppProvider>
+      <StatusAfterRename />
+    </AppProvider>
+  ),
+  parameters: {
+    songframe: {
+      ...options,
+      createApi: () => {
+        let reads = 0;
+        return {
+          app: { state: async () => structuredClone(options.app!.state!) },
+          agents: { getSettings: async () => null, list: async () => [] },
+          ai: { access: async () => structuredClone(options.app!.aiAccess!) },
+          diagnostics: { crashNotice: async () => null },
+          jobs: { list: async () => [] },
+          projects: {
+            status: async () => {
+              const request = ++reads;
+              if (request === 2) await new Promise<void>((resolve) => (releaseOldStatus = resolve));
+              return { ...structuredClone(status), name: request < 3 ? 'Прежнее имя' : 'Новое имя' };
+            }
+          }
+        };
+      }
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText('Прежнее имя')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Переименовать во время проверки статуса' }));
+    await expect(await canvas.findByText('Оба чтения завершены')).toBeVisible();
+    await expect(canvas.getByText('Новое имя')).toBeVisible();
+    await expect(canvas.queryByText('Прежнее имя')).not.toBeInTheDocument();
+  }
+};

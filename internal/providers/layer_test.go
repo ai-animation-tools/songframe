@@ -151,14 +151,22 @@ func TestProviderAuthSharesCurrentCheck(t *testing.T) {
 
 func TestLoginAnnouncesURLAndCancels(t *testing.T) {
 	started := make(chan struct{})
+	reportURL := make(chan struct{})
+	reported := make(chan struct{})
 	fake := &fakePaid{login: func(ctx context.Context, options mediaapi.LoginOptions) mediaapi.LoginResult {
 		if options.OpenBrowser || options.Timeout != 300*time.Second {
 			t.Errorf("параметры входа %+v", options)
 		}
 		options.Report("BROWSER_NOT_OPENED")
+		close(started)
+		select {
+		case <-reportURL:
+		case <-ctx.Done():
+			return mediaapi.LoginResult{Message: "прервано"}
+		}
 		options.Report("AUTHORIZE_URL https://example.invalid/authorize?x=1")
 		options.Report("AUTHORIZE_URL https://example.invalid/second")
-		close(started)
+		close(reported)
 		<-ctx.Done()
 		return mediaapi.LoginResult{Message: "прервано"}
 	}}
@@ -172,6 +180,15 @@ func TestLoginAnnouncesURLAndCancels(t *testing.T) {
 		done <- result
 	}()
 	<-started
+	t.Cleanup(func() { layer.CancelLogin("test") })
+	if active := layer.ActiveLogins(); len(active) != 1 || active["test"] != "" {
+		t.Fatalf("ожидание до адреса: %v", active)
+	}
+	close(reportURL)
+	<-reported
+	if active := layer.ActiveLogins(); len(active) != 1 || active["test"] != "https://example.invalid/authorize?x=1" {
+		t.Fatalf("ожидание с адресом: %v", active)
+	}
 	layer.CancelLogin("TEST") // ключ — id как есть: другое написание не отменяет вход
 	select {
 	case <-done:
@@ -180,6 +197,9 @@ func TestLoginAnnouncesURLAndCancels(t *testing.T) {
 	}
 	layer.CancelLogin("test")
 	result := <-done
+	if active := layer.ActiveLogins(); len(active) != 0 {
+		t.Fatalf("снимок после отмены: %v", active)
+	}
 	if result != (LoginResult{Message: "Вход в Тестовый сервис отменён."}) {
 		t.Fatalf("результат %+v", result)
 	}

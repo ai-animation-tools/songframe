@@ -536,6 +536,8 @@ export interface Api {
     check(onProgress?: (check: EnvironmentCheck) => void): Promise<EnvironmentCheck[]>;
     /** Вход в платного провайдера: приложение открывает страницу авторизации в браузере и ждёт подтверждения. */
     loginProvider(provider: string): Promise<{ ok: boolean; message: string }>;
+    /** Идущие входы по id провайдера; пустая строка означает, что адрес ещё готовится. */
+    activeLogins(): Promise<Record<string, string>>;
     /** Прервать ожидание входа. */
     cancelLogin(provider: string): Promise<void>;
     /** Адрес авторизации текущего входа: страница показывает его ссылкой, если браузер не открылся. */

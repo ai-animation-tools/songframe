@@ -1,39 +1,48 @@
 /** Список журнала отправок проекта: первое чтение и опрос, пока страница открыта. */
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { PromptLogSummary } from '@shared/types';
+import { RequestScope } from '../../hooks/requestScope';
 import { useApp } from '../../state';
 
 /** Интервал опроса: выполняющиеся отправки сменяют итог без ручного обновления. */
 export const PROMPT_LOG_POLL_MS = 3000;
 
+/** Поколение проекта связывает список и ошибку с тем же источником, что и раскрытие записи. */
+interface Snapshot {
+  current(): boolean;
+  entries: PromptLogSummary[] | null;
+  error: string | null;
+}
+
 export function usePromptLog(project: string) {
   const { describeError } = useApp();
-  const [entries, setEntries] = useState<PromptLogSummary[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      setEntries(await window.api.promptLog.list(project));
-      setError(null);
-    } catch (reason) {
-      setError(describeError(reason));
-    }
-  }, [project, describeError]);
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const scope = useRef(new RequestScope()).current;
+  scope.update(project);
 
   useEffect(() => {
-    setEntries(null);
-    let active = true;
+    if (!project) return;
+    const current = scope.capture();
+    let entries: PromptLogSummary[] | null = null;
     let timer: ReturnType<typeof setTimeout>;
     const read = async (): Promise<void> => {
-      await load();
-      if (active) timer = setTimeout(() => void read(), PROMPT_LOG_POLL_MS);
+      let error: string | null = null;
+      try {
+        entries = await window.api.promptLog.list(project);
+      } catch (reason) {
+        error = describeError(reason);
+      }
+      if (!current()) return;
+      setSnapshot({ current, entries, error });
+      timer = setTimeout(() => void read(), PROMPT_LOG_POLL_MS);
     };
     void read();
     return () => {
-      active = false;
+      scope.invalidate();
       clearTimeout(timer);
     };
-  }, [load]);
+  }, [describeError, project, scope]);
 
-  return { entries, error };
+  const visible = snapshot?.current() ? snapshot : null;
+  return { entries: visible?.entries ?? null, error: visible?.error ?? null };
 }

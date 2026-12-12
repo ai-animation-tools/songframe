@@ -12,7 +12,10 @@ import { createApi, type Bindings } from './api';
 type Listener = (event: { data: unknown }) => void;
 
 /** Bindings с одним сервисом окна плеера, базовым адресом файлов и шиной событий по именам. */
-function harness(montage: Record<string, unknown>, fileBase: () => Promise<string> = async () => 'http://127.0.0.1:4100') {
+function harness(
+  montage: Record<string, unknown>,
+  fileBase: () => Promise<{ url: string; windows: boolean }> = async () => ({ url: 'http://127.0.0.1:4100', windows: false })
+) {
   const listeners = new Map<string, Set<Listener>>();
   const missing = async () => {
     throw new Error('binding не настроен в тесте');
@@ -82,23 +85,27 @@ describe('montageWindow поверх MontageWindowService', () => {
     expect(error).toHaveBeenCalledOnce();
   });
 
-  it('сообщения окна плеера приходят после базового адреса файлов, по порядку и не после отписки', async () => {
-    let resolveBase: (value: string) => void = () => undefined;
-    const { api, emit } = harness({}, () => new Promise<string>((resolve) => (resolveBase = resolve)));
+  it.each([
+    { windows: false, path: '/proj\\take/plan 1.mp4', part: 'proj%5Ctake/plan%201.mp4' },
+    { windows: true, path: 'C:\\proj\\take\\plan 1.mp4', part: 'C:/proj/take/plan%201.mp4' }
+  ])('окно плеера ждёт адрес и ОС, сохраняет порядок и отписку ($windows)', async ({ windows, path, part }) => {
+    let resolveBase: (value: { url: string; windows: boolean }) => void = () => undefined;
+    const { api, emit } = harness({}, () => new Promise((resolve) => (resolveBase = resolve)));
     const received: Array<{ event: MontageWindowEvent; url: string }> = [];
-    const unsubscribe = api.montageWindow.onMessage((event) => received.push({ event, url: api.shell.fileUrl('/клип/план 1.mp4') }));
+    const unsubscribe = api.montageWindow.onMessage((event) => received.push({ event, url: api.shell.fileUrl(path) }));
     await tick();
     emit('montage-window:message', { session: 's', message: { type: 'ready' } });
     emit('montage-window:message', { session: 's', message: { type: 'frame', frame: 5 } });
     await tick();
     expect(received).toEqual([]);
-    resolveBase('http://127.0.0.1:4100');
+    const url = 'http://127.0.0.1:4100';
+    resolveBase({ url, windows });
     await tick();
     expect(received).toEqual([
-      { event: { session: 's', message: { type: 'ready' } }, url: 'http://127.0.0.1:4100/file/%D0%BA%D0%BB%D0%B8%D0%BF/%D0%BF%D0%BB%D0%B0%D0%BD%201.mp4' },
+      { event: { session: 's', message: { type: 'ready' } }, url: `${url}/file/${part}` },
       {
         event: { session: 's', message: { type: 'frame', frame: 5 } },
-        url: 'http://127.0.0.1:4100/file/%D0%BA%D0%BB%D0%B8%D0%BF/%D0%BF%D0%BB%D0%B0%D0%BD%201.mp4'
+        url: `${url}/file/${part}`
       }
     ]);
     emit('montage-window:message', { session: 's', message: { type: 'trackFrames', frames: 90 } });

@@ -14,6 +14,7 @@ const ready: SchemesView = {
   locations: [],
   entities: [],
   problems: [],
+  geometryProblems: {},
   withoutScheme: [],
   missing: false,
   damaged: false
@@ -33,6 +34,14 @@ afterEach(() => {
 });
 
 describe('чтение схем по запросу точки съёмки', () => {
+  it('передаёт причину непригодности отдельной локации вместе с документом', async () => {
+    const geometryProblems = { place: 'Схема map, объект o1: нужен центр.' };
+    view.mockResolvedValue({ ...ready, problems: Object.values(geometryProblems), geometryProblems });
+    render().request();
+    await settle();
+    expect(render()).toMatchObject({ error: null, loaded: true, schemes: ready.document, geometryProblems });
+  });
+
   it.each(['отказ вызова', 'повреждённый ответ'])('позволяет повтор после ошибки: %s', async (failure) => {
     const first = deferred<SchemesView>();
     view.mockReturnValueOnce(first.promise).mockResolvedValueOnce(ready);

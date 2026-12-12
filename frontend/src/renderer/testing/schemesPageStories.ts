@@ -1,5 +1,5 @@
 import type { AppState } from '@shared/types';
-import type { SchemesFile, SchemesView } from '@shared/schemes';
+import type { Scheme, SchemesFile, SchemesView } from '@shared/schemes';
 import type { StoryOptions } from './storybook';
 import { draftEnvelope } from '@shared/drafts';
 
@@ -69,6 +69,29 @@ export const SCHEMES_STORY_DOCUMENT: SchemesFile = {
   ]
 };
 
+/** Полоса над землёй: отдельная сцена позволяет проверить низ в редакторе и окне камеры. */
+export const RAISED_BAND_SCHEME: Scheme = {
+  id: 'raised-band',
+  location: 'square',
+  title: 'Площадь',
+  objects: [
+    {
+      id: 'bridge',
+      name: 'Переход',
+      elevation: 3,
+      height: 0.5,
+      shape: {
+        type: 'line',
+        width: 2,
+        points: [
+          [-4, 0],
+          [4, 0]
+        ]
+      }
+    }
+  ]
+};
+
 /** Что записала модель: сохранённый документ и число записей. */
 export interface SchemesStorySnapshot {
   document: SchemesFile;
@@ -88,6 +111,8 @@ export interface SchemesStoryOptions {
   empty?: boolean;
   /** Файл повреждён: страница показывает ошибку и не даёт сохранить. */
   damaged?: boolean;
+  /** Открыть вместо обзора фигур схему с одной поднятой полосой. */
+  raisedBand?: boolean;
   /** В кастинге нет локаций. */
   noLocations?: boolean;
   route?: string;
@@ -104,6 +129,7 @@ export function schemesPageOptions(options: SchemesStoryOptions = {}): StoryOpti
     app: { state },
     createApi: () => {
       let saved: SchemesFile = options.empty || options.damaged ? { schema_version: 1, schemes: [] } : structuredClone(SCHEMES_STORY_DOCUMENT);
+      if (options.raisedBand) saved.schemes = [structuredClone(RAISED_BAND_SCHEME)];
       let saves = 0;
       let draft: string | null = null;
       if (options.leftDraft) {
@@ -126,6 +152,7 @@ export function schemesPageOptions(options: SchemesStoryOptions = {}): StoryOpti
         locations,
         entities: [...locations.map((location) => ({ ...location, kind: 'location' })), { id: 'hero', name: 'Герой', kind: 'character' }],
         problems: options.damaged ? ['plan/schemes.json повреждён.'] : [],
+        geometryProblems: {},
         withoutScheme: locations.filter((location) => !saved.schemes.some((scheme) => scheme.location === location.id)).map((item) => item.id)
       });
       return {

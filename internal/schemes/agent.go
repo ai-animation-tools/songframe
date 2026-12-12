@@ -25,7 +25,7 @@ func AgentView(project string) (any, bool) {
 // AgentLocation — схема локации location для агентов плана (описание, видеопромпт, опоры) как значение
 // JSON, без цвета объектов, как в AgentView. Факты кадра называют, что видно и где, а схема — форму,
 // протяжённость и высоту ориентиров: прямое ли ограждение, где кончается дом. Нет файла, схемы этой
-// локации или файл повреждён — false, и ключа в контексте нет.
+// локации или её геометрия непригодна — false, и ключа в контексте нет.
 func AgentLocation(project, location string) (any, bool) {
 	document, _, err := Read(project)
 	if err != nil {
@@ -33,6 +33,9 @@ func AgentLocation(project, location string) (any, bool) {
 	}
 	for _, scheme := range document.Schemes {
 		if scheme.Location == location {
+			if GeometryProblem(scheme) != "" {
+				return nil, false
+			}
 			return jsonValue(withoutColor(scheme))
 		}
 	}

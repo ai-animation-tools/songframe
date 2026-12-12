@@ -23,6 +23,7 @@ function bindings(
     animatic?: Record<string, unknown>;
     montage?: Record<string, unknown>;
     checks?: Record<string, unknown>;
+    schemes?: Record<string, unknown>;
     production?: Record<string, unknown>;
     productionWorkflow?: Record<string, unknown>;
   } = {}
@@ -42,7 +43,7 @@ function bindings(
     sources: overrides.sources ? service(overrides.sources) : missing,
     savedLooks: overrides.savedLooks ? service(overrides.savedLooks) : missing,
     cast: missing,
-    schemes: missing,
+    schemes: overrides.schemes ? service(overrides.schemes) : missing,
     scenario: missing,
     tools: missing,
     checks: overrides.checks ? service(overrides.checks) : missing,
@@ -72,6 +73,15 @@ function bindings(
 }
 
 describe('Граница window.api', () => {
+  it('передаёт причину непригодности схемы из Go в точку съёмки', async () => {
+    const geometryProblems = { hall: 'Схема hall, объект table: нужен центр.' };
+    const view = { document: { schema_version: 1, schemes: [] }, damaged: false, geometryProblems };
+    const read = vi.fn(async () => structuredClone(view));
+    const api = createApi(bindings({ schemes: { View: read } }));
+    await expect(api.schemes.view('/project')).resolves.toStrictEqual(view);
+    expect(read).toHaveBeenCalledWith('/project');
+  });
+
   it('передаёт версию текста в вид разметки и сохраняет её вместе с формой', async () => {
     const timing = { sha256: 'track', lyrics_sha256: 'lyrics', lines: [] };
     const view = { timing, trackSha256: 'track', lyricsSha256: 'lyrics', problems: [], lyrics: [], duration: 10, trackPath: 'track.mp3' };

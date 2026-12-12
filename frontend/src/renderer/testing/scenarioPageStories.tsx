@@ -54,6 +54,8 @@ export interface ScenarioPageOptions {
   failScenesSaveOnce?: boolean;
   /** Первый запрос схем для точки съёмки завершается разовым отказом. */
   failSchemesOnce?: boolean;
+  /** Схема выбранной локации читается, но у фигуры отсутствует размер. */
+  unusableScheme?: boolean;
   /** Первый старт доработки отклонён до создания задания; введённое замечание должно сохраниться. */
   failStartOnce?: boolean;
   /** Существующие планы ждут повторного утверждения кастинга и частей, без повторного запуска агента. */
@@ -75,6 +77,8 @@ export interface ScenarioPageOptions {
   accepted?: string[];
   /** Планы с уже расставленной точкой съёмки в сохранённом сценарии (камера и герой на схеме «gate»). */
   placed?: string[];
+  /** План с неподвижной камерой и героем, за которым поворачивается её автоматический прицел. */
+  trackingShot?: string;
   /**
    * Последняя проверка сценария агентом: не было, отчёт с проблемами или без них; staleReport — тот же отчёт
    * с проблемами, устаревший после правок сценария, с завершённым заданием проверки (его время видно в отчёте).
@@ -238,6 +242,9 @@ function pageCast(long: boolean): CastFile {
 }
 
 /** Схема локации ворот: забор с воротами, дом с высотой, дорога-полоса. */
+/** Ответ Go на отсутствующие размеры фигуры в сценарии повреждённой локации. */
+export const SCENARIO_SCHEME_GEOMETRY_PROBLEM = 'Схема s1, объект o1: размеры должны быть положительными числами.';
+
 export const SCENARIO_STORY_SCHEMES: SchemesFile = {
   schema_version: 1,
   schemes: [
@@ -565,6 +572,7 @@ export function scenarioPageOptions({
   links = ['M02', 'M05'],
   failScenesSaveOnce = false,
   failSchemesOnce = false,
+  unusableScheme = false,
   failStartOnce = false,
   needsApproval = false,
   boundsResult = 'changed',
@@ -572,6 +580,7 @@ export function scenarioPageOptions({
   referencesStale = false,
   accepted = [],
   placed = [],
+  trackingShot,
   check = 'none',
   videoProvider = false,
   leftDraft = false,
@@ -619,9 +628,19 @@ export function scenarioPageOptions({
         Object.assign(saved.cast.entities[0].initial_state, { constructor: 'унаследованная строка' });
         saved.scenes.scenes[0].state_changes.before = { hero: { constructor: 'собственная строка' } };
       }
-      for (const shot of saved.scenes?.scenes ?? [])
-        if (placed.includes(shot.id))
+      for (const shot of saved.scenes?.scenes ?? []) {
+        if (shot.id === trackingShot) {
+          shot.viewpoint = {
+            location: 'gate',
+            side: 'west',
+            size: 'medium',
+            camera: { start: [0, 0] },
+            subjects: [{ entity: 'hero', start: [5, 0], end: [0, 5] }]
+          };
+        } else if (placed.includes(shot.id)) {
           shot.viewpoint = { location: 'gate', side: 'south', size: 'medium', camera: { start: [0, -8] }, subjects: [{ entity: 'hero', start: [0, 3] }] };
+        }
+      }
       const approved = variant !== 'noShots' && variant !== 'noScenario' && !needsApproval;
       const workflow: ScenarioWorkflowView = {
         project: SCENARIO_PAGE_PROJECT,
@@ -812,8 +831,15 @@ export function scenarioPageOptions({
               failedSchemes = true;
               throw new Error('Временный отказ чтения схем.');
             }
+            const document = structuredClone(SCENARIO_STORY_SCHEMES);
+            const geometryProblems: Record<string, string> = {};
+            if (unusableScheme) {
+              const scheme = document.schemes[0];
+              Reflect.deleteProperty(scheme.objects[0].shape, 'size');
+              geometryProblems[scheme.location] = SCENARIO_SCHEME_GEOMETRY_PROBLEM;
+            }
             return {
-              document: structuredClone(SCENARIO_STORY_SCHEMES),
+              document,
               missing: false,
               damaged: false,
               locations: [{ id: 'gate', name: 'Старые ворота' }],
@@ -821,7 +847,8 @@ export function scenarioPageOptions({
                 { id: 'house', name: 'Дом за воротами', kind: 'prop' },
                 { id: 'gate', name: 'Старые ворота', kind: 'location' }
               ],
-              problems: [],
+              problems: Object.values(geometryProblems),
+              geometryProblems,
               withoutScheme: []
             };
           },

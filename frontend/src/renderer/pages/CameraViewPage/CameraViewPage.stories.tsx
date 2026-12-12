@@ -4,6 +4,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { CameraWindowMessage, CameraWindowState } from '@shared/camera-window';
 import { scenarioTexts } from '@shared/texts/scenario';
 import { SCENARIO_STORY_SCHEMES } from '../../testing/scenarioPageStories';
+import { RAISED_BAND_SCHEME } from '../../testing/schemesPageStories';
 import { createStoryApi, type StoryApiSession, type StoryOptions } from '../../testing/storybook';
 import { CameraViewPage } from './CameraViewPage';
 
@@ -115,6 +116,27 @@ export const MovingCamera: Story = {
     zoom.focus();
     await userEvent.keyboard('{ArrowUp}');
     await waitFor(() => expect(sent.at(-1)).toEqual({ type: 'fov', fov: 29 }));
+  }
+};
+
+/** Камера под поднятым переходом, смотрит вверх на нижнюю грань. */
+const BELOW_BAND: CameraWindowState = {
+  ...MOVING,
+  title: texts.cameraWindowTitle({ shot: 'M01', location: RAISED_BAND_SCHEME.title }),
+  scheme: RAISED_BAND_SCHEME,
+  viewpoint: { location: 'square', side: 'south', size: 'wide', camera: { start: [0, -0.5] }, tilt: { start: 75 } },
+  heights: {}
+};
+
+export const CameraBelowBand: Story = {
+  name: 'Вид из камеры · нижняя грань поднятой полосы',
+  tags: ['ci'],
+  parameters: { songframe: options(BELOW_BAND) },
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement.ownerDocument.body);
+    const frame = await screen.findByRole('application', { name: texts.cameraFrame({ phase: texts.phases.start }) });
+    await expect(frame).toBeVisible();
+    await expect(frame.closest('[data-volume-view]')).toHaveAttribute('data-triangles', '12');
   }
 };
 

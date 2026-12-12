@@ -154,15 +154,34 @@ func validateObjects(scheme Scheme, catalog Catalog) []string {
 		if object.Entity != "" && !catalog.Entities[object.Entity] {
 			problems = append(problems, textUnknownEntity(scheme.ID, id, object.Entity))
 		}
-		if object.Height != nil && (!finite(*object.Height) || *object.Height < 0) {
-			problems = append(problems, textObjectShape(scheme.ID, id, "высота должна быть неотрицательным числом"))
+		problems = append(problems, objectGeometryProblems(scheme.ID, object)...)
+	}
+	return problems
+}
+
+// GeometryProblem возвращает первую причину, по которой схему нельзя рисовать или считать.
+// Привязки кастинга и имена проверяются при сохранении отдельно от пригодности геометрии.
+func GeometryProblem(scheme Scheme) string {
+	for _, object := range scheme.Objects {
+		if problems := objectGeometryProblems(scheme.ID, object); len(problems) > 0 {
+			return problems[0]
 		}
-		if problem := shapeProblem(object.Shape); problem != "" {
-			problems = append(problems, textObjectShape(scheme.ID, id, problem))
-		}
-		if problem := volumeProblem(object); problem != "" {
-			problems = append(problems, textObjectShape(scheme.ID, id, problem))
-		}
+	}
+	return ""
+}
+
+// objectGeometryProblems задаёт общие правила формы и объёма для записи и расчёта.
+func objectGeometryProblems(schemeID string, object Object) []string {
+	id := strings.TrimSpace(object.ID)
+	var problems []string
+	if object.Height != nil && (!finite(*object.Height) || *object.Height < 0) {
+		problems = append(problems, textObjectShape(schemeID, id, "высота должна быть неотрицательным числом"))
+	}
+	if problem := shapeProblem(object.Shape); problem != "" {
+		problems = append(problems, textObjectShape(schemeID, id, problem))
+	}
+	if problem := volumeProblem(object); problem != "" {
+		problems = append(problems, textObjectShape(schemeID, id, problem))
 	}
 	return problems
 }

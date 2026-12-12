@@ -40,6 +40,7 @@ import {
   SIZE_FOV,
   VIEWPOINT_SIDES,
   VIEWPOINT_SIZES,
+  angleFrom,
   cameraHeight,
   createViewpoint,
   heightMoves,
@@ -253,6 +254,11 @@ function ViewpointPlacement({
   const [phase, setPhase] = useState<ViewpointPhase>('start');
   const camera = viewpoint.camera;
   const fov = viewpointFov(viewpoint);
+  const startHeading = lookHeading(viewpoint, 'start');
+  const endHeading = lookHeading(viewpoint, 'end');
+  // Прицел может повернуться за героями, даже если точка камеры и её ручное направление не менялись.
+  const turns = startHeading !== null && endHeading !== null && angleFrom(startHeading, endHeading) !== 0;
+  const showEndHeading = turns || viewpoint.heading?.end !== undefined;
 
   const pathRow = (key: string, name: string, path: ViewpointPath | undefined, lead: boolean | null): ReactElement => {
     const rowTarget = targetOf(key);
@@ -352,7 +358,7 @@ function ViewpointPlacement({
       update(setPoint(viewpoint, rowTarget, pointPhase, axis === 0 ? [value, current[1]] : [current[0], value]));
     };
     const end = path.end ?? (phase === 'end' ? path.start : null);
-    const turns = key === 'camera' && (phase === 'end' || moves(camera) || viewpoint.heading?.end !== undefined);
+    const showLastHeadingField = key === 'camera' && (phase === 'end' || moves(camera) || showEndHeading);
     // Стоящая машина: куда она смотрит передом — по нему её коробка стоит на виде из камеры и в фактах кадра.
     // У едущей направление следует из хода; пустое поле возвращает «передом к камере».
     const subjectIndex = viewpoint.subjects?.findIndex((subject) => subject.entity === key) ?? -1;
@@ -414,7 +420,9 @@ function ViewpointPlacement({
         {key === 'camera' && viewpoint.side !== 'top' ? (
           <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
             {field(texts.headingField, headingValue(viewpoint, 'start'), (value) => update(setHeading(viewpoint, 'start', value)), 1)}
-            {turns ? field(texts.headingFieldEnd, headingValue(viewpoint, 'end'), (value) => update(setHeading(viewpoint, 'end', value)), 1) : null}
+            {showLastHeadingField
+              ? field(texts.headingFieldEnd, headingValue(viewpoint, 'end'), (value) => update(setHeading(viewpoint, 'end', value)), 1)
+              : null}
           </Stack>
         ) : null}
         <Typography variant="caption" color="text.secondary">
@@ -556,8 +564,8 @@ function ViewpointPlacement({
               ? {
                   start: camera.start,
                   end: camera.end,
-                  startHeading: lookHeading(viewpoint, 'start'),
-                  endHeading: camera.end || viewpoint.heading?.end !== undefined ? lookHeading(viewpoint, 'end') : null,
+                  startHeading,
+                  endHeading: camera.end || showEndHeading ? endHeading : null,
                   fov
                 }
               : null
@@ -710,6 +718,7 @@ export function ViewpointBlock({
   busy = false,
   cast,
   schemes,
+  geometryProblems,
   schemesError,
   requestSchemes,
   sources = [],
@@ -732,6 +741,7 @@ export function ViewpointBlock({
   busy?: boolean;
   cast: CastFile | null;
   schemes: SchemesFile | null;
+  geometryProblems?: Readonly<Record<string, string>>;
   schemesError: string | null;
   requestSchemes(): void;
   /** Другие планы с точкой съёмки для «Взять с плана», в порядке клипа. */
@@ -762,7 +772,10 @@ export function ViewpointBlock({
   );
   const vehicles = useMemo<FigureVehicles>(() => castVehicles(entities), [entities]);
   const editable = !busy && (!locked || unlocked);
-  const locationScheme = viewpoint ? (schemes?.schemes.find((scheme) => scheme.location === viewpoint.location) ?? null) : null;
+  // В полной выдаче схем остаётся документ для диагностики и сохранения. Карта берёт только пригодную схему локации.
+  const geometryProblem = viewpoint && geometryProblems && Object.hasOwn(geometryProblems, viewpoint.location) ? geometryProblems[viewpoint.location] : null;
+  const locationScheme = viewpoint && !geometryProblem ? (schemes?.schemes.find((scheme) => scheme.location === viewpoint.location) ?? null) : null;
+  const mapError = schemesError ? texts.schemesError({ error: schemesError }) : geometryProblem;
   // Референс, нарисованный на схеме объектом, точкой не ставят: место и размер берутся из схемы. Уже поставленный
   // раньше остаётся среди героев, чтобы его можно было убрать.
   const placed = (id: string): boolean => !!viewpoint?.subjects?.some((subject) => subject.entity === id);
@@ -1038,14 +1051,14 @@ export function ViewpointBlock({
               >
                 {fullscreen ? (
                   <Stack spacing={1.5} inert={busy || undefined} aria-busy={busy}>
-                    {locationScheme && !schemesError ? null : (
+                    {locationScheme && !mapError ? null : (
                       <>
                         {placeFields(viewpoint)}
                         {cameraFields(viewpoint)}
                       </>
                     )}
-                    {schemesError ? (
-                      <Alert severity="error">{texts.schemesError({ error: schemesError })}</Alert>
+                    {mapError ? (
+                      <Alert severity="error">{mapError}</Alert>
                     ) : locationScheme ? (
                       <ViewpointPlacement
                         viewpoint={viewpoint}

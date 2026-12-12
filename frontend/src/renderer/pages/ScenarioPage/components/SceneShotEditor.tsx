@@ -19,7 +19,7 @@ import CallMergeIcon from '@mui/icons-material/CallMerge';
 import CallSplitIcon from '@mui/icons-material/CallSplit';
 import LockOpenOutlinedIcon from '@mui/icons-material/LockOpenOutlined';
 import type { CastFile, LyricsLine, SceneShot, ScenesFile, TimingLine } from '@shared/types';
-import type { SchemesFile } from '@shared/schemes';
+import type { useSchemesOnDemand } from '../useSchemesOnDemand';
 import { MIN_SHOT_FRAMES, hasFillMarker, nextShotId, splitPlan, type SplitPlan } from '@shared/scene-editing';
 import { NumberField } from '../../../components/NumberField';
 import { formatClock } from '../../../format';
@@ -97,7 +97,7 @@ export function SceneShotEditor({
   /** Кастинг: локации для точки съёмки. */
   cast?: CastFile | null;
   /** Схемы локаций для мини-схемы точки съёмки; читаются при первом раскрытии блока. */
-  schemes?: { schemes: SchemesFile | null; error: string | null; request(): void } | null;
+  schemes?: ReturnType<typeof useSchemesOnDemand> | null;
 }): ReactElement {
   const [dialog, setDialog] = useState<'split' | 'merge' | 'unlock' | null>(null);
   const plan = splitPlan(shot, lines, lyrics, scenes.fps);
@@ -226,6 +226,7 @@ export function SceneShotEditor({
         busy={busy}
         cast={cast}
         schemes={schemes?.schemes ?? null}
+        geometryProblems={schemes?.geometryProblems}
         schemesError={schemes?.error ?? null}
         requestSchemes={schemes?.request ?? noop}
         sources={scenes.scenes.flatMap((scene) => (scene.id !== shot.id && scene.viewpoint ? [{ shot: scene.id, viewpoint: scene.viewpoint }] : []))}

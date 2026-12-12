@@ -7,7 +7,7 @@ import (
 	"songframe/internal/schemes"
 )
 
-// noteSchemesDamaged — plan/schemes.json не читается: факты не считаются, подготовка плана не прерывается.
+// noteSchemesDamaged — файл не читается или геометрия непригодна: факты не считаются, подготовка плана продолжается.
 const noteSchemesDamaged = "Схемы локаций повреждены: факты кадра не посчитаны."
 
 // ForProject — факты кадра точки съёмки value (scene.viewpoint как есть) по схеме её локации из

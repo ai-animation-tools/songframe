@@ -294,7 +294,11 @@ func ReadContext(path, shot, requested string) (*Context, error) {
 			context.CameraStill = parsed.CameraStill(context.Figures)
 		}
 		if document, _, err := schemes.Read(project); err == nil {
-			context.LocationScheme = viewframe.LocationScheme(document, dynvalue.ToString(dynvalue.Get(viewpoint, "location")))
+			scheme := viewframe.LocationScheme(document, dynvalue.ToString(dynvalue.Get(viewpoint, "location")))
+			// Снимку композиции нужна пригодная геометрия: renderer строит из неё объём.
+			if scheme != nil && schemes.GeometryProblem(*scheme) == "" {
+				context.LocationScheme = scheme
+			}
 		}
 		if frame, ok := viewframe.ForProject(project, viewpoint, context.Figures); ok {
 			if context.Frame, err = frame.Tree(); err != nil {

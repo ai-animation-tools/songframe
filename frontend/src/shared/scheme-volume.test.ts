@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SchemeObject, SchemeShape } from './schemes';
-import { objectTopHeight, objectVolume, pickObject, triangleNormal, triangulate, type Triangle, type Vec3 } from './scheme-volume';
+import { objectTopHeight, objectVolume, pickObject, rayTriangle, triangleNormal, triangulate, type Triangle, type Vec3 } from './scheme-volume';
 
 const object = (shape: SchemeShape, extra: Partial<SchemeObject> = {}): SchemeObject => ({ id: 'o', name: 'Объект', shape, ...extra });
 const rect = (rotation = 0): SchemeShape => ({ type: 'rect', center: [10, 20], size: [6, 8], rotation });
@@ -97,6 +97,33 @@ describe('объём объектов схемы', () => {
     const road = objectVolume(object(rect()));
     expect(road).toHaveLength(2);
     expect(road.every((triangle) => triangleNormal(triangle)[2] > 0.99 && triangle.every((p) => p[2] === 0))).toBe(true);
+  });
+
+  it('луч снизу встречает нижнюю грань поднятой полосы раньше верха и перекрываемой поверхности', () => {
+    const shape: SchemeShape = {
+      type: 'line',
+      points: [
+        [-4, 0],
+        [4, 0]
+      ],
+      width: 2
+    };
+    const slab = object(shape, { id: 'slab', elevation: 3, height: 0.5 });
+    const sheet = object(shape, { id: 'sheet', elevation: 3.25 });
+    const origin: Vec3 = [0, 0.25, 1.6];
+    const ray: Vec3 = [0, 0, 1];
+    const hits = objectVolume(slab)
+      .map((triangle) => ({ distance: rayTriangle(origin, ray, triangle), normal: triangleNormal(triangle) }))
+      .filter((hit): hit is { distance: number; normal: Vec3 } => hit.distance !== null)
+      .sort((left, right) => left.distance - right.distance);
+    expect(hits).toHaveLength(2);
+    expect(origin[2] + hits[0].distance).toBeCloseTo(3);
+    expect(hits[0].normal[2]).toBe(-1);
+    expect(origin[2] + hits[1].distance).toBeCloseTo(3.5);
+    expect(pickObject([slab, sheet], origin, ray)).toBe('slab');
+    expect(objectVolume(sheet)).toHaveLength(2);
+    expect(objectVolume(object(shape))).toHaveLength(2);
+    expect(objectVolume(object(shape, { height: 0.5 }))).toHaveLength(10);
   });
 
   it('забор — стенка в один слой, полоса с шириной — плоская дорога, точка с высотой — столб', () => {

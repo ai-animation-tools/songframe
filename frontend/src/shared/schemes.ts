@@ -88,6 +88,8 @@ export interface SchemesView {
   locations: SchemeLocation[];
   entities: SchemeEntity[];
   problems: string[];
+  /** Причина, по которой геометрия локации непригодна для карты и фактов. Ключ — ID локации. */
+  geometryProblems: Record<string, string>;
   /** ID локаций без схемы. */
   withoutScheme: string[];
 }

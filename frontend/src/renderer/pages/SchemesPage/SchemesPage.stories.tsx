@@ -366,6 +366,19 @@ export const Volume: Story = {
   }
 };
 
+export const RaisedBand: Story = {
+  name: 'Объём · поднятый переход со стенками, верхом и низом',
+  tags: ['ci'],
+  parameters: { songframe: schemesPageOptions({ raisedBand: true }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvasOf(canvas, 'Площадь');
+    await userEvent.click(canvas.getByRole('button', { name: schemesTexts.displayVolume }));
+    await expect(await canvas.findByRole('application', { name: schemesTexts.volumeView.label({ title: 'Площадь' }) })).toBeVisible();
+    await expect(canvasElement.querySelector('[data-volume-view]')).toHaveAttribute('data-triangles', '12');
+  }
+};
+
 const presetMenuItem = async (canvasElement: HTMLElement, canvas: Canvas, name: string): Promise<void> => {
   await userEvent.click(canvas.getByRole('button', { name: schemesTexts.presets.add }));
   await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('menuitem', { name }));

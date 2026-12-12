@@ -9,6 +9,7 @@ import { schemesTexts } from '@shared/texts/schemes';
 import {
   SCENARIO_PAGE_READ_ERROR,
   SCENARIO_PAGE_PRODUCTION_CHANGED,
+  SCENARIO_SCHEME_GEOMETRY_PROBLEM,
   scenarioPageChangeProduction,
   ScenarioPageStory,
   scenarioPageActionProblem,
@@ -622,6 +623,43 @@ export const ViewpointSchemesRetry: Story = {
     await userEvent.click(await screen.findByRole('button', { name: viewpointTexts.openMap }));
     const map = within(await screen.findByRole('dialog', { name: viewpointTexts.fullscreenTitle({ shot: 'M03' }) }));
     await expect((await previewOf(screen, map)).querySelector('[data-camera]')).not.toBeNull();
+  }
+};
+
+export const ViewpointUnusableScheme: Story = {
+  name: 'Точка съёмки · причина отказа при неполной фигуре схемы',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ route: '/project/scenario?shot=M03', placed: ['M03'], unusableScheme: true }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    await editorHeading(screen, 'M03');
+    await userEvent.click(viewpointBlock(screen));
+    await userEvent.click(await screen.findByRole('button', { name: viewpointTexts.openMap }));
+    const dialog = await screen.findByRole('dialog', { name: viewpointTexts.fullscreenTitle({ shot: 'M03' }) });
+    const map = within(dialog);
+    await expect(await map.findByText(SCENARIO_SCHEME_GEOMETRY_PROBLEM)).toBeVisible();
+    await expect(map.getByRole('combobox', { name: viewpointTexts.location })).toBeVisible();
+    await expect(dialog.querySelector('[data-camera]')).toBeNull();
+  }
+};
+
+export const ViewpointTracksHero: Story = {
+  name: 'Точка съёмки · неподвижная камера поворачивается за героем',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ route: '/project/scenario?shot=M03', trackingShot: 'M03' }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    await editorHeading(screen, 'M03');
+    await userEvent.click(viewpointBlock(screen));
+    await userEvent.click(await screen.findByRole('button', { name: viewpointTexts.openMap }));
+    const scope = within(await screen.findByRole('dialog', { name: viewpointTexts.fullscreenTitle({ shot: 'M03' }) }));
+    const svg = await previewOf(screen, scope);
+    await expect(svg.querySelector('[data-camera-end]')).not.toBeNull();
+    const start = svg.querySelector('[data-heading-handle="start"]')!;
+    await userEvent.click(scope.getByRole('button', { name: viewpointTexts.phases.end }));
+    const end = svg.querySelector('[data-heading-handle="end"]')!;
+    await expect(Number(end.getAttribute('x'))).toBeLessThan(Number(start.getAttribute('x')));
+    await expect(Number(end.getAttribute('y'))).toBeLessThan(Number(start.getAttribute('y')));
   }
 };
 

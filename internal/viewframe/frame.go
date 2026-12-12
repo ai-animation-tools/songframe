@@ -69,9 +69,15 @@ type ObjectFacts struct {
 }
 
 // Compute считает факты кадра точки съёмки viewpoint по схеме локации scheme (nil — схемы нет) и фигурам героев
-// cast из кастинга (рост, машины). Ничего не читает и не пишет.
+// cast из кастинга (рост, машины). При непригодной геометрии возвращает причину без фаз. Ничего не читает и не пишет.
 func Compute(viewpoint Viewpoint, scheme *schemes.Scheme, cast Cast) Frame {
 	frame := Frame{Camera: CameraFacts{Side: viewpoint.Side, Size: viewpoint.Size, Fov: round(viewpoint.FieldOfView(), 1)}}
+	if scheme != nil {
+		if problem := schemes.GeometryProblem(*scheme); problem != "" {
+			frame.Note = noteSchemesDamaged + " " + problem
+			return frame
+		}
+	}
 	switch {
 	case viewpoint.Side == "top":
 		frame.Note = noteTop
@@ -355,36 +361,32 @@ func objectFacts(camera view, scheme *schemes.Scheme, object schemes.Object) Obj
 	if around {
 		facts.Distance, facts.InFrame, facts.Place = 0, true, placeAround
 		facts.X = &[2]float64{-1, 1}
-		if flat {
-			groundFacts(camera, parts, &facts)
-		} else {
-			volumeFacts(camera, parts, bottom, top, &facts)
+	} else {
+		if reference == nil {
+			facts.Place = placeAround
+			return facts
 		}
-		return facts
-	}
-	if reference == nil {
-		facts.Place = placeAround
-		return facts
-	}
-	center := angleFrom(camera.heading, *reference+(low+high)/2)
-	spread := (high - low) / 2
-	half := camera.fov / 2
-	// Дуга разброса может уходить за спину камеры: сравниваем её и её сдвиги на полный оборот с углом обзора.
-	left, right := math.Inf(-1), math.Inf(1)
-	for _, shift := range []float64{-360, 0, 360} {
-		from, to := math.Max(center+shift-spread, -half), math.Min(center+shift+spread, half)
-		if from <= to+epsilon {
-			right, left = math.Min(right, from), math.Max(left, to)
+		center := angleFrom(camera.heading, *reference+(low+high)/2)
+		spread := (high - low) / 2
+		half := camera.fov / 2
+		// Дуга разброса может уходить за спину камеры: сравниваем её и её сдвиги на полный оборот с углом обзора.
+		left, right := math.Inf(-1), math.Inf(1)
+		for _, shift := range []float64{-360, 0, 360} {
+			from, to := math.Max(center+shift-spread, -half), math.Min(center+shift+spread, half)
+			if from <= to+epsilon {
+				right, left = math.Min(right, from), math.Max(left, to)
+			}
 		}
+		facts.InFrame = !math.IsInf(left, -1)
+		if !facts.InFrame {
+			facts.Place = outsidePlace(center)
+			return facts
+		}
+		xLeft, xRight := camera.screenX(left), camera.screenX(right)
+		facts.X = &[2]float64{round(xLeft, 2), round(xRight, 2)}
+		facts.Place = rangePlace(xLeft, xRight, left >= half-epsilon, right <= -half+epsilon)
 	}
-	facts.InFrame = !math.IsInf(left, -1)
-	if !facts.InFrame {
-		facts.Place = outsidePlace(center)
-		return facts
-	}
-	xLeft, xRight := camera.screenX(left), camera.screenX(right)
-	facts.X = &[2]float64{round(xLeft, 2), round(xRight, 2)}
-	facts.Place = rangePlace(xLeft, xRight, left >= half-epsilon, right <= -half+epsilon)
+	// Положение камеры внутри следа задаёт начальный сектор, но видимую часть всё равно могут заслонить.
 	var visible []part
 	if flat {
 		visible = groundFacts(camera, parts, &facts)

@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { SchemesFile } from '@shared/schemes';
+import type { SchemesView } from '@shared/schemes';
 import { useApp } from '../../state';
 
 /**
  * Схемы локаций для блока «Точка съёмки»: успешный результат остаётся на странице, а после
  * ошибки очередное открытие снова запрашивает схемы. Раскрытые блок и карта делят один запрос.
  */
-export function useSchemesOnDemand(): { schemes: SchemesFile | null; error: string | null; loaded: boolean; request(): void } {
+export function useSchemesOnDemand() {
   const { state, describeError } = useApp();
   const project = state?.current ?? '';
   // При A → B → A новый владелец A не принимает ответы первого посещения.
   const owner = useMemo(() => ({ project, pending: null as object | null, loaded: false }), [project]);
-  const [result, setResult] = useState<{ owner: typeof owner; schemes: SchemesFile | null; error: string | null; loaded: boolean } | null>(null);
+  const [result, setResult] = useState<{ owner: typeof owner; view: SchemesView | null; error: string | null } | null>(null);
   useEffect(
     () => () => {
       owner.pending = null;
@@ -29,12 +29,11 @@ export function useSchemesOnDemand(): { schemes: SchemesFile | null; error: stri
         owner.loaded = !view.damaged;
         setResult({
           owner,
-          schemes: view.damaged ? null : view.document,
-          error: view.damaged ? view.problems.join(' ') : null,
-          loaded: owner.loaded
+          view: view.damaged ? null : view,
+          error: view.damaged ? view.problems.join(' ') : null
         });
       } catch (error) {
-        if (owner.pending === pending) setResult({ owner, schemes: null, error: describeError(error), loaded: false });
+        if (owner.pending === pending) setResult({ owner, view: null, error: describeError(error) });
       } finally {
         if (owner.pending === pending) owner.pending = null;
       }
@@ -42,5 +41,11 @@ export function useSchemesOnDemand(): { schemes: SchemesFile | null; error: stri
     void read();
   }, [owner, describeError]);
   const current = result?.owner === owner ? result : null;
-  return { schemes: current?.schemes ?? null, error: current?.error ?? null, loaded: current?.loaded ?? false, request };
+  return {
+    schemes: current?.view?.document ?? null,
+    geometryProblems: current?.view?.geometryProblems,
+    error: current?.error ?? null,
+    loaded: !!current?.view,
+    request
+  };
 }

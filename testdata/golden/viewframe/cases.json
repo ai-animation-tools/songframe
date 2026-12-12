@@ -806,7 +806,7 @@
             {
               "name": "Дорожка",
               "in_frame": false,
-              "place": "за спиной камеры",
+              "place": "под нижним краем кадра",
               "distance": 4
             },
             {
@@ -1023,7 +1023,7 @@
             {
               "name": "Дорожка",
               "in_frame": false,
-              "place": "за спиной камеры",
+              "place": "за левым краем",
               "distance": 4
             },
             {
@@ -1149,7 +1149,7 @@
             {
               "name": "Дорожка",
               "in_frame": false,
-              "place": "за спиной камеры",
+              "place": "за правым краем",
               "distance": 4
             },
             {
@@ -1564,10 +1564,10 @@
               "name": "Мостки",
               "in_frame": true,
               "x": [
-                -0.6,
-                0.6
+                -0.21,
+                0.21
               ],
-              "place": "от левой трети до правой трети",
+              "place": "центр",
               "distance": 7.5
             },
             {
@@ -1781,8 +1781,8 @@
               "name": "Мостки",
               "in_frame": true,
               "x": [
-                -0.72,
-                0.72
+                -0.71,
+                0.71
               ],
               "place": "от левой трети до правой трети",
               "distance": 6.3
@@ -1855,8 +1855,8 @@
               "name": "Мостки",
               "in_frame": true,
               "x": [
-                -0.72,
-                0.72
+                -0.71,
+                0.71
               ],
               "place": "от левой трети до правой трети",
               "distance": 6.3
@@ -1969,8 +1969,8 @@
               "name": "Мостки",
               "in_frame": true,
               "x": [
-                -0.69,
-                0.69
+                -0.44,
+                0.44
               ],
               "place": "от левой трети до правой трети",
               "distance": 4
@@ -1979,8 +1979,8 @@
               "name": "Полотенце",
               "in_frame": true,
               "x": [
-                0.04,
-                0.32
+                0.03,
+                0.25
               ],
               "place": "центр",
               "distance": 6
@@ -2043,10 +2043,10 @@
               "name": "Мостки",
               "in_frame": true,
               "x": [
-                -0.34,
-                0.34
+                -0.29,
+                0.29
               ],
-              "place": "от левой трети до правой трети",
+              "place": "центр",
               "distance": 8.1
             },
             {
@@ -2143,11 +2143,11 @@
             {
               "entity": "car",
               "in_frame": true,
-              "x": -0.1,
+              "x": -0.12,
               "place": "центр",
               "distance": 5,
-              "frame_height": 0.45,
-              "whole": true,
+              "frame_height": 0.59,
+              "whole": false,
               "hidden_by": []
             }
           ],
@@ -2211,7 +2211,7 @@
               "lead": true,
               "in_frame": true,
               "x": 0.33,
-              "place": "правая треть",
+              "place": "центр",
               "distance": 10.8,
               "height": 1.8,
               "frame_height": 0.26,
@@ -2223,11 +2223,11 @@
             {
               "entity": "car",
               "in_frame": true,
-              "x": -0.33,
-              "place": "левая треть",
+              "x": -0.21,
+              "place": "центр",
               "distance": 5,
-              "frame_height": 0.46,
-              "whole": true,
+              "frame_height": 0.58,
+              "whole": false,
               "hidden_by": []
             }
           ],
@@ -2290,7 +2290,7 @@
               "lead": true,
               "in_frame": true,
               "x": 0.33,
-              "place": "правая треть",
+              "place": "центр",
               "distance": 10.8,
               "height": 1.8,
               "frame_height": 0.26,
@@ -2300,11 +2300,11 @@
             {
               "entity": "car",
               "in_frame": true,
-              "x": -0.33,
+              "x": -0.37,
               "place": "левая треть",
               "distance": 5,
-              "frame_height": 0.46,
-              "whole": true,
+              "frame_height": 0.58,
+              "whole": false,
               "hidden_by": []
             }
           ],
@@ -2387,11 +2387,11 @@
             {
               "entity": "truck",
               "in_frame": true,
-              "x": -0.44,
-              "place": "левая треть",
+              "x": 0,
+              "place": "центр",
               "distance": 5,
               "height": 3.2,
-              "frame_height": 0.91,
+              "frame_height": 1,
               "whole": false,
               "hidden_by": []
             }
@@ -2466,7 +2466,7 @@
             {
               "entity": "guest",
               "in_frame": true,
-              "x": 0.83,
+              "x": 0.82,
               "place": "правая треть",
               "distance": 1.8,
               "height": 1.8,

@@ -1,13 +1,15 @@
 /**
  * Общая таблица случаев фактов кадра (testdata/golden/viewframe/cases.json): Go считает по ней полные факты для
  * агентов (internal/viewframe), здесь та же таблица проверяет карту точки съёмки — направление взгляда, попадание
- * героев в кадр, расстояние до объектов схемы и их попадание в сектор обзора. Так карта и агент не расходятся;
- * отсечение по высоте кадра и перекрытие объектов схемы другими есть только у Go, и для таких героев и объектов
- * проверяется вложенность, а не равенство: закрытый целиком объект на карте в секторе обзора на том же расстоянии.
+ * героев в горизонтальный сектор, расстояние до объектов схемы и направление камеры. Земля и транспорт
+ * в фактах Go отсекаются по перспективе, поэтому для сравнения с картой используется расстояние.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { cameraMatrix, projectPoint } from './camera3d';
+import type { Vec3 } from './scheme-volume';
 import type { Scheme } from './schemes';
+import { viewpointCamera } from './viewpoint-camera';
 import { distance, footprintView, inFrame, lookHeading, pathPoint, type SceneViewpoint, type ViewpointPhase } from './viewpoint';
 
 interface PhaseFacts {
@@ -20,7 +22,7 @@ interface CaseFile {
   schemes: Record<string, Scheme>;
   cases: {
     name: string;
-    input: { viewpoint: SceneViewpoint; scheme: string | null };
+    input: { viewpoint: SceneViewpoint; scheme: string | null; vehicles?: string[] };
     expected: { start: PhaseFacts | null; end: PhaseFacts | null };
   }[];
 }
@@ -56,26 +58,31 @@ describe('Факты кадра: общая таблица с Go', () => {
         for (const subject of facts.subjects) {
           const path = viewpoint.subjects!.find((candidate) => candidate.entity === subject.entity)!;
           const at = pathPoint(path, phase)!;
-          // Герой выше или ниже кадра у Go не в кадре, а карта судит только по горизонтали: для неё он в секторе.
-          expect(inFrame(viewpoint, phase, at), subject.entity).toBe(subject.in_frame || VERTICAL_OUT.has(subject.place));
+          // В этих расстановках людей карта видит тот же азимут. У машины карта отмечает центр,
+          // а попадание в фактах определяется по всей коробке.
+          if (!item.input.vehicles?.includes(subject.entity)) {
+            expect(inFrame(viewpoint, phase, at), subject.entity).toBe(subject.in_frame || VERTICAL_OUT.has(subject.place));
+          }
           expect(round1(distance(camera, at)), subject.entity).toBe(subject.distance);
         }
         for (const object of facts.objects) {
           const source = scheme.objects.find((candidate) => candidate.name === object.name)!;
           const view = footprintView(viewpoint, phase, [source.shape])!;
-          // Карта показывает горизонтальный сектор обзора, а Go для агента ещё отсекает по высоте кадра: то, что
-          // под нижним или над верхним краем, и плоскую поверхность ближе места, где нижний край касается земли.
-          // Такие объекты на карте в секторе, а видимая часть плоского не ближе, чем весь объект.
-          if (VERTICAL_OUT.has(object.place)) {
+          if (flat(source)) {
+            // Сектор карты и сечение перспективы с землёй различаются. Расстояние до отсечённой части
+            // не меньше расстояния до всей поверхности, которое показывает карта.
+            if (object.in_frame || object.hidden_by?.length) {
+              expect(round1(view.distance), object.name).toBeLessThanOrEqual(object.distance);
+            } else {
+              expect(round1(view.distance), object.name).toBe(object.distance);
+            }
+          } else if (VERTICAL_OUT.has(object.place)) {
             expect(view.inFrame, object.name).toBe(true);
           } else if (!object.in_frame && object.hidden_by?.length) {
             // Закрыт целиком другими объектами: по горизонтали он в секторе, место называет заслоняющих.
             expect(view.inFrame, object.name).toBe(true);
             expect(object.place, object.name).toBe(`закрыто: ${object.hidden_by.join(', ')}`);
             expect(round1(view.distance), object.name).toBe(object.distance);
-          } else if (flat(source) && object.in_frame) {
-            expect(view.inFrame, object.name).toBe(true);
-            expect(round1(view.distance), object.name).toBeLessThanOrEqual(object.distance);
           } else {
             expect(view.inFrame, object.name).toBe(object.in_frame);
             expect(round1(view.distance), object.name).toBe(object.distance);
@@ -84,4 +91,29 @@ describe('Факты кадра: общая таблица с Go', () => {
       });
     }
   }
+});
+
+describe('Перспектива точки съёмки', () => {
+  // Те же синтетические точки, что в Go-проверках, через матрицу фактического вида из камеры.
+  it.each<{ name: string; tilt: number; point: Vec3; x: number; y: number }>([
+    { name: 'макушка героя ниже кадра', tilt: 60, point: [1, 0, 1.7], x: 0, y: -4.28349 },
+    { name: 'угол плитки сбоку', tilt: -80, point: [0.075, 0.225, 0], x: -0.2453, y: -0.39534 },
+    { name: 'угол плитки в надире', tilt: -90, point: [-0.7, -0.4, 0], x: -0.75777, y: -0.7698 },
+    { name: 'часть кузова в кадре', tilt: 0, point: [11, 2.75, 1], x: -0.43301, y: -0.16796 },
+    { name: 'площадка у горизонта', tilt: 0, point: [20000, 0, 0], x: 0, y: -0.000246 }
+  ])('$name', ({ tilt, point, x, y }) => {
+    const viewpoint: SceneViewpoint = {
+      location: 'sample',
+      side: 'west',
+      size: 'wide',
+      camera: { start: [0, 0] },
+      heading: { start: 0 },
+      tilt: { start: tilt }
+    };
+    const [width, height] = [1600, 900];
+    const matrix = cameraMatrix(viewpointCamera(viewpoint, 'start')!, width, height, 20050);
+    const [px, py] = projectPoint(matrix, point, width, height)!;
+    expect((2 * px) / width - 1).toBeCloseTo(x, 5);
+    expect(1 - (2 * py) / height).toBeCloseTo(y, 5);
+  });
 });

@@ -117,3 +117,19 @@ func (v Viewpoint) Facing(index int, phase string) float64 {
 func vehicleFootprint(at Point, facing float64, size Point) part {
 	return part{rectCorners(schemes.Shape{Type: schemes.ShapeRect, Center: &at, Size: &size, Rotation: &facing}), true}
 }
+
+// vehicleBox — вершины и грани коробки на существующем следе транспорта. Отсечение граней учитывает
+// попадание кузова в кадр между вершинами, в том числе когда центр и все углы остались снаружи.
+func (camera view) vehicleBox(shape figure) ([]vertex, [][]vertex) {
+	corners := make([]vertex, 8)
+	for i, point := range shape.vehicle.points {
+		corners[i] = camera.relative(point, 0)
+		corners[i+4] = camera.relative(point, shape.height)
+	}
+	faces := [][]vertex{corners[:4], corners[4:]}
+	for i := range 4 {
+		next := (i + 1) % 4
+		faces = append(faces, []vertex{corners[i], corners[next], corners[next+4], corners[i+4]})
+	}
+	return corners, faces
+}

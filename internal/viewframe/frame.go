@@ -32,9 +32,9 @@ type PhaseFacts struct {
 	Objects      []ObjectFacts  `json:"objects"`
 }
 
-// SubjectFacts — герой на кадре. X — место по горизонтали от −1 (левый край) до +1 (правый), только в кадре.
+// SubjectFacts — герой на кадре. X — середина видимого диапазона по горизонтали от −1 до +1.
 // Фигура целиком выше или ниже кадра в кадр не входит: место — над верхним или под нижним краем.
-// FrameHeight — доля высоты кадра, которую занимает фигура; Whole — видна ли она целиком, от ног до макушки.
+// FrameHeight — видимая доля высоты кадра; Whole — входит ли в кадр весь отрезок фигуры или коробка транспорта.
 // Height — рост из кастинга, если задан; без него фигура считается условной (FigureHeight). Pose — «сидит» у
 // сидящего на этом кадре героя: его фигура — SittingShare роста, у стоящего поля нет. HiddenBy — герои и объекты,
 // которые закрывают от камеры середину фигуры.
@@ -100,6 +100,7 @@ type view struct {
 	height  float64
 	heading float64
 	pitch   float64
+	frustum frustum
 	fov     float64
 	vfov    float64
 }
@@ -116,6 +117,7 @@ func computePhase(viewpoint Viewpoint, scheme *schemes.Scheme, cast Cast, phase 
 		vfov:    2 * math.Atan(math.Tan(fov/2*math.Pi/180)/FrameAspect) * 180 / math.Pi,
 	}
 	camera.pitch = viewpoint.Pitch(phase, cast)
+	camera.frustum = perspective(heading, camera.pitch, fov)
 	facts := &PhaseFacts{Looks: compass(heading), CameraHeight: round(camera.height, 2), Subjects: []SubjectFacts{}, Objects: []ObjectFacts{}}
 	figures := subjectFigures(viewpoint, cast, phase)
 	for index, subject := range viewpoint.Subjects {
@@ -131,19 +133,6 @@ func computePhase(viewpoint Viewpoint, scheme *schemes.Scheme, cast Cast, phase 
 // кадра, +1 у правого. Перспектива плоская, как у объектива: равные метры у края кадра шире равных градусов.
 func (camera view) screenX(angle float64) float64 {
 	return -math.Tan(angle*math.Pi/180) / math.Tan(camera.fov/2*math.Pi/180)
-}
-
-// screenY — высота точки (x, y, z) в кадре с учётом наклона камеры: −1 у нижнего края, +1 у верхнего. Точка за
-// плоскостью объектива — false.
-func (camera view) screenY(at Point, z float64) (float64, bool) {
-	theta, phi := camera.heading*math.Pi/180, camera.pitch*math.Pi/180
-	dx, dy, dz := at[0]-camera.eye[0], at[1]-camera.eye[1], z-camera.height
-	depth := dx*math.Cos(theta)*math.Cos(phi) + dy*math.Sin(theta)*math.Cos(phi) + dz*math.Sin(phi)
-	if depth <= epsilon {
-		return 0, false
-	}
-	up := -dx*math.Cos(theta)*math.Sin(phi) - dy*math.Sin(theta)*math.Sin(phi) + dz*math.Cos(phi)
-	return up / depth / math.Tan(camera.vfov/2*math.Pi/180), true
 }
 
 // figure — фигура героя на кадре: место, высота и, у машины, след на земле; у человека следа нет — он круг
@@ -179,6 +168,7 @@ func (f figure) spans(from, to Point) [][2]float64 {
 	return nil
 }
 
+// subjectFacts проверяет видимость фигуры на кадре и затем оценивает перекрытие по середине её высоты.
 func subjectFacts(camera view, viewpoint Viewpoint, scheme *schemes.Scheme, cast Cast, figures []figure, index int, entity, phase string) SubjectFacts {
 	at := figures[index].at
 	facts := SubjectFacts{Entity: entity, Lead: index == 0, Distance: round(distance(camera.eye, at), 1), HiddenBy: []string{}}
@@ -188,35 +178,33 @@ func subjectFacts(camera view, viewpoint Viewpoint, scheme *schemes.Scheme, cast
 	if !cast.Vehicles[entity] && viewpoint.Sitting(index, phase) {
 		facts.Pose = poseSitting
 	}
-	angle, ok := headingBetween(camera.eye, at)
-	if !ok {
+	shape := figures[index]
+	corners := []vertex{camera.relative(at, 0), camera.relative(at, shape.height)}
+	pieces := [][]vertex{corners}
+	if shape.vehicle != nil {
+		corners, pieces = camera.vehicleBox(shape)
+	} else if distance(camera.eye, at) < epsilon {
+		// Условная фигура человека стоит прямо в точке камеры, как и на карте.
 		facts.InFrame, facts.Place = true, placeAtCamera
 		return facts
 	}
-	relative := angleFrom(camera.heading, angle)
-	facts.InFrame = math.Abs(relative) <= camera.fov/2+epsilon
-	if !facts.InFrame {
-		facts.Place = outsidePlace(relative)
+	planes := camera.frustum.planes()
+	visible, outside := clipGeometry(pieces, planes[:])
+	if len(visible) == 0 {
+		facts.Place = outside
 		return facts
 	}
-	x := camera.screenX(relative)
-	facts.X, facts.Place = ptr(round(x, 2)), thirdName(x)
-	height := figures[index].height
-	bottom, okBottom := camera.screenY(at, 0)
-	top, okTop := camera.screenY(at, height)
-	if okBottom && okTop {
-		// Своим наклоном камеру можно увести от героя: фигура целиком выше или ниже кадра в него не входит.
-		if bottom > 1+epsilon || top < -1-epsilon {
-			facts.X, facts.InFrame, facts.Place = nil, false, placeBelow
-			if bottom > 1+epsilon {
-				facts.Place = placeAbove
-			}
-			return facts
+	left, right, bottom, top := camera.frustum.bounds(visible)
+	x := (left + right) / 2
+	facts.InFrame, facts.X, facts.Place = true, ptr(round(x, 2)), thirdName(x)
+	facts.FrameHeight = ptr(round((top-bottom)/2, 2))
+	whole := true
+	for _, corner := range corners {
+		for _, plane := range planes {
+			whole = whole && plane.distance(corner) >= -epsilon
 		}
-		visible := (clamp(top) - clamp(bottom)) / 2
-		facts.FrameHeight = ptr(round(math.Max(visible, 0), 2))
-		facts.Whole = ptr(bottom >= -1-epsilon && top <= 1+epsilon)
 	}
+	facts.Whole = ptr(whole)
 	facts.HiddenBy = hiddenBy(camera, viewpoint, scheme, figures, index)
 	return facts
 }
@@ -332,9 +320,31 @@ func pieceSpans(from, to Point, piece part) [][2]float64 {
 func objectFacts(camera view, scheme *schemes.Scheme, object schemes.Object) ObjectFacts {
 	parts := footprint(object.Shape)
 	facts := ObjectFacts{Name: object.Name, Entity: object.Entity, Distance: round(nearest(camera.eye, parts), 1)}
-	if _, high := verticalRange(object); high > epsilon {
-		facts.Height = ptr(round(high, 2))
+	bottom, top := verticalRange(object)
+	flat := top <= epsilon
+	var visible []part
+	if flat {
+		visible = groundFacts(camera, parts, &facts)
+	} else {
+		facts.Height = ptr(round(top, 2))
+		visible = objectVolume(camera, parts, bottom, top, &facts)
 	}
+	if facts.InFrame {
+		hiders, whole := objectHiders(camera, scheme, object, parts, visible, bottom, top)
+		// Плоская поверхность называет заслоняющих, только если закрыта целиком.
+		if len(hiders) > 0 && (whole || !flat) {
+			facts.HiddenBy = hiders
+		}
+		if whole {
+			facts.InFrame, facts.X, facts.Place = false, nil, hiddenPlace(hiders)
+		}
+	}
+	return facts
+}
+
+// objectVolume сохраняет принятую оценку габаритов объекта схемы по его горизонтальному следу и высоте.
+// Перспективная видимость земли и транспортной коробки считаются отдельно.
+func objectVolume(camera view, parts []part, bottom, top float64, facts *ObjectFacts) []part {
 	// Угловой разброс контура от камеры — смещениями от угла на первую точку: так он не рвётся на переходе через 0°.
 	around := false
 	var reference *float64
@@ -356,15 +366,13 @@ func objectFacts(camera view, scheme *schemes.Scheme, object schemes.Object) Obj
 			low, high = math.Min(low, offset), math.Max(high, offset)
 		}
 	}
-	bottom, top := verticalRange(object)
-	flat := top <= epsilon
 	if around {
 		facts.Distance, facts.InFrame, facts.Place = 0, true, placeAround
 		facts.X = &[2]float64{-1, 1}
 	} else {
 		if reference == nil {
 			facts.Place = placeAround
-			return facts
+			return nil
 		}
 		center := angleFrom(camera.heading, *reference+(low+high)/2)
 		spread := (high - low) / 2
@@ -380,31 +388,13 @@ func objectFacts(camera view, scheme *schemes.Scheme, object schemes.Object) Obj
 		facts.InFrame = !math.IsInf(left, -1)
 		if !facts.InFrame {
 			facts.Place = outsidePlace(center)
-			return facts
+			return nil
 		}
 		xLeft, xRight := camera.screenX(left), camera.screenX(right)
 		facts.X = &[2]float64{round(xLeft, 2), round(xRight, 2)}
 		facts.Place = rangePlace(xLeft, xRight, left >= half-epsilon, right <= -half+epsilon)
 	}
-	// Положение камеры внутри следа задаёт начальный сектор, но видимую часть всё равно могут заслонить.
-	var visible []part
-	if flat {
-		visible = groundFacts(camera, parts, &facts)
-	} else {
-		visible = volumeFacts(camera, parts, bottom, top, &facts)
-	}
-	if facts.InFrame {
-		hiders, whole := objectHiders(camera, scheme, object, parts, visible, bottom, top)
-		// У плоской поверхности почти всегда что-то стоит перед камерой, поэтому перечень частичных заслонов был бы
-		// шумом: плоская поверхность называет заслоняющих, только если закрыта целиком.
-		if len(hiders) > 0 && (whole || !flat) {
-			facts.HiddenBy = hiders
-		}
-		if whole {
-			facts.InFrame, facts.X, facts.Place = false, nil, hiddenPlace(hiders)
-		}
-	}
-	return facts
+	return volumeFacts(camera, parts, bottom, top, facts)
 }
 
 // surrounds — стоит ли камера eye внутри замкнутого следа pieces: тот же признак, что место «вокруг камеры» у объекта.
@@ -561,7 +551,11 @@ func overlaps(a, b []part) bool {
 // верхним краями — объём под нижним или над верхним краем кадра; место по горизонтали тогда не нужно. Возвращает
 // след объёма в секторе обзора — по нему проверяется перекрытие.
 func volumeFacts(camera view, parts []part, low, high float64, facts *ObjectFacts) []part {
-	front := camera.trapezoid(0, groundFar).clip(parts)
+	// Горизонтальный сектор объёма схемы ограничен углом, без искусственной дальней границы.
+	level := perspective(camera.heading, 0, camera.fov).planes()
+	level[0].limit = 0
+	geometry, _ := clipGeometry(camera.footprintGeometry(parts), level[:3])
+	front := camera.groundParts(geometry)
 	if len(front) == 0 {
 		return nil
 	}
@@ -583,43 +577,6 @@ func volumeFacts(camera view, parts []part, low, high float64, facts *ObjectFact
 		facts.InFrame, facts.X, facts.Place = false, nil, placeAbove
 	}
 	return front
-}
-
-// groundFacts уточняет факты плоской поверхности, которая попала в сектор обзора: в кадре только её часть на
-// видимой земле (groundView). Ничего не осталось — поверхность под нижним краем кадра (ближе, чем нижний край
-// касается земли, или камера смотрит выше горизонта) либо над верхним краем (дальше, чем верхний). Иначе место
-// и доля ширины — по видимой части, расстояние — до её ближайшей точки. Возвращает видимую часть — по ней
-// проверяется перекрытие.
-func groundFacts(camera view, parts []part, facts *ObjectFacts) []part {
-	ground, ok := camera.ground()
-	var visible []part
-	if ok {
-		visible = ground.clip(parts)
-	}
-	if len(visible) == 0 {
-		facts.InFrame, facts.X, facts.Place = false, nil, placeBelow
-		if ok && len(camera.trapezoid(0, ground.near).clip(parts)) == 0 {
-			facts.Place = placeAbove
-		}
-		return nil
-	}
-	half := camera.fov / 2
-	left, right := math.Inf(-1), math.Inf(1)
-	for _, piece := range visible {
-		for _, point := range piece.points {
-			angle, known := headingBetween(camera.eye, point)
-			if !known {
-				continue
-			}
-			offset := math.Max(-half, math.Min(half, angleFrom(camera.heading, angle)))
-			left, right = math.Max(left, offset), math.Min(right, offset)
-		}
-	}
-	xLeft, xRight := camera.screenX(left), camera.screenX(right)
-	facts.X = &[2]float64{round(xLeft, 2), round(xRight, 2)}
-	facts.Place = rangePlace(xLeft, xRight, left >= half-epsilon, right <= -half+epsilon)
-	facts.Distance = round(nearest(camera.eye, visible), 1)
-	return visible
 }
 
 func clamp(value float64) float64 {

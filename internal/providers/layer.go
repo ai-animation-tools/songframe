@@ -38,6 +38,15 @@ func textCommandNotFound(command string) string {
 	return "Команда не найдена: " + command
 }
 
+// При пустом stderr в строке остаётся команда вместе с аргументом проверки.
+func textCommandFailed(command string) string {
+	return "Команда завершилась с ошибкой: " + command + " --version"
+}
+
+// Неизвестный вид останавливает запрос до выбора адаптера. Неподдерживаемый
+// провайдер известного вида возвращает обычный ответ с перечнем проблем.
+var errMediaKindUnknown = errors.New(textMediaKindUnknown)
+
 const (
 	// authTimeout — проверка входа делает один бесплатный вызов сервиса; предел покрывает
 	// обновление токена. Сам вызов ждёт сервис 30 с (--timeout по умолчанию media_request
@@ -224,7 +233,7 @@ func (l *Layer) JobAgentImages(job agents.Job) (agentexec.Executor, error) {
 // «Провайдер не поддерживается», неизвестный вид медиа — ошибку.
 func (l *Layer) Capabilities(ctx context.Context, project, kind, provider string) (mediaapi.Capabilities, error) {
 	if kind != mediaproviders.Image && kind != mediaproviders.Video {
-		return mediaapi.Capabilities{}, errors.New(textMediaKindUnknown)
+		return mediaapi.Capabilities{}, errMediaKindUnknown
 	}
 	if media, ok := l.PaidMedia(provider, kind); ok {
 		return media.Capabilities(ctx, project), nil
@@ -573,7 +582,7 @@ func (l *Layer) versionProbe() (bool, string, int) {
 		return false, message, elapsed
 	}
 	// Команда завершилась с ошибкой и ничего не написала в stderr: деталь называет саму команду.
-	return false, "Команда завершилась с ошибкой: " + command + " --version", elapsed
+	return false, textCommandFailed(command), elapsed
 }
 
 // lfsProbe — `git lfs version` той же программой Git: так проверяется именно то, что выполнит

@@ -12,11 +12,13 @@ import (
 	"net/url"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"songframe/internal/golden"
 	"songframe/internal/toolrt"
 )
 
@@ -33,6 +35,7 @@ type authServer struct {
 	issued    int
 	refreshes int
 	revoked   []string
+	requests  []string
 }
 
 func newAuthServer(t *testing.T) *authServer {
@@ -46,6 +49,7 @@ func newAuthServer(t *testing.T) *authServer {
 func (s *authServer) serve(writer http.ResponseWriter, request *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.requests = append(s.requests, request.Method+" "+request.URL.Path)
 	_ = request.ParseForm()
 	answer := func(status int, body string) {
 		writer.Header().Set("Content-Type", "application/json")
@@ -139,24 +143,62 @@ func TestLoginStoresCredentials(t *testing.T) {
 	}
 }
 
+// TestLoginWaitFailures проверяет оба состояния профиля. Пока нет кода
+// из браузера, допустимы только поиск адресов и регистрация клиента.
 func TestLoginWaitFailures(t *testing.T) {
 	server := newAuthServer(t)
 	client := testClient(t, server.URL)
-	lines := []string{}
-	_, err := client.Login(context.Background(), LoginOptions{Timeout: 50 * time.Millisecond, Report: func(line string) { lines = append(lines, line) }})
-	if !IsAuthRequired(err) || err.Error() != "Вход в Kling не подтверждён в браузере за отведённое время." {
-		t.Errorf("таймаут входа: %v", err)
-	}
-	if len(lines) != 2 || lines[1] != "BROWSER_NOT_OPENED" {
-		t.Errorf("вход без браузера: %q", lines)
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	opened := func(string) error { cancel(); return nil }
-	if _, err := client.Login(ctx, LoginOptions{Timeout: 5 * time.Second, OpenBrowser: opened}); !IsCancelled(err) || ErrorTypeName(err) != "отменено" {
-		t.Errorf("отмена входа: %v", err)
-	}
-	if client.ReadCredentials() != nil {
-		t.Error("неподтверждённый вход записал токены")
+	for _, saved := range []bool{false, true} {
+		if saved {
+			if err := client.WriteCredentials(recordFor(client)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		before, err := golden.TreeDigest(client.StateDir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		check := func(step string, record *toolrt.Dict) {
+			t.Helper()
+			if after, err := golden.TreeDigest(client.StateDir); err != nil || after != before || record != nil {
+				t.Fatalf("%s: изменилась запись входа или выдан результат, ошибка чтения %v", step, err)
+			}
+			server.mu.Lock()
+			defer server.mu.Unlock()
+			if !slices.Equal(server.requests, []string{
+				"GET /.well-known/oauth-protected-resource",
+				"GET /.well-known/oauth-authorization-server/auth",
+				"GET /auth/.well-known/oauth-authorization-server",
+				"POST /auth/register",
+			}) {
+				t.Fatalf("%s: запросы %v", step, server.requests)
+			}
+			server.requests = nil
+		}
+		const timeout = 50 * time.Millisecond
+		var lines []string
+		var announced time.Time
+		report := func(line string) { lines = append(lines, line); announced = time.Now() }
+		record, err := client.Login(t.Context(), LoginOptions{Timeout: timeout, Report: report})
+		if !IsAuthRequired(err) || IsCancelled(err) || time.Since(announced) < timeout {
+			t.Fatalf("таймаут входа: %T %v", err, err)
+		}
+		if len(lines) != 2 || !strings.HasPrefix(lines[0], "AUTHORIZE_URL "+server.URL+"/auth/authorize?") || lines[1] != "BROWSER_NOT_OPENED" {
+			t.Fatalf("вход без браузера: %q", lines)
+		}
+		if err.Error() != textLoginTimeout(Title) || !strings.Contains(err.Error(), Title) {
+			t.Fatalf("объяснение таймаута: %v", err)
+		}
+		check("таймаут", record)
+
+		ctx, cancel := context.WithCancel(t.Context())
+		opened := func(string) error { cancel(); return nil }
+		record, err = client.Login(ctx, LoginOptions{Timeout: 5 * time.Second, OpenBrowser: opened})
+		cancel()
+		if _, ok := err.(*cancelledError); !ok || !errors.Is(err, context.Canceled) || !IsCancelled(err) {
+			t.Fatalf("отмена входа: %T %v", err, err)
+		}
+		check("отмена", record)
 	}
 	busy, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
@@ -166,6 +208,17 @@ func TestLoginWaitFailures(t *testing.T) {
 	client.LoginPorts = []int{busy.Addr().(*net.TCPAddr).Port}
 	if _, err := client.Login(context.Background(), LoginOptions{Timeout: time.Second}); !IsNotSent(err) {
 		t.Errorf("занятые порты: %v", err)
+	}
+}
+
+// В отладочную запись и эталоны попадают сами названия. Выбор исхода
+// при отмене и отказе HTTP проверяется отдельно по типу и последствиям.
+func TestDebugErrorTypeNames(t *testing.T) {
+	if name := ErrorTypeName(&cancelledError{cause: context.Canceled}); name != "отменено" {
+		t.Errorf("название отмены: %q", name)
+	}
+	if name := ErrorTypeName(toolrt.New(toolrt.OSError, "")); name != "ошибка ввода-вывода" {
+		t.Errorf("название ошибки ввода-вывода: %q", name)
 	}
 }
 

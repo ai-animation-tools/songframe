@@ -3,6 +3,7 @@ package kling
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -61,6 +62,8 @@ const lookList = `{"elements": [{"id": "1001", "name": "Герой"}, {"id": 100
 
 const lookWho = `{"user": {"userId": 4242}, "mcpVersion": "1", "availableModels": {}}`
 
+// Список принадлежит подтверждённому аккаунту. Ошибка входа
+// останавливает запрос раньше ошибки получения самих элементов.
 func TestListLooks(t *testing.T) {
 	s := &lookSession{answers: map[string]string{"who_am_i": lookWho, "element_list": lookList}}
 	library, err := lookAdapter(s).ListLooks(context.Background(), time.Second)
@@ -89,13 +92,31 @@ func TestListLooks(t *testing.T) {
 	if _, err := broken.ListLooks(context.Background(), time.Second); err == nil || err.Error() != textLookListFailed {
 		t.Fatalf("неверный ответ: %v", err)
 	}
-	auth := lookAdapter(&lookSession{errors: map[string]error{"who_am_i": &mcp.AuthRequiredError{Message: "Войдите в Kling."}}})
-	if _, err := auth.ListLooks(context.Background(), time.Second); err == nil || err.Error() != "Войдите в Kling." {
-		t.Fatalf("нет входа: %v", err)
-	}
-	down := lookAdapter(&lookSession{answers: map[string]string{"who_am_i": lookWho}, errors: map[string]error{"element_list": &mcp.TransportError{Status: 503, Text: "сервер недоступен"}}})
-	if _, err := down.ListLooks(context.Background(), time.Second); err == nil || !strings.HasPrefix(err.Error(), mcp.Title+" не вернул список образов аккаунта: ") {
-		t.Fatalf("сбой сервиса: %v", err)
+	// Без входа нельзя запрашивать список. Сбой самого списка после
+	// определения аккаунта тоже не должен возвращать частичную библиотеку.
+	const message = "Войдите в Kling."
+	required := &mcp.AuthRequiredError{Message: message}
+	down := &mcp.TransportError{Status: 503, Text: "сервер недоступен"}
+	for _, tc := range []struct {
+		step    string
+		failure error
+		calls   string
+	}{
+		{"who_am_i", required, "call who_am_i"},
+		{"element_list", down, "call who_am_i; call element_list"},
+	} {
+		session := &lookSession{answers: s.answers, errors: map[string]error{tc.step: tc.failure}}
+		library, err := lookAdapter(session).ListLooks(t.Context(), time.Second)
+		if err == nil || library.Account != "" || library.Looks != nil || strings.Join(*session.log, "; ") != tc.calls {
+			t.Fatalf("%s: библиотека %+v, ошибка %v, вызовы %v", tc.step, library, err, *session.log)
+		}
+		if tc.failure == required {
+			if !errors.Is(err, required) || !mcp.IsAuthRequired(err) || err.Error() != message {
+				t.Fatalf("не передан отказ входа: %T %v", err, err)
+			}
+		} else if mcp.IsAuthRequired(err) || err.Error() != strings.TrimSuffix(textLookListFailed, ".")+": "+down.Error()+"." {
+			t.Fatalf("сбой списка: %v", err)
+		}
 	}
 }
 

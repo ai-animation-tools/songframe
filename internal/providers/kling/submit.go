@@ -392,6 +392,14 @@ func (a *Adapter) fetcher() *http.Client {
 	return a.fetchClient
 }
 
+// Для отказов до запроса и после записи части тела тип один и тот же.
+// Код и описание HTTP относятся к ответу сервера до открытия файла.
+const (
+	textFetchURL        = "Сервис вернул недопустимый адрес результата."
+	textFetchIncomplete = "Загрузка не завершена."
+	textFetchHTTP       = "ошибка HTTP %d: %s"
+)
+
 // Fetch — скачивает полный оригинал по HTTPS в destination (создаётся
 // или перезаписывается только после ответа сервера) и сверяет размер с Content-Length.
 // Публикацию и защиту от перезаписи результата выполняет общий код. Обрыв тела до объявленной
@@ -402,7 +410,7 @@ func (a *Adapter) Fetch(ctx context.Context, url, destination string) error {
 		return err
 	}
 	if scheme != "https" {
-		return valueError("Сервис вернул недопустимый адрес результата.")
+		return valueError(textFetchURL)
 	}
 	request, err := http.NewRequestWithContext(mcp.WithSocketTimeout(ctx, fetchTimeout), "GET", url, nil)
 	if err != nil {
@@ -417,7 +425,7 @@ func (a *Adapter) Fetch(ctx context.Context, url, destination string) error {
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return toolrt.Raise(toolrt.OSError, "ошибка HTTP %d: %s", response.StatusCode, http.StatusText(response.StatusCode))
+		return toolrt.Raise(toolrt.OSError, textFetchHTTP, response.StatusCode, http.StatusText(response.StatusCode))
 	}
 	target, err := os.Create(destination)
 	if err != nil {
@@ -426,7 +434,7 @@ func (a *Adapter) Fetch(ctx context.Context, url, destination string) error {
 	written, copyErr := io.Copy(target, response.Body)
 	closeErr := target.Close()
 	if errors.Is(copyErr, io.ErrUnexpectedEOF) || response.ContentLength >= 0 && written != response.ContentLength {
-		return valueError("Загрузка не завершена.")
+		return valueError(textFetchIncomplete)
 	}
 	if copyErr != nil {
 		return toolrt.Raise(toolrt.OSError, "%s", copyErr.Error())

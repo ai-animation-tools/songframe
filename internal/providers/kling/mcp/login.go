@@ -128,6 +128,11 @@ type LoginOptions struct {
 	OpenBrowser func(url string) error
 }
 
+// textLoginTimeout называет сервис, подтверждения которого не дождались.
+func textLoginTimeout(title string) string {
+	return "Вход в " + title + " не подтверждён в браузере за отведённое время."
+}
+
 // Login — регистрация клиента, loopback-колбэк, PKCE S256, state и resource, обмен кода
 // и замена сохранённой записи под блокировкой; прежний refresh token после замены отзывается без
 // влияния на результат. Отмена ctx прекращает ожидание: ошибка тогда errors.Is(context.Canceled),
@@ -184,7 +189,7 @@ func (c *Client) Login(ctx context.Context, options LoginOptions) (*toolrt.Dict,
 		case <-server.Done():
 			return nil
 		case <-timer.C:
-			return &AuthRequiredError{"Вход в " + Title + " не подтверждён в браузере за отведённое время."}
+			return &AuthRequiredError{textLoginTimeout(Title)}
 		case <-ctx.Done():
 			return &cancelledError{"Вход в " + Title + " отменён.", ctx.Err()}
 		}

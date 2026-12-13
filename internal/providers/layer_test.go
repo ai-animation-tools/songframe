@@ -5,10 +5,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -16,6 +19,7 @@ import (
 
 	"songframe/internal/agents"
 	"songframe/internal/dynvalue"
+	"songframe/internal/golden"
 	"songframe/internal/mediaadapters"
 	"songframe/internal/mediaapi"
 	"songframe/internal/mediaproviders"
@@ -54,7 +58,7 @@ func (f *fakePaid) Login(ctx context.Context, options mediaapi.LoginOptions) med
 func (f *fakePaid) Environment() mediaapi.Environment {
 	bundled := true
 	return mediaapi.Environment{
-		Checks: []mediaapi.EnvironmentCheck{{ID: "test", Label: "Тестовый сервис", Detail: mediaapi.TextEnvironmentWaiting, Status: "pending", Bundled: &bundled, LoginProvider: "test", ProductionOnly: true}},
+		Checks: []mediaapi.EnvironmentCheck{{ID: "test", Label: fakeTitle, Detail: mediaapi.TextEnvironmentWaiting, Status: "pending", Bundled: &bundled, LoginProvider: "test", ProductionOnly: true}},
 		Run: func(_ context.Context, update func(string, mediaapi.EnvironmentUpdate)) {
 			ok, detail, elapsed := true, mediaapi.TextBundledClient, 0
 			update("test", mediaapi.EnvironmentUpdate{Status: "done", OK: &ok, Detail: &detail, ElapsedMs: &elapsed})
@@ -62,10 +66,12 @@ func (f *fakePaid) Environment() mediaapi.Environment {
 	}
 }
 
+const fakeTitle = "Тестовый сервис"
+
 // withFake регистрирует test в реестре и таблице адаптеров.
 func withFake(t *testing.T, fake *fakePaid) {
 	t.Helper()
-	t.Cleanup(mediaproviders.Register("test", mediaproviders.Info{Title: "Тестовый сервис", Kinds: []string{"image", "video"}, Paid: true}))
+	t.Cleanup(mediaproviders.Register("test", mediaproviders.Info{Title: fakeTitle, Kinds: []string{"image", "video"}, Paid: true}))
 	t.Cleanup(mediaadapters.Register("test", fake))
 }
 
@@ -113,23 +119,27 @@ func TestLoginInvalidatesSavedLooks(t *testing.T) {
 	}
 }
 
+// Три читателя делят текущую проверку. После неё новый ответ адаптера
+// определяет доступ независимо от текста предыдущего ответа.
 func TestProviderAuthSharesCurrentCheck(t *testing.T) {
-	fake := &fakePaid{auth: mediaapi.AuthStatus{Status: agents.Unauthenticated, Message: "Войдите."}}
+	const message = "Войдите."
+	fake := &fakePaid{auth: mediaapi.AuthStatus{Status: agents.Unauthenticated, Message: message}}
 	withFake(t, fake)
 	layer := NewLayer(Options{})
 	var wait sync.WaitGroup
 	results := make([]agents.ProviderAuth, 3)
+	failures := make([]error, len(results))
 	for index := range results {
 		wait.Add(1)
 		go func() {
 			defer wait.Done()
-			results[index], _ = layer.ProviderAuth(context.Background(), " TEST ")
+			results[index], failures[index] = layer.ProviderAuth(context.Background(), " TEST ")
 		}()
 	}
 	wait.Wait()
-	for _, result := range results {
-		if result != (agents.ProviderAuth{Status: agents.Unauthenticated, Message: "Войдите."}) {
-			t.Fatalf("результат %+v", result)
+	for i, result := range results {
+		if failures[i] != nil || result.Status != agents.Unauthenticated || result.Message != message {
+			t.Fatalf("результат %+v, ошибка %v", result, failures[i])
 		}
 	}
 	if fake.checks != 1 {
@@ -137,18 +147,24 @@ func TestProviderAuthSharesCurrentCheck(t *testing.T) {
 	}
 	// Готовый результат не кэшируется; подтверждённый вход не несёт пояснения.
 	fake.auth = mediaapi.AuthStatus{Status: agents.Authenticated, Message: "лишнее"}
-	if result, _ := layer.CheckAuth(context.Background(), "test"); result != (agents.ProviderAuth{Status: agents.Authenticated}) || fake.checks != 2 {
-		t.Fatalf("повтор %+v, проверок %d", result, fake.checks)
+	if result, err := layer.CheckAuth(context.Background(), "test"); err != nil || result != (agents.ProviderAuth{Status: agents.Authenticated}) || fake.checks != 2 {
+		t.Fatalf("повтор %+v, проверок %d, ошибка %v", result, fake.checks, err)
 	}
-	fake.auth = mediaapi.AuthStatus{Status: "strange"}
-	if result, _ := layer.ProviderAuth(context.Background(), "test"); result.Status != agents.AuthUnknown || result.Message != "Не удалось проверить вход в Тестовый сервис. Проверьте соединение и повторите проверку." {
-		t.Fatalf("неизвестный ответ %+v", result)
+	fake.auth = mediaapi.AuthStatus{Status: "strange", Message: "лишнее"}
+	result, err := layer.ProviderAuth(t.Context(), "test")
+	if err != nil || result.Status != agents.AuthUnknown || fake.checks != 3 {
+		t.Fatalf("неизвестный ответ %+v, проверок %d, ошибка %v", result, fake.checks, err)
+	}
+	if result.Message != textAuthCheckFailed(fakeTitle) || !strings.Contains(result.Message, fakeTitle) {
+		t.Fatalf("пояснение сбоя проверки входа %q", result.Message)
 	}
 	if _, err := layer.ProviderAuth(context.Background(), "codex"); err == nil || err.Error() != textPaidExecutorMissing {
 		t.Fatalf("не платный провайдер: %v", err)
 	}
 }
 
+// Отмена завершает ожидание без ошибки вызова. Следующая попытка
+// проверяет отдельный исход, когда адаптер не прислал объяснения.
 func TestLoginAnnouncesURLAndCancels(t *testing.T) {
 	started := make(chan struct{})
 	reportURL := make(chan struct{})
@@ -174,10 +190,12 @@ func TestLoginAnnouncesURLAndCancels(t *testing.T) {
 	var opened []string
 	layer := NewLayer(Options{OpenURL: func(url string) error { opened = append(opened, url); return nil }})
 	var urls []LoginURL
-	done := make(chan LoginResult)
+	done := make(chan struct{})
+	var result LoginResult
+	var loginErr error
 	go func() {
-		result, _ := layer.Login(context.Background(), "test", func(url LoginURL) { urls = append(urls, url) })
-		done <- result
+		result, loginErr = layer.Login(context.Background(), "test", func(url LoginURL) { urls = append(urls, url) })
+		close(done)
 	}()
 	<-started
 	t.Cleanup(func() { layer.CancelLogin("test") })
@@ -196,24 +214,33 @@ func TestLoginAnnouncesURLAndCancels(t *testing.T) {
 	case <-time.After(30 * time.Millisecond):
 	}
 	layer.CancelLogin("test")
-	result := <-done
+	<-done
 	if active := layer.ActiveLogins(); len(active) != 0 {
 		t.Fatalf("снимок после отмены: %v", active)
 	}
-	if result != (LoginResult{Message: "Вход в Тестовый сервис отменён."}) {
-		t.Fatalf("результат %+v", result)
+	if loginErr != nil || result.OK || result.Message != textLoginCancelled(fakeTitle) || !strings.Contains(result.Message, fakeTitle) {
+		t.Fatalf("отмена %+v, ошибка %v", result, loginErr)
 	}
 	if len(opened) != 1 || opened[0] != "https://example.invalid/authorize?x=1" || len(urls) != 1 || urls[0] != (LoginURL{Provider: "test", URL: opened[0]}) {
 		t.Fatalf("адреса %v %v", opened, urls)
 	}
+	// Пустой ответ после отмены не подтверждает вход и не открывает прежний адрес.
+	calls := 0
 	fake.login = func(context.Context, mediaapi.LoginOptions) mediaapi.LoginResult {
+		calls++
 		return mediaapi.LoginResult{OK: false}
 	}
-	if result, _ := layer.Login(context.Background(), "test", nil); result.Message != "Вход в Тестовый сервис не завершён. Подтвердите вход в браузере и повторите при необходимости." {
-		t.Fatalf("пустое сообщение %+v", result)
+	result, err := layer.Login(t.Context(), "test", nil)
+	if err != nil || result.OK || calls != 1 || len(layer.ActiveLogins()) != 0 || len(opened) != 1 {
+		t.Fatalf("незавершённый вход %+v, ошибка %v, вызовов %d, адреса %v", result, err, calls, opened)
+	}
+	if result.Message != textLoginIncomplete(fakeTitle) || !strings.Contains(result.Message, fakeTitle) {
+		t.Fatalf("пояснение незавершённого входа %q", result.Message)
 	}
 }
 
+// Строки Git и Git LFS завершаются независимо. Журнал подставной
+// программы учитывает оба запуска в произвольном порядке.
 func TestCheckEnvironmentRowsAndGit(t *testing.T) {
 	withFake(t, &fakePaid{})
 	dir := t.TempDir()
@@ -221,7 +248,25 @@ func TestCheckEnvironmentRowsAndGit(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("поддельный git — shell-скрипт")
 	}
-	script := "#!/bin/sh\nif [ \"$1\" = lfs ]; then printf '\\ngit-lfs/3.4.1 (GitHub; linux amd64; go 1.22.2)\\nлишняя строка\\n'; exit 0; fi\necho '  git version 2.43.0  '\n"
+	checkCalls := func(log string, installed bool) {
+		t.Helper()
+		data, err := os.ReadFile(log)
+		if !installed {
+			if !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("вместо отсутствующей программы запущена другая: %q, ошибка %v", data, err)
+			}
+			return
+		}
+		calls := strings.Split(strings.TrimSpace(string(data)), "\n")
+		slices.Sort(calls)
+		if err != nil || !slices.Equal(calls, []string{"--version", "lfs version"}) {
+			t.Fatalf("вызовы Git %q, ошибка %v", data, err)
+		}
+	}
+	log := filepath.Join(t.TempDir(), "calls")
+	t.Setenv("GIT_TEST_LOG", log)
+	const header = "#!/bin/sh\necho \"$*\" >> \"$GIT_TEST_LOG\"\n"
+	script := header + "if [ \"$1\" = lfs ]; then printf '\\ngit-lfs/3.4.1 (GitHub; linux amd64; go 1.22.2)\\nлишняя строка\\n'; exit 0; fi\necho '  git version 2.43.0  '\n"
 	if err := os.WriteFile(git, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -257,34 +302,52 @@ func TestCheckEnvironmentRowsAndGit(t *testing.T) {
 	if len(progress) < 8 || progress[0].Status != "pending" {
 		t.Fatalf("прогресс %+v", progress)
 	}
+	checkCalls(log, true)
+	// У каждой строки свой итог. Например, отсутствие подкоманды не должно
+	// подменять сообщение самой программы Git или запускать её повторно.
+	checkFailure := func(command, gitDetail, lfsDetail string, installed bool) {
+		t.Helper()
+		log := filepath.Join(t.TempDir(), "calls")
+		t.Setenv("GIT_TEST_LOG", log)
+		t.Setenv("PATH", dir) // При ошибочной подстановке git из PATH запуск тоже попадёт в журнал.
+		unchanged := watchFiles(t, dir)
+		rows, err := NewLayer(Options{Git: command}).CheckEnvironment(t.Context(), nil)
+		if err != nil || len(rows) != len(checks) {
+			t.Fatalf("проверка %s: %v, %v", command, rows, err)
+		}
+		for i, detail := range []string{gitDetail, lfsDetail} {
+			row := rows[i+2]
+			if row.ID != ids[i+2] || row.OK || row.Status != "done" || row.ElapsedMs == nil || *row.ElapsedMs < 0 ||
+				row.External == nil || !*row.External || !row.ProductionOnly || row.LoginProvider != "" {
+				t.Fatalf("отказ %s: %+v", ids[i+2], row)
+			}
+			if row.Detail != detail || detail == "" {
+				t.Fatalf("%s: получено %q, ожидалось %q", row.ID, row.Detail, detail)
+			}
+		}
+		unchanged()
+		checkCalls(log, installed)
+	}
 	missing := filepath.Join(dir, "нет")
-	layer = NewLayer(Options{Git: missing})
-	checks, _ = layer.CheckEnvironment(context.Background(), nil)
-	if checks[2].OK || checks[2].Detail != "Команда не найдена: "+missing {
-		t.Fatalf("нет git: %+v", checks[2])
+	if !strings.Contains(textCommandNotFound(missing), missing) {
+		t.Fatal("в сообщении нет пути к программе")
 	}
-	if checks[3].OK || checks[3].Detail != "Команда не найдена: "+missing {
-		t.Fatalf("git lfs без git: %+v", checks[3])
+	checkFailure(missing, textCommandNotFound(missing), textCommandNotFound(missing), false)
+	writeGit := func(name, body string) string {
+		t.Helper()
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(header+body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		return path
 	}
-	// git есть, подкоманды lfs нет: git пишет английскую ошибку, строка показывает понятный текст.
-	failing := filepath.Join(dir, "failing")
-	if err := os.WriteFile(failing, []byte("#!/bin/sh\necho \"git: '$1' is not a git command.\" >&2\n[ \"$1\" = lfs ] && exit 1\nexit 3\n"), 0o755); err != nil {
-		t.Fatal(err)
+	failing := writeGit("failing", "echo \"git: '$1' is not a git command.\" >&2\n[ \"$1\" = lfs ] && exit 1\nexit 3\n")
+	checkFailure(failing, "git: '--version' is not a git command.", textGitLfsMissing, true)
+	silent := writeGit("silent", "exit 3\n")
+	if !strings.Contains(textCommandFailed(silent), silent+" --version") {
+		t.Fatal("в сообщении нет команды проверки версии")
 	}
-	layer = NewLayer(Options{Git: failing})
-	checks, _ = layer.CheckEnvironment(context.Background(), nil)
-	if checks[3].OK || checks[3].Detail != "Git LFS не установлен." {
-		t.Fatalf("нет git lfs: %+v", checks[3])
-	}
-	silent := filepath.Join(dir, "silent")
-	if err := os.WriteFile(silent, []byte("#!/bin/sh\nexit 3\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	layer = NewLayer(Options{Git: silent})
-	checks, _ = layer.CheckEnvironment(context.Background(), nil)
-	if checks[2].Detail != "Команда завершилась с ошибкой: "+silent+" --version" {
-		t.Fatalf("сбой git: %q", checks[2].Detail)
-	}
+	checkFailure(silent, textCommandFailed(silent), textGitLfsMissing, true)
 }
 
 func TestFirstLine(t *testing.T) {
@@ -295,20 +358,59 @@ func TestFirstLine(t *testing.T) {
 	}
 }
 
+// watchFiles сверяет пути и содержимое файлов после каждого отказа.
+// Журнал запусков подставных команд находится вне проверяемой папки.
+func watchFiles(t *testing.T, dir string) func() {
+	t.Helper()
+	before, err := golden.TreeDigest(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return func() {
+		t.Helper()
+		if after, err := golden.TreeDigest(dir); err != nil || after != before {
+			t.Fatalf("изменились файлы в %s, ошибка чтения %v", dir, err)
+		}
+	}
+}
+
+// TestCapabilitiesDispatch отличает неверный вид от неизвестного провайдера.
+// Только поддерживаемая пара разрешает запрос каталога.
 func TestCapabilitiesDispatch(t *testing.T) {
-	layer := NewLayer(Options{})
-	if _, err := layer.Capabilities(context.Background(), "/клип", "audio", "kling"); err == nil || err.Error() != "Неизвестный вид медиа." {
-		t.Fatalf("вид медиа: %v", err)
+	withFake(t, &fakePaid{})
+	project := t.TempDir()
+	if err := os.WriteFile(filepath.Join(project, "prompt.txt"), []byte("Синтетический запрос"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	unchanged := watchFiles(t, project)
+	calls := 0
+	layer := NewLayer(Options{Catalogs: &Catalogs{Run: catalogRun(0, &calls)}})
+	for _, provider := range []string{"kling", "test"} {
+		caps, err := layer.Capabilities(t.Context(), project, "audio", provider)
+		if !errors.Is(err, errMediaKindUnknown) || !reflect.DeepEqual(caps, mediaapi.Capabilities{}) || calls != 0 {
+			t.Fatalf("вид медиа: %+v, ошибка %v, вызовов %d", caps, err, calls)
+		}
+		if err.Error() != textMediaKindUnknown || err.Error() == "" {
+			t.Fatalf("объяснение отказа: %v", err)
+		}
+		unchanged()
 	}
 	for _, provider := range []string{"Kling", "unknown", ""} {
-		caps, err := layer.Capabilities(context.Background(), "/клип", "video", provider)
-		if err != nil || caps.Provider != provider || caps.Available || len(caps.Models) != 0 || len(caps.Problems) != 1 || caps.Problems[0] != textProviderUnsupported {
-			t.Fatalf("%q: %+v %v", provider, caps, err)
+		caps, err := layer.Capabilities(t.Context(), project, "video", provider)
+		if err != nil || calls != 0 || caps.Provider != provider || caps.Kind != "video" || caps.Available || caps.GenerationVerified ||
+			caps.Models == nil || len(caps.Models) != 0 || len(caps.Problems) != 1 || caps.Problems[0] != textProviderUnsupported {
+			t.Fatalf("%q: %+v %v, вызовов %d", provider, caps, err, calls)
 		}
 		if !regexp.MustCompile(`^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$`).MatchString(caps.CheckedAt) {
 			t.Fatalf("checkedAt %q", caps.CheckedAt)
 		}
+		unchanged()
 	}
+	caps, err := layer.Capabilities(t.Context(), project, "image", "test")
+	if err != nil || calls != 1 || !caps.Available || caps.Provider != "test" || caps.Kind != "image" || len(caps.Models) != 1 || caps.Models[0].ID != "m" {
+		t.Fatalf("допустимая пара: %+v, ошибка %v, вызовов %d", caps, err, calls)
+	}
+	unchanged()
 	if _, ok := layer.PaidMedia("kling", "video"); !ok {
 		t.Fatal("платный адаптер Kling для видео")
 	}

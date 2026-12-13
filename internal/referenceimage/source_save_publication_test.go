@@ -6,11 +6,11 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"songframe/internal/projectfs"
 	"strings"
 	"testing"
 	"time"
 
+	"songframe/internal/projectfs"
 	"songframe/internal/sourceedit"
 )
 
@@ -99,35 +99,88 @@ func TestSourceSaveSymlinkCannotWriteThroughStaging(t *testing.T) {
 	}
 }
 
+// refusedSourceSave сверяет границу отказа одной формы. Зависимость останавливает
+// сохранение до первой записи, а чужая правка во время синхронизации кастинга
+// должна пережить отказ уже подготовленной формы.
+func refusedSourceSave(t *testing.T, saver SourceSaver, root string, input sourceedit.Input, duringCast func() error) error {
+	t.Helper()
+	before, folders := digest(t, root), dirs(root)
+	original, publish := saveCast, beforeSourcePublish
+	defer func() { saveCast, beforeSourcePublish = original, publish }()
+	var checks, casts, publications int
+	const owner = "test-source-refusal"
+	projectfs.SetWriteCheck(owner, func(project string) []string {
+		if project == root {
+			checks++
+		}
+		return nil
+	})
+	defer projectfs.SetWriteCheck(owner, nil)
+	saveCast = func(stage string, document any) error {
+		casts++
+		if duringCast == nil || casts != 1 || stage == root || checks != 1 {
+			t.Fatal("лишняя запись кастинга или запись вне копии")
+		}
+		if !reflect.DeepEqual(before, digest(t, root)) {
+			t.Fatal("форма изменила проект до записи кастинга в копию")
+		}
+		if err := duringCast(); err != nil {
+			return err
+		}
+		// Только опись принадлежит второму писателю. Остальное сверяем с исходным деревом.
+		before["source/manifest.json"] = digest(t, root)["source/manifest.json"]
+		return original(stage, document)
+	}
+	beforeSourcePublish = func(project string) error {
+		publications++
+		if duringCast == nil || publications != 1 || project != root || casts != 1 {
+			t.Fatal("лишний вызов перед публикацией исходников")
+		}
+		return publish(project)
+	}
+	result, err := saver.SaveSources(context.Background(), root, input, "")
+	if err == nil || result != nil {
+		t.Fatalf("ожидался отказ без новой описи: %v", err)
+	}
+	// В позднем случае шлюз проходят подготовка формы и чужая запись, но не журнал формы.
+	if duringCast == nil && checks != 0 || duringCast != nil && (checks != 2 || casts != 1 || publications != 1) {
+		t.Fatalf("до отказа: проверок записи %d, записей кастинга %d, подготовок публикации %d", checks, casts, publications)
+	}
+	if !reflect.DeepEqual(before, digest(t, root)) || !reflect.DeepEqual(folders, dirs(root)) || saver.Journal.Pending(root) {
+		t.Fatal("отказ изменил дерево проекта или оставил незавершённый журнал")
+	}
+	return err
+}
+
 // TestSourceSaveRejectsConcurrentPreparation подтверждает короткую границу: синхронизация
 // кастинга в копии не держит живой проект, а чужая публикация отменяет старую форму до записи.
 func TestSourceSaveRejectsConcurrentPreparation(t *testing.T) {
 	item := caseByName(t, "sources-save-cast", "new-images")
 	root := item.CopyProject(t)
 	input, _ := readInput(t, item)
-	original := saveCast
-	t.Cleanup(func() { saveCast = original })
-	var expected map[string]string
-	saveCast = func(stage string, document any) error {
+	external := map[string]any{"schema_version": float64(1), "references": []any{}, "external": "новое решение"}
+	err := refusedSourceSave(t, testSourceSaver(t), root, input, func() error {
 		done := make(chan error, 1)
-		go func() {
-			done <- projectfs.WriteProjectJSON(root, "source/manifest.json", map[string]any{"schema_version": 1, "references": []any{}, "external": "новое решение"})
-		}()
+		go func() { done <- projectfs.WriteProjectJSON(root, "source/manifest.json", external) }()
 		select {
 		case err := <-done:
-			if err != nil {
-				return err
-			}
+			return err
 		case <-time.After(2 * time.Second):
+			// После выхода из SaveSources замок должен освободиться даже при ошибке реализации.
+			t.Cleanup(func() {
+				select {
+				case <-done:
+				case <-time.After(2 * time.Second):
+					t.Error("чужая запись осталась заблокированной")
+				}
+			})
 			return errors.New("подготовка удерживает живой проект")
 		}
-		expected = digest(t, root)
-		return original(stage, document)
-	}
-	if _, err := testSourceSaver(t).SaveSources(context.Background(), root, input, ""); err == nil || !strings.Contains(err.Error(), "Проект изменился") {
+	})
+	if !errors.Is(err, projectfs.ErrSnapshotChanged) || err.Error() != projectfs.ErrSnapshotChanged.Error() || strings.TrimSpace(err.Error()) == "" {
 		t.Fatalf("ожидался отказ старого снимка: %v", err)
 	}
-	if !reflect.DeepEqual(expected, digest(t, root)) {
+	if got := readJSON(t, filepath.Join(root, "source", "manifest.json")); !reflect.DeepEqual(got, external) {
 		t.Fatal("новое решение заменено старой формой")
 	}
 }

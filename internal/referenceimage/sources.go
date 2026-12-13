@@ -36,6 +36,16 @@ var saveCast = func(project string, document any) error {
 	return err
 }
 
+// retainedImageError указывает прежнюю пару кода и пути от source, которую требует
+// комплект или попытка. Снятие выбора в кастинге эту зависимость не устраняет.
+type retainedImageError struct {
+	id, path string
+}
+
+func (e *retainedImageError) Error() string {
+	return fmt.Sprintf("Нельзя удалить source/%s: изображение используется готовым комплектом или рабочей/отложенной попыткой.", e.path)
+}
+
 // prepareSources проверяет форму и согласует исходники с кастингом в отдельной копии.
 // Закрепление вычисляется по рабочему проекту до копирования; beforeWrite проверяет его шлюз
 // в прежнем порядке ошибок. При отказе копия удаляется целиком, живые файлы не затрагиваются.
@@ -62,7 +72,7 @@ func prepareSources(ctx context.Context, project string, input sourceedit.Input,
 			path, _ := dynvalue.Get(file, "path").(string)
 			id, _ := dynvalue.Get(ref, "id").(string)
 			if retained[path] && !selected[id+"\x00"+path] {
-				return nil, fmt.Errorf("Нельзя удалить source/%s: изображение используется готовым комплектом или рабочей/отложенной попыткой.", path)
+				return nil, &retainedImageError{id: id, path: path}
 			}
 		}
 	}

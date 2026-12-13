@@ -1,8 +1,10 @@
 package referenceimage
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -11,7 +13,22 @@ import (
 
 	"songframe/internal/assetpackage"
 	"songframe/internal/sourceedit"
+	"songframe/internal/toolrt"
 )
+
+// requireRetainedImage различает производственную зависимость и запреты самой формы
+// или кастинга. Пользователю нужен точный адрес исходника даже при смене кода в форме.
+func requireRetainedImage(t *testing.T, saver SourceSaver, root string, input sourceedit.Input) {
+	t.Helper()
+	err := refusedSourceSave(t, saver, root, input, nil)
+	var used *retainedImageError
+	if !errors.As(err, &used) || used.id != "mira" || used.path != "heroes/mira.png" {
+		t.Fatalf("ожидалась зависимость от прежнего кода и файла: %v", err)
+	}
+	if err.Error() != used.Error() || !strings.Contains(err.Error(), "source/"+used.path) {
+		t.Fatalf("в отказе потерян адрес изображения: %v", err)
+	}
+}
 
 // TestSourceRemovalKeepsProducedInput проверяет весь комплект root:source до и после
 // отказа удаления. Дополнение тем же кодом получает другое имя и не портит оригинал.
@@ -23,7 +40,7 @@ func TestSourceRemovalKeepsProducedInput(t *testing.T) {
 	}
 	// Снимаем выбор, как на «Кастинге», чтобы проверять файловую зависимость комплекта.
 	castPath := filepath.Join(root, "plan", "cast.json")
-	if _, err := os.Stat(castPath); err == nil {
+	clearSelection := func() {
 		cast := readJSON(t, castPath)
 		for _, item := range cast["entities"].([]any) {
 			if item.(map[string]any)["id"] == "mira" {
@@ -32,6 +49,7 @@ func TestSourceRemovalKeepsProducedInput(t *testing.T) {
 		}
 		dependencyJSON(t, castPath, cast)
 	}
+	clearSelection()
 	old := filepath.Join(root, "source", "heroes", "mira.png")
 	original, err := os.ReadFile(old)
 	if err != nil {
@@ -39,51 +57,69 @@ func TestSourceRemovalKeepsProducedInput(t *testing.T) {
 	}
 	saver := testSourceSaver(t)
 	input := sourceedit.Input{References: []sourceedit.ReferenceInput{}}
-	before := digest(t, root)
-	if _, err := saver.SaveSources(context.Background(), root, input, ""); err == nil || !strings.Contains(err.Error(), "Нельзя удалить source/heroes/mira.png") {
-		t.Fatalf("удаление используемого референса: %v", err)
-	}
-	if !reflect.DeepEqual(before, digest(t, root)) {
-		t.Fatal("отказ изменил дерево")
-	}
+	// Зависимость имеет приоритет и при других препятствиях: выбранных изображениях
+	// соседей, пустом списке видов или недопустимом коде.
+	requireRetainedImage(t, saver, root, input)
 	if _, err := assetpackage.ValidatePackage(manifest, "M01", root); err != nil {
-		t.Fatalf("комплект после удаления: %v", err)
+		t.Fatalf("комплект после отказа: %v", err)
 	}
-	// Отдельный вид защищён так же, даже если строка самого референса остаётся.
 	input.References = dependencyReferences(t, root)
 	input.References[0].Files = nil
-	if _, err := saver.SaveSources(context.Background(), root, input, ""); err == nil || !strings.Contains(err.Error(), "Нельзя удалить") {
-		t.Fatalf("удаление отдельного вида: %v", err)
-	}
-	if !reflect.DeepEqual(before, digest(t, root)) {
-		t.Fatal("отказ отдельного вида изменил дерево")
-	}
-	// Передача того же адреса другой строке не разрешает удалить код используемого референса.
+	requireRetainedImage(t, saver, root, input)
 	input.References = dependencyReferences(t, root)
 	input.References[0].ID = "other-reference"
-	if _, err := saver.SaveSources(context.Background(), root, input, ""); err == nil || !strings.Contains(err.Error(), "Нельзя удалить") {
-		t.Fatalf("удаление кода при сохранённом адресе: %v", err)
-	}
+	requireRetainedImage(t, saver, root, input)
+
 	// Новый файл намеренно отличается: сравнение проверяет байты, а не только наличие пути.
 	incoming := filepath.Join(t.TempDir(), "new.png")
-	if err := os.WriteFile(incoming, append(append([]byte{}, original...), 1), 0600); err != nil {
+	added := append(bytes.Clone(original), 1)
+	if err := os.WriteFile(incoming, added, 0600); err != nil {
 		t.Fatal(err)
 	}
 	input.References = dependencyReferences(t, root)
 	input.References[0].Files = append(input.References[0].Files, sourceedit.FileInput{SourcePath: &incoming})
-	if _, err := saver.SaveSources(context.Background(), root, input, ""); err != nil {
-		t.Fatal(err)
+	if result, err := saver.SaveSources(context.Background(), root, input, ""); err != nil || len(result) == 0 || saver.Journal.Pending(root) {
+		t.Fatalf("добавление вида не завершено: %v", err)
 	}
-	if data, err := os.ReadFile(old); err != nil || string(data) != string(original) {
+	if data, err := os.ReadFile(old); err != nil || !bytes.Equal(data, original) {
 		t.Fatalf("оригинал затёрт: %v", err)
 	}
 	if _, err := assetpackage.ValidatePackage(manifest, "M01", root); err != nil {
 		t.Fatalf("комплект после повторного имени: %v", err)
 	}
-	refs := readJSON(t, filepath.Join(root, "source", "manifest.json"))["references"].([]any)
-	file := refs[0].(map[string]any)["files"].([]any)[1].(map[string]any)
-	if file["path"] == "heroes/mira.png" {
-		t.Fatal("закреплённое имя выдано новому файлу")
+	refs := dependencyReferences(t, root)
+	if len(refs) == 0 || refs[0].ID != "mira" || len(refs[0].Files) != 2 || *refs[0].Files[0].ExistingPath != "heroes/mira.png" {
+		t.Fatal("в описи не сохранился исходный вид")
+	}
+	next := *refs[0].Files[1].ExistingPath
+	if data, err := os.ReadFile(filepath.Join(root, "source", filepath.FromSlash(next))); err != nil || !bytes.Equal(data, added) {
+		t.Fatalf("новый вид не записан отдельно: %v", err)
+	}
+
+	// Снимаем и новый выбор, чтобы удаление строки не блокировал кастинг.
+	// Во всех трёх случаях сама форма корректна, остальные референсы остаются.
+	if images := entityImages(readJSON(t, castPath))["mira"]; !reflect.DeepEqual(images, []any{next}) {
+		t.Fatalf("выбор после добавления вида: %v", images)
+	}
+	clearSelection()
+	withoutOriginal, renamed := refs[0], refs[0]
+	withoutOriginal.Files = withoutOriginal.Files[1:]
+	renamed.ID = "other_reference"
+	for _, test := range []struct {
+		name string
+		refs []sourceedit.ReferenceInput
+	}{
+		{"удалить строку", refs[1:]},
+		{"удалить вид", append([]sourceedit.ReferenceInput{withoutOriginal}, refs[1:]...)},
+		{"сменить код", append([]sourceedit.ReferenceInput{renamed}, refs[1:]...)},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			form := sourceedit.Input{References: test.refs}
+			if problems, err := sourceedit.Validate(root, form); err != nil || len(problems) != 0 {
+				t.Fatalf("недопустимая форма: %v, %v", problems, err)
+			}
+			requireRetainedImage(t, saver, root, form)
+		})
 	}
 }
 
@@ -118,29 +154,34 @@ func TestSourceRemovalKeepsAttemptInputs(t *testing.T) {
 			} else {
 				dependencyJSON(t, owned, map[string]any{"inputs": []any{map[string]any{"root": "source", "path": "heroes/mira.png", "sha256": strings.Repeat("a", 64)}}})
 			}
-			original, err := os.ReadFile(filepath.Join(root, "source", "heroes", "mira.png"))
+			image := filepath.Join(root, "source", "heroes", "mira.png")
+			original, err := os.ReadFile(image)
 			if err != nil {
 				t.Fatal(err)
 			}
-			beforeRemoval := digest(t, root)
-			if _, err := testSourceSaver(t).SaveSources(context.Background(), root, input, ""); err == nil || !strings.Contains(err.Error(), "Нельзя удалить") {
-				t.Fatalf("удаление входа попытки: %v", err)
-			}
-			if !reflect.DeepEqual(beforeRemoval, digest(t, root)) {
-				t.Fatal("отказ удаления изменил дерево")
-			}
-			if data, err := os.ReadFile(filepath.Join(root, "source", "heroes", "mira.png")); err != nil || string(data) != string(original) {
-				t.Fatalf("вход попытки удалён: %v", err)
+			saver := testSourceSaver(t)
+			requireRetainedImage(t, saver, root, input)
+			if data, err := os.ReadFile(image); err != nil || !bytes.Equal(data, original) {
+				t.Fatalf("вход попытки утрачен: %v", err)
 			}
 			if err := os.WriteFile(owned, []byte("{"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			before := digest(t, root)
-			if _, err := testSourceSaver(t).SaveSources(context.Background(), root, input, ""); err == nil {
-				t.Fatal("повреждённые зависимости проигнорированы")
+			err = refusedSourceSave(t, saver, root, input, nil)
+			relative, pathErr := filepath.Rel(root, owned)
+			if pathErr != nil || !toolrt.Is(err, toolrt.JSONDecodeError) || !strings.Contains(err.Error(), filepath.ToSlash(relative)) {
+				t.Fatalf("ожидалась ошибка разбора документа владельца: %v", err)
 			}
-			if !reflect.DeepEqual(before, digest(t, root)) {
-				t.Fatal("отказ изменил дерево")
+			// Без владельца та же форма должна удалить файл и строку описи.
+			if err := os.Remove(owned); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := saver.SaveSources(context.Background(), root, input, ""); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Stat(image); !errors.Is(err, os.ErrNotExist) ||
+				len(dependencyReferences(t, root)) != 0 || saver.Journal.Pending(root) {
+				t.Fatal("после снятия зависимости удаление не завершилось")
 			}
 		})
 	}

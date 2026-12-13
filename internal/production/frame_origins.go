@@ -2,6 +2,7 @@ package production
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -127,11 +128,76 @@ func usedFrameOrigins(project, directory string, workflow any) []string {
 	return result
 }
 
+// Для всех нарушений стыка доступна доработка описания. Отсутствие сведений
+// выделено отдельно: оно мешает новому запросу, но не открытию прежней попытки.
+type frameOriginReason int
+
+const (
+	originMissing frameOriginReason = iota + 1
+	originReceiptDamaged
+	originFrameChanged
+	originSourceChanged
+)
+
+// frameOriginIssue хранит адрес кадра независимо от языка подсказки.
+type frameOriginIssue struct {
+	shot, position string
+	reason         frameOriginReason
+}
+
+const (
+	textFirstFrame             = "Первый кадр"
+	textLastFrame              = "Последний кадр"
+	textReviseFrameDescription = "Доработайте описание перед подготовкой нового запроса."
+	textOriginMissing          = "У этой попытки нет сведений о происхождении кадра «%s»."
+	textOriginReceiptDamaged   = "Сведения о происхождении кадра «%s» повреждены."
+	textOriginFrameChanged     = "Кадр «%s» изменён или недоступен."
+	textOriginSourceChanged    = "Принятое видео источника кадра «%s» изменено или недоступно."
+)
+
+// label связывает сторону стыка с планом, из которого взят кадр.
+func (issue frameOriginIssue) label() string {
+	position := textFirstFrame
+	if issue.position == "last" {
+		position = textLastFrame
+	}
+	return position + " плана " + issue.shot
+}
+
+// message называет неисправный вход и действие для восстановления стыка.
+func (issue frameOriginIssue) message() string {
+	var problem string
+	switch issue.reason {
+	case originMissing:
+		problem = textOriginMissing
+	case originReceiptDamaged:
+		problem = textOriginReceiptDamaged
+	case originFrameChanged:
+		problem = textOriginFrameChanged
+	case originSourceChanged:
+		problem = textOriginSourceChanged
+	}
+	return fmt.Sprintf(problem, issue.label()) + " " + textReviseFrameDescription
+}
+
 // CheckFrameOrigins проверяет используемые кадры незавершённой попытки без записи в проект.
 // Принятое видео сверяет общий acceptance.ReadAcceptedVideo: дескриптор и фактические байты,
 // включая замену под прежним именем. Уже принятые материалы не получают новых предупреждений.
 func CheckFrameOrigins(project, directory string) FrameOriginCheck {
 	result := FrameOriginCheck{Problems: []string{}, Missing: []string{}}
+	for _, issue := range frameOriginIssues(project, directory) {
+		if issue.reason == originMissing {
+			result.Missing = append(result.Missing, issue.message())
+		} else {
+			result.Problems = append(result.Problems, issue.message())
+		}
+	}
+	return result
+}
+
+// frameOriginIssues читает квитанцию один раз и сохраняет порядок имён кадров.
+func frameOriginIssues(project, directory string) []frameOriginIssue {
+	var result []frameOriginIssue
 	if !filepath.IsAbs(directory) {
 		directory = filepath.Join(project, directory)
 	}
@@ -146,31 +212,33 @@ func CheckFrameOrigins(project, directory string) FrameOriginCheck {
 	document, missing, valid := readFrameOrigins(directory)
 	for _, name := range names {
 		match := shotFrameName.FindStringSubmatch(name)
-		position := "Первый кадр"
-		if match[2] == "last" {
-			position = "Последний кадр"
-		}
-		label := position + " плана " + match[1]
 		raw, found := document.Frames[name]
 		if missing || (valid && !found) {
-			result.Missing = append(result.Missing, "У этой попытки нет сведений о происхождении кадра «"+label+"». Доработайте описание перед подготовкой нового запроса.")
+			result = append(result, frameOriginIssue{match[1], match[2], originMissing})
 			continue
 		}
-		origin, ok := validFrameOrigin(name, raw)
-		if !valid || !ok {
-			result.Problems = append(result.Problems, "Сведения о происхождении кадра «"+label+"» повреждены. Доработайте описание перед подготовкой нового запроса.")
-			continue
-		}
-		frame, frameOK := filedigest.File(filepath.Join(directory, "continuity", name))
-		if !frameOK || frame != origin.FrameSHA256 {
-			result.Problems = append(result.Problems, "Кадр «"+label+"» изменён или недоступен. Доработайте описание перед подготовкой нового запроса.")
-			continue
-		}
-		source := acceptance.ReadAcceptedVideo(project, origin.Shot)
-		path, err := filepath.EvalSymlinks(filepath.Join(project, filepath.FromSlash(origin.SourceVideoPath)))
-		if source == nil || err != nil || path != source.VideoPath || source.AcceptedVideoSha256 != origin.SourceVideoSHA256 {
-			result.Problems = append(result.Problems, "Принятое видео источника кадра «"+label+"» изменено или недоступно. Доработайте описание перед подготовкой нового запроса.")
+		if reason := checkFrameOrigin(project, directory, name, raw, valid); reason != 0 {
+			result = append(result, frameOriginIssue{match[1], match[2], reason})
 		}
 	}
 	return result
+}
+
+// checkFrameOrigin сверяет только пригодную запись. Нулевой результат означает,
+// что и PNG, и принятое видео соответствуют квитанции.
+func checkFrameOrigin(project, directory, name string, raw json.RawMessage, valid bool) frameOriginReason {
+	origin, ok := validFrameOrigin(name, raw)
+	if !valid || !ok {
+		return originReceiptDamaged
+	}
+	frame, frameOK := filedigest.File(filepath.Join(directory, "continuity", name))
+	if !frameOK || frame != origin.FrameSHA256 {
+		return originFrameChanged
+	}
+	source := acceptance.ReadAcceptedVideo(project, origin.Shot)
+	path, err := filepath.EvalSymlinks(filepath.Join(project, filepath.FromSlash(origin.SourceVideoPath)))
+	if source == nil || err != nil || path != source.VideoPath || source.AcceptedVideoSha256 != origin.SourceVideoSHA256 {
+		return originSourceChanged
+	}
+	return 0
 }

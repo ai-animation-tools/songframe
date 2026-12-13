@@ -35,6 +35,24 @@ func textLooksBlocked(entities []string) string {
 	return fmt.Sprintf("Образов запроса больше нет в аккаунте провайдера видео (%s): отправка невозможна. Создайте или привяжите образ у референса на «Исходниках» и соберите запрос заново кнопкой «Изменить».", strings.Join(entities, ", "))
 }
 
+// MissingLooksError называет сущности, для которых запрос нужно собрать заново.
+// Только отсутствие образа запрещает отправку, смена привязки даёт предупреждение.
+type MissingLooksError struct {
+	Entities []string `json:"-"`
+}
+
+func (e *MissingLooksError) Error() string { return textLooksBlocked(e.Entities) }
+
+// LooksCheckError сохраняет причину сбоя свежей проверки. В этом случае
+// неизвестно, остались ли образы в аккаунте, и повторить можно саму проверку.
+type LooksCheckError struct {
+	Cause error `json:"-"`
+}
+
+func (e *LooksCheckError) Error() string {
+	return fmt.Sprintf(textLooksCheckFailed, strings.TrimRight(e.Cause.Error(), ".")+".")
+}
+
 // checkLooks — образы замороженного запроса request, требующие внимания (savedlooks.Verify);
 // у запроса без образов — пустой список без обращения к аккаунту.
 func checkLooks(project string, request *Request) ([]savedlooks.UseCheck, error) {
@@ -60,7 +78,7 @@ func checkLooks(project string, request *Request) ([]savedlooks.UseCheck, error)
 	// отправка не идёт на прежних данных. Свежий список обновляет память для страниц образов.
 	report, _, err := savedlooks.Store{Dir: dir}.Check(ctx, looks, provider, project, looksCheckTimeout, savedlooks.Fresh)
 	if err != nil {
-		return nil, fmt.Errorf(textLooksCheckFailed, strings.TrimRight(err.Error(), ".")+".")
+		return nil, &LooksCheckError{Cause: err}
 	}
 	return savedlooks.Verify(report, request.SavedLooks), nil
 }
@@ -76,7 +94,7 @@ func looksBlocked(checks []savedlooks.UseCheck) error {
 			entities = append(entities, check.Entity)
 		}
 	}
-	return errors.New(textLooksBlocked(entities))
+	return &MissingLooksError{Entities: entities}
 }
 
 // lostLooks — сущности с меткой [@код] в видеопромпте попытки prompt, чьих образов нет в

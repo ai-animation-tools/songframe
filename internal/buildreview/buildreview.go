@@ -34,6 +34,9 @@ import (
 // transitions — допустимые типы перехода xfade.
 var transitions = map[string]bool{"fade": true, "fadeblack": true, "fadewhite": true, "dissolve": true, "wipeleft": true, "wiperight": true}
 
+// NoAudioMessage передаётся через accept_shot в причину остановки задания приёмки.
+const NoAudioMessage = "Нет звуковой дорожки."
+
 // Тексты ошибок пробы; зафиксированы эталоном build-review.
 const (
 	textHidden       = "Ошибка параметров или медиа пробы; сырой вывод скрыт."
@@ -61,7 +64,6 @@ const (
 	textJoin         = "Неизвестный, повторный или последний стык перехода."
 	textSwallow      = "Переходы поглощают весь план."
 	textAudioStart   = "Для непоследовательных планов явно задайте audio.start_frame."
-	textNoAudio      = "Нет звуковой дорожки."
 	textSongShort    = "Участок песни короче пробы."
 	textRegistryPrep = "Сценарий изменился при подготовке пробы."
 	textBadFormat    = "Проба имеет неверную длину или формат."
@@ -376,7 +378,7 @@ func Prepare(ctx context.Context, spec any, root string) (*toolrt.Dict, error) {
 	}
 	if _, err := firstStream(list, "audio"); err != nil {
 		if toolrt.Is(err, "StopIteration") {
-			return nil, valueError(textNoAudio)
+			return nil, valueError(NoAudioMessage)
 		}
 		return nil, err
 	}

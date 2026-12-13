@@ -1,12 +1,15 @@
 package production_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
+	"songframe/internal/jobs"
 	"songframe/internal/mediaadapters"
 	"songframe/internal/mediatest"
 	"songframe/internal/production"
@@ -70,7 +73,7 @@ func TestQuoteSavedLooks(t *testing.T) {
 		t.Fatalf("списков образов при оценке: %d", len(calls))
 	}
 	submitted(t, e, quote)
-	if e.paid() != 1 {
+	if e.paid() != 1 || len(e.service.Calls("list_looks")) != 2 {
 		t.Fatalf("отправок: %d", e.paid())
 	}
 
@@ -81,50 +84,70 @@ func TestQuoteSavedLooks(t *testing.T) {
 		t.Fatalf("проверки %+v, нужно %+v", quote.Looks, want)
 	}
 	submitted(t, e, quote)
-	if e.paid() != 1 {
+	if e.paid() != 1 || len(e.service.Calls("list_looks")) != 2 {
 		t.Fatalf("предупреждение не блокирует отправку: отправок %d", e.paid())
 	}
 }
 
-// Образа нет в аккаунте — оценка говорит missing, отправка отклонена без оплаты; образ удалён
-// после оценки — отправка тоже отклонена.
+// Если пропажа известна уже при оценке, повторное чтение аккаунта не нужно.
+// При удалении после оценки только свежий список выявит пропажу.
 func TestSubmitBlockedByMissingLook(t *testing.T) {
-	e, _ := looksEnv(t, map[string]string{"look-9": "Другой"}, "")
-	quote := e.quote()
-	if len(quote.Looks) != 1 || quote.Looks[0].Status != savedlooks.UseMissing {
-		t.Fatalf("проверки %+v", quote.Looks)
-	}
-	if _, err := e.submit(quote, ""); err == nil || !strings.Contains(err.Error(), "Образов запроса больше нет в аккаунте провайдера видео (Лодка)") {
-		t.Fatalf("отправка без образа: %v", err)
-	}
-
-	e, _ = looksEnv(t, map[string]string{"look-3": "Лодка"}, "look-3")
-	quote = e.quote()
-	setLibrary(t, e, map[string]string{})
-	if _, err := e.submit(quote, ""); err == nil || !strings.Contains(err.Error(), "Образов запроса больше нет") {
-		t.Fatalf("образ удалён после оценки: %v", err)
-	}
-	if e.paid() != 0 {
-		t.Fatalf("оплата без образа: %d", e.paid())
+	for _, late := range []bool{false, true} {
+		library, bound := map[string]string{"look-9": "Другой"}, ""
+		if late {
+			library, bound = map[string]string{"look-3": "Лодка"}, "look-3"
+		}
+		e, store := looksEnv(t, library, bound)
+		quote := e.quote()
+		want := []savedlooks.UseCheck{{Code: "boat", Entity: "Лодка", Name: "Лодка", Status: savedlooks.UseMissing}}
+		var calls []string
+		if late {
+			want = []savedlooks.UseCheck{}
+			setLibrary(t, e, map[string]string{})
+			calls = []string{"list_looks"}
+		}
+		if quote.Token == "" || !reflect.DeepEqual(quote.Looks, want) || len(e.service.Calls("list_looks")) != 1 {
+			t.Fatalf("проверки при оценке: %+v, нужны %+v", quote.Looks, want)
+		}
+		bindings := bundleProjectTree(t, store.Dir)
+		err := e.rejectedSubmit(quote, calls...)
+		var missing *production.MissingLooksError
+		if !errors.As(err, &missing) || !slices.Equal(missing.Entities, []string{"Лодка"}) || !strings.Contains(err.Error(), missing.Entities[0]) {
+			t.Fatalf("пропажа образа (после оценки: %t): %v", late, err)
+		}
+		if !reflect.DeepEqual(bindings, bundleProjectTree(t, store.Dir)) {
+			t.Fatal("испорчены привязки образов")
+		}
 	}
 }
 
-// Сбой списка аккаунта не даёт ни оценки, ни отправки запроса с образами: наличие образов не
-// проверено. Запрос без образов к аккаунту не обращается ни при оценке, ни при отправке.
+// Даже при наличии прежнего списка сбой свежей проверки не даёт ни оценки,
+// ни отправки. Объяснение сервиса должно дойти до пользователя в обоих случаях.
 func TestQuoteLooksListFailure(t *testing.T) {
-	e, _ := looksEnv(t, map[string]string{"look-3": "Лодка"}, "look-3")
+	e, store := looksEnv(t, map[string]string{"look-3": "Лодка"}, "look-3")
 	quote := e.quote()
-	configure(t, e.service, `{"balance": 1000, "results": {"video": "video.mp4"}, "looks_error": "нет связи"}`)
+	const detail = "нет связи"
+	configure(t, e.service, `{"balance": 1000, "results": {"video": "video.mp4"}, "looks_error": "`+detail+`"}`)
+	bindings := bundleProjectTree(t, store.Dir)
+	checkFailure := func(err error) {
+		t.Helper()
+		var failure *production.LooksCheckError
+		if !errors.As(err, &failure) || failure.Cause == nil || failure.Cause.Error() != detail || strings.Count(err.Error(), detail) != 1 {
+			t.Fatalf("сбой проверки образов: %v", err)
+		}
+		if !reflect.DeepEqual(bindings, bundleProjectTree(t, store.Dir)) {
+			t.Fatal("сбой списка изменил привязки")
+		}
+	}
 	view := e.view()
-	if _, err := e.prod.Quote(e.project, e.pkg, *view.Request.SHA256, view.DecisionToken); err == nil || !strings.Contains(err.Error(), "Не удалось проверить сохранённые образы запроса") {
-		t.Fatalf("оценка при сбое списка: %v", err)
+	check := e.beforeRefusal()
+	failed, err := e.prod.Quote(e.project, e.pkg, *view.Request.SHA256, view.DecisionToken)
+	if !reflect.DeepEqual(failed, production.Quote{}) {
+		t.Fatal("при сбое списка выдана оценка")
 	}
-	if _, err := e.submit(quote, ""); err == nil || !strings.Contains(err.Error(), "Не удалось проверить сохранённые образы запроса") {
-		t.Fatalf("отправка при сбое списка: %v", err)
-	}
-	if e.paid() != 0 {
-		t.Fatalf("оплата без проверки образов: %d", e.paid())
-	}
+	checkFailure(err)
+	check("list_looks")
+	checkFailure(e.rejectedSubmit(quote, "list_looks"))
 
 	plain := newEnv(t, "test-video")
 	submitted(t, plain, plain.quote())
@@ -167,5 +190,7 @@ func submitted(t *testing.T, e *env, quote production.Quote) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e.wait(info)
+	if job := e.wait(info); job.Status != jobs.StatusDone {
+		t.Fatalf("отправка: %s, %v", job.Status, job.Error)
+	}
 }

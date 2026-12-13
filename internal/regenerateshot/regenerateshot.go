@@ -61,6 +61,15 @@ var Parser = toolrt.ArgParser{
 // lookup — LookupError с текстом.
 func lookup(message string) error { return toolrt.New(lookupError, message) }
 
+// SceneOriginError отличает непригодный отпечаток постановки от отсутствия
+// самого запроса. Инструмент сохраняет общий класс LookupError и код выхода.
+type SceneOriginError struct {
+	*toolrt.Exception
+	Shot, Path string `json:"-"`
+}
+
+func (e *SceneOriginError) Unwrap() error { return e.Exception }
+
 // inputNormalizer — необязательная возможность адаптера: снимок с короткими флагами входов
 // приводится к объявленным слотам до проверки. Адаптер без неё получает спецификацию как есть.
 type inputNormalizer interface {
@@ -572,7 +581,10 @@ func savedSource(root, shot, sourceName string) (*toolrt.Dict, string, string, e
 		digest, _ = document.Value("scene_sha256").(string)
 	}
 	if damaged || !sceneregistry.SHA256.MatchString(digest) {
-		return nil, "", "", lookup(shot + ": не удалось прочитать отпечаток исходной постановки. Повтор остановлен; сохранённый запрос и оригинал остаются без изменений.")
+		return nil, "", "", &SceneOriginError{
+			Shot: shot, Path: path,
+			Exception: toolrt.New(lookupError, shot+": не удалось прочитать отпечаток исходной постановки. Повтор остановлен; сохранённый запрос и оригинал остаются без изменений."),
+		}
 	}
 	return spec, packageDir, digest, nil
 }

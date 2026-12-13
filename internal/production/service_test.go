@@ -3,15 +3,19 @@ package production_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"songframe/internal/acceptshot"
+	"songframe/internal/buildreview"
 	"songframe/internal/jobs"
 	"songframe/internal/mediacmd"
 	"songframe/internal/mediaproviders"
@@ -217,28 +221,68 @@ func attempt(t *testing.T, pkg string) map[string]any {
 func TestSubmitRequiresQuote(t *testing.T) {
 	e := newEnv(t, "test-video")
 	view := e.view()
-	if _, err := e.prod.Submit(e.project, e.pkg, *view.Request.SHA256, view.DecisionToken, "", ""); err == nil || !strings.Contains(err.Error(), "стоимость") {
+	if err := e.rejectedSubmit(production.Quote{}); !errors.Is(err, production.ErrQuoteRequired) {
 		t.Fatalf("отправка без оценки: %v", err)
 	}
+	check := e.beforeRefusal()
 	if err := e.prod.Decide(e.project, e.pkg, "send", "", view.DecisionToken, ""); err == nil {
 		t.Fatal("send через decide должен отклоняться")
 	}
 	if _, err := e.prod.Quote(e.project, e.pkg, strings.Repeat("0", 64), view.DecisionToken); err == nil {
 		t.Fatal("оценка чужого SHA должна отклоняться")
 	}
+	check()
 	quote := e.quote()
 	if quote.Verdict != production.VerdictOK || quote.Credits == nil || *quote.Credits != 37 || quote.RequestSha != *view.Request.SHA256 {
 		t.Fatalf("оценка %+v", quote)
 	}
-	if _, err := e.prod.Submit(e.project, e.pkg, strings.Repeat("0", 64), view.DecisionToken, quote.Token, ""); err == nil {
-		t.Fatal("отправка по другому SHA")
+	check = e.beforeRefusal()
+	if _, err := e.prod.Submit(e.project, e.pkg, strings.Repeat("0", 64), view.DecisionToken, quote.Token, ""); !errors.Is(err, production.ErrQuoteRequired) {
+		t.Fatalf("отправка по другому SHA: %v", err)
 	}
+	check()
 	// Неудачная попытка сожгла оценку: прежний token больше не действует.
-	if _, err := e.submit(quote, ""); err == nil {
-		t.Fatal("оценка должна сгорать после попытки отправки")
+	check = e.beforeRefusal()
+	if _, err := e.submit(quote, ""); !errors.Is(err, production.ErrQuoteRequired) {
+		t.Fatalf("повтор после отказа: %v", err)
 	}
+	check()
 	if e.paid() != 0 {
 		t.Fatalf("отправок %d", e.paid())
+	}
+}
+
+// Потеря или порча квитанции уже после оценки останавливает и отправку,
+// и новую оценку до запроса баланса. При открытии видна только порча.
+func TestFrameOriginsBlockPayment(t *testing.T) {
+	for _, missing := range []bool{false, true} {
+		e := newEnv(t, "test-video")
+		production.AddFrameOrigin(t, e.project, e.pkg)
+		quote := e.quote()
+		path := filepath.Join(e.pkg, "continuity", production.FrameOriginsFile)
+		if missing {
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+		} else if err := os.WriteFile(path, []byte("{"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		check := e.beforeRefusal()
+		view := e.view()
+		origins := production.CheckFrameOrigins(e.project, e.pkg)
+		if len(origins.Problems)+len(origins.Missing) != 1 || (len(origins.Missing) == 1) != missing || !slices.Equal(view.Problems, origins.Problems) {
+			t.Fatalf("стык при открытии: %+v, %v", origins, view.Problems)
+		}
+		want := strings.Join(append(origins.Problems, origins.Missing...), " ")
+		check()
+		if err := e.rejectedSubmit(quote); err.Error() != want {
+			t.Fatalf("отправка со спорным стыком: %v", err)
+		}
+		check = e.beforeRefusal()
+		if got, err := e.prod.Quote(e.project, e.pkg, *view.Request.SHA256, view.DecisionToken); err == nil || err.Error() != want || got.Token != "" {
+			t.Fatalf("оценка со спорным стыком: %v", err)
+		}
+		check()
 	}
 }
 
@@ -619,21 +663,27 @@ func TestDiscardAndPark(t *testing.T) {
 
 // fakeMedia — подставные ffprobe и ffmpeg приёмки: оригинал «совпадает» с окном M03 (120 кадров
 // 30/1), версия FFmpeg — фиксированная строка. Настоящий FFmpeg тесту не нужен.
-func fakeMedia(t *testing.T, frames string) {
+func fakeMedia(t *testing.T, frames string) string {
 	t.Helper()
 	dir := t.TempDir()
 	probe := filepath.Join(dir, "ffprobe")
-	script := "#!/bin/sh\nprintf '%s' '{\"streams\": [{\"codec_type\": \"video\", \"width\": 1920, \"height\": 1080, \"r_frame_rate\": \"30/1\", \"duration\": \"4.000000\", \"nb_frames\": \"" + frames + "\"}], \"format\": {}, \"chapters\": []}'\n"
+	// Сохраняем программу и последний аргумент каждого вызова вне проекта.
+	const trace = `#!/bin/sh
+for input do :; done
+printf '%s %s\n' "${0##*/}" "${input##*/}" >> "${0%/*}/calls"
+`
+	script := trace + "printf '%s' '{\"streams\": [{\"codec_type\": \"video\", \"width\": 1920, \"height\": 1080, \"r_frame_rate\": \"30/1\", \"duration\": \"4.000000\", \"nb_frames\": \"" + frames + "\"}], \"format\": {}, \"chapters\": []}'\n"
 	if err := os.WriteFile(probe, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	ffmpeg := filepath.Join(dir, "ffmpeg")
-	if err := os.WriteFile(ffmpeg, []byte("#!/bin/sh\necho 'ffmpeg version test-build'\necho 'built with test'\n"), 0o755); err != nil {
+	if err := os.WriteFile(ffmpeg, []byte(trace+"echo 'ffmpeg version test-build'\necho 'built with test'\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	saved := mediacmd.Programs
 	mediacmd.Programs = func() (string, string) { return ffmpeg, probe }
 	t.Cleanup(func() { mediacmd.Programs = saved })
+	return filepath.Join(dir, "calls")
 }
 
 // TestAcceptFullAndRegenerate — приёмка полного оригинала заданием accept_shot: комплект в
@@ -641,13 +691,19 @@ func fakeMedia(t *testing.T, frames string) {
 // вопросом отправки без оплаты.
 func TestAcceptFullAndRegenerate(t *testing.T) {
 	e := newEnv(t, "test-video")
-	fakeMedia(t, "120")
+	calls := fakeMedia(t, "120")
 	info, err := e.submit(e.quote(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	e.wait(info)
 	view := e.view()
+	// Вызовы технической сводки при получении видео к приёмке не относятся.
+	if err := os.WriteFile(calls, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	before := bundleProjectTree(t, e.project)
+	requests, started := len(e.service.Calls("")), len(e.jobs.List())
 	if _, err := e.prod.Accept(e.project, "M03", e.pkg, production.AcceptOptions{Mode: "full", ExpectedResultToken: "чужой"}); err == nil {
 		t.Fatal("приёмка по устаревшему результату")
 	}
@@ -662,9 +718,21 @@ func TestAcceptFullAndRegenerate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("участок: %v", err)
 	}
-	if finished := e.wait(partial); finished.Status != jobs.StatusFailed || finished.Error == nil || *finished.Error != "Нет звуковой дорожки." ||
+	finished := e.wait(partial)
+	if finished.Kind != jobs.KindAccept || finished.Status != jobs.StatusFailed || finished.CancelledByUser ||
+		finished.Code == nil || *finished.Code != 1 || len(finished.Steps) != 1 || finished.Steps[0].Tool != "accept_shot" ||
+		finished.Steps[0].Status != jobs.StepFailed || finished.Error == nil || *finished.Error != buildreview.NoAudioMessage ||
 		!strings.Contains(finished.Log, `"--cut" "15:120" "--speed" "1.5" "--hold-first" "2"`) && !strings.Contains(finished.Log, "--cut 15:120 --speed 1.5 --hold-first 2") {
 		t.Fatalf("участок %+v", finished)
+	}
+	// Приёмка проверяет копию оригинала, расчёт участка — его длину и песню.
+	// Отсутствие звука останавливает расчёт до декодирования и рендера.
+	trace, err := os.ReadFile(calls)
+	if err != nil || string(trace) != "ffprobe original.mp4\nffprobe original.mp4\nffprobe track.mp3\n" {
+		t.Fatalf("вызовы при приёмке участка: %q, %v", trace, err)
+	}
+	if len(e.service.Calls("")) != requests || len(e.jobs.List()) != started+1 || !maps.Equal(before, bundleProjectTree(t, e.project)) {
+		t.Fatal("отказ приёмки изменил проект или запустил лишнюю работу")
 	}
 	if _, err := os.Stat(filepath.Join(e.project, "assets", "shots", "M03")); !os.IsNotExist(err) {
 		t.Fatalf("комплект участка записан: %v", err)

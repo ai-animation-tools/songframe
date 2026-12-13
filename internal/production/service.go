@@ -1023,6 +1023,9 @@ func (s *Service) paidMedia(provider *string, kind string) (*providers.PaidMedia
 	return media, nil
 }
 
+// ErrQuoteRequired возвращается, когда нет подходящего одноразового подтверждения.
+var ErrQuoteRequired = errors.New(textQuoteRequired)
+
 // Submit — только показанный запрос и одноразовое подтверждение стоимости допускают новую оплату.
 // Оценка quoteToken сгорает вместе с остальными оценками пакета при любом исходе; неизвестная
 // цена допускается только с unknownCostConsentToken той же оценки. Перед отправкой цена и
@@ -1050,7 +1053,7 @@ func (s *Service) Submit(project, packageDir, expectedSha, decisionToken, quoteT
 		if rootErr != nil && record != nil {
 			return jobs.Info{}, rootErr
 		}
-		return jobs.Info{}, errors.New(textQuoteRequired)
+		return jobs.Info{}, ErrQuoteRequired
 	}
 	s.operations[directory] = true
 	s.mu.Unlock()

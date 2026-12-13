@@ -2,10 +2,18 @@ package app
 
 import (
 	"context"
+	"errors"
+	"maps"
+	"os"
+	"path/filepath"
 	"runtime"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"songframe/internal/desktop"
 )
 
 // shellFileBase подставляет только адрес, поэтому тест не запускает медиасервер.
@@ -21,6 +29,63 @@ func TestShellFileBasePathRules(t *testing.T) {
 	}
 	if _, err := NewShellService(nil, nil, nil, nil).FileBase(); err == nil {
 		t.Fatal("адрес без медиасервера")
+	}
+}
+
+// shellFiles учитывает только разрешения от чтения, без выбора файла в диалоге.
+type shellFiles struct {
+	FileServer
+	allowed []string
+}
+
+func (s *shellFiles) AllowFile(path string) { s.allowed = append(s.allowed, path) }
+
+// TestShellReadText проверяет передачу текста без правок и разрешение ровно
+// одного пути после успеха. Ни чтение, ни отказ не должны менять исходники.
+func TestShellReadText(t *testing.T) {
+	const lyrics = "  Куплет\r\nПрипев\n"
+	input := map[string]string{
+		"песня.txt": lyrics,
+		"идея.txt":  strings.Repeat("x", desktop.TextLimit+1),
+	}
+	for _, tc := range []struct {
+		name, want string
+		wantErr    error
+	}{
+		{"песня.txt", lyrics, nil},
+		{"идея.txt", "", desktop.ErrTextTooLarge},
+		{"нет.txt", "", os.ErrNotExist},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeFiles(t, dir, input)
+			files, dirs := treeOf(t, dir)
+			server := &shellFiles{}
+			service := NewShellService(server, nil, nil, nil)
+			path := filepath.Join(dir, tc.name)
+			text, err := service.ReadText(path)
+			if text != tc.want || !errors.Is(err, tc.wantErr) {
+				t.Fatalf("получено %d байт, ошибка %v", len(text), err)
+			}
+			if tc.wantErr == desktop.ErrTextTooLarge && err.Error() != tc.wantErr.Error() {
+				t.Fatalf("изменилось сообщение о размере: %v", err)
+			}
+			var pathErr *os.PathError
+			if tc.wantErr == os.ErrNotExist && (!errors.As(err, &pathErr) || pathErr.Path != path) {
+				t.Fatalf("ошибка другого пути: %v", err)
+			}
+			var want []string
+			if tc.wantErr == nil {
+				want = []string{path}
+			}
+			if !slices.Equal(server.allowed, want) {
+				t.Fatalf("разрешены пути %q, ожидались %q", server.allowed, want)
+			}
+			after, folders := treeOf(t, dir)
+			if !maps.Equal(files, after) || !slices.Equal(dirs, folders) {
+				t.Fatal("изменилось содержимое папки")
+			}
+		})
 	}
 }
 

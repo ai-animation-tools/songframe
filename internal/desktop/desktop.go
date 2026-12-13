@@ -21,6 +21,14 @@ import (
 // TextLimit — предел ReadText: текст песни или идея, а не произвольный документ.
 const TextLimit = 2 * 1024 * 1024
 
+const (
+	textMegabytes = "МБ"
+	textTooLarge  = "Файл больше %d %s: выберите текстовый файл меньшего размера."
+)
+
+// ErrTextTooLarge отличает превышение лимита до чтения от ошибки файловой системы.
+var ErrTextTooLarge = fmt.Errorf(textTooLarge, TextLimit/(1<<20), textMegabytes)
+
 // Runner запускает системную команду без shell и возвращает понятную ошибку.
 // Подменяется в тестах; по умолчанию — RunCommand с таймаутом 8 секунд.
 type Runner func(command string, args ...string) error
@@ -101,14 +109,20 @@ func (d Desktop) open(path string, directory bool) error {
 
 // ReadText читает небольшой UTF-8 файл для подстановки в форму (shell.readText).
 func ReadText(path string) (string, error) {
+	return readText(path, os.ReadFile)
+}
+
+// readText проверяет размер до загрузки файла в память. Подменяемое чтение
+// позволяет проверить, что при отказе за содержимым не обращались.
+func readText(path string, readFile func(string) ([]byte, error)) (string, error) {
 	info, err := os.Stat(path)
 	if err != nil {
 		return "", err
 	}
 	if info.Size() > TextLimit {
-		return "", errors.New("Файл больше 2 МБ: выберите текстовый файл меньшего размера.")
+		return "", ErrTextTooLarge
 	}
-	data, err := os.ReadFile(path)
+	data, err := readFile(path)
 	if err != nil {
 		return "", err
 	}

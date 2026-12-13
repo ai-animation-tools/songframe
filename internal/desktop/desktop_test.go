@@ -134,21 +134,56 @@ func TestOpenPathErrorsAndFiles(t *testing.T) {
 	}
 }
 
-// TestReadText проверяет чтение текста независимо от способа открытия файла.
+// TestReadText задаёт границу в байтах независимо от константы приложения.
+// Даже при одинаковом объяснении отличаем сбой чтения от отказа до него.
 func TestReadText(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "текст.txt")
-	if err := os.WriteFile(file, []byte("строка"), 0o600); err != nil {
-		t.Fatal(err)
+	limit := strings.Repeat("я", 1<<20)
+	failure := errors.New(ErrTextTooLarge.Error())
+	for _, tc := range []struct {
+		name, input string
+		reads       int
+		wantErr     error
+	}{
+		{"small", "строка", 1, nil},
+		{"limit", limit, 1, nil},
+		{"over", limit + "!", 0, ErrTextTooLarge},
+		{"missing", "", 0, os.ErrNotExist},
+		{"failed", "строка", 1, failure},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			file := filepath.Join(dir, "текст.txt")
+			if tc.wantErr != os.ErrNotExist {
+				if err := os.WriteFile(file, []byte(tc.input), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			reads := 0
+			text, err := readText(file, func(path string) ([]byte, error) {
+				reads++
+				if path != file {
+					t.Fatalf("чтение чужого файла %q", path)
+				}
+				if tc.wantErr == failure {
+					return []byte("часть"), failure
+				}
+				return os.ReadFile(path)
+			})
+			want := tc.input
+			if tc.wantErr != nil {
+				want = ""
+			}
+			if reads != tc.reads || !errors.Is(err, tc.wantErr) || text != want {
+				t.Fatalf("чтений %d, получено %d байт, ошибка %v", reads, len(text), err)
+			}
+		})
 	}
-	if text, err := ReadText(file); err != nil || text != "строка" {
-		t.Fatalf("ReadText: %q %v", text, err)
-	}
-	big := filepath.Join(t.TempDir(), "big.txt")
-	if err := os.WriteFile(big, make([]byte, TextLimit+1), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := ReadText(big); err == nil || !strings.Contains(err.Error(), "2 МБ") {
-		t.Fatalf("большой файл: %v", err)
+}
+
+// TestReadTextLimitMessage проверяет видимый размер отдельно от решения о чтении.
+func TestReadTextLimitMessage(t *testing.T) {
+	if ErrTextTooLarge.Error() != fmt.Sprintf(textTooLarge, 2, textMegabytes) {
+		t.Fatalf("сообщение о пределе: %v", ErrTextTooLarge)
 	}
 }
 

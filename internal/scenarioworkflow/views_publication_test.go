@@ -178,36 +178,6 @@ func TestRoadmapUsesScenarioReview(t *testing.T) {
 	}
 }
 
-// TestPublishRejectsLateMediaChange меняет видео после подготовки до финального lock:
-// и первый проход, и доработка обязаны обнаружить байты вне старого ExpectedHashes.
-func TestPublishRejectsLateMediaChange(t *testing.T) {
-	for _, pass := range []string{"treatment", "revise"} {
-		t.Run(pass, func(t *testing.T) {
-			result := ""
-			if pass == "revise" {
-				result = revisePatch
-			}
-			prepared := prepare(t, pass, result, nil)
-			previous := beforePublish
-			t.Cleanup(func() { beforePublish = previous })
-			var current string
-			beforePublish = func(root string) error {
-				if err := os.WriteFile(filepath.Join(root, "assets", "shots", "M01", "video.mp4"), []byte("Новая публикация другого владельца."), 0o644); err != nil {
-					return err
-				}
-				current = treeDigest(t, root)
-				return nil
-			}
-			if _, err := prepared.workflow.Apply(prepared.project, prepared.id); err == nil || !strings.Contains(err.Error(), "Проект изменился") {
-				t.Fatalf("поздняя смена видео пропущена: %v", err)
-			}
-			if current == "" || treeDigest(t, prepared.project) != current {
-				t.Fatal("поздний Apply изменил новое состояние")
-			}
-		})
-	}
-}
-
 // TestScenarioReviewMatchesSavedInputSet сравнивает читающий предикат с действующим UI:
 // исчезнувший референс и лишний путь снимают утверждение, декоративная обложка его не меняет.
 func TestScenarioReviewMatchesSavedInputSet(t *testing.T) {

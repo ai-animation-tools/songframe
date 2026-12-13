@@ -678,6 +678,12 @@ func agentPrompt(skill, pass string) string {
 		" выбранных ID; derived_from: null снимает признак производного плана, static_shot: false — признак сборки из опор. Не меняй глобальные поля и остальные сцены. Заполни постановку без ЗАПОЛНИТЬ; используй только объявленные изображения и свойства кастинга."
 }
 
+// errProposalNotApplicable закрывает применение до повторного разбора ответа.
+var errProposalNotApplicable = errors.New(textProposalNotApplicable)
+
+// errBoundaryPreviewChanged запрещает подмену даже допустимых окон после просмотра.
+var errBoundaryPreviewChanged = errors.New("Предложение границ изменилось после просмотра. Создайте новое предложение.")
+
 // Apply — scenarioWorkflow.apply: повторный разбор успешного ответа агента, проверка снимка и
 // публикация; после неё — утверждение опубликованного и статус applied.
 func (w *Workflow) Apply(project, id string) (View, error) {
@@ -700,7 +706,7 @@ func (w *Workflow) apply(project, id string) (string, error) {
 	if view.Busy || proposal == nil || !dynvalue.StrictEqual(proposal.Value("id"), id) || !dynvalue.StrictEqual(proposal.Value("status"), "ready") ||
 		(view.Proposal != nil && view.Proposal.Stale) {
 		w.mu.Unlock()
-		return "", errors.New(textProposalNotApplicable)
+		return "", errProposalNotApplicable
 	}
 	initial, err := readInputs(view.Project)
 	if err != nil {
@@ -732,7 +738,7 @@ func (w *Workflow) apply(project, id string) (string, error) {
 	if pass == "bounds" && !deepEqual(after.object(), proposal.Value("after")) {
 		// Повторная проверка не разрешает незаметно применить другие, хотя и допустимые окна.
 		w.mu.Unlock()
-		return "", errors.New("Предложение границ изменилось после просмотра. Создайте новое предложение.")
+		return "", errBoundaryPreviewChanged
 	}
 	if pass == "bounds" {
 		if err := checkBoundaryAlignment(initial, before, after); err != nil {

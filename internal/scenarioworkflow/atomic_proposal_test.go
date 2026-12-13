@@ -1,7 +1,9 @@
 package scenarioworkflow
 
 import (
+	"bytes"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +12,7 @@ import (
 	"songframe/internal/animaticfresh"
 	"songframe/internal/dynvalue"
 	"songframe/internal/production"
+	"songframe/internal/projectfs"
 	"songframe/internal/scenarioapply"
 	"songframe/internal/tools"
 )
@@ -141,6 +144,40 @@ func TestCheckFixReportSharesKeepPublication(t *testing.T) {
 	states, err := production.ShotStates(project)
 	if err != nil || states["M03"].State != production.StateCompleted || states["M02"].State != production.StateStale {
 		t.Fatalf("состояния после keep: %+v %v", states, err)
+	}
+}
+
+// TestPublishRejectsLateMediaChange меняет видео после подготовки до финального lock:
+// и первый проход, и доработка обязаны обнаружить байты вне старого ExpectedHashes.
+func TestPublishRejectsLateMediaChange(t *testing.T) {
+	for _, pass := range []string{"treatment", "revise"} {
+		t.Run(pass, func(t *testing.T) {
+			result := ""
+			if pass == "revise" {
+				result = revisePatch
+			}
+			prepared := prepare(t, pass, result, nil)
+			previous := beforePublish
+			t.Cleanup(func() { beforePublish = previous })
+			const video = "assets/shots/M01/video.mp4"
+			want := workflowFiles(t, prepared.project)
+			want[video] = []byte("Новая публикация другого владельца.")
+			calls := 0
+			beforePublish = func(root string) error {
+				calls++
+				return os.WriteFile(filepath.Join(root, filepath.FromSlash(video)), want[video], 0o644)
+			}
+			if _, err := prepared.workflow.Apply(prepared.project, prepared.id); !errors.Is(err, projectfs.ErrSnapshotChanged) || err.Error() != projectfs.ErrSnapshotChanged.Error() {
+				t.Fatalf("поздняя смена видео пропущена: %v", err)
+			}
+			if calls != 1 || prepared.agents.starts != 1 || !maps.EqualFunc(want, workflowFiles(t, prepared.project), bytes.Equal) || scenarioapply.NewStore(prepared.localDir).Pending(prepared.project) {
+				t.Fatal("повторный вызов, незавершённый журнал или изменение помимо замены видео")
+			}
+			view, err := prepared.workflow.View(prepared.project)
+			if err != nil || view.Busy || view.Proposal == nil || view.Proposal.ID != prepared.id || view.Proposal.Status != "ready" || view.Proposal.Stale {
+				t.Fatalf("потерян повтор после смены видео: %v %+v", err, view.Proposal)
+			}
+		})
 	}
 }
 

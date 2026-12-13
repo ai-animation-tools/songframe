@@ -1,13 +1,11 @@
 package scenarioworkflow
 
 import (
-	"os"
-	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
-	"songframe/internal/dynvalue"
-	"songframe/internal/golden"
+	"songframe/internal/agents"
 )
 
 // TestParseCheckReport — граничные случаи разбора отчёта проверки: каждое нарушение правил
@@ -55,33 +53,46 @@ func TestParseCheckReport(t *testing.T) {
 	}
 }
 
-// TestCheckTooLarge — контекст больше предела задания агента не уходит менеджеру, а отказ объясняет
-// причину словами, а не кодом проверки входа менеджера.
+// TestCheckTooLarge меняет только действие первого плана. В задании оно встречается
+// один раз, поэтому размер остального контекста можно взять из первого успешного запуска.
 func TestCheckTooLarge(t *testing.T) {
-	var ready golden.Case
-	for _, item := range golden.Load(t, "scenario-check") {
-		if item.Name == "ready" {
-			ready = item
+	project := checkProject(t)
+	scenes := revisionScenes(t, project)
+	first := revisionShot(scenes, "M01")
+	// Уже короткая правка снимает M01 из списка принятых. Дальше состав списка постоянен.
+	const short = "Новое действие."
+	first.Set("action", short)
+	writeRevisionScenes(t, project, scenes)
+	w := runFixCheck(t, project)
+	agent := w.options.Agents.(*fakeAgents)
+	base := len(agent.inputs[0].Context) - len(short)
+	const limit = agents.TextLimit
+	if base >= limit {
+		t.Fatalf("нет места для действия: %d байт", base)
+	}
+	exact := strings.Repeat("x", limit-base)
+	for _, action := range []string{strings.Repeat("Длинное действие. ", 20000), exact + "x"} {
+		first.Set("action", action)
+		writeRevisionScenes(t, project, scenes)
+		want := checkTooLarge{base + len(action), limit}
+		expectRefusal(t, project, w, want, func() error {
+			_, err := w.StartCheck(project)
+			return err
+		})
+		view, err := w.CheckView(project)
+		if err != nil || !view.CanStart || view.Status != CheckReady || view.Report == nil || !view.Stale {
+			t.Fatalf("потерян прежний отчёт или повтор проверки: %v %+v", err, view)
+		}
+		for _, n := range []int{want.size, limit} {
+			if !strings.Contains(want.Error(), strconv.Itoa(n/1024)) {
+				t.Fatalf("не показан размер или предел: %v", want)
+			}
 		}
 	}
-	project := ready.BuildProject(t)
-	path := filepath.Join(project, "plan", "scenes.json")
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	scenes, err := dynvalue.Parse(data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	first, _ := dynvalue.AsObject(arrayItems(dynvalue.Get(scenes, "scenes"))[0])
-	first.Set("action", strings.Repeat("Длинное действие. ", 20000))
-	if err := os.WriteFile(path, []byte(dynvalue.StringifyIndent(scenes, "  ")+"\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	agents := &fakeAgents{}
-	_, err = New(Options{LocalDir: t.TempDir(), Agents: agents}).StartCheck(project)
-	if err == nil || !strings.Contains(err.Error(), "Сценарий слишком большой для одной проверки") || len(agents.inputs) > 0 {
-		t.Fatalf("отказ %v, запусков %d", err, len(agents.inputs))
+	first.Set("action", exact)
+	writeRevisionScenes(t, project, scenes)
+	view, err := w.StartCheck(project)
+	if err != nil || view.Status != CheckRunning || view.CanStart || agent.starts != 2 || len(agent.inputs) != 2 || len(agent.inputs[1].Context) != limit {
+		t.Fatalf("запуск на пределе: %v, статус %s, вызовов %d", err, view.Status, agent.starts)
 	}
 }

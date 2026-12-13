@@ -120,6 +120,18 @@ type fixPlan struct {
 	impact  scenesave.Impact
 }
 
+// Отказы по проблеме сохраняют заголовок из отчёта, а отказ переноса приёмки —
+// код плана из выбора пользователя. Закрытая проблема имеет приоритет над отсутствием правок.
+type (
+	fixWithoutChanges struct{ title string }
+	fixAlreadyDone    struct{ title string }
+	invalidKeep       struct{ shot string }
+)
+
+func (e fixWithoutChanges) Error() string { return textCheckFixNoChanges(e.title) }
+func (e fixAlreadyDone) Error() string    { return textCheckFixDone(e.title) }
+func (e invalidKeep) Error() string       { return textCheckFixKeepInvalid(e.shot) }
+
 // prepareFix — черновик реестра с правками выбранных проблем и влияние его сохранения. Под mu.
 // Проблема без правок, уже исправленная или вне отчёта отклоняет весь выбор; два разных значения
 // одному месту — тоже: какое из них верное, решает человек.
@@ -176,9 +188,9 @@ func (w *Workflow) prepareFix(project string, issues []int) (*fixPlan, error) {
 		issue := view.Report.Issues[index]
 		switch {
 		case issue.Fixed || issue.Resolved:
-			return nil, errors.New(textCheckFixDone(issue.Title))
+			return nil, fixAlreadyDone{issue.Title}
 		case len(issue.Changes) == 0:
-			return nil, errors.New(textCheckFixNoChanges(issue.Title))
+			return nil, fixWithoutChanges{issue.Title}
 		}
 		for _, change := range issue.Changes {
 			scene := scenes[change.Shot]
@@ -284,7 +296,7 @@ func (w *Workflow) ApplyCheckFixes(input CheckFixInput) (CheckView, error) {
 	preview := plan.preview()
 	for _, shot := range input.Keep {
 		if !slices.ContainsFunc(preview.Accepted, func(item CheckFixShot) bool { return item.ID == shot }) {
-			return CheckView{}, errors.New(textCheckFixKeepInvalid(shot))
+			return CheckView{}, invalidKeep{shot}
 		}
 	}
 	project := plan.input.project
@@ -367,7 +379,7 @@ func (w *Workflow) ResolveCheckIssue(input CheckResolveInput) (CheckView, error)
 			return errors.New(textCheckFixUnknown(input.Issue + 1))
 		}
 		if report.Issues[input.Issue].Fixed {
-			return errors.New(textCheckFixDone(report.Issues[input.Issue].Title))
+			return fixAlreadyDone{report.Issues[input.Issue].Title}
 		}
 		resolved := slices.DeleteFunc(record.resolved(), func(index int) bool { return index == input.Issue })
 		if input.Resolved {

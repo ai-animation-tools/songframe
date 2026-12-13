@@ -399,41 +399,16 @@ func TestBoundaryRepeatedLyrics(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(project, "plan", "scenes.json"), scenario.Encode(docs.Scenes), 0644); err != nil {
 				t.Fatal(err)
 			}
-			agents := &fakeAgents{}
-			w := New(Options{LocalDir: t.TempDir(), Agents: agents})
-			if _, err := w.ApproveCurrent(project); err != nil {
-				t.Fatal(err)
-			}
-			before := treeDigest(t, project)
-			if _, err := w.Start(StartInput{Project: project, Pass: "bounds"}); err != nil {
-				t.Fatal(err)
-			}
 			answer := boundaryAnswer(t, docs, 30)
-			if !shift {
+			var want error
+			if shift {
+				want = errRepeatedLyric
+			} else {
 				list := answer["boundaries"].([]any)
 				list[1].(map[string]any)["end_frame_exclusive"] = 360
 				list[2].(map[string]any)["start_frame"] = 360
 			}
-			agents.update(func(job *AgentJob) {
-				job.Status, job.ExitCode, job.Result = "completed", new(int), agentCutJSON(t, answer)
-			})
-			view, err := w.View(project)
-			if err != nil || view.Proposal == nil {
-				t.Fatalf("нет предложения: %+v %v", view.Proposal, err)
-			}
-			expected := "ready"
-			if shift {
-				expected = "invalid"
-			}
-			if view.Proposal.Status != expected {
-				t.Fatalf("неверный исход неоднозначной привязки: %+v", view.Proposal)
-			}
-			if shift && !strings.Contains(view.Proposal.Message, "Повторяющуюся строку") {
-				t.Fatal("нет причины отказа неоднозначной строки")
-			}
-			if treeDigest(t, project) != before {
-				t.Fatal("сравнение изменило действующий сценарий")
-			}
+			checkBoundaryAnswer(t, project, docs, answer, want)
 		})
 	}
 }

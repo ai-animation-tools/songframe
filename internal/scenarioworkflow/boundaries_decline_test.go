@@ -1,19 +1,77 @@
 package scenarioworkflow
 
 import (
-	"songframe/internal/dynvalue"
+	"bytes"
+	"errors"
+	"maps"
 	"strings"
 	"testing"
+
+	"songframe/internal/dynvalue"
 )
 
-// TestBoundaryDeclineExplainsReason сохраняет в отказе причину несовместимого состава,
-// а не превращает корректный отказ агента в сообщение о сломанном JSON.
-func TestBoundaryDeclineExplainsReason(t *testing.T) {
-	_, before := agentCutDocuments(t, 30)
-	_, err := proposalDocuments(`{"schemaVersion":1,"pass":"bounds","boundaries":null,"explanation":"Для нового действия нужен третий план. Используйте «Создать сценарий»."}`, "bounds", before, nil, nil, 30, 30)
-	if err == nil || !strings.Contains(err.Error(), "нужен третий план") {
-		t.Fatalf("нет причины отказа: %v", err)
+// checkBoundaryAnswer сверяет причину до преобразования в сообщение и затем проводит
+// тот же ответ через задание. При отказе доступен новый проход, но не применение.
+func checkBoundaryAnswer(t *testing.T, project string, docs Documents, answer map[string]any, want error) {
+	t.Helper()
+	w, agent := revisionRunner(t, project)
+	before := workflowFiles(t, project)
+	raw := agentCutJSON(t, answer)
+	original := dynvalue.Stringify(docs.object())
+	after, err := proposalDocuments(raw, "bounds", docs, nil, nil, 30, 30)
+	if answer["boundaries"] != nil {
+		if err != nil {
+			t.Fatalf("отказ до проверки привязки: %v", err)
+		}
+		input, readErr := readInputs(project)
+		if readErr != nil {
+			t.Fatal(readErr)
+		}
+		err = checkBoundaryAlignment(input, docs, after)
 	}
+	if !errors.Is(err, want) || dynvalue.Stringify(docs.object()) != original {
+		t.Fatalf("отказ %T (%v) вместо %T (%v) или изменена основа", err, err, want, want)
+	}
+	if _, err := w.Start(StartInput{Project: project, Pass: "bounds"}); err != nil {
+		t.Fatal(err)
+	}
+	agent.update(func(job *AgentJob) { job.Status, job.ExitCode, job.Result = "completed", new(int), raw })
+	view, err := w.View(project)
+	if err != nil || view.Proposal == nil || !view.CanStartBounds || !view.CanStartScenes || agent.starts != 1 {
+		t.Fatalf("проход границ: %v, предложение %+v", err, view.Proposal)
+	}
+	proposal := view.Proposal
+	current := workflowFiles(t, project)
+	delete(current, PendingPath)
+	if !maps.EqualFunc(before, current, bytes.Equal) {
+		t.Fatal("просмотр изменил файлы вне предложения")
+	}
+	if want == nil {
+		if proposal.Status != "ready" || proposal.Stale {
+			t.Fatal("сохранённые окна повторов нельзя применить")
+		}
+		return
+	}
+	if proposal.Status != "invalid" || proposal.Message == "" || proposal.Message != want.Error() || !bytes.Equal(proposal.Before, proposal.After) || len(proposal.ChangedIDs) != 0 {
+		t.Fatalf("неверное отклонение границ: статус %s, сообщение %q, планы %v", proposal.Status, proposal.Message, proposal.ChangedIDs)
+	}
+	expectRefusal(t, project, w, errProposalNotApplicable, func() error {
+		_, err := w.Apply(project, proposal.ID)
+		return err
+	})
+}
+
+// TestBoundaryDeclineExplainsReason сохраняет всё объяснение агента, включая совет
+// по следующему действию, даже если изменится язык вводной фразы.
+func TestBoundaryDeclineExplainsReason(t *testing.T) {
+	project, before := agentCutDocuments(t, 30)
+	reason := "Для нового действия нужен третий план. Используйте «Создать сценарий»."
+	answer := map[string]any{"schemaVersion": 1, "pass": "bounds", "boundaries": nil, "explanation": reason}
+	want := boundaryDecline{reason}
+	if !strings.Contains(want.Error(), reason) {
+		t.Fatal("объяснение агента передаётся не полностью")
+	}
+	checkBoundaryAnswer(t, project, before, answer, want)
 }
 
 // TestBoundaryKeepsLyricAssignments не даёт спрятать потерянную строку произвольной
@@ -22,22 +80,7 @@ func TestBoundaryKeepsLyricAssignments(t *testing.T) {
 	project, before := agentCutDocuments(t, 30)
 	answer := boundaryAnswer(t, before, 30)
 	answer["boundaries"].([]any)[1].(map[string]any)["original"] = "Новая инструментальная подпись"
-	after, err := proposalDocuments(agentCutJSON(t, answer), "bounds", before, nil, nil, 30, 30)
-	if err != nil {
-		t.Fatal(err)
-	}
-	input, err := readInputs(project)
-	if err != nil {
-		t.Fatal(err)
-	}
-	beforeText := dynvalue.Stringify(before.Scenes)
-	err = checkBoundaryAlignment(input, before, after)
-	if err == nil || !strings.Contains(err.Error(), "строку песни") {
-		t.Fatalf("потеря строки не обнаружена: %v", err)
-	}
-	if dynvalue.Stringify(before.Scenes) != beforeText {
-		t.Fatal("проверка изменила исходный сценарий")
-	}
+	checkBoundaryAnswer(t, project, before, answer, errLyricAssignment)
 }
 
 // TestBoundaryPartOrderDoesNotRewriteParts отделяет временной порядок проверки от
@@ -60,7 +103,6 @@ func TestBoundaryPartOrderDoesNotRewriteParts(t *testing.T) {
 // согласие пользователя относится к показанным окнам, а не к любому валидному результату.
 func TestBoundaryApplyMatchesPreview(t *testing.T) {
 	p := readyBoundary(t)
-	before := treeDigest(t, p.project)
 	p.agents.update(func(job *AgentJob) {
 		parsed, err := dynvalue.Parse([]byte(job.Result))
 		if err != nil {
@@ -71,10 +113,12 @@ func TestBoundaryApplyMatchesPreview(t *testing.T) {
 		items[2].(*dynvalue.Object).Set("start_frame", 391.0)
 		job.Result = dynvalue.Stringify(parsed)
 	})
-	if _, err := p.workflow.Apply(p.project, p.id); err == nil || !strings.Contains(err.Error(), "после просмотра") {
-		t.Fatalf("подмена не отклонена: %v", err)
-	}
-	if treeDigest(t, p.project) != before {
-		t.Fatal("подмена изменила канонику")
+	expectRefusal(t, p.project, p.workflow, errBoundaryPreviewChanged, func() error {
+		_, err := p.workflow.Apply(p.project, p.id)
+		return err
+	})
+	view, err := p.workflow.View(p.project)
+	if err != nil || !view.CanStartBounds || view.Proposal == nil || view.Proposal.ID != p.id || view.Proposal.Status != "ready" || p.agents.starts != 1 {
+		t.Fatalf("после подмены потерян просмотр или новый проход: %v", err)
 	}
 }

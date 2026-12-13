@@ -82,6 +82,21 @@ func checkPartWindows(scenes any, duration, fps float64) error {
 	return nil
 }
 
+// boundaryDecline хранит объяснение агента при явном отказе от нарезки.
+// Синтаксическая ошибка ответа такого объяснения не даёт.
+type boundaryDecline struct{ explanation string }
+
+func (e boundaryDecline) Error() string {
+	return fmt.Sprintf("Границы не предложены: %s", e.explanation)
+}
+
+// Потеря привязки и неоднозначный перенос требуют разных исправлений.
+// В сохранённое предложение уходит только сообщение выбранной причины.
+var (
+	errLyricAssignment = errors.New("Предложение границ потеряло строку песни или перенесло её в другую часть. Сохраните привязку строк либо используйте «Создать сценарий».")
+	errRepeatedLyric   = errors.New("Повторяющуюся строку нельзя однозначно связать с новым окном. Сохраните прежние границы или используйте «Создать сценарий».")
+)
+
 // boundaryScenes строит новый документ только из разрешённых полей ответа. Агент
 // не получает права заменить постановку/состояние вместе с границами; дополнительные
 // поля исходного документа сохраняются в копии, включая настройки частей.
@@ -91,7 +106,7 @@ func boundaryScenes(value *dynvalue.Object, before Documents, duration, fps floa
 	explanation, explained := value.Value("explanation").(string)
 	// Явный отказ хранит причину агента и не создаёт частичного предложения.
 	if value.Value("boundaries") == nil && explained && strings.TrimSpace(explanation) != "" {
-		return nil, fmt.Errorf("Границы не предложены: %s", strings.TrimSpace(explanation))
+		return nil, boundaryDecline{strings.TrimSpace(explanation)}
 	}
 	if !ok || len(shots) == 0 || len(updates) != len(shots) || !explained || strings.TrimSpace(explanation) == "" {
 		return nil, errors.New("Для предложения границ нужны все существующие планы в прежнем порядке и объяснение. Для изменения состава используйте «Создать сценарий».")
@@ -169,7 +184,7 @@ func checkBoundaryAlignment(input *inputs, before, after Documents) error {
 	afterLines := assignments(arrayItems(dynvalue.Get(after.Scenes, "scenes")))
 	for key, count := range beforeLines {
 		if afterLines[key] != count {
-			return errors.New("Предложение границ потеряло строку песни или перенесло её в другую часть. Сохраните привязку строк либо используйте «Создать сценарий».")
+			return errLyricAssignment
 		}
 	}
 	for i, shot := range arrayItems(dynvalue.Get(after.Scenes, "scenes")) {
@@ -192,7 +207,7 @@ func checkBoundaryAlignment(input *inputs, before, after Documents) error {
 		for _, original := range []any{dynvalue.Get(old[i], "original"), dynvalue.Get(shot, "original")} {
 			for _, piece := range strings.Split(dynvalue.ToString(original), " / ") {
 				if counts[strings.TrimSpace(piece)] > 1 {
-					return errors.New("Повторяющуюся строку нельзя однозначно связать с новым окном. Сохраните прежние границы или используйте «Создать сценарий».")
+					return errRepeatedLyric
 				}
 			}
 		}

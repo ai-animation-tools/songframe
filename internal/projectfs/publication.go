@@ -3,7 +3,7 @@ package projectfs
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
+	"errors"
 	"io"
 	"io/fs"
 	"os"
@@ -178,6 +178,10 @@ func snapshotProject(root string, include func(string) bool) (*Snapshot, error) 
 	return result, nil
 }
 
+// ErrSnapshotChanged отличает расхождение снимков от ошибки чтения входов.
+// Повтор публикации требует подготовки по текущим файлам проекта.
+var ErrSnapshotChanged = errors.New("Проект изменился во время подготовки. Повторите действие по текущим данным.")
+
 // Verify отказывает до первой замены, если общий снимок изменился во время подготовки.
 // Вызывающий удерживает LockProject до фиксации журнала или полного отката.
 func (s *Snapshot) Verify(root string) error {
@@ -190,7 +194,7 @@ func (s *Snapshot) Verify(root string) error {
 		return err
 	}
 	if !reflect.DeepEqual(s.files, current.files) {
-		return fmt.Errorf("Проект изменился во время подготовки. Повторите действие по текущим данным.")
+		return ErrSnapshotChanged
 	}
 	return nil
 }

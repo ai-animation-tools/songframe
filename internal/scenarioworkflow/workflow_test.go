@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"sort"
@@ -163,21 +164,81 @@ func TestCancelAndInvalidAnswerWriteNothing(t *testing.T) {
 	}
 }
 
+// workflowFiles дополняет дерево эталона записями, которые тот сверяет отдельно.
+// При отказе даже потеря временного предложения лишит пользователя возможности повтора.
+func workflowFiles(t *testing.T, project string) map[string][]byte {
+	t.Helper()
+	files := treeFiles(t, project)
+	for _, path := range []string{StatePath, PendingPath} {
+		data, err := scenarioapply.ReadFile(project, path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if data != nil {
+			files[path] = data
+		}
+	}
+	return files
+}
+
+// expectRefusal проверяет отказ до публикации и повторного запуска агента.
+// Сначала важна сама причина с параметрами, затем переданное пользователю объяснение.
+func expectRefusal(t *testing.T, project string, w *Workflow, want error, action func() error) {
+	t.Helper()
+	before := workflowFiles(t, project)
+	agent := w.options.Agents.(*fakeAgents)
+	starts := agent.starts
+	publish := w.options.Publish
+	defer func() { w.options.Publish = publish }()
+	w.options.Publish = func(input Publication) error {
+		t.Fatalf("отказ не остановил публикацию %s", input.Pass)
+		return nil
+	}
+	err := action()
+	if !errors.Is(err, want) || err.Error() == "" || err.Error() != want.Error() {
+		t.Fatalf("получен отказ %T (%v), ожидался %T (%v)", err, err, want, want)
+	}
+	if agent.starts != starts || !maps.EqualFunc(before, workflowFiles(t, project), bytes.Equal) {
+		t.Fatalf("отказ %T изменил проект или запустил задание", want)
+	}
+}
+
+// TestAgentRefusalStoresNothing различает отказ доступа до менеджера и отказ самого
+// менеджера. После устранения причины запуск должен создать только одно предложение.
 func TestAgentRefusalStoresNothing(t *testing.T) {
 	project := sampleProject(t)
-	agents := &fakeAgents{refuse: errors.New("Проект занят другим заданием.")}
-	localDir := t.TempDir()
-	workflow := New(Options{LocalDir: localDir, Agents: agents})
-	if _, err := workflow.Start(StartInput{Project: project, Pass: "treatment"}); err == nil || err.Error() != "Проект занят другим заданием." {
-		t.Fatalf("отказ менеджера: %v", err)
-	}
-	if _, err := os.Stat(statePath(project)); !os.IsNotExist(err) {
-		t.Fatalf("после отказа появилась запись сценарного прохода: %v", err)
-	}
+	busy := errors.New("Проект занят другим заданием.")
 	access := errors.New("Выберите агента в настройках.")
-	workflow = New(Options{LocalDir: localDir, Agents: &fakeAgents{}, RequireAgentAccess: func(string) error { return access }})
-	if _, err := workflow.Start(StartInput{Project: project, Pass: "treatment"}); !errors.Is(err, access) {
-		t.Fatalf("проверка доступа к агенту: %v", err)
+	agent := &fakeAgents{refuse: busy}
+	w := New(Options{LocalDir: t.TempDir(), Agents: agent})
+	input := StartInput{Project: project, Pass: "treatment"}
+	before := workflowFiles(t, project)
+	if _, err := w.Start(input); !errors.Is(err, busy) || err.Error() != busy.Error() || agent.starts != 1 || len(agent.jobs) != 0 {
+		t.Fatalf("отказ менеджера: %v, вызовов %d, заданий %d", err, agent.starts, len(agent.jobs))
+	}
+	if !maps.EqualFunc(before, workflowFiles(t, project), bytes.Equal) {
+		t.Fatal("отказ менеджера изменил проект")
+	}
+	agent.refuse = nil
+	checks := 0
+	w.options.RequireAgentAccess = func(root string) error {
+		if root != project {
+			t.Fatalf("доступ проверен для %s", root)
+		}
+		checks++
+		return access
+	}
+	expectRefusal(t, project, w, access, func() error {
+		_, err := w.Start(input)
+		return err
+	})
+	if checks != 1 {
+		t.Fatalf("проверок доступа: %d", checks)
+	}
+	w.options.RequireAgentAccess = nil
+	view, err := w.Start(input)
+	if err != nil || agent.starts != 2 || len(agent.jobs) != 1 || view.Proposal == nil || view.Proposal.Status != "running" || view.Proposal.JobID != agent.jobs[0].ID {
+		t.Fatalf("повтор запуска: %v, предложение %+v", err, view.Proposal)
 	}
 }
 

@@ -366,6 +366,12 @@ func reportTree(report CheckReport) *dynvalue.Object {
 	return tree
 }
 
+// checkTooLarge хранит точный размер контекста и предел в байтах.
+// Только сообщение округляет их до целых килобайт.
+type checkTooLarge struct{ size, limit int }
+
+func (e checkTooLarge) Error() string { return textCheckTooLarge(e.size, e.limit) }
+
 // StartCheck — scenarioWorkflow.startCheck: подготовка изображений и контекста, запуск задания
 // агента и запись проверки в состоянии running. Сценарий не меняется.
 func (w *Workflow) StartCheck(project string) (CheckView, error) {
@@ -427,7 +433,7 @@ func (w *Workflow) startCheck(project string) (string, error) {
 		return "", errors.New(textInputsChanged)
 	}
 	if len(context) > agents.TextLimit {
-		return "", errors.New(textCheckTooLarge(len(context), agents.TextLimit))
+		return "", checkTooLarge{len(context), agents.TextLimit}
 	}
 	attachments := []string{}
 	for _, image := range images {

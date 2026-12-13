@@ -28,6 +28,7 @@ type fakeAgents struct {
 	mu     sync.Mutex
 	jobs   []AgentJob
 	inputs []AgentStartInput
+	starts int // Все обращения к Start, включая отказы до регистрации задания.
 	// refuse — ошибка следующего Start (отказ менеджера до запуска).
 	refuse error
 }
@@ -40,6 +41,7 @@ func digestHex(text string) string {
 func (f *fakeAgents) Start(input AgentStartInput) (AgentJob, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.starts++
 	if f.refuse != nil {
 		return AgentJob{}, f.refuse
 	}

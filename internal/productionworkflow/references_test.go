@@ -178,6 +178,15 @@ func TestReferenceMarks(t *testing.T) {
 	}
 }
 
+// refsFrameWorkflow подключает менеджер текущего прогона для извлечения кадра соседнего
+// плана при применении описания. Остальные проверки используют обычный refsWorkflow.
+func refsFrameWorkflow(t *testing.T, run *goldenRun) *Workflow {
+	t.Helper()
+	workflow := refsWorkflow(t, run)
+	workflow.options.Jobs = run.workflow.options.Jobs
+	return workflow
+}
+
 // refsApprovedAttempt доводит план shot до принятого описания по референсам и утверждённых
 // референсов: попытка в состоянии, из которого следует видеопромпт. Возвращает путь попытки.
 func refsApprovedAttempt(t *testing.T, run *goldenRun, workflow *Workflow, shot string) string {
@@ -341,7 +350,7 @@ var ctxBackground = context.Background()
 // утверждение неизменных референсов.
 func TestApplyReferencesDescription(t *testing.T) {
 	run := ownRun(t)
-	workflow := refsWorkflow(t, run)
+	workflow := refsFrameWorkflow(t, run)
 	refsStart(t, run, workflow, "M02")
 	answer := refsAnswer("9", strings.Join([]string{
 		refItem("R01", "start", "", refsFrame), refItem("R02", "entity", "mira", refsMira), refItem("R03", "entity", "boat", refsBoat),
@@ -470,7 +479,7 @@ func refsPrompt(t *testing.T, run *goldenRun, workflow *Workflow, dir, prompt st
 // единственную картинку места не убрать, чужой ID и не изображение отклоняются.
 func TestEditReferences(t *testing.T) {
 	run := ownRun(t)
-	workflow := refsWorkflow(t, run)
+	workflow := refsFrameWorkflow(t, run)
 	refsStart(t, run, workflow, "M02")
 	answer := refsAnswer("9", strings.Join([]string{
 		refItem("R01", "start", "", refsFrame), refItem("R02", "entity", "mira", refsMira), refItem("R03", "entity", "boat", refsBoat),
@@ -572,7 +581,7 @@ func workflowReference(t *testing.T, run *goldenRun, dir, id string) *dynvalue.O
 // способом отказывает, с тем же или без выбора проходит.
 func TestReferencesMethodFixed(t *testing.T) {
 	run := ownRun(t)
-	workflow := refsWorkflow(t, run)
+	workflow := refsFrameWorkflow(t, run)
 	dir := refsDescribed(t, run, workflow, "M02")
 	stage, note := "description", "короче"
 	revise := func(method string) error {
@@ -595,7 +604,7 @@ func TestReferencesMethodFixed(t *testing.T) {
 // отклоняются; после предложения и утверждения промпта референсы не меняются.
 func TestReferencesAfterApprove(t *testing.T) {
 	run := ownRun(t)
-	workflow := refsWorkflow(t, run)
+	workflow := refsFrameWorkflow(t, run)
 	dir := refsApprovedAttempt(t, run, workflow, "M02")
 	view, err := workflow.View(run.project, "M02", dir)
 	if err != nil {
@@ -660,7 +669,7 @@ func TestReferencesAfterApprove(t *testing.T) {
 // не меняются.
 func TestReferencePromptMarks(t *testing.T) {
 	run := ownRun(t)
-	workflow := refsWorkflow(t, run)
+	workflow := refsFrameWorkflow(t, run)
 	dir := refsApprovedAttempt(t, run, workflow, "M02")
 	for _, prompt := range []string{"Камера [#R04] смотрит на воду.", "Камера [# R01] смотрит на воду.", "Камера [#R1] смотрит на воду."} {
 		if _, err := refsPrompt(t, run, workflow, dir, prompt); err == nil || !strings.Contains(err.Error(), "[#") {
@@ -695,7 +704,7 @@ func TestPrepareReferencesRequest(t *testing.T) {
 	if err := os.WriteFile(settings, []byte(strings.Replace(string(data), `"provider":"test","`, `"provider":"test","model":"test-other","`, 1)), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	workflow := refsWorkflow(t, run)
+	workflow := refsFrameWorkflow(t, run)
 	dir := refsApprovedAttempt(t, run, workflow, "M02")
 	if _, err := refsPrompt(t, run, workflow, dir, "Начинаем с [#R01]. В кадре [#R02] у [#R03]."); err != nil {
 		t.Fatal(err)

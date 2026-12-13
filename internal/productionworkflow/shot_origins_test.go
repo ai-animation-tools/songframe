@@ -18,12 +18,13 @@ import (
 	"songframe/internal/tools"
 )
 
-// continuityReady проходит реальные сохранение описания, утверждение опоры и промпта.
-// Кадр зависит от байтов синтетического видео; кодек и внешний сервис не запускаются.
+// continuityReady сохраняет описание и утверждает опору и промпт. Кадр из синтетического
+// видео извлекается через менеджер текущего прогона без кодека и внешнего сервиса.
 func continuityReady(t *testing.T) (*goldenRun, *Workflow, OwnInput, string) {
 	t.Helper()
 	run := ownRun(t)
 	w := requestWorkflow(t, run)
+	w.options.Jobs = run.workflow.options.Jobs
 	c, err := ReadContext(run.project, "M02", "")
 	if err != nil {
 		t.Fatal(err)

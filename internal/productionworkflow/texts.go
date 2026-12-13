@@ -61,9 +61,6 @@ const (
 	textProposalDiscarded           = "Предложение отклонено пользователем."
 	textApplyAnswerInvalid          = "Ответ при применении — принять текст или доработать его с замечанием."
 	textApplyAnswerUnavailable      = "Ответить сразу при применении можно только на описание и видеопромпт."
-	// TextDescriptionAndFramePlanRequired — messages.descriptionAndFramePlanRequired: GenerateFrames
-	// и ImportFrames без утверждённого описания и плана опор.
-	TextDescriptionAndFramePlanRequired = "Сначала утвердите описание и план опор."
 	// TextApplyUnavailable — applyUnavailable: Apply возможен только для завершённого актуального
 	// предложения.
 	TextApplyUnavailable = "Применимо только завершённое актуальное предложение."

@@ -377,6 +377,22 @@ export const PromptInstruction: Story = {
     await waitFor(() => expect(counts(context)).toHaveTextContent('Текст запуска: Без резких движений камеры.'));
   }
 };
+const missingOrigin = 'У этой попытки нет сведений о происхождении кадра «Последний кадр плана M01». Доработайте описание перед подготовкой нового запроса.';
+export const FrameMissingOrigin: Story = {
+  tags: ['ci'],
+  name: 'Стык без сведений об источнике · можно загрузить свою опору',
+  parameters: { songframe: workflowPanelOptions('frames', missingOrigin) },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await expect(await screen.findByText(missingOrigin)).toBeVisible();
+    await expect(screen.getByRole('button', { name: /Создать K02/ })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: productionTexts.frameActions.own }));
+    await waitFor(() => expect(counts(context)).toHaveTextContent('Запусков: 0. Применений: 1.'));
+    await expect(screen.getByTestId('workflow-saved')).toHaveTextContent('Кандидат K02; K01 сохранена. Согласование требуется отдельно.');
+    await expect(screen.queryByText(missingOrigin)).not.toBeInTheDocument();
+  }
+};
+
 export const SingleFrame: Story = {
   name: 'Следующая K02 · свой файл и генерация сразу становятся кандидатом, K01 сохранена',
   parameters: { songframe: workflowPanelOptions('frames') },

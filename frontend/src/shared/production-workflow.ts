@@ -247,7 +247,17 @@ export interface ProductionWorkflowView {
   /** Попытка пакета уже оплачена: подготовка продолжается только новой попыткой или возвратом с замечанием. */
   paid: boolean;
   /** Почему действие подготовки недоступно; пусто, когда оно доступно. */
-  reasons: { prepare: string | null; continue: string | null; frames: string | null; manual?: string | null; references?: string | null; edit?: string | null };
+  reasons: {
+    prepare: string | null;
+    continue: string | null;
+    /** Общее препятствие для создания и импорта опор. */
+    frames: string | null;
+    /** Только создание следующей опоры. Импорт доступен. */
+    generateFrame?: string | null;
+    manual?: string | null;
+    references?: string | null;
+    edit?: string | null;
+  };
   /** Видео создаётся вне приложения по пакету ручной генерации: речевой план без липсинка (singleFrame) или выбранный способ попытки. */
   manual?: boolean;
   /** Речевой план у провайдера без липсинка: всегда вручную и по одной опоре K01. */

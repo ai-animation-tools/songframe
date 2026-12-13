@@ -161,7 +161,7 @@ export interface FrameReferences {
 
     /**
      * Limit — сколько картинок принимает генератор агента; Mandatory — сколько из них занимают
-     * обязательные картинки (прежний вариант, утверждённые опоры, база, схема композиции).
+     * обязательные картинки (прежний вариант, утверждённые опоры, схема композиции).
      */
     "limit": number;
     "mandatory": number;
@@ -223,7 +223,13 @@ export interface OwnKeyframe {
 export interface Reasons {
     "prepare": string | null;
     "continue": string | null;
+
+    /**
+     * Frames — общая причина для создания и импорта. GenerateFrame — только
+     * для создания следующей опоры, когда свой файл по-прежнему доступен.
+     */
     "frames": string | null;
+    "generateFrame"?: string | null;
 
     /**
      * Manual — почему нельзя собрать пакет ручной генерации; nil — можно или план не ручной.

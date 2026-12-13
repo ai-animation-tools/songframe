@@ -97,6 +97,12 @@ describe('window.api.productionWorkflow', () => {
     expect(result).not.toHaveProperty('videoProvider');
   });
 
+  it('сохраняет причину запрета создания опоры при доступном импорте', async () => {
+    const reasons = { prepare: null, continue: null, frames: null, generateFrame: 'У опоры K01 нет промпта.' };
+    const api = createApi(bindings({ View: async () => view({ reasons, nextFrame: 'K01' }) }));
+    expect((await api.productionWorkflow.view('/клип', 'M01')).reasons).toStrictEqual(reasons);
+  });
+
   it('кадры, не вошедшие в задание, передаются с новыми полями Go', async () => {
     const droppedShotFrames = { limit: 6, frames: [{ shot: 'M02', position: 'last', reason: 'continuity', newField: 1 }], newField: 'новое поле Go' };
     const api = createApi(bindings({ View: async () => view({ droppedShotFrames }) }));

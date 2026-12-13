@@ -1,7 +1,6 @@
 package productionworkflow
 
 import (
-	"errors"
 	"path"
 	"path/filepath"
 	"strconv"
@@ -15,41 +14,53 @@ import (
 )
 
 // frameImageBudget — сколько референсов кадра frame помещается во вход генератора опор агента.
-// Обязательные картинки — прежний вариант этого кадра, утверждённые опоры, база и схема композиции:
-// они всегда идут в задание. Референсы занимают остаток. limit 0 — предела нет, остаток не считается.
+// Прежний вариант, утверждённые опоры и схема композиции обязательны. База состояния уже входит
+// в утверждённые опоры. Референсы занимают остаток. limit 0 — предела нет, остаток не считается.
 type frameImageBudget struct {
-	limit     int
-	mandatory int
-	// parts — состав обязательных картинок для текста ошибки.
-	parts []string
+	limit       int
+	previous    int
+	approved    int
+	composition int
+}
+
+// mandatory не включает референсы: их можно отбросить, остальные входы нужны целиком.
+func (b frameImageBudget) mandatory() int {
+	return b.previous + b.approved + b.composition
+}
+
+// frameImageLimitError блокирует только генерацию. Импорту этот предел не мешает,
+// отключение схемы помогает лишь тогда, когда она одна заняла лишнее место.
+type frameImageLimitError struct {
+	frame, provider       string
+	budget                frameImageBudget
+	canDisableComposition bool
+}
+
+// Error использует тот же совет для карточки и отказа исполнителя.
+func (e *frameImageLimitError) Error() string {
+	return textImagesMandatoryOverLimit(e.frame, agents.Title(e.provider), e.budget, e.canDisableComposition)
 }
 
 // imageBudget считает обязательные картинки кадра frame по входу задания. Обязательных больше
 // предела — ошибка до запуска агента: ни одним отброшенным референсом это не поправить.
-func imageBudget(input mediaapi.ImagesInput, frame mediaapi.FramePrompt, provider string) (frameImageBudget, error) {
+func imageBudget(input mediaapi.ImagesInput, frame mediaapi.FramePrompt, provider string, withComposition bool) (frameImageBudget, error) {
 	budget := frameImageBudget{limit: agents.Providers[provider].ImageGenerationInputLimit}
-	add := func(count int, title string) {
-		if count > 0 {
-			budget.mandatory += count
-			budget.parts = append(budget.parts, title+" — "+strconv.Itoa(count))
-		}
-	}
 	for _, previous := range input.PreviousFrames {
 		if previous.ID == frame.ID && frameID.MatchString(previous.ID) && mediafile.IsImage(previous.Path) {
-			add(1, "прежний вариант")
+			budget.previous++
 		}
 	}
 	if input.ApprovedFrames != nil {
-		add(len(*input.ApprovedFrames), "утверждённые опоры")
+		budget.approved = len(*input.ApprovedFrames)
 	}
-	if base := input.StateBase; base != nil && frameID.MatchString(base.ID) && mediafile.IsImage(base.Path) {
-		add(1, "базовая опора")
+	if withComposition {
+		budget.composition = 1
 	}
-	if snapshot := input.Composition; snapshot != nil && frameID.MatchString(snapshot.ID) && mediafile.IsImage(snapshot.Path) {
-		add(1, "схема композиции")
-	}
-	if budget.limit > 0 && budget.mandatory > budget.limit {
-		return budget, errors.New(textImagesMandatoryOverLimit(frame.ID, budget.mandatory, budget.limit, agents.Title(provider), budget.parts))
+	if budget.limit > 0 && budget.mandatory() > budget.limit {
+		return budget, &frameImageLimitError{
+			frame: frame.ID, provider: provider, budget: budget,
+			canDisableComposition: withComposition && budget.mandatory()-1 == budget.limit,
+		}
 	}
 	return budget, nil
 }
@@ -59,7 +70,7 @@ func (b frameImageBudget) referenceRoom() int {
 	if b.limit <= 0 {
 		return -1
 	}
-	return b.limit - b.mandatory
+	return b.limit - b.mandatory()
 }
 
 // keptReferences отбирает референсы кадра по порядку referencePaths: один файл считается один раз,
@@ -88,7 +99,7 @@ type FrameReferences struct {
 	// Frame — ID опоры.
 	Frame string `json:"frame"`
 	// Limit — сколько картинок принимает генератор агента; Mandatory — сколько из них занимают
-	// обязательные картинки (прежний вариант, утверждённые опоры, база, схема композиции).
+	// обязательные картинки (прежний вариант, утверждённые опоры, схема композиции).
 	Limit     int `json:"limit"`
 	Mandatory int `json:"mandatory"`
 	// Total — разных референсов опоры; войдут Total − len(Dropped).
@@ -104,44 +115,41 @@ type FrameReference struct {
 	Name string `json:"name"`
 }
 
-// frameReferences — FrameReferences следующей опоры пакета контекста c; nil — провайдер изображений
-// проекта не агент, у генератора нет предела, опоры создавать нечем или все референсы входят.
-// Обязательных картинок больше предела — тоже nil: задание откажет до запуска со своей причиной.
-// Включённая, но устаревшая схема композиции считается: интерфейс снимет её перед созданием.
-func frameReferences(c *Context, generation any, composition *CompositionView) *FrameReferences {
-	id, _ := mediaproviders.Normalize(dynvalue.Get(dynvalue.Get(generation, "image"), "provider"))
-	info, ok := mediaproviders.Lookup(id)
-	if !ok || info.Executor == "" || c.PackageDir == "" || c.FramePrompts == nil {
-		return nil
+// frameReferences различает предупреждение о лишних референсах и причину отказа
+// создать опору. Свой файл не использует ни промпт, ни входы генератора.
+func frameReferences(c *Context, generation any, composition *CompositionView) (*FrameReferences, *string) {
+	if len(c.OriginMissing) > 0 {
+		return nil, optional(c.OriginMissing[0])
 	}
 	next := c.NextFrame()
-	var prompt any
-	for _, item := range c.FramePrompts.Items {
-		if dynvalue.Get(item, "id") == next {
-			prompt = item
-		}
+	frame := framePrompt(c.promptForFrame(next))
+	if dynvalue.Trim(frame.Prompt) == "" {
+		return nil, optional(textFramePromptMissing(next))
 	}
-	frame := framePrompt(prompt)
-	if prompt == nil || dynvalue.Trim(frame.Prompt) == "" || len(frame.ReferencePaths) == 0 {
-		return nil
+	id, _ := dynvalue.Get(dynvalue.Get(generation, "image"), "provider").(string)
+	if !mediaproviders.Supports(id, mediaproviders.Image) {
+		return nil, optional(textImageProviderRequired(providerTitles(mediaproviders.Image)))
+	}
+	info, _ := mediaproviders.Lookup(id)
+	if info.Executor == "" {
+		return nil, nil
 	}
 	approved, err := approvedFrames(c)
 	if err != nil {
-		return nil
+		return nil, optional(err.Error())
 	}
 	input := agentFrameInput(c, frame, approved)
-	budget, err := imageBudget(input, frame, info.Executor)
-	if err != nil || budget.limit <= 0 {
-		return nil
+	// Включённый снимок занимает место и до обновления. Обязательные картинки
+	// могут превысить предел даже у опоры без единого референса.
+	budget, err := imageBudget(input, frame, info.Executor, composition != nil && composition.Enabled)
+	if err != nil {
+		return nil, optional(err.Error())
 	}
-	if _, enabled, stale := compositionFor(composition, frame.Role); enabled || stale != nil {
-		budget.mandatory++
-	}
-	if budget.mandatory > budget.limit {
-		return nil
+	if budget.limit <= 0 || len(frame.ReferencePaths) == 0 {
+		return nil, nil
 	}
 	kept, dropped := budget.keptReferences(c.Project, frame.ReferencePaths)
-	result := &FrameReferences{Frame: frame.ID, Limit: budget.limit, Mandatory: budget.mandatory, Total: len(kept), Dropped: []FrameReference{}}
+	result := &FrameReferences{Frame: frame.ID, Limit: budget.limit, Mandatory: budget.mandatory(), Total: len(kept), Dropped: []FrameReference{}}
 	seen := map[string]bool{}
 	for _, reference := range dropped {
 		source := dynvalue.Resolve(c.Project, reference)
@@ -153,9 +161,9 @@ func frameReferences(c *Context, generation any, composition *CompositionView) *
 		result.Dropped = append(result.Dropped, FrameReference{Path: reference, Name: referenceName(input.ReferenceEntities, reference)})
 	}
 	if len(result.Dropped) == 0 {
-		return nil
+		return nil, nil
 	}
-	return result
+	return result, nil
 }
 
 // referenceName — подпись референса reference для человека: кадр другого плана — его название,
@@ -177,10 +185,27 @@ func referenceName(entities map[string]mediaapi.ReferenceEntity, reference strin
 	return file
 }
 
-func textImagesMandatoryOverLimit(frame string, count, limit int, agent string, parts []string) string {
-	return "Для опоры " + frame + " нужно " + strconv.Itoa(count) + " обязательных картинок (" + strings.Join(parts, ", ") +
-		"), а генератор изображений " + agent + " принимает не больше " + strconv.Itoa(limit) +
-		". Уменьшите число утверждённых опор попытки или отключите схему композиции и создайте опору заново."
+// textImagesMandatoryOverLimit оформляет состав и уже выбранные способы продолжить работу.
+func textImagesMandatoryOverLimit(frame, agent string, budget frameImageBudget, canDisableComposition bool) string {
+	var parts []string
+	add := func(count int, title string) {
+		if count > 0 {
+			parts = append(parts, title+" — "+strconv.Itoa(count))
+		}
+	}
+	// Каждый подходящий прежний файл указывается отдельно, как и во входе задания.
+	for range budget.previous {
+		add(1, "прежний вариант")
+	}
+	add(budget.approved, "утверждённые опоры")
+	add(budget.composition, "схема композиции")
+	advice := "Загрузите опору кнопкой «Свой файл»."
+	if canDisableComposition {
+		advice = "Отключите схему композиции или загрузите опору кнопкой «Свой файл»."
+	}
+	return "Для опоры " + frame + " нужно " + strconv.Itoa(budget.mandatory()) + " обязательных картинок (" + strings.Join(parts, ", ") +
+		"), а генератор изображений " + agent + " принимает не больше " + strconv.Itoa(budget.limit) +
+		". " + advice
 }
 
 // textImagesDroppedReferences — пометка задания опор: референсы кадра, не вошедшие в предел входа.

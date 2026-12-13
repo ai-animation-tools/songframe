@@ -792,7 +792,9 @@ export const OwnFrameFile: Story = {
     await expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await expect(counts(context)).toHaveTextContent('Своих файлов опор: 1.');
     await expect(counts(context)).toHaveTextContent('Утверждено опор: M02:K01.');
-    await expect(await screen.findByRole('button', { name: texts.frameActions.other })).toBeDisabled();
+    // Вопрос разрешает заменить кандидата K02, но ещё не позволяет подставить файл K03.
+    await waitFor(() => expect(screen.getByRole('button', { name: texts.frameActions.other })).toBeEnabled(), POLL_TIMEOUT);
+    await expect(frames.getAllByRole('button', { name: texts.frameActions.own })[1]).toBeDisabled();
     await expect(screen.getByRole('button', { name: approve('K02') })).toBeEnabled();
   }
 };
@@ -1048,6 +1050,129 @@ export const FrameRevisionDuringJob: Story = {
     // Опора уже создаётся: совет создать её заново и переход к доработке не показываются.
     await waitFor(() => expect(screen.queryByText(notice.frameTitle)).not.toBeInTheDocument(), POLL_TIMEOUT);
     await expect(screen.queryByRole('button', { name: notice.openPreparation })).not.toBeInTheDocument();
+  }
+};
+
+export const FrameSourceChanged: Story = {
+  tags: ['ci'],
+  name: 'Стык изменён · одна причина для создания и импорта опоры',
+  parameters: {
+    songframe: options({
+      shots: () => baseShots({ attention: null, packages: [{ ...noCandidates(), problems: [PANEL_ORIGIN_PROBLEM, 'Не удалось прочитать замечания.'] }] }),
+      workflowView: () => ({
+        imageProvider: 'codex',
+        canGenerateFrames: false,
+        reasons: { prepare: null, continue: PANEL_ORIGIN_PROBLEM, frames: PANEL_ORIGIN_PROBLEM },
+        problems: [PANEL_ORIGIN_PROBLEM, 'Уточните настройки видео.']
+      })
+    })
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await expect(await screen.findByText(steps.now({ text: steps.framesBlocked }), {}, POLL_TIMEOUT)).toBeVisible();
+    const frames = within(planStep(context, 'frames'));
+    await expect(screen.getAllByText(/Принятое видео источника кадра/)).toHaveLength(1);
+    await expect(frames.getByText(PANEL_ORIGIN_PROBLEM)).toBeVisible();
+    await expect(screen.getByText('Не удалось прочитать замечания.')).toBeVisible();
+    await expect(frames.getByText('Уточните настройки видео.')).toBeVisible();
+    await expect(frames.getByRole('button', { name: /Создать K02/ })).toBeDisabled();
+    await expect(frames.getAllByRole('button', { name: texts.frameActions.own })[1]).toBeDisabled();
+  }
+};
+
+/** В попытке все опоры, кроме одной, уже утверждены. */
+function limitShots(count: number, next: string): ShotProduction[] {
+  const pkg = noCandidates();
+  pkg.keyframes = Array.from({ length: count }, (_, index) => {
+    const id = `K0${index + 1}`;
+    return {
+      id,
+      role: index === 0 ? 'first' : index === count - 1 ? 'last' : 'middle',
+      time_seconds: index,
+      approved: id !== next,
+      imagePath: id === next ? null : `${STORY_IMAGE_PATH}?frame=${id}`
+    };
+  });
+  return baseShots({ attention: null, packages: [pkg] });
+}
+
+const overLimit =
+  'Для опоры K02 нужно 6 обязательных картинок (утверждённые опоры — 5, схема композиции — 1), а генератор изображений Codex принимает не больше 5. Отключите схему композиции или загрузите опору кнопкой «Свой файл».';
+export const FrameMandatoryLimit: Story = {
+  tags: ['ci'],
+  name: 'Обязательные картинки сверх лимита · свой файл доступен',
+  parameters: {
+    songframe: options({
+      shots: () => limitShots(6, 'K02'),
+      composition: true,
+      compositionLimit: overLimit,
+      workflowView: () => ({ imageProvider: 'codex' })
+    })
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await expect(await screen.findByText(overLimit, {}, POLL_TIMEOUT)).toBeVisible();
+    await expect(screen.getByText(steps.now({ text: steps.importFrame({ frame: 'K02' }) }))).toBeVisible();
+    const frames = within(planStep(context, 'frames'));
+    const button = () => frames.getByRole('button', { name: /Создать K02/ });
+    await expect(button()).toBeDisabled();
+    const toggle = frames.getByRole('switch', { name: texts.composition.label });
+    await userEvent.click(toggle);
+    await waitFor(() => expect(button()).toBeEnabled(), POLL_TIMEOUT);
+    await expect(screen.getByText(steps.now({ text: steps.chooseFrame({ frame: 'K02' }) }))).toBeVisible();
+    await expect(screen.queryByText(overLimit)).not.toBeInTheDocument();
+    await userEvent.click(toggle);
+    await waitFor(() => expect(button()).toBeDisabled(), POLL_TIMEOUT);
+    const file = frames.getAllByRole('button', { name: texts.frameActions.own })[1];
+    file.focus();
+    await expect(file).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await screen.findByText('Утвердить опору K02?', {}, POLL_TIMEOUT)).toBeInTheDocument();
+    await expect(counts(context)).toHaveTextContent('Созданий опор: 0.');
+    await expect(screen.queryByText(overLimit)).not.toBeInTheDocument();
+  }
+};
+
+// Два ответа Go для одной карточки. После отключения схемы всё ещё нужны шесть опор.
+const withScheme =
+  'Для опоры K07 нужно 7 обязательных картинок (утверждённые опоры — 6, схема композиции — 1), а генератор изображений Codex принимает не больше 5. Загрузите опору кнопкой «Свой файл».';
+const withoutScheme =
+  'Для опоры K07 нужно 6 обязательных картинок (утверждённые опоры — 6), а генератор изображений Codex принимает не больше 5. Загрузите опору кнопкой «Свой файл».';
+export const FrameMandatoryImport: Story = {
+  tags: ['ci'],
+  name: 'Шесть утверждённых опор · для K07 нужен свой файл даже без схемы',
+  parameters: {
+    songframe: options({
+      shots: () => limitShots(7, 'K07'),
+      composition: true,
+      compositionLimit: withScheme,
+      frameLimit: withoutScheme,
+      workflowView: () => ({ imageProvider: 'codex' })
+    })
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await expect(await screen.findByText(withScheme, {}, POLL_TIMEOUT)).toBeVisible();
+    const frames = within(planStep(context, 'frames'));
+    const create = texts.productionFrameGenerationButton.create({ frame: 'K07', title: mediaProviderInfo('codex', 'image')?.title ?? '' });
+    const now = steps.now({ text: steps.importFrame({ frame: 'K07' }) });
+    await expect(frames.getByRole('button', { name: create })).toBeDisabled();
+    await expect(screen.getByText(now)).toBeVisible();
+    await userEvent.click(frames.getByRole('switch', { name: texts.composition.label }));
+    await expect(await frames.findByText(withoutScheme, {}, POLL_TIMEOUT)).toBeVisible();
+    await expect(screen.queryByText(withScheme)).not.toBeInTheDocument();
+    await expect(frames.getByRole('button', { name: create })).toBeDisabled();
+    await expect(screen.getByText(now)).toBeVisible();
+    // У первых шести кнопок другое назначение — замена уже утверждённой опоры.
+    const file = frames.getAllByRole('button', { name: texts.frameActions.own })[6];
+    await expect(file).toBeEnabled();
+    file.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await screen.findByRole('button', { name: approve('K07') }, POLL_TIMEOUT)).toBeEnabled();
+    await expect(screen.getByText('Утвердить опору K07?')).toBeVisible();
+    await expect(screen.queryByText(withoutScheme)).not.toBeInTheDocument();
+    await expect(counts(context)).toHaveTextContent('Своих файлов опор: 1.');
+    await expect(counts(context)).toHaveTextContent('Созданий опор: 0.');
   }
 };
 
@@ -2561,6 +2686,7 @@ export const OwnDescription: Story = {
     const frames = within(planStep(context, 'frames'));
     const create = await frames.findByRole('button', { name: /изображения K01/ }, POLL_TIMEOUT);
     await expect(create).toBeDisabled();
+    await expect(frames.getByText(texts.frameActions.noPrompt({ id: 'K01' }))).toBeVisible();
     await userEvent.hover(create.parentElement!);
     await expect(await screen.findByRole('tooltip')).toHaveTextContent(texts.frameActions.noPrompt({ id: 'K01' }));
     await expect(frames.queryByRole('button', { name: texts.frameActions.instructionOpen })).not.toBeInTheDocument();

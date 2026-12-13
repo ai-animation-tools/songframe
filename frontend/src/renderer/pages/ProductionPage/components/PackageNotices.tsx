@@ -12,6 +12,7 @@ import { PackageSceneChanged } from './PackageSceneChanged';
 
 export function PackageNotices({
   pkg,
+  shownProblem,
   busy,
   busyReason = BUSY_REASON,
   frameRunning = false,
@@ -21,6 +22,8 @@ export function PackageNotices({
   onNewAttempt
 }: {
   pkg: PackageView;
+  /** Эту причину уже показывает текущий шаг над опорами. */
+  shownProblem?: string | null;
   busy: boolean;
   busyReason?: string;
   /** Идёт создание опоры этой попытки: подсказка о возвращённой опоре скрыта. */
@@ -34,7 +37,7 @@ export function PackageNotices({
   onNewAttempt?(): void;
 }): ReactElement {
   // Проблема устаревшей постановки показывается отдельным блоком с выбором действия.
-  const problems = pkg.problems.filter((problem) => !(pkg.sceneChanged && problem === SCENE_CHANGED));
+  const problems = pkg.problems.filter((problem) => problem !== shownProblem && !(pkg.sceneChanged && problem === SCENE_CHANGED));
   const returned = !pkg.pendingDecision && pkg.decision?.verdict === 'revise';
   const lastAnswer = pkg.decision && !returned ? (VERDICT_LABELS[pkg.decision.verdict ?? '']?.label ?? pkg.decision.verdict) : null;
   return (

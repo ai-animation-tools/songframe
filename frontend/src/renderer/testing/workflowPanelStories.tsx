@@ -160,7 +160,7 @@ interface PanelModel {
 }
 const models = new WeakMap<Api, PanelModel>();
 
-export function workflowPanelOptions(mode: WorkflowPanelMode = 'empty'): StoryOptions {
+export function workflowPanelOptions(mode: WorkflowPanelMode = 'empty', generateFrame?: string): StoryOptions {
   return {
     app: {
       online: mode !== 'offline',
@@ -238,12 +238,12 @@ export function workflowPanelOptions(mode: WorkflowPanelMode = 'empty'): StoryOp
           const proposal = workflowProposal().after;
           Object.assign(view, {
             canPrepare: false,
-            canGenerateFrames: true,
+            canGenerateFrames: !generateFrame,
             stage: 'keyframes_review',
             nextFrame: 'K02',
             approvedFrameIds: ['K01'],
             framePrompts: proposal?.stage === 'description' ? proposal.keyframes : [],
-            reasons: { ...view.reasons, frames: null }
+            reasons: { ...view.reasons, frames: null, generateFrame }
           });
         }
         return view;
@@ -494,7 +494,7 @@ export function workflowPanelOptions(mode: WorkflowPanelMode = 'empty'): StoryOp
           },
           importFrames: async (project, shot, dir, images) => {
             validate(project, shot, dir);
-            if (!model.view.canGenerateFrames || model.view.busy || hasPending() || images.length !== 1 || images[0]?.id !== 'K02' || !images[0].path)
+            if (model.view.reasons.frames || model.view.busy || hasPending() || images.length !== 1 || images[0]?.id !== 'K02' || !images[0].path)
               throw new Error('Импорт доступен только для неутверждённой K02.');
             model.view = {
               ...model.view,

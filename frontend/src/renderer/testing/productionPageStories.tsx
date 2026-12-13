@@ -257,6 +257,10 @@ export interface ProductionPageModelOptions {
    * сохраняет его сам, модель запоминает размер PNG.
    */
   composition?: boolean | 'missing';
+  /** Причина превышения лимита только при включённой схеме следующей опоры. */
+  compositionLimit?: string;
+  /** Причина, которая остаётся у следующей опоры даже без схемы. */
+  frameLimit?: string;
   /** Сохранённые образы провайдера видео (savedLooks): без модели провайдер образов не хранит. */
   savedLooks?: SavedLooksStoryOptions;
   /** Провайдер видео делает видео по референсам: новую попытку можно начать этим способом, у попыток по референсам редактируются картинки. */
@@ -612,6 +616,11 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
         const pkg = model.view.shots.flatMap((item) => item.packages).find((item) => item.dir === packageDir);
         // Как в Go: следующая опора доступна, пока к попытке нет открытого вопроса.
         const nextFrame = pkg && !pkg.pendingDecision ? (pkg.keyframes.find((frame) => !frame.approved && !frame.imagePath)?.id ?? null) : null;
+        // Как в Go, пустой промпт своего описания запрещает только создание опоры.
+        const framePrompts = (packageDir && ownFramePrompts.get(packageDir)) || [];
+        const prompt = framePrompts.find((item) => item.id === nextFrame);
+        const limit = pkg && options.composition && !compositionOff.has(pkg.dir) ? options.compositionLimit : options.frameLimit;
+        const generateFrame = prompt && !prompt.prompt.trim() ? productionTexts.frameActions.noPrompt({ id: prompt.id }) : nextFrame ? (limit ?? null) : null;
         // Как Go: пакет ручной генерации собирается после утверждённого промпта и, у речевого плана, готового среза, один раз на попытку.
         const chosen = !!packageDir && manualMethods.has(packageDir);
         const manualReason = !pkg
@@ -670,9 +679,10 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
           packageDir: packageDir ?? null,
           busy: !!options.receiving,
           canPrepare: !packageDir,
-          canGenerateFrames: !!nextFrame,
+          canGenerateFrames: !!nextFrame && !generateFrame,
+          replaceFrame: pkg?.pendingDecision?.frame,
           nextFrame,
-          framePrompts: (packageDir && ownFramePrompts.get(packageDir)) || [],
+          framePrompts,
           proposal:
             (packageDir && frameImports.get(packageDir)) ||
             (packageDir && frameJobs.has(packageDir) ? workflowProposal('frames', { status: 'running', after: null }) : null),
@@ -682,6 +692,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
                 prepare: null,
                 continue: requestNext || promptNext ? null : 'Сначала ответьте на вопрос пакета.',
                 frames: nextFrame ? null : 'Сначала ответьте на вопрос пакета.',
+                generateFrame,
                 ...(manual ? { manual: manualReason } : {}),
                 // Как Go: без режима правки причина тоже есть — в решении о результате кнопка выключена с ней.
                 ...(options.edit

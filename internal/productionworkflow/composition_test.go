@@ -12,10 +12,10 @@ import (
 	"songframe/internal/tools"
 )
 
-// compositionRun — попытка плана M01 с принятым описанием и точкой съёмки с камерой на схеме локации.
-func compositionRun(t *testing.T) (*goldenRun, string) {
+// prepareComposition добавляет камеру и схему до сохранения описания.
+// Число опор задаёт сам сценарий, в том числе для проверки предела генератора.
+func prepareComposition(t *testing.T, run *goldenRun) {
 	t.Helper()
-	run := ownRun(t)
 	scenesPath := filepath.Join(run.project, "plan", "scenes.json")
 	data, err := os.ReadFile(scenesPath)
 	if err != nil {
@@ -36,6 +36,13 @@ func compositionRun(t *testing.T) (*goldenRun, string) {
 	if err := os.WriteFile(filepath.Join(run.project, "plan", "schemes.json"), []byte(schemesFile), 0o644); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// compositionRun — попытка плана M01 с принятым описанием и точкой съёмки с камерой на схеме локации.
+func compositionRun(t *testing.T) (*goldenRun, string) {
+	t.Helper()
+	run := ownRun(t)
+	prepareComposition(t, run)
 	c, err := ReadContext(run.project, "M01", "")
 	if err != nil {
 		t.Fatal(err)

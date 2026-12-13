@@ -8,7 +8,7 @@ import { productionTexts } from '@shared/texts/production';
 import { useRef, useState, type ReactElement } from 'react';
 import EditNoteIcon from '@mui/icons-material/EditNote';
 import FolderOpenIcon from '@mui/icons-material/FolderOpen';
-import { Button, Stack, TextField } from '@mui/material';
+import { Button, Stack, TextField, Typography } from '@mui/material';
 import type { ProductionFrameCandidate, ProductionWorkflowView } from '@shared/production-workflow';
 import type { KeyframeNoteScope, PackageKeyframe } from '@shared/types';
 import { useApp } from '../../../state';
@@ -52,18 +52,11 @@ export function FrameActions({
   // Копию другой опоры не создают и не загружают: её файл приходит при утверждении источника.
   if (frame.approved || view.framePrompts.some((prompt) => prompt.id === frame.id && prompt.copyOf)) return null;
   const replacing = view.replaceFrame === frame.id;
-  const available = replacing || view.canGenerateFrames;
-  const reason = busy ? BUSY_REASON : !available ? (view.reasons.frames ?? productionTexts.productionWorkflowPanel.descriptionRequired) : null;
-  // Пустой промпт бывает только у своего описания; опоры вне плана опор кнопки создания не получают и без этой проверки.
-  const framePrompt = view.framePrompts.find((prompt) => prompt.id === frame.id);
-  const hasPrompt = !framePrompt || framePrompt.prompt.trim() !== '';
-  const generateReason = busy
-    ? BUSY_REASON
-    : !view.canGenerateFrames
-      ? view.reasons.frames
-      : !hasPrompt
-        ? productionTexts.frameActions.noPrompt({ id: frame.id })
-        : null;
+  const next = view.nextFrame === frame.id && !replacing;
+  // На открытом вопросе заменить можно только его кандидата. У своего файла
+  // и кадра другого плана нет ограничений на промпт и входы генератора.
+  const reason = busy ? BUSY_REASON : replacing ? null : view.reasons.frames;
+  const generateReason = reason ?? view.reasons.generateFrame;
   const choose = async (): Promise<void> => {
     try {
       const files = await window.api.dialog.pickFiles({
@@ -78,10 +71,8 @@ export function FrameActions({
   };
   return (
     <Stack spacing={0.5} sx={{ mt: 0.5, alignItems: 'flex-start' }}>
-      {view.nextFrame === frame.id && !replacing && view.frameReferences?.frame === frame.id ? (
-        <FrameReferencesAlert references={view.frameReferences} imageProvider={view.imageProvider} />
-      ) : null}
-      {view.nextFrame === frame.id && !replacing && hasPrompt && instructionOpen ? (
+      {next && view.frameReferences?.frame === frame.id ? <FrameReferencesAlert references={view.frameReferences} imageProvider={view.imageProvider} /> : null}
+      {next && instructionOpen ? (
         <Stack spacing={1} sx={{ alignSelf: 'stretch' }}>
           <TextField
             label={productionTexts.frameActions.instruction}
@@ -98,15 +89,20 @@ export function FrameActions({
           <KeyframeNoteScopeField scope={frame.role === 'last' ? 'frame' : scope} onChange={setScope} disabled={busy} last={frame.role === 'last'} />
         </Stack>
       ) : null}
-      {view.nextFrame === frame.id && !replacing ? (
+      {next && !busy && view.reasons.generateFrame ? (
+        <Typography variant="body2" color="text.secondary">
+          {view.reasons.generateFrame}
+        </Typography>
+      ) : null}
+      {next ? (
         <ProductionFrameGenerationButton
           provider={view.imageProvider}
-          disabled={busy || !view.canGenerateFrames || !hasPrompt}
+          disabled={busy || !view.canGenerateFrames}
           disabledReason={generateReason}
           frame={frame.id}
           title={productionTexts.productionWorkflowPanel.frameHint({ nextFrame: frame.id })}
           onGenerate={async () => {
-            if (launching.current || busy) return;
+            if (launching.current || busy || !view.canGenerateFrames) return;
             launching.current = true;
             setPending(true);
             try {
@@ -124,19 +120,19 @@ export function FrameActions({
           }}
         />
       ) : null}
-      {view.nextFrame === frame.id && !replacing && hasPrompt && !instructionOpen ? (
+      {next && view.canGenerateFrames && !instructionOpen ? (
         <Button size="small" startIcon={<EditNoteIcon />} disabled={busy} onClick={() => setInstructionOpen(true)}>
           {productionTexts.frameActions.instructionOpen}
         </Button>
       ) : null}
-      <ActionButton startIcon={<FolderOpenIcon />} size="small" disabled={busy || !available} disabledReason={reason} onClick={() => void choose()}>
+      <ActionButton startIcon={<FolderOpenIcon />} size="small" disabled={!!reason} disabledReason={reason} onClick={() => void choose()}>
         {frame.imagePath ? productionTexts.frameActions.other : productionTexts.frameActions.own}
       </ActionButton>
       {shotFrames ? (
         <ShotFrameButton
           frame={frame.id}
           source={shotFrames}
-          disabled={busy || !available}
+          disabled={!!reason}
           disabledReason={reason}
           onPicked={(path) => onImport([{ id: frame.id, path }])}
         />

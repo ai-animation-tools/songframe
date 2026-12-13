@@ -36,8 +36,7 @@ const cutFramesTime = ({ frames, seconds }: { frames: number; seconds: string })
 /** Одинаковые причины в Go и интерфейсе сохраняют один дословный текст. */
 const messages = {
   requestProviderMissing: 'В сохранённом запросе не указан провайдер.',
-  replacementConsentRequired: 'У плана уже есть принятый комплект. Подтвердите замену в диалоге приёмки.',
-  descriptionAndFramePlanRequired: 'Сначала утвердите описание и план опор.'
+  replacementConsentRequired: 'У плана уже есть принятый комплект. Подтвердите замену в диалоге приёмки.'
 } as const;
 
 /** Тексты производства; целые фразы и параметры сохраняют согласования по @link ../../../docs/ui/texts.md. */
@@ -288,7 +287,6 @@ export const productionTexts = {
       providerAudioUnsupported: ({ provider }: { provider: string | undefined }) =>
         `Модели ${provider ?? 'провайдера'} в этом аккаунте не принимают звуковой вход: точный липсинк по WAV недоступен. Чтобы сделать план без синхронизации губ, снимите отметку «Липсинк» у плана на странице «Сценарий».`,
       inputsChangedDuringPreparation: 'Входные материалы изменились во время подготовки задания.',
-      descriptionAndFramePlanRequired: messages.descriptionAndFramePlanRequired,
       acceptFrameFirst: ({ frame }: { frame: string | null }) => `Сначала утвердите опору ${frame} или отправьте её на доработку.`,
       allFramesCreated: 'Все опоры уже созданы.',
       imageProviderRequired: ({ providers }: { providers: string }) => `Выберите провайдера генерации изображений в настройках проекта: ${providers}.`,
@@ -549,6 +547,8 @@ export const productionTexts = {
     frameQuestion: ({ frame }: { frame: string }) => `решите по опоре ${frame}`,
     prepareDescription: 'подготовьте описание с агентом',
     approveReferences: 'утвердите референсы',
+    framesBlocked: 'посмотрите причину на шаге «Опоры»',
+    importFrame: ({ frame }: { frame: string }) => `загрузите свой файл или устраните причину, указанную на карточке ${frame}`,
     chooseFrame: ({ frame }: { frame: string }) => `создайте опору ${frame} или загрузите свой файл`,
     preparePrompt: 'подготовьте видеопромпт с агентом',
     prepareSpeech: 'подготовьте срез речи',
@@ -1071,7 +1071,7 @@ export const productionTexts = {
     instructionOpen: 'Добавить указание',
     instruction: 'Указание агенту',
     instructionHint: 'Необязательно. Сохранится в замечаниях к опорам; у платного провайдера войдёт в промпт, который вы подтверждаете перед отправкой.',
-    noPrompt: ({ id }: { id: string }) => `У опоры ${id} нет промпта: загрузите её своим файлом или добавьте промпт в описании`
+    noPrompt: ({ id }: { id: string }) => `У опоры ${id} нет промпта. Загрузите её своим файлом или добавьте промпт в описании.`
   },
   staticShot: {
     heading: 'Сборка видео из опор',
@@ -1758,7 +1758,6 @@ export const productionTexts = {
     noteHint: 'Можно уточнить текст перед запуском. Генерация изображения или видео согласуется отдельно.',
     revise: `Запустить доработку с агентом`,
     reviseNow: `Доработать с агентом`,
-    descriptionRequired: messages.descriptionAndFramePlanRequired,
     prepare: `Подготовить описание`,
     continuePrompt: `Подготовить видеопромпт`,
     /** Видеопромпт, перенесённый новой попыткой с теми же опорами: утверждается как есть, агент его только переписывает. */

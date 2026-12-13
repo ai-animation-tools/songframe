@@ -59,6 +59,7 @@ const ALL_PARTS: WorkflowPanelParts = { current: true, job: true, revise: true, 
 
 export function ProductionWorkflowPanel({
   workflow,
+  shownProblem,
   packageDir,
   decisionToken,
   decision,
@@ -79,6 +80,8 @@ export function ProductionWorkflowPanel({
   onLaunch
 }: {
   workflow: ProductionWorkflow;
+  /** Эту причину уже показывает текущий шаг над опорами. */
+  shownProblem?: string | null;
   packageDir: string | undefined;
   decisionToken?: string;
   decision?: PackageView['decision'];
@@ -123,6 +126,7 @@ export function ProductionWorkflowPanel({
   const [confirmFrameRetry, setConfirmFrameRetry] = useState(false);
   const [validation, setValidation] = useState<string | null>(null);
   const view = workflow.view;
+  const problems = view?.problems.filter((problem) => problem !== shownProblem);
   const busy = workflow.busy || packageBusy;
   const framesStage = view?.proposal?.stage === 'frames';
   const reviseArea = useRef<HTMLDivElement>(null);
@@ -184,9 +188,9 @@ export function ProductionWorkflowPanel({
   const primaryDisabled = busy || !(packageDir ? view?.canContinue : view?.canPrepare);
   return (
     <Stack spacing={1.5}>
-      {parts.current && view?.problems.length ? (
+      {parts.current && problems?.length ? (
         <Alert severity="warning">
-          <LinkedText text={view.problems.join(' ')} />
+          <LinkedText text={problems.join(' ')} />
         </Alert>
       ) : null}
       {parts.job && view?.job ? (
@@ -224,7 +228,7 @@ export function ProductionWorkflowPanel({
           frame={view?.nextFrame}
           open={confirmFrameRetry}
           disabled={busy || !view?.canGenerateFrames}
-          disabledReason={busy ? BUSY_REASON : view?.reasons.frames}
+          disabledReason={busy ? BUSY_REASON : (view?.reasons.frames ?? view?.reasons.generateFrame)}
           onClose={() => setConfirmFrameRetry(false)}
           onGenerate={() => void workflow.generateFrames()}
         />

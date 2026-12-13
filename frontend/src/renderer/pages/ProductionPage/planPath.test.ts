@@ -22,7 +22,7 @@ const pkg = (overrides: Partial<PackageView> = {}): PackageView =>
   }) as PackageView;
 const frame = (id: string, approved: boolean) => ({ id, role: 'first', time_seconds: 0, approved }) as PackageView['keyframes'][number];
 const view = (overrides: Partial<ProductionWorkflowView> = {}): ProductionWorkflowView =>
-  ({ proposal: null, nextFrame: null, ...overrides }) as ProductionWorkflowView;
+  ({ proposal: null, nextFrame: null, reasons: { prepare: null, continue: null, frames: null }, ...overrides }) as ProductionWorkflowView;
 const proposal = (stage: string, status: string) => ({ id: 'p', stage, status, stale: false, after: {} }) as unknown as ProductionWorkflowView['proposal'];
 
 describe('путь плана', () => {
@@ -110,6 +110,15 @@ describe('путь плана', () => {
     const accepted = pkg({ keyframes: frames, decision: { stage: 'description_review', verdict: 'approve' } as PackageView['decision'] });
     expect(planPath(shot(), accepted, null).current).toBe('frames');
     expect(planPath(shot(), pkg({ keyframes: frames }), null).current).toBe('description');
+  });
+
+  it('шапка не предлагает заблокированные действия с опорой', () => {
+    const attempt = pkg({ stage: 'keyframes_review', keyframes: [frame('K01', false)] });
+    const workflow = view({ nextFrame: 'K01' });
+    workflow.reasons.generateFrame = 'Нет промпта.';
+    expect(planPath(shot(), attempt, workflow).now).toContain('загрузите свой файл');
+    workflow.reasons = { prepare: null, continue: null, frames: 'Запись запрещена.' };
+    expect(planPath(shot(), attempt, workflow).now).toContain('посмотрите причину на шаге «Опоры»');
   });
 
   it('вопрос об опоре называет опору, опоры считаются в итоге', () => {

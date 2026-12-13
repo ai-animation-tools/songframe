@@ -85,9 +85,12 @@ type Context struct {
 	Paid bool
 	// Problems — что мешает подготовке: настройки видео, липсинк провайдера.
 	Problems []string
+	// frameProblem препятствует и созданию, и импорту опоры. Настройки видео
+	// входят только в Problems, распознавать их по тексту ошибки не нужно.
+	frameProblem string
 	// OriginProblems — подтверждённая смена/повреждение источника; не мешает доработке описания.
 	OriginProblems []string
-	// OriginMissing не показывается при чтении старых попыток, но запрещает новый запрос.
+	// OriginMissing не входит в общие предупреждения. Запрещает генерацию, но не импорт опоры.
 	OriginMissing []string
 	// Manual — видео плана создаёт пользователь вне приложения по пакету ручной генерации:
 	// речевой план у провайдера без липсинка (SingleFrame) или попытка, для которой выбран способ
@@ -186,13 +189,16 @@ func ReadContext(path, shot, requested string) (*Context, error) {
 	// липсинка видео создаётся вручную вне приложения, и ограничений сервиса приложение не знает.
 	provider, known := videoProvider(settings)
 	manual := mediaproviders.ManualVideo(settings.Value("provider"), scene.Value("lipsync") == true)
+	frameProblem := ""
 	if scene.Value("lipsync") == true && known && !manual && window > provider.LipSync.Max {
-		problems = append(problems, textSpeechWindowTooLong(dynvalue.ToFixed(window, 2), provider.Title, provider.LipSync.Max))
+		frameProblem = textSpeechWindowTooLong(dynvalue.ToFixed(window, 2), provider.Title, provider.LipSync.Max)
+		problems = append(problems, frameProblem)
 	}
 	context := &Context{
 		Project: project, Shot: shot, Settings: settings, Window: window, DurationRule: durationRule, Problems: problems, Manual: manual, SingleFrame: manual && scene.Value("lipsync") == true,
 		FramePrompts: &dynvalue.Array{Items: []any{}}, References: dynvalue.NewObject(),
-		StaticShot: scene.Value("static_shot") == true,
+		StaticShot:   scene.Value("static_shot") == true,
+		frameProblem: frameProblem,
 	}
 	if requested != "" {
 		if context.PackageDir, err = PackagePath(project, requested); err != nil {

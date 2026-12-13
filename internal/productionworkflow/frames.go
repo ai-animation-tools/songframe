@@ -28,11 +28,9 @@ type framesPlan struct {
 	hashes  *dynvalue.Object
 }
 
-// ensureFramesAvailable — общие проверки GenerateFrames и ImportFrames: план не
-// производный, вид плана разрешает создание опор (пакет с принятым описанием или возвратом опор
-// на доработку, есть неутверждённая опора, нет занятости, вопроса и оплаты) и нет непринятого
-// предложения этого плана. Вид плана при этом обновляет запись завершённого задания.
-func (w *Workflow) ensureFramesAvailable(project, shot, packageDir string) (*Context, error) {
+// ensureFramesAvailable обновляет предложение через вид плана и возвращает ту же причину,
+// что видна в карточке. Импорту не нужны промпт, происхождение стыка и лимит генератора.
+func (w *Workflow) ensureFramesAvailable(project, shot, packageDir string, generate bool) (*Context, error) {
 	c, err := ReadContext(project, shot, packageDir)
 	if err != nil {
 		return nil, err
@@ -44,13 +42,15 @@ func (w *Workflow) ensureFramesAvailable(project, shot, packageDir string) (*Con
 	if err != nil {
 		return nil, err
 	}
-	// Готовое предложение называем прямо: CanGenerateFrames учитывает его сам, и общий
-	// отказ скрыл бы настоящую причину.
+	// После обновления задания проверяем предложение всего плана, включая другие попытки.
 	if !view.Busy && w.store.Read(c.Project, shot).active() {
 		return nil, errors.New(textResolveProposalFirstError)
 	}
-	if !view.CanGenerateFrames {
-		return nil, errors.New(TextDescriptionAndFramePlanRequired)
+	if reason := view.Reasons.Frames; reason != nil {
+		return nil, errors.New(*reason)
+	}
+	if reason := view.Reasons.GenerateFrame; generate && reason != nil {
+		return nil, errors.New(*reason)
 	}
 	return c, nil
 }
@@ -65,7 +65,7 @@ func (w *Workflow) framesForImport(project, shot, packageDir string, images []Fr
 	if view.ReplaceFrame != nil && len(images) == 1 && images[0].ID == *view.ReplaceFrame {
 		return ReadContext(view.Project, shot, packageDir)
 	}
-	return w.ensureFramesAvailable(project, shot, packageDir)
+	return w.ensureFramesAvailable(project, shot, packageDir, false)
 }
 
 // planFrames — синхронная часть GenerateFrames до запуска генерации: проверки, снимок
@@ -73,7 +73,7 @@ func (w *Workflow) framesForImport(project, shot, packageDir string, images []Fr
 // пакет контекста (реальный путь), а не строку packageDir от renderer: иначе при пути проекта
 // через ссылку один пакет попал бы в снимок дважды под разными ключами.
 func (w *Workflow) planFrames(project, shot, packageDir string) (*framesPlan, error) {
-	c, err := w.ensureFramesAvailable(project, shot, packageDir)
+	c, err := w.ensureFramesAvailable(project, shot, packageDir, true)
 	if err != nil {
 		return nil, err
 	}
@@ -86,13 +86,7 @@ func (w *Workflow) planFrames(project, shot, packageDir string) (*framesPlan, er
 	}
 	// Опоры создаются по одной: задание готовит следующую по плану, а решение по ней открывает следующую.
 	target := c.NextFrame()
-	var prompt any
-	for _, item := range c.FramePrompts.Items {
-		if dynvalue.Get(item, "id") == target {
-			prompt = item
-			break
-		}
-	}
+	prompt := c.promptForFrame(target)
 	if prompt == nil {
 		if undecided := c.UndecidedFrame(); undecided != nil {
 			return nil, errors.New(textAcceptFrameFirst(undecided))
@@ -134,6 +128,16 @@ func referenceEntities(cast *dynvalue.Array) map[string]mediaapi.ReferenceEntity
 		}
 	}
 	return result
+}
+
+// promptForFrame находит исходную запись опоры для карточки и запуска задания.
+func (c *Context) promptForFrame(id any) any {
+	for _, item := range c.FramePrompts.Items {
+		if dynvalue.Get(item, "id") == id {
+			return item
+		}
+	}
+	return nil
 }
 
 // framePrompt — ProductionFramePrompt из плана опор пакета для запроса провайдеру.

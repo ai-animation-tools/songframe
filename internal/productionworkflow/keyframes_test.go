@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -596,10 +597,110 @@ func TestKeyframeImagesEditBase(t *testing.T) {
 	}
 }
 
+// У плана со сменой изображений K01 нужна в двух ролях, но занимает одно место.
+// Сверяем предупреждение карточки с файлами и контекстом, которые получает агент.
+func TestKeyframeImagesStateBase(t *testing.T) {
+	for _, test := range []struct{ name, extra string }{
+		{"создание", ""},
+		{"замечание", "previous-K02.png"},
+		{"схема", "composition-K02.png"},
+		{"другая утверждённая опора", "approved-K03.png"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			manager := &imageAgents{fakeAgents: &fakeAgents{}}
+			images := &KeyframeImages{LocalDir: t.TempDir(), Agents: manager}
+			t.Cleanup(mediaproviders.Register("test-agent", mediaproviders.Info{Title: "Тестовый агент изображений", Kinds: []string{mediaproviders.Image}, Executor: "codex"}))
+			generation, _ := dynvalue.Parse([]byte(`{"image":{"provider":"test-agent"}}`))
+			refs := []string{"a.png", "b.png", "c.png", "d.png"}
+			c := frameReferencesContext(t, refs...)
+			c.StaticShot = true
+			prompt := c.FramePrompts.Items[1].(*dynvalue.Object)
+			prompt.Set("role", "middle")
+			write := func(path string) {
+				t.Helper()
+				if err := os.WriteFile(path, tinyPNG, 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, name := range refs {
+				write(filepath.Join(c.Project, name))
+			}
+			var composition *CompositionView
+			switch test.extra {
+			case "previous-K02.png":
+				write(filepath.Join(c.PackageDir, "frames", "K02.png"))
+			case "composition-K02.png":
+				path := filepath.Join(c.Project, "composition.png")
+				write(path)
+				composition = &CompositionView{Enabled: true, Frames: []CompositionFrame{{Path: path}}}
+			case "approved-K03.png":
+				// После возврата K02 на доработку другая опора остаётся самостоятельным входом.
+				next, _ := dynvalue.Parse([]byte(`{"id":"K03","role":"middle","timeSeconds":6,"prompt":"Лампа погасла."}`))
+				c.FramePrompts.Items = append(c.FramePrompts.Items, next)
+				write(filepath.Join(c.PackageDir, "frames", "K03.png"))
+				other, _ := dynvalue.Parse([]byte(`{"id":"K03","role":"middle","path":"frames/K03.png","approved":true}`))
+				c.Workflow.Set("keyframes", &dynvalue.Array{Items: append(keyframes(c.Workflow), other)})
+			}
+			view, reason := frameReferences(c, generation, composition)
+			if reason != nil {
+				t.Fatal(*reason)
+			}
+			wantRefs := []string{"reference-01.png", "reference-02.png", "reference-03.png", "reference-04.png"}
+			if test.extra == "" {
+				if view != nil {
+					t.Errorf("все четыре референса входят, карточка предупреждает: %+v", view)
+				}
+			} else {
+				wantRefs = wantRefs[:3]
+				if view == nil || view.Mandatory != 2 || len(view.Dropped) != 1 || view.Dropped[0].Path != refs[3] {
+					t.Errorf("карточка должна исключить только последний референс: %+v", view)
+				}
+			}
+
+			approved, err := approvedFrames(c)
+			if err != nil {
+				t.Fatal(err)
+			}
+			input := agentFrameInput(c, framePrompt(prompt), approved)
+			input.Shot = "M01"
+			if test.extra == "previous-K02.png" {
+				input.Notes = &[]string{"Измени только цвет лампы."}
+			}
+			if composition != nil {
+				input.Composition = &mediaapi.CompositionSnapshot{ApprovedFrame: mediaapi.ApprovedFrame{ID: "K02", Path: composition.Frames[0].Path}}
+			}
+			if _, err := images.Start(input, agentexec.ImagesRequest{Provider: "test-agent", Agent: agents.Settings{Provider: "codex"}}); err != nil {
+				t.Fatal(err)
+			}
+			start := manager.images[0]
+			if test.extra == "previous-K02.png" && !strings.Contains(start.input.Prompt, "передай его генератору первым входом и редактируй его, если notes не велят взять за основу утверждённую опору") {
+				t.Errorf("потерян приоритет прежнего варианта: %s", start.input.Prompt)
+			}
+			wantFiles := append([]string{"approved-K01.png", "job.json"}, wantRefs...)
+			if test.extra != "" {
+				wantFiles = append(wantFiles, test.extra)
+			}
+			slices.Sort(wantFiles)
+			if files, err := readDirNames(start.workDir); err != nil || !slices.Equal(files, wantFiles) {
+				t.Errorf("в папке %v, нужны %v, ошибка %v", files, wantFiles, err)
+			}
+			context, _ := dynvalue.Parse([]byte(start.input.Context))
+			base := dynvalue.Get(context, "stateBase")
+			first := dynvalue.Get(dynvalue.Get(context, "approvedFrames"), "0")
+			frame := dynvalue.Get(dynvalue.Get(context, "frames"), "0")
+			if dynvalue.Get(base, "id") != "K01" || dynvalue.Get(base, "path") != "approved-K01.png" ||
+				dynvalue.Get(first, "path") != dynvalue.Get(base, "path") ||
+				dynvalue.Stringify(dynvalue.Get(frame, "referencePaths")) != dynvalue.Stringify(stringsArray(wantRefs)) {
+				t.Errorf("неверные входы задания: %s", start.input.Context)
+			}
+		})
+	}
+}
+
 // TestImagesPromptStateBase — абзац о базовой опоре плана из опор есть только у опоры-состояния.
 func TestImagesPromptStateBase(t *testing.T) {
 	state := textImagesPrompt(imagesPrompt{approved: true, stateBase: true})
-	for _, want := range []string{"stateBase — базовая опора плана из опор", "передай stateBase генератору первым входом", "Композицию, ракурс"} {
+	for _, want := range []string{"stateBase — базовая опора плана из опор", "из approvedFrames", "только один раз", "Если previousFrames нет, передай stateBase генератору первым входом", "Композицию, ракурс"} {
 		if !strings.Contains(state, want) {
 			t.Fatalf("нет %q: %s", want, state)
 		}
@@ -763,13 +864,17 @@ func TestKeyframeImagesNoLimit(t *testing.T) {
 func TestKeyframeImagesMandatoryOverLimit(t *testing.T) {
 	images, manager, input := limitFixture(t)
 	approved := *input.ApprovedFrames
+	input.StateBase = &approved[0]
 	for _, id := range []string{"K03", "K04", "K05"} {
 		approved = append(approved, mediaapi.ApprovedFrame{ID: id, Role: "middle", Path: approved[0].Path})
 	}
 	input.ApprovedFrames = &approved
 	_, err := images.Start(input, agentexec.ImagesRequest{Provider: "test-agent", RequestSha: "sha", Agent: agents.Settings{Provider: "codex"}})
-	if err == nil || !strings.Contains(err.Error(), "нужно 6 обязательных картинок") || !strings.Contains(err.Error(), "не больше 5") {
-		t.Fatalf("ошибка: %v", err)
+	var limit *frameImageLimitError
+	// База состояния уже входит в четыре утверждённые опоры. Без схемы остаётся ровно пять входов.
+	if !errors.As(err, &limit) || limit.frame != "K02" || !limit.canDisableComposition ||
+		limit.budget != (frameImageBudget{limit: 5, previous: 1, approved: 4, composition: 1}) || limit.budget.mandatory() != 6 {
+		t.Fatalf("неверный отказ при создании K02: %v", err)
 	}
 	if len(manager.images) != 0 {
 		t.Fatal("агент запущен несмотря на превышение предела")

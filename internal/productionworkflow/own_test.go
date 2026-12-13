@@ -434,6 +434,10 @@ func TestOwnDescriptionFrameWithoutPrompt(t *testing.T) {
 	if result, err := tools.Run(run.project, "shot_workflow", []string{"decide", "--dir", dir, "--verdict", "approve"}); err != nil || result.Code == nil || *result.Code != 0 {
 		t.Fatalf("принятие описания: %+v %v", result, err)
 	}
+	view, err = run.workflow.View(run.project, "M01", dir)
+	if err != nil || view.CanGenerateFrames || view.Reasons.Frames != nil || view.Reasons.GenerateFrame == nil || *view.Reasons.GenerateFrame != textFramePromptMissing("K01") {
+		t.Fatalf("без промпта нужен только свой файл: %+v, %v", view.Reasons, err)
+	}
 	if _, err := run.workflow.GenerateFrames(context.Background(), run.project, "M01", dir); err == nil || err.Error() != textFramePromptMissing("K01") {
 		t.Fatalf("создание опоры без промпта: %v", err)
 	}

@@ -113,9 +113,11 @@ func (k *KeyframeImages) Start(input mediaapi.ImagesInput, request agentexec.Ima
 		return agents.Job{}, errors.New(textFrameDescriptionsRequired)
 	}
 	// Предел входных картинок генератора агента проверяется до рабочей папки и запуска.
+	snapshot := input.Composition
+	withComposition := snapshot != nil && frameID.MatchString(snapshot.ID) && mediafile.IsImage(snapshot.Path)
 	budgets := make([]frameImageBudget, len(input.Frames))
 	for index, frame := range input.Frames {
-		if budgets[index], err = imageBudget(input, frame, request.Agent.Provider); err != nil {
+		if budgets[index], err = imageBudget(input, frame, request.Agent.Provider, withComposition); err != nil {
 			return agents.Job{}, err
 		}
 	}
@@ -243,22 +245,17 @@ func (k *KeyframeImages) Start(input mediaapi.ImagesInput, request agentexec.Ima
 		item.Set("path", name)
 		previous = append(previous, item)
 	}
-	// Базовая опора плана из опор: опора-состояние редактирует её, а не рисует кадр заново.
+	// agentFrameInput выбирает базу состояния из утверждённых опор. Обе роли используют
+	// одну копию K01, чтобы в пределе генератора осталось место для референса.
 	var stateBase *dynvalue.Object
-	if base := input.StateBase; base != nil && frameID.MatchString(base.ID) && mediafile.IsImage(base.Path) {
-		name := "base-" + base.ID + extname(base.Path)
-		digest, err := pinCopy(base.Path, filepath.Join(directory, name))
-		if err != nil {
-			return agents.Job{}, err
-		}
-		inputs = append(inputs, imagesInput{Path: base.Path, Copy: name, SHA256: digest})
+	if base := input.StateBase; base != nil && approvedCopies[base.ID] != "" {
 		stateBase = dynvalue.NewObject()
 		stateBase.Set("id", base.ID)
-		stateBase.Set("path", name)
+		stateBase.Set("path", approvedCopies[base.ID])
 	}
 	// Снимок вида из камеры — схема композиции создаваемой опоры: ракурс, горизонт и места фигур.
 	var composition *dynvalue.Object
-	if snapshot := input.Composition; snapshot != nil && frameID.MatchString(snapshot.ID) && mediafile.IsImage(snapshot.Path) {
+	if withComposition {
 		name := "composition-" + snapshot.ID + extname(snapshot.Path)
 		digest, err := pinCopy(snapshot.Path, filepath.Join(directory, name))
 		if err != nil {

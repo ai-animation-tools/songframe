@@ -6,7 +6,7 @@ import { savedLooksTexts } from '@shared/texts/saved-looks';
  * решения остаются у useProductionPage и useProductionWorkflow, файлы и согласования — у Go.
  */
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { Box, Chip, LinearProgress, Paper, Stack, Step, StepButton, StepContent, StepLabel, Stepper, Typography } from '@mui/material';
+import { Alert, Box, Chip, LinearProgress, Paper, Stack, Step, StepButton, StepContent, StepLabel, Stepper, Typography } from '@mui/material';
 import { DEFAULT_KEYFRAME_LIMIT, keyframeLimit, mediaProviderInfo, normalizeMediaProvider } from '@shared/media-providers';
 import type { KeyframeNoteScope, ManualVideo, PackageView, ShotProduction } from '@shared/types';
 import type { ProductionPass, ProductionWorkflowView } from '@shared/production-workflow';
@@ -35,6 +35,7 @@ import { PromptLimitAlert } from './PromptLimitAlert';
 import { PromptVariantsText, promptVariantText } from './PromptVariantsText';
 import { RequestChangeDialog } from './RequestChangeDialog';
 import { ActionButton } from '../../../components/ActionButton';
+import { LinkedText } from '../../../components/LinkedText';
 import { promptOverLimit } from '../promptLimit';
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
 import MovieIcon from '@mui/icons-material/Movie';
@@ -404,11 +405,15 @@ export function ProductionPath({
   const jobWaits = !!view?.job && (view.job.status === 'running' || view.job.status === 'failed' || proposalWaits);
   const attention = (key: PlanStepKey): boolean => (key === jobStep && jobWaits) || (key === reviseStep && reviseOpen);
 
+  // Ошибка стыка может прийти и в попытке, и в проходе плана. Показываем её
+  // над опорами один раз. Условия кнопок от совпадения текстов не зависят.
+  const framesReason = path.current === 'frames' && !blocked && !view?.replaceFrame ? view?.reasons.frames : null;
   const panel = (step: PlanStepKey, questionOpen: boolean): ReactNode => (
     // questionOpen скрывает действия: и при открытом вопросе, и пока панель не перечитала утверждённый перенесённый промпт.
     <ProductionWorkflowPanel
       key={`${project}:${shot.id}:${packageSelection}`}
       workflow={workflow}
+      shownProblem={framesReason}
       packageDir={packageDir}
       decisionToken={pkg?.decisionToken}
       decision={pkg?.decision}
@@ -544,12 +549,6 @@ export function ProductionPath({
     (view?.proposal?.stage === 'frames' && (view.proposal.status === 'running' || view.job?.status === 'running')) ||
     (receiving && pkg?.request?.kind === 'image' && REQUEST_IN_FLIGHT.includes(attemptStatus));
 
-  // Почему опору нельзя создать или поставить: одна подпись на шаг, а не под каждой опорой.
-  const framesReason =
-    view && !blocked && !view.canGenerateFrames && !view.replaceFrame
-      ? (view.reasons.frames ?? productionTexts.productionWorkflowPanel.descriptionRequired)
-      : null;
-
   /** Содержимое шага: current — рабочий вид, иначе только чтение материалов. */
   const body = (key: PlanStepKey, current: boolean): ReactNode => {
     if (current && pkg?.request?.notCreatedRecovery) return resume;
@@ -586,9 +585,15 @@ export function ProductionPath({
             {/* Пройденный шаг: снимок, по которому создавались опоры, — для сравнения с ними. */}
             {!current && view?.composition?.enabled && view.composition.frames.length ? <CompositionPanel composition={view.composition} /> : null}
             {current && framesReason ? (
-              <Typography variant="body2" color="text.secondary">
-                {framesReason}
-              </Typography>
+              view?.problems.includes(framesReason) ? (
+                <Alert severity="warning">
+                  <LinkedText text={framesReason} />
+                </Alert>
+              ) : (
+                <Typography variant="body2" color="text.secondary">
+                  {framesReason}
+                </Typography>
+              )
             ) : null}
             {pkg ? (
               <PackageKeyframes
@@ -848,6 +853,7 @@ export function ProductionPath({
       {pkg ? (
         <PackageNotices
           pkg={pkg}
+          shownProblem={framesReason}
           busy={blocked}
           busyReason={busyReason}
           frameRunning={frameRunning}

@@ -236,6 +236,9 @@ function nowState(
     case 'description':
       return action(texts.prepareDescription);
     case 'frames':
+      // В шапке предлагаем только доступное действие. Сама причина остаётся на шаге.
+      if (workflow?.reasons.frames) return action(texts.framesBlocked);
+      if (workflow?.nextFrame && workflow.reasons.generateFrame) return action(texts.importFrame({ frame: workflow.nextFrame }));
       return action(workflow?.nextFrame ? texts.chooseFrame({ frame: workflow.nextFrame }) : texts.questionOpen);
     case 'edit':
       return action(texts.preparePrompt);

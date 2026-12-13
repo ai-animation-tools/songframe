@@ -144,6 +144,8 @@ flowchart TD
   classDef bad fill:#F1EFE8,stroke:#5F5E5A,color:#2C2C2A,stroke-dasharray:4 3
 ```
 
+Перед выбором действия [проход плана](../internal/productionworkflow/workflow.go) определяет общую причину запрета создания и импорта (`reasons.frames`) и исключение для замены кандидата (`replaceFrame`). Если импорт доступен, [расчёт входов](../internal/productionworkflow/keyframes_limit.go) отдельно проверяет создание. Отсутствие сведений о стыке, пустой промпт и превышение предела обязательными картинками дают причину только для генерации (`reasons.generateFrame`). [Карточка](../frontend/src/renderer/pages/ProductionPage/components/FrameActions.tsx) показывает её до подтверждения. Лишние необязательные референсы дают предупреждение и не запрещают запуск. При запуске [Go](../internal/productionworkflow/frames.go) снова проверяет доступность и источник кадра, а задание агента сверяет фактические входы с пределом до создания рабочей папки.
+
 Опору, которую уже не вернуть на месте (запрос подготовлен или отправлен), исправляют в «Новой попытке с теми же опорами».
 
 ## Видеопромпт и способ генерации
@@ -342,14 +344,14 @@ flowchart LR
     refs["references: подписи копий,<br/>чья это сущность или кадр какого плана"]
     approved["approvedFrames: уже утверждённые опоры,<br/>при движении камеры — только облик"]
     previous["previousFrames:<br/>снятый кандидат при доработке"]
-    base["stateBase: утверждённая K01<br/>только у плана из опор"]
+    base["stateBase: та же копия K01 из approvedFrames<br/>только у плана из опор"]
     edit["editBase: ближайшая утверждённая —<br/>основа правки при неподвижной камере"]
     notes["notes: указания и замечания к опорам"]
     layout["frame и scheme: факты кадра и схема<br/>только у плана с точкой съёмки"]
   end
   subgraph work["Рабочая папка задания"]
     direction LR
-    copies["Копии только для чтения:<br/>reference-NN, approved-Kxx, previous-Kxx, base-K01"]
+    copies["Копии только для чтения:<br/>reference-NN, approved-Kxx, previous-Kxx"]
   end
   task --> agent(("Агент изображений<br/>пишет только в рабочую папку"))
   context --> agent

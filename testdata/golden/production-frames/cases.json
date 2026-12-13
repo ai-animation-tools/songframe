@@ -582,7 +582,7 @@
           "op": "generate",
           "shot": "M01",
           "packageDir": "plan/batches/M01-attempt-01",
-          "error": "Сначала утвердите описание и план опор.",
+          "error": "идёт задание агента или операция попытки",
           "local": "unchanged",
           "packages": "unchanged",
           "jobs": "unchanged"
@@ -7761,7 +7761,7 @@
         {
           "op": "generate",
           "shot": "M01",
-          "error": "Сначала утвердите описание и план опор.",
+          "error": "нужна выбранная попытка с принятым описанием",
           "local": "unchanged",
           "packages": "unchanged",
           "jobs": "unchanged"
@@ -7977,7 +7977,7 @@
           "op": "generate",
           "shot": "M01",
           "packageDir": "plan/batches/M01-attempt-01",
-          "error": "Сначала утвердите описание и план опор.",
+          "error": "идёт задание агента или операция попытки",
           "local": "unchanged",
           "packages": "unchanged",
           "jobs": "unchanged"
@@ -8191,7 +8191,7 @@
           "op": "generate",
           "shot": "M01",
           "packageDir": "plan/batches/M01-attempt-01",
-          "error": "Сначала утвердите описание и план опор.",
+          "error": "сначала примите описание плана",
           "local": "unchanged",
           "packages": "unchanged",
           "jobs": "unchanged"
@@ -8544,7 +8544,7 @@
           "op": "generate",
           "shot": "M01",
           "packageDir": "plan/batches/M01-attempt-01",
-          "error": "Сначала утвердите описание и план опор.",
+          "error": "опоры уже приняты",
           "local": "unchanged",
           "packages": "unchanged",
           "jobs": "unchanged"
@@ -8847,7 +8847,7 @@
           "op": "generate",
           "shot": "M01",
           "packageDir": "plan/batches/M01-attempt-01",
-          "error": "Сначала утвердите описание и план опор.",
+          "error": "сначала утвердите опору K01 или отправьте её на доработку",
           "local": "unchanged",
           "packages": "unchanged",
           "jobs": "unchanged"
@@ -10460,7 +10460,7 @@
           "op": "generate",
           "shot": "M01",
           "packageDir": "plan/batches/M01-attempt-01",
-          "error": "Сначала утвердите описание и план опор.",
+          "error": "сначала ответьте на вопрос согласования на шаге плана",
           "local": "unchanged",
           "packages": "unchanged",
           "jobs": "unchanged"
@@ -12131,7 +12131,7 @@
               "path": "incoming/K01.png"
             }
           ],
-          "error": "Сначала утвердите описание и план опор.",
+          "error": "нужна выбранная попытка с принятым описанием",
           "local": "unchanged",
           "packages": "unchanged",
           "jobs": "unchanged"
@@ -12155,7 +12155,7 @@
               "path": "incoming/K01.png"
             }
           ],
-          "error": "Сначала утвердите описание и план опор.",
+          "error": "идёт задание агента или операция попытки",
           "local": "unchanged",
           "packages": "unchanged",
           "jobs": "unchanged"

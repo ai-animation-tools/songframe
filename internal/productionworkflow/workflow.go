@@ -185,7 +185,10 @@ func randomUUID() string {
 type Reasons struct {
 	Prepare  *string `json:"prepare"`
 	Continue *string `json:"continue"`
-	Frames   *string `json:"frames"`
+	// Frames — общая причина для создания и импорта. GenerateFrame — только
+	// для создания следующей опоры, когда свой файл по-прежнему доступен.
+	Frames        *string `json:"frames"`
+	GenerateFrame *string `json:"generateFrame,omitempty"`
 	// Manual — почему нельзя собрать пакет ручной генерации; nil — можно или план не ручной.
 	Manual *string `json:"manual,omitempty"`
 	// References — почему референсы попытки по референсам сейчас не меняются; поле опускается,
@@ -324,7 +327,8 @@ func (w *Workflow) view(project, shot, packageDir string) (View, error) {
 	if gateErr == nil {
 		job, err = w.refresh(c, relevant)
 	} else {
-		c.Problems = append(c.Problems, gateErr.Error())
+		c.frameProblem = gateErr.Error()
+		c.Problems = append(c.Problems, c.frameProblem)
 	}
 	if err != nil {
 		return View{}, err
@@ -333,16 +337,10 @@ func (w *Workflow) view(project, shot, packageDir string) (View, error) {
 		(c.PackageDir != "" && w.options.IsPackageBusy != nil && w.options.IsPackageBusy(canonical, c.PackageDir))
 	pending := dynvalue.Truthy(c.workflowValue("pending_decision"))
 	descriptionApproved := c.workflowValue("description_approved") == true
-	decision := c.workflowValue("decision")
-	frameRevision := dynvalue.Get(decision, "stage") == "keyframes_review" && dynvalue.Get(decision, "verdict") == "revise"
 	proposalPending := relevant.active()
 	enabled := !busy && !proposalPending && len(c.OriginProblems) == 0 && len(c.Problems) == 0 && !pending && !c.Paid
 	stage, _ := c.workflowValue("stage").(string)
 	imagePhase := strings.HasPrefix(stage, "image_")
-	// Неприменённое предложение блокирует опоры сразу, а не отказом после выбора файла; причину
-	// reasons.frames уже называет.
-	imageEnabled := !busy && !proposalPending && len(c.OriginProblems) == 0 && !slices.ContainsFunc(c.Problems, func(problem string) bool { return !strings.HasPrefix(problem, textVideoSettingsIncomplete) }) &&
-		!pending && !c.Paid && !imagePhase
 	scenarioApproved := w.options.IsScenarioApproved(canonical)
 	framesApproved, err := c.FramesApproved()
 	if err != nil {
@@ -376,14 +374,9 @@ func (w *Workflow) view(project, shot, packageDir string) (View, error) {
 	if c.DerivedFrom != "" {
 		derived = derivedshot.Reason(c.DerivedFrom)
 	}
-	undecided := c.UndecidedFrame()
 	nextFrame := c.NextFrame()
-	// Кандидата опоры на открытом вопросе можно заменить своим файлом без замечания: остальные
-	// условия те же, что у импорта опор.
-	replaceFrame := ""
-	if frame, ok := dynvalue.Get(c.workflowValue("pending_decision"), "frame").(string); ok && derived == "" && !c.SceneChanged && !busy && !proposalPending && !c.Paid && !imagePhase {
-		replaceFrame = frame
-	}
+	// Импорту и запуску мешает активное предложение любой попытки этого плана.
+	frameReason, replaceFrame := frameAvailability(c, derived, busy, stored.active(), imagePhase, framesApproved, nextFrame)
 	manual, err := manualReason(c, derived, common, imagePhase)
 	if err != nil {
 		return View{}, err
@@ -394,7 +387,7 @@ func (w *Workflow) view(project, shot, packageDir string) (View, error) {
 		Reasons: Reasons{
 			Prepare:  optional(prepareReason(derived, busy, imagePhase, scenarioApproved, c.Problems)),
 			Continue: optional(continueReason(c, derived, common, imagePhase, nextStage, speechMismatch, framesApproved, descriptionApproved)),
-			Frames:   optional(framesReason(c, derived, common, imagePhase, framesApproved, descriptionApproved || frameRevision, undecided)),
+			Frames:   optional(frameReason),
 			Manual:   optional(manual),
 		},
 		Manual: c.Manual, SingleFrame: c.SingleFrame, StaticShot: c.StaticShot, GenerationMethod: generationMethod(c), CanBuildManual: c.Manual && manual == "" && !pending && !proposalPending && !busy, PromptMaxChars: c.PromptLimit(),
@@ -406,13 +399,11 @@ func (w *Workflow) view(project, shot, packageDir string) (View, error) {
 		// утверждённый видеопромпт дорабатывается и при нём (ниже, по этапу доработки).
 		CanRevise: derived == "" && !busy && !proposalPending && !imagePhase && c.PackageDir != "" && len(c.Problems) == 0 &&
 			(!pending || promptReplacesRequest(c) || len(c.OriginProblems) > 0 || len(c.OriginMissing) > 0),
-		CanGenerateFrames: derived == "" && !c.SceneChanged && imageEnabled && c.PackageDir != "" && !framesApproved && dynvalue.Truthy(nextFrame) &&
-			(descriptionApproved || frameRevision),
 		Paid: c.Paid, FramePrompts: dynvalue.Raw(c.FramePrompts), NextFrame: dynvalue.Raw(nextFrame),
 		ApprovedFrameIDs: dynvalue.Raw(&dynvalue.Array{Items: c.ApprovedFrameIDs()}), Problems: c.Problems, Proposal: json.RawMessage("null"), Job: job,
 	}
-	// Старые попытки без квитанции молчат при чтении. Известная проблема показывается
-	// только у незавершённой попытки до оплаты; получению уже отправленного она не мешает.
+	// В общих предупреждениях показываем подтверждённую проблему до оплаты.
+	// Отсутствие сведений о стыке относится к созданию опоры, а не к просмотру попытки.
 	if !c.Paid {
 		view.Problems = append(slices.Clone(c.Problems), c.OriginProblems...)
 	}
@@ -470,7 +461,10 @@ func (w *Workflow) view(project, shot, packageDir string) (View, error) {
 	if view.Composition, err = c.composition(agentImageProvider(generation)); err != nil {
 		return View{}, err
 	}
-	view.FrameReferences = frameReferences(c, generation, view.Composition)
+	if view.Reasons.Frames == nil {
+		view.FrameReferences, view.Reasons.GenerateFrame = frameReferences(c, generation, view.Composition)
+		view.CanGenerateFrames = view.Reasons.GenerateFrame == nil
+	}
 	// Ошибка чтения реестра уже остановила бы ReadContext: здесь она означает лишь «нечего показать».
 	if set, err := shotFrames(canonical, shot); err == nil && c.DerivedFrom == "" && len(set.Dropped) > 0 {
 		view.DroppedShotFrames = &DroppedShotFrames{Limit: shotFramesLimit, Frames: set.Dropped}
@@ -540,33 +534,49 @@ func continueReason(c *Context, derived, common string, imagePhase bool, nextSta
 	return ""
 }
 
-// framesReason — reasons.frames: почему следующую опору нельзя создать.
-func framesReason(c *Context, derived, common string, imagePhase, framesApproved, descriptionReady bool, undecided any) string {
+// frameAvailability возвращает общую причину запрета и опору, которую можно заменить.
+// Открытый вопрос допускает другой файл только для своего кандидата и не отменяет запрет записи.
+func frameAvailability(c *Context, derived string, busy, proposalPending, imagePhase, framesApproved bool, nextFrame any) (reason, replaceFrame string) {
+	pending := c.workflowValue("pending_decision")
+	decision := c.workflowValue("decision")
+	revision := dynvalue.Get(decision, "stage") == "keyframes_review" && dynvalue.Get(decision, "verdict") == "revise"
 	switch {
 	case len(c.OriginProblems) > 0:
-		return strings.Join(c.OriginProblems, " ")
+		return c.OriginProblems[0], ""
+	case c.frameProblem != "":
+		return c.frameProblem, ""
 	case derived != "":
-		return derived
+		return derived, ""
 	case c.PackageDir == "":
-		return textAcceptedDescriptionRequired
+		return textAcceptedDescriptionRequired, ""
 	case c.SceneChanged:
-		return textSceneChangedReason
-	case common != "":
-		return common
+		return textSceneChangedReason, ""
+	case busy:
+		return textOperationBusy, ""
+	case proposalPending:
+		return textResolveProposalFirst, ""
+	case dynvalue.Truthy(pending):
+		if !c.Paid && !imagePhase {
+			replaceFrame, _ = dynvalue.Get(pending, "frame").(string)
+		}
+		return textResolvePackageQuestionFirst, replaceFrame
 	case c.Paid:
-		return textAttemptAlreadySent
+		return textAttemptAlreadySent, ""
 	case framesApproved:
-		return textFramesAlreadyAccepted
-	case dynvalue.Truthy(undecided):
-		return textAcceptFrameFirstHint(dynvalue.ToString(undecided))
+		return textFramesAlreadyAccepted, ""
 	case len(c.FramePrompts.Items) == 0:
-		return textFramePlanMissing
-	case !descriptionReady:
-		return textAcceptDescriptionFirst
+		return textFramePlanMissing, ""
+	case c.workflowValue("description_approved") != true && !revision:
+		return textAcceptDescriptionFirst, ""
 	case imagePhase:
-		return textResolveImageFirst
+		return textResolveImageFirst, ""
+	case !dynvalue.Truthy(nextFrame):
+		if undecided := c.UndecidedFrame(); undecided != nil {
+			return textAcceptFrameFirstHint(dynvalue.ToString(undecided)), ""
+		}
+		return textAllFramesCreated, ""
 	}
-	return ""
+	return "", ""
 }
 
 // refresh пересчитывает устаревание записи и переводит предложение

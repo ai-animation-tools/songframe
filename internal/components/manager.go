@@ -374,7 +374,7 @@ func (m *Manager) discover() []candidate {
 				c.state.Status = "missing"
 				c.state.Reason = "Не найден обязательный файл: " + name
 				if id == "ort-cpu" && name == c.state.Paths["ort-library"] {
-					c.state.Reason = "Не найдена библиотека ONNX Runtime: " + name
+					c.state.Reason = textMissingORT(name)
 				}
 				break
 			}
@@ -455,6 +455,28 @@ func (m *Manager) Cancel() {
 	}
 }
 
+// unknownOperation сохраняет отклонённый ID независимо от языка диагностики.
+type unknownOperation struct{ id string }
+
+func (e unknownOperation) Error() string {
+	return "неизвестная операция: " + e.id
+}
+
+// textMissingORT называет рабочую библиотеку, даже если отсутствуют и документы пакета.
+func textMissingORT(path string) string {
+	return "Не найдена библиотека ONNX Runtime: " + path
+}
+
+// textModelWaiting передаёт модели объяснение отказа её зависимости.
+func textModelWaiting(reason string) string {
+	return "Файл модели проверен. Для проверки и работы модели нужен ONNX Runtime CPU: " + reason
+}
+
+// textFileMismatch одинаково объясняет ранний отказ по размеру и несовпадение после чтения.
+func textFileMismatch(path string) string {
+	return "файл не совпадает с закреплённым SHA/размером: " + path
+}
+
 // Check проверяет зависимости выбранных функций без скачивания или изменения исходных файлов.
 // Force заново хеширует набор; обычный повтор использует подтверждение неизменных метаданных.
 func (m *Manager) Check(ctx context.Context, operationIDs []string, force bool) (result Snapshot, resultErr error) {
@@ -476,7 +498,7 @@ func (m *Manager) Check(ctx context.Context, operationIDs []string, force bool) 
 	}
 	for _, id := range operationIDs {
 		if !known[id] {
-			return m.State(), fmt.Errorf("неизвестная операция: %s", id)
+			return m.State(), unknownOperation{id}
 		}
 	}
 	ctx, cancel := context.WithCancel(ctx)
@@ -613,8 +635,7 @@ func (m *Manager) waitForRuntime(candidates []candidate, models []ModelFile) {
 		if saved.signature == c.signature && (saved.status == "incompatible" || saved.status == "error") {
 			continue
 		}
-		reason := "Файл модели проверен. Для проверки и работы модели нужен ONNX Runtime CPU: " + runtime.Reason
-		m.save(c, "blocked", reason, c.artifact.Version)
+		m.save(c, "blocked", textModelWaiting(runtime.Reason), c.artifact.Version)
 	}
 }
 
@@ -686,7 +707,7 @@ func (m *Manager) verifyFiles(ctx context.Context, c candidate, force bool) erro
 		}
 		if info.Size() != file.Bytes {
 			f.Close()
-			return fmt.Errorf("файл не совпадает с закреплённым SHA/размером: %s", name)
+			return errors.New(textFileMismatch(name))
 		}
 		hash := sha256.New()
 		buffer := make([]byte, 256*1024)
@@ -714,7 +735,7 @@ func (m *Manager) verifyFiles(ctx context.Context, c candidate, force bool) erro
 			return err
 		}
 		if count != file.Bytes || hex.EncodeToString(hash.Sum(nil)) != file.SHA256 {
-			return fmt.Errorf("файл не совпадает с закреплённым SHA/размером: %s", name)
+			return errors.New(textFileMismatch(name))
 		}
 	}
 	if signature(c.files) != c.signature {

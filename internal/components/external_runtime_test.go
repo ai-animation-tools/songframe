@@ -32,6 +32,24 @@ func explicitORTLibrary(t *testing.T, m *Manager) (string, string) {
 	return root, library
 }
 
+// requireMissingORT выводит ожидаемый путь из выбранного корня и роли в манифесте.
+// При отсутствии нескольких файлов в объяснение должна попасть именно библиотека.
+func requireMissingORT(t *testing.T, m *Manager, c ComponentState, source, root string) {
+	t.Helper()
+	a, ok := m.artifact("ort-cpu")
+	if !ok || a.Entrypoints["ort-library"] == "" {
+		t.Fatal("нет рабочей библиотеки в манифесте")
+	}
+	if source == "managed" {
+		root = filepath.Join(m.profile, "components", a.ID)
+	}
+	path := filepath.Join(root, filepath.FromSlash(a.Entrypoints["ort-library"]))
+	if c.Source != source || c.Status != "missing" || c.Paths["ort-library"] != path ||
+		c.Reason != textMissingORT(path) || !strings.Contains(c.Reason, path) || strings.Contains(strings.ReplaceAll(c.Reason, path, ""), "LICENSE") {
+		t.Fatalf("ожидалась отсутствующая библиотека %s: %+v", path, c)
+	}
+}
+
 // TestManagerWrongORTFolderNamesLibraryFirst воспроизводит выбор FFmpeg bin в поле внешнего ORT.
 // Повторный опрос не должен менять путь или объяснять отсутствие runtime через LICENSE.
 func TestManagerWrongORTFolderNamesLibraryFirst(t *testing.T) {
@@ -41,20 +59,21 @@ func TestManagerWrongORTFolderNamesLibraryFirst(t *testing.T) {
 	if _, err := m.Configure(Selection{ORTDirectory: pair}); err != nil {
 		t.Fatal(err)
 	}
+	afterPoll := preserveFiles(t, m.profile, pair)
 	initial := component(t, m.State(), "ort-cpu")
-	if initial.Status != "missing" || !strings.Contains(initial.Reason, "Не найдена библиотека ONNX Runtime:") || strings.Contains(initial.Reason, "LICENSE") {
-		t.Fatalf("%+v", initial)
-	}
+	requireMissingORT(t, m, initial, "explicit", pair)
 	for i := 0; i < 30; i++ {
 		if got := component(t, m.State(), "ort-cpu"); !reflect.DeepEqual(got, initial) {
 			t.Fatalf("нестабильный snapshot: %+v %+v", initial, got)
 		}
 	}
-	snapshot, err := m.Check(context.Background(), []string{"prepare-vocals"}, false)
+	afterPoll()
+	snapshot, err := checkReadOnly(t, m, []string{"prepare-vocals"}, false, pair)
+	requireUnavailable(t, snapshot, "prepare-vocals", "ort-cpu", "missing")
 	if err == nil || *native != 0 || *media != 1 || component(t, snapshot, "ffmpeg").Status != "ready" {
 		t.Fatalf("native=%d media=%d error=%v state=%+v", *native, *media, err, snapshot)
 	}
-	if !reflect.DeepEqual(component(t, snapshot, "ort-cpu").Paths, initial.Paths) || snapshot.Selection.ORTDirectory != pair {
+	if !reflect.DeepEqual(component(t, snapshot, "ort-cpu"), initial) || snapshot.Selection.ORTDirectory != pair {
 		t.Fatal("проверка изменила выбранный путь")
 	}
 }
@@ -62,15 +81,21 @@ func TestManagerWrongORTFolderNamesLibraryFirst(t *testing.T) {
 // TestManagerOperationalEntrypointsPrecedeDocuments проверяет одинаковую причину для всех источников.
 // При отсутствии runtime и notices managed сообщает прежде всего рабочую библиотеку.
 func TestManagerOperationalEntrypointsPrecedeDocuments(t *testing.T) {
-	m, _, _ := testManager(t)
+	m, media, native := testManager(t)
+	afterPoll := preserveFiles(t, m.profile)
 	initial := component(t, m.State(), "ort-cpu")
-	if !strings.Contains(initial.Reason, "Не найдена библиотека ONNX Runtime:") {
-		t.Fatalf("%+v", initial)
-	}
+	requireMissingORT(t, m, initial, "managed", "")
 	for i := 0; i < 30; i++ {
-		if got := component(t, m.State(), "ort-cpu"); got.Reason != initial.Reason || !reflect.DeepEqual(got.Paths, initial.Paths) {
+		if got := component(t, m.State(), "ort-cpu"); !reflect.DeepEqual(got, initial) {
 			t.Fatalf("нестабильная причина: %+v", got)
 		}
+	}
+	afterPoll()
+	installSynthetic(t, m, "ffmpeg")
+	state, err := checkReadOnly(t, m, []string{"prepare-vocals"}, false)
+	requireUnavailable(t, state, "prepare-vocals", "ort-cpu", "missing")
+	if err == nil || *native != 0 || *media != 1 || !reflect.DeepEqual(component(t, state, "ort-cpu"), initial) {
+		t.Fatalf("проверка отсутствующей библиотеки: %v native=%d media=%d", err, *native, *media)
 	}
 	a, _ := m.artifact("ffmpeg")
 	c := candidate{artifact: a, state: ComponentState{Paths: map[string]string{"ffmpeg": "/binary/ffmpeg", "ffprobe": "/binary/ffprobe"}}, files: map[string]string{"LICENSE": "/docs/LICENSE", "ffmpeg": "/binary/ffmpeg", "ffprobe": "/binary/ffprobe", "doc/z": "/docs/z"}}
@@ -283,7 +308,7 @@ func TestExternalORTNativeChild(t *testing.T) {
 // TestManagerExplicitModelsKeepPinnedHashes не переносит исключение внешнего runtime на веса и словарь.
 // Произвольный открываемый файл модели по-прежнему непригоден без SHA принятого lock.
 func TestManagerExplicitModelsKeepPinnedHashes(t *testing.T) {
-	m, _, _ := testManager(t)
+	m, media, native := testManager(t)
 	installSynthetic(t, m, "ffmpeg")
 	installSynthetic(t, m, "ort-cpu")
 	file := filepath.Join(t.TempDir(), "Произвольная модель.onnx")
@@ -293,9 +318,17 @@ func TestManagerExplicitModelsKeepPinnedHashes(t *testing.T) {
 	if _, err := m.Configure(Selection{VocalsFile: file}); err != nil {
 		t.Fatal(err)
 	}
-	snapshot, err := m.Check(context.Background(), []string{"prepare-vocals"}, false)
-	vocals := component(t, snapshot, "voc-ft")
-	if err == nil || vocals.Status != "incompatible" || !strings.Contains(vocals.Reason, "SHA/размером") || vocals.Paths["model"] != file {
-		t.Fatalf("SHA внешней модели ослаблен: %v %+v", err, vocals)
+	probe := m.options.ort
+	m.options.ort = func(ctx context.Context, path string, models []ModelFile) (ORTReport, error) {
+		if len(models) != 0 {
+			t.Fatal("внешняя модель передана в ORT без проверки файла")
+		}
+		return probe(ctx, path, models)
+	}
+	snapshot, err := checkReadOnly(t, m, []string{"prepare-vocals"}, false, filepath.Dir(file))
+	requireModelFileFailure(t, m, snapshot, err, "voc-ft", file)
+	requireUnavailable(t, snapshot, "prepare-vocals", "voc-ft", "incompatible")
+	if *media != 1 || *native != 1 || component(t, snapshot, "ort-cpu").Status != "ready" || component(t, snapshot, "voc-ft").Source != "explicit" {
+		t.Fatalf("внешняя модель: media=%d native=%d", *media, *native)
 	}
 }

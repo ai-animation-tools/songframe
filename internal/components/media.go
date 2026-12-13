@@ -58,6 +58,18 @@ type mediaFailure struct{ status, reason string }
 
 func (e *mediaFailure) Error() string { return e.reason }
 
+// Оба ограничения дают статус error. Причину можно различить через errors.Is
+// без разбора сообщения и без изменения результата для вызывающей операции.
+var (
+	errMediaTimeout = &mediaFailure{"error", "Превышено время ожидания медиакоманды."}
+	errMediaOutput  = &mediaFailure{"error", "Медиакоманда превысила допустимый объём вывода."}
+)
+
+// textVersionMismatch выводит токены в порядке проверки программ.
+func textVersionMismatch(ffmpeg, ffprobe string) string {
+	return "Версии FFmpeg и ffprobe не совпадают: " + ffmpeg + ", " + ffprobe
+}
+
 // mediaRunner владеет временными файлами одного вызова и кэшем списков возможностей.
 // Он не разделяется между горутинами; все дочерние процессы наследуют отмену caller.
 type mediaRunner struct {
@@ -86,10 +98,10 @@ func (r *mediaRunner) run(program string, args ...string) ([]byte, error) {
 		return nil, &mediaFailure{"cancelled", "Проверка отменена: " + r.ctx.Err().Error()}
 	}
 	if errors.Is(err, process.ErrTimeout) {
-		return nil, &mediaFailure{"error", "Превышено время ожидания медиакоманды."}
+		return nil, errMediaTimeout
 	}
 	if result.StdoutTruncated || result.StderrTruncated {
-		return nil, &mediaFailure{"error", "Медиакоманда превысила допустимый объём вывода."}
+		return nil, errMediaOutput
 	}
 	if err != nil {
 		status := "error"
@@ -159,7 +171,7 @@ func ProbeFFmpeg(ctx context.Context, manifest Manifest, pair FFmpegPair) (Media
 		versions = append(versions, fields[2])
 	}
 	if versions[0] != versions[1] {
-		return failPair(&mediaFailure{"incompatible", "Версии FFmpeg и ffprobe не совпадают: " + strings.Join(versions, ", ")})
+		return failPair(&mediaFailure{"incompatible", textVersionMismatch(versions[0], versions[1])})
 	}
 	report.Version = versions[0]
 	dir, err := os.MkdirTemp("", "SongFrame медиа ")

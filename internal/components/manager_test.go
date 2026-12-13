@@ -8,10 +8,13 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"songframe/internal/golden"
 )
 
 // testManager подменяет только вызовы процессов, оставляя настоящее обнаружение и профиль.
@@ -64,6 +67,64 @@ func operation(t *testing.T, s Snapshot, id string) OperationState {
 	}
 	t.Fatalf("нет операции %s", id)
 	return OperationState{}
+}
+
+// preserveFiles сверяет пути и содержимое обычных файлов профиля и внешних каталогов.
+// Снимок делается после подготовки входа, до проверки или опроса состояния.
+func preserveFiles(t *testing.T, roots ...string) func() {
+	t.Helper()
+	digest := func(root string) string {
+		t.Helper()
+		value, err := golden.TreeDigest(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return value
+	}
+	before := make(map[string]string)
+	for _, root := range roots {
+		before[root] = digest(root)
+	}
+	return func() {
+		t.Helper()
+		for root, value := range before {
+			if digest(root) != value {
+				t.Errorf("проверка изменила файлы в %s", root)
+			}
+		}
+	}
+}
+
+// checkReadOnly сверяет ответ с последующим опросом страницы. Проверка не должна
+// менять выбор, начинать установку или лишать пользователя доступа к проекту.
+func checkReadOnly(t *testing.T, m *Manager, ids []string, force bool, external ...string) (Snapshot, error) {
+	t.Helper()
+	defer preserveFiles(t, append(external, m.profile)...)()
+	selection := m.State().Selection
+	state, err := m.Check(context.Background(), ids, force)
+	if state.Checking || state.Selection != selection || m.Installation().Status != "idle" || !reflect.DeepEqual(state, m.State()) {
+		t.Fatal("проверка не завершилась со стабильным выбором и состоянием", state)
+	}
+	for _, id := range []string{"project-view", "timing-view"} {
+		if operation(t, state, id).Status != "ready" {
+			t.Fatal("проверка заблокировала просмотр", id)
+		}
+	}
+	return state, err
+}
+
+// requireUnavailable проверяет запрет самой операции и передачу причины первой
+// негодной зависимости. Соседняя ошибка модели может иметь тот же статус.
+func requireUnavailable(t *testing.T, state Snapshot, id, dependency, status string) {
+	t.Helper()
+	op, cause := operation(t, state, id), component(t, state, dependency)
+	if op.Status != status || cause.Status != status || strings.TrimSpace(cause.Reason) == "" ||
+		!strings.Contains(strings.ReplaceAll(op.Reason, cause.Reason, ""), dependency) || !strings.Contains(op.Reason, cause.Reason) {
+		t.Fatalf("%s должна быть недоступна из-за %s (%s): %+v, %+v", id, dependency, status, op, cause)
+	}
+	if operation(t, state, "audio-pcm").Status != "ready" {
+		t.Fatal("отказ модели или её зависимости заблокировал звук")
+	}
 }
 
 // externalPair создаёт файлы с пробелами/кириллицей; исполнение в этих тестах подменено границей probe.
@@ -318,9 +379,11 @@ func TestManagerCancelAndConfiguration(t *testing.T) {
 
 // TestManagerSettingsRecoveryAndReadOnlyState не меняет повреждённый профиль до явного Configure.
 func TestManagerSettingsRecoveryAndReadOnlyState(t *testing.T) {
-	m, _, _ := testManager(t)
+	m, media, native := testManager(t)
 	name := filepath.Join(m.profile, "components.json")
-	os.WriteFile(name, []byte("broken"), 0o600)
+	if err := os.WriteFile(name, []byte("broken"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	again := newManager(m.profile, m.manifest, m.options)
 	s := again.State()
 	if s.Problem == "" || operation(t, s, "project-view").Status != "ready" || operation(t, s, "audio-pcm").Status == "ready" {
@@ -338,8 +401,24 @@ func TestManagerSettingsRecoveryAndReadOnlyState(t *testing.T) {
 	if reopened.State().Problem != "" || reopened.State().Selection.FFmpegDirectory != pair {
 		t.Fatal("выбор не сохранён")
 	}
-	if _, err := reopened.Check(context.Background(), []string{"shell.execute"}, false); err == nil || !strings.Contains(err.Error(), "неизвестная") {
-		t.Fatal(err)
+	// Неизвестный ID отклоняет весь запрос, даже когда перед ним есть доступная операция.
+	const invalid = "shell.execute"
+	for _, ids := range [][]string{{invalid}, {"audio-pcm", invalid}} {
+		before := reopened.State()
+		got, err := checkReadOnly(t, reopened, ids, false, pair)
+		if !errors.Is(err, unknownOperation{invalid}) || !strings.Contains(err.Error(), invalid) ||
+			!reflect.DeepEqual(got, before) || *media != 0 || *native != 0 {
+			t.Fatalf("отказ для %v: %v, media=%d native=%d", ids, err, *media, *native)
+		}
+		// Wails передаёт сообщение отдельно от JSON причины. Внутренний ID
+		// не должен менять форму ответа для клиента.
+		if data, marshalErr := json.Marshal(err); marshalErr != nil || string(data) != "{}" {
+			t.Fatalf("причина в ответе Wails: %s, %v", data, marshalErr)
+		}
+	}
+	got, err := checkReadOnly(t, reopened, []string{"audio-pcm"}, false, pair)
+	if err != nil || operation(t, got, "audio-pcm").Status != "ready" || *media != 1 || *native != 0 {
+		t.Fatalf("проверка после отказа: %v, media=%d native=%d", err, *media, *native)
 	}
 }
 

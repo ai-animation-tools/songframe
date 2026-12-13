@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -27,6 +28,12 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+// Токены ответа подставных программ — данные, которые диагностика должна сохранить.
+const (
+	testFFmpegVersion = "проверочная-версия"
+	testOtherVersion  = "другая-версия"
+)
+
 // mediaTestHelper имитирует только процессную границу. Настоящие кодеки и рецепты
 // проверяются отдельным добровольным TestProbeFFmpegNative на явном каталоге бинарников.
 func mediaTestHelper(mode string) {
@@ -35,8 +42,27 @@ func mediaTestHelper(mode string) {
 		role = "ffprobe"
 	}
 	args := os.Args[1:]
+	if path := os.Getenv("SONGFRAME_MEDIA_TEST_CALLS"); path != "" {
+		log, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600)
+		if err != nil {
+			os.Exit(5)
+		}
+		_, err = fmt.Fprintln(log, role, strings.Join(args, " "))
+		if log.Close() != nil || err != nil {
+			os.Exit(5)
+		}
+	}
 	if mode == "hang" {
 		time.Sleep(time.Minute)
+		return
+	}
+	if mode == "stderr-overflow" {
+		os.Stderr.Write(bytes.Repeat([]byte("x"), 16*1024+1))
+		return
+	}
+	if mode == "at-limit" {
+		os.Stderr.Write(bytes.Repeat([]byte("x"), 16*1024))
+		os.Stdout.Write(bytes.Repeat([]byte("y"), 1024*1024))
 		return
 	}
 	if mode == "noise" {
@@ -46,9 +72,9 @@ func mediaTestHelper(mode string) {
 		return
 	}
 	if len(args) > 0 && args[0] == "-version" {
-		version := "проверочная-версия"
+		version := testFFmpegVersion
 		if mode == "mismatch" && role == "ffprobe" {
-			version = "другая-версия"
+			version = testOtherVersion
 		}
 		fmt.Printf("%s version %s различающийся-текст-%s\n", role, version, role)
 		return
@@ -193,6 +219,21 @@ func mediaTestPair(t *testing.T, mode string) FFmpegPair {
 	return FFmpegPair{FFmpeg: paths[0], FFprobe: paths[1]}
 }
 
+// versionCalls сверяет реальные запуски тестовых программ до отказа.
+// Журнал хранится отдельно от каталога пары, который проверка должна только читать.
+func versionCalls(t *testing.T, pair FFmpegPair, want string) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "calls")
+	t.Setenv("SONGFRAME_MEDIA_TEST_CALLS", path)
+	t.Cleanup(preserveFiles(t, filepath.Dir(pair.FFmpeg)))
+	t.Cleanup(func() {
+		got, err := os.ReadFile(path)
+		if err != nil || string(got) != want {
+			t.Errorf("запуски медиапрограмм: %q, ожидались %q, ошибка %v", got, want, err)
+		}
+	})
+}
+
 // mediaTestManifest ограничивает test scope медиавозможностями, не меняя встроенный manifest.
 func mediaTestManifest(t *testing.T, ids ...string) Manifest {
 	t.Helper()
@@ -223,13 +264,22 @@ func TestProbeFFmpegRejectsPair(t *testing.T) {
 	})
 	t.Run("разные версии", func(t *testing.T) {
 		pair := mediaTestPair(t, "mismatch")
+		versionCalls(t, pair, "ffmpeg -version\nffprobe -version\n")
 		report, err := ProbeFFmpeg(context.Background(), manifest, pair)
-		if err == nil || !strings.Contains(err.Error(), "не совпадают") {
+		want := textVersionMismatch(testFFmpegVersion, testOtherVersion)
+		var failure *mediaFailure
+		if !errors.As(err, &failure) || failure.status != "incompatible" || err.Error() != want ||
+			report.Version != "" || len(report.Operations) != 2 {
 			t.Fatal(report, err)
 		}
-		for _, outcome := range report.Operations {
-			if outcome.Status != "incompatible" {
-				t.Fatal(outcome)
+		// Потерю или перестановку токенов в самом шаблоне проверяем по входам.
+		_, tail, found := strings.Cut(err.Error(), testFFmpegVersion)
+		if !found || !strings.Contains(tail, testOtherVersion) {
+			t.Fatal("в объяснении нет версий пары в порядке FFmpeg, ffprobe", err)
+		}
+		for _, id := range []string{"audio-pcm", "montage-export"} {
+			if outcome := report.Operations[id]; outcome.Status != "incompatible" || outcome.Reason != want {
+				t.Fatal(id, outcome)
 			}
 		}
 	})
@@ -258,7 +308,7 @@ func TestProbeFFmpegMissingEncoderKeepsPCMReady(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.Version != "проверочная-версия" {
+	if report.Version != testFFmpegVersion {
 		t.Fatal("сравнивался лишний текст версии", report)
 	}
 	if report.Operations["audio-pcm"].Status != "ready" || report.Operations["montage-export"].Status != "incompatible" || !strings.Contains(report.Operations["montage-export"].Reason, "libx264") {
@@ -281,22 +331,34 @@ func TestProbeFFmpegCancellation(t *testing.T) {
 
 // TestMediaRunnerBounds проверяет лимит памяти и отдельный deadline команды без длинного ожидания.
 func TestMediaRunnerBounds(t *testing.T) {
-	t.Run("вывод", func(t *testing.T) {
-		pair := mediaTestPair(t, "noise")
-		runner := mediaRunner{ctx: context.Background(), pair: pair, timeout: time.Second}
-		_, err := runner.run(pair.FFmpeg, "-version")
-		if err == nil || !strings.Contains(err.Error(), "объём вывода") {
-			t.Fatal(err)
-		}
-	})
-	t.Run("время", func(t *testing.T) {
-		pair := mediaTestPair(t, "hang")
-		runner := mediaRunner{ctx: context.Background(), pair: pair, timeout: 100 * time.Millisecond}
-		_, err := runner.run(pair.FFmpeg, "-version")
-		if err == nil || mediaOutcome(err).Status != "error" || !strings.Contains(err.Error(), "время ожидания") {
-			t.Fatal(err)
-		}
-	})
+	for _, tc := range []struct {
+		name, mode string
+		timeout    time.Duration
+		want       error
+	}{
+		{"вывод", "noise", time.Second, errMediaOutput},
+		{"stderr", "stderr-overflow", time.Second, errMediaOutput},
+		{"время", "hang", 500 * time.Millisecond, errMediaTimeout},
+		{"ровно на границе", "at-limit", time.Second, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pair := mediaTestPair(t, tc.mode)
+			versionCalls(t, pair, "ffmpeg -version\n")
+			runner := mediaRunner{ctx: context.Background(), pair: pair, timeout: tc.timeout}
+			output, err := runner.run(pair.FFmpeg, "-version")
+			if tc.want == nil {
+				if err != nil || !bytes.Equal(output, bytes.Repeat([]byte("y"), 1024*1024)) {
+					t.Fatalf("вывод на границе: %d байт, %v", len(output), err)
+				}
+				return
+			}
+			outcome := mediaOutcome(err)
+			if !errors.Is(err, tc.want) || output != nil || outcome.Status != "error" ||
+				strings.TrimSpace(outcome.Reason) == "" || outcome.Reason != err.Error() {
+				t.Fatalf("ожидался отказ %v без данных, получено %d байт и %v (%+v)", tc.want, len(output), err, outcome)
+			}
+		})
+	}
 }
 
 // TestMediaInputsAreEmbedded проверяет полный состав входов без доступа к checkout во время probe.

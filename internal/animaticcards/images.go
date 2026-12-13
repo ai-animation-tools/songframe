@@ -233,12 +233,16 @@ func containSize(sourceWidth, sourceHeight, width, height int) (int, int) {
 	return width, height
 }
 
+// errInvalidBox отличает неверную рамку от ошибки размера уже после вписывания.
+// У resize такое же сообщение, но до него неверная рамка доходить не должна.
+var errInvalidBox = toolrt.New(toolrt.ValueError, "размеры изображения должны быть больше нуля")
+
 // contain вписывает RGB-изображение в рамку фильтром Ланцоша без обрезки и растяжения.
 // Ширина или высота меньше 1 — ValueError.
 func contain(source rgbImage, width, height int) (rgbImage, error) {
 	// Невалидная рамка остаётся ошибкой: ограничение вычисляемой стороны не должно её исправлять.
 	if width < 1 || height < 1 {
-		return rgbImage{}, toolrt.New(toolrt.ValueError, "размеры изображения должны быть больше нуля")
+		return rgbImage{}, errInvalidBox
 	}
 	width, height = containSize(source.width, source.height, width, height)
 	return resizeLanczos(source, width, height)

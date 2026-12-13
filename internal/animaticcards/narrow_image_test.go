@@ -2,13 +2,16 @@ package animaticcards
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"songframe/internal/golden"
 	"songframe/internal/toolrt"
 )
 
@@ -85,15 +88,19 @@ func TestPlaceReferenceNarrowPNG(t *testing.T) {
 	for _, item := range []struct {
 		name          string
 		width, height int
+		boxW, boxH    int
 		inserted      image.Rectangle
 	}{
-		{"горизонтальная полоса", 2048, 8, image.Rect(10, 42, 110, 43)},
-		{"вертикальная полоса", 8, 2048, image.Rect(59, 12, 60, 74)},
+		{"горизонтальная полоса", 2048, 8, 100, 62, image.Rect(10, 42, 110, 43)},
+		{"вертикальная полоса", 8, 2048, 100, 62, image.Rect(59, 12, 60, 74)},
+		{"ширина один пиксель", 2048, 8, 1, 62, image.Rect(10, 42, 11, 43)},
+		{"высота один пиксель", 8, 2048, 100, 1, image.Rect(59, 12, 60, 13)},
+		{"минимальная рамка", 2048, 8, 1, 1, image.Rect(10, 12, 11, 13)},
 	} {
 		t.Run(item.name, func(t *testing.T) {
 			path := writeNarrowPNG(t, item.width, item.height, fill)
 			canvas := &card{img: newRGB(120, 90, background), trace: &trace{}}
-			if err := canvas.placeReference(filepath.Base(path), 10, 12, 100, 62, filepath.Dir(path)); err != nil {
+			if err := canvas.placeReference(filepath.Base(path), 10, 12, item.boxW, item.boxH, filepath.Dir(path)); err != nil {
 				t.Fatal(err)
 			}
 			if len(canvas.trace.Pastes) != 1 {
@@ -108,14 +115,43 @@ func TestPlaceReferenceNarrowPNG(t *testing.T) {
 	}
 }
 
-// TestContainInvalidBox сохраняет отказ невалидной рамки до ограничения вычисляемой стороны.
+// TestContainInvalidBox отличает неверную рамку от узкого изображения.
+// До одного пикселя можно увеличить только вычисляемую сторону.
 func TestContainInvalidBox(t *testing.T) {
-	source := newRGB(2048, 8, [3]byte{255, 64, 32})
-	for _, size := range [][2]int{{0, 62}, {100, 0}, {-1, 62}, {100, -62}} {
-		_, err := contain(source, size[0], size[1])
-		if !toolrt.Is(err, toolrt.ValueError) || err.Error() != "размеры изображения должны быть больше нуля" {
-			t.Errorf("рамка %d×%d: ожидалась ошибка положительного размера, получено %v", size[0], size[1], err)
-		}
+	fill, background := [3]byte{255, 64, 32}, [3]byte{12, 24, 36}
+	for _, size := range [][2]int{{0, 62}, {100, 0}, {-1, 62}, {100, -62}, {0, 0}, {-1, -1}} {
+		width, height := size[0], size[1]
+		t.Run(fmt.Sprintf("%d×%d", width, height), func(t *testing.T) {
+			source := newRGB(2048, 8, fill)
+			original := bytes.Clone(source.pix)
+			got, cause := contain(source, width, height)
+			if cause != errInvalidBox || errInvalidBox.Type != toolrt.ValueError {
+				t.Fatalf("ожидался ValueError самой рамки до масштабирования, получено %#v", cause)
+			}
+			if got.width != 0 || got.height != 0 || got.pix != nil || !bytes.Equal(source.pix, original) {
+				t.Fatal("при отказе выдано изображение или изменены исходные пиксели")
+			}
+
+			// Вставка должна передать причину целиком и оставить холст нетронутым.
+			path := writeNarrowPNG(t, 2048, 8, fill)
+			root := filepath.Dir(path)
+			before, err := golden.TreeDigest(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			canvas := &card{img: newRGB(120, 90, background), trace: &trace{}}
+			err = canvas.placeReference(filepath.Base(path), 10, 12, width, height, root)
+			if err != cause || strings.TrimSpace(cause.Error()) == "" {
+				t.Errorf("вставка должна вернуть исходную ошибку с объяснением, получено %#v", err)
+			}
+			if len(canvas.trace.Pastes) != 0 || canvas.img.width != 120 || canvas.img.height != 90 {
+				t.Fatal("после отказа выполнена вставка или изменён размер холста")
+			}
+			checkNarrowPixels(t, canvas.img, image.Rectangle{}, fill, background)
+			if after, err := golden.TreeDigest(root); err != nil || after != before {
+				t.Errorf("после отказа изменились файлы референса: %v", err)
+			}
+		})
 	}
 }
 

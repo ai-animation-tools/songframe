@@ -92,6 +92,10 @@ func valueError(message string) error { return toolrt.New(toolrt.ValueError, mes
 // нужно watch: он отличает временный сбой опроса от остальных отказов попытки по errors.Is.
 var errPollFailed = valueError(textPollFailed)
 
+// errReturnPending запрещает повторную оплату, пока производство не восстановило вопрос.
+// Наличие у адаптера отправки на этот отказ не влияет.
+var errReturnPending = valueError("Сначала завершите возврат к новому вопросу об отправке.")
+
 // pollAttempts — сколько опросов подряд одной попытки watch может провалить, прежде чем отказать:
 // единичный сетевой сбой не обрывает долгое ожидание, постоянный (нет доступа) не тянется до конца срока.
 const pollAttempts = 5
@@ -442,7 +446,7 @@ func Submit(ctx context.Context, root, directory, confirmation string, quoted *f
 			return valueError(textConfirm)
 		}
 		if notCreatedResolved(state) && notCreatedTracked(state) {
-			return valueError("Сначала завершите возврат к новому вопросу об отправке.")
+			return errReturnPending
 		}
 		service, err := adapterOf(request)
 		if err != nil {
@@ -523,9 +527,21 @@ func Submit(ctx context.Context, root, directory, confirmation string, quoted *f
 	return result, err
 }
 
+// unsupportedError отличает отсутствие возможности у известного адаптера от ошибки поиска.
+// Через Unwrap инструмент по-прежнему получает ValueError с пояснением для пользователя.
+type unsupportedError struct {
+	*toolrt.Exception
+	provider any
+}
+
+func (e *unsupportedError) Unwrap() error { return e.Exception }
+
 // unsupported — отказ, когда у адаптера нет нужной возможности.
 func unsupported(provider any) error {
-	return valueError("Провайдер " + toolrt.Repr(provider) + " не поддерживает это действие.")
+	return &unsupportedError{
+		Exception: toolrt.New(toolrt.ValueError, "Провайдер "+toolrt.Repr(provider)+" не поддерживает это действие."),
+		provider:  provider,
+	}
 }
 
 // publish — адаптер пишет байты результата во временный

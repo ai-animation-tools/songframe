@@ -1,19 +1,20 @@
 package mediarequest
 
 import (
-	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"songframe/internal/mediaadapters"
+	"songframe/internal/mediatest"
 	"songframe/internal/toolrt"
 )
 
-// TestLocalNotCreatedSubmitGuard не позволяет CLI миновать незавершённый возврат.
-// Адаптер намеренно не умеет отправлять: до него должен сработать отдельный запрет.
-func TestLocalNotCreatedSubmitGuard(t *testing.T) {
-	defer mediaadapters.Register("local-silent", silentAdapter{})()
+// unknownRequest воспроизводит обрыв отправки без ID у провайдера.
+func unknownRequest(t *testing.T) (string, string, string) {
+	t.Helper()
+	t.Cleanup(mediaadapters.Register("local-silent", silentAdapter{}))
 	root, work, sha := prepared(t, "local-silent")
 	_, state, err := LoadAttempt(work, false)
 	if err != nil {
@@ -23,6 +24,13 @@ func TestLocalNotCreatedSubmitGuard(t *testing.T) {
 	if err := writeState(work, state); err != nil {
 		t.Fatal(err)
 	}
+	return root, work, sha
+}
+
+// TestLocalNotCreatedSubmitGuard проверяет приоритет незавершённого возврата
+// и отсутствие отправки даже у адаптера, способного принять запрос.
+func TestLocalNotCreatedSubmitGuard(t *testing.T) {
+	root, work, sha := unknownRequest(t)
 	packageDir := filepath.Dir(work)
 	value, _ := toolrt.LoadsJSON(`{"stage":"submitted","request_dir":"request"}`)
 	if err := toolrt.WriteJSONAtomic(filepath.Join(packageDir, "workflow.json"), value); err != nil {
@@ -36,25 +44,31 @@ func TestLocalNotCreatedSubmitGuard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Submit(context.Background(), root, work, sha, nil, 1); err == nil || err.Error() != "Сначала завершите возврат к новому вопросу об отправке." {
+	if err := rejectedSubmit(t, root, work, sha); !errors.Is(err, errReturnPending) {
 		t.Fatalf("не тот запрет: %v", err)
 	}
-	after, err := os.ReadFile(name)
-	if err != nil || string(before) != string(after) {
-		t.Fatal("отказ изменил попытку")
+	service, err := mediatest.New(t.TempDir(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restore := mediaadapters.Register("local-silent", service)
+	err = rejectedSubmit(t, root, work, sha)
+	restore()
+	if !errors.Is(err, errReturnPending) || len(service.Calls("")) != 0 {
+		t.Fatalf("адаптер вызван или изменил причину запрета: %v", err)
 	}
 	if _, err := NotCreated(root, work, packageDir); err != nil {
 		t.Fatal(err)
 	}
-	after, _ = os.ReadFile(name)
-	if string(before) != string(after) {
+	after, err := os.ReadFile(name)
+	if err != nil || string(before) != string(after) {
 		t.Fatal("повтор добавил решение")
 	}
 	if _, err := CompleteNotCreated(root, packageDir, work); err == nil {
 		t.Fatal("завершение без нового вопроса разрешено")
 	}
-	after, _ = os.ReadFile(name)
-	if string(before) != string(after) {
+	after, err = os.ReadFile(name)
+	if err != nil || string(before) != string(after) {
 		t.Fatal("отказ завершения изменил решение")
 	}
 	value, _ = toolrt.LoadsJSON(`{"stage":"request_choice","request_dir":"request","pending_decision":{"stage":"request_choice","question":"Отправить?","options":["send","park"]}}`)
@@ -64,9 +78,10 @@ func TestLocalNotCreatedSubmitGuard(t *testing.T) {
 	if _, err := CompleteNotCreated(root, packageDir, work); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Submit(context.Background(), root, work, sha, nil, 1); err == nil || err.Error() != "Провайдер 'local-silent' не поддерживает это действие." {
-		t.Fatalf("завершённый возврат остался заблокирован: %v", err)
+	if pending, tracked, err := NotCreatedResolved(work); err != nil || pending || !tracked {
+		t.Fatalf("потеряна отметка о завершении возврата: %v", err)
 	}
+	checkSubmitAccess(t, root, work, sha, "local-silent")
 }
 
 // TestLocalNotCreatedResolutionScope отличает незавершённый возврат от обычного prepared,
@@ -97,23 +112,15 @@ func TestLocalNotCreatedResolutionScope(t *testing.T) {
 	}
 }
 
-// TestLocalNotCreatedStandalone сохраняет самостоятельный lifecycle инструмента:
-// без workflow возврат не требует отметки чужого владельца, адаптер при этом не умеет отправлять.
+// TestLocalNotCreatedStandalone — без рабочего процесса новое согласие
+// даёт вызывающий, отметка workflow_restored не требуется.
 func TestLocalNotCreatedStandalone(t *testing.T) {
-	defer mediaadapters.Register("local-silent", silentAdapter{})()
-	root, work, sha := prepared(t, "local-silent")
-	_, state, err := LoadAttempt(work, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	state.Set("status", "submission_unknown")
-	if err := writeState(work, state); err != nil {
-		t.Fatal(err)
-	}
+	root, work, sha := unknownRequest(t)
 	if _, err := NotCreated(root, work); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Submit(context.Background(), root, work, sha, nil, 1); err == nil || err.Error() != "Провайдер 'local-silent' не поддерживает это действие." {
-		t.Fatalf("самостоятельный запрос заблокирован workflow: %v", err)
+	if resolved, tracked, err := NotCreatedResolved(work); err != nil || !resolved || tracked {
+		t.Fatalf("ожидалось решение без привязки к производству: %v", err)
 	}
+	checkSubmitAccess(t, root, work, sha, "local-silent")
 }

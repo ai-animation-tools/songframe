@@ -7,11 +7,15 @@ import (
 	"path/filepath"
 	"regexp"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
+	"songframe/internal/golden"
 	"songframe/internal/mediaadapters"
 	"songframe/internal/mediaapi"
+	"songframe/internal/mediatest"
+	"songframe/internal/toolcli"
 	"songframe/internal/toolrt"
 )
 
@@ -124,16 +128,71 @@ func TestSubmitQuotedCredits(t *testing.T) {
 
 func ptr(value float64) *float64 { return &value }
 
+// rejectedSubmit проверяет отказ до записи, включая перезапись тех же байтов.
+// Штатный файл замка создаём заранее, чтобы сравнить все файлы без исключений.
+func rejectedSubmit(t *testing.T, root, work, sha string) error {
+	t.Helper()
+	if err := withLock(work, func() error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	before, err := golden.TreeDigest(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := hooks.journal
+	hooks.journal = func(*toolrt.Dict) { t.Fatal("запись попытки при отказе") }
+	defer func() { hooks.journal = saved }()
+	result, err := Submit(context.Background(), root, work, sha, nil, 60)
+	if result != nil || !toolrt.Is(err, toolrt.ValueError) || strings.TrimSpace(err.Error()) == "" {
+		t.Fatalf("ожидался отказ без результата, получен результат: %t, ошибка: %v", result != nil, err)
+	}
+	if after, readErr := golden.TreeDigest(root); readErr != nil || after != before {
+		t.Fatalf("отказ изменил файлы проекта: %v", readErr)
+	}
+	out := failure(&toolcli.Printer{}, err)
+	if out.Code != 1 || out.Stdout != "" || out.Stderr != toolrt.TextMode(err.Error()+"\n") {
+		t.Fatalf("инструмент не передал объяснение отказа: %+v", out)
+	}
+	return err
+}
+
+// checkSubmitAccess меняет только возможность отправки у того же провайдера.
+// После отказа запрос должен дойти до подставного сервиса ровно один раз.
+func checkSubmitAccess(t *testing.T, root, work, sha, provider string) {
+	t.Helper()
+	err := rejectedSubmit(t, root, work, sha)
+	var reason *unsupportedError
+	if !errors.As(err, &reason) || reason.provider != provider || !strings.Contains(err.Error(), toolrt.Repr(provider)) {
+		t.Fatalf("ожидался отказ адаптера %q, получено %v", provider, err)
+	}
+	if _, state, err := LoadAttempt(work, false); err != nil || state.Value("status") != "prepared" {
+		t.Fatalf("попытка не готова к отправке: %v", err)
+	}
+	service, err := mediatest.New(t.TempDir(), toolcli.Record("submit", toolcli.Record("generation_id", "accepted")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer mediaadapters.Register(provider, service)()
+	result, err := Submit(context.Background(), root, work, sha, nil, 60)
+	if err != nil || result == nil || result.Value("generation_id") != "accepted" {
+		t.Fatalf("запрос не отправлен: %v", err)
+	}
+	_, state, err := LoadAttempt(work, true)
+	if err != nil || state.Value("status") != "submitted" || !toolrt.Equal(state, result) {
+		t.Fatalf("ответ не сохранён: %v", err)
+	}
+	rejectedSubmit(t, root, work, sha)
+	if calls := service.Calls(""); len(calls) != 1 || calls[0].Value("action") != "submit" ||
+		calls[0].Value("provider") != provider || calls[0].Value("request_sha256") != sha || calls[0].Value("work_dir") != work {
+		t.Fatalf("нужна одна отправка подтверждённого запроса, вызовов: %d", len(calls))
+	}
+}
+
 // TestSubmitUnsupported — адаптер без отправки отклоняется до записи submitting.
 func TestSubmitUnsupported(t *testing.T) {
 	defer mediaadapters.Register("silent", silentAdapter{})()
 	root, work, sha := prepared(t, "silent")
-	if _, err := Submit(context.Background(), root, work, sha, nil, 60); err == nil || err.Error() != "Провайдер 'silent' не поддерживает это действие." {
-		t.Fatalf("ожидался отказ, получено %v", err)
-	}
-	if _, state, err := LoadAttempt(work, false); err != nil || state.Value("status") != "prepared" {
-		t.Fatalf("статус %v, %v", state.Value("status"), err)
-	}
+	checkSubmitAccess(t, root, work, sha, "silent")
 }
 
 // TestWorkPathReferenceArchive — попытка референса живёт в архиве plan/reference-images/<ID>;

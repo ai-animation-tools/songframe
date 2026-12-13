@@ -3,12 +3,15 @@ package app
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"songframe/internal/golden"
+	"songframe/internal/montage"
 	"songframe/internal/store"
 )
 
@@ -137,5 +140,76 @@ func TestProjectServiceHistoryAndClose(t *testing.T) {
 	}
 	if current, _ := state.Current(); current != "" {
 		t.Fatalf("forget не снял текущий %q", current)
+	}
+}
+
+// TestProjectServiceDamagedProfile проверяет отказ до смены выбора и выдачи доступа к медиа.
+// Переименование и удаление из списка требуют исправной истории. Обход восстановления
+// должен дождаться обоих документов, даже если текущий проект уже известен.
+func TestProjectServiceDamagedProfile(t *testing.T) {
+	for _, file := range []string{store.CurrentFile, store.HistoryFile} {
+		t.Run(file, func(t *testing.T) {
+			root := t.TempDir()
+			local, previous, project := filepath.Join(root, "profile"), filepath.Join(root, "first"), filepath.Join(root, "second")
+			writeFiles(t, previous, map[string]string{"plan/project.json": `{"name":"Первый"}`})
+			writeFiles(t, project, map[string]string{"plan/project.json": `{"name":"Второй"}`})
+			state := store.NewLocalState(local)
+			if err := state.WriteCurrent(previous); err != nil {
+				t.Fatal(err)
+			}
+			if err := state.Touch(previous, "Первый"); err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(local, file)
+			original, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeFiles(t, local, map[string]string{file: "{}"})
+			files, dirs := treeOf(t, root)
+			media := &registrySpy{}
+			service := NewProjectService(media, local)
+			check := func(action string, err error) {
+				t.Helper()
+				var format *store.FormatError
+				if !errors.As(err, &format) || format.Path != path {
+					t.Fatalf("%s: ожидалась ошибка формата %s, получено %v", action, path, err)
+				}
+				if len(media.roots) != 0 || len(media.paths) != 0 {
+					t.Fatalf("%s: лишние обращения к медиасерверу: %+v", action, media)
+				}
+				after, folders := treeOf(t, root)
+				if !maps.Equal(files, after) || !slices.Equal(dirs, folders) {
+					t.Fatalf("%s изменил проект или профиль", action)
+				}
+			}
+			opened, err := service.Open(project)
+			if opened.Path != "" {
+				t.Fatalf("проект открыт при отказе: %q", opened.Path)
+			}
+			check("Open", err)
+			check("EachKnownProject", montage.EachKnownProject(local, func(target string) error {
+				t.Fatalf("началось восстановление %q", target)
+				return nil
+			}))
+			if file == store.HistoryFile {
+				_, err := service.Rename(previous, "Другое имя")
+				check("Rename", err)
+				check("Forget", service.Forget(previous))
+			}
+
+			// После возврата исходного документа открытие разрешено без сброса профиля.
+			writeFiles(t, local, map[string]string{file: string(original)})
+			opened, err = service.Open(project)
+			if err != nil || opened.Path != project || !slices.Equal(media.roots, []string{project}) || len(media.paths) != 0 {
+				t.Fatalf("повторное открытие: %q, %v, %+v", opened.Path, err, media)
+			}
+			if current, err := state.Current(); err != nil || current != project {
+				t.Fatalf("выбор после открытия: %q, %v", current, err)
+			}
+			if history, err := state.History(); err != nil || len(history) != 2 || history[0].Path != project || history[1].Path != previous {
+				t.Fatalf("история после открытия: %+v, %v", history, err)
+			}
+		})
 	}
 }

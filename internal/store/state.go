@@ -15,7 +15,19 @@ const (
 	CurrentFile  = "current-project.json"
 	HistoryFile  = "projects.json"
 	historyLimit = 30
+
+	textInvalidCurrent = "Неверный формат %s. Файл сохранён; выберите резервную копию или исправьте path."
+	textInvalidHistory = "Неверный формат %s. Файл сохранён; исправьте список projects."
 )
+
+// FormatError отличает нарушение структуры состояния от ошибки чтения или разбора JSON.
+// Путь доступен через errors.As, в окно он попадает только в составе сообщения.
+type FormatError struct {
+	Path   string `json:"-"`
+	format string
+}
+
+func (e *FormatError) Error() string { return fmt.Sprintf(e.format, e.Path) }
 
 // HistoryEntry — элемент истории для UI (ProjectHistoryEntry в frontend/src/shared/types.ts).
 // Exists проверяется при каждом чтении: папку могли перенести или удалить.
@@ -67,7 +79,7 @@ func (s *LocalState) Current() (string, error) {
 	}
 	path, ok := raw["path"].(string)
 	if version, _ := raw["schema_version"].(float64); version != 1 || !ok || path == "" {
-		return "", fmt.Errorf("Неверный формат %s. Файл сохранён; выберите резервную копию или исправьте path.", s.currentPath())
+		return "", &FormatError{s.currentPath(), textInvalidCurrent}
 	}
 	return path, nil
 }
@@ -100,7 +112,7 @@ func (s *LocalState) History() ([]HistoryEntry, error) {
 	if !found {
 		return entries, nil
 	}
-	invalid := fmt.Errorf("Неверный формат %s. Файл сохранён; исправьте список projects.", s.historyPath())
+	invalid := &FormatError{s.historyPath(), textInvalidHistory}
 	list, ok := raw["projects"].([]any)
 	if version, _ := raw["schema_version"].(float64); version != 1 || !ok {
 		return nil, invalid

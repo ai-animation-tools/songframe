@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"songframe/internal/golden"
 	"songframe/internal/mediaproviders"
 )
 
@@ -25,9 +26,6 @@ func accessFixture(t *testing.T, agent *Settings) (*AccessChecker, string, *int)
 		Settings: NewSettingsStore(local),
 		Check: func(_ context.Context, config Settings) (CheckResult, error) {
 			calls++
-			if config.Provider == Claude {
-				return CheckResult{Availability: Available, Authorization: Unauthenticated, Message: "Войдите."}, nil
-			}
 			return CheckResult{Availability: Available, Authorization: Authenticated, Message: "ok " + config.Model}, nil
 		},
 	}
@@ -35,6 +33,54 @@ func accessFixture(t *testing.T, agent *Settings) (*AccessChecker, string, *int)
 }
 
 func pointer(text string) *string { return &text }
+
+// Просмотр и прямой допуск независимо проверяют только выбранного исполнителя.
+// Сообщение диагностики передаётся дословно и само по себе не даёт разрешения.
+func checkAccessDecision(t *testing.T, checker *AccessChecker, project, kind string, want ExecutorAccess, calls *int) {
+	t.Helper()
+	tree := func(root string) string {
+		t.Helper()
+		digest, err := golden.TreeDigest(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return digest
+	}
+	files, settings := tree(project), tree(checker.Settings.dir)
+	checkEffects := func(step string, expectedCalls int) {
+		t.Helper()
+		if *calls != expectedCalls {
+			t.Fatalf("%s %s: проверок входа %d, ожидалось %d", step, kind, *calls, expectedCalls)
+		}
+		if tree(project) != files || tree(checker.Settings.dir) != settings {
+			t.Fatalf("%s %s: изменились файлы проекта или настройки", step, kind)
+		}
+	}
+	access, err := checker.GetAccess(t.Context(), &project, kind)
+	got := access.Agent
+	if kind == KindVideo {
+		got = access.Video
+	}
+	if err != nil || got.Selected != want.Selected || got.Provider == nil || *got.Provider != *want.Provider || got.Available != want.Available {
+		t.Fatalf("доступ %s: %+v, ошибка %v", kind, got, err)
+	}
+	problem := ActionProblem(access, kind)
+	if (problem == "") != want.Available {
+		t.Fatalf("действие %s: причина запрета %q", kind, problem)
+	}
+	if got.Message != want.Message || (!want.Available && problem != want.Message) {
+		t.Fatalf("искажена диагностика %s: %q, причина %q, ожидалось %q", kind, got.Message, problem, want.Message)
+	}
+	checkEffects("GetAccess", 1)
+	err = checker.RequireAccess(t.Context(), &project, kind)
+	if (err == nil) != want.Available {
+		t.Fatalf("прямой допуск %s: %v", kind, err)
+	}
+	if err != nil && err.Error() != want.Message {
+		t.Fatalf("причина отказа %s: %v, ожидалось %q", kind, err, want.Message)
+	}
+	checkEffects("RequireAccess", 2)
+}
 
 func TestAccessSelection(t *testing.T) {
 	checker, _, calls := accessFixture(t, nil)
@@ -68,11 +114,25 @@ func TestAccessSelection(t *testing.T) {
 	if !access.Video.Available || access.Video.Message != textLoginConfirmed("Тест") || access.Agent.Message != textAgentUnchecked || access.Image.Message != textProviderUnchecked {
 		t.Fatalf("только видео: %+v", access)
 	}
-	checker.ProviderAuth = func(context.Context, string) (ProviderAuth, error) {
-		return ProviderAuth{}, errors.New("сбой входа")
-	}
-	if access, _ = checker.GetAccess(t.Context(), &project, KindVideo); access.Video.Message != "сбой входа" {
-		t.Fatalf("ошибка входа: %+v", access.Video)
+	// Намеренно оставляем текст сбоя при успехе, чтобы отделить его от решения.
+	failure := errors.New("сбой входа")
+	for _, allowed := range []bool{false, true} {
+		authCalls := 0
+		checker.ProviderAuth = func(_ context.Context, provider string) (ProviderAuth, error) {
+			authCalls++
+			if provider != "test" {
+				t.Fatalf("проверяется другой провайдер: %s", provider)
+			}
+			if !allowed {
+				return ProviderAuth{}, failure
+			}
+			return ProviderAuth{Status: Authenticated, Message: failure.Error()}, nil
+		}
+		want := ExecutorAccess{Provider: pointer("test"), Selected: true, Available: allowed, Message: failure.Error()}
+		checkAccessDecision(t, checker, project, KindVideo, want, &authCalls)
+		if *calls != 2 {
+			t.Fatalf("при проверке видео повторно вызван агент, всего проверок %d", *calls)
+		}
 	}
 
 	// Сохранённый provider без provider_selected — не выбор; неизвестный провайдер не проверяется.
@@ -92,12 +152,23 @@ func TestAccessSelection(t *testing.T) {
 }
 
 func TestRequireAccess(t *testing.T) {
-	checker, local, _ := accessFixture(t, &Settings{Provider: Claude})
+	checker, _, _ := accessFixture(t, &Settings{Provider: Claude})
 	project := testProject(t, `{}`)
-	if err := checker.RequireAccess(t.Context(), &project, KindAgent); err == nil || err.Error() != "Войдите." {
-		t.Fatalf("не вошёл: %v", err)
+	// Программа доступна в обоих случаях. Меняется только подтверждение входа.
+	const message = "Войдите."
+	for _, status := range []string{Unauthenticated, Authenticated} {
+		calls := 0
+		checker.Check = func(_ context.Context, config Settings) (CheckResult, error) {
+			calls++
+			if config.Provider != Claude {
+				t.Fatalf("проверяется другой агент: %s", config.Provider)
+			}
+			return CheckResult{Availability: Available, Authorization: status, Message: message}, nil
+		}
+		want := ExecutorAccess{Provider: pointer(Claude), Selected: true, Available: status == Authenticated, Message: message}
+		checkAccessDecision(t, checker, project, KindAgent, want, &calls)
 	}
-	checker, local, _ = accessFixture(t, &Settings{Provider: Codex})
+	checker, local, _ := accessFixture(t, &Settings{Provider: Codex})
 	if err := checker.RequireAccess(t.Context(), &project, KindAgent); err != nil {
 		t.Fatal(err)
 	}

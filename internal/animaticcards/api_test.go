@@ -2,10 +2,13 @@ package animaticcards
 
 import (
 	"bytes"
+	"errors"
 	"image"
 	"image/png"
 	"math"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"songframe/internal/golden"
@@ -28,8 +31,8 @@ func goldenInput(t *testing.T, name string) (*toolrt.Dict, string) {
 	return nil, ""
 }
 
-// decodeCard проверяет, что байты — PNG 1280×720 с теми же пикселями, что холст.
-func decodeCard(t *testing.T, data []byte, want rgbImage) {
+// decodeCardPNG проверяет формат и размер независимо от содержимого карточки.
+func decodeCardPNG(t *testing.T, data []byte) image.Image {
 	t.Helper()
 	decoded, err := png.Decode(bytes.NewReader(data))
 	if err != nil {
@@ -38,7 +41,13 @@ func decodeCard(t *testing.T, data []byte, want rgbImage) {
 	if decoded.Bounds() != image.Rect(0, 0, cardWidth, cardHeight) {
 		t.Fatalf("размер %v", decoded.Bounds())
 	}
-	if got := toRGB(decoded); !bytes.Equal(got.pix, want.pix) {
+	return decoded
+}
+
+// decodeCard дополнительно сверяет все пиксели PNG с ожидаемым холстом.
+func decodeCard(t *testing.T, data []byte, want rgbImage) {
+	t.Helper()
+	if got := toRGB(decodeCardPNG(t, data)); !bytes.Equal(got.pix, want.pix) {
 		t.Fatal("PNG не совпадает с холстом")
 	}
 }
@@ -62,32 +71,80 @@ func TestRenderCardAPI(t *testing.T) {
 	}
 }
 
-// TestRenderKeyframeCardAPI — последняя опора возвращается только при withLast и двух опорах.
+// TestRenderKeyframeCardAPI проверяет границы выдачи обоих PNG. При пустом
+// списке отрисовка должна остановиться до первой вставки или подписи.
 func TestRenderKeyframeCardAPI(t *testing.T) {
-	entry, root := goldenInput(t, "keyframes-three")
+	entry, source := goldenInput(t, "keyframes-three")
+	root := t.TempDir()
+	if err := os.CopyFS(root, os.DirFS(source)); err != nil {
+		t.Fatal(err)
+	}
+	before, err := golden.TreeDigest(root)
+	if err != nil {
+		t.Fatal(err)
+	}
 	shot, project := entry.Value("shot").(*toolrt.Dict), entry.Value("project").(*toolrt.Dict)
 	keyframes := []*toolrt.Dict{}
 	for _, item := range entry.Value("keyframes").([]any) {
 		keyframes = append(keyframes, item.(*toolrt.Dict))
 	}
-	card, last, err := RenderKeyframeCard(shot, project, keyframes, root, true)
-	if err != nil || card == nil || last == nil {
-		t.Fatalf("три опоры: card=%v last=%v err=%v", card != nil, last != nil, err)
+	for _, item := range []struct {
+		name     string
+		count    int
+		withLast bool
+		wantLast string
+	}{
+		{"одна опора", 1, true, ""},
+		{"две опоры", 2, true, "K02.png"},
+		{"три опоры", 3, true, "K03.png"},
+		{"без последнего кадра", 3, false, ""},
+	} {
+		t.Run(item.name, func(t *testing.T) {
+			card, last, err := RenderKeyframeCard(shot, project, keyframes[:item.count], root, item.withLast)
+			if err != nil {
+				t.Fatal(err)
+			}
+			decodeCardPNG(t, card)
+			if item.wantLast == "" {
+				if last != nil {
+					t.Fatal("лишний PNG последней опоры")
+				}
+				return
+			}
+			want, err := fitCanvas(filepath.Join(root, "frames", item.wantLast), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			decodeCard(t, last, want)
+		})
 	}
-	lastPath, _ := keyframePath(keyframes[2], root)
-	lastCanvas, err := fitCanvas(lastPath, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	decodeCard(t, last, lastCanvas)
-	if _, last, err = RenderKeyframeCard(shot, project, keyframes, root, false); err != nil || last != nil {
-		t.Fatalf("без withLast: last=%v err=%v", last != nil, err)
-	}
-	if _, last, err = RenderKeyframeCard(shot, project, keyframes[:1], root, true); err != nil || last != nil {
-		t.Fatalf("одна опора: last=%v err=%v", last != nil, err)
-	}
-	if _, _, err = RenderKeyframeCard(shot, project, nil, root, true); !toolrt.Is(err, toolrt.ValueError) || err.Error() != "Нет принятых опор для карточки." {
-		t.Fatalf("пустой список: %v", err)
+	t.Run("нет опор", func(t *testing.T) {
+		for _, frames := range [][]*toolrt.Dict{nil, {}} {
+			for _, withLast := range []bool{false, true} {
+				card, last, err := RenderKeyframeCard(shot, project, frames, root, withLast)
+				var failure *toolrt.Exception
+				if !errors.As(err, &failure) || failure.Type != toolrt.ValueError || card != nil || last != nil {
+					t.Errorf("nil=%t withLast=%t: ожидался ValueError без PNG, получено %#v, card=%t last=%t",
+						frames == nil, withLast, err, card != nil, last != nil)
+				}
+			}
+		}
+	})
+	t.Run("отказ до отрисовки", func(t *testing.T) {
+		tr := &trace{}
+		first, last, cause := renderKeyframeCard(shot, project, nil, root, true, tr)
+		if first != nil || last != nil || len(tr.Texts) != 0 || len(tr.Pastes) != 0 {
+			t.Fatal("начата отрисовка без опор")
+		}
+		// Формулировку фиксирует TestGoldenCards в случае keyframes-empty.
+		// Здесь проверяем, что обёртка передаёт объяснение целиком.
+		_, _, err := RenderKeyframeCard(shot, project, nil, root, true)
+		if cause == nil || strings.TrimSpace(cause.Error()) == "" || err == nil || err.Error() != cause.Error() {
+			t.Fatalf("причина у источника %v, в API %v", cause, err)
+		}
+	})
+	if after, err := golden.TreeDigest(root); err != nil || after != before {
+		t.Fatalf("файлы проекта после отрисовки не совпали с исходными: %v", err)
 	}
 }
 

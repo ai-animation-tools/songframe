@@ -97,6 +97,7 @@ func TestCurrentKeyframeSelection(t *testing.T) {
 	for _, name := range []string{
 		"старая очередь и свежий рабочий пакет", "только старый пакет", "нет сохранённого отпечатка",
 		"свежая очередь приоритетнее", "принятый пакет", "неутверждённая опора", "нет файла опоры",
+		"пустой список опор", "пустой список в очереди и свежий рабочий пакет",
 		"изменено унаследованное состояние", "неизвестная текущая постановка",
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -104,6 +105,16 @@ func TestCurrentKeyframeSelection(t *testing.T) {
 			awaiting, batch := "plan/awaiting/T01", "plan/batches/T01-attempt-01"
 			want := ""
 			switch name {
+			case "пустой список опор", "пустой список в очереди и свежий рабочий пакет":
+				// Пустой список нельзя передавать в RenderKeyframeCard. Поиск
+				// продолжается до пригодного пакета или выбора текстовой карточки.
+				currentKeyframeWrite(t, root, awaiting+"/workflow.json", map[string]any{
+					"shot": "T01", "scene_sha256": current, "stage": "keyframes_review", "keyframes": []any{},
+				})
+				if name == "пустой список в очереди и свежий рабочий пакет" {
+					currentKeyframePackage(t, root, batch, current, "keyframes_review", true, true)
+					want = batch
+				}
 			case "старая очередь и свежий рабочий пакет":
 				currentKeyframePackage(t, root, awaiting, "прежняя постановка", "keyframes_review", true, true)
 				currentKeyframePackage(t, root, batch, current, "keyframes_review", true, true)

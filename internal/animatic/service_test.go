@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"songframe/internal/buildanimatic"
+	"songframe/internal/golden"
 	"songframe/internal/jobs"
 	"songframe/internal/tools"
 )
@@ -33,40 +34,115 @@ func fragmentServiceInputs(t *testing.T, project string) {
 	}
 }
 
-// TestBuildJobSteps — задание через настоящий менеджер: шаги запускают инструменты по порядку с
-// аргументами из эталона, сбой build_animatic даёт причину из stderr и код шага.
+// TestBuildJobSteps проверяет обе кнопки аниматика через настоящий менеджер.
+// При одинаковом выводе исход определяет код инструмента. Сам сервис проект не пишет.
 func TestBuildJobSteps(t *testing.T) {
-	project := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(project, "plan"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(project, "plan", "scenes.json"), []byte("{}"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	var calls [][]string
-	run := func(ctx context.Context, root, name string, args []string) (tools.Result, error) {
-		calls = append(calls, append([]string{name}, args...))
-		code := 0
-		if name == "build_animatic" {
-			code = 1
-			return tools.Result{Code: &code, Stdout: "M01 подготовлена\n", Stderr: "Карточки устарели\n"}, nil
+	const (
+		viewsError = "Не удалось обновить представления"
+		buildError = "Карточки устарели"
+		output     = "M01 подготовлена"
+	)
+	for _, mode := range []struct {
+		name         string
+		planOnly     bool
+		command      []string
+		title, label string
+	}{
+		{"check", true, []string{"build_animatic", "--plan-only"}, textCheckTitle, textCheckInputsStep},
+		{"build", false, []string{"build_animatic"}, textBuildTitle, textBuildStep},
+	} {
+		for _, test := range []struct {
+			name                 string
+			viewsCode, buildCode int
+			stderr               string
+			wantStatus           jobs.Status
+			wantCode             int
+			wantError            *string
+		}{
+			{"success", 0, 0, buildError, jobs.StatusDone, 0, nil},
+			{"views", 7, 0, buildError, jobs.StatusFailed, 7, new(viewsError)},
+			{"build-stderr", 0, 1, buildError, jobs.StatusFailed, 1, new(buildError)},
+			{"build-stdout", 0, 9, "", jobs.StatusFailed, 9, new(output)},
+		} {
+			t.Run(mode.name+"/"+test.name, func(t *testing.T) {
+				project := statusProject(t)
+				before, err := golden.TreeDigest(project)
+				if err != nil {
+					t.Fatal(err)
+				}
+				views := tools.Result{Code: new(test.viewsCode), Stderr: viewsError + "\n"}
+				build := tools.Result{Code: new(test.buildCode), Stdout: output + "\n", Stderr: " " + test.stderr + "\n"}
+				var calls [][]string
+				run := func(_ context.Context, root, name string, args []string) (tools.Result, error) {
+					if root != project {
+						t.Errorf("инструмент %s получил чужой проект %q", name, root)
+					}
+					calls = append(calls, append([]string{name}, args...))
+					if name == "update_scene_views" {
+						return views, nil
+					}
+					return build, nil
+				}
+				manager := jobs.New(t.TempDir(), jobs.Options{SkipRestore: true})
+				info, err := NewService(manager, run).Build(project, mode.planOnly)
+				if err != nil {
+					t.Fatal(err)
+				}
+				final, err := manager.Wait(context.Background(), info.ID)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(manager.List()) != 1 || final.Project == nil || *final.Project != project || final.Kind != jobs.KindAnimatic {
+					t.Fatalf("ожидалось одно задание аниматика текущего проекта: %+v", final)
+				}
+				if final.Status != test.wantStatus || final.Code == nil || *final.Code != test.wantCode || final.CancelledByUser {
+					got, _ := json.Marshal(final)
+					t.Fatalf("ожидались %s и код %d без отмены, итог %s", test.wantStatus, test.wantCode, got)
+				}
+
+				wantCalls := [][]string{{"update_scene_views"}, mode.command}
+				steps := []jobs.StepInfo{
+					{Tool: "update_scene_views", Label: textUpdateViewsStep, Status: jobs.StepDone, Code: new(0)},
+					{Tool: "build_animatic", Label: mode.label, Status: jobs.StepDone, Code: new(0)},
+				}
+				if test.viewsCode != 0 {
+					wantCalls = wantCalls[:1]
+					steps[0].Status, steps[0].Code = jobs.StepFailed, new(test.viewsCode)
+					steps[1].Status, steps[1].Code = jobs.StepPending, nil
+				} else if test.buildCode != 0 {
+					steps[1].Status, steps[1].Code = jobs.StepFailed, new(test.buildCode)
+				}
+				if !reflect.DeepEqual(calls, wantCalls) {
+					t.Errorf("вызовы %v, ожидались %v", calls, wantCalls)
+				}
+				if !reflect.DeepEqual(final.Steps, steps) {
+					got, _ := json.Marshal(final.Steps)
+					want, _ := json.Marshal(steps)
+					t.Errorf("шаги %s, ожидались %s", got, want)
+				}
+				after, err := golden.TreeDigest(project)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if after != before {
+					t.Error("изменились файлы проекта при подставных инструментах")
+				}
+
+				// Краткая причина берётся из stderr сбойного шага или из stdout при пустом stderr.
+				// В журнале сохраняются оба потока, в том числе при успешном завершении.
+				if final.Title != mode.title {
+					t.Errorf("заголовок %q, ожидался %q", final.Title, mode.title)
+				}
+				if !reflect.DeepEqual(final.Error, test.wantError) {
+					got, _ := json.Marshal(final.Error)
+					want, _ := json.Marshal(test.wantError)
+					t.Errorf("причина %s, ожидалась %s", got, want)
+				}
+				if !strings.Contains(final.Log, views.Stderr) || (test.viewsCode == 0 && !strings.Contains(final.Log, build.Stdout+build.Stderr)) {
+					t.Errorf("потерян вывод инструмента: %q", final.Log)
+				}
+			})
 		}
-		return tools.Result{Code: &code, Stdout: "готово\n"}, nil
-	}
-	manager := jobs.New(t.TempDir(), jobs.Options{SkipRestore: true})
-	info, err := NewService(manager, run).Build(project, true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	final, err := manager.Wait(context.Background(), info.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := [][]string{{"update_scene_views"}, {"build_animatic", "--plan-only"}}; !reflect.DeepEqual(calls, want) {
-		t.Fatalf("вызовы %v", calls)
-	}
-	if final.Status != jobs.StatusFailed || final.Error == nil || *final.Error != "Карточки устарели" || final.Kind != jobs.KindAnimatic || final.Title != textCheckTitle {
-		t.Fatalf("итог %+v", final)
 	}
 }
 

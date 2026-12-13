@@ -2,6 +2,8 @@ package scenarioapply
 
 import (
 	"errors"
+	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -114,26 +116,10 @@ func writeBlocked(t *testing.T, project string) {
 	t.Helper()
 	err := scenario.WriteDocument(project, "plan/treatment.json", map[string]any{})
 	var blocked *projectfs.BlockedError
-	if !errors.As(err, &blocked) || !strings.Contains(err.Error(), textRecoveryPending) {
+	if !errors.As(err, &blocked) || blocked.Root != project || len(blocked.Problems) != 1 ||
+		blocked.Problems[0] != textRecoveryPending || !strings.Contains(err.Error(), textRecoveryPending) {
 		t.Fatalf("запись не запрещена: %v", err)
 	}
-}
-
-// failOn подменяет замену файлов проекта: вызов номер n и все последующие (если sticky)
-// завершаются ошибкой. Возвращает счётчик вызовов.
-func failOn(t *testing.T, n int, sticky bool) *int {
-	t.Helper()
-	calls := 0
-	original := replaceFile
-	replaceFile = func(path string, data []byte, mode os.FileMode) error {
-		calls++
-		if calls == n || (sticky && calls > n) {
-			return errors.New("диск переполнен")
-		}
-		return original(path, data, mode)
-	}
-	t.Cleanup(func() { replaceFile = original })
-	return &calls
 }
 
 func TestPublishReplacesFilesAndClearsJournal(t *testing.T) {
@@ -173,17 +159,29 @@ func TestChangesSkipsUnchangedFiles(t *testing.T) {
 func TestFailureBeforePublicationLeavesProject(t *testing.T) {
 	project, store := newProject(t), newStore(t)
 	before := tree(t, project)
-	original := writeBackup
-	writeBackup = func(string, []byte) error { return errors.New("нет места для резерва") }
-	t.Cleanup(func() { writeBackup = original })
-	if err := store.Publish(project, publication()); err == nil || !strings.Contains(err.Error(), "нет места") {
-		t.Fatalf("ошибка резерва: %v", err)
-	}
-	assertTree(t, before, tree(t, project))
-	if store.Pending(project) {
-		t.Fatal("журнал создан до резервов")
-	}
-	writeBackup = original
+	t.Run("отказ резерва", func(t *testing.T) {
+		forbidChanges(t)
+		original := writeBackup
+		t.Cleanup(func() { writeBackup = original })
+		previous, err := os.ReadFile(filepath.Join(project, "plan/cast.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		failure := errors.New("нет места для резерва")
+		calls := 0
+		writeBackup = func(path string, data []byte) error {
+			calls++
+			if path != filepath.Join(store.directory(project), "0.bak") || string(data) != string(previous) {
+				t.Fatalf("неверный первый резерв: %s, %q", path, data)
+			}
+			return failure
+		}
+		checkPublicationFailure(t, store, project, store.Publish(project, publication()), failure)
+		if calls != 1 {
+			t.Fatalf("записей резерва: %d, ожидалась одна", calls)
+		}
+		assertTree(t, before, tree(t, project))
+	})
 	// Недопустимый путь отклоняется тоже до замен.
 	err := store.Publish(project, []Change{{Path: "plan/cast.json", Next: []byte("{}")}, {Path: "plan/project.json", Next: []byte("{}")}})
 	if err == nil || err.Error() != textUnsupportedFile("plan/project.json") {
@@ -196,15 +194,11 @@ func TestFailureBeforePublicationLeavesProject(t *testing.T) {
 func TestFailureBetweenReplacementsRollsBack(t *testing.T) {
 	project, store := newProject(t), newStore(t)
 	before := tree(t, project)
-	failOn(t, 2, false)
-	err := store.Publish(project, publication())
-	if err == nil || !strings.Contains(err.Error(), "диск переполнен") {
-		t.Fatalf("ошибка замены: %v", err)
-	}
+	changes := publication()
+	fault := failOn(t, 2, false)
+	checkPublicationFailure(t, store, project, store.Publish(project, changes), fault.publish)
+	fault.checkReplacements(t, project, changes[:2])
 	assertTree(t, before, tree(t, project))
-	if store.Pending(project) {
-		t.Fatal("журнал остался после успешного отката")
-	}
 }
 
 // Сбой после всех замен (журнал не удалился) тоже откатывает публикацию целиком.
@@ -212,21 +206,60 @@ func TestFailureAfterPublicationRollsBack(t *testing.T) {
 	project, store := newProject(t), newStore(t)
 	before := tree(t, project)
 	original := removeJournal
+	failure := errors.New("журнал занят")
 	calls := 0
 	removeJournal = func(path string) error {
 		calls++
-		if calls == 1 {
-			return errors.New("журнал занят")
+		if path != filepath.Join(store.directory(project), "pending.json") {
+			t.Fatalf("чужой журнал: %s", path)
 		}
+		if calls == 1 {
+			assertTree(t, expectedAfter(t, before), tree(t, project))
+			return failure
+		}
+		assertTree(t, before, tree(t, project))
 		return original(path)
 	}
 	t.Cleanup(func() { removeJournal = original })
-	if err := store.Publish(project, publication()); err == nil || !strings.Contains(err.Error(), "журнал занят") {
-		t.Fatalf("ошибка удаления журнала: %v", err)
+	checkPublicationFailure(t, store, project, store.Publish(project, publication()), failure)
+	if calls != 2 {
+		t.Fatalf("удалений журнала: %d, ожидалось два", calls)
 	}
 	assertTree(t, before, tree(t, project))
-	if store.Pending(project) {
-		t.Fatal("журнал остался")
+}
+
+// Если после возврата файлов нельзя убрать журнал, повторная запись всё ещё опасна.
+// При новом открытии достаточно удалить журнал без повторной замены документов.
+func TestRollbackJournalRemovalFailure(t *testing.T) {
+	project, store := newProject(t), newStore(t)
+	before := sourceTree(t, project)
+	changes := publication()
+	fault := failOn(t, 2, false)
+	original := removeJournal
+	t.Cleanup(func() { removeJournal = original })
+	busy := errors.New("не удалось удалить журнал после отката")
+	calls := 0
+	removeJournal = func(string) error {
+		calls++
+		return busy
+	}
+	err := store.Publish(project, changes)
+	var failure *incompleteRollback
+	if !errors.As(err, &failure) || !errors.Is(failure.publication, fault.publish) ||
+		!errors.Is(failure.rollback, busy) || calls != 1 || !store.Pending(project) {
+		t.Fatalf("потерян отказ очистки журнала, попыток %d: %v", calls, err)
+	}
+	checkRollbackMessage(t, err, fault.publish, busy.Error())
+	writeBlocked(t, project)
+	assertSourceTree(t, before, project)
+	removeJournal = original
+	if err := NewStore(store.localDir).Recover(project); err != nil {
+		t.Fatal(err)
+	}
+	fault.checkReplacements(t, project, changes[:2])
+	assertSourceTree(t, before, project)
+	if store.Pending(project) || projectfs.CheckWrite(project) != nil {
+		t.Fatal("после удаления журнала не разрешена запись")
 	}
 }
 
@@ -236,11 +269,15 @@ func TestIncompleteRollbackBlocksWritesUntilRecovery(t *testing.T) {
 	project, store := newProject(t), newStore(t)
 	before := tree(t, project)
 	original := replaceFile
-	failOn(t, 2, true)
-	err := store.Publish(project, publication())
-	if err == nil || !strings.HasPrefix(err.Error(), "Применение сценария прервано: ") {
-		t.Fatalf("ошибка неполного отката: %v", err)
-	}
+	changes := publication()
+	fault := failOn(t, 2, true)
+	err := store.Publish(project, changes)
+	checkIncompleteRollback(t, err, fault.publish, fault.rollback, []string{changes[0].Path})
+	partial := tree(t, project)
+	want := maps.Clone(before)
+	want[changes[0].Path] = expectedAfter(t, before)[changes[0].Path]
+	assertTree(t, want, partial)
+	profile := sourceTree(t, store.localDir)
 	if !store.Pending(project) {
 		t.Fatal("журнал удалён без восстановления")
 	}
@@ -248,13 +285,16 @@ func TestIncompleteRollbackBlocksWritesUntilRecovery(t *testing.T) {
 	if err := store.Publish(project, publication()); err == nil || err.Error() != textRecoveryPending {
 		t.Fatalf("публикация поверх журнала: %v", err)
 	}
+	fault.checkReplacements(t, project, changes[:2])
+	assertTree(t, partial, tree(t, project))
+	assertSourceTree(t, profile, store.localDir)
 	replaceFile = original
 	if err := store.Recover(project); err != nil {
 		t.Fatal(err)
 	}
 	assertTree(t, before, tree(t, project))
-	if store.Pending(project) {
-		t.Fatal("журнал остался после восстановления")
+	if store.Pending(project) || projectfs.CheckWrite(project) != nil {
+		t.Fatal("после восстановления остался журнал или запрет записи")
 	}
 	// Повторный запуск ничего не делает.
 	if err := store.Recover(project); err != nil {
@@ -325,16 +365,7 @@ func TestRecoveryConflictKeepsExternalEdits(t *testing.T) {
 			edited, profile := tree(t, project), tree(t, store.localDir)
 			directory := store.directory(project)
 
-			// Даже замена теми же байтами или попытка удалить отсутствующий файл недопустима.
-			replace, remove, clear := replaceFile, removeFile, removeJournal
-			t.Cleanup(func() { replaceFile, removeFile, removeJournal = replace, remove, clear })
-			unexpected := func(path string) error {
-				t.Fatalf("запись при конфликте: %s", path)
-				return nil
-			}
-			replaceFile = func(path string, _ []byte, _ os.FileMode) error { return unexpected(path) }
-			removeFile, removeJournal = unexpected, unexpected
-
+			forbidChanges(t)
 			for _, step := range []struct {
 				name string
 				run  func() error
@@ -361,23 +392,27 @@ func TestRecoveryConflictKeepsExternalEdits(t *testing.T) {
 // Проект перенесён или без маркера: восстановление не создаёт папку из резервов и сохраняет журнал.
 func TestRecoveryProjectUnavailable(t *testing.T) {
 	project, store := newProject(t), newStore(t)
+	before := sourceTree(t, project)
 	crash(t, store, project, publication(), 2)
 	moved := project + "-перенесён"
 	if err := os.Rename(project, moved); err != nil {
 		t.Fatal(err)
 	}
-	err := store.RecoverAll()
-	if err == nil || !strings.Contains(err.Error(), "Проект недоступен по прежнему пути") {
-		t.Fatalf("ошибка недоступного проекта: %v", err)
-	}
-	if _, statErr := os.Stat(project); !os.IsNotExist(statErr) {
-		t.Fatal("папка проекта создана из резервов")
-	}
+	t.Run("по прежнему пути нет проекта", func(t *testing.T) {
+		checkRecoveryRefusal(t, store, project, moved, projectUnavailable{project}, project)
+		if _, err := os.Lstat(project); !os.IsNotExist(err) {
+			t.Fatal("папка проекта создана из резервов")
+		}
+	})
 	if err := os.Rename(moved, project); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.RecoverAll(); err != nil {
 		t.Fatalf("после возврата папки: %v", err)
+	}
+	assertSourceTree(t, before, project)
+	if store.Pending(project) || projectfs.CheckWrite(project) != nil {
+		t.Fatal("после возврата проекта запись не разрешена")
 	}
 }
 
@@ -401,16 +436,62 @@ func TestRecoveryRejectsInvalidJournal(t *testing.T) {
 
 // Повреждённый резерв останавливает восстановление до любых замен.
 func TestRecoveryRejectsDamagedBackup(t *testing.T) {
-	project, store := newProject(t), newStore(t)
-	crash(t, store, project, publication(), 2)
-	published := tree(t, project)
-	if err := os.WriteFile(filepath.Join(store.directory(project), "0.bak"), []byte("мусор"), 0o600); err != nil {
-		t.Fatal(err)
+	// Помимо первого резерва портим второй. Первый уже можно прочитать,
+	// но до проверки всего набора возвращать его рано.
+	for _, item := range []struct {
+		name   string
+		index  int
+		stream bool
+	}{
+		{"кастинг", 0, false},
+		{"сцены", 1, false},
+		{"манифест аниматика", 1, true},
+	} {
+		t.Run(item.name, func(t *testing.T) {
+			store := newStore(t)
+			var project string
+			var changes []Change
+			if item.stream {
+				project, changes = animaticPublication(t, false)
+			} else {
+				project, changes = newProject(t), publication()
+			}
+			before := sourceTree(t, project)
+			if item.stream {
+				_, record, err := store.begin(project, changes)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := applyTree(project, record, changes); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				crash(t, store, project, changes, 2)
+			}
+			backup := filepath.Join(store.directory(project), fmt.Sprintf("%d.bak", item.index))
+			data, err := os.ReadFile(backup)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(backup, []byte("мусор"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			t.Run("отказ", func(t *testing.T) {
+				path := changes[item.index].Path
+				checkRecoveryRefusal(t, store, project, project, backupDamaged{path}, path)
+			})
+			if err := os.WriteFile(backup, data, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := store.Recover(project); err != nil {
+				t.Fatal(err)
+			}
+			assertSourceTree(t, before, project)
+			if store.Pending(project) || projectfs.CheckWrite(project) != nil {
+				t.Fatal("после возврата резерва запись не разрешена")
+			}
+		})
 	}
-	if err := store.Recover(project); err == nil || !strings.Contains(err.Error(), "повреждена") {
-		t.Fatalf("повреждённый резерв: %v", err)
-	}
-	assertTree(t, published, tree(t, project))
 }
 
 // Ссылка на месте файла публикации не разыменовывается.

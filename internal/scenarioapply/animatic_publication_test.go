@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"songframe/internal/projectfs"
@@ -107,30 +106,7 @@ func TestAnimaticPublicationSecondStreamFailureRollsBack(t *testing.T) {
 		t.Run(fmt.Sprint(renameVideo), func(t *testing.T) {
 			project, files := animaticPublication(t, renameVideo)
 			store := newStore(t)
-			before := sourceTree(t, project)
-			original := copyStream
-			t.Cleanup(func() { copyStream = original })
-			calls := 0
-			copyStream = func(target, temporary, source string, mode os.FileMode) error {
-				if temporary != "" {
-					calls++
-					if calls == 2 {
-						data, err := os.ReadFile(filepath.Join(project, filepath.FromSlash(files[0].Path)))
-						if err != nil || string(data) != "новый MP4\x00" {
-							t.Fatalf("первый перенос не выполнен до отказа второго: %q, %v", data, err)
-						}
-						return errors.New("отказ второго переноса")
-					}
-				}
-				return original(target, temporary, source, mode)
-			}
-			if err := store.Publish(project, files); err == nil || !strings.Contains(err.Error(), "отказ второго переноса") {
-				t.Fatalf("отказ второго переноса не обнаружен: %v", err)
-			}
-			assertSourceTree(t, before, project)
-			if store.Pending(project) {
-				t.Fatal("полный откат оставил журнал")
-			}
+			failSecondStream(t, store, project, files, false, errors.New("отказ второго переноса"))
 		})
 	}
 }

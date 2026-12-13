@@ -474,10 +474,10 @@ func (s Store) publishMoveLocked(project string, changes []Change, directories [
 	}
 	if err != nil {
 		if restoreErr := restore(directory, record); restoreErr != nil {
-			return errors.New(textRecoveryIncomplete(err.Error(), restoreErr.Error()))
+			return &incompleteRollback{err, restoreErr}
 		}
 		if removeErr := removeJournal(pendingPath); removeErr != nil {
-			return errors.New(textRecoveryIncomplete(err.Error(), removeErr.Error()))
+			return &incompleteRollback{err, removeErr}
 		}
 		clearBackups(directory)
 		return err
@@ -500,7 +500,7 @@ func restore(directory string, record journal) error {
 	marker, markerOK := dynvalue.ReadJSONFile(filepath.Join(project, "plan", "project.json"))
 	name, nameOK := dynvalue.Get(marker, "name").(string)
 	if info, err := os.Stat(project); err != nil || !info.IsDir() || !markerOK || !nameOK || name == "" {
-		return errors.New(textRecoveryProjectUnavailable(project))
+		return projectUnavailable{project}
 	}
 	if _, err := checkedPath(project, "plan/project.json"); err != nil {
 		return err
@@ -523,7 +523,7 @@ func restore(directory string, record journal) error {
 				return err
 			}
 			if !sameDigest(sum, item.Before) {
-				return errors.New(textBackupDamaged(item.Path))
+				return backupDamaged{item.Path}
 			}
 			continue
 		}
@@ -532,7 +532,7 @@ func restore(directory string, record journal) error {
 			return err
 		}
 		if !sameDigest(digest(data), item.Before) {
-			return errors.New(textBackupDamaged(item.Path))
+			return backupDamaged{item.Path}
 		}
 		originals[index] = data
 	}
@@ -585,7 +585,7 @@ func restore(directory string, record journal) error {
 	if err := restoreDirectoriesBefore(project, record.Directories); err != nil {
 		return err
 	}
-	problems := []string{}
+	var problems restoreFailures
 	for _, index := range pending {
 		item := record.Files[index]
 		target, err := checkedPath(project, item.Path)
@@ -603,11 +603,11 @@ func restore(directory string, record journal) error {
 			}
 		}
 		if err != nil {
-			problems = append(problems, item.Path+": "+err.Error())
+			problems.files = append(problems.files, fileFailure{item.Path, err})
 		}
 	}
-	if len(problems) > 0 {
-		return errors.New(strings.Join(problems, " "))
+	if len(problems.files) > 0 {
+		return &problems
 	}
 	return finishDirectories(project, record.Directories, false)
 }

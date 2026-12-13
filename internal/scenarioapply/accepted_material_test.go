@@ -168,46 +168,7 @@ func TestAcceptedMaterialSecondStreamFailure(t *testing.T) {
 				project, changes, _ := acceptedMaterialPublication(t, kind)
 				store := newStore(t)
 				before := sourceTree(t, project)
-				original := copyStream
-				t.Cleanup(func() { copyStream = original })
-				first := Change{}
-				for _, change := range changes {
-					if change.SourcePath != "" {
-						first = change
-						break
-					}
-				}
-				calls := 0
-				copyStream = func(target, temporary, source string, mode os.FileMode) error {
-					if temporary != "" {
-						calls++
-						if calls == 2 {
-							got, err := os.ReadFile(filepath.Join(project, filepath.FromSlash(first.Path)))
-							want, readErr := os.ReadFile(first.SourcePath)
-							if err != nil || readErr != nil || string(got) != string(want) {
-								t.Fatal("до второго переноса первый файл не опубликован")
-							}
-						}
-						if calls == 2 || sticky && calls > 2 {
-							return errors.New("отказ второго переноса материала")
-						}
-					}
-					return original(target, temporary, source, mode)
-				}
-				if err := store.Publish(project, changes); err == nil || !strings.Contains(err.Error(), "отказ второго переноса материала") {
-					t.Fatalf("отказ переноса потерян: %v", err)
-				}
-				if store.Pending(project) != sticky {
-					t.Fatalf("pending=%t, ожидалось %t", store.Pending(project), sticky)
-				}
-				if sticky {
-					if err := projectfs.CheckWrite(project); err == nil {
-						t.Fatal("неполный откат не блокирует запись")
-					}
-				} else {
-					assertSourceTree(t, before, project)
-				}
-				copyStream = original
+				failSecondStream(t, store, project, changes, sticky, errors.New("отказ второго переноса материала"))
 				// Восстановлению нужны только резервы, staging удаляется до нового Store.
 				for _, change := range changes {
 					if change.SourcePath != "" {

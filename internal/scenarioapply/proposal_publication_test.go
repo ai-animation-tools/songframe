@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"songframe/internal/projectfs"
@@ -98,14 +97,10 @@ func TestProposalPublicationMetadataFailuresRollBackScenes(t *testing.T) {
 			project, changes := proposalPublication(t)
 			store := newStore(t)
 			before := tree(t, project)
-			failOn(t, index+1, false)
-			if err := store.Publish(project, changes); err == nil || !strings.Contains(err.Error(), "диск переполнен") {
-				t.Fatalf("сбой метаданных не обнаружен: %v", err)
-			}
+			fault := failOn(t, index+1, false)
+			checkPublicationFailure(t, store, project, store.Publish(project, changes), fault.publish)
+			fault.checkReplacements(t, project, changes[:index+1])
 			assertTree(t, before, tree(t, project))
-			if store.Pending(project) || len(store.WriteProblems(project)) != 0 {
-				t.Fatal("полный откат оставил запрет записи")
-			}
 		})
 	}
 }

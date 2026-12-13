@@ -390,11 +390,19 @@ func (g *Generator) Create(project, prompt string, input *referenceimage.Generat
 	return session.clone(), nil
 }
 
+// SessionClosedError отличает недоступную сессию от ошибки подготовки или запуска.
+// Назначение определяет подсказку окна и не добавляет полей в ответ Wails.
+type SessionClosedError struct {
+	Reference bool `json:"-"`
+}
+
+func (e *SessionClosedError) Error() string { return textsFor(e.Reference).sessionClosed }
+
 // record — открытая сессия или «сессия закрыта». Вызывается под g.mu.
 func (g *Generator) record(id string) (*record, error) {
 	item, ok := g.sessions[id]
 	if !ok || item.closed {
-		return nil, errors.New(g.texts.sessionClosed)
+		return nil, &SessionClosedError{Reference: g.options.Reference}
 	}
 	return item, nil
 }
@@ -419,7 +427,7 @@ func (g *Generator) Prepare(id string) (Session, error) {
 	g.mu.Lock()
 	if item.closed {
 		g.mu.Unlock()
-		return Session{}, errors.New(g.texts.sessionClosed)
+		return Session{}, &SessionClosedError{Reference: g.options.Reference}
 	}
 	if item.session.Preparing || item.session.Status == StatusGenerating {
 		g.mu.Unlock()
@@ -547,7 +555,7 @@ func (g *Generator) Generate(id, requestSha string, approval *Approval) (Session
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if item.closed {
-		return Session{}, errors.New(g.texts.sessionClosed)
+		return Session{}, &SessionClosedError{Reference: g.options.Reference}
 	}
 	t := g.texts
 	if item.session.Preparing || item.session.Status == StatusGenerating {

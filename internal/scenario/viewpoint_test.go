@@ -2,6 +2,7 @@ package scenario
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"songframe/internal/dynvalue"
@@ -110,5 +111,21 @@ func TestShotReferences(t *testing.T) {
 	}
 	if got := shotReferences(scene); !slices.Equal(got, []string{"ivan", "girl"}) {
 		t.Fatalf("референсы %v", got)
+	}
+}
+
+// TestCastViewpointMessages проверяет выбор объяснения и сохранность обоих
+// адресов из точки съёмки независимо от языка и порядка слов.
+func TestCastViewpointMessages(t *testing.T) {
+	for kind, format := range map[CastViewpointKind]func(string, string) string{
+		ViewpointLocation:       textViewpointLocation,
+		ViewpointMissingSubject: textViewpointMissingSubject,
+		ViewpointVehiclePose:    textViewpointPoseVehicle,
+	} {
+		p := CastViewpointProblem{kind, "K12", "test_actor"}
+		got := p.Message()
+		if got != format(p.Shot, p.Entity) || strings.Count(got, p.Shot) != 1 || strings.Count(got, p.Entity) != 1 {
+			t.Fatalf("неверное объяснение для %+v: %s", p, got)
+		}
 	}
 }

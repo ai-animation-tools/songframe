@@ -63,22 +63,55 @@ func assertPublicationTree(t *testing.T, project string, before map[string][]byt
 	}
 }
 
+// checkRefusedSave следит за одной попыткой записи. До публикации в живом проекте
+// допустима только входная проверка записи. Поздняя правка должна остаться целиком.
+func checkRefusedSave(t *testing.T, project string, saver Saver, late func(), save func() error) error {
+	t.Helper()
+	before := treeFiles(t, project)
+	original := beforeSavePublish
+	defer func() { beforeSavePublish = original }()
+	reached, checks := 0, 0
+	const owner = "test-save-refusal"
+	projectfs.SetWriteCheck(owner, func(root string) []string {
+		if root == project {
+			checks++
+		}
+		return nil
+	})
+	defer projectfs.SetWriteCheck(owner, nil)
+	beforeSavePublish = func(root string) error {
+		reached++
+		if late == nil || reached != 1 || root != project {
+			t.Fatal("лишний вызов перед публикацией")
+		}
+		assertPublicationTree(t, project, before)
+		lock := projectfs.LockProject(root)
+		defer lock.Unlock()
+		late()
+		lock.Changed()
+		before = treeFiles(t, project)
+		return nil
+	}
+	err := save()
+	if checks != 1 || (late != nil && reached != 1) || saver.Journal.Pending(project) {
+		t.Fatalf("проверок записи %d, вызовов перед публикацией %d, журнал %t, ошибка %v", checks, reached, saver.Journal.Pending(project), err)
+	}
+	assertPublicationTree(t, project, before)
+	return err
+}
+
 // TestSavePublicationPreparationFailure допускает отказ диалога без повторного сохранения:
 // сбой пакета после расчёта переноса не вправе оставить частично перенесённую приёмку.
 func TestSavePublicationPreparationFailure(t *testing.T) {
 	for _, kind := range []string{"кастинг", "сценарий", "режим keep"} {
 		t.Run(kind, func(t *testing.T) {
 			project := castCase(t)
-			journal := scenarioapply.NewStore(t.TempDir())
-			save := publicationSave(t, project, kind, Saver{Journal: journal})
-			before := treeFiles(t, project)
-			failPackageWrites(t)
-			if err := save(); err == nil || !strings.Contains(err.Error(), "нет места") {
-				t.Fatalf("ожидался отказ подготовки пакета: %v", err)
-			}
-			assertPublicationTree(t, project, before)
-			if journal.Pending(project) {
-				t.Fatal("ошибка подготовки оставила незавершённую публикацию")
+			saver := versionSaver(t)
+			save := publicationSave(t, project, kind, saver)
+			failure := failPackageWrites(t)
+			err := checkRefusedSave(t, project, saver, nil, save)
+			if !errors.Is(err, failure.cause) || err.Error() != failure.cause.Error() || failure.calls != 1 {
+				t.Fatalf("записей пакета %d, отказ подготовки: %v", failure.calls, err)
 			}
 		})
 	}
@@ -174,31 +207,13 @@ func TestSavePublicationRejectsChangedProject(t *testing.T) {
 	for _, kind := range []string{"кастинг", "сценарий", "режим keep"} {
 		t.Run(kind, func(t *testing.T) {
 			project := castCase(t)
-			journal := scenarioapply.NewStore(t.TempDir())
-			save := publicationSave(t, project, kind, Saver{Journal: journal})
-			original := beforeSavePublish
-			t.Cleanup(func() { beforeSavePublish = original })
-			var afterOther map[string][]byte
-			beforeSavePublish = func(root string) error {
-				lock := projectfs.LockProject(root)
-				defer lock.Unlock()
-				path := filepath.Join(root, "source", "description.md")
-				if err := projectfs.WriteFile(path, []byte("Чужая новая идея клипа."), 0); err != nil {
-					return err
-				}
-				lock.Changed()
-				afterOther = treeFiles(t, root)
-				return nil
-			}
-			if err := save(); err == nil || !strings.Contains(err.Error(), "Проект изменился") {
+			saver := versionSaver(t)
+			save := publicationSave(t, project, kind, saver)
+			err := checkRefusedSave(t, project, saver, func() {
+				versionPut(t, project, "source/description.md", "Чужая новая идея клипа.")
+			}, save)
+			if !errors.Is(err, projectfs.ErrSnapshotChanged) || err.Error() != projectfs.ErrSnapshotChanged.Error() {
 				t.Fatalf("ожидался отказ устаревшего снимка: %v", err)
-			}
-			if afterOther == nil {
-				t.Fatal("чужая публикация не выполнена")
-			}
-			assertPublicationTree(t, project, afterOther)
-			if journal.Pending(project) {
-				t.Fatal("устаревшая подготовка создала журнал")
 			}
 		})
 	}

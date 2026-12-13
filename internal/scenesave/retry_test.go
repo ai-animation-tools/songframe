@@ -12,20 +12,30 @@ import (
 	"songframe/internal/production"
 )
 
+// packageFailure позволяет отличить отказ подменённой записи от другой ошибки
+// с тем же текстом и проверить, что нет автоматического повтора.
+type packageFailure struct {
+	cause   error
+	calls   int
+	restore func()
+}
+
 // failPackageWrites подменяет запись файлов так, что запись workflow.json пакетов падает, как при
 // переполненном диске; прежняя запись возвращается по завершении теста.
-func failPackageWrites(t *testing.T) (restore func()) {
+func failPackageWrites(t *testing.T) *packageFailure {
 	t.Helper()
+	failure := &packageFailure{cause: errors.New("нет места на диске")}
 	original := writeFile
 	writeFile = func(path string, data []byte) error {
 		if filepath.Base(path) == "workflow.json" {
-			return errors.New("нет места на диске")
+			failure.calls++
+			return failure.cause
 		}
 		return original(path, data)
 	}
-	restore = func() { writeFile = original }
-	t.Cleanup(restore)
-	return restore
+	failure.restore = func() { writeFile = original }
+	t.Cleanup(failure.restore)
+	return failure
 }
 
 // readBytes — содержимое файла проекта.
@@ -70,11 +80,11 @@ func TestCastSaveRetryAfterFailedTransfer(t *testing.T) {
 	addLamp(document, map[string]any{"condition": "горит"})
 	input := castInput(t, document)
 
-	restore := failPackageWrites(t)
-	if _, err := SaveCastKeeping(project, dynvalue.DeepClone(input), nil); err == nil {
-		t.Fatal("сбой записи пакета должен вернуть ошибку")
+	failure := failPackageWrites(t)
+	if _, err := SaveCastKeeping(project, dynvalue.DeepClone(input), nil); !errors.Is(err, failure.cause) || failure.calls != 1 {
+		t.Fatalf("записей пакета %d, ожидался отказ: %v", failure.calls, err)
 	}
-	restore()
+	failure.restore()
 	if !bytes.Equal(readBytes(t, project, "plan/cast.json"), castBefore) {
 		t.Fatal("кастинг записан, хотя перенос отпечатков не завершён")
 	}
@@ -107,11 +117,11 @@ func TestScenesSaveRetryAfterFailedTransfer(t *testing.T) {
 	}
 	input := castInput(t, registry)
 
-	restore := failPackageWrites(t)
-	if _, err := SaveScenesKeeping(project, dynvalue.DeepClone(input), []string{"M02"}); err == nil {
-		t.Fatal("сбой записи пакета должен вернуть ошибку")
+	failure := failPackageWrites(t)
+	if _, err := SaveScenesKeeping(project, dynvalue.DeepClone(input), []string{"M02"}); !errors.Is(err, failure.cause) || failure.calls != 1 {
+		t.Fatalf("записей пакета %d, ожидался отказ: %v", failure.calls, err)
 	}
-	restore()
+	failure.restore()
 	if !bytes.Equal(readBytes(t, project, "plan/scenes.json"), scenesBefore) {
 		t.Fatal("сценарий записан, хотя перенос отпечатков не завершён")
 	}

@@ -1,7 +1,6 @@
 package scenesave
 
 import (
-	"errors"
 	"slices"
 	"strings"
 
@@ -101,6 +100,22 @@ func changedEntities(previousCast, nextCast any, previous, next *dynvalue.Object
 	return result
 }
 
+// castViewpointError сохраняет новые нарушения в порядке планов и для оценки,
+// и для записи. В интерфейс передаётся только объяснение с адресами точек.
+type castViewpointError struct {
+	problems []scenario.CastViewpointProblem
+}
+
+const textCastViewpoint = "Кастинг не сохранён: изменения нарушают точки съёмки."
+
+func (e *castViewpointError) Error() string {
+	lines := []string{textCastViewpoint}
+	for _, problem := range e.problems {
+		lines = append(lines, problem.Message())
+	}
+	return strings.Join(lines, "\n")
+}
+
 // castShots — планы сохранённого реестра registry, чей отпечаток меняет замена кастинга
 // previousCast на nextCast, и отпечатки до и после. Причина пустая, если ни одна изменённая
 // сущность к плану не относится (sceneEntities); сущность вида world относится ко всем планам.
@@ -108,7 +123,7 @@ func changedEntities(previousCast, nextCast any, previous, next *dynvalue.Object
 // расчёта переноса, даже если отпечатки не изменились. Без реестра или при невычислимых отпечатках — пусто.
 func castShots(registry, previousCast, nextCast any) ([]affected, *dynvalue.Object, *dynvalue.Object, error) {
 	if problems := scenario.NewCastViewpointProblems(registry, previousCast, nextCast); len(problems) > 0 {
-		return nil, nil, nil, errors.New("Кастинг не сохранён: изменения нарушают точки съёмки.\n" + strings.Join(problems, "\n"))
+		return nil, nil, nil, &castViewpointError{problems: problems}
 	}
 	previousInitial, previousErr := cast.InitialStates(previousCast)
 	nextInitial, nextErr := cast.InitialStates(nextCast)

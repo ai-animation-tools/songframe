@@ -2,6 +2,7 @@ package scenesave
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -60,12 +61,23 @@ func versionPut(t *testing.T, project, name, data string) {
 }
 
 // assertVersionRefused требует именно отказ просроченного решения без изменений проекта.
-func assertVersionRefused(t *testing.T, project string, before map[string][]byte, err error) {
+func assertVersionRefused(t *testing.T, project string, saver Saver, kind string, input any, keep []string, version string) {
 	t.Helper()
-	if err == nil || !strings.Contains(err.Error(), "выбор по планам нужно подтвердить заново") {
+	draft := dynvalue.Stringify(input)
+	err := checkRefusedSave(t, project, saver, nil, func() error {
+		save := saver.SaveScenesKeeping
+		if kind == "cast" {
+			save = saver.SaveCastKeeping
+		}
+		saved, err := save(project, input, keep, version)
+		if saved != nil || dynvalue.Stringify(input) != draft {
+			t.Fatal("отказ вернул документ или изменил черновик")
+		}
+		return err
+	})
+	if !errors.Is(err, errSaveVersionChanged) || err.Error() != errSaveVersionChanged.Error() {
 		t.Fatalf("ожидался отказ версии: %v", err)
 	}
-	assertPublicationTree(t, project, before)
 }
 
 // TestSaveVersionEmptyOrOtherInput требует явную версию и связывает её с видом редактора
@@ -81,17 +93,13 @@ func TestSaveVersionEmptyOrOtherInput(t *testing.T) {
 	if impact.ProductionVersion == "" {
 		t.Fatal("оценка не выдала версию")
 	}
-	before := treeFiles(t, project)
-	_, err = saver.SaveScenesKeeping(project, draft, nil, "")
-	assertVersionRefused(t, project, before, err)
+	assertVersionRefused(t, project, saver, "scenario", draft, nil, "")
 	other := dynvalue.DeepClone(draft)
 	list, _ := dynvalue.AsArray(dynvalue.Get(other, "scenes"))
 	list[0].(*dynvalue.Object).Set("action", "Другая правка.")
-	_, err = saver.SaveScenesKeeping(project, other, nil, impact.ProductionVersion)
-	assertVersionRefused(t, project, before, err)
+	assertVersionRefused(t, project, saver, "scenario", other, nil, impact.ProductionVersion)
 	castDraft := castInput(t, readCastDocument(t, project))
-	_, err = saver.SaveCastKeeping(project, castDraft, nil, impact.ProductionVersion)
-	assertVersionRefused(t, project, before, err)
+	assertVersionRefused(t, project, saver, "cast", castDraft, nil, impact.ProductionVersion)
 }
 
 // TestSaveVersionWorkflowChanges охватывает появление, исчезновение и изменение пакета
@@ -120,9 +128,7 @@ func TestSaveVersionWorkflowChanges(t *testing.T) {
 				t.Fatal(err)
 			}
 			change(t, project)
-			before := treeFiles(t, project)
-			_, err = saver.SaveScenesKeeping(project, draft, []string{"M01"}, impact.ProductionVersion)
-			assertVersionRefused(t, project, before, err)
+			assertVersionRefused(t, project, saver, "scenario", draft, []string{"M01"}, impact.ProductionVersion)
 		})
 	}
 }
@@ -144,9 +150,7 @@ func TestSaveVersionAttemptBecomesAccepted(t *testing.T) {
 	versionPut(t, project, "assets/shots/M01/manifest.json", `{"schema_version":1,"shot":"M01","accepted_edit":{"video":{"path":"video.mp4"}}}`)
 	versionPut(t, project, "assets/shots/M01/video.mp4", "новое принятое видео")
 	versionPut(t, project, "plan/batches/M01-attempt-01/workflow.json", `{"shot":"M01","stage":"accepted","keyframes":[]}`)
-	before := treeFiles(t, project)
-	_, err = saver.SaveScenesKeeping(project, draft, []string{"M01"}, impact.ProductionVersion)
-	assertVersionRefused(t, project, before, err)
+	assertVersionRefused(t, project, saver, "scenario", draft, []string{"M01"}, impact.ProductionVersion)
 }
 
 // TestSaveVersionReplacedKitWithSameState не сводит версию к State/Accepted: замена байтов
@@ -171,9 +175,7 @@ func TestSaveVersionReplacedKitWithSameState(t *testing.T) {
 	if states["M01"] != after["M01"] {
 		t.Fatalf("тест поменял видимое состояние: %v -> %v", states["M01"], after["M01"])
 	}
-	before := treeFiles(t, project)
-	_, err = saver.SaveScenesKeeping(project, draft, []string{"M01"}, impact.ProductionVersion)
-	assertVersionRefused(t, project, before, err)
+	assertVersionRefused(t, project, saver, "scenario", draft, []string{"M01"}, impact.ProductionVersion)
 	fresh, err := saver.SaveImpact(project, draft)
 	if err != nil {
 		t.Fatal(err)
@@ -199,9 +201,7 @@ func TestSaveVersionEmptyCastImpactStillProtectsAutomaticKeep(t *testing.T) {
 		t.Fatalf("ожидалась пустая оценка с версией: %+v", impact)
 	}
 	versionPut(t, project, "plan/batches/M02-attempt-01/workflow.json", `{"shot":"M02","stage":"accepted","keyframes":[]}`)
-	before := treeFiles(t, project)
-	_, err = saver.SaveCastKeeping(project, draft, nil, impact.ProductionVersion)
-	assertVersionRefused(t, project, before, err)
+	assertVersionRefused(t, project, saver, "cast", draft, nil, impact.ProductionVersion)
 	fresh, err := saver.CastSaveImpact(project, draft)
 	if err != nil {
 		t.Fatal(err)
@@ -299,9 +299,7 @@ func TestSaveVersionRealInputs(t *testing.T) {
 				t.Fatal(err)
 			}
 			versionPut(t, project, name, "новые байты входа")
-			before := treeFiles(t, project)
-			_, err = saver.SaveScenesKeeping(project, draft, nil, impact.ProductionVersion)
-			assertVersionRefused(t, project, before, err)
+			assertVersionRefused(t, project, saver, "scenario", draft, nil, impact.ProductionVersion)
 		})
 	}
 }
@@ -324,22 +322,13 @@ func TestSaveVersionLateOriginalAppears(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	original := beforeSavePublish
-	t.Cleanup(func() { beforeSavePublish = original })
-	var afterOther map[string][]byte
-	beforeSavePublish = func(root string) error {
-		lock := projectfs.LockProject(root)
-		defer lock.Unlock()
-		versionPut(t, root, "plan/batches/M02-attempt-01/requests/current/original-3.mp4", "новый скачанный оригинал")
-		lock.Changed()
-		afterOther = treeFiles(t, root)
-		return nil
-	}
-	if _, err := saver.SaveScenesKeeping(project, draft, nil, impact.ProductionVersion); err == nil || !strings.Contains(err.Error(), "Проект изменился") {
+	err = checkRefusedSave(t, project, saver, func() {
+		versionPut(t, project, "plan/batches/M02-attempt-01/requests/current/original-3.mp4", "новый скачанный оригинал")
+	}, func() error {
+		_, err := saver.SaveScenesKeeping(project, draft, nil, impact.ProductionVersion)
+		return err
+	})
+	if !errors.Is(err, projectfs.ErrSnapshotChanged) || err.Error() != projectfs.ErrSnapshotChanged.Error() {
 		t.Fatalf("окончательная сверка пропустила оригинал: %v", err)
 	}
-	if afterOther == nil {
-		t.Fatal("поздняя публикация не выполнена")
-	}
-	assertPublicationTree(t, project, afterOther)
 }

@@ -39,7 +39,7 @@ func (s Saver) publish(project string, input any, kind, expectedVersion string, 
 			return errors.New("Не завершено предыдущее сохранение. Сначала восстановите проект.")
 		}
 		if expectedVersion == "" {
-			return errors.New(textSaveVersionChanged)
+			return errSaveVersionChanged
 		}
 		var err error
 		paths, err := saveVersionPaths(project, kind)
@@ -51,7 +51,7 @@ func (s Saver) publish(project string, input any, kind, expectedVersion string, 
 			return err
 		}
 		if expectedVersion != saveVersion(snapshot, paths, kind, input) {
-			return errors.New(textSaveVersionChanged)
+			return errSaveVersionChanged
 		}
 		return snapshot.CopyTo(project, stage)
 	}()

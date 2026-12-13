@@ -23,7 +23,9 @@ type VersionedImpact struct {
 	ProductionVersion string       `json:"productionVersion"`
 }
 
-const textSaveVersionChanged = "Производство или данные изменились после оценки. Закройте подтверждение, если оно открыто, и нажмите «Сохранить» ещё раз: выбор по планам нужно подтвердить заново."
+// errSaveVersionChanged требует нового выбора до подготовки. Позднюю смену
+// файлов уже после подготовки отдельно сообщает projectfs.ErrSnapshotChanged.
+var errSaveVersionChanged = errors.New("Производство или данные изменились после оценки. Закройте подтверждение, если оно открыто, и нажмите «Сохранить» ещё раз: выбор по планам нужно подтвердить заново.")
 
 // versionOriginal повторяет набор скачанных оригиналов, который читает production.readRequest.
 var versionOriginal = regexp.MustCompile(`^original(-\d+)?\.(mp4|png|jpg|webp)$`)

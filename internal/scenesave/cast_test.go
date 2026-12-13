@@ -2,6 +2,7 @@ package scenesave
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,7 +13,7 @@ import (
 	"songframe/internal/dynvalue"
 	"songframe/internal/golden"
 	"songframe/internal/production"
-	"songframe/internal/scenarioapply"
+	"songframe/internal/scenario"
 )
 
 // castCase — копия проекта эталона mini-state-keep: принятые M01 и M02, пакет M02 в работе и
@@ -200,18 +201,61 @@ func TestCastSaveChoiceForShotEntity(t *testing.T) {
 
 // TestCastSaveWorldAlwaysChoice: сущность вида world относится к каждому плану.
 func TestCastSaveWorldAlwaysChoice(t *testing.T) {
-	project := castCase(t)
-	document := readCastDocument(t, project)
-	setInitialState(t, document, "world", map[string]any{"time_of_day": "вечер", "weather": "дождь"})
-	ids, reasons := impactIDs(t, project, castInput(t, document))
-	if !slices.Equal(ids, []string{"M01", "M02", "M03"}) {
-		t.Fatalf("затронуты %v", ids)
+	for _, rename := range []bool{false, true} {
+		project := castCase(t)
+		document := readCastDocument(t, project)
+		setInitialState(t, document, "world", map[string]any{"time_of_day": "вечер", "weather": "дождь"})
+		// В причину должно попасть полное имя из черновика, даже если у мира
+		// поменяли название, а код и короткое имя остались прежними.
+		world := document["entities"].([]any)[0].(map[string]any)
+		if rename {
+			world["name"] = "Общий свет — 夕方"
+		}
+		name := world["name"].(string)
+		checkWorldChoice(t, project, castInput(t, document), name)
 	}
-	for id, reason := range reasons {
-		if !strings.Contains(reason, "Мир сцены") {
-			t.Fatalf("%s: причина %q", id, reason)
+}
+
+// checkWorldChoice сверяет доступные действия и их последствия на одной оценке.
+func checkWorldChoice(t *testing.T, project string, input any, name string) {
+	t.Helper()
+	saver := versionSaver(t)
+	before := treeFiles(t, project)
+	impact, err := saver.CastSaveImpact(project, input)
+	if err != nil || impact.ProductionVersion == "" {
+		t.Fatalf("оценка выбора: %v", err)
+	}
+	assertPublicationTree(t, project, before)
+	want := []ImpactShot{
+		{ID: "M01", State: production.StateCompleted, Produced: true, Accepted: true},
+		{ID: "M02", State: production.StateCompleted, Produced: true, Accepted: true},
+		{ID: "M03", State: production.StateProgress, Produced: true},
+	}
+	for i := range want {
+		want[i].Reason = textImpactCastState(name)
+	}
+	if !slices.Equal(impact.Shots, want) || strings.Count(impact.Shots[0].Reason, name) != 1 {
+		t.Fatalf("выбор при изменении мира: %+v", impact.Shots)
+	}
+	// Оставляем только M02 и попытку M03. M01 должен потребовать пересъёмки.
+	if _, err := saver.SaveCastKeeping(project, input, []string{"M02", "M03"}, impact.ProductionVersion); err != nil {
+		t.Fatal(err)
+	}
+	states, err := production.ShotStates(project)
+	if err != nil || states["M01"].State != production.StateStale || states["M02"].State != production.StateCompleted ||
+		states["M03"].State != production.StateProgress || saver.Journal.Pending(project) {
+		t.Fatalf("итог выбора: %+v, %v", states, err)
+	}
+	for id, folder := range map[string]string{"M02": "batches/M02-attempt-01", "M03": "awaiting/M03-attempt-01"} {
+		if packageFingerprint(t, project, folder) != current(t, project, id) {
+			t.Fatalf("пакет %s не перенесён", id)
 		}
 	}
+	assertFiles(t, map[string]string{
+		"plan/cast.json": "changed", "plan/production-status.json": "changed",
+		"plan/batches/M02-attempt-01/workflow.json":  "changed",
+		"plan/awaiting/M03-attempt-01/workflow.json": "changed",
+	}, changes(before, treeFiles(t, project)))
 }
 
 // TestCastSaveKeepsStaleShotStale: ранее устаревший план остаётся устаревшим и при правке
@@ -322,20 +366,21 @@ func TestCastSaveRejectsNewViewpointProblems(t *testing.T) {
 					t.Fatalf("основа %s не принята", id)
 				}
 			}
-			wantReason := ""
+			var kind scenario.CastViewpointKind
+			entity := "test_subject"
 			switch name {
 			case "тип локации", "новая ошибка рядом со старой":
 				room["kind"] = "prop"
-				wantReason = "не локация кастинга"
+				kind, entity = scenario.ViewpointLocation, "test_room"
 			case "код локации":
 				room["id"] = "test_room_new"
-				wantReason = "не локация кастинга"
+				kind, entity = scenario.ViewpointLocation, "test_room"
 			case "код героя":
 				subject["id"] = "test_subject_new"
-				wantReason = "отсутствует в кастинге"
+				kind = scenario.ViewpointMissingSubject
 			case "транспорт с позой":
 				subject["kind"] = "vehicle"
-				wantReason = "нет позы"
+				kind = scenario.ViewpointVehiclePose
 			case "исправление ошибки":
 				room["kind"] = "location"
 			case "транспорт без позы":
@@ -350,41 +395,59 @@ func TestCastSaveRejectsNewViewpointProblems(t *testing.T) {
 			input := castInput(t, document)
 			draftBefore := dynvalue.Stringify(input)
 			before := treeFiles(t, project)
-			saver := Saver{Journal: scenarioapply.NewStore(t.TempDir())}
+			saver := versionSaver(t)
 			impact, impactErr := saver.CastSaveImpact(project, input)
 			if diff := changes(before, treeFiles(t, project)); len(diff) != 0 {
 				t.Fatalf("оценка изменила проект: %v", diff)
 			}
 			// Свежая версия без оценки доказывает, что прямая запись тоже не обходит отказ.
 			version := testSaveVersion(t, project, input, "cast")
-			_, saveErr := saver.SaveCastKeeping(project, input, []string{"M01", "M02"}, version)
-			if wantReason != "" {
-				if impactErr == nil || saveErr == nil || impactErr.Error() != saveErr.Error() {
-					t.Fatalf("оценка/запись: %v / %v", impactErr, saveErr)
+			keep := []string{"M01", "M02"}
+			if kind != 0 {
+				if impact.ProductionVersion != "" || len(impact.Shots) != 0 {
+					t.Fatal("оценка разрешила выбор при нарушении точки съёмки")
 				}
-				for _, fragment := range []string{"M01:", "M02:", wantReason} {
-					if !strings.Contains(saveErr.Error(), fragment) {
-						t.Fatalf("нет плана или причины %q: %v", fragment, saveErr)
+				saveErr := checkRefusedSave(t, project, saver, nil, func() error {
+					saved, err := saver.SaveCastKeeping(project, input, keep, version)
+					if saved != nil {
+						t.Fatal("отказ вернул сохранённый кастинг")
+					}
+					return err
+				})
+				want := []scenario.CastViewpointProblem{
+					{Kind: kind, Shot: "M01", Entity: entity},
+					{Kind: kind, Shot: "M02", Entity: entity},
+				}
+				for _, err := range []error{impactErr, saveErr} {
+					var issues *castViewpointError
+					if !errors.As(err, &issues) || !slices.Equal(issues.problems, want) {
+						t.Fatalf("ожидались только новые нарушения %+v, ошибка %v", want, err)
+					}
+					if raw, jsonErr := json.Marshal(err); jsonErr != nil || string(raw) != "{}" {
+						t.Fatal("внутренние данные отказа попали в JSON")
+					}
+					if err.Error() != textCastViewpoint+"\n"+want[0].Message()+"\n"+want[1].Message() {
+						t.Fatalf("неверное объяснение отказа: %v", err)
 					}
 				}
-				if strings.Contains(saveErr.Error(), "ошибочная сторона") {
-					t.Fatalf("показана прежняя ошибка: %v", saveErr)
-				}
-				if diff := changes(before, treeFiles(t, project)); len(diff) != 0 {
-					t.Fatalf("отказ изменил проект: %v", diff)
-				}
-				if saver.Journal.Pending(project) {
-					t.Fatal("отказ оставил незавершённую публикацию")
-				}
 			} else {
+				_, saveErr := saver.SaveCastKeeping(project, input, keep, version)
 				if impactErr != nil || saveErr != nil {
 					t.Fatalf("пригодная правка: %v / %v", impactErr, saveErr)
 				}
 				if impact.ProductionVersion == "" {
 					t.Fatal("нет версии пригодной оценки")
 				}
-				if got := readCastDocument(t, project); got["entities"].([]any)[3].(map[string]any)["kind"] != room["kind"] {
-					t.Fatal("кастинг не записан")
+				got := readCastDocument(t, project)["entities"].([]any)
+				if len(got) != len(document["entities"].([]any)) || saver.Journal.Pending(project) {
+					t.Fatal("кастинг не опубликован полностью")
+				}
+				for i, entity := range []map[string]any{room, subject} {
+					for _, field := range []string{"id", "kind", "name"} {
+						if got[3+i].(map[string]any)[field] != entity[field] {
+							t.Fatalf("не записано поле %s у %s", field, entity["id"])
+						}
+					}
 				}
 			}
 			if dynvalue.Stringify(input) != draftBefore {

@@ -90,6 +90,9 @@ func textViewpointPose(shot, entity string) string {
 func textViewpointPoseVehicle(shot, entity string) string {
 	return shot + ": у транспорта «" + entity + "» нет позы: pose задаётся только человеку."
 }
+func textViewpointMissingSubject(shot, entity string) string {
+	return shot + ": герой точки съёмки «" + entity + "» отсутствует в кастинге."
+}
 func textViewpointSubjectUnknown(shot, entity string) string {
 	return shot + ": герой точки съёмки «" + entity + "» не указан среди референсов плана."
 }
@@ -123,28 +126,60 @@ func castVehicles(castValue any) []string {
 	return vehicles
 }
 
+// CastViewpointKind различает нарушения, которые может добавить замена кастинга
+// при неизменной точке съёмки. Остальные замечания относятся к самой постановке.
+type CastViewpointKind uint8
+
+const (
+	ViewpointLocation CastViewpointKind = iota + 1
+	ViewpointMissingSubject
+	ViewpointVehiclePose
+)
+
+// CastViewpointProblem связывает причину с планом и кодом из точки съёмки.
+// Сравнение до и после правки не зависит от формулировки сообщения.
+type CastViewpointProblem struct {
+	Kind         CastViewpointKind
+	Shot, Entity string
+}
+
+// Message использует общие с проверкой сценария объяснения ошибок точки.
+func (p CastViewpointProblem) Message() string {
+	switch p.Kind {
+	case ViewpointLocation:
+		return textViewpointLocation(p.Shot, p.Entity)
+	case ViewpointVehiclePose:
+		return textViewpointPoseVehicle(p.Shot, p.Entity)
+	case ViewpointMissingSubject:
+		return textViewpointMissingSubject(p.Shot, p.Entity)
+	}
+	return ""
+}
+
 // NewCastViewpointProblems называет только нарушения точек, появившиеся при замене кастинга.
 // Проверка использует те же правила точки, что ValidateScenes; референсы плана дополнительно
 // сверяются с сущностями кастинга, чтобы смена их кода не оставляла на схеме исчезнувшего героя.
 // Прежние ошибки точки не мешают исправлять кастинг, постановка и оба документа не меняются.
-func NewCastViewpointProblems(data, previousCast, nextCast any) []string {
-	problemsAt := func(scene, castValue any) []string {
+func NewCastViewpointProblems(data, previousCast, nextCast any) []CastViewpointProblem {
+	problemsAt := func(scene, castValue any) []CastViewpointProblem {
 		entities, _ := dynvalue.AsArray(dynvalue.Get(castValue, "entities"))
 		shot := dynvalue.ToString(dynvalue.Get(scene, "id"))
-		problems := viewpointProblems(shot, dynvalue.Get(scene, "viewpoint"),
-			castLocations(castValue), castVehicles(castValue), shotReferences(scene))
+		var problems []CastViewpointProblem
+		checkViewpoint(shot, dynvalue.Get(scene, "viewpoint"),
+			castLocations(castValue), castVehicles(castValue), shotReferences(scene),
+			func(p CastViewpointProblem) { problems = append(problems, p) })
 		subjects, _ := dynvalue.AsArray(dynvalue.GetPath(scene, "viewpoint", "subjects"))
 		for _, subject := range subjects {
 			id, ok := dynvalue.Get(subject, "entity").(string)
 			if ok && !slices.ContainsFunc(entities, func(entity any) bool {
 				return dynvalue.StrictEqual(dynvalue.Get(entity, "id"), id)
 			}) {
-				problems = append(problems, shot+": герой точки съёмки «"+id+"» отсутствует в кастинге.")
+				problems = append(problems, CastViewpointProblem{ViewpointMissingSubject, shot, id})
 			}
 		}
 		return problems
 	}
-	problems := []string{}
+	var problems []CastViewpointProblem
 	scenes, _ := dynvalue.AsArray(dynvalue.Get(data, "scenes"))
 	for _, scene := range scenes {
 		previous := problemsAt(scene, previousCast)
@@ -251,6 +286,12 @@ func isPath(value any, keys []string) (*dynvalue.Object, bool) {
 // ошибка, а не молча пропущенное поле. Наличие схемы у локации здесь не проверяется: удалённая позже схема не
 // делает сценарий неверным — факты кадра сообщают, что схемы нет.
 func viewpointProblems(shot string, value any, locations, vehicles, references []string) []string {
+	return checkViewpoint(shot, value, locations, vehicles, references, nil)
+}
+
+// checkViewpoint проверяет форму и связи в одном порядке. Для сравнения кастингов
+// отдаёт зависимые от них причины отдельно, а для редактора оставляет их в общем списке.
+func checkViewpoint(shot string, value any, locations, vehicles, references []string, reportCast func(CastViewpointProblem)) []string {
 	if value == dynvalue.Undefined {
 		return nil
 	}
@@ -265,8 +306,11 @@ func viewpointProblems(shot string, value any, locations, vehicles, references [
 		return []string{textViewpointShape(shot)}
 	}
 	problems := []string{}
+	if reportCast == nil {
+		reportCast = func(p CastViewpointProblem) { problems = append(problems, p.Message()) }
+	}
 	if !slices.Contains(locations, location) {
-		problems = append(problems, textViewpointLocation(shot, location))
+		reportCast(CastViewpointProblem{ViewpointLocation, shot, location})
 	}
 	if !slices.Contains(ViewpointSides, side) {
 		problems = append(problems, textViewpointSide(shot, side))
@@ -317,7 +361,7 @@ func viewpointProblems(shot string, value any, locations, vehicles, references [
 				case !isPose(pose):
 					problems = append(problems, textViewpointPose(shot, entity))
 				case slices.Contains(vehicles, entity):
-					problems = append(problems, textViewpointPoseVehicle(shot, entity))
+					reportCast(CastViewpointProblem{ViewpointVehiclePose, shot, entity})
 				}
 			}
 			if !slices.Contains(references, entity) {

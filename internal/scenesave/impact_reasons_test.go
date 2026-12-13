@@ -278,9 +278,7 @@ func TestScenarioSaveKeepsUnrelatedInheritance(t *testing.T) {
 			if !prior.stale {
 				// Даже при автоматическом переносе позднее появление схемы отменяет оценку.
 				versionPut(t, project, "plan/schemes.json", `{"schema_version":1,"schemes":[]}`)
-				before = treeFiles(t, project)
-				_, err = saver.SaveScenesKeeping(project, draft, nil, impact.ProductionVersion)
-				assertVersionRefused(t, project, before, err)
+				assertVersionRefused(t, project, saver, "scenario", draft, nil, impact.ProductionVersion)
 				impact, err = saver.SaveImpact(project, draft)
 				if err != nil {
 					t.Fatal(err)

@@ -243,7 +243,7 @@ func Read(root, packageDir string) (View, error) {
 	}
 	view.Params = params
 	if view.Problem == "" {
-		view.Problem = problem(view)
+		view.Problem = problem(view, true)
 	}
 	if view.Problem == "" {
 		view.Problem = sizeProblem(view.States)
@@ -269,10 +269,9 @@ func sameFrames(states []RecipeState, current []State) bool {
 	return true
 }
 
-// problem — почему план пока не собрать: нужна базовая опора (состояния после неё необязательны),
-// все опоры утверждены, K01 с кадра 0 и без растворения, смены строго по возрастанию внутри плана,
-// растворение заканчивается не позже следующей смены и конца плана.
-func problem(view View) string {
+// problem проверяет рецепт целиком. Только для сборки нужны утверждённые опоры с путями.
+// При записи неготовая опора не должна скрывать ошибки смен и растворений.
+func problem(view View, requireApproved bool) string {
 	if len(view.States) < 1 {
 		return textStatesRequired
 	}
@@ -282,7 +281,7 @@ func problem(view View) string {
 			end = view.States[index+1].FromFrame
 		}
 		switch {
-		case !state.Approved || state.Path == "":
+		case requireApproved && (!state.Approved || state.Path == ""):
 			return textFramesNotApproved
 		case index == 0 && state.FromFrame != 0:
 			return textBaseFromZero
@@ -373,7 +372,7 @@ func SaveRecipe(root, packageDir string, recipe Recipe) (View, error) {
 		view.States[index].FromFrame = recipe.States[index].FromFrame
 		view.States[index].DissolveFrames = recipe.States[index].DissolveFrames
 	}
-	if message := problem(view); message != "" && message != textFramesNotApproved {
+	if message := problem(view, false); message != "" {
 		return View{}, errors.New(message)
 	}
 	recipe.SchemaVersion = 1

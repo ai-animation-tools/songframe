@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -216,6 +217,87 @@ func TestRecipeChecks(t *testing.T) {
 		if _, err := SaveRecipe(root, directory, bad); err == nil {
 			t.Errorf("%s: рецепт принят", name)
 		}
+	}
+}
+
+// TestRecipeBeforeApproval проверяет запись и сборку раздельно. Неготовая опора
+// не мешает сохранить рецепт и не скрывает ошибки своего или следующего состояния.
+func TestRecipeBeforeApproval(t *testing.T) {
+	previous := mediacmd.Programs
+	t.Cleanup(func() { mediacmd.Programs = previous })
+	missing := filepath.Join(t.TempDir(), "отключено")
+	mediacmd.Programs = func() (string, string) {
+		t.Error("неожиданный запрос медиапрограммы")
+		return missing, missing
+	}
+	for _, tc := range []struct {
+		name                    string
+		unapproved, missingPath bool
+	}{
+		{"все готовы", false, false},
+		{"K01 без утверждения", true, false},
+		{"K02 без пути", false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root, directory := project(t)
+			syntheticPreview(t, root, directory, "прежний предпросмотр")
+			blocked := tc.unapproved || tc.missingPath
+			if blocked {
+				path := filepath.Join(directory, "workflow.json")
+				var workflow map[string]any
+				readJSON(t, path, &workflow)
+				frames := workflow["keyframes"].([]any)
+				if tc.unapproved {
+					frames[0].(map[string]any)["approved"] = false
+				}
+				if tc.missingPath {
+					delete(frames[1].(map[string]any), "path")
+				}
+				writeJSON(t, path, workflow)
+			}
+			recipe := Recipe{SchemaVersion: 1, States: []RecipeState{{Frame: "K01"}, {Frame: "K02", FromFrame: 60, DissolveFrames: 60}}, Params: map[string]float64{"transition": 5}}
+			view, err := SaveRecipe(root, directory, recipe)
+			if err != nil || !view.Saved || (view.Problem != "") != blocked || view.Preview == nil || view.Preview.Fresh {
+				t.Fatalf("сохранение и доступность сборки: %v, %v", err, view.Problem)
+			}
+			var saved Recipe
+			readJSON(t, filepath.Join(directory, recipeFile), &saved)
+			if saved.SchemaVersion != 1 || !slices.Equal(saved.States, recipe.States) || !maps.Equal(saved.Params, recipe.Params) {
+				t.Fatal("записаны другие настройки сборки")
+			}
+			tree := func(t *testing.T) string {
+				t.Helper()
+				result, err := golden.TreeDigest(root)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return result
+			}
+			if blocked {
+				before := tree(t)
+				if _, err := Build(t.Context(), root, directory, nil); err == nil {
+					t.Error("сборка разрешена без готовых опор")
+				}
+				if tree(t) != before {
+					t.Fatal("отказ сборки изменил файлы проекта")
+				}
+			}
+			for name, states := range map[string][]RecipeState{
+				"база позже начала":       {{Frame: "K01", FromFrame: 1}, {Frame: "K02", FromFrame: 60}},
+				"смена за планом":         {{Frame: "K01"}, {Frame: "K02", FromFrame: 120}},
+				"лишний кадр растворения": {{Frame: "K01"}, {Frame: "K02", FromFrame: 60, DissolveFrames: 61}},
+			} {
+				t.Run(name, func(t *testing.T) {
+					before := tree(t)
+					if _, err := SaveRecipe(root, directory, Recipe{States: states}); err == nil {
+						t.Error("записан неверный рецепт")
+					}
+					if tree(t) != before {
+						t.Error("отказ записи изменил файлы проекта")
+					}
+				})
+			}
+		})
 	}
 }
 

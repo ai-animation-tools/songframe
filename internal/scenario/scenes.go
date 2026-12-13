@@ -83,7 +83,7 @@ func ValidateProjectScenes(project string, data any) ([]string, error) {
 
 // SaveScenes — сохранение сценария: части нормализуются (NormalizeTreatmentDraft: порядок,
 // обрезка текстов, округление границ), карта references заменяется картой из кастинга (без
-// кастинга остаётся из черновика), сценарий проверяется ValidateScenes и записывается в
+// кастинга остаётся из черновика), сценарий проверяется и записывается в
 // plan/scenes.json. Сценарий с планами записывается только без проблем. Сценарий из одних
 // частей сохраняется черновиком: содержательные проблемы частей (стык, длительность, коды) запись
 // не блокируют, их показывает проверка, а построение планов недоступно, пока они есть; неверная
@@ -123,13 +123,9 @@ func PrepareScenes(project string, data any) (*dynvalue.Object, error) {
 			normalized.Set("references", dynvalue.Get(data, "references"))
 		}
 	}
-	problems, err := ValidateScenes(normalized, castValue, ExpectedFPS(project, normalized), ProjectDuration(project))
+	problems, err := validateScenes(normalized, castValue, ExpectedFPS(project, normalized), ProjectDuration(project), true)
 	if err != nil {
 		return nil, err
-	}
-	// Черновик частей: отклоняется только структура, которую не прочитать как сценарий.
-	if len(scenes) == 0 && len(problems) > 0 && !structural(problems[0], ExpectedFPS(project, normalized)) {
-		problems = nil
 	}
 	if len(problems) > 0 {
 		return nil, errors.New(strings.Join(problems, " "))
@@ -140,10 +136,4 @@ func PrepareScenes(project string, data any) (*dynvalue.Object, error) {
 // WriteScenes записывает подготовленный PrepareScenes сценарий в plan/scenes.json.
 func WriteScenes(project string, prepared *dynvalue.Object) error {
 	return WriteDocument(project, "plan/scenes.json", prepared)
-}
-
-// structural — проблема ValidateScenes о форме сценария, а не о содержании частей: такой
-// сценарий не сохраняется и черновиком.
-func structural(problem string, fps float64) bool {
-	return problem == textRegistryRequiresScenes(fps) || problem == textPartsInvalidDoc || problem == textPartsInvalidPart
 }

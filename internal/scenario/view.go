@@ -149,6 +149,12 @@ func ViewProject(project string) (View, error) {
 // 0 — неизвестна. Ошибка — сценарий другой формы (камера не строка и т. п.); исключение
 // вычисления состояния, напротив, становится проблемой.
 func ValidateScenes(data, castValue any, fps float64, duration any) ([]string, error) {
+	return validateScenes(data, castValue, fps, duration, false)
+}
+
+// validateScenes разделяет проверку для редактора и запись черновика. Только PrepareScenes
+// разрешает сохранить части с замечаниями к содержанию, когда планов ещё нет.
+func validateScenes(data, castValue any, fps float64, duration any, allowDraft bool) ([]string, error) {
 	scenes, isArray := dynvalue.AsArray(dynvalue.Get(data, "scenes"))
 	if !dynvalue.StrictEqual(dynvalue.Get(data, "schema_version"), 1.0) || !dynvalue.StrictEqual(dynvalue.Get(data, "fps"), fps) || !isArray {
 		return []string{textRegistryRequiresScenes(fps)}, nil
@@ -161,8 +167,11 @@ func ValidateScenes(data, castValue any, fps float64, duration any) ([]string, e
 	if err != nil {
 		return nil, err
 	}
-	// Сценарий из одних частей: планы ещё не построены, проверять больше нечего.
+	// Структура уже проверена, расчёт завершён без ошибки. Остались только замечания к частям.
 	if len(scenes) == 0 {
+		if allowDraft {
+			return nil, nil
+		}
 		return problems, nil
 	}
 	sequences, ok := dynvalue.AsArray(dynvalue.Get(data, "sequences"))

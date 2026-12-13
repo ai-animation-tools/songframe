@@ -11,12 +11,15 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 	"unicode/utf8"
 
+	"songframe/internal/golden"
 	"songframe/internal/process"
 )
 
@@ -33,6 +36,14 @@ func TestMain(m *testing.M) {
 // helperEnv выбирает поведение дочернего экземпляра тестового бинарника (TestHelperProcess).
 const helperEnv = "SONGFRAME_JOBS_HELPER"
 
+// helperStarted подтверждает, что отмена застала уже работающий процесс.
+const helperStarted = "начато\n"
+
+// hangingCommand запускает того же помощника для явной остановки и лимита шага.
+func hangingCommand() process.Command {
+	return process.Command{Path: os.Args[0], Args: []string{"-test.run=^TestHelperProcess$"}, Env: append(os.Environ(), helperEnv+"=hang")}
+}
+
 // TestHelperProcess — не тест, а внешняя программа для шагов с Exec: печатает заданный
 // stdout, затем stderr (с паузой, чтобы порядок в журнале был детерминирован) и выходит с кодом.
 func TestHelperProcess(t *testing.T) {
@@ -41,7 +52,7 @@ func TestHelperProcess(t *testing.T) {
 		t.Skip("только дочерний процесс")
 	}
 	if mode == "hang" {
-		fmt.Fprint(os.Stdout, "начато\n")
+		fmt.Fprint(os.Stdout, helperStarted)
 		time.Sleep(time.Minute)
 		os.Exit(0)
 	}
@@ -272,42 +283,59 @@ func TestCopyTextMatchesGolden(t *testing.T) {
 // получает failed с error = причина отмены и кодом -1, следующий шаг не выполняется,
 // а Go-шаг после отмены не публикует результат (видит отменённый context).
 func TestCancelStopsProcessAndMarksFailed(t *testing.T) {
+	const reason = "Отменено пользователем."
 	m := New(t.TempDir(), Options{SkipRestore: true})
 	started := make(chan struct{})
 	var once sync.Once
-	published := false
+	var execErr error
+	runs, published := 0, false
 	steps := []Step{
 		{Tool: "hang", Run: func(ctx context.Context, step *StepContext) error {
-			_, err := step.Exec(process.Command{Path: os.Args[0], Args: []string{"-test.run=^TestHelperProcess$"}, Env: append(os.Environ(), helperEnv+"=hang"),
-				OnOutput: func([]byte, bool) { once.Do(func() { close(started) }) }})
+			runs++
+			command := hangingCommand()
+			command.OnOutput = func([]byte, bool) { once.Do(func() { close(started) }) }
+			_, execErr = step.Exec(command)
 			if ctx.Err() == nil {
 				published = true
 			}
-			return err
+			return execErr
 		}},
 		{Tool: "after", Run: func(context.Context, *StepContext) error { published = true; return nil }},
 	}
-	info, _ := m.Start(Spec{Kind: KindTool, Title: "Отмена", Project: "/p", Steps: steps})
+	info, err := m.Start(Spec{Kind: KindTool, Title: "Отмена", Project: "/p", Steps: steps})
+	if err != nil {
+		t.Fatal(err)
+	}
 	select {
 	case <-started:
 	case <-time.After(10 * time.Second):
 		t.Fatal("программа шага не запустилась")
 	}
-	if snapshot, ok := m.Cancel(info.ID, "Отменено пользователем."); !ok || snapshot.Status != StatusRunning {
+	if snapshot, ok := m.Cancel(info.ID, reason); !ok || snapshot.Status != StatusRunning {
 		t.Fatal(snapshot, ok)
 	}
 	final := wait(t, m, info.ID)
-	if final.Status != StatusFailed || *final.Code != -1 || *final.Error != "Отменено пользователем." || final.Steps[0].Status != StepFailed || *final.Steps[0].Code != -1 || final.Steps[1].Status != StepPending || published {
-		t.Fatalf("%+v published=%v", final, published)
+	var cause *cancelReason
+	if runs != 1 || published || !errors.As(execErr, &cause) || cause.byUser || cause.text != reason {
+		t.Fatalf("запусков %d, публикация %v, причина остановки %v", runs, published, execErr)
 	}
-	if log := m.ReadLog(info.ID, 1<<20); !strings.Contains(log, "начато\n\nВыполнение остановлено пользователем.\n") || !strings.Contains(log, "задание остановлено") {
-		t.Fatalf("%q", log)
+	checkStoppedExec(t, execErr, StoppedMessage)
+	checkFailedHistory(t, m, final, reason, []StepInfo{
+		{"hang", "hang", StepFailed, new(-1)}, {"after", "after", StepPending, nil},
+	}, "\n$ hang \n"+helperStarted+"\n"+StoppedMessage+"\n\n"+fmt.Sprintf(textJobStopped, "hang", -1)+"\n")
+
+	before, err := golden.TreeDigest(m.directory)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if again, ok := m.Cancel(info.ID, "ещё"); !ok || *again.Error != "Отменено пользователем." {
+	if again, ok := m.Cancel(info.ID, "ещё"); !ok || !reflect.DeepEqual(again, final) {
 		t.Fatal("отмена завершённого задания изменила его")
 	}
 	if _, ok := m.Cancel("нет-1", ""); ok {
 		t.Fatal("неизвестное задание")
+	}
+	if after, err := golden.TreeDigest(m.directory); err != nil || after != before {
+		t.Fatalf("поздняя отмена изменила историю: %v", err)
 	}
 }
 
@@ -332,44 +360,88 @@ func TestCancelContinueSteps(t *testing.T) {
 	}
 }
 
-// TestStepTimeout: истечение лимита шага останавливает программу и даёт причину timeoutText.
+// TestStepTimeout различает лимиты двух шагов. После Continue внешний процесс
+// останавливается по своему сроку, а краткая причина остаётся от первого шага.
 func TestStepTimeout(t *testing.T) {
 	m := New(t.TempDir(), Options{SkipRestore: true})
+	var goCause, execErr error
+	var calls []string
 	step := Step{Tool: "hang", Timeout: 300 * time.Millisecond, Run: func(ctx context.Context, step *StepContext) error {
-		_, err := step.Exec(process.Command{Path: os.Args[0], Args: []string{"-test.run=^TestHelperProcess$"}, Env: append(os.Environ(), helperEnv+"=hang")})
-		return err
+		calls = append(calls, "hang")
+		_, execErr = step.Exec(hangingCommand())
+		return execErr
 	}}
 	goStep := Step{Tool: "go", Timeout: 100 * time.Millisecond, Continue: true, Run: func(ctx context.Context, _ *StepContext) error {
+		calls = append(calls, "go")
 		<-ctx.Done()
+		goCause = context.Cause(ctx)
 		return ctx.Err()
 	}}
-	info, _ := m.Start(Spec{Kind: KindTool, Title: "Лимит", Steps: []Step{goStep, step}})
+	info, err := m.Start(Spec{Kind: KindTool, Title: "Лимит", Steps: []Step{goStep, step}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	final := wait(t, m, info.ID)
-	if *final.Error != "Превышено время выполнения (100 мс)." || *final.Steps[1].Code != -1 {
-		t.Fatalf("%+v", final)
+	if !reflect.DeepEqual(calls, []string{"go", "hang"}) {
+		t.Fatalf("вызовы шагов %v", calls)
 	}
-	if log := m.ReadLog(info.ID, 1<<20); !strings.Contains(log, "начато\n\nПревышено время выполнения (300 мс).\n") {
-		t.Fatalf("%q", log)
+	number := regexp.MustCompile(`[+-]?[0-9]+`)
+	for _, tc := range []struct {
+		cause error
+		limit time.Duration
+	}{{goCause, goStep.Timeout}, {execErr, step.Timeout}} {
+		var timeout *stepTimeout
+		if !errors.As(tc.cause, &timeout) || timeout.limit != tc.limit {
+			t.Fatalf("ожидался лимит шага %v, причина %v", tc.limit, tc.cause)
+		}
+		numbers := number.FindAllString(timeoutText(tc.limit), -1)
+		if len(numbers) != 1 || numbers[0] != strconv.FormatInt(tc.limit.Milliseconds(), 10) {
+			t.Fatalf("искажён лимит в миллисекундах: %v", numbers)
+		}
 	}
+	checkStoppedExec(t, execErr, timeoutText(step.Timeout))
+	checkFailedHistory(t, m, final, timeoutText(goStep.Timeout), []StepInfo{
+		{"go", "go", StepFailed, new(-1)}, {"hang", "hang", StepFailed, new(-1)},
+	}, "\n$ go \n\n"+timeoutText(goStep.Timeout)+"\n\n"+fmt.Sprintf(textStepExit, "go", -1)+"\n"+
+		"\n$ hang \n"+helperStarted+"\n"+timeoutText(step.Timeout)+"\n\n"+fmt.Sprintf(textJobStopped, "hang", -1)+"\n")
 }
 
-// TestBeforeAndGoErrors: ошибка Before и обычная ошибка Go-шага становятся причиной,
-// паника шага не роняет приложение, StepError задаёт код.
+// TestBeforeAndGoErrors проверяет запрет Run после отказа Before и продолжение
+// соседних шагов. Ни код следующего сбоя, ни паника не заменяют первый отказ.
 func TestBeforeAndGoErrors(t *testing.T) {
 	m := New(t.TempDir(), Options{SkipRestore: true})
-	info, _ := m.Start(Spec{Kind: KindTool, Title: "Ошибки", Steps: []Step{
-		{Tool: "before", Continue: true, Before: func(context.Context) error { return errors.New("нет результата") }, Run: func(context.Context, *StepContext) error { return nil }},
-		{Tool: "coded", Continue: true, Run: func(context.Context, *StepContext) error { return &StepError{Code: 9} }},
-		{Tool: "panic", Continue: true, Run: func(context.Context, *StepContext) error { panic("сбой") }},
+	refusal := errors.New("нет результата")
+	const panicValue = "сбой"
+	var calls []string
+	info, err := m.Start(Spec{Kind: KindTool, Title: "Ошибки", Steps: []Step{
+		{Tool: "before", Continue: true, Before: func(context.Context) error {
+			calls = append(calls, "before")
+			return refusal
+		}, Run: func(context.Context, *StepContext) error {
+			calls = append(calls, "forbidden")
+			return nil
+		}},
+		{Tool: "coded", Continue: true, Run: func(context.Context, *StepContext) error {
+			calls = append(calls, "coded")
+			return &StepError{Code: 9}
+		}},
+		{Tool: "panic", Continue: true, Run: func(context.Context, *StepContext) error {
+			calls = append(calls, "panic")
+			panic(panicValue)
+		}},
 	}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	final := wait(t, m, info.ID)
-	if *final.Error != "нет результата" || *final.Code != -1 || *final.Steps[1].Code != 9 || final.Steps[2].Status != StepFailed {
-		t.Fatalf("%+v", final)
+	if !reflect.DeepEqual(calls, []string{"before", "coded", "panic"}) {
+		t.Fatalf("вызовы после отказа Before: %v", calls)
 	}
-	log := m.ReadLog(info.ID, 1<<20)
-	if !strings.Contains(log, "\nОшибка запуска: нет результата\n") || !strings.Contains(log, "Шаг «coded» завершился с кодом 9.") || !strings.Contains(log, "внутренняя ошибка шага: сбой") {
-		t.Fatalf("%q", log)
-	}
+	checkFailedHistory(t, m, final, refusal.Error(), []StepInfo{
+		{"before", "before", StepFailed, new(-1)}, {"coded", "coded", StepFailed, new(9)}, {"panic", "panic", StepFailed, new(-1)},
+	}, "\n$ before \n\n"+textBeforeFailure+refusal.Error()+"\n\n"+fmt.Sprintf(textStepExit, "before", -1)+"\n"+
+		"\n$ coded \n\n"+fmt.Sprintf(textStepExit, "coded", 9)+"\n"+
+		"\n$ panic \n\n"+textRunFailure+fmt.Sprintf(textStepPanic, panicValue)+"\n\n"+fmt.Sprintf(textStepExit, "panic", -1)+"\n")
 }
 
 // TestInterruptedAfterRestart: задание, выполнявшееся при «закрытии», в новом сеансе
@@ -666,5 +738,43 @@ func TestUserCancellationResult(t *testing.T) {
 				t.Fatal("нарушен формат истории")
 			}
 		})
+	}
+}
+
+// checkStoppedExec отличает отмену контекста шага от собственного лимита команды.
+// У помощника нет stderr, поэтому объяснение состоит из одной служебной строки.
+func checkStoppedExec(t *testing.T, err error, message string) {
+	t.Helper()
+	var failure *StepError
+	if !errors.As(err, &failure) || failure.Code != -1 || !errors.Is(err, process.ErrCanceled) || errors.Is(err, process.ErrTimeout) {
+		t.Fatalf("неверная причина завершения программы: %v", err)
+	}
+	if message == "" || failure.Message != message {
+		t.Fatalf("служебная строка %q, ожидалась %q", failure.Message, message)
+	}
+}
+
+// checkFailedHistory проверяет первый обязательный сбой и все шаги до сверки текста.
+// Короткий журнал целиком помещается в снимок и должен пережить перезапуск вместе с причиной.
+func checkFailedHistory(t *testing.T, m *Manager, final Info, reason string, steps []StepInfo, log string) {
+	t.Helper()
+	if final.Status != StatusFailed || final.Code == nil || *final.Code != -1 || final.CancelledByUser ||
+		final.StorageError != nil || final.FinishedAt == nil || !reflect.DeepEqual(final.Steps, steps) {
+		t.Fatalf("неверный итог задания: %v", asJSON(t, final))
+	}
+	if final.Error == nil || *final.Error != reason {
+		t.Fatalf("ожидалась причина %q, итог %v", reason, asJSON(t, final))
+	}
+	if saved := m.ReadLog(final.ID, copyLogLimit); final.Log != log || saved != log {
+		t.Fatalf("журнал в снимке %q, на диске %q, ожидался %q", final.Log, saved, log)
+	}
+	files, err := os.ReadDir(m.directory)
+	if err != nil || len(files) != 2 || len(m.List()) != 1 {
+		t.Fatalf("ожидалось одно задание с парой файлов: %v, %v", files, err)
+	}
+	restored, ok := New(filepath.Dir(m.directory), Options{}).Get(final.ID)
+	final.PreviousSession = true
+	if !ok || !reflect.DeepEqual(restored, final) {
+		t.Fatalf("история после перезапуска: %v", asJSON(t, restored))
 	}
 }

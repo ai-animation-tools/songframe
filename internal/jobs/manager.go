@@ -248,10 +248,10 @@ func (m *Manager) run(ctx context.Context, j *job, steps []Step) {
 			m.update(j, func() { j.info.Error = &message })
 		}
 		if !step.Continue {
-			m.write(j, fmt.Sprintf("\nШаг «%s» завершился с кодом %d; задание остановлено.\n", step.label(), code))
+			m.write(j, fmt.Sprintf("\n"+textJobStopped+"\n", step.label(), code))
 			break
 		}
-		m.write(j, fmt.Sprintf("\nШаг «%s» завершился с кодом %d.\n", step.label(), code))
+		m.write(j, fmt.Sprintf("\n"+textStepExit+"\n", step.label(), code))
 	}
 	m.mu.Lock()
 	j.info.Status = StatusDone
@@ -303,7 +303,7 @@ func (m *Manager) runStep(ctx context.Context, j *job, step Step) (int, string, 
 			if ctx.Err() != nil {
 				return cancelResult(ctx)
 			}
-			m.write(j, "\nОшибка запуска: "+err.Error()+"\n")
+			m.write(j, "\n"+textBeforeFailure+err.Error()+"\n")
 			return -1, lastRunes(err.Error(), ErrorLimit), false
 		}
 	}
@@ -332,10 +332,10 @@ func (m *Manager) runStep(ctx context.Context, j *job, step Step) (int, string, 
 		m.write(j, "\n"+message+"\n")
 	default:
 		message = trimSpace(err.Error())
-		m.write(j, "\nОшибка: "+message+"\n")
+		m.write(j, "\n"+textRunFailure+message+"\n")
 	}
 	if message == "" {
-		message = fmt.Sprintf("Шаг «%s» завершился с кодом %d.", step.label(), code)
+		message = fmt.Sprintf(textStepExit, step.label(), code)
 	}
 	return code, lastRunes(message, ErrorLimit), false
 }
@@ -579,7 +579,7 @@ func safely(what string, call func()) {
 func protect(call func() error) (err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			err = fmt.Errorf("внутренняя ошибка шага: %v", recovered)
+			err = fmt.Errorf(textStepPanic, recovered)
 		}
 	}()
 	return call()
@@ -611,3 +611,13 @@ func lastRunes(text string, limit int) string {
 	}
 	return text
 }
+
+// Служебные строки журнала. При продолжении тот же текст с кодом служит
+// краткой причиной, если шаг не передал собственного объяснения.
+const (
+	textJobStopped    = "Шаг «%s» завершился с кодом %d; задание остановлено."
+	textStepExit      = "Шаг «%s» завершился с кодом %d."
+	textBeforeFailure = "Ошибка запуска: "
+	textRunFailure    = "Ошибка: "
+	textStepPanic     = "внутренняя ошибка шага: %v"
+)

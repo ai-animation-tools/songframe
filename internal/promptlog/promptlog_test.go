@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"songframe/internal/agents"
+	"songframe/internal/golden"
 )
 
 func writeJSON(t *testing.T, path string, value any) {
@@ -85,33 +86,59 @@ func TestAgentRecord(t *testing.T) {
 	project := t.TempDir()
 	inside := filepath.Join(project, "plan", "frame.png")
 	outside := filepath.Join(t.TempDir(), "copy.png")
-	digest := strings.Repeat("a", 64)
+	insideDigest, outsideDigest := strings.Repeat("a", 64), strings.Repeat("b", 64)
 	job := agents.Job{ID: "00000000-0000-4000-8000-00000000000a", Project: project, Provider: "claude", Task: "Сцена M02",
 		Permissions: agents.PermissionsReadOnly, StartedAt: "2026-11-12T10:00:00.000Z"}
 	journal := AgentJournal{}
-	journal.Begin(job, "Промпт с ключом sk-abcdefghijklmnop", "Контекст", []agents.ImageAttachment{
-		{Path: inside, SHA256: digest},
-		{Path: outside, SHA256: digest},
-	}, &agents.Place{Page: "production", Shot: "M02"})
+	const promptPrefix, contextText = "Промпт с ключом ", "Контекст"
+	place := Place{Page: "production", Shot: "M02"}
+	journal.Begin(job, promptPrefix+"sk-abcdefghijklmnop", contextText, []agents.ImageAttachment{
+		{Path: inside, SHA256: insideDigest},
+		{Path: outside, SHA256: outsideDigest},
+	}, &agents.Place{Page: place.Page, Shot: place.Shot})
 	list, err := List(project)
-	if err != nil || len(list) != 1 || list[0].Status != StatusRunning || list[0].Place.Shot != "M02" {
+	if err != nil || len(list) != 1 || list[0].ID != job.ID || list[0].Status != StatusRunning ||
+		list[0].Place == nil || *list[0].Place != place || list[0].FinishedAt != nil || list[0].Error != "" {
 		t.Fatalf("после запуска %+v %v", list, err)
 	}
 	job.Status, job.Result, job.Diagnostic, job.Message = agents.StatusFailed, "частичный ответ", agents.CodeCLIError, "сбой"
 	journal.End(job)
-	record, err := Get(project, job.ID)
+	files, err := os.ReadDir(filepath.Join(project, Dir))
+	if err != nil || len(files) != 1 || files[0].Name() != job.ID+".json" {
+		t.Fatalf("ожидался один файл отправки: %v, %v", files, err)
+	}
+	before, err := golden.TreeDigest(project)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if record.Status != StatusFailed || record.Response != "частичный ответ" || record.Error != "[CLI_ERROR] сбой" || record.FinishedAt == nil ||
-		strings.Contains(record.Prompt, "sk-abcdefghijklmnop") || !strings.Contains(record.Prompt, "[скрыто]") || record.Context != "Контекст" {
-		t.Fatalf("итог %+v", record)
+	record, err := Get(project, job.ID)
+	if err != nil || record == nil || record.ID != job.ID || record.Status != StatusFailed ||
+		record.FinishedAt == nil || *record.FinishedAt == "" || record.Place == nil || *record.Place != place {
+		t.Fatalf("неверный итог отправки %s: %v", job.ID, err)
 	}
-	if len(record.Attachments) != 2 || record.Attachments[0].Path != "plan/frame.png" || record.Attachments[1].Path != "copy.png" || record.Attachments[0].SHA256 != digest {
+
+	// Код задан контрактом агента, а объяснение и ответ приходят из задания.
+	// Ожидаем тот же формат, что у agents.Error, и открытый текст перед скрытым ключом.
+	failure := (&agents.Error{Code: "CLI_ERROR", Detail: job.Message}).Error()
+	if record.Response != job.Result || record.Error != failure || record.Context != contextText ||
+		record.Prompt != promptPrefix+"[скрыто]" || record.Truncated {
+		t.Fatal("искажены ответ, диагностика или очищенные входы отправки")
+	}
+	if len(record.Attachments) != 2 || record.Attachments[0] != (Attachment{Path: "plan/frame.png", SHA256: insideDigest}) ||
+		record.Attachments[1] != (Attachment{Path: "copy.png", SHA256: outsideDigest}) {
 		t.Fatal("пути или отпечатки вложений не сохранены")
 	}
-	if list, _ := List(project); len(list) != 1 {
-		t.Fatalf("записей %d", len(list))
+	list, err = List(project)
+	if err != nil || len(list) != 1 || list[0].ID != job.ID || list[0].Status != StatusFailed || list[0].Error != failure ||
+		list[0].FinishedAt == nil || *list[0].FinishedAt != *record.FinishedAt || list[0].Place == nil || *list[0].Place != place {
+		t.Fatalf("список потерял итог отправки %s: %v", job.ID, err)
+	}
+
+	// Восстановление по устаревшей истории не должно затереть даже частичный ответ.
+	job.Status, job.Result, job.Diagnostic, job.Message = agents.StatusInterrupted, "", agents.CodeInterrupted, "Прервано"
+	journal.End(job)
+	if after, err := golden.TreeDigest(project); err != nil || after != before {
+		t.Fatalf("чтение или позднее прерывание изменило файлы отправки: %v", err)
 	}
 
 	// Запись running, оставшаяся от прошлого запуска, — прервана; длинный текст обрезан.

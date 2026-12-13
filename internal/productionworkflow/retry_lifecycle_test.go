@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -131,15 +130,9 @@ func TestTextRetryApplyLifecycle(t *testing.T) {
 			run.workflow.options.Run = textRetryApplyRunner(run, outcome == "crash-before-proposal")
 			previousIO := journalIO
 			t.Cleanup(func() { journalIO = previousIO })
+			var check func(error)
 			if outcome == "write-rejected" {
-				calls := 0
-				journalIO.writeProposal = func(path string, data []byte, mode fs.FileMode) error {
-					calls++
-					if calls == 1 {
-						return errors.New("синтетический отказ записи applied")
-					}
-					return previousIO.writeProposal(path, data, mode)
-				}
+				check = rejectApplied(t, run)
 			}
 			if outcome == "crash-after-proposal" {
 				journalIO.afterProposalWrite = func() { panic("синтетический обрыв после applied") }
@@ -163,8 +156,11 @@ func TestTextRetryApplyLifecycle(t *testing.T) {
 						t.Fatal(err)
 					}
 					assertTextRetry(t, view.Retry, textRetryLifecycleParameters)
-				} else if err == nil || !strings.Contains(err.Error(), "синтетический отказ") {
-					t.Fatalf("не возвращён заданный отказ Apply: %v", err)
+				} else {
+					check(err)
+					if _, statErr := os.Stat(stored.Target()); !os.IsNotExist(statErr) {
+						t.Fatalf("пакет остался до восстановления: %v", statErr)
+					}
 				}
 			}
 			journalIO = previousIO

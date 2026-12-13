@@ -4,9 +4,12 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 
 	"songframe/internal/dynvalue"
@@ -54,6 +57,39 @@ func TestParseFrameCopy(t *testing.T) {
 		`{"id":"K03","role":"last","timeSeconds":` + dynvalue.NumberToString(seconds) + `,"prompt":"","referencePaths":[],"copyOf":"K02"}]}`
 	if _, err := ParseProposal(chain, rules); err == nil || err.Error() != textFrameCopyInvalid {
 		t.Fatalf("копия копии: %v", err)
+	}
+}
+
+// checkCopyReopen проверяет отказ до записи и до вызова инструмента.
+// Источник может быть номером опоры или путём к кадру принятого плана.
+func checkCopyReopen(t *testing.T, run *goldenRun, dir, frame, source string) {
+	t.Helper()
+	before := treeBytes(t, run.project)
+	service := production.New(production.Options{Run: func(context.Context, string, string, []string) (tools.Result, error) {
+		t.Fatal("возврат копии запустил инструмент")
+		return tools.Result{}, nil
+	}})
+	err := service.ReopenFrame(run.project, dir, frame, "Другой свет", "frame")
+	var refusal *production.FrameCopyError
+	if !errors.As(err, &refusal) || refusal.Frame != frame || refusal.Source != source || err.Error() != refusal.Error() {
+		t.Fatalf("возврат копии %s от %s: %v", frame, source, err)
+	}
+	if !reflect.DeepEqual(before, treeBytes(t, run.project)) {
+		t.Fatal("возврат копии изменил проект")
+	}
+}
+
+// TestFrameCopyAdvice защищает смысл русской инструкции отдельно от запрета.
+// Важно назвать опору для доработки или направить к описанию нужного стыка.
+func TestFrameCopyAdvice(t *testing.T) {
+	for _, test := range []struct{ frame, source, origin, action string }{
+		{"K03", "K02", "копия K02", "верните на доработку K02, копия обновится после её утверждения"},
+		{"K01", "plan/batches/M02-attempt-01/continuity/M01-last.png", "последний кадр плана M01", "доработайте описание"},
+	} {
+		message := (&production.FrameCopyError{Frame: test.frame, Source: test.source}).Error()
+		if !strings.Contains(message, test.frame) || !strings.Contains(message, test.origin) || !strings.Contains(message, test.action) {
+			t.Fatalf("совет для %s: %s", test.frame, message)
+		}
 	}
 }
 
@@ -168,9 +204,7 @@ func TestFrameCopyFollowsSource(t *testing.T) {
 	if _, err := run.workflow.ImportFrames(run.project, "M01", dir, []FrameCandidate{{ID: "K03", Path: filepath.Join(folder, "frames", "K03.png")}}); err == nil {
 		t.Fatal("загрузка копии принята")
 	}
-	if err := service.ReopenFrame(run.project, dir, "K03", "Другой свет", "frame"); err == nil || err.Error() != "Опора K03 — копия K02: верните на доработку K02, копия обновится после её утверждения." {
-		t.Fatalf("возврат копии: %v", err)
-	}
+	checkCopyReopen(t, run, dir, "K03", "K02")
 	// Источник возвращён и утверждён заново другим файлом: копия повторяет новые байты.
 	if err := service.ReopenFrame(run.project, dir, "K02", "Другой свет", "frame"); err != nil {
 		t.Fatal(err)

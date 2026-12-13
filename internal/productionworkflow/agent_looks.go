@@ -29,6 +29,18 @@ import (
 // textLooksAgentUnavailable — список аккаунта не получен: без него неизвестно, у кого образ.
 const textLooksAgentUnavailable = "Не удалось проверить сохранённые образы героев в аккаунте провайдера видео: %s Повторите, когда сервис ответит."
 
+// lookChoiceRequiredError означает, что без выбора героев описание начинать нельзя.
+// Уже сделанный выбор сверх лимита проверяется отдельно.
+type lookChoiceRequiredError struct {
+	model        string
+	limit, count int
+}
+
+// Error передаёт в подсказку число подходящих героев и предел модели.
+func (e *lookChoiceRequiredError) Error() string {
+	return textLooksChoiceRequired(e.model, e.limit, e.count)
+}
+
 func textLooksChoiceRequired(model string, limit, count int) string {
 	return fmt.Sprintf("Образы есть у %d героев плана, а модель %s примет не больше %d: выберите героев в окне «Образы героев плана» и повторите.", count, model, limit)
 }
@@ -196,7 +208,7 @@ func (w *Workflow) lookHeroes(ctx context.Context, c *Context, stage string, cho
 		case inherit && recordedLooks(c) != nil && len(pick(candidates, recordedLooks(c))) <= model.Limit:
 			result.entities = pick(candidates, recordedLooks(c))
 		default:
-			return nil, errors.New(textLooksChoiceRequired(model.Model, model.Limit, len(candidates)))
+			return nil, &lookChoiceRequiredError{model: model.Model, limit: model.Limit, count: len(candidates)}
 		}
 		if len(candidates) > model.Limit || chosen != nil {
 			result.chosen = []string{}

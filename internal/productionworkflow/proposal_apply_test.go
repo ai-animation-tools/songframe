@@ -1,17 +1,57 @@
 package productionworkflow
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
+	"reflect"
 	"testing"
 
 	"songframe/internal/dynvalue"
 	"songframe/internal/tools"
 )
+
+// rejectApplied прерывает только первую запись applied. Для своего текста и ответа
+// агента проверяем исходную ошибку, единственную запись отката и байты ready до повтора.
+func rejectApplied(t *testing.T, run *goldenRun) func(error) {
+	t.Helper()
+	previous := journalIO
+	t.Cleanup(func() { journalIO = previous })
+	failure := errors.New("подставной отказ записи applied")
+	path := run.workflow.store.Path(run.project, "M01")
+	calls, starts := 0, len(run.agents.starts)
+	var ready []byte
+	journalIO.writeProposal = func(target string, data []byte, mode fs.FileMode) error {
+		calls++
+		if target != path {
+			t.Fatalf("запись чужого предложения: %s", target)
+		}
+		if calls == 1 {
+			var err error
+			ready, err = os.ReadFile(path)
+			next, parseErr := dynvalue.Parse(data)
+			if err != nil || parseErr != nil || dynvalue.GetPath(next, "proposal", "status") != "applied" {
+				t.Fatalf("ожидалась публикация applied: %v, %v", err, parseErr)
+			}
+			return failure
+		}
+		return previous.writeProposal(target, data, mode)
+	}
+	return func(err error) {
+		t.Helper()
+		journalIO = previous
+		if !errors.Is(err, failure) || err.Error() != failure.Error() {
+			t.Fatalf("потерян исходный отказ записи: %v", err)
+		}
+		after, readErr := os.ReadFile(path)
+		if calls != 2 || len(run.agents.starts) != starts || readErr != nil || !bytes.Equal(ready, after) {
+			t.Fatalf("откат предложения: записей %d, запусков %d, чтение %v", calls, len(run.agents.starts)-starts, readErr)
+		}
+	}
+}
 
 // TestAppliedProposalSharesPackagePublication проходит настоящий локальный Apply своего
 // описания с подставным каталогом: applied фиксируется вместе с пакетом и не теряется при отказе.
@@ -19,17 +59,10 @@ func TestAppliedProposalSharesPackagePublication(t *testing.T) {
 	for _, reject := range []bool{false, true} {
 		t.Run(map[bool]string{false: "success", true: "proposal-write-fails"}[reject], func(t *testing.T) {
 			run := ownRun(t)
-			previousIO := journalIO
-			t.Cleanup(func() { journalIO = previousIO })
+			before := treeBytes(t, run.project)
+			var check func(error)
 			if reject {
-				calls := 0
-				journalIO.writeProposal = func(path string, data []byte, mode fs.FileMode) error {
-					calls++
-					if calls == 1 {
-						return errors.New("подставной отказ записи applied")
-					}
-					return previousIO.writeProposal(path, data, mode)
-				}
+				check = rejectApplied(t, run)
 			}
 			input := OwnInput{Project: run.project, Shot: "M01", Stage: "description", Description: "Ветер качает бумажные флажки.", RequestSeconds: 9, Keyframes: ownFrames(2, 9)}
 			view, err := run.workflow.SaveOwn(context.Background(), input)
@@ -38,13 +71,15 @@ func TestAppliedProposalSharesPackagePublication(t *testing.T) {
 				t.Fatalf("предложение потеряно: %v", err)
 			}
 			if reject {
-				if err == nil || !strings.Contains(err.Error(), "подставной отказ") || stored.Status() != "ready" {
+				check(err)
+				after := treeBytes(t, run.project)
+				delete(after, rel(run.project, run.workflow.store.Path(run.project, "M01")))
+				if !reflect.DeepEqual(before, after) || stored.Status() != "ready" || dynvalue.GetPath(stored.Proposal(), "after", "description") != input.Description {
 					t.Fatalf("отказ: %v, статус %s", err, stored.Status())
 				}
 				if _, err := os.Stat(stored.Target()); !os.IsNotExist(err) {
 					t.Fatalf("новый пакет не откатился: %v", err)
 				}
-				journalIO = previousIO
 				if _, err := run.workflow.Apply(context.Background(), run.project, "M01", "", stored.ID()); err != nil {
 					t.Fatal(err)
 				}

@@ -600,7 +600,7 @@ func (s *Service) ReopenFrame(project, packageDir, frame, note, noteScope string
 		return errors.New(textFrameUnknown)
 	}
 	if source, isCopy := frameCopies(directory)[frame]; isCopy {
-		return errors.New(textFrameCopyReopen(frame, source))
+		return &FrameCopyError{Frame: frame, Source: source}
 	}
 	directory, release, err := s.claim(project, directory)
 	if err != nil {

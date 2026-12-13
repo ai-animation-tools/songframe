@@ -5,9 +5,11 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -288,6 +290,36 @@ func TestPrepareRequestChange(t *testing.T) {
 	}
 }
 
+// rejectedRequest проверяет обе границы отказа. Стык проверяют ещё до доступа
+// к видео, а несовместимость модели — после него, но до создания нового запроса.
+func rejectedRequest(t *testing.T, run *goldenRun, w *Workflow, shot, dir string, change *RequestChange, wantAccess int) error {
+	t.Helper()
+	before := treeBytes(t, run.project)
+	previous := w.options
+	defer func() { w.options = previous }()
+	access, adapters := 0, 0
+	w.options.RequireVideoAccess = func(context.Context, string) error {
+		access++
+		return nil
+	}
+	w.options.VideoMedia = func(provider string) (*providers.PaidMedia, bool) {
+		adapters++
+		return previous.VideoMedia(provider)
+	}
+	w.options.Run = func(context.Context, string, string, []string) (tools.Result, error) {
+		t.Fatal("при отказе запущена команда изменения попытки")
+		return tools.Result{}, nil
+	}
+	_, err := w.PrepareRequest(context.Background(), run.project, shot, dir, change)
+	if err == nil || access != wantAccess || adapters != wantAccess || len(run.agents.starts) != 0 {
+		t.Fatalf("отказ запроса: проверок доступа %d, обращений к адаптеру %d, запусков %d, ошибка %v", access, adapters, len(run.agents.starts), err)
+	}
+	if !reflect.DeepEqual(before, treeBytes(t, run.project)) {
+		t.Fatal("запрос при отказе изменил проект")
+	}
+	return err
+}
+
 // Модель, которая не примет план, остаётся в вариантах выключенной с причиной той же сборки
 // черновика: test-cheap не объявляет промежуточного кадра для трёх опор.
 func TestRequestOptionsUnavailable(t *testing.T) {
@@ -306,16 +338,24 @@ func TestRequestOptionsUnavailable(t *testing.T) {
 	for _, model := range options.Models {
 		reasons[model.ID] = model.Unavailable
 	}
-	if reasons["test-keyframes"] != "" || reasons["test-cheap"] == "" {
+	if reason, ok := reasons["test-keyframes"]; !ok || reason != "" || options.Model != "test-keyframes" || reasons["test-cheap"] == "" {
 		t.Fatalf("пригодность: %v", reasons)
 	}
-	if reasons["test-cheap"] != "Модель не примет опоры плана (3): у неё нет входа «Промежуточный кадр»." {
-		t.Fatalf("причина: %s", reasons["test-cheap"])
+	if reason := reasons["test-cheap"]; reason != textModelNoFrame(roleMiddleFrame, 3) || !strings.Contains(reason, roleMiddleFrame) || !strings.Contains(reason, "3") {
+		t.Fatalf("причина: %s", reason)
 	}
-	// Сборка выключенной моделью отказывает той же проверкой, без подмены модели.
-	_, err = workflow.PrepareRequest(ctx, run.project, "M01", dir, &RequestChange{Model: "test-cheap"})
-	if err == nil || !strings.Contains(err.Error(), "test-cheap: Вход keyframe_1 не объявлен") {
+	err = rejectedRequest(t, run, workflow, "M01", dir, &RequestChange{Model: "test-cheap"}, 1)
+	var selection *providers.ModelSelectionError
+	var input *providers.InputNotDeclaredError
+	if !errors.As(err, &selection) || len(selection.Failures) != 1 || selection.Failures[0].Model != "test-cheap" ||
+		!errors.As(selection.Failures[0].Cause, &input) || input.Name != "keyframe_1" {
 		t.Fatalf("сборка выключенной моделью: %v", err)
+	}
+	if !strings.Contains(err.Error(), "test-cheap") || !strings.Contains(err.Error(), input.Error()) || !strings.Contains(input.Error(), input.Name) {
+		t.Fatalf("потеряны модель или вход в сообщении: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "request-02")); !os.IsNotExist(err) {
+		t.Fatalf("появилась вторая папка запроса: %v", err)
 	}
 }
 

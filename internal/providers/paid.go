@@ -116,6 +116,22 @@ func textInputNotDeclared(name string) string {
 	return "Вход " + name + " не объявлен для выбранной команды."
 }
 
+// ModelFailure связывает отказ кандидата с конкретной моделью той же команды.
+type ModelFailure struct {
+	Model string
+	Cause error
+}
+
+// ModelSelectionError сохраняет причины в порядке перебора. Отказ одной модели
+// не относится ко всем остальным, поэтому причины доступны отдельно, без Unwrap.
+type ModelSelectionError struct {
+	Failures []ModelFailure `json:"-"`
+	message  string
+}
+
+// Error возвращает сводку для пользователя с причинами по моделям.
+func (e *ModelSelectionError) Error() string { return e.message }
+
 // InputNotDeclaredError — вход запроса (слот или короткий флаг), которого модель не объявляет.
 // Тип нужен вызывающему коду, чтобы назвать вход по его назначению (например «Последний кадр»).
 type InputNotDeclaredError struct{ Name string }
@@ -767,12 +783,11 @@ func SelectCheckedPaidRequest(paid Paid, input PaidInput, caps mediaapi.Capabili
 			ids = append(ids, id)
 		}
 	}
-	type failure struct{ id, reason string }
-	failures := []failure{}
+	failures := []ModelFailure{}
 	failed := func(id string) string {
 		for _, entry := range failures {
-			if entry.id == id {
-				return entry.reason
+			if entry.Model == id {
+				return entry.Cause.Error()
 			}
 		}
 		return "undefined"
@@ -810,13 +825,13 @@ func SelectCheckedPaidRequest(paid Paid, input PaidInput, caps mediaapi.Capabili
 		if err == nil {
 			return result, nil
 		}
-		failures = append(failures, failure{id, err.Error()})
+		failures = append(failures, ModelFailure{Model: id, Cause: err})
 	}
 	details := make([]string, len(failures))
 	for index, entry := range failures {
-		details[index] = entry.id + ": " + entry.reason
+		details[index] = entry.Model + ": " + entry.Cause.Error()
 	}
-	return PaidInput{}, errors.New(textCompatibleModelUnavailable(title, input.Command, strings.Join(details, " ")))
+	return PaidInput{}, &ModelSelectionError{Failures: failures, message: textCompatibleModelUnavailable(title, input.Command, strings.Join(details, " "))}
 }
 
 // candidateRequest — запрос input моделью item: её параметры (candidate, без него —

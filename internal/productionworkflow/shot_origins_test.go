@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -81,6 +82,36 @@ func replaceContinuityVideo(t *testing.T, project string) {
 	}
 }
 
+// checkOriginRequest отличает смену видео от отсутствия квитанции. Во втором
+// случае открытие остаётся без предупреждений, но новый запрос тоже запрещён.
+func checkOriginRequest(t *testing.T, run *goldenRun, w *Workflow, dir string, missing bool) {
+	t.Helper()
+	before := treeBytes(t, run.project)
+	check := production.CheckFrameOrigins(run.project, dir)
+	if len(check.Problems)+len(check.Missing) != 1 || (len(check.Missing) == 1) != missing {
+		t.Fatalf("причины стыка: %+v", check)
+	}
+	view, err := w.View(run.project, "M02", dir)
+	if err != nil || !slices.Equal(view.Problems, check.Problems) || view.CanContinue != missing ||
+		!view.CanRevise || view.ReviseStage == nil || *view.ReviseStage != "description" {
+		t.Fatalf("доступность исправления стыка: %+v, %v", view, err)
+	}
+	if !reflect.DeepEqual(before, treeBytes(t, run.project)) {
+		t.Fatal("чтение изменило проект")
+	}
+	err = rejectedRequest(t, run, w, "M02", dir, nil, 0)
+	var refusal *requestOriginsError
+	if !errors.As(err, &refusal) || !slices.Equal(refusal.problems, check.Problems) || !slices.Equal(refusal.missing, check.Missing) {
+		t.Fatalf("причина запрета запроса: %v", err)
+	}
+	if err.Error() != strings.Join(append(check.Problems, check.Missing...), " ") || !strings.Contains(err.Error(), "M01") {
+		t.Fatalf("не передано объяснение стыка: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "request-01")); !os.IsNotExist(err) {
+		t.Fatalf("отказ создал запрос: %v", err)
+	}
+}
+
 // Изменение реального принятого источника останавливает новый запрос, оставляя описание
 // доступным для исправления. Обновление описания сохраняет старую опору в истории и снимает
 // зависимое утверждение; приёмка/просмотр готовых материалов не получают этих предупреждений.
@@ -105,24 +136,7 @@ func TestContinuityOriginsLifecycle(t *testing.T) {
 		t.Fatal("в квитанцию попал абсолютный путь")
 	}
 	replaceContinuityVideo(t, run.project)
-	before := treeBytes(t, run.project)
-	view, err := w.View(run.project, "M02", dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(view.Problems) != 1 || view.CanContinue || !view.CanRevise || view.ReviseStage == nil || *view.ReviseStage != "description" {
-		t.Fatalf("нет доступного исправления: %+v", view)
-	}
-	if !reflect.DeepEqual(before, treeBytes(t, run.project)) {
-		t.Fatal("чтение изменило проект")
-	}
-	_, err = w.PrepareRequest(context.Background(), run.project, "M02", dir, nil)
-	if err == nil || !strings.Contains(err.Error(), "Доработайте описание") {
-		t.Fatalf("старый кадр прошёл в запрос: %v", err)
-	}
-	if _, err := os.Stat(filepath.Join(dir, "request-01")); !os.IsNotExist(err) {
-		t.Fatalf("отказ создал запрос: %v", err)
-	}
+	checkOriginRequest(t, run, w, dir, false)
 	// Явная доработка заменяет производный кадр, снимает утверждение и удерживает старые байты.
 	if _, err := w.SaveOwn(context.Background(), input); err != nil {
 		t.Fatalf("доработка заблокирована: %v", err)
@@ -168,20 +182,7 @@ func TestContinuityOriginsLegacyAndAccepted(t *testing.T) {
 	if err := os.Remove(filepath.Join(dir, "continuity", production.FrameOriginsFile)); err != nil {
 		t.Fatal(err)
 	}
-	before := treeBytes(t, run.project)
-	view, err := w.View(run.project, "M02", dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(view.Problems) != 0 {
-		t.Fatalf("предупреждение при открытии старого: %v", view.Problems)
-	}
-	if _, err := w.PrepareRequest(context.Background(), run.project, "M02", dir, nil); err == nil || !strings.Contains(err.Error(), "нет сведений") {
-		t.Fatalf("старое происхождение придумано: %v", err)
-	}
-	if !reflect.DeepEqual(before, treeBytes(t, run.project)) {
-		t.Fatal("чтение/отказ переписали старый проект")
-	}
+	checkOriginRequest(t, run, w, dir, true)
 	workflow, err := packageDocument(dir, textWorkflowMissing)
 	if err != nil {
 		t.Fatal(err)

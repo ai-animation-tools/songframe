@@ -26,6 +26,15 @@ import (
 // применении описания, поэтому копия заполняется при первом утверждении после этого — обычно
 // при утверждении описания, до создания остальных опор, которые могут на неё опираться.
 
+// FrameCopyError сохраняет источник запрещённой доработки. Для копии опоры
+// меняют сам источник, для кадра другого плана — описание.
+type FrameCopyError struct {
+	Frame, Source string `json:"-"`
+}
+
+// Error называет действие для источника из плана опор.
+func (e *FrameCopyError) Error() string { return textFrameCopyReopen(e.Frame, e.Source) }
+
 // frameCopies — пары «копия → источник» из плана опор пакета; нет файла или копий — пусто.
 // Ответ агента с copyOf уже проверен при применении описания (internal/productionworkflow).
 func frameCopies(directory string) map[string]string {

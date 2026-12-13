@@ -144,6 +144,17 @@ func (w *Workflow) prepareRequest(ctx context.Context, c *Context, change *Reque
 	return w.run(ctx, c.Project, "shot_workflow", "ask", "--dir", c.PackageDir, "--stage", "request_choice")
 }
 
+// requestOriginsError сохраняет различие между изменившимся стыком и отсутствием
+// сведений. Оба запрещают запрос, но только первый виден при открытии попытки.
+type requestOriginsError struct {
+	problems, missing []string
+}
+
+// Error перечисляет подтверждённые проблемы перед недостающими сведениями.
+func (e *requestOriginsError) Error() string {
+	return strings.Join(append(slices.Clone(e.problems), e.missing...), " ")
+}
+
 // requestAllowed — причина, по которой запрос попытки сейчас не готовится; nil — можно. Без
 // изменения запрос — следующий шаг попытки (StageFor), с изменением — ответ на вопрос
 // request_choice.
@@ -158,7 +169,7 @@ func requestAllowed(c *Context, change *RequestChange) error {
 	case len(c.Problems) > 0:
 		return errors.New(strings.Join(c.Problems, " "))
 	case len(c.OriginProblems) > 0 || len(c.OriginMissing) > 0:
-		return errors.New(strings.Join(append(slices.Clone(c.OriginProblems), c.OriginMissing...), " "))
+		return &requestOriginsError{problems: c.OriginProblems, missing: c.OriginMissing}
 	case c.Paid:
 		return errors.New(textSentAttemptNeedsRetry)
 	case c.Manual:

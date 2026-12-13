@@ -1,11 +1,13 @@
 package productionworkflow
 
 import (
-	"bytes"
 	"context"
+	"errors"
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -46,9 +48,12 @@ func (a *publicationAgents) StartImages(input agents.StartInput, directory strin
 	return a.imageAgents.StartImages(a.wrap(input), directory, settings)
 }
 
+// publicationBlock — причина, которую шлюз должен передать без потерь.
+const publicationBlock = "Тестовый отказ постоянной записи предложения."
+
 // publicationPrevious сохраняет законченное предложение, которое не мешает новому запуску.
 // При отказе его байты должны остаться прежними: ошибка запуска не равна отклонению предложения.
-func publicationPrevious(t *testing.T, run *goldenRun, stage, directory, target string, hashes *dynvalue.Object) []byte {
+func publicationPrevious(t *testing.T, run *goldenRun, stage, directory, target string, hashes *dynvalue.Object) map[string][]byte {
 	t.Helper()
 	c, err := ReadContext(run.project, "M01", directory)
 	if err != nil {
@@ -69,11 +74,7 @@ func publicationPrevious(t *testing.T, run *goldenRun, stage, directory, target 
 	if err := run.workflow.Store().Write(run.project, "M01", stored); err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile(run.workflow.Store().Path(run.project, "M01"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return data
+	return treeBytes(t, run.project)
 }
 
 // publicationObserver включает отказ ровно при постоянной записи, после всех проверок
@@ -90,7 +91,7 @@ func publicationObserver(t *testing.T, run *goldenRun, manager *publicationAgent
 			const owner = "test-production-start-publication"
 			projectfs.SetWriteCheck(owner, func(root string) []string {
 				if root == run.project {
-					return []string{"Тестовый отказ постоянной записи предложения."}
+					return []string{publicationBlock}
 				}
 				return nil
 			})
@@ -139,21 +140,21 @@ func publicationObserver(t *testing.T, run *goldenRun, manager *publicationAgent
 
 // publicationOutcome отличает отказ постоянной записи от раннего отказа подготовки:
 // callback точно вызван, running отсутствует, прежнее предложение не перезаписано.
-func publicationOutcome(t *testing.T, run *goldenRun, called *int, previous []byte, reject bool, err error) {
+func publicationOutcome(t *testing.T, run *goldenRun, called *int, previous map[string][]byte, reject bool, err error) {
 	t.Helper()
 	if *called != 1 {
 		t.Fatalf("callback вызван %d раз, ошибка: %v", *called, err)
 	}
 	if reject {
-		if err == nil || !strings.Contains(err.Error(), "Тестовый отказ постоянной записи предложения.") {
+		var blocked *projectfs.BlockedError
+		if !errors.As(err, &blocked) || blocked.Root != run.project || !slices.Equal(blocked.Problems, []string{publicationBlock}) || !strings.Contains(err.Error(), publicationBlock) {
 			t.Fatalf("не возвращён отказ постоянной записи: %v", err)
 		}
 		if jobs := run.agents.List(run.project); len(jobs) != 0 {
 			t.Fatalf("отказ оставил running: %+v", jobs)
 		}
-		current, readErr := os.ReadFile(run.workflow.Store().Path(run.project, "M01"))
-		if readErr != nil || !bytes.Equal(current, previous) {
-			t.Fatalf("отказ изменил прежнее предложение: %s, %v", current, readErr)
+		if !reflect.DeepEqual(previous, treeBytes(t, run.project)) {
+			t.Fatal("отказ изменил проект или прежнее предложение")
 		}
 		return
 	}
@@ -191,6 +192,9 @@ func TestProductionStartPublishesBeforeRunning(t *testing.T) {
 				previous := publicationPrevious(t, run, stage, input.PackageDir, prepared.target, prepared.hashes)
 				called := publicationObserver(t, run, manager, stage, input.PackageDir, prepared.target, prepared.hashes, reject)
 				_, err = run.workflow.Start(context.Background(), input)
+				if len(manager.starts) != 1 || len(manager.images) != 0 {
+					t.Fatal("неверное число запусков текста")
+				}
 				publicationOutcome(t, run, called, previous, reject, err)
 			})
 		}
@@ -232,7 +236,7 @@ func TestProductionFramesPublishBeforeRunning(t *testing.T) {
 			called := publicationObserver(t, run, manager, "frames", directory, directory, plan.hashes, reject)
 			_, err = run.workflow.GenerateFrames(context.Background(), run.project, "M01", directory)
 			publicationOutcome(t, run, called, previous, reject, err)
-			if len(manager.images) != 1 || manager.images[0].input.BeforeStart == nil {
+			if len(manager.starts) != 0 || len(manager.images) != 1 || manager.images[0].input.BeforeStart == nil {
 				t.Fatal("исполнитель не передал callback запуска опор")
 			}
 			if reject {

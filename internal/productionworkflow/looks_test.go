@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -381,8 +382,30 @@ func TestDescriptionSavedLooks(t *testing.T) {
 	workflow, service, store = looksWorkflow(t, run, strings.Replace(looksCaps, `"max_items":2`, `"max_items":1`, 1))
 	bindLook(t, run, service, store, "lev", "look-1", "Лев", true)
 	bindLook(t, run, service, store, "mira", "look-3", "Мира", true)
-	if err := start(nil); err == nil || !strings.Contains(err.Error(), "Образы есть у 2 героев плана, а модель test-cheap примет не больше 1") {
+	before, bindings := treeBytes(t, run.project), treeBytes(t, store.Dir)
+	// Подготовка читает две сводки. Команды изменения попытки здесь недопустимы.
+	original := workflow.options.Run
+	briefs := 0
+	workflow.options.Run = func(ctx context.Context, project, name string, args []string) (tools.Result, error) {
+		if name != "continuity_brief" {
+			t.Fatalf("лишняя команда до выбора героев: %s", name)
+		}
+		briefs++
+		return original(ctx, project, name, args)
+	}
+	err := start(nil)
+	workflow.options.Run = original
+	var refusal *lookChoiceRequiredError
+	if !errors.As(err, &refusal) || refusal.model != "test-cheap" || refusal.limit != 1 || refusal.count != 2 {
 		t.Fatalf("избыток без выбора: %v", err)
+	}
+	if err.Error() != textLooksChoiceRequired("test-cheap", 1, 2) || !strings.Contains(err.Error(), "test-cheap") ||
+		!strings.Contains(err.Error(), "2") || !strings.Contains(err.Error(), "1") {
+		t.Fatalf("не передано объяснение выбора: %v", err)
+	}
+	if briefs != 2 || len(run.agents.starts) != 0 || len(service.Calls("")) != 1 || len(service.Calls("list_looks")) != 1 ||
+		!reflect.DeepEqual(before, treeBytes(t, run.project)) || !reflect.DeepEqual(bindings, treeBytes(t, store.Dir)) {
+		t.Fatal("до выбора героев изменены файлы или выполнен лишний вызов")
 	}
 	for _, item := range []struct {
 		looks []string
@@ -398,7 +421,7 @@ func TestDescriptionSavedLooks(t *testing.T) {
 	if got := startedLooks(t, run); got != `{"model":"test-cheap","limit":1,"entities":[{"code":"lev","name":"Лев","kind":"character"}]}` {
 		t.Fatalf("выбранный герой: %v", got)
 	}
-	if !reflect.DeepEqual(rules.Looks, []string{"lev"}) {
+	if len(run.agents.starts) != 1 || len(service.Calls("")) != 1 || !reflect.DeepEqual(rules.Looks, []string{"lev"}) {
 		t.Fatalf("выбор в правилах задания: %v", rules.Looks)
 	}
 }

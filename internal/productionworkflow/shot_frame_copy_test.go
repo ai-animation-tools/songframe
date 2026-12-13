@@ -103,7 +103,5 @@ func TestShotFrameCopy(t *testing.T) {
 	if data, err := os.ReadFile(placed); err != nil || string(data) != "M01:last:0" {
 		t.Fatalf("кадр источника копии: %q %v", data, err)
 	}
-	if err := service.ReopenFrame(run.project, dir, "K01", "Другой свет", "frame"); err == nil || err.Error() != "Опора K01 — последний кадр плана M01: чтобы её заменить, доработайте описание." {
-		t.Fatalf("возврат копии кадра: %v", err)
-	}
+	checkCopyReopen(t, run, dir, "K01", frame)
 }

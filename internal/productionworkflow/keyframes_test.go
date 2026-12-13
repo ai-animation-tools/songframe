@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -887,24 +888,32 @@ func TestKeyframeImagesMandatoryOverLimit(t *testing.T) {
 // TestInvalidFrameOriginalSurvivesRefreshAndRestart проходит настоящий refresh с подставным
 // агентом. Изображение с неверным расширением, сбой контракта и смена опор не удаляют байты.
 func TestInvalidFrameOriginalSurvivesRefreshAndRestart(t *testing.T) {
-	for _, reason := range []string{"расширение", "контракт", "опоры"} {
-		t.Run(reason, func(t *testing.T) {
+	// Сначала изолируем причины. Проверяем и приоритет отказов, когда
+	// ответ не называет полученный файл или нарушено сразу два условия.
+	for _, test := range []struct {
+		name, file, answer, message string
+		changed                     bool
+	}{
+		{"расширение", "received.jpg", `{"schemaVersion":1,"stage":"frames","images":[{"id":"K01","path":"received.jpg"}]}`, textImagesFrameExtensionMismatch("K01"), false},
+		{"контракт", "received.png", `{"schemaVersion":9,"stage":"frames","images":[{"id":"K01","path":"received.png"}]}`, textImagesResultInvalid, false},
+		{"опоры", "received.png", `{"schemaVersion":1,"stage":"frames","images":[{"id":"K01","path":"received.png"}]}`, textImagesReferencesChanged, true},
+		{"контракт без списка файлов", "received.jpg", `{"schemaVersion":9,"stage":"frames","images":[]}`, textImagesResultInvalid, false},
+		{"опоры и расширение", "received.jpg", `{"schemaVersion":1,"stage":"frames","images":[{"id":"K01","path":"received.jpg"}]}`, textImagesReferencesChanged, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
 			run := framesScenario(t, "agent-generate", 11)
 			names := jobFolderNames(t, run.local)
 			if len(names) != 1 {
 				t.Fatal(names)
 			}
 			directory := filepath.Join(run.local, ImageJobsFolder, names[0])
-			original := filepath.Join(directory, "received.jpg")
+			original := filepath.Join(directory, test.file)
 			if err := os.WriteFile(original, tinyPNG, 0644); err != nil {
 				t.Fatal(err)
 			}
 			job := run.agents.last(t)
-			job.Result = `{"schemaVersion":1,"stage":"frames","images":[{"id":"K01","path":"received.jpg"}]}`
-			if reason == "контракт" {
-				job.Result = `{"schemaVersion":9,"stage":"frames","images":[]}`
-			}
-			if reason == "опоры" {
+			job.Result = test.answer
+			if test.changed {
 				raw, err := readJSON(filepath.Join(directory, "job.json"))
 				if err != nil {
 					t.Fatal(err)
@@ -918,6 +927,10 @@ func TestInvalidFrameOriginalSurvivesRefreshAndRestart(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			before := treeBytes(t, run.project)
+			proposalPath := rel(run.project, (Store{}).Path(run.project, "M01"))
+			delete(before, proposalPath)
+			calls := len(run.calls)
 			for pass := 0; pass < 2; pass++ {
 				if pass == 1 {
 					run.workflow = run.create()
@@ -926,8 +939,17 @@ func TestInvalidFrameOriginalSurvivesRefreshAndRestart(t *testing.T) {
 				if _, err := run.workflow.View(run.project, "M01", filepath.Join(run.project, "plan", "batches", "M01-attempt-01")); err != nil {
 					t.Fatal(err)
 				}
-				if status := proposalStatus(t, run); status != "invalid" {
-					t.Fatal(status)
+				stored := (Store{}).Read(run.project, "M01")
+				if stored == nil || stored.Status() != "invalid" || stored.JobID() != job.ID || stored.active() || len(stored.images()) != 0 {
+					t.Fatalf("предложение после просмотра %d: %s", pass, proposalStatus(t, run))
+				}
+				if message := stored.Proposal().Value("message"); message != test.message {
+					t.Fatalf("причина после просмотра %d: %v, ожидалась %s", pass, message, test.message)
+				}
+				after := treeBytes(t, run.project)
+				delete(after, proposalPath)
+				if !reflect.DeepEqual(before, after) || len(run.calls) != calls || len(run.agents.images) != 1 || len(run.agents.starts) != 0 {
+					t.Fatal("просмотр изменил материалы или повторил запуск")
 				}
 				data, err := os.ReadFile(original)
 				if err != nil || string(data) != string(tinyPNG) {

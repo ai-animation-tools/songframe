@@ -475,6 +475,18 @@ WAV входит в запрос видео как единственный зв
 
 ## Проверка реализации
 
+В [попытке плана](../internal/productionworkflow/workflow.go) проверяйте причину отказа отдельно от сообщения. Например, для [копии опоры](../internal/productionworkflow/frame_copy_test.go) важны её номер, источник и сохранность проекта. Какую опору вернуть или когда доработать описание, отдельно проверяет TestFrameCopyAdvice. При [выборе героев](../internal/productionworkflow/looks_test.go) до решения пользователя проверяются число героев и предел модели, отсутствие запуска агента и сохранность привязок.
+
+При [подготовке запроса](../internal/productionworkflow/request_test.go) проверка [стыка](../internal/productionworkflow/shot_origins_test.go) предшествует обращению к провайдеру. Смена исходного видео даёт предупреждение сразу, отсутствие квитанции у старой попытки останавливает подготовку без предупреждения при открытии. В обоих случаях доступна доработка описания. Если пользователь явно выбрал несовместимую модель, [селектор](../internal/providers/paid.go) сохраняет причину для этой модели. Проверяйте имя недостающего входа, его роль в подсказке и сохранность прежнего запроса.
+
+При [отказе записи перед запуском](../internal/productionworkflow/start_publication_test.go) прежнее предложение остаётся на месте, задание не появляется. При [сбое применения](../internal/productionworkflow/proposal_apply_test.go) сверяйте байты готового предложения сразу после отката, до восстановления и повтора. Для [негодного ответа с картинкой](../internal/productionworkflow/keyframes_test.go) проверяйте сохранность оригинала при повторном открытии и перезапуске, затем очистку после явного отклонения.
+
+Адресная проверка из корня репозитория
+
+```sh
+go test ./internal/productionworkflow -count=1 -run '^Test(FrameCopyAdvice|FrameCopyFollowsSource|ShotFrameCopy|DescriptionSavedLooks|RequestOptionsUnavailable|ContinuityOriginsLifecycle|ContinuityOriginsLegacyAndAccepted|ProductionStartPublishesBeforeRunning|ProductionFramesPublishBeforeRunning|AppliedProposalSharesPackagePublication|TextRetryApplyLifecycle|InvalidFrameOriginalSurvivesRefreshAndRestart)$'
+```
+
 В [рабочем пакете плана](../internal/shotworkflow/shotworkflow.go) запреты на изменение опор, возврат промпта, повторную постановку в очередь и подготовку видео по референсам проверяются [по причине и её параметрам](../internal/shotworkflow/texts.go). Например, пустой список референсов и список с непринятыми картинками останавливают утверждение по разным причинам. Во втором случае в сообщении нужны номера всех непринятых картинок в порядке плана.
 
 [Общие проверки отказа](../internal/shotworkflow/refusal_test.go) сверяют имена и содержимое файлов до и после действия. Для команд отдельно проверяют код 1, пустой stdout и передачу объяснения в stderr. Только перенос в очередь запрашивает каталог локального журнала. Для адресной проверки из корня репозитория выполните `go test ./internal/shotworkflow -count=1 -run 'Test(AddFrameNote|RestoreFrameVariant|ReplaceFrameFile|FrameHistoryRefusals|Park|ReopenPrompt|PlanKeyframes|ApprovePrompt)'`.

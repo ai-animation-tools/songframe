@@ -3,6 +3,7 @@ package deriveshot
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -87,6 +88,7 @@ func TestDerivedTargetConfirmationRejectsChangedSelection(t *testing.T) {
 				targetWrite(t, f.project, "user-note.txt", "показанная цель")
 			}
 			version, _ := confirmedTarget(t, f.project, "M05")
+			want := errTargetChanged
 			switch change {
 			case "changed":
 				targetWrite(t, f.project, "user-note.txt", "изменённая цель")
@@ -97,19 +99,23 @@ func TestDerivedTargetConfirmationRejectsChangedSelection(t *testing.T) {
 					t.Fatal(err)
 				}
 			case "empty-version":
+				want = errInvalidTargetVersion
 				version = ""
 			case "invalid-version":
+				want = errInvalidTargetVersion
 				version = "не версия"
 			}
-			before := f.state(t)
-			_, err := accept(context.Background(), f.work, f.token, version, true, f.project)
-			if err == nil || !strings.Contains(err.Error(), "Заново подтвердите") {
-				t.Fatalf("нет отказа по показанной цели: %v", err)
+			before := treeSnapshot(t, f.project, f.project)
+			injectIDs(t, nil)
+			forbidPublication(t)
+			result, err := accept(context.Background(), f.work, f.token, version, true, f.project)
+			if result != nil || !errors.Is(err, want) || !toolrt.Is(err, toolrt.ValueError) {
+				t.Fatalf("неверная причина отказа по показанной цели: %v, ожидалась %v", err, want)
 			}
-			if len(journals(f.project)) != 0 {
-				t.Fatal("устаревшее согласие создало журнал")
+			if strings.TrimSpace(err.Error()) == "" || err.Error() != textTargetChanged {
+				t.Fatal("потеряно объяснение повторного подтверждения")
 			}
-			sameState(t, before, f.state(t))
+			sameState(t, before, treeSnapshot(t, f.project, f.project))
 		})
 	}
 }

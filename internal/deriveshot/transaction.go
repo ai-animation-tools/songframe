@@ -402,6 +402,13 @@ func TargetVersion(root, shot string) (string, bool, error) {
 	return digest.(string), true, nil
 }
 
+// Некорректное подтверждение отвергается ещё до обращения к проекту.
+// Устаревшее согласие выявляется при сверке папки. Для пользователя действие одно.
+var (
+	errInvalidTargetVersion = valueError(textTargetChanged)
+	errTargetChanged        = valueError(textTargetChanged)
+)
+
 // validTargetVersion проверяет лишь форму подтверждения: сравнение фактических байтов
 // происходит под общей границей приёмки, а не при разборе аргументов.
 func validTargetVersion(value string) bool {
@@ -473,6 +480,15 @@ func matches(value any, candidates ...any) bool {
 	return false
 }
 
+// fileConflictError связывает отказ отката с документом и каталогом журнала.
+// Инструмент по-прежнему выводит объяснение как ValueError.
+type fileConflictError struct {
+	*toolrt.Exception
+	path, directory string
+}
+
+func (e *fileConflictError) Unwrap() error { return e.Exception }
+
 // restore — сначала сверяет весь набор и только затем
 // восстанавливает комплект и документы; повтор безопасен. Копия комплекта возвращается отдельным
 // rename, поэтому авария во время копирования не оставляет наполовину восстановленный комплект.
@@ -536,7 +552,11 @@ func restore(directory string, journal *toolrt.Dict, root string) error {
 			return err
 		}
 		if !matches(digest, entry.before, entry.after) {
-			return valueError("После аварии изменён файл " + entry.path + "; журнал: " + directory)
+			return &fileConflictError{
+				Exception: toolrt.New(toolrt.ValueError, "После аварии изменён файл "+entry.path+"; журнал: "+directory),
+				path:      entry.path,
+				directory: directory,
+			}
 		}
 		if entry.before != nil {
 			saved, err := applymontage.DigestOrNone(toolrt.JoinPath(directory, "before", entry.path))
@@ -903,7 +923,7 @@ func prepareStage(result *checkedResult, status *toolrt.Dict, journal *toolrt.Di
 // завершается (несколько rename) либо откатывается по журналу.
 func accept(ctx context.Context, workDir, confirm, targetVersion string, replace bool, root string) (*toolrt.Dict, error) {
 	if !validTargetVersion(targetVersion) {
-		return nil, valueError(textTargetChanged)
+		return nil, errInvalidTargetVersion
 	}
 	lock := projectfs.LockProject(root)
 	held := true
@@ -943,7 +963,7 @@ func accept(ctx context.Context, workDir, confirm, targetVersion string, replace
 		return nil, err
 	}
 	if currentVersion != targetVersion {
-		return nil, valueError(textTargetChanged)
+		return nil, errTargetChanged
 	}
 	target := toolrt.JoinPath(root, "assets/shots", shot)
 	if targetExists && !replace {

@@ -1,8 +1,8 @@
 package deriveshot
 
 import (
-	"bytes"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -66,7 +66,25 @@ esac
 	if err != nil {
 		t.Fatalf("подготовка синтетической пробы: %v", err)
 	}
+	// Приёмка и восстановление используют готовую пробу, повторный запуск медиа запрещён.
+	mediacmd.Programs = func() (string, string) {
+		t.Fatal("повторный вызов медиапрограммы после сборки пробы")
+		return "", ""
+	}
 	return &fixture{project: root, work: work, token: result.Value("result_token").(string)}
+}
+
+// forbidPublication ловит даже попытку замены, которую последующий откат мог бы скрыть.
+func forbidPublication(t *testing.T) {
+	t.Helper()
+	replaced(t, &publishDirectory, func(string, string, string) error {
+		t.Fatal("отказ дошёл до публикации комплекта")
+		return errInjected
+	})
+	replaced(t, &publishFile, func(string, string) error {
+		t.Fatal("отказ дошёл до публикации документа")
+		return errInjected
+	})
 }
 
 // TestPublicationDerivedKeepsNewNeighbourReadme изменяет представление соседнего плана
@@ -79,6 +97,10 @@ func TestPublicationDerivedKeepsNewNeighbourReadme(t *testing.T) {
 		t.Fatal(err)
 	}
 	updated := append(append([]byte{}, before...), []byte("\nНовый монтаж соседнего плана.\n")...)
+	expected := treeSnapshot(t, f.project, f.project)
+	text := string(updated)
+	expected["assets/shots/M01/README.md"] = treeEntry{Text: &text}
+	forbidPublication(t)
 	staged, written := make(chan struct{}), make(chan error, 1)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -113,20 +135,27 @@ func TestPublicationDerivedKeepsNewNeighbourReadme(t *testing.T) {
 		lock.Unlock()
 		written <- err
 	}()
-	_, err = accept(ctx, f.work, f.token, MissingTargetVersion, false, f.project)
-	if err == nil || !strings.Contains(err.Error(), "Проект изменился во время подготовки") {
+	result, err := accept(ctx, f.work, f.token, MissingTargetVersion, false, f.project)
+	if result != nil || !errors.Is(err, projectfs.ErrSnapshotChanged) {
 		t.Fatalf("приёмка не отказала по общей свежести: %v", err)
+	}
+	if err.Error() != projectfs.ErrSnapshotChanged.Error() || strings.TrimSpace(err.Error()) == "" {
+		t.Fatal("потеряно объяснение смены снимка")
 	}
 	select {
 	case <-staged:
 	default:
 		t.Fatalf("приёмка не дошла до подготовленной копии: %v", err)
 	}
-	actual, err := os.ReadFile(readme)
-	if err != nil || !bytes.Equal(actual, updated) {
-		t.Fatalf("приёмка затёрла новый README соседа: %v", err)
+	directory, journal := f.journal(t, 0)
+	if journal.Value("state") != "failed" || len(journal.Value("files").([]any)) != 0 {
+		t.Fatal("устаревшая приёмка не завершилась до резервирования")
 	}
-	if _, err := os.Stat(filepath.Join(f.project, "assets", "shots", "M05")); !os.IsNotExist(err) {
-		t.Fatalf("отказ успел опубликовать комплект: %v", err)
+	// Кроме записи соседа допускается только журнал отказа без резервов и staging.
+	after := treeSnapshot(t, f.project, f.project)
+	history := History + "/" + filepath.Base(directory)
+	for _, name := range []string{History, history, history + "/journal.json"} {
+		delete(after, name)
 	}
+	sameState(t, expected, after)
 }

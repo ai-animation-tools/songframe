@@ -2,6 +2,7 @@ package applymontage
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -11,7 +12,9 @@ import (
 	"testing"
 	"time"
 
+	"songframe/internal/assetpackage"
 	"songframe/internal/mediacmd"
+	"songframe/internal/projectfs"
 	"songframe/internal/toolrt"
 )
 
@@ -81,6 +84,7 @@ func publicationWait(t *testing.T, signal <-chan struct{}) {
 // второй монтаж обязан отказаться по общему снимку, не смешав комплекты первого.
 func TestPublicationConcurrentMontagesKeepOneRevision(t *testing.T) {
 	root := publicationProject(t)
+	before := projectFiles(t, root)
 	first := makeDraft(t, root, interval{"M01", 0, 240}, interval{"M02", 0, 120})
 	second := makeDraft(t, root, interval{"M01", 5, 245}, interval{"M02", 5, 125})
 	ids := []string{strings.Repeat("a", 32), strings.Repeat("b", 32)}
@@ -93,9 +97,11 @@ func TestPublicationConcurrentMontagesKeepOneRevision(t *testing.T) {
 	firstRendering, secondRendering := make(chan struct{}), make(chan struct{})
 	firstPublishing, releaseFirst := make(chan struct{}), make(chan struct{})
 	secondRendered, secondPublishing := make(chan struct{}), make(chan struct{})
-	var firstOnce, secondOnce sync.Once
+	var firstOnce, secondOnce, renderedOnce sync.Once
+	var renders atomic.Int32
 	previousRender := renderEditHook
 	renderEditHook = func(ctx context.Context, source, filter string, frames toolrt.Int, target string, fps int64) error {
+		renders.Add(1)
 		if strings.Contains(filepath.ToSlash(target), History+"/"+ids[0]+"/") {
 			firstOnce.Do(func() { close(firstRendering) })
 			select {
@@ -113,7 +119,7 @@ func TestPublicationConcurrentMontagesKeepOneRevision(t *testing.T) {
 		}
 		err := RenderEdit(ctx, source, filter, frames, target, fps)
 		if strings.Contains(filepath.ToSlash(target), History+"/"+ids[1]+"/") && strings.Contains(filepath.ToSlash(target), "/M02/") {
-			close(secondRendered)
+			renderedOnce.Do(func() { close(secondRendered) })
 		}
 		return err
 	}
@@ -142,18 +148,21 @@ func TestPublicationConcurrentMontagesKeepOneRevision(t *testing.T) {
 	t.Cleanup(func() { publishFileHook = previousPublish })
 	var workers sync.WaitGroup
 	t.Cleanup(workers.Wait)
+	var firstResult, secondResult *toolrt.Dict
 	firstError, secondError := make(chan error, 1), make(chan error, 1)
 	workers.Add(1)
 	go func() {
 		defer workers.Done()
-		_, err := Apply(ctx, first, root, false)
+		var err error
+		firstResult, err = Apply(ctx, first, root, false)
 		firstError <- err
 	}()
 	publicationWait(t, firstRendering)
 	workers.Add(1)
 	go func() {
 		defer workers.Done()
-		_, err := Apply(ctx, second, root, false)
+		var err error
+		secondResult, err = Apply(ctx, second, root, false)
 		secondError <- err
 	}()
 	publicationWait(t, firstPublishing)
@@ -170,23 +179,59 @@ func TestPublicationConcurrentMontagesKeepOneRevision(t *testing.T) {
 	if interleaved {
 		t.Fatalf("второй монтаж начал замену файлов до завершения первой публикации; результаты: %v, %v", firstErr, secondErr)
 	}
-	if firstErr != nil {
-		t.Fatalf("первая публикация: %v", firstErr)
+	if firstErr != nil || firstResult == nil || firstResult.Value("revision") != ids[0] || firstResult.Value("status") != "applied" {
+		t.Fatalf("первая публикация: %v, %v", firstResult, firstErr)
 	}
-	if secondErr == nil || !strings.Contains(secondErr.Error(), "Проект изменился во время подготовки") {
-		t.Fatalf("второй монтаж не отказал по общей свежести: %v", secondErr)
+	if secondResult != nil || !errors.Is(secondErr, projectfs.ErrSnapshotChanged) {
+		t.Fatalf("второй монтаж не отказал по общей свежести: %v, %v", secondResult, secondErr)
 	}
+	if secondErr.Error() != projectfs.ErrSnapshotChanged.Error() || strings.TrimSpace(secondErr.Error()) == "" {
+		t.Fatal("потеряно объяснение смены снимка")
+	}
+	select {
+	case <-secondPublishing:
+		t.Fatal("второй монтаж попытался заменить файл после первой публикации")
+	default:
+	}
+	if renders.Load() != 4 {
+		t.Fatalf("ожидался один рендер каждого из двух планов в каждой подготовке, всего вызовов %d", renders.Load())
+	}
+	for i, state := range []string{"committed", "failed"} {
+		dir := join(root, History+"/"+ids[i])
+		journal, err := toolrt.LoadJSONFile(filepath.Join(dir, "journal.json"))
+		if err != nil || journal.(*toolrt.Dict).Value("state") != state || toolrt.Exists(filepath.Join(dir, "staging")) {
+			t.Fatalf("ожидался журнал %s без рабочей копии: %v", state, err)
+		}
+	}
+	if toolrt.Exists(join(root, History+"/"+ids[1]+"/before")) {
+		t.Fatal("устаревший монтаж дошёл до резервирования")
+	}
+	// При неизменных стыках реестр, оригиналы и соседние планы должны сохраниться.
+	// Два манифеста заменены первой публикацией, их прежние байты лежат в ревизиях.
+	after := projectFiles(t, root)
 	for _, shot := range []string{"M01", "M02"} {
-		value, err := toolrt.LoadJSONFile(filepath.Join(root, "assets", "shots", shot, "manifest.json"))
+		base := "assets/shots/" + shot + "/"
+		revisionDir := base + "revisions/" + ids[0] + "/"
+		saved, err := os.ReadFile(join(root, revisionDir+"previous-manifest.json"))
+		if err != nil || string(saved) != string(before[base+"manifest.json"]) {
+			t.Fatalf("не сохранён прежний манифест %s: %v", shot, err)
+		}
+		if !toolrt.IsFile(join(root, revisionDir+"video.mp4")) || toolrt.Exists(join(root, base+"revisions/"+ids[1])) {
+			t.Fatalf("неверный состав ревизий %s", shot)
+		}
+		delete(before, base+"manifest.json")
+		delete(after, base+"manifest.json")
+		value, err := assetpackage.ValidatePackage(join(root, base+"manifest.json"), shot, root)
 		if err != nil {
 			t.Fatal(err)
 		}
-		edit := value.(*toolrt.Dict).Value("accepted_edit").(*toolrt.Dict)
+		edit := value.Value("accepted_edit").(*toolrt.Dict)
 		revision := edit.Value("montage_revision").(*toolrt.Dict).Value("id")
 		if revision != ids[0] {
 			t.Fatalf("план %s принадлежит другой публикации: %v", shot, revision)
 		}
 	}
+	sameFiles(t, before, after)
 }
 
 // TestPublicationRecoveryWaitsForLiveMontage удерживает публикацию после первой замены.

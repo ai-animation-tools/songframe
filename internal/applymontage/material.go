@@ -9,6 +9,13 @@ import (
 	"songframe/internal/toolrt"
 )
 
+// Обе ошибки требуют повторного выбора. Первая относится к самому черновику,
+// вторая — к расхождению с файлом, который мог измениться уже после выбора.
+var (
+	errMaterialVersion = valueError("Версия выбранного материала не сохранена. Выберите видео и песню заново в монтаже.")
+	errMaterialChanged = valueError("Материал монтажа изменился или недоступен. Выберите его заново.")
+)
+
 // draftMaterials перечисляет именно выбранные файлы и их версии. Старый черновик допустим
 // в редакторе, но исполнителю не разрешено превращать прежний путь в новый материал.
 func draftMaterials(draft *toolrt.Dict) ([]*toolrt.Dict, error) {
@@ -43,7 +50,7 @@ func materialIdentity(material *toolrt.Dict) (string, string, error) {
 	version, ok := material.Value("source_sha256").(string)
 	raw, err := hex.DecodeString(version)
 	if !ok || err != nil || len(raw) != 32 || strings.ToLower(version) != version {
-		return "", "", valueError("Версия выбранного материала не сохранена. Выберите видео и песню заново в монтаже.")
+		return "", "", errMaterialVersion
 	}
 	return name, version, nil
 }
@@ -62,7 +69,7 @@ func verifyDraftMaterials(root string, draft *toolrt.Dict) error {
 		}
 		current, err := sha(join(root, name))
 		if err != nil || current != version {
-			return valueError("Материал монтажа изменился или недоступен. Выберите его заново.")
+			return errMaterialChanged
 		}
 	}
 	return nil

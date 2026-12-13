@@ -2,8 +2,10 @@ package applymontage
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -46,12 +48,34 @@ func versionDraft(t *testing.T) (string, *toolrt.Dict) {
 	return root, toolcli.Record("schema_version", toolrt.NewInt(1), "name", "Проверка выбранных версий", "audio", audio, "clips", []any{clip}, "base_scenes_sha256", "", "base_manifest_sha256", toolrt.NewDict())
 }
 
+// checkMaterialRefusal проверяет обе границы до подготовки транзакции.
+// Снимок включает пустые папки, историю и ревизии, даже если туда успели записать только один файл.
+func checkMaterialRefusal(t *testing.T, root string, want error, run func() error) {
+	t.Helper()
+	before := snapshot(t, root, root, false)
+	injectIDs(t, nil)
+	previous := mediacmd.Programs
+	mediacmd.Programs = func() (string, string) {
+		t.Fatal("неверная версия дошла до медиаграницы")
+		return "", ""
+	}
+	defer func() { mediacmd.Programs = previous }()
+	err := run()
+	if !errors.Is(err, want) || !toolrt.Is(err, toolrt.ValueError) || strings.TrimSpace(err.Error()) == "" || err.Error() != want.Error() {
+		t.Fatalf("отказ выбора материала: %v, ожидался %v", err, want)
+	}
+	if !reflect.DeepEqual(before, snapshot(t, root, root, false)) {
+		t.Fatal("ранний отказ изменил дерево проекта")
+	}
+}
+
 // TestMaterialVersionsRejectChangedSelection доказывает отказ старого/заменённого источника
 // до чтения метаданных, создания журнала и каких-либо изменений исходников.
 func TestMaterialVersionsRejectChangedSelection(t *testing.T) {
-	for _, change := range []string{"old-clip", "old-song", "changed-clip", "changed-song", "bad-version"} {
+	for _, change := range []string{"old-clip", "old-song", "changed-clip", "changed-song", "missing-clip", "missing-song", "bad-version"} {
 		t.Run(change, func(t *testing.T) {
 			root, draft := versionDraft(t)
+			want := errMaterialVersion
 			clip := dict(draft.Value("clips").([]any)[0])
 			audio := dict(draft.Value("audio"))
 			switch change {
@@ -62,11 +86,18 @@ func TestMaterialVersionsRejectChangedSelection(t *testing.T) {
 			case "bad-version":
 				clip.Set("source_sha256", "не версия")
 			default:
+				want = errMaterialChanged
 				selected := clip
-				if change == "changed-song" {
+				if strings.HasSuffix(change, "-song") {
 					selected = audio
 				}
 				path := join(root, selected.Value("path").(string))
+				if strings.HasPrefix(change, "missing-") {
+					if err := os.Remove(path); err != nil {
+						t.Fatal(err)
+					}
+					break
+				}
 				info, err := os.Stat(path)
 				if err != nil {
 					t.Fatal(err)
@@ -82,28 +113,7 @@ func TestMaterialVersionsRejectChangedSelection(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			before := projectFiles(t, root)
-			oldPrograms := mediacmd.Programs
-			mediacmd.Programs = func() (string, string) {
-				t.Fatal("неверная версия дошла до медиаграницы")
-				return "", ""
-			}
-			t.Cleanup(func() { mediacmd.Programs = oldPrograms })
-			if err := verifyDraftMaterials(root, draft); err == nil || !strings.Contains(err.Error(), "заново") {
-				t.Fatalf("нет отказа с повторным выбором: %v", err)
-			}
-			if _, err := os.Stat(join(root, History)); !os.IsNotExist(err) {
-				t.Fatal("создан журнал до проверки выбранных версий")
-			}
-			after := projectFiles(t, root)
-			if len(before) != len(after) {
-				t.Fatal("ранний отказ изменил дерево")
-			}
-			for name, data := range before {
-				if string(after[name]) != string(data) {
-					t.Fatal("ранний отказ изменил " + name)
-				}
-			}
+			checkMaterialRefusal(t, root, want, func() error { return verifyDraftMaterials(root, draft) })
 		})
 	}
 }
@@ -155,16 +165,11 @@ func TestApplyMaterialVersionsMissingBeforeMedia(t *testing.T) {
 	root := publicationProject(t)
 	draft := makeDraft(t, root, interval{"M01", 0, 240}, interval{"M02", 0, 120})
 	dict(draft.Value("clips").([]any)[0]).Delete("source_sha256")
-	previous := mediacmd.Programs
-	mediacmd.Programs = func() (string, string) {
-		t.Fatal("Apply начал медиа до проверки выбранной версии")
-		return "", ""
-	}
-	defer func() { mediacmd.Programs = previous }()
-	if _, err := Apply(context.Background(), draft, root, false); err == nil || !strings.Contains(err.Error(), "заново") {
-		t.Fatalf("Apply не потребовал повторного выбора: %v", err)
-	}
-	if _, err := os.Stat(join(root, History)); !os.IsNotExist(err) {
-		t.Fatal("Apply создал журнал для невыбранного материала")
-	}
+	checkMaterialRefusal(t, root, errMaterialVersion, func() error {
+		result, err := Apply(context.Background(), draft, root, false)
+		if result != nil {
+			t.Fatal("отказ вернул результат применения")
+		}
+		return err
+	})
 }

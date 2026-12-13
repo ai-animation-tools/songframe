@@ -211,45 +211,70 @@ func restoreOriginals(t *testing.T) {
 // TestForeignEditStopsRollback — файл, изменённый после сбоя, останавливает откат: журнал остаётся
 // publishing, данные не теряются, а после возврата файла восстановление завершается.
 func TestForeignEditStopsRollback(t *testing.T) {
-	f := newFixture(t)
-	status := toolrt.JoinPath(f.project, "plan/production-status.json")
+	t.Run("подставная проба", func(t *testing.T) { checkForeignEdit(t, publicationFixture(t)) })
+	t.Run("сборка через CLI", func(t *testing.T) { checkForeignEdit(t, newFixture(t)) })
+}
+
+// checkForeignEdit сравнивает последствия одного сбоя на обеих пробах.
+// Подставная не зависит от версии FFmpeg, вторая проходит сборку через CLI.
+func checkForeignEdit(t *testing.T, f *fixture) {
+	t.Helper()
+	const name = "plan/production-status.json"
+	status := toolrt.JoinPath(f.project, name)
 	original, err := os.ReadFile(status)
 	if err != nil {
 		t.Fatal(err)
 	}
 	before := f.state(t)
+	var interrupted map[string]treeEntry
 	replaced(t, &publishFile, func(source, target string) error {
+		if interrupted != nil {
+			t.Fatal("публикация продолжилась после сбоя")
+		}
 		if err := os.WriteFile(status, []byte("{\"чужая\": true}\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
+		// Снимок до первого автоматического отката включает комплект, журнал, резервы и staging.
+		interrupted = treeSnapshot(t, f.project, f.project)
 		return errInjected
 	})
 	code, message := f.accept(context.Background())
-	if code != 1 || !strings.HasPrefix(message, "После аварии изменён файл plan/production-status.json; журнал: ") {
-		t.Fatalf("код %d %q", code, message)
-	}
 	directory, journal := f.journal(t, 0)
-	if journal.Value("state") != "publishing" || !toolrt.IsDir(filepath.Join(directory, "staging")) {
-		t.Fatalf("журнал %v", journal.Value("state"))
+	if interrupted == nil || journal.Value("state") != "publishing" || !toolrt.IsDir(filepath.Join(directory, "staging")) {
+		t.Fatal("не сохранена прерванная публикация комплекта")
 	}
-	if !toolrt.Exists(toolrt.JoinPath(f.project, "assets/shots/M05/manifest.json")) {
+	if !toolrt.IsFile(toolrt.JoinPath(f.project, "assets/shots/M05/manifest.json")) {
 		t.Fatal("опубликованный комплект потерян")
 	}
-	if _, err := Recover(f.project); err == nil {
-		t.Fatal("восстановление не остановлено")
+	sameState(t, interrupted, treeSnapshot(t, f.project, f.project))
+	var blocked *projectfs.BlockedError
+	if !errors.As(projectfs.CheckWrite(f.project), &blocked) {
+		t.Fatal("разрешена запись поверх незавершённой приёмки")
 	}
-	if data, _ := os.ReadFile(status); !strings.Contains(string(data), "чужая") {
-		t.Fatal("чужая правка затёрта")
+
+	// CLI сообщает тот же конфликт, который владелец возвращает при повторном восстановлении.
+	result, err := Recover(f.project)
+	var conflict *fileConflictError
+	if result != nil || !errors.As(err, &conflict) || conflict.path != name || conflict.directory != directory || !toolrt.Is(err, toolrt.ValueError) {
+		t.Fatalf("ожидался конфликт документа при откате: %v", err)
 	}
+	if code != 1 || message != err.Error() || !strings.Contains(message, name) || !strings.Contains(message, directory) {
+		t.Fatalf("CLI не передал объяснение с обоими путями: код %d %q", code, message)
+	}
+	sameState(t, interrupted, treeSnapshot(t, f.project, f.project))
 	if err := os.WriteFile(status, original, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	result, err := Recover(f.project)
+	result, err = Recover(f.project)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if list := result.Value("transactions").([]any); len(list) != 1 {
+	if list := result.Value("transactions").([]any); len(list) != 1 || list[0] != filepath.Base(directory) || result.Value("status") != "recovered" {
 		t.Fatalf("транзакции %v", list)
+	}
+	_, journal = f.journal(t, 0)
+	if journal.Value("state") != "rolled_back" || toolrt.Exists(filepath.Join(directory, "staging")) || projectfs.CheckWrite(f.project) != nil {
+		t.Fatal("откат не завершился или запись осталась заблокирована")
 	}
 	sameState(t, before, f.state(t))
 }

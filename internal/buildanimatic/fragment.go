@@ -117,6 +117,14 @@ func fragmentOptionCount(args []string, name string) int {
 	return count
 }
 
+// Ошибки снимка различают неверную команду и изменение проекта после запуска.
+// В журнал задания уходит только объяснение выбранной причины.
+var (
+	errFragmentInputsUsage   = toolrt.New(toolrt.ValueError, "Снимок входов задаётся один раз вместе с идентификатором фрагмента и диапазоном.")
+	errFragmentInputsInvalid = toolrt.New(toolrt.ValueError, "Неверный снимок входов фрагмента.")
+	errFragmentInputsChanged = toolrt.New(toolrt.ValueError, "Входы фрагмента изменились после запуска задания; соберите фрагмент заново.")
+)
+
 // Тексты отказов сборки фрагмента.
 const (
 	textFragmentRange   = "Укажите первый и последний план фрагмента вместе (--from и --to)."
@@ -181,7 +189,7 @@ func buildFragmentID(ctx context.Context, root, from, to, id, expectedInputs str
 		return nil, err
 	}
 	if expectedInputs != "" && !sceneregistry.SHA256.MatchString(expectedInputs) {
-		return nil, toolrt.New(toolrt.ValueError, "Неверный снимок входов фрагмента.")
+		return nil, errFragmentInputsInvalid
 	}
 	root = toolrt.ResolvePath(root)
 	pinned, err := os.MkdirTemp("", "songframe-animatic-sources-")
@@ -209,7 +217,7 @@ func buildFragmentID(ctx context.Context, root, from, to, id, expectedInputs str
 				return err
 			}
 			if current != expectedInputs {
-				return toolrt.New(toolrt.ValueError, "Входы фрагмента изменились после запуска задания; соберите фрагмент заново.")
+				return errFragmentInputsChanged
 			}
 		}
 		var err error

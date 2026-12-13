@@ -4,13 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"songframe/internal/golden"
 	"songframe/internal/mediacmd"
+	"songframe/internal/projectfs"
 	"songframe/internal/toolcli"
 	"songframe/internal/toolrt"
 )
@@ -57,6 +60,79 @@ func writeFile(t *testing.T, path, text string) {
 	}
 }
 
+// buildCalls разделяет допуск к проекту, чтение песни и команды сборки.
+// Команды включают запрос версии, проверки потоков и декодирование результата.
+type buildCalls struct {
+	gates, audio, commands, segments, joins int
+}
+
+// watchBuild считает обращения поверх настоящего или подставного исполнителя.
+// Сбой склейки при необходимости подставляется после подготовки обоих сегментов.
+func watchBuild(t *testing.T, joinErr error) *buildCalls {
+	t.Helper()
+	calls := &buildCalls{}
+	projectfs.SetWriteCheck("build-calls", func(string) []string {
+		calls.gates++
+		return nil
+	})
+	t.Cleanup(func() { projectfs.SetWriteCheck("build-calls", nil) })
+	audio := audioDuration
+	t.Cleanup(func() { audioDuration = audio })
+	audioDuration = func(ctx context.Context, path string) (toolrt.Decimal, error) {
+		calls.audio++
+		return audio(ctx, path)
+	}
+	withRun(t, func(next func(context.Context, string, ...string) ([]byte, error)) func(context.Context, string, ...string) ([]byte, error) {
+		return func(ctx context.Context, program string, args ...string) ([]byte, error) {
+			calls.commands++
+			if slices.Contains(args, "-frames:v") {
+				calls.segments++
+			}
+			if slices.Contains(args, "concat") {
+				calls.joins++
+				if joinErr != nil {
+					return nil, joinErr
+				}
+			}
+			return next(ctx, program, args...)
+		}
+	})
+	return calls
+}
+
+// checkSegmentFiles разрешает только две новые пары «сегмент и квитанция»
+// и, при успешном просмотре, файл именно этого задания. Остальные файлы неизменны.
+func checkSegmentFiles(t *testing.T, root string, before map[string]string, video string) {
+	t.Helper()
+	after := snapshot(t, root)
+	if video != "" {
+		if after[video] == "" || before[video] != "" {
+			t.Fatalf("не создан отдельный результат %s", video)
+		}
+		delete(after, video)
+	}
+	var cache artifactCache
+	pairs := 0
+	for name := range after {
+		if !segmentPattern.MatchString(name) || !strings.HasSuffix(name, ".mp4") {
+			continue
+		}
+		base := strings.TrimSuffix(name, ".mp4")
+		if _, ok := cache.lookup(filepath.Base(base), filepath.Join(root, name), filepath.Join(root, base+".json")); !ok {
+			t.Fatalf("сегмент без действительной квитанции %s", name)
+		}
+		delete(after, name)
+		delete(after, base+".json")
+		pairs++
+	}
+	if pairs != 2 {
+		t.Fatalf("пар файлов кэша %d вместо двух", pairs)
+	}
+	if !maps.Equal(before, after) {
+		t.Fatal("изменились файлы за пределами сегментов и результата задания")
+	}
+}
+
 // TestFailedEncodingPreservesLatest — сбой финальной склейки после подготовки фрагментов не
 // трогает прежний latest, включая прежнюю HTML-страницу.
 func TestFailedEncodingPreservesLatest(t *testing.T) {
@@ -69,28 +145,33 @@ func TestFailedEncodingPreservesLatest(t *testing.T) {
 	for name, text := range previous {
 		writeFile(t, filepath.Join(latest, name), text)
 	}
-	withRun(t, func(next func(context.Context, string, ...string) ([]byte, error)) func(context.Context, string, ...string) ([]byte, error) {
-		return func(ctx context.Context, program string, args ...string) ([]byte, error) {
-			for _, arg := range args {
-				if arg == "concat" {
-					return nil, toolrt.New(toolrt.ValueError, "Ошибка финального кодирования")
-				}
-			}
-			return next(ctx, program, args...)
-		}
-	})
+	before := snapshot(t, project)
+	const message = "Ошибка финального кодирования"
+	failure := toolrt.New(toolrt.ValueError, message)
+	calls := watchBuild(t, failure)
 	output := Run(context.Background(), project, nil)
-	if output.Code != 1 || output.Stderr != "Ошибка финального кодирования\n" || output.Stdout != "M01 подготовлена\nM02 подготовлена\n" {
+	// Версия, проверка принятого видео, два кодирования с проверками и склейка.
+	if *calls != (buildCalls{gates: 1, audio: 1, commands: 7, segments: 2, joins: 1}) {
+		t.Fatalf("вызовы при сбое склейки: %+v", calls)
+	}
+	progress := "M01 " + textSegmentPrepared + "\nM02 " + textSegmentPrepared + "\n"
+	if output.Code != 1 || output.Stderr != toolrt.TextMode(message+"\n") || output.Stdout != toolrt.TextMode(progress) {
 		t.Fatalf("исход %+v", output)
 	}
-	entries, _ := os.ReadDir(latest)
-	if len(entries) != len(previous) {
-		t.Fatalf("latest %v", entries)
+	checkSegmentFiles(t, project, before, "")
+	if entries, err := os.ReadDir(latest); err != nil || len(entries) != len(previous) {
+		t.Fatalf("latest %v: %v", entries, err)
 	}
-	for name, text := range previous {
-		if string(readFile(t, filepath.Join(latest, name))) != text {
-			t.Fatalf("%s изменён", name)
-		}
+
+	// Явный повтор берёт оба сегмента из кэша. До оформления CLI доступна сама ошибка.
+	warm := snapshot(t, project)
+	*calls = buildCalls{}
+	report, err := Build(context.Background(), project, false, func(string) error { return nil })
+	if report != nil || !errors.Is(err, failure) || err.Error() != message {
+		t.Fatalf("склейка не вернула исходную ошибку: %v", err)
+	}
+	if *calls != (buildCalls{gates: 1, audio: 1, commands: 2, joins: 1}) || !maps.Equal(warm, snapshot(t, project)) {
+		t.Fatalf("повтор изменил проект или заново подготовил сегменты: %+v", calls)
 	}
 }
 
@@ -243,19 +324,33 @@ func TestCachePartialAndCorrupted(t *testing.T) {
 		t.Fatal("готовая запись не найдена")
 	}
 	interrupted := toolcli.Record("input", "two")
-	_, err = cache.obtain("sample", interrupted, ".bin", func(path string) (any, error) {
-		_ = os.WriteFile(path, []byte("partial"), 0o644)
-		return nil, errors.New("Прервано")
+	before := snapshot(t, cache.directory)
+	failure := errors.New("Прервано")
+	attempts, events := 0, len(cache.events)
+	path, err := cache.obtain("sample", interrupted, ".bin", func(path string) (any, error) {
+		attempts++
+		writeFile(t, path, "partial")
+		return nil, failure
 	})
-	if err == nil || err.Error() != "Прервано" {
-		t.Fatalf("ошибка %v", err)
+	if !errors.Is(err, failure) || err.Error() != failure.Error() {
+		t.Fatalf("потеряна ошибка записи: %v", err)
 	}
-	key, artifact, receipt, _ = cache.paths("sample", interrupted, ".bin")
-	if _, hit := cache.lookup(key, artifact, receipt); hit {
-		t.Fatal("прерванная запись считается готовой")
+	if path != "" || attempts != 1 || len(cache.events) != events || !maps.Equal(before, snapshot(t, cache.directory)) {
+		t.Fatalf("прерванная запись изменила кэш: путь %q, попыток %d, новых событий %d", path, attempts, len(cache.events)-events)
 	}
-	if leftovers, _ := filepath.Glob(filepath.Join(cache.directory, "sample", ".pending-*")); len(leftovers) > 0 {
-		t.Fatalf("остались %v", leftovers)
+	if leftovers, err := filepath.Glob(filepath.Join(cache.directory, "sample", ".pending-*")); err != nil || len(leftovers) > 0 {
+		t.Fatalf("временные папки %v: %v", leftovers, err)
+	}
+	// Повтор должен создать запись, следующее обращение — прочитать её без записи.
+	for _, hit := range []bool{false, true} {
+		got, err := cache.obtain("sample", interrupted, ".bin", producer)
+		events++
+		if err != nil || calls != 4 || len(cache.events) != events || cache.events[events-1].hit != hit {
+			t.Fatalf("повтор после обрыва: %v, вызовов %d, ожидали попадание %t", err, calls, hit)
+		}
+		if got == first || string(readFile(t, got)) != "готовая производная" {
+			t.Fatal("не получен готовый файл второго рецепта")
+		}
 	}
 }
 

@@ -47,12 +47,13 @@ import (
 	"songframe/internal/toolrt"
 )
 
-// Тексты отказов сборки; зафиксированы эталоном build-animatic.
+// Сообщения сборки для журнала и CLI. Их вывод сверяет эталон build-animatic.
 const (
 	textCardsReceiptMissing = "Нет манифеста карточек; обновите представления сценария."
 	textCardsStale          = "Карточки устарели; обновите представления сценария."
 	textCardSourcesChanged  = "Источники карточки изменились; обновите представления сценария."
 	textEndMismatch         = "Конец монтажного списка не совпадает с длительностью песни."
+	textSegmentPrepared     = "подготовлена"
 	textSegmentInvalid      = "Производный фрагмент не соответствует монтажному окну."
 	textResultInvalid       = "Полный результат имеет неверный формат, длину или главы."
 	textAudioChanged        = "Звуковая дорожка обрезана или продлена."
@@ -915,7 +916,7 @@ func Build(ctx context.Context, root string, planOnly bool, out func(line string
 			return nil, err
 		}
 		parts = append(parts, part)
-		status := "подготовлена"
+		status := textSegmentPrepared
 		if cache.events[len(cache.events)-1].hit {
 			status = "из кэша"
 		}
@@ -1267,50 +1268,12 @@ func Run(ctx context.Context, root string, args []string) toolcli.Output {
 		return *exit
 	}
 	printer := &toolcli.Printer{}
-	planOnly := parsed.Bools["--plan-only"]
-	fail := func(err error) toolcli.Output {
+	report, err := buildReport(ctx, root, args, parsed, printer.Print)
+	if err != nil {
 		if toolrt.IsAny(err, toolrt.ValueError, toolrt.KeyError, toolrt.OSError) {
 			return printer.Fail(err.Error())
 		}
 		return printer.Crash(err)
-	}
-	from, to := parsed.Values["--from"], parsed.Values["--to"]
-	ids := parsed.Values["--fragment-id"]
-	inputTokens := parsed.Values["--fragment-inputs"]
-	fragment := len(from) > 0 || len(to) > 0
-	var report *toolrt.Dict
-	var err error
-	switch {
-	case fragmentOptionCount(args, "--fragment-inputs") > 1 || (len(inputTokens) > 0 && (len(ids) != 1 || !fragment)):
-		return printer.Fail("Снимок входов задаётся один раз вместе с идентификатором фрагмента и диапазоном.")
-	case len(inputTokens) > 0 && !sceneregistry.SHA256.MatchString(inputTokens[0]):
-		return printer.Fail("Неверный снимок входов фрагмента.")
-	case fragmentOptionCount(args, "--fragment-id") > 1 || (len(ids) > 0 && !fragment):
-		return printer.Fail("Идентификатор фрагмента задаётся один раз вместе с диапазоном.")
-	case fragment && (len(from) == 0 || len(to) == 0):
-		return printer.Fail(textFragmentRange)
-	case fragment && planOnly:
-		return printer.Fail(textFragmentOnly)
-	case fragment:
-		if len(ids) > 0 {
-			expectedInputs := ""
-			if len(inputTokens) > 0 {
-				expectedInputs = inputTokens[0]
-			}
-			report, err = buildFragmentID(ctx, root, from[0], to[0], ids[0], expectedInputs, printer.Print)
-		} else {
-			report, err = BuildFragment(ctx, root, from[0], to[0], printer.Print)
-		}
-	default:
-		report, err = Build(ctx, root, planOnly, printer.Print)
-	}
-	if err != nil {
-		return fail(err)
-	}
-	if !planOnly && !fragment {
-		if err := writeDocuments(root); err != nil {
-			return fail(err)
-		}
 	}
 	text, err := toolcli.JSON(report)
 	if err != nil {
@@ -1320,6 +1283,47 @@ func Run(ctx context.Context, root string, args []string) toolcli.Output {
 		return printer.Crash(err)
 	}
 	return printer.Exit(0)
+}
+
+// buildReport сохраняет причину отказа до вывода в CLI. Исходные аргументы нужны
+// для проверки повторов служебных опций, которые парсер сводит к последнему значению.
+func buildReport(ctx context.Context, root string, args []string, parsed toolrt.Args, out func(string) error) (*toolrt.Dict, error) {
+	planOnly := parsed.Bools["--plan-only"]
+	from, to := parsed.Values["--from"], parsed.Values["--to"]
+	ids := parsed.Values["--fragment-id"]
+	inputTokens := parsed.Values["--fragment-inputs"]
+	fragment := len(from) > 0 || len(to) > 0
+	switch {
+	case fragmentOptionCount(args, "--fragment-inputs") > 1 || (len(inputTokens) > 0 && (len(ids) != 1 || !fragment)):
+		return nil, errFragmentInputsUsage
+	case len(inputTokens) > 0 && !sceneregistry.SHA256.MatchString(inputTokens[0]):
+		return nil, errFragmentInputsInvalid
+	case fragmentOptionCount(args, "--fragment-id") > 1 || (len(ids) > 0 && !fragment):
+		return nil, toolrt.New(toolrt.ValueError, "Идентификатор фрагмента задаётся один раз вместе с диапазоном.")
+	case fragment && (len(from) == 0 || len(to) == 0):
+		return nil, toolrt.New(toolrt.ValueError, textFragmentRange)
+	case fragment && planOnly:
+		return nil, toolrt.New(toolrt.ValueError, textFragmentOnly)
+	case fragment:
+		if len(ids) == 0 {
+			return BuildFragment(ctx, root, from[0], to[0], out)
+		}
+		expectedInputs := ""
+		if len(inputTokens) > 0 {
+			expectedInputs = inputTokens[0]
+		}
+		return buildFragmentID(ctx, root, from[0], to[0], ids[0], expectedInputs, out)
+	}
+	report, err := Build(ctx, root, planOnly, out)
+	if err != nil {
+		return nil, err
+	}
+	if !planOnly {
+		if err := writeDocuments(root); err != nil {
+			return nil, err
+		}
+	}
+	return report, nil
 }
 
 // writeDocuments — запись представлений project_views после сборки: файл пишется, только если его

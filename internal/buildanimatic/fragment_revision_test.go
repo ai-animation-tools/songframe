@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"songframe/internal/acceptance"
 	"songframe/internal/golden"
 	"songframe/internal/projectfs"
+	"songframe/internal/toolcli"
 	"songframe/internal/toolrt"
 )
 
@@ -405,59 +407,98 @@ func TestFragmentRevisionJobInputs(t *testing.T) {
 			if (currentInputs == inputs) != allowed {
 				t.Fatalf("содержательная версия входов не соответствует изменению %s", change)
 			}
-			if !allowed {
-				run = func(context.Context, string, ...string) ([]byte, error) {
-					t.Fatal("устаревшее задание дошло до медиа-исполнителя")
-					return nil, nil
-				}
-				audioDuration = func(context.Context, string) (toolrt.Decimal, error) {
-					t.Fatal("устаревшее задание прочитало звук")
-					return toolrt.Decimal{}, nil
-				}
-			}
 			id := rand.Text()
-			output := Run(context.Background(), root, []string{"--from", "M01", "--to", "M02", "--fragment-id", id, "--fragment-inputs", inputs})
+			args := []string{"--from", "M01", "--to", "M02", "--fragment-id", id, "--fragment-inputs", inputs}
+			if !allowed {
+				checkFragmentRefusal(t, root, args, errFragmentInputsChanged, 1)
+				return
+			}
+			before := snapshot(t, root)
+			calls := watchBuild(t, nil)
+			output := Run(context.Background(), root, args)
+			// После склейки добавляются проверка потоков, декодирование и второй допуск к записи.
+			if output.Code != 0 || output.Stderr != "" || *calls != (buildCalls{gates: 2, audio: 1, commands: 9, segments: 2, joins: 1}) {
+				t.Fatalf("сборка по действующему снимку: %+v, вызовы %+v", output, calls)
+			}
 			video, err := FragmentPath(id)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if allowed {
-				if output.Code != 0 {
-					t.Fatalf("выходы/согласования отозвали задание: %+v", output)
-				}
-				if _, err := os.Stat(filepath.Join(root, video)); err != nil {
-					t.Fatal(err)
-				}
-			} else {
-				if output.Code != 1 || !strings.Contains(output.Stderr, "изменились после запуска задания") {
-					t.Fatalf("не отозван прежний снимок: %+v", output)
-				}
-				if _, err := os.Stat(filepath.Join(root, video)); !os.IsNotExist(err) {
-					t.Fatalf("устаревшее задание создало результат: %v", err)
-				}
+			checkSegmentFiles(t, root, before, video)
+			// После обновления представлений в просмотр попадает уже новая карточка.
+			var result struct{ Material string }
+			if err := json.Unmarshal(readFile(t, filepath.Join(root, video)), &result); err != nil {
+				t.Fatal(err)
+			}
+			card := string(readFile(t, filepath.Join(root, "plan/animatic/cards/M02.png")))
+			if result.Material != "видео версии А|"+card+"|песня версии А" {
+				t.Fatalf("в просмотр попали другие материалы: %q", result.Material)
 			}
 			assertFragmentPreserved(t, root, preserved)
 		})
 	}
 }
 
-// TestFragmentRevisionJobInputsValidation не даёт пустому, повторному или неверному токену
-// отключить привязку задания: CLI отказывает до чтения проекта и любых исполнителей.
-func TestFragmentRevisionJobInputsValidation(t *testing.T) {
-	for _, token := range []string{"", "не снимок", strings.Repeat("A", 64), strings.Repeat("a", 63)} {
-		args := []string{"--from", "M01", "--to", "M02", "--fragment-id", rand.Text(), "--fragment-inputs", token}
-		if output := Run(context.Background(), t.TempDir(), args); output.Code != 1 || !strings.Contains(output.Stderr, "Неверный снимок") {
-			t.Fatalf("принят неверный токен: %+v", output)
+// checkFragmentRefusal проверяет причину до печати и отдельно передачу отказа через CLI.
+// Неверные аргументы не доходят до проекта. Устаревший снимок сверяется под первым замком.
+func checkFragmentRefusal(t *testing.T, root string, args []string, want *toolrt.Exception, gates int) {
+	t.Helper()
+	before := snapshot(t, root)
+	calls := watchBuild(t, nil)
+	check := func() {
+		t.Helper()
+		if *calls != (buildCalls{gates: gates}) {
+			t.Fatalf("при отказе ожидалось обращений к шлюзу %d и ни одной медиакоманды, получено %+v", gates, calls)
+		}
+		if !maps.Equal(before, snapshot(t, root)) {
+			t.Fatal("при отказе изменены файлы проекта")
+		}
+		if _, err := os.Stat(filepath.Join(root, FragmentDirectory)); !os.IsNotExist(err) {
+			t.Fatalf("до проверки снимка занята папка результата: %v", err)
 		}
 	}
-	for _, args := range [][]string{
-		{"--fragment-inputs", strings.Repeat("a", 64)},
-		{"--from", "M01", "--to", "M02", "--fragment-inputs", strings.Repeat("a", 64)},
-		{"--from", "M01", "--to", "M02", "--fragment-id", rand.Text(), "--fragment-inputs", strings.Repeat("a", 64), "--fragment-inputs", strings.Repeat("b", 64)},
+	parsed, exit := toolcli.Args(Parser, args)
+	if exit != nil {
+		t.Fatalf("аргументы не дошли до проверки снимка: %+v", exit)
+	}
+	var printer toolcli.Printer
+	report, err := buildReport(context.Background(), root, args, parsed, printer.Print)
+	if report != nil || err != want || want.Type != toolrt.ValueError || printer.String() != "" {
+		t.Fatalf("потеряна исходная причина отказа снимка или выдан результат: %v", err)
+	}
+	check()
+	*calls = buildCalls{}
+	output := Run(context.Background(), root, args)
+	if output.Code != 1 || output.Stdout != "" || strings.TrimSpace(want.Error()) == "" || output.Stderr != toolrt.TextMode(want.Error()+"\n") {
+		t.Fatalf("не передан отказ снимка: %+v", output)
+	}
+	check()
+}
+
+// TestFragmentRevisionJobInputsValidation не даёт пустому, повторному или неверному токену
+// отключить привязку задания. Повтор проверяется и с сокращённой записью второй опции.
+func TestFragmentRevisionJobInputsValidation(t *testing.T) {
+	id, token := rand.Text(), strings.Repeat("a", 64)
+	command := []string{"--from", "M01", "--to", "M02", "--fragment-id", id, "--fragment-inputs"}
+	for _, tc := range []struct {
+		name string
+		args []string
+		want *toolrt.Exception
+	}{
+		{"empty", append(command, ""), errFragmentInputsInvalid},
+		{"syntax", append(command, "не снимок"), errFragmentInputsInvalid},
+		{"case", append(command, strings.Repeat("A", 64)), errFragmentInputsInvalid},
+		{"short", append(command, token[:63]), errFragmentInputsInvalid},
+		{"alone", []string{"--fragment-inputs", token}, errFragmentInputsUsage},
+		{"no-range", []string{"--fragment-id", id, "--fragment-inputs", token}, errFragmentInputsUsage},
+		{"no-id", []string{"--from", "M01", "--to", "M02", "--fragment-inputs", token}, errFragmentInputsUsage},
+		{"duplicate", append(command, token, "--fragment-inputs", strings.Repeat("b", 64)), errFragmentInputsUsage},
+		{"abbreviated", append(command, token, "--fragment-in="+token), errFragmentInputsUsage},
 	} {
-		if output := Run(context.Background(), t.TempDir(), args); output.Code != 1 || !strings.Contains(output.Stderr, "задаётся один раз") {
-			t.Fatalf("неверное владение снимком: %+v", output)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			materialRuntime(t, nil)
+			checkFragmentRefusal(t, t.TempDir(), tc.args, tc.want, 0)
+		})
 	}
 }
 

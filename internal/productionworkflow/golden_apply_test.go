@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"runtime"
 	"slices"
@@ -111,10 +112,55 @@ func TestGoldenProductionWorkflowApply(t *testing.T) {
 			preserveModes(t, base, run.project)
 			run.goldenRun.workflow = run.create()
 			run.tree, run.state = run.snapshotTexts(t)
+			// В сценариях обрыва одно предложение переживает все перезапуски.
+			// Привязываем журнал к исходному запуску до появления первого резерва.
+			hasCrash := slices.ContainsFunc(scenario.Steps, func(s applyStep) bool { return s.Op == "applyCrash" })
+			var shot string
+			afterRestart := false
 			for index, step := range scenario.Steps {
+				// Восстановление может предшествовать первому повтору и не требует каталога.
+				if afterRestart && (step.Op == "apply" || step.Op == "applyCrash") {
+					run.prepareRetry(t, index, step)
+					afterRestart = false
+				}
 				run.step(t, index, step)
+				if hasCrash && step.Op == "restart" {
+					afterRestart = true
+				}
+				if hasCrash && step.Op == "start" {
+					shot = step.Input.Shot
+					run.crashID = run.currentID(shot)
+					if run.crashID == "" || uuidPattern.FindString(run.crashID) != run.crashID {
+						t.Fatalf("%d start: неверный идентификатор предложения", index)
+					}
+				} else if run.crashID != "" && run.currentID(shot) != run.crashID {
+					t.Fatalf("%d %s: сменился идентификатор предложения", index, step.Op)
+				}
 			}
 		})
+	}
+}
+
+// prepareRetry проверяет отказ на том же предложении без локальных сведений о модели.
+// Читаем тестовый каталог до исходного шага, чтобы не сдвинуть точку обрыва инструмента.
+func (r *applyRun) prepareRetry(t *testing.T, index int, step applyStep) {
+	t.Helper()
+	catalog := r.workflow.options.Catalog.(*providers.Catalogs)
+	if _, known := catalog.Local(r.project, mediatest.ID, mediaproviders.Video); known {
+		t.Fatalf("%d %s: после перезапуска каталог уже заполнен", index, step.Op)
+	}
+	project, local := treeBytes(t, r.project), treeBytes(t, r.local)
+	unchanged := json.RawMessage(`"unchanged"`)
+	refusal := TextApplyUnavailable
+	r.step(t, index, applyStep{
+		goldenStep: goldenStep{Op: "apply", Shot: step.Shot, PackageDir: step.PackageDir, ID: r.crashID, Error: &refusal, Local: unchanged},
+		Tree:       unchanged, State: unchanged,
+	})
+	if !reflect.DeepEqual(project, treeBytes(t, r.project)) || !reflect.DeepEqual(local, treeBytes(t, r.local)) {
+		t.Fatalf("%d %s: отказ при неизвестной модели изменил файлы проекта или журнала", index, step.Op)
+	}
+	if _, err := catalog.Read(context.Background(), r.project, mediatest.ID, mediaproviders.Video); err != nil {
+		t.Fatalf("%d %s: загрузка тестового каталога: %v", index, step.Op, err)
 	}
 }
 
@@ -145,10 +191,11 @@ func preserveModes(t *testing.T, base, project string) {
 // applyRun — сценарий эталона Apply поверх состояния goldenRun (проект, каталог состояния, агенты).
 type applyRun struct {
 	*goldenRun
-	config applyConfig
-	guard  sync.Mutex
-	crash  *crashPoint
-	count  int
+	config  applyConfig
+	guard   sync.Mutex
+	crash   *crashPoint
+	crashID string
+	count   int
 	// tree и state — снимки plan/ и production-apply после предыдущего шага.
 	tree, state map[string]string
 	// lastTexts — нормализованные тексты последнего снимка для диагностики расхождений.
@@ -364,6 +411,66 @@ func (r *applyRun) blobDifference(got, want string) string {
 	return "\n" + firstDifference(text, r.blobs[wantParts[2]])
 }
 
+// crashState разворачивает ссылки before и next на эталонные записи с исходным UUID.
+// Сверяем сырые байты до нормализации, иначе подмена UUID в резерве останется незаметной.
+func (r *applyRun) crashState(t *testing.T, label string, step applyStep) json.RawMessage {
+	t.Helper()
+	var state map[string]string
+	if err := json.Unmarshal(step.State, &state); err != nil {
+		t.Fatal(err)
+	}
+	ready := r.expectedLocal[filepath.Base(r.recordPath(step.Shot))]
+	target := dynvalue.ToString(dynvalue.Get(mustParse(t, []byte(ready)), "target"))
+	name := "pkg:" + target + "/pending.json"
+	key, ok := strings.CutPrefix(state[name], "664:text:")
+	text := r.blobs[key]
+	if !ok || digestHex([]byte(text)) != key || r.crashID == "" {
+		t.Fatalf("%s: неверная ссылка на %s или нет исходного предложения", label, name)
+	}
+	template := mustParse(t, []byte(text))
+	folder := r.journalPath(target)
+	for _, field := range []string{"before", "next"} {
+		ref := dynvalue.ToString(dynvalue.GetPath(template, "proposal", field))
+		record := r.blobs[ref]
+		if digestHex([]byte(record)) != ref || strings.Count(record, "<id>") != 1 || strings.Count(text, ref) != 1 {
+			t.Fatalf("%s: неверная ссылка proposal.%s в эталоне журнала", label, field)
+		}
+		raw := strings.Replace(record, "<id>", r.crashID, 1)
+		if field == "before" {
+			if record != ready {
+				t.Fatalf("%s: proposal.before не соответствует готовому предложению", label)
+			}
+			checkJournalFile(t, label, filepath.Join(folder, "proposal.bak"), raw)
+		}
+		text = strings.Replace(text, ref, digestHex([]byte(raw)), 1)
+	}
+	pending := strings.Replace(text, `"<project>"`, dynvalue.Stringify(r.project), 1)
+	checkJournalFile(t, label, filepath.Join(folder, "pending.json"), pending)
+	// В общем снимке путь проекта снова заменён маркером. Остальные записи не меняются.
+	state[name] = "664:text:" + digestHex([]byte(text))
+	data, err := json.Marshal(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+// checkJournalFile требует обычный файл с точными байтами. Права и весь состав сверяет compareFiles.
+func checkJournalFile(t *testing.T, label, path, want string) {
+	t.Helper()
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		t.Fatalf("%s: нужен обычный файл %s", label, filepath.Base(path))
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != want {
+		t.Fatalf("%s: %s отличается\n%s", label, filepath.Base(path), firstDifference(string(data), want))
+	}
+}
+
 // step исполняет шаг и сверяет результат, ошибку, записи состояния, запуски, вызовы и файлы.
 func (r *applyRun) step(t *testing.T, index int, step applyStep) {
 	t.Helper()
@@ -418,6 +525,9 @@ func (r *applyRun) step(t *testing.T, index int, step applyStep) {
 		if string(gotCalls) != string(wantCalls) {
 			t.Fatalf("%s: вызовы инструментов\n got %s\nwant %s", label, gotCalls, wantCalls)
 		}
+	}
+	if step.Op == "applyCrash" {
+		step.State = r.crashState(t, label, step)
 	}
 	tree, state := r.snapshotTexts(t)
 	if len(step.Tree) > 0 {

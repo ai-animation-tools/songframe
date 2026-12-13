@@ -138,6 +138,14 @@ func sameDigest(current, expected *string) bool {
 	return *current == *expected
 }
 
+// FileConflictError отличает внешнюю правку файла от повреждения его резерва.
+// В окно относительный путь и каталог журнала передаются только в тексте ошибки.
+type FileConflictError struct {
+	Path, Directory string `json:"-"`
+}
+
+func (e *FileConflictError) Error() string { return textRecoveryFileChanged(e.Path, e.Directory) }
+
 // RecoverApplications откатывает незавершённые применения монтажа: каждый журнал (папка с именем
 // из 32 строчных hex) в состоянии publishing откатывается. Весь набор файлов проверяется до первой
 // записи: файл, изменённый после сбоя, или повреждённый резерв останавливает восстановление, и
@@ -182,7 +190,7 @@ func RecoverApplications(project string) error {
 				return err
 			}
 			if !sameDigest(current, file.before) && !sameDigest(current, file.after) {
-				return errors.New(textRecoveryFileChanged(file.path, directory))
+				return &FileConflictError{Path: file.path, Directory: directory}
 			}
 			if file.before == nil {
 				continue

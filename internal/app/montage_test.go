@@ -2,9 +2,9 @@ package app
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,6 +15,7 @@ import (
 
 	"songframe/internal/golden"
 	"songframe/internal/montage"
+	"songframe/internal/projectfs"
 	"songframe/internal/scenarioworkflow"
 	"songframe/internal/store"
 )
@@ -33,52 +34,120 @@ func writeFiles(t *testing.T, root string, files map[string]string) {
 	}
 }
 
-// interruptedMontage — журнал publishing: реестр уже заменён, резерв хранит прежний.
+// interruptedMontage оставляет две опубликованные записи и рабочую копию.
+// При конфликте реестра нельзя удалить даже проверенный первым новый монтажный список.
 func interruptedMontage(t *testing.T, project, current string) string {
 	t.Helper()
-	hash := func(text string) string {
-		sum := sha256.Sum256([]byte(text))
-		return hex.EncodeToString(sum[:])
-	}
-	history := "plan/montage-history/" + strings.Repeat("a", 32)
+	id := strings.Repeat("a", 32)
+	history := "plan/montage-history/" + id
 	writeFiles(t, project, map[string]string{
-		"plan/project.json":                  `{"name":"Тест"}`,
-		"plan/scenes.json":                   current,
-		history + "/before/plan/scenes.json": "старый",
-		history + "/journal.json": `{"schema_version":1,"id":"` + strings.Repeat("a", 32) + `","state":"publishing","files":[` +
-			`{"path":"plan/scenes.json","before":"` + hash("старый") + `","after":"` + hash("новый") + `"}]}`,
+		"plan/project.json":                   `{"name":"Тест"}`,
+		"plan/scenes.json":                    current,
+		"plan/edit-list.md":                   "список",
+		history + "/before/plan/scenes.json":  "старый",
+		history + "/staging/plan/scenes.json": "новый",
+		history + "/journal.json": `{"schema_version":1,"id":"` + id + `","state":"publishing","files":[` +
+			`{"path":"plan/edit-list.md","before":null,"after":"` + hashText("список") + `"},` +
+			`{"path":"plan/scenes.json","before":"` + hashText("старый") + `","after":"` + hashText("новый") + `"}]}`,
 	})
 	return filepath.Join(project, filepath.FromSlash(history), "journal.json")
 }
 
-// TestOpenRecoversMontagePublication: открытие откатывает прерванную публикацию монтажа
-// до того, как проект станет текущим; конфликт с ручной правкой не открывает проект.
+// TestOpenRecoversMontagePublication проверяет открытие как после обеих замен,
+// так и после прерывания самого отката, когда реестр уже вернулся к прежним байтам.
 func TestOpenRecoversMontagePublication(t *testing.T) {
-	local := t.TempDir()
-	project := filepath.Join(t.TempDir(), "Клип")
-	journal := interruptedMontage(t, project, "новый")
-	if _, err := NewProjectService(&registrySpy{}, local).Open(project); err != nil {
-		t.Fatal(err)
-	}
-	if data, _ := os.ReadFile(filepath.Join(project, "plan", "scenes.json")); string(data) != "старый" {
-		t.Fatalf("реестр не восстановлен: %s", data)
-	}
-	if data, _ := os.ReadFile(journal); !strings.Contains(string(data), `"state": "rolled_back"`) {
-		t.Fatalf("журнал: %s", data)
-	}
-
-	other := filepath.Join(t.TempDir(), "Другой")
-	interruptedMontage(t, other, "руками")
-	_, err := NewProjectService(&registrySpy{}, local).Open(other)
-	if err == nil || !strings.Contains(err.Error(), "После прерывания монтажа изменён plan/scenes.json") {
-		t.Fatalf("конфликт не обнаружен: %v", err)
-	}
-	if current, _ := store.NewLocalState(local).Current(); current != project {
-		t.Fatalf("текущий проект сменился: %q", current)
+	for _, current := range []string{"новый", "старый"} {
+		t.Run(current, func(t *testing.T) {
+			local, project := t.TempDir(), t.TempDir()
+			journal := interruptedMontage(t, project, current)
+			media := &registrySpy{}
+			opened, err := NewProjectService(media, local).Open(project)
+			if err != nil || opened.Path != project || !slices.Equal(media.roots, []string{project}) || len(media.paths) != 0 {
+				t.Fatalf("открытие после отката: %q, %v, %+v", opened.Path, err, media)
+			}
+			state := store.NewLocalState(local)
+			if selected, err := state.Current(); err != nil || selected != project {
+				t.Fatalf("выбран проект %q: %v", selected, err)
+			}
+			if history, err := state.History(); err != nil || len(history) != 1 || history[0].Path != project {
+				t.Fatalf("история после открытия: %+v, %v", history, err)
+			}
+			if data, err := os.ReadFile(filepath.Join(project, "plan", "scenes.json")); err != nil || string(data) != "старый" {
+				t.Fatalf("реестр не восстановлен: %q, %v", data, err)
+			}
+			for _, path := range []string{filepath.Join(project, "plan", "edit-list.md"), filepath.Join(filepath.Dir(journal), "staging")} {
+				if _, err := os.Stat(path); !os.IsNotExist(err) {
+					t.Fatalf("после отката остался %s: %v", path, err)
+				}
+			}
+			var record struct{ State string }
+			if found, err := projectfs.ReadJSON(journal, &record); err != nil || !found || record.State != "rolled_back" {
+				t.Fatalf("состояние журнала после отката: %q, %v", record.State, err)
+			}
+			if err := projectfs.CheckWrite(project); err != nil {
+				t.Fatalf("запись после отката запрещена: %v", err)
+			}
+		})
 	}
 }
 
-// TestRecoverProjectsCoversHistory — запуск восстанавливает текущий проект и проекты истории.
+// TestMontageRecoveryConflict проверяет отказ при открытии и обходе истории.
+// После первой ошибки обход должен остановиться до отката следующего проекта.
+func TestMontageRecoveryConflict(t *testing.T) {
+	for _, path := range []string{"plan/scenes.json", "plan/edit-list.md"} {
+		t.Run(path, func(t *testing.T) {
+			root := t.TempDir()
+			local, project, other := filepath.Join(root, "profile"), filepath.Join(root, "Клип"), filepath.Join(root, "Другой")
+			journal := interruptedMontage(t, project, "новый")
+			writeFiles(t, project, map[string]string{path: "руками"})
+			state := store.NewLocalState(local)
+			interruptedMontage(t, other, "новый")
+			if err := state.Touch(other, "Другой"); err != nil {
+				t.Fatal(err)
+			}
+			if err := state.WriteCurrent(other); err != nil {
+				t.Fatal(err)
+			}
+			media := &registrySpy{}
+			service := NewProjectService(media, local)
+			check := func(action string, run func() error) {
+				t.Helper()
+				files, dirs := treeOf(t, root)
+				err := run()
+				var conflict *montage.FileConflictError
+				if !errors.As(err, &conflict) || conflict.Path != path || conflict.Directory != filepath.Dir(journal) {
+					t.Fatalf("%s: ожидался конфликт %s в %s, получено %v", action, path, journal, err)
+				}
+				// Для ручного восстановления в объяснении нужны оба пути.
+				if !strings.Contains(err.Error(), path) || !strings.Contains(err.Error(), filepath.Dir(journal)) {
+					t.Fatalf("%s: потерян путь файла или каталога резервов: %v", action, err)
+				}
+				var blocked *projectfs.BlockedError
+				if !errors.As(projectfs.CheckWrite(project), &blocked) || blocked.Root != project {
+					t.Fatalf("%s: журнал не блокирует запись в проект", action)
+				}
+				after, folders := treeOf(t, root)
+				if !maps.Equal(files, after) || !slices.Equal(dirs, folders) {
+					t.Fatalf("%s: изменились проекты или профиль", action)
+				}
+			}
+			check("Open", func() error {
+				opened, err := service.Open(project)
+				if opened.Path != "" || len(media.roots) != 0 || len(media.paths) != 0 {
+					t.Fatalf("проект открыт или зарегистрированы медиа: %q, %+v", opened.Path, media)
+				}
+				return err
+			})
+			// При запуске конфликт в текущем проекте должен оставить следующий журнал нетронутым.
+			if err := state.WriteCurrent(project); err != nil {
+				t.Fatal(err)
+			}
+			check("RecoverProjects", func() error { return montage.RecoverProjects(local) })
+		})
+	}
+}
+
+// TestRecoverProjectsCoversHistory — при пустом выборе восстановление доходит до истории.
 func TestRecoverProjectsCoversHistory(t *testing.T) {
 	local := t.TempDir()
 	project := filepath.Join(t.TempDir(), "Клип")

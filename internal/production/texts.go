@@ -180,8 +180,8 @@ func textAcceptBoundsInvalid(fps int) string {
 // textBundleFolderNotEmpty — productionTexts.main.bundleFolderNotEmpty.
 func textBundleFolderNotEmpty(path string) string { return "Папка не пуста: " + path }
 
-// textBundleJob — название задания пакета для монтажёра.
-func textBundleJob(copyMedia bool) string {
+// BundleJobTitle — заголовок задания в журнале с учётом копирования медиа.
+func BundleJobTitle(copyMedia bool) string {
 	if copyMedia {
 		return "Пакет для монтажёра с медиа"
 	}

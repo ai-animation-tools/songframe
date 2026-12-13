@@ -2023,11 +2023,18 @@ func listBundlesLocked(project string) ([]Bundle, error) {
 	return result, nil
 }
 
+var (
+	// ErrBundleAbsolutePathRequired означает, что для папки пакета не задан абсолютный путь.
+	ErrBundleAbsolutePathRequired = errors.New(textBundleAbsolutePathRequired)
+	// ErrBundlePathInvalid означает, что путь внутри проекта ведёт за пределы plan/batches.
+	ErrBundlePathInvalid = errors.New(textBundlePathInvalid)
+)
+
 // ExportBundle резервирует пустое назначение до запуска задания. Проверка занятости
 // и запись ID идут под одним замком; инструмент считает карточки в собственной копии.
 func (s *Service) ExportBundle(project, requested string, copyMedia bool) (jobs.Info, error) {
 	if !filepath.IsAbs(requested) {
-		return jobs.Info{}, errors.New(textBundleAbsolutePathRequired)
+		return jobs.Info{}, ErrBundleAbsolutePathRequired
 	}
 	target := toolrt.ResolvePath(requested)
 	root := toolrt.ResolvePath(project)
@@ -2037,7 +2044,7 @@ func (s *Service) ExportBundle(project, requested string, copyMedia bool) (jobs.
 		return jobs.Info{}, errors.New(textBundleFolderNotEmpty(target))
 	}
 	if strings.HasPrefix(target, root+separator) && target != batches && !strings.HasPrefix(target, batches+separator) {
-		return jobs.Info{}, errors.New(textBundlePathInvalid)
+		return jobs.Info{}, ErrBundlePathInvalid
 	}
 	if err := exportbundle.CheckTarget(root, target); err != nil {
 		return jobs.Info{}, err
@@ -2074,7 +2081,7 @@ func (s *Service) ExportBundle(project, requested string, copyMedia bool) (jobs.
 		args = append(args, "--copy")
 	}
 	steps := []jobs.Step{s.toolStep(project, "export_edit_bundle", args, textBundleExportStep, false, nil)}
-	info, err := s.start(jobs.KindTool, textBundleJob(copyMedia), project, steps)
+	info, err := s.start(jobs.KindTool, BundleJobTitle(copyMedia), project, steps)
 	if err != nil {
 		return jobs.Info{}, err
 	}

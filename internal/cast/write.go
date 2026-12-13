@@ -375,6 +375,10 @@ func ScenesWithReferences(project string, castValue any) ([]byte, error) {
 	return encode(scenes), nil
 }
 
+// errPreparedInputsChanged относится только к описи и кастингу. Перенос приёмки
+// между подготовкой и записью сам по себе не отменяет сохранение.
+var errPreparedInputsChanged = errors.New("Исходники или кастинг изменились после подготовки. Обновите данные и повторите сохранение.")
+
 // publish — узкая публикация JSON кастинга. Опись (canonical-описание)
 // пишется до кастинга, поэтому прерванный процесс всегда оставляет читаемую пару: кастинг
 // проецирует описание из описи при каждом чтении. Карта references реестра сцен пишется
@@ -391,7 +395,7 @@ func publish(prepared Prepared) error {
 	for name, previous := range prepared.inputs {
 		next := current[name]
 		if previous.exists != next.exists || !bytes.Equal(previous.data, next.data) {
-			return errors.New("Исходники или кастинг изменились после подготовки. Обновите данные и повторите сохранение.")
+			return errPreparedInputsChanged
 		}
 	}
 	defer lock.Changed()

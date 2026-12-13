@@ -130,21 +130,47 @@ type PartWindow struct {
 // Эту же проверку использует утверждение частей: оно не должно разрешать основу,
 // на которой каркас затем откажет. Секунды и округление к чётному сохраняются.
 func PartFrameProblems(parts []PartWindow, duration, fps float64) []string {
-	problems := []string{}
+	issues := CheckPartFrames(parts, duration, fps)
+	messages := make([]string, len(issues))
+	for i, issue := range issues {
+		messages[i] = issue.Message()
+	}
+	return messages
+}
+
+// PartFrameProblem различает смещённое начало первой части и пустое окно.
+// У одной части возможны обе ошибки, сначала исправляется начало.
+type PartFrameProblem struct {
+	ID          string
+	FPS         float64
+	EmptyWindow bool
+}
+
+// Message даёт одинаковую подсказку при утверждении частей и построении каркаса.
+func (p PartFrameProblem) Message() string {
+	if p.EmptyWindow {
+		return fmt.Sprintf("Часть %s: исправьте поля «Начало, с» и «Конец, с» — на сетке %g кадров/с часть должна занимать хотя бы один кадр; проверьте также начало следующей части.", p.ID, p.FPS)
+	}
+	return fmt.Sprintf("Часть %s: исправьте поле «Начало, с» — первая часть должна начинаться с кадра 0 при %g кадрах/с.", p.ID, p.FPS)
+}
+
+// CheckPartFrames определяет нарушения на сетке проекта без сдвига секундных границ.
+func CheckPartFrames(parts []PartWindow, duration, fps float64) []PartFrameProblem {
+	var problems []PartFrameProblem
 	if len(parts) == 0 || fps <= 0 {
 		return problems
 	}
 	for i, part := range parts {
 		start := math.RoundToEven(part.Start * fps)
 		if i == 0 && start != 0 {
-			problems = append(problems, fmt.Sprintf("Часть %s: исправьте поле «Начало, с» — первая часть должна начинаться с кадра 0 при %g кадрах/с.", part.ID, fps))
+			problems = append(problems, PartFrameProblem{ID: part.ID, FPS: fps})
 		}
 		stop := duration
 		if i+1 < len(parts) {
 			stop = parts[i+1].Start
 		}
 		if math.RoundToEven(part.End*fps) <= start || math.RoundToEven(stop*fps) <= start {
-			problems = append(problems, fmt.Sprintf("Часть %s: исправьте поля «Начало, с» и «Конец, с» — на сетке %g кадров/с часть должна занимать хотя бы один кадр; проверьте также начало следующей части.", part.ID, fps))
+			problems = append(problems, PartFrameProblem{ID: part.ID, FPS: fps, EmptyWindow: true})
 		}
 	}
 	return problems

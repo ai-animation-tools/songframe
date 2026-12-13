@@ -4,9 +4,12 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
+
+	"songframe/internal/golden"
 )
 
 // castJSON — кастинг с двумя локациями и героем: локации получают схемы, герой — связь объекта.
@@ -115,21 +118,48 @@ func TestReadDamaged(t *testing.T) {
 	}
 }
 
+// TestSaveRejectsAndKeepsFile меняет только имя фигуры. Пустое имя запрещает
+// запись до первой замены, а исправление того же черновика можно сохранить.
 func TestSaveRejectsAndKeepsFile(t *testing.T) {
 	project := newProject(t)
-	if _, err := Save(project, sample()); err != nil {
+	draft := sample()
+	if _, err := Save(project, draft); err != nil {
 		t.Fatal(err)
 	}
-	before, _ := os.ReadFile(Path(project))
-	broken := sample()
-	broken.Schemes[0].Objects[0].Name = " "
-	_, err := Save(project, broken)
-	if err == nil || !strings.Contains(err.Error(), "нет названия") {
-		t.Fatalf("ошибка %v", err)
+	before, err := golden.TreeDigest(project)
+	if err != nil {
+		t.Fatal(err)
 	}
-	after, _ := os.ReadFile(Path(project))
-	if string(before) != string(after) {
-		t.Fatal("отказ изменил файл")
+	original := writeFile
+	writes := 0
+	writeFile = func(path string, data []byte) error {
+		writes++
+		return original(path, data)
+	}
+	t.Cleanup(func() { writeFile = original })
+
+	scheme := &draft.Schemes[0]
+	object := &scheme.Objects[0]
+	object.Name = " "
+	want := textObjectNameMissing(scheme.ID, object.ID)
+	saved, err := Save(project, draft)
+	if err == nil || saved.Schemes != nil || writes != 0 || object.Name != " " {
+		t.Fatalf("отказ: документ %+v, ошибка %v, замен %d, имя %q", saved, err, writes, object.Name)
+	}
+	if err.Error() != want || !strings.Contains(want, scheme.ID) || !strings.Contains(want, object.ID) {
+		t.Fatalf("сообщение об имени объекта: %v", err)
+	}
+	if after, err := golden.TreeDigest(project); err != nil || after != before {
+		t.Fatalf("отказ изменил проект: %v", err)
+	}
+	const fixed = "Пешеходная дорожка"
+	object.Name = fixed
+	if _, err := Save(project, draft); err != nil || writes != 1 {
+		t.Fatalf("запись исправленной схемы: %v, замен %d", err, writes)
+	}
+	view, err := ViewProject(project)
+	if err != nil || view.Damaged || view.Missing || len(view.Problems) != 0 || !reflect.DeepEqual(view.Document, draft) {
+		t.Fatalf("чтение исправленной схемы: %+v, %v", view, err)
 	}
 }
 

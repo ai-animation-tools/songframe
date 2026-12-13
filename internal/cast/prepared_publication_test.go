@@ -2,9 +2,9 @@ package cast
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"songframe/internal/dynvalue"
@@ -37,6 +37,19 @@ func preparedProject(t *testing.T) (string, any) {
 	return project, value
 }
 
+// countCastWrites учитывает даже попытку заменить файл теми же байтами.
+func countCastWrites(t *testing.T) *int {
+	t.Helper()
+	original := writeFile
+	writes := 0
+	writeFile = func(path string, data []byte) error {
+		writes++
+		return original(path, data)
+	}
+	t.Cleanup(func() { writeFile = original })
+	return &writes
+}
+
 // TestPreparedPublicationRejectsNewSource фиксирует последовательность Prepare → другая
 // публикация → Publish: отказ обязан произойти до любой замены и сохранить точные новые байты.
 func TestPreparedPublicationRejectsNewSource(t *testing.T) {
@@ -67,26 +80,16 @@ func TestPreparedPublicationRejectsNewSource(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			beforeManifest, manifestErr := os.ReadFile(sources.ManifestPath(project))
-			beforeCast, err := os.ReadFile(Path(project))
-			if err != nil {
-				t.Fatal(err)
+			before := treeFiles(t, project)
+			writes := countCastWrites(t)
+			saved, err := prepared.Publish()
+			if !errors.Is(err, errPreparedInputsChanged) || saved != nil {
+				t.Fatalf("устаревшая публикация: документ %v, ошибка %v", saved, err)
 			}
-			originalWrite := writeFile
-			writes := 0
-			writeFile = func(path string, data []byte) error { writes++; return originalWrite(path, data) }
-			t.Cleanup(func() { writeFile = originalWrite })
-			if _, err := prepared.Publish(); err == nil || !strings.Contains(err.Error(), "изменились после подготовки") {
-				t.Fatalf("устаревшая подготовка не отклонена: %v", err)
+			if *writes != 0 {
+				t.Fatalf("до отказа начались замены: %d", *writes)
 			}
-			if writes != 0 {
-				t.Fatalf("до отказа начались замены: %d", writes)
-			}
-			afterManifest, afterErr := os.ReadFile(sources.ManifestPath(project))
-			afterCast, err := os.ReadFile(Path(project))
-			if err != nil || !bytes.Equal(beforeCast, afterCast) || !bytes.Equal(beforeManifest, afterManifest) || os.IsNotExist(manifestErr) != os.IsNotExist(afterErr) {
-				t.Fatalf("отказ изменил исходники или кастинг: %v, %v", err, afterErr)
-			}
+			assertSameTree(t, before, treeFiles(t, project))
 		})
 	}
 }
@@ -95,6 +98,10 @@ func TestPreparedPublicationRejectsNewSource(t *testing.T) {
 // подготовкой и канонической записью не отменяет сохранение и не меняет намерение описания.
 func TestPreparedPublicationAllowsAcceptanceTransfer(t *testing.T) {
 	project, input := preparedProject(t)
+	// Обе замены нужны из-за новых данных, даже если исходный JSON уже отформатирован.
+	const role = "Береговой ориентир"
+	entities, _ := dynvalue.AsArray(dynvalue.Get(input, "entities"))
+	entities[1].(*dynvalue.Object).Set("role", role)
 	prepared, err := Prepare(project, input)
 	if err != nil {
 		t.Fatal(err)
@@ -106,8 +113,20 @@ func TestPreparedPublicationAllowsAcceptanceTransfer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := prepared.Publish(); err != nil {
-		t.Fatal(err)
+	before := treeFiles(t, project)
+	writes := countCastWrites(t)
+	saved, err := prepared.Publish()
+	if err != nil || saved == nil || *writes != 2 {
+		t.Fatalf("публикация кастинга и описи: %v, замен %d", err, *writes)
+	}
+	read := Read(project)
+	stored, _ := dynvalue.AsArray(dynvalue.Get(read.Value, "entities"))
+	if read.Damaged || read.Missing || len(stored) != 2 || dynvalue.Get(stored[1], "role") != role {
+		t.Fatal("новая роль не сохранилась в кастинге")
+	}
+	diff := changes(before, treeFiles(t, project))
+	if len(diff) != 2 || diff["plan/cast.json"] != "changed" || diff["source/manifest.json"] != "changed" {
+		t.Fatalf("неожиданный состав изменений: %v", diff)
 	}
 	manifest := sources.ReadManifest(project)
 	references, _ := dynvalue.AsArray(dynvalue.Get(manifest, "references"))

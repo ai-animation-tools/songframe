@@ -553,7 +553,7 @@ func restore(directory string, record journal) error {
 			beforeMode := sameDigest(state, item.Before) && item.Mode != nil && mode == *item.Mode
 			nextMode := sameDigest(state, item.Next) && item.NextMode != nil && mode == *item.NextMode
 			if !beforeMode && !nextMode {
-				return errors.New(textRecoveryConflict(item.Path, directory))
+				return &FileConflictError{Path: item.Path, Directory: directory}
 			}
 		}
 		switch {
@@ -571,7 +571,7 @@ func restore(directory string, record journal) error {
 		case sameDigest(state, item.Next):
 			pending = append(pending, index)
 		default:
-			return errors.New(textRecoveryConflict(item.Path, directory))
+			return &FileConflictError{Path: item.Path, Directory: directory}
 		}
 	}
 	if moved {
@@ -697,6 +697,30 @@ func (s Store) recoverDirectory(directory string) error {
 	return nil
 }
 
+// FileConflictError указывает запись журнала, с которой разошёлся файл проекта.
+// Path отсчитывается от проекта, Directory содержит журнал и резервы.
+type FileConflictError struct {
+	Path, Directory string
+}
+
+func (e *FileConflictError) Error() string { return textRecoveryConflict(e.Path, e.Directory) }
+
+// recoveryFailure сохраняет причины для errors.As при открытии и при общем восстановлении.
+// Через Wails передаётся прежнее сообщение без дополнительных полей.
+type recoveryFailure struct {
+	failures []error
+}
+
+func (e *recoveryFailure) Unwrap() []error { return e.failures }
+
+func (e *recoveryFailure) Error() string {
+	details := make([]string, len(e.failures))
+	for i, failure := range e.failures {
+		details[i] = failure.Error()
+	}
+	return textRecoveryFailed(strings.Join(details, " "))
+}
+
 // Recover — восстановление публикации одного проекта; вызывается при открытии проекта до того,
 // как он станет текущим. Ошибка в формате recoveryFailed; журнал и резервы при ней сохраняются.
 func (s Store) Recover(project string) error {
@@ -706,7 +730,7 @@ func (s Store) Recover(project string) error {
 	}
 	directory := s.directory(path)
 	if err := s.recoverDirectory(directory); err != nil {
-		return errors.New(textRecoveryFailed(filepath.Base(directory) + ": " + err.Error()))
+		return &recoveryFailure{failures: []error{fmt.Errorf("%s: %w", filepath.Base(directory), err)}}
 	}
 	return nil
 }
@@ -730,14 +754,14 @@ func (s Store) RecoverAll() error {
 		}
 	}
 	sort.Strings(names)
-	failures := []string{}
+	failures := []error{}
 	for _, name := range names {
 		if err := s.recoverDirectory(filepath.Join(base, name)); err != nil {
-			failures = append(failures, name+": "+err.Error())
+			failures = append(failures, fmt.Errorf("%s: %w", name, err))
 		}
 	}
 	if len(failures) > 0 {
-		return errors.New(textRecoveryFailed(strings.Join(failures, " ")))
+		return &recoveryFailure{failures: failures}
 	}
 	return nil
 }

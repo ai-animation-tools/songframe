@@ -304,55 +304,56 @@ func TestRecoverAllAfterCrashAtEveryPhase(t *testing.T) {
 // Внешняя правка после сбоя — конфликт: ни один файл не перезаписывается и не удаляется,
 // журнал и резервы остаются, запись в частично опубликованный проект запрещена.
 func TestRecoveryConflictKeepsExternalEdits(t *testing.T) {
+	changes := publication()
 	cases := []struct {
-		name string
-		edit func(project string)
-		path string
+		name       string
+		applied    int
+		path, edit string
 	}{
-		{"изменён опубликованный файл", func(project string) {
-			_ = os.WriteFile(filepath.Join(project, "plan", "cast.json"), []byte(`{"cast":"руками"}`), 0o640)
-		}, "plan/cast.json"},
-		{"изменён новый файл", func(project string) {
-			_ = os.WriteFile(filepath.Join(project, "plan", "storyboard.md"), []byte("# Новые данные\n"), 0o600)
-		}, "plan/storyboard.md"},
-		{"удалённый файл создан заново", func(project string) {
-			_ = os.WriteFile(filepath.Join(project, "ROADMAP.md"), []byte("# Свой план\n"), 0o644)
-		}, "ROADMAP.md"},
-		{"не опубликованный ещё файл изменён", func(project string) {
-			_ = os.WriteFile(filepath.Join(project, "plan", "scenes.json"), []byte(`{"scenes":"руками"}`), 0o640)
-		}, "plan/scenes.json"},
+		{"изменён опубликованный файл", 3, "plan/cast.json", `{"cast":"руками"}`},
+		{"изменён новый файл", 3, "plan/storyboard.md", "# Новые данные\n"},
+		{"удалённый файл создан заново", 4, "ROADMAP.md", "# Свой план\n"},
+		{"не опубликованный ещё файл изменён", 1, "plan/scenes.json", `{"scenes":"руками"}`},
 	}
 	for _, item := range cases {
 		t.Run(item.name, func(t *testing.T) {
 			project, store := newProject(t), newStore(t)
-			changes := publication()
-			crash(t, store, project, changes, len(changes)-1)
-			// Последняя замена (удаление ROADMAP) не выполнена: для случая с ROADMAP применяем её.
-			if item.path == "ROADMAP.md" {
-				if err := apply(project, changes[len(changes)-1:]); err != nil {
-					t.Fatal(err)
+			crash(t, store, project, changes, item.applied)
+			if err := os.WriteFile(filepath.Join(project, filepath.FromSlash(item.path)), []byte(item.edit), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			edited, profile := tree(t, project), tree(t, store.localDir)
+			directory := store.directory(project)
+
+			// Даже замена теми же байтами или попытка удалить отсутствующий файл недопустима.
+			replace, remove, clear := replaceFile, removeFile, removeJournal
+			t.Cleanup(func() { replaceFile, removeFile, removeJournal = replace, remove, clear })
+			unexpected := func(path string) error {
+				t.Fatalf("запись при конфликте: %s", path)
+				return nil
+			}
+			replaceFile = func(path string, _ []byte, _ os.FileMode) error { return unexpected(path) }
+			removeFile, removeJournal = unexpected, unexpected
+
+			for _, step := range []struct {
+				name string
+				run  func() error
+			}{
+				{"открытие", func() error { return store.Recover(project) }},
+				{"запуск", store.RecoverAll},
+			} {
+				err := step.run()
+				var conflict *FileConflictError
+				if !errors.As(err, &conflict) || conflict.Path != item.path || conflict.Directory != directory {
+					t.Fatalf("%s: ожидался конфликт %s в %s: %v", step.name, item.path, directory, err)
 				}
+				if !strings.Contains(err.Error(), item.path) || !strings.Contains(err.Error(), filepath.Join(directory, "pending.json")) {
+					t.Fatalf("%s: потерян путь файла или журнала: %v", step.name, err)
+				}
+				writeBlocked(t, project)
+				assertTree(t, edited, tree(t, project))
+				assertTree(t, profile, tree(t, store.localDir))
 			}
-			if item.path == "plan/scenes.json" {
-				// Прерывание после первой замены: scenes.json ещё прежний, его правит пользователь.
-				project, store = newProject(t), newStore(t)
-				crash(t, store, project, changes, 1)
-			}
-			item.edit(project)
-			edited := tree(t, project)
-			err := store.Recover(project)
-			if err == nil || !strings.Contains(err.Error(), item.path+" изменён после прерванного применения") {
-				t.Fatalf("конфликт не обнаружен: %v", err)
-			}
-			assertTree(t, edited, tree(t, project))
-			if !store.Pending(project) {
-				t.Fatal("журнал удалён при конфликте")
-			}
-			writeBlocked(t, project)
-			if err := store.RecoverAll(); err == nil {
-				t.Fatal("старт не сообщил о конфликте")
-			}
-			assertTree(t, edited, tree(t, project))
 		})
 	}
 }

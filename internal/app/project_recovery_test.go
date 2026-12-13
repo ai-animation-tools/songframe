@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -58,8 +59,12 @@ func TestOpenRecoversScenarioPublication(t *testing.T) {
 	local := t.TempDir()
 	project := filepath.Join(t.TempDir(), "Клип")
 	pending := interruptedScenario(t, local, project, `{"cast":"old"}`, `{"cast":"new"}`)
-	if _, err := NewProjectService(&registrySpy{}, local).Open(project); err != nil {
+	media := &registrySpy{}
+	if _, err := NewProjectService(media, local).Open(project); err != nil {
 		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(media.roots, []string{project}) || len(media.paths) != 0 {
+		t.Fatalf("регистрация медиа после восстановления: %v, %v", media.roots, media.paths)
 	}
 	if data, _ := os.ReadFile(filepath.Join(project, "plan", "cast.json")); string(data) != `{"cast":"old"}` {
 		t.Fatalf("кастинг не восстановлен: %s", data)
@@ -75,21 +80,43 @@ func TestOpenRecoversScenarioPublication(t *testing.T) {
 // TestOpenRefusesConflictingScenarioRecovery — внешняя правка после сбоя: открытие отказывает,
 // файл и журнал не трогаются, проект не становится текущим.
 func TestOpenRefusesConflictingScenarioRecovery(t *testing.T) {
-	local := t.TempDir()
-	project := filepath.Join(t.TempDir(), "Клип")
+	root := t.TempDir()
+	local, previous, project := filepath.Join(root, "profile"), filepath.Join(root, "previous"), filepath.Join(root, "Клип")
 	pending := interruptedScenario(t, local, project, `{"cast":"old"}`, `{"cast":"руками"}`)
-	_, err := NewProjectService(&registrySpy{}, local).Open(project)
-	if err == nil || !strings.Contains(err.Error(), "изменён после прерванного применения сценария") {
-		t.Fatalf("конфликт не обнаружен: %v", err)
-	}
-	if data, _ := os.ReadFile(filepath.Join(project, "plan", "cast.json")); string(data) != `{"cast":"руками"}` {
-		t.Fatalf("внешняя правка перезаписана: %s", data)
-	}
-	if _, err := os.Stat(pending); err != nil {
-		t.Fatal("журнал удалён при конфликте")
-	}
-	if current, _ := store.NewLocalState(local).Current(); current != "" {
-		t.Fatalf("проект с конфликтом стал текущим: %q", current)
+	state := store.NewLocalState(local)
+	// Первый отказ не должен создавать выбор, повторный — сбрасывать другой открытый проект.
+	for _, currentProject := range []string{"", previous} {
+		if currentProject != "" {
+			if err := os.MkdirAll(previous, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := state.WriteCurrent(previous); err != nil {
+				t.Fatal(err)
+			}
+			if err := state.Touch(previous, "Прежний"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		before := recoveryFiles(t, root)
+		media := &registrySpy{}
+		_, err := NewProjectService(media, local).Open(project)
+		var conflict *scenarioapply.FileConflictError
+		if !errors.As(err, &conflict) || conflict.Path != "plan/cast.json" || conflict.Directory != filepath.Dir(pending) {
+			t.Fatalf("ожидался конфликт кастинга в %s: %v", pending, err)
+		}
+		// В сообщении важны оба пути, по которым пользователь разрешает конфликт.
+		if !strings.Contains(err.Error(), "plan/cast.json") || !strings.Contains(err.Error(), pending) {
+			t.Fatalf("потерян путь файла или журнала: %v", err)
+		}
+		if len(media.roots) != 0 || len(media.paths) != 0 {
+			t.Fatalf("регистрация медиа при отказе: %v, %v", media.roots, media.paths)
+		}
+		if current, err := state.Current(); err != nil || current != currentProject {
+			t.Fatalf("текущий проект: %q, %v", current, err)
+		}
+		if after := recoveryFiles(t, root); !reflect.DeepEqual(before, after) {
+			t.Fatalf("отказ изменил проект или профиль: до=%v, после=%v", before, after)
+		}
 	}
 }
 

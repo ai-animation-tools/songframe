@@ -409,8 +409,9 @@ export interface ScenarioView {
   lyrics: LyricsLine[];
   duration: number | null;
   trackPath: string | null;
+  /** Сообщения чтения и проверки без предупреждения о расхождении карты. */
   problems: string[];
-  /** Карта референсов сценария расходится с кастингом: сохранение доступно без правок и обновит её. */
+  /** Страница показывает предупреждение и разрешает сохранить планы без правок, если проверка пройдена. */
   referencesStale: boolean;
   /** generation.video.provider проекта как есть; нет — провайдер не выбран. По нему берётся предел длины запроса видео. */
   videoProvider?: unknown;

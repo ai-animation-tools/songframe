@@ -86,6 +86,9 @@ export function ScenarioPage(): ReactElement {
     );
   if (!view) return <></>;
 
+  // Предупреждение карты всегда последнее. Остальные сообщения независимы даже при совпадении текста.
+  const warnings = view.referencesStale ? [...view.problems, scenarioTexts.main.referencesRefresh] : view.problems;
+
   // Нерешённые проблемы отчёта проверки у выбранного плана — плашкой над его карточкой.
   const shotIssues = selected
     ? (check.view?.report?.issues ?? [])
@@ -122,9 +125,9 @@ export function ScenarioPage(): ReactElement {
         <DraftRestoreAlert offer={scenario.draftBackup.offer} onRestore={scenario.draftBackup.restore} onDiscard={scenario.draftBackup.discard} />
       ) : null}
       <ScenesSaveDialog request={saveRequest} busy={busy} onConfirm={(keep) => void confirmSaveScenes(keep)} onClose={cancelSaveScenes} />
-      {view.problems.length ? (
+      {warnings.length ? (
         <Alert severity="warning">
-          <LinkedText text={view.problems.join(' ')} />
+          <LinkedText text={warnings.join(' ')} />
         </Alert>
       ) : null}
       {!cast ? <Alert severity="info">{scenarioTexts.page.castMissing}</Alert> : null}

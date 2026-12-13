@@ -37,7 +37,7 @@ const shot: SceneShot = {
   state_changes: {},
   viewpoint: { location: 'room', side: 'south', size: 'medium', fov: 40, camera: { start: [0, -4] } }
 };
-const api = { view: vi.fn(), validateScenes: vi.fn(), saveImpact: vi.fn(), saveScenes: vi.fn(), saveScenesKeeping: vi.fn() };
+const api = { view: vi.fn(), validateScenes: vi.fn(), saveImpact: vi.fn(), saveScenes: vi.fn(), saveScenesKeeping: vi.fn(), brief: vi.fn(async () => null) };
 const projects = { readDraft: vi.fn(), writeDraft: vi.fn(), removeDraft: vi.fn() };
 let harness: HookHarness;
 let disk: string;
@@ -49,22 +49,23 @@ async function loaded() {
   await settle();
   return render();
 }
+const initialView: ScenarioView = {
+  scenes: base,
+  cast: null,
+  duration: 10,
+  timing: null,
+  lyrics: [],
+  trackPath: null,
+  problems: [],
+  referencesStale: false
+};
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
   app.state.current = '/synthetic/scenario';
   harness = new HookHarness();
   disk = '';
-  api.view.mockResolvedValue({
-    scenes: structuredClone(base),
-    cast: null,
-    duration: 10,
-    timing: null,
-    lyrics: [],
-    trackPath: null,
-    problems: [],
-    referencesStale: false
-  } satisfies ScenarioView);
+  api.view.mockResolvedValue(structuredClone(initialView));
   api.validateScenes.mockResolvedValue([]);
   api.saveImpact.mockResolvedValue({ productionVersion: 'shown-version', shots: [] });
   projects.readDraft.mockResolvedValue('');
@@ -81,6 +82,88 @@ afterEach(async () => {
   await settle();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+describe('обновление карты при записи сценария', () => {
+  // В ответе записи новый путь. Позднюю правку нужно страховать относительно именно этого документа.
+  const initial = {
+    ...base,
+    scenes: ['M01', 'M02'].map((id) => ({ ...shot, id, original: id })),
+    references: { room: { name: 'Комната', path: 'old.png' } }
+  };
+  const saved = { ...initial, references: { room: { name: 'Комната', path: 'new.png' } } };
+  const problems = ['A', 'B', 'A'];
+
+  async function selectedPlan() {
+    api.view.mockResolvedValueOnce({ ...initialView, scenes: initial, problems: [...problems], referencesStale: true } satisfies ScenarioView);
+    const state = await loaded();
+    state.setSelected('M02');
+    return render();
+  }
+
+  // Оба способа записи обновляют основу из ответа, не запрашивая вид повторно.
+  function afterSave() {
+    const done = render();
+    expect(done.view).toMatchObject({ scenes: saved, referencesStale: false, problems });
+    expect(done.selected).toBe('M02');
+    expect(api.view).toHaveBeenCalledTimes(1);
+    expect(api.saveScenes.mock.calls.length + api.saveScenesKeeping.mock.calls.length).toBe(1);
+    return done;
+  }
+
+  it('обычная запись без правок сохраняет выбор и сообщения', async () => {
+    const state = await selectedPlan();
+    expect(state.scenesDirty).toBe(false);
+    api.saveScenes.mockResolvedValueOnce(saved);
+    await state.saveScenes('production');
+    const done = afterSave();
+    expect(api.saveScenes).toHaveBeenCalledWith(app.state.current, initial, 'production', 'shown-version');
+    expect(done.scenes).toEqual(saved);
+    expect(done.scenesDirty).toBe(false);
+  });
+
+  it('выборочная запись сохраняет позднюю правку относительно обновлённой карты', async () => {
+    const state = await selectedPlan();
+    api.saveImpact.mockResolvedValueOnce({ productionVersion: 'shown-version', shots: [{ id: 'M02', produced: true, nothingToKeep: false }] });
+    const reply = deferred<ScenesFile>();
+    api.saveScenesKeeping.mockReturnValueOnce(reply.promise);
+    await state.saveScenes('production');
+    const writing = render().confirmSaveScenes(['M02']);
+    await settle();
+    expect(api.saveScenesKeeping).toHaveBeenCalledWith(app.state.current, initial, ['M02'], 'shown-version');
+    const late = { ...initial, logline: 'Поздняя правка' };
+    render().setScenes(late);
+    render();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(parseDraft(disk)?.document).toEqual(late);
+    reply.resolve(saved);
+    await writing;
+    const done = afterSave();
+    expect(done.scenes).toEqual(late);
+    expect(done.scenesDirty).toBe(true);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(parseDraft(disk)).toMatchObject({ document: late, base: JSON.stringify(saved) });
+    expect(projects.removeDraft).not.toHaveBeenCalled();
+  });
+
+  it('при отказе оставляет предупреждение, выбор и страховку черновика', async () => {
+    const state = await selectedPlan();
+    const draft = { ...initial, logline: 'Оставить' };
+    state.setScenes(draft);
+    api.saveScenes.mockRejectedValueOnce(new Error('нет места'));
+    await render().saveScenes('production');
+    const done = render();
+    expect(done.view).toMatchObject({ scenes: initial, referencesStale: true, problems });
+    expect(done.selected).toBe('M02');
+    expect(done.scenes).toEqual(draft);
+    expect(done.scenesDirty).toBe(true);
+    expect(api.view).toHaveBeenCalledTimes(1);
+    expect(api.saveScenes).toHaveBeenCalledTimes(1);
+    expect(api.saveScenesKeeping).not.toHaveBeenCalled();
+    expect(app.notify).toHaveBeenCalledWith(expect.anything(), 'error');
+    await vi.advanceTimersByTimeAsync(500);
+    expect(parseDraft(disk)).toMatchObject({ document: draft, base: JSON.stringify(initial) });
+  });
 });
 
 describe('поздние правки сценария', () => {

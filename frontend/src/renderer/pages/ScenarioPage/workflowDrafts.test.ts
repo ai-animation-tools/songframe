@@ -26,10 +26,15 @@ const view = (logline: string, direction: string): ScenarioView => ({
 
 /** Запись сценария обновляет карту references в Go: предупреждение о расхождении с кастингом больше не верно. */
 describe('scenesSavedView', () => {
-  it('снимает признак устаревшей карты и только её предупреждение', () => {
-    const stale = { ...view('логлайн', 'старые сцены'), referencesStale: true, problems: ['Другое.', scenarioTexts.main.referencesRefresh] };
+  it.each([true, false])('сохраняет порядок, повторы и совпадающий текст при referencesStale=%s', (referencesStale) => {
+    const problems = [scenarioTexts.main.referencesRefresh, 'Другое.', scenarioTexts.main.referencesRefresh];
+    const current = { ...view('логлайн', 'старые сцены'), referencesStale, problems: [...problems] };
     const saved = scenes('сохранённые сцены');
-    expect(scenesSavedView(stale, saved)).toEqual({ ...stale, scenes: saved, referencesStale: false, problems: ['Другое.'] });
+    expect(scenesSavedView(current, saved)).toEqual({ ...current, scenes: saved, referencesStale: false, problems });
+  });
+
+  it('не создаёт вид, если страницу уже закрыли', () => {
+    const saved = scenes('сохранённые сцены');
     expect(scenesSavedView(null, saved)).toBeNull();
   });
 });

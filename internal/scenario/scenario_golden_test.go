@@ -3,6 +3,7 @@ package scenario
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -30,6 +31,66 @@ func TestViewMatchesGolden(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestRefreshReferencesOnSave меняет только путь в копии корректного сценария.
+// В отличие от пропущенного ключа, старый путь не мешает сохранить планы без правок.
+func TestRefreshReferencesOnSave(t *testing.T) {
+	var project string
+	for _, item := range golden.Load(t, "scenario-view") {
+		if item.Name == "mini" {
+			project = item.CopyProject(t)
+			break
+		}
+	}
+	if project == "" {
+		t.Fatal("нет входа scenario-view/mini")
+	}
+	const file = "plan/scenes.json"
+	original := treeFiles(t, project)[file]
+	stale := bytes.Replace(original, []byte("source/heroes/mira.png"), []byte("source/heroes/old.png"), 1)
+	if bytes.Equal(original, stale) {
+		t.Fatal("в сценарии нет исходного пути героини")
+	}
+	if err := os.WriteFile(filepath.Join(project, file), stale, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	before := treeFiles(t, project)
+	view, err := ViewProject(project)
+	if err != nil || !view.ReferencesStale || view.Problems == nil || len(view.Problems) != 0 {
+		t.Fatalf("ожидалось только расхождение карты: %v, %q, %v", view.ReferencesStale, view.Problems, err)
+	}
+	input, err := dynvalue.Parse(view.Scenes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if problems, err := ValidateProjectScenes(project, input); err != nil || len(problems) != 0 {
+		t.Fatalf("проверка блокирует сохранение: %q, %v", problems, err)
+	}
+	assertFiles(t, nil, changes(before, treeFiles(t, project)))
+
+	// После отказа записи тот же черновик должен оставаться пригодным для повтора.
+	originalWrite := writeFile
+	t.Cleanup(func() { writeFile = originalWrite })
+	writeFile = func(string, []byte) error { return os.ErrPermission }
+	if _, err := SaveScenes(project, input); !errors.Is(err, os.ErrPermission) {
+		t.Fatalf("ожидался отказ записи, получено %v", err)
+	}
+	assertFiles(t, nil, changes(before, treeFiles(t, project)))
+	writeFile = originalWrite
+	saved, err := SaveScenes(project, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after := treeFiles(t, project)
+	assertFiles(t, map[string]string{file: "changed"}, changes(before, after))
+	golden.AssertJSON(t, original, dynvalue.Raw(saved))
+	golden.AssertJSON(t, original, after[file])
+	fresh, err := ViewProject(project)
+	if err != nil || fresh.ReferencesStale || len(fresh.Problems) != 0 {
+		t.Fatalf("после записи карта должна совпадать: %v, %q, %v", fresh.ReferencesStale, fresh.Problems, err)
+	}
+	assertFiles(t, nil, changes(after, treeFiles(t, project)))
 }
 
 // TestBriefMatchesGolden сверяет buildBrief для всех пар план/фаза эталонов scenario-brief.

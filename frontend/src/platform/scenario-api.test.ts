@@ -51,6 +51,17 @@ function bindings(scenario: Record<string, unknown>, cast: Record<string, unknow
 }
 
 describe('window.api.cast и window.api.scenario', () => {
+  it.each([
+    { referencesStale: true, problems: [] },
+    { referencesStale: false, problems: ['A'] },
+    { referencesStale: true, problems: ['A', 'B', 'A'] }
+  ])('передаёт состояние карты независимо от списка сообщений %j', async ({ referencesStale, problems }) => {
+    const View = vi.fn(async () => ({ referencesStale, problems: [...problems] }));
+    const api = createApi(bindings({ View }));
+    await expect(api.scenario.view('/клип')).resolves.toMatchObject({ referencesStale, problems });
+    expect(View).toHaveBeenCalledWith('/клип');
+  });
+
   it('передаёт черновик и режим как есть и возвращает записанный документ Go', async () => {
     const saved = { schema_version: 1, fps: 30, extra: { kept: true }, scenes: [] } as unknown as ScenesFile;
     const SaveScenes = vi.fn(async () => saved);

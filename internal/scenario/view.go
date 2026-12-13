@@ -38,11 +38,11 @@ type View struct {
 	// duration_container; значение берётся как есть (null, если ничего нет).
 	Duration json.RawMessage `json:"duration"`
 	// TrackPath — абсолютный путь source/track.mp3 или null.
-	TrackPath *string  `json:"trackPath"`
-	Problems  []string `json:"problems"`
-	// ReferencesStale — карта references реестра расходится с кастингом (в Problems — textReferencesRefresh).
-	// По нему страница разрешает сохранить реестр без правок: иначе обещанное в предупреждении
-	// обновление карты недостижимо, ведь «Сохранить» без изменений выключена.
+	TrackPath *string `json:"trackPath"`
+	// Problems — сообщения чтения и проверки без предупреждения о расхождении карты.
+	Problems []string `json:"problems"`
+	// ReferencesStale — карта references расходится с кастингом. Страница показывает
+	// предупреждение по этому признаку и разрешает сохранить планы без правок, если проверка пройдена.
 	ReferencesStale bool `json:"referencesStale"`
 	// VideoProvider — generation.video.provider проекта как есть; нет в ответе, если провайдер не
 	// выбран или настройки не читаются. По нему редактор планов берёт из реестра провайдеров предел
@@ -112,10 +112,7 @@ func ViewProject(project string) (View, error) {
 			if err != nil {
 				return View{}, err
 			}
-			if dynvalue.Stringify(dynvalue.Get(scenes, "references")) != dynvalue.Stringify(references) {
-				problems = append(problems, textReferencesRefresh)
-				stale = true
-			}
+			stale = dynvalue.Stringify(dynvalue.Get(scenes, "references")) != dynvalue.Stringify(references)
 		}
 	}
 	var videoProvider json.RawMessage

@@ -7,7 +7,6 @@ import "songframe/internal/dynvalue"
 // вместе с эталонами.
 const (
 	textDamagedCast             = "plan/cast.json повреждён."
-	textReferencesRefresh       = "Карта референсов сценария расходится с кастингом; при сохранении она будет обновлена."
 	textPartsRequired           = "Сценарий: нужна хотя бы одна часть песни."
 	textPartsInvalidDoc         = "Сценарий: нужны schema_version 1, логлайн и список частей."
 	textPartsInvalidPart        = "Сценарий: неверная структура части песни."

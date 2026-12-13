@@ -103,6 +103,7 @@ export const Overview: Story = {
     const screen = await ready(context);
     await editorHeading(screen, 'M01');
     await expect(row(context, 'M01')).toHaveAttribute('aria-current', 'true');
+    await expect(screen.queryByText(scenarioTexts.main.referencesRefresh, { exact: false })).not.toBeInTheDocument();
     // С планами блок частей свёрнут: на виду список планов; кнопок построения каркаса нет.
     await expect(partsBlock(screen)).toHaveAttribute('aria-expanded', 'false');
     await expect(screen.getByRole('button', { name: scenarioTexts.workflow.proposeBounds })).toBeEnabled();
@@ -1095,20 +1096,57 @@ export const RegistryProblems: Story = {
 
 export const ReferencesStale: Story = {
   name: 'Карта референсов устарела · сохранение без правок обновляет её',
-  tags: CANVAS_ONLY,
+  tags: ['!autodocs', 'ci'],
   parameters: { songframe: scenarioPageOptions({ referencesStale: true }) },
   play: async (context) => {
     const screen = await ready(context);
     await editorHeading(screen, 'M01');
-    // Кастинг получил референс после записи сценария: правок нет, но сохранение доступно — только оно обновит карту.
+    // Устарел путь, все ключи на месте. Проверяем предупреждение даже при пустом списке проблем.
+    const before = scenarioStateInspection().saved;
+    await expect(before.problems).toEqual([]);
+    await expect(before.scenes?.references?.hero.path).toBe('source/heroes/old.png');
     await expect(screen.getByText(scenarioTexts.main.referencesRefresh)).toBeVisible();
     await expect(unsavedChip(screen)).not.toBeInTheDocument();
     await expect(saveButton(screen)).toBeEnabled();
     await userEvent.click(saveButton(screen));
     await waitFor(() => expect(screen.getByTestId('page-model-saves')).toHaveTextContent('Сохранений сценария: 1 (production).'));
     await waitFor(() => expect(screen.queryByText(scenarioTexts.main.referencesRefresh)).not.toBeInTheDocument());
+    await expect(scenarioStateInspection().saved.scenes?.references?.hero.path).toBe('source/heroes/story-image.png');
+    await expect(screen.getByTestId('page-model-reads')).toHaveTextContent('Чтений сценария: 1.');
     await expect(saveButton(screen)).toBeDisabled();
     await expect(saveButton(screen)).toHaveAttribute('title', expect.stringContaining(scenarioTexts.toolbar.noChanges));
+  }
+};
+
+const otherWarnings = ['Проверьте данные на странице «Кастинг».', 'Не удалось прочитать разметку.'];
+
+/** После отказа сохраняется весь блок. Успешный повтор снимает только последнее предупреждение. */
+export const ReferencesStaleWithProblems: Story = {
+  name: 'Карта референсов устарела · другие сообщения при отказе и повторе',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ referencesStale: true, viewProblems: otherWarnings, failScenesSaveOnce: true }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    await editorHeading(screen, 'M01');
+    const checkWarnings = async (stale: boolean) => {
+      const link = screen.getByRole('link', { name: '«Кастинг»' });
+      await expect(link).toBeVisible();
+      await expect(link).toHaveAttribute('href', expect.stringContaining('/project/cast'));
+      const expected = stale ? [...otherWarnings, scenarioTexts.main.referencesRefresh] : otherWarnings;
+      await expect(link.closest('[role="alert"]')?.textContent).toBe(expected.join(' '));
+      await expect(screen.getByTestId('page-model-reads')).toHaveTextContent('Чтений сценария: 1.');
+    };
+    await checkWarnings(true);
+    await expect(saveButton(screen)).toBeEnabled();
+    await userEvent.click(saveButton(screen));
+    await screen.findByText('Не удалось сохранить сценарий. Изменения состояния остались в форме.');
+    await checkWarnings(true);
+    await expect(scenarioStateInspection().saves).toHaveLength(0);
+    await userEvent.click(saveButton(screen));
+    await waitFor(() => expect(saveButton(screen)).toHaveAttribute('title', expect.stringContaining(scenarioTexts.toolbar.noChanges)));
+    await checkWarnings(false);
+    await expect(scenarioStateInspection().saved.problems).toEqual(otherWarnings);
+    await expect(scenarioStateInspection().saves).toEqual(['production']);
   }
 };
 

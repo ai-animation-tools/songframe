@@ -71,8 +71,10 @@ export interface ScenarioPageOptions {
    * скопировали эти границы как есть и поэтому не стыкуются (проблемы видны сразу после открытия).
    */
   gappedTiming?: boolean;
-  /** Кастинг получил референс после сохранения сценария: карта references устарела, обновит её только запись сценария. */
+  /** В сценарии устарел только путь картинки героя. Проверка черновика по-прежнему знает все ключи. */
   referencesStale?: boolean;
+  /** Сообщения чтения документов независимы от карты и от проверки текущего черновика. */
+  viewProblems?: string[];
   /** Планы с принятым в производстве видео: их постановка на странице закрыта для правки. */
   accepted?: string[];
   /** Планы с уже расставленной точкой съёмки в сохранённом сценарии (камера и герой на схеме «gate»). */
@@ -578,6 +580,7 @@ export function scenarioPageOptions({
   boundsResult = 'changed',
   gappedTiming = false,
   referencesStale = false,
+  viewProblems = [],
   accepted = [],
   placed = [],
   trackingShot,
@@ -611,7 +614,11 @@ export function scenarioPageOptions({
       // сохранения ей переносить нечего), у M04 пакет повреждён. Сохранение их не трогает: модель меняет только бейджи.
       const attempts: Record<string, ShotProductionState> = variant === 'produced' ? { M03: 'outdated', M04: 'unknown' } : {};
       const saved = pageView(variant, gappedTiming);
-      if (referencesStale) Object.assign(saved, { referencesStale: true, problems: [scenarioTexts.main.referencesRefresh] });
+      saved.problems = [...viewProblems];
+      if (referencesStale && saved.scenes?.references) {
+        saved.scenes.references.hero.path = 'source/heroes/old.png';
+        saved.referencesStale = true;
+      }
       if (videoProvider) saved.videoProvider = TEST_PROVIDER;
       if (vehicleHero && saved.cast) saved.cast.entities[0].kind = 'vehicle';
       if (mergeStateConflict && saved.scenes) {
@@ -720,11 +727,14 @@ export function scenarioPageOptions({
         model.kept.push(...keep);
         model.saved.scenes = structuredClone(scenes);
         model.productionRevision++;
-        // Как saveScenes в Go: запись заменяет карту references картой кастинга.
-        Object.assign(model.saved, { referencesStale: false, problems: [] });
+        // Возвращаем путь из кастинга в записанном документе. Сообщения чтения остаются на месте.
+        if (model.saved.referencesStale && model.saved.scenes.references && model.saved.cast) {
+          model.saved.scenes.references.hero.path = `source/${model.saved.cast.entities[0].images[0]}`;
+          model.saved.referencesStale = false;
+        }
         documentsWritten(partsChanged);
         model.publish();
-        return structuredClone(scenes);
+        return structuredClone(model.saved.scenes);
       };
       const fixPreview = (issues: number[]): ScenarioCheckFixPreview => {
         const report = model.check.report;

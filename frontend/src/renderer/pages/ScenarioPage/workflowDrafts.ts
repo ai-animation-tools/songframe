@@ -1,4 +1,3 @@
-import { scenarioTexts } from '@shared/texts/scenario';
 import type { ScenarioView, ScenesFile } from '@shared/types';
 
 /**
@@ -7,6 +6,5 @@ import type { ScenarioView, ScenesFile } from '@shared/types';
  */
 export function scenesSavedView(current: ScenarioView | null, saved: ScenesFile): ScenarioView | null {
   if (!current) return current;
-  const problems = current.problems.filter((problem) => problem !== scenarioTexts.main.referencesRefresh);
-  return { ...current, scenes: saved, problems, referencesStale: false };
+  return { ...current, scenes: saved, referencesStale: false };
 }

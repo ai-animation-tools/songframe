@@ -211,6 +211,20 @@ export const ScenarioReviewBlocksApply: Story = {
   }
 };
 
+/** Проверяем обе области отдельно, чтобы предупреждение над плеером не скрыло потерю пояснения под дорожкой. */
+async function checkSourceProblem(canvasElement: HTMLElement, reason: string, label: string): Promise<void> {
+  const canvas = within(canvasElement);
+  const chip = await canvas.findByRole('button', { name: label });
+  await expect(chip).toBeVisible();
+  await expect(chip).toHaveTextContent(label);
+  const end = canvas.getByRole('spinbutton', { name: montageTexts.audioEnd });
+  const alerts = canvas.getAllByRole('alert').filter((alert) => within(alert).queryByText(reason));
+  await expect(alerts.find((alert) => end.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_PRECEDING)).toBeVisible();
+  await expect(alerts.find((alert) => end.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeVisible();
+  await expect(canvas.getByRole('button', { name: montageTexts.exportVideo })).toBeDisabled();
+  await expect(canvas.getByRole('button', { name: montageTexts.saveDraft })).toBeEnabled();
+}
+
 export const LegacyDraftReselect: Story = {
   name: 'Черновик без версий · явный выбор песни и материалов сохраняет монтаж',
   tags: ['ci'],
@@ -236,10 +250,10 @@ export const LegacyDraftReselect: Story = {
     const canvas = within(canvasElement);
     const screen = within(canvasElement.ownerDocument.body);
     await openSavedDraft(canvasElement);
-    await expect(canvas.getByText(montageTexts.trackVersionRequired)).toBeVisible();
+    await checkSourceProblem(canvasElement, montageTexts.trackVersionRequired, montageTexts.sourcesNeedSelection);
     await expect(canvasElement.querySelector('audio')).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: montageTexts.useCurrentTrack }));
-    await expect(canvas.getByText(montageTexts.sourceVersionRequired)).toBeVisible();
+    await checkSourceProblem(canvasElement, montageTexts.sourceVersionRequired, montageTexts.sourcesNeedSelection);
     await userEvent.click(canvas.getByRole('button', { name: montageTexts.sceneMaterials }));
     for (const source of [montageSources()[0], montageSources()[3]]) {
       const material = screen.getByText(source.label).parentElement!;
@@ -249,10 +263,57 @@ export const LegacyDraftReselect: Story = {
       await waitFor(() => expect(screen.queryByRole('dialog', { name: `${montageTexts.replaceCurrent}?` })).toBeNull());
     }
     await userEvent.click(screen.getByRole('button', { name: montageTexts.closeSources }));
-    await waitFor(() => expect(canvas.queryByText(montageTexts.sourceVersionRequired)).toBeNull());
+    await waitFor(() => expect(canvas.queryAllByText(montageTexts.sourceVersionRequired)).toHaveLength(0));
+    // Пока панель материалов закрывается, MUI скрывает основную страницу от средств доступности.
+    await expect(await canvas.findByRole('button', { name: montageTexts.exportVideo })).toBeEnabled();
     await expect(canvas.getByRole('textbox', { name: montageTexts.draftName })).toHaveValue(SAVED_DRAFT.name);
   }
 };
+
+/** Сдвиг окна на один кадр за конец сохраняет длительность склейки. Причина отказа видна и в панели, и под дорожкой. */
+function pastEndStory(kind: 'video' | 'track'): Story {
+  const video = kind === 'video';
+  return {
+    parameters: {
+      songframe: {
+        route: '/project/montage',
+        createApi: () => ({
+          montage: {
+            ...savedDraftApi().montage,
+            load: async () => {
+              const draft = montageDraft();
+              // При 30 кадрах/с и видео, и песня заканчиваются на границе 150.
+              if (video) {
+                draft.clips[0].source_start_frame = 106;
+                draft.clips[0].source_end_frame_exclusive = 151;
+              } else {
+                draft.audio.start_frame = 61;
+                draft.audio.end_frame_exclusive = 151;
+              }
+              return { ...draft, name: SAVED_DRAFT.name };
+            }
+          }
+        })
+      }
+    },
+    play: async ({ canvasElement }) => {
+      const canvas = within(canvasElement);
+      const screen = within(canvasElement.ownerDocument.body);
+      await openSavedDraft(canvasElement);
+      const reason = video ? montageTexts.sourceBoundsRequired : montageTexts.audioPastEnd;
+      const label = video ? montageTexts.sourceBoundsLabel : montageTexts.pastEndLabel;
+      await checkSourceProblem(canvasElement, reason, label);
+      await userEvent.click(canvas.getByRole('button', { name: montageTexts.more }));
+      const apply = await screen.findByRole('menuitem', { name: new RegExp(montageTexts.applyToScenes) });
+      await expect(apply).toHaveAttribute('aria-disabled', 'true');
+      await expect(apply).toHaveTextContent(reason);
+      await userEvent.keyboard('{Escape}');
+    }
+  };
+}
+
+export const VideoPastEnd: Story = { ...pastEndStory('video'), name: 'Выход за конец видео · исправление границ', tags: ['ci'] };
+export const TrackPastEnd: Story = { ...pastEndStory('track'), name: 'Выход за конец трека · исправление границ', tags: ['ci'] };
 
 export const ChangedMaterialRefresh: Story = {
   name: 'Материал изменился после чтения · каталог обновляется без потери пробы',
@@ -283,7 +344,7 @@ export const ChangedMaterialRefresh: Story = {
     });
     // Отказ hash-aware источника сообщает, что прежние выбранные байты больше недоступны.
     fireEvent.error(preview);
-    await expect(await canvas.findByText(montageTexts.sourceVersionRequired)).toBeVisible();
+    await checkSourceProblem(canvasElement, montageTexts.sourceVersionRequired, montageTexts.sourcesNeedSelection);
     await expect(canvas.getAllByText('M01').length).toBeGreaterThan(0);
     await expect(canvas.getByRole('textbox', { name: montageTexts.draftName })).toHaveValue(montageTexts.defaultName);
     await userEvent.click(canvas.getByRole('button', { name: montageTexts.sceneMaterials }));

@@ -148,17 +148,21 @@ export function projectMediaUrl(project: string, relative: string, sha256?: stri
   return `${url}${url.includes('?') ? '&' : '?'}sha256=${encodeURIComponent(sha256)}`;
 }
 
+/** Ключ причины выбирает полную подпись в словаре. Краткая подпись зависит от той же причины, даже если сообщения совпадают. */
+type SourceProblem = 'trackVersionRequired' | 'audioPastEnd' | 'sourceVersionRequired' | 'sourceBoundsRequired';
+
 /** Старый черновик остаётся редактируемым, но текущий каталог не подменяет выбранные байты. */
-export function selectedSourceProblem(draft: MontageDraft, view: MontageView): string | null {
-  if (!draft.audio.source_sha256 || draft.audio.path !== view.trackPath || draft.audio.source_sha256 !== view.trackSha256)
-    return montageTexts.trackVersionRequired;
-  if (view.duration !== null && draft.audio.end_frame_exclusive > secondsToFrames(view.duration, view.fps)) return montageTexts.audioPastEnd;
+export function selectedSourceProblem(draft: MontageDraft, view: MontageView): SourceProblem | null {
+  if (!draft.audio.source_sha256 || draft.audio.path !== view.trackPath || draft.audio.source_sha256 !== view.trackSha256) return 'trackVersionRequired';
+  if (view.duration !== null && draft.audio.end_frame_exclusive > secondsToFrames(view.duration, view.fps)) return 'audioPastEnd';
   for (const clip of draft.clips) {
     const source = view.sources.find(
       (source) => source.scene === clip.scene && source.kind === clip.kind && samePath(source.path, clip.path) && source.sha256 === clip.source_sha256
     );
-    if (!clip.source_sha256 || !source) return montageTexts.sourceVersionRequired;
-    if (clip.kind === 'video' && source.frames !== null && clip.source_end_frame_exclusive > source.frames) return montageTexts.sourceBoundsRequired;
+    if (!clip.source_sha256 || !source) return 'sourceVersionRequired';
+    // Как в Go, при неизвестной длине в каталоге учитываем метаданные только совпавшей версии.
+    const frames = source.frames ?? clip.source_frames;
+    if (clip.kind === 'video' && frames !== null && clip.source_end_frame_exclusive > frames) return 'sourceBoundsRequired';
   }
   return null;
 }
@@ -169,7 +173,7 @@ export function selectedSourceProblem(draft: MontageDraft, view: MontageView): s
 export function applyProblem(draft: MontageDraft, view: MontageView): string | null {
   if (view.blockedReason) return view.blockedReason;
   const sourceProblem = selectedSourceProblem(draft, view);
-  if (sourceProblem) return sourceProblem;
+  if (sourceProblem) return montageTexts[sourceProblem];
   if (!draft.clips.length) return montageTexts.addClipRequired;
   if (draft.clips.some((clip) => clip.kind === 'video' && clip.source_frames === null)) return montageTexts.awaitVideoLength;
   const length = montageLength(draft.clips);

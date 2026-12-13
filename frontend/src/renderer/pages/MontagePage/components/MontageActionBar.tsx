@@ -76,7 +76,8 @@ export function MontageActionBar(props: Props): ReactElement {
           />
         </Tooltip>
         {exportProblem && props.exportProblemLabel ? (
-          <Tooltip title={montageTexts.showExportProblem(exportProblem)}>
+          // Подсказка описывает действие, а доступным именем остаётся короткая подпись на панели.
+          <Tooltip title={montageTexts.showExportProblem(exportProblem)} describeChild>
             <Chip size="small" color="warning" icon={<WarningAmber />} label={props.exportProblemLabel} onClick={props.onShowProblem} />
           </Tooltip>
         ) : null}

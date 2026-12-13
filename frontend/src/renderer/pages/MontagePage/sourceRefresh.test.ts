@@ -3,6 +3,7 @@ import type * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JobInfo } from '@shared/types';
 import type { MontageDraft, MontageView } from '@shared/montage';
+import { montageTexts } from '@shared/texts/montage';
 import { HookHarness, deferred, settle } from '../../testing/hookHarness';
 import { useMontage } from './useMontage';
 
@@ -212,6 +213,78 @@ const runningJob: JobInfo = {
   code: null,
   steps: []
 };
+
+describe('границы источников перед экспортом', () => {
+  // Оба окна по 48 кадров. Отказ должен произойти до отправки, даже при прямом вызове обработчика.
+  it.each(['video', 'metadata', 'track', 'clipVersion', 'trackVersion'] as const)('сохраняет черновик и блокирует запуск при %s', async (kind) => {
+    const view = catalogue();
+    const draft = structuredClone(render().draft);
+    if (kind === 'video') view.sources[0].frames = 47;
+    if (kind === 'metadata') view.sources[0].frames = draft.clips[0].source_frames = null;
+    if (kind === 'track') view.duration = 47 / 24;
+    if (kind === 'clipVersion') delete draft.clips[0].source_sha256;
+    if (kind === 'trackVersion') delete draft.audio.source_sha256;
+    api.montage.view.mockResolvedValue(view);
+    api.montage.load.mockResolvedValue(structuredClone(draft));
+    await render().open('saved');
+    if (kind === 'metadata') {
+      const clip = draft.clips[0];
+      render().onMetadata(clip.path, 47, clip.source_sha256);
+      clip.source_frames = 47;
+    }
+    const page = render();
+    expect(page.exportProblem).not.toBeNull();
+    expect(page.trackNeedsSelection).toBe(kind === 'trackVersion');
+    page.requestApply();
+    expect(render().applyOpen).toBe(false);
+    await page.exportVideo();
+    await page.apply();
+    expect(api.montage.export).not.toHaveBeenCalled();
+    expect(api.montage.apply).not.toHaveBeenCalled();
+    expect(api.montage.save).not.toHaveBeenCalled();
+    expect(api.montage.view).toHaveBeenCalledTimes(2);
+    expect(api.montage.load).toHaveBeenCalledTimes(1);
+    expect(render().draft).toEqual(draft);
+    expect(render().dirty).toBe(false);
+  });
+
+  it('разрешает ровно один экспорт на точных границах видео и трека', async () => {
+    const view = catalogue();
+    view.sources[0].frames = 48;
+    view.duration = 2;
+    api.montage.view.mockResolvedValue(view);
+    await render().reopen();
+    api.montage.export.mockResolvedValue({ job: runningJob, video: 'plan/batches/probe.mp4' });
+    const page = render();
+    const before = structuredClone(page.draft);
+    expect(page.exportProblem).toBeNull();
+    expect(page.exportProblemLabel).toBeNull();
+    expect(page.applyProblem).toBeNull();
+    await page.exportVideo();
+    expect(api.montage.export).toHaveBeenCalledExactlyOnceWith(project, before);
+    expect(api.montage.save).not.toHaveBeenCalled();
+    expect(api.montage.apply).not.toHaveBeenCalled();
+    expect(render().draft).toEqual(before);
+  });
+
+  it.each([
+    ['video', montageTexts.sourceBoundsRequired, montageTexts.sourceBoundsLabel],
+    ['track', montageTexts.audioPastEnd, montageTexts.pastEndLabel],
+    ['clipVersion', montageTexts.sourceVersionRequired, montageTexts.sourcesNeedSelection],
+    ['trackVersion', montageTexts.trackVersionRequired, montageTexts.sourcesNeedSelection]
+  ])('показывает полную и краткую подписи для %s', (kind, full, label) => {
+    const draft = structuredClone(render().draft);
+    if (kind === 'video') draft.clips[0].source_end_frame_exclusive = 101;
+    if (kind === 'track') draft.audio.end_frame_exclusive = 241;
+    if (kind === 'clipVersion') delete draft.clips[0].source_sha256;
+    if (kind === 'trackVersion') delete draft.audio.source_sha256;
+    render().commit(draft);
+    const page = render();
+    expect(page.exportProblem).toBe(full);
+    expect(page.exportProblemLabel).toBe(label);
+    expect(page.applyProblem).toBe(full);
+  });
+});
 
 /** Долгое задание и незавершённый API блокируют самих владельцев правок, включая старые обработчики. */
 describe('общая занятость монтажного редактора', () => {

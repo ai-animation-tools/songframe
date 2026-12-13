@@ -49,7 +49,7 @@ describe('версии выбранных материалов монтажа', 
     if (mode === 'missing') delete value.clips[0].source_sha256;
     else value.clips[0].source_sha256 = 'clip-v1';
     const before = JSON.stringify(value);
-    expect(selectedSourceProblem(value, view)).toBe(montageTexts.sourceVersionRequired);
+    expect(selectedSourceProblem(value, view)).toBe('sourceVersionRequired');
     expect(JSON.stringify(value)).toBe(before);
   });
 
@@ -58,7 +58,7 @@ describe('версии выбранных материалов монтажа', 
     value.audio = { ...value.audio, start_frame: 17, end_frame_exclusive: 65, ...{ note: 'пользовательская заметка' } };
     if (mode === 'missing') delete value.audio.source_sha256;
     else value.audio.source_sha256 = 'track-v1';
-    expect(selectedSourceProblem(value, view)).toBe(montageTexts.trackVersionRequired);
+    expect(selectedSourceProblem(value, view)).toBe('trackVersionRequired');
     const selected = selectCurrentTrack(value, view);
     expect(selected.audio).toEqual({ ...value.audio, path: view.trackPath, source_sha256: 'track-v2' });
     expect(selected.clips).toBe(value.clips);
@@ -105,7 +105,7 @@ describe('версии выбранных материалов монтажа', 
     const shortSource = { ...source, frames: 10 };
     value.clips[0] = selectClipSource(value.clips[0], shortSource);
     const end = value.clips[0].source_end_frame_exclusive;
-    expect(selectedSourceProblem(value, { ...view, sources: [shortSource] })).toBe(montageTexts.sourceBoundsRequired);
+    expect(selectedSourceProblem(value, { ...view, sources: [shortSource] })).toBe('sourceBoundsRequired');
     const metadata = historyReducer({ past: [], present: value, future: [] }, { type: 'metadata', path: source.path, frames: 10, sha256: source.sha256 });
     expect(metadata.present.clips[0].source_end_frame_exclusive).toBe(end);
     expect(metadata.present.clips[0].source_frames).toBe(10);
@@ -113,8 +113,21 @@ describe('версии выбранных материалов монтажа', 
 
   it('короткая текущая песня требует исправить окно после явного выбора', () => {
     const value = selectCurrentTrack(current(), view);
-    expect(selectedSourceProblem(value, { ...view, duration: 1 })).toBe(montageTexts.audioPastEnd);
+    expect(selectedSourceProblem(value, { ...view, duration: 1 })).toBe('audioPastEnd');
     expect(value.audio.end_frame_exclusive).toBe(48);
+  });
+
+  it.each([
+    [48, 47, 2, null],
+    [47, 48, 2, 'sourceBoundsRequired'],
+    [null, 48, 2, null],
+    [null, 47, 2, 'sourceBoundsRequired'],
+    [48, 48, 47 / 24, 'audioPastEnd'],
+    [47, 47, 47 / 24, 'audioPastEnd']
+  ] as const)('окно 0–48 при длине видео в каталоге %s, в черновике %s и песне %s с', (frames, saved, duration, reason) => {
+    const value = current();
+    value.clips[0].source_frames = saved;
+    expect(selectedSourceProblem(value, { ...view, duration, sources: [{ ...source, frames }] })).toBe(reason);
   });
 
   it('без версии не создаёт URL, а с версией добавляет отдельный query sha256', () => {

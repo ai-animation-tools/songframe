@@ -259,7 +259,7 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
   );
   const exportVideo = (): Promise<void> =>
     operate(async () => {
-      if (view && selectedSourceProblem(draft, view)) throw new Error(selectedSourceProblem(draft, view)!);
+      if (sourceReason) throw new Error(montageTexts[sourceReason]);
       const exported = await api().export(project, draft);
       if (!alive.current) return;
       setJob(exported.job);
@@ -356,8 +356,9 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
     !!view &&
     (draft.base_scenes_sha256 !== view.scenesSha256 || draft.clips.some((clip) => draft.base_manifest_sha256[clip.scene] !== view.manifestSha256[clip.scene]));
   const unknown = draft.clips.some((clip) => clip.kind === 'video' && clip.source_frames === null);
-  const sourceProblem = view ? selectedSourceProblem(draft, view) : null;
-  const trackNeedsSelection = !!view && (!draft.audio.source_sha256 || draft.audio.path !== view.trackPath || draft.audio.source_sha256 !== view.trackSha256);
+  const sourceReason = view ? selectedSourceProblem(draft, view) : null;
+  const sourceProblem = sourceReason ? montageTexts[sourceReason] : null;
+  const trackNeedsSelection = sourceReason === 'trackVersionRequired';
   const exportProblem =
     sourceProblem ??
     (!draft.clips.length
@@ -370,10 +371,10 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
             ? montageTexts.lengthMismatch({ audioLength, length })
             : null);
   // Короткая причина для чипа панели; полный текст остаётся под дорожкой и в подсказке кнопки.
-  const exportProblemLabel = sourceProblem
-    ? sourceProblem === montageTexts.sourceBoundsRequired
+  const exportProblemLabel = sourceReason
+    ? sourceReason === 'sourceBoundsRequired'
       ? montageTexts.sourceBoundsLabel
-      : sourceProblem === montageTexts.audioPastEnd
+      : sourceReason === 'audioPastEnd'
         ? montageTexts.pastEndLabel
         : montageTexts.sourcesNeedSelection
     : !draft.clips.length

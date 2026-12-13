@@ -52,12 +52,25 @@ func TestSavedLooks(t *testing.T) {
 		t.Fatalf("журнал создания %v", created)
 	}
 	failure := toolrt.NewDict()
-	failure.Set("looks_error", "Тестовый сервис недоступен.")
+	const message = "Тестовый сервис недоступен."
+	failure.Set("looks_error", message)
 	if err := service.Configure(failure); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.ListSavedLooks(ctx, 0); err == nil || err.Error() != "Тестовый сервис недоступен." {
-		t.Fatalf("сбой: %v", err)
+	// Сбой чтения регистрируется один раз и не удаляет оставшийся образ.
+	before, config := len(service.Calls("")), service.Config()
+	failed, err := service.ListSavedLooks(ctx, 0)
+	if err == nil || failed.Account != "" || len(failed.Looks) != 0 {
+		t.Fatalf("ожидался отказ без библиотеки: %+v %v", failed, err)
+	}
+	if calls := service.Calls(""); len(calls) != before+1 || calls[before].Value("action") != "list_looks" {
+		t.Fatalf("ожидался один запрос списка, вызовов до %d, после %d", before, len(calls))
+	}
+	if !toolrt.Equal(service.Config(), config) {
+		t.Fatal("при сбое списка изменились данные тестового провайдера")
+	}
+	if err.Error() != message {
+		t.Fatalf("изменено заданное объяснение: %q", err)
 	}
 }
 

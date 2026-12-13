@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"songframe/internal/mediaapi"
 	"songframe/internal/mediatest"
@@ -150,12 +151,8 @@ func TestStatuses(t *testing.T) {
 // не найден после удаления в аккаунте, другой аккаунт; проект при этом не меняется.
 func TestCheck(t *testing.T) {
 	ctx := context.Background()
-	service, err := mediatest.New(t.TempDir(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	store := Store{Dir: t.TempDir()}
-	project := t.TempDir()
+	f := newCacheFixture(t)
+	service, store, project := f.service, f.store, f.project
 	writeManifest(t, project, map[string][]string{"hero": {"h1", "h2"}, "cup": {"c1"}})
 	before := treeHash(t, project)
 
@@ -209,14 +206,8 @@ func TestCheck(t *testing.T) {
 	if len(service.Calls("list_looks")) != 5 {
 		t.Fatalf("на каждую проверку — один список: %d", len(service.Calls("list_looks")))
 	}
-	failure := toolrt.NewDict()
-	failure.Set("looks_error", "Сервис недоступен.")
-	if err := service.Configure(failure); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := store.Check(ctx, service, mediatest.ID, project, 0, Fresh); err == nil || err.Error() != "Сервис недоступен." {
-		t.Fatalf("сбой списка: %v", err)
-	}
+	// Даже только что полученный список второго аккаунта не заменяет свежую сверку.
+	f.checkListFailure(t, Fresh, "Сервис недоступен.", Report{}, time.Time{})
 }
 
 // TestOrigins — происхождение образов в общей библиотеке аккаунта: тот же герой в другом клипе

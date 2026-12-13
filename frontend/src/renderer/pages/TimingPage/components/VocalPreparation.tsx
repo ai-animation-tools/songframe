@@ -9,6 +9,7 @@ import { ActionButton } from '../../../components/ActionButton';
 import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
 import { DateTime } from '../../../components/DateTime';
 import { useApp } from '../../../state';
+import { timingJobSeverity } from '../timing';
 import { TimingJobProgress } from './TimingJobProgress';
 import { VocalComparison } from './VocalComparison';
 import { useVocalPreparation } from './useVocalPreparation';
@@ -43,6 +44,7 @@ export function VocalPreparation(props: Props): ReactElement {
   const preview = view?.results.find((item) => item.id === previewId);
   const deletion = view?.results.find((item) => item.id === deleteId);
   const running = job?.status === 'running';
+  const severity = job && (job.status === 'failed' || job.status === 'interrupted') ? timingJobSeverity(job) : null;
   const blocked = props.disabled || busy || running;
   const deleteReason = props.disabled ? texts.vocalInUse : texts.operationPending;
   return (
@@ -78,7 +80,7 @@ export function VocalPreparation(props: Props): ReactElement {
             >
               {result ? texts.separateAgain : texts.separateVocal}
             </ActionButton>
-            {(!view || error) && (
+            {preparation.showRetryRead && (
               <ActionButton startIcon={<Refresh />} disabled={blocked} disabledReason={texts.operationPending} onClick={() => void preparation.refresh()}>
                 {texts.retryRead}
               </ActionButton>
@@ -178,8 +180,8 @@ export function VocalPreparation(props: Props): ReactElement {
           name={texts.vocalProgress}
         />
       )}
-      {job && (job.status === 'failed' || job.status === 'interrupted') && !error && <Alert severity="info">{job.error || texts.vocalStopped}</Alert>}
-      {error && !deletion && <Alert severity={error === texts.vocalStopped || error === vocalTexts.cancelled ? 'info' : 'error'}>{error}</Alert>}
+      {severity && !error && <Alert severity={severity}>{job?.error || (severity === 'info' ? texts.vocalStopped : texts.vocalJobMissing)}</Alert>}
+      {error && !deletion && <Alert severity="error">{error}</Alert>}
       {view?.problems.map((problem) => (
         <Alert key={problem} severity="warning">
           {problem}

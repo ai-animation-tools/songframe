@@ -1,6 +1,7 @@
 import { useApp } from '../../../state';
 import { songTimingTexts as texts } from '@shared/texts/song-timing';
 import type { JobInfo } from '@shared/types';
+import { timingJobSeverity } from '../timing';
 import { TimingJobProgress } from './TimingJobProgress';
 import { JobStatus } from '../../../components/JobStatus';
 import { SongModelSetup } from './SongModelSetup';
@@ -123,9 +124,7 @@ export function TimingGenerateDialog({
               <JobStatus running label={job?.status === 'done' ? texts.readingResult : texts.startingRecognition} />
             </Box>
           )}
-          {(job?.status === 'failed' || job?.status === 'interrupted') && (
-            <Alert severity={job.error === texts.cancelled ? 'info' : 'error'}>{job.error || texts.noJob}</Alert>
-          )}
+          {(job?.status === 'failed' || job?.status === 'interrupted') && <Alert severity={timingJobSeverity(job)}>{job.error || texts.noJob}</Alert>}
           {!activeJob && job && <TimingJobProgress key={job.id} job={job} label={progressLabel} name={texts.progress} />}
           {error && <Alert severity="error">{error}</Alert>}
           {closeError && <Alert severity="error">{closeError}</Alert>}

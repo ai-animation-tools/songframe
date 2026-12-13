@@ -116,7 +116,10 @@ type job struct {
 }
 
 // cancelReason — причина отмены задания; её текст становится JobInfo.error.
-type cancelReason struct{ text string }
+type cancelReason struct {
+	text   string
+	byUser bool
+}
 
 func (c *cancelReason) Error() string { return c.text }
 
@@ -225,9 +228,10 @@ func (m *Manager) Start(spec Spec) (Info, error) {
 func (m *Manager) run(ctx context.Context, j *job, steps []Step) {
 	defer j.cancel(nil)
 	var failed *int
+	var cancelledByUser bool
 	for index, step := range steps {
 		m.update(j, func() { j.info.Steps[index].Status = StepRunning })
-		code, message := m.runStep(ctx, j, step)
+		code, message, byUser := m.runStep(ctx, j, step)
 		m.update(j, func() {
 			j.info.Steps[index].Code = &code
 			j.info.Steps[index].Status = StepDone
@@ -240,6 +244,7 @@ func (m *Manager) run(ctx context.Context, j *job, steps []Step) {
 		}
 		if failed == nil {
 			failed = &code
+			cancelledByUser = byUser
 			m.update(j, func() { j.info.Error = &message })
 		}
 		if !step.Continue {
@@ -253,6 +258,7 @@ func (m *Manager) run(ctx context.Context, j *job, steps []Step) {
 	code := 0
 	if failed != nil {
 		j.info.Status = StatusFailed
+		j.info.CancelledByUser = cancelledByUser
 		code = *failed
 	}
 	finished := m.timestamp()
@@ -278,13 +284,13 @@ func (m *Manager) run(ctx context.Context, j *job, steps []Step) {
 	close(j.done)
 }
 
-// runStep выполняет один шаг и возвращает его код и причину сбоя (для кода 0 — пусто).
+// runStep выполняет один шаг и возвращает код, сообщение и признак остановки пользователем.
 // Отменённое задание: шаг не запускается, если отмена пришла раньше, а причиной любого
 // сбоя становится текст отмены.
-func (m *Manager) runStep(ctx context.Context, j *job, step Step) (int, string) {
+func (m *Manager) runStep(ctx context.Context, j *job, step Step) (int, string, bool) {
 	m.write(j, "\n$ "+step.label()+" "+strings.Join(step.Args, " ")+"\n")
 	if ctx.Err() != nil {
-		return -1, cancelText(ctx)
+		return cancelResult(ctx)
 	}
 	timeout := step.Timeout
 	if timeout <= 0 {
@@ -295,17 +301,17 @@ func (m *Manager) runStep(ctx context.Context, j *job, step Step) (int, string) 
 	if step.Before != nil {
 		if err := protect(func() error { return step.Before(stepCtx) }); err != nil {
 			if ctx.Err() != nil {
-				return -1, cancelText(ctx)
+				return cancelResult(ctx)
 			}
 			m.write(j, "\nОшибка запуска: "+err.Error()+"\n")
-			return -1, lastRunes(err.Error(), ErrorLimit)
+			return -1, lastRunes(err.Error(), ErrorLimit), false
 		}
 	}
 	err := protect(func() error {
 		return step.Run(stepCtx, &StepContext{manager: m, job: j, ctx: stepCtx, timeout: timeout})
 	})
 	if err == nil {
-		return 0, ""
+		return 0, "", false
 	}
 	code := -1
 	var coded interface{ ExitCode() int }
@@ -313,7 +319,7 @@ func (m *Manager) runStep(ctx context.Context, j *job, step Step) (int, string) 
 		code = coded.ExitCode()
 	}
 	if ctx.Err() != nil {
-		return -1, cancelText(ctx)
+		return cancelResult(ctx)
 	}
 	var message string
 	var failure *StepError
@@ -331,7 +337,7 @@ func (m *Manager) runStep(ctx context.Context, j *job, step Step) (int, string) 
 	if message == "" {
 		message = fmt.Sprintf("Шаг «%s» завершился с кодом %d.", step.label(), code)
 	}
-	return code, lastRunes(message, ErrorLimit)
+	return code, lastRunes(message, ErrorLimit), false
 }
 
 // update меняет состояние под mu, сохраняет сведения и публикует изменение.
@@ -442,6 +448,16 @@ func (m *Manager) LogPath(id string) string {
 // failed с кодом -1, задание — failed с error = reason. Завершённое задание не меняется.
 // Возвращает текущий снимок (ещё running: итог приходит событием и onFinished); false — нет задания.
 func (m *Manager) Cancel(id, reason string) (Info, bool) {
+	return m.cancel(id, reason, false)
+}
+
+// CancelByUser передаёт явную остановку из интерфейса. Запрос сам по себе ещё
+// не определяет итог задания, которое могло уже опубликовать результат.
+func (m *Manager) CancelByUser(id, reason string) (Info, bool) {
+	return m.cancel(id, reason, true)
+}
+
+func (m *Manager) cancel(id, reason string, byUser bool) (Info, bool) {
 	if reason == "" {
 		reason = StoppedMessage
 	}
@@ -452,7 +468,7 @@ func (m *Manager) Cancel(id, reason string) (Info, bool) {
 		return Info{}, false
 	}
 	if j.info.Status == StatusRunning && j.cancel != nil {
-		j.cancel(&cancelReason{reason})
+		j.cancel(&cancelReason{text: reason, byUser: byUser})
 	}
 	info := m.snapshotLocked(j)
 	m.mu.Unlock()
@@ -487,7 +503,7 @@ func (m *Manager) Shutdown(ctx context.Context, reason string) error {
 	waiting := []chan struct{}{}
 	for _, j := range m.jobs {
 		if j.info.Status == StatusRunning && j.cancel != nil {
-			j.cancel(&cancelReason{reason})
+			j.cancel(&cancelReason{text: reason})
 			waiting = append(waiting, j.done)
 		}
 	}
@@ -569,13 +585,14 @@ func protect(call func() error) (err error) {
 	return call()
 }
 
-// cancelText — причина отмены задания.
-func cancelText(ctx context.Context) string {
+// cancelResult определяет причину вместе с сообщением в момент остановки шага.
+// Поздний запрос отмены не должен менять уже полученный сбой.
+func cancelResult(ctx context.Context) (int, string, bool) {
 	var reason *cancelReason
 	if errors.As(context.Cause(ctx), &reason) {
-		return lastRunes(reason.text, ErrorLimit)
+		return -1, lastRunes(reason.text, ErrorLimit), reason.byUser
 	}
-	return StoppedMessage
+	return -1, StoppedMessage, false
 }
 
 // lastRunes оставляет последние limit символов, считая кодовые точки Unicode.

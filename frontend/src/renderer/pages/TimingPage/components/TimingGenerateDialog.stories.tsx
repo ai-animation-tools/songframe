@@ -43,7 +43,7 @@ function Journey({ running = false }: { running?: boolean }) {
         canGenerate={!job || job.status !== 'running'}
         generateBlockedReason={null}
         onStop={async () => {
-          setJob((value) => (value ? { ...value, status: 'failed', error: texts.cancelled } : null));
+          setJob((value) => (value ? { ...value, status: 'failed', cancelledByUser: true, error: texts.cancelled } : null));
           return true;
         }}
         onCancelDownload={async (id) => {
@@ -102,6 +102,7 @@ export const ProtectedRunning: Story = {
     await expect(screen.getByRole('dialog')).toBeVisible();
     await userEvent.click(modal.getByRole('button', { name: commonTexts.stop }));
     await expect(await modal.findByText(texts.cancelled)).toBeVisible();
+    await expect(modal.getByText(texts.cancelled).closest('[role="alert"]')).toHaveClass('MuiAlert-standardInfo');
     await expect(screen.getByRole('dialog')).toBeVisible();
     await userEvent.click(modal.getByRole('button', { name: commonTexts.cancel }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());

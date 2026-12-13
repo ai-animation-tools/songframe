@@ -313,7 +313,7 @@ func (s *Service) Cancel(id string) (jobs.Info, error) {
 		return jobs.Info{}, errors.New(textNoJob)
 	}
 	if info.Status == jobs.StatusRunning {
-		info, _ = s.jobs.Cancel(id, reason)
+		info, _ = s.jobs.CancelByUser(id, reason)
 	}
 	return info, nil
 }

@@ -56,3 +56,17 @@ describe('window.api.jobs.saveHistory', () => {
     expect(SaveHistory).toHaveBeenCalledExactlyOnceWith(job.id);
   });
 });
+
+it('передаёт причину остановки через отмену, список и опрос без повторного запроса', async () => {
+  const stopped = { ...job, status: 'failed', code: -1, cancelledByUser: true, error: 'same' };
+  const failed = { ...job, status: 'failed', code: -1, error: stopped.error };
+  const Cancel = vi.fn(async () => stopped);
+  const Get = vi.fn(async () => stopped);
+  const api = createApi({ ...bindings({ Get, List: async () => [stopped, failed] }), timing: async () => ({ Cancel }) } as unknown as Bindings);
+  expect(await api.timing.cancel(job.id)).toMatchObject({ cancelledByUser: true, status: 'failed', code: -1 });
+  expect(await api.jobs.get(job.id)).toMatchObject({ cancelledByUser: true });
+  const list = await api.jobs.list();
+  expect(list.map((item) => item.cancelledByUser)).toEqual([true, undefined]);
+  expect(Cancel).toHaveBeenCalledExactlyOnceWith(job.id);
+  expect(Get).toHaveBeenCalledExactlyOnceWith(job.id);
+});

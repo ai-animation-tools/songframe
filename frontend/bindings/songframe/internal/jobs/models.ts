@@ -34,6 +34,11 @@ export interface Info {
      * Error — причина первого обязательного сбоя, пригодная для показа без журнала.
      */
     "error"?: string | null;
+
+    /**
+     * CancelledByUser отмечает только итог failed по явной остановке в текущем сеансе.
+     */
+    "cancelledByUser"?: boolean;
     "steps": StepInfo[];
     "modelDownload"?: ModelDownload | null;
     "previousSession"?: boolean;

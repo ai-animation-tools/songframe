@@ -13,7 +13,7 @@ vi.mock('../../../state', () => ({ useApp: () => ({ describeError }) }));
 const onReady = vi.fn(),
   onJob = vi.fn(),
   onBusy = vi.fn();
-const api = { timing: { vocalsView: vi.fn(), selectVocal: vi.fn(), separateVocals: vi.fn() }, jobs: { list: vi.fn(), get: vi.fn() } };
+const api = { timing: { vocalsView: vi.fn(), selectVocal: vi.fn(), separateVocals: vi.fn(), cancel: vi.fn() }, jobs: { list: vi.fn(), get: vi.fn() } };
 let harness: HookHarness;
 let project: string;
 const view = (selectedId: string | null = null): VocalPreparationView => ({
@@ -146,5 +146,55 @@ describe('первичное наблюдение вокала', () => {
     old.resolve(view());
     await settle();
     expect(render().view?.selectedId).toBe('явный выбор');
+  });
+});
+
+describe('отдельный итог задания вокала', () => {
+  it.each(['cancel', 'failure', 'interrupted', 'done'])('опрос и прямой ответ отмены дают один итог — %s', async (phase) => {
+    const running = job('running');
+    const status = phase === 'done' || phase === 'interrupted' ? phase : 'failed';
+    const result = {
+      ...job(status),
+      code: status === 'done' ? 0 : status === 'failed' ? -1 : null,
+      ...(phase === 'cancel' && { cancelledByUser: true }),
+      ...(status !== 'done' && { error: 'same' })
+    };
+    api.jobs.list.mockResolvedValue([running]);
+    api.jobs.get.mockResolvedValue(result);
+    render();
+    await settle();
+    render();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(render()).toMatchObject({ job: result, error: '', showRetryRead: status !== 'done' });
+    expect(api.jobs.get).toHaveBeenCalledExactlyOnceWith(running.id);
+    expect(api.timing.cancel).not.toHaveBeenCalled();
+    harness.unmount();
+    harness = new HookHarness();
+    api.timing.cancel.mockResolvedValue(result);
+    render();
+    await settle();
+    await render().cancel();
+    expect(render()).toMatchObject({ job: result, error: '', showRetryRead: false });
+    expect(api.timing.cancel).toHaveBeenCalledExactlyOnceWith(running.id);
+    expect(api.jobs.get).toHaveBeenCalledTimes(1);
+    expect(api.timing.vocalsView).toHaveBeenCalledTimes(4);
+    expect(api.timing.separateVocals).not.toHaveBeenCalled();
+    expect(api.timing.selectVocal).not.toHaveBeenCalled();
+  });
+
+  it('ошибка чтения после отмены имеет приоритет до восстановления кэша', async () => {
+    const stopped = { ...job('failed'), cancelledByUser: true, error: 'same' };
+    api.jobs.list.mockResolvedValue([job('running')]);
+    api.jobs.get.mockResolvedValue(stopped);
+    render();
+    await settle();
+    render();
+    api.timing.vocalsView.mockRejectedValueOnce(stopped.error);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(render()).toMatchObject({ error: stopped.error, job: stopped, showRetryRead: true });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(render()).toMatchObject({ error: '', job: stopped, showRetryRead: false });
+    expect(api.jobs.get).toHaveBeenCalledTimes(1);
+    expect(api.timing.separateVocals).not.toHaveBeenCalled();
   });
 });

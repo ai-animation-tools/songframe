@@ -1199,6 +1199,8 @@ export interface JobInfo {
   code: number | null;
   /** Причина первого обязательного сбоя, пригодная для показа без открытия журнала. */
   error?: string;
+  /** Только для failed по явной остановке пользователем в текущем сеансе. */
+  cancelledByUser?: boolean;
   /** Ошибка сохранения истории текущего сеанса; не меняет итог предметного задания. */
   storageError?: string;
   steps: JobStepInfo[];

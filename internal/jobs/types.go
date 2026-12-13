@@ -99,7 +99,9 @@ type Info struct {
 	// StorageError — отказ хранения текущего сеанса; не меняет результат предметного действия.
 	StorageError *string `json:"storageError,omitempty"`
 	// Error — причина первого обязательного сбоя, пригодная для показа без журнала.
-	Error           *string        `json:"error,omitempty"`
+	Error *string `json:"error,omitempty"`
+	// CancelledByUser отмечает только итог failed по явной остановке в текущем сеансе.
+	CancelledByUser bool           `json:"cancelledByUser,omitempty"`
 	Steps           []StepInfo     `json:"steps"`
 	ModelDownload   *ModelDownload `json:"modelDownload,omitempty"`
 	PreviousSession bool           `json:"previousSession,omitempty"`

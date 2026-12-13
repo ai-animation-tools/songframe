@@ -350,6 +350,7 @@ export const VocalTimingFailureRetry: Story = {
     await waitFor(() => expect(modal.getByRole('button', { name: commonTexts.run })).toBeEnabled());
     await userEvent.click(modal.getByRole('button', { name: commonTexts.run }));
     await expect(await modal.findByText('Не удалось уточнить границы. Прежняя разметка сохранена.', {}, { timeout: 5000 })).toBeVisible();
+    await expect(modal.getByText('Не удалось уточнить границы. Прежняя разметка сохранена.').closest('[role="alert"]')).toHaveClass('MuiAlert-standardError');
     await expect(timingPageInspection().saved).toEqual(before);
     await userEvent.click(modal.getByRole('button', { name: commonTexts.run }));
     await expectTimingReady(canvasElement);
@@ -389,6 +390,7 @@ export const TimingCancellation: Story = {
 
     await userEvent.click(await modal.findByRole('button', { name: commonTexts.stop }));
     await expect(await modal.findByText('Разметка остановлена пользователем.', {}, { timeout: 5000 })).toBeVisible();
+    await expect(modal.getByText('Разметка остановлена пользователем.').closest('[role="alert"]')).toHaveClass('MuiAlert-standardInfo');
     await expect(screen.getByRole('dialog')).toBeVisible();
     await expect(timingPageInspection().saved).toEqual(before);
     await userEvent.click(modal.getByRole('button', { name: commonTexts.cancel }));
@@ -505,6 +507,7 @@ export const TimingMissingJob: Story = {
     await waitFor(() => expect(modal.getByRole('button', { name: commonTexts.run })).toBeEnabled());
     await userEvent.click(modal.getByRole('button', { name: commonTexts.run }));
     await expect(await modal.findByText(songTimingTexts.noJob, {}, { timeout: 5000 })).toBeVisible();
+    await expect(modal.getByText(songTimingTexts.noJob).closest('[role="alert"]')).toHaveClass('MuiAlert-standardError');
     await expect(modal.queryByText(songTimingTexts.ready)).not.toBeInTheDocument();
     await expect(timingPageInspection().saved).toEqual(before);
     await userEvent.click(modal.getByRole('button', { name: commonTexts.cancel }));

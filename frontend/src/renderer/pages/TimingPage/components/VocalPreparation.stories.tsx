@@ -101,6 +101,7 @@ export const ExistingSelectionSurvivesFailure: Story = {
     await waitFor(() => expect(canvas.getByRole('button', { name: texts.separateAgain })).toBeEnabled());
     await userEvent.click(canvas.getByRole('button', { name: texts.separateAgain }));
     await expect(await canvas.findByText('Выделение не удалось. Готовые варианты и выбор сохранены.', {}, { timeout: 5000 })).toBeVisible();
+    await expect(canvas.getByText('Выделение не удалось. Готовые варианты и выбор сохранены.').closest('[role="alert"]')).toHaveClass('MuiAlert-standardError');
     await expect(canvas.getByRole('button', { name: `${texts.vocalSelect}: Voc FT` })).toBeDisabled();
     await expect(canvas.getByRole('combobox', { name: texts.vocalResult })).toBeEnabled();
     await expect(canvas.getByText('Разметка разрешена')).toBeVisible();
@@ -126,6 +127,9 @@ export const StopAndRetry: Story = {
     await userEvent.click(within(log.closest('details')!).getByText(texts.technicalLog));
     await expect(log).toBeVisible();
     await userEvent.click(await canvas.findByRole('button', { name: texts.stopPreparation }));
+    const stopped = await canvas.findByText(texts.vocalStopped);
+    await expect(stopped).toBeVisible();
+    await expect(stopped.closest('[role="alert"]')).toHaveClass('MuiAlert-standardInfo');
     await waitFor(() => expect(canvas.getByRole('button', { name: texts.separateVocal })).toBeEnabled());
     await userEvent.click(canvas.getByRole('button', { name: texts.separateVocal }));
     // Новое задание снова закрывает диагностику, даже если предыдущую раскрывали.

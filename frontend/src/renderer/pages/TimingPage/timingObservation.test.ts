@@ -5,7 +5,7 @@ import type { JobInfo, TimingView } from '@shared/types';
 import { HookHarness, deferred, settle } from '../../testing/hookHarness';
 import { TimingPage } from './TimingPage';
 import { resultOwners } from '../../hooks/backgroundJobs';
-import { emptyTiming } from './timing';
+import { emptyTiming, timingJobSeverity } from './timing';
 import { TimingLyricsEditor } from './components/TimingLyricsEditor';
 import { TimingToolbar } from './components';
 
@@ -221,5 +221,14 @@ describe('первичное наблюдение разметки', () => {
     await settle();
     expect(editor().rows[0].note).toBe('Ручная заметка');
     expect(toolbar().dirty).toBe(true);
+  });
+});
+
+describe('уведомления о завершении разметки и подготовки вокала', () => {
+  it.each(['same', 'Редактура', 'Different wording'])('одна фраза у разных причин — %s', (error) => {
+    const failed = { ...job('failed'), code: -1, error };
+    expect(timingJobSeverity({ ...failed, cancelledByUser: true })).toBe('info');
+    expect(timingJobSeverity(failed)).toBe('error');
+    expect(timingJobSeverity({ ...job('interrupted'), error })).toBe('error');
   });
 });

@@ -178,6 +178,7 @@ export function createTimingLocalModel(variant: TimingLocalVariant, read: () => 
           return structuredClone(job);
         }
         job.status = 'failed';
+        job.cancelledByUser = true;
         job.error = preparationModels.has(id) ? texts.vocalStopped : texts.cancelled;
         return structuredClone(job);
       }
@@ -211,6 +212,7 @@ export function createTimingLocalModel(variant: TimingLocalVariant, read: () => 
           cancelling.set(id, remaining);
           if (remaining >= 2) {
             job.status = 'failed';
+            job.cancelledByUser = true;
             job.error = preparationModels.has(id) ? texts.vocalStopped : texts.cancelled;
             cancelling.delete(id);
           }

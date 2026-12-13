@@ -591,3 +591,80 @@ func TestConcurrentJobs(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestUserCancellationResult различает одинаковые сообщения по причине первого
+// обязательного сбоя. Поздняя остановка не меняет ни успех, ни более раннюю ошибку.
+func TestUserCancellationResult(t *testing.T) {
+	const detail = "same"
+	for _, tc := range []struct {
+		name   string
+		status Status
+		byUser bool
+	}{
+		{"user", StatusFailed, true}, {"failure", StatusFailed, false}, {"shutdown", StatusFailed, false},
+		{"internal", StatusFailed, false}, {"earlier_failure", StatusFailed, false}, {"published", StatusDone, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			m := New(root, Options{})
+			started := make(chan struct{})
+			runs := 0
+			step := Step{Tool: "work", Run: func(ctx context.Context, _ *StepContext) error {
+				runs++
+				close(started)
+				if tc.name == "failure" {
+					return errors.New(detail)
+				}
+				<-ctx.Done()
+				if tc.name == "published" {
+					return nil
+				}
+				return ctx.Err()
+			}}
+			steps := []Step{step}
+			if tc.name == "earlier_failure" {
+				steps = []Step{{Tool: "first", Continue: true, Run: func(context.Context, *StepContext) error { return errors.New(detail) }}, step}
+			}
+			info, err := m.Start(Spec{Kind: KindTool, Title: "Проверка остановки", Steps: steps})
+			if err != nil {
+				t.Fatal(err)
+			}
+			<-started
+			switch tc.name {
+			case "failure":
+			case "shutdown":
+				if err := m.Shutdown(t.Context(), detail); err != nil {
+					t.Fatal(err)
+				}
+			case "internal":
+				m.Cancel(info.ID, detail)
+			default:
+				if current, ok := m.CancelByUser(info.ID, detail); !ok || current.Status != StatusRunning || current.CancelledByUser {
+					t.Fatalf("запрос остановки: %+v", current)
+				}
+			}
+			final := wait(t, m, info.ID)
+			if runs != 1 || final.Status != tc.status || final.CancelledByUser != tc.byUser || final.Code == nil {
+				t.Fatalf("запусков %d, итог %+v", runs, final)
+			}
+			if tc.status == StatusDone {
+				if *final.Code != 0 || final.Error != nil {
+					t.Fatal("утрачен успех")
+				}
+			} else if *final.Code != -1 || final.Error == nil || *final.Error != detail {
+				t.Fatal("искажена переданная причина")
+			}
+			if again, ok := m.CancelByUser(info.ID, detail); !ok || !reflect.DeepEqual(again, final) {
+				t.Fatal("поздняя отмена изменила итог")
+			}
+			data, err := json.Marshal(final)
+			if err != nil || strings.Contains(string(data), `"cancelledByUser":true`) != tc.byUser {
+				t.Fatal("неверный признак в ответе")
+			}
+			saved, err := os.ReadFile(filepath.Join(root, "jobs", info.ID+".json"))
+			if err != nil || strings.Contains(string(saved), `"cancelledByUser"`) {
+				t.Fatal("нарушен формат истории")
+			}
+		})
+	}
+}

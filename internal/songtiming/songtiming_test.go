@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"songframe/internal/components"
+	"songframe/internal/golden"
 	"songframe/internal/jobs"
 	"songframe/internal/songml"
 )
@@ -200,6 +201,33 @@ func TestVocalStoreViewSelectDelete(t *testing.T) {
 	}
 }
 
+// checkStopped проверяет итог и неизменность всех файлов проекта и кэша.
+// Журнал самого задания хранится отдельно и в эту сверку не входит.
+func (f *fixture) checkStopped(t *testing.T) func(jobs.Info) {
+	t.Helper()
+	digest := func(root string) string {
+		t.Helper()
+		value, err := golden.TreeDigest(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return value
+	}
+	project, profile := digest(f.project), digest(f.profile)
+	return func(final jobs.Info) {
+		t.Helper()
+		if final.Status != jobs.StatusFailed || !final.CancelledByUser || final.Code == nil || *final.Code != -1 || len(final.Steps) != 1 || final.Steps[0].Status != jobs.StepFailed || final.Steps[0].Code == nil || *final.Steps[0].Code != -1 {
+			t.Fatalf("отмена: %+v", final)
+		}
+		if len(f.manager.List()) != 1 || len(f.parts.checking) != 0 || len(f.parts.downloads) != 0 {
+			t.Fatal("лишнее задание, проверка или загрузка")
+		}
+		if digest(f.project) != project || digest(f.profile) != profile {
+			t.Fatal("при отмене изменились файлы проекта или профиля")
+		}
+	}
+}
+
 // TestStartCancelKeepsTiming — отмена разметки до публикации не меняет timing.json, задание
 // завершается причиной разметки, удержание вокала снимается.
 func TestStartCancelKeepsTiming(t *testing.T) {
@@ -209,6 +237,7 @@ func TestStartCancelKeepsTiming(t *testing.T) {
 	}
 	timingPath := filepath.Join(f.project, "plan", "audio", "timing.json")
 	before, _ := os.ReadFile(timingPath)
+	check := f.checkStopped(t)
 	info, err := f.service.Start(f.project, GenerateOptions{Vocals: true, Reset: true})
 	if err != nil {
 		t.Fatal(err)
@@ -230,6 +259,7 @@ func TestStartCancelKeepsTiming(t *testing.T) {
 		t.Fatal(err)
 	}
 	final := wait(t, f.manager, info.ID)
+	check(final)
 	if final.Status != jobs.StatusFailed || final.Error == nil || *final.Error != textTimingCancelled {
 		t.Fatalf("%+v", final)
 	}
@@ -249,6 +279,7 @@ func TestStartCancelKeepsTiming(t *testing.T) {
 // TestSeparationCancelRemovesAttempt — отменённое выделение не оставляет каталога попытки.
 func TestSeparationCancelRemovesAttempt(t *testing.T) {
 	f := newFixture(t, "unchecked")
+	check := f.checkStopped(t)
 	info, err := f.service.SeparateVocals(f.project, "voc-ft")
 	if err != nil {
 		t.Fatal(err)
@@ -261,6 +292,7 @@ func TestSeparationCancelRemovesAttempt(t *testing.T) {
 		t.Fatal(err)
 	}
 	final := wait(t, f.manager, info.ID)
+	check(final)
 	if final.Error == nil || *final.Error != textVocalCancelled {
 		t.Fatalf("%+v", final)
 	}

@@ -1,4 +1,10 @@
-import type { TimingFile, TimingLine } from '@shared/types';
+import type { JobInfo, TimingFile, TimingLine } from '@shared/types';
+
+/** Только фактическая остановка по кнопке заслуживает спокойного уведомления.
+ * Сбой и прерывание могут прийти с той же фразой и кодом. */
+export function timingJobSeverity(job: JobInfo): 'info' | 'error' {
+  return job.status === 'failed' && job.cancelledByUser ? 'info' : 'error';
+}
 
 export const MIN_LENGTH = 0.3;
 

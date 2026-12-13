@@ -17,7 +17,9 @@ export function useVocalPreparation({ project, onReady, onJob, onBusy }: Props) 
   const { describeError } = useApp();
   const [view, setView] = useState<VocalPreparationView | null>(null);
   const [job, setJob] = useState<JobInfo | null>(null);
+  // Ошибка чтения или действия остаётся ошибкой даже при совпадении с сообщением задания.
   const [error, setError] = useState('');
+  const [retryJobRead, setRetryJobRead] = useState(false);
   const [busy, setBusy] = useState(true);
   const mounted = useRef(false);
   const operation = useRef(false);
@@ -48,6 +50,7 @@ export function useVocalPreparation({ project, onReady, onJob, onBusy }: Props) 
     } catch (reason) {
       if (mounted.current && request.current === revision) {
         readError.current = true;
+        setRetryJobRead(false);
         onReady(false);
         setError(describeError(reason));
       }
@@ -119,7 +122,8 @@ export function useVocalPreparation({ project, onReady, onJob, onBusy }: Props) 
           onJob(next);
           if (!next || next.status === 'failed' || next.status === 'interrupted') {
             readError.current = false;
-            setError(next?.error || texts.vocalJobMissing);
+            setError(next ? '' : texts.vocalJobMissing);
+            setRetryJobRead(!!next);
           }
           if (next?.status === 'running') return;
         }
@@ -150,6 +154,7 @@ export function useVocalPreparation({ project, onReady, onJob, onBusy }: Props) 
     onBusy?.(true);
     readError.current = false;
     setError('');
+    setRetryJobRead(false);
     try {
       const next = await action();
       if (!mounted.current || lifetime.current !== owner) return false;
@@ -184,6 +189,7 @@ export function useVocalPreparation({ project, onReady, onJob, onBusy }: Props) 
     view,
     job,
     error,
+    showRetryRead: !view || !!error || retryJobRead,
     busy,
     refresh: () =>
       act(async () => {

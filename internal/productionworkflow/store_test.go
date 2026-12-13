@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -13,13 +14,13 @@ import (
 	"songframe/internal/mediaadapters"
 	"songframe/internal/mediaproviders"
 	"songframe/internal/mediatest"
+	"songframe/internal/providers"
 	"songframe/internal/tools"
 )
 
-// Предложение принадлежит проекту: папку проекта копируют в другое место, и новый проход с пустым
-// каталогом состояния и без истории заданий агента видит те же предложения (описание от агента и
-// импортированные опоры) и применяет их. Импортированные файлы к этому моменту удалены: опоры
-// предложения живут копиями в проекте, а Apply и отклонение эти копии убирают.
+// TestProposalSurvivesProjectCopy проверяет перенос предложения без истории заданий.
+// Описание сохраняется сразу, но применить его можно только после сверки модели.
+// Импортированные опоры живут в проекте до применения или отклонения даже без исходных файлов.
 func TestProposalSurvivesProjectCopy(t *testing.T) {
 	t.Cleanup(mediaproviders.Register("test", mediaproviders.Info{Title: "Тестовый сервис", Kinds: []string{mediaproviders.Image, mediaproviders.Video},
 		Paid: true, DefaultImageResolution: "2k", LipSync: &mediaproviders.LipSync{Min: 5, Max: 30}}))
@@ -57,16 +58,88 @@ func TestProposalSurvivesProjectCopy(t *testing.T) {
 		}
 	}
 	// Ответ задания становится готовым предложением при показе плана на исходной машине.
-	readyProposal(t, original, "", "description")
+	id := readyProposal(t, original, "", "description")
+	description, _ := dynvalue.Get(mustParse(t, []byte(original.agents.last(t).Result)), "description").(string)
+	if id == "" || description == "" {
+		t.Fatal("нет идентификатора предложения или исходного описания агента")
+	}
+	before := treeBytes(t, original.project)
 	ctx := context.Background()
 
-	// Готовое описание видно в копии проекта и применяется без задания агента.
+	// Сверяем одно и то же предложение без нового задания. Чтение и отказ Apply
+	// должны оставить все файлы копии такими же, как перед переносом.
 	first := relocate(t, original)
-	id := readyProposal(t, first, "", "description")
+	checkDescription := func(label string, stale bool) {
+		t.Helper()
+		calls := len(first.calls)
+		pending, ok := first.workflow.PendingProposals(first.project)["M01"]
+		if !ok {
+			t.Fatalf("%s: предложение исчезло из сводки", label)
+		}
+		view, err := first.workflow.View(first.project, "M01", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		proposal := mustParse(t, view.Proposal)
+		for source, value := range map[string]any{"сводка": mustParse(t, pending.Value), "окно": proposal} {
+			if dynvalue.Get(value, "stage") != "description" || dynvalue.Get(value, "status") != "ready" ||
+				dynvalue.Get(value, "stale") != stale {
+				t.Fatalf("%s, %s: ожидалось готовое описание со stale=%t, получено %s", label, source, stale, dynvalue.Stringify(value))
+			}
+		}
+		if dynvalue.Get(proposal, "id") != id || dynvalue.GetPath(proposal, "after", "description") != description {
+			t.Fatalf("%s: при переносе изменилось предложение", label)
+		}
+		if stale {
+			if _, err := first.workflow.Apply(ctx, first.project, "M01", "", id); err == nil || err.Error() != TextApplyUnavailable {
+				t.Fatalf("%s: ожидался отказ применения, получено %v", label, err)
+			}
+		}
+		if len(first.calls) != calls || len(first.agents.starts) != 0 {
+			t.Fatalf("%s: при проверке предложения запущен инструмент или агент", label)
+		}
+		if !reflect.DeepEqual(before, treeBytes(t, first.project)) {
+			t.Fatalf("%s: файлы копии отличаются от исходного проекта", label)
+		}
+	}
+	checkDescription("каталог неизвестен", true)
+
+	// Обновляем локальный каталог обычным чтением. В ответе подставного
+	// провайдера меняем только имя модели, затем возвращаем исходное.
+	catalog := first.workflow.options.Catalog.(*providers.Catalogs)
+	refresh := func() {
+		t.Helper()
+		if _, err := catalog.Read(ctx, first.project, mediatest.ID, mediaproviders.Video); err != nil {
+			t.Fatal(err)
+		}
+	}
+	refresh()
+	checkDescription("модель совпадает", false)
+	catalog.Run = func(ctx context.Context, project, name string, args []string) (tools.Result, error) {
+		result, err := first.runTool(ctx, project, name, args)
+		result.Stdout = strings.ReplaceAll(result.Stdout, `"test-video"`, `"other-video"`)
+		return result, err
+	}
+	refresh()
+	checkDescription("модель изменилась", true)
+	catalog.Run = first.runTool
+	refresh()
+	if readyProposal(t, first, "", "description") != id {
+		t.Fatal("после возврата исходной модели сменилось предложение")
+	}
 	if _, err := first.workflow.Apply(ctx, first.project, "M01", "", id); err != nil {
 		t.Fatal(err)
 	}
 	packageDir := filepath.Join(first.project, "plan", "batches", "M01-attempt-01")
+	if data, err := os.ReadFile(filepath.Join(packageDir, "description.md")); err != nil || string(data) != description+"\n" {
+		t.Fatalf("в попытке нет исходного описания: %v, %q", err, data)
+	}
+	if stored := (Store{}).Read(first.project, "M01"); stored == nil || stored.ID() != id || stored.Status() != "applied" {
+		t.Fatal("перенесённое описание не отмечено применённым")
+	}
+	if len(first.agents.starts) != 0 {
+		t.Fatal("применение описания повторно запустило агента")
+	}
 	runTool(t, first.project, "shot_workflow", "decide", "--dir", packageDir, "--verdict", "approve")
 
 	// Опоры импортируются из файлов вне проекта и копируются в него.
@@ -133,6 +206,9 @@ func TestProposalSurvivesProjectCopy(t *testing.T) {
 	}
 	if (Store{}).Read(first.project, "M01") != nil {
 		t.Fatal("отклонённое предложение читается")
+	}
+	if !reflect.DeepEqual(before, treeBytes(t, original.project)) {
+		t.Fatal("работа с копиями изменила исходный проект")
 	}
 }
 

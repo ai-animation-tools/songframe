@@ -8,9 +8,11 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"songframe/internal/golden"
 	"songframe/internal/mediaadapters"
+	"songframe/internal/mediaapi"
 	"songframe/internal/mediatest"
 	"songframe/internal/productionworkflow"
 	"songframe/internal/savedlooks"
@@ -53,6 +55,10 @@ func TestSavedLooksService(t *testing.T) {
 	state := t.TempDir()
 	looks := &SavedLooksService{stateDir: func() (string, error) { return state, nil }}
 	project := looksProject(t, mediatest.ID)
+	writeFiles(t, project, map[string]string{
+		"source/heroes/front.png": string(mediatest.BuiltinPNG),
+		"source/heroes/side.png":  string(mediatest.BuiltinPNG),
+	})
 	before := treeDigest(t, project)
 
 	view, err := looks.View(ctx, project, false)
@@ -79,9 +85,14 @@ func TestSavedLooksService(t *testing.T) {
 	if _, err := looks.Bind(ctx, project, "hero", "look-404", false); err != errLookNotInAccount {
 		t.Fatalf("чужой образ: %v", err)
 	}
-	if view, err = looks.Bind(ctx, project, "hero", "look-1", false); err != nil || view.Report.States[0].Status != savedlooks.StatusReady {
+	if view, err = looks.Bind(ctx, project, "hero", "look-1", false); err != nil || view.Report == nil ||
+		view.Report.Account != mediatest.DefaultAccount || view.Report.Count != 1 || len(view.Report.Looks) != 1 ||
+		view.Report.Looks[0].ID != "look-1" || len(view.Report.States) != 1 || view.Report.States[0].Status != savedlooks.StatusReady {
 		t.Fatalf("после привязки %+v %v", view, err)
 	}
+	t.Run("bound", func(t *testing.T) {
+		checkLookListFailure(t, service, state, project, view)
+	})
 	if view, err = looks.Remove(ctx, project, "look-1"); err != nil || view.Report.States[0].Status != savedlooks.StatusNone || len(view.Report.Looks) != 0 {
 		t.Fatalf("после удаления %+v %v", view, err)
 	}
@@ -89,20 +100,12 @@ func TestSavedLooksService(t *testing.T) {
 		t.Fatal("действия с образами изменили проект")
 	}
 
-	failure := toolrt.NewDict()
-	failure.Set("looks_error", "Войдите в тестовый сервис.")
-	if err := service.Configure(failure); err != nil {
-		t.Fatal(err)
-	}
-	// Библиотека уже получена: при сбое явное обновление отдаёт прежние статусы со временем и причиной.
-	if view, err = looks.View(ctx, project, true); err != nil || view.Report == nil || !view.Previous || view.CheckedAt == "" || view.Error != "Войдите в тестовый сервис." {
-		t.Fatalf("сбой списка при прежней библиотеке %+v %v", view, err)
-	}
-	// Без прежней библиотеки (другой каталог состояния) статусы неизвестны.
-	empty := &SavedLooksService{stateDir: func() (string, error) { return t.TempDir(), nil }}
-	if view, err = empty.View(ctx, project, false); err != nil || view.Report != nil || view.Previous || view.Error != "Войдите в тестовый сервис." {
-		t.Fatalf("сбой списка без библиотеки %+v %v", view, err)
-	}
+	t.Run("removed", func(t *testing.T) {
+		checkLookListFailure(t, service, state, project, view)
+	})
+	t.Run("unknown", func(t *testing.T) {
+		checkLookListFailure(t, service, t.TempDir(), project, SavedLooksView{})
+	})
 }
 
 // TestSavedLooksCache — повторный вид, вид после действия и отвязка берут библиотеку из памяти;
@@ -358,4 +361,106 @@ type fixedLookModel productionworkflow.LookModel
 
 func (m fixedLookModel) ExpectedLookModel(context.Context, string, string) (productionworkflow.LookModel, error) {
 	return productionworkflow.LookModel(m), nil
+}
+
+// failedLookList следит за обращениями к провайдеру при недоступной библиотеке.
+type failedLookList struct {
+	*mediatest.Service
+	reason          string
+	err             error
+	before, creates int
+}
+
+// ListSavedLooks сохраняет ошибку текущего запроса для проверки через errors.Is.
+func (s *failedLookList) ListSavedLooks(ctx context.Context, timeout time.Duration) (mediaapi.SavedLookLibrary, error) {
+	library, err := s.Service.ListSavedLooks(ctx, timeout)
+	s.err = err
+	return library, err
+}
+
+// При looks_error тестовый сервис отказывает до записи create_look в журнал.
+func (s *failedLookList) CreateSavedLook(ctx context.Context, draft mediaapi.SavedLookDraft, timeout time.Duration) (mediaapi.SavedLook, error) {
+	s.creates++
+	return s.Service.CreateSavedLook(ctx, draft, timeout)
+}
+
+// failLookLists ограничивает сбой одним подтестом, чтобы затем проверить успешное действие.
+func failLookLists(t *testing.T, service *mediatest.Service, message string) *failedLookList {
+	t.Helper()
+	set := func(value string) {
+		t.Helper()
+		config := toolrt.NewDict()
+		config.Set("looks_error", value)
+		if err := service.Configure(config); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set(message)
+	t.Cleanup(func() { set("") })
+	probe := &failedLookList{Service: service, reason: message, before: len(service.Calls(""))}
+	t.Cleanup(mediaadapters.Register(mediatest.ID, probe))
+	return probe
+}
+
+// checkList допускает ровно один запрос списка с заданной ошибкой за действие.
+func (s *failedLookList) checkList(t *testing.T, action string) {
+	t.Helper()
+	calls := s.Calls("")
+	if len(calls) != s.before+1 || calls[s.before].Value("action") != "list_looks" || s.creates != 0 {
+		t.Fatalf("%s: ожидался только запрос списка, вызовов до %d, после %d, попыток создания %d", action, s.before, len(calls), s.creates)
+	}
+	s.before = len(calls)
+	if s.err == nil || s.err.Error() != s.reason {
+		t.Fatalf("%s: провайдер не вернул заданную ошибку списка: %v", action, s.err)
+	}
+}
+
+// denied отличает исходный отказ провайдера от подмены причины и потери объяснения.
+func (s *failedLookList) denied(t *testing.T, action string, view SavedLooksView, err error) {
+	t.Helper()
+	s.checkList(t, action)
+	if !errors.Is(err, s.err) || view != (SavedLooksView{}) {
+		t.Fatalf("%s: ожидался отказ из-за сбоя списка без результата, получено %+v %v", action, view, err)
+	}
+	if err.Error() != s.reason {
+		t.Fatalf("%s: изменено объяснение провайдера: %q", action, err)
+	}
+}
+
+// checkLookListFailure различает пустую и неизвестную библиотеку. Прежние данные годятся
+// для показа, но не разрешают создать образ или привязать его без свежего списка.
+func checkLookListFailure(t *testing.T, service *mediatest.Service, state, project string, previous SavedLooksView) {
+	ctx := context.Background()
+	probe := failLookLists(t, service, "Войдите в тестовый сервис.")
+	looks := &SavedLooksService{stateDir: func() (string, error) { return state, nil }}
+	files, bindings := treeDigest(t, project), treeDigest(t, state)
+	checkFiles := func(action string) {
+		t.Helper()
+		if treeDigest(t, project) != files || treeDigest(t, state) != bindings {
+			t.Fatalf("%s: изменились исходники или привязки", action)
+		}
+	}
+
+	known := previous.Report != nil
+	rules := service.SavedLookRules()
+	view, err := looks.View(ctx, project, known)
+	probe.checkList(t, "View")
+	checkFiles("View")
+	if err != nil || !view.Supported || view.Provider != mediatest.ID || !reflect.DeepEqual(view.Rules, &rules) || view.Previous != known {
+		t.Fatalf("вид при сбое списка: %+v %v", view, err)
+	}
+	if (known && previous.CheckedAt == "") || view.CheckedAt != previous.CheckedAt || !reflect.DeepEqual(view.Report, previous.Report) {
+		t.Fatalf("статусы и время: %+v %q, ожидались %+v %q", view.Report, view.CheckedAt, previous.Report, previous.CheckedAt)
+	}
+	if view.Error != probe.reason {
+		t.Fatalf("потеряно объяснение провайдера: %q", view.Error)
+	}
+
+	input := SavedLookInput{Name: "Другой", Kind: "character", Cover: "heroes/front.png", Extra: []string{"heroes/side.png"}}
+	view, err = looks.Create(ctx, project, "hero", input)
+	probe.denied(t, "Create", view, err)
+	checkFiles("Create")
+	view, err = looks.Bind(ctx, project, "hero", "look-1", false)
+	probe.denied(t, "Bind", view, err)
+	checkFiles("Bind")
 }

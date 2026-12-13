@@ -42,11 +42,12 @@ func TestSavedLooksRemoveUsesFreshAccount(t *testing.T) {
 			if scenario == "missing" {
 				config.Set("saved_looks", []any{})
 			}
-			if scenario == "list-error" {
-				config.Set("looks_error", "Список недоступен.")
-			}
 			if err := service.Configure(config); err != nil {
 				t.Fatal(err)
+			}
+			var probe *failedLookList
+			if scenario == "list-error" {
+				probe = failLookLists(t, service, "Список недоступен.")
 			}
 			looks := &SavedLooksService{stateDir: func() (string, error) { return state, nil }}
 			view, err := looks.Remove(ctx, project, "look-shared")
@@ -57,11 +58,13 @@ func TestSavedLooksRemoveUsesFreshAccount(t *testing.T) {
 				t.Fatal("удаление изменило файлы проекта")
 			}
 			if scenario != "same-id" {
-				if err == nil || (scenario == "missing" && !errors.Is(err, errLookNotInAccount)) || (scenario == "list-error" && err.Error() != "Список недоступен.") {
-					t.Fatalf("удаление должно остановиться: %v", err)
+				if probe != nil {
+					probe.denied(t, "Remove", view, err)
+				} else if !errors.Is(err, errLookNotInAccount) || view != (SavedLooksView{}) {
+					t.Fatalf("ожидался отказ из-за отсутствия образа: %+v %v", view, err)
 				}
-				if len(service.Calls("delete_look")) != 0 || treeDigest(t, state) != beforeState {
-					t.Fatal("отказ удаления изменил аккаунт или привязки")
+				if len(service.Calls("")) != 2 || treeDigest(t, state) != beforeState {
+					t.Fatal("при отказе удаления были лишние вызовы или изменились привязки")
 				}
 				return
 			}

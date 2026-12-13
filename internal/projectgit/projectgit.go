@@ -148,6 +148,13 @@ var (
 	autoErrors = map[string]string{}
 	// lookPath подменяется в тестах, чтобы проверить работу без Git.
 	lookPath = exec.LookPath
+	// gitProcess позволяет учитывать попытки запуска даже при неизменной истории.
+	// Для чтения локальной точки отдельно проверяем запрет неявной загрузки.
+	gitProcess = process.Run
+
+	// Отказ до обращения к Git и сбой проверки автора требуют разных действий.
+	errMessageRequired = errors.New(textMessageRequired)
+	errAuthorMissing   = errors.New(textAuthorMissing)
 )
 
 // gitPath — исполняемый файл Git или пусто, если его нет.
@@ -169,7 +176,7 @@ func run(ctx context.Context, project string, args ...string) ([]byte, error) {
 		return nil, errors.New(textGitMissing)
 	}
 	env := append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
-	result, err := process.Run(ctx, process.Command{
+	result, err := gitProcess(ctx, process.Command{
 		Path: git, Args: append([]string{"-c", "core.quotepath=off"}, args...), Dir: project, Env: env, Name: "git",
 		Timeout: gitTimeout, StdoutLimit: 64 << 20, StderrLimit: 64 << 10, WaitDelay: 2 * time.Second,
 	})
@@ -281,7 +288,7 @@ func Save(ctx context.Context, project, message string) (Status, error) {
 func save(ctx context.Context, project, message string) error {
 	message = strings.TrimSpace(message)
 	if message == "" {
-		return errors.New(textMessageRequired)
+		return errMessageRequired
 	}
 	if !repository(ctx, project) {
 		return errors.New(textNotRepository)
@@ -311,7 +318,7 @@ func save(ctx context.Context, project, message string) error {
 // `git var GIT_AUTHOR_IDENT` завершается ошибкой, если имя или почта не заданы.
 func ready(ctx context.Context, project string) error {
 	if _, err := run(ctx, project, "var", "GIT_AUTHOR_IDENT"); err != nil {
-		return errors.New(textAuthorMissing)
+		return errAuthorMissing
 	}
 	attributes, err := os.ReadFile(filepath.Join(project, ".gitattributes"))
 	if err == nil && bytes.Contains(attributes, []byte("filter=lfs")) {

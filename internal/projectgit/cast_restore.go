@@ -40,10 +40,6 @@ var localLFSObject = func(ctx context.Context, project, oid string) (string, err
 	return name, nil
 }
 
-// castLocalReadProcess позволяет проверить запрет lazy-fetch без настоящего remote.
-// Подмена относится только к новым чтениям локальной точки, остальные Git-команды прежние.
-var castLocalReadProcess = process.Run
-
 // castLocalReadCommand запрещает Git запрашивать недостающие объекты partial clone.
 // Запрет действует и на потоковое чтение изображения, и на локальный поиск объекта LFS.
 func castLocalReadCommand(project string, args ...string) process.Command {
@@ -61,7 +57,7 @@ func runCastLocalRead(ctx context.Context, project string, args ...string) ([]by
 	if command.Path == "" {
 		return nil, errors.New(textGitMissing)
 	}
-	result, err := castLocalReadProcess(ctx, command)
+	result, err := gitProcess(ctx, command)
 	if err != nil {
 		reason := strings.TrimSpace(string(result.Stderr))
 		if reason == "" {
@@ -505,7 +501,7 @@ func stageCastBlob(ctx context.Context, project, point, name, target string) err
 			}
 		}
 	}
-	result, runErr := castLocalReadProcess(child, command)
+	result, runErr := gitProcess(child, command)
 	closeErr := file.Close()
 	if err := errors.Join(writeErr, closeErr); err != nil {
 		return err

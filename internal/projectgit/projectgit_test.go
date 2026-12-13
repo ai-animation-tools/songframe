@@ -2,11 +2,17 @@ package projectgit
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
+
+	"songframe/internal/process"
 )
 
 // isolate отделяет тест от настроек Git пользователя: свой HOME без глобального конфига, автор
@@ -61,7 +67,33 @@ func read(t *testing.T, project, path string) string {
 	return string(data)
 }
 
-// repo — проект-репозиторий с первой точкой: название и пустой сценарий.
+// trackGit выполняет настоящие команды и сверяет запуски с предыдущей проверки.
+// При сохранении существенны попытки записи, после смены снимка запрещён любой вызов.
+func trackGit(t *testing.T, tracked ...string) func(...string) {
+	t.Helper()
+	original := gitProcess
+	t.Cleanup(func() { gitProcess = original })
+	var calls []string
+	gitProcess = func(ctx context.Context, command process.Command) (process.Result, error) {
+		name := command.Args[2] // После -c core.quotepath=off.
+		if len(tracked) == 0 || slices.Contains(tracked, name) {
+			calls = append(calls, name)
+		}
+		return original(ctx, command)
+	}
+	return func(want ...string) {
+		t.Helper()
+		if !slices.Equal(calls, want) {
+			t.Fatalf("вызовы Git %v, ожидались %v", calls, want)
+		}
+		calls = nil
+	}
+}
+
+// Подпись задаёт автор первой точки, её должны дословно вернуть и статус, и история.
+const initialMessage = "Начало"
+
+// repo — проект-репозиторий с первой точкой: название и два плана.
 func repo(t *testing.T) string {
 	t.Helper()
 	isolate(t)
@@ -70,7 +102,7 @@ func repo(t *testing.T) string {
 	write(t, project, "plan/project.json", `{"schema_version":1,"name":"Тест"}`)
 	write(t, project, "plan/scenes.json", `{"scenes":[{"id":"M01"},{"id":"M02"}]}`)
 	git(t, project, "add", "-A")
-	git(t, project, "commit", "-qm", "Начало")
+	git(t, project, "commit", "-qm", initialMessage)
 	return project
 }
 
@@ -120,30 +152,55 @@ func TestWithoutRepository(t *testing.T) {
 	}
 }
 
+// TestStatusSaveHistory сверяет подписи и разделы с вводом, а сами точки с Git.
+// Отказ и повтор без правок не должны даже пытаться записать точку.
 func TestStatusSaveHistory(t *testing.T) {
 	project := repo(t)
 	ctx := context.Background()
-	write(t, project, "plan/scenes.json", `{"scenes":[{"id":"M01"}]}`)
-	write(t, project, "plan/audio/timing.json", `{}`)
+	first := strings.TrimSpace(git(t, project, "rev-parse", "HEAD"))
+	const message = "Тайминги, сценарий"
+	const scenes = `{"scenes":[{"id":"M01"}]}`
+	const timing = `{}`
+	write(t, project, "plan/scenes.json", scenes)
+	write(t, project, "plan/audio/timing.json", timing)
+	before := castRestoreTree(t, project)
 	status, err := GetStatus(ctx, project)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !status.Available || strings.Join(status.Sections, ",") != "timing,scenario" || status.ChangedFiles != 2 {
+	sections := []Section{SectionTiming, SectionScenario}
+	if !status.Available || !slices.Equal(status.Sections, sections) || status.ChangedFiles != 2 {
 		t.Fatalf("статус: %+v", status)
 	}
-	if status.Head == nil || status.Head.Message != "Начало" {
+	if status.Head == nil || status.Head.ID != first || status.Head.Message != initialMessage {
 		t.Fatalf("последняя точка: %+v", status.Head)
 	}
-	if _, err := Save(ctx, project, "  "); err == nil {
-		t.Fatal("пустая подпись должна отклоняться")
+	if !t.Run("пустая подпись", func(t *testing.T) {
+		checkGit := trackGit(t)
+		if _, err := Save(ctx, project, "  "); !errors.Is(err, errMessageRequired) || err.Error() != textMessageRequired || strings.TrimSpace(err.Error()) == "" {
+			t.Fatalf("ожидался отказ из-за пустой подписи: %v", err)
+		}
+		checkGit()
+		if !reflect.DeepEqual(before, castRestoreTree(t, project)) || strings.TrimSpace(git(t, project, "rev-parse", "HEAD")) != first {
+			t.Fatal("отказ из-за пустой подписи изменил проект или историю")
+		}
+	}) {
+		return
 	}
-	status, err = Save(ctx, project, "Тайминги, сценарий")
+	checkGit := trackGit(t, "var", "add", "commit")
+	status, err = Save(ctx, project, message)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(status.Sections) != 0 || status.ChangedFiles != 0 || status.Head.Message != "Тайминги, сценарий" {
+	checkGit("var", "add", "commit")
+	saved := strings.TrimSpace(git(t, project, "rev-parse", "HEAD"))
+	if !status.Available || len(status.Sections) != 0 || status.ChangedFiles != 0 || status.Head == nil ||
+		status.Head.ID != saved || saved == first || status.Head.Message != message {
 		t.Fatalf("после сохранения: %+v", status)
+	}
+	if strings.TrimSpace(git(t, project, "log", "-1", "--format=%s")) != message ||
+		git(t, project, "show", "HEAD:plan/scenes.json") != scenes || git(t, project, "show", "HEAD:plan/audio/timing.json") != timing {
+		t.Fatal("подпись или файлы в точке отличаются от введённых")
 	}
 	// Повторное сохранение без изменений коммит не создаёт.
 	if _, err := Save(ctx, project, "Пусто"); err != nil {
@@ -153,11 +210,15 @@ func TestStatusSaveHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(points) != 2 || points[0].Message != "Тайминги, сценарий" || strings.Join(points[0].Sections, ",") != "timing,scenario" {
+	checkGit()
+	if len(points) != 2 || points[0].ID != saved || points[0].Message != message || !slices.Equal(points[0].Sections, sections) {
 		t.Fatalf("история: %+v", points)
 	}
-	if strings.Join(points[1].Sections, ",") != "project,scenario" {
-		t.Fatalf("разделы первой точки: %+v", points[1])
+	if points[1].ID != first || points[1].Message != initialMessage || !slices.Equal(points[1].Sections, []Section{SectionProject, SectionScenario}) {
+		t.Fatalf("первая точка: %+v", points[1])
+	}
+	if !reflect.DeepEqual(before, castRestoreTree(t, project)) {
+		t.Fatal("сохранение или повтор изменили файлы проекта")
 	}
 }
 
@@ -183,22 +244,57 @@ func TestCheckpoint(t *testing.T) {
 	}
 }
 
+// TestCheckpointFailureIsReported проверяет два исхода сбоя автоточки.
+// Монтаж получает предупреждение в статусе, а возврат без пути назад запрещён.
 func TestCheckpointFailureIsReported(t *testing.T) {
 	project := repo(t)
 	ctx := context.Background()
+	first := strings.TrimSpace(git(t, project, "rev-parse", "HEAD"))
 	// Без автора Git не сможет создать коммит: user.useConfigOnly запрещает угадывать почту.
 	git(t, project, "config", "user.useConfigOnly", "true")
 	for _, name := range []string{"GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"} {
-		os.Unsetenv(name)
+		if err := os.Unsetenv(name); err != nil {
+			t.Fatal(err)
+		}
 	}
 	write(t, project, "plan/cast.json", `{}`)
-	Before(ctx, project, OperationMontageApply)
-	status, err := GetStatus(ctx, project)
-	if err != nil {
-		t.Fatal(err)
+	write(t, project, "plan/scenes.json", `{"scenes":[]}`)
+	before := castRestoreTree(t, project)
+	checkGit := trackGit(t, "var", "add", "commit", "restore")
+	checkFailure := func(operation Operation) {
+		t.Helper()
+		status, err := GetStatus(ctx, project)
+		if err != nil || !status.Available || status.Head == nil || status.Head.ID != first ||
+			status.ChangedFiles != 2 || !slices.Equal(status.Sections, []Section{SectionCast, SectionScenario}) {
+			t.Fatalf("состояние после сбоя автоточки: %+v, %v", status, err)
+		}
+		checkGit("var")
+		if !reflect.DeepEqual(before, castRestoreTree(t, project)) {
+			t.Fatal("сбой проверки автора изменил файлы проекта")
+		}
+		label := operationTexts[operation]
+		if strings.TrimSpace(label) == "" || strings.TrimSpace(textAuthorMissing) == "" ||
+			status.AutoError != fmt.Sprintf(textAutoFailed, label, textAuthorMissing) {
+			t.Fatalf("ошибка автоматической точки для %s: %q", operation, status.AutoError)
+		}
 	}
-	if !strings.Contains(status.AutoError, "применением монтажа") || !strings.Contains(status.AutoError, "автора") {
-		t.Fatalf("ошибка автоматической точки: %q", status.AutoError)
+	Before(ctx, project, OperationMontageApply)
+	checkFailure(OperationMontageApply)
+	if _, err := Restore(ctx, project, first, SectionScenario); !errors.Is(err, errAuthorMissing) || err.Error() != textAuthorMissing {
+		t.Fatalf("возврат должен сообщить об отсутствии автора: %v", err)
+	}
+	checkFailure(OperationRestore)
+
+	// После настройки автора явное сохранение должно убрать последнее предупреждение.
+	git(t, project, "config", "user.name", "Тест")
+	git(t, project, "config", "user.email", "test@example.invalid")
+	status, err := Save(ctx, project, "После настройки автора")
+	if err != nil || status.Head == nil || status.Head.ID == first || status.ChangedFiles != 0 || status.AutoError != "" {
+		t.Fatalf("после настройки автора: %+v, %v", status, err)
+	}
+	checkGit("var", "add", "commit")
+	if !reflect.DeepEqual(before, castRestoreTree(t, project)) {
+		t.Fatal("сохранение после настройки автора изменило файлы проекта")
 	}
 }
 

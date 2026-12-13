@@ -458,10 +458,12 @@ func TestCastRestoreRejectsConcurrentPublication(t *testing.T) {
 	head := git(t, project, "rev-parse", "HEAD")
 	original := beforeCastRestorePublish
 	t.Cleanup(func() { beforeCastRestorePublish = original })
-	called := false
+	var checkGit func(...string)
 	var published map[string][]byte
 	beforeCastRestorePublish = func(root string) error {
-		called = true
+		if published != nil {
+			t.Fatal("возврат повторил подготовку после чужой публикации")
+		}
 		completed := make(chan error, 1)
 		go func() {
 			lock := projectfs.LockProject(root)
@@ -487,6 +489,7 @@ func TestCastRestoreRejectsConcurrentPublication(t *testing.T) {
 				return err
 			}
 			published = castRestoreTree(t, root)
+			checkGit = trackGit(t)
 			return nil
 		case <-time.After(2 * time.Second):
 			// Возвращаемся из hook, чтобы ошибочная реализация освободила удержанный
@@ -501,9 +504,14 @@ func TestCastRestoreRejectsConcurrentPublication(t *testing.T) {
 			return errors.New("чужая публикация заблокирована подготовкой возврата")
 		}
 	}
-	_, err := restorer.Restore(context.Background(), project, point, SectionCast)
-	if err == nil || !strings.Contains(err.Error(), "Проект изменился") || !called || published == nil {
+	result, err := restorer.Restore(context.Background(), project, point, SectionCast)
+	if published == nil || !errors.Is(err, projectfs.ErrSnapshotChanged) ||
+		err.Error() != projectfs.ErrSnapshotChanged.Error() || strings.TrimSpace(err.Error()) == "" {
 		t.Fatalf("ожидался отказ старого снимка после свободной чужой публикации: %v", err)
+	}
+	checkGit()
+	if !reflect.DeepEqual(result, RestoreResult{}) {
+		t.Fatal("при смене снимка возврат сообщил результат публикации")
 	}
 	if !reflect.DeepEqual(published, castRestoreTree(t, project)) || head != git(t, project, "rev-parse", "HEAD") {
 		t.Fatal("возврат затёр чужую публикацию или создал автоточку после устаревания снимка")
@@ -522,11 +530,11 @@ func TestCastRestoreRejectsConcurrentPublication(t *testing.T) {
 func TestCastRestoreLocalReadsDisableLazyFetch(t *testing.T) {
 	t.Setenv("GIT_NO_LAZY_FETCH", "0")
 	t.Setenv("SONGFRAME_CAST_TEST_ENV", "наследуется")
-	original := castLocalReadProcess
-	t.Cleanup(func() { castLocalReadProcess = original })
+	original := gitProcess
+	t.Cleanup(func() { gitProcess = original })
 	seen := map[string]bool{}
 	image := []byte("Полные локальные байты изображения")
-	castLocalReadProcess = func(_ context.Context, command process.Command) (process.Result, error) {
+	gitProcess = func(_ context.Context, command process.Command) (process.Result, error) {
 		env := map[string]string{}
 		for _, entry := range command.Env {
 			key, value, _ := strings.Cut(entry, "=")

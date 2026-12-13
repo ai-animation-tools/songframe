@@ -183,7 +183,7 @@ func TestParkRepeatKeepsHistoricalSpend(t *testing.T) {
 // TestParkLiveUniqueQueueRefuses не превращает уникальное имя в разрешение второй
 // живой очереди одного плана. Проверяются и имя нового формата, и код в workflow.
 func TestParkLiveUniqueQueueRefuses(t *testing.T) {
-	for _, name := range []string{"M02-attempt-01", "переименованный-пакет"} {
+	for _, name := range []string{"M02", "M02-attempt-01", "M02-attempt-02", "переименованный-пакет"} {
 		t.Run(name, func(t *testing.T) {
 			root, directory := referencesProject(t)
 			data, err := load(directory)
@@ -204,37 +204,31 @@ func TestParkLiveUniqueQueueRefuses(t *testing.T) {
 			if err := os.MkdirAll(queued, 0o700); err != nil {
 				t.Fatal(err)
 			}
-			if err := toolrt.WriteJSONAtomic(filepath.Join(queued, "workflow.json"), data); err != nil {
-				t.Fatal(err)
+			// Для второй номерной папки достаточно самого имени, даже без workflow.
+			if name != "M02-attempt-02" {
+				if err := toolrt.WriteJSONAtomic(filepath.Join(queued, "workflow.json"), data); err != nil {
+					t.Fatal(err)
+				}
 			}
 			spendPath := filepath.Join(root, filepath.FromSlash(spend.File))
 			if err := projectfs.WriteJSON(spendPath, map[string]any{"schema_version": 1, "entries": []spend.Entry{{Attempt: "plan/awaiting/M02", Kind: "image", Status: spend.StatusManual}}}); err != nil {
-				t.Fatal(err)
-			}
-			workflow, err := os.ReadFile(filepath.Join(directory, "workflow.json"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			journal, err := os.ReadFile(spendPath)
-			if err != nil {
 				t.Fatal(err)
 			}
 			queueBefore, err := os.ReadDir(filepath.Join(root, "plan", "awaiting"))
 			if err != nil {
 				t.Fatal(err)
 			}
-			lock := projectfs.LockProject(root)
-			_, parkErr := (&workflowTool{root: root}).park(directory, "user_saved", t.TempDir())
-			lock.Unlock()
-			if parkErr == nil || !strings.Contains(parkErr.Error(), "сначала прочитайте и решите") {
-				t.Fatalf("живая очередь не остановила перенос: %v", parkErr)
-			}
-			for path, before := range map[string][]byte{filepath.Join(directory, "workflow.json"): workflow, spendPath: journal} {
-				after, err := os.ReadFile(path)
-				if err != nil || string(after) != string(before) {
-					t.Fatalf("отказ изменил %s: %v", filepath.Base(path), err)
+			local := t.TempDir()
+			message := requireRefusal(t, shotAlreadyQueued, []string{"M02"}, func() error {
+				lock := projectfs.LockProject(root)
+				defer lock.Unlock()
+				target, err := (&workflowTool{root: root}).park(directory, "user_saved", local)
+				if target != "" {
+					t.Fatalf("получена цель переноса: %s", target)
 				}
-			}
+				return err
+			}, root, local)
+			checkCommand(t, root, local, message, "park", "--dir", directory)
 			entries, err := os.ReadDir(filepath.Join(root, "plan", "awaiting"))
 			if err != nil || len(entries) != len(queueBefore) {
 				t.Fatalf("отказ создал вторую папку очереди: %d, %v", len(entries), err)

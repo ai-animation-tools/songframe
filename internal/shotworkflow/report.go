@@ -270,7 +270,7 @@ func (t *workflowTool) park(dirArg, waitReason, localDir string) (string, error)
 	to := "plan/awaiting/" + shot
 	target := toolrt.JoinPath(root, to)
 	if _, err := os.Lstat(target); err == nil {
-		return "", valueError("Пакет " + shot + " уже есть в очереди; сначала прочитайте и решите его судьбу.")
+		return "", refuse(shotAlreadyQueued, shot)
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return "", toolrt.OSErrorFrom(err, target)
 	}
@@ -279,7 +279,7 @@ func (t *workflowTool) park(dirArg, waitReason, localDir string) (string, error)
 		return "", err
 	}
 	if queued {
-		return "", valueError("Пакет " + shot + " уже есть в очереди; сначала прочитайте и решите его судьбу.")
+		return "", refuse(shotAlreadyQueued, shot)
 	}
 	used, err := spend.UsedAttempts(root)
 	if err != nil {

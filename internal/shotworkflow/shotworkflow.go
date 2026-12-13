@@ -348,6 +348,9 @@ func finish(out *toolcli.Printer, err error) toolcli.Output {
 	if code, ok := err.(exitCode); ok {
 		return out.Exit(int(code))
 	}
+	if rejected, ok := err.(*refusal); ok {
+		err = rejected.Exception
+	}
 	// Ошибки Go вне модели исключений возникают только в файловых операциях — это OSError.
 	if _, isToolError := err.(*toolrt.Exception); !isToolError {
 		return out.Fail("Ошибка файлов пакета; сырой вывод скрыт.")

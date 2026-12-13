@@ -250,7 +250,7 @@ func RestoreFrameVariant(directory, id, name string) error {
 		defer lock.Changed()
 	}
 
-	data, keyframe, err := replaceableFrame(directory, id, "прежний вариант опоры в этой попытке не вернуть")
+	data, keyframe, err := replaceableFrame(directory, id, restoreLocked)
 	if err != nil {
 		return err
 	}
@@ -271,7 +271,7 @@ func RestoreFrameVariant(directory, id, name string) error {
 		return err
 	}
 	if digest != entry.SHA256 {
-		return valueError(id + ": файл прежнего варианта изменён после сохранения.")
+		return refuse(variantChanged, id)
 	}
 	if err := archiveFrame(directory, keyframe, digest, name); err != nil {
 		return err
@@ -298,12 +298,12 @@ func ReplaceFrameFile(directory, id, source string) error {
 		defer lock.Changed()
 	}
 
-	data, keyframe, err := replaceableFrame(directory, id, "утверждённую опору в этой попытке не заменить")
+	data, keyframe, err := replaceableFrame(directory, id, replacementLocked)
 	if err != nil {
 		return err
 	}
 	if !toolrt.Truthy(keyframe.Value("approved")) {
-		return valueError(id + ": опора не утверждена; свой файл ставится кнопкой «Свой файл» её карточки.")
+		return refuse(frameNotApproved, id)
 	}
 	suffix := strings.ToLower(filepath.Ext(source))
 	if !contains(imageSuffixes, suffix) || !toolrt.IsFile(source) {
@@ -317,7 +317,7 @@ func ReplaceFrameFile(directory, id, source string) error {
 		if same, err := sha(current); err != nil {
 			return err
 		} else if same == digest {
-			return valueError(id + ": этот файл уже стоит опорой.")
+			return refuse(sameFrameFile, id)
 		}
 	}
 	if err := archiveFrame(directory, keyframe, digest); err != nil {
@@ -331,9 +331,9 @@ func ReplaceFrameFile(directory, id, source string) error {
 }
 
 // replaceableFrame — workflow.json попытки и опора id, если её файл можно заменить кандидатом:
-// видеопромпт не утверждён, запроса видео нет, этап из reopenStages (как у reopen). what —
-// окончание отказа после утверждённого промпта («… в этой попытке не вернуть»).
-func replaceableFrame(directory, id, what string) (*toolrt.Dict, *toolrt.Dict, error) {
+// видеопромпт не утверждён, запроса видео нет, этап из reopenStages (как у reopen). locked различает
+// возврат из истории и замену своим файлом при уже согласованном промпте.
+func replaceableFrame(directory, id string, locked refusalReason) (*toolrt.Dict, *toolrt.Dict, error) {
 	data, err := load(directory)
 	if err != nil {
 		return nil, nil, err
@@ -344,7 +344,7 @@ func replaceableFrame(directory, id, what string) (*toolrt.Dict, *toolrt.Dict, e
 	}
 	prompt, _ := data.Value("prompt").(*toolrt.Dict)
 	if (prompt != nil && toolrt.Truthy(prompt.Value("approved"))) || toolrt.Truthy(data.Value("request_dir")) {
-		return nil, nil, valueError("Видеопромпт уже утверждён или запрос подготовлен: " + what + "; создайте исправленную попытку.")
+		return nil, nil, refuse(locked, id)
 	}
 	stage := toolrt.Str(data.Value("stage"))
 	if !contains(reopenStages, stage) {

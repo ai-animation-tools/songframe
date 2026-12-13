@@ -3,7 +3,6 @@ package shotworkflow
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -40,7 +39,8 @@ func TestAddFrameNoteWritesActiveNote(t *testing.T) {
 	note, _ := get(notes[0], "note", nil)
 	scope, _ := get(notes[0], "scope", nil)
 	active, _ := get(notes[0], "active", nil)
-	if note != "Иван смотрит в камеру" || scope != "frame" || active != true {
+	frame, _ := get(notes[0], "frame", nil)
+	if frame != "K01" || note != "Иван смотрит в камеру" || scope != "frame" || active != true {
 		t.Fatalf("запись %v", notes[0])
 	}
 }
@@ -48,10 +48,12 @@ func TestAddFrameNoteWritesActiveNote(t *testing.T) {
 // Утверждённую опору меняет только возврат на доработку; пустое указание не записывается.
 func TestAddFrameNoteRejectsApprovedAndEmpty(t *testing.T) {
 	directory := writeFrameNotePackage(t)
-	if err := AddFrameNote(directory, "K02", "текст", "frame"); err == nil || !strings.Contains(err.Error(), "утверждена") {
-		t.Fatalf("утверждённая опора: %v", err)
-	}
-	if err := AddFrameNote(directory, "K01", "   ", "frame"); err == nil {
-		t.Fatal("пустое указание принято")
-	}
+	requireRefusal(t, noteOnApprovedFrame, []string{"K02"}, func() error {
+		return AddFrameNote(directory, "K02", "текст", "frame")
+	}, directory)
+	unchanged(t, func() {
+		if err := AddFrameNote(directory, "K01", "   ", "frame"); err == nil {
+			t.Fatal("пустое указание принято")
+		}
+	}, directory)
 }

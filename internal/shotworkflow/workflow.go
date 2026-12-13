@@ -161,12 +161,12 @@ func pendingIDs(data *toolrt.Dict) ([]any, error) {
 	return result, nil
 }
 
-// pendingReferences — ID референсов видео по референсам (workflow references), которые ещё не
-// приняты; пустой или неразборчивый список — нет референсов, их ID «план референсов пуст».
-func pendingReferences(data *toolrt.Dict) []string {
+// pendingReferences возвращает ID непринятых картинок по порядку. Второй результат
+// отличает непустой список с принятыми картинками от отсутствующего или нечитаемого.
+func pendingReferences(data *toolrt.Dict) ([]string, bool) {
 	items, err := toolrt.Iter(data.Value("references"))
 	if err != nil || len(items) == 0 {
-		return []string{"план референсов пуст"}
+		return nil, false
 	}
 	result := []string{}
 	for _, entry := range items {
@@ -179,7 +179,7 @@ func pendingReferences(data *toolrt.Dict) []string {
 			result = append(result, id)
 		}
 	}
-	return result
+	return result, true
 }
 
 // editSourceReady — у правки видео исходник edit.path совпадает с edit.sha256, а все картинки
@@ -445,7 +445,7 @@ func (t *workflowTool) planKeyframes(dirArg string, requestSeconds toolrt.Int, m
 			return nil, err
 		}
 		if notGreater {
-			return nil, valueError("Длительность запроса должна быть строго больше монтажного окна по правилу проекта.")
+			return nil, refuse(requestNotLonger)
 		}
 	}
 	request, err := requestSeconds.Float()
@@ -484,7 +484,7 @@ func (t *workflowTool) planKeyframes(dirArg string, requestSeconds toolrt.Int, m
 	switch {
 	case none:
 		if len(middles) > 0 || single || static {
-			return nil, valueError("У плана без опор нет промежуточных опор и других режимов опор.")
+			return nil, refuse(conflictingFrameModes)
 		}
 		points = nil
 	case static:
@@ -746,11 +746,15 @@ func (t *workflowTool) approvePromptData(directory string, data *toolrt.Dict, fi
 			return nil, valueError("У правки видео нет опор.")
 		}
 	} else if toolrt.Equal(data.Value("generation_method"), "references") {
-		if waiting := pendingReferences(data); len(waiting) > 0 || len(items) > 0 {
-			if len(waiting) == 0 {
-				return nil, valueError("У видео по референсам нет опор.")
-			}
-			return nil, valueError("Сначала примите все референсы: " + strings.Join(waiting, ", "))
+		waiting, present := pendingReferences(data)
+		if !present {
+			return nil, refuse(noReferences)
+		}
+		if len(waiting) > 0 {
+			return nil, refuse(unapprovedReferences, waiting...)
+		}
+		if len(items) > 0 {
+			return nil, valueError("У видео по референсам нет опор.")
 		}
 	} else if len(items) == 0 || len(pending) > 0 {
 		names := make([]string, len(pending))
@@ -1315,14 +1319,14 @@ func (t *workflowTool) reopenPrompt(dirArg, note string) (*toolrt.Dict, error) {
 	}
 	prompt, ok := data.Value("prompt").(*toolrt.Dict)
 	if !ok || !toolrt.Truthy(prompt.Value("approved")) {
-		return nil, valueError("Видеопромпт не утверждён: доработка задаётся ответом revise на его вопрос.")
+		return nil, refuse(promptNotApproved)
 	}
 	if toolrt.Strip(note) == "" {
-		return nil, valueError("Для возврата видеопромпта на доработку нужно замечание.")
+		return nil, refuse(promptNoteRequired)
 	}
 	stage := toolrt.Str(data.Value("stage"))
 	if !contains(reopenPromptStages, stage) {
-		return nil, valueError("На этапе " + stage + " видеопромпт вернуть нельзя: запрос уже отправлен или пакет в очереди; исправленный промпт делается в новой попытке.")
+		return nil, refuse(promptStageLocked, stage)
 	}
 	data.Set("prompt", unapprovedPrompt(prompt))
 	data.Set("approved_prompt_sha256", nil)
@@ -1382,7 +1386,7 @@ func AddFrameNote(directory, frame, note, scope string) error {
 		return err
 	}
 	if toolrt.Truthy(keyframe.Value("approved")) {
-		return valueError(frame + ": опора уже утверждена; замечание задаётся возвратом на доработку.")
+		return refuse(noteOnApprovedFrame, frame)
 	}
 	entry, err := addNote(data, frame, note, scope)
 	if err != nil {

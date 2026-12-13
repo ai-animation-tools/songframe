@@ -4,8 +4,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
+
+	"songframe/internal/toolrt"
 )
 
 // writeImage — «изображение» с заданным содержимым: инструмент проверяет только расширение и байты.
@@ -136,20 +137,38 @@ func TestRestoreFrameVariantGuards(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	variants, _ := FrameVariants(directory, "K01")
-	if err := RestoreFrameVariant(directory, "K02", variants[0].Name); err == nil {
-		t.Fatal("вариант другой опоры принят")
+	variants, err := FrameVariants(directory, "K01")
+	if err != nil || len(variants) != 1 {
+		t.Fatalf("история: %v, %v", variants, err)
 	}
-	if err := RestoreFrameVariant(directory, "K01", "../K01-x"); err == nil {
-		t.Fatal("путь вместо имени принят")
-	}
-	data, _ := load(directory)
-	data.Value("prompt").(interface{ Set(string, any) }).Set("approved", true)
-	if _, err := save(directory, data); err != nil {
-		t.Fatal(err)
-	}
-	if err := RestoreFrameVariant(directory, "K01", variants[0].Name); err == nil || !strings.Contains(err.Error(), "утверждён") {
-		t.Fatalf("после утверждения промпта: %v", err)
+	unchanged(t, func() {
+		if err := RestoreFrameVariant(directory, "K02", variants[0].Name); err == nil {
+			t.Fatal("вариант другой опоры принят")
+		}
+		if err := RestoreFrameVariant(directory, "K01", "../K01-x"); err == nil {
+			t.Fatal("путь вместо имени принят")
+		}
+	}, directory)
+	for _, guard := range []string{"prompt", "request_dir"} {
+		t.Run(guard, func(t *testing.T) {
+			data, err := load(directory)
+			if err != nil {
+				t.Fatal(err)
+			}
+			data.Value("prompt").(*toolrt.Dict).Set("approved", guard == "prompt")
+			if guard == "request_dir" {
+				data.Set("request_dir", "request-01")
+			}
+			if _, err := save(directory, data); err != nil {
+				t.Fatal(err)
+			}
+			requireRefusal(t, restoreLocked, []string{"K01"}, func() error {
+				return RestoreFrameVariant(directory, "K01", variants[0].Name)
+			}, directory)
+			requireRefusal(t, replacementLocked, []string{"K01"}, func() error {
+				return ReplaceFrameFile(directory, "K01", filepath.Join(outside, "а.png"))
+			}, directory, outside)
+		})
 	}
 }
 
@@ -170,12 +189,15 @@ func TestReplaceFrameFile(t *testing.T) {
 	if _, err := save(directory, data); err != nil {
 		t.Fatal(err)
 	}
-	if err := ReplaceFrameFile(directory, "K01", filepath.Join(outside, "agent.png")); err == nil || !strings.Contains(err.Error(), "уже стоит") {
-		t.Fatalf("тот же файл: %v", err)
-	}
-	if err := ReplaceFrameFile(directory, "K01", writeImage(t, filepath.Join(outside, "own.txt"), "текст")); err == nil {
-		t.Fatal("не изображение принято")
-	}
+	requireRefusal(t, sameFrameFile, []string{"K01"}, func() error {
+		return ReplaceFrameFile(directory, "K01", filepath.Join(outside, "agent.png"))
+	}, directory, outside)
+	invalid := writeImage(t, filepath.Join(outside, "own.txt"), "текст")
+	unchanged(t, func() {
+		if err := ReplaceFrameFile(directory, "K01", invalid); err == nil {
+			t.Fatal("не изображение принято")
+		}
+	}, directory, outside)
 	if err := ReplaceFrameFile(directory, "K01", writeImage(t, filepath.Join(outside, "own.png"), "свой")); err != nil {
 		t.Fatal(err)
 	}
@@ -201,9 +223,10 @@ func TestReplaceFrameFile(t *testing.T) {
 		t.Fatalf("прежний вариант %q", content)
 	}
 	// Неутверждённой опоре свой файл ставит предложение опор, а не эта замена.
-	if err := ReplaceFrameFile(directory, "K01", writeImage(t, filepath.Join(outside, "again.png"), "ещё")); err == nil || !strings.Contains(err.Error(), "не утверждена") {
-		t.Fatalf("неутверждённая опора: %v", err)
-	}
+	next := writeImage(t, filepath.Join(outside, "again.png"), "ещё")
+	requireRefusal(t, frameNotApproved, []string{"K01"}, func() error {
+		return ReplaceFrameFile(directory, "K01", next)
+	}, directory, outside)
 }
 
 // Возврат без замечания приложением: утверждение снято, замечание не записано; команда reopen
@@ -304,22 +327,13 @@ func TestFrameHistoryRefusalsPreserveFiles(t *testing.T) {
 	if err != nil || len(variants) != 1 {
 		t.Fatalf("история: %v %v", variants, err)
 	}
+	if frameBytes(t, directory, "K01") != "второй" {
+		t.Fatal("до возврата нет второй опоры")
+	}
 	writeImage(t, variants[0].ImagePath, "чужие байты")
-	original, err := os.ReadFile(filepath.Join(directory, "workflow.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := RestoreFrameVariant(directory, "K01", variants[0].Name); err == nil || !strings.Contains(err.Error(), "изменён") {
-		t.Fatalf("повреждённый вариант: %v", err)
-	}
-	current, err := os.ReadFile(filepath.Join(directory, "workflow.json"))
-	if err != nil || string(current) != string(original) || frameBytes(t, directory, "K01") != "второй" {
-		t.Fatalf("отказ изменил текущую опору: %v", err)
-	}
-	data, err := os.ReadFile(variants[0].ImagePath)
-	if err != nil || string(data) != "чужие байты" {
-		t.Fatalf("отказ уничтожил выбранный файл: %v", err)
-	}
+	requireRefusal(t, variantChanged, []string{"K01"}, func() error {
+		return RestoreFrameVariant(directory, "K01", variants[0].Name)
+	}, directory)
 	// Нефайловая цель записи метаданных заставляет архив вернуть перемещённый оригинал.
 	// Время больше не движется: имя совпадает с созданной директорией.
 	at := Now()

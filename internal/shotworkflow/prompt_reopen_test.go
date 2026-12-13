@@ -9,6 +9,11 @@ import (
 	"songframe/internal/toolrt"
 )
 
+const (
+	promptContent  = "текст"
+	requestContent = `{"prompt":"текст"}`
+)
+
 // writePromptPackage — пакет с утверждёнными опорами и видеопромптом на этапе stage; requestDir —
 // подготовленный запрос или "" (null).
 func writePromptPackage(t *testing.T, stage, requestDir string) string {
@@ -17,6 +22,15 @@ func writePromptPackage(t *testing.T, stage, requestDir string) string {
 	request := "null"
 	if requestDir != "" {
 		request = `"` + requestDir + `"`
+		if err := os.Mkdir(filepath.Join(directory, requestDir), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(directory, requestDir, "request.json"), []byte(requestContent), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(directory, "video-prompt.txt"), []byte(promptContent), 0o600); err != nil {
+		t.Fatal(err)
 	}
 	document := `{"schema_version":1,"shot":"M01","mode":"shot","stage":"` + stage + `","wait_reason":null,` +
 		`"request_dir":` + request + `,"description_approved":true,"scene_sha256":"x","timing":{},` +
@@ -37,6 +51,11 @@ func TestReopenPromptKeepsFramesAndDropsRequest(t *testing.T) {
 	tool := &workflowTool{root: directory}
 	if _, err := tool.reopenPrompt(directory, "  короче, без титров  "); err != nil {
 		t.Fatal(err)
+	}
+	for name, want := range map[string]string{"video-prompt.txt": promptContent, "request-01/request.json": requestContent} {
+		if got, err := os.ReadFile(filepath.Join(directory, name)); err != nil || string(got) != want {
+			t.Fatalf("изменён %s: %v", name, err)
+		}
 	}
 	data, err := load(directory)
 	if err != nil {
@@ -61,25 +80,41 @@ func TestReopenPromptKeepsFramesAndDropsRequest(t *testing.T) {
 	if approved != true || data.Value("description_approved") != true {
 		t.Fatalf("опоры или описание сброшены: %v", data)
 	}
+	// Этап уже допускает возврат, но без нового утверждения второй revise затрёт первый.
+	requireRefusal(t, promptNotApproved, nil, func() error {
+		_, err := tool.reopenPrompt(directory, "другое замечание")
+		return err
+	}, directory)
 }
 
-// Без замечания, с неутверждённым промптом и после отправки промпт не возвращается.
+// Для возврата нужно замечание и утверждённый промпт. Очередь и отправка закрывают возврат.
 func TestReopenPromptRefusals(t *testing.T) {
-	tool := &workflowTool{}
-	directory := writePromptPackage(t, "request_choice", "request-01")
-	tool.root = directory
-	if _, err := tool.reopenPrompt(directory, "   "); err == nil || !strings.Contains(err.Error(), "замечание") {
-		t.Fatalf("пустое замечание: %v", err)
-	}
-	sent := writePromptPackage(t, "submitted", "request-01")
-	tool.root = sent
-	if _, err := tool.reopenPrompt(sent, "текст"); err == nil || !strings.Contains(err.Error(), "новой попытке") {
-		t.Fatalf("отправленный запрос: %v", err)
-	}
-	fresh := writeFrameNotePackage(t)
-	tool.root = fresh
-	if _, err := tool.reopenPrompt(fresh, "текст"); err == nil || !strings.Contains(err.Error(), "не утверждён") {
-		t.Fatalf("неутверждённый промпт: %v", err)
+	for _, tc := range []struct {
+		stage, note string
+		reason      refusalReason
+		subjects    []string
+	}{
+		{"request_choice", "   ", promptNoteRequired, nil},
+		{"submitted", "текст", promptStageLocked, []string{"submitted"}},
+		{"ready", "текст", promptStageLocked, []string{"ready"}},
+		{"keyframes_review", "текст", promptNotApproved, nil},
+	} {
+		t.Run(tc.stage, func(t *testing.T) {
+			var directory string
+			if tc.stage == "keyframes_review" {
+				directory = writeFrameNotePackage(t)
+			} else {
+				directory = writePromptPackage(t, tc.stage, "request-01")
+			}
+			message := requireRefusal(t, tc.reason, tc.subjects, func() error {
+				result, err := (&workflowTool{root: directory}).reopenPrompt(directory, tc.note)
+				if result != nil {
+					t.Fatal("получен изменённый пакет")
+				}
+				return err
+			}, directory)
+			checkCommand(t, directory, "", message, "reopen-prompt", "--dir", directory, "--note", tc.note)
+		})
 	}
 }
 

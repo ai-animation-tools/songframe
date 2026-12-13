@@ -475,6 +475,10 @@ WAV входит в запрос видео как единственный зв
 
 ## Проверка реализации
 
+В [рабочем пакете плана](../internal/shotworkflow/shotworkflow.go) запреты на изменение опор, возврат промпта, повторную постановку в очередь и подготовку видео по референсам проверяются [по причине и её параметрам](../internal/shotworkflow/texts.go). Например, пустой список референсов и список с непринятыми картинками останавливают утверждение по разным причинам. Во втором случае в сообщении нужны номера всех непринятых картинок в порядке плана.
+
+[Общие проверки отказа](../internal/shotworkflow/refusal_test.go) сверяют имена и содержимое файлов до и после действия. Для команд отдельно проверяют код 1, пустой stdout и передачу объяснения в stderr. Только перенос в очередь запрашивает каталог локального журнала. Для адресной проверки из корня репозитория выполните `go test ./internal/shotworkflow -count=1 -run 'Test(AddFrameNote|RestoreFrameVariant|ReplaceFrameFile|FrameHistoryRefusals|Park|ReopenPrompt|PlanKeyframes|ApprovePrompt)'`.
+
 Поведение сверяется с эталонами ([описание доменов](../testdata/golden/README.md)): `production-workflow`, `production-frames`, `production-workflow-apply`, `production-view`, `production-tools`, `shot-workflow`, `media-request`, `cost-check`, `cut-speech`, `video-review`, `derived-workflow` и др. Общая логика проверяется на тестовом провайдере `test` ([internal/mediatest](../internal/mediatest/mediatest.go)) и поддельном агенте без сети и платных запросов; счётчик вызовов сервиса и хеши защищённых материалов показывают отсутствие лишней отправки. `TestPaidCycleWithRealRender` в `internal/production` проходит оценку, согласие, отправку, скачивание, сводку и приёмку участка с настоящим FFmpeg (без него пропускается).
 
 ```sh

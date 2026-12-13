@@ -2,12 +2,15 @@ package app
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
 	"songframe/internal/golden"
+	"songframe/internal/mediaadapters"
 	"songframe/internal/mediatest"
 	"songframe/internal/productionworkflow"
 	"songframe/internal/savedlooks"
@@ -184,19 +187,103 @@ func TestSavedLooksForeign(t *testing.T) {
 	}
 }
 
-// TestSavedLooksUnsupported — провайдер видео без образов и проект без провайдера: блока нет,
-// сеть не трогается.
+// TestSavedLooksUnsupported — если провайдер не выбран или не поддерживает образы, блок скрыт.
+// Даже прямой вызов из уже открытого окна не должен затронуть аккаунт и прежние привязки.
 func TestSavedLooksUnsupported(t *testing.T) {
-	looks := &SavedLooksService{stateDir: func() (string, error) { return t.TempDir(), nil }}
-	for _, provider := range []string{"codex", ""} {
-		view, err := looks.View(context.Background(), looksProject(t, provider), false)
-		if err != nil || view.Supported || view.Report != nil || view.Rules != nil {
-			t.Fatalf("%q: %+v %v", provider, view, err)
+	ctx := context.Background()
+	check := func(t *testing.T, project, wantProvider string) {
+		service, err := mediatest.New(t.TempDir(), nil)
+		if err != nil {
+			t.Fatal(err)
 		}
+		t.Cleanup(service.Register())
+
+		state := t.TempDir()
+		writeFiles(t, project, map[string]string{
+			"source/heroes/front.png": string(mediatest.BuiltinPNG),
+			"source/heroes/side.png":  string(mediatest.BuiltinPNG),
+		})
+		store := savedlooks.Store{Dir: state}
+		binding := savedlooks.Binding{Account: mediatest.DefaultAccount, Project: project, Reference: "hero", Look: "look-1", Images: []string{"s1"}}
+		if err := store.Bind(mediatest.ID, binding); err != nil {
+			t.Fatal(err)
+		}
+		files, bindings := treeDigest(t, project), treeDigest(t, state)
+		looks := &SavedLooksService{models: unexpectedLookModel{t}, stateDir: func() (string, error) {
+			t.Error("запрошен каталог привязок без поддержки образов")
+			return state, nil
+		}}
+		checkEffects := func(action string) {
+			t.Helper()
+			if calls := service.Calls(""); len(calls) != 0 {
+				t.Fatalf("%s: вызовов провайдера %d, первый — %v", action, len(calls), calls[0].Value("action"))
+			}
+			if treeDigest(t, project) != files || treeDigest(t, state) != bindings {
+				t.Fatalf("%s: изменились файлы проекта или привязки", action)
+			}
+		}
+		for _, refresh := range []bool{false, true} {
+			view, err := looks.View(ctx, project, refresh)
+			if err != nil || view != (SavedLooksView{Provider: wantProvider}) {
+				t.Fatalf("View при refresh=%v: %+v %v", refresh, view, err)
+			}
+			checkEffects("View")
+		}
+		shot, err := looks.Shot(ctx, project, "M01", "references")
+		if err != nil || !reflect.DeepEqual(shot, ShotLooksView{Kinds: []string{}, Heroes: []ShotLook{}}) {
+			t.Fatalf("Shot: %+v %v", shot, err)
+		}
+		checkEffects("Shot")
+
+		denied := func(action string, view SavedLooksView, err error) {
+			t.Helper()
+			if !errors.Is(err, errLooksUnsupported) || view != (SavedLooksView{}) {
+				t.Fatalf("%s: ожидался отказ без результата, получено %+v %v", action, view, err)
+			}
+			// Окно получает объяснение сервиса целиком, на любом языке.
+			if strings.TrimSpace(err.Error()) == "" || err.Error() != errLooksUnsupported.Error() {
+				t.Fatalf("%s: потеряно или изменено объяснение отказа: %q", action, err)
+			}
+			checkEffects(action)
+		}
+		input := SavedLookInput{Name: "Герой", Kind: "character", Cover: "heroes/front.png", Extra: []string{"heroes/side.png"}}
+		view, err := looks.Create(ctx, project, "hero", input)
+		denied("Create", view, err)
+		view, err = looks.Bind(ctx, project, "hero", "look-1", false)
+		denied("Bind", view, err)
+		view, err = looks.Unbind(ctx, project, "hero")
+		denied("Unbind", view, err)
+		view, err = looks.Remove(ctx, project, "look-1")
+		denied("Remove", view, err)
 	}
-	if _, err := looks.Unbind(context.Background(), looksProject(t, "codex"), "hero"); err == nil || !strings.Contains(err.Error(), "не хранит") {
-		t.Fatalf("действие без поддержки: %v", err)
-	}
+
+	t.Run("empty", func(t *testing.T) {
+		check(t, looksProject(t, ""), "")
+	})
+	t.Run("unknown", func(t *testing.T) {
+		check(t, looksProject(t, "none"), "none")
+	})
+	t.Run("without-library", func(t *testing.T) {
+		const provider = "test-basic"
+		t.Cleanup(mediaadapters.Register(provider, rulesOnly{}))
+		check(t, looksProject(t, provider), provider)
+	})
+	t.Run("unconfirmed", func(t *testing.T) {
+		// Рабочая библиотека подключена, но одного ID в настройках недостаточно.
+		project := looksProject(t, mediatest.ID)
+		writeFiles(t, project, map[string]string{
+			"plan/project.json": `{"name":"Клип","generation":{"video":{"provider":"test","provider_selected":false}}}`,
+		})
+		check(t, project, "")
+	})
+}
+
+// unexpectedLookModel замечает лишний подбор модели даже при пустом ответе Shot.
+type unexpectedLookModel struct{ t *testing.T }
+
+func (m unexpectedLookModel) ExpectedLookModel(context.Context, string, string) (productionworkflow.LookModel, error) {
+	m.t.Error("запрошена модель плана без поддержки образов")
+	return productionworkflow.LookModel{}, nil
 }
 
 // treeDigest — пути и байты всех файлов папки: проверка, что проект не изменился.

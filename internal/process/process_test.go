@@ -4,8 +4,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -32,6 +35,14 @@ func TestHelperProcess(t *testing.T) {
 	}
 	switch mode {
 	case "exit":
+		// Отдельная отметка каждого запуска переживёт повтор с тем же выводом.
+		call, err := os.CreateTemp(flag.Arg(0), "run-*")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := call.Close(); err != nil {
+			t.Fatal(err)
+		}
 		fmt.Fprint(os.Stdout, "вывод")
 		fmt.Fprint(os.Stderr, "причина сбоя")
 		os.Exit(7)
@@ -79,34 +90,83 @@ func TestHelperProcess(t *testing.T) {
 	os.Exit(2)
 }
 
-// TestRunExitCode проверяет код выхода, захват обоих потоков и тип ошибки.
-func TestRunExitCode(t *testing.T) {
-	command := helper("exit")
-	command.StdoutLimit, command.StderrLimit = 1024, 1024
-	result, err := Run(context.Background(), command)
-	var exit *ExitError
-	if !errors.As(err, &exit) || exit.Code != 7 || result.Code != 7 {
-		t.Fatalf("ожидался код 7: %v %+v", err, result)
-	}
-	if string(result.Stdout) != "вывод" || string(result.Stderr) != "причина сбоя" {
-		t.Fatalf("неверный захват: %q %q", result.Stdout, result.Stderr)
-	}
-	if !strings.Contains(err.Error(), "кодом 7") {
+// exitCommand отделяет следы запуска помощника от рабочей папки.
+// И после сбоя, и при отмене до запуска в ней должен остаться только исходник.
+func exitCommand(t *testing.T, wantCalls int) Command {
+	t.Helper()
+	calls := t.TempDir()
+	command := helper("exit", calls)
+	command.Dir = t.TempDir()
+	input := filepath.Join(command.Dir, "input")
+	if err := os.WriteFile(input, []byte("исходник"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() {
+		runs, err := os.ReadDir(calls)
+		if err != nil || len(runs) != wantCalls {
+			t.Errorf("запусков %d, ожидалось %d: %v", len(runs), wantCalls, err)
+		}
+		files, err := os.ReadDir(command.Dir)
+		if err != nil || len(files) != 1 {
+			t.Errorf("состав рабочей папки: %v, %v", files, err)
+		}
+		if data, err := os.ReadFile(input); err != nil || string(data) != "исходник" {
+			t.Errorf("исходник после команды: %q, %v", data, err)
+		}
+	})
+	return command
 }
 
-// TestRunStreams проверяет потоковую передачу с признаком потока и успешный код 0.
-func TestRunStreams(t *testing.T) {
-	var out, errText strings.Builder
-	command := helper("both")
-	command.OnOutput = func(data []byte, stderr bool) {
+// collectStreams собирает каждый поток независимо от границ фрагментов и порядка их прихода.
+func collectStreams(out, errText *strings.Builder) func([]byte, bool) {
+	return func(data []byte, stderr bool) {
 		if stderr {
 			errText.Write(data)
 		} else {
 			out.Write(data)
 		}
 	}
+}
+
+// TestRunExitCode проверяет код для вызывающего и менеджера заданий.
+// При ненулевом выходе оба потока нужны и в журнале, и в результате.
+func TestRunExitCode(t *testing.T) {
+	command := exitCommand(t, 1)
+	command.StdoutLimit, command.StderrLimit = 1024, 1024
+	var out, errText strings.Builder
+	command.OnOutput = collectStreams(&out, &errText)
+	result, err := Run(context.Background(), command)
+	var exit *ExitError
+	var start *StartError
+	if !errors.As(err, &exit) || exit.Signal != "" || errors.As(err, &start) ||
+		errors.Is(err, ErrCanceled) || errors.Is(err, ErrTimeout) {
+		t.Fatalf("ожидалось завершение без сигнала: %T, %v", err, err)
+	}
+	if exit.Code != 7 || exit.ExitCode() != 7 || result.Code != 7 {
+		t.Fatalf("код в ошибке %d, в ExitCode() %d, в результате %d", exit.Code, exit.ExitCode(), result.Code)
+	}
+	if result.StdoutTruncated || result.StderrTruncated ||
+		string(result.Stdout) != "вывод" || string(result.Stderr) != "причина сбоя" {
+		t.Fatalf("неверный захват: %+v", result)
+	}
+	if out.String() != string(result.Stdout) || errText.String() != string(result.Stderr) {
+		t.Fatalf("потоки для журнала: %q %q", out.String(), errText.String())
+	}
+
+	// Без stderr потребителю остаётся сообщение ошибки. В нём 70 и -7 не заменяют 7.
+	t.Run("message", func(t *testing.T) {
+		numbers := regexp.MustCompile(`[+-]?[0-9]+`).FindAllString(err.Error(), -1)
+		if err.Error() != fmt.Sprintf(textExitCode, 7) || len(numbers) != 1 || numbers[0] != "7" {
+			t.Fatalf("сообщение о коде выхода: %v", err)
+		}
+	})
+}
+
+// TestRunStreams проверяет потоковую передачу с признаком потока и успешный код 0.
+func TestRunStreams(t *testing.T) {
+	var out, errText strings.Builder
+	command := helper("both")
+	command.OnOutput = collectStreams(&out, &errText)
 	result, err := Run(context.Background(), command)
 	if err != nil || result.Code != 0 || out.String() != "раз" || errText.String() != "два" {
 		t.Fatalf("%v %+v %q %q", err, result, out.String(), errText.String())
@@ -147,9 +207,10 @@ func TestRunCanceledBeforeStart(t *testing.T) {
 	ctx, cancel := context.WithCancelCause(context.Background())
 	cause := errors.New("пользователь отменил")
 	cancel(cause)
-	_, err := Run(ctx, helper("exit"))
-	if !errors.Is(err, ErrCanceled) || !errors.Is(err, cause) {
-		t.Fatal(err)
+	result, err := Run(ctx, exitCommand(t, 0))
+	var exit *ExitError
+	if !errors.Is(err, ErrCanceled) || !errors.Is(err, cause) || errors.As(err, &exit) || result.Code != -1 {
+		t.Fatalf("отмена до запуска: %v, %+v", err, result)
 	}
 }
 

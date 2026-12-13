@@ -80,11 +80,14 @@ type ExitError struct {
 	Signal string
 }
 
+const textExitCode = "программа завершилась с кодом %d"
+
+// Error сообщает причину для журнала. При завершении сигналом кода выхода нет.
 func (e *ExitError) Error() string {
 	if e.Signal != "" {
 		return "программа остановлена сигналом " + e.Signal
 	}
-	return fmt.Sprintf("программа завершилась с кодом %d", e.Code)
+	return fmt.Sprintf(textExitCode, e.Code)
 }
 
 // ExitCode позволяет менеджеру заданий взять код шага без знания типа ошибки.

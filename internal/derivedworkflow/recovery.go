@@ -167,6 +167,14 @@ func shaEqual(current *string, value any) bool {
 	return dynvalue.StrictEqual(*current, value)
 }
 
+// KitConflictError отличает изменение целевого комплекта от порчи журнала или резерва.
+// В окно по-прежнему передаётся только объяснение с путём журнала.
+type KitConflictError struct {
+	Shot, Journal string `json:"-"`
+}
+
+func (e *KitConflictError) Error() string { return textRecoveryFailed(e.Journal) }
+
 // rollback возвращает один журнал publishing: проверки, затем комплект, файлы, журнал и staging.
 func rollback(project, name, directory, path string, journal *dynvalue.Object) error {
 	fail := errors.New(textRecoveryFailed(path))
@@ -197,7 +205,7 @@ func rollback(project, name, directory, path string, journal *dynvalue.Object) e
 		return err
 	}
 	if current != nil && !sameTree(current, before) && !sameTree(current, after) {
-		return fail
+		return &KitConflictError{Shot: shotName, Journal: path}
 	}
 	if before != nil {
 		saved, err := treeHashes(backup)

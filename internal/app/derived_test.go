@@ -5,16 +5,21 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"songframe/internal/derivedworkflow"
 	"songframe/internal/golden"
 	"songframe/internal/jobs"
 	"songframe/internal/mediacmd"
+	"songframe/internal/projectfs"
 	"songframe/internal/store"
 )
 
@@ -24,45 +29,139 @@ func hashText(text string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// interruptedDerived — журнал publishing первой приёмки: комплект опубликован, резерва нет.
-func interruptedDerived(t *testing.T, project, kitText string) string {
+// interruptedDerived оставляет опубликованный комплект первой приёмки и новый монтажный список.
+// При конфликте даже исправный резерв списка должен остаться нетронутым до разрешения конфликта.
+func interruptedDerived(t *testing.T, project string) string {
 	t.Helper()
 	id := strings.Repeat("a", 32)
 	history := "plan/derived-history/" + id
 	writeFiles(t, project, map[string]string{
-		"plan/project.json":              `{"name":"Тест"}`,
-		"assets/shots/M01/manifest.json": kitText,
-		history + "/journal.json": `{"schema_version":1,"id":"` + id + `","shot":"M01","state":"publishing","files":[],"directory":{` +
+		"plan/project.json":                   `{"name":"Тест"}`,
+		"assets/shots/M01/manifest.json":      "новый",
+		"plan/edit-list.md":                   "новый список",
+		history + "/before/plan/edit-list.md": "прежний список",
+		history + "/staging/mark.txt":         "копия",
+		history + "/journal.json": `{"schema_version":1,"id":"` + id + `","shot":"M01","state":"publishing","files":[` +
+			`{"path":"plan/edit-list.md","before":"` + hashText("прежний список") + `","after":"` + hashText("новый список") + `"}],"directory":{` +
 			`"path":"assets/shots/M01","backup":"` + history + `/before-kit","retired":"assets/replaced/M01/` + id + `","before_files":null,` +
 			`"after_files":{"manifest.json":"` + hashText("новый") + `"}}}`,
 	})
 	return filepath.Join(project, filepath.FromSlash(history), "journal.json")
 }
 
-// TestOpenRecoversDerivedPublication — открытие откатывает прерванную приёмку производного плана до
-// того, как проект станет текущим; конфликт с ручной правкой не открывает проект и сохраняет журнал.
+// TestOpenRecoversDerivedPublication проверяет откат первой приёмки до выбора проекта.
+// Работа продолжается и после обрыва самого отката, когда новый комплект уже удалён.
 func TestOpenRecoversDerivedPublication(t *testing.T) {
-	local := t.TempDir()
-	project := filepath.Join(t.TempDir(), "Клип")
-	journal := interruptedDerived(t, project, "новый")
-	if _, err := NewProjectService(&registrySpy{}, local).Open(project); err != nil {
-		t.Fatal(err)
+	for _, tc := range []struct {
+		name    string
+		removed bool
+	}{{"опубликован", false}, {"удалён", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			local, project := t.TempDir(), t.TempDir()
+			journal := interruptedDerived(t, project)
+			kit := filepath.Join(project, "assets", "shots", "M01")
+			if tc.removed {
+				if err := os.RemoveAll(kit); err != nil {
+					t.Fatal(err)
+				}
+			}
+			media := &registrySpy{}
+			opened, err := NewProjectService(media, local).Open(project)
+			if err != nil || opened.Path != project || !slices.Equal(media.roots, []string{project}) || len(media.paths) != 0 {
+				t.Fatalf("открытие после отката: %q, %v, %+v", opened.Path, err, media)
+			}
+			state := store.NewLocalState(local)
+			if current, err := state.Current(); err != nil || current != project {
+				t.Fatalf("выбран проект %q: %v", current, err)
+			}
+			if history, err := state.History(); err != nil || len(history) != 1 || history[0].Path != project {
+				t.Fatalf("история после открытия: %+v, %v", history, err)
+			}
+			for _, path := range []string{kit, filepath.Join(filepath.Dir(journal), "staging")} {
+				if _, err := os.Stat(path); !os.IsNotExist(err) {
+					t.Fatalf("после отката остался %s: %v", path, err)
+				}
+			}
+			if data, err := os.ReadFile(filepath.Join(project, "plan", "edit-list.md")); err != nil || string(data) != "прежний список" {
+				t.Fatalf("монтажный список не восстановлен: %q, %v", data, err)
+			}
+			var record struct{ State string }
+			if found, err := projectfs.ReadJSON(journal, &record); err != nil || !found || record.State != "rolled_back" {
+				t.Fatalf("состояние журнала после отката: %q, %v", record.State, err)
+			}
+			if err := projectfs.CheckWrite(project); err != nil {
+				t.Fatalf("запись после отката запрещена: %v", err)
+			}
+		})
 	}
-	if _, err := os.Stat(filepath.Join(project, "assets", "shots", "M01")); !os.IsNotExist(err) {
-		t.Fatalf("комплект не откатан: %v", err)
-	}
-	if data, _ := os.ReadFile(journal); !strings.Contains(string(data), `"state": "rolled_back"`) {
-		t.Fatalf("журнал: %s", data)
-	}
+}
 
-	other := filepath.Join(t.TempDir(), "Другой")
-	interruptedDerived(t, other, "руками")
-	_, err := NewProjectService(&registrySpy{}, local).Open(other)
-	if err == nil || !strings.Contains(err.Error(), "Не удалось восстановить приёмку производного плана") {
-		t.Fatalf("конфликт не обнаружен: %v", err)
-	}
-	if current, _ := store.NewLocalState(local).Current(); current != project {
-		t.Fatalf("текущий проект сменился: %q", current)
+// TestDerivedRecoveryConflict отличает внешнюю правку комплекта от порчи резерва документа.
+// Обе причины дают одинаковое сообщение, обе должны остановить восстановление до первой записи.
+func TestDerivedRecoveryConflict(t *testing.T) {
+	for _, tc := range []struct {
+		name, path  string
+		kitConflict bool
+	}{
+		{"правка", "assets/shots/M01/manifest.json", true},
+		{"добавление", "assets/shots/M01/notes.txt", true},
+		{"резерв", "before/plan/edit-list.md", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			local, project, other := filepath.Join(root, "profile"), filepath.Join(root, "Клип"), filepath.Join(root, "Другой")
+			journal := interruptedDerived(t, project)
+			base := project
+			if !tc.kitConflict {
+				base = filepath.Dir(journal)
+			}
+			writeFiles(t, base, map[string]string{tc.path: "руками"})
+			interruptedDerived(t, other)
+			state := store.NewLocalState(local)
+			if err := state.Touch(other, "Другой"); err != nil {
+				t.Fatal(err)
+			}
+			if err := state.WriteCurrent(other); err != nil {
+				t.Fatal(err)
+			}
+			check := func(action string, run func() error) {
+				t.Helper()
+				files, dirs := treeOf(t, root)
+				err := run()
+				var conflict *derivedworkflow.KitConflictError
+				if err == nil || errors.As(err, &conflict) != tc.kitConflict {
+					t.Fatalf("%s: неверная причина отказа при изменении %s: %v", action, tc.path, err)
+				}
+				if conflict != nil && (conflict.Shot != "M01" || conflict.Journal != journal) {
+					t.Fatalf("%s: конфликт другого плана или журнала: %s, %s", action, conflict.Shot, conflict.Journal)
+				}
+				// В объяснении нужен путь, по которому можно найти журнал этой приёмки.
+				if !strings.Contains(err.Error(), journal) {
+					t.Fatalf("%s: потерян путь журнала %s: %v", action, journal, err)
+				}
+				var blocked *projectfs.BlockedError
+				if !errors.As(projectfs.CheckWrite(project), &blocked) || blocked.Root != project {
+					t.Fatalf("%s: журнал не блокирует запись в проект", action)
+				}
+				after, folders := treeOf(t, root)
+				if !maps.Equal(files, after) || !slices.Equal(dirs, folders) {
+					t.Fatalf("%s: изменились проекты или профиль", action)
+				}
+			}
+			check("Open", func() error {
+				media := &registrySpy{}
+				opened, err := NewProjectService(media, local).Open(project)
+				if opened.Path != "" || len(media.roots) != 0 || len(media.paths) != 0 {
+					t.Fatalf("проект открыт или зарегистрированы медиа: %q, %+v", opened.Path, media)
+				}
+				return err
+			})
+			// При запуске первая ошибка должна остановить обход до проекта из истории.
+			if err := state.WriteCurrent(project); err != nil {
+				t.Fatal(err)
+			}
+			check("RecoverProjects", func() error { return derivedworkflow.RecoverProjects(local) })
+		})
 	}
 }
 

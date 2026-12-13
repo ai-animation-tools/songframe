@@ -81,6 +81,8 @@ FFmpeg и ffprobe нужны для среза речи, приёмки, тех�
 
 **«Проба стыков» запускается отдельно.** Выберите один план или несколько подряд и нажмите «Собрать». [Проба](../internal/checks/reviews.go) сохраняет временный ролик и рецепт в `plan/batches`. Чтобы пропустить запись ролика и рецепта, включите «Только проверить, без создания видео» и нажмите «Проверить». При этом [проверка исходных медиа](../internal/buildreview/buildreview.go) всё равно использует ffprobe и FFmpeg.
 
+Если сервис получил неизвестный ID проверки, [TestRunRejects](../internal/checks/start_guard_test.go) сверяет причину и ID, отсутствие задания, вызовов инструмента и изменений файлов проекта и профиля. Затем на том же сервисе разрешён один запуск «Данных планов» с `--strict`. Подставной исполнитель проверяет папку, инструмент и аргументы.
+
 Для сопровождения пройдите от [страницы](../frontend/src/renderer/pages/ChecksPage/ChecksPage.tsx) и [запуска заданий](../frontend/src/renderer/pages/ChecksPage/useChecksPage.ts) через [ChecksService](../internal/app/checks.go) к [списку, аргументам и обработке ошибок](../internal/checks/checks.go). [Тесты проверок](../internal/checks/checks_test.go) можно повторить из корня командой `go test ./internal/checks -run 'Test(ListMatchesGolden|RunAllJournal|RunFailure|RunRejects|UpdateViews)$'`. Проверки самого приложения описаны в [разделе о CI](development.md#автоматические-проверки-ci).
 
 ## Путь плана

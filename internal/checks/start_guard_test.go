@@ -5,10 +5,13 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"songframe/internal/golden"
 	"songframe/internal/jobs"
 	"songframe/internal/tools"
 )
@@ -23,6 +26,53 @@ func guardWait(t *testing.T, manager *jobs.Manager, id string) jobs.Info {
 		t.Fatal(err)
 	}
 	return info
+}
+
+// TestRunRejects проверяет отказ до запуска инструмента. Следующая известная
+// проверка должна пройти на том же сервисе и вызвать только свой инструмент.
+func TestRunRejects(t *testing.T) {
+	root := t.TempDir()
+	project := filepath.Join(root, "project")
+	if err := os.Mkdir(project, 0700); err != nil {
+		t.Fatal(err)
+	}
+	manager := jobs.New(filepath.Join(root, "profile"), jobs.Options{SkipRestore: true})
+	service := New(manager)
+	var calls atomic.Int32
+	service.run = func(path, tool string, args []string) (tools.Result, error) {
+		calls.Add(1)
+		if path != project || tool != "lint_registry" || len(args) != 1 || args[0] != "--strict" {
+			t.Errorf("неверный вызов: %q %q %v", path, tool, args)
+		}
+		code := 0
+		return tools.Result{Code: &code}, nil
+	}
+	before, err := golden.TreeDigest(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const id ID = "bogus"
+	job, err := service.Run(project, id, Options{})
+	var unknown *unknownCheckError
+	if !errors.As(err, &unknown) || unknown.id != id {
+		t.Fatalf("причина отказа для %q: %T %v", id, err, err)
+	}
+	if err.Error() != textUnknownCheck(string(id)) || strings.Count(err.Error(), string(id)) != 1 {
+		t.Fatalf("сообщение потеряло ID проверки: %v", err)
+	}
+	if job.ID != "" || len(manager.List()) != 0 || calls.Load() != 0 {
+		t.Fatalf("отказ создал задание или вызвал инструмент: %q, вызовов %d", job.ID, calls.Load())
+	}
+	if after, err := golden.TreeDigest(root); err != nil || after != before {
+		t.Fatalf("отказ изменил проект или профиль: %v", err)
+	}
+	job, err = service.Run(project, Lint, Options{Strict: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if done := guardWait(t, manager, job.ID); done.Status != jobs.StatusDone || calls.Load() != 1 || len(manager.List()) != 1 {
+		t.Fatalf("проверка после отказа: %+v, вызовов %d", done, calls.Load())
+	}
 }
 
 // TestChecksStartGuardDoubleClick одновременно нажимает все входы сервиса и не допускает второго задания.

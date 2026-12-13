@@ -125,18 +125,6 @@ func TestRunFailure(t *testing.T) {
 	}
 }
 
-// TestRunRejects — неизвестная проверка отклоняется без задания.
-func TestRunRejects(t *testing.T) {
-	manager := jobs.New(t.TempDir(), jobs.Options{SkipRestore: true})
-	service := checks.New(manager)
-	if _, err := service.Run(t.TempDir(), "bogus", checks.Options{}); err == nil || err.Error() != "Неизвестная проверка: bogus" {
-		t.Errorf("неизвестная: %v", err)
-	}
-	if len(manager.List()) != 0 {
-		t.Error("отказ не должен создавать задание")
-	}
-}
-
 // TestUpdateViews — checks.updateViews: задание вида tool «Обновление карточек и списков» с одним
 // шагом update_scene_views без --check; на актуальном образце ничего не перезаписывается.
 func TestUpdateViews(t *testing.T) {

@@ -52,41 +52,53 @@ type staleFinding struct {
 // lintStaleState проверяет граф независимо от наличия кастинга, затем предупреждает об
 // унаследованной обстановке. Неразрешимый граф даёт ошибку: выводы о позе по нему недостоверны.
 func lintStaleState(root string, r *Report) {
+	warnings, err := staleWarnings(root)
+	if err != nil {
+		r.error(sceneregistry.ScenesPath, "state_from", err.Error())
+		return
+	}
+	for _, warning := range warnings {
+		r.warning(sceneregistry.ScenesPath, warning.shot+" · "+warning.entity, textStaleState(warning))
+	}
+}
+
+// staleWarnings группирует свойства по первому плану, источнику и продолжениям.
+// Состав каждой группы можно проверить до оформления сообщения для человека.
+func staleWarnings(root string) ([]staleText, error) {
 	raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(sceneregistry.ScenesPath)))
 	if err != nil {
-		return
+		return nil, nil
 	}
 	registry, err := dynvalue.Parse(raw)
 	if err != nil {
-		return
+		return nil, nil
 	}
 	// Неверную форму списка и ID уже называет схема.
 	scenes, ok := dynvalue.AsArray(dynvalue.Get(registry, "scenes"))
 	if !ok {
-		return
+		return nil, nil
 	}
 	for _, scene := range scenes {
 		if _, ok := dynvalue.Get(scene, "id").(string); !ok {
-			return
+			return nil, nil
 		}
 	}
 	// Граф не зависит от начальных значений: даже без кастинга нельзя сообщать об отсутствии ошибок.
 	if _, err := scenario.ResolveDetailed(registry, dynvalue.NewObject()); err != nil {
-		r.error(sceneregistry.ScenesPath, "state_from", err.Error())
-		return
+		return nil, err
 	}
 	read := cast.Read(root)
 	if !dynvalue.Truthy(read.Value) {
-		return
+		return nil, nil
 	}
 	entities := staleEntities(read.Value)
 	initial, err := cast.InitialStates(read.Value)
 	if err != nil {
-		return
+		return nil, nil
 	}
 	details, err := scenario.ResolveDetailed(registry, initial)
 	if err != nil {
-		return
+		return nil, nil
 	}
 	locations := map[string][]string{}
 	order := []string{}
@@ -180,6 +192,7 @@ func lintStaleState(root string, r *Report) {
 		}
 		groups[at].items = append(groups[at].items, finding)
 	}
+	warnings := make([]staleText, 0, len(groups))
 	for _, item := range groups {
 		entity := entities[item.entity]
 		values := make([]string, len(item.items))
@@ -201,12 +214,13 @@ func lintStaleState(root string, r *Report) {
 		if origin == "cast" {
 			originShot = firstSeen[item.entity]
 		}
-		r.warning(sceneregistry.ScenesPath, item.first+" · "+entity.name, textStaleState(staleText{
+		warnings = append(warnings, staleText{
 			entity: entity.name, shot: item.first, here: locationNames(entities, locations[item.first]),
 			fromCast: origin == "cast", origin: originShot, there: locationNames(entities, locations[originShot]),
 			values: values, more: more,
-		}))
+		})
 	}
+	return warnings, nil
 }
 
 // staleOrigin — план, где было задано значение, и метка источника для группировки: «cast» для
@@ -300,17 +314,23 @@ type staleText struct {
 // textStaleState — предупреждение для человека: что унаследовано, откуда, чем это грозит и где
 // исправить (названия блоков страницы «Сценарий», без путей и ключей файла).
 func textStaleState(t staleText) string {
-	source := "из плана " + t.origin + " (место: " + t.there + ")"
-	if t.fromCast {
-		source = "из начального состояния в кастинге — его задумывали для первого появления в " + t.origin + " (место: " + t.there + ")"
-	}
-	text := t.entity + " в " + t.shot + " (место: " + t.here + ") всё ещё в прежней обстановке " + source + ": " +
-		strings.Join(t.values, "; ") + ". Место сменилось, а эти значения никто не обновил, поэтому опоры и видео покажут прежние положение, позу или взгляд. " +
-		"Если это ошибка, задайте новые значения у " + t.shot + " в блоке «Состояние героев и мира», «Первый кадр (before)»; если персонаж действительно перенёсся без изменений, оставьте как есть."
+	text := textStaleDescription(t)
 	if len(t.more) > 0 {
 		text += " Это же значение дальше получают: " + strings.Join(t.more, ", ") + "."
 	}
 	return text
+}
+
+// textStaleDescription описывает первый план. Список продолжений добавляется
+// только для значений, которые действительно перешли на следующие планы.
+func textStaleDescription(t staleText) string {
+	source := "из плана " + t.origin + " (место: " + t.there + ")"
+	if t.fromCast {
+		source = "из начального состояния в кастинге — его задумывали для первого появления в " + t.origin + " (место: " + t.there + ")"
+	}
+	return t.entity + " в " + t.shot + " (место: " + t.here + ") всё ещё в прежней обстановке " + source + ": " +
+		strings.Join(t.values, "; ") + ". Место сменилось, а эти значения никто не обновил, поэтому опоры и видео покажут прежние положение, позу или взгляд. " +
+		"Если это ошибка, задайте новые значения у " + t.shot + " в блоке «Состояние героев и мира», «Первый кадр (before)»; если персонаж действительно перенёсся без изменений, оставьте как есть."
 }
 
 // mentionsCharacter — значение называет персонажа из refs по основе первого слова имени (без

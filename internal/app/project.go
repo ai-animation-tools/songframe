@@ -79,6 +79,14 @@ func (s *ProjectService) RemoveDraft(project, kind string) error {
 	return s.drafts.Remove(project, kind)
 }
 
+// missingMarkerError отличает непригодную папку от ошибки расчёта статуса.
+// Путь уже приведён к абсолютному виду и передаётся человеку в сообщении.
+type missingMarkerError struct{ path string }
+
+func (e *missingMarkerError) Error() string {
+	return fmt.Sprintf("В папке нет plan/project.json с названием проекта: %s", e.path)
+}
+
 // Open — projects.open: только папка с plan/project.json и названием становится текущей.
 // Текст ошибки содержит абсолютный путь после resolve.
 func (s *ProjectService) Open(path string) (status.ProjectStatus, error) {
@@ -99,7 +107,7 @@ func (s *ProjectService) Open(path string) (status.ProjectStatus, error) {
 	}
 	marker := status.ReadMarker(target)
 	if marker == nil {
-		return status.ProjectStatus{}, fmt.Errorf("В папке нет plan/project.json с названием проекта: %s", target)
+		return status.ProjectStatus{}, &missingMarkerError{target}
 	}
 	// Незавершённая публикация сценария восстанавливается до того, как проект станет текущим.
 	// Конфликт или ошибка оставляют журнал (запись запрещена шлюзом) и не открывают проект.

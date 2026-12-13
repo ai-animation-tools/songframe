@@ -64,14 +64,49 @@ func TestProjectServiceMediaValidation(t *testing.T) {
 	}
 }
 
-// Незавершённый проект не регистрирует трек; исправный snapshot получает URL только в памяти.
+// TestProjectServiceRejectsMissingMarker проверяет реальное открытие на копиях.
+// При отсутствии маркера не должно измениться даже прежнее состояние профиля.
+func TestProjectServiceRejectsMissingMarker(t *testing.T) {
+	for _, item := range golden.Load(t, "status") {
+		switch item.Name {
+		case "missing-path", "not-a-project", "marker-broken-json", "marker-without-name":
+		default:
+			continue
+		}
+		t.Run(item.Name, func(t *testing.T) {
+			target := item.CopyProject(t)
+			root := filepath.Dir(target)
+			previous, local := filepath.Join(root, "previous"), filepath.Join(root, "profile")
+			writeFiles(t, previous, map[string]string{"plan/project.json": `{"name":"Первый"}`})
+			media := &registrySpy{}
+			service := NewProjectService(media, local)
+			if _, err := service.Open(previous); err != nil {
+				t.Fatal(err)
+			}
+			files, dirs := treeOf(t, root)
+			opened, err := service.Open(target)
+			var missing *missingMarkerError
+			if !errors.As(err, &missing) || missing.path != target || opened.Path != "" {
+				t.Fatalf("открытие %q: %+v, %T %v", target, opened, err, err)
+			}
+			if strings.Count(err.Error(), target) != 1 || !strings.Contains(err.Error(), "plan/project.json") {
+				t.Fatalf("нужны путь к папке и имя маркера: %v", err)
+			}
+			if !slices.Equal(media.roots, []string{previous}) || len(media.paths) != 0 {
+				t.Fatalf("обращения к медиасерверу: %+v", media)
+			}
+			after, folders := treeOf(t, root)
+			if !maps.Equal(files, after) || !slices.Equal(dirs, folders) {
+				t.Fatal("отказ изменил профиль или папки проектов")
+			}
+		})
+	}
+}
+
 // TestProjectServiceOpenMatchesGolden проходит все эталоны status: open либо отклоняет папку
 // текстом эталона, либо возвращает тот же статус, что status, и делает проект текущим.
 func TestProjectServiceOpenMatchesGolden(t *testing.T) {
 	for _, item := range golden.Load(t, "status") {
-		if !item.HasProject() {
-			continue
-		}
 		t.Run(item.Name, func(t *testing.T) {
 			root := item.CopyProject(t)
 			var open struct {

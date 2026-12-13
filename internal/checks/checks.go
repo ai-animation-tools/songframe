@@ -59,6 +59,12 @@ var all = []Info{
 // List — все проверки контракта в порядке показа (копия, вызывающий может её менять).
 func List() []Info { return append([]Info(nil), all...) }
 
+// unknownCheckError хранит исходный ID отдельно от подписи для окна.
+// Такой отказ возникает до регистрации задания и не означает занятость проекта.
+type unknownCheckError struct{ id ID }
+
+func (e *unknownCheckError) Error() string { return textUnknownCheck(string(e.id)) }
+
 // find — проверка по ID; неизвестный ID — ошибка вызова с текстом textUnknownCheck.
 func find(id ID) (Info, error) {
 	for _, info := range all {
@@ -66,7 +72,7 @@ func find(id ID) (Info, error) {
 			return info, nil
 		}
 	}
-	return Info{}, errors.New(textUnknownCheck(string(id)))
+	return Info{}, &unknownCheckError{id}
 }
 
 // args — аргументы инструмента по проверке и параметрам.

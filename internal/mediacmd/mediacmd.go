@@ -9,7 +9,7 @@
 // build_animatic, которые использует и accept_shot.
 //
 // Запуск идёт через internal/process: без shell и окна консоли, с отменой через context и
-// завершением потомков. Пакет не владеет состоянием, кроме подменяемой функции Programs.
+// завершением потомков. Пакет не хранит результаты запусков.
 package mediacmd
 
 import (
@@ -25,6 +25,10 @@ import (
 // Programs — пути FFmpeg и ffprobe. Приложение подставляет пару менеджера компонентов (main.go);
 // пустой путь означает голое имя, которое ищется в PATH. Тесты подменяют функцию.
 var Programs = func() (ffmpeg, ffprobe string) { return "", "" }
+
+// runProcess позволяет в тестах посчитать и неудачные попытки запуска.
+// Сама программа в таком случае не может оставить отметку о вызове.
+var runProcess = process.Run
 
 // FFmpeg — путь FFmpeg или имя «ffmpeg» для поиска в PATH.
 func FFmpeg() string {
@@ -87,7 +91,7 @@ func RunLimits(ctx context.Context, limits Limits, program string, args ...strin
 	if limits.Stderr <= 0 {
 		limits.Stderr = defaultStderr
 	}
-	result, err := process.Run(ctx, process.Command{Path: program, Args: args, StdoutLimit: limits.Stdout, StderrLimit: limits.Stderr})
+	result, err := runProcess(ctx, process.Command{Path: program, Args: args, StdoutLimit: limits.Stdout, StderrLimit: limits.Stderr})
 	out := Result{Code: result.Code, Stdout: result.Stdout, Stderr: result.Stderr}
 	if err == nil {
 		return out, nil

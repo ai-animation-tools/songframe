@@ -35,6 +35,22 @@ type Desktop struct {
 	Open     Opener
 }
 
+const (
+	textCommandMissing  = "Не найдена системная команда %s."
+	textPathUnavailable = "Не удалось открыть «%s»: файл или папка не найдены либо недоступны."
+	textOpenFailed      = "Не удалось открыть «%s»: %s"
+)
+
+// openFailure оставляет системную причину доступной через errors.Is и errors.As.
+// В окно передаём только подготовленное сообщение без служебных подробностей запуска.
+type openFailure struct {
+	message string
+	cause   error
+}
+
+func (e *openFailure) Error() string { return e.message }
+func (e *openFailure) Unwrap() error { return e.cause }
+
 // RunCommand повторяет runDesktopCommand: таймаут, отсутствующая программа и stderr
 // превращаются в отдельные сообщения. Запуск — через общий process: без окна консоли
 // в Windows и с завершением потомков при таймауте; stderr ограничен 64 КиБ, как maxBuffer.
@@ -46,25 +62,25 @@ func RunCommand(command string, args ...string) error {
 		return nil
 	}
 	if errors.Is(err, process.ErrTimeout) {
-		return errors.New("Системная команда открытия не ответила вовремя.")
+		return &openFailure{"Системная команда открытия не ответила вовремя.", err}
 	}
 	if errors.Is(err, exec.ErrNotFound) || errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("Не найдена системная команда %s.", command)
+		return &openFailure{fmt.Sprintf(textCommandMissing, command), err}
 	}
 	if text := strings.TrimSpace(string(result.Stderr)); text != "" {
-		return errors.New(truncate(text, 1000))
+		return &openFailure{truncate(text, 1000), err}
 	}
-	return errors.New("Системная команда открытия завершилась с ошибкой.")
+	return &openFailure{"Системная команда открытия завершилась с ошибкой.", err}
 }
 
 // OpenPath открывает файл приложением по умолчанию, а папку — в файловом менеджере.
 func (d Desktop) OpenPath(path string) error {
 	info, err := os.Stat(path)
 	if err != nil {
-		return fmt.Errorf("Не удалось открыть «%s»: файл или папка не найдены либо недоступны.", path)
+		return &openFailure{fmt.Sprintf(textPathUnavailable, path), err}
 	}
 	if err := d.open(path, info.IsDir()); err != nil {
-		return fmt.Errorf("Не удалось открыть «%s»: %s", path, err.Error())
+		return &openFailure{fmt.Sprintf(textOpenFailed, path, err.Error()), err}
 	}
 	return nil
 }

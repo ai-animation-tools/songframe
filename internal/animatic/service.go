@@ -26,6 +26,14 @@ const (
 	textShotInvalid     = "Неверный номер плана фрагмента."
 )
 
+// Обе причины различимы через errors.Is даже при одинаковых пояснениях на странице.
+var (
+	// ErrScenarioRequired означает, что на месте реестра нет обычного файла.
+	ErrScenarioRequired = errors.New(scenarioRequired)
+	// ErrManagerRequired означает, что сервису некуда передать задание.
+	ErrManagerRequired = errors.New(textJobNotCreated)
+)
+
 // textFragmentTitle — заголовок задания фрагмента: один план или диапазон.
 func textFragmentTitle(from, to string) string {
 	if from == to {
@@ -66,10 +74,10 @@ func NewService(manager *jobs.Manager, run Runner) *Service {
 // входы (--plan-only). Без plan/scenes.json задание не создаётся: у нового проекта ещё нет сценария.
 func (s *Service) Build(project string, planOnly bool) (jobs.Info, error) {
 	if info, err := os.Stat(filepath.Join(project, "plan", "scenes.json")); err != nil || !info.Mode().IsRegular() {
-		return jobs.Info{}, errors.New(scenarioRequired)
+		return jobs.Info{}, ErrScenarioRequired
 	}
 	if s.start == nil {
-		return jobs.Info{}, errors.New(textJobNotCreated)
+		return jobs.Info{}, ErrManagerRequired
 	}
 	args, label, title := []string{}, textBuildStep, textBuildTitle
 	if planOnly {
@@ -95,13 +103,13 @@ type Fragment struct {
 // Сборщик занимает его папку только один раз; другие задания не перезаписывают выданный путь.
 func (s *Service) Fragment(project, from, to string) (Fragment, error) {
 	if info, err := os.Stat(filepath.Join(project, "plan", "scenes.json")); err != nil || !info.Mode().IsRegular() {
-		return Fragment{}, errors.New(scenarioRequired)
+		return Fragment{}, ErrScenarioRequired
 	}
 	if !shotID.MatchString(from) || !shotID.MatchString(to) {
 		return Fragment{}, errors.New(textShotInvalid)
 	}
 	if s.start == nil {
-		return Fragment{}, errors.New(textJobNotCreated)
+		return Fragment{}, ErrManagerRequired
 	}
 	inputs, err := buildanimatic.FragmentInputs(project)
 	if err != nil {

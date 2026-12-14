@@ -53,6 +53,18 @@ func policyErrorf(format string, args ...any) error {
 	return &policyError{fmt.Sprintf(format, args...)}
 }
 
+// Число каталогов проверяется раньше состава helpers. Второй каталог
+// сам по себе делает выбор неоднозначным, даже если он пуст.
+var errWebKitBackendCount = policyErrorf("В AppDir должен быть ровно один каталог backend webkitgtk-6.0")
+
+// webKitHelperMismatch указывает, какой процесс не удалось однозначно
+// найти в уже выбранном каталоге WebKit.
+type webKitHelperMismatch struct{ name, backend string }
+
+func (e webKitHelperMismatch) Error() string {
+	return fmt.Sprintf("Нужен единственный %s внутри %s", e.name, e.backend)
+}
+
 // entry — снимок одного пути без следования symlink; размер есть только у обычного файла.
 type entry struct {
 	kind   string // file, directory или symlink
@@ -412,7 +424,7 @@ func verifyCurrent(root string, snapshot tree, elfs map[string]elfInfo, removed 
 		}
 	}
 	if len(backends) != 1 {
-		return currentStack{}, policyErrorf("В AppDir должен быть ровно один каталог backend webkitgtk-6.0")
+		return currentStack{}, errWebKitBackendCount
 	}
 	backend := backends[0]
 	helpers := []string{}
@@ -424,7 +436,7 @@ func verifyCurrent(root string, snapshot tree, elfs map[string]elfInfo, removed 
 			}
 		}
 		if len(matches) != 1 || posixParent(matches[0]) != backend {
-			return currentStack{}, policyErrorf("Нужен единственный %s внутри %s", name, backend)
+			return currentStack{}, webKitHelperMismatch{name, backend}
 		}
 		target, ok := realFile(root, matches[0], snapshot)
 		if _, isELF := elfs[target]; !ok || !isELF || removed[target] {

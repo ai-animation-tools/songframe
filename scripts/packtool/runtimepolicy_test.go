@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -149,6 +150,12 @@ func TestPolicyCurrentStackIsReadyAndCheckIsReadOnly(t *testing.T) {
 	before := f.snapshot()
 	report := f.run("check")
 	expectStatus(t, report, "ready")
+	const backend = "usr/lib/webkitgtk-6.0"
+	helpers, ok := report["helpers"].([]string)
+	if report["webkitBackend"] != backend || !ok || len(helpers) != 2 ||
+		!slices.Contains(helpers, backend+"/WebKitWebProcess") || !slices.Contains(helpers, backend+"/WebKitNetworkProcess") {
+		t.Fatalf("неверный состав WebKit: %s", policyJSON(report))
+	}
 	if report["removedFiles"] != 0 || report["checkedELF"] != 9 {
 		t.Fatalf("неверные счётчики: %s", policyJSON(report))
 	}
@@ -304,14 +311,63 @@ func TestPolicyAliasOfMaskedLegacyIsRemovedWithoutDanglingLink(t *testing.T) {
 	}
 }
 
-// Два текущих backend тоже неоднозначны: одного корректного набора рядом недостаточно.
+// Дубли каталога и процесса отклоняются независимо. При обоих нарушениях
+// первым должен обнаружиться лишний каталог, до выбора процесса.
 func TestPolicyDuplicateCurrentHelpersAreRejected(t *testing.T) {
-	f := newPolicyFixture(t)
-	f.compile("opt/second/webkitgtk-6.0/WebKitWebProcess", "")
-	report := f.run("check")
-	expectStatus(t, report, "error")
-	if !strings.Contains(report["error"].(string), "ровно один") {
-		t.Fatalf("неверная ошибка: %s", policyJSON(report))
+	const second = "opt/second/webkitgtk-6.0"
+	for _, tc := range []struct {
+		name, directory string
+		withProcess     bool
+		want            error
+	}{
+		{"второй пустой каталог", second, false, errWebKitBackendCount},
+		{"второй каталог с копией процесса", second, true, errWebKitBackendCount},
+		{"копия процесса вне единственного каталога", "opt/second", true,
+			webKitHelperMismatch{"WebKitWebProcess", "usr/lib/webkitgtk-6.0"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newPolicyFixture(t)
+			if tc.withProcess {
+				f.compile(tc.directory+"/WebKitWebProcess", "")
+			} else if err := os.MkdirAll(f.path(tc.directory), 0o755); err != nil {
+				t.Fatal(err)
+			}
+
+			// До преобразования в JSON различаем причины даже при совпадении сообщений.
+			before := f.snapshot()
+			err := runPolicy("check", f.root, policyReport{})
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("ожидалась причина %T (%v), получена %T (%v)", tc.want, tc.want, err, err)
+			}
+			if !strings.Contains(err.Error(), "webkitgtk-6.0") {
+				t.Fatalf("в сообщении нет имени каталога: %v", err)
+			}
+			if helper, ok := tc.want.(webKitHelperMismatch); ok &&
+				(!strings.Contains(err.Error(), helper.name) || !strings.Contains(err.Error(), helper.backend)) {
+				t.Fatalf("в сообщении нет имени процесса или его каталога: %v", err)
+			}
+			f.expectRefusal("check", err, before)
+
+			// У prune есть что удалить. Проверка должна остановить его до очистки.
+			f.compile("usr/lib/libgtk-3.so.0", "libgtk-3.so.0")
+			f.expectRefusal("prune", err, f.snapshot())
+		})
+	}
+}
+
+// expectRefusal сверяет передачу причины в отчёт и сам AppDir независимо от счётчиков.
+func (f *policyFixture) expectRefusal(action string, cause error, before map[string]string) {
+	f.t.Helper()
+	report := f.run(action)
+	expectStatus(f.t, report, "error")
+	if report["action"] != action || report["error"] != cause.Error() ||
+		report["webkitBackend"] != nil || report["helpers"] != nil || report["libraries"] != nil ||
+		report["removedFiles"] != 0 || report["removedDirectories"] != 0 ||
+		report["removedBytes"] != int64(0) || len(report["removedPaths"].([]string)) != 0 {
+		f.t.Fatalf("неверный отчёт об отказе %s: %s", action, policyJSON(report))
+	}
+	if !reflect.DeepEqual(f.snapshot(), before) {
+		f.t.Fatalf("отказ %s изменил AppDir", action)
 	}
 }
 

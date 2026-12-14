@@ -7,6 +7,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { MontageDraft } from '@shared/montage';
 import { createApi, type Bindings } from './api';
+import { expectApiFailure, serviceFailure } from './api-test-helpers';
 
 const draft: MontageDraft = {
   schema_version: 1,
@@ -84,17 +85,24 @@ describe('montage поверх MontageService', () => {
     expect(Apply).toHaveBeenCalledWith('/клип', draft);
   });
 
-  it('отмена выбора файла пробы — null, ошибка Go — SERVICE_FAILED', async () => {
-    const SaveVideo = vi
-      .fn()
-      .mockResolvedValueOnce(null)
-      .mockRejectedValueOnce(Object.assign(new Error('Проба монтажа не найдена.'), { name: 'RuntimeError' }));
-    const api = harness({ SaveVideo });
-    await expect(api.montage.saveVideo('/клип', 'plan/reviews/montage/latest/review.mp4')).resolves.toBeNull();
-    await expect(api.montage.saveVideo('/клип', 'нет.mp4')).rejects.toMatchObject({
-      code: 'SERVICE_FAILED',
-      method: 'montage.saveVideo',
-      message: 'Проба монтажа не найдена.'
-    });
+  it('различает отмену диалога, отказ сервиса и путь сохранённой копии без нового экспорта', async () => {
+    const project = goJob.project;
+    const video = 'plan/batches/review-manual-session/review.mp4';
+    const missing = 'нет.mp4';
+    const target = '/copies/review.mp4';
+    const failure = serviceFailure('Проба монтажа не найдена.');
+    const SaveVideo = vi.fn().mockResolvedValueOnce(null).mockRejectedValueOnce(failure.cause).mockResolvedValueOnce(target);
+    const Export = vi.fn();
+    const api = harness({ SaveVideo, Export });
+    // Только готовая проба доходит до диалога. Отказ до выбора файла нельзя принять за отмену.
+    await expect(api.montage.saveVideo(project, video)).resolves.toBeNull();
+    expect(SaveVideo).toHaveBeenCalledExactlyOnceWith(project, video);
+    await expectApiFailure(api.montage.saveVideo(project, missing), 'montage.saveVideo', failure);
+    expect(SaveVideo).toHaveBeenCalledTimes(2);
+    expect(SaveVideo).toHaveBeenLastCalledWith(project, missing);
+    await expect(api.montage.saveVideo(project, video)).resolves.toBe(target);
+    expect(SaveVideo).toHaveBeenCalledTimes(3);
+    expect(SaveVideo).toHaveBeenLastCalledWith(project, video);
+    expect(Export).not.toHaveBeenCalled();
   });
 });

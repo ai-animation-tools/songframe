@@ -1,6 +1,7 @@
 /** Адаптер сохраняет предупреждение во всех ответах заданий и повторяет только запись истории. */
 import { describe, expect, it, vi } from 'vitest';
 import { createApi, type Bindings } from './api';
+import { expectApiFailure, serviceFailure } from './api-test-helpers';
 
 /** Подставляется только сервис заданий; остальные bindings при этих вызовах не нужны. */
 function bindings(methods: Record<string, unknown>): Bindings {
@@ -41,18 +42,19 @@ describe('window.api.jobs.saveHistory', () => {
   });
 
   it.each([null, undefined])('убирает очищенный storageError %s после успешной записи', async (storageError) => {
-    const api = createApi(bindings({ SaveHistory: async () => ({ ...job, storageError }) }));
+    const SaveHistory = vi.fn(async () => ({ ...job, storageError }));
+    const api = createApi(bindings({ SaveHistory }));
     const result = await api.jobs.saveHistory(job.id);
+    expect(SaveHistory).toHaveBeenCalledExactlyOnceWith(job.id);
     expect(result).not.toHaveProperty('storageError');
-    expect(result).toMatchObject({ status: 'done', code: 0, log: 'Готово' });
+    expect(result).toMatchObject({ id: job.id, status: 'done', code: 0, log: job.log });
   });
 
   it('показывает отказ сервиса и не повторяет SaveHistory автоматически', async () => {
-    const SaveHistory = vi.fn(async () => {
-      throw Object.assign(new Error('Каталог состояния недоступен.'), { name: 'RuntimeError' });
-    });
+    const failure = serviceFailure('Каталог состояния недоступен.');
+    const SaveHistory = vi.fn().mockRejectedValue(failure.cause);
     const api = createApi(bindings({ SaveHistory }));
-    await expect(api.jobs.saveHistory(job.id)).rejects.toMatchObject({ code: 'SERVICE_FAILED', message: 'Каталог состояния недоступен.' });
+    await expectApiFailure(api.jobs.saveHistory(job.id), 'jobs.saveHistory', failure);
     expect(SaveHistory).toHaveBeenCalledExactlyOnceWith(job.id);
   });
 });

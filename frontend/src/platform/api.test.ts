@@ -8,6 +8,7 @@ import type { AppState, SourcesInput } from '@shared/types';
 import { platformTexts } from '@shared/texts/platform';
 import { ApiError, createApi, undefinedPaths, withDeadline, type Bindings } from './api';
 import { apiSkeleton, ApiStubError, isApiStub } from './api-skeleton';
+import { expectApiFailure, serviceFailure } from './api-test-helpers';
 
 const state: AppState = { packaged: true, problems: [], localDir: '/isolated/profile', current: null, history: [], platform: 'linux' };
 
@@ -155,26 +156,17 @@ describe('Граница window.api', () => {
     expect(shell).not.toHaveBeenCalled();
   });
 
-  /** Отказ должен дойти до экрана восстановления. Проверяем причину и передачу сообщения на одном запросе. */
-  async function expectStartupFailure(pending: Promise<AppState>, code: ApiError['code'], message: string, cause?: Error) {
-    await expect(pending).rejects.toBeInstanceOf(ApiError);
-    await pending.catch((error: ApiError) => {
-      expect(error).toMatchObject({ method: 'app.state', code, message });
-      expect(error.cause).toBe(cause);
-    });
-  }
-
   // Одинаковый текст не позволяет определить источник сбоя. Wails отличает ответ Go по имени RuntimeError.
   const detail = 'Не удалось подготовить папку состояния: путь занят файлом.';
   it.each([
-    { cause: Object.assign(new Error(detail), { name: 'RuntimeError' }), code: 'SERVICE_FAILED', message: detail },
+    serviceFailure(detail),
     { cause: new TypeError(detail), code: 'CONNECTION_FAILED', message: platformTexts.connectionFailed },
     { cause: new Error(detail), code: 'CONNECTION_FAILED', message: platformTexts.connectionFailed }
-  ] as const)('различает $cause.name при чтении профиля и допускает явный повтор', async ({ cause, code, message }) => {
+  ] as const)('различает $cause.name при чтении профиля и допускает явный повтор', async (failure) => {
     const base = vi.fn(async () => fileBase);
-    const read = vi.fn<() => Promise<unknown>>().mockRejectedValueOnce(cause).mockResolvedValueOnce(structuredClone(state));
+    const read = vi.fn<() => Promise<unknown>>().mockRejectedValueOnce(failure.cause).mockResolvedValueOnce(structuredClone(state));
     const api = createApi(bindings({ FileBase: base, State: read }));
-    await expectStartupFailure(api.app.state(), code, message, cause);
+    await expectApiFailure(api.app.state(), 'app.state', failure);
     expect(read).toHaveBeenCalledOnce();
     expect(base).toHaveBeenCalledOnce();
 
@@ -184,11 +176,11 @@ describe('Граница window.api', () => {
   });
 
   it('после отказа FileBase повторяет подготовку адреса до первого чтения профиля', async () => {
-    const cause = Object.assign(new Error('Медиасервер не запущен.'), { name: 'RuntimeError' });
-    const base = vi.fn(async () => fileBase).mockRejectedValueOnce(cause);
+    const failure = serviceFailure('Медиасервер не запущен.');
+    const base = vi.fn(async () => fileBase).mockRejectedValueOnce(failure.cause);
     const read = vi.fn(async () => structuredClone(state));
     const api = createApi(bindings({ FileBase: base, State: read }));
-    await expectStartupFailure(api.app.state(), 'SERVICE_FAILED', cause.message, cause);
+    await expectApiFailure(api.app.state(), 'app.state', failure);
     expect(base).toHaveBeenCalledOnce();
     expect(read).not.toHaveBeenCalled();
     expectFileUnavailable(api);
@@ -203,7 +195,7 @@ describe('Граница window.api', () => {
     vi.useFakeTimers();
     const read = vi.fn(() => new Promise<never>(() => undefined));
     const api = createApi(bindings({ State: read }));
-    const assertion = expectStartupFailure(api.app.state(), 'TIMEOUT', platformTexts.timeout);
+    const assertion = expectApiFailure(api.app.state(), 'app.state', { code: 'TIMEOUT', message: platformTexts.timeout });
     await vi.advanceTimersByTimeAsync(10000);
     await assertion;
     expect(read).toHaveBeenCalledOnce();

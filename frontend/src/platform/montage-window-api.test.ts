@@ -8,6 +8,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MontageWindowEvent, MontageWindowMessage, MontageWindowState } from '@shared/montage-window';
 import { createApi, type Bindings } from './api';
+import { expectApiFailure, serviceFailure } from './api-test-helpers';
 
 type Listener = (event: { data: unknown }) => void;
 
@@ -42,17 +43,39 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 describe('montageWindow поверх MontageWindowService', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('open/close возвращают ответ Go и его ошибку', async () => {
+  it('открывает и закрывает окно по одному разу с тем же идентификатором', async () => {
+    const session = 'сессия';
     const Open = vi.fn(async () => undefined);
-    const Close = vi.fn(async () => Promise.reject(Object.assign(new Error('Не удалось открыть отдельное окно плеера.'), { name: 'RuntimeError' })));
+    const Close = vi.fn(async () => undefined);
     const { api } = harness({ Open, Close });
-    await expect(api.montageWindow.open('сессия')).resolves.toBeUndefined();
-    expect(Open).toHaveBeenCalledWith('сессия');
-    await expect(api.montageWindow.close('сессия')).rejects.toMatchObject({
-      code: 'SERVICE_FAILED',
-      method: 'montageWindow.close',
-      message: 'Не удалось открыть отдельное окно плеера.'
-    });
+    await expect(api.montageWindow.open(session)).resolves.toBeUndefined();
+    expect(Close).not.toHaveBeenCalled();
+    await expect(api.montageWindow.close(session)).resolves.toBeUndefined();
+    expect(Open).toHaveBeenCalledExactlyOnceWith(session);
+    expect(Close).toHaveBeenCalledExactlyOnceWith(session);
+  });
+
+  it('при отказе открыть второе окно не закрывает существующее', async () => {
+    const session = 'duplicate';
+    const failure = serviceFailure('Не удалось открыть отдельное окно плеера.');
+    const Open = vi.fn().mockRejectedValue(failure.cause);
+    const Close = vi.fn();
+    const { api } = harness({ Open, Close });
+    await expectApiFailure(api.montageWindow.open(session), 'montageWindow.open', failure);
+    expect(Open).toHaveBeenCalledExactlyOnceWith(session);
+    expect(Close).not.toHaveBeenCalled();
+  });
+
+  it('передаёт отказ подставного Close без повтора и повторного открытия', async () => {
+    // В Go закрытие чужой сессии завершается без ошибки. Здесь проверяем только границу binding.
+    const session = 'active';
+    const failure = serviceFailure('Сбой при закрытии окна.');
+    const Close = vi.fn().mockRejectedValue(failure.cause);
+    const Open = vi.fn();
+    const { api } = harness({ Open, Close });
+    await expectApiFailure(api.montageWindow.close(session), 'montageWindow.close', failure);
+    expect(Close).toHaveBeenCalledExactlyOnceWith(session);
+    expect(Open).not.toHaveBeenCalled();
   });
 
   it('send синхронен, отправляет сообщения строго по очереди и не бросает при сбое', async () => {

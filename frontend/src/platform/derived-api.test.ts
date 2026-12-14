@@ -6,6 +6,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { DerivedShotRecipe } from '@shared/derived-shot';
 import { createApi, type Bindings } from './api';
+import { expectApiFailure, serviceFailure } from './api-test-helpers';
 
 const recipe: DerivedShotRecipe = { mode: 'repeat', start_frame: 12, end_frame_exclusive: 72 };
 
@@ -66,12 +67,14 @@ describe('derivedShots поверх DerivedShotService', () => {
     const Build = vi.fn(async () => ({ ...view, job: goJob }));
     const Accept = vi.fn(async () => ({ ...view, job: goJob }));
     const api = harness({ Build, Accept });
-    const built = await api.derivedShots.build('/клип', 'M05', recipe);
+    const built = await api.derivedShots.build(view.project, view.shot, structuredClone(recipe));
+    expect(Build).toHaveBeenCalledExactlyOnceWith(view.project, view.shot, recipe);
+    expect(Accept).not.toHaveBeenCalled();
     expect(built.job?.id).toBe('job-1');
     expect(built.job).not.toHaveProperty('modelDownload');
     expect(built.job).not.toHaveProperty('error');
     await api.derivedShots.accept('/клип', 'M05', 'id-1', 'a'.repeat(64), 'target-v3', true);
-    expect(Build).toHaveBeenCalledWith('/клип', 'M05', recipe);
+    expect(Build).toHaveBeenCalledOnce();
     expect(Accept).toHaveBeenCalledWith('/клип', 'M05', 'id-1', 'a'.repeat(64), 'target-v3', true);
   });
 
@@ -81,14 +84,18 @@ describe('derivedShots поверх DerivedShotService', () => {
     expect(Accept).toHaveBeenCalledExactlyOnceWith('/клип', 'M05', 'candidate', 'result', 'target-absent', false);
   });
 
-  it('ошибка Go — SERVICE_FAILED с текстом сервиса', async () => {
-    const Build = vi.fn(async () => {
-      throw Object.assign(new Error('Материал источника устарел.'), { name: 'RuntimeError' });
-    });
-    await expect(harness({ Build }).derivedShots.build('/клип', 'M05', recipe)).rejects.toMatchObject({
-      code: 'SERVICE_FAILED',
-      method: 'derivedShots.build',
-      message: 'Материал источника устарел.'
-    });
+  it('при отказе сборки сохраняет рецепт и не запускает повтор, запись или приёмку', async () => {
+    const failure = serviceFailure('Материал источника устарел.');
+    const Build = vi.fn().mockRejectedValue(failure.cause);
+    const Save = vi.fn();
+    const Accept = vi.fn();
+    const api = harness({ Build, Save, Accept });
+    // У вызывающего кода остаётся свой черновик даже после неудачной сборки.
+    const draft = structuredClone(recipe);
+    await expectApiFailure(api.derivedShots.build(view.project, view.shot, draft), 'derivedShots.build', failure);
+    expect(Build).toHaveBeenCalledExactlyOnceWith(view.project, view.shot, recipe);
+    expect(draft).toStrictEqual(recipe);
+    expect(Save).not.toHaveBeenCalled();
+    expect(Accept).not.toHaveBeenCalled();
   });
 });

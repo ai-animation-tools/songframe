@@ -27,6 +27,7 @@ import (
 const (
 	fakeEnv      = "SONGFRAME_FAKE_AGENT"
 	fakeSleepEnv = "SONGFRAME_FAKE_AGENT_SLEEP"
+	fakeCallsEnv = "SONGFRAME_FAKE_AGENT_CALLS"
 )
 
 // fakeRule — ответ подделки на запуск с подходящими аргументами.
@@ -49,7 +50,8 @@ type fakeRule struct {
 	// Child — запустить потомка, который пишет свой pid в Child и ждёт (отмена дерева).
 	Child string `json:"child,omitempty"`
 	// RPC — app-server Codex: метод → result; значение {"$error": …} отвечает ошибкой.
-	RPC map[string]json.RawMessage `json:"rpc,omitempty"`
+	// Пустая карта включает сервер без известных методов. При omitempty он завершился бы до initialize.
+	RPC map[string]json.RawMessage `json:"rpc"`
 	// Control — control protocol Claude: subtype → response.
 	Control map[string]json.RawMessage `json:"control,omitempty"`
 }
@@ -81,6 +83,25 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
+// traceCall дописывает каждое обращение подделки. По одному run.json нельзя
+// отличить повторный запуск с тем же вводом от единственного.
+func traceCall(call string) {
+	path := os.Getenv(fakeCallsEnv)
+	if path == "" {
+		return
+	}
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
+	if err != nil {
+		panic(err)
+	}
+	if _, err := fmt.Fprintln(file, call); err != nil {
+		panic(err)
+	}
+	if err := file.Close(); err != nil {
+		panic(err)
+	}
+}
+
 // fakeMain исполняет правило сценария и возвращает код выхода.
 func fakeMain() int {
 	self := os.Args[0]
@@ -104,8 +125,21 @@ func fakeMain() int {
 		if rule.Prefix != nil && (len(args) < len(rule.Prefix) || !slices.Equal(rule.Prefix, args[:len(rule.Prefix)])) {
 			continue
 		}
+		// Для рабочего запуска каталог и stdin уже входят в run.json.
+		if path := os.Getenv(fakeCallsEnv); path != "" && rule.Record == "" {
+			if cwd, err := os.Getwd(); err != nil || cwd != filepath.Dir(path) {
+				traceCall("неверный рабочий каталог")
+			}
+			if rule.RPC == nil && rule.Control == nil {
+				if data, err := io.ReadAll(os.Stdin); err != nil || len(data) != 0 {
+					traceCall("неожиданный ввод")
+				}
+			}
+		}
+		traceCall(strings.Join(append(rule.Args, rule.Prefix...), " "))
 		return runRule(rule, dir, args)
 	}
+	traceCall("неожиданный запуск")
 	fmt.Fprintln(os.Stderr, "fake: неожиданные аргументы", args)
 	return 98
 }
@@ -163,8 +197,17 @@ func serveRPC(results map[string]json.RawMessage) int {
 		var request struct {
 			ID     *json.RawMessage `json:"id"`
 			Method string           `json:"method"`
+			Params map[string]any   `json:"params"`
 		}
-		if json.Unmarshal(scanner.Bytes(), &request) != nil || request.ID == nil {
+		if json.Unmarshal(scanner.Bytes(), &request) != nil {
+			traceCall("неверный RPC")
+			continue
+		}
+		if request.Method == "account/read" && request.Params["refreshToken"] != false {
+			traceCall("требуется refreshToken=false")
+		}
+		traceCall(request.Method)
+		if request.ID == nil {
 			continue
 		}
 		reply := map[string]any{"id": request.ID}
@@ -197,12 +240,18 @@ func serveControl(responses map[string]json.RawMessage) int {
 			Type      string `json:"type"`
 			RequestID string `json:"request_id"`
 			Request   struct {
-				Subtype string `json:"subtype"`
+				Subtype       string `json:"subtype"`
+				SkipBehaviors bool   `json:"skip_behaviors"`
 			} `json:"request"`
 		}
 		if json.Unmarshal(scanner.Bytes(), &request) != nil || request.Type != "control_request" {
+			traceCall("неверный control_request")
 			continue
 		}
+		if request.Request.Subtype == "get_usage" && !request.Request.SkipBehaviors {
+			traceCall("требуется skip_behaviors=true")
+		}
+		traceCall(request.Request.Subtype)
 		response, ok := responses[request.Request.Subtype]
 		subtype := "success"
 		if !ok {

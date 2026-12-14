@@ -5,6 +5,7 @@
     "config": {
       "provider": "claude"
     },
+    "calls": ["--version", "auth status --json"],
     "scenarios": {
       "claude": {
         "rules": [
@@ -30,7 +31,7 @@
       "authorization": "authenticated",
       "availability": "available",
       "version": "2.1.5",
-      "message": "Claude Code сообщает, что вход выполнен."
+      "message": {"key": "claudeAuthenticated"}
     }
   },
   {
@@ -39,6 +40,7 @@
     "config": {
       "provider": "codex"
     },
+    "calls": ["--version", "login status"],
     "scenarios": {
       "codex": {
         "rules": [
@@ -63,7 +65,7 @@
       "authorization": "authenticated",
       "availability": "available",
       "version": "0.160.0",
-      "message": "Codex сообщает, что учётные данные для входа найдены."
+      "message": {"key": "codexAuthenticated"}
     }
   },
   {
@@ -72,11 +74,12 @@
     "config": {
       "provider": "codex"
     },
+    "calls": [],
     "scenarios": {},
     "expected": {
       "availability": "not_found",
       "authorization": "unknown",
-      "message": "Codex не найден в PATH, ~/.local/bin, /usr/local/bin и /usr/bin. Установите его по официальной инструкции и повторите проверку."
+      "message": {"key": "notFound", "provider": "Codex"}
     }
   },
   {
@@ -85,6 +88,7 @@
     "config": {
       "provider": "claude"
     },
+    "calls": ["--version"],
     "scenarios": {
       "claude": {
         "rules": [
@@ -102,7 +106,7 @@
       "executablePath": "<fake>/claude",
       "authorization": "unknown",
       "availability": "error",
-      "message": "Команда версии завершилась с ошибкой. Проверьте Claude Code и его зависимости в терминале."
+      "message": {"key": "versionCheckFailed", "provider": "Claude Code"}
     }
   },
   {
@@ -111,6 +115,7 @@
     "config": {
       "provider": "codex"
     },
+    "calls": ["--version"],
     "scenarios": {
       "codex": {
         "rules": [
@@ -127,7 +132,7 @@
       "executablePath": "<fake>/codex",
       "authorization": "unknown",
       "availability": "available",
-      "message": "Codex запускается, но его версия не распознана. Обновите его до поддерживаемой версии."
+      "message": {"key": "versionUnknown", "provider": "Codex"}
     }
   },
   {
@@ -136,6 +141,7 @@
     "config": {
       "provider": "claude"
     },
+    "calls": ["--version", "auth status --json"],
     "scenarios": {
       "claude": {
         "rules": [
@@ -162,7 +168,7 @@
       "authorization": "unauthenticated",
       "availability": "available",
       "version": "2.1.5",
-      "message": "Выполните claude auth login в терминале."
+      "message": {"key": "login", "command": "claude auth login"}
     }
   },
   {
@@ -171,6 +177,7 @@
     "config": {
       "provider": "codex"
     },
+    "calls": ["--version", "login status"],
     "scenarios": {
       "codex": {
         "rules": [
@@ -196,7 +203,7 @@
       "authorization": "unauthenticated",
       "availability": "available",
       "version": "0.160.0",
-      "message": "Выполните codex login в терминале."
+      "message": {"key": "login", "command": "codex login"}
     }
   },
   {
@@ -205,6 +212,7 @@
     "config": {
       "provider": "codex"
     },
+    "calls": ["--version", "login status"],
     "scenarios": {
       "codex": {
         "rules": [
@@ -230,7 +238,7 @@
       "authorization": "unknown",
       "availability": "available",
       "version": "0.160.0",
-      "message": "Агент сообщил об ошибке соединения. Проверьте сеть и повторите проверку."
+      "message": {"key": "checkConnectionFailed"}
     }
   },
   {
@@ -239,6 +247,7 @@
     "config": {
       "provider": "codex"
     },
+    "calls": ["--version", "login status"],
     "scenarios": {
       "codex": {
         "rules": [
@@ -264,7 +273,7 @@
       "authorization": "unknown",
       "availability": "available",
       "version": "0.160.0",
-      "message": "Не удалось определить вход по ответу агента. Проверьте статус в терминале; может потребоваться обновление агента."
+      "message": {"key": "authorizationUnknown"}
     }
   },
   {
@@ -273,6 +282,7 @@
     "config": {
       "provider": "claude"
     },
+    "calls": ["--version", "auth status --json"],
     "scenarios": {
       "claude": {
         "rules": [
@@ -299,7 +309,7 @@
       "authorization": "unknown",
       "availability": "available",
       "version": "2.1.5",
-      "message": "Не удалось определить вход по ответу агента. Проверьте статус в терминале; может потребоваться обновление агента."
+      "message": {"key": "authorizationUnknown"}
     }
   },
   {
@@ -308,6 +318,7 @@
     "config": {
       "provider": "codex"
     },
+    "calls": ["--version"],
     "scenarios": {
       "codex": {
         "rules": [
@@ -324,7 +335,7 @@
       "executablePath": "<fake>/codex",
       "authorization": "unknown",
       "availability": "error",
-      "message": "Агент превысил допустимый объём ответа. Проверьте его запуск в терминале."
+      "message": {"key": "checkOutputLimit"}
     }
   },
   {
@@ -334,6 +345,7 @@
       "provider": "codex",
       "model": "gpt"
     },
+    "calls": ["--version", "login status"],
     "scenarios": {
       "codex": {
         "rules": [
@@ -358,7 +370,7 @@
       "authorization": "authenticated",
       "availability": "available",
       "version": "0.160.0",
-      "message": "Codex сообщает, что учётные данные для входа найдены."
+      "message": {"key": "codexAuthenticated"}
     }
   },
   {
@@ -367,6 +379,7 @@
     "config": {
       "provider": "claude"
     },
+    "calls": ["--version", "auth status --json", "auth status --json", "--output-format", "initialize", "get_usage"],
     "scenarios": {
       "claude": {
         "rules": [
@@ -449,7 +462,7 @@
         "authorization": "authenticated",
         "availability": "available",
         "version": "2.1.300",
-        "message": "Claude Code сообщает, что вход выполнен."
+        "message": {"key": "claudeAuthenticated"}
       },
       "email": "user@example.com",
       "organization": "Org Name",
@@ -487,6 +500,7 @@
     "config": {
       "provider": "claude"
     },
+    "calls": ["--version", "auth status --json", "auth status --json", "--output-format", "initialize", "get_usage"],
     "scenarios": {
       "claude": {
         "rules": [
@@ -540,7 +554,7 @@
         "authorization": "authenticated",
         "availability": "available",
         "version": "2.1.300",
-        "message": "Claude Code сообщает, что вход выполнен."
+        "message": {"key": "claudeAuthenticated"}
       },
       "email": "user@example.com",
       "organization": "org-1",
@@ -572,6 +586,7 @@
     "config": {
       "provider": "claude"
     },
+    "calls": ["--version", "auth status --json", "auth status --json"],
     "scenarios": {
       "claude": {
         "rules": [
@@ -601,7 +616,7 @@
         "authorization": "authenticated",
         "availability": "available",
         "version": "2.1.300",
-        "message": "Claude Code сообщает, что вход выполнен."
+        "message": {"key": "claudeAuthenticated"}
       },
       "email": null,
       "organization": null,
@@ -620,6 +635,7 @@
     "config": {
       "provider": "claude"
     },
+    "calls": ["--version", "auth status --json", "auth status --json"],
     "scenarios": {
       "claude": {
         "rules": [
@@ -649,7 +665,7 @@
         "authorization": "authenticated",
         "availability": "available",
         "version": "2.1.100",
-        "message": "Claude Code сообщает, что вход выполнен."
+        "message": {"key": "claudeAuthenticated"}
       },
       "email": "user@example.com",
       "organization": "Org Name",
@@ -668,6 +684,7 @@
     "config": {
       "provider": "claude"
     },
+    "calls": ["--version", "auth status --json"],
     "scenarios": {
       "claude": {
         "rules": [
@@ -697,7 +714,7 @@
         "authorization": "authenticated",
         "availability": "available",
         "version": "2.0.0",
-        "message": "Claude Code сообщает, что вход выполнен."
+        "message": {"key": "claudeAuthenticated"}
       },
       "email": null,
       "organization": null,
@@ -708,7 +725,7 @@
       "limits": null,
       "usageAllowed": null,
       "credits": null,
-      "message": "Данные аккаунта недоступны для этой версии Claude Code."
+      "message": {"key": "accountVersionUnsupported", "provider": "Claude Code"}
     }
   },
   {
@@ -717,6 +734,7 @@
     "config": {
       "provider": "claude"
     },
+    "calls": ["--version", "auth status --json"],
     "scenarios": {
       "claude": {
         "rules": [
@@ -746,7 +764,7 @@
         "authorization": "unauthenticated",
         "availability": "available",
         "version": "2.1.300",
-        "message": "Выполните claude auth login в терминале."
+        "message": {"key": "login", "command": "claude auth login"}
       },
       "email": null,
       "organization": null,
@@ -765,6 +783,7 @@
     "config": {
       "provider": "claude"
     },
+    "calls": ["--version", "auth status --json", "auth status --json", "--output-format", "initialize", "get_usage"],
     "scenarios": {
       "claude": {
         "rules": [
@@ -805,7 +824,7 @@
         "authorization": "authenticated",
         "availability": "available",
         "version": "2.1.300",
-        "message": "Claude Code сообщает, что вход выполнен."
+        "message": {"key": "claudeAuthenticated"}
       },
       "email": "user@example.com",
       "organization": "Org Name",
@@ -824,6 +843,7 @@
     "config": {
       "provider": "claude"
     },
+    "calls": ["--version", "auth status --json", "auth status --json", "--output-format", "initialize", "get_usage"],
     "scenarios": {
       "claude": {
         "rules": [
@@ -861,7 +881,7 @@
         "authorization": "authenticated",
         "availability": "available",
         "version": "2.1.300",
-        "message": "Claude Code сообщает, что вход выполнен."
+        "message": {"key": "claudeAuthenticated"}
       },
       "email": "user@example.com",
       "organization": "Org Name",
@@ -872,7 +892,7 @@
       "limits": null,
       "usageAllowed": null,
       "credits": null,
-      "message": "Часть данных аккаунта недоступна в ответе агента. Проверьте подключение и актуальность его версии."
+      "message": {"key": "partialAccount"}
     }
   },
   {
@@ -881,6 +901,7 @@
     "config": {
       "provider": "claude"
     },
+    "calls": ["--version", "auth status --json", "auth status --json"],
     "scenarios": {
       "claude": {
         "rules": [
@@ -910,7 +931,7 @@
         "authorization": "unknown",
         "availability": "available",
         "version": "2.1.300",
-        "message": "Не удалось определить вход по ответу агента. Проверьте статус в терминале; может потребоваться обновление агента."
+        "message": {"key": "authorizationUnknown"}
       },
       "email": null,
       "organization": null,
@@ -921,7 +942,7 @@
       "limits": null,
       "usageAllowed": null,
       "credits": null,
-      "message": "Часть данных аккаунта недоступна в ответе агента. Проверьте подключение и актуальность его версии."
+      "message": {"key": "partialAccount"}
     }
   },
   {
@@ -930,6 +951,7 @@
     "config": {
       "provider": "codex"
     },
+    "calls": ["--version", "login status", "app-server", "initialize", "initialized", "account/read", "account/rateLimits/read"],
     "scenarios": {
       "codex": {
         "rules": [
@@ -1016,7 +1038,7 @@
         "authorization": "authenticated",
         "availability": "available",
         "version": "0.160.0",
-        "message": "Codex сообщает, что учётные данные для входа найдены."
+        "message": {"key": "codexAuthenticated"}
       },
       "email": "me@example.com",
       "organization": null,
@@ -1054,6 +1076,7 @@
     "config": {
       "provider": "codex"
     },
+    "calls": ["--version", "login status", "app-server", "initialize", "initialized", "account/read", "account/rateLimits/read"],
     "scenarios": {
       "codex": {
         "rules": [
@@ -1106,7 +1129,7 @@
         "authorization": "authenticated",
         "availability": "available",
         "version": "0.160.0",
-        "message": "Codex сообщает, что учётные данные для входа найдены."
+        "message": {"key": "codexAuthenticated"}
       },
       "email": null,
       "organization": null,
@@ -1124,7 +1147,7 @@
       ],
       "usageAllowed": false,
       "credits": "Нет кредитов",
-      "message": "Codex сообщает об ограничении использования."
+      "message": {"key": "usageRestricted", "provider": "Codex"}
     }
   },
   {
@@ -1133,6 +1156,7 @@
     "config": {
       "provider": "codex"
     },
+    "calls": ["--version", "login status", "app-server", "initialize", "initialized", "account/read", "account/rateLimits/read"],
     "scenarios": {
       "codex": {
         "rules": [
@@ -1173,7 +1197,7 @@
         "authorization": "unauthenticated",
         "availability": "available",
         "version": "0.160.0",
-        "message": "Codex сообщает, что вход не выполнен. Выполните codex login в терминале."
+        "message": {"key": "codexLoggedOut"}
       },
       "email": null,
       "organization": null,
@@ -1184,7 +1208,7 @@
       "limits": null,
       "usageAllowed": null,
       "credits": null,
-      "message": "Codex сообщает, что вход не выполнен. Выполните codex login в терминале."
+      "message": {"key": "codexLoggedOut"}
     }
   },
   {
@@ -1193,6 +1217,7 @@
     "config": {
       "provider": "codex"
     },
+    "calls": ["--version", "login status", "app-server", "initialize", "initialized", "account/read", "account/rateLimits/read"],
     "scenarios": {
       "codex": {
         "rules": [
@@ -1233,7 +1258,7 @@
         "authorization": "unknown",
         "availability": "available",
         "version": "0.160.0",
-        "message": "Не удалось подтвердить вход по ответу Codex."
+        "message": {"key": "accountAuthorizationUnknown", "provider": "Codex"}
       },
       "email": null,
       "organization": null,
@@ -1244,7 +1269,7 @@
       "limits": null,
       "usageAllowed": null,
       "credits": null,
-      "message": "Часть данных аккаунта недоступна в ответе агента. Проверьте подключение и актуальность его версии."
+      "message": {"key": "partialAccount"}
     }
   },
   {
@@ -1253,6 +1278,7 @@
     "config": {
       "provider": "codex"
     },
+    "calls": ["--version", "login status", "app-server", "initialize", "initialized", "account/read", "account/rateLimits/read"],
     "scenarios": {
       "codex": {
         "rules": [
@@ -1296,7 +1322,7 @@
         "authorization": "authenticated",
         "availability": "available",
         "version": "0.160.0",
-        "message": "Codex сообщает, что учётные данные для входа найдены."
+        "message": {"key": "codexAuthenticated"}
       },
       "email": null,
       "organization": null,
@@ -1315,6 +1341,7 @@
     "config": {
       "provider": "codex"
     },
+    "calls": ["--version", "login status", "app-server", "initialize", "initialized", "account/read", "account/rateLimits/read"],
     "scenarios": {
       "codex": {
         "rules": [
@@ -1362,7 +1389,7 @@
         "authorization": "authenticated",
         "availability": "available",
         "version": "0.160.0",
-        "message": "Codex сообщает, что учётные данные для входа найдены."
+        "message": {"key": "codexAuthenticated"}
       },
       "email": null,
       "organization": null,
@@ -1373,7 +1400,7 @@
       "limits": null,
       "usageAllowed": null,
       "credits": null,
-      "message": "Часть данных аккаунта недоступна в ответе агента. Проверьте подключение и актуальность его версии."
+      "message": {"key": "partialAccount"}
     }
   },
   {
@@ -1382,6 +1409,7 @@
     "config": {
       "provider": "codex"
     },
+    "calls": ["--version", "login status", "app-server", "initialize"],
     "scenarios": {
       "codex": {
         "rules": [
@@ -1415,7 +1443,7 @@
         "authorization": "unknown",
         "availability": "available",
         "version": "0.160.0",
-        "message": "Не удалось подтвердить вход по ответу Codex."
+        "message": {"key": "accountAuthorizationUnknown", "provider": "Codex"}
       },
       "email": null,
       "organization": null,
@@ -1426,7 +1454,7 @@
       "limits": null,
       "usageAllowed": null,
       "credits": null,
-      "message": "Часть данных аккаунта недоступна в ответе агента. Проверьте подключение и актуальность его версии."
+      "message": {"key": "partialAccount"}
     }
   },
   {
@@ -1435,6 +1463,7 @@
     "config": {
       "provider": "codex"
     },
+    "calls": ["--version", "login status"],
     "scenarios": {
       "codex": {
         "rules": [
@@ -1468,7 +1497,7 @@
         "authorization": "authenticated",
         "availability": "available",
         "version": "0.150.0",
-        "message": "Codex сообщает, что учётные данные для входа найдены."
+        "message": {"key": "codexAuthenticated"}
       },
       "email": null,
       "organization": null,
@@ -1479,7 +1508,7 @@
       "limits": null,
       "usageAllowed": null,
       "credits": null,
-      "message": "Данные аккаунта недоступны для этой версии Codex."
+      "message": {"key": "accountVersionUnsupported", "provider": "Codex"}
     }
   },
   {
@@ -1488,6 +1517,7 @@
     "config": {
       "provider": "claude"
     },
+    "calls": ["--version", "auth status --json", "--output-format", "initialize"],
     "scenarios": {
       "claude": {
         "rules": [
@@ -1571,6 +1601,7 @@
     "config": {
       "provider": "claude"
     },
+    "calls": ["--version", "auth status --json", "--output-format", "initialize"],
     "scenarios": {
       "claude": {
         "rules": [
@@ -1601,7 +1632,7 @@
     },
     "expected": {
       "models": [],
-      "message": "Каталог моделей Claude Code сейчас недоступен. Модель можно ввести вручную."
+      "message": {"key": "modelsUnavailable", "provider": "Claude Code"}
     }
   },
   {
@@ -1610,6 +1641,7 @@
     "config": {
       "provider": "claude"
     },
+    "calls": ["--version", "auth status --json", "--output-format", "initialize"],
     "scenarios": {
       "claude": {
         "rules": [
@@ -1646,7 +1678,7 @@
     },
     "expected": {
       "models": [],
-      "message": "Claude Code не вернул доступные модели. Модель можно ввести вручную."
+      "message": {"key": "modelsEmpty", "provider": "Claude Code"}
     }
   },
   {
@@ -1655,6 +1687,7 @@
     "config": {
       "provider": "codex"
     },
+    "calls": ["--version", "login status", "app-server", "initialize", "initialized", "model/list"],
     "scenarios": {
       "codex": {
         "rules": [
@@ -1720,6 +1753,7 @@
     "config": {
       "provider": "codex"
     },
+    "calls": ["--version", "login status", "app-server", "initialize", "initialized", "model/list"],
     "scenarios": {
       "codex": {
         "rules": [
@@ -1756,7 +1790,7 @@
     },
     "expected": {
       "models": [],
-      "message": "Каталог моделей Codex сейчас недоступен. Модель можно ввести вручную."
+      "message": {"key": "modelsUnavailable", "provider": "Codex"}
     }
   },
   {
@@ -1765,6 +1799,7 @@
     "config": {
       "provider": "codex"
     },
+    "calls": ["--version", "login status", "app-server", "initialize", "initialized", "model/list"],
     "scenarios": {
       "codex": {
         "rules": [
@@ -1815,10 +1850,11 @@
     "config": {
       "provider": "codex"
     },
+    "calls": [],
     "scenarios": {},
     "expected": {
       "models": [],
-      "message": "Codex не найден в PATH, ~/.local/bin, /usr/local/bin и /usr/bin. Установите его по официальной инструкции и повторите проверку."
+      "message": {"key": "notFound", "provider": "Codex"}
     }
   },
   {
@@ -1839,6 +1875,7 @@
       "prompt": "Сделай план.",
       "context": "Контекст"
     },
+    "calls": ["--version", "auth status --json", "-p"],
     "scenarios": {
       "claude": {
         "rules": [
@@ -2052,6 +2089,7 @@
       "task": "Задача",
       "prompt": "Промпт"
     },
+    "calls": ["--version", "login status", "-a"],
     "scenarios": {
       "codex": {
         "rules": [
@@ -2271,6 +2309,7 @@
         "<images>/b.JPEG"
       ]
     },
+    "calls": ["--version", "login status", "-a"],
     "scenarios": {
       "codex": {
         "rules": [
@@ -2463,6 +2502,7 @@
         "<images>/a.png"
       ]
     },
+    "calls": ["--version", "auth status --json", "-p"],
     "scenarios": {
       "claude": {
         "rules": [
@@ -2631,6 +2671,7 @@
       "task": "T",
       "prompt": "P"
     },
+    "calls": ["--version", "login status", "-a"],
     "scenarios": {
       "codex": {
         "rules": [
@@ -2801,6 +2842,7 @@
       "task": "T",
       "prompt": "P"
     },
+    "calls": ["--version", "auth status --json", "-p"],
     "scenarios": {
       "claude": {
         "rules": [
@@ -2981,6 +3023,7 @@
       "task": "T",
       "prompt": "P"
     },
+    "calls": ["--version", "login status", "-a"],
     "scenarios": {
       "codex": {
         "rules": [
@@ -3149,6 +3192,7 @@
       "task": "T",
       "prompt": "P"
     },
+    "calls": ["--version", "login status", "-a"],
     "scenarios": {
       "codex": {
         "rules": [
@@ -3317,6 +3361,7 @@
       "task": "T",
       "prompt": "P"
     },
+    "calls": ["--version", "login status", "-a"],
     "scenarios": {
       "codex": {
         "rules": [
@@ -3485,6 +3530,7 @@
       "task": "T",
       "prompt": "P"
     },
+    "calls": ["--version", "auth status --json"],
     "scenarios": {
       "claude": {
         "rules": [
@@ -3631,6 +3677,7 @@
       "task": "T",
       "prompt": "P"
     },
+    "calls": [],
     "scenarios": {},
     "expected": {
       "start": {
@@ -3755,6 +3802,7 @@
       "task": "T",
       "prompt": "P"
     },
+    "calls": ["--version", "login status"],
     "scenarios": {
       "codex": {
         "rules": [
@@ -3899,6 +3947,7 @@
       "task": "T",
       "prompt": "P"
     },
+    "calls": ["--version"],
     "scenarios": {
       "codex": {
         "rules": [
@@ -4036,6 +4085,7 @@
       "task": "Кандидаты",
       "prompt": "Нарисуй"
     },
+    "calls": ["--version", "auth status --json"],
     "scenarios": {
       "claude": {
         "rules": [
@@ -4183,6 +4233,7 @@
       "prompt": "Нарисуй",
       "context": "Ctx"
     },
+    "calls": ["--version", "login status", "-a"],
     "scenarios": {
       "codex": {
         "rules": [
@@ -4362,6 +4413,7 @@
       "task": "T",
       "prompt": "P"
     },
+    "calls": ["--version", "auth status --json", "-p"],
     "scenarios": {
       "claude": {
         "rules": [
@@ -4536,6 +4588,7 @@
       "task": "T",
       "prompt": "P"
     },
+    "calls": [],
     "scenarios": {
       "claude": {
         "rules": [
@@ -4592,6 +4645,7 @@
       "task": "T",
       "prompt": "P"
     },
+    "calls": [],
     "scenarios": {
       "codex": {
         "rules": [
@@ -4615,7 +4669,7 @@
       "start": {
         "throws": {
           "code": "INVALID_INPUT",
-          "detail": "Сначала выберите агента в настройках."
+          "detail": {"key": "chooseAgentInSettings"}
         }
       },
       "events": [],
@@ -4649,6 +4703,7 @@
       "task": "T",
       "prompt": "  "
     },
+    "calls": [],
     "scenarios": {
       "codex": {
         "rules": [
@@ -4672,7 +4727,7 @@
       "start": {
         "throws": {
           "code": "INVALID_INPUT",
-          "detail": "Укажите проект, задачу и промпт."
+          "detail": {"key": "inputRequired"}
         }
       },
       "events": [],
@@ -4706,6 +4761,7 @@
       "task": "a\u0000",
       "prompt": "P"
     },
+    "calls": [],
     "scenarios": {
       "codex": {
         "rules": [
@@ -4729,7 +4785,7 @@
       "start": {
         "throws": {
           "code": "INVALID_INPUT",
-          "detail": "Укажите проект, задачу и промпт."
+          "detail": {"key": "inputRequired"}
         }
       },
       "events": [],
@@ -4763,6 +4819,7 @@
       "task": "T",
       "prompt": "P"
     },
+    "calls": [],
     "scenarios": {
       "codex": {
         "rules": [
@@ -4786,7 +4843,7 @@
       "start": {
         "throws": {
           "code": "INVALID_INPUT",
-          "detail": "Неверный путь или слишком большой текст задания."
+          "detail": {"key": "invalidInputSize"}
         }
       },
       "events": [],
@@ -4820,6 +4877,7 @@
       "task": "яяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяяя",
       "prompt": "P"
     },
+    "calls": [],
     "scenarios": {
       "codex": {
         "rules": [
@@ -4843,7 +4901,7 @@
       "start": {
         "throws": {
           "code": "INVALID_INPUT",
-          "detail": "Неверный путь или слишком большой текст задания."
+          "detail": {"key": "invalidInputSize"}
         }
       },
       "events": [],
@@ -4877,6 +4935,7 @@
       "task": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
       "prompt": "P"
     },
+    "calls": [],
     "scenarios": {
       "codex": {
         "rules": [
@@ -4900,7 +4959,7 @@
       "start": {
         "throws": {
           "code": "INVALID_INPUT",
-          "detail": "Неверный путь или слишком большой текст задания."
+          "detail": {"key": "invalidInputSize"}
         }
       },
       "events": [],
@@ -4934,6 +4993,7 @@
       "task": "T",
       "prompt": "P"
     },
+    "calls": [],
     "scenarios": {
       "codex": {
         "rules": [
@@ -4957,7 +5017,7 @@
       "start": {
         "throws": {
           "code": "INVALID_INPUT",
-          "detail": "Папка проекта не найдена. Выберите её заново."
+          "detail": {"key": "projectNotFound"}
         }
       },
       "events": [],
@@ -4994,6 +5054,7 @@
         "<images>/a.gif"
       ]
     },
+    "calls": [],
     "scenarios": {
       "codex": {
         "rules": [
@@ -5017,7 +5078,7 @@
       "start": {
         "throws": {
           "code": "INVALID_INPUT",
-          "detail": "Вложения должны быть существующими непустыми файлами PNG или JPEG с абсолютными путями."
+          "detail": {"key": "imageAttachmentsInvalid"}
         }
       },
       "events": [],
@@ -5054,6 +5115,7 @@
         "a.png"
       ]
     },
+    "calls": [],
     "scenarios": {
       "codex": {
         "rules": [
@@ -5077,7 +5139,7 @@
       "start": {
         "throws": {
           "code": "INVALID_INPUT",
-          "detail": "Вложения должны быть существующими непустыми файлами PNG или JPEG с абсолютными путями."
+          "detail": {"key": "imageAttachmentsInvalid"}
         }
       },
       "events": [],
@@ -5114,6 +5176,7 @@
         "<images>/none.png"
       ]
     },
+    "calls": [],
     "scenarios": {
       "codex": {
         "rules": [
@@ -5137,7 +5200,7 @@
       "start": {
         "throws": {
           "code": "INVALID_INPUT",
-          "detail": "Вложения должны быть существующими непустыми файлами PNG или JPEG с абсолютными путями."
+          "detail": {"key": "imageAttachmentsInvalid"}
         }
       },
       "events": [],
@@ -5174,6 +5237,7 @@
         "<images>/fake.png"
       ]
     },
+    "calls": [],
     "scenarios": {
       "codex": {
         "rules": [
@@ -5197,7 +5261,7 @@
       "start": {
         "throws": {
           "code": "INVALID_INPUT",
-          "detail": "Вложения должны быть существующими непустыми файлами PNG или JPEG с абсолютными путями."
+          "detail": {"key": "imageAttachmentsInvalid"}
         }
       },
       "events": [],
@@ -5298,6 +5362,7 @@
         "<images>/a.png"
       ]
     },
+    "calls": [],
     "scenarios": {
       "codex": {
         "rules": [
@@ -5321,7 +5386,7 @@
       "start": {
         "throws": {
           "code": "INVALID_INPUT",
-          "detail": "Допускается до 64 изображений, до 5 МиБ каждое и до 20 МиБ суммарно."
+          "detail": {"key": "imageAttachmentsTooLarge"}
         }
       },
       "events": [],
@@ -5356,6 +5421,7 @@
       "prompt": "P",
       "retryOf": "nope"
     },
+    "calls": [],
     "scenarios": {
       "codex": {
         "rules": [
@@ -5379,7 +5445,7 @@
       "start": {
         "throws": {
           "code": "INVALID_INPUT",
-          "detail": "Исходное задание для повтора недоступно."
+          "detail": {"key": "retryUnavailable"}
         }
       },
       "events": [],
@@ -5404,6 +5470,7 @@
       "task": "T",
       "prompt": "P"
     },
+    "calls": [],
     "scenarios": {
       "codex": {
         "rules": [
@@ -5427,7 +5494,7 @@
       "start": {
         "throws": {
           "code": "INVALID_INPUT",
-          "detail": "В папке нет plan/project.json."
+          "detail": {"key": "projectManifestMissing"}
         }
       },
       "events": [],

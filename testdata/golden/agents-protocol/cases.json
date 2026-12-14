@@ -99,7 +99,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Выбранный агент не поддерживает штатный режим создания кандидатов."
+          "detail": {"key": "unsupportedWriteMode"}
         }
       }
     },
@@ -127,7 +127,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Выбранный агент не поддерживает штатный режим создания кандидатов."
+          "detail": {"key": "unsupportedWriteMode"}
         }
       }
     },
@@ -143,7 +143,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Выбранный агент не поддерживает штатный режим создания кандидатов."
+          "detail": {"key": "unsupportedWriteMode"}
         }
       }
     },
@@ -246,7 +246,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Выбранный агент не поддерживает штатный режим создания кандидатов."
+          "detail": {"key": "unsupportedWriteMode"}
         }
       }
     },
@@ -274,7 +274,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Выбранный агент не поддерживает штатный режим создания кандидатов."
+          "detail": {"key": "unsupportedWriteMode"}
         }
       }
     },
@@ -290,7 +290,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Выбранный агент не поддерживает штатный режим создания кандидатов."
+          "detail": {"key": "unsupportedWriteMode"}
         }
       }
     },
@@ -305,7 +305,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -333,7 +333,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -349,7 +349,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -364,7 +364,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -392,7 +392,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -408,7 +408,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -423,7 +423,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -451,7 +451,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -467,7 +467,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -482,7 +482,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -510,7 +510,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -526,7 +526,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -541,7 +541,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -569,7 +569,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -585,7 +585,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -600,7 +600,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -628,7 +628,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -644,7 +644,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -659,7 +659,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -687,7 +687,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -703,7 +703,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -718,7 +718,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -746,7 +746,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -762,7 +762,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -777,7 +777,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -805,7 +805,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -821,7 +821,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -836,7 +836,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -864,7 +864,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -880,7 +880,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -895,7 +895,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -923,7 +923,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -939,7 +939,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -954,7 +954,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -982,7 +982,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -998,7 +998,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1013,7 +1013,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1041,7 +1041,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1057,7 +1057,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1072,7 +1072,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1100,7 +1100,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1116,7 +1116,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1131,7 +1131,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1159,7 +1159,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1175,7 +1175,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1190,7 +1190,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1218,7 +1218,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1234,7 +1234,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1249,7 +1249,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1277,7 +1277,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1293,7 +1293,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1308,7 +1308,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1336,7 +1336,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1352,7 +1352,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1367,7 +1367,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1395,7 +1395,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1411,7 +1411,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1426,7 +1426,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1454,7 +1454,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1470,7 +1470,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1485,7 +1485,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1513,7 +1513,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1529,7 +1529,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1544,7 +1544,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1572,7 +1572,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1588,7 +1588,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1603,7 +1603,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1631,7 +1631,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1647,7 +1647,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1662,7 +1662,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1690,7 +1690,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1706,7 +1706,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -1838,7 +1838,7 @@
       "expected": {
         "throws": {
           "code": "INVALID_INPUT",
-          "detail": "Вложения изображений доступны только в заданиях агента без записи файлов."
+          "detail": {"key": "imageAttachmentsReadOnly"}
         }
       }
     },
@@ -1994,7 +1994,7 @@
       "expected": {
         "throws": {
           "code": "INVALID_INPUT",
-          "detail": "Вложения изображений доступны только в заданиях агента без записи файлов."
+          "detail": {"key": "imageAttachmentsReadOnly"}
         }
       }
     },
@@ -2033,7 +2033,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -2061,7 +2061,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -2077,7 +2077,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -2092,7 +2092,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -2120,7 +2120,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -2136,7 +2136,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -2151,7 +2151,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -2179,7 +2179,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -2195,7 +2195,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -2210,7 +2210,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -2238,7 +2238,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -2254,7 +2254,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -2269,7 +2269,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -2297,7 +2297,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -2313,7 +2313,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -2328,7 +2328,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -2356,7 +2356,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -2372,7 +2372,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -2387,7 +2387,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -2415,7 +2415,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -2431,7 +2431,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -2446,7 +2446,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -2474,7 +2474,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     },
@@ -2490,7 +2490,7 @@
       "expected": {
         "throws": {
           "code": "UNSUPPORTED_VERSION",
-          "detail": "Эта версия агента не поддерживает подтверждённый контракт запуска. Обновите агента или выберите совместимую версию."
+          "detail": {"key": "unsupportedVersion"}
         }
       }
     }
@@ -2535,7 +2535,7 @@
       "expected": {
         "throws": {
           "code": "INVALID_INPUT",
-          "detail": "Ввод агента превышает выбранный SongFrame предел 10 000 000 байт с учётом JSON и base64. Он основан на документированном ограничении piped stdin и не утверждает подтверждённый предел stream-json. Уменьшите подготовленные вложения или текст задания."
+          "detail": {"key": "claudeInputTooLarge"}
         }
       }
     },
@@ -2549,7 +2549,7 @@
       "expected": {
         "throws": {
           "code": "INVALID_INPUT",
-          "detail": "Ввод агента превышает выбранный SongFrame предел 10 000 000 байт с учётом JSON и base64. Он основан на документированном ограничении piped stdin и не утверждает подтверждённый предел stream-json. Уменьшите подготовленные вложения или текст задания."
+          "detail": {"key": "claudeInputTooLarge"}
         }
       }
     },
@@ -2860,7 +2860,7 @@
             "type": "failed",
             "error": {
               "code": "RATE_LIMIT",
-              "detail": "Агент сообщил об ограничении использования. Проверьте лимиты аккаунта. Сообщение агента: «error_max_turns stop a rate limit»"
+              "detail": {"key": "rateLimitedReason", "reason": "error_max_turns stop a rate limit"}
             }
           }
         ],
@@ -2869,7 +2869,7 @@
             "type": "failed",
             "error": {
               "code": "AUTH_REQUIRED",
-              "detail": "Агент сообщил об ошибке входа. Проверьте авторизацию в настройках. Сообщение агента: «success Invalid API key»"
+              "detail": {"key": "authorizationFailedReason", "reason": "success Invalid API key"}
             }
           }
         ],
@@ -2878,7 +2878,7 @@
             "type": "failed",
             "error": {
               "code": "CLI_ERROR",
-              "detail": "Агент сообщил об ошибке задания. Проверьте его настройки и доступность выбранной модели. Сообщение агента: «error»"
+              "detail": {"key": "taskFailedReason", "reason": "error"}
             }
           }
         ]
@@ -3395,7 +3395,7 @@
             "type": "failed",
             "error": {
               "code": "RATE_LIMIT",
-              "detail": "Агент сообщил об ограничении использования. Проверьте лимиты аккаунта. Сообщение агента: «You exceeded your current quota»"
+              "detail": {"key": "rateLimitedReason", "reason": "You exceeded your current quota"}
             }
           }
         ],
@@ -3404,7 +3404,7 @@
             "type": "failed",
             "error": {
               "code": "AUTH_REQUIRED",
-              "detail": "Агент сообщил об ошибке входа. Проверьте авторизацию в настройках. Сообщение агента: «unauthorized 401»"
+              "detail": {"key": "authorizationFailedReason", "reason": "unauthorized 401"}
             }
           }
         ],
@@ -3413,7 +3413,7 @@
             "type": "failed",
             "error": {
               "code": "CLI_ERROR",
-              "detail": "Агент сообщил об ошибке задания. Проверьте его настройки и доступность выбранной модели."
+              "detail": {"key": "taskFailed"}
             }
           }
         ],
@@ -3451,7 +3451,7 @@
         {
           "throws": {
             "code": "PROTOCOL_ERROR",
-            "detail": "Codex изменил уже полученный текст сообщения."
+            "detail": {"key": "codexRewritten"}
           }
         }
       ]
@@ -3542,7 +3542,7 @@
         ],
         "error": {
           "code": "PROTOCOL_ERROR",
-          "detail": "Агент вернул некорректный JSONL."
+          "detail": {"key": "invalidJSONLines"}
         }
       }
     },
@@ -3555,7 +3555,7 @@
         "values": [],
         "error": {
           "code": "PROTOCOL_ERROR",
-          "detail": "Ожидался объект события агента."
+          "detail": {"key": "eventObjectRequired"}
         }
       }
     },
@@ -3568,7 +3568,7 @@
         "values": [],
         "error": {
           "code": "PROTOCOL_ERROR",
-          "detail": "Ожидался объект события агента."
+          "detail": {"key": "eventObjectRequired"}
         }
       }
     },
@@ -3582,7 +3582,7 @@
         "values": [],
         "error": {
           "code": "OUTPUT_LIMIT",
-          "detail": "Строка ответа агента слишком велика."
+          "detail": {"key": "lineTooLarge"}
         }
       }
     },
@@ -3596,7 +3596,7 @@
         "values": [],
         "error": {
           "code": "OUTPUT_LIMIT",
-          "detail": "Строка ответа агента слишком велика."
+          "detail": {"key": "lineTooLarge"}
         }
       }
     },
@@ -3638,7 +3638,7 @@
         "values": [],
         "error": {
           "code": "PROTOCOL_ERROR",
-          "detail": "Агент вернул некорректный JSONL."
+          "detail": {"key": "invalidJSONLines"}
         }
       }
     }
@@ -3713,7 +3713,7 @@
       "detail": "Not logged in",
       "expected": {
         "code": "AUTH_REQUIRED",
-        "detail": "Агент сообщил об ошибке входа. Проверьте авторизацию в настройках. Сообщение агента: «Not logged in»"
+        "detail": {"key": "authorizationFailedReason", "reason": "Not logged in"}
       }
     },
     {
@@ -3721,7 +3721,7 @@
       "detail": null,
       "expected": {
         "code": "AUTH_REQUIRED",
-        "detail": "Агент сообщил об ошибке входа. Проверьте авторизацию в настройках."
+        "detail": {"key": "authorizationFailed"}
       }
     },
     {
@@ -3729,7 +3729,7 @@
       "detail": "bad key",
       "expected": {
         "code": "AUTH_REQUIRED",
-        "detail": "Агент сообщил об ошибке входа. Проверьте авторизацию в настройках. Сообщение агента: «bad key»"
+        "detail": {"key": "authorizationFailedReason", "reason": "bad key"}
       }
     },
     {
@@ -3737,7 +3737,7 @@
       "detail": "Лимит",
       "expected": {
         "code": "RATE_LIMIT",
-        "detail": "Агент сообщил об ограничении использования. Проверьте лимиты аккаунта. Сообщение агента: «Лимит»"
+        "detail": {"key": "rateLimitedReason", "reason": "Лимит"}
       }
     },
     {
@@ -3745,7 +3745,7 @@
       "detail": null,
       "expected": {
         "code": "RATE_LIMIT",
-        "detail": "Агент сообщил об ограничении использования. Проверьте лимиты аккаунта."
+        "detail": {"key": "rateLimited"}
       }
     },
     {
@@ -3753,7 +3753,7 @@
       "detail": "q",
       "expected": {
         "code": "RATE_LIMIT",
-        "detail": "Агент сообщил об ограничении использования. Проверьте лимиты аккаунта. Сообщение агента: «q»"
+        "detail": {"key": "rateLimitedReason", "reason": "q"}
       }
     },
     {
@@ -3761,7 +3761,7 @@
       "detail": "",
       "expected": {
         "code": "RATE_LIMIT",
-        "detail": "Агент сообщил об ограничении использования. Проверьте лимиты аккаунта."
+        "detail": {"key": "rateLimited"}
       }
     },
     {
@@ -3769,7 +3769,7 @@
       "detail": "b",
       "expected": {
         "code": "RATE_LIMIT",
-        "detail": "Агент сообщил об ограничении использования. Проверьте лимиты аккаунта. Сообщение агента: «b»"
+        "detail": {"key": "rateLimitedReason", "reason": "b"}
       }
     },
     {
@@ -3777,7 +3777,7 @@
       "detail": "Причина",
       "expected": {
         "code": "CLI_ERROR",
-        "detail": "Агент сообщил об ошибке задания. Проверьте его настройки и доступность выбранной модели. Сообщение агента: «Причина»"
+        "detail": {"key": "taskFailedReason", "reason": "Причина"}
       }
     },
     {
@@ -3785,7 +3785,7 @@
       "detail": "x",
       "expected": {
         "code": "CLI_ERROR",
-        "detail": "Агент сообщил об ошибке задания. Проверьте его настройки и доступность выбранной модели. Сообщение агента: «x»"
+        "detail": {"key": "taskFailedReason", "reason": "x"}
       }
     },
     {
@@ -3793,7 +3793,7 @@
       "detail": null,
       "expected": {
         "code": "CLI_ERROR",
-        "detail": "Агент сообщил об ошибке задания. Проверьте его настройки и доступность выбранной модели."
+        "detail": {"key": "taskFailed"}
       }
     },
     {
@@ -3801,7 +3801,7 @@
       "detail": null,
       "expected": {
         "code": "AUTH_REQUIRED",
-        "detail": "Агент сообщил об ошибке входа. Проверьте авторизацию в настройках."
+        "detail": {"key": "authorizationFailed"}
       }
     }
   ],
@@ -3867,7 +3867,7 @@
       },
       "expected": {
         "authorization": "authenticated",
-        "message": "Claude Code сообщает, что вход выполнен."
+        "message": {"key": "claudeAuthenticated"}
       }
     },
     {
@@ -3879,7 +3879,7 @@
       },
       "expected": {
         "authorization": "unauthenticated",
-        "message": "Выполните claude auth login в терминале."
+        "message": {"key": "login", "command": "claude auth login"}
       }
     },
     {
@@ -3927,7 +3927,7 @@
       },
       "expected": {
         "authorization": "authenticated",
-        "message": "Codex сообщает, что учётные данные для входа найдены."
+        "message": {"key": "codexAuthenticated"}
       }
     },
     {
@@ -3939,7 +3939,7 @@
       },
       "expected": {
         "authorization": "authenticated",
-        "message": "Codex сообщает, что учётные данные для входа найдены."
+        "message": {"key": "codexAuthenticated"}
       }
     },
     {
@@ -3951,7 +3951,7 @@
       },
       "expected": {
         "authorization": "unauthenticated",
-        "message": "Выполните codex login в терминале."
+        "message": {"key": "login", "command": "codex login"}
       }
     },
     {
@@ -3963,7 +3963,7 @@
       },
       "expected": {
         "authorization": "unauthenticated",
-        "message": "Выполните codex login в терминале."
+        "message": {"key": "login", "command": "codex login"}
       }
     },
     {
@@ -4024,7 +4024,7 @@
       },
       "expected": {
         "throws": {
-          "message": "Модель должна быть текстом без нулевых символов."
+          "message": {"key": "invalidModel"}
         }
       }
     },
@@ -4035,7 +4035,7 @@
       },
       "expected": {
         "throws": {
-          "message": "Модель должна быть текстом без нулевых символов."
+          "message": {"key": "invalidModel"}
         }
       }
     },
@@ -4045,7 +4045,7 @@
       },
       "expected": {
         "throws": {
-          "message": "Выберите агента."
+          "message": {"key": "selectAgent"}
         }
       }
     },
@@ -4053,7 +4053,7 @@
       "input": [],
       "expected": {
         "throws": {
-          "message": "Неверный формат настроек агента."
+          "message": {"key": "invalidAgentSettings"}
         }
       }
     },
@@ -4061,7 +4061,7 @@
       "input": "codex",
       "expected": {
         "throws": {
-          "message": "Неверный формат настроек агента."
+          "message": {"key": "invalidAgentSettings"}
         }
       }
     },

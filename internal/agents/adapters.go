@@ -368,6 +368,8 @@ func (a *claudeAdapter) Parse(value *dynvalue.Object) ([]Update, error) {
 	return nil, nil
 }
 
+const textCodexRewritten = "Codex изменил уже полученный текст сообщения."
+
 // codexAdapter — codex exec --json: песочница read-only для предложений и workspace-write
 // только для рабочей папки кандидатов изображений.
 type codexAdapter struct {
@@ -477,7 +479,7 @@ func (a *codexAdapter) Parse(value *dynvalue.Object) ([]Update, error) {
 			message := text(item.Value("text"))
 			previous := a.messages[id]
 			if !strings.HasPrefix(message, previous) {
-				return nil, agentError(CodeProtocolError, "Codex изменил уже полученный текст сообщения.")
+				return nil, agentError(CodeProtocolError, textCodexRewritten)
 			}
 			a.messages[id] = message
 			if message != "" {

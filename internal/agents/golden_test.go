@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -28,7 +29,7 @@ func assertGolden(t *testing.T, label string, want json.RawMessage, got any) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	diffs, err := golden.Diff(want, data)
+	diffs, err := golden.Diff(expandAgentMessages(t, want), data)
 	if err != nil {
 		t.Fatalf("%s: %v", label, err)
 	}
@@ -202,6 +203,9 @@ func TestGoldenProtocol(t *testing.T) {
 	t.Run("parse", func(t *testing.T) {
 		for _, item := range cases.Parse {
 			adapter := NewAdapter(item.Provider)
+			if len(item.Events) != len(item.Expected) {
+				t.Fatalf("%s: событий %d, ожиданий %d", item.Name, len(item.Events), len(item.Expected))
+			}
 			for index, raw := range item.Events {
 				updates, err := adapter.Parse(dynamicValue(t, raw).(*dynvalue.Object))
 				converted := []map[string]any{}
@@ -282,32 +286,50 @@ func TestGoldenProtocol(t *testing.T) {
 	})
 }
 
-// settingsArg — аргумент операции настроек, представимый типом контракта (*Settings).
-// Значения других типов renderer передать не может: такие операции эталона пропускаются.
-func settingsArg(raw json.RawMessage) (*Settings, bool) {
-	if string(raw) == "null" || len(raw) == 0 {
-		return nil, true
+// settingsOperation выполняет один шаг. Проверка сохранности завершается
+// до следующей операции, которая уже вправе изменить настройки.
+func settingsOperation(t *testing.T, store *SettingsStore, op []json.RawMessage, expected json.RawMessage) {
+	t.Helper()
+	var name string
+	if err := json.Unmarshal(op[0], &name); err != nil {
+		t.Fatal(err)
 	}
-	var fields map[string]json.RawMessage
-	if json.Unmarshal(raw, &fields) != nil {
-		return nil, false
+	var want struct{ Throws json.RawMessage }
+	if err := json.Unmarshal(expected, &want); err != nil {
+		t.Fatal(err)
 	}
-	var value Settings
-	for key, field := range fields {
-		var text string
-		if json.Unmarshal(field, &text) != nil {
-			return nil, false
+	if name == "getAgent" || name == "getProviderAgent" || want.Throws != nil {
+		golden.ExpectUnchanged(t, store.LocalDir())
+	}
+	var value any
+	var err error
+	switch name {
+	case "getAgent":
+		value, err = store.Agent()
+	case "getProviderAgent":
+		var provider string
+		if err := json.Unmarshal(op[1], &provider); err != nil {
+			t.Fatal(err)
 		}
-		switch key {
-		case "provider":
-			value.Provider = text
-		case "model":
-			value.Model = text
-		default:
-			return nil, false
+		value, err = store.ProviderAgent(provider)
+	case "saveAgent", "saveProviderAgent":
+		var settings *Settings
+		if json.Unmarshal(op[1], &settings) != nil {
+			// Строку вместо объекта и число вместо модели нельзя передать через
+			// типизированный API. Для них проверяем отказ разбора данных настроек.
+			value, err = normalizeValue(dynamicValue(t, op[1]))
+		} else if name == "saveAgent" {
+			value, err = store.SaveAgent(settings)
+		} else {
+			value, err = store.SaveProviderAgent(settings)
 		}
+	default:
+		t.Fatalf("неизвестная операция %s", name)
 	}
-	return &value, true
+	if err != nil {
+		err = errors.New(strings.ReplaceAll(err.Error(), store.LocalDir(), "<local>"))
+	}
+	assertGolden(t, name, expected, outcome(value, err))
 }
 
 func TestGoldenSettings(t *testing.T) {
@@ -331,73 +353,24 @@ func TestGoldenSettings(t *testing.T) {
 				}
 			}
 			store := NewSettingsStore(dir)
+			if len(item.Expected) != len(item.Ops) {
+				t.Fatalf("операций %d, ожиданий %d", len(item.Ops), len(item.Expected))
+			}
 			for index, op := range item.Ops {
-				var name string
-				_ = json.Unmarshal(op[0], &name)
-				var arg json.RawMessage
-				if len(op) > 1 {
-					arg = op[1]
-				}
-				var value any
-				var err error
-				switch name {
-				case "getAgent":
-					value, err = store.Agent()
-				case "getProviderAgent":
-					var provider string
-					_ = json.Unmarshal(arg, &provider)
-					value, err = store.ProviderAgent(provider)
-				case "saveAgent", "saveProviderAgent":
-					settings, ok := settingsArg(arg)
-					if !ok {
-						continue
-					}
-					if name == "saveAgent" {
-						value, err = store.SaveAgent(settings)
-					} else {
-						value, err = store.SaveProviderAgent(settings)
-					}
-				default:
-					t.Fatalf("неизвестная операция %s", name)
-				}
-				label := item.Name + " " + name
-				var want struct {
-					Throws *struct {
-						Message string `json:"message"`
-					} `json:"throws"`
-				}
-				_ = json.Unmarshal(item.Expected[index], &want)
-				if want.Throws != nil && err != nil {
-					assertMessage(t, label, want.Throws.Message, strings.ReplaceAll(err.Error(), dir, "<local>"))
-					continue
-				}
-				assertGolden(t, label, item.Expected[index], outcome(value, err))
+				t.Run(strconv.Itoa(index), func(t *testing.T) {
+					settingsOperation(t, store, op, item.Expected[index])
+				})
 			}
 			data, err := os.ReadFile(file)
 			switch {
-			case item.Final == nil && err == nil:
-				t.Fatalf("файл создан: %s", data)
+			case item.Final == nil && !errors.Is(err, os.ErrNotExist):
+				t.Fatalf("ожидалось отсутствие settings.json, получено %s, %v", data, err)
+			case item.Final != nil && err != nil:
+				t.Fatal(err)
 			case item.Final != nil && string(data) != *item.Final:
 				t.Fatalf("байты settings.json:\n%s\nожидалось:\n%s", data, *item.Final)
 			}
 		})
-	}
-}
-
-// assertMessage сравнивает текст отказа; причина разбора JSON в эталоне записана другим
-// парсером, поэтому в сообщении readFailed сверяются только части, сформированные SongFrame.
-func assertMessage(t *testing.T, label, want, got string) {
-	t.Helper()
-	const prefix = "Не удалось прочитать <local>/settings.json: "
-	const suffix = ". Файл сохранён; исправьте его или перенесите в резервную папку."
-	if strings.HasPrefix(want, prefix) && strings.HasSuffix(want, suffix) {
-		if !strings.HasPrefix(got, prefix) || !strings.HasSuffix(got, suffix) {
-			t.Fatalf("%s: %q, ожидалось сообщение вида %q", label, got, want)
-		}
-		return
-	}
-	if got != want {
-		t.Fatalf("%s: %q, ожидалось %q", label, got, want)
 	}
 }
 
@@ -438,6 +411,7 @@ type cliCase struct {
 	Name      string                  `json:"name"`
 	Call      string                  `json:"call"`
 	Config    Settings                `json:"config"`
+	Calls     []string                `json:"calls"`
 	Scenarios map[string]fakeScenario `json:"scenarios"`
 	Agent     *Settings               `json:"agent"`
 	Project   map[string]string       `json:"project"`
@@ -455,13 +429,16 @@ func TestGoldenCLI(t *testing.T) {
 	if err := json.Unmarshal(golden.ReadFile(t, "agents-cli", "cases.json"), &cases); err != nil {
 		t.Fatal(err)
 	}
-	calls := map[string]int{}
+	counts := map[string]int{}
 	for _, item := range cases {
-		calls[item.Call]++
+		counts[item.Call]++
 		t.Run(item.Call+"/"+item.Name, func(t *testing.T) {
 			t.Parallel()
 			dir := fakeDir(t, item.Scenarios)
 			options := fakeOptions(t, dir)
+			calls := filepath.Join(options.Home, "calls")
+			writeTestFile(t, calls, nil)
+			options.Env = append(options.Env, fakeCallsEnv+"="+calls)
 			n := &normalizer{replacements: [][2]string{{dir, "<fake>"}}, ids: map[string]string{}}
 			ctx := context.Background()
 			switch item.Call {
@@ -479,10 +456,21 @@ func TestGoldenCLI(t *testing.T) {
 			default:
 				t.Fatalf("неизвестный вызов %s", item.Call)
 			}
+			data, err := os.ReadFile(calls)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := strings.Join(item.Calls, "\n")
+			if len(item.Calls) != 0 {
+				want += "\n"
+			}
+			if item.Calls == nil || string(data) != want {
+				t.Fatalf("вызовы CLI: %q, ожидались %q", data, item.Calls)
+			}
 		})
 	}
-	if calls["check"] == 0 || calls["account"] == 0 || calls["models"] == 0 || calls["manager"] == 0 {
-		t.Fatalf("неполный эталон: %v", calls)
+	if counts["check"] == 0 || counts["account"] == 0 || counts["models"] == 0 || counts["manager"] == 0 {
+		t.Fatalf("неполный эталон: %v", counts)
 	}
 }
 
@@ -519,6 +507,11 @@ func replayManager(t *testing.T, item cliCase, dir string, options CheckOptions,
 		data, _ := json.Marshal(map[string]any{"agent": item.Agent})
 		writeTestFile(t, filepath.Join(local, SettingsFile), data)
 	}
+	golden.ExpectUnchanged(t, project)
+	golden.ExpectUnchanged(t, imagesDir)
+	if item.Agent != nil {
+		golden.ExpectUnchanged(t, filepath.Join(local, SettingsFile))
+	}
 	n.replacements = append([][2]string{{workDir, "<workdir>"}, {project, "<project>"}, {imagesDir, "<images>"}}, n.replacements...)
 	var input StartInput
 	text := strings.ReplaceAll(strings.ReplaceAll(string(item.Input), "<project>", project), "<images>", imagesDir)
@@ -553,6 +546,11 @@ func replayManager(t *testing.T, item cliCase, dir string, options CheckOptions,
 	if err := manager.ShutdownAndWait(ctx); err != nil {
 		t.Fatal(err)
 	}
+	if item.Agent == nil {
+		if _, err := os.Lstat(filepath.Join(local, SettingsFile)); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("ожидалось отсутствие settings.json, получено %v", err)
+		}
+	}
 	var expected struct {
 		Start   json.RawMessage `json:"start"`
 		Events  json.RawMessage `json:"events"`
@@ -572,9 +570,15 @@ func replayManager(t *testing.T, item cliCase, dir string, options CheckOptions,
 	}
 	assertGolden(t, "final", expected.Final, final)
 	history := []string{}
-	entries, _ := os.ReadDir(filepath.Join(local, "jobs"))
+	entries, err := os.ReadDir(filepath.Join(local, "jobs"))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
+	}
 	for _, entry := range entries {
-		data, _ := os.ReadFile(filepath.Join(local, "jobs", entry.Name()))
+		data, err := os.ReadFile(filepath.Join(local, "jobs", entry.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
 		history = append(history, n.text(string(data)))
 	}
 	if len(history) != len(expected.History) {
@@ -588,6 +592,8 @@ func replayManager(t *testing.T, item cliCase, dir string, options CheckOptions,
 	var record any
 	if data, err := os.ReadFile(filepath.Join(dir, "run.json")); err == nil {
 		record = jsonAny(t, json.RawMessage(n.text(string(data))))
+	} else if !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
 	}
 	assertGolden(t, "record", expected.Record, record)
 }

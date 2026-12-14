@@ -134,17 +134,17 @@
       },
       {
         "throws": {
-          "message": "Укажите профиль агента."
+          "message": {"key": "profileRequired"}
         }
       },
       {
         "throws": {
-          "message": "Выберите агента."
+          "message": {"key": "selectAgent"}
         }
       },
       {
         "throws": {
-          "message": "Неизвестный агент."
+          "message": {"key": "unknownAgent"}
         }
       }
     ],
@@ -191,12 +191,12 @@
     "expected": [
       {
         "throws": {
-          "message": "Неверный формат агента в <local>/settings.json. Настройки сохранены; исправьте файл или перенесите его в резервную папку."
+          "message": {"key": "invalidAgentFile", "path": "<local>/settings.json"}
         }
       },
       {
         "throws": {
-          "message": "Неверный формат агента в <local>/settings.json. Настройки сохранены; исправьте файл или перенесите его в резервную папку."
+          "message": {"key": "invalidAgentFile", "path": "<local>/settings.json"}
         }
       }
     ],
@@ -213,7 +213,7 @@
     "expected": [
       {
         "throws": {
-          "message": "Неверный формат агента в <local>/settings.json. Настройки сохранены; исправьте файл или перенесите его в резервную папку."
+          "message": {"key": "invalidAgentFile", "path": "<local>/settings.json"}
         }
       }
     ],
@@ -230,7 +230,7 @@
     "expected": [
       {
         "throws": {
-          "message": "Неверный формат агента в <local>/settings.json. Настройки сохранены; исправьте файл или перенесите его в резервную папку."
+          "message": {"key": "invalidAgentFile", "path": "<local>/settings.json"}
         }
       }
     ],
@@ -253,12 +253,12 @@
     "expected": [
       {
         "throws": {
-          "message": "Неверный формат агента в <local>/settings.json. Настройки сохранены; исправьте файл или перенесите его в резервную папку."
+          "message": {"key": "invalidAgentFile", "path": "<local>/settings.json"}
         }
       },
       {
         "throws": {
-          "message": "Неверный формат агента в <local>/settings.json. Настройки сохранены; исправьте файл или перенесите его в резервную папку."
+          "message": {"key": "invalidAgentFile", "path": "<local>/settings.json"}
         }
       }
     ],
@@ -275,7 +275,7 @@
     "expected": [
       {
         "throws": {
-          "message": "Неверный формат <local>/settings.json. Настройки сохранены; исправьте файл или перенесите его в резервную папку."
+          "message": {"key": "invalidSettingsFile", "path": "<local>/settings.json"}
         }
       }
     ],
@@ -292,7 +292,7 @@
     "expected": [
       {
         "throws": {
-          "message": "Неверный формат <local>/settings.json. Настройки сохранены; исправьте файл или перенесите его в резервную папку."
+          "message": {"key": "invalidSettingsFile", "path": "<local>/settings.json"}
         }
       }
     ],
@@ -315,12 +315,12 @@
     "expected": [
       {
         "throws": {
-          "message": "Не удалось прочитать <local>/settings.json: неверный JSON: данные оборваны. Файл сохранён; исправьте его или перенесите в резервную папку."
+          "message": {"key": "readFailed", "path": "<local>/settings.json", "reason": "неверный JSON: данные оборваны"}
         }
       },
       {
         "throws": {
-          "message": "Не удалось прочитать <local>/settings.json: неверный JSON: данные оборваны. Файл сохранён; исправьте его или перенесите в резервную папку."
+          "message": {"key": "readFailed", "path": "<local>/settings.json", "reason": "неверный JSON: данные оборваны"}
         }
       }
     ],
@@ -343,12 +343,12 @@
     "expected": [
       {
         "throws": {
-          "message": "Не удалось прочитать <local>/settings.json: ожидался JSON-объект. Файл сохранён; исправьте его или перенесите в резервную папку."
+          "message": {"key": "readFailed", "path": "<local>/settings.json", "reason": "ожидался JSON-объект"}
         }
       },
       {
         "throws": {
-          "message": "Не удалось прочитать <local>/settings.json: ожидался JSON-объект. Файл сохранён; исправьте его или перенесите в резервную папку."
+          "message": {"key": "readFailed", "path": "<local>/settings.json", "reason": "ожидался JSON-объект"}
         }
       }
     ],
@@ -365,7 +365,7 @@
     "expected": [
       {
         "throws": {
-          "message": "Не удалось прочитать <local>/settings.json: ожидался JSON-объект. Файл сохранён; исправьте его или перенесите в резервную папку."
+          "message": {"key": "readFailed", "path": "<local>/settings.json", "reason": "ожидался JSON-объект"}
         }
       }
     ],
@@ -390,12 +390,12 @@
     "expected": [
       {
         "throws": {
-          "message": "Модель должна быть текстом без нулевых символов."
+          "message": {"key": "invalidModel"}
         }
       },
       {
         "throws": {
-          "message": "Неверный формат настроек агента."
+          "message": {"key": "invalidAgentSettings"}
         }
       }
     ],

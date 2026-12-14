@@ -1,7 +1,13 @@
 /** Отказы и поздние ответы страницы проверок: только подставной API, без DOM, Wails и предметных запусков. */
 import type * as React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { checksTexts } from '@shared/texts/checks';
+import { commonTexts } from '@shared/texts/common';
+import { buttonHint } from '../../components/buttonHint';
+import { button } from '../../testing/productionButtons';
+import { ChecksPage } from './ChecksPage';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { JobInfo, ShotProduction } from '@shared/types';
+import type { JobInfo, ReviewOptions, ShotProduction } from '@shared/types';
 import { HookHarness, deferred, settle } from '../../testing/hookHarness';
 import { CHECKS_PAGE_LIST, checksPageReview } from '../../testing/checksPageStories';
 import { useChecksPage } from './useChecksPage';
@@ -15,6 +21,7 @@ const fixture = vi.hoisted(() => ({
 vi.mock('../../state', () => ({ useApp: () => ({ state: { current: fixture.project }, notify: fixture.notify, describeError: fixture.describeError }) }));
 
 const sources = ['checks', 'shots', 'jobs', 'reviews'] as const;
+const buildReview = vi.fn<(project: string, options: ReviewOptions) => Promise<JobInfo>>();
 const readers = {
   checks: vi.fn<() => Promise<unknown>>(),
   shots: vi.fn<() => Promise<unknown>>(),
@@ -64,7 +71,7 @@ beforeEach(() => {
   for (const source of sources) readers[source].mockResolvedValue(data[source]);
   vi.stubGlobal('window', {
     api: {
-      checks: { list: readers.checks, listReviews: readers.reviews },
+      checks: { list: readers.checks, listReviews: readers.reviews, buildReview },
       production: { view: async () => ({ shots: await readers.shots() }) },
       jobs: { list: readers.jobs }
     }
@@ -87,11 +94,12 @@ describe('ChecksPage: чтение и восстановление', () => {
   });
 
   it.each(sources)('первичный отказ %s имеет причину и восстанавливается обновлением всех источников', async (source) => {
-    readers[source].mockRejectedValueOnce(new Error(`Отказ ${source}`));
+    const error = new Error(`Отказ ${source}`);
+    readers[source].mockRejectedValueOnce(error);
     render();
     await settle();
     let page = render();
-    expect(page.readErrors[source]).toBe(`Отказ ${source}`);
+    expect(page.readErrors[source]).toBe(error.message);
     if (source === 'shots') expect(page.shotsRead).toBe(false);
     for (const other of sources.filter((item) => item !== source)) expect(page[other]).toEqual(values()[other]);
     await expect(page.refresh()).resolves.toBeUndefined();
@@ -111,16 +119,62 @@ describe('ChecksPage: чтение и восстановление', () => {
     const page = render();
     page.toggleShot('M01');
     page.setStrict(true);
-    readers[source].mockRejectedValueOnce(new Error('Чтение временно недоступно'));
+    const error = new Error('Чтение временно недоступно');
+    readers[source].mockRejectedValueOnce(error);
     await page.refresh();
     const failed = render();
     expect(failed[source]).toEqual(values()[source]);
     expect(failed.selected).toEqual(['M01']);
     expect(failed.strict).toBe(true);
-    expect(failed.readErrors[source]).toBe('Чтение временно недоступно');
+    expect(failed.readErrors[source]).toBe(error.message);
+    expect(failed.shotsRead).toBe(true);
+    expect(fixture.notify).not.toHaveBeenCalled();
     await failed.refresh();
     expect(render().readErrors[source]).toBeUndefined();
     expect(render().selected).toEqual(['M01']);
+  });
+
+  it.each(sources)('после отказа %s блокируются только зависимые действия до обновления', async (source) => {
+    // Оставляем выбранный план, чтобы отсутствие выбора не скрыло ошибку в блокировке пробы.
+    readers.reviews.mockResolvedValue([]);
+    render();
+    await settle();
+    render().toggleShot('M01');
+    const error = new Error(`read-${source} <1> & "2"`);
+    readers[source].mockRejectedValueOnce(error);
+    await render().refresh();
+    const html = renderToStaticMarkup(harness.render(ChecksPage));
+    const message = renderToStaticMarkup(checksTexts.readingFailed({ source: checksTexts.readingSources[source], reason: error.message }));
+    expect(html).toContain(message);
+    const checks = button(html, checksTexts.runAll);
+    const review = button(html, commonTexts.build);
+    const checksBlocked = source !== 'reviews';
+    const reviewBlocked = source === 'jobs' || source === 'shots';
+    const hint = `title="${renderToStaticMarkup(buttonHint(undefined, checksTexts.readingUnavailable))}"`;
+    expect(/<button[^>]*\bdisabled=/.test(checks)).toBe(checksBlocked);
+    expect(/<button[^>]*\bdisabled=/.test(review)).toBe(reviewBlocked);
+    if (checksBlocked) expect(checks).toContain(hint);
+    if (reviewBlocked) expect(review).toContain(hint);
+    await render().refresh();
+    const restored = renderToStaticMarkup(harness.render(ChecksPage));
+    expect(restored).not.toContain(message);
+    for (const label of [checksTexts.runAll, commonTexts.build]) expect(button(restored, label)).not.toMatch(/<button[^>]*\bdisabled=/);
+    expect(buildReview).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])('передаёт непрерывный диапазон в порядке сценария и режим planOnly=%s', async (planOnly) => {
+    readers.shots.mockResolvedValue(['M01', 'M02', 'M02.5', 'M04', 'M05'].map((id) => ({ ...shot, id })));
+    render();
+    await settle();
+    render().toggleShot('M04');
+    render().toggleShot('M02', true);
+    render().setPlanOnly(planOnly);
+    expect(buildReview).not.toHaveBeenCalled();
+    buildReview.mockResolvedValueOnce({ ...job(), kind: 'review' });
+    await render().buildReview();
+    expect(buildReview).toHaveBeenCalledTimes(1);
+    expect(buildReview).toHaveBeenCalledWith(fixture.project, { shots: ['M02', 'M02.5', 'M04'], planOnly });
+    expect(fixture.notify).not.toHaveBeenCalled();
   });
 
   it.each(sources)('поздний успех %s не стирает отказ более нового чтения', async (source) => {
@@ -128,25 +182,29 @@ describe('ChecksPage: чтение и восстановление', () => {
     readers[source].mockReturnValueOnce(old.promise);
     render();
     await settle();
-    readers[source].mockRejectedValueOnce(new Error('Ошибка нового чтения'));
+    const error = new Error('Ошибка нового чтения');
+    readers[source].mockRejectedValueOnce(error);
     await render().refresh();
-    old.resolve([]);
+    old.resolve(values()[source]);
     await settle();
-    expect(render().readErrors[source]).toBe('Ошибка нового чтения');
+    expect(render().readErrors[source]).toBe(error.message);
     expect(render()[source]).toEqual([]);
   });
 
   it('успешный источник не скрывает оставшуюся ошибку другого чтения', async () => {
-    readers.shots.mockRejectedValueOnce(new Error('Планы недоступны'));
-    readers.reviews.mockRejectedValueOnce(new Error('Пробы недоступны'));
+    const shots = new Error('Планы недоступны');
+    readers.shots.mockRejectedValueOnce(shots);
+    const reviews = new Error('Пробы недоступны');
+    readers.reviews.mockRejectedValueOnce(reviews);
     render();
     await settle();
-    expect(render().readErrors).toMatchObject({ shots: 'Планы недоступны', reviews: 'Пробы недоступны' });
-    readers.reviews.mockRejectedValueOnce(new Error('Пробы ещё недоступны'));
+    expect(render().readErrors).toMatchObject({ shots: shots.message, reviews: reviews.message });
+    const retry = new Error('Пробы ещё недоступны');
+    readers.reviews.mockRejectedValueOnce(retry);
     await render().refresh();
     expect(render().readErrors.shots).toBeUndefined();
     expect(render().shotsRead).toBe(true);
-    expect(render().readErrors.reviews).toBe('Пробы ещё недоступны');
+    expect(render().readErrors.reviews).toBe(retry.message);
   });
 
   for (const source of sources) {
@@ -198,14 +256,22 @@ describe('ChecksPage: чтение и восстановление', () => {
     render();
     await settle();
     render();
-    readers.jobs.mockRejectedValueOnce(new Error('Опрос недоступен'));
+    const poll = new Error('Опрос недоступен');
+    readers.jobs.mockRejectedValueOnce(poll);
     await vi.advanceTimersByTimeAsync(1500);
-    expect(render().readErrors.jobs).toBe('Опрос недоступен');
+    expect(render().readErrors.jobs).toBe(poll.message);
+    expect(readers.reviews).toHaveBeenCalledTimes(1);
+    expect(fixture.notify).not.toHaveBeenCalled();
     expect(render().jobs[0].status).toBe('running');
-    readers.reviews.mockRejectedValueOnce(new Error('Пробы недоступны'));
+    const reviews = new Error('Пробы недоступны');
+    readers.reviews.mockRejectedValueOnce(reviews);
     await vi.advanceTimersByTimeAsync(1500);
-    expect(render().readErrors.reviews).toBe('Пробы недоступны');
+    expect(render().readErrors.reviews).toBe(reviews.message);
     expect(render().reviews).toEqual(values().reviews);
+    expect(render().readErrors.jobs).toBeUndefined();
+    expect(render().running).toBe(false);
+    expect(fixture.notify).toHaveBeenCalledTimes(1);
+    expect(fixture.notify).toHaveBeenCalledWith(checksTexts.jobsDone([job().title]), 'success');
     await render().refresh();
     expect(render().readErrors.jobs).toBeUndefined();
     expect(render().readErrors.reviews).toBeUndefined();

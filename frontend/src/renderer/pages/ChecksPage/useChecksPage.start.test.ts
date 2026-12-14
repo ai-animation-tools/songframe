@@ -14,6 +14,8 @@ const fixture = vi.hoisted(() => ({
 }));
 vi.mock('../../state', () => ({ useApp: () => ({ state: { current: fixture.project }, notify: fixture.notify, describeError: fixture.describeError }) }));
 const request = vi.fn<() => Promise<JobInfo>>();
+// Один управляемый ответ не должен скрывать подмену проверки записью карточек или общим запуском.
+const starts = { run: vi.fn(() => request()), all: vi.fn(() => request()), views: vi.fn(() => request()) };
 const list = vi.fn<() => Promise<JobInfo[]>>();
 let harness: HookHarness;
 const render = () => harness.render(() => useChecksPage());
@@ -47,8 +49,8 @@ beforeEach(() => {
   list.mockResolvedValue([]);
   vi.stubGlobal('window', {
     api: {
-      checks: { list: async () => CHECKS_PAGE_LIST, listReviews: async () => [], run: request, runAll: request, updateViews: request },
-      production: { view: async () => ({ shots: [] }) },
+      checks: { list: async () => CHECKS_PAGE_LIST, listReviews: async () => [], run: starts.run, runAll: starts.all, updateViews: starts.views },
+      production: { view: async () => ({ shots: [{ id: 'M01' }] }) },
       jobs: { list }
     }
   });
@@ -93,28 +95,49 @@ describe('ChecksPage: защита старта', () => {
   it.each(Object.keys(actions) as (keyof typeof actions)[])('%s: отказ старта снимает блокировку и позволяет повторить', async (entry) => {
     render();
     await settle();
-    request.mockRejectedValueOnce(new Error('Синтетический отказ'));
+    expect(render().scenesReady).toBe(true);
+    render().setStrict(true);
+    render().setNext(true);
+    const args = {
+      run: [fixture.project, 'lint', { strict: true }],
+      all: [fixture.project, { strict: true, next: true }],
+      views: [fixture.project]
+    }[entry];
+    const error = new Error('Синтетический отказ');
+    request.mockRejectedValueOnce(error);
     await actions[entry](render());
     expect(render()).toMatchObject({ starting: false, running: false });
-    expect(fixture.notify).toHaveBeenCalledWith('Синтетический отказ', 'error');
+    expect(starts[entry].mock.calls).toEqual([args]);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(fixture.notify).toHaveBeenCalledTimes(1);
+    expect(fixture.notify).toHaveBeenCalledWith(error.message, 'error');
     request.mockResolvedValue(job('done'));
     await actions[entry](render());
     expect(request).toHaveBeenCalledTimes(2);
+    expect(starts[entry].mock.calls).toEqual([args, args]);
+    expect(fixture.notify).toHaveBeenCalledTimes(1);
   });
 
   it('отказ чтения заданий после успешного старта сохраняет занятость до успешного опроса', async () => {
     render();
     await settle();
     request.mockResolvedValue(job());
-    list.mockRejectedValueOnce(new Error('Список недоступен'));
+    const error = new Error('Список недоступен');
+    list.mockRejectedValueOnce(error);
     await render().runAll();
     expect(render()).toMatchObject({ starting: false, running: true });
-    expect(render().readErrors.jobs).toBe('Список недоступен');
+    expect(render().readErrors.jobs).toBe(error.message);
+    expect(render().outcome(CHECKS_PAGE_LIST[0])).toMatchObject({ job: job(), status: 'running' });
+    expect(fixture.notify).not.toHaveBeenCalled();
     await render().runAll();
     expect(request).toHaveBeenCalledTimes(1);
     list.mockResolvedValue([job('done')]);
     await render().loadJobs();
     expect(render().running).toBe(false);
+    expect(render().readErrors.jobs).toBeUndefined();
+    expect(render().outcome(CHECKS_PAGE_LIST[0])).toMatchObject({ job: job('done'), status: 'done' });
+    expect(request).toHaveBeenCalledTimes(1);
   });
 
   for (const outcome of ['success', 'reject'] as const) {

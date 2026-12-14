@@ -4,6 +4,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { checksTexts } from '@shared/texts/checks';
 import type { ShotProduction } from '@shared/types';
+import { commonTexts } from '@shared/texts/common';
+import { buttonHint } from '../../components/buttonHint';
+import { button, findButton } from '../../testing/productionButtons';
 import { ReviewPanel } from './components/ReviewPanel';
 
 function shot(id: string, asset: ShotProduction['asset'] = null): ShotProduction {
@@ -107,9 +110,29 @@ describe('текст панели пробы', () => {
     expect(html).toContain(
       'Для диапазона выберите первый план, затем последний с зажатым Shift. Диапазон добавится к выбранным планам. С клавиатуры: Shift + Enter.'
     );
-    expect(html).toContain('Планы появятся, когда в сценарии будут планы.');
-    expect(html).toContain('title="Выберите планы для пробы."');
-    expect(html).toMatch(/<button[^>]*disabled[^>]*>[\s\S]*?Собрать<\/button>/);
+  });
+
+  // Причина относится к самой кнопке. У соседнего действия может быть своя подсказка и доступность.
+  it.each([
+    { selected: [], deletingReview: null, reason: checksTexts.selectReviewShots },
+    { selected: ['M01', 'M03'], deletingReview: null, reason: checksTexts.contiguousShotsRequired },
+    { selected: ['M01', 'M02'], deletingReview: 'review.mp4', reason: checksTexts.reviewDeletionPending },
+    { selected: ['M01', 'M03'], deletingReview: 'review.mp4', reason: checksTexts.reviewDeletionPending }
+  ])('блокирует сборку при выборе $selected и удалении $deletingReview', ({ selected, deletingReview, reason }) => {
+    const html = render({ shots: [shot('M01'), shot('M02'), shot('M03')], selected, deletingReview });
+    const build = button(html, commonTexts.build);
+    expect(build).toMatch(/<button[^>]*\bdisabled=/);
+    expect(build).toContain(`title="${renderToStaticMarkup(buttonHint(undefined, reason))}"`);
+    expect(html).not.toContain(renderToStaticMarkup(checksTexts.shotsUnavailable));
+  });
+
+  it('показывает отсутствие планов и не предлагает снять пустой выбор', () => {
+    const html = render();
+    expect(html).toContain(renderToStaticMarkup(checksTexts.shotsUnavailable));
+    expect(findButton(html, commonTexts.clearSelection)).toBeUndefined();
+    const build = button(html, commonTexts.build);
+    expect(build).toMatch(/<button[^>]*\bdisabled=/);
+    expect(build).toContain(`title="${renderToStaticMarkup(buttonHint(undefined, checksTexts.selectReviewShots))}"`);
   });
 
   it('сохраняет разные подписи отсутствующего видео и безопасно отображает пользовательский заголовок', () => {
@@ -124,18 +147,21 @@ describe('текст панели пробы', () => {
     });
     expect(html).toContain('title="План «А» &lt;script&gt;&amp; · новый · пойдёт карточкой"');
     expect(html).toContain('title="План «А» &lt;script&gt;&amp; · новый"');
-    expect(html).toMatch(/>M01<\/span>/);
-    expect(html).toContain('M02 · видео отсутствует');
-    expect(html).not.toContain('M01 · видео отсутствует');
-    expect(html).not.toContain('M03 · видео отсутствует');
+    // Отсутствующий файл отмечается только у плана с комплектом без видео.
+    for (const id of ['M01', 'M02', 'M03']) {
+      const label = (missingVideo: boolean) => renderToStaticMarkup(checksTexts.reviewShotLabel({ id, missingVideo }));
+      expect(html).toContain(`>${label(id === 'M02')}</span>`);
+      expect(html).not.toContain(`>${label(id !== 'M02')}</span>`);
+    }
     expect(html).not.toContain('<script>');
-    expect(html).toContain('Снять выбор');
-    expect(html).toMatch(/<button(?![^>]* disabled)[^>]*>[\s\S]*?Проверить<\/button>/);
+    expect(button(html, commonTexts.clearSelection)).not.toMatch(/<button[^>]*\bdisabled=/);
+    expect(button(html, commonTexts.check)).not.toMatch(/<button[^>]*\bdisabled=/);
+    expect(findButton(html, commonTexts.build)).toBeUndefined();
   });
 
-  it('сохраняет причины недоступности для несмежного выбора и удаления', () => {
-    const props = { shots: [shot('M01'), shot('M02'), shot('M03')], selected: ['M01', 'M03'] };
-    expect(render(props)).toContain('title="Выберите планы подряд: проба собирается под непрерывный участок песни. Диапазон удобно выбрать щелчком с Shift."');
-    expect(render({ ...props, deletingReview: 'review.mp4' })).toContain('title="Дождитесь окончания удаления пробы."');
+  it('разрешает сборку непрерывного диапазона', () => {
+    const html = render({ shots: [shot('M01'), shot('M02'), shot('M03')], selected: ['M01', 'M02'] });
+    expect(button(html, commonTexts.build)).not.toMatch(/<button[^>]*\bdisabled=/);
+    expect(findButton(html, commonTexts.check)).toBeUndefined();
   });
 });

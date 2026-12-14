@@ -1,19 +1,15 @@
 package tools_test
 
 import (
-	"strings"
 	"testing"
 
 	"songframe/internal/golden"
 	"songframe/internal/mediaadapters"
-	"songframe/internal/toolrt"
 	"songframe/internal/tools"
 )
 
-// TestProjectChecksGolden запускает проверки проекта через tools.Run на входах эталонов
-// lint-registry, check-assets, check-workspace и shot-status (образец checks-base с разностью
-// случая) и сверяет код завершения, stdout и stderr с ожидаемыми. Инструменты только читают
-// проект: дерево входа после запуска должно совпасть с исходным.
+// TestProjectChecksGolden сверяет код и оба потока проверок проекта.
+// Даже при отказе проверка не должна создавать папку или перезаписывать входы.
 func TestProjectChecksGolden(t *testing.T) {
 	for _, domain := range []string{"lint-registry", "check-assets", "check-workspace", "shot-status"} {
 		for _, c := range golden.Load(t, domain) {
@@ -24,31 +20,12 @@ func TestProjectChecksGolden(t *testing.T) {
 				if provider, ok := spec.Value("provider").(string); ok && !mediaadapters.Known(provider) {
 					t.Skipf("нет адаптера провайдера %s", provider)
 				}
-				args := []string{}
-				for _, arg := range spec.Value("args").([]any) {
-					args = append(args, arg.(string))
-				}
-				root := c.BuildProject(t)
-				before, beforeErr := golden.TreeDigest(root)
-				result, err := tools.Run(root, c.Call, args)
+				root := viewsProject(t, c, true)
+				result, err := tools.Run(root, c.Call, caseArgs(spec))
 				if err != nil {
 					t.Fatalf("tools.Run: %v", err)
 				}
-				expected := c.ReadValue(t, "expected.json")
-				normalize := func(text string) string { return strings.ReplaceAll(text, root, golden.ProjectMarker) }
-				if want := expected.Value("code").(toolrt.Int).String(); result.Code == nil || want != toolrt.NewInt(int64(*result.Code)).String() {
-					t.Errorf("код завершения: ожидалось %s, получено %v", want, result)
-				}
-				if want := golden.ValueString(t, expected, "stdout"); normalize(result.Stdout) != want {
-					t.Errorf("stdout:\n--- ожидалось\n%s\n--- получено\n%s", want, normalize(result.Stdout))
-				}
-				wantErr, gotErr := golden.ValueString(t, expected, "stderr"), normalize(result.Stderr)
-				checkStderr(t, expected, wantErr, gotErr, nil)
-				if beforeErr == nil {
-					if after, err := golden.TreeDigest(root); err != nil || after != before {
-						t.Errorf("инструмент изменил проект: %v", err)
-					}
-				}
+				checkStreams(t, c.ReadValue(t, "expected.json"), result, root, nil)
 			})
 		}
 	}

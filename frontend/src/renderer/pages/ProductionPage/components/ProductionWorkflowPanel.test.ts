@@ -3,6 +3,11 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProductionWorkflowView } from '@shared/production-workflow';
+import { productionTexts } from '@shared/texts/production';
+import { commonTexts } from '@shared/texts/common';
+import { button, findButton } from '../../../testing/productionButtons';
+import { workflowProposal } from '../../../testing/productionWorkflowStories';
+import { BUSY_REASON } from '../constants';
 import { agentTitle } from '@shared/agent-providers';
 import { registerMediaProviderForTests } from '@shared/media-providers';
 import { TEST_AGENT_PROVIDER, testAgentProviderInfo } from '@shared/testing/media-provider';
@@ -17,7 +22,7 @@ afterAll(() => restoreProvider());
 const workflow = vi.hoisted(() => ({
   view: null as ProductionWorkflowView | null,
   busy: false,
-  error: null,
+  error: null as string | null,
   start: vi.fn(),
   cancel: vi.fn(),
   generateFrames: vi.fn(),
@@ -55,16 +60,14 @@ const render = (overrides: Partial<Parameters<typeof ProductionWorkflowPanel>[0]
       ...overrides
     })
   );
-const action = (html: string): string => {
-  const button = [...html.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)].find((match) => match[0].includes('Запустить доработку с агентом'));
-  expect(button).toBeDefined();
-  return button![0];
-};
+const texts = productionTexts.productionWorkflowPanel;
+const action = (html: string) => button(html, texts.revise);
 
 beforeEach(() => {
   vi.clearAllMocks();
   app.agentProvider = 'codex';
   workflow.busy = false;
+  workflow.error = null;
   workflow.view = {
     project: '/fixture',
     shot: 'M44',
@@ -91,9 +94,9 @@ beforeEach(() => {
 describe('Явный запуск доработки плана', () => {
   it('подставляет сохранённый многострочный текст и называет отдельное действие запуска', () => {
     const html = render();
-    expect(html).toContain('Сохранённое замечание для доработки');
+    expect(html).toContain(texts.savedNote);
     expect(html).toContain(savedNote);
-    expect(html).toContain('Можно уточнить текст перед запуском.');
+    expect(html).toContain(texts.noteHint);
     expect(action(html)).not.toContain('disabled=""');
     expect(action(html)).toContain('Codex');
     expect(workflow.start).not.toHaveBeenCalled();
@@ -105,45 +108,64 @@ describe('Явный запуск доработки плана', () => {
     const html = render({ packageBusy: !!busy.packageBusy });
     expect(html).toContain(savedNote);
     expect(action(html)).toContain('disabled=""');
+    expect(action(html)).toContain(BUSY_REASON);
     expect(workflow.start).not.toHaveBeenCalled();
   });
 
   it.each(['', ' \n\t '])('не разрешает запуск с пустым замечанием %j', (note) => {
     const html = render({ decision: { stage: 'prompt_review', verdict: 'revise', note } });
     expect(action(html)).toContain('disabled=""');
+    expect(action(html)).toContain(texts.noteReason);
     expect(workflow.start).not.toHaveBeenCalled();
   });
 
   it('не подставляет замечание другого ответа и оставляет пустой ввод доработки', () => {
     const html = render({ decision: { stage: 'prompt_review', verdict: 'approve', note: savedNote } });
     expect(html).not.toContain(savedNote);
-    expect(html).toContain('Что исправить в текущем этапе');
+    expect(html).toContain(texts.note);
     expect(action(html)).toContain('disabled=""');
   });
 
   it('сворачивает доработку за кнопкой, пока нет сохранённого замечания', () => {
     const html = render({ reviseOpen: false, decision: null });
     expect(html).not.toContain('<textarea');
-    expect(html).toContain('Доработать с агентом');
+    expect(button(html, texts.reviseOpen)).not.toContain('disabled=""');
   });
 
-  it('называет следующий шаг на кнопке и показывает причину недоступности текстом', () => {
-    workflow.view!.nextStage = 'prompt';
-    workflow.view!.reasons.continue = 'сначала утвердите опоры';
+  it('блокирует подготовку промпта с причиной на кнопке и рядом, а при открытом вопросе скрывает действие', () => {
+    const view = workflow.view!;
+    view.nextStage = 'prompt';
+    const reason = 'Сначала утвердите опоры <&>.';
+    view.reasons.continue = reason;
     const html = render({ reviseOpen: false, decision: null });
-    expect(html).toContain('Подготовить видеопромпт');
-    expect(html).toContain('сначала утвердите опоры');
-    // Видеопромпта ещё нет: доработка повторила бы подготовку с указаниями.
-    expect(html).not.toContain('Доработать с агентом');
-    // Возвращённый на доработку промпт дорабатывается по сохранённому замечанию.
-    expect(render()).toContain('Запустить доработку с агентом');
-    expect(render({ questionOpen: true })).not.toContain('Подготовить видеопромпт');
+    const prepare = button(html, texts.continuePrompt);
+    expect(prepare).toContain('disabled=""');
+    expect(prepare).toContain(renderToStaticMarkup(reason));
+    expect(html).toContain('>' + renderToStaticMarkup(reason) + '<');
+    expect(findButton(html, texts.reviseOpen)).toBeUndefined();
+    expect(findButton(render({ questionOpen: true }), texts.continuePrompt)).toBeUndefined();
+    expect(workflow.start).not.toHaveBeenCalled();
   });
 
-  it('не показывает локальную доработку, когда она недоступна выбранному пакету', () => {
-    workflow.view!.canRevise = false;
-    const html = render();
-    expect(html).not.toContain('Запустить доработку с агентом');
+  it('возвращённое замечание открывается без повторного ввода даже при следующем шаге промпта', () => {
+    workflow.view!.nextStage = 'prompt';
+    const html = render({ reviseOpen: false });
+    expect(html).toContain(savedNote);
+    expect(action(html)).not.toContain('disabled=""');
+    expect(workflow.start).not.toHaveBeenCalled();
+  });
+
+  it('замечание к опоре не подставляет в текстовую доработку', () => {
+    const html = render({ decision: { stage: 'keyframes_review', verdict: 'revise', note: savedNote } });
+    expect(html).not.toContain(savedNote);
+    expect(action(html)).toContain('disabled=""');
+  });
+
+  it.each(['forbidden', 'proposal', 'question'])('скрывает недоступную доработку при условии %s', (condition) => {
+    workflow.view!.canRevise = condition !== 'forbidden';
+    if (condition === 'proposal') workflow.view!.proposal = workflowProposal('prompt');
+    const html = render({ questionOpen: condition === 'question' });
+    expect(findButton(html, texts.revise)).toBeUndefined();
     expect(html).not.toContain('<textarea');
     expect(workflow.start).not.toHaveBeenCalled();
   });
@@ -173,8 +195,7 @@ describe('Явный запуск доработки плана', () => {
       log: ''
     };
     const html = render();
-    const retry = [...html.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)].find((match) => match[0].includes('Повторить'));
-    expect(retry?.[0]).toContain(`title="${agentTitle(testAgentProviderInfo.executor!)}"`);
+    expect(button(html, commonTexts.retry)).toContain(`title="${agentTitle(testAgentProviderInfo.executor!)}"`);
   });
 });
 
@@ -198,8 +219,8 @@ describe('Части панели в шагах пути', () => {
   };
 
   it.each([
-    ['description', 'Доработать описание', 'Что исправить в описании и плане опор'],
-    ['prompt', 'Доработать видеопромпт', 'Что исправить в видеопромпте']
+    ['description', texts.reviseOpenFor.description, texts.noteFor.description],
+    ['prompt', texts.reviseOpenFor.prompt, texts.noteFor.prompt]
   ] as const)('называет доработку этапом %s', (stage, button, field) => {
     workflow.view!.reviseStage = stage;
     expect(render({ reviseOpen: false, decision: null })).toContain(button);
@@ -213,19 +234,20 @@ describe('Части панели в шагах пути', () => {
     view.proposal = { id: 'description-1', stage: 'description', status: 'applied' } as NonNullable<ProductionWorkflowView['proposal']>;
     const owner = render({ reviseOpen: false, decision: null, parts: { current: false, job: true, revise: true, error: true } });
     expect(owner).toContain('ai-clip-scene:M44:description');
-    expect(owner).toContain('Доработать описание');
+    expect(owner).toContain(texts.reviseOpenFor.description);
     const current = render({ reviseOpen: false, decision: null, parts: { current: true, job: false, revise: false, error: false } });
     expect(current).not.toContain('ai-clip-scene:M44:description');
-    expect(current).not.toContain('Доработать');
+    expect(findButton(current, texts.reviseOpenFor.description)).toBeUndefined();
+    expect(findButton(current, texts.reviseOpen)).toBeUndefined();
   });
 
   it('показывает ошибку запуска только в одном экземпляре', () => {
-    (workflow as { error: string | null }).error = 'Сначала ответьте на вопрос попытки.';
-    try {
-      expect(render({ parts: { current: true, job: true, revise: true, error: true } })).toContain('Сначала ответьте на вопрос попытки.');
-      expect(render({ parts: { current: true, job: true, revise: true, error: false } })).not.toContain('Сначала ответьте на вопрос попытки.');
-    } finally {
-      (workflow as { error: string | null }).error = null;
-    }
+    workflow.error = 'Ошибка запуска <&>.';
+    const parts = { current: true, job: true, revise: true, error: true };
+    const owner = render({ parts });
+    expect(owner).toContain('MuiAlert-standardError');
+    expect(owner).toContain(renderToStaticMarkup(workflow.error));
+    expect(render({ parts: { ...parts, error: false } })).not.toContain(renderToStaticMarkup(workflow.error));
+    expect(owner).toContain(savedNote);
   });
 });

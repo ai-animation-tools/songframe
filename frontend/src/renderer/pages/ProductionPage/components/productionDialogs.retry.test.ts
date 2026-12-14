@@ -10,7 +10,12 @@ import { workflowView, workflowAgentJob, workflowProposal } from '../../../testi
 import { AgentJobCard } from '../../../components/AgentJobCard';
 import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
 import { ProductionWorkflowPanel } from './ProductionWorkflowPanel';
-import { Button, TextField, type TextFieldProps } from '@mui/material';
+import { ProductionProposalDialog } from './ProductionProposalDialog';
+import { ProposalActions } from './ProductionProposalPreview';
+import { PackageDecision } from './PackageDecision';
+import { AgentButton } from '../../../components/AgentButton';
+import { DestructiveButton } from '../../../components/DestructiveButton';
+import { Button, Dialog, type DialogProps, TextField, type TextFieldProps } from '@mui/material';
 import { productionTexts } from '@shared/texts/production';
 import { deliveryPackage } from '../../../testing/deliveryStories';
 import { PackageResume } from './PackageResume';
@@ -24,7 +29,11 @@ import { ShotFrameButton } from './ShotFrameDialog';
 import { ProductionFrameGenerationButton } from './ProductionFrameGenerationButton';
 import { ProductionFrameGenerationConfirm } from './ProductionFrameGenerationButton';
 
-vi.mock('react', async (original) => ({ ...(await original<typeof React>()), ...(await import('../../../testing/hookHarness')).hookMocks }));
+vi.mock('react', async (original) => ({
+  ...(await original<typeof React>()),
+  ...(await import('../../../testing/hookHarness')).hookMocks,
+  useId: () => 'proposal-title'
+}));
 vi.mock('../../../state', () => ({ useApp: () => ({ notify: vi.fn(), describeError: String }) }));
 
 /** Ищет предметный компонент в дереве JSX, не исполняя MUI и браузерные эффекты. */
@@ -229,4 +238,168 @@ it('возвращает опору к запросу только после о
   expect(onNotCreated).toHaveBeenCalledOnce();
   expect(onResume).not.toHaveBeenCalled();
   expect(onAttach).not.toHaveBeenCalled();
+});
+
+// Панель получает замечание из решения пакета. Неудачный запуск не должен стирать правку, а следующее решение не должно её наследовать.
+describe('Возврат замечания к предложению', () => {
+  it('после отказа сохраняет правку до смены решения и передаёт агенту только текущий текст', async () => {
+    view = workflowView({ canRevise: true, packageDir: '/fixture/package', proposal: null, job: null });
+    const note = '  Уточнить свет.\nСохранить движение.  ';
+    const launch = vi.fn().mockResolvedValue(false);
+    const panel = (token = 'first') =>
+      harness.render(() =>
+        ProductionWorkflowPanel({
+          workflow: { view, busy: false, error: launch.mock.calls.length ? 'Запуск отклонён' : null, start: launch } as unknown as Parameters<
+            typeof ProductionWorkflowPanel
+          >[0]['workflow'],
+          packageDir: view.packageDir!,
+          decisionToken: token,
+          decision: { stage: 'prompt_review', verdict: 'revise', note: token === 'first' ? 'Исходный текст' : 'Новое замечание' },
+          packageBusy: false,
+          reviseOpen: false,
+          onReviseOpen: vi.fn(),
+          onAcceptProposal: vi.fn(),
+          onReviseProposal: vi.fn()
+        })
+      );
+    const field = (token?: string) => propsOf<TextFieldProps>(panel(token), TextField);
+    expect(field().value).toBe('Исходный текст');
+    field().onChange!({ target: { value: note } } as never);
+    expect(launch).not.toHaveBeenCalled();
+    propsOf(panel(), AgentButton, (props) => props.children === productionTexts.productionWorkflowPanel.revise).onClick!({} as never);
+    await settle();
+    expect(launch).toHaveBeenCalledExactlyOnceWith('revise', note.trim(), undefined, undefined, undefined);
+    expect(field().value).toBe(note);
+    expect(field('second').value).toBe('Новое замечание');
+  });
+
+  it('передаёт в окно разные действия принятия, отклонения и доработки', async () => {
+    const proposal = workflowProposal('prompt');
+    const onAcceptProposal = vi.fn().mockResolvedValue(true);
+    const onReviseProposal = vi.fn().mockResolvedValue(true);
+    const discard = vi.fn().mockResolvedValue(true);
+    const panel = harness.render(() =>
+      ProductionWorkflowPanel({
+        packageDir: undefined,
+        workflow: { view: workflowView({ proposal }), busy: false, error: null, discard } as unknown as Parameters<
+          typeof ProductionWorkflowPanel
+        >[0]['workflow'],
+        packageBusy: false,
+        reviseOpen: false,
+        onReviseOpen: vi.fn(),
+        onAcceptProposal,
+        onReviseProposal
+      })
+    );
+    const dialog = propsOf(panel, ProductionProposalDialog);
+    expect(dialog.proposal).toBe(proposal);
+    await dialog.onDiscard();
+    expect(discard).toHaveBeenCalledOnce();
+    expect(onAcceptProposal).not.toHaveBeenCalled();
+    expect(onReviseProposal).not.toHaveBeenCalled();
+    await dialog.onApply();
+    expect(onAcceptProposal).toHaveBeenCalledOnce();
+    await dialog.onRevise('Правка');
+    expect(onReviseProposal).toHaveBeenCalledExactlyOnceWith('Правка');
+    expect(discard).toHaveBeenCalledOnce();
+  });
+
+  it('запрещает принять или доработать негодное предложение, но оставляет отклонение', () => {
+    const proposal = workflowProposal('description', { status: 'invalid', refused: true, after: null });
+    const tree = harness.render(() =>
+      ProposalActions({ proposal, busy: false, onApply: vi.fn(), onDiscard: vi.fn(), onRevise: vi.fn(), onReviseOpen: vi.fn() })
+    );
+    for (const label of [productionTexts.productionProposalPreview.apply, productionTexts.verdictLabels.revise]) {
+      const action = propsOf(tree, ActionButton, (p) => p.children === label);
+      expect(action.disabled).toBe(true);
+      expect(action.disabledReason).toBe(productionTexts.productionProposalPreview.invalidReason);
+    }
+    expect(propsOf(tree, DestructiveButton).disabled).toBe(false);
+  });
+
+  it('защищает замечание и передаёт его только после подтверждения, при сбое оставляет окно открытым', async () => {
+    const proposal = workflowProposal('prompt');
+    const onApply = vi.fn();
+    const onDiscard = vi.fn();
+    const onRevise = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const dialog = () => harness.render(() => ProductionProposalDialog({ proposal, provider: 'codex', busy: false, onApply, onDiscard, onRevise }));
+    const actions = new HookHarness();
+    const row = () => {
+      const props = propsOf(dialog(), ProposalActions);
+      return actions.render(() => ProposalActions(props));
+    };
+    const apply = () => propsOf(row(), ActionButton, (p) => p.children === productionTexts.productionProposalPreview.apply);
+    const revise = () => propsOf(row(), AgentButton);
+    const confirm = () => propsOf(row(), ConfirmationDialog);
+    const field = () => propsOf<TextFieldProps>(dialog(), TextField);
+    propsOf(dialog(), Button, (p) => p.children === productionTexts.productionProposalDialog.open).onClick!({} as never);
+    expect(apply().disabled).toBe(false);
+    propsOf(row(), ActionButton, (p) => p.children === productionTexts.verdictLabels.revise).onClick!({} as never);
+    expect(revise().disabled).toBe(true);
+    expect(apply().disabled).toBe(false);
+    const note = '  Исправить свет.\nСохранить жест.  ';
+    field().onChange!({ target: { value: note } } as never);
+    expect(apply().disabled).toBe(true);
+    expect(apply().disabledReason).toBe(productionTexts.packageDecision.noteFilled);
+    expect(revise().disabled).toBe(false);
+    revise().onClick!({} as never);
+    expect(confirm().open).toBe(true);
+    confirm().onClose();
+    expect(confirm().open).toBe(false);
+    expect(onRevise).not.toHaveBeenCalled();
+    for (const success of [false, true]) {
+      revise().onClick!({} as never);
+      confirm().onConfirm();
+      await settle();
+      expect(propsOf<DialogProps>(dialog(), Dialog).open).toBe(!success);
+      if (!success) expect(field().value).toBe(note);
+    }
+    expect(onRevise.mock.calls).toEqual([[note.trim()], [note.trim()]]);
+    expect(onApply).not.toHaveBeenCalled();
+    expect(onDiscard).not.toHaveBeenCalled();
+    actions.unmount();
+  });
+
+  it('слишком длинный промпт можно доработать, принять нельзя', () => {
+    const proposal = workflowProposal('prompt');
+    const tree = harness.render(() =>
+      ProductionProposalDialog({ proposal, provider: 'codex', busy: false, promptMaxChars: 5, onApply: vi.fn(), onDiscard: vi.fn(), onRevise: vi.fn() })
+    );
+    const props = propsOf(tree, ProposalActions);
+    const row = new HookHarness().render(() => ProposalActions(props));
+    const apply = propsOf(row, ActionButton, (p) => p.children === productionTexts.productionProposalPreview.apply);
+    expect(apply.disabled).toBe(true);
+    expect(apply.disabledReason).toBeTruthy();
+    expect(propsOf(row, ActionButton, (p) => p.children === productionTexts.verdictLabels.revise).disabled).toBe(false);
+  });
+
+  it('при возврате промпта из вопроса попытки подтверждает только доработку', () => {
+    const onDecide = vi.fn();
+    const setNote = vi.fn();
+    const question = (busy = false) =>
+      harness.render(() =>
+        PackageDecision({
+          pending: { stage: 'prompt_review', question: '?', options: ['approve', 'revise'] },
+          aiKind: 'video',
+          note: 'Уточнить свет',
+          setNote,
+          busy,
+          revisionByAgent: true,
+          onDecide
+        })
+      );
+    const confirm = (busy = false) => propsOf(question(busy), ConfirmationDialog);
+    const revise = () => propsOf(question(), AgentButton);
+    expect(confirm().open).toBe(false);
+    revise().onClick!({} as never);
+    expect(confirm().open).toBe(true);
+    expect(confirm(true).confirmDisabled).toBe(true);
+    confirm().onClose();
+    expect(onDecide).not.toHaveBeenCalled();
+    revise().onClick!({} as never);
+    expect(confirm().confirmDisabled).toBe(false);
+    confirm().onConfirm();
+    expect(onDecide).toHaveBeenCalledExactlyOnceWith('revise');
+    expect(setNote).not.toHaveBeenCalled();
+  });
 });

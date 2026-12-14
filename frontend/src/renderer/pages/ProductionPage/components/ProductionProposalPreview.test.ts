@@ -1,42 +1,86 @@
-/** Готовое предложение остаётся кандидатом; устаревшее предложение нельзя применить. */
+/** Решение о применении зависит от статуса и материалов. Отказ агента и ошибка проверки требуют разных объяснений. */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProductionProposal } from '@shared/production-workflow';
+import { productionTexts } from '@shared/texts/production';
+import { workflowProposal } from '../../../testing/productionWorkflowStories';
+import * as actions from '../../../components/ActionButton';
+import * as destructive from '../../../components/DestructiveButton';
+import { BUSY_REASON, PRODUCTION_PROPOSAL_LABELS } from '../constants';
+import { button, findButton } from '../../../testing/productionButtons';
 import { ProductionProposalPreview } from './ProductionProposalPreview';
 
-const proposal: ProductionProposal = {
-  id: 'proposal-fixture',
-  jobId: 'job-fixture',
-  stage: 'prompt',
-  status: 'ready',
-  stale: false,
+const texts = productionTexts.productionProposalPreview;
+const proposal = workflowProposal('prompt', {
   before: 'Старый промпт',
   after: { schemaVersion: 1, stage: 'prompt', prompt: 'Новый промпт' }
-};
-
-function render(value: ProductionProposal): string {
-  return renderToStaticMarkup(createElement(ProductionProposalPreview, { proposal: value, busy: false, onApply: vi.fn(), onDiscard: vi.fn() }));
+});
+const onApply = vi.fn();
+const onDiscard = vi.fn();
+function render(value: ProductionProposal, busy = false): string {
+  const html = renderToStaticMarkup(createElement(ProductionProposalPreview, { proposal: value, busy, onApply, onDiscard }));
+  expect(onApply).not.toHaveBeenCalled();
+  expect(onDiscard).not.toHaveBeenCalled();
+  return html;
 }
 
-describe('preview производства', () => {
-  it('показывает обе версии и отдельное применение без автоматического принятия', () => {
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+});
+
+describe('Просмотр предложения производства', () => {
+  it('показывает обе версии и применяет предложение только по нажатию', () => {
+    const action = vi.spyOn(actions, 'ActionButton');
     const html = render(proposal);
-    expect(html).toContain('Старый промпт');
+    expect(html).toContain(proposal.before);
     expect(html).toContain('Новый промпт');
-    expect(html).toMatch(/<button(?![^>]* disabled)[^>]*>(?:(?!<\/button>)[\s\S])*Принять<\/button>/);
-    expect(html).toContain('не принимает опоры');
+    expect(html).toContain(texts.notice({ stale: false, status: PRODUCTION_PROPOSAL_LABELS.ready }));
+    expect(button(html, texts.apply)).not.toContain('disabled=""');
+    action.mock.calls.find(([props]) => props.children === texts.apply)![0].onClick!({} as never);
+    expect(onApply).toHaveBeenCalledOnce();
+    expect(onDiscard).not.toHaveBeenCalled();
   });
 
-  it('блокирует применение устаревшего предложения', () => {
-    const html = render({ ...proposal, stale: true });
-    expect(html).toMatch(/<button[^>]* disabled[^>]*>(?:(?!<\/button>)[\s\S])*Принять<\/button>/);
-    expect(html).toContain('Подготовьте новое предложение');
+  it.each([
+    [{ stale: true, message: 'Прежний ответ' }, texts.staleReason],
+    [{ status: 'invalid' }, texts.invalidReason],
+    [{ status: 'failed' }, texts.invalidReason],
+    [{ status: 'interrupted' }, texts.invalidReason],
+    [{ status: 'cancelled' }, texts.invalidReason],
+    [{ after: null }, texts.emptyReason]
+  ] as const)('объясняет запрет применения и разрешает отклонение при %j', (change, reason) => {
+    const discard = vi.spyOn(destructive, 'DestructiveButton');
+    const value = { ...proposal, ...change };
+    const html = render(value);
+    const apply = button(html, texts.apply);
+    expect(apply).toContain('disabled=""');
+    expect(apply).toContain(reason);
+    expect(button(html, texts.discard)).not.toContain('disabled=""');
+    if (value.stale) {
+      expect(html).toContain(texts.notice({ stale: true, status: PRODUCTION_PROPOSAL_LABELS.ready }));
+      expect(html).not.toContain(value.message);
+      expect(html).toContain('MuiAlert-standardWarning');
+    }
+    discard.mock.lastCall![0].onConfirm();
+    expect(onDiscard).toHaveBeenCalledOnce();
+    expect(onApply).not.toHaveBeenCalled();
   });
 
-  it('не даёт применять только завершённый job без проверенного предложения', () => {
-    const html = render({ ...proposal, status: 'invalid', after: null });
-    expect(html).toMatch(/<button[^>]* disabled[^>]*>(?:(?!<\/button>)[\s\S])*Принять<\/button>/);
+  it('при занятости блокирует оба действия', () => {
+    const html = render(proposal, true);
+    for (const label of [texts.apply, texts.discard]) {
+      expect(button(html, label)).toContain('disabled=""');
+      expect(button(html, label)).toContain(BUSY_REASON);
+    }
+  });
+
+  it.each(['running', 'applied'] as const)('скрывает решения при %s', (status) => {
+    const html = render({ ...proposal, status, after: null });
+    expect(findButton(html, texts.apply)).toBeUndefined();
+    expect(findButton(html, texts.discard)).toBeUndefined();
+    if (status === 'running') expect(html).toContain(texts.pending);
   });
 
   it('показывает описание структурно: опоры с ролями и временем, а не JSON', () => {
@@ -55,50 +99,60 @@ describe('preview производства', () => {
         ]
       }
     });
-    expect(html).toContain('В попытке ещё нет описания и плана опор');
-    expect(html).toContain('Первый кадр');
-    expect(html).toContain('Последний кадр');
-    expect(html).toContain('4 с от начала плана');
-    expect(html).toContain('Референсы: oleg.png');
+    expect(html).toContain(texts.firstDescription);
+    expect(html).toContain(productionTexts.inputRoles.first);
+    expect(html).toContain(productionTexts.inputRoles.last);
+    expect(html).toContain(texts.time({ timeSeconds: 4 }));
+    expect(html).toContain(texts.references({ filenames: 'oleg.png' }));
     expect(html).not.toContain('&quot;requestSeconds&quot;');
-    expect(html).toContain('Сейчас в попытке');
-    expect(html).toContain('Предложение агента');
+    expect(html).toContain(texts.current);
+    expect(html).toContain(texts.proposed);
   });
 
-  it('показывает отказ агента его причиной, без ошибки разбора JSON', () => {
-    const html = render({
-      ...proposal,
-      stage: 'description',
-      status: 'invalid',
-      before: '',
-      after: null,
-      refused: true,
-      message: 'Агент отказался подготовить предложение. Возможно, в сценарии есть противоречия.',
-      agentText: 'Не могу подготовить согласованное предложение M59: нужно уточнить конечную эмоцию в сценарии.'
-    });
-    expect(html).toContain('Агент отказался подготовить предложение. Возможно, в сценарии есть противоречия.');
-    expect(html).toContain('Причина отказа');
-    expect(html).toContain('нужно уточнить конечную эмоцию');
-    expect(html).toContain('отклоните предложение: сохранённое замечание откроется на шаге');
-    expect(html).not.toContain('Причина проверки');
-    expect(html).not.toContain('Ответ агента');
+  it.each([false, true])('отделяет отказ агента от ошибки проверки, список противоречий — %s', (withProblems) => {
+    const message = 'Причина от сервиса <&>';
+    const agentText = 'Уточните эмоцию в M59 <&>';
+    const conflict = 'В начале кадра темно';
+    const html = render(
+      workflowProposal('description', {
+        status: 'invalid',
+        before: '',
+        after: null,
+        refused: true,
+        message,
+        agentText,
+        problems: withProblems ? [{ field: 'action', conflict }] : undefined
+      })
+    );
+    expect(html).toContain('MuiAlert-standardWarning');
+    expect(html).toContain(renderToStaticMarkup(message));
+    expect(html).toContain(texts.refused);
+    expect(html).toContain(texts.refusalReason);
+    expect(html).toContain(renderToStaticMarkup(agentText));
+    expect(html).toContain(texts.refusedHint);
+    if (withProblems) expect(html).toContain(conflict);
+    for (const label of [texts.validationReason, texts.agentAnswer, texts.pending]) expect(html).not.toContain(label);
+    expect(button(html, texts.apply)).toContain('disabled=""');
+    expect(button(html, texts.discard)).not.toContain('disabled=""');
   });
 
-  it('показывает ответ агента и причину, когда предложение не прошло проверку', () => {
-    const html = render({
-      ...proposal,
-      stage: 'description',
-      status: 'invalid',
-      before: '',
-      after: null,
-      message: 'Описание требует текст, длительность и от 1 до 20 опор.',
-      agentText: 'Для M01 задано точное повторное использование кадра M13; генерация не обеспечит повторение.'
-    });
-    expect(html).toContain('Агент не подготовил предложение');
-    expect(html).toContain('точное повторное использование кадра M13');
-    expect(html).toContain('Причина проверки');
-    expect(html).toContain('от 1 до 20 опор');
-    expect(html).not.toContain('Предложение ещё не получено');
-    expect(html).toMatch(/<button[^>]* disabled[^>]*>(?:(?!<\/button>)[\s\S])*Принять<\/button>/);
+  it('показывает исходный ответ и причину в разделе проверки, когда агент не отказался', () => {
+    const message = 'Не хватает опор <&>';
+    const agentText = 'Для M01 повторить кадр M13 <&>';
+    const html = render(workflowProposal('description', { status: 'invalid', before: '', after: null, message, agentText }));
+    expect(html).toContain('MuiAlert-standardWarning');
+    expect(html).toContain(texts.noProposal);
+    expect(html).toContain(texts.agentAnswer);
+    expect(html).toContain(renderToStaticMarkup(agentText));
+    // Причина есть и в верхнем предупреждении. Здесь важен текст под заголовком проверки.
+    expect(html).toContain(texts.validationReason);
+    expect(html.split(texts.validationReason)[1]).toContain(renderToStaticMarkup(message));
+    for (const label of [texts.pending, texts.refusalReason, texts.refusedHint]) expect(html).not.toContain(label);
+    expect(button(html, texts.apply)).toContain('disabled=""');
+  });
+
+  it('инструкции сохраняют отдельное решение по опорам и путь к замечанию после отказа', () => {
+    expect(texts.notice({ stale: false, status: PRODUCTION_PROPOSAL_LABELS.ready })).toContain('не принимает опоры');
+    expect(texts.refusedHint).toContain('отклоните предложение: сохранённое замечание откроется на шаге');
   });
 });

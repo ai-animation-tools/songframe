@@ -2,6 +2,8 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { productionTexts } from '@shared/texts/production';
+import { button } from '../../../testing/productionButtons';
 import { PackageDecision } from './PackageDecision';
 
 vi.mock('../../../state', () => ({
@@ -28,18 +30,15 @@ function render(overrides: Partial<Parameters<typeof PackageDecision>[0]> = {}):
   );
 }
 
-function button(html: string, label: string): string {
-  const match = html.match(new RegExp(`<button\\b[^>]*>(?:(?!<\\/button>)[\\s\\S])*?${label}<\\/button>`));
-  expect(match, `Кнопка «${label}» должна оставаться видимой`).not.toBeNull();
-  return match![0];
-}
+const labels = productionTexts.verdictLabels;
+const texts = productionTexts.packageDecision;
 
 describe('Замечание при согласовании пакета', () => {
   it('без замечания прячет поле: его открывает «Доработать»', () => {
     const html = render();
     expect(html).not.toContain('<textarea');
-    expect(button(html, 'Доработать')).not.toContain('disabled=""');
-    expect(button(html, 'Отправить')).not.toContain('disabled=""');
+    expect(button(html, labels.revise)).not.toContain('disabled=""');
+    expect(button(html, labels.send)).not.toContain('disabled=""');
   });
 
   it('показывает многострочное поле с доступными подписью и пояснением', () => {
@@ -57,28 +56,34 @@ describe('Замечание при согласовании пакета', () =
   it('разрешает возврат с замечанием и сохраняет многострочный текст', () => {
     const note = 'Уточнить действие героя.\nСохранить направление движения камеры.';
     const html = render({ note });
-    expect(button(html, 'Доработать')).not.toContain('disabled=""');
+    expect(button(html, labels.revise)).not.toContain('disabled=""');
     expect(html).toContain(note);
   });
 
   it('во время операции блокирует все ответы, сохраняя замечание', () => {
     const html = render({ busy: true, note: 'Сохранить одежду героя.' });
-    for (const label of ['Отправить', 'Сохранить в очередь', 'Доработать']) {
+    for (const label of [labels.send, labels.park, labels.revise]) {
       expect(button(html, label)).toContain('disabled=""');
     }
     expect(html).toContain('Сохранить одежду героя.');
   });
 
-  it('подбирает пример замечания к этапу', () => {
-    const html = render({
-      note: 'Заменить свет',
-      pending: { stage: 'prompt_review', question: 'Принять промпт?', options: ['approve', 'revise'] }
-    });
+  it('пока введено замечание к промпту, принятие недоступно, доработка и проба не блокируются', () => {
+    const note = 'Заменить свет';
+    const pending = { stage: 'prompt_review', question: '?', options: ['approve', 'revise'] };
+    const html = render({ note, pending });
     expect(html).not.toContain('внешн');
-    expect(html).toContain('камера медленно приближается к герою');
-    // Введённое замечание потерялось бы при принятии: пока оно есть, принять нельзя.
-    expect(button(html, 'Принять')).toContain('disabled=""');
-    expect(button(html, 'Принять')).toContain('Сначала отправьте или очистите замечание.');
+    expect(html).toContain(productionTexts.revisionExamples.prompt_review);
+    expect(html).not.toContain(productionTexts.revisionExamples.description_review);
+    expect(html).toContain(note);
+    const approve = button(html, labels.approve);
+    expect(approve).toContain('disabled=""');
+    expect(approve).toContain(texts.noteFilled);
+    expect(button(html, labels.revise)).not.toContain('disabled=""');
+    expect(button(render({ pending, note: '  ' }), labels.approve)).not.toContain('disabled=""');
+    const result = render({ note, pending: { stage: 'downloaded', question: '?', options: ['accept', 'review', 'revise'] } });
+    expect(button(result, labels.accept)).toContain('disabled=""');
+    expect(button(result, labels.review)).not.toContain('disabled=""');
   });
 
   it('не просит замечание, если возврата нет среди ответов', () => {

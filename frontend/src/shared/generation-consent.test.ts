@@ -1,5 +1,6 @@
 /** Неизвестная цена требует отдельного согласия; известная нехватка средств этим согласием не отменяется. */
 import { describe, expect, it } from 'vitest';
+import { generationTexts } from './texts/generation';
 import { canAgreeToUnknownCost, formatCredits, priceAllowsGeneration, type GenerationPrice, priceNotice } from './generation-consent';
 
 describe('согласие на неизвестную стоимость', () => {
@@ -11,7 +12,7 @@ describe('согласие на неизвестную стоимость', () =
     expect(formatCredits(24)).toBe('24 кредита');
   });
 
-  it.each([null, 100])('разрешает неизвестную цену только с согласием при остатке %s', (balance) => {
+  it.each([null, 0, 100])('разрешает неизвестную цену только с согласием при остатке %s', (balance) => {
     const quote: GenerationPrice = { credits: null, balance, verdict: 'cost_or_balance_unknown' };
     expect(canAgreeToUnknownCost(quote)).toBe(true);
     expect(priceAllowsGeneration(quote)).toBe(false);
@@ -35,21 +36,38 @@ describe('согласие на неизвестную стоимость', () =
   });
 });
 
+// Уровень и выбор сообщения не управляют разрешением отправки. Проверяем оба решения на одних входах.
 describe('сообщение о цене', () => {
-  const learns = { title: 'Сервис', learnsPriceFromCharges: true };
-  it('неизвестная цена у провайдера, узнающего её по списанию, — спокойная подсказка', () => {
-    const notice = priceNotice({ credits: null, balance: 1167, verdict: 'cost_or_balance_unknown' }, learns);
-    expect(notice?.severity).toBe('info');
-    expect(notice?.text).toContain('станет известна после первого такого запроса');
-    expect(notice?.text).toContain('Сервис не сообщает цену заранее');
+  const title = 'Service <test> & {name}';
+  const learns = { title, learnsPriceFromCharges: true };
+  it('объясняет первое списание только для провайдера с учётом фактической цены', () => {
+    const quote: GenerationPrice = { credits: null, balance: 1167, verdict: 'cost_or_balance_unknown' };
+    expect(priceNotice(quote, learns)).toEqual({
+      severity: 'info',
+      text: generationTexts.priceAfterCharges({ provider: title, balance: 1167 })
+    });
+    for (const provider of [null, { title, learnsPriceFromCharges: false }]) {
+      expect(priceNotice(quote, provider)).toEqual({ severity: 'warning', text: generationTexts.unknownPrice({ balance: 1167 }) });
+    }
+    expect(priceAllowsGeneration(quote)).toBe(false);
+    expect(priceAllowsGeneration(quote, true)).toBe(true);
   });
-  it('без такого свойства и при неизвестном остатке остаётся предупреждение', () => {
-    expect(priceNotice({ credits: null, balance: 10, verdict: 'cost_or_balance_unknown' }, { title: 'Сервис', learnsPriceFromCharges: false })?.severity).toBe(
-      'warning'
-    );
-    expect(priceNotice({ credits: null, balance: null, verdict: 'cost_or_balance_unknown' }, learns)?.severity).toBe('warning');
-    expect(priceNotice({ credits: 30, balance: 10, verdict: 'insufficient_balance' }, learns)?.severity).toBe('error');
-    expect(priceNotice({ credits: 24, balance: 1167, verdict: 'ok' }, learns)?.text).toBe('Стоимость: 24 кредита. Остаток: 1167 кредитов.');
+
+  it.each([5, null])('при неизвестном остатке согласие допустимо только для неизвестной цены (%s)', (credits) => {
+    const quote: GenerationPrice = { credits, balance: null, verdict: 'cost_or_balance_unknown' };
+    expect(priceNotice(quote, learns)?.severity).toBe('warning');
+    expect(priceAllowsGeneration(quote)).toBe(false);
+    expect(priceAllowsGeneration(quote, true)).toBe(credits === null);
+  });
+
+  it('показывает стоимость и остаток в нужных ролях, нехватку нельзя отменить согласием', () => {
+    const confirmed: GenerationPrice = { credits: 24, balance: 1167, verdict: 'ok' };
+    const blocked: GenerationPrice = { credits: 30, balance: 10, verdict: 'insufficient_balance' };
+    expect(priceNotice(confirmed, learns)).toEqual({ severity: 'info', text: generationTexts.priceConfirmed({ cost: 24, balance: 1167 }) });
+    expect(priceNotice(blocked, learns)).toEqual({ severity: 'error', text: generationTexts.insufficientBalance({ cost: 30, balance: 10 }) });
+    expect(priceAllowsGeneration(confirmed)).toBe(true);
+    expect(priceAllowsGeneration(blocked, true)).toBe(false);
+    expect(priceNotice(undefined, learns)).toBeNull();
   });
 });
 

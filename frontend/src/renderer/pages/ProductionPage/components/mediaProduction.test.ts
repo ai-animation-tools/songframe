@@ -4,6 +4,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AiAccess } from '@shared/ai-access';
 import type { PackageView, ProductionQuote } from '@shared/types';
+import { generationTexts } from '@shared/texts/generation';
+import { productionTexts } from '@shared/texts/production';
 import { agentTitle } from '@shared/agent-providers';
 import { MEDIA_PROVIDERS, mediaProvidersFor, registerMediaProviderForTests } from '@shared/media-providers';
 import { ProductionFrameGenerationButton } from './ProductionFrameGenerationButton';
@@ -303,44 +305,56 @@ it('сохраняет локальное согласование при бло
 });
 
 describe('Подтверждение промпта и неизвестной цены', () => {
+  const labels = productionTexts.sendRequestDialog;
+  const pkg = fixture('video');
   const dialog = (): string =>
-    renderToStaticMarkup(
-      createElement(SendRequestDialog, {
-        project: '/fixture',
-        pkg: fixture('video'),
-        busy: false,
-        onClose: unchanged,
-        onConfirm: async () => {}
-      })
-    );
+    renderToStaticMarkup(createElement(SendRequestDialog, { project: '/fixture', pkg, busy: false, onClose: unchanged, onConfirm: async () => {} }));
+
+  // Название согласия встречается и в пояснении. Проверяем именно кнопки, включая наличие подтверждения.
+  function checkActions(html: string, consent: boolean, blocked: boolean) {
+    const buttons = html.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? [];
+    const confirm = buttons.find((button) => button.includes('data-confirm'));
+    expect(confirm).toContain(labels.confirm);
+    expect(/^<button[^>]*\bdisabled\b/.test(confirm!)).toBe(blocked);
+    expect(buttons.some((button) => button.includes(`>${labels.agree}<`))).toBe(consent);
+  }
 
   it('показывает полный промпт и требует отдельного согласия для неизвестной стоимости', () => {
-    context.quote = { token: 'quote-1', requestSha: 'request-sha', credits: null, balance: 100, verdict: 'cost_or_balance_unknown', reasons: [], looks: [] };
+    context.quote = {
+      token: 'quote-1',
+      requestSha: 'request-sha',
+      credits: null,
+      balance: 100,
+      verdict: 'cost_or_balance_unknown',
+      reasons: ['technical-detail'],
+      looks: []
+    };
     const html = dialog();
-    expect(html).toContain('Вы уверены, что промпт правильный?');
-    expect(html).toContain('Проверьте промпт');
-    expect(html).toContain('Замороженный промпт');
-    expect(html).toContain('Стоимость: станет известна после первого такого запроса');
-    expect(html).not.toContain('неизвестно кредитов');
-    expect(html).toContain('Я согласен');
-    expect(html).toMatch(/<button[^>]*disabled[^>]*data-confirm/);
+    expect(html).toContain(labels.title);
+    expect(html).toContain(labels.description);
+    expect(html).toContain(pkg.request!.promptText);
+    expect(html).toContain(labels.paymentDescription({ providerTitle: testProviderInfo.title }));
+    expect(html).toContain(generationTexts.priceAfterCharges({ balance: 100, provider: testProviderInfo.title }));
+    expect(html).not.toContain('technical-detail');
+    checkActions(html, true, true);
   });
 
   it.each([
     { credits: 10, balance: null, verdict: 'cost_or_balance_unknown' as const },
     { credits: 10, balance: 0, verdict: 'insufficient_balance' as const }
   ])('не предлагает согласие, обходя блокирующую цену %j', (price) => {
-    context.quote = { token: 'quote-1', requestSha: 'request-sha', reasons: [], looks: [], ...price };
+    context.quote = { token: 'quote-1', requestSha: 'request-sha', reasons: ['provider-error <&>'], looks: [], ...price };
     const html = dialog();
-    expect(html).not.toContain('Я согласен');
-    expect(html).toMatch(/<button[^>]*disabled[^>]*data-confirm/);
+    const message = price.verdict === 'insufficient_balance' ? generationTexts.insufficientBalance : generationTexts.balanceUnconfirmed;
+    expect(html).toContain(message({ cost: 10, balance: price.balance }));
+    expect(html).toContain('provider-error &lt;&amp;&gt;');
+    checkActions(html, false, true);
   });
 
   it('при подтверждённой цене оставляет обычное подтверждение отправки доступным', () => {
     context.quote = { token: 'quote-1', requestSha: 'request-sha', credits: 10, balance: 100, verdict: 'ok', reasons: [], looks: [] };
     const html = dialog();
-    expect(html).toContain('Стоимость: 10 кредитов');
-    expect(html).not.toContain('Я согласен');
-    expect(html).not.toMatch(/<button[^>]*disabled[^>]*data-confirm/);
+    expect(html).toContain(generationTexts.priceConfirmed({ cost: 10, balance: 100 }));
+    checkActions(html, false, false);
   });
 });

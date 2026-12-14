@@ -311,41 +311,54 @@ describe('Сохранность формы приёмки', () => {
 
 describe('Чтение производства и защита автопереходов', () => {
   it('показывает первый отказ без уведомлений и восстанавливает вид явным чтением', async () => {
-    api.view.mockRejectedValueOnce(new Error('Не удалось прочитать планы'));
+    const failure = new Error('Не удалось прочитать планы');
+    api.view.mockRejectedValueOnce(failure);
     let page = await init();
     expect(page.view).toBeNull();
-    expect(page.loadError).toBe('Не удалось прочитать планы');
+    expect(page.loadError).toBe(failure.message);
     expect(fixture.notify).not.toHaveBeenCalled();
     await page.reload();
     page = await draw();
-    expect(page.view?.shots).toHaveLength(2);
+    expect(page.view).toStrictEqual(snapshot);
+    expect(api.view).toHaveBeenCalledTimes(2);
+    expect(api.view).toHaveBeenLastCalledWith(fixture.project);
     expect(page.loadError).toBeNull();
   });
   it('повторяющийся отказ опроса сохраняет вид, заметку и выбор без потока уведомлений', async () => {
     let page = await init();
     const pkg = keyframePackage();
-    page.setNoteFor(pkg, 'Мой черновик');
+    const note = 'Мой черновик';
+    page.setNoteFor(pkg, note);
     page.setSelected('M02');
     await draw();
-    api.view.mockRejectedValue(new Error('Файл недоступен'));
-    await poll();
+    const failure = new Error('Файл недоступен');
+    api.view.mockRejectedValue(failure);
+    expect((await poll()).loadError).toBe(failure.message);
     page = await poll();
-    expect(page.view?.shots).toHaveLength(2);
+    expect(api.view).toHaveBeenCalledTimes(3);
+    expect(page.view).toStrictEqual(snapshot);
     expect(page.selected).toBe('M02');
-    expect(page.noteFor(pkg)).toBe('Мой черновик');
-    expect(page.loadError).toBe('Файл недоступен');
+    expect(page.noteFor(pkg)).toBe(note);
+    expect(page.loadError).toBe(failure.message);
     expect(fixture.notify).not.toHaveBeenCalled();
+    snapshot.shots[1].title = 'Новая версия';
     api.view.mockImplementation(async () => structuredClone(snapshot));
     page = await poll();
+    expect(page.view).toStrictEqual(snapshot);
+    expect(page.selected).toBe('M02');
+    expect(page.noteFor(pkg)).toBe(note);
     expect(page.loadError).toBeNull();
   });
   it('отказ списка заданий тоже виден и не стирает успешно прочитанное производство', async () => {
-    api.jobs.mockRejectedValue(new Error('История недоступна'));
+    const failure = new Error('История недоступна');
+    api.jobs.mockRejectedValue(failure);
     let page = await init();
-    expect(page.view?.shots).toHaveLength(2);
-    expect(page.loadError).toBe('История недоступна');
+    expect(page.view).toStrictEqual(snapshot);
+    expect(page.loadError).toBe(failure.message);
+    expect(api.jobs).toHaveBeenCalledOnce();
     api.jobs.mockResolvedValue([]);
     await page.reload();
+    expect(api.jobs).toHaveBeenCalledTimes(2);
     page = await draw();
     expect(page.loadError).toBeNull();
     expect(fixture.notify).not.toHaveBeenCalled();
@@ -591,16 +604,29 @@ describe('Чтение производства и защита автопере
 /** Диалоги получают результат записи, а отказ обновления не превращает успех Go в повтор операции. */
 describe('Производство: результат записи опоры', () => {
   it.each(['reopen', 'replace'] as const)('%s отдаёт отказ, затем успех без потери фактического результата', async (kind) => {
-    const write = vi.fn().mockRejectedValueOnce(new Error('Запись опоры отклонена')).mockResolvedValueOnce(undefined);
-    Object.assign(window.api.production, { reopenFrame: write, replaceFrame: write });
+    const failure = new Error('Запись опоры отклонена');
+    const write = vi.fn().mockRejectedValueOnce(failure).mockResolvedValueOnce(undefined);
+    // Разные исполнители отличают возврат с замечанием от замены файлом.
+    const other = vi.fn();
+    Object.assign(window.api.production, kind === 'reopen' ? { reopenFrame: write, replaceFrame: other } : { reopenFrame: other, replaceFrame: write });
     const page = await init();
     const pkg = keyframePackage();
-    const call = () =>
-      kind === 'reopen' ? page.reopenFrame(pkg, 'K01', 'Сохранить жест', 'following') : page.replaceFrameWith(pkg, 'K01', '/synthetic/frame.png');
+    const note = 'Сохранить жест';
+    const file = '/synthetic/frame.png';
+    const args = [fixture.project, pkg.dir, 'K01', ...(kind === 'reopen' ? [note, 'following'] : [file])];
+    const call = () => (kind === 'reopen' ? page.reopenFrame(pkg, 'K01', note, 'following') : page.replaceFrameWith(pkg, 'K01', file));
     await expect(call()).resolves.toBe(false);
-    expect(fixture.notify).toHaveBeenCalledWith('Запись опоры отклонена', 'error');
+    expect(write).toHaveBeenCalledExactlyOnceWith(...args);
+    expect(render().operationFor(pkg.dir).error).toBe(failure.message);
+    expect(render().busyFor(pkg.dir)).toBe(false);
+    expect(fixture.notify).toHaveBeenCalledExactlyOnceWith(failure.message, 'error');
+    expect(fixture.refresh).not.toHaveBeenCalled();
     await expect(call()).resolves.toBe(true);
     expect(write).toHaveBeenCalledTimes(2);
+    expect(write).toHaveBeenLastCalledWith(...args);
+    expect(other).not.toHaveBeenCalled();
+    expect(render().operationFor(pkg.dir).error).toBeUndefined();
+    expect(fixture.refresh).toHaveBeenCalledOnce();
   });
   it('подтверждённая запись остаётся успешной при отказе последующего refresh', async () => {
     const write = vi.fn().mockResolvedValue(undefined);

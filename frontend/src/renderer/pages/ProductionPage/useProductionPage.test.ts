@@ -1,6 +1,7 @@
 import type * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JobInfo, ProductionView, ShotProduction } from '@shared/types';
+import { deferred } from '../../testing/hookHarness';
 import { useProductionPage } from './useProductionPage';
 
 const fixture = vi.hoisted(() => ({
@@ -74,13 +75,6 @@ function Draw() {
   fixture.stateIndex = fixture.refIndex = 0;
   return useProductionPage();
 }
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((yes) => {
-    resolve = yes;
-  });
-  return { promise, resolve };
-}
 beforeEach(() => {
   fixture.states = [];
   fixture.refs = [];
@@ -113,20 +107,34 @@ describe('переобрезка принятого плана', () => {
   });
 
   it('сохраняет отказ запуска у плана после закрытия диалога', async () => {
-    api.recut.mockRejectedValue(new Error('Не удалось собрать новый участок.'));
+    const failure = new Error('Не удалось собрать новый участок.');
+    api.recut.mockRejectedValue(failure);
     Draw().openRecut(shot());
+    const options = structuredClone(Draw().recutOptions);
     await Draw().confirmRecut();
     expect(Draw().recutDialog).toBeNull();
-    expect(Draw().operationFor().error).toBe('Не удалось собрать новый участок.');
+    expect(Draw().operationFor().error).toBe(failure.message);
+    expect(Draw().operationFor().job).toBeUndefined();
+    expect(fixture.notify).toHaveBeenCalledExactlyOnceWith(failure.message, 'error');
+    expect(api.recut).toHaveBeenCalledExactlyOnceWith('/project', 'M01', options);
+    expect(api.view).not.toHaveBeenCalled();
+    expect(api.jobs).not.toHaveBeenCalled();
     expect(Draw().busyFor('')).toBe(false);
   });
 
   it('оставляет отказ фонового задания доступным карточке плана', async () => {
     api.recut.mockResolvedValue(job);
-    api.jobs.mockResolvedValue([{ ...job, status: 'failed', error: 'Ошибка публикации участка.' }]);
+    // Ошибка другого задания не должна попасть на карточку переобрезки.
+    const failed = { ...job, status: 'failed', error: 'Ошибка публикации участка.' };
+    api.jobs.mockResolvedValue([{ ...failed, id: 'other', error: 'Другой план' }, failed]);
     Draw().openRecut(shot());
+    const options = structuredClone(Draw().recutOptions);
     await Draw().confirmRecut();
-    expect(Draw().operationFor().job).toMatchObject({ status: 'failed', error: 'Ошибка публикации участка.' });
+    expect(Draw().operationFor().job).toStrictEqual(failed);
+    expect(Draw().operationFor().error).toBeUndefined();
+    expect(api.recut).toHaveBeenCalledExactlyOnceWith('/project', 'M01', options);
+    expect(api.jobs).toHaveBeenCalledOnce();
+    expect(Draw().shot?.asset).toStrictEqual(shot().asset);
     expect(Draw().busyFor('')).toBe(false);
   });
 });

@@ -1,9 +1,12 @@
 /** Незавершённый возврат показывает единственное локальное действие, без новой отправки или загрузки. */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PackageView, ShotProduction } from '@shared/types';
 import { productionTexts } from '@shared/texts/production';
+import * as actions from '../../components/ActionButton';
+import { buttonHint } from '../../components/buttonHint';
+import { button } from '../../testing/productionButtons';
 import { PackageResume } from './components/PackageResume';
 import { PackageRequest } from './components/PackageRequest';
 import { planPath } from './planPath';
@@ -30,6 +33,8 @@ const recoveryPackage = (kind: 'image' | 'video', stage: string): PackageView =>
     pendingDecision: { stage: kind === 'image' ? 'image_request_choice' : 'request_choice', question: 'Отправить?', options: ['send', 'park'] }
   }) as unknown as PackageView;
 
+afterEach(() => vi.restoreAllMocks());
+
 describe('локальный возврат к запросу', () => {
   it.each([
     ['video', 'submitted'],
@@ -51,19 +56,27 @@ describe('локальный возврат к запросу', () => {
     expect(markup).not.toContain(productionTexts.packageResume.notCreatedTitle);
   });
   it.each([false, true])('сохраняет доступность и причину при busy=%s', (busy) => {
+    const reason = 'Сохраняется вопрос';
+    const handlers = { onResume: vi.fn(), onAttach: vi.fn(), onNotCreated: vi.fn() };
+    const spy = vi.spyOn(actions, 'ActionButton');
     const markup = renderToStaticMarkup(
       createElement(PackageResume, {
         pkg: recoveryPackage('video', 'submitted'),
         busy,
-        busyReason: 'Сохраняется вопрос',
+        busyReason: reason,
         providerAvailable: false,
-        onResume: unchanged,
-        onAttach: unchanged,
-        onNotCreated: unchanged
+        ...handlers
       })
     );
-    expect(markup.includes('disabled=""')).toBe(busy);
-    if (busy) expect(markup).toContain('Сохраняется вопрос');
+    // Подсказка принадлежит именно кнопке завершения возврата и исчезает вместе с блокировкой.
+    const action = button(markup, productionTexts.packageResume.finishReset);
+    expect(spy).toHaveBeenCalledOnce();
+    expect(action.includes('disabled=""')).toBe(busy);
+    expect(action.includes(`title="${renderToStaticMarkup(buttonHint(undefined, reason))}"`)).toBe(busy);
+    if (!busy) spy.mock.calls[0][0].onClick!({} as never);
+    expect(handlers.onNotCreated).toHaveBeenCalledTimes(busy ? 0 : 1);
+    expect(handlers.onResume).not.toHaveBeenCalled();
+    expect(handlers.onAttach).not.toHaveBeenCalled();
   });
   it('прячет отдельную отправку до завершения возврата даже без pending', () => {
     const pkg = recoveryPackage('video', 'request_choice');

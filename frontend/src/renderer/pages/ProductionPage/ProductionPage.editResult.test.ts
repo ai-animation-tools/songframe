@@ -123,11 +123,14 @@ describe('Правка видео: поздний ответ сохраняет 
   });
   it('текущий отказ остаётся в своём окне и освобождает его ввод', async () => {
     begin();
-    pending.reject(new Error('Не удалось создать правку'));
+    const failure = new Error('Не удалось создать правку');
+    pending.reject(failure);
     await settle();
-    expect(dialog()).toMatchObject({ shot: 'M01', packageDir: '', busy: false, error: 'Не удалось создать правку' });
+    expect(dialog()).toMatchObject({ shot: 'M01', packageDir: '', busy: false, error: failure.message });
     expect(fixture.selectPackage).not.toHaveBeenCalled();
     expect(fixture.load).not.toHaveBeenCalled();
+    expect(fixture.notify).not.toHaveBeenCalled();
+    expect(create).toHaveBeenCalledExactlyOnceWith(input);
   });
   it.each(['resolve', 'reject'] as const)('поздний %s после нового выбора не переключает попытку и фильтр', async (completion) => {
     begin();

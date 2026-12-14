@@ -82,17 +82,28 @@ describe('window.api.scenarioWorkflow', () => {
       after: before,
       changedIds: []
     };
-    const View = vi.fn(async () => view(proposal));
-    const api = createApi(bindings({ View }));
-    const result = await api.scenarioWorkflow.view('/клип');
-    expect(View).toHaveBeenCalledWith('/клип');
+    const project = '/клип';
+    // Причина приходит при чтении предложения. После явного отклонения Go снимает его с рассмотрения.
+    const invalid = { ...proposal, status: 'invalid', message: 'Неверный ответ.' };
+    const View = vi
+      .fn()
+      .mockResolvedValueOnce(view(proposal))
+      .mockResolvedValueOnce(view(structuredClone(invalid)));
+    const Discard = vi.fn(async () => view());
+    const Apply = vi.fn();
+    const Start = vi.fn();
+    const api = createApi(bindings({ View, Discard, Apply, Start }));
+    const result = await api.scenarioWorkflow.view(project);
     expect(result.proposal?.before).toBe(before);
     expect(result.proposal).not.toHaveProperty('message');
-    const Discard = vi.fn(async () => view({ ...proposal, status: 'invalid', message: 'Неверный ответ.' }));
-    await expect(createApi(bindings({ Discard })).scenarioWorkflow.discard('/клип', 'p')).resolves.toMatchObject({
-      proposal: { status: 'invalid', message: 'Неверный ответ.' }
-    });
-    expect(Discard).toHaveBeenCalledWith('/клип', 'p');
+    await expect(api.scenarioWorkflow.view(project)).resolves.toStrictEqual(view(invalid));
+    expect(Discard).not.toHaveBeenCalled();
+
+    await expect(api.scenarioWorkflow.discard(project, invalid.id)).resolves.toStrictEqual(view());
+    expect(View.mock.calls).toEqual([[project], [project]]);
+    expect(Discard.mock.calls).toEqual([[project, invalid.id]]);
+    expect(Apply).not.toHaveBeenCalled();
+    expect(Start).not.toHaveBeenCalled();
   });
 
   it('вызывает методы Go с теми же аргументами', async () => {
@@ -179,9 +190,10 @@ describe('window.api.scenarioWorkflow', () => {
       ]
     };
     const checkView = { status: 'ready', canStart: true, reason: null, stale: false, report, message: null, job: null };
+    const running = { ...checkView, status: 'running', report: null, canStart: false, reason: 'Занято.' };
     const methods = {
-      CheckView: vi.fn(async () => checkView),
-      StartCheck: vi.fn(async () => ({ ...checkView, status: 'running', report: null, canStart: false, reason: 'Занято.' })),
+      CheckView: vi.fn(async () => structuredClone(checkView)),
+      StartCheck: vi.fn(async () => structuredClone(running)),
       CheckFixPreview: vi.fn(async () => preview),
       ApplyCheckFixes: vi.fn(async () => ({ ...checkView, report: { ...report, issues: [{ ...report.issues[0], fixed: true }] } })),
       ResolveCheckIssue: vi.fn(async () => ({ ...checkView, report: { ...report, issues: [{ ...report.issues[0], resolved: true }] } }))
@@ -204,10 +216,16 @@ describe('window.api.scenarioWorkflow', () => {
       stale: []
     };
     const api = createApi(bindings(methods));
-    await expect(api.scenarioWorkflow.checkView('/клип')).resolves.toEqual(checkView);
-    await expect(api.scenarioWorkflow.startCheck('/клип')).resolves.toMatchObject({ status: 'running', report: null, reason: 'Занято.' });
-    expect(methods.CheckView).toHaveBeenCalledWith('/клип');
-    expect(methods.StartCheck).toHaveBeenCalledWith('/клип');
+    const project = '/клип';
+    await expect(api.scenarioWorkflow.checkView(project)).resolves.toStrictEqual(checkView);
+    expect(methods.StartCheck).not.toHaveBeenCalled();
+    await expect(api.scenarioWorkflow.startCheck(project)).resolves.toStrictEqual(running);
+    expect(methods.CheckView.mock.calls).toEqual([[project]]);
+    expect(methods.StartCheck.mock.calls).toEqual([[project]]);
+    expect(methods.ApplyCheckFixes).not.toHaveBeenCalled();
+    expect(methods.ResolveCheckIssue).not.toHaveBeenCalled();
+    // К правкам переходим только после получения готового отчёта.
+    await expect(api.scenarioWorkflow.checkView(project)).resolves.toStrictEqual(checkView);
     await expect(api.scenarioWorkflow.checkFixPreview('/клип', [0])).resolves.toEqual(preview);
     await expect(api.scenarioWorkflow.applyCheckFixes({ project: '/клип', issues: [0], keep: ['M08'] })).resolves.toMatchObject({
       report: { issues: [{ fixed: true }] }

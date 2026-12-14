@@ -1,8 +1,11 @@
-import { createElement, type ReactElement } from 'react';
+import { createElement, type ComponentProps, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { scenarioTexts } from '@shared/texts/scenario';
+import { commonTexts } from '@shared/texts/common';
+import * as confirmation from '../../components/ConfirmationDialog';
+import { scenarioSaveShots } from '../../testing/scenarioSaveStories';
 import { buttonHint } from '../../components/buttonHint';
 import { linkSegments } from '../../components/linkTargets';
 import { LinkedText } from '../../components/LinkedText';
@@ -61,15 +64,44 @@ const scenes: ScenesFile = {
 };
 
 describe('Видимые тексты и границы JSX сценария', () => {
-  it('сохраняет целую JSX-фразу конфликта черновиков', () => {
-    const dialog = ScenarioDraftConflictDialog({ open: true, busy: false, onResolve: noop, onClose: noop });
-    const props = dialog.props as { children: ReactElement; title: string; confirmLabel: string; cancelLabel: string };
-    expect(text(render(props.children))).toBe(
-      'Изменён сценарий: части или планы.' + 'Сначала сохраните правки или явно отмените их. Агент получает только сохранённые данные проекта.'
-    );
-    expect(props.title).toBe('Есть несохранённые правки');
-    expect(props.confirmLabel).toBe('Сохранить и продолжить');
-    expect(props.cancelLabel).toBe('Вернуться к редактору');
+  it.each([
+    { busy: false, saveBlockedReason: undefined },
+    { busy: false, saveBlockedReason: scenarioTexts.drafts.applyNeedsSaved },
+    { busy: true, saveBlockedReason: undefined }
+  ])('различает сохранение, явный сброс и возврат при конфликте %j', ({ busy, saveBlockedReason }) => {
+    const onResolve = vi.fn();
+    const onClose = vi.fn();
+    const dialog = ScenarioDraftConflictDialog({ open: true, busy, saveBlockedReason, onResolve, onClose });
+    const props = dialog.props as ComponentProps<typeof confirmation.ConfirmationDialog>;
+    const discard = props.extraActions as ReactElement<{ children: string; disabled: boolean; onClick(): void }>;
+    const { drafts } = scenarioTexts;
+    expect(dialog.type).toBe(confirmation.ConfirmationDialog);
+    expect(text(render(props.children as ReactElement))).toBe(drafts.changed + (saveBlockedReason ?? drafts.resolveBeforeAgent));
+    expect(props).toMatchObject({
+      open: true,
+      title: commonTexts.unsavedChanges,
+      confirmLabel: drafts.saveAndContinue,
+      cancelLabel: drafts.returnToEditor,
+      confirmDisabled: busy || !!saveBlockedReason,
+      cancelDisabled: busy,
+      closeDisabled: busy
+    });
+    expect(discard.props).toMatchObject({ children: drafts.discardAndContinue, disabled: busy });
+    if (busy || saveBlockedReason) expect(props.confirmDisabledReason).toBe(saveBlockedReason ?? drafts.waitSaving);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onResolve).not.toHaveBeenCalled();
+    if (busy) return;
+
+    props.onClose();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onResolve).not.toHaveBeenCalled();
+    if (!saveBlockedReason) {
+      props.onConfirm();
+      expect(onResolve.mock.calls).toEqual([['save']]);
+      onResolve.mockClear();
+    }
+    discard.props.onClick();
+    expect(onResolve.mock.calls).toEqual([['discard']]);
   });
 
   it('сравнивает отсутствующие файлы без чтения null before/after', () => {
@@ -107,11 +139,19 @@ describe('Видимые тексты и границы JSX сценария', (
   it('сохраняет в сравнении общие правила и удалённый план из объединения before/after', () => {
     const before = { ...scenes, visual_direction: 'Тёплый свет', scenes: [shot, { ...shot, id: 'M02', action: 'План исчезнет' }] };
     const after = { ...scenes, visual_direction: 'Холодный свет' };
-    const rendered = text(render(createElement(ScenarioScenesComparison, { before, after, selectedIds: ['M01'], changedIds: ['M01', 'M02'] })));
+    const html = render(createElement(ScenarioScenesComparison, { before, after, selectedIds: ['M01'], changedIds: ['M01', 'M02'] }));
+    const rendered = text(html);
     expect(rendered).toContain(scenarioTexts.comparison.globalRules);
-    expect(rendered).toContain('Тёплый светХолодный свет');
+    expect(rendered).toContain(before.visual_direction + after.visual_direction);
     expect(rendered).toContain(scenarioTexts.comparison.shotTitle({ id: 'M02', changed: true }));
-    expect(rendered).toContain('План исчезнет');
+    // Удалённое действие должно остаться в колонке текущего проекта, в предложении его уже нет.
+    const rows = html.match(/<tr\b[^>]*>[\s\S]*?<\/tr>/g) ?? [];
+    const removed = rows.find((row) => text(row).includes(before.scenes[1].action));
+    expect(removed?.match(/<td\b[^>]*>[\s\S]*?<\/td>/g)?.map(text)).toEqual([
+      scenarioTexts.fields.action + scenarioTexts.comparison.changed,
+      before.scenes[1].action,
+      '—'
+    ]);
   });
 
   it('сохраняет заголовки кадров и полный счётчик скрытых свойств', () => {
@@ -203,10 +243,57 @@ describe('Видимые тексты и границы JSX сценария', (
   it('закрытый диалог не читает null request', () => {
     // Окно с выбором по плану держит состояние в хуках, поэтому отрисовывается как компонент; закрытое — пусто.
     expect(text(renderToStaticMarkup(createElement(ScenesSaveDialog, { request: null, busy: false, onConfirm: noop, onClose: noop })))).toBe('');
-    expect(scenarioTexts.save.affectedShots({ count: 0 })).toBe('Затронутые планы: 0');
-    expect(scenarioTexts.save.productionDescription()).toBe(
-      'Сохранение меняет постановку планов ниже. Принятые из них получат статус «постановка изменена» и потребуют нового производства, а их пакеты — нового согласования. Если правка не меняет сюжет, например исправляет опечатку, выберите «Сохранить без производства». Если правка меняет кадры или карточки планов, аниматик после сохранения потребует пересборки — это локальная операция без оплаты.'
-    );
+  });
+
+  it.each(['production', 'keep'] as const)('показывает последствия и доступный выбор сохранения в режиме %s', (mode) => {
+    // M01 сохраняет только попытку, M02 — приёмку, M03 уже устарел. Исходные объяснения приходят с оценкой.
+    const shots = scenarioSaveShots(false, false, false, false, true, true);
+    const request = { mode, productionVersion: 'shown-version' };
+    const onConfirm = vi.fn();
+    const { save, toolbar, check } = scenarioTexts;
+    const choosing = mode === 'production';
+    // Портал MUI не попадает в серверную разметку. Сохраняем обработчик и выводим содержимое открытого окна.
+    const dialog = vi
+      .spyOn(confirmation, 'ConfirmationDialog')
+      .mockImplementation(({ open, children }) => createElement('section', null, open ? children : null));
+    try {
+      const show = (busy: boolean, list = shots) =>
+        render(createElement(ScenesSaveDialog, { request: { ...request, shots: list }, busy, onConfirm, onClose: noop }));
+      const html = show(false);
+      const props = dialog.mock.lastCall![0];
+      expect(props).toMatchObject({
+        open: true,
+        title: choosing ? save.productionTitle : save.keepTitle,
+        description: choosing ? save.productionDescription() : save.keepDescription(),
+        confirmLabel: choosing ? commonTexts.save : toolbar.saveWithoutProduction,
+        confirmDisabled: false
+      });
+      expect(text(html)).toContain(save.affectedShots({ count: shots.length }));
+      const rows: string[] = html.match(/<li\b[^>]*>[\s\S]*?<\/li>/g) ?? [];
+      expect(rows).toHaveLength(shots.length);
+      shots.forEach(({ id, reason }, index) => {
+        expect(text(rows[index])).toContain(id + reason);
+        expect(rows[index].includes('role="radiogroup"')).toBe(choosing && index < 2);
+      });
+      if (choosing) {
+        expect(text(rows[0])).toContain(save.attemptRestart + save.attemptContinue);
+        expect(text(rows[1])).toContain(check.dialog.reshoot + check.dialog.keep);
+        // Когда остался один доступный план, устаревший сосед не должен включать групповой выбор.
+        expect(text(html)).toContain(save.keepAll);
+        const single = text(show(false, shots.slice(1)));
+        expect(single).toContain(save.affectedShots({ count: 2 }));
+        expect(single).not.toContain(save.keepAll);
+        expect(single).not.toContain(save.reshootAll);
+      }
+      expect(text(rows[2])).toContain(save.nothingToKeep);
+      expect(onConfirm).not.toHaveBeenCalled();
+      props.onConfirm();
+      expect(onConfirm).toHaveBeenCalledExactlyOnceWith([]);
+      show(true);
+      expect(dialog.mock.lastCall![0]).toMatchObject({ confirmDisabled: true, confirmDisabledReason: save.wait, cancelDisabled: true, closeDisabled: true });
+    } finally {
+      dialog.mockRestore();
+    }
   });
 });
 

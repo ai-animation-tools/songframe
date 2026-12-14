@@ -71,21 +71,23 @@ describe('window.api.cast и window.api.scenario', () => {
     expect(SaveScenes).toHaveBeenCalledWith('/клип', draft, 'keep', 'version-1');
   });
 
-  it('сужает строки Go до закрытых наборов контракта', async () => {
-    const api = createApi(
-      bindings({
-        Status: async () => 'ready',
-        SaveImpact: async () => ({
-          productionVersion: 'version-1',
-          shots: [{ id: 'M01', reason: 'сдвинуты границы плана', state: 'completed', produced: true, accepted: true }]
-        })
-      })
-    );
-    await expect(api.scenario.status('/клип')).resolves.toBe('ready');
-    await expect(api.scenario.saveImpact('/клип', {} as ScenesFile)).resolves.toEqual({
+  it('передаёт последствия для сценария без записи и потери версии производства', async () => {
+    const draft = { schema_version: 1, fps: 30, scenes: [] } as unknown as ScenesFile;
+    const impact = {
       productionVersion: 'version-1',
-      shots: [{ id: 'M01', reason: 'сдвинуты границы плана', state: 'completed', produced: true, accepted: true }]
-    });
+      shots: [{ id: 'M01', reason: 'сдвинуты границы плана', state: 'completed', produced: true, accepted: true, acceptanceLost: true }]
+    };
+    // Устаревший комплект не переносится, но попытку можно продолжить. Объяснение принадлежит Go.
+    const SaveImpact = vi.fn(async () => structuredClone(impact));
+    const SaveScenes = vi.fn();
+    const SaveScenesKeeping = vi.fn();
+    const api = createApi(bindings({ Status: async () => 'ready', SaveImpact, SaveScenes, SaveScenesKeeping }));
+    const project = '/клип';
+    await expect(api.scenario.status(project)).resolves.toBe('ready');
+    await expect(api.scenario.saveImpact(project, structuredClone(draft))).resolves.toStrictEqual(impact);
+    expect(SaveImpact.mock.calls).toEqual([[project, draft]]);
+    expect(SaveScenes).not.toHaveBeenCalled();
+    expect(SaveScenesKeeping).not.toHaveBeenCalled();
   });
 
   it('показывает отказ Go-сервиса его текстом', async () => {
@@ -100,19 +102,24 @@ describe('window.api.cast и window.api.scenario', () => {
   it('передаёт кастинг и выбор планов как есть и сужает состояние в оценке кастинга', async () => {
     const saved = { schema_version: 1, entities: [], properties: {} } as CastFile;
     const SaveKeeping = vi.fn(async () => saved);
-    const SaveImpact = vi.fn(async () => ({
+    const impact = {
       productionVersion: 'version-2',
       shots: [{ id: 'M02', reason: 'изменилось начальное состояние: Лодка', state: 'completed', produced: true, accepted: true }]
-    }));
-    const api = createApi(bindings({}, { SaveKeeping, SaveImpact }));
-    await expect(api.cast.saveKeeping('/клип', saved, ['M02'], 'version-2')).resolves.toBe(saved);
-    expect(SaveKeeping).toHaveBeenCalledWith('/клип', saved, ['M02'], 'version-2');
-    await expect(api.cast.saveImpact('/клип', saved)).resolves.toEqual({
-      productionVersion: 'version-2',
-      shots: [{ id: 'M02', reason: 'изменилось начальное состояние: Лодка', state: 'completed', produced: true, accepted: true }]
-    });
-    expect(SaveImpact).toHaveBeenCalledWith('/клип', saved);
+    };
+    const SaveImpact = vi.fn(async () => structuredClone(impact));
+    const Save = vi.fn();
+    const api = createApi(bindings({}, { SaveKeeping, SaveImpact, Save }));
+    const project = '/клип';
+    await expect(api.cast.saveImpact(project, structuredClone(saved))).resolves.toStrictEqual(impact);
+    expect(SaveImpact.mock.calls).toEqual([[project, saved]]);
+    expect(SaveKeeping).not.toHaveBeenCalled();
+    expect(Save).not.toHaveBeenCalled();
+
+    await expect(api.cast.saveKeeping(project, saved, ['M02'], impact.productionVersion)).resolves.toBe(saved);
+    expect(SaveKeeping.mock.calls).toEqual([[project, saved, ['M02'], impact.productionVersion]]);
+    expect(Save).not.toHaveBeenCalled();
   });
+
   it('передаёт версию также при пустом выборе и сохраняет расширения оценки Go', async () => {
     const cast = { schema_version: 1, entities: [], properties: {} } as CastFile;
     const scenes = { schema_version: 1, scenes: [] } as unknown as ScenesFile;

@@ -1,5 +1,9 @@
 {
-  "error": "Название проекта не может быть пустым.",
+  "error": [
+    {
+      "key": "emptyName"
+    }
+  ],
   "status": null,
   "history": {
     "current": null,

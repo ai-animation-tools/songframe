@@ -1,5 +1,5 @@
 {
-  "description": "Битый JSON: ошибка чтения с путём; текст разбора не сравнивается.",
+  "description": "Повреждённый JSON. Ошибка содержит путь маркера и причину разбора.",
   "call": "Projects.rename",
   "project": "project",
   "covers": [

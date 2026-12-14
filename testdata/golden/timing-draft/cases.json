@@ -300,7 +300,11 @@
       "previous": "{\n  \"sha256\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\n  \"lyrics_sha256\": \"9d5eeb2e486c1249694bf312d35e094baaffdb94f1247799fc590732e9666ff6\",\"lines\": [{\"id\": 1, \"source_line\": 6, \"start\": 8.0, \"end\": 12.0, \"verified\": true}]}"
     },
     "expected": {
-      "error": "Новые границы конфликтуют между собой или с подтверждёнными строками. Прежняя разметка сохранена; исправьте границы вручную.",
+      "error": [
+        {
+          "key": "conflict"
+        }
+      ],
       "timing": null
     }
   },
@@ -317,7 +321,11 @@
       "previous": null
     },
     "expected": {
-      "error": "Не удалось сопоставить ни одной строки с аудио. Прежняя разметка сохранена; задайте границы вручную или выберите другую модель.",
+      "error": [
+        {
+          "key": "noMatch"
+        }
+      ],
       "timing": null
     }
   },
@@ -334,7 +342,12 @@
       "previous": null
     },
     "expected": {
-      "error": "Строка 1: слова песни пишутся обычным текстом, секции — как [Припев], без Markdown и нумерации.",
+      "error": [
+        {
+          "key": "markdown",
+          "line": "1"
+        }
+      ],
       "timing": null
     }
   },
@@ -365,7 +378,11 @@
       "previous": null
     },
     "expected": {
-      "error": "В сомнительном кандидате есть неверные границы, оценка или причина сомнения.",
+      "error": [
+        {
+          "key": "invalidCandidate"
+        }
+      ],
       "timing": null
     }
   }

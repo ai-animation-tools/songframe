@@ -10,6 +10,7 @@
 package timing
 
 import (
+	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
@@ -55,13 +56,13 @@ var (
 // TextLyricsNoLines — отказ при сохранении текста без единой строки песни.
 const TextLyricsNoLines = "В тексте песни нет ни одной строки. Добавьте слова песни под заголовком секции."
 
-func lyricsInvalidHeader(number int) string {
-	return "Строка " + strconv.Itoa(number) + ": заголовок секции должен быть отдельной строкой вида [Припев], с непустым названием и обеими скобками."
-}
-
-func lyricsMarkdown(number int) string {
-	return "Строка " + strconv.Itoa(number) + ": уберите Markdown-разметку или нумерацию. Слова песни пишутся обычным текстом, секции — как [Припев]."
-}
+// Разбор для редактора собирает все ошибки, автоматическая разметка останавливается
+// на первой. Номер в обоих случаях относится к исходному файлу, включая пустые строки.
+const (
+	lyricsInvalidHeader = "Строка %s: заголовок секции должен быть отдельной строкой вида [Припев], с непустым названием и обеими скобками."
+	lyricsMarkdown      = "Строка %s: уберите Markdown-разметку или нумерацию. Слова песни пишутся обычным текстом, секции — как [Припев]."
+	unmarkedSections    = "Похоже на названия частей без скобок: %s (строки %s). Оформите их как [%s]."
+)
 
 func lyricsUnmarked(titles []string, numbers []int, example string) string {
 	quoted := make([]string, len(titles))
@@ -72,8 +73,7 @@ func lyricsUnmarked(titles []string, numbers []int, example string) string {
 	for index, number := range numbers {
 		parts[index] = strconv.Itoa(number)
 	}
-	return "Похоже на названия частей без скобок: " + strings.Join(quoted, ", ") + " (строки " + strings.Join(parts, ", ") +
-		"). Оформите их как [" + example + "]."
+	return fmt.Sprintf(unmarkedSections, strings.Join(quoted, ", "), strings.Join(parts, ", "), example)
 }
 
 // AnalyzeLyrics — analyzeLyrics: одна строка файла — одна строка песни, части в квадратных
@@ -95,10 +95,10 @@ func AnalyzeLyrics(text string) Lyrics {
 		} else if strings.ContainsAny(line, "[]") {
 			// Ошибочный заголовок не превращаем в строку песни даже при чтении старого файла.
 			isHeader = true
-			result.Problems = append(result.Problems, lyricsInvalidHeader(number))
+			result.Problems = append(result.Problems, fmt.Sprintf(lyricsInvalidHeader, strconv.Itoa(number)))
 		} else if markdown.MatchString(line) {
 			isHeader = true
-			result.Problems = append(result.Problems, lyricsMarkdown(number))
+			result.Problems = append(result.Problems, fmt.Sprintf(lyricsMarkdown, strconv.Itoa(number)))
 		} else if sectionTitle.MatchString(line) {
 			isHeader = true
 			unmarked = append(unmarked, unmarkedRow{number, line})

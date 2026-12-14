@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"songframe/internal/golden"
+	"songframe/internal/sources"
 	"songframe/internal/texttest"
 	"songframe/internal/timing"
 )
@@ -69,18 +70,22 @@ func digest(t *testing.T, root string) map[string]string {
 
 // TestViewGolden — просмотр на эталонах sources-view; просмотр не меняет дерево.
 func TestViewGolden(t *testing.T) {
+	messages := map[string]string{
+		"manifestInvalid":  sources.ManifestInvalid,
+		"trackMissing":     fmt.Sprintf(manifestFileMissingFn, trackLabel, "${path}"),
+		"ideaMissing":      fmt.Sprintf(manifestFileMissingFn, ideaLabel, "${path}"),
+		"coverMissing":     fmt.Sprintf(manifestFileMissingFn, coverLabel, "${path}"),
+		"referenceMissing": fmt.Sprintf(manifestFileMissingFn, referenceLabelPrefix+"${id}", "${path}"),
+	}
 	for _, item := range golden.Load(t, "sources-view") {
 		t.Run(item.Name, func(t *testing.T) {
 			project := item.CopyProject(t)
-			before := digest(t, project)
+			golden.ExpectUnchanged(t, project)
 			view, err := ViewProject(project)
 			if err != nil {
 				t.Fatal(err)
 			}
-			golden.AssertValue(t, item.Expected(t), view, project)
-			if after := digest(t, project); string(mustJSON(t, before)) != string(mustJSON(t, after)) {
-				t.Fatal("просмотр изменил файлы проекта")
-			}
+			item.AssertView(t, messages, view, project)
 		})
 	}
 }
@@ -89,6 +94,7 @@ func TestViewGolden(t *testing.T) {
 // Даже при правильном вызове формат строки может поменять местами код референса и путь.
 func TestValidationTextsMatchFrontend(t *testing.T) {
 	texttest.Check(t, texttest.Read(t, "sources.ts", "sourcesTexts.main"), map[string]string{
+		"manifestFileMissing":   fmt.Sprintf(manifestFileMissingFn, "${label}", "${path}"),
 		"referenceKindUnknown":  fmt.Sprintf(referenceKindUnknownFn, "${id}", "${kind}"),
 		"referenceImageInvalid": fmt.Sprintf(referenceImageInvalidFn, "${id}", "${filename}"),
 		"referenceFileMissing":  fmt.Sprintf(referenceFileMissingFn, "${id}", "${path}"),

@@ -3,6 +3,7 @@ package timing
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -14,7 +15,7 @@ import (
 )
 
 // draftCase — случай testdata/golden/timing-draft/cases.json: вход сборки черновика и ожидаемый
-// результат (точные байты черновика или текст ошибки).
+// результат (точные байты черновика или причина отказа).
 type draftCase struct {
 	Name  string `json:"name"`
 	Input struct {
@@ -38,8 +39,8 @@ type draftCase struct {
 		Reset    bool    `json:"reset"`
 	} `json:"input"`
 	Expected struct {
-		Error  *string `json:"error"`
-		Timing *string `json:"timing"`
+		Error  golden.Problems `json:"error"`
+		Timing *string         `json:"timing"`
 	} `json:"expected"`
 }
 
@@ -76,8 +77,14 @@ func TestBuildDraftMatchesGolden(t *testing.T) {
 			}
 			draft, err := BuildDraft(item.Input.Text, recognition, item.Input.Duration, previous, item.Input.SHA256, item.Input.Reset)
 			if item.Expected.Error != nil {
-				if err == nil || err.Error() != *item.Expected.Error {
-					t.Fatalf("ошибка %v, ожидалась %q", err, *item.Expected.Error)
+				item.Expected.Error.AssertError(t, map[string]string{
+					"conflict":         errConflict.Error(),
+					"noMatch":          errNoMatch.Error(),
+					"invalidCandidate": errCandidate.Error(),
+					"markdown":         fmt.Sprintf(draftMarkdownMessage, "${line}"),
+				}, err)
+				if draft != nil {
+					t.Fatal("при отказе вернулся черновик")
 				}
 				return
 			}

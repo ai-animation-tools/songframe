@@ -1,5 +1,9 @@
 {
-  "error": "В папке нет корректного plan/project.json с названием проекта.",
+  "error": [
+    {
+      "key": "invalidMarker"
+    }
+  ],
   "status": null,
   "history": {
     "current": null,

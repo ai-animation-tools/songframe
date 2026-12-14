@@ -123,6 +123,9 @@ type LyricLine struct {
 	Text   string
 }
 
+// При автоматической разметке это сообщение относится и к названиям секций без скобок.
+const draftMarkdownMessage = "Строка %s: слова песни пишутся обычным текстом, секции — как [Припев], без Markdown и нумерации."
+
 // LyricLines — строки песни без пустых и заголовков; ошибка формата
 // заголовка или Markdown останавливает разметку до долгого вычисления.
 func LyricLines(text string) ([]LyricLine, error) {
@@ -132,10 +135,10 @@ func LyricLines(text string) ([]LyricLine, error) {
 		line := stripDraft(raw)
 		section := draftHeader.FindStringSubmatch(line)
 		if strings.ContainsAny(line, "[]") && (section == nil || stripDraft(section[1]) == "") {
-			return nil, fmt.Errorf("Строка %d: заголовок секции должен быть отдельной строкой вида [Припев], с непустым названием и обеими скобками.", number)
+			return nil, fmt.Errorf(lyricsInvalidHeader, strconv.Itoa(number))
 		}
 		if draftMarkdown.MatchString(line) || draftSectionTitle.MatchString(line) {
-			return nil, fmt.Errorf("Строка %d: слова песни пишутся обычным текстом, секции — как [Припев], без Markdown и нумерации.", number)
+			return nil, fmt.Errorf(draftMarkdownMessage, strconv.Itoa(number))
 		}
 		if line != "" && section == nil {
 			lines = append(lines, LyricLine{number, line})

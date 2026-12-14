@@ -1,5 +1,9 @@
 {
-  "error": "plan/project.json: agent_instructions должен быть строкой.",
+  "error": [
+    {
+      "key": "instructionsInvalid"
+    }
+  ],
   "result": null,
   "fileUnchanged": true
 }

@@ -5,7 +5,9 @@
   "coverPath": null,
   "referenceFilePaths": {},
   "problems": [
-    "source/manifest.json повреждён или другой версии."
+    {
+      "key": "manifestInvalid"
+    }
   ],
   "pinnedReferences": {},
   "entityKinds": {}

@@ -95,10 +95,23 @@
     "vehicles/boat.png": "<project>/source/vehicles/boat.png"
   },
   "problems": [
-    "Трек: файл track.mp3 отсутствует.",
-    "Идея: файл description.md отсутствует.",
-    "Обложка: файл cover.png отсутствует.",
-    "Референс boat: файл vehicles/boat.png отсутствует."
+    {
+      "key": "trackMissing",
+      "path": "track.mp3"
+    },
+    {
+      "key": "ideaMissing",
+      "path": "description.md"
+    },
+    {
+      "key": "coverMissing",
+      "path": "cover.png"
+    },
+    {
+      "key": "referenceMissing",
+      "id": "boat",
+      "path": "vehicles/boat.png"
+    }
   ],
   "pinnedReferences": {},
   "entityKinds": {}

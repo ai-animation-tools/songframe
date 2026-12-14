@@ -197,8 +197,31 @@ func (problems Problems) Assert(t testing.TB, messages map[string]string, got []
 	AssertValue(t, data, got, root)
 }
 
-// AssertError проверяет, что запись отклонена со всеми причинами в порядке формы.
-// В отличие от Validate, сохранение возвращает одно сообщение с пробелами между причинами.
+// AssertView раскрывает только верхний список problems. Остальные поля, включая вложенные
+// причины из файлов проекта, сравниваются целиком без декодирования в типы приложения.
+func (c Case) AssertView(t testing.TB, messages map[string]string, got any, root string) {
+	t.Helper()
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(c.Expected(t), &fields); err != nil {
+		t.Fatal(err)
+	}
+	var problems Problems
+	if err := json.Unmarshal(fields["problems"], &problems); err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(problems.messages(t, messages))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fields["problems"] = data
+	want, err := json.Marshal(fields)
+	if err != nil {
+		t.Fatal(err)
+	}
+	AssertValue(t, want, got, root)
+}
+
+// AssertError проверяет отказ со всеми причинами по порядку в одном сообщении через пробел.
 func (problems Problems) AssertError(t testing.TB, messages map[string]string, err error) {
 	t.Helper()
 	if len(problems) == 0 {
@@ -349,6 +372,69 @@ func AssertValue(t testing.TB, want []byte, got any, root string) {
 		}
 	}
 	AssertJSON(t, want, data)
+}
+
+// AssertProjectMarker проверяет точные байты маркера и отсутствие других изменений.
+// Ожидаемое дерево собирается из входа и единственного разрешённого результата записи.
+func (c Case) AssertProjectMarker(t testing.TB, root string) {
+	t.Helper()
+	marker := filepath.Join("plan", "project.json")
+	want := c.Read(t, "expected-project.json")
+	got, err := os.ReadFile(filepath.Join(root, marker))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(want, got) {
+		t.Fatalf("plan/project.json:\n%s\nожидалось:\n%s", got, want)
+	}
+	expected := c.CopyProject(t)
+	if err := os.WriteFile(filepath.Join(expected, marker), want, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if treeDigest(t, root) != treeDigest(t, expected) {
+		t.Fatal("запись маркера изменила другие файлы проекта")
+	}
+}
+
+// treeDigest отличает ошибку обхода от несовпадения двух деревьев в тесте.
+func treeDigest(t testing.TB, root string) string {
+	t.Helper()
+	digest, err := TreeDigest(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return digest
+}
+
+// ExpectUnchanged сверяет состав и содержимое файлов после теста. Проверка времени и
+// идентичности файла дополнительно ловит перезапись тех же байтов и атомарную замену.
+func ExpectUnchanged(t testing.TB, root string) {
+	t.Helper()
+	before := treeDigest(t, root)
+	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || !entry.Type().IsRegular() {
+			return err
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		t.Cleanup(func() {
+			after, err := os.Stat(path)
+			if err != nil || !os.SameFile(info, after) || !info.ModTime().Equal(after.ModTime()) {
+				t.Errorf("файл удалён или перезаписан: %s", path)
+			}
+		})
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if treeDigest(t, root) != before {
+			t.Errorf("изменились файлы в %s", root)
+		}
+	})
 }
 
 // TreeDigest считает дайджест дерева без каталогов .git: SHA-256 от строк «<sha256>  <путь>\n» по

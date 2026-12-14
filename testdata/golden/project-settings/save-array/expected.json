@@ -1,5 +1,9 @@
 {
-  "error": "plan/project.json должен быть объектом.",
+  "error": [
+    {
+      "key": "projectObjectRequired"
+    }
+  ],
   "result": null,
   "fileUnchanged": true
 }

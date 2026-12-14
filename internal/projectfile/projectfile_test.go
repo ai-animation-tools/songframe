@@ -2,32 +2,57 @@ package projectfile
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
+	"songframe/internal/dynvalue"
 	"songframe/internal/golden"
+	"songframe/internal/texttest"
 )
 
-// TestSettingsGolden — чтение и запись настроек на эталонах testdata/golden/project-settings:
-// результат, байты plan/project.json и тексты ошибок. Для ошибок чтения (нет файла, разбор JSON)
-// сравнивается только префикс сообщения: хвост — текст системной ошибки.
+// generationMessages оставляет выбор вида генерации, поля и списка правил в эталоне.
+func generationMessages() map[string]string {
+	const kind = "${kind}"
+	return map[string]string{
+		"generationObjectRequired":          fmt.Sprintf(generationObjectRequired, kind),
+		"generationFieldRequired":           fmt.Sprintf(generationFieldRequired, kind, "${field}"),
+		"generationStringRequired":          fmt.Sprintf(generationStringRequired, kind, "${field}"),
+		"generationAspectRatioInvalid":      fmt.Sprintf(generationAspectRatioInvalid, kind),
+		"generationWatermarkInvalid":        fmt.Sprintf(generationWatermarkInvalid, kind),
+		"generationDurationRuleInvalid":     fmt.Sprintf(generationDurationRuleInvalid, kind, "${rules}"),
+		"generationProviderSelectedInvalid": fmt.Sprintf(generationProviderSelectedInvalid, kind),
+		"generationOptionsInvalid":          fmt.Sprintf(generationOptionsInvalid, kind),
+		"generationOutputsInvalid":          fmt.Sprintf(generationOutputsInvalid, kind),
+	}
+}
+
+// TestSettingsTextsMatchFrontend ловит перестановку параметров внутри шаблона.
+func TestSettingsTextsMatchFrontend(t *testing.T) {
+	messages := generationMessages()
+	messages["generationDurationRuleInvalid"] = fmt.Sprintf(generationDurationRuleInvalid, "${kind}", "${rules.join(', ')}")
+	messages["projectReadFailed"] = fmt.Sprintf(projectReadFailed, "${path}", "${error}")
+	texttest.Check(t, texttest.Read(t, "checks.ts", "checksTexts"), messages)
+}
+
+// TestSettingsGolden проверяет чтение и запись настроек, полные причины отказов,
+// точные байты маркера и отсутствие записи при чтении или ошибке.
 func TestSettingsGolden(t *testing.T) {
 	for _, item := range golden.Load(t, "project-settings") {
 		t.Run(item.Name, func(t *testing.T) {
 			project := item.CopyProject(t)
 			var expected struct {
-				Error         *string         `json:"error"`
-				ErrorPrefix   *string         `json:"errorPrefix"`
+				Error         golden.Problems `json:"error"`
 				Result        json.RawMessage `json:"result"`
 				FileUnchanged bool            `json:"fileUnchanged"`
 			}
 			if err := json.Unmarshal(item.Expected(t), &expected); err != nil {
 				t.Fatal(err)
 			}
-			file := File(project)
-			before, _ := os.ReadFile(file)
+			if expected.Error != nil || expected.FileUnchanged {
+				golden.ExpectUnchanged(t, project)
+			}
 			var got Settings
 			var err error
 			if item.Call == "writeProjectSettings" {
@@ -50,30 +75,30 @@ func TestSettingsGolden(t *testing.T) {
 			} else {
 				got, err = ReadSettings(project)
 			}
-			switch {
-			case expected.ErrorPrefix != nil:
-				if err == nil || !strings.HasPrefix(err.Error(), *expected.ErrorPrefix) {
-					t.Fatalf("ошибка %v, ожидался префикс %q", err, *expected.ErrorPrefix)
+			if expected.Error != nil {
+				messages := generationMessages()
+				messages["emptyName"] = TextEmptyName
+				messages["animaticFilenameInvalid"] = animaticInvalid
+				messages["instructionsInvalid"] = instructionsInvalid
+				marker := filepath.Join("plan", "project.json")
+				messages["projectObjectRequired"] = fmt.Sprintf(projectObjectRequired, marker)
+				messages["missingFile"] = fmt.Sprintf(projectReadFailed, marker, dynvalue.FsError("open", "", os.ErrNotExist))
+				if item.Name == "read-broken" {
+					_, cause := dynvalue.Parse(item.Read(t, "project/plan/project.json"))
+					if cause == nil {
+						t.Fatal("ожидался повреждённый маркер")
+					}
+					messages["invalidJSON"] = fmt.Sprintf(projectReadFailed, marker, cause)
 				}
-			case expected.Error != nil:
-				if err == nil || err.Error() != *expected.Error {
-					t.Fatalf("ошибка %v, ожидалась %q", err, *expected.Error)
-				}
-			default:
-				if err != nil {
-					t.Fatal(err)
-				}
-				golden.AssertValue(t, expected.Result, got, project)
-			}
-			after, _ := os.ReadFile(file)
-			if expected.FileUnchanged {
-				if string(before) != string(after) {
-					t.Fatalf("plan/project.json изменился:\n%s", after)
-				}
+				expected.Error.AssertError(t, messages, err)
 				return
 			}
-			if want := item.Read(t, "expected-project.json"); string(want) != string(after) {
-				t.Fatalf("plan/project.json:\n%s\nожидалось:\n%s", after, want)
+			if err != nil {
+				t.Fatal(err)
+			}
+			golden.AssertValue(t, expected.Result, got, project)
+			if !expected.FileUnchanged {
+				item.AssertProjectMarker(t, project)
 			}
 		})
 	}

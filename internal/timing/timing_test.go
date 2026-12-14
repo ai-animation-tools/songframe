@@ -2,6 +2,7 @@ package timing
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -13,20 +14,34 @@ import (
 
 // TestViewMatchesGolden сверяет ViewProject с эталонами timing-view и неизменность входа.
 func TestViewMatchesGolden(t *testing.T) {
+	messages := map[string]string{
+		"lyricsRequired":      lyricsRequired,
+		"lyricsNoLines":       TextLyricsNoLines,
+		"lyricsMarkdown":      fmt.Sprintf(lyricsMarkdown, "${line}"),
+		"lyricsInvalidHeader": fmt.Sprintf(lyricsInvalidHeader, "${line}"),
+		"lyricsUnmarked":      fmt.Sprintf(unmarkedSections, "${titles}", "${numbers}", "${example}"),
+		"lyricsChanged":       lyricsChanged,
+		"unreadableTiming":    unreadableTiming,
+		"trackChanged":        trackChanged,
+	}
 	for _, item := range golden.Load(t, "timing-view") {
 		t.Run(item.Name, func(t *testing.T) {
-			path := item.ProjectPath()
-			before := digestIfExists(t, path)
+			path := item.CopyProject(t)
+			golden.ExpectUnchanged(t, path)
 			view, err := ViewProject(path)
 			if err != nil {
 				t.Fatal(err)
 			}
-			golden.AssertValue(t, item.Expected(t), view, path)
-			if digestIfExists(t, path) != before {
-				t.Fatal("просмотр разметки изменил файлы проекта")
-			}
+			item.AssertView(t, messages, view, path)
 		})
 	}
+}
+
+// TestLyricsTextsMatchFrontend сверяет роли заголовков, номеров строк и примера внутри подсказки.
+func TestLyricsTextsMatchFrontend(t *testing.T) {
+	texttest.Check(t, texttest.Read(t, "lyrics.ts", "lyricsTexts"), map[string]string{
+		"unmarkedSections": fmt.Sprintf(unmarkedSections, "${titles.map((title) => `«${title}»`).join(', ')}", "${numbers.join(', ')}", "${example}"),
+	})
 }
 
 // validationMessages подставляет имена параметров вместо конкретных номеров строк и порога.

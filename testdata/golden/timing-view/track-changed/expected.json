@@ -80,6 +80,8 @@
   "lyricsSha256": "bc8939f30286d2e4b2c4154fa819f4c245e58563ba787f9fa345abb222ece0a0",
   "duration": 30,
   "problems": [
-    "Разметка сделана для другого трека: трек заменён после разметки."
+    {
+      "key": "trackChanged"
+    }
   ]
 }

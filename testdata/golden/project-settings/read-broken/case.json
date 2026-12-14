@@ -1,5 +1,5 @@
 {
-  "description": "Битый JSON: текст разбора не сравнивается.",
+  "description": "Повреждённый JSON. Ошибка чтения содержит причину разбора.",
   "call": "readProjectSettings",
   "project": "project",
   "covers": [

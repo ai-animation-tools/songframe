@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -14,8 +15,11 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"songframe/internal/dynvalue"
 	"songframe/internal/golden"
 	"songframe/internal/newproject"
+	"songframe/internal/project"
+	"songframe/internal/projectfile"
 	"songframe/internal/projectfs"
 	"songframe/internal/store"
 )
@@ -255,10 +259,9 @@ func TestProjectCreateTemplateFailure(t *testing.T) {
 func TestProjectRenameGolden(t *testing.T) {
 	for _, item := range golden.Load(t, "project-rename") {
 		t.Run(item.Name, func(t *testing.T) {
-			project := item.CopyProject(t)
+			root := item.CopyProject(t)
 			var expected struct {
-				Error         *string         `json:"error"`
-				ErrorPrefix   *string         `json:"errorPrefix"`
+				Error         golden.Problems `json:"error"`
 				Status        json.RawMessage `json:"status"`
 				History       json.RawMessage `json:"history"`
 				FileUnchanged bool            `json:"fileUnchanged"`
@@ -266,15 +269,7 @@ func TestProjectRenameGolden(t *testing.T) {
 			if err := json.Unmarshal(item.Expected(t), &expected); err != nil {
 				t.Fatal(err)
 			}
-			var summary struct {
-				History []struct {
-					Path string `json:"path"`
-				} `json:"history"`
-			}
-			if err := json.Unmarshal(expected.History, &summary); err != nil {
-				t.Fatal(err)
-			}
-			// Вход истории съёмки: другой проект и (если он в итоговой истории) этот со старым именем.
+			// Принадлежность проекта истории задана входом случая, независимо от ожидаемого ответа.
 			stateDir := t.TempDir()
 			type record struct {
 				Path       string `json:"path"`
@@ -282,10 +277,9 @@ func TestProjectRenameGolden(t *testing.T) {
 				LastOpened string `json:"last_opened"`
 			}
 			records := []record{{Path: "/elsewhere/Другой клип", Name: "Другой клип", LastOpened: "2026-10-01T00:00:00.000Z"}}
-			for _, entry := range summary.History {
-				if entry.Path == "<project>" {
-					records = append(records, record{Path: project, Name: "Старое имя", LastOpened: "2026-10-02T00:00:00.000Z"})
-				}
+			inHistory := item.Name != "not-in-history"
+			if inHistory {
+				records = append(records, record{Path: root, Name: "Старое имя", LastOpened: "2026-10-02T00:00:00.000Z"})
 			}
 			if err := projectfs.WriteJSON(filepath.Join(stateDir, store.HistoryFile), map[string]any{"schema_version": 1, "projects": records}); err != nil {
 				t.Fatal(err)
@@ -296,35 +290,56 @@ func TestProjectRenameGolden(t *testing.T) {
 			if err := json.Unmarshal(item.Read(t, "input.json"), &input); err != nil {
 				t.Fatal(err)
 			}
-			file := filepath.Join(project, "plan", "project.json")
-			before, _ := os.ReadFile(file)
-			got, err := NewProjectService(nil, stateDir).Rename(project, input.Name)
-			roots := map[string]string{"<project>": project}
-			switch {
-			case expected.ErrorPrefix != nil:
-				if err == nil || !strings.HasPrefix(string(markPaths(t, err.Error(), roots)), strings.TrimSuffix(string(markPaths(t, *expected.ErrorPrefix, nil)), `"`)) {
-					t.Fatalf("ошибка %v, ожидался префикс %q", err, *expected.ErrorPrefix)
+			file := filepath.Join(root, "plan", "project.json")
+			if expected.FileUnchanged {
+				golden.ExpectUnchanged(t, root)
+			}
+			if expected.Error != nil || !inHistory {
+				golden.ExpectUnchanged(t, stateDir)
+			}
+			media := &registrySpy{}
+			service := NewProjectService(media, stateDir)
+			got, err := service.Rename(root, input.Name)
+			if len(media.roots) != 0 || len(media.paths) != 0 {
+				t.Fatal("переименование обратилось к медиасерверу")
+			}
+			roots := map[string]string{"<project>": root}
+			if expected.Error != nil {
+				messages := map[string]string{
+					"emptyName":            projectfile.TextEmptyName,
+					"invalidNameCharacter": projectfile.TextInvalidNameCharacter,
+					"invalidMarker":        projectfile.TextInvalidMarker,
 				}
-			case expected.Error != nil:
-				if err == nil || err.Error() != *expected.Error {
-					t.Fatalf("ошибка %v, ожидалась %q", err, *expected.Error)
+				if item.Name == "broken-json" {
+					_, cause := dynvalue.Parse(item.Read(t, "project/plan/project.json"))
+					if cause == nil {
+						t.Fatal("ожидался повреждённый маркер")
+					}
+					messages["invalidJSON"] = fmt.Sprintf(projectfile.TextReadFailed, project.ShownPath(file), cause)
 				}
-			default:
+				expected.Error.AssertError(t, messages, err)
+				if got.Path != "" {
+					t.Fatal("при отказе вернулся проект")
+				}
+			} else {
 				if err != nil {
 					t.Fatal(err)
 				}
-				golden.AssertValue(t, expected.Status, got, project)
+				golden.AssertValue(t, expected.Status, got, root)
+				// Переименование не считается повторным открытием. В сводке истории времени нет.
+				history, err := service.state.History()
+				if err != nil || len(history) != len(records) {
+					t.Fatalf("история после переименования: %v, %v", history, err)
+				}
+				for i, entry := range history {
+					if entry.LastOpened != records[i].LastOpened {
+						t.Errorf("изменилось время открытия %s", entry.Path)
+					}
+				}
 			}
 			golden.AssertJSON(t, expected.History, markPaths(t, stateSummary(t, stateDir), roots))
-			after, _ := os.ReadFile(file)
-			if expected.FileUnchanged {
-				if string(before) != string(after) {
-					t.Fatal("plan/project.json изменился")
-				}
-				return
-			}
-			if want := item.Read(t, "expected-project.json"); string(want) != string(after) {
-				t.Fatalf("plan/project.json:\n%s\nожидалось:\n%s", after, want)
+			if !expected.FileUnchanged {
+				item.AssertProjectMarker(t, root)
 			}
 		})
 	}

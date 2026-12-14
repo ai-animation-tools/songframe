@@ -1,6 +1,9 @@
 {
-  "error": null,
-  "errorPrefix": "Не удалось прочитать plan/project.json: ",
+  "error": [
+    {
+      "key": "missingFile"
+    }
+  ],
   "result": null,
   "fileUnchanged": true
 }

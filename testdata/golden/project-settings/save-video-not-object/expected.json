@@ -1,5 +1,10 @@
 {
-  "error": "generation.video: ожидается объект настроек.",
+  "error": [
+    {
+      "key": "generationObjectRequired",
+      "kind": "video"
+    }
+  ],
   "result": null,
   "fileUnchanged": true
 }

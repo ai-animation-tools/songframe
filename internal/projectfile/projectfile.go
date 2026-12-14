@@ -27,12 +27,32 @@ import (
 // Тексты frontend/src/shared/texts (projectsTexts.main, checksTexts,
 // projectTexts.agentInstructions) и ошибок чтения локальных JSON-файлов.
 const (
-	emptyName            = "Название проекта не может быть пустым."
-	invalidNameCharacter = "Название проекта содержит недопустимый символ."
-	invalidMarker        = "В папке нет корректного plan/project.json с названием проекта."
-	instructionsInvalid  = "plan/project.json: agent_instructions должен быть строкой."
-	animaticInvalid      = "Имя MP4 аниматика: буквы, цифры, точки и дефисы, без пути к папке, с расширением .mp4."
-	objectExpected       = "ожидался JSON-объект"
+	// TextEmptyName запрещает пустое название и при переименовании, и в настройках.
+	TextEmptyName = "Название проекта не может быть пустым."
+	// TextInvalidNameCharacter относится к однострочному названию проекта.
+	TextInvalidNameCharacter = "Название проекта содержит недопустимый символ."
+	// TextInvalidMarker запрещает переименование без действующего маркера.
+	TextInvalidMarker   = "В папке нет корректного plan/project.json с названием проекта."
+	instructionsInvalid = "plan/project.json: agent_instructions должен быть строкой."
+	animaticInvalid     = "Имя MP4 аниматика: буквы, цифры, точки и дефисы, без пути к папке, с расширением .mp4."
+	objectExpected      = "ожидался JSON-объект"
+)
+
+// Шаблоны чтения и проверки настроек. Поля и тип генерации определяет Validate.
+const (
+	// TextReadFailed сообщает путь и причину отказа при чтении перед переименованием.
+	TextReadFailed                    = "Не удалось прочитать %s: %s. Файл сохранён; исправьте его или перенесите в резервную папку."
+	projectReadFailed                 = "Не удалось прочитать %s: %s"
+	projectObjectRequired             = "%s должен быть объектом."
+	generationObjectRequired          = "generation.%s: ожидается объект настроек."
+	generationFieldRequired           = "generation.%s: не заполнено поле %s."
+	generationStringRequired          = "generation.%s: %s должен быть непустой строкой."
+	generationAspectRatioInvalid      = "generation.%s: пропорции записываются как 16:9 или auto."
+	generationWatermarkInvalid        = "generation.%s: watermark должен быть логическим значением."
+	generationDurationRuleInvalid     = "generation.%s: правило длительности должно быть одним из: %s."
+	generationProviderSelectedInvalid = "generation.%s: provider_selected должен быть логическим значением."
+	generationOptionsInvalid          = "generation.%s: options должен быть объектом."
+	generationOutputsInvalid          = "generation.%s: outputs должен быть положительным целым числом."
 )
 
 // relativeFile — путь маркера в сообщениях настроек с системным разделителем.
@@ -79,7 +99,7 @@ func readLocal(path string) (any, error) {
 // readFailed — сообщение о непрочитанном маркере: путь от папки проекта (project.ShownPath),
 // причина и что сделать.
 func readFailed(path, reason string) error {
-	return fmt.Errorf("Не удалось прочитать %s: %s. Файл сохранён; исправьте его или перенесите в резервную папку.", project.ShownPath(path), reason)
+	return fmt.Errorf(TextReadFailed, project.ShownPath(path), reason)
 }
 
 // hasMarker — readProjectMarker на уже прочитанном документе: непустое строковое name.
@@ -96,10 +116,10 @@ var nameCharacters = regexp.MustCompile("[\x00\r\n]")
 // beforeWrite (проверка истории) вызывается после проверки названия и маркера, до записи.
 func Rename(project, name string, beforeWrite func() error) (string, error) {
 	if dynvalue.Trim(name) == "" {
-		return "", errors.New(emptyName)
+		return "", errors.New(TextEmptyName)
 	}
 	if nameCharacters.MatchString(name) {
-		return "", errors.New(invalidNameCharacter)
+		return "", errors.New(TextInvalidNameCharacter)
 	}
 	data, err := readLocal(File(project))
 	if err != nil {
@@ -107,7 +127,7 @@ func Rename(project, name string, beforeWrite func() error) (string, error) {
 	}
 	object, ok := dynvalue.AsObject(data)
 	if !ok || !hasMarker(object) {
-		return "", errors.New(invalidMarker)
+		return "", errors.New(TextInvalidMarker)
 	}
 	if beforeWrite != nil {
 		if err := beforeWrite(); err != nil {
@@ -152,15 +172,15 @@ func readProjectFile(project string) (*dynvalue.Object, error) {
 	path := File(project)
 	bytes, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("Не удалось прочитать %s: %s", relativeFile, dynvalue.FsError("open", "", err).Error())
+		return nil, fmt.Errorf(projectReadFailed, relativeFile, dynvalue.FsError("open", "", err).Error())
 	}
 	data, err := dynvalue.Parse([]byte(dynvalue.DecodeUTF8(bytes)))
 	if err != nil {
-		return nil, fmt.Errorf("Не удалось прочитать %s: %s", relativeFile, err.Error())
+		return nil, fmt.Errorf(projectReadFailed, relativeFile, err.Error())
 	}
 	object, ok := dynvalue.AsObject(data)
 	if !ok {
-		return nil, fmt.Errorf("%s должен быть объектом.", relativeFile)
+		return nil, fmt.Errorf(projectObjectRequired, relativeFile)
 	}
 	return object, nil
 }
@@ -232,7 +252,7 @@ var (
 func Validate(name, animaticVideo string, generation any) []string {
 	problems := []string{}
 	if dynvalue.Trim(name) == "" {
-		problems = append(problems, emptyName)
+		problems = append(problems, TextEmptyName)
 	}
 	if !animaticPattern.MatchString(animaticVideo) || strings.HasPrefix(animaticVideo, ".") {
 		problems = append(problems, animaticInvalid)
@@ -247,7 +267,7 @@ func Validate(name, animaticVideo string, generation any) []string {
 		}
 		record, ok := dynvalue.AsObject(block)
 		if !ok {
-			problems = append(problems, "generation."+kind+": ожидается объект настроек.")
+			problems = append(problems, fmt.Sprintf(generationObjectRequired, kind))
 			continue
 		}
 		required := []string{"provider"}
@@ -258,40 +278,40 @@ func Validate(name, animaticVideo string, generation any) []string {
 		for _, field := range required {
 			isRequired[field] = true
 			if text, ok := record.Value(field).(string); !ok || dynvalue.Trim(text) == "" {
-				problems = append(problems, "generation."+kind+": не заполнено поле "+field+".")
+				problems = append(problems, fmt.Sprintf(generationFieldRequired, kind, field))
 			}
 		}
 		for _, field := range []string{"resolution", "aspect_ratio", "model"} {
 			value := record.Value(field)
 			text, isString := value.(string)
 			if value != dynvalue.Undefined && (!isString || dynvalue.Trim(text) == "") && !isRequired[field] {
-				problems = append(problems, "generation."+kind+": "+field+" должен быть непустой строкой.")
+				problems = append(problems, fmt.Sprintf(generationStringRequired, kind, field))
 			}
 		}
 		if aspect := record.Value("aspect_ratio"); aspect != dynvalue.Undefined {
 			text, isString := aspect.(string)
 			if !isString || (!aspectPattern.MatchString(text) && text != "auto") {
-				problems = append(problems, "generation."+kind+": пропорции записываются как 16:9 или auto.")
+				problems = append(problems, fmt.Sprintf(generationAspectRatioInvalid, kind))
 			}
 		}
 		if watermark := record.Value("watermark"); kind == "video" || watermark != dynvalue.Undefined {
 			if _, isBool := watermark.(bool); !isBool {
-				problems = append(problems, "generation."+kind+": watermark должен быть логическим значением.")
+				problems = append(problems, fmt.Sprintf(generationWatermarkInvalid, kind))
 			}
 		}
 		if rule, isString := record.Value("duration_rule").(string); kind == "video" && !(isString && slices.Contains(durationRules, rule)) {
-			problems = append(problems, "generation."+kind+": правило длительности должно быть одним из: "+strings.Join(durationRules, ", ")+".")
+			problems = append(problems, fmt.Sprintf(generationDurationRuleInvalid, kind, strings.Join(durationRules, ", ")))
 		}
 		if selected := record.Value("provider_selected"); selected != dynvalue.Undefined {
 			if _, isBool := selected.(bool); !isBool {
-				problems = append(problems, "generation."+kind+": provider_selected должен быть логическим значением.")
+				problems = append(problems, fmt.Sprintf(generationProviderSelectedInvalid, kind))
 			}
 		}
 		if options := record.Value("options"); options != dynvalue.Undefined && !dynvalue.IsRecord(options) {
-			problems = append(problems, "generation."+kind+": options должен быть объектом.")
+			problems = append(problems, fmt.Sprintf(generationOptionsInvalid, kind))
 		}
 		if outputs := record.Value("outputs"); kind == "image" && outputs != dynvalue.Undefined && (!dynvalue.IsInteger(outputs) || dynvalue.ToNumber(outputs) < 1) {
-			problems = append(problems, "generation."+kind+": outputs должен быть положительным целым числом.")
+			problems = append(problems, fmt.Sprintf(generationOutputsInvalid, kind))
 		}
 	}
 	return problems

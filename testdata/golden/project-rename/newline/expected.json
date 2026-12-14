@@ -1,5 +1,9 @@
 {
-  "error": "Название проекта содержит недопустимый символ.",
+  "error": [
+    {
+      "key": "invalidNameCharacter"
+    }
+  ],
   "status": null,
   "history": {
     "current": null,

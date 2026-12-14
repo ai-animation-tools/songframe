@@ -2,32 +2,36 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { aiAccessTexts } from '@shared/texts/ai-access';
+import { commonTexts } from '@shared/texts/common';
+import { componentsTexts } from '@shared/texts/components';
+import { storyAccess } from '../testing/commonStories';
+import * as actions from './ActionButton';
+import * as agents from './AgentButton';
+import { buttonHint } from './buttonHint';
 import type { AiAccess } from '@shared/ai-access';
-import { AgentButton } from './AgentButton';
 import { AiButton } from './AiButton';
 import { AgentJobCard } from './AgentJobCard';
 import type { AgentJob } from '@shared/agents';
 
 const context = vi.hoisted(() => ({ agentProvider: null as 'codex' | 'claude' | null, aiAccess: null as AiAccess | null }));
 vi.mock('../state', () => ({ useApp: () => context }));
-const ready = (): AiAccess => ({
-  agent: { provider: 'codex', selected: true, available: true, message: '' },
-  image: { provider: 'codex', selected: true, available: true, message: '' },
-  video: { provider: 'test', selected: true, available: true, message: '' }
-});
-const render = (props: Parameters<typeof AgentButton>[0] = {}): string => renderToStaticMarkup(createElement(AgentButton, props, 'Создать'));
+const render = (props: Parameters<typeof agents.AgentButton>[0] = {}): string => renderToStaticMarkup(createElement(agents.AgentButton, props, 'Создать'));
 const disabled = (html: string): boolean => /<button[^>]*disabled=""/.test(html);
 
 beforeEach(() => {
   context.agentProvider = 'codex';
-  context.aiAccess = ready();
+  context.aiAccess = structuredClone(storyAccess);
+  context.aiAccess.image.provider = 'codex';
 });
 
 describe('Общий запрет AI-действий', () => {
   it('блокирует действие без выбранного глобального агента даже при готовом ответе для Codex', () => {
     context.agentProvider = null;
     expect(disabled(render())).toBe(true);
-    expect(render()).toContain('Сначала выберите агента');
+    expect(render()).toContain(aiAccessTexts.agentRequired);
+    expect(disabled(render({ aiKind: 'image' }))).toBe(false);
+    expect(disabled(render({ aiKind: 'video' }))).toBe(false);
   });
 
   it('не считает provider по умолчанию явным выбором', () => {
@@ -41,7 +45,7 @@ describe('Общий запрет AI-действий', () => {
     context.aiAccess!.agent.message = 'Codex не найден.';
     const html = render();
     expect(disabled(html)).toBe(true);
-    expect(html).toContain('Codex не найден.');
+    expect(html).toContain(context.aiAccess!.agent.message);
     expect(html).toContain('tabindex="0"');
   });
 
@@ -52,7 +56,33 @@ describe('Общий запрет AI-действий', () => {
     expect(disabled(render())).toBe(false);
     const direct = renderToStaticMarkup(createElement(AiButton, { aiKind: 'image' }, 'Создать в сервисе'));
     expect(disabled(direct)).toBe(true);
-    expect(direct).toContain('Выберите провайдера изображений.');
+    expect(direct).toContain(context.aiAccess!.image.message);
+  });
+
+  it('обе кнопки видео объясняют сначала запрет провайдера, затем собственную блокировку', () => {
+    const video = context.aiAccess!.video;
+    const disabledReason = 'Запись занята.';
+    video.message = 'Вход не подтверждён.';
+    video.available = false;
+    const buttons = (disabled: boolean) => [
+      render({ aiKind: 'video', disabled, disabledReason }),
+      renderToStaticMarkup(createElement(AiButton, { aiKind: 'video', disabled, disabledReason }))
+    ];
+    for (const html of buttons(true)) {
+      expect(disabled(html)).toBe(true);
+      expect(html).toContain(video.message);
+      expect(html).not.toContain(disabledReason);
+    }
+    video.available = true;
+    for (const html of buttons(true)) {
+      expect(disabled(html)).toBe(true);
+      expect(html).toContain(disabledReason);
+    }
+    for (const html of buttons(false)) {
+      expect(disabled(html)).toBe(false);
+      expect(html).not.toContain(disabledReason);
+      expect(html).not.toContain(video.message);
+    }
   });
 
   it('разрешает действие только после явного выбора доступного исполнителя', () => {
@@ -65,7 +95,7 @@ describe('Общий запрет AI-действий', () => {
   it('явный provider задания не обходит глобальную блокировку и ожидание проверки', () => {
     context.aiAccess = null;
     expect(disabled(render({ provider: 'claude' }))).toBe(true);
-    expect(render()).toContain('Проверяем выбор');
+    expect(render()).toContain(aiAccessTexts.checking);
     context.agentProvider = null;
     expect(disabled(render({ provider: 'codex' }))).toBe(true);
   });
@@ -76,6 +106,10 @@ describe('Общий запрет AI-действий', () => {
     expect(disabled(render({ setup: true, provider: 'codex' }))).toBe(false);
     expect(disabled(render({ setup: true }))).toBe(true);
     expect(disabled(render({ setup: true, provider: 'codex', disabled: true }))).toBe(true);
+    context.agentProvider = 'claude';
+    const missing = render({ setup: true });
+    expect(disabled(missing)).toBe(true);
+    expect(missing).toContain(buttonHint(null, componentsTexts.agent.chooseInSettings));
   });
 });
 
@@ -97,14 +131,37 @@ describe('Знак агента на кнопке', () => {
   });
 });
 
-it('сохраняет остановку уже запущенного задания без выбранного агента, но блокирует новый повтор', () => {
+it('позволяет остановить задание без агента и повторить его только при доступе к нужному исполнителю', async () => {
   context.agentProvider = null;
   context.aiAccess = null;
   const job = { id: 'job', provider: 'codex', status: 'running', task: 'Подготовить описание', startedAt: '2026-10-27T10:00:00Z' } as AgentJob;
-  const running = renderToStaticMarkup(createElement(AgentJobCard, { job, onCancel: vi.fn(), onRetry: vi.fn() }));
-  expect(running).toContain('Остановить');
-  expect(disabled(running)).toBe(false);
-  const failed = renderToStaticMarkup(createElement(AgentJobCard, { job: { ...job, status: 'failed' }, onCancel: vi.fn(), onRetry: vi.fn() }));
-  expect(failed).toContain('Повторить');
-  expect(disabled(failed)).toBe(true);
+  const onCancel = vi.fn();
+  const onRetry = vi.fn();
+  // Разметка проверяет доступность каждой кнопки. У доступной вызываем обработчик, переданный самой карточкой.
+  const stop = vi.spyOn(actions, 'ActionButton');
+  const retry = vi.spyOn(agents, 'AgentButton');
+  try {
+    const running = renderToStaticMarkup(createElement(AgentJobCard, { job, onCancel, onRetry }));
+    expect(running).toContain(commonTexts.stop);
+    expect(disabled(running)).toBe(false);
+    expect(onCancel).not.toHaveBeenCalled();
+    await stop.mock.lastCall![0].onClick!({} as never);
+    expect(onCancel).toHaveBeenCalledExactlyOnceWith(job.id);
+
+    const failed: AgentJob = { ...job, status: 'failed' };
+    const draw = (retryKind: 'agent' | 'video') => renderToStaticMarkup(createElement(AgentJobCard, { job: failed, retryKind, onCancel, onRetry }));
+    const blocked = draw('agent');
+    expect(blocked).toContain(commonTexts.retry);
+    expect(disabled(blocked)).toBe(true);
+    context.aiAccess = structuredClone(storyAccess);
+    expect(disabled(draw('agent'))).toBe(true);
+    expect(disabled(draw('video'))).toBe(false);
+    expect(onRetry).not.toHaveBeenCalled();
+    retry.mock.lastCall![0].onClick!({} as never);
+    expect(onRetry).toHaveBeenCalledExactlyOnceWith(failed);
+    expect(onCancel).toHaveBeenCalledOnce();
+  } finally {
+    retry.mockRestore();
+    stop.mockRestore();
+  }
 });

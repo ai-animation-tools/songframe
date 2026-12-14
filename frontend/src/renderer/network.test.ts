@@ -1,8 +1,10 @@
+/** Потеря сети блокирует действия, сохраняя исходные результаты проверки для возврата в сеть. */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { aiActionProblem, type AiAccess } from '@shared/ai-access';
-import { OFFLINE_MESSAGE, offlineAccess } from './network';
+import { commonTexts } from '@shared/texts/common';
+import { offlineAccess } from './network';
 import { NetworkErrorMessage } from './components/NetworkErrorMessage';
 
 const app = vi.hoisted(() => ({ online: true }));
@@ -15,22 +17,34 @@ const ready: AiAccess = {
 };
 
 describe('работа без сети', () => {
-  it('блокирует агента и провайдеров медиа одной причиной, сохраняя выбор', () => {
-    const access = offlineAccess(ready);
-    for (const kind of ['agent', 'image', 'video'] as const) expect(aiActionProblem(access, kind)).toBe(OFFLINE_MESSAGE);
-    expect(access.image.provider).toBe('codex');
+  it.each([true, false])('сохраняет выбор (%s) и блокирует всех исполнителей', (selected) => {
+    const original = structuredClone(ready);
+    original.image.selected = selected;
+    const before = structuredClone(original);
+    const access = offlineAccess(original);
+    const message = commonTexts.network.actionOffline;
+    expect(message.trim()).not.toBe('');
+    for (const kind of ['agent', 'image', 'video'] as const) {
+      expect(access[kind]).toEqual({ ...before[kind], available: false, message });
+      expect(aiActionProblem(access, kind)).toBe(message);
+    }
+    expect(original).toEqual(before);
   });
 
   it('блокирует и до первой проверки доступности', () => {
-    expect(aiActionProblem(offlineAccess(null), 'video')).toBe(OFFLINE_MESSAGE);
+    const access = offlineAccess(null);
+    for (const kind of ['agent', 'image', 'video'] as const) {
+      expect(access[kind]).toMatchObject({ provider: null, available: false });
+      expect(aiActionProblem(access, kind)).toBe(commonTexts.network.actionOffline);
+    }
   });
 
   it('показывает сообщение об ошибке с крестиком только без сети', () => {
     app.online = false;
     const html = renderToStaticMarkup(createElement(NetworkErrorMessage));
-    expect(html).toContain('Нет подключения к сети');
+    expect(html).toContain(commonTexts.network.offline);
     expect(html).toContain('MuiAlert-standardError');
-    expect(html).toContain('Скрыть сообщение');
+    expect(html).toContain(`title="${commonTexts.network.dismiss}"`);
     app.online = true;
     expect(renderToStaticMarkup(createElement(NetworkErrorMessage))).toBe('');
   });

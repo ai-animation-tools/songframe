@@ -1,8 +1,11 @@
-/** Повтор готовится локально: выбор агента не блокирует его, а причина несовместимости видна в подсказке кнопки. */
+/** Повтор готовится локально: выбор агента не блокирует его, а причина несовместимости видна у действия. */
 import { createElement, type ComponentProps, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { productionTexts } from '@shared/texts/production';
+import { aiAccessTexts } from '@shared/texts/ai-access';
+import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
 import type { JobInfo, PackageView, ShotProduction } from '@shared/types';
 import { ProductionShotCard } from './ProductionShotCard';
 import { RegenerateDialog } from './RegenerateDialog';
@@ -11,22 +14,9 @@ import { RegenerateDialog } from './RegenerateDialog';
 vi.mock('../../../state', () => ({ useApp: () => ({ agentProvider: null, aiAccess: null }) }));
 // SSR не открывает портал: сохраняем содержимое и доступность штатного подтверждения.
 vi.mock('../../../components/ConfirmationDialog', () => ({
-  ConfirmationDialog: ({
-    open,
-    title,
-    children,
-    confirmDisabled,
-    confirmDisabledReason,
-    confirmLabel
-  }: {
-    open: boolean;
-    title: ReactNode;
-    children: ReactNode;
-    confirmDisabled?: boolean;
-    confirmDisabledReason?: string | null;
-    confirmLabel: string;
-  }) =>
-    open
+  ConfirmationDialog: vi.fn((props: ComponentProps<typeof ConfirmationDialog>) => {
+    const { open, title, children, confirmDisabled, confirmDisabledReason, confirmLabel } = props;
+    return open
       ? createElement(
           'section',
           null,
@@ -38,7 +28,8 @@ vi.mock('../../../components/ConfirmationDialog', () => ({
             confirmLabel
           )
         )
-      : null
+      : null;
+  })
 }));
 
 const unchanged = (): void => {};
@@ -119,7 +110,7 @@ const renderDialog = (problem: string | null = null, shot: string | null = 'M44'
 function repeatButton(html: string): string {
   // Выбираем именно действие повтора среди кнопок карточки.
   const button = [...html.matchAll(/<(button|li)\b[^>]*>[\s\S]*?<\/\1>/g)].find((match) =>
-    /Подготовить повтор|Повторить по сохранённому запросу/.test(match[0])
+    [productionTexts.regenerateDialog.confirm, productionTexts.planPath.retryFromRequest].some((label) => match[0].includes(renderToStaticMarkup(label)))
   );
   expect(button, 'Действие подготовки повтора присутствует').toBeDefined();
   return button![0];
@@ -147,10 +138,27 @@ describe('Локальная подготовка повтора', () => {
     expect(repeatButton(html)).not.toMatch(/\bdisabled(?:=|\s|>)/);
     expect(html).toContain('Запрос не отправляется, кредиты не списываются.');
     expect(html).toContain('отдельного подтверждения');
-    expect(html).not.toContain('Сначала выберите агента');
+    expect(html).not.toContain(aiAccessTexts.agentRequired);
   });
 
-  it('блокирует несовместимый провайдер и объясняет причину в подсказке кнопки карточки и диалога', () => {
+  it('подтверждение вызывает только локальную подготовку и не пропускает несовместимый запрос', () => {
+    const onConfirm = vi.fn();
+    // Проверяем выбор обычного подтверждения и защиту обработчика отдельно от disabled в разметке.
+    const confirm = (problem: string | null) => {
+      renderToStaticMarkup(createElement(RegenerateDialog, { shot: 'M44', problem, onClose: unchanged, onConfirm }));
+      const dialog = vi.mocked(ConfirmationDialog).mock.lastCall![0];
+      expect(dialog.open).toBe(true);
+      expect(dialog.confirmAgent).toBeUndefined();
+      expect(dialog.confirmDisabled).toBe(!!problem);
+      dialog.onConfirm();
+    };
+    confirm('Другой провайдер.');
+    expect(onConfirm).not.toHaveBeenCalled();
+    confirm(null);
+    expect(onConfirm).toHaveBeenCalledOnce();
+  });
+
+  it('блокирует несовместимый провайдер и объясняет причину в меню и подсказке диалога', () => {
     const problem = 'Провайдер сохранённого запроса Test отличается от выбранного GPTunnel.';
     const card = renderCard({ shot: fixtureShot({ regenerateProblem: problem }) });
     const dialog = renderDialog(problem);

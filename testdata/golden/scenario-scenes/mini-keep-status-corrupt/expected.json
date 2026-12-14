@@ -1,5 +1,10 @@
 {
-  "error": "plan/production-status.json повреждён: исправьте файл, чтобы записать принятые отпечатки.",
+  "error": [
+    {
+      "key": "productionStatusCorrupt",
+      "path": "plan/production-status.json"
+    }
+  ],
   "result": null,
   "files": {}
 }

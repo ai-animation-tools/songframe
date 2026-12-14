@@ -1,5 +1,9 @@
 {
-  "error": "cast.json: неверный словарь свойств.",
+  "error": [
+    {
+      "key": "propertiesInvalid"
+    }
+  ],
   "result": null,
   "files": {}
 }

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"songframe/internal/dynvalue"
+	"songframe/internal/golden"
 	"songframe/internal/scenario"
 )
 
@@ -35,7 +36,7 @@ func TestSavePartsDraft(t *testing.T) {
 				project := t.TempDir()
 				versionPut(t, project, "plan/project.json", `{"fps":30}`)
 				versionPut(t, project, file, draft)
-				before := treeFiles(t, project)
+				before := golden.TreeFiles(t, project)
 				input, err := dynvalue.Parse(before[file])
 				if err != nil {
 					t.Fatal(err)
@@ -90,8 +91,8 @@ func TestSavePartsDraft(t *testing.T) {
 				if err != nil || saved == nil || !bytes.Equal(scenario.Encode(saved), want) {
 					t.Fatalf("не удалось сохранить заданные части: %v", err)
 				}
-				after := treeFiles(t, project)
-				assertFiles(t, map[string]string{file: "changed"}, changes(before, after))
+				after := golden.TreeFiles(t, project)
+				golden.AssertFiles(t, map[string]string{file: "changed"}, golden.Changes(before, after))
 				if !bytes.Equal(after[file], want) {
 					t.Fatal("файл отличается от введённого черновика")
 				}

@@ -1,5 +1,9 @@
 {
-  "error": "Неизвестный режим сохранения сценария.",
+  "error": [
+    {
+      "key": "invalidSaveMode"
+    }
+  ],
   "result": null,
   "files": {}
 }

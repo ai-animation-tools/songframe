@@ -1,5 +1,11 @@
 {
-  "error": "cast.json: свойство position повторяется в словаре типа vehicle.",
+  "error": [
+    {
+      "key": "propertyDuplicate",
+      "property": "position",
+      "kind": "vehicle"
+    }
+  ],
   "result": null,
   "files": {}
 }

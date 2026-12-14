@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"songframe/internal/golden"
 )
 
 // TestInitPreservesDamagedDocument отличает отсутствие от повреждения и проверяет,
@@ -26,12 +28,12 @@ func TestInitPreservesDamagedDocument(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			before := treeFiles(t, root)
+			before := golden.TreeFiles(t, root)
 			for range 2 {
 				if _, err := Init(root); err == nil || !strings.Contains(err.Error(), textFileDamaged) {
 					t.Fatalf("ожидался понятный отказ повреждённого кастинга, получено %v", err)
 				}
-				assertSameTree(t, before, treeFiles(t, root))
+				assertSameTree(t, before, golden.TreeFiles(t, root))
 			}
 		})
 	}

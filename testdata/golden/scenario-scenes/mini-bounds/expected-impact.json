@@ -2,21 +2,28 @@
   "shots": [
     {
       "id": "M01",
-      "reason": "сдвинуты границы плана",
+      "reason": {
+        "key": "impactBoundsChanged"
+      },
       "state": "completed",
       "produced": true,
       "accepted": true
     },
     {
       "id": "M02",
-      "reason": "сдвинуты границы плана",
+      "reason": {
+        "key": "impactBoundsChanged"
+      },
       "state": "completed",
       "produced": true,
       "accepted": true
     },
     {
       "id": "M03",
-      "reason": "собирается из материала M01",
+      "reason": {
+        "key": "impactDerivedSource",
+        "source": "M01"
+      },
       "state": "progress",
       "produced": true,
       "accepted": false

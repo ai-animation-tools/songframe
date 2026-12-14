@@ -1,5 +1,9 @@
 {
-  "error": "cast.json: неверная структура сущности.",
+  "error": [
+    {
+      "key": "entityStructureInvalid"
+    }
+  ],
   "result": null,
   "files": {}
 }

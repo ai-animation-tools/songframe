@@ -1,5 +1,11 @@
 {
-  "error": "Лев: нет файла source/heroes/lev.png.",
+  "error": [
+    {
+      "key": "imageMissing",
+      "name": "Лев",
+      "image": "heroes/lev.png"
+    }
+  ],
   "result": null,
   "files": {}
 }

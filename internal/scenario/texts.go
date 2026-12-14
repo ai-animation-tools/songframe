@@ -24,8 +24,8 @@ func textDuplicatePartCode(id string) string {
 	return "Код части повторяется: " + id + "."
 }
 func textPartTitleMissing(id string) string { return "Часть " + id + ": нет названия." }
-func textPartStartMismatch(id string, start float64, previousEnd string) string {
-	return "Часть " + id + ": начало " + dynvalue.NumberToString(start) + " не стыкуется с " + previousEnd + "."
+func textPartStartMismatch(id, start, previousEnd string) string {
+	return "Часть " + id + ": начало " + start + " не стыкуется с " + previousEnd + "."
 }
 func textPartEndsBeforeStart(id string) string {
 	return "Часть " + id + ": конец раньше начала."
@@ -49,16 +49,22 @@ func textShotStartMismatch(shot, start, previousEnd string) string {
 func textShotUnknownPart(shot, part string) string {
 	return shot + ": неизвестная часть " + part + "."
 }
-func textShotCameraMissing(shot string) string {
+
+// TextShotCameraMissing называет план без описания камеры.
+func TextShotCameraMissing(shot string) string {
 	return shot + ": не заполнена камера."
 }
 func textShotActionMissing(shot string) string {
 	return shot + ": не заполнено действие."
 }
-func textShotUnknownReference(shot, reference string) string {
+
+// TextShotUnknownReference называет отсутствующий ключ карты для плана.
+func TextShotUnknownReference(shot, reference string) string {
 	return shot + ": неизвестный референс " + reference + "."
 }
-func textShotPrimaryReferenceMissing(shot string) string {
+
+// TextShotPrimaryReferenceMissing объясняет отсутствие главного референса карточки.
+func TextShotPrimaryReferenceMissing(shot string) string {
 	return shot + ": главный референс карточки не объявлен."
 }
 
@@ -82,7 +88,9 @@ func textRegistryDurationMismatch(end, duration string) string {
 func textDerivedInvalidShape(shot string) string {
 	return shot + `: derived_from должен быть объектом {"shot": "Mxx"}.`
 }
-func textDerivedSelfReference(shot string) string {
+
+// TextDerivedSelfReference объясняет отказ при ссылке плана на самого себя.
+func TextDerivedSelfReference(shot string) string {
 	return shot + ": derived_from не может ссылаться на сам план."
 }
 func textDerivedUnknownSource(shot, source string) string {

@@ -282,6 +282,37 @@ func Message(t testing.TB, problem map[string]any, messages map[string]string) s
 	return Problems{problem}.messages(t, messages)[0]
 }
 
+// ExpandMessages раскрывает только одно поле элементов списка. У описаний планов список
+// лежит в корне, у оценки сохранения — в shots. Вложенные данные остаются дословными.
+func ExpandMessages(t testing.TB, data []byte, list, field string, messages map[string]string) []byte {
+	t.Helper()
+	root, err := decode(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	value := root
+	if list != "" {
+		fields, _ := root.(map[string]any)
+		value = fields[list]
+	}
+	entries, ok := value.([]any)
+	if !ok {
+		t.Fatalf("ожидался список %q", list)
+	}
+	for _, entry := range entries {
+		object, _ := entry.(map[string]any)
+		if raw, exists := object[field]; exists {
+			problem, _ := raw.(map[string]any)
+			object[field] = Message(t, problem, messages)
+		}
+	}
+	result, err := json.Marshal(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return result
+}
+
 // messages раскрывает ключи из эталона одинаково для проверки формы и отказа записи.
 func (problems Problems) messages(t testing.TB, messages map[string]string) []string {
 	t.Helper()

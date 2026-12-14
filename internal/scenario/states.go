@@ -26,7 +26,9 @@ func TextStateChangesInvalid(shot string) error {
 func stateEntityInvalid(shot, entity string) error {
 	return errors.New(shot + ": неверный объект состояния " + entity + ".")
 }
-func statePropertyInvalid(shot, entity, property string) error {
+
+// StatePropertyInvalid указывает непригодное свойство сущности в состоянии плана.
+func StatePropertyInvalid(shot, entity, property string) error {
 	return errors.New(shot + ": неверное свойство состояния " + entity + "." + property + ".")
 }
 func stateCycle(chain string) error { return errors.New("Цикл state_from: " + chain) }
@@ -137,7 +139,7 @@ func apply(state tracked, delta any, sid string, shot any, phase string) (tracke
 			value := attributes.Value(key)
 			text, isString := value.(string)
 			if !slug.MatchString(key) || (value != nil && (!isString || dynvalue.Trim(text) == "")) {
-				return tracked{}, statePropertyInvalid(sid, entity, key)
+				return tracked{}, StatePropertyInvalid(sid, entity, key)
 			}
 			current, exists := result.values.Get(entity)
 			if value == nil {

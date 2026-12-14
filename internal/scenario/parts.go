@@ -90,7 +90,7 @@ func ValidateTreatment(treatment *dynvalue.Object, duration any, fps float64) ([
 			problems = append(problems, textPartTitleMissing(id))
 		}
 		if math.Abs(start-cursor) > 0.06 {
-			problems = append(problems, textPartStartMismatch(id, start, dynvalue.ToFixed(cursor, 2)))
+			problems = append(problems, textPartStartMismatch(id, dynvalue.NumberToString(start), dynvalue.ToFixed(cursor, 2)))
 		}
 		if end <= start {
 			problems = append(problems, textPartEndsBeforeStart(id))

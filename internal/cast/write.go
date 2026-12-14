@@ -143,7 +143,7 @@ func Init(project string) (*dynvalue.Object, error) {
 	}
 	read := Read(project)
 	if read.Damaged {
-		return nil, errors.New(textFileDamaged + " Восстановите файл перед созданием кастинга; прежние данные сохранены.")
+		return nil, errors.New(textInitDamaged)
 	}
 	var existing any
 	if !read.Damaged && !read.Missing {

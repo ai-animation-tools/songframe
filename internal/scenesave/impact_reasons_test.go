@@ -144,7 +144,7 @@ func TestSceneSaveImpactIndependentReasons(t *testing.T) {
 			}
 			draft := reasonRegistry(t)
 			tt.edit(draft, reasonObject(draft, "scenes", "1"), reasonObject(draft, "scenes", "0"), reasonObject(draft, "sequences", "1"))
-			before := treeFiles(t, root)
+			before := golden.TreeFiles(t, root)
 			result, err := (Saver{}).SaveImpact(root, draft)
 			if err != nil {
 				t.Fatal(err)
@@ -158,7 +158,7 @@ func TestSceneSaveImpactIndependentReasons(t *testing.T) {
 			if got != tt.want {
 				t.Fatalf("причина M02 = %q, ожидается %q", got, tt.want)
 			}
-			if !reflect.DeepEqual(before, treeFiles(t, root)) {
+			if !reflect.DeepEqual(before, golden.TreeFiles(t, root)) {
 				t.Fatal("оценка последствий изменила проект")
 			}
 		})
@@ -263,7 +263,7 @@ func TestScenarioSaveKeepsUnrelatedInheritance(t *testing.T) {
 			m10["state_changes"].(map[string]any)["after"].(map[string]any)["mira"] = map[string]any{"clothes_condition": "сухая куртка"}
 			draft := castInput(t, registry)
 			saver := versionSaver(t)
-			before := treeFiles(t, project)
+			before := golden.TreeFiles(t, project)
 			impact, err := saver.SaveImpact(project, draft)
 			if err != nil {
 				t.Fatal(err)

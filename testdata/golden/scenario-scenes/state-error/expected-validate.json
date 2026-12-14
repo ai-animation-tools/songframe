@@ -1,3 +1,8 @@
 [
-  "M02: неверное свойство состояния mira.position."
+  {
+    "key": "statePropertyInvalid",
+    "shot": "M02",
+    "entity": "mira",
+    "property": "position"
+  }
 ]

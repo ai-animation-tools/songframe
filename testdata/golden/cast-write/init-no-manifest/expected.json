@@ -1,5 +1,9 @@
 {
-  "error": "Нет source/manifest.json: сначала загрузите исходники.",
+  "error": [
+    {
+      "key": "manifestMissing"
+    }
+  ],
   "result": null,
   "files": {}
 }

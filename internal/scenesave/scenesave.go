@@ -327,15 +327,20 @@ func changedShots(before, after any, previous, next *dynvalue.Object, transferDe
 	return result, nil
 }
 
+// impactDraft выбирает постановку для сравнения до обращения к производству.
+// При ошибках сохраняем предварительную оценку по введённым значениям.
+func impactDraft(project string, draft any) any {
+	if prepared, err := scenario.PrepareScenes(project, draft); err == nil {
+		return prepared
+	}
+	return draft
+}
+
 // SaveImpact — scenario.saveImpact (scenesSaveImpact): что затронет сохранение черновика.
 // Состояние и наличие производства берутся из производственного вида сохранённого реестра — того
 // же, что на страницах планов; план вне сохранённого реестра — planned без производства. Ничего не пишет.
 func SaveImpact(project string, draft any) (Impact, error) {
-	// У пригодного черновика сравниваем данные, которые запишет сохранение.
-	// Для черновика с ошибками сохраняем предварительную оценку по введённым значениям.
-	if prepared, err := scenario.PrepareScenes(project, draft); err == nil {
-		draft = prepared
-	}
+	draft = impactDraft(project, draft)
 	saved := readRegistry(project)
 	shots, previous, next, err := affectedShots(project, saved, draft)
 	if err != nil {

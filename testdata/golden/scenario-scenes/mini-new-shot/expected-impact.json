@@ -2,14 +2,18 @@
   "shots": [
     {
       "id": "M02",
-      "reason": "сдвинуты границы плана",
+      "reason": {
+        "key": "impactBoundsChanged"
+      },
       "state": "completed",
       "produced": true,
       "accepted": true
     },
     {
       "id": "M02.5",
-      "reason": "новый план в сценарии",
+      "reason": {
+        "key": "impactNewShot"
+      },
       "state": "planned",
       "produced": false,
       "accepted": false

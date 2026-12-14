@@ -19,6 +19,7 @@ const (
 	textUnnamedEntity          = "(без имени)"
 	textWorldMustBeUnique      = "Сущность типа world должна быть одна."
 	textFileDamaged            = "plan/cast.json повреждён."
+	textInitDamaged            = textFileDamaged + " Восстановите файл перед созданием кастинга; прежние данные сохранены."
 	textManifestMissing        = "Нет source/manifest.json: сначала загрузите исходники."
 	textEntityStructureInvalid = "cast.json: неверная структура сущности."
 	textPropertiesInvalid      = "cast.json: неверный словарь свойств."

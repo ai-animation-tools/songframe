@@ -220,7 +220,7 @@ func TestCastSaveWorldAlwaysChoice(t *testing.T) {
 func checkWorldChoice(t *testing.T, project string, input any, name string) {
 	t.Helper()
 	saver := versionSaver(t)
-	before := treeFiles(t, project)
+	before := golden.TreeFiles(t, project)
 	impact, err := saver.CastSaveImpact(project, input)
 	if err != nil || impact.ProductionVersion == "" {
 		t.Fatalf("оценка выбора: %v", err)
@@ -251,11 +251,11 @@ func checkWorldChoice(t *testing.T, project string, input any, name string) {
 			t.Fatalf("пакет %s не перенесён", id)
 		}
 	}
-	assertFiles(t, map[string]string{
+	golden.AssertFiles(t, map[string]string{
 		"plan/cast.json": "changed", "plan/production-status.json": "changed",
 		"plan/batches/M02-attempt-01/workflow.json":  "changed",
 		"plan/awaiting/M03-attempt-01/workflow.json": "changed",
-	}, changes(before, treeFiles(t, project)))
+	}, golden.Changes(before, golden.TreeFiles(t, project)))
 }
 
 // TestCastSaveKeepsStaleShotStale: ранее устаревший план остаётся устаревшим и при правке
@@ -394,10 +394,10 @@ func TestCastSaveRejectsNewViewpointProblems(t *testing.T) {
 			}
 			input := castInput(t, document)
 			draftBefore := dynvalue.Stringify(input)
-			before := treeFiles(t, project)
+			before := golden.TreeFiles(t, project)
 			saver := versionSaver(t)
 			impact, impactErr := saver.CastSaveImpact(project, input)
-			if diff := changes(before, treeFiles(t, project)); len(diff) != 0 {
+			if diff := golden.Changes(before, golden.TreeFiles(t, project)); len(diff) != 0 {
 				t.Fatalf("оценка изменила проект: %v", diff)
 			}
 			// Свежая версия без оценки доказывает, что прямая запись тоже не обходит отказ.

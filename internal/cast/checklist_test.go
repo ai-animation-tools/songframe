@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"songframe/internal/dynvalue"
+	"songframe/internal/golden"
 	"songframe/internal/toolrt"
 )
 
@@ -70,7 +71,7 @@ func TestChecklistSaveContract(t *testing.T) {
 	} {
 		t.Run(tc.template, func(t *testing.T) {
 			property.Set("checklist", tc.template)
-			before := treeFiles(t, project)
+			before := golden.TreeFiles(t, project)
 			inputBefore := dynvalue.Stringify(document)
 			problem := CheckChecklist("prop", "light", tc.template)
 			cause := errors.Unwrap(problem)
@@ -88,7 +89,7 @@ func TestChecklistSaveContract(t *testing.T) {
 				!strings.Contains(err.Error(), cause.Error()) || !strings.Contains(err.Error(), "{value}") {
 				t.Fatalf("сообщение свойства: %v", err)
 			}
-			assertSameTree(t, before, treeFiles(t, project))
+			assertSameTree(t, before, golden.TreeFiles(t, project))
 			if dynvalue.Stringify(document) != inputBefore {
 				t.Fatal("отказ изменил черновик")
 			}
@@ -99,13 +100,13 @@ func TestChecklistSaveContract(t *testing.T) {
 	if _, err := Save(project, document); err != nil || *writes != 1 {
 		t.Fatalf("запись исправленного вопроса: %v, замен %d", err, *writes)
 	}
-	before := treeFiles(t, project)
+	before := golden.TreeFiles(t, project)
 	for range 2 {
 		view := Read(project)
 		items, _ := dynvalue.AsArray(dynvalue.GetPath(view.Value, "properties", "prop"))
 		if view.Damaged || view.Missing || len(items) != 1 || dynvalue.Get(items[0], "checklist") != valid || *writes != 1 {
 			t.Fatalf("повторное чтение: %+v", view)
 		}
-		assertSameTree(t, before, treeFiles(t, project))
+		assertSameTree(t, before, golden.TreeFiles(t, project))
 	}
 }

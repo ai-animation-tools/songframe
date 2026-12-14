@@ -1,9 +1,34 @@
 [
-  "M01: неизвестный референс mira.",
-  "M01: главный референс карточки не объявлен.",
-  "M02: неизвестный референс mira.",
-  "M02: неизвестный референс boat.",
-  "M02: главный референс карточки не объявлен.",
-  "M03: неизвестный референс mira.",
-  "M03: главный референс карточки не объявлен."
+  {
+    "key": "shotUnknownReference",
+    "shot": "M01",
+    "reference": "mira"
+  },
+  {
+    "key": "shotPrimaryReferenceMissing",
+    "shot": "M01"
+  },
+  {
+    "key": "shotUnknownReference",
+    "shot": "M02",
+    "reference": "mira"
+  },
+  {
+    "key": "shotUnknownReference",
+    "shot": "M02",
+    "reference": "boat"
+  },
+  {
+    "key": "shotPrimaryReferenceMissing",
+    "shot": "M02"
+  },
+  {
+    "key": "shotUnknownReference",
+    "shot": "M03",
+    "reference": "mira"
+  },
+  {
+    "key": "shotPrimaryReferenceMissing",
+    "shot": "M03"
+  }
 ]

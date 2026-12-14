@@ -1,5 +1,9 @@
 {
-  "error": "Сценарий: неверная структура части песни.",
+  "error": [
+    {
+      "key": "treatmentInvalidPart"
+    }
+  ],
   "result": null,
   "files": {}
 }

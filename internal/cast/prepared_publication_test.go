@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"songframe/internal/dynvalue"
+	"songframe/internal/golden"
 	"songframe/internal/projectfs"
 	"songframe/internal/sources"
 )
@@ -80,7 +81,7 @@ func TestPreparedPublicationRejectsNewSource(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			before := treeFiles(t, project)
+			before := golden.TreeFiles(t, project)
 			writes := countCastWrites(t)
 			saved, err := prepared.Publish()
 			if !errors.Is(err, errPreparedInputsChanged) || saved != nil {
@@ -89,7 +90,7 @@ func TestPreparedPublicationRejectsNewSource(t *testing.T) {
 			if *writes != 0 {
 				t.Fatalf("до отказа начались замены: %d", *writes)
 			}
-			assertSameTree(t, before, treeFiles(t, project))
+			assertSameTree(t, before, golden.TreeFiles(t, project))
 		})
 	}
 }
@@ -113,7 +114,7 @@ func TestPreparedPublicationAllowsAcceptanceTransfer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	before := treeFiles(t, project)
+	before := golden.TreeFiles(t, project)
 	writes := countCastWrites(t)
 	saved, err := prepared.Publish()
 	if err != nil || saved == nil || *writes != 2 {
@@ -124,7 +125,7 @@ func TestPreparedPublicationAllowsAcceptanceTransfer(t *testing.T) {
 	if read.Damaged || read.Missing || len(stored) != 2 || dynvalue.Get(stored[1], "role") != role {
 		t.Fatal("новая роль не сохранилась в кастинге")
 	}
-	diff := changes(before, treeFiles(t, project))
+	diff := golden.Changes(before, golden.TreeFiles(t, project))
 	if len(diff) != 2 || diff["plan/cast.json"] != "changed" || diff["source/manifest.json"] != "changed" {
 		t.Fatalf("неожиданный состав изменений: %v", diff)
 	}

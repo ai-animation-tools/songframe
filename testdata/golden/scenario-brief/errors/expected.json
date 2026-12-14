@@ -2,7 +2,10 @@
   {
     "shot": "M09",
     "phase": "before",
-    "error": "M09: плана нет в сценарии."
+    "error": {
+      "key": "briefShotMissing",
+      "shot": "M09"
+    }
   },
   {
     "shot": "M01",

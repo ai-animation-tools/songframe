@@ -10,6 +10,7 @@ import (
 	"songframe/internal/acceptance"
 	"songframe/internal/cast"
 	"songframe/internal/dynvalue"
+	"songframe/internal/golden"
 	"songframe/internal/projectfs"
 	"songframe/internal/scenarioapply"
 )
@@ -58,7 +59,7 @@ func publicationSave(t *testing.T, project, kind string, saver Saver) func() err
 // в статусе или workflow, которые успели перенестись при подготовке в отдельной копии.
 func assertPublicationTree(t *testing.T, project string, before map[string][]byte) {
 	t.Helper()
-	if diff := changes(before, treeFiles(t, project)); len(diff) != 0 {
+	if diff := golden.Changes(before, golden.TreeFiles(t, project)); len(diff) != 0 {
 		t.Fatalf("отказ изменил дерево проекта: %v", diff)
 	}
 }
@@ -67,7 +68,7 @@ func assertPublicationTree(t *testing.T, project string, before map[string][]byt
 // допустима только входная проверка записи. Поздняя правка должна остаться целиком.
 func checkRefusedSave(t *testing.T, project string, saver Saver, late func(), save func() error) error {
 	t.Helper()
-	before := treeFiles(t, project)
+	before := golden.TreeFiles(t, project)
 	original := beforeSavePublish
 	defer func() { beforeSavePublish = original }()
 	reached, checks := 0, 0
@@ -89,7 +90,7 @@ func checkRefusedSave(t *testing.T, project string, saver Saver, late func(), sa
 		defer lock.Unlock()
 		late()
 		lock.Changed()
-		before = treeFiles(t, project)
+		before = golden.TreeFiles(t, project)
 		return nil
 	}
 	err := save()
@@ -125,7 +126,7 @@ func TestSavePublicationCancelledBeforePublish(t *testing.T) {
 			project := castCase(t)
 			journal := scenarioapply.NewStore(t.TempDir())
 			save := publicationSave(t, project, kind, Saver{Journal: journal})
-			before := treeFiles(t, project)
+			before := golden.TreeFiles(t, project)
 			original := beforeSavePublish
 			t.Cleanup(func() { beforeSavePublish = original })
 			cancelled := errors.New("сохранение отменено перед публикацией")
@@ -149,7 +150,7 @@ func TestSavePublicationKeepsTogether(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			project := castCase(t)
 			journal := scenarioapply.NewStore(t.TempDir())
-			before := treeFiles(t, project)
+			before := golden.TreeFiles(t, project)
 			accepted := acceptedFingerprints(project)
 			if err := publicationSave(t, project, kind, Saver{Journal: journal})(); err != nil {
 				t.Fatal(err)

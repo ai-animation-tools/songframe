@@ -4,9 +4,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
-	"strings"
+	"reflect"
 	"testing"
 
 	"songframe/internal/dynvalue"
@@ -27,15 +28,17 @@ func viewMessages() map[string]string {
 		"shotEndsBeforeStart":         textShotEndsBeforeStart(shot),
 		"shotStartMismatch":           textShotStartMismatch(shot, "${start}", "${previousEnd}"),
 		"shotUnknownPart":             textShotUnknownPart(shot, "${part}"),
-		"shotCameraMissing":           textShotCameraMissing(shot),
+		"shotCameraMissing":           TextShotCameraMissing(shot),
 		"shotActionMissing":           textShotActionMissing(shot),
-		"shotUnknownReference":        textShotUnknownReference(shot, "${reference}"),
-		"shotPrimaryReferenceMissing": textShotPrimaryReferenceMissing(shot),
+		"shotUnknownReference":        TextShotUnknownReference(shot, "${reference}"),
+		"shotPrimaryReferenceMissing": TextShotPrimaryReferenceMissing(shot),
 		"derivedChainedSource":        textDerivedChainedSource(shot, "${source}"),
 		"derivedUnknownSource":        textDerivedUnknownSource(shot, "${source}"),
-		"derivedSelfReference":        textDerivedSelfReference(shot),
+		"derivedSelfReference":        TextDerivedSelfReference(shot),
 		"derivedInvalidShape":         textDerivedInvalidShape(shot),
 		"registryDurationMismatch":    textRegistryDurationMismatch("${end}", "${duration}"),
+		"statePropertyInvalid":        StatePropertyInvalid(shot, "${entity}", "${property}").Error(),
+		"briefShotMissing":            textBriefShotMissing(shot),
 		"stateCycle":                  stateCycle("${chain}").Error(),
 		"stateUnknownSource":          stateUnknownSource(shot).Error(),
 	}
@@ -44,6 +47,7 @@ func viewMessages() map[string]string {
 // TestViewTextsMatchFrontend обнаруживает перестановку параметров внутри шаблона.
 func TestViewTextsMatchFrontend(t *testing.T) {
 	messages := viewMessages()
+	maps.Copy(messages, partMessages())
 	// Повреждение кастинга в TypeScript ссылается на общий словарь.
 	delete(messages, "damagedCast")
 	texttest.Check(t, texttest.Read(t, "scenario.ts", "scenarioTexts.main"), messages)
@@ -80,7 +84,7 @@ func TestRefreshReferencesOnSave(t *testing.T) {
 		t.Fatal("нет входа scenario-view/mini")
 	}
 	const file = "plan/scenes.json"
-	original := treeFiles(t, project)[file]
+	original := golden.TreeFiles(t, project)[file]
 	stale := bytes.Replace(original, []byte("source/heroes/mira.png"), []byte("source/heroes/old.png"), 1)
 	if bytes.Equal(original, stale) {
 		t.Fatal("в сценарии нет исходного пути героини")
@@ -88,7 +92,7 @@ func TestRefreshReferencesOnSave(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(project, file), stale, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	before := treeFiles(t, project)
+	before := golden.TreeFiles(t, project)
 	view, err := ViewProject(project)
 	if err != nil || !view.ReferencesStale || view.Problems == nil || len(view.Problems) != 0 {
 		t.Fatalf("ожидалось только расхождение карты: %v, %q, %v", view.ReferencesStale, view.Problems, err)
@@ -100,7 +104,7 @@ func TestRefreshReferencesOnSave(t *testing.T) {
 	if problems, err := ValidateProjectScenes(project, input); err != nil || len(problems) != 0 {
 		t.Fatalf("проверка блокирует сохранение: %q, %v", problems, err)
 	}
-	assertFiles(t, nil, changes(before, treeFiles(t, project)))
+	golden.AssertFiles(t, nil, golden.Changes(before, golden.TreeFiles(t, project)))
 
 	// После отказа записи тот же черновик должен оставаться пригодным для повтора.
 	originalWrite := writeFile
@@ -109,28 +113,28 @@ func TestRefreshReferencesOnSave(t *testing.T) {
 	if _, err := SaveScenes(project, input); !errors.Is(err, os.ErrPermission) {
 		t.Fatalf("ожидался отказ записи, получено %v", err)
 	}
-	assertFiles(t, nil, changes(before, treeFiles(t, project)))
+	golden.AssertFiles(t, nil, golden.Changes(before, golden.TreeFiles(t, project)))
 	writeFile = originalWrite
 	saved, err := SaveScenes(project, input)
 	if err != nil {
 		t.Fatal(err)
 	}
-	after := treeFiles(t, project)
-	assertFiles(t, map[string]string{file: "changed"}, changes(before, after))
+	after := golden.TreeFiles(t, project)
+	golden.AssertFiles(t, map[string]string{file: "changed"}, golden.Changes(before, after))
 	golden.AssertJSON(t, original, dynvalue.Raw(saved))
 	golden.AssertJSON(t, original, after[file])
 	fresh, err := ViewProject(project)
 	if err != nil || fresh.ReferencesStale || len(fresh.Problems) != 0 {
 		t.Fatalf("после записи карта должна совпадать: %v, %q, %v", fresh.ReferencesStale, fresh.Problems, err)
 	}
-	assertFiles(t, nil, changes(after, treeFiles(t, project)))
+	golden.AssertFiles(t, nil, golden.Changes(after, golden.TreeFiles(t, project)))
 }
 
-// TestBriefMatchesGolden сверяет buildBrief для всех пар план/фаза эталонов scenario-brief.
+// TestBriefMatchesGolden сверяет ProjectBrief для всех пар план/фаза эталонов scenario-brief.
 func TestBriefMatchesGolden(t *testing.T) {
 	for _, item := range golden.Load(t, "scenario-brief") {
 		t.Run(item.Name, func(t *testing.T) {
-			path := item.ProjectPath()
+			path := item.ReadOnlyProject(t)
 			var spec struct {
 				Briefs [][2]string `json:"briefs"`
 			}
@@ -138,8 +142,10 @@ func TestBriefMatchesGolden(t *testing.T) {
 				t.Fatal(err)
 			}
 			raw, err := os.ReadFile(filepath.Join(item.Dir, "scenes-input.json"))
-			if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
 				raw = item.Read(t, "project/plan/scenes.json")
+			} else if err != nil {
+				t.Fatal(err)
 			}
 			data, err := dynvalue.Parse(raw)
 			if err != nil {
@@ -161,195 +167,97 @@ func TestBriefMatchesGolden(t *testing.T) {
 			}
 			got := []entry{}
 			for _, pair := range pairs {
-				brief, err := BuildBrief(dynvalue.DeepClone(data), readCastValue(path), pair[0], pair[1])
+				brief, err := ProjectBrief(path, dynvalue.DeepClone(data), pair[0], pair[1])
 				if err != nil {
+					if !reflect.DeepEqual(brief, Brief{}) {
+						t.Fatalf("при отказе для %s/%s вернулась часть описания", pair[0], pair[1])
+					}
 					message := err.Error()
 					got = append(got, entry{Shot: pair[0], Phase: pair[1], Error: &message})
 				} else {
 					got = append(got, entry{Shot: pair[0], Phase: pair[1], Result: &brief})
 				}
 			}
-			golden.AssertValue(t, item.Expected(t), got, path)
+			want := golden.ExpandMessages(t, item.Expected(t), "", "error", viewMessages())
+			golden.AssertValue(t, want, got, path)
 		})
 	}
 }
 
-// writeExpectation — expected.json записывающих доменов (см. README эталонов).
-type writeExpectation struct {
-	Error  *string           `json:"error"`
-	Result json.RawMessage   `json:"result"`
-	Files  map[string]string `json:"files"`
-	Resave *struct {
-		Error      *string           `json:"error"`
-		SameResult bool              `json:"sameResult"`
-		Files      map[string]string `json:"files"`
-	} `json:"resave"`
+// partMessages связывает проблемы черновика и строгой проверки с одними шаблонами.
+func partMessages() map[string]string {
+	return map[string]string{
+		"treatmentInvalidDocument":  textPartsInvalidDoc,
+		"treatmentInvalidPart":      textPartsInvalidPart,
+		"treatmentRequiresParts":    textPartsRequired,
+		"partCodeLatin":             textPartCodeLatin("${title}"),
+		"duplicatePartCode":         textDuplicatePartCode("${id}"),
+		"partTitleMissing":          textPartTitleMissing("${id}"),
+		"partStartMismatch":         textPartStartMismatch("${id}", "${start}", "${previousEnd}"),
+		"partEndsBeforeStart":       textPartEndsBeforeStart("${id}"),
+		"treatmentDurationMismatch": textPartsDurationMismatch("${end}", "${duration}"),
+	}
 }
 
-// partsExpectation — expected.json scenario-parts: общий формат записи и strictError — текст
-// отказа строгой проверки для случаев, которые сохраняются черновиком (см. README эталонов).
-type partsExpectation struct {
-	writeExpectation
-	StrictError *string `json:"strictError"`
+// partsInput отличает нарушение структуры от замечаний, допустимых только для черновика.
+func partsInput(t *testing.T, item golden.Case) (any, golden.WriteExpectation, golden.Problems) {
+	t.Helper()
+	input, err := dynvalue.Parse(item.Read(t, "scenes-input.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want struct {
+		golden.WriteExpectation
+		StrictError golden.Problems `json:"strictError"`
+	}
+	if err := json.Unmarshal(item.Expected(t), &want); err != nil {
+		t.Fatal(err)
+	}
+	problems := want.Error
+	if problems == nil {
+		problems = want.StrictError
+	}
+	if problems == nil {
+		problems = golden.Problems{}
+	}
+	return input, want.WriteExpectation, problems
 }
 
-// TestSavePartsMatchesGolden сверяет сохранение сценария из одних частей (SaveScenes): ошибка,
-// результат, байты файла и повтор, а также проблемы ValidateProjectScenes того же входа.
-// Содержательные проблемы частей черновик не отклоняют; у таких случаев проблемы через пробел
-// равны тексту строгого отказа (strictError), у верных частей — пусты, у неверной структуры —
-// один текст отказа.
+// TestSavePartsMatchesGolden сверяет список замечаний и отдельно решение о записи черновика.
 func TestSavePartsMatchesGolden(t *testing.T) {
+	messages := partMessages()
 	for _, item := range golden.Load(t, "scenario-parts") {
 		t.Run(item.Name, func(t *testing.T) {
+			input, want, issues := partsInput(t, item)
+			t.Run("validate", func(t *testing.T) {
+				project := item.ReadOnlyProject(t)
+				problems, err := ValidateProjectScenes(project, dynvalue.DeepClone(input))
+				if err != nil {
+					t.Fatal(err)
+				}
+				issues.Assert(t, messages, problems, project)
+			})
 			project := item.CopyProject(t)
-			input, err := dynvalue.Parse(item.Read(t, "scenes-input.json"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			var want partsExpectation
-			if err := json.Unmarshal(item.Expected(t), &want); err != nil {
-				t.Fatal(err)
-			}
-			before := treeFiles(t, project)
-			problems, err := ValidateProjectScenes(project, dynvalue.DeepClone(input))
-			if err != nil {
-				t.Fatal(err)
-			}
-			switch {
-			case want.Error != nil:
-				if len(problems) != 1 || problems[0] != *want.Error {
-					t.Fatalf("проблемы неверной структуры: %q", problems)
-				}
-			case want.StrictError != nil:
-				if got := strings.Join(problems, " "); got != *want.StrictError {
-					t.Fatalf("проблемы черновика\n  получено: %s\n  эталон:   %s", got, *want.StrictError)
-				}
-			case len(problems) != 0:
-				t.Fatalf("эталон принял части, Go нашёл проблемы: %q", problems)
-			}
-			if diff := changes(before, treeFiles(t, project)); len(diff) > 0 {
-				t.Fatalf("проверка черновика изменила файлы: %v", diff)
-			}
-			result, err := SaveScenes(project, input)
-			after := treeFiles(t, project)
-			AssertWrite(t, item.Dir, want.Error, want.Result, want.Files, err, result, before, after)
-			if want.Resave != nil {
-				again, err := SaveScenes(project, dynvalue.DeepClone(result))
-				if err != nil || (dynvalue.Stringify(again) == dynvalue.Stringify(result)) != want.Resave.SameResult {
-					t.Fatalf("повторное сохранение: %v", err)
-				}
-				assertFiles(t, want.Resave.Files, changes(after, treeFiles(t, project)))
-			}
+			item.AssertWrite(t, project, want, messages, input, func(value any) (*dynvalue.Object, error) { return SaveScenes(project, value) })
 		})
 	}
 }
 
-// TestNormalizeTreatmentRejectsProblems — строгая нормализация частей (ответ агента первого
-// прохода) отклоняет части с содержательными проблемами текстом strictError эталона.
+// TestNormalizeTreatmentRejectsProblems отклоняет ответ агента с проблемными частями.
 func TestNormalizeTreatmentRejectsProblems(t *testing.T) {
 	for _, item := range golden.Load(t, "scenario-parts") {
 		t.Run(item.Name, func(t *testing.T) {
-			var want partsExpectation
-			if err := json.Unmarshal(item.Expected(t), &want); err != nil {
-				t.Fatal(err)
-			}
-			input, err := dynvalue.Parse(item.Read(t, "scenes-input.json"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			_, err = NormalizeTreatment(TreatmentOf(input), ProjectDuration(item.ProjectPath()), ExpectedFPS(item.ProjectPath(), input))
-			expected := want.Error
-			if expected == nil {
-				expected = want.StrictError
-			}
-			switch {
-			case expected == nil && err != nil:
-				t.Fatalf("эталон принял, Go: %v", err)
-			case expected != nil && (err == nil || err.Error() != *expected):
-				t.Fatalf("ошибка\n  получено: %v\n  эталон:   %s", err, *expected)
+			input, _, issues := partsInput(t, item)
+			path := item.ReadOnlyProject(t)
+			result, err := NormalizeTreatment(TreatmentOf(input), ProjectDuration(path), ExpectedFPS(path, input))
+			if len(issues) != 0 {
+				issues.AssertError(t, partMessages(), err)
+				if result != nil {
+					t.Fatal("при строгом отказе вернулись части")
+				}
+			} else if err != nil || result == nil {
+				t.Fatalf("ожидались готовые части, получено %v, %v", result, err)
 			}
 		})
 	}
-}
-
-// AssertWrite — общая сверка записывающего вызова с эталоном: текст ошибки, результат, состав и
-// байты изменённых файлов (files/<путь> каталога случая).
-func AssertWrite(t *testing.T, dir string, wantError *string, wantResult json.RawMessage, wantFiles map[string]string, err error, result any, before, after map[string][]byte) {
-	t.Helper()
-	switch {
-	case wantError != nil && err == nil:
-		t.Fatalf("эталон отказал %q, Go сохранил", *wantError)
-	case wantError == nil && err != nil:
-		t.Fatalf("эталон сохранил, Go: %v", err)
-	case wantError != nil && err.Error() != *wantError:
-		t.Fatalf("ошибка\n  получено: %s\n  эталон:   %s", err, *wantError)
-	}
-	if wantError == nil {
-		golden.AssertJSON(t, wantResult, []byte(dynvalue.Stringify(result)))
-	}
-	got := changes(before, after)
-	assertFiles(t, wantFiles, got)
-	for path, state := range got {
-		if state == "removed" {
-			continue
-		}
-		expected, readErr := os.ReadFile(filepath.Join(dir, "files", filepath.FromSlash(path)))
-		if readErr != nil {
-			t.Fatal(readErr)
-		}
-		if !bytes.Equal(expected, after[path]) {
-			t.Fatalf("%s: байты отличаются\n  получено: %q\n  эталон:   %q", path, after[path], expected)
-		}
-	}
-}
-
-func assertFiles(t *testing.T, want, got map[string]string) {
-	t.Helper()
-	if want == nil {
-		want = map[string]string{}
-	}
-	wantJSON, _ := json.Marshal(want)
-	gotJSON, _ := json.Marshal(got)
-	if !bytes.Equal(wantJSON, gotJSON) {
-		t.Fatalf("изменённые файлы\n  получено: %s\n  эталон:   %s", gotJSON, wantJSON)
-	}
-}
-
-func treeFiles(t *testing.T, root string) map[string][]byte {
-	t.Helper()
-	result := map[string][]byte{}
-	if _, err := os.Stat(root); err != nil {
-		return result
-	}
-	if err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
-		if err != nil || entry.IsDir() {
-			return err
-		}
-		data, err := os.ReadFile(path)
-		rel, _ := filepath.Rel(root, path)
-		result[filepath.ToSlash(rel)] = data
-		return err
-	}); err != nil {
-		t.Fatal(err)
-	}
-	return result
-}
-
-func changes(before, after map[string][]byte) map[string]string {
-	result := map[string]string{}
-	for path, data := range after {
-		previous, ok := before[path]
-		switch {
-		case !ok:
-			result[path] = "created"
-		case !bytes.Equal(previous, data):
-			result[path] = "changed"
-		}
-	}
-	for path := range before {
-		if _, ok := after[path]; !ok {
-			result[path] = "removed"
-		}
-	}
-	return result
 }

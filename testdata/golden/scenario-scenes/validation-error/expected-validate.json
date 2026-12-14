@@ -1,4 +1,10 @@
 [
-  "M02: не заполнена камера.",
-  "M03: derived_from не может ссылаться на сам план."
+  {
+    "key": "shotCameraMissing",
+    "shot": "M02"
+  },
+  {
+    "key": "derivedSelfReference",
+    "shot": "M03"
+  }
 ]

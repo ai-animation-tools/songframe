@@ -1,5 +1,12 @@
 {
-  "error": "M02: неверное свойство состояния mira.position.",
+  "error": [
+    {
+      "key": "statePropertyInvalid",
+      "shot": "M02",
+      "entity": "mira",
+      "property": "position"
+    }
+  ],
   "result": null,
   "files": {}
 }

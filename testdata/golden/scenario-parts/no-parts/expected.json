@@ -15,5 +15,9 @@
     "sameResult": true,
     "files": {}
   },
-  "strictError": "Сценарий: нужна хотя бы одна часть песни."
+  "strictError": [
+    {
+      "key": "treatmentRequiresParts"
+    }
+  ]
 }

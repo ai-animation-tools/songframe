@@ -43,11 +43,11 @@ func TestSavePreservesExtensions(t *testing.T) {
 		}
 		return oldWrite(path, data)
 	}
-	before := treeFiles(t, project)
+	before := golden.TreeFiles(t, project)
 	if _, err := Save(project, input); !errors.Is(err, refusal) {
 		t.Fatalf("отказ: %v", err)
 	}
-	assertSameTree(t, before, treeFiles(t, project))
+	assertSameTree(t, before, golden.TreeFiles(t, project))
 	writeFile = oldWrite
 	var previous []byte
 	for round := 0; round < 2; round++ {

@@ -58,5 +58,37 @@
     "sameResult": true,
     "files": {}
   },
-  "strictError": "Часть «Вечер у воды»: код латиницей. Часть «Intro»: код латиницей. Код части повторяется: Intro. Часть Intro: нет названия. Часть Intro: начало 8.5 не стыкуется с 8.00. Часть outro: конец раньше начала. Части заканчиваются на 20.00, а трек длится 30.00."
+  "strictError": [
+    {
+      "key": "partCodeLatin",
+      "title": "Вечер у воды"
+    },
+    {
+      "key": "partCodeLatin",
+      "title": "Intro"
+    },
+    {
+      "key": "duplicatePartCode",
+      "id": "Intro"
+    },
+    {
+      "key": "partTitleMissing",
+      "id": "Intro"
+    },
+    {
+      "key": "partStartMismatch",
+      "id": "Intro",
+      "start": "8.5",
+      "previousEnd": "8.00"
+    },
+    {
+      "key": "partEndsBeforeStart",
+      "id": "outro"
+    },
+    {
+      "key": "treatmentDurationMismatch",
+      "end": "20.00",
+      "duration": "30.00"
+    }
+  ]
 }

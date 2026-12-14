@@ -224,7 +224,7 @@ func validateScenes(data, castValue any, fps float64, duration any, allowDraft b
 		for _, field := range []struct {
 			key     string
 			problem func(string) string
-		}{{"camera", textShotCameraMissing}, {"action", textShotActionMissing}} {
+		}{{"camera", TextShotCameraMissing}, {"action", textShotActionMissing}} {
 			// Отсутствие или null — пустое поле; иное нестроковое значение — TypeError обрезки.
 			value := dynvalue.Get(scene, field.key)
 			if dynvalue.IsNullish(value) {
@@ -252,7 +252,7 @@ func validateScenes(data, castValue any, fps float64, duration any, allowDraft b
 				return nil, err
 			}
 			if !known {
-				problems = append(problems, textShotUnknownReference(sid, dynvalue.ToString(ref)))
+				problems = append(problems, TextShotUnknownReference(sid, dynvalue.ToString(ref)))
 			}
 		}
 		known, err := referenceKnown(references, dynvalue.GetPath(scene, "card", "primary_reference"))
@@ -260,7 +260,7 @@ func validateScenes(data, castValue any, fps float64, duration any, allowDraft b
 			return nil, err
 		}
 		if !known {
-			problems = append(problems, textShotPrimaryReferenceMissing(sid))
+			problems = append(problems, TextShotPrimaryReferenceMissing(sid))
 		}
 		problems = append(problems, viewpointProblems(sid, dynvalue.Get(scene, "viewpoint"), locations, vehicles, shotReferences(scene))...)
 		problems = append(problems, staticShotProblems(sid, scene)...)
@@ -333,7 +333,7 @@ func DerivedFromProblems(scenes []any) ([]string, error) {
 		case !isString || !sceneID.MatchString(text):
 			problems = append(problems, textDerivedInvalidShape(sid))
 		case dynvalue.StrictEqual(source, dynvalue.Get(scene, "id")):
-			problems = append(problems, textDerivedSelfReference(sid))
+			problems = append(problems, TextDerivedSelfReference(sid))
 		default:
 			origin, found := find(source)
 			if !found {

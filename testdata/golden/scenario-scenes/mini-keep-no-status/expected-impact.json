@@ -2,7 +2,9 @@
   "shots": [
     {
       "id": "M01",
-      "reason": "изменены общие правила или направление части",
+      "reason": {
+        "key": "impactGlobalRules"
+      },
       "state": "stale",
       "produced": true,
       "accepted": true,
@@ -10,7 +12,9 @@
     },
     {
       "id": "M02",
-      "reason": "изменены общие правила или направление части",
+      "reason": {
+        "key": "impactGlobalRules"
+      },
       "state": "stale",
       "produced": true,
       "accepted": true,
@@ -18,7 +22,9 @@
     },
     {
       "id": "M03",
-      "reason": "изменены общие правила или направление части",
+      "reason": {
+        "key": "impactGlobalRules"
+      },
       "state": "progress",
       "produced": true,
       "accepted": false

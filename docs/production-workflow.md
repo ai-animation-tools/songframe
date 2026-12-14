@@ -483,6 +483,18 @@ WAV входит в запрос видео как единственный зв
 
 ## Проверка реализации
 
+### Рецепт сборки из опор и действия с кадрами
+
+В [форме сборки](../frontend/src/renderer/pages/ProductionPage/useStaticShot.ts) ошибка рецепта блокирует обе команды. В [тесте формы](../frontend/src/renderer/pages/ProductionPage/useStaticShot.test.ts) вызовите сохранение и сборку напрямую и убедитесь, что запросы не ушли, а введённые значения остались. После исправления ошибки при неутверждённой опоре доступна запись. При готовых опорах сборка должна дождаться ответа на запись правок.
+
+В [проверке опор](../frontend/src/renderer/pages/ProductionPage/components/PackageKeyframes.test.ts) сверяйте статус рядом с номером каждой опоры. Подпись миниатюры тоже содержит сведения об утверждении и может скрыть ошибку в видимом статусе. Сравните доступность возврата одной и той же опоры до и после утверждения видеопромпта. В [проверке принятого видео](../frontend/src/renderer/pages/ProductionPage/components/AcceptedKitPanel.test.ts) проверьте запрет извлечения во время переобрезки и номер кадра после её завершения.
+
+Из каталога `frontend` выполните
+
+```sh
+yarn test src/renderer/pages/ProductionPage/useStaticShot.test.ts src/renderer/pages/ProductionPage/components/PackageKeyframes.test.ts src/renderer/pages/ProductionPage/components/AcceptedKitPanel.test.ts
+```
+
 ### Подтверждение отправки и приёмки на странице
 
 В [решениях страницы](../frontend/src/renderer/pages/ProductionPage/decisions.ts) локальный отказ хранит причину в поле `reason`. [Проверки решений](../frontend/src/renderer/pages/ProductionPage/decisions.test.ts) отдельно сверяют причину, сообщение из словаря и последствия. Отправка запрещена, если у показанного запроса нет хеша, оценка отсутствует или согласие дано для другой оценки. Токен старой формы не заменяет токен показанных оригиналов. Для замены комплекта дополнительно нужно явное согласие. Во всех пяти случаях пакет и введённые данные остаются прежними, вызовов отправки, ответа на вопрос и приёмки нет.

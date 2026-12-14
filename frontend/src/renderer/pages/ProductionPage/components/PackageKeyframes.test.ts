@@ -1,13 +1,17 @@
 /** Опоры согласуются по одной: у каждой видно состояние, утверждённую можно вернуть, пока промпт не утверждён. */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { productionTexts } from '@shared/texts/production';
 import type { PackageView } from '@shared/types';
+import { buttonHint } from '../../../components/buttonHint';
 import { PackageKeyframes } from './PackageKeyframes';
 
+const texts = productionTexts.packageKeyframes;
 beforeAll(() => {
   vi.stubGlobal('window', { api: { shell: { fileUrl: (path: string) => `songframe-file://${path}` } } });
 });
+afterAll(() => vi.unstubAllGlobals());
 
 const fixture = (overrides: Partial<PackageView> = {}): PackageView => ({
   dir: '/fixture/package',
@@ -47,6 +51,19 @@ const withVersion = (pkg: PackageView): PackageView => ({
 
 const render = (pkg: PackageView): string => renderToStaticMarkup(createElement(PackageKeyframes, { pkg, busy: false, onReopen: vi.fn(), onSetNote: vi.fn() }));
 
+/** Подпись миниатюры тоже содержит статус. Сверяем видимый текст рядом с номером опоры, исключая атрибуты и стили. */
+function captions(html: string): string {
+  return html.replace(/<style[^>]*>[\s\S]*?<\/style>/g, '').replace(/<[^>]*>/g, '');
+}
+
+/** Утверждена только K01. Проверяем, что у кандидата и пустой опоры нет второго действия возврата. */
+function reopenButton(html: string): string {
+  const label = renderToStaticMarkup(texts.reopen);
+  const buttons = [...html.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)].filter(([markup]) => captions(markup) === label);
+  expect(buttons).toHaveLength(1);
+  return buttons[0][0];
+}
+
 describe('Опоры пакета', () => {
   it('добавляет SHA файла опоры к адресу миниатюры, чтобы замена на месте не показала прежнюю картинку', () => {
     const html = render(withVersion(fixture()));
@@ -56,10 +73,13 @@ describe('Опоры пакета', () => {
 
   it('показывает состояние каждой опоры и выделяет опору с вопросом', () => {
     const html = render(fixture());
-    expect(html).toContain('утверждено 1 из 3');
-    expect(html).toContain('утверждена');
-    expect(html).toContain('вопрос ниже: утвердить?');
-    expect(html).toContain('не создана');
+    const visible = captions(html);
+    expect(visible).toContain(renderToStaticMarkup(texts.heading({ approved: 1, frames: 3 })));
+    expect(visible).toContain(`K01${renderToStaticMarkup(texts.approved)}`);
+    expect(visible).toContain(`K02${renderToStaticMarkup(texts.pending)}`);
+    expect(visible).toContain(`K03${renderToStaticMarkup(texts.missing)}`);
+    const withoutQuestion = captions(render(fixture({ pendingDecision: null })));
+    expect(withoutQuestion).toContain(`K02${renderToStaticMarkup(texts.candidate)}`);
     expect(html).toContain('Открыть крупно: K01');
   });
 
@@ -73,10 +93,15 @@ describe('Опоры пакета', () => {
   });
 
   it('разрешает вернуть утверждённую опору, пока видеопромпт не утверждён', () => {
-    const open = render(fixture());
-    expect(open).toMatch(/<button[^>]*>(?:(?!<\/button>)[\s\S])*Вернуть на доработку<\/button>/);
-    expect(open).not.toMatch(/<button[^>]*disabled=""[^>]*>(?:(?!<\/button>)[\s\S])*Вернуть на доработку<\/button>/);
-    const locked = render(fixture({ prompt: { path: 'video-prompt.txt', approved: true, text: 'Промпт' } }));
-    expect(locked).toMatch(/<button[^>]*disabled=""[^>]*>(?:(?!<\/button>)[\s\S])*Вернуть на доработку<\/button>/);
+    const purpose = texts.reopenHint({ id: 'K01' });
+    const prompt = { path: 'video-prompt.txt', approved: false, text: 'Промпт' };
+    for (const pkg of [fixture(), fixture({ prompt })]) {
+      const open = reopenButton(render(pkg));
+      expect(open).toContain(`title="${renderToStaticMarkup(buttonHint(purpose, null))}"`);
+      expect(open).not.toContain('disabled=""');
+    }
+    const locked = reopenButton(render(fixture({ prompt: { ...prompt, approved: true } })));
+    expect(locked).toContain('disabled=""');
+    expect(locked).toContain(`title="${renderToStaticMarkup(buttonHint(purpose, texts.promptApproved))}"`);
   });
 });

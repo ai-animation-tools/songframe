@@ -26,6 +26,7 @@ vi.mock('../../../state', () => ({ useApp: () => ({ notify: fixture.notify, desc
 vi.mock('react-router-dom', () => ({ useInRouterContext: () => false }));
 
 const takeFrame = vi.fn(async () => ({ path: '/frame.png', directory: '/frames', frame: 0 }));
+const busyReason = 'Идёт переобрезка.';
 const shot = (version: string): ShotProduction => ({
   id: 'M01',
   title: 'План',
@@ -56,7 +57,7 @@ function descendants(node: ReactNode): ReactElement<Record<string, unknown>>[] {
 }
 function draw(version = 'before', busy = false) {
   fixture.stateIndex = 0;
-  const tree = AcceptedKitPanel({ project: '/project', shot: shot(version), busy, busyReason: 'Идёт переобрезка.' });
+  const tree = AcceptedKitPanel({ project: '/project', shot: shot(version), busy, busyReason });
   const asset = descendants(tree).find((element) => element.type === AcceptedAsset)!;
   const actions = descendants(asset.props.acceptedActions as ReactNode);
   return {
@@ -86,12 +87,18 @@ describe('текущий кадр принятого видео', () => {
     await Promise.resolve();
     expect(takeFrame).toHaveBeenCalledExactlyOnceWith('/project', 'M01', 0);
   });
-  it('пока идёт переобрезка запрещает и кнопку, и сам обработчик извлечения кадра', () => {
+  it('пока идёт переобрезка запрещает и кнопку, и сам обработчик извлечения кадра', async () => {
     draw().onVideo({ currentTime: 1.5 } as HTMLVideoElement);
     const busy = draw('before', true);
     expect(busy.take.props.disabled).toBe(true);
-    expect(busy.take.props.disabledReason).toBe('Идёт переобрезка.');
+    expect(busy.take.props.disabledReason).toBe(busyReason);
     busy.take.props.onClick();
     expect(takeFrame).not.toHaveBeenCalled();
+    // У того же плеера после снятия запрета доступны 1,5 с × 30 кадров/с.
+    const ready = draw();
+    expect(ready.take.props.disabled).toBe(false);
+    ready.take.props.onClick();
+    await Promise.resolve();
+    expect(takeFrame).toHaveBeenCalledExactlyOnceWith('/project', 'M01', 45);
   });
 });

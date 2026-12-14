@@ -9,6 +9,14 @@ export function decisionNoteKey(pkg: PackageView): string {
   return `${pkg.dir}\0${pkg.decisionToken ?? JSON.stringify(pkg.pendingDecision)}`;
 }
 
+/** До вызова API различаем причины отказа по ключу решения. Окно получает прежнее сообщение через Error.message. */
+class DecisionError extends Error {
+  constructor(readonly reason: keyof typeof productionTexts.decisions) {
+    super(productionTexts.decisions[reason]);
+  }
+}
+
+/** Проверяет показанный запрос и согласие до единственной отправки. Повтор после ошибки требует нового подтверждения. */
 export async function sendConfirmedRequest(
   api: Api,
   project: string,
@@ -16,12 +24,12 @@ export async function sendConfirmedRequest(
   quoteToken?: string,
   unknownCostConsentToken?: string
 ): Promise<JobInfo | void> {
-  if (!pkg.request?.sha256) throw new Error(productionTexts.decisions.requestHashMissing);
-  if (!quoteToken) throw new Error(productionTexts.decisions.quoteRequired);
+  if (!pkg.request?.sha256) throw new DecisionError('requestHashMissing');
+  if (!quoteToken) throw new DecisionError('quoteRequired');
   // Go атомарно связывает разрешение и отправку с этим снимком запроса.
   if (unknownCostConsentToken) {
     // Согласие относится к показанной оценке; новая подготовка или обновление цены потребуют другого токена.
-    if (unknownCostConsentToken !== quoteToken) throw new Error(productionTexts.decisions.consentMismatch);
+    if (unknownCostConsentToken !== quoteToken) throw new DecisionError('consentMismatch');
     return api.production.submit(project, pkg.dir, pkg.request.sha256, pkg.decisionToken, quoteToken, unknownCostConsentToken);
   } else {
     return api.production.submit(project, pkg.dir, pkg.request.sha256, pkg.decisionToken, quoteToken);
@@ -143,9 +151,10 @@ export function recutOptionsFor(shot: ShotProduction, fps: number): AcceptOption
   };
 }
 
+/** Подставляет токен показанных оригиналов только после проверки согласия на замену комплекта. */
 export async function acceptShownResult(api: Api, project: string, target: AcceptTarget, options: AcceptOptions): Promise<JobInfo> {
-  if (!target.resultToken) throw new Error(productionTexts.decisions.resultUnconfirmed);
-  if (target.hasAsset && !options.replaceExisting) throw new Error(productionTexts.decisions.replacementRequired);
+  if (!target.resultToken) throw new DecisionError('resultUnconfirmed');
+  if (target.hasAsset && !options.replaceExisting) throw new DecisionError('replacementRequired');
   return api.production.accept(project, target.shot, target.dir, { ...options, expectedResultToken: target.resultToken });
 }
 

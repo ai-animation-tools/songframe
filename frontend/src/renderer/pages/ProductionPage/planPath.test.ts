@@ -1,5 +1,6 @@
 /** Путь плана выводится из снимков: текущий шаг, итоги и фраза «Сейчас» для ключевых состояний. */
 import { describe, expect, it } from 'vitest';
+import { productionTexts } from '@shared/texts/production';
 import type { ProductionWorkflowView } from '@shared/production-workflow';
 import type { PackageView, ShotProduction } from '@shared/types';
 import { attemptLabel, canRetryFirstFrame, canRetryWithFrames, defaultAttempt, initialAttempt, planPath } from './planPath';
@@ -184,7 +185,9 @@ describe('выбор попытки', () => {
   });
 
   it('называет попытку по номеру папки, папку очереди — её путём', () => {
-    expect(attemptLabel(pkg())).toBe('Попытка 2');
+    const label = attemptLabel(pkg());
+    expect(label).toBe(productionTexts.planPath.attempt({ number: '2' }));
+    expect(label).toContain('2');
     expect(attemptLabel(pkg({ relative: 'plan/awaiting/M07' }))).toBe('plan/awaiting/M07');
   });
 });

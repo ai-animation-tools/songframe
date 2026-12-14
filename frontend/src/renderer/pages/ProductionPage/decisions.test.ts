@@ -1,9 +1,11 @@
 /** Подтверждение платного действия проверяется на fake API, без запуска CLI и списания кредитов. */
 import { describe, expect, it, vi } from 'vitest';
 import type { Api } from '@shared/api';
-import type { JobInfo, PackageView, ProductionView, ShotProduction } from '@shared/types';
+import { productionTexts } from '@shared/texts/production';
+import type { AcceptOptions, JobInfo, PackageView, ProductionView, ShotProduction } from '@shared/types';
 import {
   acceptShownResult,
+  type AcceptTarget,
   attemptOriginals,
   cleanupLines,
   decisionNoteKey,
@@ -33,6 +35,7 @@ function fixture(overrides: Partial<PackageView> = {}): PackageView {
   } as PackageView;
 }
 
+/** Считаем и прямую отправку, и отдельный ответ на вопрос, и приёмку. При локальном отказе запрещены все три. */
 function fakeApi() {
   const job: JobInfo = {
     id: 'fixture-job',
@@ -47,19 +50,35 @@ function fakeApi() {
   };
   const submit = vi.fn().mockResolvedValue(job);
   const decide = vi.fn().mockResolvedValue(undefined);
-  return { api: { production: { submit, decide } } as unknown as Api, submit, decide, job };
+  const accept = vi.fn().mockResolvedValue({ ...job, kind: 'accept' });
+  return { api: { production: { submit, decide, accept } } as unknown as Api, submit, decide, accept, job };
+}
+
+/** Сверяем решение отдельно от сообщения. Ошибка с правильным текстом не должна скрывать запись или порчу формы. */
+async function expectRefusal(reason: keyof typeof productionTexts.decisions, input: object, action: (api: Api) => Promise<unknown>) {
+  const { api, submit, decide, accept } = fakeApi();
+  const before = structuredClone(input);
+  const pending = action(api);
+  await expect(pending).rejects.toMatchObject({ reason });
+  await expect(pending).rejects.toBeInstanceOf(Error);
+  await expect(pending).rejects.toHaveProperty('message', productionTexts.decisions[reason]);
+  expect(input).toStrictEqual(before);
+  expect(submit).not.toHaveBeenCalled();
+  expect(decide).not.toHaveBeenCalled();
+  expect(accept).not.toHaveBeenCalled();
 }
 
 describe('подтверждение запроса производства', () => {
   it('передаёт показанные SHA и token одной отправке управляемого пакета', async () => {
-    const { api, submit, decide, job } = fakeApi();
+    const { api, submit, decide, accept, job } = fakeApi();
     expect(await sendConfirmedRequest(api, '/fixture/project', fixture(), 'shown-quote-token')).toBe(job);
     expect(submit).toHaveBeenCalledExactlyOnceWith('/fixture/project', '/fixture/package', 'shown-sha', 'shown-question-token', 'shown-quote-token');
     expect(decide).not.toHaveBeenCalled();
+    expect(accept).not.toHaveBeenCalled();
   });
 
   it('передаёт согласие на неизвестную цену только для показанной оценки', async () => {
-    const { api, submit, job } = fakeApi();
+    const { api, submit, decide, accept, job } = fakeApi();
     expect(await sendConfirmedRequest(api, '/fixture/project', fixture(), 'shown-quote-token', 'shown-quote-token')).toBe(job);
     expect(submit).toHaveBeenCalledExactlyOnceWith(
       '/fixture/project',
@@ -69,42 +88,57 @@ describe('подтверждение запроса производства', (
       'shown-quote-token',
       'shown-quote-token'
     );
+    expect(decide).not.toHaveBeenCalled();
+    expect(accept).not.toHaveBeenCalled();
   });
 
   it('отклоняет согласие от предыдущей оценки до обращения к API', async () => {
-    const { api, submit, decide } = fakeApi();
-    await expect(sendConfirmedRequest(api, '/fixture/project', fixture(), 'new-quote-token', 'old-quote-token')).rejects.toThrow('другой проверке');
-    expect(submit).not.toHaveBeenCalled();
-    expect(decide).not.toHaveBeenCalled();
+    const pkg = fixture();
+    await expectRefusal('consentMismatch', pkg, (api) => sendConfirmedRequest(api, '/fixture/project', pkg, 'new-quote-token', 'old-quote-token'));
   });
 
-  it('сохраняет ошибку вызова отправки без автоматического повтора и повторного согласования', async () => {
-    const { api, submit, decide } = fakeApi();
+  it.each([[], ['shown-quote-token']] as const)('при сбое отправки сохраняет ошибку без повтора и повторного согласования (случай %#)', async (...consent) => {
+    const { api, submit, decide, accept } = fakeApi();
     const failure = new Error('Не удалось отправить запрос.');
     submit.mockRejectedValueOnce(failure);
-    await expect(sendConfirmedRequest(api, '/fixture/project', fixture(), 'shown-quote-token')).rejects.toBe(failure);
-    expect(submit).toHaveBeenCalledTimes(1);
+    const pkg = fixture();
+    const before = structuredClone(pkg);
+    await expect(sendConfirmedRequest(api, '/fixture/project', pkg, 'shown-quote-token', ...consent)).rejects.toBe(failure);
+    expect(submit).toHaveBeenCalledExactlyOnceWith(
+      '/fixture/project',
+      '/fixture/package',
+      'shown-sha',
+      'shown-question-token',
+      'shown-quote-token',
+      ...consent
+    );
+    expect(pkg).toStrictEqual(before);
     expect(decide).not.toHaveBeenCalled();
+    expect(accept).not.toHaveBeenCalled();
   });
 
   it('отправляет через приложение пакет без ожидающего вопроса', async () => {
-    const { api, submit, decide } = fakeApi();
+    const { api, submit, decide, accept } = fakeApi();
     await sendConfirmedRequest(api, '/fixture/project', fixture({ pendingDecision: null }), 'shown-quote-token');
     expect(submit).toHaveBeenCalledExactlyOnceWith('/fixture/project', '/fixture/package', 'shown-sha', 'shown-question-token', 'shown-quote-token');
     expect(decide).not.toHaveBeenCalled();
+    expect(accept).not.toHaveBeenCalled();
   });
 
-  it('отклоняет подтверждение без показанного хеша до вызова API', async () => {
-    const { api, submit, decide } = fakeApi();
-    await expect(sendConfirmedRequest(api, '/fixture/project', fixture({ request: null }))).rejects.toThrow('SHA256');
-    expect(submit).not.toHaveBeenCalled();
-    expect(decide).not.toHaveBeenCalled();
+  it('при отсутствии запроса и оценки сначала требует показанный запрос', async () => {
+    const pkg = fixture({ request: null });
+    await expectRefusal('requestHashMissing', pkg, (api) => sendConfirmedRequest(api, '/fixture/project', pkg));
+  });
+
+  it('отклоняет запрос без хеша даже с подтверждённой оценкой', async () => {
+    const pkg = fixture();
+    pkg.request!.sha256 = null;
+    await expectRefusal('requestHashMissing', pkg, (api) => sendConfirmedRequest(api, '/fixture/project', pkg, 'shown-quote-token'));
   });
 
   it('запрещает отправку приложения без подтверждённой оценки', async () => {
-    const { api, submit } = fakeApi();
-    await expect(sendConfirmedRequest(api, '/fixture/project', fixture())).rejects.toThrow('стоимость');
-    expect(submit).not.toHaveBeenCalled();
+    const pkg = fixture();
+    await expectRefusal('quoteRequired', pkg, (api) => sendConfirmedRequest(api, '/fixture/project', pkg));
   });
 
   it('разделяет замечания по пакету и версии вопроса', () => {
@@ -117,24 +151,20 @@ describe('подтверждение запроса производства', (
 
 describe('показанный результат', () => {
   it('приёмка передаёт токен показанного результата поверх старого значения формы', async () => {
-    const accept = vi.fn().mockResolvedValue({ id: 'fixture-job' });
-    const api = { production: { accept } } as unknown as Api;
-    await acceptShownResult(
-      api,
-      '/fixture/project',
-      { shot: 'S01', dir: '/fixture/package', fps: 30, resultToken: 'shown-result-token' },
-      { mode: 'full', expectedResultToken: 'old-form-token' }
-    );
+    const { api, accept, submit, decide } = fakeApi();
+    const target = { shot: 'S01', dir: '/fixture/package', fps: 30, resultToken: 'shown-result-token' };
+    const options: AcceptOptions = { mode: 'full', expectedResultToken: 'old-form-token' };
+    await acceptShownResult(api, '/fixture/project', target, options);
     expect(accept).toHaveBeenCalledExactlyOnceWith('/fixture/project', 'S01', '/fixture/package', { mode: 'full', expectedResultToken: 'shown-result-token' });
+    expect(options.expectedResultToken).toBe('old-form-token');
+    expect(submit).not.toHaveBeenCalled();
+    expect(decide).not.toHaveBeenCalled();
   });
 
-  it('приёмка без токена показанных оригиналов не вызывает API', async () => {
-    const accept = vi.fn();
-    const api = { production: { accept } } as unknown as Api;
-    await expect(acceptShownResult(api, '/fixture/project', { shot: 'S01', dir: '/fixture/package', fps: 30 }, { mode: 'full' })).rejects.toThrow(
-      'Обновите попытку'
-    );
-    expect(accept).not.toHaveBeenCalled();
+  it.each([undefined, 'old-form-token'])('без токена показанных оригиналов не принимает результат с токеном формы %s', async (expectedResultToken) => {
+    const target: AcceptTarget = { shot: 'S01', dir: '/fixture/package', fps: 30 };
+    const options: AcceptOptions = expectedResultToken ? { mode: 'full', expectedResultToken } : { mode: 'full' };
+    await expectRefusal('resultUnconfirmed', { target, options }, (api) => acceptShownResult(api, '/fixture/project', target, options));
   });
 });
 
@@ -173,14 +203,19 @@ describe('выбор пакета после сохранения в очере�
 });
 
 describe('замена принятого комплекта и папка новой попытки', () => {
-  it('приёмка сцены с комплектом требует явного согласия и передаёт его в API', async () => {
-    const accept = vi.fn().mockResolvedValue({ id: 'job' } as JobInfo);
-    const api = { production: { accept } } as unknown as Api;
-    const target = { shot: 'M45', dir: '/p/plan/batches/M45-attempt-02', fps: 30, resultToken: 'token', hasAsset: true };
-    await expect(acceptShownResult(api, '/p', target, { mode: 'full' })).rejects.toThrow(/уже есть принятый комплект/);
-    expect(accept).not.toHaveBeenCalled();
+  const target = { shot: 'M45', dir: '/p/plan/batches/M45-attempt-02', fps: 30, resultToken: 'token', hasAsset: true };
+
+  it.each([undefined, false])('сохраняет комплект без явного согласия на замену (%s)', async (replaceExisting) => {
+    const options: AcceptOptions = replaceExisting === undefined ? { mode: 'full' } : { mode: 'full', replaceExisting };
+    await expectRefusal('replacementRequired', { target, options }, (api) => acceptShownResult(api, '/p', target, options));
+  });
+
+  it('с явным согласием запускает замену ровно один раз', async () => {
+    const { api, accept, submit, decide } = fakeApi();
     await acceptShownResult(api, '/p', target, { mode: 'full', replaceExisting: true });
-    expect(accept).toHaveBeenCalledWith('/p', 'M45', target.dir, { mode: 'full', replaceExisting: true, expectedResultToken: 'token' });
+    expect(accept).toHaveBeenCalledExactlyOnceWith('/p', 'M45', target.dir, { mode: 'full', replaceExisting: true, expectedResultToken: 'token' });
+    expect(submit).not.toHaveBeenCalled();
+    expect(decide).not.toHaveBeenCalled();
   });
 
   it('берёт папку новой попытки из последнего JSON журнала повтора', () => {
@@ -264,6 +299,10 @@ describe('withResultMedia', () => {
   });
 });
 
+// Номер задаём независимо от разбора имени папки. Подпись одна для предупреждения, выбора оригинала и очистки.
+const firstLabel = productionTexts.planPath.attempt({ number: '1' });
+const secondLabel = productionTexts.planPath.attempt({ number: '2' });
+
 describe('непринятые результаты других попыток', () => {
   it('называет скачанные непринятые результаты, отмечает оплаченные и пропускает выбранную попытку', () => {
     const paid = fixture({
@@ -279,44 +318,74 @@ describe('непринятые результаты других попыток'
       request: { attemptStatus: 'downloaded', generationId: null, creditsConsumed: null } as PackageView['request']
     });
     const prepared = fixture({ dir: '/p/03', relative: 'plan/batches/S01-attempt-03', stage: 'request_choice' });
-    expect(unacceptedResults([paid, own, prepared])).toBe('Попытка 1 (оплаченная генерация), Попытка 2');
-    expect(unacceptedResults([paid, own, prepared], '/p/02')).toBe('Попытка 1 (оплаченная генерация)');
+    const accepted = { ...paid, dir: '/p/04', relative: 'plan/batches/S01-attempt-04', stage: 'accepted' };
+    const packages = [paid, own, prepared, accepted];
+    const before = structuredClone(packages);
+    const marked = productionTexts.ownVideo.unacceptedAttempt({ label: firstLabel, paid: true });
+    // Отметка об оплате обязана отличать генерацию от своего видео и сохранять номер попытки.
+    expect(marked).toContain(firstLabel);
+    expect(marked.replace(firstLabel, '').trim()).not.toBe('');
+    expect(unacceptedResults(packages)).toBe(`${marked}, ${secondLabel}`);
+    expect(unacceptedResults(packages, '/p/02')).toBe(marked);
     expect(unacceptedResults([prepared])).toBeNull();
+    expect(unacceptedResults([accepted])).toBeNull();
+    expect(packages).toStrictEqual(before);
+  });
+
+  it.each([
+    { generationId: 'gen-1', creditsConsumed: null },
+    { generationId: null, creditsConsumed: 60 },
+    { generationId: null, creditsConsumed: 0 }
+  ])('учитывает номер задания и списание независимо ($generationId, $creditsConsumed)', (payment) => {
+    const path = '/p/01/original.mp4';
+    const paid = fixture({ stage: 'downloaded', request: { ...fixture().request!, attemptStatus: 'downloaded', downloads: [path], ...payment } });
+    expect(unacceptedResults([paid])).toBe(productionTexts.ownVideo.unacceptedAttempt({ label: firstLabel, paid: true }));
+    expect(attemptOriginals([paid])).toEqual([{ label: firstLabel, path, paid: true }]);
   });
 });
 
 describe('оплаченные попытки, которые удалит приёмка', () => {
   it('называет попытку, что в ней оплачено и цену; суммы разных единиц не складываются, неизвестная часть — нижняя граница', () => {
-    expect(
-      cleanupLines([
-        {
-          dir: '/p/01',
-          relative: 'plan/batches/S01-attempt-01',
-          paidVideo: true,
-          uploadedVideo: false,
-          paidImages: 1,
-          totals: [{ provider: 'test', unit: 'credits', amount: 45.5 }],
-          unknown: false
-        },
-        { dir: '/p/02', relative: 'plan/batches/S01-attempt-02', paidVideo: false, uploadedVideo: true, paidImages: 0, totals: [], unknown: true },
-        {
-          dir: '/p/q',
-          relative: 'plan/awaiting/S01',
-          paidVideo: true,
-          uploadedVideo: true,
-          paidImages: 0,
-          totals: [
-            { provider: 'test', unit: 'credits', amount: 20 },
-            { provider: null, unit: 'RUB', amount: 300 }
-          ],
-          unknown: true
-        }
-      ])
-    ).toEqual([
-      'Попытка 1: оригинал генерации, 1 оплаченная опора — 45,5 кредита',
-      'Попытка 2: загруженное видео — сумма неизвестна',
-      'plan/awaiting/S01: оригинал генерации, загруженное видео — не меньше 20 кредитов + 300 ₽'
-    ]);
+    const attempts = [
+      {
+        dir: '/p/01',
+        relative: 'plan/batches/S01-attempt-01',
+        paidVideo: true,
+        uploadedVideo: false,
+        paidImages: 1,
+        totals: [{ provider: 'test', unit: 'credits', amount: 45.5 }],
+        unknown: false
+      },
+      { dir: '/p/02', relative: 'plan/batches/S01-attempt-02', paidVideo: false, uploadedVideo: true, paidImages: 0, totals: [], unknown: true },
+      {
+        dir: '/p/q',
+        relative: 'plan/awaiting/S01',
+        paidVideo: true,
+        uploadedVideo: true,
+        paidImages: 0,
+        totals: [
+          { provider: 'test', unit: 'credits', amount: 20 },
+          { provider: null, unit: 'RUB', amount: 300 }
+        ],
+        unknown: true
+      }
+    ];
+    const before = structuredClone(attempts);
+    // В предупреждении важны сами слова о нижней границе и неизвестной сумме, состав потерь и единицы цены.
+    const expected = [
+      { label: firstLabel, parts: 'оригинал генерации, 1 оплаченная опора', price: '45,5 кредита' },
+      { label: secondLabel, parts: 'загруженное видео', price: 'сумма неизвестна' },
+      { label: 'plan/awaiting/S01', parts: 'оригинал генерации, загруженное видео', price: 'не меньше 20 кредитов + 300 ₽' }
+    ];
+    const lines = cleanupLines(attempts);
+    expect(lines).toEqual(expected.map(productionTexts.acceptResultDialog.cleanupItem));
+    // Даже если шаблон потеряет подстановку, в каждой готовой строке должны остаться все три значения.
+    expected.forEach(({ label, parts, price }, index) => {
+      expect(lines[index]).toContain(label);
+      expect(lines[index]).toContain(parts);
+      expect(lines[index]).toContain(price);
+    });
+    expect(attempts).toStrictEqual(before);
   });
 });
 
@@ -325,7 +394,12 @@ describe('оригиналы попыток для своего видео', () 
     const paid = fixture({
       dir: '/p/01',
       relative: 'plan/batches/S01-attempt-01',
-      request: { kind: 'video', generationId: 'gen-1', creditsConsumed: 60, downloads: ['/p/01/request-01/original.mp4'] } as PackageView['request']
+      request: {
+        kind: 'video',
+        generationId: 'gen-1',
+        creditsConsumed: 60,
+        downloads: ['/p/01/request-01/notes.txt', '/p/01/request-01/original.mp4']
+      } as PackageView['request']
     });
     const own = fixture({
       dir: '/p/02',
@@ -338,11 +412,12 @@ describe('оригиналы попыток для своего видео', () 
       request: { kind: 'image', generationId: 'gen-3', creditsConsumed: 5, downloads: ['/p/03/frame.png'] } as PackageView['request']
     });
     const empty = fixture({ dir: '/p/04', relative: 'plan/batches/S01-attempt-04', request: { downloads: [] } as unknown as PackageView['request'] });
-    expect(attemptOriginals([paid, own, image, empty])).toEqual([
-      { label: 'Попытка 1', path: '/p/01/request-01/original.mp4', paid: true },
-      { label: 'Попытка 2', path: '/p/02/request-01/phone.MP4', paid: false }
-    ]);
-    expect(attemptOriginals([paid, own], '/p/01').map((original) => original.label)).toEqual(['Попытка 2']);
+    const packages = [paid, own, image, empty];
+    const before = structuredClone(packages);
+    const phone = { label: secondLabel, path: '/p/02/request-01/phone.MP4', paid: false };
+    expect(attemptOriginals(packages)).toEqual([{ label: firstLabel, path: '/p/01/request-01/original.mp4', paid: true }, phone]);
+    expect(attemptOriginals(packages, '/p/01')).toEqual([phone]);
+    expect(packages).toStrictEqual(before);
   });
 });
 

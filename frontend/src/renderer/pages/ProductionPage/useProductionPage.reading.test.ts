@@ -1,9 +1,11 @@
 /** Настоящий хук: управляемые ответы и эффекты проверяют чтение и автопереход без Go, файлов и медиапроцессов. */
 import type * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { productionTexts } from '@shared/texts/production';
 import type { AcceptOptions, JobInfo, ProductionView, ResultMedia, ShotProduction } from '@shared/types';
 import { HookHarness, deferred, settle } from '../../testing/hookHarness';
 import { keyframePackage } from '../../testing/keyframeStories';
+import type { AcceptTarget } from './decisions';
 import { AcceptResultDialog } from './components/AcceptResultDialog';
 import type { ConfirmationDialog } from '../../components/ConfirmationDialog';
 import { useProductionPage } from './useProductionPage';
@@ -142,6 +144,46 @@ describe('Сохранность формы приёмки', () => {
     return { ...snapshot.shots[0].packages[0], timing: { frames: 90, window_seconds: 3, request_seconds: 3 } };
   };
 
+  /** Проверяем состояние кнопки, переданное общему окну, отдельно от защиты при прямом вызове. */
+  function confirmation(target: AcceptTarget, options: AcceptOptions) {
+    const dialog = harness.render(() => AcceptResultDialog({ target, options, onOptions: vi.fn(), onClose: vi.fn(), onConfirm: vi.fn() }));
+    return dialog.props as React.ComponentProps<typeof ConfirmationDialog>;
+  }
+
+  it.each([
+    [undefined, true, 'resultUnconfirmed'],
+    ['uploaded', false, 'replacementRequired'],
+    ['uploaded', true, null]
+  ] as const)('приёмка поверх комплекта: результат %s, согласие %s', (resultToken, replaceExisting, reason) => {
+    const props = confirmation(
+      { shot: 'M01', dir, fps: 30, resultToken, hasAsset: true, originalFrames: 90, windowFrames: 90 },
+      { mode: 'full', replaceExisting }
+    );
+    expect(props.confirmDisabled).toBe(reason !== null);
+    expect(props.confirmDisabledReason).toBe(reason ? productionTexts.acceptResultDialog[reason] : null);
+  });
+
+  it.each([
+    [undefined, true, 'resultUnconfirmed'],
+    ['uploaded', false, 'replacementRequired']
+  ] as const)('при отказе %s с согласием %s оставляет участок в форме и сообщает причину', async (resultToken, replaceExisting, reason) => {
+    const page = await init();
+    page.openAccept({ ...received(), resultToken }, true);
+    render().updateAcceptOptions({ ...edited, replaceExisting });
+    const form = await draw();
+    const before = structuredClone(form.acceptance);
+    await form.confirmAccept();
+    const after = await draw();
+    const message = productionTexts.decisions[reason];
+    expect(after.acceptance).toMatchObject({ target: before?.target, options: before?.options, error: message });
+    expect(after.acceptBusy).toBe(false);
+    expect(fixture.notify).toHaveBeenCalledExactlyOnceWith(message, 'error');
+    expect(api.accept).not.toHaveBeenCalled();
+    expect(api.submit).not.toHaveBeenCalled();
+    expect(api.decide).not.toHaveBeenCalled();
+    expect(fixture.refresh).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['неверная скорость', { mode: 'cut', cutStart: 0, cutEnd: 3, speed: 'abc' }, true],
     ['короткий участок', { mode: 'cut', cutStart: 0, cutEnd: 2, speed: '1' }, true],
@@ -150,16 +192,7 @@ describe('Сохранность формы приёмки', () => {
     ['известное несовпадение целого оригинала', { mode: 'full' }, true],
     ['точное попадание в окно', { mode: 'cut', cutStart: 1, cutEnd: 4, speed: '1' }, false]
   ] satisfies [string, AcceptOptions, boolean][])('%s: невозможность подтверждения объяснена', (_name, options, blocked) => {
-    const dialog = harness.render(() =>
-      AcceptResultDialog({
-        target: { shot: 'M01', dir, fps: 30, resultToken: 'uploaded', originalFrames: 150, windowFrames: 90 },
-        options,
-        onOptions: vi.fn(),
-        onClose: vi.fn(),
-        onConfirm: vi.fn()
-      })
-    );
-    const props = dialog.props as React.ComponentProps<typeof ConfirmationDialog>;
+    const props = confirmation({ shot: 'M01', dir, fps: 30, resultToken: 'uploaded', originalFrames: 150, windowFrames: 90 }, options);
     expect(props.confirmDisabled).toBe(blocked);
     if (blocked) expect(props.confirmDisabledReason).toBeTruthy();
   });
@@ -260,8 +293,15 @@ describe('Сохранность формы приёмки', () => {
     const page = await init();
     page.decide(pkg, 'send');
     expect(api.submit).not.toHaveBeenCalled();
-    await expect(render().confirmRequest('new-quote', 'old-quote')).rejects.toThrow();
+    const before = structuredClone(pkg);
+    await expect(render().confirmRequest('new-quote', 'old-quote')).rejects.toMatchObject({
+      reason: 'consentMismatch',
+      message: productionTexts.decisions.consentMismatch
+    });
+    expect(render().confirmSend).toStrictEqual(before);
     expect(api.submit).not.toHaveBeenCalled();
+    expect(api.decide).not.toHaveBeenCalled();
+    expect(fixture.notify).not.toHaveBeenCalled();
     api.submit.mockResolvedValue(job('running', 'submit'));
     await render().confirmRequest('new-quote', 'new-quote');
     expect(api.submit).toHaveBeenCalledExactlyOnceWith(fixture.project, dir, 'shown-request', 'shown-question', 'new-quote', 'new-quote');

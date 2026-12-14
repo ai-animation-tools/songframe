@@ -99,8 +99,11 @@ type Store struct {
 // mu — общая блокировка файлов привязок процесса.
 var mu sync.Mutex
 
-func textBroken(path string) string {
-	return "Файл привязок образов повреждён: " + path + ". Удалите его и привяжите образы заново."
+// Повреждение отличается от отсутствия файла и ошибки доступа. Для восстановления нужен путь.
+type brokenBindings struct{ path string }
+
+func (e brokenBindings) Error() string {
+	return "Файл привязок образов повреждён: " + e.path + ". Удалите его и привяжите образы заново."
 }
 
 // path — файл привязок провайдера.
@@ -131,7 +134,7 @@ func (s Store) read(provider string) (file, error) {
 		return file{}, err
 	}
 	if err == nil && (json.Unmarshal(data, &content) != nil || content.SchemaVersion != 1) {
-		return file{}, errors.New(textBroken(path))
+		return file{}, brokenBindings{path}
 	}
 	if content.Bindings == nil {
 		content.Bindings = []Binding{}

@@ -96,6 +96,13 @@ func (s *Service) ListSavedLooks(context.Context, time.Duration) (mediaapi.Saved
 	return mediaapi.SavedLookLibrary{Account: account, Looks: looks}, nil
 }
 
+// При просмотре и удалении отличаем отсутствие конкретной записи от сбоя всей библиотеки.
+type missingLook struct{ id string }
+
+func (e missingLook) Error() string {
+	return "Тестовый сервис: образ " + e.id + " не найден."
+}
+
 // GetSavedLook — запись saved_looks по ID; нет такой — ошибка «не найден».
 func (s *Service) GetSavedLook(_ context.Context, id string, _ time.Duration) (mediaapi.SavedLookDetails, error) {
 	if err := s.journal("get_look", "id", id); err != nil {
@@ -118,7 +125,7 @@ func (s *Service) GetSavedLook(_ context.Context, id string, _ time.Duration) (m
 			return details, nil
 		}
 	}
-	return mediaapi.SavedLookDetails{}, errors.New("Тестовый сервис: образ " + id + " не найден.")
+	return mediaapi.SavedLookDetails{}, missingLook{id}
 }
 
 // CreateSavedLook — проверка черновика и имени, затем новая запись look-N в saved_looks.
@@ -170,7 +177,7 @@ func (s *Service) DeleteSavedLook(_ context.Context, id string, _ time.Duration)
 			return s.saveLibrary(append(entries[:index], entries[index+1:]...))
 		}
 	}
-	return errors.New("Тестовый сервис: образ " + id + " не найден.")
+	return missingLook{id}
 }
 
 var (

@@ -3,6 +3,7 @@ package mediatest
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
@@ -41,11 +42,23 @@ func TestSavedLooks(t *testing.T) {
 	if err := service.DeleteSavedLook(ctx, "look-1", 0); err != nil {
 		t.Fatal(err)
 	}
-	if err := service.DeleteSavedLook(ctx, "look-1", 0); err == nil || !strings.Contains(err.Error(), "не найден") {
-		t.Fatalf("повторное удаление: %v", err)
+	// Провайдер получает повторный запрос напрямую. Окно отсеивает отсутствующий ID ещё по списку.
+	before, config := len(service.Calls("")), service.Config()
+	err = service.DeleteSavedLook(ctx, "look-1", 0)
+	if !errors.Is(err, missingLook{"look-1"}) || !strings.Contains(err.Error(), "look-1") {
+		t.Fatalf("ожидался отказ с ID удалённого образа: %v", err)
 	}
-	if library, _ := service.ListSavedLooks(ctx, 0); len(library.Looks) != 1 || library.Looks[0].ID != "look-2" {
-		t.Fatalf("после удаления %+v", library)
+	if calls := service.Calls(""); len(calls) != before+1 || calls[before].Value("action") != "delete_look" || calls[before].Value("id") != "look-1" {
+		t.Fatal("ожидалась одна запись удаления look-1")
+	}
+	if !toolrt.Equal(service.Config(), config) {
+		t.Fatal("повторное удаление изменило библиотеку")
+	}
+	if removed, err := service.GetSavedLook(ctx, "look-1", 0); !errors.Is(err, missingLook{"look-1"}) || removed != (mediaapi.SavedLookDetails{}) {
+		t.Fatalf("просмотр удалённого образа: %+v %v", removed, err)
+	}
+	if remaining, err := service.ListSavedLooks(ctx, 0); err != nil || remaining.Account != DefaultAccount || len(remaining.Looks) != 1 || remaining.Looks[0] != library.Looks[1] {
+		t.Fatalf("после удаления %+v %v", remaining, err)
 	}
 	created := service.Calls("create_look")
 	if len(created) != 2 || created[0].Value("cover") != "front.png" {
@@ -58,7 +71,7 @@ func TestSavedLooks(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Сбой чтения регистрируется один раз и не удаляет оставшийся образ.
-	before, config := len(service.Calls("")), service.Config()
+	before, config = len(service.Calls("")), service.Config()
 	failed, err := service.ListSavedLooks(ctx, 0)
 	if err == nil || failed.Account != "" || len(failed.Looks) != 0 {
 		t.Fatalf("ожидался отказ без библиотеки: %+v %v", failed, err)

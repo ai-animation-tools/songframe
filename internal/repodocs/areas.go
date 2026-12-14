@@ -279,7 +279,7 @@ var Areas = []Area{
 		},
 		Packages: []string{
 			"internal/tools", "internal/toolrt", "internal/toolregex", "internal/toolsubcmd", "internal/toolcli",
-			"internal/dynvalue", "internal/golden",
+			"internal/dynvalue", "internal/golden", "internal/texttest",
 		},
 		Paths: []string{"internal/app/tools.go", "testdata"},
 	},

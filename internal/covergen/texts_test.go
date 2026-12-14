@@ -1,58 +1,99 @@
 package covergen
 
 import (
-	"os"
-	"path/filepath"
+	"errors"
+	"maps"
 	"reflect"
-	"strings"
 	"testing"
-	"unsafe"
+
+	"songframe/internal/texttest"
 )
 
-// TestTextsMatchFrontend — сообщения обложки и референса совпадают со словарями
-// frontend/src/shared/texts (sourcesTexts.main, referenceGenerationMessages, referenceImageTexts,
-// applicationTexts): у текстов с подстановкой сверяются неизменные части шаблона.
+// TestTextsMatchFrontend сверяет сообщения генератора для обоих назначений.
+// У референса свой словарь заменяет только часть общих сообщений обложки.
 func TestTextsMatchFrontend(t *testing.T) {
-	paths, err := filepath.Glob(filepath.Join("..", "..", "frontend", "src", "shared", "texts", "*.ts"))
-	if err != nil || len(paths) == 0 {
-		t.Fatalf("словари текстов не найдены: %v", err)
+	cover := texttest.Read(t, "sources.ts", "sourcesTexts.main")
+	project := texttest.Read(t, "common.ts", "commonTexts.project")
+	runtime := texttest.Read(t, "common.ts", "commonTexts.runtime")
+	common := map[string]string{
+		"commonTexts.runtime.applicationStopping": runtime["applicationStopping"],
+		"commonTexts.project.notFound":            project["notFound"],
+		"commonTexts.project.manifestMissing":     project["manifestMissing"],
 	}
-	var frontend strings.Builder
-	for _, path := range paths {
-		data, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		frontend.Write(data)
-	}
-	dictionary := frontend.String()
-	check := func(label, text string) {
-		t.Helper()
-		if text == "" || !strings.Contains(dictionary, text) {
-			t.Errorf("%s: текста %q нет в frontend/src/shared/texts", label, text)
+	for key, value := range cover {
+		if resolved, ok := common[value]; ok {
+			cover[key] = resolved
 		}
 	}
-	for name, set := range map[string]texts{"cover": coverTexts, "reference": referenceTexts} {
-		value := reflect.ValueOf(&set).Elem()
-		for index := 0; index < value.NumField(); index++ {
-			field := value.Field(index)
-			label := name + "." + value.Type().Field(index).Name
-			// Поля неэкспортируемые: доступ к функциям — через адрес поля.
-			switch item := reflect.NewAt(field.Type(), unsafe.Pointer(field.UnsafeAddr())).Elem(); item.Kind() {
-			case reflect.String:
-				check(label, item.String())
-			case reflect.Func:
-				// Подстановка заменяется маркером: части шаблона вокруг неё должны быть в словаре.
-				result := item.Call([]reflect.Value{reflect.ValueOf("\x00")})[0].String()
-				for _, part := range strings.Split(result, "\x00") {
-					if part != "" {
-						check(label, part)
-					}
-				}
+	reference := maps.Clone(cover)
+	maps.Copy(reference, texttest.Read(t, "reference-images.ts", "referenceGenerationMessages"))
+	for _, ref := range []bool{false, true} {
+		dictionary, name := cover, "обложка"
+		if ref {
+			dictionary, name = reference, "референс"
+		}
+		t.Run(name, func(t *testing.T) {
+			generator := New(Options{Reference: ref})
+			set := generator.texts
+			messages := map[string]string{
+				"coverGenerationStopped":          set.generationStopped,
+				"coverTaskTitle":                  set.taskTitle,
+				"coverPathMissing":                set.pathMissing,
+				"coverResultInvalid":              set.resultInvalid,
+				"applicationStopping":             set.applicationStopping,
+				"projectRequired":                 set.projectRequired,
+				"projectMissing":                  set.projectMissing,
+				"projectPlanMissing":              set.projectPlanMissing,
+				"coverPromptInvalid":              set.promptInvalid,
+				"coverBusy":                       set.busy,
+				"coverAlreadyAccepted":            set.alreadyAccepted,
+				"coverRequestPrepareFailed":       set.requestPrepareFailed,
+				"coverPrepareFailed":              set.prepareFailed,
+				"coverAcceptedNeedsNewSession":    set.acceptedNeedsNewSession,
+				"coverRequestRequired":            set.requestRequired,
+				"coverPromptConfirmationRequired": set.promptConfirmationRequired,
+				"coverProviderChanged":            set.providerChanged,
+				"coverNotReady":                   set.notReady,
+				"coverCropInvalid":                set.cropInvalid,
+				"coverCropSaveFailed":             set.cropSaveFailed,
+				"coverSessionClosed":              set.sessionClosed,
+				"coverFileInvalid":                set.fileInvalid,
+				"coverImageReadFailed":            set.imageReadFailed,
+				"coverFileReadFailed":             set.fileReadFailed,
+				"coverPreparationStopped":         set.preparationStopped,
+				"coverStoppedBeforeSubmit":        set.stoppedBeforeSubmit,
+				"coverResolutionConflict":         set.resolutionConflict,
+				"coverAttemptUsed":                set.attemptUsed,
+				"coverPriceUnconfirmed":           set.priceUnconfirmed,
+				"coverPriceChanged":               set.priceChanged,
+				"coverSubmitActionRequired":       set.submitActionRequired,
+				"coverSubmitFailed":               set.submitFailed,
+				"coverWatchFailed":                set.watchFailed,
+				"coverAdapterMissing":             set.adapterMissing("${title}"),
+				"coverCostBlocked":                set.costBlocked("${title}"),
+				"coverStoppedAfterSubmit":         set.stoppedAfterSubmit("${title}"),
+				"coverSeriesUnsupported":          set.seriesUnsupported("${series}"),
+				"coverProviderRequired":           set.providerRequired("${title}"),
+				"coverPriceFailed":                set.priceFailed("${title}"),
+				"coverSingleImageRequired":        set.singleImageRequired("${title}"),
 			}
-		}
+			if len(messages) != reflect.TypeOf(set).NumField() {
+				t.Fatal("не все сообщения генератора сопоставлены с ключами словаря")
+			}
+			texttest.Check(t, dictionary, messages)
+
+			// Закрытая сессия выбирает сообщение отдельно от таблицы генератора.
+			var closed *SessionClosedError
+			if _, err := generator.View("closed"); !errors.As(err, &closed) || closed.Reference != ref || err.Error() != set.sessionClosed {
+				t.Fatalf("просмотр закрытой сессии: %v", err)
+			}
+		})
 	}
-	for label, text := range map[string]string{"archiveFailed": textArchiveFailed, "referenceNotReady": textReferenceNotReady, "cropFailed": textCropFailed} {
-		check(label, text)
-	}
+	texttest.Check(t, texttest.Read(t, "reference-images.ts", "referenceImageTexts"), map[string]string{
+		"archiveFailed": textArchiveFailed,
+		"notReady":      textReferenceNotReady,
+	})
+	texttest.Check(t, texttest.Read(t, "application.ts", "applicationTexts"), map[string]string{
+		"coverCropFailed": textCropFailed,
+	})
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -109,8 +110,18 @@ func TestBindings(t *testing.T) {
 	if err := os.WriteFile(path, []byte("{"), 0o666); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Bindings("test", "acc-1", project); err == nil || !strings.Contains(err.Error(), "повреждён") {
-		t.Fatalf("повреждённый файл: %v", err)
+	// Повреждённый файл нельзя считать пустой библиотекой и затирать при следующей привязке.
+	before := treeHash(t, store.Dir)
+	got, err = store.Bindings("test", "acc-1", project)
+	if !errors.Is(err, brokenBindings{path}) || len(got) != 0 || !strings.Contains(err.Error(), path) {
+		t.Fatalf("ожидался отказ чтения с путём повреждённого файла: %+v %v", got, err)
+	}
+	if treeHash(t, store.Dir) != before {
+		t.Fatal("чтение изменило повреждённый файл привязок")
+	}
+	err = store.Bind("test", Binding{Account: "acc-1", Project: project, Reference: "hero", Look: "look-4"})
+	if !errors.Is(err, brokenBindings{path}) || treeHash(t, store.Dir) != before {
+		t.Fatalf("ожидался отказ записи с сохранением повреждённого файла: %v", err)
 	}
 }
 

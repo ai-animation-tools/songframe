@@ -42,11 +42,12 @@ func reasonRegistry(t *testing.T) *dynvalue.Object {
 }
 
 // TestSceneSaveImpactMaskedInheritance отличает видимое наследование от совпавших и перекрытых значений.
+// Здесь и в SaveImpact проверяем выбор и порядок причин. Сами подписи сверяет TestTextsMatchFrontend.
 func TestSceneSaveImpactMaskedInheritance(t *testing.T) {
 	tests := []struct{ name, source, value, mask, want string }{
-		{"другая ссылка с теми же значениями", "M03", "погашена", "", "изменена постановка плана, изменена ссылка на состояние"},
-		{"обе версии перекрывают наследование", "M01", "включена", `"mode":"прикрыта",`, "изменена постановка плана"},
-		{"своя правка и видимое наследование", "M01", "включена", "", "изменена постановка плана, изменилось состояние, унаследованное от M01"},
+		{"другая ссылка с теми же значениями", "M03", "погашена", "", textImpactStaging + ", " + textImpactStateLinkChanged},
+		{"обе версии перекрывают наследование", "M01", "включена", `"mode":"прикрыта",`, textImpactStaging},
+		{"своя правка и видимое наследование", "M01", "включена", "", textImpactStaging + ", " + textImpactInherited("M01")},
 	}
 	parse := func(t *testing.T, source, mode, mask, label string) *dynvalue.Object {
 		t.Helper()
@@ -86,29 +87,29 @@ func TestSceneSaveImpactIndependentReasons(t *testing.T) {
 	}{
 		{"только точка", func(_, shot, _, _ *dynvalue.Object) {
 			reasonObject(shot, "viewpoint").Set("side", "west")
-		}, "изменена только точка съёмки"},
+		}, textImpactViewpoint},
 		{"точка и границы", func(_, shot, _, _ *dynvalue.Object) {
 			reasonObject(shot, "viewpoint").Set("side", "west")
 			shot.Set("end_frame_exclusive", 61.0)
-		}, "изменена точка съёмки, сдвинуты границы плана"},
+		}, textImpactViewpointMixed + ", " + textImpactBounds},
 		{"границы без точки", func(_, shot, _, _ *dynvalue.Object) {
 			shot.Set("end_frame_exclusive", 61.0)
-		}, "сдвинуты границы плана"},
+		}, textImpactBounds},
 		{"точка и другое поле постановки", func(_, shot, _, _ *dynvalue.Object) {
 			reasonObject(shot, "viewpoint").Set("side", "west")
 			shot.Set("camera", "неподвижно")
-		}, "изменена постановка плана"},
+		}, textImpactStaging},
 		{"точка и все внешние причины", func(draft, shot, source, part *dynvalue.Object) {
 			reasonObject(shot, "viewpoint").Set("side", "west")
 			shot.Set("end_frame_exclusive", 61.0)
 			reasonObject(source, "state_changes", "after", "lamp").Set("mode", "включена")
 			draft.Set("visual_direction", "жёсткий свет")
 			part.Set("direction", "крупный кадр")
-		}, "изменена точка съёмки, сдвинуты границы плана, изменилось состояние, унаследованное от M01, изменены общие визуальные правила, изменено направление части"},
+		}, textImpactViewpointMixed + ", " + textImpactBounds + ", " + textImpactInherited("M01") + ", " + textImpactVisual + ", " + textImpactDirection},
 		{"своя постановка и независимое наследование", func(_, shot, source, _ *dynvalue.Object) {
 			shot.Set("camera", "неподвижно")
 			reasonObject(source, "state_changes", "after", "lamp").Set("mode", "включена")
-		}, "изменена постановка плана, изменилось состояние, унаследованное от M01"},
+		}, textImpactStaging + ", " + textImpactInherited("M01")},
 		{"своё состояние", func(_, shot, _, _ *dynvalue.Object) {
 			changes := dynvalue.NewObject()
 			after := dynvalue.NewObject()
@@ -117,13 +118,13 @@ func TestSceneSaveImpactIndependentReasons(t *testing.T) {
 			after.Set("lamp", lamp)
 			changes.Set("after", after)
 			shot.Set("state_changes", changes)
-		}, "изменена постановка плана"},
+		}, textImpactStaging},
 		{"правка направления чужой части", func(draft, _, _, _ *dynvalue.Object) {
 			reasonObject(draft, "sequences", "0").Set("direction", "крупный кадр")
 		}, ""},
 		{"одни общие правила", func(draft, _, _, _ *dynvalue.Object) {
 			draft.Set("visual_direction", "жёсткий свет")
-		}, "изменены общие правила или направление части"},
+		}, textImpactGlobalRules},
 		{"смена порядка ключей внутри точки", func(_, shot, _, _ *dynvalue.Object) {
 			view := reasonObject(shot, "viewpoint")
 			location := view.Value("location")

@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
+import { sourcesTexts } from '@shared/texts/sources';
+import { DEFAULT_SOURCE_KINDS, type SourceKind } from '@shared/types';
 import { analyzeLyrics } from '@shared/lyrics';
+import type { FileForm } from './types';
 import { TrackSection } from './components/TrackSection';
 import { CoverSection } from './components/CoverSection';
 import { LyricsSection } from './components/LyricsSection';
@@ -54,11 +57,12 @@ describe('загрузка исходников', () => {
     expect(html).not.toContain('Выбрать MP3</button>');
   });
 
-  it('оставляет описание референса обычным полем и сохраняет загрузку изображений', () => {
-    const html = renderToStaticMarkup(
+  const name = 'Герой & друг';
+  function editor(kinds: SourceKind[], files: FileForm[] = []) {
+    return renderToStaticMarkup(
       createElement(ReferenceEditor, {
-        reference: { key: 1, id: 'hero', kind: 'character', name: 'Герой', short_name: '', description: '', prompt: '', files: [] },
-        kinds: [],
+        reference: { key: 1, id: 'hero', kind: 'character', name, short_name: '', description: '', prompt: '', files },
+        kinds,
         duplicateId: false,
         filePath: (path: string) => path,
         fileUrl: String,
@@ -72,12 +76,44 @@ describe('загрузка исходников', () => {
         onRemoveFile: vi.fn()
       })
     );
-    expect(html).toContain('Общее описание сущности');
-    expect(html).not.toContain('Загрузка описания референса');
-    expect(html).toContain('Выбрать изображения референса Герой');
-    // Ошибки референса видны в самой карточке, а не только в общем списке страницы.
-    expect(html).toContain('Добавьте хотя бы одно изображение.');
-    expect(html).toContain('Выберите тип из списка');
+  }
+
+  it('оставляет описание референса обычным полем и сохраняет загрузку изображений', () => {
+    const html = editor(DEFAULT_SOURCE_KINDS);
+    // Вторая область загрузки для описания была бы ошибкой при любом доступном имени.
+    const labels = [...html.matchAll(/<label[^>]*for="([^"]+)"[^>]*>([^<]*)<\/label>/g)];
+    const description = labels.find(([, , text]) => text === renderToStaticMarkup(sourcesTexts.entityDescription));
+    expect(description).toBeDefined();
+    expect(html.match(/<textarea[^>]*>/g) ?? []).toContainEqual(expect.stringContaining(`id="${description![1]}"`));
+    const zones = html.match(/<[^>]*data-file-drop-target[^>]*>/g) ?? [];
+    expect(zones).toHaveLength(1);
+    const label = sourcesTexts.pickReferenceImages({ name });
+    expect(label).toContain(name);
+    expect(zones[0]).toContain('role="button"');
+    expect(zones[0]).toContain(`aria-label="${renderToStaticMarkup(label)}`);
+    expect(zones[0]).toContain('tabindex="0"');
+  });
+
+  it('показывает ошибки типа и изображений независимо в самой карточке', () => {
+    const missing = editor([]);
+    const type = missing.match(/<div[^>]*role="combobox"[^>]*>/)?.[0];
+    expect(type).toContain('aria-invalid="true"');
+    const hint = type?.match(/aria-describedby="([^"]+)"/)?.[1];
+    expect(hint).toBeTruthy();
+    expect(missing).toContain(`id="${hint}">${renderToStaticMarkup(sourcesTexts.kindRequired)}</p>`);
+    const known = editor(DEFAULT_SOURCE_KINDS);
+    expect(known).not.toContain(renderToStaticMarkup(sourcesTexts.kindRequired));
+    const validType = known.match(/<div[^>]*role="combobox"[^>]*>/)?.[0];
+    expect(validType).toBeDefined();
+    expect(validType).not.toContain('aria-invalid="true"');
+    for (const html of [missing, known]) {
+      expect(html).toContain(`>${renderToStaticMarkup(sourcesTexts.imageRequired)}</p>`);
+      expect(html).toContain(renderToStaticMarkup(sourcesTexts.needsCorrection));
+    }
+    // С файлом карточка свёрнута. В её заголовке после исправления обоих полей нет предупреждения.
+    const complete = editor(DEFAULT_SOURCE_KINDS, [{ key: 2, sourcePath: '/front.png', view: 'front', note: '', prompt: '' }]);
+    expect(complete).toContain(renderToStaticMarkup(name));
+    expect(complete).not.toContain(renderToStaticMarkup(sourcesTexts.needsCorrection));
   });
 
   it('показывает удаление обложки на изображении отдельным действием от загрузки', () => {

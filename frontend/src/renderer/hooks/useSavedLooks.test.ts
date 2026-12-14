@@ -128,10 +128,14 @@ describe('сохранённые образы: порядок чтения и д
     const old = deferred<SavedLooksView>();
     api.view.mockReturnValueOnce(old.promise);
     render().refresh();
-    const result = await render().run(async () => {
-      throw new Error('Привязка отклонена');
+    // Ошибка привязки принадлежит окну. Не повторяем действие и не подменяем его результат старым чтением.
+    const failure = new Error('Привязка отклонена');
+    const bind = vi.fn(async () => {
+      throw failure;
     });
-    expect(result).toBe('Привязка отклонена');
+    expect(await render().run(bind)).toBe(failure.message);
+    expect(bind).toHaveBeenCalledExactlyOnceWith('/synthetic/alpha');
+    expect(api.view).toHaveBeenCalledTimes(2);
     expect(render()).toMatchObject({ view: view('initial'), loading: false, loadError: null });
     old.resolve(view('obsolete'));
     await settle();
@@ -139,11 +143,17 @@ describe('сохранённые образы: порядок чтения и д
   });
 
   it('действие очищает ошибку прежнего чтения', async () => {
-    api.view.mockRejectedValueOnce(new Error('Библиотека недоступна'));
+    const failure = new Error('Библиотека недоступна');
+    api.view.mockRejectedValueOnce(failure);
     render();
     await settle();
-    expect(render()).toMatchObject({ loading: false, loadError: 'Библиотека недоступна' });
-    await render().run(async () => view('bound'));
+    expect(render()).toMatchObject({ view: null, loading: false, loadError: failure.message });
+    const operation = deferred<SavedLooksView>();
+    const result = render().run(() => operation.promise);
+    expect(render()).toMatchObject({ view: null, loading: false, loadError: null });
+    operation.resolve(view('bound'));
+    expect(await result).toBeNull();
+    expect(api.view).toHaveBeenCalledExactlyOnceWith('/synthetic/alpha', false);
     expect(render()).toMatchObject({ view: view('bound'), loading: false, loadError: null });
   });
 
@@ -215,12 +225,14 @@ describe('сохранённые образы: жизненный цикл эк�
   });
 
   it('project=null очищает прежнюю ошибку чтения', async () => {
-    api.view.mockRejectedValueOnce(new Error('Библиотека недоступна'));
+    const failure = new Error('Библиотека недоступна');
+    api.view.mockRejectedValueOnce(failure);
     render();
     await settle();
-    expect(render().loadError).toBe('Библиотека недоступна');
+    expect(render().loadError).toBe(failure.message);
     render(null);
     expect(render(null)).toMatchObject({ view: null, loading: false, loadError: null });
+    expect(api.view).toHaveBeenCalledExactlyOnceWith('/synthetic/alpha', false);
   });
 });
 

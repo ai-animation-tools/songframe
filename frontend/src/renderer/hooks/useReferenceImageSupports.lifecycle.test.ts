@@ -85,17 +85,20 @@ afterEach(() => {
 
 describe('жизненный цикл проверки выбранных опор', () => {
   it('перехватывает синхронную ошибку существующего метода как ошибку чтения', async () => {
+    const failure = new Error('Опора повреждена');
     inspect.mockImplementationOnce(() => {
-      throw new Error('Опора повреждена');
+      throw failure;
     });
     expect(() => RenderHook([first])).not.toThrow();
     await settle();
     expect(RenderHook([first])).toMatchObject({
       ready: false,
       loading: false,
-      error: 'Опора повреждена',
+      error: failure.message,
+      notes: '',
       input: { images: [] }
     });
+    expect(inspect).toHaveBeenCalledExactlyOnceWith({ images: [{ path: first.path, label: first.label }] });
   });
 
   it('поздняя ошибка прежнего выбора не заменяет успешный результат текущего', async () => {
@@ -154,11 +157,12 @@ describe('жизненный цикл проверки выбранных опо
   });
 
   it('показывает ошибку проверки и повторяет чтение только по retry', async () => {
-    inspect.mockRejectedValueOnce(new Error('Опора недоступна'));
+    const failure = new Error('Опора недоступна');
+    inspect.mockRejectedValueOnce(failure);
     RenderHook([first]);
     await settle();
     const failed = RenderHook([first]);
-    expect(failed).toMatchObject({ ready: false, loading: false, error: 'Опора недоступна', input: { images: [] } });
+    expect(failed).toMatchObject({ ready: false, loading: false, error: failure.message, notes: '', input: { images: [] } });
     RenderHook([first]);
     expect(inspect).toHaveBeenCalledTimes(1);
     const retry = deferred();
@@ -166,9 +170,16 @@ describe('жизненный цикл проверки выбранных опо
     failed.retry();
     expect(RenderHook([first])).toMatchObject({ ready: false, loading: true, error: null });
     expect(inspect).toHaveBeenCalledTimes(2);
-    retry.resolve([image(first)]);
+    // Примечание возвращается в конструктор только вместе с проверенными данными по тому же файлу.
+    expect(inspect).toHaveBeenNthCalledWith(2, { images: [{ path: first.path, label: first.label }] });
+    const checked = image(first);
+    retry.resolve([checked]);
     await settle();
-    expect(RenderHook([first])).toMatchObject({ ready: true, loading: false, error: null });
+    const ready = RenderHook([first]);
+    expect(ready).toMatchObject({ ready: true, loading: false, error: null });
+    expect(ready.input.images).toEqual([{ path: first.path, label: first.label, sha256: checked.sha256 }]);
+    expect(ready.notes).toContain(first.note);
+    expect(inspect).toHaveBeenCalledTimes(2);
   });
 
   it.each([

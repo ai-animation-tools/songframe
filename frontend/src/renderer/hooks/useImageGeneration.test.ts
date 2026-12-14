@@ -2,6 +2,7 @@ import type * as React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReferenceImageGenerationInput } from '@shared/reference-image-generation';
 import type { CoverGenerationSession } from '@shared/cover-generation';
+import { settle } from '../testing/hookHarness';
 import { useImageGeneration } from './useImageGeneration';
 
 const fixture = vi.hoisted(() => ({
@@ -335,14 +336,33 @@ describe('восстановление архивной попытки рефе�
     }
   });
 
-  it('показывает ошибку архива и не возобновляет подготовку или неизвестную отправку с problem', async () => {
-    api.list.mockRejectedValue(new Error('Архив не прочитан'));
+  it('завершает чтение архива с ошибкой без открытия сессии и новой отправки', async () => {
+    const failure = new Error('Архив не прочитан');
+    api.list.mockRejectedValueOnce(failure);
     RenderHook();
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(RenderHook().archiveError).toBe('Архив не прочитан');
-    await RenderHook().resume({ ...attempt, status: 'unknown', problem: 'Не сохранён ID отправки' });
+    await settle();
+    expect(RenderHook()).toMatchObject({ archiveError: failure.message, archiveLoading: false, archive: [], session: null, error: null });
+    expect(api.list).toHaveBeenCalledExactlyOnceWith('/project');
     expect(api.resume).not.toHaveBeenCalled();
+    expect(api.create).not.toHaveBeenCalled();
+    expect(api.prepare).not.toHaveBeenCalled();
+    expect(api.generate).not.toHaveBeenCalled();
+  });
+
+  // При успешном чтении запрет относится к конкретной записи. Проверяем его и у прямого вызова.
+  it.each(['prepared', 'unknown'])('не возобновляет запись архива %s с причиной отказа', async (status) => {
+    const blocked = { ...attempt, status, problem: status === 'prepared' ? 'Запрос не отправлен' : 'Не сохранён ID отправки' };
+    api.list.mockResolvedValueOnce([blocked]);
+    RenderHook();
+    await settle();
+    const loaded = RenderHook();
+    expect(loaded).toMatchObject({ archiveError: null, archiveLoading: false, archive: [blocked] });
+    const result = await loaded.resume(loaded.archive[0]);
+    expect(api.resume).not.toHaveBeenCalled();
+    expect(result).toBeNull();
+    expect(RenderHook()).toMatchObject({ session: null, working: false, archive: [blocked] });
+    expect(api.create).not.toHaveBeenCalled();
+    expect(api.prepare).not.toHaveBeenCalled();
     expect(api.generate).not.toHaveBeenCalled();
   });
 

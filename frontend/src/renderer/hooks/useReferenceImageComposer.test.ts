@@ -113,20 +113,25 @@ describe('конструктор полного промпта референс�
   });
 
   it('ошибка optional context оставляет ручной режим, а повтор чтения сохраняет ручные правки', async () => {
-    api.mockRejectedValueOnce(new Error('Не прочитан файл песни'));
+    const failure = new Error('Не прочитан файл песни');
+    api.mockRejectedValueOnce(failure);
     RenderHook();
-    await settle();
-    expect(RenderHook().error).toBe('Не прочитан файл песни');
-    expect(RenderHook().ready).toBe(false);
-    RenderHook().withoutContext();
-    RenderHook().edit('Точный самостоятельный промпт');
-    expect(RenderHook().ready).toBe(true);
-    RenderHook().retry();
+    const failed = await settle();
+    expect(failed).toMatchObject({ error: failure.message, loading: false, ready: false, manual: false, withoutClipContext: false, context: null });
+    expect(api).toHaveBeenCalledExactlyOnceWith('/project', undefined);
+    // Вручную введённый текст принадлежит пользователю и после восстановления разделов клипа.
+    failed.withoutContext();
+    const prompt = 'Точный самостоятельный промпт';
+    RenderHook().edit(prompt);
+    const edited = RenderHook();
+    expect(edited).toMatchObject({ ready: true, manual: true, prompt });
+    expect(api).toHaveBeenCalledTimes(1);
+    edited.retry();
     RenderHook();
-    await settle();
+    const restored = await settle();
     expect(api).toHaveBeenCalledTimes(2);
-    expect(RenderHook().error).toBeNull();
-    expect(RenderHook().prompt).toBe('Точный самостоятельный промпт');
+    expect(api).toHaveBeenLastCalledWith('/project', undefined);
+    expect(restored).toMatchObject({ error: null, loading: false, ready: true, manual: true, withoutClipContext: false, context, prompt });
   });
 
   it('без контекста конструктор остаётся живым, а успешный повтор возвращает разделы клипа', async () => {

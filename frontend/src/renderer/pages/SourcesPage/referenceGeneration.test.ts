@@ -1,7 +1,9 @@
 import type * as React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SourcesInput, SourcesView } from '@shared/types';
+import { referenceImageTexts } from '@shared/texts/reference-images';
 import { sourcesTexts } from '@shared/texts/sources';
+import { deferred } from '../../testing/hookHarness';
 import { ReferenceTargetChangedError } from '../../hooks/useImageGeneration';
 import { useSourcesForm } from './useSourcesForm';
 
@@ -249,48 +251,72 @@ describe('проверка удаления до изменения формы',
         { key: 502, sourcePath: '/uploads/new.png', view: 'side', note: '', prompt: '' }
       ]
     });
-    form.ideaProps.onChange('Несохранённая идея');
-    return { key, form: RenderHook() };
+    const idea = 'Несохранённая идея';
+    form.ideaProps.onChange(idea);
+    const current = RenderHook();
+    // Отдельный снимок поймает и изменение массива на месте, пока кастинг проверяет удаление.
+    const before = structuredClone(current.referencesProps.refs);
+    function expectRefusal(message: string) {
+      const after = RenderHook();
+      expect(after.referencesProps.refs).toStrictEqual(before);
+      expect(after.referencesProps.removalProblems[key]).toBe(message);
+      expect(after.referencesProps.removalPending).toEqual([]);
+      expect(after.ideaProps.idea).toBe(idea);
+      expect(after.dirty).toBe(true);
+      expect(fixture.notify).toHaveBeenLastCalledWith(message, 'warning');
+      expect(api.save).not.toHaveBeenCalled();
+      expect(api.view).toHaveBeenCalledTimes(1);
+    }
+    return { key, form: current, before, expectRefusal };
   }
-  it('не удаляет используемое изображение и весь референс, сохраняя все черновики', async () => {
-    const { key, form } = await withFiles();
-    castView.mockResolvedValue({ cast: { entities: [{ name: 'Олег', images: ['characters/hero.png'] }] }, problems: [] });
-    const before = form.referencesProps.refs;
+  it.each(['file', 'reference'])('не удаляет используемое изображение или весь референс (%s), сохраняя черновики', async (target) => {
+    const { key, form, expectRefusal } = await withFiles();
+    const owner = { name: 'Олег', images: ['characters/hero.png'] };
+    const other = { name: 'Ирина', images: ['characters/other.png'] };
+    castView.mockResolvedValue({ cast: { entities: [other, owner] }, problems: [] });
+    if (target === 'file') await form.referencesProps.onRemoveFile(key, 501);
+    else await form.referencesProps.onRemove(key);
+    expect(castView).toHaveBeenCalledExactlyOnceWith(fixture.project);
+    const usedBy = sourcesTexts.referenceRemovalUsedBy({ names: owner.name });
+    expect(usedBy).toContain(owner.name);
+    expectRefusal(`${referenceImageTexts.imageInUse} ${usedBy}`);
+  });
+  it.each(['read', 'damaged'])('при отказе проверки кастинга (%s) оставляет файл, новый убирает без чтения', async (reason) => {
+    const { key, form, before, expectRefusal } = await withFiles();
+    const failure = new Error(reason === 'read' ? 'Нет доступа' : 'Файл повреждён');
+    if (reason === 'read') castView.mockRejectedValueOnce(failure);
+    else castView.mockResolvedValueOnce({ cast: null, problems: [failure.message] });
     await form.referencesProps.onRemoveFile(key, 501);
-    expect(RenderHook().referencesProps.refs).toEqual(before);
-    expect(RenderHook().referencesProps.removalProblems[key]).toContain('Используют: Олег');
-    await RenderHook().referencesProps.onRemove(key);
-    expect(RenderHook().referencesProps.refs).toEqual(before);
-    expect(RenderHook().ideaProps.idea).toBe('Несохранённая идея');
+    expectRefusal(`${sourcesTexts.referenceRemovalCheckFailed} ${failure.message}`);
+    await RenderHook().referencesProps.onRemoveFile(key, 502);
+    expect(RenderHook().referencesProps.refs[0].files).toStrictEqual([before[0].files[0]]);
+    expect(castView).toHaveBeenCalledExactlyOnceWith(fixture.project);
     expect(api.save).not.toHaveBeenCalled();
   });
-  it('при ошибке или повреждении кастинга оставляет файл; новый файл можно убрать без чтения кастинга', async () => {
-    const { key, form } = await withFiles();
-    castView.mockRejectedValueOnce(new Error('Нет доступа'));
-    await form.referencesProps.onRemoveFile(key, 501);
-    expect(RenderHook().referencesProps.refs[0].files).toHaveLength(2);
-    castView.mockResolvedValue({ cast: null, problems: ['Файл повреждён'] });
-    await RenderHook().referencesProps.onRemoveFile(key, 501);
-    expect(RenderHook().referencesProps.refs[0].files).toHaveLength(2);
-    await RenderHook().referencesProps.onRemoveFile(key, 502);
-    expect(RenderHook().referencesProps.refs[0].files.map((file) => file.key)).toEqual([501]);
-    expect(castView).toHaveBeenCalledTimes(2);
-  });
   it('проверяет свежее использование при повторе и сохраняет соседнюю правку во время чтения', async () => {
-    const { key, form } = await withFiles();
-    let finish!: (value: unknown) => void;
-    castView.mockReturnValueOnce(
-      new Promise((resolve) => {
-        finish = resolve;
-      })
-    );
-    const removing = form.referencesProps.onRemoveFile(key, 501);
-    form.ideaProps.onChange('Идея изменена во время проверки');
-    RenderHook();
-    finish({ cast: { entities: [] }, problems: [] });
-    await removing;
-    expect(RenderHook().referencesProps.refs[0].files.map((file) => file.key)).toEqual([502]);
-    expect(RenderHook().ideaProps.idea).toBe('Идея изменена во время проверки');
+    const { key, form, before } = await withFiles();
+    const free = { cast: { entities: [] }, problems: [] };
+    const check = deferred<typeof free>();
+    castView.mockRejectedValueOnce(new Error('Нет доступа')).mockReturnValueOnce(check.promise);
+    await form.referencesProps.onRemoveFile(key, 501);
+    const retry = RenderHook().referencesProps;
+    expect(retry.removalProblems[key]).toBeTruthy();
+    const removing = retry.onRemoveFile(key, 501);
+    const updatedIdea = 'Идея изменена во время проверки';
+    form.ideaProps.onChange(updatedIdea);
+    const pending = RenderHook().referencesProps;
+    expect(pending.removalPending).toEqual([key]);
+    expect(pending.refs).toStrictEqual(before);
+    const duplicate = pending.onRemove(key);
+    expect(castView).toHaveBeenCalledTimes(2);
+    check.resolve(free);
+    await Promise.all([removing, duplicate]);
+    const after = RenderHook();
+    expect(after.referencesProps.refs[0].files).toStrictEqual([before[0].files[1]]);
+    expect(after.referencesProps.removalPending).toEqual([]);
+    expect(after.referencesProps.removalProblems[key]).toBeUndefined();
+    expect(after.ideaProps.idea).toBe(updatedIdea);
+    expect(api.save).not.toHaveBeenCalled();
   });
 });
 

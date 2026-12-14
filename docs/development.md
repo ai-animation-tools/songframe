@@ -330,6 +330,10 @@ go test -count=1 -run '^Test(PathArg|Prop|ManifestTypeErrors)$' ./internal/dynva
 
 Собранный бинарник поддерживает флаги проверки (`main.go`). Обычный запуск отчётов не пишет и сам не закрывается.
 
+В режиме `--smoke` [SmokeResult](../internal/app/smoke.go) фиксирует первый исход. Успех требует вызова `FrontendReady` после успешного `State` и записи снимка в отчёт. При таймауте или раннем закрытии окна в отчёт попадает исходное пояснение без снимка. Поздний сигнал не меняет итог и не повторяет запись, даже если первая попытка записи не удалась. Скрипты [хоста](../scripts/smoke-host.sh), [AppImage](../scripts/smoke-appimage.sh) и [deb](../scripts/smoke-deb.sh) ищут в JSON точную запись `"passed": true` с пробелом.
+
+[Тесты отчёта](../internal/app/smoke_test.go) проверяют обе очередности сигналов, сохранность файлов и причины ошибок создания папки и открытия файла. Запуск без окна и сборки поставки — `go test -count=1 -run '^Test(Smoke|FrontendReady|StateStorageFailure)' ./internal/app`.
+
 ```sh
 # Запуск интерфейса: успешный вызов State из frontend и монтирование страницы.
 SONGFRAME_LOCAL_DIR=/tmp/songframe-smoke-profile \

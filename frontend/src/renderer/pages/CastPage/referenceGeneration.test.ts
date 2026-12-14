@@ -2,9 +2,14 @@ import type * as React from 'react';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CastFile, CastView } from '@shared/types';
+import { castTexts } from '@shared/texts/cast';
+import { commonTexts } from '@shared/texts/common';
+import { sourcesTexts } from '@shared/texts/sources';
 import { CastPage } from './CastPage';
 import { CastEntityCard } from './components/CastEntityCard';
+import { ImageGenerateButton } from '../../components/ImageGenerateButton';
 import { ImageGenerateDialog } from '../../components/ImageGenerateDialog';
+import { ReferenceTargetChangedError } from '../../hooks/useImageGeneration';
 
 const fixture = vi.hoisted(() => ({
   project: '/project-a',
@@ -40,7 +45,13 @@ vi.mock('react-router-dom', () => ({
 }));
 vi.mock('../../components/PageLoader', () => ({ usePageLoading: vi.fn() }));
 vi.mock('../../state', () => ({
-  useApp: () => ({ state: { current: fixture.project }, refresh: fixture.refresh, notify: fixture.notify, describeError: fixture.describeError })
+  useApp: () => ({
+    state: { current: fixture.project },
+    aiAccess: { image: { selected: true, available: true, provider: 'test' } },
+    refresh: fixture.refresh,
+    notify: fixture.notify,
+    describeError: fixture.describeError
+  })
 }));
 
 const cast: CastFile = {
@@ -54,7 +65,7 @@ const cast: CastFile = {
 const view: CastView = { cast, manifest: null, imagePaths: {}, problems: [] };
 const api = { view: vi.fn(), attach: vi.fn(), close: vi.fn() };
 type Node = ReactElement<Record<string, unknown>>;
-function nodes(value: ReactNode): Node[] {
+function nodes(value: ReactNode): ReactElement[] {
   if (Array.isArray(value)) return value.flatMap(nodes);
   if (!isValidElement(value)) return [];
   const node = value as Node;
@@ -65,12 +76,38 @@ function RenderPage() {
   return nodes(CastPage());
 }
 function cards() {
-  return RenderPage().filter((node) => node.type === CastEntityCard);
+  return RenderPage().filter((node): node is ReactElement<React.ComponentProps<typeof CastEntityCard>> => node.type === CastEntityCard);
+}
+/** Проверяем действие после передачи причины через карточку до самой кнопки. */
+function generationButtons() {
+  return cards().map((card) => {
+    const content = CastEntityCard(card.props);
+    const button = nodes(content).find((node) => node.type === ImageGenerateButton);
+    if (!button) throw new Error('В карточке нет кнопки генерации');
+    const { disabled, disabledReason } = (ImageGenerateButton(button.props as React.ComponentProps<typeof ImageGenerateButton>) as Node).props;
+    return { disabled, disabledReason };
+  });
 }
 function generation() {
   const dialog = RenderPage().find((node) => node.type === ImageGenerateDialog);
   if (!dialog) throw new Error('Нет диалога генерации сущности');
-  return dialog.props;
+  return dialog.props as React.ComponentProps<typeof ImageGenerateDialog>;
+}
+
+/** До успешной привязки нельзя закрыть оригинал или заменить введённые данные ответом сервиса. */
+function expectNoPublication() {
+  expect(api.view).not.toHaveBeenCalled();
+  expect(api.close).not.toHaveBeenCalled();
+  expect(fixture.refresh).not.toHaveBeenCalled();
+  expect(fixture.notify).not.toHaveBeenCalled();
+  expect(cards().map((node) => node.props.entity)).toStrictEqual(cast.entities);
+}
+
+function expectPublication() {
+  expect(api.view).toHaveBeenCalledExactlyOnceWith('/project-a');
+  expect(fixture.refresh).toHaveBeenCalledTimes(1);
+  expect(api.close).toHaveBeenCalledExactlyOnceWith('accepted');
+  expect(fixture.notify).toHaveBeenCalledExactlyOnceWith(castTexts.imageAttached, 'success');
 }
 
 beforeEach(() => {
@@ -114,7 +151,7 @@ describe('генерация для сохранённой сущности ка
     saved.entities[1].images = ['references/world.png'];
     fixture.states[2] = { ...view, cast: saved };
     fixture.states[3] = structuredClone(saved);
-    (cards()[0].props.onGenerate as () => void)();
+    cards()[0].props.onGenerate();
     expect(generation().referenceInput).toEqual({
       images: [
         { path: '/project-a/source/characters/hero.png', label: 'Другое' },
@@ -137,7 +174,7 @@ describe('генерация для сохранённой сущности ка
       manifest: { references: [{ id: 'hero', name: 'Герой', files }] }
     };
     fixture.states[3] = structuredClone(saved);
-    (cards()[0].props.onGenerate as () => void)();
+    cards()[0].props.onGenerate();
     expect(generation().referenceInput).toEqual({
       images: [
         { path: '/project-a/source/characters/hero-profile.jpg', label: 'Сбоку', note: 'Сохранить силуэт' },
@@ -148,59 +185,78 @@ describe('генерация для сохранённой сущности ка
   });
 
   it('пустые изображения не мешают генерации сохранённой сущности, включая мир; правки требуют Save', () => {
-    expect(cards().map((node) => node.props.generationDisabledReason)).toEqual([null, null]);
-    const edited = JSON.parse(JSON.stringify(cast)) as CastFile;
+    expect(generationButtons()).toEqual(Array(2).fill({ disabled: false, disabledReason: null }));
+    const edited = structuredClone(cast);
     edited.entities[0].appearance = 'Синяя куртка';
     fixture.states[3] = edited;
-    expect(cards().map((node) => node.props.generationDisabledReason)).toEqual([
-      'Сначала сохраните правки кастинга, включая новую сущность.',
-      'Сначала сохраните правки кастинга, включая новую сущность.'
-    ]);
+    expect(generationButtons()).toEqual(Array(2).fill({ disabled: true, disabledReason: castTexts.imageGenerationSaveFirst }));
+    fixture.states[4] = true;
+    expect(generationButtons()).toEqual(Array(2).fill({ disabled: true, disabledReason: commonTexts.operationPending }));
   });
 
   it('передаёт имя и внешность без сюжетной роли и прикрепляет результат только выбранной сущности', async () => {
-    (cards()[0].props.onGenerate as () => void)();
+    cards()[0].props.onGenerate();
     const props = generation();
     expect(props.target).toBe('Герой');
     expect(props.initialPrompt).toBe('Создай изображение референса для музыкального клипа. Объект: Герой.');
     expect(props.referenceDescription).toBe('Красная куртка');
     expect(props.referenceDescription).not.toContain('Водитель');
-    expect((cards()[0].props.entity as CastFile['entities'][number]).role).toBe('Водитель');
-    await (props.onAccepted as (result: { id: string; path: string; prompt: string }) => Promise<void>)({
+    expect(cards()[0].props.entity.role).toBe('Водитель');
+    await props.onAccepted({
       id: 'accepted',
       path: '/tmp/full.png',
       prompt: 'Герой'
     });
     expect(api.attach).toHaveBeenCalledExactlyOnceWith('accepted', 'hero', undefined);
-    expect(api.view).toHaveBeenCalledExactlyOnceWith('/project-a');
-    expect(api.close).toHaveBeenCalledExactlyOnceWith('accepted');
-    expect(fixture.notify).toHaveBeenCalledWith('Изображение добавлено к сущности и сохранено в исходниках', 'success');
+    expectPublication();
   });
 
   it('ошибка привязки не закрывает диалог и позволяет повторить тот же accept callback', async () => {
-    api.attach.mockRejectedValueOnce(new Error('Не удалось сохранить'));
-    (cards()[0].props.onGenerate as () => void)();
-    const props = generation();
-    const accept = props.onAccepted as (result: { id: string; path: string; prompt: string }) => Promise<void>;
-    const result = { id: 'accepted', path: '/tmp/full.png', prompt: 'Герой' };
-    await expect(accept(result)).rejects.toThrow('Не удалось сохранить');
-    expect(generation().target).toBe('Герой');
-    expect(api.close).not.toHaveBeenCalled();
+    const failure = new Error('Не удалось сохранить');
+    api.attach.mockRejectedValueOnce(failure);
+    cards()[0].props.onGenerate();
+    const { onAccepted: accept } = generation();
+    const result = { id: 'accepted', path: '/tmp/full.png', prompt: 'Герой', view: 'side' as const };
+    const before = { ...result };
+    await expect(accept(result)).rejects.toBe(failure);
+    expect(result).toStrictEqual(before);
+    expect(generation().target).toBe(cast.entities[0].name);
+    expect(api.attach).toHaveBeenCalledExactlyOnceWith('accepted', 'hero', 'side');
+    expectNoPublication();
     await accept(result);
     expect(api.attach.mock.calls).toEqual([
-      ['accepted', 'hero', undefined],
-      ['accepted', 'hero', undefined]
+      ['accepted', 'hero', 'side'],
+      ['accepted', 'hero', 'side']
     ]);
+    expectPublication();
   });
 
   it('скрывает диалог при смене проекта и отклоняет callback прежнего объекта', async () => {
-    (cards()[0].props.onGenerate as () => void)();
+    cards()[0].props.onGenerate();
     const props = generation();
+    // Возврат к той же папке не восстанавливает право старого окна записать результат.
+    for (const project of ['/project-b', '/project-a']) {
+      fixture.project = project;
+      const page = RenderPage();
+      if (project === '/project-b') expect(page.some((node) => node.type === ImageGenerateDialog)).toBe(false);
+      const result = { id: 'accepted', path: '/tmp/full.png' };
+      const before = { ...result };
+      const pending = props.onAccepted(result);
+      await expect(pending).rejects.toBeInstanceOf(ReferenceTargetChangedError);
+      await expect(pending).rejects.toHaveProperty('message', sourcesTexts.referenceTargetChanged);
+      expect(result).toStrictEqual(before);
+      expect(api.attach).not.toHaveBeenCalled();
+      expectNoPublication();
+    }
+  });
+
+  it('после смены проекта не публикует поздний успех уже начатой привязки', async () => {
+    cards()[0].props.onGenerate();
+    const pending = generation().onAccepted({ id: 'accepted', path: '/tmp/full.png' });
     fixture.project = '/project-b';
-    expect(RenderPage().some((node) => node.type === ImageGenerateDialog)).toBe(false);
-    await expect((props.onAccepted as (result: { id: string; path: string }) => Promise<void>)({ id: 'accepted', path: '/tmp/full.png' })).rejects.toThrow(
-      'Проект или референс изменился'
-    );
-    expect(api.attach).not.toHaveBeenCalled();
+    RenderPage();
+    await pending;
+    expect(api.attach).toHaveBeenCalledExactlyOnceWith('accepted', 'hero', undefined);
+    expectNoPublication();
   });
 });

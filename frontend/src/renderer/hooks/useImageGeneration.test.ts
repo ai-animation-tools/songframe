@@ -235,17 +235,27 @@ describe('жизненный цикл генерации референса', ()
   });
 
   it('при ошибке attach сохраняет кандидата и повторяет привязку без новой генерации и повторного accept', async () => {
-    const current = await prepareReady();
-    const attach = vi.fn().mockRejectedValueOnce(new Error('Не удалось сохранить привязку')).mockResolvedValueOnce(undefined);
-    await current.accept(attach);
-    expect(RenderHook().error).toBe('Не удалось сохранить привязку');
+    await RenderHook().start(prepared.prompt);
+    const confirmed = RenderHook();
+    const approval = { approvalToken: 'token', promptConfirmed: true } as const;
+    await confirmed.generate(approval);
+    const failure = new Error('Не удалось сохранить привязку');
+    const attach = vi.fn().mockRejectedValueOnce(failure).mockResolvedValueOnce(undefined);
+    await RenderHook().accept(attach);
+    expect(RenderHook().error).toBe(failure.message);
     expect(RenderHook().session?.image).toEqual(ready.image);
     expect(RenderHook().attachmentPending).toBe(true);
-    await RenderHook().generate({ approvalToken: 'token', promptConfirmed: true });
+    expect(attach).toHaveBeenCalledExactlyOnceWith(result);
+    // У старого обработчика ещё есть согласование, поэтому проверяем и его, и текущее окно.
+    await confirmed.generate(approval);
+    await RenderHook().generate(approval);
     await RenderHook().accept(attach);
-    expect(api.accept).toHaveBeenCalledTimes(1);
-    expect(attach).toHaveBeenCalledTimes(2);
+    expect(api.accept).toHaveBeenCalledExactlyOnceWith(prepared.id);
+    expect(attach.mock.calls).toStrictEqual([[result], [result]]);
+    expect(api.create).toHaveBeenCalledTimes(1);
+    expect(api.prepare).toHaveBeenCalledExactlyOnceWith(prepared.id);
     expect(api.generate).toHaveBeenCalledTimes(1);
+    expect(api.close).not.toHaveBeenCalled();
     expect(RenderHook().error).toBeNull();
   });
 

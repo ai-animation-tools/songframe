@@ -1,4 +1,3 @@
-import { sourcesTexts } from '@shared/texts/sources';
 import { castTexts } from '@shared/texts/cast';
 import { commonTexts } from '@shared/texts/common';
 /** Кастинг: сущности клипа, их изображения из исходников, роль, внешность и начальное состояние. */
@@ -15,6 +14,7 @@ import { ImageGenerateDialog } from '../../components/ImageGenerateDialog';
 import { DEFAULT_SOURCE_KINDS, type CastEntity, type CastFile, type CastView } from '@shared/types';
 import { useApp } from '../../state';
 import { RequestScope } from '../../hooks/requestScope';
+import { ReferenceTargetChangedError } from '../../hooks/useImageGeneration';
 import { referenceImageOption } from '../../hooks/referenceImageOptions';
 import { CastEmptyState, CastEntityCard, CastPropertiesEditor, CastToolbar, EntityShotsPanel } from './components';
 import { WORLD } from './constants';
@@ -374,7 +374,7 @@ export function CastPage(): ReactElement {
           acceptedHint={castTexts.acceptedImageHint}
           onClose={() => setGenerationTarget(null)}
           onAccepted={async (result) => {
-            if (!projectCurrent()) throw new Error(sourcesTexts.referenceTargetChanged);
+            if (!projectCurrent()) throw new ReferenceTargetChangedError();
             // При ошибке окно остаётся открытым: повторяется привязка принятого оригинала, а не генерация.
             await window.api.referenceImages.attach(result.id, generationTarget.entity.id, result.view);
             if (!projectCurrent()) return;

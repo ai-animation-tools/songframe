@@ -4,7 +4,7 @@ import { sourcesTexts } from '@shared/texts/sources';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DEFAULT_SOURCE_KINDS, type ReferenceKind, type ReferenceView, type SourceKind, type SourcesInput, type SourcesView } from '@shared/types';
 import { referenceImagePrompt } from '@shared/reference-image-generation';
-import type { ImageGenerationResult } from '../../hooks/useImageGeneration';
+import { ReferenceTargetChangedError, type ImageGenerationResult } from '../../hooks/useImageGeneration';
 import { analyzeLyrics } from '@shared/lyrics';
 import { joinPath } from '../../format';
 import { useApp } from '../../state';
@@ -432,7 +432,7 @@ export function useSourcesForm() {
           acceptedHint: sourcesTexts.acceptedReferenceHint,
           onClose: () => setReferenceTarget(null),
           onAccepted: (result: ImageGenerationResult) => {
-            if (!projectCurrent()) throw new Error(sourcesTexts.referenceTargetChanged);
+            if (!projectCurrent()) throw new ReferenceTargetChangedError();
             generatedRefs.current.add(result.id);
             setRefs((current) =>
               current.map((reference) =>

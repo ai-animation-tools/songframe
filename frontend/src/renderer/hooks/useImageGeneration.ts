@@ -9,6 +9,13 @@ import { priceAllowsGeneration } from '@shared/generation-consent';
 import { aiActionProblem } from '@shared/ai-access';
 import { useApp } from '../state';
 
+/** Обе страницы отклоняют результат прежнего проекта до записи. Ошибка привязки от сервиса остаётся самостоятельной. */
+export class ReferenceTargetChangedError extends Error {
+  constructor() {
+    super(sourcesTexts.referenceTargetChanged);
+  }
+}
+
 export interface ImageGenerationResult {
   id: string;
   path: string;

@@ -4,12 +4,14 @@ import { createElement, isValidElement, type ReactElement, type ReactNode } from
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { CoverGenerationSession } from '@shared/cover-generation';
 import { registerMediaProviderForTests } from '@shared/media-providers';
+import { sourcesTexts } from '@shared/texts/sources';
 import { ImageGenerateDialog } from '../../components/ImageGenerateDialog';
 import { ConfirmationDialog } from '../../components/ConfirmationDialog';
 
 const fixture = vi.hoisted(() => ({
   session: null as CoverGenerationSession | null,
   contextReady: true,
+  attachmentError: null as string | null,
   values: [] as unknown[],
   refs: [] as { current: unknown }[],
   stateIndex: 0,
@@ -68,7 +70,8 @@ vi.mock('../../hooks/useImageGeneration', () => ({
     preparedSha: fixture.session?.requestSha,
     working: false,
     accepting: false,
-    error: null,
+    attachmentPending: !!fixture.attachmentError,
+    error: fixture.attachmentError,
     start: fixture.start,
     next: fixture.next,
     refreshQuote: fixture.refreshQuote,
@@ -116,6 +119,7 @@ function click(node: Node): void {
 describe('согласование изображения референса с текстами словаря', () => {
   beforeEach(() => {
     fixture.contextReady = true;
+    fixture.attachmentError = null;
     fixture.values = [];
     fixture.refs = [];
     fixture.stateIndex = 0;
@@ -270,6 +274,41 @@ describe('согласование изображения референса с 
       await apply({ id: 'reference-session', path: '/tmp/wide.png', prompt: 'Герой', view: 'side' });
       expect(onAccepted).toHaveBeenCalledExactlyOnceWith({ id: 'reference-session', path: '/tmp/wide.png', prompt: 'Герой', view: 'side' });
       expect(onClose).toHaveBeenCalledTimes(1);
+    } finally {
+      restore();
+    }
+  });
+
+  it('после отказа привязки показывает ошибку и разрешает повторить приёмку без новой генерации', async () => {
+    const restore = provider(false);
+    try {
+      const failure = new Error('Не удалось привязать оригинал');
+      const onAccepted = vi.fn().mockRejectedValueOnce(failure).mockResolvedValueOnce(undefined);
+      const onClose = vi.fn();
+      const result = { id: 'cover-session', path: '/tmp/full.png' };
+      fixture.session = { ...fixture.session!, status: 'ready', image: { path: result.path, width: 1024, height: 1024 } };
+      // Стенд подменяет только результат хука. Обе попытки проходят через кнопку окна.
+      const accept = async () => {
+        const tree = draw({ onAccepted, onClose });
+        if (fixture.attachmentError) {
+          expect(tree.some((node) => node.props.severity === 'error' && node.props.children === failure.message)).toBe(true);
+          expect(button(tree, sourcesTexts.more).props).toMatchObject({ disabled: true, disabledReason: sourcesTexts.referenceAttachPending });
+        }
+        const action = button(tree, sourcesTexts.accept);
+        expect(action.props.disabled).toBe(false);
+        click(action);
+        const [apply] = fixture.accept.mock.calls.at(-1)!;
+        await apply(result);
+      };
+      await expect(accept()).rejects.toBe(failure);
+      expect(onClose).not.toHaveBeenCalled();
+      fixture.attachmentError = failure.message;
+      await accept();
+      expect(fixture.accept).toHaveBeenCalledTimes(2);
+      expect(onAccepted.mock.calls).toEqual([[result], [result]]);
+      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(fixture.next).not.toHaveBeenCalled();
+      expect(fixture.generate).not.toHaveBeenCalled();
     } finally {
       restore();
     }

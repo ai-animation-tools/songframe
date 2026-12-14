@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createElement } from 'react';
+import { createElement, type ComponentProps, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { lyricsTexts } from '@shared/texts/lyrics';
 import { analyzeLyrics } from '@shared/lyrics';
 import { sourcesTexts } from '@shared/texts/sources';
 import { IdeaSection } from './components/IdeaSection';
@@ -11,7 +12,7 @@ import { ReferenceFileCard } from './components/ReferenceFileCard';
 
 vi.mock('../../state', () => ({ useApp: () => ({ notify: vi.fn(), describeError: String }) }));
 
-/** Ожидания независимы от каталога: проверяют целые фразы, числовые формы и безопасный JSX. */
+/** Фразы и числовые формы проверяем отдельно от состояния полей и доступных действий. */
 describe('тексты исходников', () => {
   it.each([
     [0, 'строк', 'пикселей'],
@@ -80,43 +81,85 @@ describe('тексты исходников', () => {
     expect(html).toContain('[Куплет 1]\nпервая строка\nвторая строка\n\n[Припев]\n…');
   });
 
-  it('отмечает у полей обязательные трек, текст песни и идею клипа, как и сводка проблем', () => {
-    const handlers = { onChange: vi.fn(), onPick: vi.fn(), onDrop: vi.fn() };
-    const idea = (value: string): string => renderToStaticMarkup(createElement(IdeaSection, { idea: value, ...handlers }));
+  it('отмечает пустую идею и снимает ошибку после заполнения', () => {
+    const idea = (value: string) => renderToStaticMarkup(createElement(IdeaSection, { idea: value, onChange: vi.fn(), onPick: vi.fn(), onDrop: vi.fn() }));
+    const required = renderToStaticMarkup(sourcesTexts.ideaRequired);
     for (const value of ['', ' \n\t']) {
       const html = idea(value);
-      expect(html).toContain('Идея клипа обязательна.');
+      expect(html).toContain(required);
       expect(html).toContain('aria-invalid="true"');
       expect(html).toContain('required=""');
     }
     const filled = idea('Герой возвращается домой.');
-    expect(filled).not.toContain('Идея клипа обязательна.');
+    expect(filled).not.toContain(required);
     expect(filled).toContain('aria-invalid="false"');
     expect(filled).toContain('required=""');
-
-    const lyrics = renderToStaticMarkup(createElement(LyricsSection, { lyrics: '', lyricsCheck: analyzeLyrics(''), ...handlers }));
-    expect(lyrics).toContain('aria-invalid="true"');
-    expect(lyrics).toContain('required=""');
-
-    const track = (props: {
-      track: null | { path: string; original_name: string; bytes: number; duration_seconds: number };
-      trackNew: string | null;
-    }): string => renderToStaticMarkup(createElement(TrackSection, { ...props, fileUrl: String, onPick: vi.fn(), onClear: vi.fn(), onDrop: vi.fn() } as never));
-    expect(track({ track: null, trackNew: null })).toContain('Трек обязателен.');
-    expect(track({ track: null, trackNew: '/музыка/песня.mp3' })).not.toContain('Трек обязателен.');
-    expect(track({ track: { path: 'source/track.mp3', original_name: 'песня.mp3', bytes: 1, duration_seconds: 1 }, trackNew: null })).not.toContain(
-      'Трек обязателен.'
-    );
   });
 
-  it('экранирует путь ошибки и оставляет технические подробности рядом с повторным чтением', () => {
-    const html = renderToStaticMarkup(createElement(ReferencePromptError, { error: { path: '<script>&.md', message: '<b>ошибка</b>' }, onRetry: vi.fn() }));
-    expect(html).toContain('Не удалось прочитать source/&lt;script&gt;&amp;.md. Верните файл и повторите чтение либо введите промпт заново.');
-    expect(html).toContain('Технические подробности');
-    expect(html).toContain('Повторить чтение');
-    expect(html).toContain('&lt;b&gt;ошибка&lt;/b&gt;');
+  it.each([
+    ['', lyricsTexts.noLines],
+    ['[Припев]', lyricsTexts.noLines],
+    ['Слова\n[Припев', lyricsTexts.invalidHeader({ number: 2 })],
+    ['Слова', null]
+  ] as const)('показывает результат разбора у обязательного поля песни %j', (lyrics, problem) => {
+    const html = renderToStaticMarkup(
+      createElement(LyricsSection, {
+        lyrics,
+        lyricsCheck: analyzeLyrics(lyrics),
+        onChange: vi.fn(),
+        onPick: vi.fn(),
+        onDrop: vi.fn()
+      })
+    );
+    expect(html).toContain('required=""');
+    expect(html).toContain(`aria-invalid="${problem !== null}"`);
+    expect(html).toContain(renderToStaticMarkup(problem ?? lyricsTexts.formatHint));
+  });
+
+  it('показывает ошибку только без трека и не воспроизводит прежний файл при замене', () => {
+    const fileUrl = vi.fn(String);
+    const saved = { path: 'source/track.mp3', original_name: 'песня.mp3', bytes: 1, duration_seconds: 1, sha256: '' };
+    const path = '/музыка/замена.mp3';
+    const track = (track: ComponentProps<typeof TrackSection>['track'], trackNew: string | null) =>
+      renderToStaticMarkup(createElement(TrackSection, { track, trackNew, fileUrl, onPick: vi.fn(), onClear: vi.fn(), onDrop: vi.fn() }));
+    const required = renderToStaticMarkup(sourcesTexts.trackRequired);
+    expect(track(null, null)).toContain(required);
+    for (const previous of [null, saved]) {
+      const html = track(previous, path);
+      expect(html).not.toContain(required);
+      expect(html).toContain(renderToStaticMarkup(sourcesTexts.newTrack({ path })));
+      expect(html).not.toContain('<audio');
+    }
+    expect(fileUrl).not.toHaveBeenCalled();
+    const html = track(saved, null);
+    expect(html).not.toContain(required);
+    expect(html).toContain(saved.original_name);
+    expect(html).toContain('<audio');
+    expect(fileUrl).toHaveBeenCalledExactlyOnceWith(saved.path);
+  });
+
+  it('экранирует ошибку промпта и повторяет чтение только по нажатию', async () => {
+    const error = { path: '<script>&.md', message: '<b>ошибка</b>' };
+    const onRetry = vi.fn();
+    const alert = ReferencePromptError({ error, onRetry });
+    const html = renderToStaticMarkup(alert);
+    expect(html).toContain(renderToStaticMarkup(sourcesTexts.promptReadError({ path: error.path })));
+    expect(html).toContain(renderToStaticMarkup('source/' + error.path));
+    const details = html.match(/<details\b[^>]*>([\s\S]*?)<\/details>/)?.[1];
+    expect(details).toContain(`>${renderToStaticMarkup(sourcesTexts.errorDetails)}</summary>`);
+    expect(details).toContain(renderToStaticMarkup(error.message));
     expect(html).not.toContain('<script>');
     expect(html).not.toContain('<a ');
+
+    // Видимая подпись сохраняется даже у кнопки без обработчика.
+    const { action } = alert.props as { action: ReactElement<{ onClick(): Promise<void> }> };
+    const button = renderToStaticMarkup(action);
+    expect(button).toContain('<button');
+    expect(button).not.toMatch(/<button\b[^>]*\sdisabled/);
+    expect(button).toContain(renderToStaticMarkup(sourcesTexts.retryRead));
+    expect(onRetry).not.toHaveBeenCalled();
+    await action.props.onClick();
+    expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
   it('сохраняет доступное имя изображения референса', () => {

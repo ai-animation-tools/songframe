@@ -379,3 +379,86 @@ describe('обложка из трека', () => {
     expect(RenderHook().dirty).toBe(false);
   });
 });
+
+describe('повторное чтение промпта изображения', () => {
+  // При загрузке потерян только текст второго файла. Соседний промпт не должен заменяться при повторе.
+  async function failedRead() {
+    const path = 'heroes/side.md';
+    const first = new Error('missing');
+    const readText = vi.fn().mockResolvedValueOnce('front').mockRejectedValueOnce(first);
+    vi.stubGlobal('window', { api: { ...window.api, shell: { readText } } });
+    const manifest = sourceView.manifest!;
+    const file = { bytes: 1, sha256: '', note: '' };
+    api.view.mockResolvedValueOnce({
+      ...sourceView,
+      manifest: {
+        ...manifest,
+        references: [
+          {
+            ...manifest.references[0],
+            files: [
+              { ...file, path: 'heroes/front.png', view: 'front', prompt: 'heroes/front.md' },
+              { ...file, path: 'heroes/side.png', view: 'side', prompt: path }
+            ]
+          }
+        ]
+      }
+    } satisfies SourcesView);
+    const form = await loaded();
+    const ref = form.referencesProps.refs[0];
+    const [front, side] = ref.files;
+    expect(front.prompt).toBe('front');
+    expect(side.promptError).toEqual({ path, message: first.message });
+    expect(form.hasPromptErrors).toBe(true);
+    readText.mockClear();
+    const retry = () => RenderHook().referencesProps.onRetryFilePrompt(ref.key, side.key);
+    return { readText, retry, ref, front: structuredClone(front), side, path };
+  }
+
+  it('при повторном отказе блокирует запись, после чтения сохраняет оба промпта', async () => {
+    const { readText, retry, front, path } = await failedRead();
+    const failure = new Error('unreadable');
+    const prompt = 'Профиль\n';
+    readText.mockRejectedValueOnce(failure).mockResolvedValueOnce(prompt);
+    await retry();
+    const failed = RenderHook();
+    expect(failed.referencesProps.refs[0].files[1].promptError).toEqual({ path, message: failure.message });
+    expect(failed.hasPromptErrors).toBe(true);
+    await failed.save();
+    expect(fixture.notify).toHaveBeenLastCalledWith(sourcesTexts.promptReadSaveBlocked, 'warning');
+    expect(api.save).not.toHaveBeenCalled();
+    expect(api.view).toHaveBeenCalledTimes(1);
+
+    await retry();
+    const restored = RenderHook();
+    expect(restored.hasPromptErrors).toBe(false);
+    expect(restored.referencesProps.refs[0].files[0]).toStrictEqual(front);
+    expect(restored.referencesProps.refs[0].files[1].prompt).toBe(prompt);
+    await retry();
+    const target = fixture.project + '/source/' + path;
+    expect(readText.mock.calls).toEqual([[target], [target]]);
+    expect(api.save).not.toHaveBeenCalled();
+    await restored.save();
+    expect(api.save).toHaveBeenCalledTimes(1);
+    const input: SourcesInput = api.save.mock.calls[0][1];
+    expect(input.references[0].files).toMatchObject([{ prompt: front.prompt }, { prompt }]);
+  });
+
+  it.each(['success', 'failure'])('сохраняет ручную правку при позднем ответе чтения (%s)', async (result) => {
+    const { readText, retry, ref, front, side, path } = await failedRead();
+    const pending = deferred<string>();
+    readText.mockReturnValueOnce(pending.promise);
+    const request = retry();
+    const prompt = 'Ручная правка';
+    RenderHook().referencesProps.onUpdateFile(ref.key, side.key, { prompt });
+    if (result === 'success') pending.resolve('old');
+    else pending.reject(new Error('missing'));
+    await request;
+    const edited = RenderHook();
+    expect(edited.referencesProps.refs[0].files).toStrictEqual([front, { ...side, prompt, promptError: undefined }]);
+    expect(edited.hasPromptErrors).toBe(false);
+    expect(edited.dirty).toBe(true);
+    expect(readText).toHaveBeenCalledExactlyOnceWith(fixture.project + '/source/' + path);
+    expect(api.save).not.toHaveBeenCalled();
+  });
+});

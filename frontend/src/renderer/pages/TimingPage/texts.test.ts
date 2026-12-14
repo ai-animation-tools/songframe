@@ -1,4 +1,4 @@
-/** Ожидания независимы от словаря: правка словаря сохраняет фразы, числа и служебные поля. */
+/** Проверяем фразы, числа и служебные поля отдельно от переходов на другие страницы. */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
@@ -43,10 +43,6 @@ describe('целые фразы разметки', () => {
 
   it('сохраняет видимую диагностику, пути и пробелы условий', () => {
     expect(timingTexts.exitCode({ code: null })).toBe('код null');
-    expect(timingTexts.sourceProblems({ trackMissing: true, problems: ['«Текст» <ошибка>', 'C:\\Клип\\track.mp3'] })).toBe(
-      'Сначала добавьте трек на странице «Исходники». «Текст» <ошибка> C:\\Клип\\track.mp3'
-    );
-    expect(timingTexts.sourceProblems({ trackMissing: false, problems: [] })).toBe('');
     expect(timingTexts.removeLineDescription({ text: '«А» <script>&' })).toBe(
       'Будут удалены временные границы и заметка строки ««А» <script>&». Исходный текст песни сохранится.'
     );
@@ -142,9 +138,19 @@ describe('разметка текста в таблице и ссылках', ()
     expect(html).not.toContain('<script>');
   });
 
-  it('сохраняет маршрут ссылки на исходники', () => {
-    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(LinkedText, { text: timingTexts.addTrack })));
-    expect(html).toContain('href="/project/sources"');
-    expect(html.replace(/<style[^>]*>[\s\S]*?<\/style>/g, '').replace(/<[^>]*>/g, '')).toBe('Сначала добавьте трек на странице «Исходники».');
+  it('добавляет ссылку на исходники только без трека и сохраняет порядок и текст ошибок', () => {
+    const problems = ['«Текст» <ошибка>', 'C:\\Клип\\track.mp3'];
+    const diagnostics = problems.join(' ');
+    const report = timingTexts.sourceProblems({ trackMissing: true, problems });
+    // Подсказка к запуску и сводка направляют за тем же треком. Внешние ошибки не становятся разметкой.
+    expect(report).toBe(`${timingTexts.addTrack} ${diagnostics}`);
+    expect(timingTexts.sourceProblems({ trackMissing: false, problems })).toBe(diagnostics);
+    expect(timingTexts.sourceProblems({ trackMissing: false, problems: [] })).toBe('');
+    for (const text of [timingTexts.addTrack, report, diagnostics]) {
+      const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(LinkedText, { text })));
+      const links = [...html.matchAll(/<a [^>]*href="([^"]*)"[^>]*>/g)].map((match) => match[1]);
+      expect(links).toEqual(text === diagnostics ? [] : ['/project/sources']);
+      expect(html.replace(/<style[^>]*>[\s\S]*?<\/style>/g, '').replace(/<[^>]*>/g, '')).toBe(renderToStaticMarkup(text));
+    }
   });
 });

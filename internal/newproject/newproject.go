@@ -28,8 +28,7 @@ import (
 	"songframe/internal/status"
 )
 
-// Тексты проблем projectsTexts.main (frontend/src/shared/texts/projects.ts): форма показывает их
-// пользователю как есть.
+// Форма создания проекта показывает сообщения Validate без дополнительного перевода.
 const (
 	nameRequired         = "Укажите название проекта."
 	pathRequired         = "Укажите полный путь к папке проекта."

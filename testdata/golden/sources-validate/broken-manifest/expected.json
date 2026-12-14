@@ -1,5 +1,5 @@
 [
-  "Трек обязателен.",
-  "Текст песни обязателен.",
-  "Идея клипа обязательна."
+  {"key": "trackRequired"},
+  {"key": "lyricsRequired"},
+  {"key": "ideaRequired"}
 ]

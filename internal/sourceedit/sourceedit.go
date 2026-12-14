@@ -156,6 +156,27 @@ const (
 	manifestFileMissingFn = "%s: файл %s отсутствует."
 )
 
+// Шаблоны проблем формы. Проверка выбирает сообщение и передаёт в него данные поля.
+const (
+	kindIDInvalidFn          = "Код типа «%s»: латиница в нижнем регистре, цифры и подчёркивание."
+	kindLabelMissingFn       = "У типа %s нет подписи."
+	kindDirectoryInvalidFn   = "Папка типа %s: латиница, цифры, дефис и подчёркивание."
+	kindIDDuplicateFn        = "Код типа повторяется: %s."
+	kindDirectoryDuplicateFn = "Папка повторяется: %s."
+	referenceIDInvalidFn     = "Код референса «%s»: латиница в нижнем регистре, цифры и подчёркивание, начиная с буквы."
+	referenceIDDuplicateFn   = "Код референса повторяется: %s."
+	referenceNameMissingFn   = "У референса %s нет названия."
+	referenceKindUnknownFn   = "У референса %s неизвестный тип %s: добавьте тип в список типов."
+	referenceImageMissingFn  = "У референса %s нет ни одного изображения."
+	referencePathMissingFn   = "У референса %s файл без пути."
+	referenceImageInvalidFn  = "Референс %s: допустимы PNG, JPG и WebP, получен %s."
+	referenceFileMissingFn   = "Референс %s: файл не найден: %s."
+	trackFileMissingFn       = "Файл трека не найден: %s"
+	textFileMissingFn        = "%s: файл не найден: %s"
+	textEmptyFn              = "%s: пустой текст."
+	coverFileMissingFn       = "Файл обложки не найден: %s"
+)
+
 var (
 	slugPattern    = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 	dirSlugPattern = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
@@ -224,22 +245,22 @@ func ValidateKinds(kinds []Kind) []string {
 			label = kind.ID
 		}
 		if !slugPattern.MatchString(kind.ID) {
-			problems = append(problems, "Код типа «"+label+"»: латиница в нижнем регистре, цифры и подчёркивание.")
+			problems = append(problems, fmt.Sprintf(kindIDInvalidFn, label))
 		}
 		if kind.ID == reservedKind {
 			problems = append(problems, kindReserved)
 		}
 		if dynvalue.Trim(kind.Label) == "" {
-			problems = append(problems, "У типа "+kind.ID+" нет подписи.")
+			problems = append(problems, fmt.Sprintf(kindLabelMissingFn, kind.ID))
 		}
 		if !dirSlugPattern.MatchString(kind.Dir) {
-			problems = append(problems, "Папка типа "+kind.ID+": латиница, цифры, дефис и подчёркивание.")
+			problems = append(problems, fmt.Sprintf(kindDirectoryInvalidFn, kind.ID))
 		}
 		if ids[kind.ID] {
-			problems = append(problems, "Код типа повторяется: "+kind.ID+".")
+			problems = append(problems, fmt.Sprintf(kindIDDuplicateFn, kind.ID))
 		}
 		if dirs[kind.Dir] {
-			problems = append(problems, "Папка повторяется: "+kind.Dir+".")
+			problems = append(problems, fmt.Sprintf(kindDirectoryDuplicateFn, kind.Dir))
 		}
 		ids[kind.ID], dirs[kind.Dir] = true, true
 	}
@@ -263,20 +284,20 @@ func ValidateReferences(references []ReferenceInput, kinds []Kind) []string {
 			label = unnamedReference
 		}
 		if !slugPattern.MatchString(ref.ID) {
-			problems = append(problems, "Код референса «"+label+"»: латиница в нижнем регистре, цифры и подчёркивание, начиная с буквы.")
+			problems = append(problems, fmt.Sprintf(referenceIDInvalidFn, label))
 		}
 		if seen[ref.ID] {
-			problems = append(problems, "Код референса повторяется: "+ref.ID+".")
+			problems = append(problems, fmt.Sprintf(referenceIDDuplicateFn, ref.ID))
 		}
 		seen[ref.ID] = true
 		if dynvalue.Trim(ref.Name) == "" {
-			problems = append(problems, "У референса "+ref.ID+" нет названия.")
+			problems = append(problems, fmt.Sprintf(referenceNameMissingFn, ref.ID))
 		}
 		if !known[ref.Kind] {
-			problems = append(problems, "У референса "+ref.ID+" неизвестный тип "+ref.Kind+": добавьте тип в список типов.")
+			problems = append(problems, fmt.Sprintf(referenceKindUnknownFn, ref.ID, ref.Kind))
 		}
 		if len(ref.Files) == 0 {
-			problems = append(problems, "У референса "+ref.ID+" нет ни одного изображения.")
+			problems = append(problems, fmt.Sprintf(referenceImageMissingFn, ref.ID))
 		}
 		for _, file := range ref.Files {
 			// sourcePath ?? existingPath: пустая строка не заменяется сохранённым путём.
@@ -286,11 +307,11 @@ func ValidateReferences(references []ReferenceInput, kinds []Kind) []string {
 			}
 			switch {
 			case source == nil || *source == "":
-				problems = append(problems, "У референса "+ref.ID+" файл без пути.")
+				problems = append(problems, fmt.Sprintf(referencePathMissingFn, ref.ID))
 			case file.SourcePath != nil && *file.SourcePath != "" && !imageExtensions[strings.ToLower(extname(*file.SourcePath))]:
-				problems = append(problems, "Референс "+ref.ID+": допустимы PNG, JPG и WebP, получен "+dynvalue.Basename(*file.SourcePath)+".")
+				problems = append(problems, fmt.Sprintf(referenceImageInvalidFn, ref.ID, dynvalue.Basename(*file.SourcePath)))
 			case file.SourcePath != nil && *file.SourcePath != "" && !dynvalue.Exists(*file.SourcePath):
-				problems = append(problems, "Референс "+ref.ID+": файл не найден: "+*file.SourcePath+".")
+				problems = append(problems, fmt.Sprintf(referenceFileMissingFn, ref.ID, *file.SourcePath))
 			}
 		}
 	}
@@ -401,7 +422,7 @@ func Validate(project string, input Input) ([]string, error) {
 	}
 	if input.Track != nil {
 		if !dynvalue.Exists(input.Track.Path) {
-			problems = append(problems, "Файл трека не найден: "+input.Track.Path)
+			problems = append(problems, fmt.Sprintf(trackFileMissingFn, input.Track.Path))
 		} else if strings.ToLower(extname(input.Track.Path)) != ".mp3" {
 			problems = append(problems, trackFormatInvalid)
 		}
@@ -411,10 +432,10 @@ func Validate(project string, input Input) ([]string, error) {
 			problems = append(problems, required)
 		}
 		if value != nil && value.Path != nil && !dynvalue.Exists(*value.Path) {
-			problems = append(problems, label+": файл не найден: "+*value.Path)
+			problems = append(problems, fmt.Sprintf(textFileMissingFn, label, *value.Path))
 		}
 		if value != nil && value.Text != nil && dynvalue.Trim(*value.Text) == "" {
-			problems = append(problems, label+": пустой текст.")
+			problems = append(problems, fmt.Sprintf(textEmptyFn, label))
 		}
 	}
 	textProblem(input.Lyrics, dynvalue.Get(existing, "lyrics"), lyricsLabel, lyricsRequired)
@@ -428,7 +449,7 @@ func Validate(project string, input Input) ([]string, error) {
 	}
 	if input.Cover != nil && input.Cover.Path != nil {
 		if !dynvalue.Exists(*input.Cover.Path) {
-			problems = append(problems, "Файл обложки не найден: "+*input.Cover.Path)
+			problems = append(problems, fmt.Sprintf(coverFileMissingFn, *input.Cover.Path))
 		} else if !imageExtensions[strings.ToLower(extname(*input.Cover.Path))] {
 			problems = append(problems, coverFormatInvalid)
 		}

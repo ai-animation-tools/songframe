@@ -1,5 +1,5 @@
 [
-  "Трек должен быть в формате MP3.",
-  "Идея клипа: пустой текст.",
-  "Обложка: допустимы PNG, JPG и WebP."
+  {"key": "trackFormatInvalid"},
+  {"key": "ideaEmpty"},
+  {"key": "coverFormatInvalid"}
 ]

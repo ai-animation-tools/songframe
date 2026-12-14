@@ -178,9 +178,50 @@ func ReadFile(t testing.TB, domain, name string) []byte {
 	return data
 }
 
-// ValidationCase — синтетический вход validateTiming с ожидаемым списком проблем. Тот же файл
-// timing-validation/cases.json читает и тест интерфейса на TypeScript, поэтому timing и lyrics
-// оставлены сырыми JSON.
+// Problems хранит ожидаемые ключи и параметры сообщений по порядку. Значения параметров
+// записаны в том виде, в котором их должен увидеть пользователь, включая пустой код и путь.
+type Problems []map[string]any
+
+// Параметры заменяются за один проход, чтобы путь или имя с фрагментом шаблона остались данными.
+var problemParameter = regexp.MustCompile(`\$\{\w+\}`)
+
+// Assert подставляет параметры эталона в шаблоны владельца. Решение о том, какие сообщения
+// и в каком порядке показать, остаётся в эталоне. Весь результат Validate сравнивается как JSON.
+func (problems Problems) Assert(t testing.TB, messages map[string]string, got []string, root string) {
+	t.Helper()
+	if problems == nil {
+		t.Fatal("ожидается список проблем, для допустимого ввода укажите []")
+	}
+	want := make([]string, len(problems))
+	for i, problem := range problems {
+		key, _ := problem["key"].(string)
+		message := messages[key]
+		if strings.TrimSpace(message) == "" {
+			t.Fatalf("проблема %d: нет сообщения для ключа %q", i, key)
+		}
+		used := map[string]bool{}
+		want[i] = problemParameter.ReplaceAllStringFunc(message, func(marker string) string {
+			name := marker[2 : len(marker)-1]
+			value, ok := problem[name].(string)
+			if !ok {
+				t.Fatalf("проблема %d: для %s нужен строковый параметр %s", i, key, name)
+			}
+			used[name] = true
+			return value
+		})
+		if len(used)+1 != len(problem) {
+			t.Fatalf("проблема %d: лишний параметр в эталоне %v", i, problem)
+		}
+	}
+	data, err := json.Marshal(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	AssertValue(t, data, got, root)
+}
+
+// ValidationCase сохраняет исходный JSON разметки до разбора в пакете timing.
+// В частности, границу null нельзя заранее преобразовать в нулевое число.
 type ValidationCase struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
@@ -192,7 +233,7 @@ type ValidationCase struct {
 		Duration *float64        `json:"duration"`
 	} `json:"input"`
 	// Expected — проблемы в ожидаемом порядке; пустой список означает корректную разметку.
-	Expected []string `json:"expected"`
+	Expected Problems `json:"expected"`
 }
 
 // ValidationCases загружает эталоны validateTiming.

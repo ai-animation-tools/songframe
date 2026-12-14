@@ -16,6 +16,14 @@ import (
 
 // TestValidateGolden — Validate на эталонах testdata/golden/project-validate-new.
 func TestValidateGolden(t *testing.T) {
+	messages := map[string]string{
+		"nameRequired":         nameRequired,
+		"pathRequired":         pathRequired,
+		"absolutePathRequired": absolutePathRequired,
+		"targetExists":         targetExists,
+		"parentMissing":        parentMissing("${path}"),
+		"invalidAnimaticName":  invalidAnimaticName,
+	}
 	var cases []struct {
 		Name  string `json:"name"`
 		Setup struct {
@@ -23,7 +31,7 @@ func TestValidateGolden(t *testing.T) {
 			Files []string `json:"files"`
 		} `json:"setup"`
 		Input    json.RawMessage `json:"input"`
-		Expected []string        `json:"expected"`
+		Expected golden.Problems `json:"expected"`
 	}
 	if err := json.Unmarshal(golden.ReadFile(t, "project-validate-new", "cases.json"), &cases); err != nil {
 		t.Fatal(err)
@@ -49,18 +57,9 @@ func TestValidateGolden(t *testing.T) {
 			for index := range got {
 				got[index] = strings.ReplaceAll(got[index], base, "<base>")
 			}
-			golden.AssertValue(t, mustJSON(t, item.Expected), got, "")
+			item.Expected.Assert(t, messages, got, "")
 		})
 	}
-}
-
-func mustJSON(t *testing.T, value any) []byte {
-	t.Helper()
-	data, err := json.Marshal(value)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return data
 }
 
 func TestDefaultAnimaticName(t *testing.T) {

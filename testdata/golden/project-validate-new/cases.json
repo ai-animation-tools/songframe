@@ -29,8 +29,8 @@
       "path": ""
     },
     "expected": [
-      "Укажите название проекта.",
-      "Укажите полный путь к папке проекта."
+      {"key": "nameRequired"},
+      {"key": "pathRequired"}
     ]
   },
   {
@@ -42,8 +42,8 @@
       "path": "   "
     },
     "expected": [
-      "Укажите название проекта.",
-      "Укажите полный путь к папке проекта."
+      {"key": "nameRequired"},
+      {"key": "pathRequired"}
     ]
   },
   {
@@ -55,7 +55,7 @@
       "path": "clips/new"
     },
     "expected": [
-      "Путь должен быть абсолютным."
+      {"key": "absolutePathRequired"}
     ]
   },
   {
@@ -71,7 +71,7 @@
       "path": "<base>/exists"
     },
     "expected": [
-      "Папка уже существует: выберите новый путь или откройте её как существующий проект."
+      {"key": "targetExists"}
     ]
   },
   {
@@ -87,7 +87,7 @@
       "path": "<base>/file"
     },
     "expected": [
-      "Папка уже существует: выберите новый путь или откройте её как существующий проект."
+      {"key": "targetExists"}
     ]
   },
   {
@@ -99,7 +99,7 @@
       "path": "<base>/missing/child"
     },
     "expected": [
-      "Родительская папка не существует: <base>/missing"
+      {"key": "parentMissing", "path": "<base>/missing"}
     ]
   },
   {
@@ -115,7 +115,7 @@
       "path": "<base>/file/child"
     },
     "expected": [
-      "Родительская папка не существует: <base>/file"
+      {"key": "parentMissing", "path": "<base>/file"}
     ]
   },
   {
@@ -131,7 +131,7 @@
       "path": "<base>/a/../a"
     },
     "expected": [
-      "Папка уже существует: выберите новый путь или откройте её как существующий проект."
+      {"key": "targetExists"}
     ]
   },
   {
@@ -154,7 +154,7 @@
       "animaticVideo": "клип.mp4"
     },
     "expected": [
-      "Имя MP4: латиница, цифры, точка, дефис, подчёркивание и расширение .mp4."
+      {"key": "invalidAnimaticName"}
     ]
   },
   {
@@ -167,7 +167,7 @@
       "animaticVideo": "a/b.mp4"
     },
     "expected": [
-      "Имя MP4: латиница, цифры, точка, дефис, подчёркивание и расширение .mp4."
+      {"key": "invalidAnimaticName"}
     ]
   },
   {
@@ -180,7 +180,7 @@
       "animaticVideo": "clip.MP4"
     },
     "expected": [
-      "Имя MP4: латиница, цифры, точка, дефис, подчёркивание и расширение .mp4."
+      {"key": "invalidAnimaticName"}
     ]
   },
   {
@@ -208,9 +208,9 @@
       "animaticVideo": "bad name.mp4"
     },
     "expected": [
-      "Укажите название проекта.",
-      "Папка уже существует: выберите новый путь или откройте её как существующий проект.",
-      "Имя MP4: латиница, цифры, точка, дефис, подчёркивание и расширение .mp4."
+      {"key": "nameRequired"},
+      {"key": "targetExists"},
+      {"key": "invalidAnimaticName"}
     ]
   }
 ]

@@ -26,8 +26,8 @@ func missingSourceLine(id, line any) string {
 func invalidBoundaries(id any) string {
 	return "строка " + dynvalue.ToString(id) + ": границы не числа."
 }
-func lineTooShort(id any) string {
-	return "строка " + dynvalue.ToString(id) + ": длиннее " + dynvalue.NumberToString(MinTimingLength) + " с должна быть каждая строка."
+func lineTooShort(id any, minLength string) string {
+	return "строка " + dynvalue.ToString(id) + ": длиннее " + minLength + " с должна быть каждая строка."
 }
 func negativeStart(id any) string {
 	return "строка " + dynvalue.ToString(id) + ": начало раньше нуля."
@@ -132,7 +132,7 @@ func Validate(timing any, lyrics []LyricsLine, duration *float64) ([]string, err
 		case !dynvalue.IsFinite(start) || !dynvalue.IsFinite(end):
 			problems = append(problems, invalidBoundaries(id))
 		case !HasMinimumTimingLength(start.(float64), end.(float64)):
-			problems = append(problems, lineTooShort(id))
+			problems = append(problems, lineTooShort(id, dynvalue.NumberToString(MinTimingLength)))
 		case start.(float64) < 0:
 			problems = append(problems, negativeStart(id))
 		case knownDuration && end.(float64) > *duration+0.5:

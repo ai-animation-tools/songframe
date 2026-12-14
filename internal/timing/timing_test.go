@@ -8,6 +8,7 @@ import (
 
 	"songframe/internal/dynvalue"
 	"songframe/internal/golden"
+	"songframe/internal/texttest"
 )
 
 // TestViewMatchesGolden сверяет ViewProject с эталонами timing-view и неизменность входа.
@@ -28,8 +29,31 @@ func TestViewMatchesGolden(t *testing.T) {
 	}
 }
 
+// validationMessages подставляет имена параметров вместо конкретных номеров строк и порога.
+func validationMessages() map[string]string {
+	return map[string]string{
+		"duplicateId":         duplicateID("${id}"),
+		"duplicateSourceLine": duplicateSourceLine("${id}", "${sourceLine}"),
+		"missingSourceLine":   missingSourceLine("${id}", "${sourceLine}"),
+		"invalidBoundaries":   invalidBoundaries("${id}"),
+		"lineTooShort":        lineTooShort("${id}", "${minLength}"),
+		"negativeStart":       negativeStart("${id}"),
+		"endOutsideTrack":     endOutsideTrack("${id}"),
+		"invalidCandidates":   invalidCandidates,
+		"invalidLineOrder":    invalidLineOrder,
+		"overlappingLines":    overlappingLines("${first}", "${second}"),
+	}
+}
+
+// TestValidationTextsMatchFrontend ловит перестановку параметров внутри самой функции сообщения.
+// Проверка выбора причины использует ту же функцию и сама такую ошибку не заметит.
+func TestValidationTextsMatchFrontend(t *testing.T) {
+	texttest.Check(t, texttest.Read(t, "timing.ts", "timingTexts.main"), validationMessages())
+}
+
 // TestValidateMatchesGolden сверяет validateTiming с timing-validation/cases.json.
 func TestValidateMatchesGolden(t *testing.T) {
+	messages := validationMessages()
 	for _, item := range golden.ValidationCases(t) {
 		t.Run(item.Name, func(t *testing.T) {
 			timing, err := dynvalue.Parse(item.Input.Timing)
@@ -44,8 +68,7 @@ func TestValidateMatchesGolden(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want, _ := json.Marshal(item.Expected)
-			golden.AssertValue(t, want, problems, "")
+			item.Expected.Assert(t, messages, problems, "")
 		})
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -15,6 +16,7 @@ import (
 	"testing"
 
 	"songframe/internal/golden"
+	"songframe/internal/texttest"
 )
 
 // readInput разбирает input.json случая, подставляя папку входных файлов вместо <inputs>.
@@ -32,11 +34,10 @@ func readInput(t *testing.T, item golden.Case) (Input, string) {
 
 // markInputs заменяет папку входных файлов маркером <inputs> в строках результата.
 func markInputs(values []string, inputs string) []string {
-	result := make([]string, 0, len(values))
-	for _, value := range values {
-		result = append(result, strings.ReplaceAll(value, inputs, "<inputs>"))
+	for i, value := range values {
+		values[i] = strings.ReplaceAll(value, inputs, "<inputs>")
 	}
-	return result
+	return values
 }
 
 func mustJSON(t *testing.T, value any) []byte {
@@ -83,8 +84,45 @@ func TestViewGolden(t *testing.T) {
 	}
 }
 
+// TestValidationTextsMatchFrontend сверяет роли параметров в сообщениях с двумя подстановками.
+// Даже при правильном вызове формат строки может поменять местами код референса и путь.
+func TestValidationTextsMatchFrontend(t *testing.T) {
+	texttest.Check(t, texttest.Read(t, "sources.ts", "sourcesTexts.main"), map[string]string{
+		"referenceKindUnknown":  fmt.Sprintf(referenceKindUnknownFn, "${id}", "${kind}"),
+		"referenceImageInvalid": fmt.Sprintf(referenceImageInvalidFn, "${id}", "${filename}"),
+		"referenceFileMissing":  fmt.Sprintf(referenceFileMissingFn, "${id}", "${path}"),
+		"textFileMissing":       fmt.Sprintf(textFileMissingFn, "${label}", "${path}"),
+	})
+}
+
 // TestValidateGolden — проверка формы: проблемы и их порядок по эталонам sources-validate.
 func TestValidateGolden(t *testing.T) {
+	messages := map[string]string{
+		"trackRequired":          trackRequired,
+		"lyricsRequired":         lyricsRequired,
+		"ideaRequired":           ideaRequired,
+		"trackFormatInvalid":     trackFormatInvalid,
+		"coverFormatInvalid":     coverFormatInvalid,
+		"kindReserved":           kindReserved,
+		"kindIdInvalid":          fmt.Sprintf(kindIDInvalidFn, "${label}"),
+		"kindLabelMissing":       fmt.Sprintf(kindLabelMissingFn, "${id}"),
+		"kindDirectoryInvalid":   fmt.Sprintf(kindDirectoryInvalidFn, "${id}"),
+		"kindIdDuplicate":        fmt.Sprintf(kindIDDuplicateFn, "${id}"),
+		"kindDirectoryDuplicate": fmt.Sprintf(kindDirectoryDuplicateFn, "${dir}"),
+		"referenceIdInvalid":     fmt.Sprintf(referenceIDInvalidFn, "${label}"),
+		"referenceIdDuplicate":   fmt.Sprintf(referenceIDDuplicateFn, "${id}"),
+		"referenceNameMissing":   fmt.Sprintf(referenceNameMissingFn, "${id}"),
+		"referenceKindUnknown":   fmt.Sprintf(referenceKindUnknownFn, "${id}", "${kind}"),
+		"referenceImageMissing":  fmt.Sprintf(referenceImageMissingFn, "${id}"),
+		"referencePathMissing":   fmt.Sprintf(referencePathMissingFn, "${id}"),
+		"referenceImageInvalid":  fmt.Sprintf(referenceImageInvalidFn, "${id}", "${filename}"),
+		"referenceFileMissing":   fmt.Sprintf(referenceFileMissingFn, "${id}", "${path}"),
+		"trackFileMissing":       fmt.Sprintf(trackFileMissingFn, "${path}"),
+		"coverFileMissing":       fmt.Sprintf(coverFileMissingFn, "${path}"),
+		"lyricsFileMissing":      fmt.Sprintf(textFileMissingFn, lyricsLabel, "${path}"),
+		"ideaFileMissing":        fmt.Sprintf(textFileMissingFn, clipIdeaLabel, "${path}"),
+		"ideaEmpty":              fmt.Sprintf(textEmptyFn, clipIdeaLabel),
+	}
 	for _, item := range golden.Load(t, "sources-validate") {
 		t.Run(item.Name, func(t *testing.T) {
 			project := item.CopyProject(t)
@@ -94,7 +132,11 @@ func TestValidateGolden(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			golden.AssertValue(t, item.Expected(t), markInputs(problems, inputs), project)
+			var want golden.Problems
+			if err := json.Unmarshal(item.Expected(t), &want); err != nil {
+				t.Fatal(err)
+			}
+			want.Assert(t, messages, markInputs(problems, inputs), project)
 			if after := digest(t, project); string(mustJSON(t, before)) != string(mustJSON(t, after)) {
 				t.Fatal("проверка изменила файлы проекта")
 			}

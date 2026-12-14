@@ -5,12 +5,17 @@ import type * as Material from '@mui/material';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_GENERATION, DEFAULT_IMAGE_GENERATION, DEFAULT_VIDEO_GENERATION as DEFAULT_VIDEO } from '@shared/types';
+import { agentsTexts } from '@shared/texts/agents';
+import { aiAccessTexts } from '@shared/texts/ai-access';
+import { commonTexts } from '@shared/texts/common';
+import { projectTexts } from '@shared/texts/project';
 import { VideoGenerationSettings } from './VideoGenerationSettings';
 import { ImageGenerationSettings } from './ImageGenerationSettings';
 import { normalizeProjectSettingsForSave } from './ProjectSettingsCard';
 import { MEDIA_PROVIDERS, mediaProvidersFor, registerMediaProviderForTests, type MediaKind } from '@shared/media-providers';
 import { TEST_AGENT_PROVIDER, TEST_PROVIDER, testAgentProviderInfo, testProviderInfo } from '@shared/testing/media-provider';
 
+const texts = projectTexts.generation;
 // Провайдер-агент изображений с заметкой настроек: проверяется показ заметок только выбранного провайдера.
 const AGENT = TEST_AGENT_PROVIDER;
 const AGENT_INFO = { ...testAgentProviderInfo, settingsNotes: { image: 'Заметка тестового агента изображений.' } };
@@ -24,7 +29,7 @@ const DEFAULT_VIDEO_GENERATION = { ...DEFAULT_VIDEO, provider: TEST_PROVIDER };
 const TEST_IMAGE_DEFAULTS = testProviderInfo.defaults.image!;
 /** Варианты меню провайдеров берутся из реестра в его порядке. */
 const providerMenu = (kind: MediaKind) => [
-  { value: '', label: 'Не выбрано', disabled: false },
+  { value: '', label: commonTexts.notSelected, disabled: false },
   ...mediaProvidersFor(kind).map((id) => ({ value: id, label: MEDIA_PROVIDERS[id].title, disabled: false }))
 ];
 
@@ -37,6 +42,8 @@ const { fields, discoveries, appState } = vi.hoisted(() => ({
 vi.mock('../../../state', () => ({ useApp: () => appState }));
 
 beforeEach(() => {
+  fields.clear();
+  discoveries.mockClear();
   appState.agentProvider = 'codex';
 });
 
@@ -46,6 +53,8 @@ vi.mock('@mui/material', async (importOriginal) => {
   return {
     ...original,
     TextField: (props: Material.TextFieldProps) => {
+      // У количества, разрешения и правила длительности нет постоянного id.
+      if (typeof props.label === 'string') fields.set(props.label, props);
       if (props.id) fields.set(props.id, props);
       return createElement(original.TextField, props);
     }
@@ -81,7 +90,12 @@ describe('Настройки независимых медиапровайдер
     expect(html).toContain('future-video');
     expect(html).toContain('4K');
     expect(html).toContain('2:1');
-    expect(html).not.toContain('поддерживается только в');
+    expect(html).toContain(texts.videoPreferences);
+    expect(html).toContain(texts.savedProvider({ provider: 'future-video' }));
+    expect(fields.get('video-generation-provider')).toMatchObject({ value: '', error: false });
+    expect(fields.get(texts.videoResolution)).toMatchObject({ value: '4K', error: false });
+    expect(fields.get('video-generation-aspect-ratio')).toMatchObject({ value: '2:1', error: false });
+    expect(discoveries).not.toHaveBeenCalled();
   });
 
   it('показывает неизвестного исполнителя изображений как сохранённый выбор', () => {
@@ -110,7 +124,9 @@ describe('Настройки независимых медиапровайдер
     expect(html).toContain(`value="${TEST_IMAGE_DEFAULTS.resolution}"`);
     expect(html).toContain('type="number"');
     expect(html).toContain(`value="${TEST_IMAGE_DEFAULTS.outputs}"`);
-    expect(html).toContain('Выберите пропорции');
+    expect(fields.get('image-generation-aspect-ratio')).toMatchObject({ value: '', error: false });
+    expect(menuItems('image-generation-aspect-ratio')).toEqual([{ value: '', label: texts.chooseAspect, disabled: true }]);
+    expect(html).toContain(texts.chooseAspect);
     expect(onChange).not.toHaveBeenCalled();
   });
 
@@ -172,7 +188,15 @@ describe('Настройки независимых медиапровайдер
     // Недоступность — вывод из подтверждённого каталога; до его ответа значение показывается как есть.
     expect(video).toContain('>future-video-model</div>');
     expect(image).toContain('>future-image-model</div>');
-    for (const html of [video, image]) expect(html).not.toContain('(недоступна)');
+    for (const kind of ['video', 'image']) {
+      const id = `${kind}-generation-model`;
+      const value = `future-${kind}-model`;
+      expect(fields.get(id)).toMatchObject({ value, error: false, helperText: texts.modelHelp });
+      expect(menuItems(id).map(({ value, disabled }) => [value, disabled])).toEqual([
+        ['', false],
+        [value, true]
+      ]);
+    }
     expect(onChange).not.toHaveBeenCalled();
   });
 
@@ -194,10 +218,17 @@ describe('Настройки независимых медиапровайдер
         onAdd: unchanged
       })
     );
-    expect(video).toContain('2:1');
-    expect(image).toContain('3:2');
+    expect(video).toContain('>2:1</div>');
+    expect(image).toContain('>3:2</div>');
+    for (const [kind, value] of [
+      ['video', '2:1'],
+      ['image', '3:2']
+    ]) {
+      const id = `${kind}-generation-aspect-ratio`;
+      expect(fields.get(id)).toMatchObject({ value, error: false });
+      expect(menuItems(id)).toContainEqual({ value, label: value, disabled: true });
+    }
     for (const html of [video, image]) {
-      expect(html).not.toContain('(недоступны для модели)');
       expect(html).not.toContain('aria-invalid="true"');
     }
     expect(onChange).not.toHaveBeenCalled();
@@ -231,11 +262,15 @@ describe('Настройки независимых медиапровайдер
         onAdd: unchanged
       })
     );
-    expect(html).toContain(`Сохранённый провайдер: ${AGENT_INFO.title}.`);
+    expect(html).toContain(texts.savedProvider({ provider: AGENT_INFO.title }));
     expect(html).not.toContain(AGENT_INFO.settingsNotes.image);
-    expect(html).not.toContain('Генерацию выполняет');
-    expect(html).not.toContain('Модель агента');
-    expect(html).not.toContain('Разрешение изображений');
+    expect(html).not.toContain(texts.agentExecution({ provider: AGENT_INFO.title }));
+    expect(html).not.toContain(texts.imagePreferences);
+    expect(fields.has('image-generation-model')).toBe(false);
+    expect(fields.has(texts.imageResolution)).toBe(false);
+    expect(fields.has(texts.imageCount)).toBe(false);
+    expect(fields.has('image-generation-aspect-ratio')).toBe(false);
+    expect(discoveries).not.toHaveBeenCalled();
   });
 
   it('для провайдера-агента объясняет выбор параметров исполнителем и не показывает поля платного провайдера', () => {
@@ -277,10 +312,15 @@ describe('Настройки независимых медиапровайдер
         onAdd: unchanged
       })
     );
-    expect(html).toContain('Выберите провайдера видео и сохраните настройки.');
-    expect(html).toContain('Выберите разрешение видео.');
-    expect(html).toContain('Выберите пропорции видео.');
-    expect(html).toContain('Выберите известное правило длительности.');
+    for (const [field, helperText] of [
+      ['video-generation-provider', texts.chooseVideoProvider],
+      [texts.videoResolution, texts.chooseVideoResolution],
+      ['video-generation-aspect-ratio', texts.chooseVideoAspect],
+      [texts.durationRule, texts.chooseDurationRule]
+    ]) {
+      expect(fields.get(field)).toMatchObject({ error: true, helperText });
+      expect(html).toContain(helperText);
+    }
     expect(html).toContain('aria-invalid="true"');
   });
 
@@ -293,7 +333,8 @@ describe('Настройки независимых медиапровайдер
         onAdd: unchanged
       })
     );
-    expect(html).toContain('Введите целое количество изображений от 1.');
+    expect(fields.get(texts.imageCount)).toMatchObject({ type: 'number', error: true, helperText: texts.imageCountInvalid });
+    expect(html).toContain(texts.imageCountInvalid);
     expect(html).toContain('aria-invalid="true"');
   });
 
@@ -307,7 +348,8 @@ describe('Настройки независимых медиапровайдер
       })
     );
     expect(html).not.toContain('aria-invalid="true"');
-    expect(html).not.toContain('Введите целое количество изображений от 1.');
+    expect(html).not.toContain(texts.imageCountInvalid);
+    expect(fields.has(texts.imageCount)).toBe(false);
   });
 
   it('показывает сохранённую модель провайдера-агента и не стирает её до получения каталога', () => {
@@ -320,11 +362,16 @@ describe('Настройки независимых медиапровайдер
         onAdd: unchanged
       })
     );
-    expect(html).toContain(`Модель агента ${AGENT_INFO.title} для изображений`);
+    expect(html).toContain(texts.agentImageModel({ provider: AGENT_INFO.title }));
     expect(html).toContain('>saved-agent-id</div>');
-    expect(html).not.toContain('(недоступна)');
+    expect(fields.get('image-generation-model')).toMatchObject({
+      value: 'saved-agent-id',
+      error: false,
+      helperText: texts.agentModelHelp({ provider: AGENT_INFO.title })
+    });
+    expect(menuItems('image-generation-model')).toContainEqual(expect.objectContaining({ value: 'saved-agent-id', disabled: true }));
     expect(html).not.toContain('aria-invalid="true"');
-    expect(html).not.toContain('Количество изображений');
+    expect(fields.has(texts.imageCount)).toBe(false);
     expect(onChange).not.toHaveBeenCalled();
   });
 
@@ -334,7 +381,6 @@ describe('Настройки независимых медиапровайдер
 
   it.each([undefined, false])('показывает старого провайдера без маркера %s как «Не выбрано» и не читает CLI', (provider_selected) => {
     const onChange = vi.fn();
-    discoveries.mockClear();
     for (const kind of ['image', 'video'] as const) {
       const value = kind === 'image' ? { provider: AGENT, provider_selected, model: 'saved-model' } : { ...DEFAULT_VIDEO_GENERATION, provider_selected };
       const html = renderToStaticMarkup(
@@ -348,8 +394,8 @@ describe('Настройки независимых медиапровайдер
             })
       );
       expect(fields.get(`${kind}-generation-provider`)?.value).toBe('');
-      expect(html).toContain('Не выбрано');
-      expect(html).toContain('Сохранённый провайдер:');
+      expect(html).toContain(commonTexts.notSelected);
+      expect(html).toContain(texts.savedProvider({ provider: MEDIA_PROVIDERS[value.provider].title }));
     }
     expect(discoveries).not.toHaveBeenCalled();
     expect(onChange).not.toHaveBeenCalled();
@@ -373,7 +419,6 @@ describe('Настройки независимых медиапровайдер
   });
 
   it('читает возможности только после явного выбора провайдера', () => {
-    discoveries.mockClear();
     renderToStaticMarkup(
       createElement(ImageGenerationSettings, {
         project: '/fixture/project',
@@ -394,8 +439,6 @@ describe('Настройки независимых медиапровайдер
   });
 
   it('для способа «Вручную вне приложения» не показывает модель и проверку возможностей, а объясняет способ', () => {
-    discoveries.mockClear();
-    fields.clear();
     const info = MEDIA_PROVIDERS.manual;
     const html = renderToStaticMarkup(
       createElement(VideoGenerationSettings, {
@@ -418,13 +461,16 @@ describe('Настройки независимых медиапровайдер
     'предлагает провайдера-агента и платного провайдера для изображений и читает их возможности при агенте %s',
     (agent) => {
       appState.agentProvider = agent;
-      discoveries.mockClear();
       for (const provider of [AGENT, TEST_PROVIDER]) {
+        fields.clear();
         const onChange = vi.fn();
         const html = renderToStaticMarkup(
           createElement(ImageGenerationSettings, { project: '/fixture/project', value: { provider, provider_selected: true }, onChange, onAdd: unchanged })
         );
-        expect(html).not.toContain('выберите агента');
+        expect(fields.get('image-generation-provider')).toMatchObject({ value: provider, disabled: false, error: false });
+        expect(fields.get('image-generation-provider')?.helperText).toBeUndefined();
+        expect(fields.get('image-generation-model')?.disabled).toBe(false);
+        for (const warning of [commonTexts.agent.choose, agentsTexts.chooseAgentInSettings, aiAccessTexts.agentRequired]) expect(html).not.toContain(warning);
         expect(menuItems('image-generation-provider')).toEqual(providerMenu('image'));
         expect(menuItems('image-generation-provider')).toContainEqual({ value: AGENT, label: AGENT_INFO.title, disabled: false });
         expect(menuItems('image-generation-provider')).toContainEqual({ value: TEST_PROVIDER, label: MEDIA_PROVIDERS[TEST_PROVIDER].title, disabled: false });
@@ -520,7 +566,7 @@ describe('Настройки независимых медиапровайдер
       renderToStaticMarkup(createElement(ImageGenerationSettings, { project: '/fixture/project', value: emptyImage, onChange: unchanged, onAdd: unchanged })),
       renderToStaticMarkup(createElement(VideoGenerationSettings, { project: '/fixture/project', value: video, onChange: unchanged, onAdd: unchanged }))
     ]) {
-      expect(html).toContain('Провайдер не выбран. Сохранение оставит генерацию отключённой.');
+      expect(html).toContain(texts.providerUnselected);
       expect(html).not.toContain('aria-invalid="true"');
     }
   });
@@ -532,9 +578,11 @@ describe('Настройки независимых медиапровайдер
     const image = renderToStaticMarkup(
       createElement(ImageGenerationSettings, { project: '/fixture/project', value: null, onChange: unchanged, onAdd: unchanged })
     );
-    expect(video).toContain('Предпочтения видео не заданы');
-    expect(image).toContain('Исполнитель изображений не задан');
-    expect(video).toContain('Добавить');
-    expect(image).toContain('Добавить');
+    expect(video).toContain(texts.videoMissing);
+    expect(image).toContain(texts.imageMissing);
+    expect(video).toContain(commonTexts.add);
+    expect(image).toContain(commonTexts.add);
+    expect(fields.size).toBe(0);
+    expect(discoveries).not.toHaveBeenCalled();
   });
 });

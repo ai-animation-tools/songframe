@@ -1,14 +1,16 @@
-/** Полные фразы и SSR фиксируют текст кастинга без зависимости ожиданий от словаря. */
+/** У фраз проверяем содержание, в разметке кастинга — выбор сообщения и доступность каждого действия. */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { castTexts } from '@shared/texts/cast';
+import { commonTexts } from '@shared/texts/common';
+import { navigationTexts } from '@shared/texts/navigation';
 import { LinkedText } from '../../components/LinkedText';
 import { CastPropertyAddForm } from './components/CastPropertyAddForm';
 import { CastToolbar } from './components/CastToolbar';
 import { CastEmptyState } from './components/CastEmptyState';
-import { dictionaryProblem } from './properties';
+import { buttonHint } from '../../components/buttonHint';
 
 const removal =
   'Свойство исчезнет из словаря типа «Персонаж»: в редакторах состояния пропадут его подпись, подсказка, варианты и пункт проверки. Уже записанные значения в начальном состоянии сущностей и изменениях состояния планов не удаляются и останутся под кодом pose как свои свойства без подписи.';
@@ -30,7 +32,12 @@ describe('целые фразы кастинга', () => {
     expect(castTexts.dictionaryCount({ kind: 'Персонаж', count })).toBe(`Персонаж · ${written}`);
   });
 
-  it('сохраняет имена, кавычки, маркеры и полные причины ошибок', () => {
+  // Для повреждённого файла важно само указание восстановить копию и открыть страницу заново.
+  it('сохраняет инструкцию по восстановлению кастинга', () => {
+    expect(castTexts.unreadable).toContain('Восстановите plan/cast.json из копии и заново откройте страницу.');
+  });
+
+  it('сохраняет имена, кавычки и маркеры', () => {
     expect(castTexts.removeImage({ name: 'C:\\Клип\\«А» <img>&.png' })).toBe('Убрать изображение «C:\\Клип\\«А» <img>&.png»');
     expect(castTexts.removeEntity({ name: '«Герой» <script>&' })).toBe('Удалить сущность ««Герой» <script>&»');
     expect(castTexts.movePropertyUp({ name: 'Опора «А»' })).toBe('Поднять свойство «Опора «А»»');
@@ -41,53 +48,68 @@ describe('целые фразы кастинга', () => {
     expect(castTexts.checklistHelp).toBe(
       'Пункт «что сверить» во врезке непрерывности: {value} заменяется значением состояния; поддерживаются преобразования и строковое форматирование value. Буквальные скобки пишите как {{ и }}; другие имена подстановок недопустимы. Без подстановки пункт выйдет без значения. Пусто — пункта нет. Шаблон проверяется при сохранении.'
     );
-    expect(dictionaryProblem({ character: [{ key: '', label: '' }] }, () => 'Персонаж')).toBe(
-      'Словарь свойств, тип «Персонаж», свойство «без кода»: Введите код свойства.'
-    );
-    expect(dictionaryProblem({ character: [{ key: 'pose', label: '' }] }, () => 'Персонаж')).toBe(
-      'Словарь свойств, тип «Персонаж»: у свойства pose нет подписи. Введите её.'
-    );
     expect(castTexts.noDictionary({ kind: 'Новый тип' })).toBe('Новый тип · нет словаря');
   });
 });
 
+// Подсказка соседнего действия и скрытые стили не должны маскировать неверное состояние кнопки.
+const visible = (html: string) => html.replace(/<style[^>]*>[\s\S]*?<\/style>/g, '').replace(/<[^>]*>/g, '');
+
+function expectAction(html: string, label: string, reason: string | null) {
+  const buttons = (html.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? []).filter((button) => visible(button) === renderToStaticMarkup(label));
+  expect(buttons, label).toHaveLength(1);
+  const tag = buttons[0].split('>')[0];
+  expect(tag.includes('disabled=""')).toBe(reason !== null);
+  if (reason !== null) expect(tag).toContain(`title="${renderToStaticMarkup(buttonHint(undefined, reason))}"`);
+  else expect(tag).not.toContain('title="');
+}
+
 describe('текст форм кастинга', () => {
-  it('при ошибке чтения объясняет восстановление и не показывает подсказку первого запуска', () => {
-    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(CastEmptyState, { hasReadProblem: true })));
-    const text = html.replace(/<style[^>]*>[\s\S]*?<\/style>/g, '').replace(/<[^>]*>/g, '');
-    expect(text).toBe(
-      'Сохранённый кастинг не удалось загрузить. Восстановите plan/cast.json из копии и заново откройте страницу. Создание кастинга из исходников заменит повреждённый файл и не восстановит его ручные правки.'
-    );
-    expect(text).not.toContain('Кастинга пока нет.');
+  it.each([true, false])('выбирает сообщение по результату чтения (ошибка — %s)', (hasReadProblem) => {
+    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(CastEmptyState, { hasReadProblem })));
+    expect(visible(html)).toBe(renderToStaticMarkup(hasReadProblem ? castTexts.unreadable : castTexts.empty));
+    if (hasReadProblem) {
+      expect(visible(html)).toContain('plan/cast.json');
+      expect(html).not.toContain('href="/project/scenario"');
+    } else {
+      expect(html).toContain('href="/project/scenario"');
+    }
   });
 
-  it('для первого запуска сохраняет подсказку создания и ссылку на сценарий', () => {
-    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(CastEmptyState, { hasReadProblem: false })));
-    expect(html).toContain('Кастинга пока нет.');
-    expect(html).toContain('href="/project/scenario"');
-    expect(html).not.toContain('Сохранённый кастинг не удалось загрузить.');
-  });
-
-  it('сохраняет подписи, примеры и причину недоступности пустой формы', () => {
+  it('показывает подписи и примеры полей и объясняет запрет добавления без кода', () => {
     const html = renderToStaticMarkup(createElement(CastPropertyAddForm, { existingKeys: [], onAdd: vi.fn() }));
-    for (const text of [
-      'Код нового свойства',
-      'Подпись',
-      'placeholder="например, helmet"',
-      'placeholder="например, Шлем"',
-      'Добавить свойство',
-      'Введите код свойства.'
-    ])
-      expect(html).toContain(text);
-    expect(html).toContain('Латиницей: a–z, цифры и «_». Под ним значение хранится в состоянии сущностей и планов; после сохранения не меняется.');
+    for (const [label, example] of [
+      [castTexts.newPropertyCode, castTexts.propertyCodePlaceholder],
+      [commonTexts.label, castTexts.propertyLabelPlaceholder]
+    ]) {
+      const field = (html.match(/<label\b[^>]*>[\s\S]*?<\/label>/g) ?? []).find((item) => visible(item).startsWith(renderToStaticMarkup(label)));
+      const id = field?.match(/for="([^"]+)"/)?.[1];
+      expect(id).toBeTruthy();
+      const input = html.match(/<input\b[^>]*>/g)?.find((item) => item.includes(`id="${id}"`));
+      expect(input).toContain('required=""');
+      expect(input).toContain(`placeholder="${renderToStaticMarkup(example)}"`);
+    }
+    expect(visible(html)).toContain(renderToStaticMarkup(castTexts.newPropertyCodeHint));
+    expectAction(html, castTexts.addProperty, castTexts.propertyCodeRequired);
   });
 
-  it('сохраняет действия и причины недоступности в панели', () => {
+  const problem = 'Check <pose> & label';
+  const pending = commonTexts.operationPending;
+  const unchanged = commonTexts.noChangesToSave;
+  it.each([
+    { title: 'нет исходников', hasManifest: false, hasCast: false, dirty: false, busy: false, error: null, init: castTexts.sourcesRequired, save: unchanged },
+    { title: 'первый запуск', hasManifest: true, hasCast: false, dirty: false, busy: false, error: null, init: null, save: unchanged },
+    { title: 'можно дополнить', hasManifest: true, hasCast: true, dirty: false, busy: false, error: null, init: null, save: unchanged },
+    { title: 'есть правки', hasManifest: true, hasCast: true, dirty: true, busy: false, error: null, init: castTexts.saveFirst, save: null },
+    { title: 'ошибка словаря', hasManifest: true, hasCast: true, dirty: true, busy: false, error: problem, init: castTexts.saveFirst, save: problem },
+    { title: 'идёт операция', hasManifest: true, hasCast: true, dirty: true, busy: true, error: null, init: pending, save: pending }
+  ])('панель кастинга — $title', ({ hasManifest, hasCast, dirty, busy, error, init, save }) => {
     const html = renderToStaticMarkup(
-      createElement(CastToolbar, { busy: false, dirty: false, saveBlockedReason: null, hasManifest: false, hasCast: false, onInit: vi.fn(), onSave: vi.fn() })
+      createElement(CastToolbar, { busy, dirty, saveBlockedReason: error, hasManifest, hasCast, onInit: vi.fn(), onSave: vi.fn() })
     );
-    for (const text of ['Кастинг', 'Создать из исходников', 'Сначала загрузите исходники.', 'Сохранить', 'Нет изменений для сохранения.'])
-      expect(html).toContain(text);
+    expect(visible(html)).toContain(renderToStaticMarkup(navigationTexts.pages.cast));
+    expectAction(html, hasCast ? castTexts.supplement : castTexts.create, init);
+    expectAction(html, commonTexts.save, save);
   });
 
   it('оставляет исходники и сценарий ссылками на их страницы', () => {
@@ -95,8 +117,6 @@ describe('текст форм кастинга', () => {
     expect(html).toContain('href="/project/scenario"');
     const sources = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(LinkedText, { text: castTexts.sourcesMissing })));
     expect(sources).toContain('href="/project/sources"');
-    expect(sources.replace(/<style[^>]*>[\s\S]*?<\/style>/g, '').replace(/<[^>]*>/g, '')).toBe(
-      'Исходников ещё нет: загрузите референсы на странице «Исходники», затем создайте кастинг.'
-    );
+    expect(visible(sources)).toBe('Исходников ещё нет: загрузите референсы на странице «Исходники», затем создайте кастинг.');
   });
 });

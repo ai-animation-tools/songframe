@@ -1,6 +1,7 @@
 package projectviews
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -45,6 +46,26 @@ func writeRoadmapInput(t *testing.T, root, name, text string) {
 	}
 }
 
+// renderRoadmapStatus подставляет статус перед чтением и проверяет сохранность
+// проекта как при успешном расчёте, так и при повреждённой приёмке.
+func renderRoadmapStatus(t *testing.T, root string, prepared *Prepared, status *toolrt.Dict) (string, error) {
+	t.Helper()
+	data, err := toolrt.DumpsJSON(status, toolrt.Indented)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeRoadmapInput(t, root, sceneregistry.ProductionStatus, data)
+	before, err := golden.TreeDigest(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	document, err := Render(NewSources(root), prepared)
+	if after, readErr := golden.TreeDigest(root); readErr != nil || after != before {
+		t.Fatalf("построение ROADMAP изменило проект: %v", readErr)
+	}
+	return document, err
+}
+
 // TestRoadmapIgnoresAnimatic показывает ту же готовность планов без сборки и с повреждённой
 // квитанцией, независимо от старых полей согласия. Документ и чтение не меняют исходные файлы.
 func TestRoadmapIgnoresAnimatic(t *testing.T) {
@@ -53,19 +74,10 @@ func TestRoadmapIgnoresAnimatic(t *testing.T) {
 		t.Run(toolrt.Str(current), func(t *testing.T) {
 			root, prepared, shots := roadmapReadyFixture(t)
 			status := toolcli.Record("shots", shots, "current_animatic", current, "current_animatic_status", "approved", "approved_animatic", toolcli.Record("video_sha256", "прежнее согласие"))
-			data, err := toolrt.DumpsJSON(status, toolrt.Indented)
-			if err != nil {
-				t.Fatal(err)
-			}
-			writeRoadmapInput(t, root, "plan/production-status.json", data)
 			if current != nil {
 				writeRoadmapInput(t, root, "plan/animatic/latest/manifest.json", "{")
 			}
-			before, err := golden.TreeDigest(root)
-			if err != nil {
-				t.Fatal(err)
-			}
-			text, err := Render(NewSources(root), prepared)
+			text, err := renderRoadmapStatus(t, root, prepared, status)
 			if err != nil || !strings.Contains(text, "Всего 1 планов; готовы 1.") || !strings.Contains(text, "**По хронометражу готово 100,0%**") || !strings.Contains(text, "| **Готово** |") {
 				t.Fatalf("сборка повлияла на принятый план: %v\n%s", err, text)
 			}
@@ -77,10 +89,6 @@ func TestRoadmapIgnoresAnimatic(t *testing.T) {
 			} else if text != baseline {
 				t.Fatal("старое согласие изменило документ готовности")
 			}
-			after, err := golden.TreeDigest(root)
-			if err != nil || after != before {
-				t.Fatalf("ROADMAP изменил проект: %v", err)
-			}
 		})
 	}
 }
@@ -88,11 +96,20 @@ func TestRoadmapIgnoresAnimatic(t *testing.T) {
 // TestRoadmapKeepsShotAcceptanceErrors оставляет диагностику канонического поля shots:
 // отказ независимой пробы не должен маскировать испорченное решение о принятом плане.
 func TestRoadmapKeepsShotAcceptanceErrors(t *testing.T) {
-	root, prepared, _ := roadmapReadyFixture(t)
-	writeRoadmapInput(t, root, "plan/production-status.json", `{"current_animatic":[],"shots":7}`)
-	_, err := Render(NewSources(root), prepared)
-	if err == nil || !strings.Contains(err.Error(), "shots должен быть объектом") {
-		t.Fatalf("неверная приёмка плана скрыта: %v", err)
+	root, prepared, shots := roadmapReadyFixture(t)
+	status := toolcli.Record("current_animatic", []any{}, "shots", toolrt.NewInt(7))
+	// Меняем только shots. С тем же посторонним полем исправленная приёмка
+	// должна дать готовый план без записи документов на диск.
+	document, err := renderRoadmapStatus(t, root, prepared, status)
+	if document != "" || !errors.Is(err, sceneregistry.ErrInvalidShots) || !toolrt.Is(err, toolrt.ValueError) {
+		t.Fatalf("неверная приёмка плана: %q, %v", document, err)
+	}
+	if err.Error() != sceneregistry.ErrInvalidShots.Error() || !strings.Contains(err.Error(), sceneregistry.ProductionStatus) || !strings.Contains(err.Error(), "shots") {
+		t.Fatalf("потеряна диагностика поля приёмки: %v", err)
+	}
+	status.Set("shots", shots)
+	if document, err := renderRoadmapStatus(t, root, prepared, status); err != nil || !strings.Contains(document, "| **"+stateReady+"** |") {
+		t.Fatalf("исправленная приёмка не учтена: %v\n%s", err, document)
 	}
 }
 

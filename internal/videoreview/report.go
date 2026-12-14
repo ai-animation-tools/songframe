@@ -61,6 +61,29 @@ const (
 // отклоняется ParseReport с причиной, названной текстами textReport*.
 var errInvalidReport = errors.New(textInvalidReport)
 
+// Отказы разбора ответа отличаются от повреждения сохранённого отчёта.
+// В latest.json по-прежнему уходит только объяснение для пользователя.
+var (
+	errReportNotObject = errors.New(textReportNotObject())
+	errReportExtraKeys = errors.New(textReportExtraKeys())
+)
+
+// emptyReportText сохраняет место и предел пустого поля до оформления сообщения.
+type emptyReportText struct {
+	where string
+	limit int
+}
+
+func (e emptyReportText) Error() string { return textReportEmptyText(e.where, e.limit) }
+
+// unknownReportFrame связывает ссылку с наблюдением, не выводя произвольный ID агента в интерфейс.
+type unknownReportFrame struct {
+	finding int
+	id      string
+}
+
+func (e unknownReportFrame) Error() string { return textReportUnknownFrame(e.finding) }
+
 // utf16Len — длина в кодовых единицах UTF-16 (так считаются пределы полей отчёта).
 func utf16Len(text string) int { return len(utf16.Encode([]rune(text))) }
 
@@ -75,7 +98,7 @@ func nonempty(value any, limit int) bool {
 func checkText(value any, where string, limit int) error {
 	text, ok := value.(string)
 	if !ok || dynvalue.Trim(text) == "" {
-		return errors.New(textReportEmptyText(where, limit))
+		return emptyReportText{where, limit}
 	}
 	if length := utf16Len(text); length > limit {
 		return errors.New(textReportLongText(where, length, limit))
@@ -113,16 +136,16 @@ func ParseReport(value any, frames []Frame, duration float64) (*dynvalue.Object,
 	if text, ok := value.(string); ok {
 		parsed, err := dynvalue.Parse([]byte(agents.AnswerJSON(text)))
 		if err != nil {
-			return nil, errors.New(textReportNotObject())
+			return nil, errReportNotObject
 		}
 		value = parsed
 	}
 	object, ok := value.(*dynvalue.Object)
 	if !ok {
-		return nil, errors.New(textReportNotObject())
+		return nil, errReportNotObject
 	}
 	if !exactKeys(object, "schemaVersion", "summary", "findings", "limitations") {
-		return nil, errors.New(textReportExtraKeys())
+		return nil, errReportExtraKeys
 	}
 	if !dynvalue.StrictEqual(object.Value("schemaVersion"), 1.0) {
 		return nil, errors.New(textReportSchemaVersion())
@@ -188,7 +211,7 @@ func ParseReport(value any, frames []Frame, duration float64) (*dynvalue.Object,
 			id, isString := rawID.(string)
 			frame, known := byID[id]
 			if !isString || !known {
-				return nil, errors.New(textReportUnknownFrame(position))
+				return nil, unknownReportFrame{position, id}
 			}
 			if seen[id] {
 				return nil, errors.New(textReportDuplicateFrame(position))

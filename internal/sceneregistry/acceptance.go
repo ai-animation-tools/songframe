@@ -55,6 +55,10 @@ func ReadProductionStatus(root string) (*toolrt.Dict, error) {
 	return status, nil
 }
 
+// ErrInvalidShots отличает неверный тип всего поля shots от ошибки одной
+// приёмки. Для инструментов обе причины остаются ValueError.
+var ErrInvalidShots = valueError(`%s: shots должен быть объектом {"Mxx": {"scene_sha256": "..."}}.`, ProductionStatus)
+
 // AcceptedFingerprints — отпечатки постановки, по которым приняты
 // комплекты, {Mxx: sha} в порядке файла; nil-статус или пустой объект без shots — пусто. Неверная
 // запись — ValueError.
@@ -65,7 +69,7 @@ func AcceptedFingerprints(status *toolrt.Dict) (*toolrt.Dict, error) {
 	}
 	shots, ok := shotsField.(*toolrt.Dict)
 	if !ok {
-		return nil, valueError(`%s: shots должен быть объектом {"Mxx": {"scene_sha256": "..."}}.`, ProductionStatus)
+		return nil, ErrInvalidShots
 	}
 	result := toolrt.NewDict()
 	for _, sid := range shots.Keys() {

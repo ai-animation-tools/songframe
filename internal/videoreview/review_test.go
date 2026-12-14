@@ -20,6 +20,8 @@ import (
 
 	"songframe/internal/agents"
 	"songframe/internal/dynvalue"
+	"songframe/internal/golden"
+	"songframe/internal/projectfs"
 	"songframe/resources"
 )
 
@@ -196,37 +198,96 @@ func TestViewDoesNotStartAgent(t *testing.T) {
 	}
 }
 
-// TestInvalidAnswerKeepsReportEmpty — повреждённый ответ агента и ответ с непоказанным кадром не
-// становятся отчётом, а ошибка проверки называет причину отказа; повреждённый latest.json не
-// отдаётся как отчёт и не переписывается просмотром.
+// TestInvalidAnswerKeepsReportEmpty различает причину при разборе ответа и проверяет,
+// что просмотр передаёт объяснение целиком и разрешает новый запуск только по запросу.
 func TestInvalidAnswerKeepsReportEmpty(t *testing.T) {
-	for _, answer := range []string{"", "{", `{"schemaVersion":1}`, strings.Replace(reportJSON(), `"F002"`, `"F009"`, 1), strings.Replace(reportJSON(), `"limitations"`, `"accept":true,"limitations"`, 1)} {
+	for _, tc := range []struct {
+		name, answer string
+		cause        error
+	}{
+		{"empty", "", errReportNotObject},
+		{"json", "{", errReportNotObject},
+		{"summary", `{"schemaVersion":1}`, emptyReportText{"summary", 4000}},
+		{"frame", strings.Replace(reportJSON(), `"F002"`, `"F009"`, 1), unknownReportFrame{1, "F009"}},
+		{"accept", strings.Replace(reportJSON(), `"limitations"`, `"accept":true,"limitations"`, 1), errReportExtraKeys},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t)
+			review := h.service(nil)
+			if _, err := review.Start(h.project, h.directory); err != nil {
+				t.Fatal(err)
+			}
+			h.wait(review, StatusRunning)
+			review.wg.Wait()
+			running, err := read(h.directory)
+			if err != nil || running == nil || running.duration() == nil || running.doc.Value("report") != nil {
+				t.Fatalf("нет выборки агента: %v", err)
+			}
+			report, err := ParseReport(tc.answer, running.frames(), *running.duration())
+			if report != nil || !errors.Is(err, tc.cause) {
+				t.Fatalf("разбор вернул %v, %v, ожидался отказ %T", report, err, tc.cause)
+			}
+			// После ответа могут измениться лишь статус и объяснение текущей выборки.
+			latest := filepath.Join(h.directory, reviewDir, "latest.json")
+			before, err := projectfs.SnapshotProjectSelected(h.project, func(name string) bool {
+				return filepath.Join(h.project, name) != latest
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			message := tc.cause.Error()
+			running.doc.Set("status", StatusFailed)
+			running.doc.Set("error", message)
+			want := []byte(dynvalue.Stringify(running.doc))
+			writes := 0
+			projectfs.SetWriteCheck(t.Name(), func(root string) []string {
+				if root == h.project {
+					writes++
+				}
+				return nil
+			})
+			t.Cleanup(func() { projectfs.SetWriteCheck(t.Name(), nil) })
+			complete(h, 0, tc.answer)
+			for range 2 {
+				view, err := review.View(h.project, h.directory)
+				if err != nil || view.Status != StatusFailed || view.Report != nil || view.Stale ||
+					!view.CanStart || view.Busy || view.Reason != nil || message == "" || deref(view.Error) != message {
+					t.Fatalf("отказ или повтор проверки: %+v, %v, сообщение %q", view, err, deref(view.Error))
+				}
+				if writes != 1 || !sameJSON(t, readFile(t, latest), want) {
+					t.Fatalf("неверный итог проверки, обращений к записи: %d", writes)
+				}
+				if err := before.Verify(h.project); err != nil {
+					t.Fatalf("изменились материалы проверки: %v", err)
+				}
+				// Одна выборка и два контекста (до и после плана) на одно задание.
+				if len(h.agents.starts) != 1 || len(h.toolCalls) != 3 || h.toolCalls[0]["name"] != "video_review" ||
+					h.toolCalls[1]["name"] != "continuity_brief" || h.toolCalls[2]["name"] != "continuity_brief" {
+					t.Fatalf("запусков агента: %d, вызовы: %v", len(h.agents.starts), h.toolCalls)
+				}
+			}
+		})
+	}
+	t.Run("latest", func(t *testing.T) {
 		h := newHarness(t)
-		review := h.service(nil)
-		if _, err := review.Start(h.project, h.directory); err != nil {
+		latest := filepath.Join(h.directory, reviewDir, "latest.json")
+		writeFile(t, latest, []byte(`{"schemaVersion":1,"status":"completed"}`))
+		before, err := golden.TreeDigest(h.project)
+		if err != nil {
 			t.Fatal(err)
 		}
-		h.wait(review, StatusRunning)
-		complete(h, 0, answer)
-		view, err := review.View(h.project, h.directory)
-		if err != nil || view.Status != StatusFailed || view.Report != nil || !strings.HasPrefix(deref(view.Error), "Ответ агента отклонён: ") {
-			t.Fatalf("%q: %+v %v", answer, view, err)
+		if record, err := read(h.directory); record != nil || !errors.Is(err, errInvalidReport) {
+			t.Fatalf("повреждённая запись: %+v, %v", record, err)
 		}
-		value, err := dynvalue.Parse(readFile(t, filepath.Join(h.directory, "video-review", "latest.json")))
-		if err != nil || dynvalue.Get(value, "report") != nil {
-			t.Fatalf("%q: отчёт записан: %v", answer, err)
+		view, err := h.service(nil).View(h.project, h.directory)
+		if err != nil || view.Status != StatusFailed || view.Report != nil || !view.Stale ||
+			!view.CanStart || view.Busy || view.Reason != nil || deref(view.Error) != textInvalidReport {
+			t.Fatalf("повреждённая запись при просмотре: %+v %v", view, err)
 		}
-	}
-	h := newHarness(t)
-	latest := filepath.Join(h.directory, "video-review", "latest.json")
-	writeFile(t, latest, []byte(`{"schemaVersion":1,"status":"completed"}`))
-	view, err := h.service(nil).View(h.project, h.directory)
-	if err != nil || view.Status != StatusFailed || view.Report != nil || !view.Stale {
-		t.Fatalf("%+v %v", view, err)
-	}
-	if string(readFile(t, latest)) != `{"schemaVersion":1,"status":"completed"}` {
-		t.Fatal("просмотр переписал повреждённый файл")
-	}
+		if after, err := golden.TreeDigest(h.project); err != nil || after != before || len(h.agents.starts) != 0 || len(h.toolCalls) != 0 {
+			t.Fatalf("чтение изменило проект или запустило проверку: %v", err)
+		}
+	})
 }
 
 // TestCancelStopsBeforeAgent — отмена во время подготовки не создаёт задание агента даже после

@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"math"
 	"os/exec"
 	"path/filepath"
@@ -14,6 +16,8 @@ import (
 	"strings"
 	"testing"
 
+	"songframe/internal/golden"
+	"songframe/internal/mediacmd"
 	"songframe/internal/process"
 )
 
@@ -338,6 +342,52 @@ func meanYUV(t *testing.T, path string) [3]float64 {
 	return mean
 }
 
+// watchShortVideo считает обращения за декодером до возврата Close. При нехватке
+// кадров даже реверсу достаточно первой части, исходник и готовый рендер неприкосновенны.
+func watchShortVideo(t *testing.T, directory string) {
+	t.Helper()
+	before, err := golden.TreeDigest(directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	programs, calls := mediacmd.Programs, 0
+	mediacmd.Programs = func() (string, string) {
+		calls++
+		return programs()
+	}
+	t.Cleanup(func() {
+		mediacmd.Programs = programs
+		if calls != 1 {
+			t.Errorf("обращений за декодером: %d, ожидалось одно", calls)
+		}
+		if after, err := golden.TreeDigest(directory); err != nil || after != before {
+			t.Errorf("чтение изменило файлы: %v", err)
+		}
+	})
+}
+
+// checkShortVideo дочитывает весь запрос, как кодировщик. До конца неполной
+// части декодер повторяет последний кадр, но Close обязан вернуть исходный EOF.
+func checkShortVideo(t *testing.T, video interface {
+	Source
+	io.Closer
+}, available, requested int) {
+	t.Helper()
+	var last *Frame
+	for i := 0; i < video.Size().Frames; i++ {
+		frame := video.Frame(i)
+		if i == available-1 {
+			last = frame
+		} else if i >= available && i < requested && !reflect.DeepEqual(frame, last) {
+			t.Errorf("кадр %d не повторяет последний доступный", i)
+		}
+	}
+	err := video.Close()
+	if !errors.Is(err, io.EOF) || err.Error() != fmt.Errorf(textShortVideo, requested, io.EOF).Error() {
+		t.Fatalf("ожидался конец потока при запросе %d кадров: %v", requested, err)
+	}
+}
+
 // TestVideoRoundTrip — ролик с пометкой bt709 после декодирования и кодирования без эффекта
 // сохраняет значения YUV (матрица на обоих концах одна); ролик короче нужного — ошибка Close.
 func TestVideoRoundTrip(t *testing.T) {
@@ -368,16 +418,12 @@ func TestVideoRoundTrip(t *testing.T) {
 		}
 	}
 
+	watchShortVideo(t, directory)
 	short, err := OpenVideo(context.Background(), source, Size{320, 180, 10})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for frame := 0; frame < 10; frame++ {
-		short.Frame(frame)
-	}
-	if err := short.Close(); err == nil || !strings.Contains(err.Error(), "меньше кадров") {
-		t.Fatalf("короткий ролик: %v", err)
-	}
+	checkShortVideo(t, short, size.Frames, 10)
 }
 
 // TestReversedVideo — обратное чтение частями: кадр t — кадр n−1−t прямого чтения пиксель в пиксель
@@ -429,16 +475,12 @@ func TestReversedVideo(t *testing.T) {
 		t.Fatalf("остановка раньше конца: %v", err)
 	}
 
+	watchShortVideo(t, directory)
 	long, err := OpenVideoReversed(context.Background(), source, Size{160, 90, frames + 3})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i := 0; i < frames+3; i++ {
-		long.Frame(i)
-	}
-	if err := long.Close(); err == nil || !strings.Contains(err.Error(), "меньше кадров") {
-		t.Fatalf("ролик короче заявленного: %v", err)
-	}
+	checkShortVideo(t, long, reverseChunk-3, reverseChunk)
 }
 
 // TestLightFade — сила «Света» по кадрам: без затухания — прежняя кривая нарастания, с

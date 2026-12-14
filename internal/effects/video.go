@@ -86,6 +86,9 @@ func openVideo(ctx context.Context, path string, size Size, filter string) (*Vid
 // Size — размер и длина ролика.
 func (v *VideoSource) Size() Size { return v.size }
 
+// В сообщении указывается длина декодируемого участка, у реверса это одна часть.
+const textShortVideo = "в ролике меньше кадров, чем нужно (%d): %w"
+
 // Frame — следующий кадр ролика; t должен идти подряд с нуля.
 func (v *VideoSource) Frame(t int) *Frame {
 	if t != v.next && v.err == nil {
@@ -94,7 +97,7 @@ func (v *VideoSource) Frame(t int) *Frame {
 	v.next = t + 1
 	if v.err == nil {
 		if _, err := io.ReadFull(v.reader, v.buffer); err != nil {
-			v.err = fmt.Errorf("в ролике меньше кадров, чем нужно (%d): %w", v.size.Frames, err)
+			v.err = fmt.Errorf(textShortVideo, v.size.Frames, err)
 		} else {
 			v.last = FromRGB24(v.buffer, v.size.Width, v.size.Height)
 		}
@@ -161,6 +164,11 @@ func (r *ReversedVideo) Frame(t int) *Frame {
 	r.next = t + 1
 	if r.err == nil && (r.part == nil || t >= r.end) && t < r.size.Frames {
 		r.closePart()
+		// Только при закрытии становится известна ошибка предыдущей части.
+		// Рендер дочитает пустые кадры, запускать следующий FFmpeg уже незачем.
+		if r.err != nil {
+			return NewFrame(r.size.Width, r.size.Height)
+		}
 		// Кадры вывода [t, t+n) — кадры источника [last−n+1, last] в обратном порядке.
 		last := r.size.Frames - 1 - t
 		count := min(reverseChunk, last+1)

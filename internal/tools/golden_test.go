@@ -1,9 +1,6 @@
 package tools_test
 
 import (
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 
 	"songframe/internal/golden"
@@ -27,38 +24,17 @@ func checkStderr(t *testing.T, expected *toolrt.Dict, wantErr, gotErr string, co
 	}
 }
 
-// TestSceneScaffoldGolden запускает tools.run("scene_scaffold") на копиях входов эталона
-// scene-scaffold и сверяет код завершения, stdout и stderr с ожидаемыми; plan/scenes.json не меняется.
+// TestSceneScaffoldGolden сверяет каркас или отказ целиком. Даже при ошибке
+// чтения инструмент не должен создавать проект или менять его файлы.
 func TestSceneScaffoldGolden(t *testing.T) {
 	for _, c := range golden.Load(t, "scene-scaffold") {
 		t.Run(c.Name, func(t *testing.T) {
-			spec := c.ReadValue(t, "case.json")
-			args := []string{}
-			for _, arg := range spec.Value("args").([]any) {
-				args = append(args, arg.(string))
-			}
-			root := c.CopyProject(t)
-			path := filepath.Join(root, "plan", "scenes.json")
-			before, beforeErr := os.ReadFile(path)
-			result, err := tools.Run(root, "scene_scaffold", args)
+			root := c.ReadOnlyProject(t)
+			result, err := tools.Run(root, "scene_scaffold", caseArgs(c.ReadValue(t, "case.json")))
 			if err != nil {
 				t.Fatalf("tools.Run: %v", err)
 			}
-			expected := c.ReadValue(t, "expected.json")
-			normalize := func(text string) string { return strings.ReplaceAll(text, root, golden.ProjectMarker) }
-			if want := expected.Value("code").(toolrt.Int).String(); result.Code == nil || want != toolrt.NewInt(int64(*result.Code)).String() {
-				t.Errorf("код завершения: ожидалось %s, получено %v", want, result)
-			}
-			if want := golden.ValueString(t, expected, "stdout"); normalize(result.Stdout) != want {
-				t.Errorf("stdout:\n--- ожидалось\n%s\n--- получено\n%s", want, normalize(result.Stdout))
-			}
-			wantErr, gotErr := golden.ValueString(t, expected, "stderr"), normalize(result.Stderr)
-			checkStderr(t, expected, wantErr, gotErr, nil)
-			// Каркас не пишет файлов: сценарий остаётся байт в байт (отсутствующий — отсутствующим).
-			after, afterErr := os.ReadFile(path)
-			if (beforeErr == nil) != (afterErr == nil) || string(after) != string(before) {
-				t.Errorf("plan/scenes.json не должен меняться")
-			}
+			checkStreams(t, c.ReadValue(t, "expected.json"), result, root, nil)
 		})
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"songframe/internal/golden"
 	"songframe/internal/mediaadapters"
 	"songframe/internal/mediatest"
 	"songframe/internal/toolcli"
@@ -61,7 +62,7 @@ func TestPaidAttemptTools(t *testing.T) {
 	if err != nil || result.Code == nil || *result.Code != 0 || result.Stderr != "" || result.Stdout != toolrt.TextMode("authenticated\n") {
 		t.Fatalf("проверка входа без проекта: %+v, %v", result, err)
 	}
-	before := treeFiles(t, service.Dir)
+	before := golden.TreeFiles(t, service.Dir)
 	for _, args := range [][]string{
 		{"status", "--work-dir", "x"},
 		{"submit", "--work-dir", "x", "--confirm", "unused"},
@@ -80,7 +81,7 @@ func TestPaidAttemptTools(t *testing.T) {
 		calls[0].Value("open_browser") != true || calls[1].Value("action") != "auth_status" {
 		t.Fatalf("ожидались только вход и проверка входа, вызовов: %d", len(calls))
 	}
-	if !reflect.DeepEqual(before, treeFiles(t, service.Dir)) || len(treeFiles(t, root)) != 0 {
+	if !reflect.DeepEqual(before, golden.TreeFiles(t, service.Dir)) || len(golden.TreeFiles(t, root)) != 0 {
 		t.Fatal("инструмент без проекта изменил файлы")
 	}
 }

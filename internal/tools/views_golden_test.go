@@ -3,9 +3,9 @@ package tools_test
 import (
 	"bytes"
 	"image/png"
-	"os"
+	"maps"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 	"testing"
 
@@ -43,6 +43,20 @@ func caseArgs(spec *toolrt.Dict) []string {
 	return args
 }
 
+// viewsProject собирает вход с наложением на общий образец. При отсутствии
+// проекта проверяем и создание пустой папки, которой нет в снимке файлов.
+func viewsProject(t *testing.T, c golden.Case, readOnly bool) string {
+	t.Helper()
+	if !c.HasProject() {
+		return c.ReadOnlyProject(t)
+	}
+	root := c.BuildProject(t)
+	if readOnly {
+		golden.ExpectUnchanged(t, root)
+	}
+	return root
+}
+
 // TestContinuityBriefGolden запускает continuity_brief через tools.Run на входах эталона
 // continuity-brief (checks-base с разностью случая) и сверяет код, stdout и stderr с эталоном;
 // инструмент только читает проект.
@@ -50,18 +64,12 @@ func TestContinuityBriefGolden(t *testing.T) {
 	for _, c := range golden.Load(t, "continuity-brief") {
 		t.Run(c.Name, func(t *testing.T) {
 			spec := c.ReadValue(t, "case.json")
-			root := c.BuildProject(t)
-			before, beforeErr := golden.TreeDigest(root)
+			root := viewsProject(t, c, true)
 			result, err := tools.Run(root, "continuity_brief", caseArgs(spec))
 			if err != nil {
 				t.Fatalf("tools.Run: %v", err)
 			}
 			checkStreams(t, c.ReadValue(t, "expected.json"), result, root, nil)
-			if beforeErr == nil {
-				if after, err := golden.TreeDigest(root); err != nil || after != before {
-					t.Errorf("инструмент изменил проект: %v", err)
-				}
-			}
 		})
 	}
 }
@@ -72,61 +80,22 @@ func TestContinuityBriefGolden(t *testing.T) {
 // cards — все ожидаемые файлы карточек по квитанции эталона.
 type cardRule struct{ cards []string }
 
-// split — элементы списка, относящиеся к карточкам, и остальные (в исходном порядке).
-func (r cardRule) split(list []string) (cards, rest []string) {
-	known := map[string]bool{}
-	for _, card := range r.cards {
-		known[card] = true
-	}
-	for _, item := range list {
-		if known[item] {
-			cards = append(cards, item)
-		} else {
-			rest = append(rest, item)
-		}
-	}
-	return cards, rest
-}
-
-// sameCards — карточки Go совпадают с эталоном либо это полный список ожидаемых карточек.
-func (r cardRule) sameCards(want, got []string) bool {
-	return strings.Join(want, "\n") == strings.Join(got, "\n") || strings.Join(got, "\n") == strings.Join(r.cards, "\n")
-}
-
-// compare — сравнение строки вывода с учётом правила карточек для «Устарели представления: …».
+// compare разрешает только замену начального списка карточек полным.
+// Порядок документов, разделители и завершающий перевод строки остаются частью вывода.
 func (r cardRule) compare(want, got string) bool {
 	const prefix = "Устарели представления: "
 	if want == got {
 		return true
 	}
-	if !strings.HasPrefix(want, prefix) || !strings.HasPrefix(got, prefix) {
+	list, ok := strings.CutPrefix(want, prefix)
+	if !ok || len(r.cards) == 0 {
 		return false
 	}
-	parse := func(text string) []string {
-		return strings.Split(strings.TrimSuffix(strings.TrimPrefix(text, prefix), "\n"), ", ")
+	paths := strings.Split(strings.TrimSuffix(list, "\n"), ", ")
+	for len(paths) > 0 && slices.Contains(r.cards, paths[0]) {
+		paths = paths[1:]
 	}
-	wantCards, wantRest := r.split(parse(want))
-	gotCards, gotRest := r.split(parse(got))
-	return strings.Join(wantRest, "\n") == strings.Join(gotRest, "\n") && r.sameCards(wantCards, gotCards)
-}
-
-// treeFiles — файлы дерева проекта (путь через «/» → байты).
-func treeFiles(t *testing.T, root string) map[string][]byte {
-	t.Helper()
-	files := map[string][]byte{}
-	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
-		if err != nil || info.IsDir() {
-			return err
-		}
-		relative, _ := filepath.Rel(root, path)
-		data, err := os.ReadFile(path)
-		files[filepath.ToSlash(relative)] = data
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return files
+	return got == prefix+strings.Join(slices.Concat(r.cards, paths), ", ")+"\n"
 }
 
 // normalizeReceipt — квитанция карточек с маркером вместо SHA-256 файлов карточек: байты PNG
@@ -169,43 +138,28 @@ func TestSceneViewsGolden(t *testing.T) {
 					rule.cards = append(rule.cards, card.(string))
 				}
 			}
-			root := c.BuildProject(t)
-			before, beforeErr := golden.TreeDigest(root)
+			states, writes := expected.Value("files").(*toolrt.Dict)
+			root := viewsProject(t, c, !writes || states.Len() == 0 || slices.Contains(args, "--check"))
 			var initial map[string][]byte
-			if beforeErr == nil {
-				initial = treeFiles(t, root)
+			if writes {
+				initial = golden.TreeFiles(t, root)
 			}
 			result, err := tools.Run(root, "update_scene_views", args)
 			if err != nil {
 				t.Fatalf("tools.Run: %v", err)
 			}
-			states, writes := expected.Value("files").(*toolrt.Dict)
 			if !writes {
 				checkStreams(t, expected, result, root, rule.compare)
-				if beforeErr == nil {
-					if after, err := golden.TreeDigest(root); err != nil || after != before {
-						t.Errorf("--check изменил проект: %v", err)
-					}
-				}
 				return
 			}
-			after := treeFiles(t, root)
-			gotStates := map[string]string{}
-			for path := range initial {
-				if _, ok := after[path]; !ok {
-					gotStates[path] = "removed"
-				}
+			after := golden.TreeFiles(t, root)
+			gotStates := golden.Changes(initial, after)
+			wantStates := map[string]string{}
+			for _, path := range states.Keys() {
+				wantStates[path] = states.Value(path).(string)
 			}
-			for path, data := range after {
-				previous, ok := initial[path]
-				switch {
-				case !ok:
-					gotStates[path] = "created"
-				case !bytes.Equal(previous, data):
-					gotStates[path] = "changed"
-				}
-			}
-			// Карточки: те же, что в эталоне, или все ожидаемые (перерисовка Go).
+			// Допускается перерисовка всех карточек вместо указанного подмножества.
+			// При этом сохраняем проверку создания, замены и удаления каждого файла.
 			wantCards, gotCards := []string{}, []string{}
 			for _, card := range rule.cards {
 				if states.Has(card) && states.Value(card) != "removed" {
@@ -213,35 +167,27 @@ func TestSceneViewsGolden(t *testing.T) {
 				}
 				if state, ok := gotStates[card]; ok && state != "removed" {
 					gotCards = append(gotCards, card)
+					if !states.Has(card) {
+						wantStates[card] = "created"
+						if _, exists := initial[card]; exists {
+							wantStates[card] = "changed"
+						}
+					}
 				}
 			}
-			if !rule.sameCards(wantCards, gotCards) {
+			if !slices.Equal(wantCards, gotCards) && !slices.Equal(rule.cards, gotCards) {
 				t.Errorf("перерисованные карточки: ожидалось %v (или все %v), получено %v", wantCards, rule.cards, gotCards)
 			}
-			// Перерисованная Go карточка имеет другой SHA-256, поэтому квитанция меняется и там, где
-			// в эталоне байты карточек не изменились (лишняя запись квитанции в выводе и счёте).
+			// Другие байты PNG могут потребовать дополнительной записи квитанции.
 			rerendered := len(gotCards) > 0
-			extra := 0
 			const receiptPath = "plan/animatic/cards/manifest.json"
-			if rerendered && !states.Has(receiptPath) && gotStates[receiptPath] == "changed" {
-				delete(gotStates, receiptPath)
-				extra = 1
+			extra := rerendered && !states.Has(receiptPath) && gotStates[receiptPath] == "changed"
+			if extra {
+				wantStates[receiptPath] = "changed"
 			}
-			wantRest, gotRest := []string{}, []string{}
-			for _, path := range states.Keys() {
-				if !contains(wantCards, path) {
-					wantRest = append(wantRest, path+" "+states.Value(path).(string))
-				}
-			}
-			for path, state := range gotStates {
-				if !contains(gotCards, path) {
-					gotRest = append(gotRest, path+" "+state)
-				}
-			}
-			sort.Strings(wantRest)
-			sort.Strings(gotRest)
-			if strings.Join(wantRest, "\n") != strings.Join(gotRest, "\n") {
-				t.Errorf("изменения файлов:\n--- ожидалось\n%s\n--- получено\n%s", strings.Join(wantRest, "\n"), strings.Join(gotRest, "\n"))
+			// Различие в одном документе не должно прерывать сверку потоков и повторный --check.
+			if !maps.Equal(wantStates, gotStates) {
+				t.Errorf("изменения файлов: ожидалось %v, получено %v", wantStates, gotStates)
 			}
 			for path, state := range gotStates {
 				if state == "removed" {
@@ -254,8 +200,13 @@ func TestSceneViewsGolden(t *testing.T) {
 					if err != nil || config.Width != 1280 || config.Height != 720 {
 						t.Errorf("%s: не PNG 1280×720: %v", path, err)
 					}
-				case path == "plan/animatic/cards/manifest.json":
-					if want := c.Read(t, "files/"+path); normalizeReceipt(t, want) != normalizeReceipt(t, data) {
+				case path == receiptPath:
+					// При дополнительной записи меняются только отпечатки PNG.
+					want := initial[path]
+					if !extra {
+						want = c.Read(t, "files/"+path)
+					}
+					if normalizeReceipt(t, want) != normalizeReceipt(t, data) {
 						t.Errorf("квитанция карточек:\n--- ожидалось\n%s\n--- получено\n%s", normalizeReceipt(t, want), normalizeReceipt(t, data))
 					}
 					checkReceiptDigests(t, root, data)
@@ -268,7 +219,7 @@ func TestSceneViewsGolden(t *testing.T) {
 			// Счёт «Обновлено представлений: N» отличается ровно на разницу списков карточек и
 			// лишнюю запись квитанции.
 			wantOut := golden.ValueString(t, expected, "stdout")
-			if delta := len(gotCards) - len(wantCards) + extra; delta != 0 && strings.HasPrefix(wantOut, "Обновлено представлений: ") {
+			if delta := len(wantStates) - states.Len(); delta != 0 && strings.HasPrefix(wantOut, "Обновлено представлений: ") {
 				count, _ := toolrt.ParseInt(strings.TrimSuffix(strings.TrimPrefix(wantOut, "Обновлено представлений: "), ".\n"))
 				value, _ := count.Int64()
 				expected.Set("stdout", "Обновлено представлений: "+toolrt.NewInt(value+int64(delta)).String()+".\n")
@@ -276,23 +227,23 @@ func TestSceneViewsGolden(t *testing.T) {
 			checkStreams(t, expected, result, root, nil)
 			recheck, ok := expected.Value("recheck").(*toolrt.Dict)
 			if !ok {
-				return
+				t.Fatal("нет ожидания повторной проверки")
 			}
+			golden.ExpectUnchanged(t, root)
 			again, err := tools.Run(root, "update_scene_views", []string{"--check"})
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !rerendered {
-				// Карточки Go не рисовал: повторная проверка совпадает с эталоном.
-				recheck.Set("unhandled", toolrt.IsUnhandled(golden.ValueString(t, recheck, "stderr")))
-				checkStreams(t, recheck, again, root, rule.compare)
+			// Готовность планов в ROADMAP не зависит от байтов карточек аниматика.
+			// После перерисовки на том же входе должны быть актуальны все документы.
+			if rerendered {
+				if again.Code == nil || *again.Code != 0 || again.Stdout != "Представления актуальны.\n" || again.Stderr != "" {
+					t.Errorf("повторная проверка после перерисовки: %v, stdout %q, stderr %q", again, again.Stdout, again.Stderr)
+				}
 				return
 			}
-			// Свежесть аниматика в ROADMAP зависит от байтов карточек, поэтому после перерисовки
-			// сверяется только то, что Go подтверждает свои карточки и квитанцию.
-			if strings.Contains(again.Stderr, ".png") || strings.Contains(again.Stderr, receiptPath) || toolrt.IsUnhandled(again.Stderr) {
-				t.Errorf("повторная проверка после записи Go: %s", again.Stderr)
-			}
+			recheck.Set("unhandled", toolrt.IsUnhandled(golden.ValueString(t, recheck, "stderr")))
+			checkStreams(t, recheck, again, root, rule.compare)
 		})
 	}
 }
@@ -316,14 +267,4 @@ func checkReceiptDigests(t *testing.T, root string, data []byte) {
 			}
 		}
 	}
-}
-
-// contains — элемент в срезе строк.
-func contains(list []string, item string) bool {
-	for _, value := range list {
-		if value == item {
-			return true
-		}
-	}
-	return false
 }

@@ -12,6 +12,8 @@ import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
 import { ProductionWorkflowPanel } from './ProductionWorkflowPanel';
 import { Button, TextField, type TextFieldProps } from '@mui/material';
 import { productionTexts } from '@shared/texts/production';
+import { deliveryPackage } from '../../../testing/deliveryStories';
+import { PackageResume } from './PackageResume';
 import { keyframePackage } from '../../../testing/keyframeStories';
 import { ActionButton } from '../../../components/ActionButton';
 import { FrameActions } from './FrameActions';
@@ -199,4 +201,32 @@ describe('Производство: ввод переживает отказ о�
     await expect(pick('/synthetic/chosen.png')).resolves.toBe(true);
     expect(replace).toHaveBeenLastCalledWith(pkg.keyframes[0].id, '/synthetic/chosen.png');
   });
+});
+
+// Без ID преждевременный возврат к отправке создаёт риск повторной оплаты уже созданного задания.
+it('возвращает опору к запросу только после отдельного подтверждения отсутствия задания', () => {
+  const pkg = deliveryPackage('image', 'submitted');
+  pkg.request!.attemptStatus = 'submission_unknown';
+  pkg.request!.generationId = null;
+  const onResume = vi.fn();
+  const onAttach = vi.fn();
+  const onNotCreated = vi.fn();
+  const render = () => harness.render(() => PackageResume({ pkg, busy: false, providerAvailable: false, onResume, onAttach, onNotCreated }));
+  const dialog = () => propsOf(render(), ConfirmationDialog);
+  const open = () => propsOf(render(), ActionButton, (props) => props.children === productionTexts.packageResume.notCreated).onClick!({} as never);
+  expect(dialog().open).toBe(false);
+  open();
+  expect(dialog().open).toBe(true);
+  dialog().onClose();
+  expect(dialog().open).toBe(false);
+  open();
+  const confirmation = dialog();
+  expect(confirmation.open).toBe(true);
+  expect(confirmation.confirmLabel).toBe(productionTexts.packageResume.notCreatedConfirm);
+  expect(onNotCreated).not.toHaveBeenCalled();
+  confirmation.onConfirm();
+  expect(dialog().open).toBe(false);
+  expect(onNotCreated).toHaveBeenCalledOnce();
+  expect(onResume).not.toHaveBeenCalled();
+  expect(onAttach).not.toHaveBeenCalled();
 });

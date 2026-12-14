@@ -136,9 +136,14 @@ describe('Локальная подготовка повтора', () => {
   it('разрешает локальное подтверждение и объясняет отсутствие отправки и оплаты', () => {
     const html = renderDialog();
     expect(repeatButton(html)).not.toMatch(/\bdisabled(?:=|\s|>)/);
-    expect(html).toContain('Запрос не отправляется, кредиты не списываются.');
-    expect(html).toContain('отдельного подтверждения');
+    expect(html).toContain(renderToStaticMarkup(productionTexts.regenerateDialog.description));
     expect(html).not.toContain(aiAccessTexts.agentRequired);
+  });
+
+  it('в инструкции о повторе прямо сказано об отсутствии списания и отдельном подтверждении', () => {
+    const { description } = productionTexts.regenerateDialog;
+    expect(description).toContain('Запрос не отправляется, кредиты не списываются.');
+    expect(description).toContain('отдельного подтверждения');
   });
 
   it('подтверждение вызывает только локальную подготовку и не пропускает несовместимый запрос', () => {

@@ -2,9 +2,12 @@ package timing
 
 import (
 	"encoding/json"
+	"errors"
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	"songframe/internal/golden"
@@ -127,23 +130,47 @@ func TestDraftJSONRoundTrip(t *testing.T) {
 	}
 }
 
-// TestFromAlignment — правила refine_lines: без пути строка не попадает никуда, сомнение с
-// уверенностью ≥0,45 — кандидат, короткий интервал — причина сомнения.
+// TestFromAlignment различает решение об интервале и передачу пояснения.
+// Одинаковый текст у обычной и сомнительной строки не должен менять их назначение.
 func TestFromAlignment(t *testing.T) {
 	value := func(v float64) *float64 { return &v }
+	const doubt = "Сомнение."
 	result := FromAlignment([]AlignedLine{
 		{SourceLine: 1, Start: value(1), End: value(3), AcousticScore: 0.9, Reason: "Акустический кандидат; требуется проверка человеком."},
-		{SourceLine: 2, Start: value(3.1), End: value(4), AcousticScore: 0.5, ReviewRequired: true, Reason: "Сомнение."},
+		{SourceLine: 2, Start: value(3.1), End: value(4), AcousticScore: 0.5, ReviewRequired: true, Reason: doubt},
 		{SourceLine: 3, Start: value(4.1), End: value(4.3), AcousticScore: 0.9},
 		{SourceLine: 4, Start: value(5), End: value(6), AcousticScore: 0.3, ReviewRequired: true, Reason: "Слабо."},
 		{SourceLine: 5},
+		{SourceLine: 6, Start: value(6), End: value(6.3), AcousticScore: 0.9, Reason: doubt},
+		{SourceLine: 7, Start: value(7), End: value(7.299), AcousticScore: 0.45, ReviewRequired: true, Reason: doubt},
+		{SourceLine: 8, Start: value(8), End: value(8.2), AcousticScore: 0.449},
+		{SourceLine: 9, Start: value(9), End: value(9), AcousticScore: 0.9},
 	}, 10)
-	if len(result.Segments) != 1 || result.Segments[0].SourceLine != 1 {
-		t.Fatalf("сегменты %+v", result.Segments)
+	if result.DecodedDuration != 10 || !slices.Equal(result.Segments, []Segment{{1, 1, 3}, {6, 6, 6.3}}) {
+		t.Fatalf("длительность %v, сегменты %+v", result.DecodedDuration, result.Segments)
 	}
-	if len(result.Candidates) != 2 || result.Candidates[0].Reason != "Сомнение." ||
-		result.Candidates[1].Reason != "Акустический интервал слишком короткий; укажите границы вручную." {
-		t.Fatalf("кандидаты %+v", result.Candidates)
+	want := []Candidate{
+		{2, 3.1, 4, doubt, 0.5},
+		{3, 4.1, 4.3, textShortInterval, 0.9},
+		{7, 7, 7.299, doubt + " " + textShortInterval, 0.45},
+	}
+	if strings.TrimSpace(textShortInterval) == "" || !slices.Equal(result.Candidates, want) {
+		t.Fatalf("предложения %+v, ожидались %+v", result.Candidates, want)
+	}
+}
+
+// TestFromAlignmentMissingReason — если пояснение потеряно между выравниванием
+// и сборкой, даже уверенный путь не должен обходить проверку кандидатов.
+func TestFromAlignmentMissingReason(t *testing.T) {
+	start, end := 1.0, 2.0
+	result := FromAlignment([]AlignedLine{
+		{SourceLine: 1, Start: &start, End: &end, AcousticScore: 0.9, ReviewRequired: true},
+	}, 3)
+	if len(result.Segments) != 0 || len(result.Candidates) != 1 {
+		t.Fatalf("потеряна отметка ручной проверки: %+v", result)
+	}
+	if draft, err := BuildDraft("Строка песни", result, 3, nil, "test-track", false); draft != nil || !errors.Is(err, errCandidate) {
+		t.Fatalf("ожидался отказ из-за неполного кандидата: %v, %v", draft, err)
 	}
 }
 

@@ -824,9 +824,12 @@ func buildDraftSections(parts []textPart, members map[string]*draftObject, durat
 	return sections
 }
 
+// Пояснение короткого интервала дополняет замечание акустической модели.
+const textShortInterval = "Акустический интервал слишком короткий; укажите границы вручную."
+
 // FromAlignment переводит строки CTC-выравнивания в принятые сегменты и сомнительных кандидатов
 // по правилам отбора: строка без пути не попадает никуда (её размечают вручную),
-// строка с причиной сомнения или короче 300 мс — кандидат, если средняя вероятность не ниже 0,45,
+// строка с отметкой проверки или короче 300 мс — кандидат, если средняя вероятность не ниже 0,45,
 // остальные — принятые неподтверждённые строки.
 func FromAlignment(lines []AlignedLine, decodedDuration float64) Recognition {
 	result := Recognition{Segments: []Segment{}, Candidates: []Candidate{}, DecodedDuration: decodedDuration}
@@ -835,20 +838,23 @@ func FromAlignment(lines []AlignedLine, decodedDuration float64) Recognition {
 			continue
 		}
 		start, end := *line.Start, *line.End
+		// Потеря пояснения не должна превращать предложение в строку разметки.
+		// Неполного кандидата отклонит BuildDraft до записи файла.
+		short := end-start < minLength-timeEpsilon
+		if !line.ReviewRequired && !short {
+			result.Segments = append(result.Segments, Segment{line.SourceLine, start, end})
+			continue
+		}
 		reason := ""
 		if line.ReviewRequired {
 			reason = line.Reason
 		}
-		if end-start < minLength-timeEpsilon {
-			reason = stripDraft(reason + " Акустический интервал слишком короткий; укажите границы вручную.")
+		if short {
+			reason = stripDraft(reason + " " + textShortInterval)
 		}
-		if reason != "" {
-			if line.AcousticScore >= 0.45 && end > start {
-				result.Candidates = append(result.Candidates, Candidate{line.SourceLine, start, end, reason, line.AcousticScore})
-			}
-			continue
+		if line.AcousticScore >= 0.45 && end > start {
+			result.Candidates = append(result.Candidates, Candidate{line.SourceLine, start, end, reason, line.AcousticScore})
 		}
-		result.Segments = append(result.Segments, Segment{line.SourceLine, start, end})
 	}
 	return result
 }

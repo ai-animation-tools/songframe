@@ -241,8 +241,7 @@ func TestAdaptivePauseUsesBaselineCalibrationAndReportsChangedBoundary(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	opts.PausePolicy = "adaptive"
-	after, err := Align(context.Background(), p, times, 5, 0, lines, opts)
+	after, err := Align(context.Background(), p, times, 5, 0, lines, AcceptedOptions(duration))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -250,11 +249,30 @@ func TestAdaptivePauseUsesBaselineCalibrationAndReportsChangedBoundary(t *testin
 	if policy == nil || !policy.Applied || policy.SampleCount != 34 || policy.P95GapFrames != 1 || policy.BaselinePathReward == nil || *policy.BaselinePathReward != *before.PathReward {
 		t.Fatalf("масштаб взят не из исходного пути: %+v", policy)
 	}
-	if *before.Lines[0].LastFrame != lateFrame || *after.Lines[0].LastFrame != localFrame || len(policy.Changes) != 1 || policy.Changes[0].SourceLine != 1 || policy.Changes[0].Before.LastFrame != lateFrame || policy.Changes[0].After.LastFrame != localFrame {
+	// Центры кадров в pauseFixture идут с шагом 20 мс. Меняется только правый край первой строки.
+	want := BoundaryChange{
+		SourceLine: 1,
+		Before:     Bounds{times[1] - .01, times[lateFrame] + .01, 1, lateFrame},
+		After:      Bounds{times[1] - .01, times[localFrame] + .01, 1, localFrame},
+	}
+	if len(policy.Changes) != 1 || policy.Changes[0] != want {
 		t.Fatalf("потеряна диагностика изменения: %+v", policy)
 	}
-	if after.Status != "review_required" || after.Lines[0].Status != "review_required" || !strings.Contains(after.Lines[0].Reason, "Граница изменена") {
-		t.Fatalf("изменение границы прошло без проверки: %+v", after.Lines[0])
+	if len(before.Lines) != 2 || len(after.Lines) != 2 || !reflect.DeepEqual(before.Lines[1], after.Lines[1]) {
+		t.Fatalf("повтор изменил соседнюю строку: до=%+v после=%+v", before.Lines, after.Lines)
+	}
+	old, changed := before.Lines[0], after.Lines[0]
+	if old.SourceLine != 1 || changed.SourceLine != 1 || *old.LastFrame != lateFrame || *changed.LastFrame != localFrame ||
+		*changed.FirstFrame != 1 || *changed.Start != want.After.Start || *changed.End != want.After.End {
+		t.Fatalf("границы строки не соответствуют пути: до=%+v после=%+v", old, changed)
+	}
+	if before.Status != "candidate" || old.Status != "candidate" || after.Status != "review_required" || changed.Status != "review_required" {
+		t.Fatalf("изменение границы прошло без проверки: до=%+v после=%+v", old, changed)
+	}
+	// На этом входе оба пути проходят акустические пороги. В журнал и черновик
+	// должно попасть исходное пояснение с единственным дополнением о сдвиге.
+	if strings.TrimSpace(old.Reason) == "" || strings.TrimSpace(textBoundaryChanged) == "" || changed.Reason != old.Reason+" "+textBoundaryChanged {
+		t.Fatalf("неверное пояснение сдвига: %q → %q", old.Reason, changed.Reason)
 	}
 	if calibratePauses(after.trace).SampleCount != 33 {
 		t.Fatalf("фикстура не различает первый и повторный путь: %+v", after.trace)

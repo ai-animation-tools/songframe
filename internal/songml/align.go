@@ -155,6 +155,9 @@ func TokenizeLine(number int, raw string, vocab map[string]int) (Line, bool) {
 	return line, true
 }
 
+// Дополнение к акустической оценке строки, которую сдвинул повторный проход.
+const textBoundaryChanged = "Граница изменена стоимостью внутрисловной паузы; требуется проверка на слух."
+
 // Align в режиме margin оставляет края свободными и штрафует чужую речь внутри песни; logprob учитывает все кадры.
 // Расширенный CTC-граф требует blank между одинаковыми буквами; обратный путь даёт реальные кадры каждого токена.
 func Align(ctx context.Context, probs []float32, times []float64, classes, blank int, lines []Line, options Options) (Result, error) {
@@ -187,7 +190,7 @@ func Align(ctx context.Context, probs []float32, times []float64, classes, blank
 		if old.FirstFrame != nil && updated.FirstFrame != nil && (*old.FirstFrame != *updated.FirstFrame || *old.LastFrame != *updated.LastFrame) {
 			policy.Changes = append(policy.Changes, BoundaryChange{SourceLine: old.SourceLine, Before: Bounds{*old.Start, *old.End, *old.FirstFrame, *old.LastFrame}, After: Bounds{*updated.Start, *updated.End, *updated.FirstFrame, *updated.LastFrame}})
 			updated.Status = "review_required"
-			updated.Reason += " Граница изменена стоимостью внутрисловной паузы; требуется проверка на слух."
+			updated.Reason += " " + textBoundaryChanged
 			result.Status = "review_required"
 		}
 	}

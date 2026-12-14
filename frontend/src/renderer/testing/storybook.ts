@@ -81,6 +81,13 @@ export interface StoryApiSession {
   dispose(): void;
 }
 
+/** Закрытие сессии отличаем от ошибки самой модели, даже если у них совпала диагностика. */
+export class StorySessionClosedError extends Error {
+  constructor() {
+    super('Storybook: сессия истории уже закрыта.');
+  }
+}
+
 /** Каждый вызов создаёт отдельные методы и подписки; полный Api проверяется компилятором. */
 export function createStoryApi(overrides: ApiOverrides = {}): StoryApiSession {
   const agent = eventChannel<EventPayload<'agents', 'onEvent'>>();
@@ -95,7 +102,7 @@ export function createStoryApi(overrides: ApiOverrides = {}): StoryApiSession {
   let disposed = false;
   const defaults = unconfiguredStoryApi();
   const assertActive = (): void => {
-    if (disposed) throw new Error('Storybook: сессия истории уже закрыта.');
+    if (disposed) throw new StorySessionClosedError();
   };
   // Отложенный ответ прежней истории отклоняется до продолжения её цепочки действий.
   const guardedAsync =
@@ -502,6 +509,8 @@ export function createStoryApi(overrides: ApiOverrides = {}): StoryApiSession {
       login.clear();
       message.clear();
       closed.clear();
+      cameraMessage.clear();
+      cameraClosed.clear();
       dropped.clear();
       for (const cleanup of cleanups) cleanup();
       cleanups.clear();

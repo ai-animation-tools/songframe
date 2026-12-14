@@ -424,7 +424,13 @@
     "locations/pier.png": "<project>/source/locations/pier.png"
   },
   "problems": [
-    "Для объектов mira, lev показано общее описание из исходников. Сохранённая копия в кастинге обновится при сохранении.",
-    "В исходниках есть референсы без сущности в кастинге: lantern. Нажмите «Дополнить из исходников»."
+    {
+      "key": "descriptionFromSources",
+      "ids": "mira, lev"
+    },
+    {
+      "key": "referencesMissing",
+      "ids": "lantern"
+    }
   ]
 }

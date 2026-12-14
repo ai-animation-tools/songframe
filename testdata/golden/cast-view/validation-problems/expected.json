@@ -477,15 +477,47 @@
     "flat.png": "<project>/source/flat.png"
   },
   "problems": [
-    "Код сущности «Плохой»: латиница в нижнем регистре, цифры и подчёркивание, начиная с буквы.",
-    "Плохой: путь изображения должен быть вида heroes/<файл>.png: flat.png",
-    "Плохой: свойство Bad Key должно быть кодом латиницей.",
-    "Плохой: свойство empty пустое.",
-    "Код сущности повторяется: mira.",
-    " : тип должен быть кодом латиницей.",
-    "Сущность mira: нет названия.",
-    "Сущность world2: нет названия.",
-    "Сущность типа world должна быть одна.",
-    "Для объектов mira показано общее описание из исходников. Сохранённая копия в кастинге обновится при сохранении."
+    {
+      "key": "entityCodeInvalid",
+      "label": "Плохой"
+    },
+    {
+      "key": "imagePathInvalid",
+      "label": "Плохой",
+      "image": "flat.png"
+    },
+    {
+      "key": "propertyCodeInvalid",
+      "label": "Плохой",
+      "property": "Bad Key"
+    },
+    {
+      "key": "propertyEmpty",
+      "label": "Плохой",
+      "property": "empty"
+    },
+    {
+      "key": "entityCodeDuplicate",
+      "id": "mira"
+    },
+    {
+      "key": "entityKindInvalid",
+      "label": " "
+    },
+    {
+      "key": "entityNameMissing",
+      "id": "mira"
+    },
+    {
+      "key": "entityNameMissing",
+      "id": "world2"
+    },
+    {
+      "key": "worldMustBeUnique"
+    },
+    {
+      "key": "descriptionFromSources",
+      "ids": "mira"
+    }
   ]
 }

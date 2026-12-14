@@ -96,7 +96,7 @@ func TestPathArg(t *testing.T) {
 					t.Fatalf("путь из %T: %q", value, got)
 				}
 				message := typeErrorText(t, err, NonStringPath, name)
-				if name == "path" && message != textPathType || name != "path" && !strings.Contains(message, name) {
+				if name == "path" && message != TextPathType || name != "path" && !strings.Contains(message, name) {
 					t.Fatalf("пояснение для %q: %q", name, message)
 				}
 			}

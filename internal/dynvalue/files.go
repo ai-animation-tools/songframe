@@ -12,7 +12,8 @@ import (
 	"songframe/internal/project"
 )
 
-const textPathType = "путь должен быть строкой"
+// TextPathType — пояснение для нестрокового аргумента path без дополнительного имени.
+const TextPathType = "путь должен быть строкой"
 
 // PathArg проверяет только тип и сохраняет строку без нормализации.
 // В сообщении опускаем стандартное имя path, в самой ошибке сохраняем его всегда.
@@ -20,7 +21,7 @@ func PathArg(name string, value any) (string, error) {
 	if text, ok := value.(string); ok {
 		return text, nil
 	}
-	message := textPathType
+	message := TextPathType
 	if name != "path" {
 		message = "путь " + name + " должен быть строкой"
 	}

@@ -2,14 +2,16 @@ package status
 
 import (
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
+	"songframe/internal/acceptance"
 	"songframe/internal/dynvalue"
 	"songframe/internal/golden"
+	"songframe/internal/scenario"
 )
 
 // expectation — expected.json статуса: либо ProjectStatus, либо {"throws": …}.
@@ -18,37 +20,51 @@ type expectation struct {
 	Throws *string `json:"throws"`
 }
 
-// TestComputeMatchesGolden сверяет ComputeBase с каждым эталоном testdata/golden/status и проверяет, что
-// вычисление ничего не пишет во входной проект.
+// statusMessages связывает причины с сообщениями владельцев. Состав и порядок кодов задаёт эталон.
+func statusMessages() map[string]string {
+	ids := []string{"${ids}"}
+	return map[string]string{
+		"markerMissing":          markerMissing,
+		"incompleteSources":      incompleteSources,
+		"damagedSources":         damagedSources,
+		"timingLinesMissing":     timingLinesMissing,
+		"damagedCast":            damagedCast,
+		"damagedScenes":          damagedScenes,
+		"staleShots":             staleShots(ids),
+		"derivedShotsNeedReview": derivedShotsNeedReview(ids),
+		"orphanKits":             orphanKits(ids),
+		"sceneComparisonFailed.stateChangesInvalid": acceptance.TextSceneComparisonFailed(scenario.TextStateChangesInvalid("${shot}").Error()),
+	}
+}
+
+// TestComputeMatchesGolden сверяет весь статус и отсутствие частичного ответа при ошибке.
 func TestComputeMatchesGolden(t *testing.T) {
+	messages := statusMessages()
 	for _, item := range golden.Load(t, "status") {
 		t.Run(item.Name, func(t *testing.T) {
-			path := item.ProjectPath()
-			before := digestIfExists(t, path)
-			result, err := ComputeBase(path)
+			path := item.ReadOnlyProject(t)
 			var want expectation
 			if err := json.Unmarshal(item.Expected(t), &want); err != nil {
 				t.Fatal(err)
 			}
+			result, err := ComputeBase(path)
 			if want.Throws != nil {
-				if err == nil {
-					t.Fatalf("эталон бросает %q, Go вернул %+v", *want.Throws, result)
+				golden.AssertTypeError(t, *want.Throws, err)
+				if !reflect.DeepEqual(result, ProjectStatus{}) {
+					t.Fatalf("при отказе вернулась часть статуса: %+v", result)
 				}
-			} else {
-				if err != nil {
-					t.Fatalf("ошибка: %v", err)
-				}
-				golden.AssertValue(t, item.Expected(t), result, path)
+				return
 			}
-			if after := digestIfExists(t, path); after != before {
-				t.Fatal("вычисление статуса изменило файлы проекта")
+			if err != nil {
+				t.Fatal(err)
 			}
+			item.AssertView(t, messages, result, path)
 		})
 	}
 }
 
 // TestOpenExpectations связывает условия открытия с независимым ожиданием статуса.
-// Сам вызов Open и точный текст отказа проверяет TestProjectServiceOpenMatchesGolden.
+// Сам вызов Open и причину отказа проверяет TestProjectServiceOpenMatchesGolden.
 func TestOpenExpectations(t *testing.T) {
 	for _, item := range golden.Load(t, "status") {
 		t.Run(item.Name, func(t *testing.T) {
@@ -63,26 +79,21 @@ func TestOpenExpectations(t *testing.T) {
 			if err := json.Unmarshal(item.Read(t, "expected-open.json"), &open); err != nil {
 				t.Fatal(err)
 			}
-			path := item.CopyProject(t)
-			root := filepath.Dir(path)
-			before := digestIfExists(t, root)
+			path := item.ReadOnlyProject(t)
 			marker := ReadMarker(path)
 			result, err := ComputeBase(path)
-			if digestIfExists(t, root) != before {
-				t.Fatal("чтение маркера или статуса изменило проект")
-			}
 			switch {
 			case want.State == StateInvalid:
 				if marker != nil || err != nil || result.State != StateInvalid || result.Checks.Marker || result.Path != path || result.Name != filepath.Base(path) {
 					t.Fatalf("папка без маркера: %+v, %+v, %v", marker, result, err)
 				}
-				if open.Error == nil || strings.Count(*open.Error, golden.ProjectMarker) != 1 || open.SameAsStatus != nil {
-					t.Fatalf("ожидался отказ с путём проекта: %+v", open)
+				if open.Error == nil || *open.Error != "missingMarker" || open.SameAsStatus != nil {
+					t.Fatalf("ожидался отказ из-за маркера: %+v", open)
 				}
 			case want.Throws != nil:
 				// В образце вместо одного из планов записано число. Маркер исправен.
-				var invalidID *dynvalue.TypeError
-				if marker == nil || !errors.As(err, &invalidID) || open.Error == nil || *open.Error != *want.Throws || open.SameAsStatus != nil {
+				golden.AssertTypeError(t, *want.Throws, err)
+				if marker == nil || open.Error == nil || *open.Error != *want.Throws || open.SameAsStatus != nil {
 					t.Fatalf("ошибка расчёта при открытии: %+v, %T %v", open, err, err)
 				}
 			default:
@@ -95,32 +106,27 @@ func TestOpenExpectations(t *testing.T) {
 }
 
 // TestReviewProblem проверяет постобработку projects.status: без записи сценарного процесса она не
-// меняет статус существующих проектов, а несуществующий путь даёт файловую ошибку «нет такого
-// файла или каталога».
+// меняет статус существующих проектов, а для отсутствующей папки добавляет ошибку с её путём.
 func TestReviewProblem(t *testing.T) {
 	for _, item := range golden.Load(t, "status") {
 		t.Run(item.Name, func(t *testing.T) {
-			path := item.ProjectPath()
+			path := item.ReadOnlyProject(t)
 			base, baseErr := ComputeBase(path)
 			full, err := Compute(path)
-			if (baseErr == nil) != (err == nil) {
+			if !reflect.DeepEqual(baseErr, err) {
 				t.Fatalf("ошибки различаются: %v / %v", baseErr, err)
 			}
 			if err != nil {
-				return
-			}
-			if !item.HasProject() {
-				want := scenarioReviewFailed("нет такого файла или каталога: '" + path + "'")
-				if len(full.Problems) != 2 || full.Problems[1] != want {
-					t.Fatalf("проблема несуществующего пути: %+v", full.Problems)
+				if !reflect.DeepEqual(full, ProjectStatus{}) {
+					t.Fatalf("частичный статус: %+v", full)
 				}
 				return
 			}
-			left, _ := json.Marshal(base)
-			right, _ := json.Marshal(full)
-			if string(left) != string(right) {
-				t.Fatalf("reviewProblem изменил статус:\n%s\n%s", left, right)
+			if !item.HasProject() {
+				reason := dynvalue.FsError("lstat", path, os.ErrNotExist)
+				base.Problems = append(base.Problems, scenarioReviewFailed(reason.Error()))
 			}
+			golden.AssertJSON(t, mustStatusJSON(t, base), mustStatusJSON(t, full))
 		})
 	}
 }
@@ -161,17 +167,4 @@ func TestReviewInputsFailures(t *testing.T) {
 	if problem := reviewProblem(project); !strings.HasPrefix(problem, scenarioReviewFailed("путь «assets/shots/M01/")) {
 		t.Fatalf("файл M01 в assets/shots: %q", problem)
 	}
-}
-
-// digestIfExists — дайджест дерева входа или пустая строка для несуществующего пути.
-func digestIfExists(t *testing.T, path string) string {
-	t.Helper()
-	if _, err := os.Stat(path); err != nil {
-		return ""
-	}
-	digest, err := golden.TreeDigest(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return digest
 }

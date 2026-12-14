@@ -582,18 +582,58 @@
   "duration": 30,
   "trackPath": "<project>/source/track.mp3",
   "problems": [
-    "X1: код плана вида M01 или M23.5.",
-    "M03: код повторяется.",
-    "M03: начало 999 не совпадает с концом предыдущего плана 360.",
-    "M03: конец раньше начала.",
-    "M03: неизвестная часть nope.",
-    "M03: не заполнена камера.",
-    "M04: не заполнено действие.",
-    "M04: главный референс карточки не объявлен.",
-    "M04: derived_from не может ссылаться на сам план.",
-    "M05: derived_from должен быть объектом {\"shot\": \"Mxx\"}.",
-    "Монтажный конец 30.000 с расходится с концом песни 31.",
-    "M02: неизвестный источник state_from."
+    {
+      "key": "shotCodeInvalid",
+      "shot": "X1"
+    },
+    {
+      "key": "duplicateShotCode",
+      "shot": "M03"
+    },
+    {
+      "key": "shotStartMismatch",
+      "shot": "M03",
+      "start": "999",
+      "previousEnd": "360"
+    },
+    {
+      "key": "shotEndsBeforeStart",
+      "shot": "M03"
+    },
+    {
+      "key": "shotUnknownPart",
+      "shot": "M03",
+      "part": "nope"
+    },
+    {
+      "key": "shotCameraMissing",
+      "shot": "M03"
+    },
+    {
+      "key": "shotActionMissing",
+      "shot": "M04"
+    },
+    {
+      "key": "shotPrimaryReferenceMissing",
+      "shot": "M04"
+    },
+    {
+      "key": "derivedSelfReference",
+      "shot": "M04"
+    },
+    {
+      "key": "derivedInvalidShape",
+      "shot": "M05"
+    },
+    {
+      "key": "registryDurationMismatch",
+      "end": "30.000",
+      "duration": "31"
+    },
+    {
+      "key": "stateUnknownSource",
+      "shot": "M02"
+    }
   ],
   "referencesStale": false
 }

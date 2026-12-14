@@ -1,4 +1,4 @@
 {
-  "error": "путь должен быть строкой",
+  "error": "nonStringPath",
   "sameAsStatus": null
 }

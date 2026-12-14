@@ -1,9 +1,9 @@
 {
-  "description": "Опись без массива references: кастинг считается повреждённым.",
+  "description": "В описи references — объект. Чтение кастинга отмечает повреждение, просмотр завершается ошибкой перебора референсов.",
   "call": "viewCast",
   "project": "project",
   "covers": [
-    "descriptionManifest ошибка → fileDamaged"
+    "viewCast возвращает TypeError без частичного результата"
   ],
   "stubbedMedia": []
 }

@@ -58,16 +58,13 @@ func TestReadyShotsIgnoreAnimatic(t *testing.T) {
 			writeStatusInput(t, root, "plan/production-status.json", string(mustStatusJSON(t, work)))
 			writeStatusInput(t, root, "plan/animatic/latest/manifest.json", "{")
 			writeStatusInput(t, root, "plan/animatic/latest/preview.mp4", "синтетическая старая проба")
-			before := digestIfExists(t, root)
+			golden.ExpectUnchanged(t, root)
 			status, err := Compute(root)
 			if err != nil || status.State != StateComplete || status.Checks.ShotsDone != 1 || len(status.Problems) != 0 {
 				t.Fatalf("аниматик повлиял на готовность принятых планов: %+v %v", status, err)
 			}
 			if status.AnimaticVideo == nil || *status.AnimaticVideo != "preview.mp4" {
 				t.Fatalf("информационное имя пробы потеряно: %+v", status.AnimaticVideo)
-			}
-			if after := digestIfExists(t, root); after != before {
-				t.Fatal("вычисление статуса изменило прежние решения или файлы")
 			}
 			encoded := string(mustStatusJSON(t, status))
 			for _, removed := range []string{"animaticBuilt", "animaticFresh", "animaticApproved"} {
@@ -116,8 +113,7 @@ func TestReadyShotsStatusFixtures(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			projectName := "project"
 			item := golden.Case{Domain: "status", Name: name, Dir: filepath.Join(base, "status", name), Project: &projectName}
-			root := item.CopyProject(t)
-			before := digestIfExists(t, root)
+			root := item.ReadOnlyProject(t)
 			result, err := ComputeBase(root)
 			if err != nil {
 				t.Fatal(err)
@@ -125,10 +121,7 @@ func TestReadyShotsStatusFixtures(t *testing.T) {
 			if result.State != StateComplete {
 				t.Fatalf("принятые планы не готовы: %+v", result)
 			}
-			golden.AssertValue(t, item.Expected(t), result, root)
-			if after := digestIfExists(t, root); before != after {
-				t.Fatal("статус изменил проект")
-			}
+			item.AssertView(t, statusMessages(), result, root)
 		})
 	}
 }

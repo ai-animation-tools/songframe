@@ -3,7 +3,6 @@ package cast
 import (
 	"encoding/json"
 	"path/filepath"
-	"strings"
 
 	"songframe/internal/dynvalue"
 	"songframe/internal/sources"
@@ -56,7 +55,7 @@ func ViewProject(project string) (View, error) {
 			return View{}, err
 		}
 		if len(drift) > 0 {
-			problems = append(problems, textDescriptionFromSources1+strings.Join(drift, ", ")+textDescriptionFromSources2)
+			problems = append(problems, textDescriptionFromSources(drift))
 		}
 		ensured, err := EnsureProperties(read.Value, LoadDefaults())
 		if err != nil {

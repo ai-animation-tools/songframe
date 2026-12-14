@@ -6,12 +6,14 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
 	"songframe/internal/golden"
 	"songframe/internal/montage"
+	"songframe/internal/status"
 	"songframe/internal/store"
 )
 
@@ -83,6 +85,7 @@ func TestProjectServiceRejectsMissingMarker(t *testing.T) {
 			if _, err := service.Open(previous); err != nil {
 				t.Fatal(err)
 			}
+			golden.ExpectUnchanged(t, root)
 			files, dirs := treeOf(t, root)
 			opened, err := service.Open(target)
 			var missing *missingMarkerError
@@ -103,39 +106,77 @@ func TestProjectServiceRejectsMissingMarker(t *testing.T) {
 	}
 }
 
-// TestProjectServiceOpenMatchesGolden проходит все эталоны status: open либо отклоняет папку
-// текстом эталона, либо возвращает тот же статус, что status, и делает проект текущим.
+// TestProjectServiceOpenMatchesGolden проверяет отказ или выбор папки вместе с историей.
+// В этих проектах нет незавершённых публикаций. Статус до открытия независимо проверен
+// на тех же входах в status.TestComputeMatchesGolden.
 func TestProjectServiceOpenMatchesGolden(t *testing.T) {
 	for _, item := range golden.Load(t, "status") {
 		t.Run(item.Name, func(t *testing.T) {
-			root := item.CopyProject(t)
+			root := item.ReadOnlyProject(t)
 			var open struct {
 				Error        *string `json:"error"`
 				SameAsStatus *bool   `json:"sameAsStatus"`
-				Throws       any     `json:"throws"`
 			}
 			if err := json.Unmarshal(item.Read(t, "expected-open.json"), &open); err != nil {
 				t.Fatal(err)
 			}
 			local := t.TempDir()
-			roots := &registrySpy{}
-			service := NewProjectService(roots, local)
-			value, err := service.Open(root)
-			if open.Error != nil || open.Throws != nil {
-				if err == nil {
-					t.Fatal("открыт проект, который эталон отклоняет")
+			media := &registrySpy{}
+			service := NewProjectService(media, local)
+			if open.Error != nil {
+				missingMarker := *open.Error == "missingMarker"
+				if missingMarker {
+					golden.ExpectUnchanged(t, local)
 				}
-				if open.Error != nil && strings.ReplaceAll(err.Error(), root, "<project>") != *open.Error {
-					t.Fatalf("текст ошибки: %q", err.Error())
+				value, err := service.Open(root)
+				// При ошибке расчёта сервис может уже разрешить папку. Ни один
+				// отказ не требует другой папки или регистрации отдельных файлов.
+				if len(media.paths) != 0 || len(media.roots) > 0 && (missingMarker || !slices.Equal(media.roots, []string{root})) {
+					t.Fatalf("лишние обращения к медиасерверу: %+v", media)
+				}
+				if missingMarker {
+					var missing *missingMarkerError
+					if !errors.As(err, &missing) || missing.path != root || err.Error() != missing.Error() {
+						t.Fatalf("ожидался отказ для папки %q: %v", root, err)
+					}
+				} else {
+					golden.AssertTypeError(t, *open.Error, err)
+				}
+				// На границе сервиса пустой список допустим и после wire.Done.
+				if len(value.Problems) != 0 || !reflect.DeepEqual(value, status.ProjectStatus{Problems: value.Problems}) {
+					t.Fatalf("при отказе вернулся статус: %+v", value)
 				}
 				return
 			}
+			if open.SameAsStatus == nil || !*open.SameAsStatus {
+				t.Fatal("не задан результат открытия")
+			}
+			before, err := status.ComputeBase(root)
 			if err != nil {
 				t.Fatal(err)
 			}
-			golden.AssertValue(t, item.Expected(t), value, root)
-			if current, _ := store.NewLocalState(local).Current(); current != root || len(roots.roots) != 1 {
-				t.Fatalf("текущий проект %q, корни %v", current, roots.roots)
+			previous := t.TempDir()
+			if err := service.state.Touch(previous, "Первый"); err != nil {
+				t.Fatal(err)
+			}
+			history, err := service.state.History()
+			if err != nil || len(history) != 1 {
+				t.Fatalf("начальная история: %v, %v", history, err)
+			}
+			value, err := service.Open(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			golden.AssertJSON(t, mustJSON(t, before), mustJSON(t, value))
+			if current, err := service.state.Current(); err != nil || current != root {
+				t.Fatalf("текущий проект %q: %v", current, err)
+			}
+			after, err := service.state.History()
+			if err != nil || len(after) != 2 || after[0].Path != root || after[0].Name != before.Name || after[0].LastOpened == "" || after[1] != history[0] {
+				t.Fatalf("история после открытия: %+v, %v", after, err)
+			}
+			if !slices.Equal(media.roots, []string{root}) || len(media.paths) != 0 {
+				t.Fatalf("обращения к медиасерверу: %+v", media)
 			}
 		})
 	}

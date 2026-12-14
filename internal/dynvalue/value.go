@@ -417,7 +417,7 @@ func IsArray(value any) bool {
 	return ok
 }
 
-// TypeErrorReason различает отказы при чтении поля и проверке пути.
+// TypeErrorReason различает отказы при чтении поля, проверке пути и переборе.
 // Например, у плана без id не проходит проверка пути, а у плана null нельзя прочитать само поле.
 type TypeErrorReason uint8
 
@@ -425,10 +425,11 @@ const (
 	NonStringPath TypeErrorReason = iota + 1
 	NullReceiver
 	UndefinedReceiver
+	NotIterable
 )
 
-// TypeError сохраняет сообщение для пользователя. Для PathArg и Prop отдельно доступны
-// причина и имя аргумента или поля. Остальные операции оставляют их нулевыми.
+// TypeError сохраняет сообщение для пользователя. PathArg, Prop и Iterate указывают причину.
+// Для PathArg и Prop также доступно имя аргумента или поля.
 type TypeError struct {
 	Message string
 	Reason  TypeErrorReason `json:"-"`
@@ -526,7 +527,7 @@ func Iterate(value any) ([]any, error) {
 		}
 		return result, nil
 	}
-	return nil, &TypeError{Message: "нельзя перебрать значение"}
+	return nil, &TypeError{Reason: NotIterable, Message: "нельзя перебрать значение"}
 }
 
 // Entry — пара ключ-значение из Entries.

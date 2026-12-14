@@ -19,8 +19,8 @@ import (
 // slug — допустимый код сущности и свойства состояния.
 var slug = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
-// Сообщения scenarioTexts.main.state*: текст выводится пользователю в проблеме сверки планов.
-func stateChangesInvalid(shot string) error {
+// TextStateChangesInvalid называет план с непригодным изменением состояния при сверке постановки.
+func TextStateChangesInvalid(shot string) error {
 	return errors.New(shot + ": изменения состояния должны быть объектом.")
 }
 func stateEntityInvalid(shot, entity string) error {
@@ -126,7 +126,7 @@ func apply(state tracked, delta any, sid string, shot any, phase string) (tracke
 	}
 	changes, ok := dynvalue.AsObject(delta)
 	if !ok {
-		return tracked{}, stateChangesInvalid(sid)
+		return tracked{}, TextStateChangesInvalid(sid)
 	}
 	for _, entity := range changes.Keys() {
 		attributes, ok := dynvalue.AsObject(changes.Value(entity))

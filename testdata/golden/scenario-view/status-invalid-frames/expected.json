@@ -581,8 +581,16 @@
   "duration": 30,
   "trackPath": "<project>/source/track.mp3",
   "problems": [
-    "M02: границы в кадрах должны быть целыми.",
-    "M03: начало 360 не совпадает с концом предыдущего плана 240."
+    {
+      "key": "shotFramesInteger",
+      "shot": "M02"
+    },
+    {
+      "key": "shotStartMismatch",
+      "shot": "M03",
+      "start": "360",
+      "previousEnd": "240"
+    }
   ],
   "referencesStale": false
 }

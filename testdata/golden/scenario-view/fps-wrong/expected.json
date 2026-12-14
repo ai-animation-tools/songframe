@@ -581,7 +581,10 @@
   "duration": 30,
   "trackPath": "<project>/source/track.mp3",
   "problems": [
-    "Сценарий: нужны schema_version 1, fps 30 и список планов."
+    {
+      "key": "registryRequiresScenes",
+      "fps": "30"
+    }
   ],
   "referencesStale": false
 }

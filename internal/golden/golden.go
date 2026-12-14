@@ -26,6 +26,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"songframe/internal/dynvalue"
 )
 
 // ProjectMarker заменяет корень проекта в путях ожидаемых JSON, чтобы эталон не зависел от временной папки.
@@ -152,6 +154,25 @@ func (c Case) CopyProject(t testing.TB) string {
 	return target
 }
 
+// ReadOnlyProject изолирует чтение от эталона и проверяет также случаи без папки.
+// Для них создание даже пустого каталога изменило бы результат следующего открытия.
+func (c Case) ReadOnlyProject(t testing.TB) string {
+	t.Helper()
+	path := c.CopyProject(t)
+	ExpectUnchanged(t, filepath.Dir(path))
+	t.Cleanup(func() {
+		info, err := os.Lstat(path)
+		if c.HasProject() {
+			if err != nil || !info.IsDir() {
+				t.Errorf("после чтения нет папки проекта %s: %v", path, err)
+			}
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("после чтения ожидался отсутствующий путь %s, получено %v", path, err)
+		}
+	})
+	return path
+}
+
 // Read возвращает файл случая, например expected.json или timing-input.json.
 func (c Case) Read(t testing.TB, name string) []byte {
 	t.Helper()
@@ -176,6 +197,28 @@ func ReadFile(t testing.TB, domain, name string) []byte {
 		t.Fatal(err)
 	}
 	return data
+}
+
+// AssertTypeError отличает непригодный код плана от ошибки перебора описи.
+// Сравниваем также полное сообщение исходной операции, чтобы сервис не потерял пояснение.
+func AssertTypeError(t testing.TB, key string, err error) {
+	t.Helper()
+	var cause *dynvalue.TypeError
+	if !errors.As(err, &cause) || cause == nil || strings.TrimSpace(cause.Message) == "" || err.Error() != cause.Message {
+		t.Fatalf("ожидался TypeError %q с пояснением, получено %T %v", key, err, err)
+	}
+	switch key {
+	case "nonStringPath":
+		if cause.Reason != dynvalue.NonStringPath || cause.Name != "path" || cause.Message != dynvalue.TextPathType {
+			t.Fatalf("ожидался отказ для пути плана, получено %#v", cause)
+		}
+	case "notIterable":
+		if cause.Reason != dynvalue.NotIterable {
+			t.Fatalf("ожидалась ошибка перебора, получено %#v", cause)
+		}
+	default:
+		t.Fatalf("неизвестная причина TypeError %q", key)
+	}
 }
 
 // Problems хранит ожидаемые ключи и параметры сообщений по порядку. Значения параметров
@@ -231,6 +274,12 @@ func (problems Problems) AssertError(t testing.TB, messages map[string]string, e
 	if err == nil || err.Error() != want {
 		t.Fatalf("ожидался отказ %q, получено %v", want, err)
 	}
+}
+
+// Message раскрывает одну причину для поля problem с теми же правилами, что и для списка.
+func Message(t testing.TB, problem map[string]any, messages map[string]string) string {
+	t.Helper()
+	return Problems{problem}.messages(t, messages)[0]
 }
 
 // messages раскрывает ключи из эталона одинаково для проверки формы и отказа записи.

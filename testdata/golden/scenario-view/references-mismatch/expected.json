@@ -577,10 +577,25 @@
   "duration": 30,
   "trackPath": "<project>/source/track.mp3",
   "problems": [
-    "M01: неизвестный референс pier.",
-    "M03: неизвестный референс pier.",
-    "M03: главный референс карточки не объявлен.",
-    "M04: неизвестный референс pier."
+    {
+      "key": "shotUnknownReference",
+      "shot": "M01",
+      "reference": "pier"
+    },
+    {
+      "key": "shotUnknownReference",
+      "shot": "M03",
+      "reference": "pier"
+    },
+    {
+      "key": "shotPrimaryReferenceMissing",
+      "shot": "M03"
+    },
+    {
+      "key": "shotUnknownReference",
+      "shot": "M04",
+      "reference": "pier"
+    }
   ],
   "referencesStale": true
 }

@@ -5,41 +5,68 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"testing"
 	"time"
 
 	"songframe/internal/dynvalue"
 	"songframe/internal/golden"
+	"songframe/internal/texttest"
 )
 
 // fixedNow — фиксированное время updated_at, записанное в эталонах.
 var fixedNow = time.Date(2026, 11, 4, 12, 0, 0, 0, time.UTC)
 
-// TestViewMatchesGolden сверяет viewCast с эталонами cast-view и проверяет, что чтение не пишет.
+// TestViewMatchesGolden сверяет проекцию, проблемы кастинга и отказ при непригодной описи.
 func TestViewMatchesGolden(t *testing.T) {
+	messages := map[string]string{
+		"fileDamaged":            textFileDamaged,
+		"structureRequired":      TextStructureRequired,
+		"descriptionFromSources": textDescriptionFromSources([]string{"${ids}"}),
+		"referencesMissing":      textReferencesMissing([]string{"${ids}"}),
+		"entityCodeInvalid":      textEntityCodeInvalid("${label}"),
+		"imagePathInvalid":       textImagePathInvalid("${label}", "${image}"),
+		"propertyCodeInvalid":    textPropertyCodeInvalid("${label}", "${property}"),
+		"propertyEmpty":          textPropertyEmpty("${label}", "${property}"),
+		"entityCodeDuplicate":    textEntityCodeDuplicate("${id}"),
+		"entityKindInvalid":      textEntityKindInvalid("${label}"),
+		"entityNameMissing":      textEntityNameMissing("${id}"),
+		"worldMustBeUnique":      textWorldMustBeUnique,
+	}
 	for _, item := range golden.Load(t, "cast-view") {
 		t.Run(item.Name, func(t *testing.T) {
-			path := item.ProjectPath()
-			before := treeFiles(t, path)
-			view, err := ViewProject(path)
+			path := item.ReadOnlyProject(t)
 			var want struct {
 				Throws *string `json:"throws"`
 			}
-			_ = json.Unmarshal(item.Expected(t), &want)
+			if err := json.Unmarshal(item.Expected(t), &want); err != nil {
+				t.Fatal(err)
+			}
+			view, err := ViewProject(path)
 			if want.Throws != nil {
-				if err == nil {
-					t.Fatalf("эталон завершился исключением %q, получен результат", *want.Throws)
+				golden.AssertTypeError(t, *want.Throws, err)
+				if !reflect.DeepEqual(view, View{}) {
+					t.Fatalf("при отказе вернулась часть кастинга: %+v", view)
 				}
 				return
 			}
 			if err != nil {
 				t.Fatal(err)
 			}
-			golden.AssertValue(t, item.Expected(t), view, path)
-			assertSameTree(t, before, treeFiles(t, path))
+			item.AssertView(t, messages, view, path)
 		})
 	}
+}
+
+// TestViewTextsMatchFrontend сверяет роли двух подстановок. В эталоне имя свойства
+// записано как property, потому что key уже занят ключом самого сообщения.
+func TestViewTextsMatchFrontend(t *testing.T) {
+	texttest.Check(t, texttest.Read(t, "cast.ts", "castTexts.main"), map[string]string{
+		"imagePathInvalid":    textImagePathInvalid("${label}", "${image}"),
+		"propertyCodeInvalid": textPropertyCodeInvalid("${label}", "${key}"),
+		"propertyEmpty":       textPropertyEmpty("${label}", "${key}"),
+	})
 }
 
 // writeExpectation — expected.json записывающих доменов: ошибка, результат, изменённые файлы и

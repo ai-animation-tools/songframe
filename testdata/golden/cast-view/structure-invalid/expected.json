@@ -416,6 +416,8 @@
     "locations/pier.png": "<project>/source/locations/pier.png"
   },
   "problems": [
-    "cast.json: нужны schema_version 1, entities и properties."
+    {
+      "key": "structureRequired"
+    }
   ]
 }

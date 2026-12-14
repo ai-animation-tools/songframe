@@ -15,7 +15,11 @@
     "shotsDone": 2
   },
   "problems": [
-    "plan/cast.json повреждён.",
-    "plan/scenes.json повреждён или не содержит частей."
+    {
+      "key": "damagedCast"
+    },
+    {
+      "key": "damagedScenes"
+    }
   ]
 }

@@ -3,8 +3,7 @@ package scenario
 import "songframe/internal/dynvalue"
 
 // Сообщения scenarioTexts.main (frontend/src/shared/texts) для просмотра и сохранения сценария.
-// Они показываются пользователю дословно и входят в отказ сохранения, поэтому меняются только
-// вместе с эталонами.
+// Они показываются пользователю дословно и входят в отказ сохранения.
 const (
 	textDamagedCast             = "plan/cast.json повреждён."
 	textPartsRequired           = "Сценарий: нужна хотя бы одна часть песни."
@@ -69,6 +68,11 @@ func textRegistryRequiresScenes(fps float64) string {
 	if fps != 0 {
 		rate = dynvalue.ToString(fps)
 	}
+	return textRegistryRate(rate)
+}
+
+// textRegistryRate получает частоту или список допустимых значений для пояснения ошибки.
+func textRegistryRate(rate string) string {
 	return "Сценарий: нужны schema_version 1, fps " + rate + " и список планов."
 }
 

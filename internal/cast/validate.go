@@ -15,18 +15,20 @@ import (
 // входят в ошибки сохранения.
 const (
 	// TextStructureRequired — общая причина отказа при проверке и нормализации документа.
-	TextStructureRequired       = "cast.json: нужны schema_version 1, entities и properties."
-	textUnnamedEntity           = "(без имени)"
-	textWorldMustBeUnique       = "Сущность типа world должна быть одна."
-	textFileDamaged             = "plan/cast.json повреждён."
-	textManifestMissing         = "Нет source/manifest.json: сначала загрузите исходники."
-	textEntityStructureInvalid  = "cast.json: неверная структура сущности."
-	textPropertiesInvalid       = "cast.json: неверный словарь свойств."
-	textRestoreFailedPrefix     = "Не удалось восстановить исходники после ошибки. Резерв сохранён в "
-	textDescriptionFromSources1 = "Для объектов "
-	textDescriptionFromSources2 = " показано общее описание из исходников. Сохранённая копия в кастинге обновится при сохранении."
+	TextStructureRequired      = "cast.json: нужны schema_version 1, entities и properties."
+	textUnnamedEntity          = "(без имени)"
+	textWorldMustBeUnique      = "Сущность типа world должна быть одна."
+	textFileDamaged            = "plan/cast.json повреждён."
+	textManifestMissing        = "Нет source/manifest.json: сначала загрузите исходники."
+	textEntityStructureInvalid = "cast.json: неверная структура сущности."
+	textPropertiesInvalid      = "cast.json: неверный словарь свойств."
+	textRestoreFailedPrefix    = "Не удалось восстановить исходники после ошибки. Резерв сохранён в "
 )
 
+// textDescriptionFromSources перечисляет сущности, для которых показаны данные описи.
+func textDescriptionFromSources(ids []string) string {
+	return "Для объектов " + strings.Join(ids, ", ") + " показано общее описание из исходников. Сохранённая копия в кастинге обновится при сохранении."
+}
 func textEntityCodeInvalid(label string) string {
 	return "Код сущности «" + label + "»: латиница в нижнем регистре, цифры и подчёркивание, начиная с буквы."
 }

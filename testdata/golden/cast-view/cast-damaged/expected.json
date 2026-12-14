@@ -130,6 +130,8 @@
     "locations/pier.png": "<project>/source/locations/pier.png"
   },
   "problems": [
-    "plan/cast.json повреждён."
+    {
+      "key": "fileDamaged"
+    }
   ]
 }

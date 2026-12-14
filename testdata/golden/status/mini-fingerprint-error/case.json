@@ -1,11 +1,11 @@
 {
-  "description": "state_changes плана — строка: отпечатки не вычисляются.",
+  "description": "У M02 поле state_changes.after содержит строку. Отпечатки не вычисляются.",
   "call": "computeStatus",
   "project": "project",
   "covers": [
     "sceneComparisonFailed",
     "все комплекты stale (scene_changed)",
-    "state_changes не входят в отпечаток аниматика: аниматик свежий"
+    "Готовы 0 из 3 планов, проект в производстве"
   ],
   "stubbedMedia": []
 }

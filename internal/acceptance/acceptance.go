@@ -52,8 +52,8 @@ type Result struct {
 	Problem *string `json:"problem"`
 }
 
-// sceneComparisonFailed — productionTexts.main.acceptance.sceneComparisonFailed.
-func sceneComparisonFailed(reason string) string {
+// TextSceneComparisonFailed передаёт причину ошибки вычисления отпечатков в статус проекта.
+func TextSceneComparisonFailed(reason string) string {
 	return "Постановку планов не удалось сверить с принятыми комплектами: " + reason
 }
 
@@ -98,7 +98,7 @@ func Compute(project string, scenes any) (Result, error) {
 	result := Result{Accepted: map[string]string{}, Reasons: map[string]string{}}
 	fingerprints, err := ProjectFingerprints(project, scenes)
 	if err != nil {
-		problem := sceneComparisonFailed(err.Error())
+		problem := TextSceneComparisonFailed(err.Error())
 		result.Problem = &problem
 		fingerprints = nil
 	}

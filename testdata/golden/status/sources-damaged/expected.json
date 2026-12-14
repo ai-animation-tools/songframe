@@ -15,7 +15,12 @@
     "shotsDone": 0
   },
   "problems": [
-    "source/manifest.json повреждён.",
-    "Постановка изменена после приёмки: M01, M02. Нужно новое производство этих планов."
+    {
+      "key": "damagedSources"
+    },
+    {
+      "key": "staleShots",
+      "ids": "M01, M02"
+    }
   ]
 }

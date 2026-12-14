@@ -32,9 +32,17 @@
   "duration": 30,
   "trackPath": "<project>/source/track.mp3",
   "problems": [
-    "plan/scenes.json повреждён.",
-    "plan/audio/timing.json повреждён.",
-    "plan/cast.json повреждён."
+    {
+      "key": "damagedDocument",
+      "label": "plan/scenes.json"
+    },
+    {
+      "key": "damagedDocument",
+      "label": "plan/audio/timing.json"
+    },
+    {
+      "key": "damagedCast"
+    }
   ],
   "referencesStale": false
 }

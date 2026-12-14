@@ -587,10 +587,26 @@
   "duration": 30,
   "trackPath": "<project>/source/track.mp3",
   "problems": [
-    "M02: конец раньше начала.",
-    "M03: начало 360 не совпадает с концом предыдущего плана 240.",
-    "M03: источник M05 сам собирается из другого плана; укажите исходный план.",
-    "M04: derived_from ссылается на неизвестный план M09."
+    {
+      "key": "shotEndsBeforeStart",
+      "shot": "M02"
+    },
+    {
+      "key": "shotStartMismatch",
+      "shot": "M03",
+      "start": "360",
+      "previousEnd": "240"
+    },
+    {
+      "key": "derivedChainedSource",
+      "shot": "M03",
+      "source": "M05"
+    },
+    {
+      "key": "derivedUnknownSource",
+      "shot": "M04",
+      "source": "M09"
+    }
   ],
   "referencesStale": false
 }

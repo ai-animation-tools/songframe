@@ -11,24 +11,57 @@ import (
 
 	"songframe/internal/dynvalue"
 	"songframe/internal/golden"
+	"songframe/internal/texttest"
 )
 
-// TestViewMatchesGolden сверяет viewScenario, readScenarioRegistry и validateScenes с эталонами
-// scenario-view и проверяет, что чтение не пишет.
+// viewMessages передаёт в шаблоны имена полей эталона вместо значений из проекта.
+func viewMessages() map[string]string {
+	const shot = "${shot}"
+	return map[string]string{
+		"damagedDocument":             textDamagedDocument("${label}"),
+		"damagedCast":                 textDamagedCast,
+		"registryRequiresScenes":      textRegistryRate("${fps}"),
+		"shotCodeInvalid":             textShotCodeInvalid(shot),
+		"duplicateShotCode":           textDuplicateShotCode(shot),
+		"shotFramesInteger":           textShotFramesInteger(shot),
+		"shotEndsBeforeStart":         textShotEndsBeforeStart(shot),
+		"shotStartMismatch":           textShotStartMismatch(shot, "${start}", "${previousEnd}"),
+		"shotUnknownPart":             textShotUnknownPart(shot, "${part}"),
+		"shotCameraMissing":           textShotCameraMissing(shot),
+		"shotActionMissing":           textShotActionMissing(shot),
+		"shotUnknownReference":        textShotUnknownReference(shot, "${reference}"),
+		"shotPrimaryReferenceMissing": textShotPrimaryReferenceMissing(shot),
+		"derivedChainedSource":        textDerivedChainedSource(shot, "${source}"),
+		"derivedUnknownSource":        textDerivedUnknownSource(shot, "${source}"),
+		"derivedSelfReference":        textDerivedSelfReference(shot),
+		"derivedInvalidShape":         textDerivedInvalidShape(shot),
+		"registryDurationMismatch":    textRegistryDurationMismatch("${end}", "${duration}"),
+		"stateCycle":                  stateCycle("${chain}").Error(),
+		"stateUnknownSource":          stateUnknownSource(shot).Error(),
+	}
+}
+
+// TestViewTextsMatchFrontend обнаруживает перестановку параметров внутри шаблона.
+func TestViewTextsMatchFrontend(t *testing.T) {
+	messages := viewMessages()
+	// Повреждение кастинга в TypeScript ссылается на общий словарь.
+	delete(messages, "damagedCast")
+	texttest.Check(t, texttest.Read(t, "scenario.ts", "scenarioTexts.main"), messages)
+}
+
+// TestViewMatchesGolden сверяет весь ответ редактора и независимо от проблем
+// содержимого проверяет структурную готовность реестра.
 func TestViewMatchesGolden(t *testing.T) {
+	messages := viewMessages()
 	for _, item := range golden.Load(t, "scenario-view") {
 		t.Run(item.Name, func(t *testing.T) {
-			path := item.ProjectPath()
-			before := treeFiles(t, path)
+			path := item.ReadOnlyProject(t)
 			view, err := ViewProject(path)
 			if err != nil {
 				t.Fatal(err)
 			}
-			golden.AssertValue(t, item.Expected(t), view, path)
+			item.AssertView(t, messages, view, path)
 			golden.AssertValue(t, item.Read(t, "expected-status.json"), RegistryStatus(path), path)
-			if diff := changes(before, treeFiles(t, path)); len(diff) > 0 {
-				t.Fatalf("чтение изменило файлы: %v", diff)
-			}
 		})
 	}
 }

@@ -167,26 +167,49 @@ function mergeDeltas(deltas: readonly (StateDelta | undefined)[]): StateDelta | 
   return Object.keys(result).length ? result : undefined;
 }
 
+/** Цикл и неизвестный источник требуют одной подсказки, но возникают на разных шагах обхода.
+ * Сохраняем причину, выбранный план и источник конфликта независимо от формулировки для автора. */
+class MergeStateError extends Error {
+  constructor(
+    readonly reason: 'removed' | 'cycle' | 'missing' | 'same',
+    readonly shot: string,
+    readonly source: string
+  ) {
+    super(
+      reason === 'removed'
+        ? scenarioTexts.shot.mergeStateRemoved({ shot, source })
+        : reason === 'same'
+          ? scenarioTexts.shot.mergeStateSame({ shot })
+          : scenarioTexts.shot.mergeStateInvalid({ shot })
+    );
+  }
+}
+
 /**
  * Проверяет только зависимости объединения, не вычисляя значения состояния вторым алгоритмом.
  * Цепь первого плана не должна заходить в удаляемую часть: remap замкнёт её обратно в первый.
  */
-function mergeStateProblem(list: readonly SceneShot[], first: SceneShot, removed: ReadonlySet<string>, changes: SceneShot['state_changes']): string | null {
+function mergeStateProblem(
+  list: readonly SceneShot[],
+  first: SceneShot,
+  removed: ReadonlySet<string>,
+  changes: SceneShot['state_changes']
+): MergeStateError | null {
   const seen = new Set<string>();
   let current: SceneShot | undefined = first;
   while (current) {
-    if (removed.has(current.id)) return scenarioTexts.shot.mergeStateRemoved({ shot: first.id, source: current.id });
-    if (seen.has(current.id)) return scenarioTexts.shot.mergeStateInvalid({ shot: first.id });
+    if (removed.has(current.id)) return new MergeStateError('removed', first.id, current.id);
+    if (seen.has(current.id)) return new MergeStateError('cycle', first.id, current.id);
     seen.add(current.id);
     const from: StateFrom | undefined = current.state_from;
     // Отсутствующий ключ наследует предыдущий план исходного списка, как scenario.ResolveStates.
     const source: string | null = from === undefined ? (list[list.indexOf(current) - 1]?.id ?? null) : typeof from === 'string' ? from : (from?.scene ?? null);
     if (source === null) break;
     current = list.find((shot) => shot.id === source);
-    if (!current) return scenarioTexts.shot.mergeStateInvalid({ shot: first.id });
+    if (!current) return new MergeStateError('missing', first.id, source);
   }
   if (typeof first.state_from === 'object' && first.state_from?.phase === 'same' && (changes.before || changes.after))
-    return scenarioTexts.shot.mergeStateSame({ shot: first.id });
+    return new MergeStateError('same', first.id, first.state_from.scene);
   return null;
 }
 
@@ -219,7 +242,7 @@ export function mergeShots(list: readonly SceneShot[], index: number, count: num
     state_changes: { ...(first.state_changes.before ? { before: first.state_changes.before } : {}), ...(after ? { after } : {}) }
   };
   const problem = mergeStateProblem(list, first, removed, merged.state_changes);
-  if (problem) throw new Error(problem);
+  if (problem) throw problem;
   // Сборкой из опор объединённый план остаётся, только если все части собираются из опор и липсинка нет.
   if (group.every((shot) => shot.static_shot) && !merged.lipsync) merged.static_shot = true;
   else delete merged.static_shot;

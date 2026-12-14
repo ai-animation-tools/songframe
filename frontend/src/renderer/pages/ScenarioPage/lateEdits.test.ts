@@ -5,6 +5,8 @@ import { HookHarness, deferred, settle } from '../../testing/hookHarness';
 import type { ScenesFile, ScenarioView, SceneShot } from '@shared/types';
 import type { CameraWindowEvent, CameraWindowState } from '@shared/camera-window';
 import { parseDraft } from '@shared/drafts';
+import { scenarioTexts } from '@shared/texts/scenario';
+import { useSceneDraft } from './useSceneDraft';
 import { useScenario } from './useScenario';
 import { useDetachedCamera } from './useDetachedCamera';
 
@@ -82,6 +84,54 @@ afterEach(async () => {
   await settle();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+describe('объединение планов в черновике', () => {
+  // Выбран средний план. Смена выбора на первый и запись того же документа тоже будут видны по вызовам.
+  function merge(state_from: SceneShot['state_from']) {
+    const document = {
+      ...base,
+      scenes: [
+        { ...shot, end_frame_exclusive: 50 },
+        { ...shot, id: 'S02', start_frame: 50, end_frame_exclusive: 150, state_from },
+        { ...shot, id: 'S03', start_frame: 150, state_changes: { after: { hero: { pose: 'standing' } } } }
+      ]
+    };
+    const snapshot = structuredClone(document);
+    const setScenes = vi.fn();
+    const setSelected = vi.fn();
+    const editor = harness.render(function Editor() {
+      return useSceneDraft(document, 'S02', setScenes, setSelected, app.notify);
+    });
+    editor.merge(1);
+    expect(document).toStrictEqual(snapshot);
+    expect(api.saveScenes).not.toHaveBeenCalled();
+    expect(api.saveScenesKeeping).not.toHaveBeenCalled();
+    return { setScenes, setSelected, snapshot };
+  }
+
+  it.each([
+    ['S03', scenarioTexts.shot.mergeStateRemoved({ shot: 'S02', source: 'S03' })],
+    ['S02', scenarioTexts.shot.mergeStateInvalid({ shot: 'S02' })],
+    ['missing', scenarioTexts.shot.mergeStateInvalid({ shot: 'S02' })],
+    [{ scene: 'S01', phase: 'same' }, scenarioTexts.shot.mergeStateSame({ shot: 'S02' })]
+  ] as const)('при ссылке %j только предупреждает о конфликте', (source, message) => {
+    const { setScenes, setSelected } = merge(source);
+    expect(setScenes).not.toHaveBeenCalled();
+    expect(setSelected).not.toHaveBeenCalled();
+    expect(app.notify.mock.calls).toEqual([[message, 'warning']]);
+    expect(message).toContain('S02');
+    if (source === 'S03') expect(message).toContain('S03');
+  });
+
+  it('при допустимой ссылке меняет только черновик и оставляет выбранный код', () => {
+    const { setScenes, setSelected, snapshot } = merge('S01');
+    const [first, selected, last] = snapshot.scenes;
+    const merged = { ...selected, end_frame_exclusive: last.end_frame_exclusive, state_changes: last.state_changes, references: ['—'] };
+    expect(setScenes.mock.calls).toEqual([[{ ...snapshot, scenes: [first, merged] }]]);
+    expect(setSelected.mock.calls).toEqual([['S02']]);
+    expect(app.notify).not.toHaveBeenCalled();
+  });
 });
 
 describe('обновление карты при записи сценария', () => {

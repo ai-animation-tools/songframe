@@ -3,17 +3,20 @@
  * каждого метода контракта, перевод ошибок Go/транспорта и ограничение ожидания. Bindings Wails
  * подменяются целиком: runtime и Go-сервис не запускаются.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, assert, describe, expect, it, vi } from 'vitest';
 import type { AppState, SourcesInput } from '@shared/types';
 import { platformTexts } from '@shared/texts/platform';
 import { ApiError, createApi, undefinedPaths, withDeadline, type Bindings } from './api';
-import { apiSkeleton, isApiStub } from './api-skeleton';
+import { apiSkeleton, ApiStubError, isApiStub } from './api-skeleton';
 
 const state: AppState = { packaged: true, problems: [], localDir: '/isolated/profile', current: null, history: [], platform: 'linux' };
+
+const fileBase = { url: 'http://127.0.0.1:4100', windows: false };
 
 /** Минимальные bindings: каждый тест задаёт только нужные сервисы, остальные при обращении падают. */
 function bindings(
   overrides: {
+    FileBase?: () => Promise<typeof fileBase>;
     State?: () => Promise<unknown>;
     on?: (name: string, listener: (event: { data: unknown }) => void) => () => void;
     projects?: Record<string, unknown>;
@@ -34,7 +37,7 @@ function bindings(
   };
   const b: Bindings = {
     app: service({ State: overrides.State ?? (async () => state), FrontendReady: async () => undefined }),
-    shell: service({ FileBase: async () => ({ url: 'http://127.0.0.1:4100', windows: false }) }),
+    shell: service({ FileBase: overrides.FileBase ?? (async () => fileBase) }),
     native: missing,
     components: missing,
     jobs: missing,
@@ -110,7 +113,7 @@ describe('Граница window.api', () => {
   it('возвращает снимок Go без изменения null и массивов и включает fileUrl после первого app.state', async () => {
     const read = vi.fn(async () => structuredClone(state));
     const api = createApi(bindings({ State: read }));
-    expect(() => api.shell.fileUrl('/file')).toThrow(ApiError);
+    expectFileUnavailable(api);
     await expect(api.app.state()).resolves.toStrictEqual(state);
     expect(read).toHaveBeenCalledOnce();
     expect(api.shell.fileUrl('/клип\\дубль/трек 1.mp3')).toBe(
@@ -118,37 +121,93 @@ describe('Граница window.api', () => {
     );
   });
 
+  /** До получения адреса нельзя строить ссылку на файл даже после отказа при запуске. */
+  function expectFileUnavailable(api: ReturnType<typeof createApi>) {
+    const url = vi.fn(() => api.shell.fileUrl('/file'));
+    expect(url).toThrow(ApiError);
+    expect(url.mock.results[0].value).toMatchObject({ method: 'shell.fileUrl', code: 'CONNECTION_FAILED', message: platformTexts.connectionFailed });
+  }
+
   it('подключает к bindings каждый метод каркаса без обращения к сервисам', () => {
     const skeleton = apiSkeleton();
-    const api = createApi(bindings());
-    const stubs: string[] = [];
+    const services = bindings();
+    const app = vi.spyOn(services, 'app');
+    const shell = vi.spyOn(services, 'shell');
+    const api = createApi(services);
     let methods = 0;
     for (const [group, members] of Object.entries(skeleton)) {
-      for (const name of Object.keys(members)) {
+      const connected = api[group as keyof typeof api] as Record<string, unknown>;
+      for (const [name, stub] of Object.entries(members)) {
         methods += 1;
-        expect(isApiStub((skeleton as unknown as Record<string, Record<string, unknown>>)[group][name])).toBe(true);
-        if (isApiStub((api as unknown as Record<string, Record<string, unknown>>)[group][name])) stubs.push(`${group}.${name}`);
+        const method = `${group}.${name}`;
+        assert(isApiStub(stub), method);
+        expect(connected[name], method).toBeTypeOf('function');
+        expect(isApiStub(connected[name]), method).toBe(false);
+
+        // Вызываем только заготовку. Даже та же фраза у ApiError не оправдывает пропуск реализации.
+        const invoke = vi.fn(stub);
+        expect(invoke, method).toThrow(ApiStubError);
+        expect(invoke.mock.results[0].value).toMatchObject({ method, message: expect.stringContaining(method) });
       }
     }
     expect(methods).toBeGreaterThan(100);
-    expect(stubs).toEqual([]);
-    // Заглушка — ошибка программиста, а не отказ Go-сервиса: её не спутать с ApiError.
-    expect(() => skeleton.app.state()).toThrow(/app\.state не подключён/);
+    expect(app).not.toHaveBeenCalled();
+    expect(shell).not.toHaveBeenCalled();
   });
 
-  it('сохраняет причину ошибки Go-сервиса и отдельно сообщает о сбое связи', async () => {
-    const serviceError = Object.assign(new Error('Не удалось подготовить папку состояния: путь занят файлом.'), { name: 'RuntimeError' });
-    const failing = createApi(bindings({ State: async () => Promise.reject(serviceError) }));
-    await expect(failing.app.state()).rejects.toMatchObject({ code: 'SERVICE_FAILED', message: serviceError.message });
-    const offline = createApi(bindings({ State: async () => Promise.reject(new TypeError('Failed to fetch')) }));
-    await expect(offline.app.state()).rejects.toMatchObject({ code: 'CONNECTION_FAILED', message: platformTexts.connectionFailed });
+  /** Отказ должен дойти до экрана восстановления. Проверяем причину и передачу сообщения на одном запросе. */
+  async function expectStartupFailure(pending: Promise<AppState>, code: ApiError['code'], message: string, cause?: Error) {
+    await expect(pending).rejects.toBeInstanceOf(ApiError);
+    await pending.catch((error: ApiError) => {
+      expect(error).toMatchObject({ method: 'app.state', code, message });
+      expect(error.cause).toBe(cause);
+    });
+  }
+
+  // Одинаковый текст не позволяет определить источник сбоя. Wails отличает ответ Go по имени RuntimeError.
+  const detail = 'Не удалось подготовить папку состояния: путь занят файлом.';
+  it.each([
+    { cause: Object.assign(new Error(detail), { name: 'RuntimeError' }), code: 'SERVICE_FAILED', message: detail },
+    { cause: new TypeError(detail), code: 'CONNECTION_FAILED', message: platformTexts.connectionFailed },
+    { cause: new Error(detail), code: 'CONNECTION_FAILED', message: platformTexts.connectionFailed }
+  ] as const)('различает $cause.name при чтении профиля и допускает явный повтор', async ({ cause, code, message }) => {
+    const base = vi.fn(async () => fileBase);
+    const read = vi.fn<() => Promise<unknown>>().mockRejectedValueOnce(cause).mockResolvedValueOnce(structuredClone(state));
+    const api = createApi(bindings({ FileBase: base, State: read }));
+    await expectStartupFailure(api.app.state(), code, message, cause);
+    expect(read).toHaveBeenCalledOnce();
+    expect(base).toHaveBeenCalledOnce();
+
+    await expect(api.app.state()).resolves.toStrictEqual(state);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(base).toHaveBeenCalledOnce();
   });
 
-  it('ошибка чтения не запоминается: повтор может завершиться успешно', async () => {
-    const read = vi.fn<() => Promise<unknown>>().mockRejectedValueOnce(new Error('нет доступа')).mockResolvedValueOnce(state);
+  it('после отказа FileBase повторяет подготовку адреса до первого чтения профиля', async () => {
+    const cause = Object.assign(new Error('Медиасервер не запущен.'), { name: 'RuntimeError' });
+    const base = vi.fn(async () => fileBase).mockRejectedValueOnce(cause);
+    const read = vi.fn(async () => structuredClone(state));
+    const api = createApi(bindings({ FileBase: base, State: read }));
+    await expectStartupFailure(api.app.state(), 'SERVICE_FAILED', cause.message, cause);
+    expect(base).toHaveBeenCalledOnce();
+    expect(read).not.toHaveBeenCalled();
+    expectFileUnavailable(api);
+
+    await expect(api.app.state()).resolves.toStrictEqual(state);
+    expect(base).toHaveBeenCalledTimes(2);
+    expect(read).toHaveBeenCalledOnce();
+    expect(api.shell.fileUrl('/file')).toBe(`${fileBase.url}/file/file`);
+  });
+
+  it('сохраняет TIMEOUT при потере ответа app.state без повторного чтения', async () => {
+    vi.useFakeTimers();
+    const read = vi.fn(() => new Promise<never>(() => undefined));
     const api = createApi(bindings({ State: read }));
-    await expect(api.app.state()).rejects.toBeInstanceOf(ApiError);
-    await expect(api.app.state()).resolves.toEqual(state);
+    const assertion = expectStartupFailure(api.app.state(), 'TIMEOUT', platformTexts.timeout);
+    await vi.advanceTimersByTimeAsync(10000);
+    await assertion;
+    expect(read).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('переводит событие нативного drop в контракт onFilesDropped и отбрасывает события после отписки', async () => {

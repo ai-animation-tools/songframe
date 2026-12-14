@@ -10,18 +10,25 @@ export type ApiMethod = { [Group in keyof Api]: `${Group}.${Extract<keyof Api[Gr
 /** Заглушки каркаса: по ним тест отличает незаменённый метод от реализации адаптера. */
 const stubs = new WeakSet<object>();
 
+/** Пропуск реализации в createApi. Имя метода доступно разработчику независимо от языка диагностики. */
+export class ApiStubError extends Error {
+  constructor(public readonly method: ApiMethod) {
+    // eslint-disable-next-line no-restricted-syntax -- внутренняя диагностика каркаса, пользователю не показывается.
+    super(`Метод window.api ${method} не подключён к binding Wails.`);
+  }
+}
+
 /** Заглушка метода: вызов означает пропуск в createApi, а не отказ работающего Go-сервиса. */
 function stub(method: ApiMethod): () => never {
   const fn = (): never => {
-    // eslint-disable-next-line no-restricted-syntax -- ошибка разработки: метод контракта без реализации ловит тест адаптера, пользователю она не показывается.
-    throw new Error(`Метод window.api ${method} не подключён к binding Wails.`);
+    throw new ApiStubError(method);
   };
   stubs.add(fn);
   return fn;
 }
 
 /** true — метод остался заглушкой каркаса и не подключён адаптером. */
-export function isApiStub(value: unknown): boolean {
+export function isApiStub(value: unknown): value is () => never {
   return typeof value === 'function' && stubs.has(value);
 }
 

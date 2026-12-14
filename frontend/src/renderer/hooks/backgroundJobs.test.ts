@@ -1,4 +1,7 @@
-import type { JobInfo } from '@shared/types';
+import { JOB_INTERRUPTED_MESSAGE, type JobInfo } from '@shared/types';
+import { commonTexts } from '@shared/texts/common';
+import { navigationTexts } from '@shared/texts/navigation';
+import { notificationsTexts } from '@shared/texts/notifications';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
@@ -60,56 +63,66 @@ describe('общий наблюдатель заданий', () => {
     expect(newDerivedResult({ ...job, startedAt: '2026-10-29T10:00:00Z' }, 'running', started)).toBe(true);
     expect(newDerivedResult({ ...job, status: 'running' }, undefined, started)).toBe(false);
     expect(newDerivedResult({ ...job, steps: [{ tool: 'check' }] as JobInfo['steps'] }, undefined, started)).toBe(false);
-    expect(finishedNotice({ title: 'Приёмка M02', status: 'interrupted', error: 'Сеанс завершён.' })).toEqual({
-      message: 'Приёмка M02: не выполнено. Сеанс завершён. Подробности — в журнале заданий.',
-      severity: 'error'
-    });
   });
-  it('называет задание и ведёт в журнал при сбое', () => {
-    expect(finishedNotice({ title: 'Отправка M08', status: 'done' })).toEqual({ message: 'Отправка M08: выполнено.', severity: 'success' });
-    expect(finishedNotice({ title: 'Отправка M08', status: 'failed', error: 'Нет связи.' }).message).toBe(
-      'Отправка M08: не выполнено. Нет связи. Подробности — в журнале заданий.'
-    );
+
+  it('называет успешно завершённое задание', () => {
+    const title = 'Отправка M08';
+    const notice = finishedNotice({ title, status: 'done' });
+    expect(notice).toEqual({ message: commonTexts.job.done({ title }), severity: 'success' });
+    expect(notice.message).toContain(title);
   });
+
+  it.each([
+    { title: 'Отправка M08', status: 'failed', error: 'Нет связи.' },
+    { title: 'Приёмка M02', status: 'interrupted', error: JOB_INTERRUPTED_MESSAGE },
+    { title: 'Запрос «А»', status: 'failed', error: undefined },
+    { title: 'Запрос «А»', status: 'failed', error: 'C:\\Клип & <кадр>\nОшибка' }
+  ] as const)('передаёт причину и название при $status ($error)', ({ title, status, error }) => {
+    const notice = finishedNotice({ title, status, error });
+    expect(notice).toEqual({ message: notificationsTexts.backgroundJobFailed({ title, error }), severity: 'error' });
+    // Имя задания и многострочная диагностика приходят извне. При отсутствии причины лишнего пробела не остаётся.
+    expect(notice.message).toContain(title);
+    if (error) expect(notice.message).toContain(` ${error} `);
+    expect(notice.message).not.toMatch(/undefined| {2}|[.!?]\p{Lu}/u);
+  });
+
   it('сообщает о задании агента вне его страницы', () => {
     expect(agentOwnerShowsResult({ task: 'ai-clip-scenario:scenes' }, '/project/scenario')).toBe(true);
     expect(agentOwnerShowsResult({ task: 'ai-clip-scene:prepare' }, '/jobs')).toBe(false);
     expect(agentOwnerShowsResult({ task: 'Опоры M23: Codex' }, '/project/production')).toBe(true);
-    expect(agentFinishedNotice({ task: 'ai-clip-scenario:scenes', status: 'completed' }).message).toContain('«Сценарий»');
-    expect(agentFinishedNotice({ task: 'ai-clip-scene:prepare', status: 'failed' }).severity).toBe('error');
   });
 });
 
-// Целые сообщения и переходы ожидаются независимо от словарей и таблицы страниц.
-describe('сохранение фоновых уведомлений', () => {
+describe('переход из уведомления агента', () => {
   it.each([
-    ['completed', 'Агент закончил работу: предложение готово к просмотру.', 'success'],
-    ['cancelled', 'Задание агента остановлено.', 'warning'],
-    ['failed', 'Задание агента не выполнено. Подробности — в журнале заданий.', 'error']
-  ] as const)('сохраняет фразу и ссылку при %s', (status, prefix, severity) => {
+    ['completed', notificationsTexts.backgroundAgentCompleted, 'success'],
+    ['cancelled', notificationsTexts.backgroundAgentCancelled, 'warning'],
+    ['failed', notificationsTexts.backgroundAgentFailed, 'error']
+  ] as const)('выбирает сообщение, уровень и страницу при %s', (status, message, severity) => {
+    // Маршруты заданы независимо от выбора страницы в agentPage. Проверяем настоящую ссылку в LinkedText.
     for (const [task, page, route] of [
-      ['ai-clip-scenario', 'Сценарий', '/project/scenario'],
-      ['ai-clip-scenario:scenes', 'Сценарий', '/project/scenario'],
-      ['ai-clip-reference-advice', 'Кастинг', '/project/cast'],
-      ['ai-clip-scene:prepare', 'Производство', '/project/production']
+      ['ai-clip-scenario', navigationTexts.pages.scenario, '/project/scenario'],
+      ['ai-clip-scenario:scenes', navigationTexts.pages.scenario, '/project/scenario'],
+      ['ai-clip-reference-advice', navigationTexts.pages.cast, '/project/cast'],
+      ['ai-clip-scene:prepare', navigationTexts.pages.production, '/project/production']
     ]) {
+      expect(agentOwnerShowsResult({ task }, route)).toBe(true);
+      expect(agentOwnerShowsResult({ task }, '/jobs')).toBe(false);
       const notice = agentFinishedNotice({ task, status });
-      expect(notice).toEqual({ message: `${prefix} Откройте страницу «${page}».`, severity });
+      expect(notice).toEqual({ message: message({ page }), severity });
       const html = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/jobs'] }, createElement(LinkedText, { text: notice.message })));
       expect(html).toContain(`href="${route}"`);
-      expect(html).toContain(`«${page}»</a>.`);
+      expect(html).toContain(`«${renderToStaticMarkup(page)}»</a>`);
     }
   });
+});
 
-  it('сохраняет пробелы вокруг отсутствующей и сложной ошибки', () => {
-    expect(finishedNotice({ title: 'Запрос «А»', status: 'failed' })).toEqual({
-      message: 'Запрос «А»: не выполнено. Подробности — в журнале заданий.',
-      severity: 'error'
-    });
-    expect(finishedNotice({ title: 'Запрос «А»', status: 'failed', error: 'C:\\Клип & <кадр>\nОшибка' }).message).toBe(
-      'Запрос «А»: не выполнено. C:\\Клип & <кадр>\nОшибка Подробности — в журнале заданий.'
-    );
-  });
+// Здесь важна сама инструкция. После сбоя нужно знать, где искать подробности, а готовое предложение ещё предстоит просмотреть.
+it('указывает журнал при сбое и просмотр предложения при успехе агента', () => {
+  const page = navigationTexts.pages.scenario;
+  expect(notificationsTexts.backgroundJobFailed({ title: 'M08' })).toMatch(/в журнале заданий/i);
+  expect(notificationsTexts.backgroundAgentFailed({ page })).toMatch(/в журнале заданий/i);
+  expect(notificationsTexts.backgroundAgentCompleted({ page })).toMatch(/готово к просмотру/i);
 });
 
 it('итог локальной разметки принадлежит странице таймингов, а не общему tool-маршруту', () => {

@@ -1,11 +1,10 @@
 /** Настоящий AppProvider получает управляемые ответы API без окна, процессов и папок проектов. */
 import type * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AgentJob } from '@shared/agents';
 import type { AiAccess } from '@shared/ai-access';
 import type { AppState, ProjectStatus, JobInfo } from '@shared/types';
 import { HookHarness, deferred, settle } from './testing/hookHarness';
-import { resultOwners, useJobResultOwner } from './hooks/backgroundJobs';
+import { agentFinishedNotice, finishedNotice, resultOwners, useJobResultOwner } from './hooks/backgroundJobs';
 import { AppProvider, type AppContextValue } from './state';
 
 vi.mock('react', async (original) => ({ ...(await original<typeof React>()), ...(await import('./testing/hookHarness')).hookMocks }));
@@ -89,10 +88,11 @@ function notice() {
   const root = harness.render(() => AppProvider({ children: null }));
   const children = (root as React.ReactElement<{ children: React.ReactNode }>).props.children as React.ReactElement<{
     open: boolean;
-    children: React.ReactElement<{ severity: string; children: React.ReactElement<{ text: string }> }>;
+    children: React.ReactElement<{ severity: string; onClose: () => void; children: React.ReactElement<{ text: string }> }>;
   }>[];
-  const snackbar = children[1];
-  return { open: snackbar.props.open, severity: snackbar.props.children.props.severity, text: snackbar.props.children.props.children.props.text };
+  const snackbar = children[1].props;
+  const alert = snackbar.children.props;
+  return { open: snackbar.open, severity: alert.severity, text: alert.children.props.text, close: alert.onClose };
 }
 const toolJob = (status: JobInfo['status'], startedAt = new Date(Date.now() + 1).toISOString()): JobInfo => ({
   id: 'short-tool',
@@ -115,15 +115,19 @@ describe('короткие фоновые задания общего наблю
   it.each(['done', 'failed', 'interrupted'] as const)('первый terminal %s между опросами обновляет статус и сообщает итог один раз', async (status) => {
     await tick();
     const before = api.projects.status.mock.calls.length;
-    api.jobs.list.mockResolvedValue([toolJob(status)]);
+    const job = { ...toolJob(status), error: status === 'done' ? undefined : 'M08: сбой обновления' };
+    api.jobs.list.mockResolvedValue([job]);
     await tick();
     expect(api.projects.status).toHaveBeenCalledTimes(before + 1);
-    expect(notice()).toMatchObject({ open: true, severity: status === 'done' ? 'success' : 'error' });
-    expect(notice().text).toContain('Карточки');
+    expect(notice()).toMatchObject({ open: true, severity: status === 'done' ? 'success' : 'error', text: finishedNotice(job).message });
+    // Закрываем показанное сообщение. Повтор того же ID после пропуска в списке не должен открыть его снова.
+    notice().close();
+    expect(notice().open).toBe(false);
     api.jobs.list.mockResolvedValue([]);
     await tick();
-    api.jobs.list.mockResolvedValue([toolJob(status)]);
+    api.jobs.list.mockResolvedValue([job]);
     await tick();
+    expect(notice().open).toBe(false);
     expect(api.projects.status).toHaveBeenCalledTimes(before + 1);
   });
   it('замечает короткое задание ещё до первого успешного poll', async () => {
@@ -146,20 +150,27 @@ describe('короткие фоновые задания общего наблю
       .mockResolvedValueOnce([job])
       .mockRejectedValueOnce(new Error('Временный отказ'))
       .mockResolvedValue([{ ...job, status: 'done' }]);
+    const before = api.projects.status.mock.calls.length;
     await tick();
     await tick();
+    expect(notice().open).toBe(false);
+    expect(api.projects.status).toHaveBeenCalledTimes(before);
     await tick();
-    expect(notice().open).toBe(true);
+    expect(notice()).toMatchObject({ open: true, severity: 'success', text: finishedNotice({ ...job, status: 'done' }).message });
+    expect(api.projects.status).toHaveBeenCalledTimes(before + 1);
   });
   it.each(['completed', 'failed', 'cancelled'] as const)('короткое задание агента %s тоже даёт итог и обновление', async (status) => {
     await tick();
-    api.agents.list.mockResolvedValue([
-      { id: 'short-agent', project: selected, task: 'ai-clip-scenario:scenes', status, startedAt: new Date().toISOString() } as AgentJob
-    ]);
+    const job = { id: 'short-agent', project: selected, task: 'ai-clip-scenario:scenes', status, startedAt: new Date().toISOString() };
+    api.agents.list.mockResolvedValue([job]);
     const before = api.projects.status.mock.calls.length;
     await tick();
-    expect(notice().open).toBe(true);
-    expect(notice().text).toContain('«Сценарий»');
+    const expected = agentFinishedNotice(job);
+    expect(notice()).toMatchObject({ open: true, text: expected.message, severity: expected.severity });
+    expect(api.projects.status).toHaveBeenCalledTimes(before + 1);
+    notice().close();
+    await tick();
+    expect(notice().open).toBe(false);
     expect(api.projects.status).toHaveBeenCalledTimes(before + 1);
   });
   it('отказ канала не создаёт перекрывающихся запросов другого канала', async () => {
@@ -195,9 +206,11 @@ describe('общий итог при наличии предметного на�
     const page = new HookHarness();
     if (owner !== 'none') page.render(() => useJobResultOwner(owner === 'foreign' ? '/synthetic/beta' : selected!, '/project', [job.id]));
     if (owner === 'removed') page.unmount();
+    const before = api.projects.status.mock.calls.length;
     api.jobs.list.mockResolvedValue([job]);
     await tick();
     expect(notice().open).toBe(owner !== 'same');
+    expect(api.projects.status).toHaveBeenCalledTimes(before + 1);
     page.unmount();
   });
   it.each(['done', 'failed'] as const)('эффект %s до первого предметного view получает общий итог', async (status) => {
@@ -216,14 +229,20 @@ describe('общий итог при наличии предметного на�
     page.unmount();
     expect(resultOwners.has('B', '/project', 'tool', 'job')).toBe(false);
   });
-  it('агент чужого проекта получает общий итог даже на маршруте своего владельца', async () => {
+  it.each(['same', 'foreign', 'removed'] as const)('уведомление агента учитывает регистрацию страницы сценария (%s)', async (owner) => {
     window.location.hash = '#/project/scenario';
-    const stop = resultOwners.register(selected!, '/project/scenario', 'agent', ['foreign-agent']);
-    api.agents.list.mockResolvedValue([
-      { id: 'foreign-agent', project: '/synthetic/beta', task: 'ai-clip-scenario:scenes', status: 'completed', startedAt: new Date().toISOString() } as AgentJob
-    ]);
-    await tick();
-    expect(notice().open).toBe(true);
-    stop();
+    const project = owner === 'foreign' ? '/synthetic/beta' : selected;
+    const job = { id: 'scenario-agent', project, task: 'ai-clip-scenario:scenes', status: 'completed', startedAt: new Date().toISOString() };
+    const stop = resultOwners.register(selected!, '/project/scenario', 'agent', [job.id]);
+    try {
+      if (owner === 'removed') stop();
+      const before = api.projects.status.mock.calls.length;
+      api.agents.list.mockResolvedValue([job]);
+      await tick();
+      expect(notice().open).toBe(owner !== 'same');
+      expect(api.projects.status).toHaveBeenCalledTimes(before + 1);
+    } finally {
+      stop();
+    }
   });
 });

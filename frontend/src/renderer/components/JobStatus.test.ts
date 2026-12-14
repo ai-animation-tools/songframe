@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import type { JobInfo } from '@shared/types';
+import { JOB_INTERRUPTED_MESSAGE, type JobInfo } from '@shared/types';
 import { commonTexts } from '@shared/texts/common';
 import { JobStatus } from './JobStatus';
 
@@ -50,33 +50,53 @@ describe('Результат операции у действия', () => {
     expect(html).not.toContain('Служебный полный журнал');
   });
 
-  it('показывает причину M44 сразу и оставляет отдельную ссылку на журнал', () => {
-    const html = render({ job: job({ status: 'failed', code: 3, error: "M44: провайдер снимка 'gptunnel'; для повтора требуется другой провайдер." }) });
+  // При отказе API записи ещё нет. У завершившегося задания ссылка должна вести к его собственной записи.
+  it.each([
+    { status: 'failed', id: 'repeat-m44', code: 3, error: "M44: провайдер снимка 'gptunnel'; для повтора требуется другой провайдер." },
+    { status: 'interrupted', id: 'previous-m44', code: null, error: JOB_INTERRUPTED_MESSAGE }
+  ] as const)('показывает причину $status и ведёт в журнал задания', (result) => {
+    const value = job({ ...result, log: 'LOG-ONLY' });
+    const html = render({ job: value });
     expect(html).toContain('role="alert"');
-    expect(html).toContain('gptunnel');
-    expect(html).toContain('для повтора требуется другой провайдер.');
-    // Ссылка ведёт к записи этого задания на странице «Задания».
-    expect(html).toContain('href="/jobs?job=repeat-m44"');
-    expect(html).toContain('Открыть журнал');
-    expect(html).not.toContain('Служебный полный журнал');
+    expect(html).toContain('MuiAlert-standardError');
+    expect(html).toContain(renderToStaticMarkup(value.title));
+    expect(html).toContain(renderToStaticMarkup(result.error));
+    expect(html).not.toContain(renderToStaticMarkup(commonTexts.job.failedWithCode({ code: result.code })));
+    expect(html).toContain(`href="/jobs?job=${result.id}"`);
+    expect(html).toContain(renderToStaticMarkup(commonTexts.job.openLog));
+    expect(html).not.toContain(renderToStaticMarkup(value.log));
     expect(html).not.toContain('role="progressbar"');
   });
 
   it('показывает успешное завершение вместо индикатора выполнения', () => {
-    const html = render({ job: job({ status: 'done', code: 0 }) });
-    expect(html).toContain('Подготовка повтора M44: выполнено.');
+    const value = job({ status: 'done', code: 0 });
+    const html = render({ job: value });
+    expect(html).toContain('MuiAlert-standardSuccess');
+    expect(html).toContain(renderToStaticMarkup(commonTexts.job.done({ title: value.title })));
+    expect(html).toContain(renderToStaticMarkup(value.title));
     expect(html).not.toContain('role="progressbar"');
-    expect(html).not.toContain('Открыть журнал');
+    expect(html).not.toContain('href="/jobs');
+    expect(html).not.toContain(renderToStaticMarkup(commonTexts.job.openLog));
   });
 
   it('показывает ошибку вызова API без созданного задания', () => {
-    const html = render({ error: 'Папка проекта недоступна.' });
-    expect(html).toContain('Действие не выполнено');
-    expect(html).toContain('Папка проекта недоступна.');
-    expect(html).not.toContain('кодом undefined');
+    const error = 'Папка проекта недоступна.';
+    const html = render({ error });
+    expect(html).toContain('MuiAlert-standardError');
+    expect(html).toContain(renderToStaticMarkup(commonTexts.job.failed));
+    expect(html).toContain(renderToStaticMarkup(error));
+    expect(html).toContain('href="/jobs"');
+    expect(html).not.toContain('undefined');
+    expect(html).not.toContain('role="progressbar"');
   });
 
-  it('объясняет код завершения, если инструмент не сообщил причину', () => {
-    expect(render({ job: job({ status: 'failed', code: 3 }) })).toContain('Задание завершилось с кодом 3.');
+  it.each([3, 17])('объясняет код завершения %i, если инструмент не сообщил причину', (code) => {
+    const value = job({ status: 'failed', code });
+    const html = render({ job: value });
+    const message = commonTexts.job.failedWithCode({ code });
+    expect(message).toContain(String(code));
+    expect(html).toContain(renderToStaticMarkup(message));
+    expect(html).toContain(`href="/jobs?job=${value.id}"`);
+    expect(html).not.toContain(renderToStaticMarkup(value.log));
   });
 });

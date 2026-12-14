@@ -1198,7 +1198,9 @@
           "pass": "treatment",
           "selectedIds": [],
           "status": "cancelled",
-          "message": "Подготовка остановлена; при необходимости подготовьте новое предложение.",
+          "message": {
+            "key": "proposalCancelled"
+          },
           "warnings": [],
           "stale": false,
           "before": {

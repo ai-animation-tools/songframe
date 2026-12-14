@@ -1198,7 +1198,9 @@
           "pass": "treatment",
           "selectedIds": [],
           "status": "interrupted",
-          "message": "Задание прервано; подготовьте новое предложение.",
+          "message": {
+            "key": "proposalInterrupted"
+          },
           "warnings": [],
           "stale": false,
           "before": {

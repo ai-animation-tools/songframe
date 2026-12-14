@@ -1200,7 +1200,9 @@
           "pass": "treatment",
           "selectedIds": [],
           "status": "invalid",
-          "message": "неверный JSON: после значения поля ожидалась «,» или «}», позиция 37 (строка 1, столбец 38)",
+          "message": {
+            "key": "proposalInvalidDocument"
+          },
           "warnings": [],
           "stale": false,
           "before": {
@@ -2335,7 +2337,11 @@
     },
     {
       "op": "apply",
-      "error": "Применимо только завершённое актуальное предложение. Подготовьте новый запрос."
+      "error": [
+        {
+          "key": "proposalNotApplicable"
+        }
+      ]
     }
   ]
 }

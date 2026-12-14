@@ -9,8 +9,8 @@ import (
 
 // Сообщения scenarioTexts.main и commonTexts.proposal (frontend/src/shared/texts/scenario.ts и
 // common.ts). Пользователь видит их дословно на странице «Сценарий» (проблемы
-// входов, отказ действия, сообщение предложения), поэтому меняются только вместе с эталонами
-// testdata/golden/scenario-workflow.
+// входов, отказ действия, сообщение предложения). В эталонах сценарного прохода
+// причину задают ключом и параметрами из входных данных.
 const (
 	textRegistryInvalidDocument    = "Сценарий: неверная структура документа."
 	textRegistryInvalidReferences  = "Сценарий: неверная карта референсов."

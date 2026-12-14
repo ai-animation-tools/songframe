@@ -1200,7 +1200,9 @@
           "pass": "treatment",
           "selectedIds": [],
           "status": "invalid",
-          "message": "В ответе есть поля вне контракта предложения.",
+          "message": {
+            "key": "proposalUnknownFields"
+          },
           "warnings": [],
           "stale": false,
           "before": {
@@ -3552,7 +3554,9 @@
           "pass": "treatment",
           "selectedIds": [],
           "status": "invalid",
-          "message": "Нужен один JSON-документ с schemaVersion 1 и ожидаемым pass.",
+          "message": {
+            "key": "proposalInvalidDocument"
+          },
           "warnings": [],
           "stale": false,
           "before": {

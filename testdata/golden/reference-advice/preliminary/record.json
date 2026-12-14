@@ -21,7 +21,9 @@
     "source/vehicles/boat.png": "4c346189be0799d9a9c1ba5aac37eec8b8ea544e216412b0d5ff1242fe73bafe",
     "source/locations/pier.png": "d226dce6924121c33e7c79a6a65da395c0d2398e0486033d46484a528c7f900e",
     "plan/scenes.json#parts": null,
-    "plan/scenes.json": null
+    "plan/scenes.json": null,
+    "plan/project.json": "5b6fe365e9322ec426bbc5912ee44fedf188365d8062500d6a4621526bbddf4d",
+    "plan/project.json#adviceLooks": "9f327220d302d3edd0bcb193901eb0db57dd936c7bec4b2406c847a05b9a2372"
   },
   "report": {
     "schemaVersion": 1,

@@ -40,7 +40,9 @@
           "task": "ai-clip-scenario:check"
         },
         "message": null,
-        "reason": "Дождитесь окончания задания агента в этом проекте.",
+        "reason": {
+          "key": "checkBusy"
+        },
         "report": null,
         "stale": false,
         "status": "running"
@@ -73,7 +75,9 @@
           "status": "cancelled",
           "task": "ai-clip-scenario:check"
         },
-        "message": "Проверка остановлена.",
+        "message": {
+          "key": "checkCancelled"
+        },
         "reason": null,
         "report": null,
         "stale": false,

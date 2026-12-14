@@ -1178,12 +1178,20 @@
     {
       "op": "apply",
       "id": "other",
-      "error": "Применимо только завершённое актуальное предложение. Подготовьте новый запрос."
+      "error": [
+        {
+          "key": "proposalNotApplicable"
+        }
+      ]
     },
     {
       "op": "discard",
       "id": "other",
-      "error": "Предложение больше не найдено."
+      "error": [
+        {
+          "key": "proposalMissing"
+        }
+      ]
     },
     {
       "op": "view",

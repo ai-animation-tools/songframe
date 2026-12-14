@@ -32,7 +32,9 @@
         },
         "message": null,
         "preliminary": false,
-        "reason": "Дождитесь окончания задания агента в этом проекте.",
+        "reason": {
+          "key": "adviceBusy"
+        },
         "report": null,
         "stale": false,
         "status": "running"
@@ -66,7 +68,10 @@
           "status": "completed",
           "task": "ai-clip-reference-advice"
         },
-        "message": "Пункт 1 рекомендаций агента не принят: неизвестная сущность ghost. Запустите их снова.",
+        "message": {
+          "key": "adviceFirstUnknownEntity",
+          "entity": "ghost"
+        },
         "preliminary": false,
         "reason": null,
         "report": null,
@@ -75,7 +80,11 @@
       }
     },
     {
-      "error": "Готовых рекомендаций нет: сначала получите их от агента.",
+      "error": [
+        {
+          "key": "adviceNotReady"
+        }
+      ],
       "op": "markdown"
     }
   ]

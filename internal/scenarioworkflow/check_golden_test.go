@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"strings"
+	"slices"
 	"testing"
 
 	"songframe/internal/golden"
@@ -23,7 +23,7 @@ type checkStep struct {
 	Path    string          `json:"path"`
 	Text    *string         `json:"text"`
 	View    json.RawMessage `json:"view"`
-	Error   *string         `json:"error"`
+	Error   golden.Problems `json:"error"`
 	Agent   *struct {
 		Task    string   `json:"task"`
 		Context string   `json:"context"`
@@ -46,7 +46,7 @@ func TestGoldenCheck(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			localDir := filepath.Join(t.TempDir(), "state")
+			localDir := t.TempDir()
 			agents := &fakeAgents{}
 			workflow := New(Options{LocalDir: localDir, Agents: agents})
 			names := &normalizer{project: project, state: localDir}
@@ -55,35 +55,17 @@ func TestGoldenCheck(t *testing.T) {
 				var view CheckView
 				var err error
 				ran := true
+				starts := agents.starts
+				beforeStep := workflowFiles(t, project)
 				switch step.Op {
 				case "view":
 					view, err = workflow.CheckView(path)
 				case "start":
-					count := len(agents.inputs)
+					// После отказа в этих шагах возможен только опрос.
+					if step.Error != nil {
+						golden.ExpectUnchanged(t, localDir)
+					}
 					view, err = workflow.StartCheck(path)
-					if (step.Agent != nil) != (len(agents.inputs) > count) {
-						t.Fatalf("%s: запуск агента %v, в эталоне %v", label, len(agents.inputs) > count, step.Agent != nil)
-					}
-					if step.Agent != nil {
-						input := agents.inputs[len(agents.inputs)-1]
-						if input.Task != step.Agent.Task || input.Prompt != prompt {
-							t.Fatalf("%s: задание %s или промпт отличаются от эталона", label, input.Task)
-						}
-						if want := string(item.Read(t, step.Agent.Context)); input.Context != want {
-							golden.AssertJSON(t, []byte(want), []byte(input.Context))
-							t.Fatalf("%s: контекст отличается порядком или форматом", label)
-						}
-						images := []string{}
-						for _, image := range input.Images {
-							if !strings.HasPrefix(image, localDir) {
-								t.Fatalf("%s: вложение вне каталога состояния: %s", label, image)
-							}
-							images = append(images, filepath.Base(image))
-						}
-						if strings.Join(images, ",") != strings.Join(step.Agent.Images, ",") {
-							t.Fatalf("%s: вложения %v, в эталоне %v", label, images, step.Agent.Images)
-						}
-					}
 				case "finish":
 					agents.update(func(job *AgentJob) {
 						job.Status, job.ExitCode, job.Result = "completed", new(int), *step.Result
@@ -117,37 +99,77 @@ func TestGoldenCheck(t *testing.T) {
 				if !ran {
 					continue
 				}
-				if step.Error != nil {
-					if err == nil || names.text(err.Error()) != *step.Error {
-						t.Fatalf("%s: ошибка %v, в эталоне %q", label, err, *step.Error)
+				agents.checkStarts(t, label, starts, step.Agent != nil)
+				if step.Agent != nil {
+					input := agents.inputs[len(agents.inputs)-1]
+					if input.Task != step.Agent.Task || input.Prompt != prompt {
+						t.Fatalf("%s: задание %s или промпт отличаются от эталона", label, input.Task)
 					}
+					if want := string(item.Read(t, step.Agent.Context)); input.Context != want {
+						golden.AssertJSON(t, []byte(want), []byte(input.Context))
+						t.Fatalf("%s: контекст отличается порядком или форматом", label)
+					}
+					images := []string{}
+					for _, image := range input.Images {
+						if rel, err := filepath.Rel(localDir, image); err != nil || !filepath.IsLocal(rel) {
+							t.Fatalf("%s: вложение вне каталога состояния: %s", label, image)
+						}
+						if info, err := os.Stat(image); err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
+							t.Fatalf("%s: нет копии изображения %s: %v", label, image, err)
+						}
+						images = append(images, filepath.Base(image))
+					}
+					if !slices.Equal(images, step.Agent.Images) {
+						t.Fatalf("%s: вложения %v, в эталоне %v", label, images, step.Agent.Images)
+					}
+				}
+				if step.Error != nil {
+					checkChanges(t, label, beforeStep, project)
+					assertRefusalResult(t, label, step.Error, view, err)
 					continue
 				}
 				if err != nil {
 					t.Fatalf("%s: %v", label, err)
 				}
-				got, err := json.Marshal(view)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if diffs, err := golden.Diff(step.View, []byte(names.text(string(got)))); err != nil || len(diffs) > 0 {
-					t.Fatalf("%s: вид отличается от эталона: %v %s\n%s", label, err, strings.Join(diffs, "\n"), got)
-				}
-			}
-			// record.json — готовый отчёт в Git, attempt.json — запись попытки вне Git; null — файла нет.
-			for file, path := range map[string]string{"record.json": CheckPath, "attempt.json": CheckAttemptPath} {
-				want := item.Read(t, file)
-				got, err := os.ReadFile(filepath.Join(project, filepath.FromSlash(path)))
-				if os.IsNotExist(err) {
-					got = []byte("null\n")
-				} else if err != nil {
-					t.Fatal(err)
-				}
-				if string(want) != names.text(string(got)) {
-					golden.AssertJSON(t, want, []byte(names.text(string(got))))
-					t.Fatalf("%s: запись проверки отличается порядком или форматом", file)
+				names.assertView(t, label, step.View, view)
+				if view.Status == CheckReady {
+					checkChanges(t, label, beforeStep, project, CheckAttemptPath, CheckPath)
+				} else {
+					checkChanges(t, label, beforeStep, project, CheckAttemptPath)
 				}
 			}
+			names.assertRecord(t, item, "record.json", CheckPath)
+			names.assertRecord(t, item, "attempt.json", CheckAttemptPath)
 		})
 	}
+}
+
+// TestRejectedCheckKeepsReport повторяет проверку после готового отчёта.
+// Пока второе задание работает, повторный запуск не должен заменить его вложения.
+// Ошибка разбора сохраняется отдельно и не должна затереть первый отчёт.
+func TestRejectedCheckKeepsReport(t *testing.T) {
+	project, w := fixProject(t)
+	agents := w.options.Agents.(*fakeAgents)
+	golden.ExpectUnchanged(t, filepath.Join(project, CheckPath))
+	initial := workflowFiles(t, project)
+	view, err := w.StartCheck(project)
+	if err != nil || view.Status != CheckRunning || view.CanStart || len(agents.inputs) != 2 || len(agents.inputs[1].Images) == 0 {
+		t.Fatalf("повторная проверка не началась с вложениями: %v", err)
+	}
+	checkChanges(t, "start", initial, project, CheckAttemptPath)
+	golden.ExpectUnchanged(t, w.options.LocalDir)
+	before := workflowFiles(t, project)
+	blocked, err := w.StartCheck(project)
+	assertRefusalResult(t, "start", golden.Problems{{"key": "checkBusy"}}, blocked, err)
+	checkChanges(t, "start", before, project)
+	agents.update(func(job *AgentJob) { job.Status, job.ExitCode, job.Result = "completed", new(int), "{" })
+	view, err = w.CheckView(project)
+	if err != nil || view.Status != CheckInvalid || !view.CanStart || view.Report != nil || view.Message == nil || *view.Message != textCheckNotObject {
+		t.Fatalf("неверный итог повторной проверки: %+v, %v", view, err)
+	}
+	if attempt := readCheckFile(filepath.Join(project, CheckAttemptPath)); attempt == nil || attempt.status() != CheckInvalid || attempt.doc.Value("message") != textCheckNotObject {
+		t.Fatal("не сохранена причина отказа во второй попытке")
+	}
+	agents.checkStarts(t, "view", 2, false)
+	checkChanges(t, "view", before, project, CheckAttemptPath)
 }

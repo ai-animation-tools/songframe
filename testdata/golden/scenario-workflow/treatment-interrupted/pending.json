@@ -1114,7 +1114,9 @@
       }
     },
     "changedIds": [],
-    "message": "Задание прервано; подготовьте новое предложение."
+    "message": {
+      "key": "proposalInterrupted"
+    }
   },
   "expectedHashes": {
     "plan/project.json": "5b6fe365e9322ec426bbc5912ee44fedf188365d8062500d6a4621526bbddf4d",

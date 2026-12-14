@@ -40,7 +40,9 @@
           "task": "ai-clip-scenario:check"
         },
         "message": null,
-        "reason": "Дождитесь окончания задания агента в этом проекте.",
+        "reason": {
+          "key": "checkBusy"
+        },
         "report": null,
         "stale": false,
         "status": "running"
@@ -74,7 +76,10 @@
           "status": "completed",
           "task": "ai-clip-scenario:check"
         },
-        "message": "Проблема 1 отчёта агента не принята: неизвестный план M99. Запустите проверку снова.",
+        "message": {
+          "key": "checkFirstUnknownShot",
+          "shot": "M99"
+        },
         "reason": null,
         "report": null,
         "stale": false,

@@ -34,7 +34,11 @@
       "selectedIds": [
         "M03"
       ],
-      "error": "Для доработки выберите существующий план и заполните замечание."
+      "error": [
+        {
+          "key": "workflowReviseSelection"
+        }
+      ]
     },
     {
       "op": "start",
@@ -43,14 +47,22 @@
       "selectedIds": [
         "M99"
       ],
-      "error": "Для доработки выберите существующий план и заполните замечание."
+      "error": [
+        {
+          "key": "workflowReviseSelection"
+        }
+      ]
     },
     {
       "op": "start",
       "pass": "revise",
       "note": "Ветер",
       "selectedIds": [],
-      "error": "Для доработки выберите существующий план и заполните замечание."
+      "error": [
+        {
+          "key": "workflowReviseSelection"
+        }
+      ]
     },
     {
       "op": "start",
@@ -1256,7 +1268,9 @@
             "M03"
           ],
           "status": "invalid",
-          "message": "patches может менять только постановку выбранных неповторяющихся ID.",
+          "message": {
+            "key": "proposalPatchesInvalid"
+          },
           "warnings": [],
           "stale": false,
           "before": {

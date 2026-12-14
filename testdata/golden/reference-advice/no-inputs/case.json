@@ -16,14 +16,20 @@
         "job": null,
         "message": null,
         "preliminary": true,
-        "reason": "Для рекомендаций нужны идея клипа и текст песни на странице «Исходники» или сценарий.",
+        "reason": {
+          "key": "adviceNoInputs"
+        },
         "report": null,
         "stale": false,
         "status": "none"
       }
     },
     {
-      "error": "Для рекомендаций нужны идея клипа и текст песни на странице «Исходники» или сценарий.",
+      "error": [
+        {
+          "key": "adviceNoInputs"
+        }
+      ],
       "op": "start"
     }
   ]

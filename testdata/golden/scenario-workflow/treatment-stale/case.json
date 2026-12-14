@@ -1199,7 +1199,10 @@
           "M02"
         ],
         "problems": [
-          "source/description.md: файл отсутствует или изменён после загрузки исходников."
+          {
+            "key": "sourceFileChanged",
+            "path": "source/description.md"
+          }
         ],
         "proposal": {
           "id": "<proposal-1>",
@@ -2341,7 +2344,11 @@
     },
     {
       "op": "apply",
-      "error": "Применимо только завершённое актуальное предложение. Подготовьте новый запрос."
+      "error": [
+        {
+          "key": "proposalNotApplicable"
+        }
+      ]
     }
   ]
 }

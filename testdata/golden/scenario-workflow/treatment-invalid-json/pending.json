@@ -1114,7 +1114,9 @@
       }
     },
     "changedIds": [],
-    "message": "неверный JSON: после значения поля ожидалась «,» или «}», позиция 37 (строка 1, столбец 38)"
+    "message": {
+      "key": "proposalInvalidDocument"
+    }
   },
   "expectedHashes": {
     "plan/project.json": "5b6fe365e9322ec426bbc5912ee44fedf188365d8062500d6a4621526bbddf4d",

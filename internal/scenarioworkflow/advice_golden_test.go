@@ -2,9 +2,7 @@ package scenarioworkflow
 
 import (
 	"encoding/json"
-	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"songframe/internal/golden"
@@ -20,7 +18,7 @@ type adviceStep struct {
 	Result  *string         `json:"result,omitempty"`
 	Message *string         `json:"message,omitempty"`
 	View    json.RawMessage `json:"view,omitempty"`
-	Error   *string         `json:"error,omitempty"`
+	Error   golden.Problems `json:"error,omitempty"`
 	Context string          `json:"context,omitempty"`
 	Text    *string         `json:"text,omitempty"`
 }
@@ -49,25 +47,13 @@ func TestGoldenAdvice(t *testing.T) {
 				var view AdviceView
 				var err error
 				ran := true
+				starts := agents.starts
+				beforeStep := workflowFiles(t, project)
 				switch step.Op {
 				case "view":
 					view, err = workflow.AdviceView(path)
 				case "start":
-					count := len(agents.inputs)
 					view, err = workflow.StartAdvice(path)
-					if (step.Context != "") != (len(agents.inputs) > count) {
-						t.Fatalf("%s: запуск агента %v, в эталоне %v", label, len(agents.inputs) > count, step.Context != "")
-					}
-					if step.Context != "" {
-						input := agents.inputs[len(agents.inputs)-1]
-						if input.Task != AdviceTask || input.Prompt != prompt || len(input.Images) != 0 || input.Place == nil || input.Place.Page != "cast" {
-							t.Fatalf("%s: задание %s, промпт, вложения или место отличаются от эталона", label, input.Task)
-						}
-						if want := string(item.Read(t, step.Context)); input.Context != want {
-							golden.AssertJSON(t, []byte(want), []byte(input.Context))
-							t.Fatalf("%s: контекст отличается порядком или форматом", label)
-						}
-					}
 				case "finish":
 					agents.update(func(job *AgentJob) {
 						job.Status, job.ExitCode, job.Result = "completed", new(int), *step.Result
@@ -81,10 +67,10 @@ func TestGoldenAdvice(t *testing.T) {
 					ran = false
 				case "markdown":
 					text, err := workflow.AdviceMarkdown(path)
+					checkChanges(t, label, beforeStep, project)
+					agents.checkStarts(t, label, starts, false)
 					if step.Error != nil {
-						if err == nil || err.Error() != *step.Error {
-							t.Fatalf("%s: ошибка %v, в эталоне %q", label, err, *step.Error)
-						}
+						assertRefusalResult(t, label, step.Error, text, err)
 					} else if err != nil || text != *step.Text {
 						t.Fatalf("%s: %v\n%s", label, err, text)
 					}
@@ -95,34 +81,29 @@ func TestGoldenAdvice(t *testing.T) {
 				if !ran {
 					continue
 				}
-				if step.Error != nil {
-					if err == nil || names.text(err.Error()) != *step.Error {
-						t.Fatalf("%s: ошибка %v, в эталоне %q", label, err, *step.Error)
+				agents.checkStarts(t, label, starts, step.Context != "")
+				if step.Context != "" {
+					input := agents.inputs[len(agents.inputs)-1]
+					if input.Task != AdviceTask || input.Prompt != prompt || len(input.Images) != 0 || input.Place == nil || input.Place.Page != "cast" {
+						t.Fatalf("%s: задание %s, промпт, вложения или место отличаются от эталона", label, input.Task)
 					}
+					if want := string(item.Read(t, step.Context)); input.Context != want {
+						golden.AssertJSON(t, []byte(want), []byte(input.Context))
+						t.Fatalf("%s: контекст отличается порядком или форматом", label)
+					}
+				}
+				if step.Error != nil {
+					checkChanges(t, label, beforeStep, project)
+					assertRefusalResult(t, label, step.Error, view, err)
 					continue
 				}
 				if err != nil {
 					t.Fatalf("%s: %v", label, err)
 				}
-				got, err := json.Marshal(view)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if diffs, err := golden.Diff(step.View, []byte(names.text(string(got)))); err != nil || len(diffs) > 0 {
-					t.Fatalf("%s: вид отличается от эталона: %v %s\n%s", label, err, strings.Join(diffs, "\n"), got)
-				}
+				names.assertView(t, label, step.View, view)
+				checkChanges(t, label, beforeStep, project, AdvicePath)
 			}
-			want := item.Read(t, "record.json")
-			got, err := os.ReadFile(filepath.Join(project, filepath.FromSlash(AdvicePath)))
-			if os.IsNotExist(err) {
-				got = []byte("null\n")
-			} else if err != nil {
-				t.Fatal(err)
-			}
-			if string(want) != names.text(string(got)) {
-				golden.AssertJSON(t, want, []byte(names.text(string(got))))
-				t.Fatalf("запись рекомендаций отличается порядком или форматом")
-			}
+			names.assertRecord(t, item, "record.json", AdvicePath)
 		})
 	}
 }

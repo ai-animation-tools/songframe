@@ -1116,7 +1116,9 @@
       }
     },
     "changedIds": [],
-    "message": "patches может менять только постановку выбранных неповторяющихся ID."
+    "message": {
+      "key": "proposalPatchesInvalid"
+    }
   },
   "expectedHashes": {
     "plan/project.json": "5b6fe365e9322ec426bbc5912ee44fedf188365d8062500d6a4621526bbddf4d",

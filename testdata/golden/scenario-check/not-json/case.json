@@ -40,7 +40,9 @@
           "task": "ai-clip-scenario:check"
         },
         "message": null,
-        "reason": "Дождитесь окончания задания агента в этом проекте.",
+        "reason": {
+          "key": "checkBusy"
+        },
         "report": null,
         "stale": false,
         "status": "running"
@@ -74,7 +76,9 @@
           "status": "completed",
           "task": "ai-clip-scenario:check"
         },
-        "message": "Агент вернул отчёт не в формате JSON. Запустите проверку снова.",
+        "message": {
+          "key": "checkNotObject"
+        },
         "reason": null,
         "report": null,
         "stale": false,

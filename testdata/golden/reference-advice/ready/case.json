@@ -45,7 +45,9 @@
         },
         "message": null,
         "preliminary": false,
-        "reason": "Дождитесь окончания задания агента в этом проекте.",
+        "reason": {
+          "key": "adviceBusy"
+        },
         "report": null,
         "stale": false,
         "status": "running"

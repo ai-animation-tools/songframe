@@ -40,14 +40,20 @@
           "task": "ai-clip-scenario:check"
         },
         "message": null,
-        "reason": "Дождитесь окончания задания агента в этом проекте.",
+        "reason": {
+          "key": "checkBusy"
+        },
         "report": null,
         "stale": false,
         "status": "running"
       }
     },
     {
-      "error": "Дождитесь окончания задания агента в этом проекте.",
+      "error": [
+        {
+          "key": "checkBusy"
+        }
+      ],
       "op": "start"
     },
     {
@@ -75,7 +81,9 @@
           "task": "ai-clip-scenario:check"
         },
         "message": null,
-        "reason": "Дождитесь окончания задания агента в этом проекте.",
+        "reason": {
+          "key": "checkBusy"
+        },
         "report": null,
         "stale": false,
         "status": "running"

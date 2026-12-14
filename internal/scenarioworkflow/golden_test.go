@@ -5,8 +5,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"sort"
 	"strings"
@@ -18,7 +20,7 @@ import (
 )
 
 // Эталоны testdata/golden/scenario-workflow описывают шаги сценарного прохода с поддельным
-// менеджером агентов и настоящей публикацией. Тест проходит эти шаги и сверяет виды и тексты
+// менеджером агентов и настоящей публикацией. Тест проходит эти шаги и сверяет причины и параметры
 // отказов, вход задания агента (промпт и контекст дословно), изменения файлов проекта и
 // локальную запись сценария. Байты PNG карточек зависят от растеризатора, поэтому у них
 // сравнивается только состав, а SHA в манифесте карточек — с фактическими файлами.
@@ -106,7 +108,7 @@ type goldenStep struct {
 	Message     *string         `json:"message"`
 	Path        string          `json:"path"`
 	View        json.RawMessage `json:"view"`
-	Error       *string         `json:"error"`
+	Error       golden.Problems `json:"error"`
 	Agent       *struct {
 		Project string `json:"project"`
 		Task    string `json:"task"`
@@ -175,44 +177,143 @@ func (n *normalizer) json(t *testing.T, value any) []byte {
 	return []byte(dynvalue.Stringify(n.tree(tree)))
 }
 
-// parseMessage — текст ошибки разбора JSON, который эталон хранит на месте отказа
-// («неверный JSON: …»).
-var parseMessage = regexp.MustCompile(`^неверный JSON: .*$`)
+// Ключи задают причину независимо от языка. В обоих ответах с неизвестным ID
+// нарушен первый пункт, поэтому проверяем и его номер, и значение из ответа агента.
+var stepMessages = map[string]string{
+	"workflowReviseSelection":   textWorkflowReviseSelection,
+	"workflowInvalidStart":      textWorkflowInvalidStart,
+	"pairApprovalUnavailable":   textPairApprovalUnavailable,
+	"proposalMissing":           textProposalMissing,
+	"proposalNotApplicable":     textProposalNotApplicable,
+	"scenesApprovalUnavailable": textScenesApprovalUnavailable,
+	"workflowStartBlocked":      textWorkflowStartBlocked,
+	"proposalPatchesInvalid":    textProposalPatchesInvalid,
+	"proposalAgentFailed":       textProposalAgentFailed,
+	"proposalUnknownFields":     textProposalUnknownFields,
+	"proposalInterrupted":       textProposalInterrupted,
+	"proposalInvalidDocument":   textProposalInvalidDocument,
+	"proposalCancelled":         textProposalCancelled,
+	"sourceFileChanged":         textSourceFileChanged("${path}"),
+	"checkBusy":                 textCheckBusy,
+	"checkNoScenario":           textCheckNoScenario,
+	"checkNotObject":            textCheckNotObject,
+	"checkCancelled":            textCheckCancelled,
+	"checkInterrupted":          textCheckInterrupted,
+	"checkFirstUnknownShot":     textCheckIssue(1, textCheckIssueShot("${shot}")),
+	"adviceBusy":                textAdviceBusy,
+	"adviceNoInputs":            textAdviceNoInputs,
+	"adviceNotReady":            textAdviceNotReady,
+	"adviceFirstUnknownEntity":  textAdviceItem(1, textCheckIssueEntity("${entity}")),
+}
 
-// replaceParseMessages — ответ агента, который не разбирается как JSON, отклоняется текстом
-// proposalInvalidDocument (см. proposalDocuments), а эталон хранит на этом месте сообщение
-// разбора (parseMessage). Функция заменяет такие сообщения эталона и сохраняет его форму (отступы state.json).
-func replaceParseMessages(t *testing.T, data []byte) []byte {
+// expandReasons раскрывает только причины приложения. Сообщения исполнителя, снимки
+// документов и тексты отчёта остаются данными. Для записей важен порядок полей.
+func expandReasons(t *testing.T, data []byte) []byte {
 	t.Helper()
 	value, err := dynvalue.Parse(data)
 	if err != nil {
 		t.Fatal(err)
 	}
 	changed := false
-	var walk func(any) any
-	walk = func(item any) any {
-		switch typed := item.(type) {
-		case string:
-			if parseMessage.MatchString(typed) {
-				changed = true
-				return textProposalInvalidDocument
-			}
-		case *dynvalue.Array:
-			for index, entry := range typed.Items {
-				typed.Items[index] = walk(entry)
-			}
-		case *dynvalue.Object:
-			for _, key := range typed.Keys() {
-				typed.Set(key, walk(typed.Value(key)))
+	expand := func(raw any) any {
+		problem, ok := dynvalue.AsObject(raw)
+		if !ok {
+			return raw
+		}
+		fields := map[string]any{}
+		for _, key := range problem.Keys() {
+			fields[key] = problem.Value(key)
+		}
+		changed = true
+		return golden.Message(t, fields, stepMessages)
+	}
+	if root, ok := dynvalue.AsObject(value); ok {
+		for _, key := range []string{"message", "reason"} {
+			if root.Has(key) {
+				root.Set(key, expand(root.Value(key)))
 			}
 		}
-		return item
+		if proposal, ok := dynvalue.AsObject(root.Value("proposal")); ok && proposal.Has("message") {
+			proposal.Set("message", expand(proposal.Value("message")))
+		}
+		problems, _ := dynvalue.AsArray(root.Value("problems"))
+		for i, problem := range problems {
+			problems[i] = expand(problem)
+		}
 	}
-	walk(value)
 	if !changed {
 		return data
 	}
 	return []byte(dynvalue.StringifyIndent(value, "  ") + "\n")
+}
+
+// assertView сравнивает весь вид, в том числе доступность действий и снимок задания.
+func (n *normalizer) assertView(t *testing.T, label string, want []byte, view any) {
+	t.Helper()
+	if diffs, err := golden.Diff(expandReasons(t, want), n.json(t, view)); err != nil || len(diffs) > 0 {
+		t.Fatalf("%s: вид отличается от эталона: %v %s", label, err, strings.Join(diffs, "\n"))
+	}
+}
+
+// assertRecord проверяет точные байты отчёта, попытки или совета. Отсутствие файла
+// обозначено в эталоне отдельным значением null.
+func (n *normalizer) assertRecord(t *testing.T, item golden.Case, file, path string) {
+	t.Helper()
+	want := expandReasons(t, item.Read(t, file))
+	data, err := os.ReadFile(filepath.Join(n.project, filepath.FromSlash(path)))
+	if os.IsNotExist(err) {
+		if string(want) != "null\n" {
+			t.Fatalf("%s: нет записи %s", file, path)
+		}
+		return
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(want) == "null\n" {
+		t.Fatalf("%s: ожидалось отсутствие записи %s", file, path)
+	}
+	if got := n.text(string(data)); string(want) != got {
+		golden.AssertJSON(t, want, []byte(got))
+		t.Fatalf("%s: отличается формат записи %s", file, path)
+	}
+}
+
+// assertRefusalResult запрещает частичный ответ вместе с ошибкой действия.
+func assertRefusalResult(t *testing.T, label string, want golden.Problems, got any, err error) {
+	t.Helper()
+	want.AssertError(t, stepMessages, err)
+	if len(want) == 1 && want[0]["key"] == "proposalNotApplicable" && !errors.Is(err, errProposalNotApplicable) {
+		t.Fatalf("%s: отказ не связан с применимостью предложения: %v", label, err)
+	}
+	if !reflect.ValueOf(got).IsZero() {
+		t.Fatalf("%s: при отказе возвращён результат", label)
+	}
+}
+
+// checkStarts учитывает и отказы менеджера до регистрации задания.
+func (f *fakeAgents) checkStarts(t *testing.T, label string, before int, start bool) {
+	t.Helper()
+	want := before
+	if start {
+		want++
+	}
+	if f.starts != want || len(f.inputs) != want {
+		t.Fatalf("%s: вызовов %d, входов %d, ожидалось %d", label, f.starts, len(f.inputs), want)
+	}
+}
+
+// checkChanges проверяет каждый шаг до следующего действия, которое может затереть
+// лишнюю запись. Сами разрешённые документы сравниваются с эталоном в конце случая.
+func checkChanges(t *testing.T, label string, before map[string][]byte, project string, allowed ...string) {
+	t.Helper()
+	changes := golden.Changes(before, workflowFiles(t, project))
+	for _, path := range allowed {
+		delete(changes, path)
+	}
+	if len(changes) != 0 {
+		t.Fatalf("%s: лишние изменения %v", label, changes)
+	}
 }
 
 // treeFiles — файлы проекта без .git, без записи сценарного прохода StatePath и ожидающего
@@ -298,31 +399,13 @@ func TestGoldenWorkflow(t *testing.T) {
 				var view View
 				var err error
 				ran := true
+				starts := agents.starts
+				beforeStep := workflowFiles(t, project)
 				switch step.Op {
 				case "view":
 					view, err = workflow.View(path)
 				case "start":
-					count := len(agents.inputs)
 					view, err = workflow.Start(StartInput{Project: path, Pass: step.Pass, Note: step.Note, SelectedIDs: step.SelectedIDs})
-					if (step.Agent != nil) != (len(agents.inputs) > count) {
-						t.Fatalf("%s: запуск агента %v, в эталоне %v", label, len(agents.inputs) > count, step.Agent != nil)
-					}
-					if step.Agent != nil {
-						input := agents.inputs[len(agents.inputs)-1]
-						if names.text(input.Project) != step.Agent.Project || input.Task != step.Agent.Task {
-							t.Fatalf("%s: задание %s %s, в эталоне %s %s", label, input.Project, input.Task, step.Agent.Project, step.Agent.Task)
-						}
-						if input.Prompt != prompts[step.Pass] {
-							t.Fatalf("%s: промпт отличается от %s", label, step.Agent.Prompt)
-						}
-						if want := string(item.Read(t, step.Agent.Context)); names.text(input.Context) != want {
-							golden.AssertJSON(t, []byte(want), []byte(names.text(input.Context)))
-							t.Fatalf("%s: контекст отличается порядком или форматом", label)
-						}
-						if len(input.Images) > 0 || input.RetryOf != "" {
-							t.Fatalf("%s: лишние images или retryOf", label)
-						}
-					}
 				case "finish":
 					agents.update(func(job *AgentJob) {
 						job.Status, job.ExitCode, job.Result = "completed", new(int), *step.Result
@@ -377,22 +460,50 @@ func TestGoldenWorkflow(t *testing.T) {
 				if !ran {
 					continue
 				}
-				if step.Error != nil {
-					if err == nil || names.text(err.Error()) != *step.Error {
-						t.Fatalf("%s: ошибка %v, в эталоне %q", label, err, *step.Error)
+				agents.checkStarts(t, label, starts, step.Agent != nil)
+				if step.Agent != nil {
+					input := agents.inputs[len(agents.inputs)-1]
+					if names.text(input.Project) != step.Agent.Project || input.Task != step.Agent.Task {
+						t.Fatalf("%s: задание %s %s, в эталоне %s %s", label, input.Project, input.Task, step.Agent.Project, step.Agent.Task)
 					}
+					if input.Prompt != prompts[step.Pass] {
+						t.Fatalf("%s: промпт отличается от %s", label, step.Agent.Prompt)
+					}
+					if want := string(item.Read(t, step.Agent.Context)); names.text(input.Context) != want {
+						golden.AssertJSON(t, []byte(want), []byte(names.text(input.Context)))
+						t.Fatalf("%s: контекст отличается порядком или форматом", label)
+					}
+					if len(input.Images) > 0 || input.RetryOf != "" {
+						t.Fatalf("%s: лишние images или retryOf", label)
+					}
+				}
+				if step.Error != nil {
+					// Apply опрашивает завершённое задание до проверки чужого ID.
+					// Обновиться может только предложение, его итог сверяет compareState.
+					if step.Op == "apply" && step.ID != nil {
+						checkChanges(t, label, beforeStep, project, PendingPath)
+					} else {
+						checkChanges(t, label, beforeStep, project)
+					}
+					assertRefusalResult(t, label, step.Error, view, err)
 					continue
+				}
+				switch step.Op {
+				case "view":
+					checkChanges(t, label, beforeStep, project, PendingPath)
+				case "approveCurrent", "approveScenes":
+					checkChanges(t, label, beforeStep, project, StatePath)
+				case "start", "discard":
+					checkChanges(t, label, beforeStep, project, PendingPath, StatePath)
 				}
 				if err != nil {
 					t.Fatalf("%s: %v", label, err)
 				}
 				names.remember(view)
-				if diffs, err := golden.Diff(replaceParseMessages(t, step.View), names.json(t, view)); err != nil || len(diffs) > 0 {
-					t.Fatalf("%s: вид отличается от эталона: %v %s", label, err, strings.Join(diffs, "\n"))
-				}
+				names.assertView(t, label, step.View, view)
 			}
 			compareFiles(t, item, project, before)
-			compareState(t, item, localDir, project, names)
+			compareState(t, item, project, names)
 			if entries, _ := os.ReadDir(filepath.Join(localDir, "scenario-apply")); len(entries) > 0 {
 				for _, entry := range entries {
 					if files, _ := os.ReadDir(filepath.Join(localDir, "scenario-apply", entry.Name())); len(files) > 0 {
@@ -530,10 +641,10 @@ func checkCardHashes(t *testing.T, project string, manifest []byte) {
 
 // compareState — запись сценарного прохода (state.json) и ожидающее предложение (pending.json) в
 // проекте побайтно после замены путей и ID; null в эталоне — файла нет.
-func compareState(t *testing.T, item golden.Case, localDir, project string, names *normalizer) {
+func compareState(t *testing.T, item golden.Case, project string, names *normalizer) {
 	t.Helper()
-	compareStateFile(t, "запись сценарного прохода", replaceParseMessages(t, item.Read(t, "state.json")), statePath(project), names)
-	compareStateFile(t, "ожидающее предложение", replaceParseMessages(t, item.Read(t, "pending.json")), pendingPath(project), names)
+	compareStateFile(t, "запись сценарного прохода", item.Read(t, "state.json"), statePath(project), names)
+	compareStateFile(t, "ожидающее предложение", expandReasons(t, item.Read(t, "pending.json")), pendingPath(project), names)
 }
 
 // compareStateFile — один файл записи против эталона want.

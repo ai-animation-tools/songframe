@@ -14,14 +14,20 @@
         "canStart": false,
         "job": null,
         "message": null,
-        "reason": "Проверять пока нечего: нужны кастинг, части и планы сценария.",
+        "reason": {
+          "key": "checkNoScenario"
+        },
         "report": null,
         "stale": false,
         "status": "none"
       }
     },
     {
-      "error": "Проверять пока нечего: нужны кастинг, части и планы сценария.",
+      "error": [
+        {
+          "key": "checkNoScenario"
+        }
+      ],
       "op": "start"
     }
   ]

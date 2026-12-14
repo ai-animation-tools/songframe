@@ -3527,7 +3527,9 @@
           "pass": "treatment",
           "selectedIds": [],
           "status": "failed",
-          "message": "Агент завершил задание без успешного результата.",
+          "message": {
+            "key": "proposalAgentFailed"
+          },
           "warnings": [],
           "stale": false,
           "before": {

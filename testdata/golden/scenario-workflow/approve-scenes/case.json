@@ -29,7 +29,11 @@
     },
     {
       "op": "approveScenes",
-      "error": "Сначала утвердите актуальную пару и заполните весь сценарий."
+      "error": [
+        {
+          "key": "scenesApprovalUnavailable"
+        }
+      ]
     },
     {
       "op": "editCast"
@@ -86,7 +90,11 @@
     },
     {
       "op": "approveCurrent",
-      "error": "Нет корректной неутверждённой пары кастинга и частей."
+      "error": [
+        {
+          "key": "pairApprovalUnavailable"
+        }
+      ]
     },
     {
       "op": "approveScenes",
@@ -113,7 +121,11 @@
     },
     {
       "op": "approveScenes",
-      "error": "Сначала утвердите актуальную пару и заполните весь сценарий."
+      "error": [
+        {
+          "key": "scenesApprovalUnavailable"
+        }
+      ]
     }
   ]
 }

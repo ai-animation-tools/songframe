@@ -189,6 +189,30 @@ var problemParameter = regexp.MustCompile(`\$\{\w+\}`)
 // и в каком порядке показать, остаётся в эталоне. Весь результат Validate сравнивается как JSON.
 func (problems Problems) Assert(t testing.TB, messages map[string]string, got []string, root string) {
 	t.Helper()
+	want := problems.messages(t, messages)
+	data, err := json.Marshal(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+	AssertValue(t, data, got, root)
+}
+
+// AssertError проверяет, что запись отклонена со всеми причинами в порядке формы.
+// В отличие от Validate, сохранение возвращает одно сообщение с пробелами между причинами.
+func (problems Problems) AssertError(t testing.TB, messages map[string]string, err error) {
+	t.Helper()
+	if len(problems) == 0 {
+		t.Fatal("для отказа нужна хотя бы одна причина")
+	}
+	want := strings.Join(problems.messages(t, messages), " ")
+	if err == nil || err.Error() != want {
+		t.Fatalf("ожидался отказ %q, получено %v", want, err)
+	}
+}
+
+// messages раскрывает ключи из эталона одинаково для проверки формы и отказа записи.
+func (problems Problems) messages(t testing.TB, messages map[string]string) []string {
+	t.Helper()
 	if problems == nil {
 		t.Fatal("ожидается список проблем, для допустимого ввода укажите []")
 	}
@@ -213,11 +237,7 @@ func (problems Problems) Assert(t testing.TB, messages map[string]string, got []
 			t.Fatalf("проблема %d: лишний параметр в эталоне %v", i, problem)
 		}
 	}
-	data, err := json.Marshal(want)
-	if err != nil {
-		t.Fatal(err)
-	}
-	AssertValue(t, data, got, root)
+	return want
 }
 
 // ValidationCase сохраняет исходный JSON разметки до разбора в пакете timing.

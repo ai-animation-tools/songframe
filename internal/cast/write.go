@@ -234,7 +234,7 @@ func prepareLocked(project string, input any, defaults Defaults) (Prepared, erro
 				return Prepared{}, err
 			}
 			if !dynvalue.Exists(path) {
-				return Prepared{}, errors.New(textImageMissing(dynvalue.ToString(dynvalue.Get(entity, "name")), dynvalue.ToString(image)))
+				return Prepared{}, errors.New(TextImageMissing(dynvalue.ToString(dynvalue.Get(entity, "name")), dynvalue.ToString(image)))
 			}
 		}
 	}

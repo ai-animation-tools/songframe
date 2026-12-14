@@ -52,8 +52,8 @@ var (
 	trailingPunct = regexp.MustCompile(`[:.]$`)
 )
 
-// Тексты lyricsTexts.
-const lyricsNoLines = "В тексте песни нет ни одной строки. Добавьте слова песни под заголовком секции."
+// TextLyricsNoLines — отказ при сохранении текста без единой строки песни.
+const TextLyricsNoLines = "В тексте песни нет ни одной строки. Добавьте слова песни под заголовком секции."
 
 func lyricsInvalidHeader(number int) string {
 	return "Строка " + strconv.Itoa(number) + ": заголовок секции должен быть отдельной строкой вида [Припев], с непустым названием и обеими скобками."
@@ -111,7 +111,7 @@ func AnalyzeLyrics(text string) Lyrics {
 		}
 	}
 	if result.Lines == 0 {
-		result.Problems = append(result.Problems, lyricsNoLines)
+		result.Problems = append(result.Problems, TextLyricsNoLines)
 	}
 	if len(unmarked) > 0 {
 		titles := make([]string, len(unmarked))

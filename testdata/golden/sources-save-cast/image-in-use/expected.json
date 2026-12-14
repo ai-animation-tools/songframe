@@ -1,5 +1,7 @@
 {
-  "error": "Изображение используется сущностью. Сначала уберите его из выбора на странице «Кастинг», затем удалите из исходников.",
+  "error": [
+    {"key": "imageInUse"}
+  ],
   "result": null,
   "treeUnchanged": true,
   "castUnchanged": true

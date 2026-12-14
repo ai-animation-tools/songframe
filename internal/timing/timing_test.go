@@ -79,7 +79,7 @@ func TestValidateSaveInputs(t *testing.T) {
 	for _, item := range golden.Load(t, "timing-save") {
 		t.Run(item.Name, func(t *testing.T) {
 			var want struct {
-				Error *string `json:"error"`
+				Error golden.Problems `json:"error"`
 			}
 			if err := json.Unmarshal(item.Expected(t), &want); err != nil {
 				t.Fatal(err)
@@ -96,19 +96,10 @@ func TestValidateSaveInputs(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			joined := ""
-			for index, problem := range problems {
-				if index > 0 {
-					joined += " "
-				}
-				joined += problem
+			if want.Error == nil {
+				want.Error = golden.Problems{}
 			}
-			switch {
-			case want.Error == nil && len(problems) > 0:
-				t.Fatalf("эталон сохранил, Go видит проблемы: %v", problems)
-			case want.Error != nil && joined != *want.Error:
-				t.Fatalf("ошибка сохранения %q, Go: %q", *want.Error, joined)
-			}
+			want.Error.Assert(t, validationMessages(), problems, "")
 		})
 	}
 }
@@ -144,32 +135,32 @@ func digestIfExists(t *testing.T, path string) string {
 }
 
 // TestPrepareMatchesGolden сверяет чистую часть saveTiming с эталонами timing-save: документ,
-// байты файла (expected-timing.json) и отказ с текстом проблем. Запись не выполняется, поэтому
-// вход эталона не меняется.
+// байты файла (expected-timing.json) и отказ с текстом проблем. На копии проверяется отсутствие
+// записи как при успехе, так и при отказе.
 func TestPrepareMatchesGolden(t *testing.T) {
 	for _, item := range golden.Load(t, "timing-save") {
 		t.Run(item.Name, func(t *testing.T) {
 			var want struct {
-				Error  *string         `json:"error"`
+				Error  golden.Problems `json:"error"`
 				Result json.RawMessage `json:"result"`
-				Resave *struct {
-					SameResult bool `json:"sameResult"`
-					SameBytes  bool `json:"sameBytes"`
-				} `json:"resave"`
 			}
 			if err := json.Unmarshal(item.Expected(t), &want); err != nil {
 				t.Fatal(err)
 			}
-			path := item.ProjectPath()
+			path := item.CopyProject(t)
 			before := digestIfExists(t, path)
 			input, err := dynvalue.Parse(item.Read(t, "timing-input.json"))
 			if err != nil {
 				t.Fatal(err)
 			}
 			result, err := Prepare(path, input)
+			if digestIfExists(t, path) != before {
+				t.Fatal("Prepare изменил файлы проекта")
+			}
 			if want.Error != nil {
-				if err == nil || err.Error() != *want.Error {
-					t.Fatalf("ожидался отказ %q, получено %v", *want.Error, err)
+				want.Error.AssertError(t, validationMessages(), err)
+				if result != nil {
+					t.Fatal("при отказе вернулся документ")
 				}
 				return
 			}
@@ -179,9 +170,6 @@ func TestPrepareMatchesGolden(t *testing.T) {
 			golden.AssertValue(t, want.Result, result, path)
 			if got, expected := string(Encode(result)), string(item.Read(t, "expected-timing.json")); got != expected {
 				t.Fatalf("байты файла отличаются:\n%s\n---\n%s", got, expected)
-			}
-			if digestIfExists(t, path) != before {
-				t.Fatal("Prepare изменил файлы проекта")
 			}
 		})
 	}

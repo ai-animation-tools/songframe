@@ -1,5 +1,7 @@
 {
-  "error": "Не удалось прочитать кастинг проекта. Исправьте данные перед принятием изображения.",
+  "error": [
+    {"key": "castInvalid"}
+  ],
   "result": null,
   "treeUnchanged": true,
   "castUnchanged": true

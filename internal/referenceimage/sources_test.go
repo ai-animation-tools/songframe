@@ -9,14 +9,17 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"sort"
 	"strings"
 	"testing"
 
+	"songframe/internal/cast"
 	"songframe/internal/golden"
 	"songframe/internal/scenarioapply"
 	"songframe/internal/sourceedit"
+	"songframe/internal/texttest"
 )
 
 // readInput разбирает input.json случая, подставляя папку входных файлов вместо <inputs>.
@@ -74,18 +77,30 @@ func mustJSON(t *testing.T, value any) []byte {
 
 var updatedAt = regexp.MustCompile(`"updated_at": ?"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z"`)
 
+// TestSourceSaveTextsMatchFrontend сверяет подстановки имени и пути независимо от проверки
+// записи. Одинаковая перестановка в функции сообщения и ожидании иначе была бы незаметна.
+func TestSourceSaveTextsMatchFrontend(t *testing.T) {
+	texttest.Check(t, texttest.Read(t, "cast.ts", "castTexts.main"), map[string]string{
+		"structureRequired": cast.TextStructureRequired,
+		"imageMissing":      cast.TextImageMissing("${name}", "${image}"),
+	})
+	texttest.Check(t, texttest.Read(t, "reference-images.ts", "referenceImageTexts"), map[string]string{
+		"castInvalid": textCastInvalid,
+		"imageInUse":  textImageInUse,
+	})
+}
+
 // assertCase сверяет результат SaveSources со случаем sources-save-cast: текст ошибки, неизменность
-// дерева при отказе и откате, опись (байты и результат), дерево source/ и точные байты кастинга.
+// дерева при отказе до публикации, опись (байты и результат), дерево source/ и точные байты кастинга.
 func assertCase(t *testing.T, item golden.Case) {
 	t.Helper()
 	project := item.CopyProject(t)
-	input, inputs := readInput(t, item)
-	before := digest(t, project)
+	input, _ := readInput(t, item)
 	castPath := filepath.Join(project, "plan", "cast.json")
 	castBefore, castErr := os.ReadFile(castPath)
-	result, err := testSourceSaver(t).SaveSources(context.Background(), project, input, "")
+	saver := testSourceSaver(t)
 	var expected struct {
-		Error         *string         `json:"error"`
+		Error         golden.Problems `json:"error"`
 		Result        json.RawMessage `json:"result"`
 		TreeUnchanged bool            `json:"treeUnchanged"`
 		CastUnchanged bool            `json:"castUnchanged"`
@@ -95,13 +110,34 @@ func assertCase(t *testing.T, item golden.Case) {
 	}
 	source := filepath.Join(project, "source")
 	if expected.Error != nil {
-		if err == nil || strings.ReplaceAll(err.Error(), inputs, "<inputs>") != *expected.Error {
-			t.Fatalf("ошибка %v, ожидалась %q", err, *expected.Error)
+		if !expected.TreeUnchanged {
+			t.Fatal("для отказа до публикации требуется неизменное дерево")
 		}
-		if expected.TreeUnchanged && string(mustJSON(t, before)) != string(mustJSON(t, digest(t, project))) {
-			t.Fatal("дерево проекта изменилось при отказе")
+		var err error
+		if item.Name == "rollback" {
+			// Отсутствие файла сущности обнаруживается при записи кастинга в копию.
+			// Рабочее дерево и журнал должны остаться нетронутыми.
+			before, folders := digest(t, project), dirs(project)
+			var result json.RawMessage
+			result, err = saver.SaveSources(context.Background(), project, input, "")
+			if result != nil || saver.Journal.Pending(project) {
+				t.Fatal("после отказа остались результат или незавершённая публикация")
+			}
+			if !reflect.DeepEqual(before, digest(t, project)) || !reflect.DeepEqual(folders, dirs(project)) {
+				t.Fatal("дерево проекта изменилось при отказе")
+			}
+		} else {
+			err = refusedSourceSave(t, saver, project, input, nil)
 		}
+		expected.Error.AssertError(t, map[string]string{
+			"castInvalid":        textCastInvalid,
+			"structureRequired":  cast.TextStructureRequired,
+			"imageInUse":         textImageInUse,
+			"trackFormatInvalid": sourceedit.TextTrackFormatInvalid,
+			"imageMissing":       cast.TextImageMissing("${name}", "${image}"),
+		}, err)
 	} else {
+		result, err := saver.SaveSources(context.Background(), project, input, "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -140,26 +176,35 @@ func assertCase(t *testing.T, item golden.Case) {
 }
 
 // TestSaveSourcesGolden — SaveSources на эталонах обоих доменов: без
-// кастинга (sources-save) и с ним (sources-save-cast: новые виды, отказы, откат).
+// кастинга (sources-save) и с ним (sources-save-cast: новые виды и отказы до публикации).
 func TestSaveSourcesGolden(t *testing.T) {
 	for _, item := range golden.Load(t, "sources-save-cast") {
 		t.Run(item.Name, func(t *testing.T) { assertCase(t, item) })
 	}
-	// Без plan/cast.json SaveSources — это sourceedit.Save; его эталоны сверяет sourceedit, здесь
-	// достаточно убедиться, что путь без кастинга выбран и даёт ту же ошибку/успех.
+	// Без кастинга причины проверяет TestSaveGolden в sourceedit. Здесь проверяем передачу
+	// полного списка через SaveSources и сохранность живого проекта при отказе.
 	for _, item := range golden.Load(t, "sources-save") {
 		t.Run("no-cast/"+item.Name, func(t *testing.T) {
 			project := item.CopyProject(t)
-			input, inputs := readInput(t, item)
-			_, err := testSourceSaver(t).SaveSources(context.Background(), project, input, "")
+			input, _ := readInput(t, item)
 			var expected struct {
-				Error *string `json:"error"`
+				Error golden.Problems `json:"error"`
 			}
 			if err := json.Unmarshal(item.Expected(t), &expected); err != nil {
 				t.Fatal(err)
 			}
-			if (expected.Error == nil) != (err == nil) || (err != nil && strings.ReplaceAll(err.Error(), inputs, "<inputs>") != *expected.Error) {
-				t.Fatalf("ошибка %v, ожидалась %v", err, expected.Error)
+			saver := testSourceSaver(t)
+			if expected.Error != nil {
+				problems, err := sourceedit.Validate(project, input)
+				if err != nil || len(problems) != len(expected.Error) {
+					t.Fatalf("проблемы исходников: %v, %v", problems, err)
+				}
+				err = refusedSourceSave(t, saver, project, input, nil)
+				if err.Error() != strings.Join(problems, " ") {
+					t.Fatalf("отказ не передан целиком: %v, проблемы %v", err, problems)
+				}
+			} else if _, err := saver.SaveSources(context.Background(), project, input, ""); err != nil {
+				t.Fatal(err)
 			}
 			if _, err := os.Stat(filepath.Join(project, "plan", "cast.json")); !errors.Is(err, fs.ErrNotExist) {
 				t.Fatal("сохранение без кастинга создало plan/cast.json")
@@ -168,7 +213,7 @@ func TestSaveSourcesGolden(t *testing.T) {
 	}
 }
 
-// TestRollbackWithCopies — откат при резерве копиями (жёсткие ссылки недоступны: другой том или ФС).
+// TestRollbackWithCopies проверяет отказ и успех при подготовке копий без жёстких ссылок.
 func TestRollbackWithCopies(t *testing.T) {
 	link = func(string, string) error { return errors.New("ссылки недоступны") }
 	t.Cleanup(func() { link = os.Link })
@@ -179,7 +224,7 @@ func TestRollbackWithCopies(t *testing.T) {
 	}
 }
 
-// TestSnapshotRemoved — после успешного сохранения и после отката резерв во временной папке удалён.
+// TestSnapshotRemoved — после успеха и отказа временная копия удалена.
 func TestSnapshotRemoved(t *testing.T) {
 	type run struct {
 		name    string
@@ -193,7 +238,7 @@ func TestSnapshotRemoved(t *testing.T) {
 			runs = append(runs, run{item.Name, item.CopyProject(t), input})
 		}
 	}
-	// Временная папка подменяется после копий проектов: в ней должен появляться только резерв.
+	// Временная папка подменяется после копий проектов: в ней должна появляться только рабочая копия.
 	saver := testSourceSaver(t)
 	temp := t.TempDir()
 	t.Setenv("TMPDIR", temp)
@@ -202,7 +247,7 @@ func TestSnapshotRemoved(t *testing.T) {
 	for _, item := range runs {
 		_, _ = saver.SaveSources(context.Background(), item.project, item.input, "")
 		if entries, _ := os.ReadDir(temp); len(entries) > 0 {
-			t.Fatalf("%s: остался резерв %s", item.name, entries[0].Name())
+			t.Fatalf("%s: осталась временная копия %s", item.name, entries[0].Name())
 		}
 	}
 	if len(runs) != 2 {

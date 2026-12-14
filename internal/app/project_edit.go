@@ -30,8 +30,8 @@ func (s *ProjectService) ValidateNew(input newproject.Input) []string {
 }
 
 // Create — projects.create: новая папка из встроенного шаблона, git init при наличии git, затем
-// открытие как текущего проекта. Ошибка открытия (например, кавычка в названии ломает JSON
-// маркера) возвращается, созданная папка при этом остаётся.
+// открытие как текущего проекта. Маркер проверяется до публикации. При последующем
+// сбое открытия папка уже создана и остаётся на месте.
 func (s *ProjectService) Create(input newproject.Input) (status.ProjectStatus, error) {
 	target, err := newproject.Create(context.Background(), s.projectTemplate(), input)
 	if err != nil {

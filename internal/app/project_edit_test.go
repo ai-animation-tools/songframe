@@ -141,19 +141,24 @@ func TestProjectCreateGolden(t *testing.T) {
 				t.Fatal(err)
 			}
 			var expected struct {
-				Error  *string         `json:"error"`
+				Error  golden.Problems `json:"error"`
 				Status json.RawMessage `json:"status"`
 				State  json.RawMessage `json:"state"`
 			}
 			if err := json.Unmarshal(item.Expected(t), &expected); err != nil {
 				t.Fatal(err)
 			}
-			service := NewProjectService(nil, stateDir)
+			media := &registrySpy{}
+			service := NewProjectService(media, stateDir)
 			got, err := service.Create(input)
 			roots := map[string]string{"<base>": base}
 			if expected.Error != nil {
-				if err == nil || string(markPaths(t, err.Error(), roots)) != string(markPaths(t, *expected.Error, nil)) {
-					t.Fatalf("ошибка %v, ожидалась %q", err, *expected.Error)
+				expected.Error.AssertError(t, map[string]string{
+					"targetExists":        newproject.TextTargetExists,
+					"invalidAnimaticName": newproject.TextInvalidAnimaticName,
+				}, err)
+				if got.Path != "" || len(media.roots) != 0 || len(media.paths) != 0 {
+					t.Fatalf("при отказе формы проект открыли или передали медиасерверу: %+v, %+v", got, media)
 				}
 			} else {
 				if err != nil {
@@ -183,6 +188,11 @@ func TestProjectCreateGolden(t *testing.T) {
 			}
 			if _, err := os.Stat(filepath.Join(target, ".git", "HEAD")); tree.Git && gitErr == nil && err != nil {
 				t.Fatalf("новый проект не стал репозиторием: %v", err)
+			}
+			if !tree.Git {
+				if _, err := os.Stat(filepath.Join(target, ".git")); !errors.Is(err, fs.ErrNotExist) {
+					t.Fatalf("при отказе формы появилась папка Git: %v", err)
+				}
 			}
 			// Временная папка сборки не остаётся рядом с проектом.
 			siblings, _ := os.ReadDir(filepath.Dir(target))

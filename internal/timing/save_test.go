@@ -19,8 +19,8 @@ func TestSaveProjectMatchesGolden(t *testing.T) {
 	for _, item := range golden.Load(t, "timing-save") {
 		t.Run(item.Name, func(t *testing.T) {
 			var want struct {
-				Error         *string `json:"error"`
-				FileUnchanged bool    `json:"fileUnchanged"`
+				Error         golden.Problems `json:"error"`
+				FileUnchanged bool            `json:"fileUnchanged"`
 				Resave        *struct {
 					SameBytes bool `json:"sameBytes"`
 				} `json:"resave"`
@@ -37,8 +37,9 @@ func TestSaveProjectMatchesGolden(t *testing.T) {
 			}
 			result, err := SaveProject(path, input)
 			if want.Error != nil {
-				if err == nil || err.Error() != *want.Error {
-					t.Fatalf("ожидался отказ %q, получено %v", *want.Error, err)
+				want.Error.AssertError(t, validationMessages(), err)
+				if result != nil {
+					t.Fatal("при отказе вернулся документ")
 				}
 				after, afterErr := os.ReadFile(target)
 				if want.FileUnchanged && (string(after) != string(before) || (beforeErr == nil) != (afterErr == nil)) {

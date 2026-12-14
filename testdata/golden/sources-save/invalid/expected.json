@@ -1,5 +1,9 @@
 {
-  "error": "Трек должен быть в формате MP3. Текст песни: пустой текст. В тексте песни нет ни одной строки. Добавьте слова песни под заголовком секции.",
+  "error": [
+    {"key": "trackFormatInvalid"},
+    {"key": "lyricsEmpty"},
+    {"key": "lyricsNoLines"}
+  ],
   "result": null,
   "treeUnchanged": true
 }

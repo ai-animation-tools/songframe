@@ -1,8 +1,30 @@
 {
-  "error": "В папке нет plan/project.json с названием проекта: <base>/quote",
-  "status": null,
+  "error": null,
+  "status": {
+    "path": "<base>/quote",
+    "state": "empty",
+    "name": "Клип \"Эхо\"",
+    "animaticVideo": "animatic.mp4",
+    "fps": 30,
+    "checks": {
+      "marker": true,
+      "sources": false,
+      "timing": false,
+      "cast": false,
+      "treatment": false,
+      "scenes": false,
+      "shotsTotal": 0,
+      "shotsDone": 0
+    },
+    "problems": []
+  },
   "state": {
-    "current": null,
-    "history": []
+    "current": "<base>/quote",
+    "history": [
+      {
+        "path": "<base>/quote",
+        "name": "Клип \"Эхо\""
+      }
+    ]
   }
 }

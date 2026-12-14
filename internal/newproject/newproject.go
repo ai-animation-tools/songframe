@@ -33,9 +33,11 @@ const (
 	nameRequired         = "Укажите название проекта."
 	pathRequired         = "Укажите полный путь к папке проекта."
 	absolutePathRequired = "Путь должен быть абсолютным."
-	targetExists         = "Папка уже существует: выберите новый путь или откройте её как существующий проект."
-	invalidAnimaticName  = "Имя MP4: латиница, цифры, точка, дефис, подчёркивание и расширение .mp4."
-	invalidFrameRate     = "Частота кадров проекта: 24, 25 или 30 кадров/с."
+	// TextTargetExists относится и к пути, занятому уже после проверки формы.
+	TextTargetExists = "Папка уже существует: выберите новый путь или откройте её как существующий проект."
+	// TextInvalidAnimaticName объясняет ограничения явного имени файла.
+	TextInvalidAnimaticName = "Имя MP4: латиница, цифры, точка, дефис, подчёркивание и расширение .mp4."
+	invalidFrameRate        = "Частота кадров проекта: 24, 25 или 30 кадров/с."
 )
 
 func parentMissing(path string) string {
@@ -96,7 +98,7 @@ func Validate(input Input) []string {
 	default:
 		target := dynvalue.Resolve("", input.Path)
 		if dynvalue.Exists(target) {
-			problems = append(problems, targetExists)
+			problems = append(problems, TextTargetExists)
 		}
 		parent := filepath.Dir(target)
 		if info, err := os.Stat(parent); err != nil || !info.IsDir() {
@@ -105,7 +107,7 @@ func Validate(input Input) []string {
 	}
 	if input.AnimaticVideo != nil {
 		if video := dynvalue.Trim(*input.AnimaticVideo); video != "" && !animaticPattern.MatchString(video) {
-			problems = append(problems, invalidAnimaticName)
+			problems = append(problems, TextInvalidAnimaticName)
 		}
 	}
 	if input.FPS != 0 && !projectfile.ValidFrameRate(input.FPS) {
@@ -164,7 +166,7 @@ func materialize(template fs.FS, target string, values Placeholders) error {
 	}
 	// Цель могли занять, пока шаблон копировался: rename поверх пустой папки в Linux удался бы молча.
 	if dynvalue.Exists(target) {
-		return errors.New(targetExists)
+		return errors.New(TextTargetExists)
 	}
 	if err := os.Rename(staging, target); err != nil {
 		return fmt.Errorf("не удалось создать папку проекта %s: %w", target, err)

@@ -17,6 +17,7 @@ import (
 
 	"songframe/internal/golden"
 	"songframe/internal/texttest"
+	"songframe/internal/timing"
 )
 
 // readInput разбирает input.json случая, подставляя папку входных файлов вместо <inputs>.
@@ -101,7 +102,7 @@ func TestValidateGolden(t *testing.T) {
 		"trackRequired":          trackRequired,
 		"lyricsRequired":         lyricsRequired,
 		"ideaRequired":           ideaRequired,
-		"trackFormatInvalid":     trackFormatInvalid,
+		"trackFormatInvalid":     TextTrackFormatInvalid,
 		"coverFormatInvalid":     coverFormatInvalid,
 		"kindReserved":           kindReserved,
 		"kindIdInvalid":          fmt.Sprintf(kindIDInvalidFn, "${label}"),
@@ -152,11 +153,11 @@ func TestSaveGolden(t *testing.T) {
 	for _, item := range golden.Load(t, "sources-save") {
 		t.Run(item.Name, func(t *testing.T) {
 			project := item.CopyProject(t)
-			input, inputs := readInput(t, item)
+			input, _ := readInput(t, item)
 			before := digest(t, project)
 			result, err := Save(context.Background(), project, input, "")
 			var expected struct {
-				Error         *string         `json:"error"`
+				Error         golden.Problems `json:"error"`
 				Result        json.RawMessage `json:"result"`
 				TreeUnchanged bool            `json:"treeUnchanged"`
 			}
@@ -165,8 +166,13 @@ func TestSaveGolden(t *testing.T) {
 			}
 			source := filepath.Join(project, "source")
 			if expected.Error != nil {
-				if err == nil || strings.ReplaceAll(err.Error(), inputs, "<inputs>") != *expected.Error {
-					t.Fatalf("ошибка %v, ожидалась %q", err, *expected.Error)
+				expected.Error.AssertError(t, map[string]string{
+					"trackFormatInvalid": TextTrackFormatInvalid,
+					"lyricsEmpty":        fmt.Sprintf(textEmptyFn, lyricsLabel),
+					"lyricsNoLines":      timing.TextLyricsNoLines,
+				}, err)
+				if result != nil {
+					t.Fatal("при отказе вернулась опись")
 				}
 				if expected.TreeUnchanged && string(mustJSON(t, before)) != string(mustJSON(t, digest(t, project))) {
 					t.Fatal("дерево изменилось при отказе")

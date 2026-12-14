@@ -1,5 +1,7 @@
 {
-  "error": "Трек должен быть в формате MP3.",
+  "error": [
+    {"key": "trackFormatInvalid"}
+  ],
   "result": null,
   "treeUnchanged": true,
   "castUnchanged": true

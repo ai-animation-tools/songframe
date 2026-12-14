@@ -148,12 +148,13 @@ const (
 	coverLabel            = "Обложка"
 	clipIdeaLabel         = "Идея клипа"
 	trackRequired         = "Трек обязателен."
-	trackFormatInvalid    = "Трек должен быть в формате MP3."
 	lyricsRequired        = "Текст песни обязателен."
 	ideaRequired          = "Идея клипа обязательна."
 	coverFormatInvalid    = "Обложка: допустимы PNG, JPG и WebP."
 	referenceLabelPrefix  = "Референс "
 	manifestFileMissingFn = "%s: файл %s отсутствует."
+	// TextTrackFormatInvalid — отказ формы до копирования файла и синхронизации кастинга.
+	TextTrackFormatInvalid = "Трек должен быть в формате MP3."
 )
 
 // Шаблоны проблем формы. Проверка выбирает сообщение и передаёт в него данные поля.
@@ -424,7 +425,7 @@ func Validate(project string, input Input) ([]string, error) {
 		if !dynvalue.Exists(input.Track.Path) {
 			problems = append(problems, fmt.Sprintf(trackFileMissingFn, input.Track.Path))
 		} else if strings.ToLower(extname(input.Track.Path)) != ".mp3" {
-			problems = append(problems, trackFormatInvalid)
+			problems = append(problems, TextTrackFormatInvalid)
 		}
 	}
 	textProblem := func(value *TextInput, saved any, label, required string) {

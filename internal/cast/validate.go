@@ -14,7 +14,8 @@ import (
 // Сообщения castTexts.main (frontend/src/shared/texts/cast.ts): показываются пользователю и
 // входят в ошибки сохранения.
 const (
-	textStructureRequired       = "cast.json: нужны schema_version 1, entities и properties."
+	// TextStructureRequired — общая причина отказа при проверке и нормализации документа.
+	TextStructureRequired       = "cast.json: нужны schema_version 1, entities и properties."
 	textUnnamedEntity           = "(без имени)"
 	textWorldMustBeUnique       = "Сущность типа world должна быть одна."
 	textFileDamaged             = "plan/cast.json повреждён."
@@ -53,7 +54,9 @@ func textReferencesMissing(ids []string) string {
 func textPropertyDuplicate(key, kind string) string {
 	return "cast.json: свойство " + key + " повторяется в словаре типа " + kind + "."
 }
-func textImageMissing(name, image string) string {
+
+// TextImageMissing называет сущность и путь выбора, который нельзя записать в кастинг.
+func TextImageMissing(name, image string) string {
 	return name + ": нет файла source/" + image + "."
 }
 func textHeightInvalid(label string) string {
@@ -138,7 +141,7 @@ func Validate(cast any) ([]string, error) {
 	entities, isArray := dynvalue.AsArray(dynvalue.Get(cast, "entities"))
 	if !dynvalue.StrictEqual(dynvalue.Get(cast, "schema_version"), 1.0) || !isArray ||
 		dynvalue.TypeOf(properties) != "object" || !dynvalue.Truthy(properties) {
-		return []string{textStructureRequired}, nil
+		return []string{TextStructureRequired}, nil
 	}
 	seen := &valueSet{}
 	worlds := 0
@@ -311,12 +314,12 @@ func validProperty(value any) bool {
 func Normalize(value any, defaults Defaults) (*dynvalue.Object, error) {
 	document, ok := dynvalue.AsObject(value)
 	if !ok || !dynvalue.StrictEqual(document.Value("schema_version"), 1.0) {
-		return nil, errors.New(textStructureRequired)
+		return nil, errors.New(TextStructureRequired)
 	}
 	entities, entitiesOK := dynvalue.AsArray(document.Value("entities"))
 	properties, propertiesOK := dynvalue.AsObject(document.Value("properties"))
 	if !entitiesOK || !propertiesOK {
-		return nil, errors.New(textStructureRequired)
+		return nil, errors.New(TextStructureRequired)
 	}
 	for _, item := range entities {
 		entity, ok := dynvalue.AsObject(item)

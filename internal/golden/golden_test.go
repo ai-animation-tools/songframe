@@ -67,7 +67,7 @@ func checkSaveCase(t *testing.T, item Case, expected map[string]any) {
 	}
 }
 
-// TestValidationCases проверяет, что общий для Go и TS файл validateTiming разбирается.
+// TestValidationCases проверяет, что файл с входами и причинами отказа Validate разбирается.
 func TestValidationCases(t *testing.T) {
 	names := map[string]bool{}
 	for _, item := range ValidationCases(t) {

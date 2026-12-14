@@ -20,9 +20,9 @@ func TestValidateGolden(t *testing.T) {
 		"nameRequired":         nameRequired,
 		"pathRequired":         pathRequired,
 		"absolutePathRequired": absolutePathRequired,
-		"targetExists":         targetExists,
+		"targetExists":         TextTargetExists,
 		"parentMissing":        parentMissing("${path}"),
-		"invalidAnimaticName":  invalidAnimaticName,
+		"invalidAnimaticName":  TextInvalidAnimaticName,
 	}
 	var cases []struct {
 		Name  string `json:"name"`

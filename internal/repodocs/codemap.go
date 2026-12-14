@@ -213,6 +213,14 @@ func relLink(target string) string {
 // cell экранирует текст для ячейки таблицы Markdown.
 func cell(s string) string { return strings.ReplaceAll(s, "|", `\|`) }
 
+// uncoveredPath позволяет найти через errors.Is каждый пропущенный путь
+// в общем списке нарушений, даже если формулировка подсказки изменилась.
+type uncoveredPath struct{ path string }
+
+func (e uncoveredPath) Error() string {
+	return fmt.Sprintf("путь %s не назван в Paths ни одной области internal/repodocs/areas.go", e.path)
+}
+
 // RenderCodeMap собирает карту кода из Areas и проверяет её инварианты: каждый Go-пакет и каждая
 // страница принадлежат ровно одной области, каждый путь из filesToCover назван в Paths
 // хотя бы одной области, перечисленные пути и документы существуют, у пакетов и страниц есть
@@ -279,7 +287,7 @@ func RenderCodeMap(root string) (string, error) {
 	}
 	for _, f := range covered {
 		if !named[f] {
-			fail("путь %s не назван в Paths ни одной области internal/repodocs/areas.go", f)
+			errs = append(errs, uncoveredPath{f})
 		}
 	}
 

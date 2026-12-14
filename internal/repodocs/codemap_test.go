@@ -1,6 +1,7 @@
 package repodocs
 
 import (
+	"errors"
 	"flag"
 	"os"
 	"path/filepath"
@@ -36,9 +37,22 @@ func TestCodeMap(t *testing.T) {
 	}
 }
 
-// TestCodeMapRequiresCoveredFiles проверяет инвариант покрытия: файл сервиса internal/app или
-// общий модуль frontend/src/shared, не названный в Paths ни одной области, — ошибка карты. Для
-// каждого такого файла он убирается из копии Areas, и сборка карты обязана назвать именно его.
+// requireUncoveredPath различает пропуск владельца и прочие ошибки того же файла.
+// Из сообщения разработчику нужны сам путь, поле и файл для исправления карты.
+func requireUncoveredPath(t *testing.T, err error, missing string) {
+	t.Helper()
+	if !errors.Is(err, uncoveredPath{missing}) {
+		t.Fatalf("в списке ошибок нет uncoveredPath для %s, получено: %v", missing, err)
+	}
+	for _, part := range []string{missing, "Paths", "internal/repodocs/areas.go"} {
+		if !strings.Contains(err.Error(), part) {
+			t.Errorf("в подсказке о пропуске %s нет %q: %v", missing, part, err)
+		}
+	}
+}
+
+// TestCodeMapRequiresCoveredFiles убирает из копии реальной карты по одному
+// файлу сервиса и общего модуля сразу во всех областях, где он указан.
 func TestCodeMapRequiresCoveredFiles(t *testing.T) {
 	files, err := filesToCover(repoRoot)
 	if err != nil {
@@ -61,49 +75,65 @@ func TestCodeMapRequiresCoveredFiles(t *testing.T) {
 			Areas[n] = a
 		}
 		_, err := RenderCodeMap(repoRoot)
-		if err == nil || !strings.Contains(err.Error(), "путь "+missing+" не назван") {
-			t.Fatalf("карта без %s в Paths должна давать ошибку покрытия, получено: %v", missing, err)
-		}
+		requireUncoveredPath(t, err, missing)
 	}
 }
 
-// TestCodeMapRequiresNestedSharedOwner сверяет принятие вложенного модуля с владельцем,
-// отказ без него и покрытие двух агрегатов по каталогу. Тестовые модули в карту не попадают.
-func TestCodeMapRequiresNestedSharedOwner(t *testing.T) {
+// TestCodeMapRequiresPathOwners проверяет один и несколько пропусков в маленьком
+// репозитории. Владелец пакета не заменяет упоминание файла сервиса в Paths.
+func TestCodeMapRequiresPathOwners(t *testing.T) {
 	root := t.TempDir()
 	const (
+		service     = "internal/app/service.go"
 		nested      = "frontend/src/shared/feature/rules/value.ts"
 		flat        = "frontend/src/shared/value.ts"
 		texts       = "frontend/src/shared/texts"
 		testSupport = "frontend/src/shared/testing"
 	)
-	for _, dir := range []string{"internal/app", pagesDir} {
-		if err := os.MkdirAll(filepath.Join(root, dir), 0o755); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.MkdirAll(filepath.Join(root, pagesDir), 0o755); err != nil {
+		t.Fatal(err)
 	}
-	for _, name := range []string{nested, flat, texts + "/labels.ts", testSupport + "/helpers.ts", "frontend/src/shared/feature/rules/value.test.ts"} {
+	const module = "export const value = 1;\n"
+	for name, content := range map[string]string{
+		service:                        "// Package app содержит сервис.\npackage app\n",
+		"internal/app/service_test.go": "package app\n",
+		nested:                         module,
+		flat:                           module,
+		texts + "/labels.ts":           module,
+		testSupport + "/helpers.ts":    module,
+		"frontend/src/shared/feature/rules/value.test.ts": module,
+	} {
 		path := filepath.Join(root, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(path, []byte("export const value = 1;\n"), 0o644); err != nil {
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
 	saved := Areas
 	t.Cleanup(func() { Areas = saved })
-	paths := []string{nested, flat, texts, testSupport}
+	paths := []string{service, nested, flat, texts, testSupport}
+	Areas = []Area{{Title: "Сервисы и модули", Packages: []string{"internal/app"}, Paths: paths}}
+	got, err := RenderCodeMap(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range paths {
+		if !strings.Contains(got, "[`"+path+"`](../"+path+")") {
+			t.Errorf("в карте нет ссылки на %s", path)
+		}
+	}
 	for _, missing := range paths {
 		t.Run(missing, func(t *testing.T) {
-			Areas = []Area{{Title: "Общие модули", Paths: slices.DeleteFunc(slices.Clone(paths), func(path string) bool { return path == missing })}}
-			if _, err := RenderCodeMap(root); err == nil || !strings.Contains(err.Error(), missing+" не назван") {
-				t.Fatalf("ожидался отказ из-за отсутствия владельца %s, получено: %v", missing, err)
-			}
+			Areas[0].Paths = slices.DeleteFunc(slices.Clone(paths), func(path string) bool { return path == missing })
+			_, err := RenderCodeMap(root)
+			requireUncoveredPath(t, err, missing)
 		})
 	}
-	Areas = []Area{{Title: "Общие модули", Paths: paths}}
-	if _, err := RenderCodeMap(root); err != nil {
-		t.Fatal(err)
+	Areas[0].Paths = nil
+	_, err = RenderCodeMap(root)
+	for _, missing := range paths {
+		requireUncoveredPath(t, err, missing)
 	}
 }

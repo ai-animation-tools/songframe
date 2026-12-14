@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LyricsLine, TimingLine } from '@shared/types';
+import { timingEditorTexts } from '@shared/texts/timing-editor';
 import { buildSections } from '@shared/timing-sections';
 import {
   canVerifyEditorLine,
@@ -63,20 +64,24 @@ describe('редактор исходных строк', () => {
 
   it('не теряет заметку строки при полностью пустых границах', () => {
     const line = { id: 3, source_line: 3, start: Number.NaN, end: Number.NaN, note: 'Не потерять тихий вход' };
+    const before = { ...line };
     const collected = collectEditorLines([line], { 3: { start: '', end: '' } });
-    expect(collected.lines).toEqual([line]);
-    expect(collected.problems).toEqual(['Строка текста 3: заполните начало и конец либо очистите оба поля.']);
-    expect(line.note).toBe('Не потерять тихий вход');
+    expect(collected.lines).toEqual([before]);
+    expect(collected.problems).toEqual([timingEditorTexts.partial({ number: 3 })]);
+    expect(line).toEqual(before);
   });
 
   it('пропускает полностью пустую строку, но оставляет частичный и нечисловой ввод для исправления', () => {
     const rows = editorTimingRows(lyrics, [], [], []);
     const drafts = { 2: { start: '', end: '' }, 3: { start: 'не время', end: '8' }, 5: { start: '-2', end: '' } };
+    const before = structuredClone(drafts);
     const collected = collectEditorLines(rows, drafts);
-    expect(collected.lines.map((line) => line.source_line)).toEqual([3, 5]);
-    expect(collected.problems).toEqual(['Строка текста 3: границы должны быть числами.', 'Строка текста 5: заполните начало и конец либо очистите оба поля.']);
-    expect(drafts[3].start).toBe('не время');
-    expect(drafts[5].start).toBe('-2');
+    expect(collected.lines).toMatchObject([
+      { source_line: 3, start: Number.NaN, end: 8 },
+      { source_line: 5, start: -2, end: Number.NaN }
+    ]);
+    expect(collected.problems).toEqual([timingEditorTexts.invalid({ number: 3 }), timingEditorTexts.partial({ number: 5 })]);
+    expect(drafts).toStrictEqual(before);
   });
 });
 
@@ -93,19 +98,18 @@ describe('editorSectionLayout', () => {
 
   it('показывает все секции карты с границами, имена частей — без скобок', () => {
     const rows = [timed(2, 5, 10), timed(4, 10, 15), timed(6, 25, 30)];
+    // Это имена и заметки из timing.json. У двух одинаковых припевов проигрыш относится ко второму входу.
     const layout = editorSectionLayout(song, buildSections(song, rows, 40), rows, rows);
-    const names = (id: number) => layout.before.get(id)?.map((header) => [header.name, header.start, header.end, header.gap]);
-    expect(names(2)).toEqual([
-      ['Вступление', 0, 5, true],
-      ['Куплет 1', 5, 10, false]
+    expect(layout.before.get(2)).toMatchObject([
+      { name: 'Вступление', start: 0, end: 5, gap: true, note: 'без вокала' },
+      { name: 'Куплет 1', start: 5, end: 10, gap: false }
     ]);
-    expect(names(4)).toEqual([['Припев', 10, 15, false]]);
-    // Одинаковые припевы получают свои границы по перекрытию строк, проигрыш встаёт перед вторым.
-    expect(names(6)).toEqual([
-      ['Проигрыш после «Припев»', 15, 25, true],
-      ['Припев', 25, 30, false]
+    expect(layout.before.get(4)).toMatchObject([{ name: 'Припев', start: 10, end: 15, gap: false }]);
+    expect(layout.before.get(6)).toMatchObject([
+      { name: 'Проигрыш после «Припев»', start: 15, end: 25, gap: true, note: 'без вокала' },
+      { name: 'Припев', start: 25, end: 30, gap: false }
     ]);
-    expect(layout.after.map((header) => [header.name, header.start, header.end, header.note])).toEqual([['Финал без вокала', 30, 40, 'до конца трека']]);
+    expect(layout.after).toMatchObject([{ name: 'Финал без вокала', start: 30, end: 40, note: 'до конца трека', gap: true }]);
   });
 
   it('границы следуют за правкой строки, а часть без разметки остаётся с названием', () => {

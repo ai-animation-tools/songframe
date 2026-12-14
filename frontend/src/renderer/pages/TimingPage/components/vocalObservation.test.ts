@@ -67,13 +67,28 @@ describe('первичное наблюдение вокала', () => {
     expect(api.timing.separateVocals).not.toHaveBeenCalled();
   });
 
-  it('отказ списка сохраняет обычное чтение вокала и снимает busy', async () => {
-    api.jobs.list.mockRejectedValueOnce(new Error('Список недоступен'));
+  it('после отказа списка читает выбранный вокал и даёт повторить чтение без нового выделения', async () => {
+    const failure = new Error('Список недоступен');
+    const cached = view('selected');
+    api.jobs.list.mockRejectedValueOnce(failure);
+    api.timing.vocalsView.mockResolvedValue(cached);
     render();
     await settle();
-    expect(render().view).toEqual(view());
-    expect(render().busy).toBe(false);
-    expect(render().error).toContain('Список недоступен');
+    const restored = render();
+    expect(restored).toMatchObject({ view: cached, job: null, busy: false, error: describeError(failure), showRetryRead: true });
+    expect(onBusy).toHaveBeenLastCalledWith(false);
+    expect(onReady).toHaveBeenLastCalledWith(true);
+    expect(api.timing.vocalsView).toHaveBeenCalledExactlyOnceWith(project);
+
+    // Повтор обновляет кэш проекта, не запрашивая заново список заданий и не меняя выбор.
+    expect(await restored.refresh()).toBe(true);
+    expect(render()).toMatchObject({ view: cached, job: null, busy: false, error: '', showRetryRead: false });
+    expect(api.timing.vocalsView.mock.calls).toEqual([[project], [project]]);
+    expect(api.jobs.list).toHaveBeenCalledTimes(1);
+    expect(api.jobs.get).not.toHaveBeenCalled();
+    expect(api.timing.separateVocals).not.toHaveBeenCalled();
+    expect(api.timing.selectVocal).not.toHaveBeenCalled();
+    expect(api.timing.cancel).not.toHaveBeenCalled();
   });
 
   it('terminal после замеченного running не заменяется поздним прежним кэшем', async () => {

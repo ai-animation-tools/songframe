@@ -11,6 +11,15 @@ const lines = [
   { id: 3, source_line: 5, start: 20, end: 24, verified: false, note: '' }
 ];
 
+// Имя и заметка записываются в timing.json. Даже у пауз одинаковой длины смысл зависит от полноты разметки.
+const unknownGap = (start: number, end: number): TimingSection => ({
+  name: 'Не размечено',
+  start,
+  end,
+  note: 'границы вокала не подтверждены',
+  origin: 'auto'
+});
+
 describe('секции шкалы времени', () => {
   it('показывает сохранённые переходы и затухание с исходной точностью после правки строки', () => {
     const saved = [
@@ -33,7 +42,9 @@ describe('секции шкалы времени', () => {
     const edited = lines.map((line) => (line.id === 1 ? { ...line, start: 9 } : line));
     const sections = buildSections(lyrics, edited, 30);
     expect(sections.find((section) => section.name === 'Куплет')).toMatchObject({ start: 9, end: 16 });
-    expect(sections[0]).toMatchObject({ name: 'Вступление', start: 0, end: 9 });
+    expect(sections[0]).toEqual({ name: 'Вступление', start: 0, end: 9, note: 'без вокала', origin: 'auto' });
+    expect(sections[2]).toEqual({ name: 'Проигрыш после «Куплет»', start: 16, end: 20, note: 'без вокала', origin: 'auto' });
+    expect(sections.at(-1)).toEqual({ name: 'Финал без вокала', start: 24, end: 30, note: 'до конца трека', origin: 'auto' });
     expect(lines[0].start).toBe(8);
   });
 
@@ -43,9 +54,13 @@ describe('секции шкалы времени', () => {
       lines.filter((line) => line.id !== 2),
       30
     );
-    expect(sections.find((section) => section.name === 'Куплет')).toMatchObject({ start: 8, end: 12 });
-    expect(sections.find((section) => section.start === 12)).toMatchObject({ name: 'Не размечено', start: 12, end: 20 });
-    expect(sections.at(-1)).toMatchObject({ name: 'Не размечено', start: 24, end: 30 });
+    expect(sections).toMatchObject([
+      unknownGap(0, 8),
+      { name: 'Куплет', start: 8, end: 12 },
+      unknownGap(12, 20),
+      { name: 'Припев', start: 20, end: 24 },
+      unknownGap(24, 30)
+    ]);
   });
 
   it('пересчитывает старые автоматические границы по полной системной подписи', () => {
@@ -81,15 +96,22 @@ describe('секции шкалы времени', () => {
     const candidates = [{ source_line: 3, start: 11.98, end: 18, reason: 'Слабое сходство', acoustic_score: 0.7 }];
     const accepted = lines.filter((line) => line.source_line !== 3);
     const result = buildSections(lyrics, accepted, 30, candidates);
-    expect(result.find((section) => section.name === 'Куплет')).toMatchObject({ start: 8, end: 18, origin: 'auto' });
-    expect(result.find((section) => section.start === 18)).toMatchObject({ name: 'Не размечено', end: 20 });
-    expect(result.filter((section) => section.name === 'Не размечено').every((section) => section.note === 'границы вокала не подтверждены')).toBe(true);
+    expect(result).toMatchObject([
+      unknownGap(0, 8),
+      { name: 'Куплет', start: 8, end: 18, origin: 'auto' },
+      unknownGap(18, 20),
+      { name: 'Припев', start: 20, end: 24, origin: 'auto' },
+      unknownGap(24, 30)
+    ]);
     expect(result.some((section) => section.note === 'без вокала' || section.note === 'до конца трека')).toBe(false);
     expect(resolveTimingSections(buildSections(lyrics, lines, 30), lyrics, accepted, 30, candidates)).toEqual(result);
   });
 
   it('принятая строка имеет приоритет над кандидатом с тем же физическим номером', () => {
     const candidates = [{ source_line: 3, start: 1, end: 29, reason: 'Слабое сходство' }];
-    expect(buildSections(lyrics, lines, 30, candidates).find((section) => section.name === 'Куплет')).toMatchObject({ start: 8, end: 16 });
+    const sections = buildSections(lyrics, lines, 30, candidates);
+    expect(sections.find((section) => section.name === 'Куплет')).toMatchObject({ start: 8, end: 16 });
+    // Даже при наличии всех принятых строк нерешённое предложение оставляет паузы неподтверждёнными.
+    expect(sections[2]).toEqual(unknownGap(16, 20));
   });
 });

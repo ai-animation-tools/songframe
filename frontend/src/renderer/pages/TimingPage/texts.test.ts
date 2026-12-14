@@ -34,8 +34,10 @@ describe('целые фразы разметки', () => {
     expect(timingTexts.addLine({ line: value })).toBe(`Добавить строку ${written}`);
     expect(timingTexts.unassignedTitle({ count: value })).toBe(`Строки текста без оценки (${written})`);
     expect(timingTexts.volumePercent({ value })).toBe(`${written}%`);
-    expect(timingTexts.invalidBoundary({ min: value, max: Infinity })).toBe(`От ${fixed} с. Граница не изменена.`);
-    expect(timingTexts.invalidBoundary({ min: 0, max: value })).toBe(`От 0.00 до ${fixed} с. Граница не изменена.`);
+    // В подсказке видны только применимые пределы с точностью до сотых. Сам отказ проверяет timingObservation.
+    const bounds = (min: number, max: number) => timingTexts.invalidBoundary({ min, max }).match(/-?\d+(?:\.\d+)?|Infinity/g);
+    expect(bounds(value, Infinity)).toEqual([fixed]);
+    expect(bounds(0, value)).toEqual(['0.00', fixed]);
     expect(timingTexts.sectionsHelp({ count: value })).toBe(
       `Секций: ${written}: заголовки частей текста песни и паузы без вокала от 2 с, все они видны заголовками в списке строк. Из них кнопка «Части из разметки» на «Сценарии» строит части сценария. «Пересчитать секции» заменяет карту в черновике.`
     );

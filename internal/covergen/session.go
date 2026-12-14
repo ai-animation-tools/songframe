@@ -651,7 +651,7 @@ func (g *Generator) run(ctx context.Context, item *record, attempt *prepared, al
 			}
 		}
 		output, err := attempt.candidate.Generate(ctx, allowUnknownCost)
-		var warning *spendRecordError
+		var warning *SpendRecordError
 		if err != nil && !errors.As(err, &warning) {
 			return nil, err
 		}
@@ -691,7 +691,7 @@ func (g *Generator) run(ctx context.Context, item *record, attempt *prepared, al
 			item.session.Status = StatusReady
 		}
 		message := t.fileReadFailed
-		var warning *spendRecordError
+		var warning *SpendRecordError
 		if errors.As(err, &warning) || !hasCode(err) {
 			message = err.Error()
 		}
@@ -836,9 +836,10 @@ func (g *Generator) AcceptReference(id string) (referenceimage.Result, error) {
 	// Повтор приёмки исправляет только журнал: платный запрос уже завершён.
 	if item.session.Quote != nil {
 		if err := spend.Sync(item.project); err != nil {
-			message := (&spendRecordError{cause: err}).Error()
+			warning := &SpendRecordError{cause: err}
+			message := warning.Error()
 			item.session.Error = &message
-			return referenceimage.Result{}, errors.New(message)
+			return referenceimage.Result{}, warning
 		}
 		item.session.Error = nil
 	}

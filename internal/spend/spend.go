@@ -146,6 +146,9 @@ func same(a, b Entry) bool {
 		(a.GenerationID == nil || b.GenerationID != nil)
 }
 
+// ErrDamagedJournal отличает непригодное содержимое журнала от ошибки чтения файла.
+var ErrDamagedJournal = errors.New("Журнал расходов " + File + " повреждён; исправьте или удалите его.")
+
 // readJournal — записи журнала; нет файла — пусто, повреждённый файл — ошибка (не перезаписывается).
 func readJournal(root string) ([]Entry, error) {
 	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(File)))
@@ -157,7 +160,7 @@ func readJournal(root string) ([]Entry, error) {
 	}
 	var value journal
 	if err := json.Unmarshal(data, &value); err != nil || value.SchemaVersion != 1 {
-		return nil, errors.New("Журнал расходов " + File + " повреждён; исправьте или удалите его.")
+		return nil, ErrDamagedJournal
 	}
 	if value.Entries == nil {
 		value.Entries = []Entry{}

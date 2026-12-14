@@ -354,17 +354,17 @@ func sameNumber(left, right *float64) bool {
 	return *left == *right
 }
 
-// spendRecordError сообщает об отказе учёта при уже полученном оригинале.
+// SpendRecordError сообщает об отказе учёта при уже полученном оригинале.
 // Сессия сохраняет готовую картинку и повторяет запись при приёмке без новой отправки.
-type spendRecordError struct{ cause error }
+type SpendRecordError struct{ cause error }
 
 // Error объясняет повтор сохранения расхода без новой отправки.
-func (e *spendRecordError) Error() string {
+func (e *SpendRecordError) Error() string {
 	return "Не удалось записать расход. Оплаченный оригинал сохранён. Исправьте журнал расходов и повторите приёмку; новая отправка не нужна."
 }
 
 // Unwrap сохраняет причину отказа для диагностики владельцем.
-func (e *spendRecordError) Unwrap() error { return e.cause }
+func (e *SpendRecordError) Unwrap() error { return e.cause }
 
 // recordSpend сохраняет текущую отправку референса; сохранённые сессии обложки не отправляются приложением.
 func (p *paidAttempt) recordSpend() error {
@@ -416,7 +416,7 @@ func (p *paidAttempt) generate(ctx context.Context, allowUnknownCost bool) (outp
 		}
 		if err := p.recordSpend(); err != nil {
 			if output != "" && resultErr == nil {
-				resultErr = &spendRecordError{cause: err}
+				resultErr = &SpendRecordError{cause: err}
 			} else {
 				resultErr = errors.Join(resultErr, errors.New("Не удалось записать расход отправки; после исправления журнала он восстановится из архива."))
 			}
@@ -535,7 +535,7 @@ func ResumePaid(ctx context.Context, reference providers.PreparedRequest, option
 	defer func() {
 		if err := attempt.recordSpend(); err != nil {
 			if output != "" && resultErr == nil {
-				resultErr = &spendRecordError{cause: err}
+				resultErr = &SpendRecordError{cause: err}
 			} else {
 				resultErr = errors.Join(resultErr, err)
 			}

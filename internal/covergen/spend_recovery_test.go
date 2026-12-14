@@ -1,21 +1,21 @@
 package covergen_test
 
 import (
+	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"songframe/internal/covergen"
 	"songframe/internal/mediaadapters"
 	"songframe/internal/mediafile"
 	"songframe/internal/mediaproviders"
 	"songframe/internal/mediatest"
+	"songframe/internal/projectfs"
 	"songframe/internal/providers"
 	"songframe/internal/spend"
 	"songframe/internal/tools"
@@ -25,16 +25,19 @@ import (
 // Журнал проверяется прямо на входе watch; отказ учёта сохраняет оригинал и повторяется
 // при приёмке, не оплачивая второй запрос. Вариант обрыва оставляет расход в архиве.
 func TestReferenceSpendBeforeWatch(t *testing.T) {
-	for _, mode := range []string{"успех", "повреждённый журнал", "отказ записи", "обрыв ожидания"} {
+	for _, mode := range []string{"успех", "повреждённый журнал", "каталог вместо журнала", "обрыв ожидания"} {
 		t.Run(mode, func(t *testing.T) {
 			root, service, state := t.TempDir(), t.TempDir(), t.TempDir()
 			mkdirs(t, filepath.Join(root, "plan"))
 			originalJSON(t, filepath.Join(root, "plan", "project.json"), map[string]any{"name": "Проверка расхода", "generation": map[string]any{"image": map[string]any{"provider": "test", "provider_selected": true}}})
-			originalJSON(t, filepath.Join(service, "service.json"), map[string]any{"balance": 100})
+			const generation = "test-reference"
+			const prompt = "Предмет на нейтральном фоне"
+			originalJSON(t, filepath.Join(service, "service.json"), map[string]any{"balance": 100, "submit": map[string]any{"generation_id": generation}})
 			price := filepath.Join(service, "pricing.json")
 			originalJSON(t, price, map[string]any{"schema_version": 1, "currency": "credits", "models": map[string]any{"test-image": map[string]any{"per_image": 3}}, "observed": []any{}})
 			t.Cleanup(mediaproviders.Register("test", mediaproviders.Info{Title: "Подставное изображение", Kinds: []string{mediaproviders.Image}, Paid: true}))
-			t.Cleanup(mediaadapters.Register("test", rulesService{Service: &mediatest.Service{Dir: service}, gate: &gate{}}))
+			fake := &mediatest.Service{Dir: service}
+			t.Cleanup(mediaadapters.Register("test", rulesService{Service: fake, gate: &gate{}}))
 			oldLocal, oldState := tools.LocalDir, mediaadapters.StateDir
 			tools.LocalDir = func() (string, error) { return state, nil }
 			mediaadapters.StateDir = func() (string, error) { return state, nil }
@@ -46,6 +49,25 @@ func TestReferenceSpendBeforeWatch(t *testing.T) {
 			}
 			journal := filepath.Join(root, filepath.FromSlash(spend.File))
 			var submits, watches atomic.Int32
+			interrupted := errors.New("подставной обрыв ожидания")
+			var sha string
+			// Читаем сам файл: Entries может восстановить запись из архива и скрыть пропуск записи до watch.
+			checkJournal := func() error {
+				var stored struct {
+					SchemaVersion int `json:"schema_version"`
+					Entries       []spend.Entry
+				}
+				if ok, err := projectfs.ReadJSON(journal, &stored); err != nil || !ok || stored.SchemaVersion != 1 || len(stored.Entries) != 1 {
+					return errors.New("в журнале нет единственной отправки")
+				}
+				row := stored.Entries[0]
+				if row.Source != spend.SourceCasting || row.Shot != "" || row.Provider != "test" || row.Kind != "image" ||
+					row.Status != spend.StatusSent || row.GenerationID == nil || *row.GenerationID != generation ||
+					row.RequestSHA256 != sha || row.Amount == nil || row.At == "" || row.Note != prompt {
+					return errors.New("журнал не соответствует отправке")
+				}
+				return nil
+			}
 			run := func(ctx context.Context, project, name string, args []string) (tools.Result, error) {
 				if name == "media_request" && args[0] == "submit" {
 					submits.Add(1)
@@ -53,16 +75,12 @@ func TestReferenceSpendBeforeWatch(t *testing.T) {
 				if name == "media_request" && args[0] == "watch" {
 					watches.Add(1)
 					if mode == "успех" || mode == "обрыв ожидания" {
-						list, err := spend.Entries(root)
-						if err != nil || len(list) != 1 || list[0].Source != spend.SourceCasting || list[0].GenerationID == nil {
-							return tools.Result{}, errors.New("расход не записан до ожидания")
-						}
-						if _, err := os.Stat(journal); err != nil {
-							return tools.Result{}, errors.New("журнал не сохранён до ожидания")
+						if err := checkJournal(); err != nil {
+							return tools.Result{}, err
 						}
 					}
 					if mode == "обрыв ожидания" {
-						return tools.Result{}, errors.New("подставной обрыв ожидания")
+						return tools.Result{}, interrupted
 					}
 				}
 				return tools.RunContext(ctx, project, name, args)
@@ -71,7 +89,7 @@ func TestReferenceSpendBeforeWatch(t *testing.T) {
 				return covergen.PreparePaid(ctx, input, covergen.PaidOptions{Media: media, Run: run, PricingArgs: func() []string { return []string{"--pricing", price} }})
 			}})
 			t.Cleanup(func() { _ = generator.Shutdown() })
-			session, err := generator.Create(root, "Предмет на нейтральном фоне", nil)
+			session, err := generator.Create(root, prompt, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -84,86 +102,155 @@ func TestReferenceSpendBeforeWatch(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if mode == "отказ записи" {
+			if mode == "каталог вместо журнала" {
 				if err := os.MkdirAll(journal, 0700); err != nil {
 					t.Fatal(err)
 				}
 			}
-			if _, err = generator.Generate(session.ID, *prepared.RequestSha, &covergen.Approval{ApprovalToken: *prepared.ApprovalToken, PromptConfirmed: true}); err != nil {
+			sha = *prepared.RequestSha
+			approval := &covergen.Approval{ApprovalToken: *prepared.ApprovalToken, PromptConfirmed: true}
+			if _, err = generator.Generate(session.ID, sha, approval); err != nil {
 				t.Fatal(err)
 			}
-			deadline := time.Now().Add(5 * time.Second)
-			for {
-				session, err = generator.View(session.ID)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if session.Status != covergen.StatusGenerating {
-					break
-				}
-				if time.Now().After(deadline) {
-					t.Fatal("подставная генерация зависла")
-				}
-				time.Sleep(time.Millisecond)
+			session = awaitReference(t, generator, session.ID)
+			archive := filepath.Join(root, "plan", "reference-images", session.ID)
+			receipt := originalReceipt(t, archive)
+			if session.ApprovalToken != nil || session.RequestSha != nil || receipt.Status != session.Status {
+				t.Fatalf("согласие не израсходовано или статус не сохранён: %+v", session)
 			}
-			if submits.Load() != 1 || watches.Load() != 1 {
-				t.Fatalf("submit=%d watch=%d", submits.Load(), watches.Load())
+			if _, err := generator.Generate(session.ID, sha, approval); err == nil {
+				t.Fatal("использованное согласие разрешило повтор")
 			}
-			broken := mode == "повреждённый журнал" || mode == "отказ записи"
+			broken := mode == "повреждённый журнал" || mode == "каталог вместо журнала"
+			var original []byte
 			if mode == "обрыв ожидания" {
-				if session.Status != covergen.StatusFailed {
+				if session.Status != covergen.StatusFailed || session.Image != nil || session.Error == nil || *session.Error != interrupted.Error() {
 					t.Fatalf("нет отказа ожидания: %+v", session)
 				}
+				if _, err := generator.AcceptReference(session.ID); err == nil {
+					t.Fatal("принят отсутствующий оригинал")
+				}
 			} else {
-				if session.Status != covergen.StatusReady || session.Image == nil {
+				if session.Status != covergen.StatusReady || session.Image == nil || receipt.Image == nil {
 					t.Fatalf("оригинал потерян: %+v", session)
 				}
-				if broken && (session.Error == nil || !strings.Contains(*session.Error, "расход")) {
-					t.Fatalf("сбой учёта скрыт: %+v", session)
+				original, err = os.ReadFile(session.Image.Path)
+				if err != nil || len(original) == 0 {
+					t.Fatalf("нет байтов оригинала: %v", err)
 				}
 				if broken {
-					if _, err := generator.AcceptReference(session.ID); err == nil {
-						t.Fatal("отказ учёта исчез при приёмке")
+					if receipt.Error == nil || session.Error == nil || *receipt.Error != *session.Error {
+						t.Fatal("предупреждение не сохранено в квитанции")
 					}
+					cause := rejectedSpend(t, root, generator, session)
+					if mode == "повреждённый журнал" {
+						if data, err := os.ReadFile(journal); err != nil || string(data) != "{" {
+							t.Fatalf("испорченный журнал перезаписан: %q, %v", data, err)
+						}
+						if !errors.Is(cause, spend.ErrDamagedJournal) {
+							t.Fatalf("не распознано повреждение журнала: %v", cause)
+						}
+					} else {
+						var file *os.PathError
+						if !errors.As(cause, &file) || file.Path != journal {
+							t.Fatalf("ошибка чтения другого файла: %v", cause)
+						}
+					}
+				} else if session.Error != nil || receipt.Error != nil {
+					t.Fatalf("ложное предупреждение: %+v", session)
 				}
 			}
-			if err := os.RemoveAll(journal); err != nil {
+			if err := os.Remove(journal); err != nil {
 				t.Fatal(err)
 			}
-			// Entries восстанавливает расход без записи; Sync и приёмка повторяют только сохранение.
+			// Чтение восстанавливает расход из попытки без записи. Приёмка сама
+			// должна вернуть его в журнал, в том числе после запрета записи.
+			before, err := projectfs.SnapshotProject(root)
+			if err != nil {
+				t.Fatal(err)
+			}
 			list, err := spend.Entries(root)
-			if err != nil || len(list) != 1 || list[0].Shot != "" || list[0].Source != spend.SourceCasting {
+			if err != nil || len(list) != 1 || list[0].Shot != "" || list[0].Source != spend.SourceCasting ||
+				list[0].RequestSHA256 != sha || list[0].GenerationID == nil || *list[0].GenerationID != generation || before.Verify(root) != nil {
 				t.Fatalf("расход архива: %+v %v", list, err)
 			}
 			if _, err := os.Stat(journal); !os.IsNotExist(err) {
 				t.Fatal("чтение записало журнал")
 			}
-			if err := spend.Sync(root); err != nil {
-				t.Fatal(err)
+			if mode == "повреждённый журнал" {
+				projectfs.SetWriteCheck(t.Name(), func(project string) []string {
+					if project == root {
+						return []string{"публикация не завершена"}
+					}
+					return nil
+				})
+				defer projectfs.SetWriteCheck(t.Name(), nil)
+				cause := rejectedSpend(t, root, generator, session)
+				var blocked *projectfs.BlockedError
+				if !errors.As(cause, &blocked) || blocked.Root != root {
+					t.Fatalf("не распознан запрет записи: %v", cause)
+				}
+				projectfs.SetWriteCheck(t.Name(), nil)
 			}
-			if mode != "обрыв ожидания" {
-				if _, err := generator.AcceptReference(session.ID); err != nil {
+			if mode == "обрыв ожидания" {
+				if err := spend.Sync(root); err != nil {
 					t.Fatal(err)
 				}
+			} else {
+				result, err := generator.AcceptReference(session.ID)
+				if err != nil || result.ID != session.ID || result.Path != session.Image.Path || result.Prompt != prompt {
+					t.Fatalf("приёмка: %+v, %v", result, err)
+				}
+				accepted := originalReceipt(t, archive)
+				data, err := os.ReadFile(result.Path)
+				if err != nil || !bytes.Equal(original, data) || accepted.Status != covergen.StatusAccepted || accepted.Error != nil ||
+					accepted.Image == nil || filepath.Join(archive, accepted.Image.Path) != result.Path {
+					t.Fatalf("приёмка изменила оригинал или не сняла предупреждение: %+v, %v", accepted, err)
+				}
 			}
-			if submits.Load() != 1 {
-				t.Fatal("восстановление повторило оплату")
+			if err := checkJournal(); err != nil {
+				t.Fatal(err)
 			}
-			data, err := os.ReadFile(journal)
+			saved, err := os.ReadFile(journal)
 			if err != nil {
 				t.Fatal(err)
 			}
-			var stored struct{ Entries []spend.Entry }
-			if json.Unmarshal(data, &stored) != nil || len(stored.Entries) != 1 || stored.Entries[0].Amount == nil {
-				t.Fatalf("не восстановлена сумма: %s", data)
-			}
 			if err := spend.Sync(root); err != nil {
 				t.Fatal(err)
 			}
-			after, _ := os.ReadFile(journal)
-			if string(after) != string(data) {
+			if after, err := os.ReadFile(journal); err != nil || !bytes.Equal(after, saved) {
 				t.Fatal("повтор Sync изменил расход")
+			}
+			want := 1
+			if mode == "обрыв ожидания" {
+				want = 0
+			}
+			if submits.Load() != 1 || watches.Load() != 1 || len(fake.Calls("submit")) != 1 ||
+				len(fake.Calls("poll")) != want || len(fake.Calls("fetch")) != want {
+				t.Fatalf("лишние или пропущенные вызовы: submit=%d watch=%d сервис=%v", submits.Load(), watches.Load(), fake.Calls(""))
 			}
 		})
 	}
+}
+
+// rejectedSpend сверяет причину через цепочку ошибок, а передачу предупреждения — по сессии.
+// Отказ до приёмки сохраняет и оригинал, и квитанцию, и сам неисправный журнал.
+func rejectedSpend(t *testing.T, root string, generator *covergen.Generator, session covergen.Session) error {
+	t.Helper()
+	before, err := projectfs.SnapshotProject(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := generator.AcceptReference(session.ID)
+	var warning *covergen.SpendRecordError
+	if !errors.As(err, &warning) || result.ID != "" || result.Path != "" {
+		t.Fatalf("ожидался отказ учёта без приёмки: %+v, %v", result, err)
+	}
+	current, err := generator.View(session.ID)
+	if err != nil || current.Status != covergen.StatusReady || current.Image == nil || *current.Image != *session.Image ||
+		session.Error == nil || current.Error == nil || strings.TrimSpace(warning.Error()) == "" ||
+		*session.Error != warning.Error() || *current.Error != warning.Error() || before.Verify(root) != nil {
+		t.Fatalf("при отказе потерян оригинал, изменены файлы или скрыто предупреждение: %+v, %v", current, err)
+	}
+	return warning
 }

@@ -34,6 +34,9 @@ const (
 	textDateKnown       = "У записи уже есть дата."
 )
 
+// Устаревший ID при правке и удалении означает один и тот же отказ до записи.
+var errOutsideMissing = errors.New(textOutsideMissing)
+
 // noteLimit — длина подписи генерации кастинга в символах: начало описания, по которому её узнают.
 const noteLimit = 80
 
@@ -158,7 +161,7 @@ func UpdateOutside(root, id string, value Outside) error {
 	}
 	index := slices.IndexFunc(entries, func(entry Entry) bool { return entry.Source == SourceOutside && entry.ID == id })
 	if id == "" || index < 0 {
-		return errors.New(textOutsideMissing)
+		return errOutsideMissing
 	}
 	entries[index] = outsideEntry(id, value, at)
 	return write(root, entries)
@@ -176,7 +179,7 @@ func DeleteOutside(root, id string) error {
 	}
 	index := slices.IndexFunc(entries, func(entry Entry) bool { return entry.Source == SourceOutside && entry.ID == id })
 	if id == "" || index < 0 {
-		return errors.New(textOutsideMissing)
+		return errOutsideMissing
 	}
 	return write(root, slices.Delete(entries, index, index+1))
 }

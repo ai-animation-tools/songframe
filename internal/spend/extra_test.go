@@ -1,11 +1,14 @@
 package spend
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
-	"strings"
+	"slices"
 	"testing"
 	"time"
+
+	"songframe/internal/projectfs"
 )
 
 // fixedNow подменяет время новой записи на время теста.
@@ -118,24 +121,73 @@ func TestOutsideRows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	valid.Amount, valid.Note = 120, "  проба на сайте "
+	const note = "проба на сайте"
+	valid.Amount, valid.Note = 120, "  "+note+" "
 	if err := UpdateOutside(root, id, valid); err != nil {
 		t.Fatal(err)
 	}
 	list := entries(t, root)
-	if len(list) != 1 || *list[0].Amount != 120 || list[0].Note != "проба на сайте" || list[0].At != "2026-11-29T00:00:00Z" || list[0].Source != SourceOutside {
+	outside := Entry{ID: id, Source: SourceOutside, Kind: valid.Kind, Status: StatusManual, UserAmount: true,
+		At: "2026-11-29T00:00:00Z", Note: note, Provider: valid.Provider, Unit: &valid.Unit, Amount: &valid.Amount}
+	if id == "" || len(list) != 1 || !equal(list[0], outside) {
 		t.Fatalf("строка %+v", list)
 	}
-	if err := Sync(root); err != nil || len(entries(t, root)) != 1 {
+	if err := Sync(root); err != nil || !slices.EqualFunc(entries(t, root), list, equal) {
 		t.Fatalf("Sync потерял строку: %v", err)
 	}
 	if err := DeleteOutside(root, id); err != nil {
 		t.Fatal(err)
 	}
-	if err := DeleteOutside(root, id); err == nil || !strings.Contains(err.Error(), "не найдена") {
-		t.Fatalf("повторное удаление: %v", err)
-	}
+	checkMissingOutside(t, root, valid, id)
 	if len(entries(t, root)) != 0 {
 		t.Fatal("строка не удалена")
+	}
+
+	// Устаревший ID не должен затронуть другую ручную строку. Даже если
+	// в журнале такой же ID есть у отправки, править её здесь нельзя.
+	casting := Entry{Source: SourceCasting, ID: id, Kind: "image", Provider: "test", Status: StatusSent,
+		Attempt: "plan/reference-images/R1/image-jobs/one/request", GenerationID: ptr("img-9"), RequestSHA256: "c1", Amount: ptrFloat(4)}
+	if err := write(root, []Entry{casting}); err != nil {
+		t.Fatal(err)
+	}
+	other, err := AddOutside(root, valid)
+	if err != nil || other == "" || other == id {
+		t.Fatalf("вторая строка: %q, %v", other, err)
+	}
+	outside.ID = other
+	checkMissingOutside(t, root, valid, id, "", "unknown")
+	if !slices.EqualFunc(entries(t, root), []Entry{outside, casting}, equal) {
+		t.Fatal("отказ изменил соседние расходы")
+	}
+	if err := DeleteOutside(root, other); err != nil || !slices.EqualFunc(entries(t, root), []Entry{casting}, equal) {
+		t.Fatalf("удаление ручной строки затронуло отправку: %v", err)
+	}
+}
+
+// checkMissingOutside проверяет одинаковый отказ в пустом журнале и рядом с другими расходами.
+func checkMissingOutside(t *testing.T, root string, valid Outside, keys ...string) {
+	t.Helper()
+	before, err := projectfs.SnapshotProject(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Отказ должен произойти до шлюза, даже если запись тех же байтов незаметна по файлам.
+	projectfs.SetWriteCheck(t.Name(), func(project string) []string {
+		if project == root {
+			t.Error("по отсутствующей строке начата запись")
+		}
+		return nil
+	})
+	defer projectfs.SetWriteCheck(t.Name(), nil)
+	for _, key := range keys {
+		if err := DeleteOutside(root, key); !errors.Is(err, errOutsideMissing) {
+			t.Fatalf("повторное удаление %q: %v", key, err)
+		}
+		if err := UpdateOutside(root, key, valid); !errors.Is(err, errOutsideMissing) {
+			t.Fatalf("правка отсутствующей строки %q: %v", key, err)
+		}
+		if err := before.Verify(root); err != nil {
+			t.Fatalf("отказ по ID %q изменил файлы: %v", key, err)
+		}
 	}
 }

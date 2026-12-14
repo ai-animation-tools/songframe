@@ -12,17 +12,19 @@ import (
 	"songframe/internal/project"
 )
 
-// PathArg проверяет, что аргумент name операции над путём — строка. Нестроковое значение —
-// TypeError «путь должен быть строкой» (для аргумента с другим именем — «путь name должен быть
-// строкой»): например, его даёт соединение пути на плане без строкового id.
+const textPathType = "путь должен быть строкой"
+
+// PathArg проверяет только тип и сохраняет строку без нормализации.
+// В сообщении опускаем стандартное имя path, в самой ошибке сохраняем его всегда.
 func PathArg(name string, value any) (string, error) {
 	if text, ok := value.(string); ok {
 		return text, nil
 	}
-	if name == "path" {
-		return "", &TypeError{"путь должен быть строкой"}
+	message := textPathType
+	if name != "path" {
+		message = "путь " + name + " должен быть строкой"
 	}
-	return "", &TypeError{"путь " + name + " должен быть строкой"}
+	return "", &TypeError{Reason: NonStringPath, Name: name, Message: message}
 }
 
 // IsAbs — путь абсолютный. В Windows абсолютным считается и путь от корня без буквы диска.

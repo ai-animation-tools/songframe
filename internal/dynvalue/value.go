@@ -417,10 +417,23 @@ func IsArray(value any) bool {
 	return ok
 }
 
-// TypeError — ошибка типа при операции над значением (чтение свойства null, перебор не-массива и
-// т. п.), которую доменный код возвращает ошибкой Go. Её текст доходит до пользователя и
-// зафиксирован эталонами.
-type TypeError struct{ Message string }
+// TypeErrorReason различает отказы при чтении поля и проверке пути.
+// Например, у плана без id не проходит проверка пути, а у плана null нельзя прочитать само поле.
+type TypeErrorReason uint8
+
+const (
+	NonStringPath TypeErrorReason = iota + 1
+	NullReceiver
+	UndefinedReceiver
+)
+
+// TypeError сохраняет сообщение для пользователя. Для PathArg и Prop отдельно доступны
+// причина и имя аргумента или поля. Остальные операции оставляют их нулевыми.
+type TypeError struct {
+	Message string
+	Reason  TypeErrorReason `json:"-"`
+	Name    string          `json:"-"`
+}
 
 func (e *TypeError) Error() string { return e.Message }
 
@@ -429,9 +442,9 @@ func (e *TypeError) Error() string { return e.Message }
 func Prop(value any, key string) (any, error) {
 	switch value.(type) {
 	case nil:
-		return nil, &TypeError{"нет поля '" + key + "': значение null"}
+		return nil, &TypeError{Reason: NullReceiver, Name: key, Message: "нет поля '" + key + "': значение null"}
 	case undefinedType:
-		return nil, &TypeError{"нет поля '" + key + "': значение отсутствует"}
+		return nil, &TypeError{Reason: UndefinedReceiver, Name: key, Message: "нет поля '" + key + "': значение отсутствует"}
 	}
 	return Get(value, key), nil
 }
@@ -498,7 +511,7 @@ func HasProperty(value, key any) (bool, error) {
 		}
 		return false, nil
 	}
-	return false, &TypeError{"нельзя проверить поле '" + name + "': значение не объект"}
+	return false, &TypeError{Message: "нельзя проверить поле '" + name + "': значение не объект"}
 }
 
 // Iterate — элементы перебора: элементы массива или кодовые точки строки, иначе TypeError.
@@ -513,7 +526,7 @@ func Iterate(value any) ([]any, error) {
 		}
 		return result, nil
 	}
-	return nil, &TypeError{"нельзя перебрать значение"}
+	return nil, &TypeError{Message: "нельзя перебрать значение"}
 }
 
 // Entry — пара ключ-значение из Entries.
@@ -527,7 +540,7 @@ type Entry struct {
 func Entries(value any) ([]Entry, error) {
 	switch item := value.(type) {
 	case nil, undefinedType:
-		return nil, &TypeError{"ожидается объект, получено: null"}
+		return nil, &TypeError{Message: "ожидается объект, получено: null"}
 	case *Object:
 		keys := item.Keys()
 		result := make([]Entry, 0, len(keys))

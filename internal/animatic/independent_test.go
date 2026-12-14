@@ -2,11 +2,16 @@ package animatic
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 
+	"songframe/internal/dynvalue"
+	"songframe/internal/golden"
+	"songframe/internal/projectfs"
 	"songframe/internal/sceneregistry"
 )
 
@@ -44,6 +49,54 @@ func statusProject(t *testing.T) string {
 	}
 	write(manifestFile, data)
 	return root
+}
+
+// TestManifestTypeErrors проверяет, где останавливается чтение повреждённой сборки.
+// Ни список планов, ни признаки свежести не должны возвращаться частично.
+func TestManifestTypeErrors(t *testing.T) {
+	for _, tc := range []struct {
+		name, manifest string
+		reason         dynvalue.TypeErrorReason
+		field          string
+	}{
+		{"null", `{"shots":[{"id":"T01"},null]}`, dynvalue.NullReceiver, "id"},
+		{"card", `{"shots":[{"id":"T01","path":5}]}`, dynvalue.NonStringPath, "path"},
+		{"missing-id", `{"shots":[{"path":"card.png"}]}`, dynvalue.NonStringPath, "path"},
+		{"audio", `{"shots":[],"source_audio":5}`, dynvalue.NonStringPath, "paths[1]"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := statusProject(t)
+			if err := os.WriteFile(filepath.Join(root, manifestFile), []byte(tc.manifest), 0600); err != nil {
+				t.Fatal(err)
+			}
+			before, err := golden.TreeDigest(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			projectfs.SetWriteCheck(t.Name(), func(string) []string {
+				t.Fatal("чтение сборки дошло до записи")
+				return nil
+			})
+			defer projectfs.SetWriteCheck(t.Name(), nil)
+			check := func(operation string, err error) {
+				t.Helper()
+				var failure *dynvalue.TypeError
+				if !errors.As(err, &failure) || failure == nil || failure.Reason != tc.reason || failure.Name != tc.field {
+					t.Fatalf("%s: ожидался отказ для %q, получено %T %#v", operation, tc.field, err, err)
+				}
+				if after, err := golden.TreeDigest(root); err != nil || after != before {
+					t.Fatalf("%s: не подтверждена сохранность файлов проекта, ошибка %v", operation, err)
+				}
+			}
+			view, err := ViewAnimatic(root)
+			check("ViewAnimatic", err)
+			state, err := Inspect(root)
+			check("Inspect", err)
+			if !reflect.DeepEqual(view, View{}) || !reflect.DeepEqual(state, State{}) {
+				t.Fatalf("частичный результат: %+v, %+v", view, state)
+			}
+		})
+	}
 }
 
 // TestAnimaticRefreshReadsRestoredVideo проверяет повторное чтение в одном сеансе.

@@ -11,12 +11,19 @@ describe('Перехват ошибок renderer', () => {
     installErrorReporting(Object.assign(target, { api: { diagnostics: { reportRendererError } } as unknown as Api }));
 
     const error = new TypeError('нет свойства');
+    const reason = 'Отказ API: M02\nподробности';
     const event = Object.assign(new Event('error'), { error, message: error.message, filename: 'app.js', lineno: 3, colno: 7 });
     target.dispatchEvent(event);
-    target.dispatchEvent(Object.assign(new Event('unhandledrejection'), { reason: 'отказ' }));
+    target.dispatchEvent(Object.assign(new Event('unhandledrejection'), { reason }));
 
-    expect(reportRendererError).toHaveBeenNthCalledWith(1, { kind: 'error', message: 'TypeError: нет свойства', stack: error.stack, source: 'app.js:3:7' });
-    expect(reportRendererError).toHaveBeenNthCalledWith(2, { kind: 'unhandledrejection', message: 'отказ' });
+    // Если окно не передало объект ошибки, остаётся сообщение самого события.
+    const message = 'Script error.';
+    target.dispatchEvent(Object.assign(new Event('error'), { message }));
+    expect(reportRendererError.mock.calls).toEqual([
+      [{ kind: 'error', message: error.toString(), stack: error.stack, source: 'app.js:3:7' }],
+      [{ kind: 'unhandledrejection', message: reason }],
+      [{ kind: 'error', message }]
+    ]);
   });
 
   it('уведомление об аварийном сеансе ссылается на «Журнал заданий»', () => {

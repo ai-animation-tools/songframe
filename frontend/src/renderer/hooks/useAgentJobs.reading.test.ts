@@ -185,14 +185,24 @@ describe('Восстановление списка заданий агенто�
 
   it('повторный отказ сохраняет карточку и оставляет подписку живой', async () => {
     const view = mount(useAgentJobs);
-    view.list.mockRejectedValueOnce(new Error('Первый отказ')).mockRejectedValueOnce(new Error('Второй отказ'));
+    const first = new Error('Первый отказ');
+    const second = new Error('Второй отказ');
+    view.list.mockRejectedValueOnce(first).mockRejectedValueOnce(second);
     view.render();
     await settle();
     view.emit({ ...snapshot(job), type: 'started' });
-    view.render().retry();
+    const failed = view.render();
+    expect(failed).toMatchObject({ jobs: [job], error: first.message, loading: false });
+    failed.retry();
+    // Пока список перечитывается, итог приходит по той же подписке.
     view.emit(snapshot(terminal));
+    expect(view.render()).toMatchObject({ jobs: [terminal], loading: true });
     await settle();
-    expect(view.render()).toMatchObject({ jobs: [terminal], error: 'Второй отказ', loading: false });
+    expect(view.render()).toMatchObject({ jobs: [terminal], error: second.message, loading: false });
+    expect(view.list).toHaveBeenCalledTimes(2);
+    expect(view.list).toHaveBeenLastCalledWith(undefined);
+    expect(view.onEvent).toHaveBeenCalledTimes(1);
+    expect(view.cancel).not.toHaveBeenCalled();
     view.unmount();
   });
 

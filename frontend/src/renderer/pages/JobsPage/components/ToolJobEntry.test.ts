@@ -3,6 +3,9 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { JOB_INTERRUPTED_MESSAGE, type JobInfo } from '@shared/types';
+import { componentsTexts } from '@shared/texts/components';
+import { jobsTexts } from '@shared/texts/jobs';
+import { button } from '../../../testing/productionButtons';
 import { ToolJobEntry } from './ToolJobEntry';
 
 function job(overrides: Partial<JobInfo> = {}): JobInfo {
@@ -25,20 +28,22 @@ const render = (value: JobInfo): string => renderToStaticMarkup(createElement(To
 describe('Запись задания в журнале', () => {
   it('показывает прерванное задание прошлого сеанса с датой и причиной', () => {
     const html = render(job({ status: 'interrupted', code: null, previousSession: true, log: '', error: JOB_INTERRUPTED_MESSAGE }));
-    expect(html).toContain('прервано');
-    expect(html).toContain('Прошлый сеанс');
-    expect(html).toContain(JOB_INTERRUPTED_MESSAGE);
-    expect(html).toContain('Читаем журнал задания…');
-    expect(html).not.toContain('Журнал пуст');
+    expect(html).toContain(renderToStaticMarkup(componentsTexts.job.interrupted));
+    expect(html).toContain(renderToStaticMarkup(componentsTexts.job.previousSession));
+    expect(html).toContain(renderToStaticMarkup(JOB_INTERRUPTED_MESSAGE));
+    expect(button(html, jobsTexts.copyLog)).not.toMatch(/<button[^>]*\bdisabled=/);
+    expect(html).toContain(renderToStaticMarkup(jobsTexts.readingToolLog));
+    expect(html).not.toContain(renderToStaticMarkup(componentsTexts.job.emptyLog));
     expect(html).toContain('dateTime="2026-10-28T08:20:30.000Z"');
     expect(html).not.toContain('role="progressbar"');
   });
 
   it('у каждой записи есть кнопка «Скопировать журнал»', () => {
     const html = render(job());
-    expect(html).toContain('Скопировать журнал');
-    expect(html).toContain('без ошибок');
-    expect(html).not.toContain('Прошлый сеанс');
-    expect(html).not.toContain(JOB_INTERRUPTED_MESSAGE);
+    expect(button(html, jobsTexts.copyLog)).not.toMatch(/<button[^>]*\bdisabled=/);
+    expect(html).not.toContain(renderToStaticMarkup(jobsTexts.readingToolLog));
+    expect(html).toContain(renderToStaticMarkup(componentsTexts.job.success));
+    expect(html).not.toContain(renderToStaticMarkup(componentsTexts.job.previousSession));
+    expect(html).not.toContain(renderToStaticMarkup(JOB_INTERRUPTED_MESSAGE));
   });
 });

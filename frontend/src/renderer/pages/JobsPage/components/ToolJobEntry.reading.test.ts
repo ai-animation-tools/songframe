@@ -2,6 +2,7 @@
 import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { JobInfo } from '@shared/types';
+import { commonTexts } from '@shared/texts/common';
 import { jobsTexts } from '@shared/texts/jobs';
 import { deferred, HookHarness, settle } from '../../../testing/hookHarness';
 import { ToolJobEntry } from './ToolJobEntry';
@@ -28,7 +29,11 @@ function mount(get = vi.fn<(id: string) => Promise<JobInfo | null>>()) {
   const render = (job = previous) => {
     type CardProps = {
       job: JobInfo;
-      logPlaceholder?: ReactElement<{ children: string; action?: ReactElement<{ onClick: () => void }> }>;
+      logPlaceholder?: ReactElement<{
+        children: string;
+        severity?: string;
+        action?: ReactElement<{ children: string; disabled?: boolean; onClick: () => void }>;
+      }>;
     };
     const root = harness.render(() => ToolJobEntry({ job, onCopy: vi.fn() })) as ReactElement<{ children: [ReactElement<CardProps>, ReactElement] }>;
     return root.props.children[0].props;
@@ -44,18 +49,26 @@ describe('Чтение журнала прошлого задания', () => {
     const second = deferred<JobInfo | null>();
     const { get, render, unmount } = mount(vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise));
     expect(render().logPlaceholder?.props.children).toBe(jobsTexts.readingToolLog);
-    first.reject(new Error('Связь временно недоступна'));
+    const error = new Error('Связь временно недоступна\nM12');
+    first.reject(error);
     await settle();
     const rejected = render({ ...previous });
-    expect(rejected.logPlaceholder?.props.children).toBe(jobsTexts.toolLogReadFailed({ reason: 'Связь временно недоступна' }));
+    const alert = rejected.logPlaceholder!.props;
+    expect(alert.severity).toBe('error');
+    expect(alert.children).toBe(jobsTexts.toolLogReadFailed({ reason: error.message }));
+    expect(alert.children).toContain(error.message);
     expect(rejected.job).toEqual(previous);
     expect(get).toHaveBeenCalledExactlyOnceWith(previous.id);
-    rejected.logPlaceholder!.props.action!.props.onClick();
+    const retry = alert.action!.props;
+    expect(retry.children).toBe(commonTexts.retry);
+    expect(retry.disabled).not.toBe(true);
+    retry.onClick();
     render();
     expect(render().logPlaceholder?.props.children).toBe(jobsTexts.readingToolLog);
-    second.resolve({ ...previous, log: 'Текст отчёта' });
+    const loaded = { ...previous, log: 'Текст отчёта' };
+    second.resolve(loaded);
     await settle();
-    expect(render()).toMatchObject({ job: { log: 'Текст отчёта' }, logPlaceholder: undefined });
+    expect(render()).toMatchObject({ job: loaded, logPlaceholder: undefined });
     expect(get.mock.calls).toEqual([[previous.id], [previous.id]]);
     unmount();
   });
@@ -65,7 +78,14 @@ describe('Чтение журнала прошлого задания', () => {
     get.mockResolvedValue(result);
     render();
     await settle();
-    expect(render().logPlaceholder?.props.children).toBe(result ? undefined : jobsTexts.toolLogReadFailed({ reason: jobsTexts.toolLogUnavailable }));
+    const card = render();
+    expect(card.job).toEqual(previous);
+    if (result) expect(card.logPlaceholder).toBeUndefined();
+    else {
+      expect(card.logPlaceholder?.props.children).toBe(jobsTexts.toolLogReadFailed({ reason: jobsTexts.toolLogUnavailable }));
+      expect(card.logPlaceholder?.props.action?.props.children).toBe(commonTexts.retry);
+    }
+    expect(get).toHaveBeenCalledExactlyOnceWith(previous.id);
     unmount();
   });
 

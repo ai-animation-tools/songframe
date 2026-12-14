@@ -6,7 +6,11 @@ import { HookHarness, deferred, settle } from '../../testing/hookHarness';
 import { PROMPT_LOG_POLL_MS, usePromptLog } from './usePromptLog';
 
 vi.mock('react', async (original) => ({ ...(await original<typeof React>()), ...(await import('../../testing/hookHarness')).hookMocks }));
-vi.mock('../../state', () => ({ useApp: () => ({ describeError: String }) }));
+// String(error) добавляет префикс, которого нет на странице отправок.
+vi.mock('../../state', async (original) => {
+  const { describeError } = await original<typeof import('../../state')>();
+  return { useApp: () => ({ describeError }) };
+});
 
 /** Идентификатор совпадает в разных проектах, а содержимое записи различается. */
 function entry(title: string): PromptLogSummary {
@@ -65,16 +69,17 @@ describe('журнал отправок при смене проекта', () =>
   });
 
   it('сохраняет список при отказе своего опроса и восстанавливает чтение', async () => {
-    list
-      .mockResolvedValueOnce([entry('Первый')])
-      .mockRejectedValueOnce(new Error('Журнал занят'))
-      .mockResolvedValueOnce([entry('Следующий')]);
+    const first = entry('Первый');
+    const next = entry('Следующий');
+    const error = new Error('Журнал занят');
+    list.mockResolvedValueOnce([first]).mockRejectedValueOnce(error).mockResolvedValueOnce([next]);
     render('/a');
     await settle();
     await vi.advanceTimersByTimeAsync(PROMPT_LOG_POLL_MS);
-    expect(render('/a')).toEqual({ entries: [entry('Первый')], error: 'Error: Журнал занят' });
+    expect(render('/a')).toEqual({ entries: [first], error: error.message });
     await vi.advanceTimersByTimeAsync(PROMPT_LOG_POLL_MS);
-    expect(render('/a')).toEqual({ entries: [entry('Следующий')], error: null });
+    expect(render('/a')).toEqual({ entries: [next], error: null });
+    expect(list.mock.calls).toEqual([['/a'], ['/a'], ['/a']]);
     harness.unmount();
     expect(vi.getTimerCount()).toBe(0);
   });

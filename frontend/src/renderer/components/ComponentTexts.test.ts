@@ -39,12 +39,20 @@ describe('Форматированные фразы общих компонен�
     expect(componentsTexts.shot.openPlan({ shot: 'M<&>', title: 'на странице «Производство»' })).toBe('Открыть план M<&> на странице «Производство»');
   });
 
-  it('показывает коды ошибок и объясняет неизвестный исход без потери пробела после точки', () => {
-    const failed = visibleText(renderToStaticMarkup(createElement(JobCard, { job })));
-    expect(failed).toContain('код 3');
-    expect(failed).toContain('Подготовка &amp; проверка: код 5');
-    expect(failed).toContain('Журнал пуст.');
-    const interrupted = visibleText(renderToStaticMarkup(createElement(JobCard, { job: { ...job, status: 'interrupted' } })));
+  it.each([5, 17])('различает код задания и код шага %i, экранирует подпись и показывает пустой журнал', (code) => {
+    const step = { ...job.steps[0], code };
+    const failed = visibleText(renderToStaticMarkup(createElement(JobCard, { job: { ...job, steps: [step, job.steps[1]] } })));
+    const label = componentsTexts.job.stepExitCode({ label: step.label, code });
+    expect(label).toContain(step.label);
+    expect(label.match(/\d+/g)).toEqual([String(code)]);
+    expect(failed).toContain(renderToStaticMarkup(componentsTexts.job.exitCode({ code: job.code })));
+    expect(failed).toContain(renderToStaticMarkup(label));
+    expect(failed).toContain(renderToStaticMarkup(componentsTexts.job.emptyLog));
+  });
+
+  it('при прерывании отделяет причину от инструкции о проверке неизвестного результата', () => {
+    const interrupted = visibleText(renderToStaticMarkup(createElement(JobCard, { job: { ...job, status: 'interrupted', code: null } })));
+    // Причина совпадает с записью Go. После точки и пробела нужна инструкция проверить результат до повторного запуска.
     expect(interrupted).toContain(
       'Прервано закрытием или сбоем программы. Результат задания неизвестен: проверьте его на рабочей странице и при необходимости запустите заново.'
     );

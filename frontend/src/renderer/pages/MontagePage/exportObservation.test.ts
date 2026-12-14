@@ -2,6 +2,7 @@
 import type * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JobInfo } from '@shared/types';
+import { montageTexts } from '@shared/texts/montage';
 import type { MontageView } from '@shared/montage';
 import { HookHarness, deferred, settle } from '../../testing/hookHarness';
 import { useMontage } from './useMontage';
@@ -102,23 +103,39 @@ describe('восстановление ручного MP4 в сеансе', () =
     expect(notify).not.toHaveBeenCalled();
   });
   it('возобновляет наблюдение идущей сборки и открывает результат после terminal', async () => {
-    await remount('running');
-    api.jobs.get.mockResolvedValue(exportedJob('done'));
+    const page = await remount('running');
+    const done = exportedJob('done');
+    api.jobs.get.mockResolvedValue(done);
+    expect(page.exportReady).toBe(false);
     await vi.advanceTimersByTimeAsync(500);
     await settle();
     expect(render().exportReady).toBe(true);
     expect(render().video).toBe(video);
-    expect(notify).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(2000);
-    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledExactlyOnceWith(montageTexts.exportReady, 'success');
+    expect(api.jobs.get).toHaveBeenCalledExactlyOnceWith(done.id);
+    expect(api.montage.export).not.toHaveBeenCalled();
   });
+
+  // При возврате связь с MP4 уже есть. Открывать его можно только после успешного итога.
   it.each(['failed', 'interrupted'] as const)('после возврата показывает неуспех %s и не предлагает готовый MP4', async (status) => {
-    await remount('running');
-    api.jobs.get.mockResolvedValue({ ...exportedJob(status), error: 'Сборка остановлена' });
+    const page = await remount('running');
+    const draft = structuredClone(page.draft);
+    const result = { ...exportedJob(status), error: `M01: ${status}\nсборка остановлена` };
+    api.jobs.get.mockResolvedValue(result);
     await vi.advanceTimersByTimeAsync(500);
-    expect(render().job?.status).toBe(status);
-    expect(render().exportReady).toBe(false);
-    expect(notify).toHaveBeenCalledWith(expect.stringContaining('Сборка остановлена'), 'error');
+    const failed = render();
+    expect(failed.job).toEqual(result);
+    expect(failed.exportReady).toBe(false);
+    expect(failed.draft).toEqual(draft);
+    expect(failed.dirty).toBe(false);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(api.jobs.get).toHaveBeenCalledExactlyOnceWith(result.id);
+    expect(notify).toHaveBeenCalledExactlyOnceWith(montageTexts.exportFailed(result.error), 'error');
+    expect(notify.mock.calls[0][0]).toContain(result.error);
+    expect(api.montage.export).not.toHaveBeenCalled();
+    expect(api.montage.apply).not.toHaveBeenCalled();
+    expect(api.montage.save).not.toHaveBeenCalled();
   });
   it.each(['unmount', 'project', 'return'] as const)('поздний terminal после %s не сообщает чужой итог', async (change) => {
     await remount('running');

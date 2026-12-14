@@ -20,8 +20,10 @@ vi.mock('react', async (original) => {
   };
 });
 const notify = vi.fn();
-const describeError = (reason: unknown) => String(reason);
-vi.mock('../../state', () => ({ useApp: () => ({ notify, describeError }) }));
+vi.mock('../../state', async (original) => {
+  const { describeError } = await original<typeof import('../../state')>();
+  return { useApp: () => ({ notify, describeError }) };
+});
 const api = { montage: { view: vi.fn(), load: vi.fn(), save: vi.fn(), apply: vi.fn(), export: vi.fn() } };
 const shots = ['M01'];
 const preferred = {};
@@ -185,14 +187,35 @@ describe('метаданные во время монтажного жеста',
 });
 
 describe('входы применения монтажа', () => {
-  it('не открывает подтверждение и не запускает API для известного неверного окна', async () => {
-    const before = render();
-    before.commit({ ...before.draft, audio: { ...before.draft.audio, start_frame: 1, end_frame_exclusive: 49 } });
-    render().requestApply();
+  // Длины совпадают и обе дорожки помещаются в исходниках. Только применение требует сохранить внешние края.
+  it.each(['start', 'end', 'both'] as const)('блокирует применение при сдвиге края %s и сохраняет правку', async (edge) => {
+    const draft = structuredClone(render().draft);
+    if (edge === 'both') {
+      draft.audio.start_frame++;
+      draft.audio.end_frame_exclusive++;
+    } else if (edge === 'start') {
+      draft.audio.start_frame++;
+      draft.clips[0].source_start_frame++;
+    } else {
+      draft.audio.end_frame_exclusive--;
+      draft.clips[0].source_end_frame_exclusive--;
+    }
+    render().commit(draft);
+    const page = render();
+    expect(page.exportProblem).toBeNull();
+    expect(page.applyProblem).toBe(montageTexts.applyOuterBounds);
+    page.requestApply();
     expect(render().applyOpen).toBe(false);
-    await render().apply();
+    await page.apply();
+    expect(notify).toHaveBeenCalledExactlyOnceWith(montageTexts.applyOuterBounds, 'error');
     expect(api.montage.apply).not.toHaveBeenCalled();
-    expect(notify).toHaveBeenCalledWith(expect.stringContaining('начало первого'), 'error');
+    expect(api.montage.save).not.toHaveBeenCalled();
+    expect(api.montage.export).not.toHaveBeenCalled();
+    expect(render().draft).toEqual(draft);
+    expect(render().dirty).toBe(true);
+    render().dispatch({ type: 'undo' });
+    render().requestApply();
+    expect(render().applyOpen).toBe(true);
   });
 
   it('открывает подтверждение пригодного монтажа', () => {

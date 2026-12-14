@@ -85,7 +85,13 @@ describe('Тексты ручного монтажа', () => {
     expect(montageTexts.removeDescription(undefined)).toBe('Фрагмент плана «undefined» будет удалён из монтажа. Исходный файл сохранится.');
     expect(montageTexts.removeDescription('M<&>')).toBe('Фрагмент плана «M<&>» будет удалён из монтажа. Исходный файл сохранится.');
     expect(montageTexts.videoSaved('C:\\Проект\\<>&".mp4')).toBe('Проба сохранена: C:\\Проект\\<>&".mp4');
-    expect(montageTexts.videoOpenFailed({ scene: 'M<&>', path: 'assets/<>&.mp4' })).toBe('Не удалось открыть видео M<&>: assets/<>&.mp4');
+    // При сбое превью пользователь должен узнать план, путь и способ восстановить материал.
+    const scene = 'M<&>';
+    const path = 'assets/<>&.mp4';
+    const failure = montageTexts.videoOpenFailed({ scene, path });
+    expect(failure).toContain(scene);
+    expect(failure).toContain(path);
+    expect(failure).toContain('Выберите материал заново.');
     expect(montageTexts.playerWindowFailed('<>&')).toBe('Не удалось открыть или закрыть окно плеера: <>&');
     expect(montageTexts.exportFailed('<>&')).toBe('Экспорт MP4 не выполнен. <>&');
     expect(montageTexts.applyFailed('<>&')).toBe('Применение к планам не выполнено. <>&');
@@ -145,13 +151,26 @@ describe('Тексты ручного монтажа', () => {
     const text = textContent(html);
     expect(text).toContain('Выбранный план · M1');
     expect(text).toContain('В исходнике: 00:03:00 — 00:04:00 · 30 кадров');
-    expect(text).toContain('Ожидаем метаданные длины исходника. Расширение конца станет доступно после загрузки видео.');
     expect(text).not.toContain('Общий стык');
     expect(html).toContain('assets/&lt;роль&gt;&amp;&quot;.mp4');
     expect(html).not.toContain('<роль>');
     const next = { ...clip, id: 'M2', scene: 'M2' };
     const withNext = textContent(renderToStaticMarkup(createElement(MontageClipEditor, { ...props, draft: { ...draft, clips: [clip, next] }, clip })));
     expect(withNext).toContain('Общий стык M1 → M2: кадры переходят от одного плана другому, длина монтажа сохраняется.');
+  });
+
+  // Верхняя граница поля и подсказка должны меняться вместе, не сдвигая выбранный конец.
+  it.each([null, 150])('ограничивает конец обрезки при длине видео %s', (frames) => {
+    const selected = { ...clip, source_frames: frames };
+    const props = { draft: { ...draft, clips: [selected] }, clip: selected, onChange: noop, onRequestRemove: noop, disabled: false, disabledReason: '' };
+    const html = renderToStaticMarkup(createElement(MontageClipEditor, props));
+    const end = html.match(/<input\b[^>]*>/g)?.find((field) => field.includes(`value="${clip.source_end_frame_exclusive}"`));
+    expect(end).toContain(`max="${frames ?? clip.source_end_frame_exclusive}"`);
+    const text = textContent(html);
+    if (frames === null) {
+      expect(text).toContain(montageTexts.awaitSourceMetadata);
+      expect(text).toContain('Расширение конца станет доступно после загрузки видео.');
+    } else expect(text).not.toContain(montageTexts.awaitSourceMetadata);
   });
 
   it('SSR применения вычисляет новые границы последовательным курсором и не читает отсутствующий canonical', () => {

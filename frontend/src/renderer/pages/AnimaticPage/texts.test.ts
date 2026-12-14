@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { AnimaticShot, AnimaticView } from '@shared/types';
 import { animaticTexts } from '@shared/texts/animatic';
+import { commonTexts } from '@shared/texts/common';
+import { button } from '../../testing/productionButtons';
 import { AnimaticPlayer } from './components/AnimaticPlayer';
 import { AnimaticHeader } from './components/AnimaticHeader';
 import { ShotCard } from './components/ShotCard';
@@ -86,11 +88,12 @@ describe('тексты просмотра аниматика', () => {
       counts: { video: 1, cards: 0, keyframes: 0 }
     };
     const markup = renderToStaticMarkup(createElement(AnimaticHeader, { built, running: false, onRefresh: () => {}, onBuild: async () => {} }));
-    expect(markup).toContain(fresh ? 'Проба собрана' : 'устарел');
-    expect(markup).not.toContain('Принять');
-    expect(markup).not.toContain('Вернуть на просмотр');
-    const buttons = markup.match(/<button[^>]*>/g) ?? [];
-    expect(buttons.length).toBeGreaterThan(0);
-    expect(buttons.every((button) => !button.includes('disabled'))).toBe(true);
+    const header = animaticTexts.header;
+    expect(markup).toContain(renderToStaticMarkup(fresh ? header.built : header.stale));
+    expect(markup).not.toContain(renderToStaticMarkup(fresh ? header.stale : header.built));
+    // У самостоятельной пробы только обновление, проверка и пересборка, без действий приёмки.
+    const actions = [commonTexts.refresh, commonTexts.check, header.rebuild];
+    expect(markup.match(/<button\b/g)).toHaveLength(actions.length);
+    for (const label of actions) expect(button(markup, label)).not.toMatch(/<button[^>]*\bdisabled=/);
   });
 });

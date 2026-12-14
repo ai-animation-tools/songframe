@@ -1,19 +1,24 @@
-import { createElement, type ReactNode } from 'react';
+import { createElement, type ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DerivedShotView } from '@shared/derived-shot';
+import { commonTexts } from '@shared/texts/common';
+import { derivedShotTexts as texts } from '@shared/texts/derived-shot';
+import type { ConfirmationDialog } from '../../../components/ConfirmationDialog';
+import { buttonHint } from '../../../components/buttonHint';
 import type { useDerivedShot } from '../useDerivedShot';
 import { derivedActionReasons, recipeDraft } from '../derivedRecipeForm';
 import { DerivedShotPanel } from './DerivedShotPanel';
 
-const fixture = vi.hoisted(() => ({ form: null as ReturnType<typeof useDerivedShot> | null, confirmation: null as Record<string, unknown> | null }));
+type Confirmation = ComponentProps<typeof ConfirmationDialog>;
+const fixture = vi.hoisted(() => ({ form: null as ReturnType<typeof useDerivedShot> | null, confirmation: null as Confirmation | null }));
 vi.mock('../useDerivedShot', () => ({ useDerivedShot: () => fixture.form }));
 // Портал не попадает в SSR; проверяем переданные видимому подтверждению последствия и обычную локальную кнопку.
 vi.mock('../../../components/ConfirmationDialog', () => ({
-  ConfirmationDialog: (props: Record<string, unknown>) => {
+  ConfirmationDialog: (props: Confirmation) => {
     fixture.confirmation = props;
-    return props.open ? createElement('section', null, props.title as ReactNode, props.description as ReactNode) : null;
+    return props.open ? createElement('section', null, props.title, props.description) : null;
   }
 }));
 function view(): DerivedShotView {
@@ -74,7 +79,8 @@ function render(): string {
   return renderToStaticMarkup(createElement(MemoryRouter, null, createElement(DerivedShotPanel, { project: '/project', shot: 'M02', onApplied: vi.fn() })));
 }
 function button(html: string, label: string) {
-  const button = [...html.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)].find(([markup]) => markup.includes(label));
+  const caption = renderToStaticMarkup(label);
+  const button = [...html.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)].find(([markup]) => markup.includes(caption));
   if (!button) throw new Error(`Нет кнопки ${label}`);
   return button[0];
 }
@@ -96,8 +102,8 @@ describe('панель производного плана', () => {
     expect(html).toContain('aria-label="Предпросмотр производного плана"');
     expect(html).toContain('src="songframe-file:///source.mp4?v=source-v2"');
     expect(html).toContain('src="songframe-file:///preview.mp4"');
-    expect(button(html, 'Собрать заново')).not.toContain('disabled=""');
-    expect(button(html, 'Принять результат')).not.toContain('disabled=""');
+    expect(button(html, texts.rebuild)).not.toContain('disabled=""');
+    expect(button(html, texts.accept)).not.toContain('disabled=""');
     expect(html).not.toContain('Codex');
     expect(html).not.toContain('Claude');
     expect(fixture.form!.build).not.toHaveBeenCalled();
@@ -105,31 +111,42 @@ describe('панель производного плана', () => {
   });
 
   it('показывает устаревший кандидат, причину блокировки и оставляет повтор сборки доступным', () => {
-    form({ ...view(), preview: { ...view().preview!, fresh: false, problem: 'Клип источника изменился.' } });
+    const problem = 'Клип источника изменился.';
+    form({ ...view(), preview: { ...view().preview!, fresh: false, problem } });
     const html = render();
-    expect(html).toContain('Клип источника изменился.');
+    // Подсказка кнопки остаётся в HTML даже при потере видимого предупреждения.
+    expect(html).toContain(`>${renderToStaticMarkup(problem)}<`);
     expect(html).toContain('src="songframe-file:///preview.mp4"');
-    expect(button(html, 'Принять результат')).toContain('disabled=""');
-    expect(button(html, 'Принять результат')).toContain('Клип источника изменился.');
-    expect(button(html, 'Собрать заново')).not.toContain('disabled=""');
+    expect(button(html, texts.accept)).toContain('disabled=""');
+    expect(button(html, texts.accept)).toContain(`title="${renderToStaticMarkup(buttonHint(undefined, problem))}"`);
+    expect(button(html, texts.rebuild)).not.toContain('disabled=""');
   });
 
   it('при выполнении задания оставляет просмотр, блокируя повторные операции с объяснением', () => {
     form(view(), true);
     const html = render();
     expect(html).toContain('src="songframe-file:///preview.mp4"');
-    expect(button(html, 'Собрать заново')).toContain('disabled=""');
-    expect(button(html, 'Принять результат')).toContain('disabled=""');
-    expect(button(html, 'Сохранить')).toContain('Дождитесь завершения текущей операции.');
+    for (const label of [texts.rebuild, texts.accept, commonTexts.save]) {
+      const action = button(html, label);
+      expect(action).toContain('disabled=""');
+      expect(action).toContain(`title="${renderToStaticMarkup(buttonHint(undefined, texts.busy))}"`);
+    }
   });
 
   it('для замены передаёт общему подтверждению последствия и обычную локальную кнопку', () => {
-    form({ ...view(), hasAsset: true, targetExists: true }).replacement = true;
+    const current = form({ ...view(), hasAsset: true, targetExists: true });
+    current.replacement = true;
     const html = render();
-    expect(html).toContain('Принятый комплект M02 будет заменён');
+    expect(button(html, texts.replace)).not.toContain('disabled=""');
+    expect(fixture.confirmation?.open).toBe(true);
+    expect(fixture.confirmation?.description).toBe(texts.replaceDescription({ shot: 'M02' }));
     expect(fixture.confirmation?.confirmColor).toBe('error');
-    expect(fixture.confirmation?.confirmLabel).toBe('Заменить принятый комплект');
+    expect(fixture.confirmation?.confirmLabel).toBe(texts.replace);
+    expect(fixture.confirmation?.confirmDisabled).toBe(false);
     expect(fixture.confirmation?.confirmAgent).toBeUndefined();
-    expect(fixture.form!.confirmReplacement).not.toHaveBeenCalled();
+    expect(current.confirmReplacement).not.toHaveBeenCalled();
+    fixture.confirmation!.onConfirm();
+    expect(current.confirmReplacement).toHaveBeenCalledOnce();
+    expect(current.requestAccept).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,7 @@
 import type * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DerivedShotApi, DerivedShotView } from '@shared/derived-shot';
+import { derivedShotTexts as texts } from '@shared/texts/derived-shot';
 import type { JobInfo } from '@shared/types';
 import { useDerivedShot } from './useDerivedShot';
 
@@ -118,7 +119,10 @@ describe('локальная сборка производного плана', 
   it('не угадывает операцию из постановки, не запускает сборку или приёмку при открытии', async () => {
     const form = await loaded({ ...shotView(), recipe: null, preview: null });
     expect(form.draft.mode).toBe('');
-    expect(form.reasons?.build).toContain('выберите способ');
+    expect(form.reasons).toMatchObject({ recipe: null, build: texts.chooseModeReason, save: texts.chooseModeReason });
+    await form.build();
+    await form.save();
+    expect(api.save).not.toHaveBeenCalled();
     expect(api.build).not.toHaveBeenCalled();
     expect(api.accept).not.toHaveBeenCalled();
   });
@@ -146,18 +150,20 @@ describe('локальная сборка производного плана', 
   });
 
   it('сохраняет черновик без FFmpeg, провайдера и доступного источника', async () => {
+    const problem = 'Источник отсутствует.';
     let form = await loaded({
       ...shotView(),
       recipe: null,
       preview: null,
       sourceFrames: 0,
-      problem: 'Источник отсутствует.',
+      problem,
       toolsProblem: 'FFmpeg не найден.'
     });
     form.change({ mode: 'still', start: '0', end: '', frame: '5', smooth: false });
     form = Draw();
-    expect(form.reasons?.build).toBe('Источник отсутствует.');
+    expect(form.reasons?.build).toBe(problem);
     expect(form.reasons?.save).toBeNull();
+    await form.build();
     await form.save();
     expect(api.save).toHaveBeenCalledExactlyOnceWith('/a', 'M02', { mode: 'still', frame: 5 });
     expect(api.build).not.toHaveBeenCalled();
@@ -170,19 +176,28 @@ describe('локальная сборка производного плана', 
     await form.retry();
     form = Draw();
     expect(form.draft.start).toBe('20');
-    expect(form.reasons?.accept).toContain('Сохраните рецепт');
+    // До записи мешают правки, после неё — расхождение с рецептом показанного видео.
+    expect(form.reasons).toMatchObject({ dirty: true, accept: texts.saveFirst, save: null });
     form.requestAccept();
     expect(api.accept).not.toHaveBeenCalled();
     await form.save();
     form = Draw();
-    expect(form.reasons?.accept).toContain('отличается');
+    expect(api.save).toHaveBeenCalledExactlyOnceWith('/a', 'M02', { mode: 'trim', start_frame: 20 });
+    expect(form.view?.preview?.recipe).toEqual({ mode: 'trim', start_frame: 10 });
+    expect(form.reasons).toMatchObject({ dirty: false, accept: texts.previewDiffers, build: null });
     form.requestAccept();
     expect(api.accept).not.toHaveBeenCalled();
+    expect(api.build).not.toHaveBeenCalled();
+    await form.build();
+    expect(api.build).toHaveBeenCalledExactlyOnceWith('/a', 'M02', { mode: 'trim', start_frame: 20 });
   });
 
   it('при потере FFmpeg блокирует приёмку готового кандидата, сохраняя доступ к черновику', async () => {
-    let form = await loaded({ ...shotView(), toolsProblem: 'FFmpeg не найден.' });
-    expect(form.reasons?.accept).toBe('FFmpeg не найден.');
+    const toolsProblem = 'FFmpeg не найден.';
+    let form = await loaded({ ...shotView(), toolsProblem });
+    expect(form.reasons).toMatchObject({ accept: toolsProblem, build: toolsProblem });
+    await form.build();
+    expect(api.build).not.toHaveBeenCalled();
     form.requestAccept();
     expect(api.accept).not.toHaveBeenCalled();
     form.change({ ...form.draft, start: '20' });
@@ -211,6 +226,14 @@ describe('локальная сборка производного плана', 
     expect(onApplied).not.toHaveBeenCalled();
     expect(fixture.notify).not.toHaveBeenCalled();
     expect(Draw().busy).toBe(true);
+    // При повторном нажатии задание уже выполняется, но первый запрос завершён.
+    form = Draw();
+    form.requestAccept();
+    await form.build();
+    await form.save();
+    expect(api.accept).toHaveBeenCalledOnce();
+    expect(api.build).not.toHaveBeenCalled();
+    expect(api.save).not.toHaveBeenCalled();
     api.view.mockResolvedValue({
       ...shotView(),
       job: { ...job, status, error: status === 'failed' ? 'Сбой записи.' : undefined },
@@ -226,16 +249,24 @@ describe('локальная сборка производного плана', 
       await settle();
       expect(api.accept).toHaveBeenCalledTimes(2);
       expect(api.build).not.toHaveBeenCalled();
-    } else expect(form.reasons?.accept).toContain('уже принят');
+    } else {
+      expect(form.reasons?.accept).toBe(texts.alreadyAccepted);
+      form.requestAccept();
+      expect(api.accept).toHaveBeenCalledOnce();
+    }
   });
 
   it('не теряет кандидат после ошибки приёмки и повторяет принятие без пересборки', async () => {
     let form = await loaded();
-    api.accept.mockRejectedValueOnce(new Error('Запись assets не удалась.'));
+    const failure = new Error('Запись assets не удалась.');
+    api.accept.mockRejectedValueOnce(failure);
     form.requestAccept();
     await settle();
     form = Draw();
-    expect(form.error).toBe('Запись assets не удалась.');
+    expect(form.error).toBe(failure.message);
+    expect(fixture.notify).toHaveBeenCalledExactlyOnceWith(failure.message, 'error');
+    expect(onApplied).not.toHaveBeenCalled();
+    expect(form.reasons?.accept).toBeNull();
     expect(form.view?.preview?.id).toBe('preview-1');
     form.requestAccept();
     await settle();
@@ -424,11 +455,16 @@ describe('локальная сборка производного плана', 
     const cleanup = fixture.effects[1]()!;
     await settle();
     expect(api.view).toHaveBeenCalledTimes(1);
-    api.view.mockResolvedValue({ ...shotView(), preview: { ...shotView().preview!, fresh: false, problem: 'Источник изменён.' } });
+    const problem = 'Источник изменён.';
+    api.view.mockResolvedValue({ ...shotView(), preview: { ...shotView().preview!, fresh: false, problem } });
     await vi.advanceTimersByTimeAsync(1800);
     expect(Draw().view?.preview?.fresh).toBe(false);
-    expect(Draw().reasons?.accept).toBe('Источник изменён.');
+    const form = Draw();
+    expect(form.reasons).toMatchObject({ accept: problem, build: null });
     expect(api.accept).not.toHaveBeenCalled();
+    form.requestAccept();
+    expect(api.accept).not.toHaveBeenCalled();
+    expect(api.build).not.toHaveBeenCalled();
     cleanup();
     await vi.advanceTimersByTimeAsync(3600);
     expect(api.view).toHaveBeenCalledTimes(2);

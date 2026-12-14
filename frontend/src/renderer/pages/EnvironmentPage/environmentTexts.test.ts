@@ -4,6 +4,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { AppState, EnvironmentCheck } from '@shared/types';
 import { environmentTexts } from '@shared/texts/environment';
+import { commonTexts } from '@shared/texts/common';
+import * as actions from '../../components/ActionButton';
 import { ApplicationResources } from './components/ApplicationResources';
 import { EnvironmentCheckRow, type ProviderLogin } from './components/EnvironmentCheckRow';
 import { EnvironmentDiagnostics } from './components/EnvironmentDiagnostics';
@@ -11,6 +13,13 @@ import { EnvironmentDiagnostics } from './components/EnvironmentDiagnostics';
 const sample = '«Тест» <script> & C:\\путь\\модель';
 const check: EnvironmentCheck = { id: 'fixture', label: sample, ok: true, detail: 'Готово', hint: '', productionOnly: false, loginProvider: 'fixture' };
 const text = (html: string): string => html.replace(/<style[^>]*>[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, '');
+
+// Проверяем доступность именно подписанного действия. В ожидании одновременно видны вход и отмена.
+function expectAction(html: string, label: string, disabled: boolean) {
+  const button = [...html.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)].find(([markup]) => text(markup) === label);
+  expect(button, label).toBeDefined();
+  expect(button![0].includes('disabled=""')).toBe(disabled);
+}
 
 function row(login: Partial<ProviderLogin> = {}, result: Partial<EnvironmentCheck> = {}): string {
   return renderToStaticMarkup(
@@ -42,15 +51,22 @@ describe('тексты среды', () => {
   it('сохраняет условную ссылку входа, точный текст вокруг неё и экранирование URL', () => {
     const html = row({ authorizeUrl: 'https://example.test/login?a=1&b=%22', onCancel: vi.fn() });
     expect(html).toContain('href="https://example.test/login?a=1&amp;b=%22" target="_blank" rel="noreferrer"');
-    expect(text(html)).toContain(
-      'Страница входа открыта в браузере; приложение ждёт подтверждения до 5 минут. Если браузер не открылся, откройте страницу входа.'
-    );
-    expect(text(html)).toContain('Отменить вход');
+    // Провайдер ждёт подтверждения 300 секунд. Подпись в минутах должна сохранить срок после редактуры.
+    expect(environmentTexts.loginWaiting.match(/\d+/g)).toEqual(['5']);
+    const invitation = environmentTexts.browserNotOpened.replace('{link}', environmentTexts.openLogin);
+    expect(text(html)).toContain(environmentTexts.loginWaiting + invitation);
+    expect(html).toContain(`>${environmentTexts.openLogin}</a>`);
+    expectAction(html, environmentTexts.cancelLogin, false);
+    expectAction(html, environmentTexts.changeAccount, true);
     const withoutUrl = row();
-    expect(text(withoutUrl)).toContain('Страница входа открыта в браузере; приложение ждёт подтверждения до 5 минут. ');
-    expect(text(withoutUrl)).not.toContain('Если браузер');
+    expect(text(withoutUrl)).toContain(environmentTexts.loginWaiting);
+    expect(text(withoutUrl)).not.toContain(invitation);
     expect(withoutUrl).not.toContain('href=');
-    expect(text(row({ loggingIn: false, authorizeUrl: 'https://example.test' }))).not.toContain('Страница входа открыта');
+    expect(text(withoutUrl)).not.toContain(environmentTexts.cancelLogin);
+    const finished = row({ loggingIn: false, authorizeUrl: 'https://example.test', onCancel: vi.fn() });
+    expect(text(finished)).not.toContain(environmentTexts.loginWaiting);
+    expect(text(finished)).not.toContain(environmentTexts.cancelLogin);
+    expect(finished).not.toContain('href=');
     expect(html).not.toContain('<script>');
     expect(html).toContain('«Тест» &lt;script&gt; &amp; C:\\путь\\модель');
   });
@@ -67,17 +83,44 @@ describe('тексты среды', () => {
     expect(html).toContain('<button');
     if (login.authorizeUrl) {
       expect(html).toContain('href="https://example.test/login"');
-      expect(text(html)).toContain('Отменить вход');
+      expectAction(html, environmentTexts.cancelLogin, false);
     }
   });
 
   it.each([
-    ['checking', 'Проверка входа'],
-    ['authenticated', 'Сменить аккаунт'],
-    ['unauthenticated', 'Войти'],
-    ['unknown', 'Проверить вход']
-  ] as const)('сохраняет подпись действия статуса %s', (status, label) => {
-    expect(text(row({ status, loggingIn: false, onCheck: vi.fn() }))).toContain(label);
+    ['checking', environmentTexts.checkingLogin],
+    ['authenticated', environmentTexts.changeAccount],
+    ['unauthenticated', environmentTexts.login],
+    ['unknown', environmentTexts.checkLogin]
+  ] as const)('статус %s определяет доступное действие и обработчик', async (status, label) => {
+    const onCheck = vi.fn();
+    const onLogin = vi.fn();
+    const action = vi.spyOn(actions, 'ActionButton');
+    try {
+      const html = row({ status, loggingIn: false, onCheck, onLogin });
+      expectAction(html, label, status === 'checking');
+      if (status === 'checking') expect(html).toContain(environmentTexts.waitForAuth);
+      else await action.mock.lastCall![0].onClick!({} as never);
+      expect(onCheck).toHaveBeenCalledTimes(status === 'unknown' ? 1 : 0);
+      expect(onLogin).toHaveBeenCalledTimes(status === 'authenticated' || status === 'unauthenticated' ? 1 : 0);
+    } finally {
+      action.mockRestore();
+    }
+  });
+
+  it('объясняет запрет входа до завершения проверки, при отказе и без сети', () => {
+    const login = { status: 'unauthenticated', loggingIn: false } as const;
+    for (const [html, reason] of [
+      [row({ ...login, offline: true }), commonTexts.network.actionOffline],
+      [row(login, { status: 'running' }), environmentTexts.waitForEnvironment],
+      [row(login, { ok: false }), environmentTexts.fixCheckProblem]
+    ]) {
+      expectAction(html, environmentTexts.login, true);
+      expect(html).toContain(reason);
+    }
+    const unknown = row({ status: 'unknown', loggingIn: false });
+    expectAction(unknown, environmentTexts.checkLogin, true);
+    expect(unknown).toContain(environmentTexts.repeatEnvironment);
   });
 
   it('показывает проверяемую строку и её время с точностью до десятой секунды', () => {
@@ -96,10 +139,24 @@ describe('тексты среды', () => {
     expect(html).not.toContain('<script>');
   });
 
-  it('экранирует ошибки и списки зависимостей без потери диагностических фраз', () => {
-    const html = renderToStaticMarkup(createElement(EnvironmentDiagnostics, { checks: [{ ...check, ok: false }], loading: false, error: sample }));
-    expect(text(html)).toContain('Не удалось завершить проверку: «Тест» &lt;script&gt; &amp; C:\\путь\\модель. Показаны последние доступные результаты.');
-    expect(text(html)).toContain('Без этого приложение работает не полностью: «Тест» &lt;script&gt; &amp; C:\\путь\\модель.');
+  it('экранирует ошибки и разделяет основные и производственные зависимости', () => {
+    const diagnostics = (checks: EnvironmentCheck[], error: string | null = null) =>
+      renderToStaticMarkup(createElement(EnvironmentDiagnostics, { checks, loading: false, error }));
+    const failed = { ...check, ok: false };
+    const html = diagnostics([failed], sample);
+    // В самом словаре целые фразы уже проверены выше. Здесь важны выбор сообщения и точная передача данных.
+    const escaped = renderToStaticMarkup(sample);
+    expect(text(html)).toContain(environmentTexts.checkInterrupted(escaped));
+    expect(text(html)).toContain(environmentTexts.missingCore(escaped));
+    expect(text(html)).not.toContain(environmentTexts.missingProduction(escaped));
     expect(html).not.toContain('<script>');
+    const production = diagnostics([{ ...failed, productionOnly: true }]);
+    expect(text(production)).toContain(environmentTexts.missingProduction(escaped));
+    expect(production).toContain('MuiAlert-standardWarning');
+    expect(production).not.toContain('MuiAlert-standardError');
+    const pending = diagnostics([{ ...failed, status: 'pending' }]);
+    expect(pending).not.toContain('role="alert"');
+    expect(text(diagnostics([check], sample))).not.toContain(environmentTexts.resourcesAvailable);
+    expect(text(diagnostics([check]))).toContain(environmentTexts.resourcesAvailable);
   });
 });

@@ -1,6 +1,7 @@
 /** Страница восстанавливает вход из локального снимка API, без CLI, браузера и сети. */
 import type * as React from 'react';
-import type { EnvironmentCheck } from '@shared/types';
+import { environmentTexts } from '@shared/texts/environment';
+import type { EnvironmentCheck, ProviderBalance } from '@shared/types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HookHarness, deferred, settle } from '../../testing/hookHarness';
 import { EnvironmentPage } from './EnvironmentPage';
@@ -26,7 +27,7 @@ describe('«Окружение» после возврата к входу', () 
   const activeLogins = vi.fn<() => Promise<Record<string, string>>>();
   const checkEnvironment = vi.fn(async () => [check]);
   const providerAuth = vi.fn<(id: string) => Promise<{ status: 'authenticated' | 'unauthenticated' }>>();
-  const providerBalance = vi.fn(async () => null);
+  const providerBalance = vi.fn<(id: string) => Promise<ProviderBalance | null>>();
   const loginProvider = vi.fn<(id: string) => Promise<{ ok: boolean; message: string }>>();
   const cancelLogin = vi.fn(async () => undefined);
   const unsubscribe = vi.fn();
@@ -44,6 +45,8 @@ describe('«Окружение» после возврата к входу', () 
     harness = new HookHarness();
     vi.useFakeTimers();
     vi.clearAllMocks();
+    loginProvider.mockReset().mockResolvedValue({ ok: true, message: 'Готово' });
+    providerBalance.mockReset().mockResolvedValue(null);
     activeLogins.mockReset().mockResolvedValue({});
     providerAuth.mockReset().mockResolvedValue({ status: 'unauthenticated' });
     vi.stubGlobal('window', {
@@ -83,6 +86,8 @@ describe('«Окружение» после возврата к входу', () 
     render();
     await settle();
     expect(row().status).toBe('checking');
+    await row().onLogin();
+    expect(loginProvider).not.toHaveBeenCalled();
     expect(providerAuth).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1000);
     expect(row().status).toBe('authenticated');
@@ -108,15 +113,73 @@ describe('«Окружение» после возврата к входу', () 
     render();
     await settle();
     const login = row().onLogin();
+    expect(loginProvider).toHaveBeenCalledExactlyOnceWith(provider);
     harness.unmount();
     harness = new HookHarness();
     activeLogins.mockResolvedValueOnce({ [provider]: url });
     render();
     await settle();
+    expect(row()).toMatchObject({ loggingIn: true, authorizeUrl: url });
     row().onCancel?.();
-    result.resolve({ ok: false, message: 'Вход отменён.' });
+    const message = 'Ожидание остановлено пользователем.';
+    result.resolve({ ok: false, message });
     await login;
-    expect(app.notify).toHaveBeenCalledWith('Вход отменён.', 'error');
-    expect(cancelLogin).toHaveBeenCalledWith(provider);
+    expect(app.notify).toHaveBeenCalledExactlyOnceWith(message, 'error');
+    expect(cancelLogin).toHaveBeenCalledExactlyOnceWith(provider);
+    expect(loginProvider).toHaveBeenCalledOnce();
+    expect(providerAuth).toHaveBeenCalledOnce();
+    expect(providerBalance).not.toHaveBeenCalled();
+    expect(app.refreshAiAccess).toHaveBeenCalledOnce();
+  });
+
+  it('двойное нажатие открывает один вход, затем перечитывает статус, доступ и остаток', async () => {
+    const result = deferred<{ ok: boolean; message: string }>();
+    const balance = { credits: 0, checkedAt: '2026-10-25T10:00:00Z' };
+    providerBalance.mockResolvedValue(balance);
+    loginProvider.mockReturnValueOnce(result.promise);
+    render();
+    await settle();
+    const login = row();
+    expect(login.status).toBe('unauthenticated');
+    expect(providerBalance).not.toHaveBeenCalled();
+    const first = login.onLogin();
+    const second = login.onLogin();
+    expect(loginProvider).toHaveBeenCalledExactlyOnceWith(provider);
+    expect(row().loggingIn).toBe(true);
+    expect(app.notify).not.toHaveBeenCalled();
+    providerAuth.mockResolvedValue({ status: 'authenticated' });
+    const message = 'Проверка завершена.';
+    result.resolve({ ok: true, message });
+    await Promise.all([first, second]);
+    await settle();
+    expect(app.notify).toHaveBeenCalledExactlyOnceWith(message, 'success');
+    expect(row()).toMatchObject({ loggingIn: false, status: 'authenticated', balance });
+    expect(providerAuth.mock.calls).toEqual([[provider], [provider]]);
+    expect(providerBalance).toHaveBeenCalledExactlyOnceWith(provider);
+    expect(app.refreshAiAccess).toHaveBeenCalledOnce();
+    expect(cancelLogin).not.toHaveBeenCalled();
+  });
+
+  it('после ошибки проверки повторяет только диагностику и не возвращает поздний остаток', async () => {
+    const old = deferred<ProviderBalance | null>();
+    providerAuth.mockResolvedValue({ status: 'authenticated' });
+    providerBalance.mockReturnValueOnce(old.promise);
+    render();
+    await settle();
+    expect(providerBalance).toHaveBeenCalledExactlyOnceWith(provider);
+    const reason = 'Диагностика недоступна';
+    providerAuth.mockRejectedValueOnce(reason);
+    const retry = row().onCheck!;
+    await Promise.all([retry(), retry()]);
+    expect(row()).toMatchObject({ status: 'unknown', message: environmentTexts.authCheckFailed(reason) });
+    expect(providerAuth).toHaveBeenCalledTimes(2);
+    old.resolve({ credits: 50, checkedAt: '2026-10-25T10:00:00Z' });
+    await settle();
+    expect(row().balance).toBeUndefined();
+    expect(providerBalance).toHaveBeenCalledOnce();
+    await row().onCheck!();
+    expect(row().status).toBe('authenticated');
+    expect(providerBalance).toHaveBeenCalledTimes(2);
+    expect(loginProvider).not.toHaveBeenCalled();
   });
 });

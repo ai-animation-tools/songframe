@@ -3,12 +3,16 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
+import { commonTexts } from '@shared/texts/common';
+import { settingsTexts } from '@shared/texts/settings';
+import { agentTitle } from '@shared/agent-providers';
+import { AgentSettingsSection } from './components/AgentSettingsSection';
 import { SettingsPage } from './SettingsPage';
 import { useAgentSettings } from './useAgentSettings';
 import { useInstalledAgents } from './useInstalledAgents';
 
 vi.mock('../../state', () => ({
-  useApp: () => ({ notify: vi.fn(), describeError: String, agentProvider: 'codex' }),
+  useApp: () => ({ notify: vi.fn(), describeError: String, agentProvider: 'codex', online: true }),
   useOptionalApp: () => null
 }));
 vi.mock('./useAgentSettings', () => ({ useAgentSettings: vi.fn() }));
@@ -31,19 +35,41 @@ beforeEach(() => {
   });
 });
 
+// У кнопки проверки есть одноимённые соседи вне формы. Ищем подпись целиком в пределах блока агента.
+function expectProfileActions(html: string, reason: string | null) {
+  const buttons = [...html.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)].map(([button]) => button);
+  for (const label of [settingsTexts.saveAgent, commonTexts.check]) {
+    const button = buttons.find((markup) => markup.endsWith(renderToStaticMarkup(label) + '</button>'));
+    expect(button, label).toBeDefined();
+    expect(button!.includes('disabled=""')).toBe(!!reason);
+    if (reason) expect(button).toContain(reason);
+  }
+  const input = html.match(/<input[^>]*role="combobox"[^>]*>/)?.[0];
+  expect(input?.includes('disabled=""')).toBe(!!reason);
+  expect(html.includes(settingsTexts.accountTitle)).toBe(!reason);
+}
+
 describe('сохранение профиля до загрузки', () => {
-  it('блокирует Save текстового провайдера до ответа getProviderSettings', () => {
+  const render = () => renderToStaticMarkup(createElement(MemoryRouter, null, createElement(AgentSettingsSection)));
+
+  it('до ответа профиль недоступен для записи и проверки', () => {
     vi.mocked(useAgentSettings).mockReturnValue({ ...vi.mocked(useAgentSettings)(), profileLoading: true });
-    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(SettingsPage)));
-    expect(html).toContain('Загрузка профиля агента');
-    expect(html).toMatch(/<button[^>]*disabled[^>]*>(?:(?!<\/button>)[\s\S])*Сохранить настройки агента<\/button>/);
+    const html = render();
+    expect(html).toContain(`aria-label="${settingsTexts.loadingProfile}"`);
+    expectProfileActions(html, settingsTexts.profileLoading);
   });
 
   it('не разрешает затереть профиль после ошибки его загрузки', () => {
-    vi.mocked(useAgentSettings).mockReturnValue({ ...vi.mocked(useAgentSettings)(), profileError: 'Профиль не прочитан' });
-    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(SettingsPage)));
-    expect(html).toContain('Профиль не прочитан');
-    expect(html).toMatch(/<button[^>]*disabled[^>]*>(?:(?!<\/button>)[\s\S])*Сохранить настройки агента<\/button>/);
+    const profileError = 'Профиль не прочитан';
+    vi.mocked(useAgentSettings).mockReturnValue({ ...vi.mocked(useAgentSettings)(), profileError });
+    const html = render();
+    expect(html).toContain(profileError);
+    expect(html).toContain('MuiAlert-standardError');
+    expectProfileActions(html, settingsTexts.profileFailed);
+  });
+
+  it('после загрузки разрешает правку, сохранение и проверку', () => {
+    expectProfileActions(render(), null);
   });
 });
 
@@ -72,15 +98,18 @@ describe('CLI находится только автоматически', () =>
 });
 
 describe('Выбор только найденных агентов', () => {
-  const radioDisabled = (html: string, provider: string): boolean =>
-    new RegExp(`<input[^>]*disabled=""[^>]*value="${provider}"|<input[^>]*value="${provider}"[^>]*disabled=""`).test(html);
+  const radioDisabled = (html: string, provider: string): boolean => {
+    const radio = [...html.matchAll(/<input[^>]*type="radio"[^>]*>/g)].find(([tag]) => tag.includes(`value="${provider}"`));
+    expect(radio, provider).toBeDefined();
+    return radio![0].includes('disabled=""');
+  };
 
   it('блокирует ненайденного агента и подписывает причину', () => {
     vi.mocked(useInstalledAgents).mockReturnValue({ claude: false, codex: true });
     const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(SettingsPage)));
     expect(radioDisabled(html, 'claude')).toBe(true);
     expect(radioDisabled(html, 'codex')).toBe(false);
-    expect(html).toContain('Claude Code не найден на компьютере');
+    expect(html).toContain(settingsTexts.agentMissing(agentTitle('claude')));
   });
 
   it('пока идёт проверка, выбор агента доступен: он не ждёт ответа программ', () => {

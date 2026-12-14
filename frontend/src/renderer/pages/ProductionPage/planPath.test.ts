@@ -1,9 +1,23 @@
 /** Путь плана выводится из снимков: текущий шаг, итоги и фраза «Сейчас» для ключевых состояний. */
-import { describe, expect, it } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { registerMediaProviderForTests } from '@shared/media-providers';
+import { TEST_PROVIDER, testProviderInfo } from '@shared/testing/media-provider';
+import { button, findButton } from '../../testing/productionButtons';
+import { workflowView } from '../../testing/productionWorkflowStories';
+import { FrameActions } from './components/FrameActions';
+import { PackageResume } from './components/PackageResume';
 import { productionTexts } from '@shared/texts/production';
 import type { ProductionWorkflowView } from '@shared/production-workflow';
 import type { PackageView, ShotProduction } from '@shared/types';
-import { attemptLabel, canRetryFirstFrame, canRetryWithFrames, defaultAttempt, initialAttempt, planPath } from './planPath';
+import { attemptLabel, canRetryFirstFrame, canRetryWithFrames, defaultAttempt, initialAttempt, planPath, type PlanPath, type PlanStepKey } from './planPath';
+
+// Общий доступ к сервису открыт. Кнопки здесь ограничены только состоянием самой попытки.
+vi.mock('../../state', () => ({
+  useApp: () => ({ aiAccess: { image: { selected: true, available: true }, video: { selected: true, available: true } } })
+}));
+beforeAll(() => registerMediaProviderForTests(TEST_PROVIDER, testProviderInfo));
 
 const shot = (overrides: Partial<ShotProduction> = {}): ShotProduction =>
   ({ id: 'M07', lipsync: false, asset: null, packages: [], ...overrides }) as unknown as ShotProduction;
@@ -23,8 +37,32 @@ const pkg = (overrides: Partial<PackageView> = {}): PackageView =>
   }) as PackageView;
 const frame = (id: string, approved: boolean) => ({ id, role: 'first', time_seconds: 0, approved }) as PackageView['keyframes'][number];
 const view = (overrides: Partial<ProductionWorkflowView> = {}): ProductionWorkflowView =>
-  ({ proposal: null, nextFrame: null, reasons: { prepare: null, continue: null, frames: null }, ...overrides }) as ProductionWorkflowView;
+  workflowView({ reasons: { prepare: null, continue: null, frames: null }, ...overrides });
 const proposal = (stage: string, status: string) => ({ id: 'p', stage, status, stale: false, after: {} }) as unknown as ProductionWorkflowView['proposal'];
+
+const texts = productionTexts.planPath;
+
+// Шапка и раскрытая карточка используют разные поля пути. Даже верная подсказка бесполезна, если сам шаг закрыт.
+function expectCurrent(path: PlanPath, key: PlanStepKey, hint: string, tone: PlanPath['tone'] = 'action') {
+  expect(path).toMatchObject({ current: key, finished: false, tone, now: texts.now({ text: hint }) });
+  expect(path.steps.filter((step) => step.status === 'current').map((step) => step.key)).toEqual([key]);
+}
+
+// Получение существующего видео и ручное восстановление без ID не должны предлагать новую отправку.
+function recoveryActions(attempt: PackageView) {
+  const html = renderToStaticMarkup(
+    createElement(PackageResume, {
+      pkg: attempt,
+      busy: false,
+      providerAvailable: true,
+      onResume: vi.fn(),
+      onAttach: vi.fn(),
+      onNotCreated: vi.fn()
+    })
+  );
+  expect(findButton(html, productionTexts.packageRequest.send)).toBeUndefined();
+  return html;
+}
 
 describe('путь плана', () => {
   it('новый план начинается с описания, будущие шаги ждут', () => {
@@ -56,31 +94,31 @@ describe('путь плана', () => {
     expect(planPath(still, framing, view()).current).toBe('frames');
     const approved = pkg({ stage: 'prompt', keyframes: [frame('K01', true), frame('K02', true)] });
     const path = planPath(still, approved, view());
-    expect(path.current).toBe('assemble');
-    expect(path.now).toBe('Сейчас: соберите предпросмотр из опор и примите его');
-    expect(path.steps.at(-1)?.summary).toBe('После сборки');
+    expectCurrent(path, 'assemble', texts.assemble);
+    expect(path.steps.at(-1)).toMatchObject({ key: 'result', status: 'future', summary: texts.after.staticResult });
   });
 
   it('ручная генерация заменяет запрос и генерацию одним шагом', () => {
     const manual = view({ manual: true });
     const keys = planPath(shot({ lipsync: true }), null, manual).steps.map((step) => step.key);
     expect(keys).toEqual(['description', 'frames', 'prompt', 'speech', 'request', 'result']);
-    const speech = { path: 's.wav', recipe: 'r.json', start: 0, end: 5, lines: [] };
+    const speech = { path: 's.wav', recipe: 'r.json', start: 62, end: 67, lines: [] };
     const approved = pkg({ stage: 'prompt_review', keyframes: [frame('K01', true)], prompt: { path: 'p', approved: true, text: 'x' }, speech });
     const before = planPath(shot({ lipsync: true }), approved, manual);
-    expect(before.current).toBe('request');
-    expect(before.steps[4].title).toBe('Ручная генерация');
-    // Свёрнутый шаг среза называет его границы в песне и длину.
-    expect(before.steps[3].summary).toBe('Срез готов: 0:00.00–0:05.00 (5,00 с)');
-    expect(before.now).toContain('соберите пакет');
+    expectCurrent(before, 'request', texts.buildManual);
+    expect(before.steps[4].title).toBe(texts.titles.manual);
+    // Ненулевое начало отличает длину среза от его конца в песне.
+    const summary = before.steps[3].summary;
+    expect(summary).toBe(texts.speechSummary({ start: '1:02.00', end: '1:07.00', seconds: productionTexts.productionSpeechPanel.seconds(5) }));
+    for (const value of ['1:02.00', '1:07.00', '5,00']) expect(summary).toContain(value);
     const built = pkg({
       ...approved,
       stage: 'request_choice',
       request: { mode: 'manual', attemptStatus: 'manual_pending', inputs: [], downloads: [] } as unknown as PackageView['request']
     });
-    expect(planPath(shot({ lipsync: true }), built, manual).now).toContain('загрузите');
+    expectCurrent(planPath(shot({ lipsync: true }), built, manual), 'request', texts.uploadManual);
     // Задание загрузки проходит этап «отправлено»: план остаётся на шаге ручной генерации.
-    expect(planPath(shot({ lipsync: true }), pkg({ ...built, stage: 'submitted' }), manual, false, true)).toMatchObject({ current: 'request', tone: 'wait' });
+    expectCurrent(planPath(shot({ lipsync: true }), pkg({ ...built, stage: 'submitted' }), manual, false, true), 'request', texts.manualUploading, 'wait');
   });
 
   it('попытка своего видео — только «Своё видео» и «Результат»', () => {
@@ -88,14 +126,13 @@ describe('путь плана', () => {
       ({ mode: 'manual', ownVideo: true, attemptStatus, inputs: [], downloads: [] }) as unknown as PackageView['request'];
     const pending = planPath(shot({ lipsync: true }), pkg({ stage: 'request_choice', request: request('manual_pending') }), view());
     expect(pending.steps.map((step) => [step.key, step.title])).toEqual([
-      ['request', 'Своё видео'],
-      ['result', 'Результат']
+      ['request', texts.titles.ownVideo],
+      ['result', texts.titles.result]
     ]);
-    expect(pending).toMatchObject({ current: 'request', tone: 'action' });
-    expect(pending.now).toContain('загрузите своё видео');
+    expectCurrent(pending, 'request', texts.uploadOwnVideo);
     const downloaded = planPath(shot({ lipsync: true }), pkg({ stage: 'downloaded', request: request('downloaded') }), view());
-    expect(downloaded.current).toBe('result');
-    expect(downloaded.steps[0]).toMatchObject({ status: 'done', summary: 'Видео загружено' });
+    expectCurrent(downloaded, 'result', texts.reviewResult);
+    expect(downloaded.steps[0]).toMatchObject({ key: 'request', status: 'done', summary: texts.manualSummary });
   });
 
   it('идущий агент — ожидание, готовое предложение — ход пользователя', () => {
@@ -113,13 +150,35 @@ describe('путь плана', () => {
     expect(planPath(shot(), pkg({ keyframes: frames }), null).current).toBe('description');
   });
 
-  it('шапка не предлагает заблокированные действия с опорой', () => {
-    const attempt = pkg({ stage: 'keyframes_review', keyframes: [frame('K01', false)] });
-    const workflow = view({ nextFrame: 'K01' });
-    workflow.reasons.generateFrame = 'Нет промпта.';
-    expect(planPath(shot(), attempt, workflow).now).toContain('загрузите свой файл');
-    workflow.reasons = { prepare: null, continue: null, frames: 'Запись запрещена.' };
-    expect(planPath(shot(), attempt, workflow).now).toContain('посмотрите причину на шаге «Опоры»');
+  // В подсказках и с генерацией, и без неё упоминается свой файл. Различаем их по всему выбранному сообщению и номеру опоры.
+  it.each([
+    { mode: 'создание и импорт', canGenerateFrames: true, frames: null, generateFrame: null, hint: texts.chooseFrame({ frame: 'K02' }) },
+    { mode: 'только импорт', canGenerateFrames: false, frames: null, generateFrame: 'missing prompt', hint: texts.importFrame({ frame: 'K02' }) },
+    { mode: 'оба действия запрещены', canGenerateFrames: false, frames: 'scene changed', generateFrame: null, hint: texts.framesBlocked }
+  ])('шапка учитывает доступность опоры — $mode', ({ canGenerateFrames, frames, generateFrame, hint }) => {
+    const attempt = pkg({ stage: 'keyframes_review', keyframes: [frame('K01', true), frame('K02', false)] });
+    const workflow = view({
+      nextFrame: 'K02',
+      canGenerateFrames,
+      imageProvider: TEST_PROVIDER,
+      reasons: { prepare: null, continue: null, frames, generateFrame }
+    });
+    const path = planPath(shot(), attempt, workflow);
+    expectCurrent(path, 'frames', hint);
+    if (!frames) expect(path.now).toContain('K02');
+
+    const html = renderToStaticMarkup(
+      createElement(FrameActions, {
+        frame: attempt.keyframes[1],
+        view: workflow,
+        busy: false,
+        onGenerate: vi.fn(),
+        onImport: vi.fn()
+      })
+    );
+    const prepare = productionTexts.productionFrameGenerationButton.prepareRequest({ frame: 'K02', title: testProviderInfo.title });
+    expect(/<button[^>]*\bdisabled=/.test(button(html, prepare))).toBe(!canGenerateFrames);
+    expect(/<button[^>]*\bdisabled=/.test(button(html, productionTexts.frameActions.own))).toBe(!!frames);
   });
 
   it('вопрос об опоре называет опору, опоры считаются в итоге', () => {
@@ -132,25 +191,37 @@ describe('путь плана', () => {
       }),
       view()
     );
-    expect(path.current).toBe('frames');
+    expectCurrent(path, 'frames', texts.frameQuestion({ frame: 'K02' }));
     expect(path.now).toContain('K02');
-    expect(path.steps[1].summary).toBe('Утверждено 1 из 2');
+    expect(path.steps[1].summary).toBe(texts.framesSummary({ approved: 1, frames: 2 }));
+    expect(path.steps[1].summary?.match(/\d+/g)).toEqual(['1', '2']);
   });
 
   it('этапы платной опоры остаются внутри шага опор', () => {
     expect(planPath(shot(), pkg({ stage: 'image_submitted', keyframes: [frame('K01', false)] }), view()).current).toBe('frames');
   });
 
-  it('отправленный запрос — ожидание сервиса, неизвестный исход — ход пользователя', () => {
-    const request = (attemptStatus: string) => ({ kind: 'video', attemptStatus }) as PackageView['request'];
-    const submitted = pkg({ stage: 'submitted', request: request('running') });
-    expect(planPath(shot(), submitted, view(), false, true)).toMatchObject({ current: 'generation', tone: 'wait' });
-    // После перезапуска приложения статус прежний, но ждать нечего: получение запускает пользователь.
-    expect(planPath(shot(), submitted, view())).toMatchObject({ current: 'generation', tone: 'action', now: expect.stringContaining('получите результат') });
-    expect(planPath(shot(), pkg({ stage: 'submitted', request: request('submission_unknown') }), view())).toMatchObject({
-      current: 'generation',
-      tone: 'action'
-    });
+  it('по сохранённому ID ждёт активное получение, после перезапуска предлагает продолжить', () => {
+    const request = { kind: 'video', provider: TEST_PROVIDER, attemptStatus: 'running', generationId: 'video-7' } as PackageView['request'];
+    const submitted = pkg({ stage: 'submitted', request });
+    expectCurrent(planPath(shot(), submitted, view(), false, true), 'generation', texts.waitService, 'wait');
+    expectCurrent(planPath(shot(), submitted, view()), 'generation', texts.receiveResult);
+    const html = recoveryActions(submitted);
+    expect(button(html, productionTexts.packageResume.resume)).not.toMatch(/<button[^>]*\bdisabled=/);
+    expect(findButton(html, productionTexts.packageResume.upload)).toBeUndefined();
+    expect(findButton(html, productionTexts.packageResume.notCreated)).toBeUndefined();
+  });
+
+  it.each(['submission_unknown', 'submitting'])('без ID после остановки на %s предлагает выяснить исход, исключает повтор с опорами', (attemptStatus) => {
+    const request = { kind: 'video', provider: TEST_PROVIDER, attemptStatus, generationId: null } as PackageView['request'];
+    const attempt = pkg({ stage: 'submitted', request, keyframes: [frame('K01', true), frame('K02', true)] });
+    expectCurrent(planPath(shot(), attempt, view()), 'generation', texts.unknownSubmission);
+    const html = recoveryActions(attempt);
+    expect(findButton(html, productionTexts.packageResume.resume)).toBeUndefined();
+    for (const label of [productionTexts.packageResume.upload, productionTexts.packageResume.notCreated])
+      expect(button(html, label)).not.toMatch(/<button[^>]*\bdisabled=/);
+    expect(canRetryWithFrames(attempt)).toBe(false);
+    expect(canRetryFirstFrame(attempt)).toBe(false);
   });
 
   it('возврат с замечанием остаётся на шаге возврата', () => {
@@ -257,11 +328,12 @@ describe('новая попытка только с первой опорой', 
         timing: { request_seconds: 5 }
       });
       const path = planPath(shot(), attempt, view());
-      expect(path.current).toBe('references');
-      expect(path.now).toBe('Сейчас: утвердите референсы');
-      expect(path.steps[0].summary).toBe('Принято: референсов 2, запрос на 5 с');
-      expect(path.steps[1].summary).toBe('Утверждено 1 из 2');
-      expect(path.steps[2].summary).toBe('После референсов');
+      expectCurrent(path, 'references', texts.approveReferences);
+      expect(path.steps[0]).toMatchObject({ key: 'description', status: 'done', summary: texts.descriptionReferencesSummary({ references: 2, seconds: 5 }) });
+      expect(path.steps[0].summary?.match(/\d+/g)).toEqual(['2', '5']);
+      expect(path.steps[1].summary).toBe(texts.referencesSummary({ approved: 1, references: 2 }));
+      expect(path.steps[1].summary?.match(/\d+/g)).toEqual(['1', '2']);
+      expect(path.steps[2]).toMatchObject({ key: 'prompt', status: 'future', summary: texts.after.promptByReferences });
     });
 
     it('с утверждёнными референсами идёт к видеопромпту, а затем к запросу', () => {
@@ -300,11 +372,11 @@ describe('попытка правки готового видео', () => {
   it('идёт Правка, Видеопромпт, Запрос, Генерация, Результат и начинается с видеопромпта', () => {
     const path = planPath(shot(), byEdit(), view());
     expect(path.steps.map((step) => step.key)).toEqual(['edit', 'prompt', 'request', 'generation', 'result']);
-    expect(path.steps.map((step) => step.title)).toEqual(['Правка', 'Видеопромпт', 'Запрос', 'Генерация', 'Результат']);
-    expect(path.current).toBe('prompt');
+    const { edit, prompt, request, generation, result } = texts.titles;
+    expect(path.steps.map((step) => step.title)).toEqual([edit, prompt, request, generation, result]);
+    expectCurrent(path, 'prompt', texts.preparePrompt);
     expect(path.steps[0].status).toBe('done');
-    expect(path.steps[2].summary).toBe('После видеопромпта');
-    expect(path.now).toBe('Сейчас: подготовьте видеопромпт с агентом');
+    expect(path.steps[2]).toMatchObject({ status: 'future', summary: texts.after.request });
   });
 
   it('с утверждённым видеопромптом идёт к запросу', () => {

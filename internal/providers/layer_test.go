@@ -25,6 +25,7 @@ import (
 	"songframe/internal/mediaproviders"
 	"songframe/internal/providers/kling"
 	"songframe/internal/savedlooks"
+	"songframe/internal/texttest"
 	"songframe/internal/tools"
 )
 
@@ -559,32 +560,53 @@ func TestPaidLifecycle(t *testing.T) {
 	}
 }
 
-// TestTextsMatchFrontend — постоянные тексты слоя совпадают со словарями renderer.
+// TestTextsMatchFrontend сверяет подписи и отказы по ключам. В частности,
+// совет продолжить уже отправленную попытку не подходит для изменённого запроса.
 func TestTextsMatchFrontend(t *testing.T) {
-	read := func(name string) string {
-		data, err := os.ReadFile(filepath.Join("..", "..", "frontend", "src", "shared", "texts", name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return string(data)
-	}
-	files := map[string][]string{
-		"media.ts": {textJSONObjectRequired, textSlotRequiresNamed, textModelNotDeclared, textInvalidRequest, textOutputCountMismatch, textInvalidNamedInput,
-			textLocalInputsRequired, textInvalidCombinedLimit, textCombinedLimitExceeded, textExecutorKindMismatch, textRequestShaMissing, textExecutorRequestMismach,
-			textRequestChanged, textRequestInputsDamaged, textRequestInputChanged, textAlreadySubmitted, textOriginalsIncomplete, textOriginalListDamaged,
-			textOriginalChanged, textOriginalHashMismatch, textInvalidImage, textImageExtensionMismatch, textInvalidVideo},
-		"application.ts": {textPaidExecutorMissing, textProviderUnsupported, textMediaKindUnknown, textImageAgentUnsupported, textImageExecutorMissing},
-		"environment.ts": {textGitLabel, textGitHint, textGitLfsLabel, textGitLfsHint, textGitLfsMissing, textVersionChecking, mediaapi.TextEnvironmentWaiting},
-		"providers.ts":   {mediaapi.TextBundledClient},
-	}
-	for name, texts := range files {
-		source := read(name)
-		for _, text := range texts {
-			if !strings.Contains(source, "'"+text+"'") && !strings.Contains(source, "\n      '"+text) && !strings.Contains(source, "`"+text) {
-				t.Errorf("%s: нет текста %q", name, text)
-			}
-		}
-	}
+	texttest.Check(t, texttest.Read(t, "media.ts", "mediaTexts"), map[string]string{
+		"jsonObjectRequired":      textJSONObjectRequired,
+		"slotRequiresNamedInput":  textSlotRequiresNamed,
+		"modelNotDeclared":        textModelNotDeclared,
+		"invalidRequest":          textInvalidRequest,
+		"outputCountMismatch":     textOutputCountMismatch,
+		"invalidNamedInput":       textInvalidNamedInput,
+		"localInputsRequired":     textLocalInputsRequired,
+		"invalidCombinedLimit":    textInvalidCombinedLimit,
+		"combinedLimitExceeded":   textCombinedLimitExceeded,
+		"executorKindMismatch":    textExecutorKindMismatch,
+		"requestShaMissing":       textRequestShaMissing,
+		"executorRequestMismatch": textExecutorRequestMismach,
+		"requestChanged":          textRequestChanged,
+		"requestInputsDamaged":    textRequestInputsDamaged,
+		"requestInputChanged":     textRequestInputChanged,
+		"alreadySubmitted":        textAlreadySubmitted,
+		"originalsIncomplete":     textOriginalsIncomplete,
+		"originalListDamaged":     textOriginalListDamaged,
+		"originalChanged":         textOriginalChanged,
+		"originalHashMismatch":    textOriginalHashMismatch,
+		"invalidImage":            textInvalidImage,
+		"imageExtensionMismatch":  textImageExtensionMismatch,
+		"invalidVideo":            textInvalidVideo,
+	})
+	texttest.Check(t, texttest.Read(t, "application.ts", "applicationTexts"), map[string]string{
+		"paidExecutorMissing":   textPaidExecutorMissing,
+		"providerUnsupported":   textProviderUnsupported,
+		"mediaKindUnknown":      textMediaKindUnknown,
+		"imageAgentUnsupported": textImageAgentUnsupported,
+		"imageExecutorMissing":  textImageExecutorMissing,
+	})
+	texttest.Check(t, texttest.Read(t, "environment.ts", "environmentTexts"), map[string]string{
+		"gitLabel":        textGitLabel,
+		"gitHint":         textGitHint,
+		"gitLfsLabel":     textGitLfsLabel,
+		"gitLfsHint":      textGitLfsHint,
+		"gitLfsMissing":   textGitLfsMissing,
+		"versionChecking": textVersionChecking,
+		"waiting":         mediaapi.TextEnvironmentWaiting,
+	})
+	texttest.Check(t, texttest.Read(t, "providers.ts", "providerTexts"), map[string]string{
+		"bundledClient": mediaapi.TextBundledClient,
+	})
 }
 
 // catalogRun — подмена media_request capabilities: сначала сбой первых failures вызовов, затем модели.

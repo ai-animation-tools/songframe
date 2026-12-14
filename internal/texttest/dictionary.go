@@ -18,14 +18,25 @@ func Read(t testing.TB, file, path string) map[string]string {
 		t.Fatal(err)
 	}
 	body, indent := "\n"+strings.ReplaceAll(string(data), "\r\n", "\n"), ""
-	for i, key := range strings.Split(path, ".") {
+	keys := strings.Split(path, ".")
+	for i, key := range keys {
 		start := indent + key + ": {"
 		if i == 0 {
 			start = "export const " + key + " = {"
 		}
-		_, rest, found := strings.Cut(body, "\n"+start+"\n")
+		_, rest, found := strings.Cut(body, "\n"+start)
+		// Короткие группы вроде commonTexts.agent записаны в одну строку.
+		if found && i == len(keys)-1 && strings.HasPrefix(rest, " ") {
+			line, _, _ := strings.Cut(rest, "\n")
+			values := map[string]string{}
+			for _, field := range regexp.MustCompile(`(\w+): ('[^']*')`).FindAllStringSubmatch(line, -1) {
+				values[field[1]] = field[2]
+			}
+			return values
+		}
+		rest, multiline := strings.CutPrefix(rest, "\n")
 		block, _, closed := strings.Cut(rest, "\n"+indent+"}")
-		if !found || !closed {
+		if !found || !multiline || !closed {
 			t.Fatalf("%s: не найден блок %s", file, path)
 		}
 		body = "\n" + block

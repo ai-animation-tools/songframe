@@ -7,9 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -22,6 +19,7 @@ import (
 	"songframe/internal/dynvalue"
 	"songframe/internal/golden"
 	"songframe/internal/projectfs"
+	"songframe/internal/texttest"
 	"songframe/resources"
 )
 
@@ -100,18 +98,12 @@ func TestParseReportReasons(t *testing.T) {
 	}
 }
 
-// TestTextsMatchGolden — тексты renderer совпадают с frontend/src/shared/texts, остальные тексты
-// подготовки кадров — со строками эталона testdata/golden/video-review-frames/texts.json
-// (плейсхолдеры подставлены).
+// TestTextsMatchGolden разделяет подписи интерфейса и сообщения подготовки кадров.
+// Перенос фразы в посторонний ключ или словарь не должен скрыть пропуск.
 func TestTextsMatchGolden(t *testing.T) {
-	var frontend strings.Builder
-	for _, name := range []string{"video-review.ts", "production.ts"} {
-		data, err := os.ReadFile(filepath.Join("..", "..", "frontend", "src", "shared", "texts", name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		frontend.Write(data)
-	}
+	review := texttest.Read(t, "video-review.ts", "videoReviewTexts")
+	main := texttest.Read(t, "video-review.ts", "videoReviewTexts.main")
+	proposal := texttest.Read(t, "production.ts", "productionTexts.main.proposal")
 	data, err := os.ReadFile(filepath.Join("..", "..", "testdata", "golden", "video-review-frames", "texts.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -120,39 +112,35 @@ func TestTextsMatchGolden(t *testing.T) {
 	if err := json.Unmarshal(data, &golden); err != nil {
 		t.Fatal(err)
 	}
-	file, err := parser.ParseFile(token.NewFileSet(), "texts.go", nil, 0)
-	if err != nil {
-		t.Fatal(err)
+	messages := texttest.Constants(t)
+	if len(golden) != 22 || len(messages)-len(golden) != 14 {
+		t.Errorf("ожидалось 14 подписей и 22 сообщения подготовки, получено %d строк Go и %d записей texts.json", len(messages), len(golden))
 	}
-	checked, seen := 0, map[string]bool{}
-	ast.Inspect(file, func(node ast.Node) bool {
-		spec, ok := node.(*ast.ValueSpec)
-		if !ok || len(spec.Values) != 1 {
-			return true
+	for name, value := range messages {
+		var fields map[string]string
+		switch name {
+		case "textHeading":
+			fields = review
+		case "textPathRequired", "textParentMissing":
+			fields = proposal
+		case "textInvalidPackage", "textVideoRequired", "textReferencesRequired", "textBusy", "textToolsMissing",
+			"textPreparationFailed", "textInvalidFrames", "textInvalidReport", "textInterrupted", "textCancelled", "textSourceChanged":
+			fields = main
+		default:
+			// В эталоне записан исходник. Сверяем всю строку в кавычках вместе с местом подстановки ошибки.
+			if name == "textFramesPrefix" {
+				value += "{error}"
+			}
+			if !strings.Contains(golden[name], strconv.Quote(value)) {
+				t.Errorf("%s: нет сообщения %q в %q", name, value, golden[name])
+			}
+			delete(golden, name)
+			continue
 		}
-		literal, ok := spec.Values[0].(*ast.BasicLit)
-		if !ok || literal.Kind != token.STRING {
-			return true
-		}
-		value, _ := strconv.Unquote(literal.Value)
-		checked++
-		if strings.Contains(frontend.String(), "'"+value+"'") || strings.Contains(frontend.String(), "`"+value) {
-			return true
-		}
-		name := spec.Names[0].Name
-		seen[name] = true
-		if !strings.Contains(golden[name], value) {
-			t.Errorf("%s = %q нет ни в текстах renderer, ни в эталоне texts.json %q", name, value, golden[name])
-		}
-		return true
-	})
+		texttest.Check(t, fields, map[string]string{texttest.Key(name): value})
+	}
 	for name := range golden {
-		if !seen[name] {
-			t.Errorf("в texts.json лишний текст %s", name)
-		}
-	}
-	if checked < 15 {
-		t.Fatalf("проверено слишком мало текстов: %d", checked)
+		t.Errorf("в texts.json лишний текст %s", name)
 	}
 }
 

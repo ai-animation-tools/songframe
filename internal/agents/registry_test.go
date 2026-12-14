@@ -1,15 +1,14 @@
 package agents
 
 import (
-	"go/ast"
-	"go/parser"
-	"go/token"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 	"testing"
+
+	"songframe/internal/texttest"
 )
 
 // frontendFile читает исходник renderer: реестр и тексты Go обязаны совпадать с ним.
@@ -43,65 +42,77 @@ func TestRegistryMatchesFrontend(t *testing.T) {
 	}
 }
 
-// textExceptions — тексты Go, которые renderer собирает шаблоном по виду медиа; шаблон
-// проверяется отдельно в TestTextsMatchFrontend.
-var textExceptions = map[string]bool{
-	"textMediaImageRequired": true, "textMediaVideoRequired": true,
-	"textAvailableImageRequired": true, "textAvailableVideoRequired": true,
-}
-
-// TestTextsMatchFrontend: каждый постоянный текст texts.go дословно есть в словарях renderer
-// (agents, settings, ai-access, common) или в реестре агентов.
+// TestTextsMatchFrontend сверяет подписи по месту использования. Общие фразы
+// читаем по ссылкам из agentsTexts, чтобы заметить и подмену самой ссылки.
 func TestTextsMatchFrontend(t *testing.T) {
-	var sources strings.Builder
-	for _, name := range []string{"texts/agents.ts", "texts/settings.ts", "texts/ai-access.ts", "texts/common.ts", "texts/cover.ts", "cover-generation.ts"} {
-		if data, err := os.ReadFile(filepath.Join("..", "..", "frontend", "src", "shared", name)); err == nil {
-			sources.Write(data)
+	agent := texttest.Read(t, "agents.ts", "agentsTexts")
+	phase := texttest.Read(t, "agents.ts", "agentsTexts.phase")
+	status := texttest.Read(t, "agents.ts", "agentsTexts.status")
+	settings := texttest.Read(t, "settings.ts", "settingsTexts.main")
+	access := texttest.Read(t, "ai-access.ts", "aiAccessTexts")
+	main := texttest.Read(t, "ai-access.ts", "aiAccessTexts.main")
+
+	common := map[string]string{}
+	for _, group := range []string{"agent", "runtime", "project", "job"} {
+		path := "commonTexts." + group
+		for key, value := range texttest.Read(t, "common.ts", path) {
+			common[path+"."+key] = value
 		}
 	}
-	all := sources.String()
-	file, err := parser.ParseFile(token.NewFileSet(), "texts.go", nil, 0)
-	if err != nil {
-		t.Fatal(err)
+	for _, fields := range []map[string]string{agent, phase, status} {
+		for key, ref := range fields {
+			if value, ok := common[ref]; ok {
+				fields[key] = value
+			}
+		}
 	}
-	checked := 0
-	ast.Inspect(file, func(node ast.Node) bool {
-		spec, ok := node.(*ast.ValueSpec)
-		if !ok || len(spec.Values) != 1 {
-			return true
+	if len(statusPhase) != len(status) {
+		t.Fatalf("статусов в Go %d, в TypeScript %d", len(statusPhase), len(status))
+	}
+	texttest.Check(t, status, statusPhase)
+
+	messages := texttest.Constants(t)
+	if len(messages) < 68 {
+		t.Fatalf("проверено только %d текстов", len(messages))
+	}
+	for name, value := range messages {
+		fields, key := agent, texttest.Key(name)
+		switch name {
+		case "textMediaImageRequired", "textMediaVideoRequired", "textAvailableImageRequired", "textAvailableVideoRequired":
+			// Эти четыре строки получаются из двух шаблонов ниже.
+			continue
+		case "textAgentLabel":
+			fields, key = common, "commonTexts.agent.label"
+		case "textInvalidCandidateDir":
+			key = "invalidCandidateDirectory"
+		case "textInvalidJSONLines":
+			key = "invalidJsonLines"
+		case "phaseRestartInterrupted", "phaseChecking", "phaseWorking", "phaseReceiving", "phaseReading":
+			fields, key = phase, texttest.Key(strings.TrimPrefix(name, "phase"))
+		case "textSessionClosed":
+			fields, key = settings, "diagnosticsSessionClosed"
+		case "textInvalidAgentSettings", "textSelectAgent", "textInvalidModel", "textInvalidProfiles", "textUnknownAgent",
+			"textProfileAgentMismatch", "textProfileRequired", "textImageAgentRequired", "textPartialAccount", "textUnlimitedCredits",
+			"textNoCredits", "textAvailableCredits", "textDiagnosticsFailed":
+			fields = settings
+		case "textAgentUnchecked", "textProviderUnchecked", "textManualVideoReady", "textProviderUnsupported",
+			"textSettingsReadFailed", "textAgentCheckFailed", "textProviderCheckFailed", "textSettingsChanged":
+			fields = main
+		case "textAgentRequired", "textAvailableAgentRequired":
+			fields = access
 		}
-		literal, ok := spec.Values[0].(*ast.BasicLit)
-		if !ok || literal.Kind != token.STRING {
-			return true
-		}
-		value, _ := strconv.Unquote(literal.Value)
-		name := spec.Names[0].Name
-		if textExceptions[name] {
-			return true
-		}
-		if !strings.Contains(all, "'"+value+"'") && !strings.Contains(all, "`"+value+"`") {
-			t.Errorf("%s = %q нет в текстах renderer", name, value)
-		}
-		checked++
-		return true
-	})
-	for _, template := range []string{
-		"`Сначала выберите провайдера ${kind === 'image' ? 'изображений' : 'видео'} в настройках проекта.`",
-		"`Сначала выберите доступного провайдера ${kind === 'image' ? 'изображений' : 'видео'} в настройках проекта.`",
+		texttest.Check(t, fields, map[string]string{key: value})
+	}
+
+	// Проверяем обе ветви каждого шаблона через штатный выбор сообщения.
+	// Слова для видов медиа берём из шаблона, чтобы согласованная редактура проходила.
+	slot := regexp.MustCompile(`\$\{kind === 'image' \? '([^']+)' : '([^']+)'\}`)
+	for _, item := range []struct{ key, template, image, video string }{
+		{"mediaSelectionRequired", main["mediaSelectionRequired"], mediaSelectionRequired(KindImage), mediaSelectionRequired(KindVideo)},
+		{"mediaProviderRequired", access["mediaProviderRequired"], ActionProblem(Access{}, KindImage), ActionProblem(Access{}, KindVideo)},
 	} {
-		if !strings.Contains(all, template) {
-			t.Errorf("нет шаблона %s", template)
-		}
-	}
-	if mediaSelectionRequired(KindImage) != textMediaImageRequired || mediaSelectionRequired(KindVideo) != textMediaVideoRequired {
-		t.Error("mediaSelectionRequired")
-	}
-	if checked < 40 {
-		t.Fatalf("проверено только %d текстов", checked)
-	}
-	for status, phase := range statusPhase {
-		if !strings.Contains(all, "'"+phase+"'") {
-			t.Errorf("подпись состояния %s %q нет в текстах renderer", status, phase)
+		if slot.ReplaceAllString(item.template, "$1") != "`"+item.image+"`" || slot.ReplaceAllString(item.template, "$2") != "`"+item.video+"`" {
+			t.Errorf("%s: Go %q и %q, TypeScript %q", item.key, item.image, item.video, item.template)
 		}
 	}
 }

@@ -8,6 +8,7 @@ import (
 
 	"songframe/internal/agents"
 	"songframe/internal/dynvalue"
+	"songframe/internal/texttest"
 )
 
 // contextProject — синтетический проект для ReadContext: plan/project.json с названием и
@@ -66,6 +67,20 @@ func TestReadContextLargeScenes(t *testing.T) {
 	}
 }
 
+// TestReadContextClipName отличает повреждённое название от слишком длинного.
+// В последнем случае нужно сократить именно название, даже если итоговый JSON тоже велик.
+func TestReadContextClipName(t *testing.T) {
+	for name, want := range map[string]string{"": TextContextInvalid, strings.Repeat("x", agents.TextLimit+1): TextClipNameTooLarge} {
+		dir := contextProject(t, "")
+		if err := os.WriteFile(filepath.Join(dir, "plan", "project.json"), []byte(`{"name":"`+name+`"}`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := ReadContext(dir, nil); err == nil || err.Error() != want {
+			t.Errorf("название из %d байт: %v, ожидалось %s", len(name), err, want)
+		}
+	}
+}
+
 // TestReadContextNamesLargeSource — превышение предела называет источник: идею (черновик и файл),
 // текст песни, визуальный стиль сценария; общий размер — TextContextTooLarge.
 func TestReadContextNamesLargeSource(t *testing.T) {
@@ -112,16 +127,15 @@ func TestReadContextNamesLargeSource(t *testing.T) {
 	})
 }
 
-// TestContextTextsMatchFrontend — тексты контекста совпадают с referenceGenerationMessages
-// (frontend/src/shared/texts/reference-images.ts).
+// TestContextTextsMatchFrontend отличает общий размер полей от размера готового
+// контекста изображения. Каждый совет должен указывать на своё поле.
 func TestContextTextsMatchFrontend(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("..", "..", "frontend", "src", "shared", "texts", "reference-images.ts"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, text := range []string{TextContextInvalid, TextContextTooLarge, TextClipNameTooLarge, TextIdeaTooLarge, TextLyricsTooLarge, TextVisualStyleTooLarge} {
-		if !strings.Contains(string(data), "'"+text+"'") {
-			t.Errorf("текста %q нет в reference-images.ts", text)
-		}
-	}
+	texttest.Check(t, texttest.Read(t, "reference-images.ts", "referenceGenerationMessages"), map[string]string{
+		"referenceContextInvalid":       TextContextInvalid,
+		"referenceContextTotalTooLarge": TextContextTooLarge,
+		"referenceClipNameTooLarge":     TextClipNameTooLarge,
+		"referenceIdeaTooLarge":         TextIdeaTooLarge,
+		"referenceLyricsTooLarge":       TextLyricsTooLarge,
+		"referenceVisualStyleTooLarge":  TextVisualStyleTooLarge,
+	})
 }

@@ -6,9 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"go/ast"
-	"go/parser"
-	"go/token"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -16,10 +13,11 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"songframe/internal/texttest"
 )
 
 // Обновления проверяются на подставном GitHub: без сети, с настоящими файлами во временной
@@ -212,6 +210,41 @@ func TestDownloadKeepsOnlyNewPackage(t *testing.T) {
 	}
 }
 
+// TestDownloadAndInstallFailures различает сбой записи и отказ запуска установщика.
+// После первого нельзя установить пакет, после второго скачанный файл остаётся для ручной установки.
+func TestDownloadAndInstallFailures(t *testing.T) {
+	ctx := t.Context()
+	parent := filepath.Join(t.TempDir(), "state")
+	if err := os.WriteFile(parent, []byte("занято"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	server := github{latest: releaseJSON("0.3.0", KindWindows, packageBytes)}
+	service, record := manager(t, server, Options{Kind: KindWindows, Directory: filepath.Join(parent, "updates")})
+	service.Check(ctx)
+	if view := service.Download(ctx); view.Status != StatusError || view.Message != textDownloadFailed {
+		t.Fatalf("загрузка: %+v", view)
+	}
+	if view := service.Install(); view.Message != textCheckFirst || len(record.launch) != 0 || record.quit != 0 {
+		t.Fatalf("установка без пакета: %+v, вызовы %+v", view, record)
+	}
+
+	service, record = manager(t, server, Options{Kind: KindWindows})
+	service.Check(ctx)
+	if view := service.Download(ctx); view.Status != StatusReady {
+		t.Fatalf("загрузка: %+v", view)
+	}
+	service.options.Launch = func(file string) error {
+		record.launch = append(record.launch, file)
+		return os.ErrPermission
+	}
+	if view := service.Install(); view.Status != StatusError || view.Message != textInstallFailed || len(record.launch) != 1 || record.quit != 0 {
+		t.Fatalf("отказ запуска: %+v, вызовы %+v", view, record)
+	}
+	if data, err := os.ReadFile(record.launch[0]); err != nil || string(data) != string(packageBytes) {
+		t.Fatalf("пакет после отказа: %q, %v", data, err)
+	}
+}
+
 func TestDownloadRejectsWrongPackage(t *testing.T) {
 	ctx := context.Background()
 	directory := filepath.Join(t.TempDir(), "updates")
@@ -341,38 +374,21 @@ func TestRelaunchArgs(t *testing.T) {
 	}
 }
 
-// TestTextsMatchFrontend: каждое сообщение texts.go дословно есть в updatesTexts renderer;
-// %s соответствует подстановке ${version}.
+// TestTextsMatchFrontend сверяет все сообщения обновлений. Версия нужна в двух
+// разных состояниях, поэтому проверяем и ключ, и место подстановки.
 func TestTextsMatchFrontend(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join("..", "..", "frontend", "src", "shared", "texts", "updates.ts"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	source := string(data)
-	file, err := parser.ParseFile(token.NewFileSet(), "texts.go", nil, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	checked := 0
-	ast.Inspect(file, func(node ast.Node) bool {
-		literal, ok := node.(*ast.BasicLit)
-		if !ok || literal.Kind != token.STRING {
-			return true
+	messages := map[string]string{}
+	for name, value := range texttest.Constants(t) {
+		key := texttest.Key(name)
+		if key == "available" || key == "ready" {
+			value = fmt.Sprintf(value, "${version}")
 		}
-		value, _ := strconv.Unquote(literal.Value)
-		quoted := "'" + value + "'"
-		if strings.Contains(value, "%s") {
-			quoted = "`" + strings.ReplaceAll(value, "%s", "${version}") + "`"
-		}
-		if !strings.Contains(source, quoted) {
-			t.Errorf("%q нет в updatesTexts", value)
-		}
-		checked++
-		return true
-	})
-	if checked != 12 {
-		t.Fatalf("проверено %d текстов", checked)
+		messages[key] = value
 	}
+	if len(messages) != 12 {
+		t.Fatalf("проверено %d текстов", len(messages))
+	}
+	texttest.Check(t, texttest.Read(t, "updates.ts", "updatesTexts"), messages)
 }
 
 func list(t *testing.T, directory string) []string {

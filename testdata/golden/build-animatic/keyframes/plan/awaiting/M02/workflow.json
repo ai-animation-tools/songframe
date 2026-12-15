@@ -1,5 +1,6 @@
 {
   "shot": "M02",
+  "scene_sha256": "72613b46674b099ddf98cf4d44d519ea3858c0a03ac5862771b10579946769d0",
   "stage": "prompt_review",
   "keyframes": [
     {

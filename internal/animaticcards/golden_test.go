@@ -3,6 +3,7 @@ package animaticcards
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -104,7 +105,11 @@ func TestGoldenCards(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	root := filepath.Join(base, "animatic-cards", "project")
+	root := t.TempDir()
+	if err := os.CopyFS(root, os.DirFS(filepath.Join(base, "animatic-cards", "project"))); err != nil {
+		t.Fatal(err)
+	}
+	golden.ExpectUnchanged(t, root)
 	resolved := toolrt.ResolvePath(root)
 	matched := 0
 	for _, value := range cases {
@@ -116,9 +121,11 @@ func TestGoldenCards(t *testing.T) {
 		tr := &trace{}
 		diffs := []string{}
 		var renderErr error
+		var first *card
+		var last *rgbImage
 		if entry.Value("call") == "render_card" {
 			var result cardResult
-			_, result, renderErr = renderCard(shot, project, entry.Value("references").(*toolrt.Dict), root, tr)
+			first, result, renderErr = renderCard(shot, project, entry.Value("references").(*toolrt.Dict), root, tr)
 			if want, ok := expected.Value("result").(*toolrt.Dict); ok && renderErr == nil {
 				if intOf(want.Value("action_font")) != result.ActionFont || intOf(want.Value("state_font")) != result.StateFont ||
 					!toolrt.Equal(want.Value("primary_reference"), result.PrimaryReference) || !toolrt.Equal(want.Value("primary_image"), result.PrimaryImage) {
@@ -130,11 +137,13 @@ func TestGoldenCards(t *testing.T) {
 			for _, item := range entry.Value("keyframes").([]any) {
 				keyframes = append(keyframes, item.(*toolrt.Dict))
 			}
-			var last *rgbImage
-			_, last, renderErr = renderKeyframeCard(shot, project, keyframes, root, entry.Value("with_last") == true, tr)
+			first, last, renderErr = renderKeyframeCard(shot, project, keyframes, root, entry.Value("with_last") == true, tr)
 			if hasLast := last != nil; renderErr == nil && hasLast != (expected.Value("has_last") == true) {
 				diffs = append(diffs, fmt.Sprintf("has_last %v, эталон %v", hasLast, expected.Value("has_last")))
 			}
+		}
+		if (renderErr == nil) != (first != nil) || (renderErr != nil && last != nil) {
+			diffs = append(diffs, fmt.Sprintf("при ошибке %v получены холсты: первый %t, последний %t", renderErr, first != nil, last != nil))
 		}
 		if want, ok := expected.Value("error").(*toolrt.Dict); ok {
 			var exception *toolrt.Exception

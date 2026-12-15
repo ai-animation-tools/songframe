@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -77,6 +78,7 @@ func TestGolden(t *testing.T) {
 	if err := json.Unmarshal(golden.ReadFile(t, domain, "cases.json"), &data); err != nil {
 		t.Fatal(err)
 	}
+	publicationState(t)
 	same := requireMedia(t, data.FFmpegVersion)
 	if !same {
 		t.Logf("FFmpeg отличается от снятого (%s): медиа сверяются по структуре", data.FFmpegVersion)
@@ -92,6 +94,7 @@ func TestGolden(t *testing.T) {
 				t.Skip("шаги ссылаются на ключи кэша, зависящие от версии FFmpeg")
 			}
 			project := copyTree(t, filepath.Join(dir, c.Base))
+			calls := watchBuild(t, nil)
 			for index, step := range c.Steps {
 				target := filepath.Join(project, filepath.FromSlash(step.Path))
 				switch step.Op {
@@ -116,7 +119,9 @@ func TestGolden(t *testing.T) {
 						t.Fatal(err)
 					}
 				case "run":
+					*calls = buildCalls{}
 					checkRun(t, index, project, step, same)
+					checkMediaCalls(t, c.Name, step, *calls)
 				default:
 					t.Fatalf("неизвестный шаг %s", step.Op)
 				}
@@ -125,7 +130,31 @@ func TestGolden(t *testing.T) {
 	}
 }
 
+// checkMediaCalls проверяет границу отказа независимо от текста CLI.
+// Проверка входов читает песню без кодирования. У повреждённого клипа
+// к этому добавляются запрос версии и проверка потока до первого сегмента.
+func checkMediaCalls(t *testing.T, name string, step goldenStep, calls buildCalls) {
+	t.Helper()
+	audio, commands := 0, 0
+	switch name {
+	case "clip-damaged", "clip-size", "clip-frames":
+		audio, commands = 1, 2
+	case "track-long", "track-damaged":
+		audio = 1
+	default:
+		if step.Expected.Code == 0 && slices.Contains(step.Args, "--plan-only") {
+			audio = 1
+		} else if step.Expected.Code == 0 || len(step.Expected.Changes) > 0 {
+			return
+		}
+	}
+	if calls.audio != audio || calls.commands != commands || calls.segments != 0 || calls.joins != 0 {
+		t.Fatalf("до завершения ожидалось чтений песни %d и команд %d без кодирования, получено %+v", audio, commands, calls)
+	}
+}
+
 var (
+	sourcesPattern  = regexp.MustCompile(regexp.QuoteMeta(filepath.Join(os.TempDir(), "songframe-animatic-sources-")) + `[0-9]+`)
 	secondsPattern  = regexp.MustCompile(`"seconds": [0-9.e-]+`)
 	addressPattern  = regexp.MustCompile(`@ 0x[0-9a-f]+`)
 	segmentPattern  = regexp.MustCompile(`^plan/animatic/\.cache/segments/[0-9a-f]{64}\.(mp4|json)$`)
@@ -163,7 +192,9 @@ func checkRun(t *testing.T, index int, project string, step goldenStep, same boo
 	if stdout != wantStdout {
 		t.Fatalf("%s: stdout\n%s\nждали\n%s", label, stdout, wantStdout)
 	}
-	stderr := normalize(output.Stderr, project)
+	// В полном режиме ffprobe читает отдельную копию. Подмена её путём
+	// оригинала или другого плана должна остаться видна в диагностике.
+	stderr := sourcesPattern.ReplaceAllString(normalize(output.Stderr, project), "<sources>")
 	switch {
 	case toolrt.IsUnhandled(want.Stderr):
 		if stderr != want.Stderr {
@@ -171,7 +202,8 @@ func checkRun(t *testing.T, index int, project string, step goldenStep, same boo
 		}
 	case step.FFmpegStderr && !same:
 		prefix, _, _ := strings.Cut(want.Stderr, ": ")
-		if !strings.HasPrefix(stderr, prefix+": ") {
+		detail, ok := strings.CutPrefix(stderr, prefix+": ")
+		if !ok || strings.TrimSpace(detail) == "" {
 			t.Fatalf("%s: stderr %q, ждали начало %q", label, stderr, prefix)
 		}
 	case stderr != want.Stderr:

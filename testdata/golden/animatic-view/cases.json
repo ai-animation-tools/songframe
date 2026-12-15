@@ -63,7 +63,7 @@
     {
       "op": "write",
       "path": "plan/batches/M03-attempt-01/workflow.json",
-      "text": "{\"shot\":\"M03\",\"stage\":\"prompt_review\",\"keyframes\":[{\"id\":\"K01\",\"role\":\"first\",\"time_seconds\":0,\"path\":\"frames/K01.png\",\"sha256\":\"2c0ac0aaba0d32b683ba587a901a5fce93822b88763defdfabcdeef1dae97265\",\"approved\":true},{\"id\":\"K02\",\"role\":\"last\",\"time_seconds\":2,\"path\":\"frames/K02.png\",\"sha256\":\"f3eccefda160141d05ae45d5fd780e2f1b24cbbf88680daca0c7eae719a34b96\",\"approved\":true}]}"
+      "text": "{\"shot\":\"M03\",\"scene_sha256\":\"fee728164ba4538bc0ceb560b96f9a47a75b5446c77d5717982b3daf95646034\",\"stage\":\"prompt_review\",\"keyframes\":[{\"id\":\"K01\",\"role\":\"first\",\"time_seconds\":0,\"path\":\"frames/K01.png\",\"sha256\":\"2c0ac0aaba0d32b683ba587a901a5fce93822b88763defdfabcdeef1dae97265\",\"approved\":true},{\"id\":\"K02\",\"role\":\"last\",\"time_seconds\":2,\"path\":\"frames/K02.png\",\"sha256\":\"f3eccefda160141d05ae45d5fd780e2f1b24cbbf88680daca0c7eae719a34b96\",\"approved\":true}]}"
     },
     {
       "op": "write",
@@ -79,11 +79,10 @@
   "scenarios": [
     {
       "name": "empty",
-      "description": "Новый проект без сценария и сборки: проблема сценария, отказ принятия без записи production-status, отказ build до задания.",
+      "description": "Без сценария нет сборки. Обе команды отклоняются до создания задания.",
       "covers": [
         "нет scenes.json",
         "нет манифеста",
-        "buildRequired",
         "build без сценария"
       ],
       "base": null,
@@ -100,20 +99,22 @@
             "shots": [],
             "cardsFresh": false,
             "problems": [
-              "Сначала нужен сценарий. Создайте его на странице «Сценарий»."
+              {
+                "key": "scenarioRequired"
+              }
             ]
           }
         },
         {
           "op": "build",
           "planOnly": true,
-          "error": "Сначала нужен сценарий. Создайте его на странице «Сценарий».",
+          "error": "scenarioRequired",
           "start": null
         },
         {
           "op": "build",
           "planOnly": false,
-          "error": "Сначала нужен сценарий. Создайте его на странице «Сценарий».",
+          "error": "scenarioRequired",
           "start": null
         }
       ]
@@ -138,20 +139,20 @@
           "planOnly": true,
           "start": [
             "animatic",
-            "Проверка входов аниматика",
+            "checkTitle",
             "<project>",
             [
               {
                 "tool": "update_scene_views",
                 "args": [],
-                "label": "карточки и представления"
+                "label": "updateViewsStep"
               },
               {
                 "tool": "build_animatic",
                 "args": [
                   "--plan-only"
                 ],
-                "label": "проверка входов"
+                "label": "checkInputsStep"
               }
             ]
           ]
@@ -161,18 +162,18 @@
           "planOnly": false,
           "start": [
             "animatic",
-            "Сборка аниматика",
+            "buildTitle",
             "<project>",
             [
               {
                 "tool": "update_scene_views",
                 "args": [],
-                "label": "карточки и представления"
+                "label": "updateViewsStep"
               },
               {
                 "tool": "build_animatic",
                 "args": [],
-                "label": "сборка аниматика"
+                "label": "buildStep"
               }
             ]
           ]
@@ -190,7 +191,7 @@
     },
     {
       "name": "corrupt-manifest",
-      "description": "Повреждённый манифест: проблема без сборки, принятие отклоняется, файл не меняется.",
+      "description": "Повреждённый манифест даёт проблему без сборки и остаётся на месте.",
       "covers": [
         "manifestCorrupt",
         "built=null"
@@ -209,8 +210,12 @@
             "shots": [],
             "cardsFresh": false,
             "problems": [
-              "Сначала нужен сценарий. Создайте его на странице «Сценарий».",
-              "plan/animatic/latest/manifest.json повреждён."
+              {
+                "key": "scenarioRequired"
+              },
+              {
+                "key": "manifestCorrupt"
+              }
             ]
           }
         }
@@ -250,11 +255,22 @@
             "shots": [],
             "cardsFresh": false,
             "problems": [
-              "Сначала нужен сценарий. Создайте его на странице «Сценарий».",
-              "MP4 сборки не найден: имя не записано. Соберите аниматик заново.",
-              "В манифесте аниматика отсутствует обязательное поле project_inputs; пересоберите аниматик.",
-              "Нет сохранённого хеша входа source/track.mp3: пересоберите аниматик для проверки свежести.",
-              "Сценарий изменился после сборки: аниматик устарел, нужна пересборка."
+              {
+                "key": "scenarioRequired"
+              },
+              {
+                "key": "videoUnnamed"
+              },
+              {
+                "key": "projectInputsMissing"
+              },
+              {
+                "key": "inputHashMissing",
+                "name": "source/track.mp3"
+              },
+              {
+                "key": "registryChanged"
+              }
             ]
           }
         }
@@ -294,11 +310,22 @@
             "shots": [],
             "cardsFresh": false,
             "problems": [
-              "Сначала нужен сценарий. Создайте его на странице «Сценарий».",
-              "MP4 сборки не найден: имя не записано. Соберите аниматик заново.",
-              "В манифесте аниматика отсутствует обязательное поле project_inputs; пересоберите аниматик.",
-              "Нет сохранённого хеша входа source/track.mp3: пересоберите аниматик для проверки свежести.",
-              "Сценарий изменился после сборки: аниматик устарел, нужна пересборка."
+              {
+                "key": "scenarioRequired"
+              },
+              {
+                "key": "videoUnnamed"
+              },
+              {
+                "key": "projectInputsMissing"
+              },
+              {
+                "key": "inputHashMissing",
+                "name": "source/track.mp3"
+              },
+              {
+                "key": "registryChanged"
+              }
             ]
           }
         }
@@ -338,11 +365,23 @@
             "shots": [],
             "cardsFresh": false,
             "problems": [
-              "Сначала нужен сценарий. Создайте его на странице «Сценарий».",
-              "MP4 сборки не найден: . Соберите аниматик заново.",
-              "В манифесте аниматика отсутствует обязательное поле project_inputs; пересоберите аниматик.",
-              "Нет сохранённого хеша входа source/track.mp3: пересоберите аниматик для проверки свежести.",
-              "Сценарий изменился после сборки: аниматик устарел, нужна пересборка."
+              {
+                "key": "scenarioRequired"
+              },
+              {
+                "key": "videoMissing",
+                "filename": ""
+              },
+              {
+                "key": "projectInputsMissing"
+              },
+              {
+                "key": "inputHashMissing",
+                "name": "source/track.mp3"
+              },
+              {
+                "key": "registryChanged"
+              }
             ]
           }
         }
@@ -382,12 +421,27 @@
             "shots": [],
             "cardsFresh": false,
             "problems": [
-              "Сначала нужен сценарий. Создайте его на странице «Сценарий».",
-              "MP4 сборки не найден: «Проба» & <1>.mp4. Соберите аниматик заново.",
-              "В манифесте аниматика отсутствует обязательное поле project_inputs; пересоберите аниматик.",
-              "Нет сохранённого хеша входа source/track.mp3: пересоберите аниматик для проверки свежести.",
-              "Нет сохранённого хеша входа plan/animatic/latest/«Проба» & <1>.mp4: пересоберите аниматик для проверки свежести.",
-              "Сценарий изменился после сборки: аниматик устарел, нужна пересборка."
+              {
+                "key": "scenarioRequired"
+              },
+              {
+                "key": "videoMissing",
+                "filename": "«Проба» & <1>.mp4"
+              },
+              {
+                "key": "projectInputsMissing"
+              },
+              {
+                "key": "inputHashMissing",
+                "name": "source/track.mp3"
+              },
+              {
+                "key": "inputHashMissing",
+                "name": "plan/animatic/latest/«Проба» & <1>.mp4"
+              },
+              {
+                "key": "registryChanged"
+              }
             ]
           }
         }
@@ -395,14 +449,12 @@
     },
     {
       "name": "fresh",
-      "description": "Свежая сборка из фикстуры свежести: принятие текущее, проблем нет; review, approved и снова review переписывают production-status.",
+      "description": "Просмотр свежей сборки сохраняет статус проекта.",
       "covers": [
         "fresh",
-        "approval.current",
         "counts",
         "shots",
-        "setStatus review удаляет approved_animatic",
-        "setStatus approved"
+        "сохранность production-status"
       ],
       "base": null,
       "steps": [
@@ -489,10 +541,10 @@
     },
     {
       "name": "fresh-without-status",
-      "description": "Свежая сборка без production-status.json: принятие создаёт файл из значений по умолчанию.",
+      "description": "Просмотр свежей сборки без production-status.json не создаёт файл.",
       "covers": [
-        "readStatus по умолчанию",
-        "approved без файла"
+        "fresh",
+        "отсутствие production-status"
       ],
       "base": null,
       "steps": [
@@ -578,11 +630,11 @@
     },
     {
       "name": "changed-assets-shots-M01-edit-mp4",
-      "description": "Изменение фактически использованного входа assets/shots/M01/edit.mp4 снимает актуальное принятие и не даёт принять сборку.",
+      "description": "Изменение фактически использованного входа assets/shots/M01/edit.mp4 делает сборку устаревшей.",
       "covers": [
         "inputChanged",
-        "freshBuildRequired",
-        "история принятия сохраняется"
+        "fresh=false",
+        "сохранность файлов"
       ],
       "base": null,
       "steps": [
@@ -663,7 +715,10 @@
             ],
             "cardsFresh": false,
             "problems": [
-              "Вход аниматика изменён или отсутствует: assets/shots/M01/edit.mp4. Нужна пересборка."
+              {
+                "key": "inputChanged",
+                "name": "assets/shots/M01/edit.mp4"
+              }
             ]
           }
         }
@@ -671,11 +726,11 @@
     },
     {
       "name": "changed-plan-animatic-cards-M02-png",
-      "description": "Изменение фактически использованного входа plan/animatic/cards/M02.png снимает актуальное принятие и не даёт принять сборку.",
+      "description": "Изменение фактически использованного входа plan/animatic/cards/M02.png делает сборку устаревшей.",
       "covers": [
         "inputChanged",
-        "freshBuildRequired",
-        "история принятия сохраняется"
+        "fresh=false",
+        "сохранность файлов"
       ],
       "base": null,
       "steps": [
@@ -756,7 +811,10 @@
             ],
             "cardsFresh": false,
             "problems": [
-              "Вход аниматика изменён или отсутствует: plan/animatic/cards/M02.png. Нужна пересборка."
+              {
+                "key": "inputChanged",
+                "name": "plan/animatic/cards/M02.png"
+              }
             ]
           }
         }
@@ -764,11 +822,11 @@
     },
     {
       "name": "changed-plan-animatic-cards-M03-last-png",
-      "description": "Изменение фактически использованного входа plan/animatic/cards/M03.last.png снимает актуальное принятие и не даёт принять сборку.",
+      "description": "Изменение фактически использованного входа plan/animatic/cards/M03.last.png делает сборку устаревшей.",
       "covers": [
         "inputChanged",
-        "freshBuildRequired",
-        "история принятия сохраняется"
+        "fresh=false",
+        "сохранность файлов"
       ],
       "base": null,
       "steps": [
@@ -849,7 +907,10 @@
             ],
             "cardsFresh": false,
             "problems": [
-              "Вход аниматика изменён или отсутствует: plan/animatic/cards/M03.last.png. Нужна пересборка."
+              {
+                "key": "inputChanged",
+                "name": "plan/animatic/cards/M03.last.png"
+              }
             ]
           }
         }
@@ -857,11 +918,11 @@
     },
     {
       "name": "changed-plan-batches-M03-attempt-01-frames-K01-png",
-      "description": "Изменение фактически использованного входа plan/batches/M03-attempt-01/frames/K01.png снимает актуальное принятие и не даёт принять сборку.",
+      "description": "Изменение фактически использованного входа plan/batches/M03-attempt-01/frames/K01.png делает сборку устаревшей.",
       "covers": [
         "inputChanged",
-        "freshBuildRequired",
-        "история принятия сохраняется"
+        "fresh=false",
+        "сохранность файлов"
       ],
       "base": null,
       "steps": [
@@ -942,8 +1003,14 @@
             ],
             "cardsFresh": false,
             "problems": [
-              "Вход аниматика изменён или отсутствует: plan/batches/M03-attempt-01/frames/K01.png. Нужна пересборка.",
-              "M03: выбор принятых опор изменился после сборки; нужна пересборка."
+              {
+                "key": "inputChanged",
+                "name": "plan/batches/M03-attempt-01/frames/K01.png"
+              },
+              {
+                "key": "keyframesChanged",
+                "shot": "M03"
+              }
             ]
           }
         }
@@ -951,11 +1018,11 @@
     },
     {
       "name": "changed-plan-batches-M03-attempt-01-frames-K02-png",
-      "description": "Изменение фактически использованного входа plan/batches/M03-attempt-01/frames/K02.png снимает актуальное принятие и не даёт принять сборку.",
+      "description": "Изменение фактически использованного входа plan/batches/M03-attempt-01/frames/K02.png делает сборку устаревшей.",
       "covers": [
         "inputChanged",
-        "freshBuildRequired",
-        "история принятия сохраняется"
+        "fresh=false",
+        "сохранность файлов"
       ],
       "base": null,
       "steps": [
@@ -1036,8 +1103,14 @@
             ],
             "cardsFresh": false,
             "problems": [
-              "Вход аниматика изменён или отсутствует: plan/batches/M03-attempt-01/frames/K02.png. Нужна пересборка.",
-              "M03: выбор принятых опор изменился после сборки; нужна пересборка."
+              {
+                "key": "inputChanged",
+                "name": "plan/batches/M03-attempt-01/frames/K02.png"
+              },
+              {
+                "key": "keyframesChanged",
+                "shot": "M03"
+              }
             ]
           }
         }
@@ -1045,11 +1118,11 @@
     },
     {
       "name": "changed-source-hero-png",
-      "description": "Изменение фактически использованного входа source/hero.png снимает актуальное принятие и не даёт принять сборку.",
+      "description": "Изменение фактически использованного входа source/hero.png делает сборку устаревшей.",
       "covers": [
         "inputChanged",
-        "freshBuildRequired",
-        "история принятия сохраняется"
+        "fresh=false",
+        "сохранность файлов"
       ],
       "base": null,
       "steps": [
@@ -1130,7 +1203,10 @@
             ],
             "cardsFresh": false,
             "problems": [
-              "Вход аниматика изменён или отсутствует: source/hero.png. Нужна пересборка."
+              {
+                "key": "inputChanged",
+                "name": "source/hero.png"
+              }
             ]
           }
         }
@@ -1138,11 +1214,11 @@
     },
     {
       "name": "changed-source-track-mp3",
-      "description": "Изменение фактически использованного входа source/track.mp3 снимает актуальное принятие и не даёт принять сборку.",
+      "description": "Изменение фактически использованного входа source/track.mp3 делает сборку устаревшей.",
       "covers": [
         "inputChanged",
-        "freshBuildRequired",
-        "история принятия сохраняется"
+        "fresh=false",
+        "сохранность файлов"
       ],
       "base": null,
       "steps": [
@@ -1223,7 +1299,10 @@
             ],
             "cardsFresh": false,
             "problems": [
-              "Вход аниматика изменён или отсутствует: source/track.mp3. Нужна пересборка."
+              {
+                "key": "inputChanged",
+                "name": "source/track.mp3"
+              }
             ]
           }
         }
@@ -1231,11 +1310,11 @@
     },
     {
       "name": "changed-plan-project-json",
-      "description": "Изменение фактически использованного входа plan/project.json снимает актуальное принятие и не даёт принять сборку.",
+      "description": "Изменение фактически использованного входа plan/project.json делает сборку устаревшей.",
       "covers": [
-        "inputChanged",
-        "freshBuildRequired",
-        "история принятия сохраняется"
+        "projectInputsChanged",
+        "fresh=false",
+        "сохранность файлов"
       ],
       "base": null,
       "steps": [
@@ -1316,7 +1395,9 @@
             ],
             "cardsFresh": false,
             "problems": [
-              "Значимые поля plan/project.json изменены или snapshot project_inputs повреждён; нужна пересборка аниматика."
+              {
+                "key": "projectInputsChanged"
+              }
             ]
           }
         }
@@ -1324,11 +1405,11 @@
     },
     {
       "name": "changed-plan-animatic-latest-clip-mp4",
-      "description": "Изменение фактически использованного входа plan/animatic/latest/clip.mp4 снимает актуальное принятие и не даёт принять сборку.",
+      "description": "Изменение фактически использованного входа plan/animatic/latest/clip.mp4 делает сборку устаревшей.",
       "covers": [
         "inputChanged",
-        "freshBuildRequired",
-        "история принятия сохраняется"
+        "fresh=false",
+        "сохранность файлов"
       ],
       "base": null,
       "steps": [
@@ -1409,7 +1490,10 @@
             ],
             "cardsFresh": false,
             "problems": [
-              "Вход аниматика изменён или отсутствует: plan/animatic/latest/clip.mp4. Нужна пересборка."
+              {
+                "key": "inputChanged",
+                "name": "plan/animatic/latest/clip.mp4"
+              }
             ]
           }
         }
@@ -1595,7 +1679,10 @@
             ],
             "cardsFresh": false,
             "problems": [
-              "M01: выбранный принятый монтаж изменился после сборки; нужна пересборка."
+              {
+                "key": "acceptedEditChanged",
+                "shot": "M01"
+              }
             ]
           }
         },
@@ -1688,7 +1775,10 @@
             ],
             "cardsFresh": false,
             "problems": [
-              "M02: вместо карточки появился принятый монтаж; нужна пересборка."
+              {
+                "key": "acceptedEditAdded",
+                "shot": "M02"
+              }
             ]
           }
         }
@@ -1714,7 +1804,7 @@
         {
           "op": "write",
           "path": "plan/batches/M01-new/workflow.json",
-          "text": "{\"shot\":\"M01\",\"stage\":\"keyframes_review\",\"keyframes\":[{\"id\":\"K01\",\"approved\":true,\"path\":\"K01.png\"}]}"
+          "text": "{\"shot\":\"M01\",\"scene_sha256\":\"0650b4713dbd97e518c913d7f6420176f33a2a5b2f5fca43533fc6f85addf510\",\"stage\":\"keyframes_review\",\"keyframes\":[{\"id\":\"K01\",\"approved\":true,\"path\":\"K01.png\"}]}"
         },
         {
           "op": "write",
@@ -1724,7 +1814,7 @@
         {
           "op": "write",
           "path": "plan/batches/M02-new/workflow.json",
-          "text": "{\"shot\":\"M02\",\"stage\":\"keyframes_review\",\"keyframes\":[{\"id\":\"K01\",\"approved\":false,\"path\":\"K01.png\"}]}"
+          "text": "{\"shot\":\"M02\",\"scene_sha256\":\"d3b5a34fbc29de286dbbaa6232169e73718295ae4ab33d366939b1167791705c\",\"stage\":\"keyframes_review\",\"keyframes\":[{\"id\":\"K01\",\"approved\":false,\"path\":\"K01.png\"}]}"
         },
         {
           "op": "write",
@@ -1734,7 +1824,7 @@
         {
           "op": "write",
           "path": "plan/batches/M03-new/workflow.json",
-          "text": "{\"shot\":\"M03\",\"stage\":\"keyframes_review\",\"keyframes\":[{\"id\":\"K01\",\"approved\":false,\"path\":\"K01.png\"}]}"
+          "text": "{\"shot\":\"M03\",\"scene_sha256\":\"fee728164ba4538bc0ceb560b96f9a47a75b5446c77d5717982b3daf95646034\",\"stage\":\"keyframes_review\",\"keyframes\":[{\"id\":\"K01\",\"approved\":false,\"path\":\"K01.png\"}]}"
         },
         {
           "op": "view",
@@ -1824,7 +1914,7 @@
         {
           "op": "write",
           "path": "plan/batches/M03-attempt-01/workflow.json",
-          "text": "{\"shot\":\"M03\",\"stage\":\"prompt_review\",\"keyframes\":[{\"id\":\"K01\",\"role\":\"first\",\"time_seconds\":0,\"path\":\"frames/K01.png\",\"sha256\":\"2c0ac0aaba0d32b683ba587a901a5fce93822b88763defdfabcdeef1dae97265\",\"approved\":false},{\"id\":\"K02\",\"role\":\"last\",\"time_seconds\":2,\"path\":\"frames/K02.png\",\"sha256\":\"f3eccefda160141d05ae45d5fd780e2f1b24cbbf88680daca0c7eae719a34b96\",\"approved\":true}]}"
+          "text": "{\"shot\":\"M03\",\"scene_sha256\":\"fee728164ba4538bc0ceb560b96f9a47a75b5446c77d5717982b3daf95646034\",\"stage\":\"prompt_review\",\"keyframes\":[{\"id\":\"K01\",\"role\":\"first\",\"time_seconds\":0,\"path\":\"frames/K01.png\",\"sha256\":\"2c0ac0aaba0d32b683ba587a901a5fce93822b88763defdfabcdeef1dae97265\",\"approved\":false},{\"id\":\"K02\",\"role\":\"last\",\"time_seconds\":2,\"path\":\"frames/K02.png\",\"sha256\":\"f3eccefda160141d05ae45d5fd780e2f1b24cbbf88680daca0c7eae719a34b96\",\"approved\":true}]}"
         },
         {
           "op": "view",
@@ -1895,14 +1985,17 @@
             ],
             "cardsFresh": false,
             "problems": [
-              "M03: выбор принятых опор изменился после сборки; нужна пересборка."
+              {
+                "key": "keyframesChanged",
+                "shot": "M03"
+              }
             ]
           }
         },
         {
           "op": "write",
           "path": "plan/batches/M03-attempt-01/workflow.json",
-          "text": "{\"shot\":\"M03\",\"stage\":\"prompt_review\",\"keyframes\":[{\"id\":\"K01\",\"role\":\"first\",\"time_seconds\":0.1,\"path\":\"frames/K01.png\",\"sha256\":\"2c0ac0aaba0d32b683ba587a901a5fce93822b88763defdfabcdeef1dae97265\",\"approved\":true},{\"id\":\"K02\",\"role\":\"last\",\"time_seconds\":2,\"path\":\"frames/K02.png\",\"sha256\":\"f3eccefda160141d05ae45d5fd780e2f1b24cbbf88680daca0c7eae719a34b96\",\"approved\":true}]}"
+          "text": "{\"shot\":\"M03\",\"scene_sha256\":\"fee728164ba4538bc0ceb560b96f9a47a75b5446c77d5717982b3daf95646034\",\"stage\":\"prompt_review\",\"keyframes\":[{\"id\":\"K01\",\"role\":\"first\",\"time_seconds\":0.1,\"path\":\"frames/K01.png\",\"sha256\":\"2c0ac0aaba0d32b683ba587a901a5fce93822b88763defdfabcdeef1dae97265\",\"approved\":true},{\"id\":\"K02\",\"role\":\"last\",\"time_seconds\":2,\"path\":\"frames/K02.png\",\"sha256\":\"f3eccefda160141d05ae45d5fd780e2f1b24cbbf88680daca0c7eae719a34b96\",\"approved\":true}]}"
         },
         {
           "op": "view",
@@ -1973,7 +2066,10 @@
             ],
             "cardsFresh": false,
             "problems": [
-              "M03: выбор принятых опор изменился после сборки; нужна пересборка."
+              {
+                "key": "keyframesChanged",
+                "shot": "M03"
+              }
             ]
           }
         }
@@ -2065,8 +2161,14 @@
             ],
             "cardsFresh": false,
             "problems": [
-              "M03: выбор принятых опор изменился после сборки; нужна пересборка.",
-              "M03: нет сведений об исходных опорах старой сборки; пересоберите аниматик."
+              {
+                "key": "keyframesChanged",
+                "shot": "M03"
+              },
+              {
+                "key": "keyframeSourcesMissing",
+                "shot": "M03"
+              }
             ]
           }
         }
@@ -2253,7 +2355,9 @@
             ],
             "cardsFresh": false,
             "problems": [
-              "В манифесте аниматика отсутствует обязательное поле project_inputs; пересоберите аниматик."
+              {
+                "key": "projectInputsMissing"
+              }
             ]
           }
         }
@@ -2421,7 +2525,10 @@
             ],
             "cardsFresh": false,
             "problems": [
-              "Вход аниматика изменён или отсутствует: source/track.mp3. Нужна пересборка."
+              {
+                "key": "inputChanged",
+                "name": "source/track.mp3"
+              }
             ]
           }
         }
@@ -2512,7 +2619,9 @@
             ],
             "cardsFresh": false,
             "problems": [
-              "Значимые поля plan/project.json изменены или snapshot project_inputs повреждён; нужна пересборка аниматика."
+              {
+                "key": "projectInputsChanged"
+              }
             ]
           }
         }
@@ -2603,7 +2712,9 @@
             ],
             "cardsFresh": false,
             "problems": [
-              "Значимые поля plan/project.json изменены или snapshot project_inputs повреждён; нужна пересборка аниматика."
+              {
+                "key": "projectInputsChanged"
+              }
             ]
           }
         }
@@ -2694,7 +2805,9 @@
             ],
             "cardsFresh": false,
             "problems": [
-              "Значимые поля plan/project.json изменены или snapshot project_inputs повреждён; нужна пересборка аниматика."
+              {
+                "key": "projectInputsChanged"
+              }
             ]
           }
         }
@@ -2785,7 +2898,9 @@
             ],
             "cardsFresh": false,
             "problems": [
-              "Значимые поля plan/project.json изменены или snapshot project_inputs повреждён; нужна пересборка аниматика."
+              {
+                "key": "projectInputsChanged"
+              }
             ]
           }
         }
@@ -2876,7 +2991,9 @@
             ],
             "cardsFresh": false,
             "problems": [
-              "Значимые поля plan/project.json изменены или snapshot project_inputs повреждён; нужна пересборка аниматика."
+              {
+                "key": "projectInputsChanged"
+              }
             ]
           }
         }
@@ -2967,7 +3084,9 @@
             ],
             "cardsFresh": false,
             "problems": [
-              "Значимые поля plan/project.json изменены или snapshot project_inputs повреждён; нужна пересборка аниматика."
+              {
+                "key": "projectInputsChanged"
+              }
             ]
           }
         }
@@ -3058,7 +3177,9 @@
             ],
             "cardsFresh": false,
             "problems": [
-              "Значимые поля plan/project.json изменены или snapshot project_inputs повреждён; нужна пересборка аниматика."
+              {
+                "key": "projectInputsChanged"
+              }
             ]
           }
         }
@@ -3149,7 +3270,9 @@
             ],
             "cardsFresh": false,
             "problems": [
-              "Значимые поля plan/project.json изменены или snapshot project_inputs повреждён; нужна пересборка аниматика."
+              {
+                "key": "projectInputsChanged"
+              }
             ]
           }
         }
@@ -3247,8 +3370,14 @@
             ],
             "cardsFresh": false,
             "problems": [
-              "Вход аниматика изменён или отсутствует: source/track.mp3. Нужна пересборка.",
-              "Нет сохранённого хеша входа source/hero.png: пересоберите аниматик для проверки свежести."
+              {
+                "key": "inputChanged",
+                "name": "source/track.mp3"
+              },
+              {
+                "key": "inputHashMissing",
+                "name": "source/hero.png"
+              }
             ]
           }
         }
@@ -3344,7 +3473,10 @@
             ],
             "cardsFresh": false,
             "problems": [
-              "Нет сохранённого хеша входа source/«герой» & <1>.png: пересоберите аниматик для проверки свежести."
+              {
+                "key": "inputHashMissing",
+                "name": "source/«герой» & <1>.png"
+              }
             ]
           }
         }
@@ -3441,8 +3573,14 @@
             ],
             "cardsFresh": false,
             "problems": [
-              "M02: нет пути референса hero; нужна пересборка.",
-              "Сценарий изменился после сборки: аниматик устарел, нужна пересборка."
+              {
+                "key": "referencePathMissing",
+                "shot": "M02",
+                "id": "hero"
+              },
+              {
+                "key": "registryChanged"
+              }
             ]
           }
         }
@@ -3554,19 +3692,57 @@
             ],
             "cardsFresh": false,
             "problems": [
-              "MP4 сборки не найден: clip.mp4. Соберите аниматик заново.",
-              "В манифесте аниматика отсутствует обязательное поле project_inputs; пересоберите аниматик.",
-              "Нет сохранённого хеша входа source/track.mp3: пересоберите аниматик для проверки свежести.",
-              "Нет сохранённого хеша входа plan/animatic/cards/M01.png: пересоберите аниматик для проверки свежести.",
-              "Нет сохранённого хеша входа assets/shots/M02/edit.mp4: пересоберите аниматик для проверки свежести.",
-              "M02: выбранный принятый монтаж изменился после сборки; нужна пересборка.",
-              "Нет сохранённого хеша входа plan/animatic/cards/M03.png: пересоберите аниматик для проверки свежести.",
-              "Нет сохранённого хеша входа plan/animatic/cards/M03.last.png: пересоберите аниматик для проверки свежести.",
-              "M03: нет сведений об исходных опорах старой сборки; пересоберите аниматик.",
-              "M03: нет пути референса hero; нужна пересборка.",
-              "M04: в манифесте нет входного файла; нужна пересборка.",
-              "Нет сохранённого хеша входа plan/animatic/latest/clip.mp4: пересоберите аниматик для проверки свежести.",
-              "Сценарий изменился после сборки: аниматик устарел, нужна пересборка."
+              {
+                "key": "videoMissing",
+                "filename": "clip.mp4"
+              },
+              {
+                "key": "projectInputsMissing"
+              },
+              {
+                "key": "inputHashMissing",
+                "name": "source/track.mp3"
+              },
+              {
+                "key": "inputHashMissing",
+                "name": "plan/animatic/cards/M01.png"
+              },
+              {
+                "key": "inputHashMissing",
+                "name": "assets/shots/M02/edit.mp4"
+              },
+              {
+                "key": "acceptedEditChanged",
+                "shot": "M02"
+              },
+              {
+                "key": "inputHashMissing",
+                "name": "plan/animatic/cards/M03.png"
+              },
+              {
+                "key": "inputHashMissing",
+                "name": "plan/animatic/cards/M03.last.png"
+              },
+              {
+                "key": "keyframeSourcesMissing",
+                "shot": "M03"
+              },
+              {
+                "key": "referencePathMissing",
+                "shot": "M03",
+                "id": "hero"
+              },
+              {
+                "key": "shotInputMissing",
+                "shot": "M04"
+              },
+              {
+                "key": "inputHashMissing",
+                "name": "plan/animatic/latest/clip.mp4"
+              },
+              {
+                "key": "registryChanged"
+              }
             ]
           }
         }
@@ -3592,7 +3768,7 @@
         },
         {
           "op": "view",
-          "error": "нет поля 'id': значение null"
+          "error": "nullShot"
         }
       ]
     },
@@ -3616,7 +3792,7 @@
         },
         {
           "op": "view",
-          "error": "путь должен быть строкой"
+          "error": "nonStringPath"
         }
       ]
     },
@@ -3626,8 +3802,7 @@
       "covers": [
         "манифест build_animatic",
         "media keyframes",
-        "card_sources",
-        "review"
+        "card_sources"
       ],
       "base": "build-animatic/keyframes",
       "steps": [

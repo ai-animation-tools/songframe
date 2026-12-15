@@ -18,33 +18,49 @@ import (
 
 var sha256Pattern = regexp.MustCompile(`^[a-f0-9]{64}$`)
 
+// Диагностика снимка проекта различает отсутствие и расхождение данных.
 const (
-	projectInputsMissing = "В манифесте аниматика отсутствует обязательное поле project_inputs; пересоберите аниматик."
-	projectInputsChanged = "Значимые поля plan/project.json изменены или snapshot project_inputs повреждён; нужна пересборка аниматика."
+	TextProjectInputsMissing = "В манифесте аниматика отсутствует обязательное поле project_inputs; пересоберите аниматик."
+	TextProjectInputsChanged = "Значимые поля plan/project.json изменены или snapshot project_inputs повреждён; нужна пересборка аниматика."
 )
 
-func inputHashMissing(name string) string {
+// TextInputHashMissing отмечает отсутствие пригодного отпечатка файла в сборке.
+func TextInputHashMissing(name string) string {
 	return "Нет сохранённого хеша входа " + name + ": пересоберите аниматик для проверки свежести."
 }
-func inputChanged(name string) string {
+
+// TextInputChanged указывает путь изменённого или недоступного файла.
+func TextInputChanged(name string) string {
 	return "Вход аниматика изменён или отсутствует: " + name + ". Нужна пересборка."
 }
-func shotInputMissing(shot any) string {
+
+// TextShotInputMissing отмечает план без пути материала в манифесте.
+func TextShotInputMissing(shot any) string {
 	return dynvalue.ToString(shot) + ": в манифесте нет входного файла; нужна пересборка."
 }
-func acceptedEditChanged(shot any) string {
+
+// TextAcceptedEditChanged указывает на расхождение выбранного монтажа с собранным.
+func TextAcceptedEditChanged(shot any) string {
 	return dynvalue.ToString(shot) + ": выбранный принятый монтаж изменился после сборки; нужна пересборка."
 }
-func acceptedEditAdded(shot any) string {
+
+// TextAcceptedEditAdded отмечает замену карточки принятым монтажом.
+func TextAcceptedEditAdded(shot any) string {
 	return dynvalue.ToString(shot) + ": вместо карточки появился принятый монтаж; нужна пересборка."
 }
-func keyframesChanged(shot any) string {
+
+// TextKeyframesChanged сообщает о смене выбранных опор с момента сборки.
+func TextKeyframesChanged(shot any) string {
 	return dynvalue.ToString(shot) + ": выбор принятых опор изменился после сборки; нужна пересборка."
 }
-func keyframeSourcesMissing(shot any) string {
+
+// TextKeyframeSourcesMissing отличает отсутствие сведений об опорах от смены выбора.
+func TextKeyframeSourcesMissing(shot any) string {
 	return dynvalue.ToString(shot) + ": нет сведений об исходных опорах старой сборки; пересоберите аниматик."
 }
-func referencePathMissing(shot, id any) string {
+
+// TextReferencePathMissing указывает план и референс без пути в сценарии.
+func TextReferencePathMissing(shot, id any) string {
 	return dynvalue.ToString(shot) + ": нет пути референса " + dynvalue.ToString(id) + "; нужна пересборка."
 }
 
@@ -119,15 +135,15 @@ func InputProblems(project string, manifest *dynvalue.Object) ([]string, error) 
 		text, isString := digest.(string)
 		label := dynvalue.ToString(name)
 		if !isString || !sha256Pattern.MatchString(text) {
-			problems = append(problems, inputHashMissing(label))
+			problems = append(problems, TextInputHashMissing(label))
 			return nil
 		}
 		if path == "" {
-			problems = append(problems, inputChanged(label))
+			problems = append(problems, TextInputChanged(label))
 			return nil
 		}
 		if actual, ok := read(path); !ok || actual != text {
-			problems = append(problems, inputChanged(label))
+			problems = append(problems, TextInputChanged(label))
 		}
 		return nil
 	}
@@ -135,9 +151,9 @@ func InputProblems(project string, manifest *dynvalue.Object) ([]string, error) 
 	in := func(key any) (bool, error) { return dynvalue.HasProperty(sources, key) }
 	currentProject := readJSON(filepath.Join(project, "plan", "project.json"))
 	if !manifest.Has("project_inputs") {
-		problems = append(problems, projectInputsMissing)
+		problems = append(problems, TextProjectInputsMissing)
 	} else if !projectInputsMatch(manifest.Value("project_inputs"), currentProject) {
-		problems = append(problems, projectInputsChanged)
+		problems = append(problems, TextProjectInputsChanged)
 	}
 	entries, err := dynvalue.Entries(sources)
 	if err != nil {
@@ -173,7 +189,7 @@ func InputProblems(project string, manifest *dynvalue.Object) ([]string, error) 
 		shotID := dynvalue.Get(shot, "id")
 		path := dynvalue.Get(shot, "path")
 		if !dynvalue.Truthy(path) {
-			problems = append(problems, shotInputMissing(shotID))
+			problems = append(problems, TextShotInputMissing(shotID))
 			continue
 		}
 		if found, err := in(path); err != nil {
@@ -220,12 +236,12 @@ func InputProblems(project string, manifest *dynvalue.Object) ([]string, error) 
 			if !dynvalue.StrictEqual(dynvalue.Get(asset, "shot"), shotID) || !dynvalue.StrictEqual(selected, path) ||
 				!dynvalue.StrictEqual(digest, expected) ||
 				(fps != 0 && !dynvalue.StrictEqual(dynvalue.Get(edit, "fps"), fps)) || !dynvalue.StrictEqual(dynvalue.Get(edit, "frames"), dynvalue.Get(shot, "frames")) {
-				problems = append(problems, acceptedEditChanged(shotID))
+				problems = append(problems, TextAcceptedEditChanged(shotID))
 			}
 			continue
 		}
 		if dynvalue.Exists(assetPath) {
-			problems = append(problems, acceptedEditAdded(shotID))
+			problems = append(problems, TextAcceptedEditAdded(shotID))
 			continue
 		}
 		selectedFrames, err := selectFrames(project, id)
@@ -251,10 +267,10 @@ func InputProblems(project string, manifest *dynvalue.Object) ([]string, error) 
 			return nil, err
 		}
 		if dynvalue.Stringify(left) != dynvalue.Stringify(right) {
-			problems = append(problems, keyframesChanged(shotID))
+			problems = append(problems, TextKeyframesChanged(shotID))
 		}
 		if dynvalue.StrictEqual(dynvalue.Get(shot, "media"), "keyframes") && !dynvalue.Truthy(recorded) {
-			problems = append(problems, keyframeSourcesMissing(shotID))
+			problems = append(problems, TextKeyframeSourcesMissing(shotID))
 		}
 		frames, _ := dynvalue.AsArray(recorded)
 		for _, frame := range frames {
@@ -277,7 +293,7 @@ func InputProblems(project string, manifest *dynvalue.Object) ([]string, error) 
 			for _, id := range references {
 				name := dynvalue.Get(dynvalue.GetKey(dynvalue.Get(registry, "references"), id), "path")
 				if !dynvalue.Truthy(name) {
-					problems = append(problems, referencePathMissing(shotID, id))
+					problems = append(problems, TextReferencePathMissing(shotID, id))
 					continue
 				}
 				found, err := in(name)

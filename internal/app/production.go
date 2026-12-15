@@ -54,7 +54,7 @@ type Proposal struct {
 // ProductionService реализует window.api.production: просмотр пакетов, ответы на вопросы,
 // оценку и одноразовое согласие стоимости, отправку, получение, повтор и приёмку. Состояние
 // оценок и заданий принадлежит production.Service; здесь — проверки маршрутов:
-// доступ к сохранённому запросу (выбор и вход провайдера), занятость прохода агента и проблема
+// доступ к сервису (выбор и вход провайдера), занятость прохода агента и проблема
 // актуальности сценария.
 type ProductionService struct {
 	production *production.Service
@@ -231,10 +231,9 @@ func (s *ProductionService) Resume(ctx context.Context, project, packageDir stri
 }
 
 // AttachResult — неизвестный исход: файл из истории генераций сервиса становится оригиналом.
-func (s *ProductionService) AttachResult(ctx context.Context, project, packageDir string, files []string) (jobs.Info, error) {
-	if err := s.packageAccess(ctx, project, packageDir); err != nil {
-		return jobs.Info{}, err
-	}
+// Файлы уже на диске. Принадлежность попытки и отсутствие ID проверяет production,
+// текущий выбор сервиса и вход в него для копирования не нужны.
+func (s *ProductionService) AttachResult(project, packageDir string, files []string) (jobs.Info, error) {
 	if err := s.idle(project, packageDir); err != nil {
 		return jobs.Info{}, err
 	}

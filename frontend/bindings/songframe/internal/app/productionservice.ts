@@ -5,7 +5,7 @@
  * ProductionService реализует window.api.production: просмотр пакетов, ответы на вопросы,
  * оценку и одноразовое согласие стоимости, отправку, получение, повтор и приёмку. Состояние
  * оценок и заданий принадлежит production.Service; здесь — проверки маршрутов:
- * доступ к сохранённому запросу (выбор и вход провайдера), занятость прохода агента и проблема
+ * доступ к сервису (выбор и вход провайдера), занятость прохода агента и проблема
  * актуальности сценария.
  * @module
  */
@@ -92,6 +92,8 @@ export function AttachOwnVideo(project: string, shot: string, result: production
 
 /**
  * AttachResult — неизвестный исход: файл из истории генераций сервиса становится оригиналом.
+ * Файлы уже на диске. Принадлежность попытки и отсутствие ID проверяет production,
+ * текущий выбор сервиса и вход в него для копирования не нужны.
  */
 export function AttachResult(project: string, packageDir: string, files: string[]): $CancellablePromise<jobs$0.Info> {
     return $Call.ByID(1357132595, project, packageDir, files);

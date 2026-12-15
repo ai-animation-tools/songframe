@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"songframe/internal/golden"
 	"songframe/internal/mediaadapters"
 	"songframe/internal/requestsnapshot"
 	"songframe/internal/toolrt"
@@ -120,11 +121,26 @@ func attachRecoveryCompleted(t *testing.T, work string, files []string, kind str
 	}
 }
 
-// TestAttachRecoverySuccess сохраняет полный набор изображений и прежний формат обычных видео.
+// TestAttachRecoverySuccess — неполный выбор оставляет попытку без изменений,
+// затем все оригиналы сохраняются в исходном порядке и формате.
 func TestAttachRecoverySuccess(t *testing.T) {
 	for _, kind := range []string{"image", "video"} {
 		t.Run(kind, func(t *testing.T) {
 			root, work, files := attachRecoveryPackage(t, kind, 2)
+			// При отправке уже создаётся .lock. В образце исход задан без вызова сервиса.
+			if err := withLock(work, func() error { return nil }); err != nil {
+				t.Fatal(err)
+			}
+			before, err := golden.TreeDigest(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if result, err := Attach(root, work, files[:1]); result != nil || !toolrt.Is(err, toolrt.ValueError) {
+				t.Fatalf("ожидался отказ при выборе одного файла из двух: %v, %v", result, err)
+			}
+			if after, err := golden.TreeDigest(root); err != nil || after != before {
+				t.Fatalf("неполный набор изменил попытку: %v", err)
+			}
 			if _, err := Attach(root, work, files); err != nil {
 				t.Fatal(err)
 			}

@@ -92,6 +92,7 @@ export const ImageExistingId: Story = {
 };
 
 export const UnknownAttach: Story = {
+  args: { providerAvailable: false },
   name: 'Неизвестный исход без ID · файл из истории сервиса',
   parameters: { songframe: resultStoryOptions({ pkg: receivingPackage('submission_unknown', { unknown: true }) }, true) },
   play: async ({ canvasElement }) => {

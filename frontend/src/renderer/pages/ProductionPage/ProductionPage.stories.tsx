@@ -1432,6 +1432,51 @@ export const AcceptNamesPaidSibling: Story = {
   }
 };
 
+/** Обычный MP4 без описания генерации. После выбора файла пользователь указывает только источник. */
+async function uploadPhoneVideo(context: Context) {
+  const screen = screenOf(context);
+  const manual = texts.manualGeneration;
+  await shotHeading(context, 'M04');
+  await userEvent.click(await screen.findByRole('button', { name: texts.ownVideo.open }, POLL_TIMEOUT));
+  const dialog = within(await screen.findByRole('dialog', { name: texts.ownVideo.title({ shot: 'M04' }) }));
+  await userEvent.click(dialog.getByRole('button', { name: new RegExp(manual.zone) }));
+  await dialog.findByText(manual.chosen({ name: STORY_VIDEO_PATH.split('/').pop()! }));
+  await userEvent.type(dialog.getByRole('textbox', { name: new RegExp(manual.source) }), 'Телефон');
+  await userEvent.click(dialog.getByRole('button', { name: manual.upload }));
+  return dialog;
+}
+
+export const OwnVideoScenarioReview: Story = {
+  name: 'Своё видео · пересмотр сценария оставляет файл и источник в форме',
+  parameters: { songframe: options({ scenarioReview: true }, '/project/production?shot=M04') },
+  play: async (context) => {
+    const dialog = await uploadPhoneVideo(context);
+    await expect(await dialog.findByText(/Утвердите кастинг/)).toBeVisible();
+    await expect(dialog.getByRole('textbox', { name: new RegExp(texts.manualGeneration.source) })).toHaveValue('Телефон');
+    await expect(dialog.getByText(texts.manualGeneration.chosen({ name: STORY_VIDEO_PATH.split('/').pop()! }))).toBeVisible();
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.cancel }));
+    await expect(counts(context)).toHaveTextContent('Своих видео: 0.');
+  }
+};
+
+export const OfflinePhoneVideo: Story = {
+  name: 'Без входа · MP4 с телефона без опор и промпта',
+  tags: ['ci'],
+  parameters: { songframe: options({ offlineVideo: true }, '/project/production?shot=M04') },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await uploadPhoneVideo(context);
+    const offer = await screen.findByRole('dialog', { name: texts.acceptResultDialog.title({ shot: 'M04' }) }, POLL_TIMEOUT);
+    await userEvent.click(within(offer).getByRole('button', { name: commonTexts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const result = within(planStep(context, 'result'));
+    await expect(await result.findByText(/Источник: Телефон/)).toBeVisible();
+    await expect(result.getByRole('button', { name: texts.verdictLabels.accept })).toBeEnabled();
+    await expect(counts(context)).toHaveTextContent('Своих видео: 1.');
+    await expect(counts(context)).toHaveTextContent('Приёмок комплекта: 0. Отправок генерации: 0.');
+  }
+};
+
 export const OwnVideo: Story = {
   tags: ['ci'],
   name: 'Своё видео · новая попытка сразу получает результат, приёмка открывается сама',
@@ -2186,6 +2231,29 @@ export const VideoReviewNoFFmpeg: Story = {
     await expect(await originalVideo(context)).toHaveAttribute('src', expect.stringContaining('story-video.mp4'));
     await expect(panel.getByRole('button', { name: videoReviewTexts.refresh })).toBeEnabled();
     await expect(reviewCounts(context)).toHaveTextContent('Проверок видео: 0. Отмен проверок: 0.');
+    await expect(counts(context)).toHaveTextContent('Приёмок комплекта: 0. Отправок генерации: 0.');
+  }
+};
+
+export const OfflineHistoryVideo: Story = {
+  name: 'Без входа · оригинал из истории заказа без ID ждёт приёмки',
+  tags: ['ci'],
+  parameters: {
+    songframe: options({
+      offlineVideo: true,
+      shots: () =>
+        baseShots({ stageLabel: 'Исход отправки неизвестен', attention: null, packages: [receivingPackage('submission_unknown', { unknown: true })] })
+    })
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    const upload = await screen.findByRole('button', { name: texts.packageResume.upload }, POLL_TIMEOUT);
+    await expect(screen.queryByRole('button', { name: texts.packageResume.resume })).not.toBeInTheDocument();
+    await userEvent.click(upload);
+    await expect(await screen.findByRole('button', { name: texts.verdictLabels.accept }, POLL_TIMEOUT)).toBeEnabled();
+    await expect(await originalVideo(context)).toBeVisible();
+    await expect(screen.queryByRole('button', { name: texts.packageResume.upload })).not.toBeInTheDocument();
+    await expect(counts(context)).toHaveTextContent('Своих видео: 0.');
     await expect(counts(context)).toHaveTextContent('Приёмок комплекта: 0. Отправок генерации: 0.');
   }
 };

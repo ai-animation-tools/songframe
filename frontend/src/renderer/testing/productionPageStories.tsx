@@ -34,7 +34,7 @@ import { productionTexts } from '@shared/texts/production';
 import { TEST_PROVIDER, testProviderInfo } from '@shared/testing/media-provider';
 import { ProductionPage } from '../pages/ProductionPage/ProductionPage';
 import { storyAccess } from './commonStories';
-import { assertDeliveryAcceptOptions, DELIVERY_PROJECT, deliveryJob } from './deliveryStories';
+import { assertDeliveryAcceptOptions, DELIVERY_PROJECT, deliveryJob, deliveryPackage } from './deliveryStories';
 import { createDerivedScenario, type DerivedScenarioOptions } from './derivedStories';
 import { fragmentModel } from './fragmentStories';
 import { keyframePackage, keyframeQuestion } from './keyframeStories';
@@ -221,6 +221,10 @@ export interface ProductionPageModelOptions {
   firstRead?: 'ready' | 'delayed' | 'failed';
   /** Номера отказавших чтений и задержка фоновых результатов для проверки сохранности открытого ввода. */
   failReads?: number[];
+  /** Сервис видео недоступен, пользователь уже скачал файл. */
+  offlineVideo?: boolean;
+  /** При пересмотре сценария Go отказывает до создания попытки. */
+  scenarioReview?: boolean;
   ownVideoMs?: number;
   regenerateMs?: number;
   /** Первая запись ответа завершается ошибкой без изменения снимка. */
@@ -430,7 +434,9 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
     shell: 'page',
     route,
     ...(workspaceWidth ? { workspaceWidth } : {}),
-    app: pageApp,
+    app: options.offlineVideo
+      ? { ...pageApp, online: false, aiAccess: { ...storyAccess, video: { ...storyAccess.video, available: false, message: 'Войдите в сервис видео.' } } }
+      : pageApp,
     createApi: () => {
       const listeners = new Set<() => void>();
       const timers = new Map<ReturnType<typeof setTimeout>, () => void>();
@@ -461,11 +467,12 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
         return timer;
       };
       const wait = (ms: number): Promise<void> => new Promise((resolve) => later(ms, resolve, resolve));
+      const reviewReason = options.scenarioReview ? 'Утвердите кастинг, части и планы на странице «Сценарий».' : null;
       const model: PageModel = {
         view: {
           shots: options.shots(),
           broken: options.broken?.() ?? [],
-          problems: options.problems ?? [],
+          problems: options.problems ?? (reviewReason ? [reviewReason] : []),
           tools: { providers: { test: true } }
         },
         jobs: [],
@@ -678,7 +685,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
           shot,
           packageDir: packageDir ?? null,
           busy: !!options.receiving,
-          canPrepare: !packageDir,
+          canPrepare: !packageDir && !reviewReason,
           canGenerateFrames: !!nextFrame && !generateFrame,
           replaceFrame: pkg?.pendingDecision?.frame,
           nextFrame,
@@ -704,7 +711,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
                   ? { references: 'Референсы меняются после утверждения описания и до видеопромпта; дальше — доработка описания или новая попытка.' }
                   : {})
               }
-            : workflowView().reasons,
+            : { ...workflowView().reasons, prepare: reviewReason },
           ...options.workflowView?.(shot, packageDir)
         });
       };
@@ -1073,6 +1080,22 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             model.manualReplacements++;
             return session.api.production.attachManual(project, dir, video);
           },
+          // Файл из истории завершает исходную попытку. Решение о приёмке остаётся открытым.
+          attachResult: async (project, dir, files) => {
+            const { shot, pkg } = find(project, dir);
+            const request = pkg.request;
+            if (request?.attemptStatus !== 'submission_unknown' || request.generationId || files.length !== 1 || files[0] !== STORY_VIDEO_PATH)
+              throw new Error('Ожидался файл из истории заказа без ID.');
+            const result = deliveryPackage();
+            pkg.request = { ...request, attemptStatus: 'downloaded', manualResult: true, downloads: files };
+            pkg.stage = result.stage;
+            pkg.stageLabel = result.stageLabel;
+            shot.stageLabel = result.stageLabel;
+            pkg.resultToken = result.resultToken;
+            ask(shot, pkg, result.pendingDecision);
+            publish();
+            return deliveryJob('submit', { project, status: 'done', code: 0, finishedAt: DATE });
+          },
           attachManual: async (project, dir, video) => {
             const { shot, pkg } = find(project, dir);
             if (pkg.request?.mode !== 'manual' || pkg.request.attemptStatus !== 'manual_pending') throw new Error('Пакет ручной генерации не ждёт видео.');
@@ -1114,6 +1137,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             if (!shot) throw new Error('План не найден.');
             if (!/\.mp4$/i.test(video.file)) throw new Error(OWN_VIDEO_FORMAT_ERROR);
             if (!video.source.trim()) throw new Error('Укажите источник видео.');
+            if (reviewReason) throw new Error(reviewReason);
             model.ownVideos++;
             model.ownVideoGenerations.push(
               [

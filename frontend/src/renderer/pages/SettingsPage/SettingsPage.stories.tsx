@@ -28,7 +28,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const codex = AGENT_PROVIDERS.codex.title;
-const CONFIGURED: SettingsStoryModel = { agent: { provider: 'codex', model: 'gpt-5.5' } };
+const CONFIGURED = { agent: { provider: 'codex', model: 'gpt-5.5' } } satisfies SettingsStoryModel;
 
 /** Сессия модели обновлений текущей истории: play читает число вызовов установки. */
 let updates: UpdatesStorySession = updatesStoryApi();
@@ -53,7 +53,7 @@ export const Configured: Story = {
       shell: 'page',
       route: '/settings',
       createApi: withUpdates({
-        agent: { provider: 'codex', model: 'gpt-5.5' },
+        ...CONFIGURED,
         profiles: { codex: { provider: 'codex', model: 'gpt-5.5' }, claude: { provider: 'claude', model: 'opus' } }
       })
     }
@@ -79,8 +79,10 @@ export const Configured: Story = {
     await waitFor(() => expect(canvas.getByRole('combobox', { name: commonTexts.model })).toHaveValue('opus'));
     await expect(canvas.queryByText(settingsTexts.diagnosticsTitle)).not.toBeInTheDocument();
 
+    await expect(await window.api.agents.getSettings()).toMatchObject(CONFIGURED.agent);
     await userEvent.click(canvas.getByRole('button', { name: settingsTexts.saveAgent }));
     await expect(await screen.findByText(settingsTexts.saved)).toBeVisible();
+    await expect(await window.api.agents.getSettings()).toMatchObject({ provider: 'claude', model: 'opus' });
     await expect(canvas.getByRole('radio', { name: new RegExp(claude) })).toBeChecked();
 
     await userEvent.click(canvas.getByRole('link', { name: componentTexts.open }));

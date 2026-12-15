@@ -5,6 +5,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { Alert, Box, Stack, Typography } from '@mui/material';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import { productionTexts } from '@shared/texts/production';
+import { referenceGenerationMessages } from '@shared/texts/reference-images';
 import { sourcesTexts } from '@shared/texts/sources';
 import { commonTexts } from '@shared/texts/common';
 import {
@@ -19,6 +20,10 @@ import {
   completeImageStoryCreate,
   completeImageStoryAttachment,
   IMAGE_ATTACHMENT_ERROR,
+  IMAGE_PREPARATION_ERROR,
+  IMAGE_GENERATION_ERROR,
+  IMAGE_CONTEXT_ERROR,
+  IMAGE_UNKNOWN_SUBMISSION,
   IMAGE_SPEND_ERROR,
   IMAGE_STORY_INPUT,
   IMAGE_STORY_UPLOAD,
@@ -176,7 +181,6 @@ export const ReferenceComposer: Story = {
       await expect(screen.getByRole('checkbox', { name: label })).not.toBeChecked();
     await expect(screen.getByRole('checkbox', { name: sourcesTexts.referenceDescription })).toBeChecked();
     await expect(screen.getByRole('checkbox', { name: sourcesTexts.referenceSupportNotes })).not.toBeChecked();
-    await expect(screen.getByRole('checkbox', { name: sourcesTexts.referenceVisualStyle })).toHaveAccessibleName('Общие визуальные правила');
     await expandReferenceSection(screen, sourcesTexts.referenceSupports);
     await expect(screen.getByRole('checkbox', { name: sourcesTexts.referenceUseImage({ label: IMAGE_STORY_INPUT.images[0].label }) })).toBeChecked();
     await expect(prompt).toHaveValue(before);
@@ -355,7 +359,8 @@ export const ReferenceSupportReadFailure: Story = {
   parameters: { songframe: imageStoryOptions({ failInspectOnce: true }) },
   play: async (context) => {
     const screen = screenOf(context);
-    await expect(await screen.findByText('Не удалось прочитать опорные изображения. Проверьте файлы объекта.')).toBeVisible();
+    const message = referenceGenerationMessages.referenceInputsInvalid;
+    await expect(await screen.findByText(message)).toBeVisible();
     await expandReferenceSection(screen, sourcesTexts.referenceSupports);
     await expect(screen.queryByText(sourcesTexts.referenceNoSelectedImages)).not.toBeInTheDocument();
     await expandReferenceSection(screen, sourcesTexts.referenceConstructor);
@@ -364,7 +369,7 @@ export const ReferenceSupportReadFailure: Story = {
     await userEvent.type(prompt, 'Мой ручной промпт не обходит проверку опор.');
     await expect(screen.getByRole('button', { name: sourcesTexts.generateReferenceImage })).toBeDisabled();
     await expect(imageStoryInspection().creates).toHaveLength(0);
-    const error = screen.getAllByRole('alert').find((alert) => alert.textContent?.includes('Не удалось прочитать опорные изображения.'));
+    const error = screen.getAllByRole('alert').find((alert) => within(alert).queryByText(message));
     if (!error) throw new Error('Нет сообщения об ошибке чтения опор.');
     await userEvent.click(within(error).getByRole('button', { name: sourcesTexts.referenceSupportsRetry }));
     await prepare(context);
@@ -457,9 +462,9 @@ export const ReferenceContextReadFailure: Story = {
   parameters: { songframe: imageStoryOptions({ failContextOnce: true }) },
   play: async (context) => {
     const screen = screenOf(context);
-    await expect(await screen.findByText(/Не удалось прочитать контекст клипа\./)).toBeInTheDocument();
+    await expect(await screen.findByText(`${sourcesTexts.referenceContextUnavailable} ${IMAGE_CONTEXT_ERROR}`)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: sourcesTexts.referenceWithoutContext }));
-    await expect(await screen.findByText((text) => text.startsWith(sourcesTexts.referenceContextSkipped))).toBeInTheDocument();
+    await expect(await screen.findByText(`${sourcesTexts.referenceContextSkipped} ${IMAGE_CONTEXT_ERROR}`)).toBeVisible();
     await expect(screen.queryByRole('button', { name: sourcesTexts.referenceWithoutContext })).not.toBeInTheDocument();
     const prompt = screen.getByRole<HTMLTextAreaElement>('textbox', { name: sourcesTexts.referenceImagePrompt });
     // Без контекста разделы клипа пустые и выключены, а описание и параметры по-прежнему меняют текст.
@@ -565,9 +570,9 @@ export const PreparationFailure: Story = {
   play: async (context) => {
     await prepare(context);
     const screen = screenOf(context);
-    await expect(await screen.findByText('Не удалось подготовить запрос. Повторите подготовку.')).toBeInTheDocument();
+    await expect(await screen.findByText(IMAGE_PREPARATION_ERROR)).toBeInTheDocument();
     await preserveOnImplicitDismiss(context, async () => {
-      await expect(screen.getByText('Не удалось подготовить запрос. Повторите подготовку.')).toBeVisible();
+      await expect(screen.getByText(IMAGE_PREPARATION_ERROR)).toBeVisible();
       await expect(imageStoryInspection()).toMatchObject({ closes: [], generations: 0 });
     });
     await expect(await screen.findByRole('textbox', { name: sourcesTexts.referenceImagePrompt })).not.toHaveAttribute('readonly');
@@ -729,7 +734,7 @@ export const ReferenceRetryEditInConfirmation: Story = {
 };
 export const ReferenceRetryEditedUnknownPrice: Story = {
   tags: ['ci'],
-  name: 'Референс — согласие с неизвестной ценой не переходит на «Ещё» с новым промптом',
+  name: 'Референс — после правки промпта неизвестная цена требует нового согласия',
   parameters: { songframe: imageStoryOptions({ quote: 'unknown' }) },
   play: async (context) => {
     const screen = screenOf(context);
@@ -739,24 +744,44 @@ export const ReferenceRetryEditedUnknownPrice: Story = {
     const confirmation = await screen.findByRole('dialog', { name: sourcesTexts.confirmPromptTitle });
     await userEvent.click(within(confirmation).getByRole('button', { name: sourcesTexts.generateReferenceImage }));
     await waitFor(() => expect(screen.getByRole('button', { name: sourcesTexts.accept })).toBeEnabled());
-    const prompt = await screen.findByRole('textbox', { name: sourcesTexts.referenceImagePrompt });
-    await userEvent.type(prompt, ' Общий план улицы.');
-    await userEvent.click(moreButton(screen));
+    const previous = imageStoryInspection().sessions[0];
+    const prompt = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: sourcesTexts.referenceImagePrompt });
+    const addition = ' Общий план улицы.';
+    const edited = prompt.value + addition;
+    await userEvent.type(prompt, addition);
+    // Правка закрывает прежнюю сессию. «Ещё» доступно только до изменения текста.
+    await expect(imageStoryInspection().closes).toEqual([previous.id]);
+    await expect(screen.getByRole('button', { name: sourcesTexts.accept })).toBeDisabled();
+    await prepare(context);
     // Новая сессия получила свою оценку: без нового «Я согласен» подтверждение не открывается.
     await expect(await screen.findByRole('button', { name: sourcesTexts.agree })).toBeEnabled();
     await expect(screen.queryByRole('dialog', { name: sourcesTexts.confirmPromptTitle })).not.toBeInTheDocument();
     await expect(screen.getByRole('button', { name: sourcesTexts.generateReferenceImage })).toBeDisabled();
-    await expect(imageStoryInspection().creates).toHaveLength(2);
+    const inspection = imageStoryInspection();
+    await expect(inspection.creates).toHaveLength(2);
+    await expect(inspection.creates[1].prompt).toBe(edited);
+    await expect(inspection.generations).toBe(1);
+    await userEvent.click(screen.getByRole('button', { name: sourcesTexts.agree }));
+    await prepare(context);
+    const retry = await screen.findByRole('dialog', { name: sourcesTexts.confirmPromptTitle });
+    await expect(within(retry).getByRole('textbox', { name: sourcesTexts.confirmedPrompt })).toHaveValue(edited);
     await expect(imageStoryInspection().generations).toBe(1);
   }
 };
 
 export const GenerationFailure: Story = {
+  tags: ['ci'],
   name: 'Сбой генерации — новая попытка по действию',
   parameters: { songframe: imageStoryOptions({ failGenerationOnce: true }) },
   play: async (context) => {
     await generate(context);
-    await expect(await screenOf(context).findByText('Генерация завершилась с ошибкой. Можно подготовить новую попытку.')).toBeInTheDocument();
+    const screen = screenOf(context);
+    await expect(await screen.findByText(IMAGE_GENERATION_ERROR)).toBeVisible();
+    await expect(screen.getByRole('button', { name: sourcesTexts.accept })).toBeDisabled();
+    await expect(imageStoryInspection()).toMatchObject({ generations: 1, preparations: 1, attachments: [] });
+    await userEvent.click(moreButton(screen));
+    await expect(await screen.findByRole('dialog', { name: sourcesTexts.confirmPromptTitle })).toBeVisible();
+    await expect(imageStoryInspection()).toMatchObject({ generations: 1, preparations: 2, attachments: [] });
   }
 };
 export const AttachmentRetry: Story = {
@@ -775,8 +800,7 @@ export const AttachmentRetry: Story = {
       await expect(imageStoryInspection()).toMatchObject({ closes: [], generations: 1, attachments: [] });
     });
     await userEvent.click(screen.getByRole('button', { name: sourcesTexts.accept }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await expect(imageStoryInspection()).toMatchObject({ generations: 1, attachments: ['character-oleg'] });
+    await expectAcceptedReference(screen);
   }
 };
 
@@ -842,6 +866,12 @@ export const ReferenceWaitingExplicitCancellation: Story = {
   play: waitingExplicitCancellation
 };
 
+async function expectAcceptedReference(screen: ReturnType<typeof screenOf>): Promise<void> {
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  await expect(screen.getByText('Полный оригинал принят и добавлен к персонажу.')).toBeVisible();
+  await expect(imageStoryInspection()).toMatchObject({ generations: 1, attachments: ['character-oleg'] });
+}
+
 export const ReferenceCandidateExplicitAcceptance: Story = {
   tags: ['ci'],
   name: 'Референс — Esc и фон сохраняют кандидата, принятие закрывает окно',
@@ -856,9 +886,7 @@ export const ReferenceCandidateExplicitAcceptance: Story = {
       await expect(imageStoryInspection()).toMatchObject({ closes: [], generations: 1, attachments: [] });
     });
     await userEvent.click(screen.getByRole('button', { name: sourcesTexts.accept }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await expect(screen.getByText('Полный оригинал принят и добавлен к персонажу.')).toBeVisible();
-    await expect(imageStoryInspection()).toMatchObject({ generations: 1, attachments: ['character-oleg'] });
+    await expectAcceptedReference(screen);
   }
 };
 
@@ -904,9 +932,7 @@ export const AcceptingPreservesCandidate: Story = {
       await expect(imageStoryInspection()).toMatchObject({ closes: [], generations: 1, attachments: [] });
     });
     completeImageStoryAttachment();
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await expect(screen.getByText('Полный оригинал принят и добавлен к персонажу.')).toBeVisible();
-    await expect(imageStoryInspection()).toMatchObject({ generations: 1, attachments: ['character-oleg'] });
+    await expectAcceptedReference(screen);
   }
 };
 
@@ -930,7 +956,7 @@ export const UploadedSupports: Story = {
     await userEvent.click(within(confirmation).getByRole('button', { name: sourcesTexts.generateReferenceImage }));
     await waitFor(() => expect(screen.getByRole('button', { name: sourcesTexts.accept })).toBeEnabled());
     await userEvent.click(screen.getByRole('button', { name: sourcesTexts.accept }));
-    await expect(await screen.findByText('Полный оригинал принят и добавлен к персонажу.')).toBeInTheDocument();
+    await expectAcceptedReference(screen);
   }
 };
 
@@ -946,8 +972,7 @@ export const ReadyWithSpendFailure: Story = {
     await expect(imageStoryInspection().sessions[0]).toMatchObject({ status: 'ready', error: IMAGE_SPEND_ERROR });
     await expect(screen.getByRole('button', { name: sourcesTexts.accept })).toBeEnabled();
     await userEvent.click(screen.getByRole('button', { name: sourcesTexts.accept }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await expect(imageStoryInspection()).toMatchObject({ generations: 1, attachments: ['character-oleg'] });
+    await expectAcceptedReference(screen);
     await expect(imageStoryInspection().sessions[0].error).toBeNull();
   }
 };
@@ -1018,7 +1043,7 @@ export const ArchivedUnknown: Story = {
     const screen = screenOf(context);
     await expandReferenceSection(screen, sourcesTexts.referenceArchive);
     await userEvent.click(await screen.findByRole('radio'));
-    await expect(screen.getByText('Не сохранён ID отправки. Новая отправка автоматически не выполняется.')).toBeVisible();
+    await expect(screen.getByText(IMAGE_UNKNOWN_SUBMISSION)).toBeVisible();
     await expect(screen.getByRole('button', { name: sourcesTexts.referenceArchiveResume })).toBeDisabled();
     await expect(imageStoryInspection()).toMatchObject({ creates: [], preparations: 0, generations: 0, resumes: [] });
   }

@@ -1,7 +1,7 @@
 /** Управляемая форма повторяет ключ и сброс редактора из ProjectSettingsCard, сохраняя данные только в памяти. */
 import { useEffect, useRef, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { Alert, Box, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
 import SaveIcon from '@mui/icons-material/Save';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
@@ -142,9 +142,10 @@ type PlayContext = Parameters<NonNullable<Story['play']>>[0];
 async function requestUnlock({ canvasElement }: PlayContext): Promise<void> {
   await userEvent.click(within(canvasElement).getByRole('button', { name: projectTexts.agentInstructions.unlock }));
   const screen = within(canvasElement.ownerDocument.body);
-  const warning = await screen.findByText('Изменяйте содержимое этого поля только если точно понимаете что делаете.');
-  // В Docs iframe может быть скрыт вне прокрутки; видимость проверяется отдельно от точного текста.
-  await expect(warning).toBeInTheDocument();
+  const dialog = await screen.findByRole('dialog', { name: projectTexts.agentInstructions.unlockTitle });
+  await expect(within(dialog).getByText(projectTexts.agentInstructions.warning)).toBeVisible();
+  await expect(dialog).toHaveAccessibleDescription(projectTexts.agentInstructions.warning);
+  await expect(within(dialog).getByRole('button', { name: commonTexts.cancel })).toHaveFocus();
 }
 
 async function unlock(context: PlayContext): Promise<void> {
@@ -169,7 +170,7 @@ export const LockedFocused: Story = {
     await expect(input).toHaveAttribute('readonly');
     // DOM textarea нормализует CRLF; это не меняет сохранённый текст проекта.
     await expect(input).toHaveValue(INSTRUCTION_STORY_TEXT.replace(/\r\n?/g, '\n'));
-    await expect(canvas.getByText('Поле заблокировано. Для редактирования нажмите «Разблокировать».')).toBeInTheDocument();
+    await expect(canvas.getByText(projectTexts.agentInstructions.locked)).toBeInTheDocument();
   }
 };
 export const ExactWarning: Story = { name: 'Точное предупреждение — отмена в фокусе', play: requestUnlock };
@@ -189,9 +190,28 @@ export const Editing: Story = {
   name: 'Подтверждение — правка, сохранение и сброс',
   play: async (context) => {
     await unlock(context);
-    const input = within(context.canvasElement).getByRole('textbox', { name: projectTexts.agentInstructions.title });
-    await userEvent.type(input, '\nНе меняй утверждённую одежду героя.');
-    await expect(input).not.toHaveAttribute('readonly');
+    const canvas = within(context.canvasElement);
+    // После сохранения и сброса владелец создаёт новый редактор.
+    const input = () => canvas.getByRole('textbox', { name: projectTexts.agentInstructions.title });
+    const save = () => canvas.getByRole('button', { name: commonTexts.save });
+    const addition = '\nНе меняй утверждённую одежду героя.';
+    const saved = INSTRUCTION_STORY_TEXT.replace(/\r\n?/g, '\n') + addition;
+    await expect(input()).not.toHaveAttribute('readonly');
+    await userEvent.type(input(), addition);
+    await expect(input()).toHaveValue(saved);
+    await userEvent.click(save());
+    await waitFor(() => expect(canvas.queryByRole('status')).not.toBeInTheDocument(), { timeout: 3000 });
+    await expect(input()).toHaveAttribute('readonly');
+    await expect(input()).toHaveValue(saved);
+    await expect(save()).toBeDisabled();
+    await unlock(context);
+    await userEvent.clear(input());
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.resetChanges }));
+    const dialog = within(await within(context.canvasElement.ownerDocument.body).findByRole('dialog'));
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.resetChanges }));
+    await waitFor(() => expect(input()).toHaveAttribute('readonly'));
+    await expect(input()).toHaveValue(saved);
+    await expect(save()).toBeDisabled();
   }
 };
 export const LongInstructions: Story = { name: 'Длинные инструкции с переносами', args: { longText: true }, play: unlock };

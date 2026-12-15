@@ -1,6 +1,6 @@
 /** Настоящая страница открывает рабочий диалог; API ограничен локальной моделью витрины. */
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fireEvent, fn, userEvent, waitFor, within } from 'storybook/test';
 import { commonTexts } from '@shared/texts/common';
 import { projectsTexts } from '@shared/texts/projects';
 import { useState } from 'react';
@@ -73,9 +73,13 @@ export const ReadyWithoutAnimatic: Story = {
     await expect(await canvas.findByText(projectTexts.nextStep.completeTitle)).toBeVisible();
     await expect(canvas.getByText(projectTexts.nextStep.completeText)).toBeVisible();
     const card = canvas.getByText(projectTexts.checks.title).closest<HTMLElement>('.MuiPaper-root')!;
-    await expect(within(card).getByText(projectTexts.checks.accepted)).toBeVisible();
-    await expect(within(card).getByText('2 из 2')).toBeVisible();
-    await expect(within(card).queryByText(/аниматик/i)).toBeNull();
+    const checks = projectTexts.checks;
+    const labels = [projectTexts.settings.filename, checks.sources, checks.timing, checks.cast, checks.treatment, checks.scenes, checks.accepted];
+    await expect(within(card).getAllByRole('listitem')).toHaveLength(labels.length);
+    for (const label of labels) await expect(within(card).getByText(label)).toBeVisible();
+    await expect(within(card).queryByText(new RegExp(navigationTexts.pages.animatic, 'i'))).toBeNull();
+    const accepted = within(card).getByText(checks.accepted).closest('li')!;
+    await expect(within(accepted).getByText(checks.acceptedCount({ done: 2, total: 2 }))).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: projectTexts.nextStep.toProduction }));
     await waitFor(() => expect(canvas.getByTestId('story-route')).toHaveTextContent('/project/production'));
   }
@@ -507,6 +511,7 @@ function ReopenedProjectWithBundle() {
   );
 }
 
+const openBundlePath = fn(async (_path: string) => undefined);
 export const RestoreProjectBundle: Story = {
   name: 'Внешний пакет монтажа · возврат в проект во время сборки',
   tags: ['ci'],
@@ -518,7 +523,7 @@ export const RestoreProjectBundle: Story = {
         createApi: () => {
           const api = base.createApi!() as ApiOverrides;
           const bundle = editBundleApi(DRAFT_PROJECT, 'running', EXTERNAL_EDIT_BUNDLE);
-          return { ...api, jobs: bundle.jobs, production: { ...api.production, ...bundle.production } };
+          return { ...api, shell: { ...api.shell, openPath: openBundlePath }, jobs: bundle.jobs, production: { ...api.production, ...bundle.production } };
         }
       };
     })()
@@ -526,10 +531,18 @@ export const RestoreProjectBundle: Story = {
   render: () => <ReopenedProjectWithBundle />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    openBundlePath.mockClear();
     await canvas.findByRole('button', { name: projectTexts.bundle.building });
     await userEvent.click(canvas.getByRole('button', { name: 'Повторно открыть проект' }));
-    await canvas.findByText(projectTexts.bundle.summary({ shots: 6, videos: 5, copied: 5 }), undefined, { timeout: 8000 });
-    await expect(canvas.getByRole('button', { name: commonTexts.openFolder })).toBeVisible();
+    const summary = await canvas.findByText(projectTexts.bundle.summary({ shots: 6, videos: 5, copied: 5 }), undefined, { timeout: 8000 });
     await expect(canvas.queryByText(projectTexts.bundle.builtList)).toBeNull();
+    // В шапке такая же кнопка открывает сам проект.
+    const result = within(summary.closest<HTMLElement>('[role="alert"]')!);
+    const open = result.getByRole('button', { name: commonTexts.openFolder });
+    await expect(open).toBeVisible();
+    await expect(openBundlePath).not.toHaveBeenCalled();
+    await userEvent.click(open);
+    await expect(openBundlePath).toHaveBeenCalledTimes(1);
+    await expect(openBundlePath).toHaveBeenCalledWith(EXTERNAL_EDIT_BUNDLE);
   }
 };

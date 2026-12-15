@@ -111,7 +111,7 @@ export const Start: Story = {
     await userEvent.click(canvas.getByRole('button', { name: texts.start }));
     await expect(await canvas.findByText(REPORT.summary, {}, { timeout: 4000 })).toBeVisible();
     await expect(canvas.getByText(texts.statusReady({ count: 2 }))).toBeVisible();
-    await expect(canvas.getByRole('heading', { name: 'Фонарик' })).toBeVisible();
+    for (const item of REPORT.items) await expect(canvas.getByRole('heading', { name: item.name })).toBeVisible();
     await expect(canvas.getByText(texts.newEntity)).toBeVisible();
     await expect(canvas.getByText('мокрая куртка')).toBeVisible();
     // Причина — отдельной колонкой рядом с тем, что подготовить, а не продолжением строки под чипами.

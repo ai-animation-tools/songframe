@@ -35,7 +35,9 @@ export const ReadingPreviousLog: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(jobsTexts.readingToolLog)).toBeVisible();
+    const status = canvas.getByRole('status');
+    await expect(status).toBeVisible();
+    await expect(status).toHaveTextContent(jobsTexts.readingToolLog);
     await expect(canvas.queryByText(componentsTexts.job.emptyLog)).not.toBeInTheDocument();
   }
 };

@@ -25,6 +25,10 @@ export const IMAGE_STORY_LYRICS = '[Куплет 1]\nУ ворот встреч�
 export const IMAGE_STORY_INPUT: ReferenceImageGenerationInput = {
   images: [{ path: IMAGE_STORY_PATH, label: 'Спереди' }]
 };
+export const IMAGE_PREPARATION_ERROR = 'Не удалось подготовить запрос. Повторите подготовку.';
+export const IMAGE_GENERATION_ERROR = 'Генерация завершилась с ошибкой. Можно подготовить новую попытку.';
+export const IMAGE_CONTEXT_ERROR = 'Не удалось прочитать контекст клипа.';
+export const IMAGE_UNKNOWN_SUBMISSION = 'Не сохранён ID отправки. Новая отправка автоматически не выполняется.';
 export const IMAGE_SPEND_ERROR = 'Не удалось записать расход. При принятии изображения запись будет повторена.';
 export const IMAGE_ATTACHMENT_ERROR = 'Не удалось привязать изображение к персонажу. Повторите принятие: готовый оригинал сохранён.';
 
@@ -118,7 +122,7 @@ export function createImageModel(options: ImageModelOptions = {}): {
         prompt: '  Архивный портрет механика сбоку.\n',
         provider: options.provider ?? TEST_PROVIDER,
         status,
-        ...(['unknown', 'prepared'].includes(status) ? { problem: 'Не сохранён ID отправки. Новая отправка автоматически не выполняется.' } : {})
+        ...(['unknown', 'prepared'].includes(status) ? { problem: IMAGE_UNKNOWN_SUBMISSION } : {})
       },
       session: {
         id: 'archived-image',
@@ -206,7 +210,7 @@ export function createImageModel(options: ImageModelOptions = {}): {
       await new Promise<void>((resolve) => pending.add(resolve));
       return snapshot(session);
     }
-    if (options.failPreparationOnce && preparation === 1) throw new Error('Не удалось подготовить запрос. Повторите подготовку.');
+    if (options.failPreparationOnce && preparation === 1) throw new Error(IMAGE_PREPARATION_ERROR);
     session.requestSha = (preparation % 10).toString().repeat(64);
     session.approvalToken = `${id}-approval-${preparation}`;
     session.quote = quote();
@@ -252,12 +256,7 @@ export function createImageModel(options: ImageModelOptions = {}): {
       const count = (polls.get(id) ?? 0) + 1;
       polls.set(id, count);
       session.status = options.failGenerationOnce && generation === 1 ? 'failed' : 'ready';
-      session.error =
-        session.status === 'failed'
-          ? 'Генерация завершилась с ошибкой. Можно подготовить новую попытку.'
-          : options.spendWriteFailure
-            ? IMAGE_SPEND_ERROR
-            : null;
+      session.error = session.status === 'failed' ? IMAGE_GENERATION_ERROR : options.spendWriteFailure ? IMAGE_SPEND_ERROR : null;
       session.image = session.status === 'ready' ? { path: IMAGE_STORY_PATH, width: 64, height: 36 } : null;
       for (const archivedAttempt of archived.values())
         if (archivedAttempt.session.id === id && archivedAttempt.attempt.status === 'submitted') {
@@ -298,7 +297,7 @@ export function createImageModel(options: ImageModelOptions = {}): {
     },
     context: async (project, drafts) => {
       inspection.contexts.push({ project, drafts: drafts ? structuredClone(drafts) : undefined });
-      if (options.failContextOnce && ++contextReads === 1) throw new Error('Не удалось прочитать контекст клипа.');
+      if (options.failContextOnce && ++contextReads === 1) throw new Error(IMAGE_CONTEXT_ERROR);
       return {
         clipName: 'У старых ворот',
         idea: drafts?.idea ?? IMAGE_STORY_IDEA,

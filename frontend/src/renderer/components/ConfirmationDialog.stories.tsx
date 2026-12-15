@@ -23,10 +23,12 @@ function DialogPreview(args: ComponentProps<typeof ConfirmationDialog>) {
         open={open}
         onClose={() => {
           setOpen(false);
+          args.onClose();
           setResult('Отменено.');
         }}
         onConfirm={() => {
           setOpen(false);
+          args.onConfirm();
           setResult('Подтверждено в демонстрации.');
         }}
       />
@@ -72,26 +74,33 @@ export const ExplicitCancellation: Story = {
   name: 'Подготовленный запрос · закрытие только явной отменой',
   tags: ['ci'],
   args: { explicitCancelOnly: true },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     const screen = within(canvasElement.ownerDocument.body);
     await userEvent.click(canvas.getByRole('button', { name: 'Открыть подтверждение' }));
     const dialog = await screen.findByRole('dialog');
-    await expectImplicitCloseBlocked(dialog);
+    await expectImplicitCloseBlocked(dialog, async () => {
+      await expect(args.onClose).not.toHaveBeenCalled();
+      await expect(args.onConfirm).not.toHaveBeenCalled();
+    });
     await expect(canvas.getByText('Решение ещё не принято.')).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: commonTexts.cancel }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await expect(canvas.getByText('Отменено.')).toBeInTheDocument();
+    await expect(canvas.getByText('Отменено.')).toBeVisible();
+    await expect(args.onClose).toHaveBeenCalledTimes(1);
+    await expect(args.onConfirm).not.toHaveBeenCalled();
   }
 };
 export const HarmlessEscape: Story = {
   name: 'Обычное подтверждение · Escape отменяет без потерь',
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, args }) => {
     const screen = within(canvasElement.ownerDocument.body);
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Открыть подтверждение' }));
     const dialog = await screen.findByRole('dialog');
     dialog.focus();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(args.onClose).toHaveBeenCalledTimes(1);
+    await expect(args.onConfirm).not.toHaveBeenCalled();
   }
 };

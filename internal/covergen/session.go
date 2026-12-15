@@ -74,6 +74,8 @@ type Quote struct {
 	Balance *float64 `json:"balance"`
 	Verdict string   `json:"verdict"`
 	Message string   `json:"message,omitempty"`
+	// FromObservedCharge объясняет источник оценки перед отправкой и не входит в квитанцию.
+	FromObservedCharge bool `json:"fromObservedCharge,omitempty"`
 }
 
 // Session — CoverGenerationSession контракта. Порядок полей зафиксирован: он виден в квитанции
@@ -890,6 +892,9 @@ func archivePath(root, path string) string {
 // archive пишет переносимую квитанцию session.json, сохраняя полный оригинал обложки. Вызывается под g.mu.
 func (g *Generator) archive(item *record) error {
 	receipt := item.session.clone()
+	if receipt.Quote != nil {
+		receipt.Quote.FromObservedCharge = false
+	}
 	if item.original != nil {
 		original := *item.original
 		receipt.Image = &original

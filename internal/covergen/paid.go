@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"songframe/internal/costcheck"
 	"songframe/internal/dynvalue"
 	"songframe/internal/mediaapi"
 	"songframe/internal/mediafile"
@@ -334,14 +335,15 @@ func (p *paidAttempt) price(ctx context.Context) (Quote, error) {
 				}
 			}
 		}
-		return Quote{Credits: credits, Balance: balance, Verdict: verdict, Message: strings.Join(reasons, " ")}, true
+		return Quote{Credits: credits, Balance: balance, Verdict: verdict, Message: strings.Join(reasons, " "),
+			FromObservedCharge: credits != nil && costcheck.IsObservedSource(dynvalue.ToString(value.Value("estimate_source")))}, true
 	}()
 	if err := p.stopped(ctx, false); err != nil {
 		return Quote{}, err
 	}
 	if !ok {
 		// Сбой проверки цены оставляет пользователю явный выбор; сам по себе он не разрешает отправку.
-		return Quote{Verdict: VerdictCostOrBalanceUnknown, Message: p.texts.priceFailed(p.title)}, nil
+		return Quote{Verdict: VerdictCostOrBalanceUnknown, Message: p.texts.priceFailed}, nil
 	}
 	return quote, nil
 }

@@ -45,7 +45,7 @@ export const IMAGE_STORY_REQUEST_PARAMETERS: Readonly<Record<string, unknown>> =
 
 export interface ImageModelOptions {
   provider?: typeof TEST_PROVIDER | typeof TEST_AGENT_PROVIDER;
-  quote?: 'known' | 'unknown' | 'insufficient';
+  quote?: 'known' | 'observed' | 'unknown' | 'bothUnknown' | 'insufficient';
   failContextOnce?: boolean;
   failInspectOnce?: boolean;
   longContext?: boolean;
@@ -168,6 +168,8 @@ export function createImageModel(options: ImageModelOptions = {}): {
   const quote = (): CoverGenerationSession['quote'] => {
     if (options.provider === TEST_AGENT_PROVIDER) return null;
     if (options.quote === 'unknown') return { credits: null, balance: 120, verdict: 'cost_or_balance_unknown' };
+    if (options.quote === 'bothUnknown') return { credits: null, balance: null, verdict: 'cost_or_balance_unknown' };
+    if (options.quote === 'observed') return { credits: 18, balance: 120, verdict: 'ok', fromObservedCharge: true };
     if (options.quote === 'insufficient' && preparation === 1) return { credits: 18, balance: 3, verdict: 'insufficient_balance' };
     return { credits: 18, balance: 120, verdict: 'ok' };
   };

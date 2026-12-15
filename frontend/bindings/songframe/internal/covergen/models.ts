@@ -50,6 +50,11 @@ export interface Quote {
     "balance": number | null;
     "verdict": string;
     "message"?: string;
+
+    /**
+     * FromObservedCharge объясняет источник оценки перед отправкой и не входит в квитанцию.
+     */
+    "fromObservedCharge"?: boolean;
 }
 
 /**

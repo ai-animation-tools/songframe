@@ -95,7 +95,7 @@ const (
 	textRequestChanged               = "Показанный запрос изменился. Откройте подтверждение заново."
 	textAttemptNotPrepared           = "Эта попытка уже отправлялась или не готова к отправке."
 	textQuestionOrMaterialsChanged   = "Вопрос или материалы изменились. Откройте подтверждение заново."
-	textCostAndBalanceUnknown        = "Не удалось определить стоимость и остаток кредитов."
+	textCostAndBalanceUnknown        = "Не удалось проверить стоимость и остаток кредитов."
 	textMaterialsChangedDuringQuote  = "Материалы изменились во время проверки стоимости."
 	textDecisionMaterialsChanged     = "Вопрос или материалы изменились. Обновите пакет перед ответом."
 	textRefreshQuestion              = "Обновите вопрос перед ответом."

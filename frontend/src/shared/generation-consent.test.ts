@@ -100,8 +100,17 @@ describe('дословные сообщения согласования цен�
     });
     expect(priceNotice({ credits: null, balance: null, verdict: 'cost_or_balance_unknown' }, null)).toEqual({
       severity: 'warning',
-      text: 'Стоимость: неизвестно. Остаток: неизвестно. Остаток кредитов не подтверждён, отправка недоступна.'
+      text: 'Стоимость и остаток неизвестны. Чтобы разрешить один запрос, нажмите «Я согласен», затем подтвердите отправку.'
     });
+  });
+
+  it('объясняет наблюдаемую цену с подтверждённым и неизвестным остатком', () => {
+    const phrase = 'Стоимость оценена по предыдущему списанию за запрос с теми же параметрами.';
+    expect(priceNotice({ credits: 5, balance: 21, verdict: 'ok', fromObservedCharge: true }, null)?.text).toBe(
+      `Стоимость: 5 кредитов. Остаток: 21 кредит. ${phrase}`
+    );
+    expect(priceNotice({ credits: 5, balance: null, verdict: 'cost_or_balance_unknown', fromObservedCharge: true }, null)?.text).toContain(phrase);
+    expect(priceNotice({ credits: 5, balance: 21, verdict: 'ok' }, null)?.text).not.toContain(phrase);
   });
 
   it('сохраняет обе полные фразы согласия и передаёт название провайдера без интерпретации', () => {

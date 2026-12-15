@@ -30,6 +30,7 @@ export interface CoverGenerationSession {
     credits: number | null;
     balance: number | null;
     verdict: 'ok' | 'insufficient_balance' | 'cost_or_balance_unknown';
+    fromObservedCharge?: boolean;
     message?: string;
   } | null;
   /** Параметры подготовленного платного запроса в порядке request.json; нет поля — запрос не подготовлен или исполнитель не платный. */

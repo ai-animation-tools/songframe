@@ -62,7 +62,7 @@ const session: CoverGenerationSession = {
   preparing: false,
   requestSha: 'b'.repeat(64),
   approvalToken: 'token-1',
-  quote: { credits: 3, balance: 100, verdict: 'ok' }
+  quote: { credits: 3, balance: 100, verdict: 'ok', fromObservedCharge: true }
 };
 
 describe('window.api.referenceImages', () => {
@@ -114,7 +114,7 @@ describe('window.api.referenceImages', () => {
     expect(Object.keys(service.Create.mock.calls[0]?.[2]?.images[0] ?? {})).toEqual(['path', 'label']);
     await api.referenceImages.create('/клип', 'Без опор.');
     expect(service.Create).toHaveBeenLastCalledWith('/клип', 'Без опор.', null);
-    await expect(api.referenceImages.prepare('session-1')).resolves.toMatchObject({ quote: { verdict: 'ok' } });
+    await expect(api.referenceImages.prepare('session-1')).resolves.toMatchObject({ quote: { verdict: 'ok', fromObservedCharge: true } });
     const approval = { approvalToken: 'token-1', promptConfirmed: true as const, allowUnknownCost: true };
     await expect(api.referenceImages.generate('session-1', 'b'.repeat(64), approval)).resolves.toMatchObject({ status: 'generating' });
     expect(service.Generate).toHaveBeenCalledWith('session-1', 'b'.repeat(64), approval);

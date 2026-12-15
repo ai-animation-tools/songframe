@@ -307,6 +307,16 @@ func requestSignature(request *toolrt.Dict) (string, error) {
 	return toolrt.DumpsJSON(configuration, toolrt.DumpOptions{SortKeys: true, Compact: true, RejectNaN: true})
 }
 
+const (
+	sourceObservedImage = "наблюдение за точно таким же запросом изображения"
+	sourceObservedVideo = "наблюдение за прежним запросом"
+)
+
+// IsObservedSource отличает оценку по прежнему списанию от объявленного тарифа в отчёте cost_check.
+func IsObservedSource(source string) bool {
+	return source == sourceObservedImage || source == sourceObservedVideo
+}
+
 // Estimate — итог оценки: кредиты (nil — неизвестно), источник и недостающие сведения.
 type Estimate struct {
 	Credits *float64
@@ -376,7 +386,7 @@ func estimateImage(pricing, request *toolrt.Dict) (Estimate, error) {
 	}
 	if last != nil {
 		credits, _ := field(last, "credits", nil)
-		return Estimate{Credits: number(credits), Source: "наблюдение за точно таким же запросом изображения", Missing: []string{}}, nil
+		return Estimate{Credits: number(credits), Source: sourceObservedImage, Missing: []string{}}, nil
 	}
 	entry, err := modelEntry(pricing, model)
 	if err != nil {
@@ -401,7 +411,7 @@ func estimateImage(pricing, request *toolrt.Dict) (Estimate, error) {
 }
 
 // EstimateCost — оценка в кредитах по таблице цен, при пробеле — по
-// наблюдениям того же тарифа (точная по длительности либо пересчёт по секундам).
+// точному наблюдению той же конфигурации запроса.
 func EstimateCost(pricing, request *toolrt.Dict) (Estimate, error) {
 	model, kind := request.Value("model"), request.Value("kind")
 	if toolrt.Equal(kind, "image") {
@@ -488,7 +498,7 @@ func EstimateCost(pricing, request *toolrt.Dict) (Estimate, error) {
 		}
 	}
 	if exact != nil {
-		return Estimate{Credits: number(exact), Source: "наблюдение за прежним запросом", Missing: []string{}}, nil
+		return Estimate{Credits: number(exact), Source: sourceObservedVideo, Missing: []string{}}, nil
 	}
 	return Estimate{Missing: []string{"цена " + toolrt.Str(model) + " при " + *resolution + " не задана и не наблюдалась"}}, nil
 }

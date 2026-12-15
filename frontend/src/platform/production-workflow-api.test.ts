@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ProductionWorkflowStart } from '@shared/production-workflow';
 import { createApi, type Bindings } from './api';
 
-function bindings(productionWorkflow: Record<string, unknown>): Bindings {
+function bindings(productionWorkflow: Record<string, unknown>, production: Record<string, unknown> = {}): Bindings {
   const missing = async () => {
     throw new Error('binding не настроен в тесте');
   };
@@ -33,7 +33,7 @@ function bindings(productionWorkflow: Record<string, unknown>): Bindings {
     referenceImages: missing,
     environment: missing,
     media: missing,
-    production: missing,
+    production: async () => production as never,
     dashboard: missing,
     spend: missing,
     animatic: missing,
@@ -186,4 +186,12 @@ describe('window.api.productionWorkflow', () => {
       vi.useRealTimers();
     }
   });
+});
+
+it('передаёт источник оценки из Go вместе с ценой запроса', async () => {
+  const view = { token: 'quote', requestSha: 'request', verdict: 'ok', credits: 5, balance: 12, fromObservedCharge: true, reasons: [], looks: [] };
+  const quote = vi.fn(async () => view);
+  const api = createApi(bindings({}, { Quote: quote }));
+  await expect(api.production.quote('/клип', 'plan/batches/M01-attempt-01', 'request', 'decision')).resolves.toEqual(view);
+  expect(quote).toHaveBeenCalledExactlyOnceWith('/клип', 'plan/batches/M01-attempt-01', 'request', 'decision');
 });

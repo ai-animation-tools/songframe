@@ -54,11 +54,12 @@ async function counts(context: PlayContext, quotes: number, submits: number): Pr
 }
 
 export const KnownPrice: Story = {
-  name: 'Цена известна · одна отправка запускает получение',
+  name: 'Цена по прошлому списанию · одна отправка запускает получение',
+  parameters: { songframe: sendRequestOptions({ quote: 'observed' }) },
   play: async (context) => {
     const dialog = await ready(context);
     const pkg = deliveryPackage('video', 'prepared');
-    await expect(dialog.getByText(generationTexts.priceConfirmed({ cost: 12, balance: 100 }))).toBeVisible();
+    await expect(dialog.getByText(generationTexts.priceFromObservedCharge, { exact: false })).toBeVisible();
     const parameters = within(dialog.getByRole('region', { name: productionTexts.requestParameters.heading }));
     await expect(parameters.getByRole('rowheader', { name: mediaParameterLabel(TEST_PROVIDER, 'duration') })).toBeVisible();
     await expect(parameters.getByRole('cell', { name: '8' })).toBeVisible();
@@ -138,10 +139,11 @@ export const LostLooks: Story = {
 };
 export const UnknownPrice: Story = {
   tags: ['ci'],
-  name: 'Неизвестная цена · отдельное согласие на одну попытку',
+  name: 'Цена и остаток неизвестны · отдельное согласие на одну попытку',
   parameters: { songframe: sendRequestOptions({ quote: 'unknown' }) },
   play: async (context) => {
     const dialog = await ready(context);
+    await expect(dialog.getByText(generationTexts.priceAndBalanceUnknown)).toBeVisible();
     await expect(dialog.getByRole('button', { name: labels.confirm })).toBeDisabled();
     await userEvent.click(dialog.getByRole('button', { name: labels.agree }));
     await expect(dialog.getByText(labels.agreed)).toBeInTheDocument();
@@ -209,6 +211,7 @@ export const RefreshResetsConsent: Story = {
   parameters: { songframe: sendRequestOptions({ quote: 'unknown' }) },
   play: async (context) => {
     const dialog = await ready(context);
+    await expect(dialog.getByText(generationTexts.priceAndBalanceUnknown)).toBeVisible();
     await userEvent.click(dialog.getByRole('button', { name: labels.agree }));
     await expect(dialog.getByRole('button', { name: labels.confirm })).toBeEnabled();
     await userEvent.click(dialog.getByRole('button', { name: labels.refresh }));

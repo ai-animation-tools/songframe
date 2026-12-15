@@ -31,10 +31,10 @@ async function ready(context: Context) {
   await waitFor(() => expect(screen.getByRole('button', { name: labels.prepare })).toBeEnabled(), { timeout: 4000 });
   return screen;
 }
-async function openProposal(context: Context) {
+async function openProposal(context: Context, stage: string = productionTexts.passLabels.description) {
   const screen = screenOf(context);
   await userEvent.click(await screen.findByRole('button', { name: dialogLabels.open }, { timeout: 4000 }));
-  const element = await screen.findByRole('dialog', { name: dialogLabels.title({ stage: productionTexts.passLabels.description }) });
+  const element = await screen.findByRole('dialog', { name: dialogLabels.title({ stage }) });
   // Даём MUI закончить перевод фокуса перед Escape и вложенным подтверждением.
   await new Promise<void>((resolve) => setTimeout(resolve, 250));
   return within(element);
@@ -122,11 +122,12 @@ export const KeyframeCountManual: Story = {
   }
 };
 export const InspectAndApply: Story = {
-  name: 'Просмотр, Escape, отмена и применение · согласование отдельно',
+  name: 'Просмотр и Escape · применение сразу утверждает описание',
   parameters: { songframe: workflowPanelOptions('ready') },
   play: async (context) => {
     const dialog = await openProposal(context);
     await expect(dialog.getByText(WORKFLOW_STORY_DESCRIPTION)).toBeInTheDocument();
+    await expect(dialog.getByText('«Принять» сразу утверждает описание.', { exact: false })).toBeVisible();
     screenOf(context).getByRole('dialog').focus();
     await userEvent.keyboard('{Escape}');
     await closed(context);
@@ -135,14 +136,25 @@ export const InspectAndApply: Story = {
     await confirm(context, 'apply');
     await closed(context);
     await waitFor(() => expect(counts(context)).toHaveTextContent('Применений: 1. Отклонений: 0. Обновлений пакета: 1.'));
-    await expect(screenOf(context).getByTestId('workflow-saved')).toHaveTextContent(
-      `Сохранено: ${WORKFLOW_STORY_DESCRIPTION}. Согласование требуется отдельно.`
-    );
+    await expect(screenOf(context).getByTestId('workflow-saved')).toHaveTextContent(`Сохранено: ${WORKFLOW_STORY_DESCRIPTION}. Описание утверждено.`);
     // Попытка создана: подготовка описания остаётся только у плана без попытки.
     await expect(screenOf(context).queryByRole('button', { name: labels.prepare })).not.toBeInTheDocument();
     await userEvent.click(screenOf(context).getByRole('button', { name: 'Сбросить модель' }));
     await openProposal(context);
     await expect(counts(context)).toHaveTextContent('Применений: 0.');
+  }
+};
+export const ApprovePrompt: Story = {
+  tags: ['ci'],
+  name: 'Применение сразу утверждает видеопромпт',
+  parameters: { songframe: workflowPanelOptions('readyPrompt') },
+  play: async (context) => {
+    const dialog = await openProposal(context, productionTexts.passLabels.prompt);
+    await expect(dialog.getByText('«Принять» сразу утверждает видеопромпт.', { exact: false })).toBeVisible();
+    await userEvent.click(dialog.getByRole('button', { name: proposalLabels.apply }));
+    await closed(context);
+    await expect(counts(context)).toHaveTextContent('Применений: 1. Отклонений: 0. Обновлений пакета: 1.');
+    await expect(screenOf(context).getByTestId('workflow-saved')).toHaveTextContent('Видеопромпт утверждён.');
   }
 };
 export const Discard: Story = {

@@ -1172,6 +1172,7 @@ export interface ProductionQuote {
   credits: number | null;
   balance: number | null;
   reasons: string[];
+  fromObservedCharge?: boolean;
   /** Образы запроса, требующие внимания: missing блокирует отправку, changed и stale — предупреждения. */
   looks: SavedLookCheck[];
 }

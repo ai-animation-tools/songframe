@@ -30,7 +30,7 @@ describe('сырой черновик ручных границ', () => {
     const drafts = { 1: { start: '12' } };
     const inverted = applyTimingBoundaryDrafts(lines, drafts);
     expect(inverted[0]).toMatchObject({ start: 12, end: 2.9 });
-    expect(validateTiming({ ...emptyTiming(30), lines: inverted }, lyrics, 30)).toEqual([timingTexts.main.lineTooShort({ id: 1, minLength: 0.3 })]);
+    expect(validateTiming({ ...emptyTiming(30), lines: inverted }, lyrics, 30)).toEqual([timingTexts.main.lineTooShort({ id: 1, minLength: '0,3' })]);
     const overlap = applyTimingBoundaryDrafts(inverted, { 1: { end: '16' } });
     expect(overlap[0]).toMatchObject({ start: 12, end: 16 });
     expect(validateTiming({ ...emptyTiming(30), lines: overlap }, lyrics, 30)).toEqual([timingTexts.main.overlappingLines({ first: 1, second: 2 })]);

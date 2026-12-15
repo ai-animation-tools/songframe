@@ -48,7 +48,8 @@ export function validateTiming(timing: TimingFile, lyrics: LyricsLine[], duratio
     const lyric = byNumber.get(line.source_line);
     if (!lyric || lyric.header || !lyric.text) problems.push(timingTexts.main.missingSourceLine({ id: line.id, sourceLine: line.source_line }));
     if (!Number.isFinite(line.start) || !Number.isFinite(line.end)) problems.push(timingTexts.main.invalidBoundaries({ id: line.id }));
-    else if (!hasMinimumTimingLength(line.start, line.end)) problems.push(timingTexts.main.lineTooShort({ id: line.id, minLength: MIN_TIMING_LENGTH }));
+    else if (!hasMinimumTimingLength(line.start, line.end))
+      problems.push(timingTexts.main.lineTooShort({ id: line.id, minLength: String(MIN_TIMING_LENGTH).replace('.', ',') }));
     else if (line.start < 0) problems.push(timingTexts.main.negativeStart({ id: line.id }));
     else if (duration && line.end > duration + 0.5) problems.push(timingTexts.main.endOutsideTrack({ id: line.id }));
   }

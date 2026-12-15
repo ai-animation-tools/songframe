@@ -23,6 +23,6 @@ describe('минимальная длина строки разметки', () =
     const lyrics = [{ number: 1, text: 'Короткий возглас', header: false }];
     expect(validateTiming(timing, lyrics, 3)).toEqual([]);
     expect(timing.lines[0]).toMatchObject({ start: 2, end: 2.3 });
-    expect(validateTiming({ ...timing, lines: [{ ...timing.lines[0], end: 2.299 }] }, lyrics, 3)).toHaveLength(1);
+    expect(validateTiming({ ...timing, lines: [{ ...timing.lines[0], end: 2.299 }] }, lyrics, 3)).toEqual(['Строка 1 должна длиться не менее 0,3 с.']);
   });
 });

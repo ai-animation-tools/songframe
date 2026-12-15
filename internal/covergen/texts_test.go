@@ -98,7 +98,7 @@ func generationMessages(set texts) map[string]string {
 		"coverStoppedAfterSubmit":         set.stoppedAfterSubmit("${title}"),
 		"coverSeriesUnsupported":          set.seriesUnsupported("${series}"),
 		"coverProviderRequired":           set.providerRequired("${title}"),
-		"coverPriceFailed":                set.priceFailed("${title}"),
+		"coverPriceFailed":                set.priceFailed,
 		"coverSingleImageRequired":        set.singleImageRequired("${title}"),
 	}
 }

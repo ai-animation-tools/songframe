@@ -1,6 +1,6 @@
 {
   "error": [
-    {"key": "lineTooShort", "id": "2", "minLength": "0.3"},
+    {"key": "lineTooShort", "id": "2", "minLength": "0,3"},
     {"key": "overlappingLines", "first": "1", "second": "2"}
   ],
   "result": null,

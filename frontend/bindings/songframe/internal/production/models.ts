@@ -567,6 +567,11 @@ export interface Quote {
     "reasons": string[];
 
     /**
+     * FromObservedCharge отмечает оценку по прежнему списанию за такой же запрос.
+     */
+    "fromObservedCharge"?: boolean;
+
+    /**
      * Looks — образы запроса, требующие внимания перед отправкой (savedlooks.Verify): missing
      * блокирует отправку, changed и stale — предупреждения. Пустой список — образов нет или все в порядке.
      */

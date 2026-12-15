@@ -67,7 +67,9 @@ function PanelHost({
         questionOpen={questionOpen}
         reviseOpen={reviseOpen}
         onReviseOpen={setReviseOpen}
-        onAcceptProposal={() => workflow.apply()}
+        onAcceptProposal={() =>
+          view?.proposal?.stage === 'description' || view?.proposal?.stage === 'prompt' ? workflow.apply({ verdict: 'approve', note: '' }) : workflow.apply()
+        }
         onReviseProposal={() => Promise.resolve(false)}
         onWriteOwn={onWriteOwn}
       />
@@ -82,6 +84,7 @@ export type WorkflowPanelMode =
   | 'loading'
   | 'readFailure'
   | 'ready'
+  | 'readyPrompt'
   | 'applyFailure'
   | 'invalid'
   | 'stale'
@@ -182,7 +185,7 @@ export function workflowPanelOptions(mode: WorkflowPanelMode = 'empty', generate
       const snapshot = () => structuredClone(model.view);
       const initial = (): ProductionWorkflowView => {
         const ready = ['ready', 'applyFailure', 'invalid', 'stale', 'refused', 'conflicts'].includes(mode);
-        const hasPackage = ['revision', 'paid', 'frames', 'next', 'originChanged'].includes(mode);
+        const hasPackage = ['revision', 'paid', 'frames', 'next', 'originChanged', 'readyPrompt'].includes(mode);
         const view = workflowView({ packageDir: hasPackage ? WORKFLOW_STORY_PACKAGE : null, imageProvider: TEST_AGENT_PROVIDER });
         if (ready) {
           view.canPrepare = mode === 'invalid' || mode === 'refused' || mode === 'conflicts';
@@ -197,6 +200,12 @@ export function workflowPanelOptions(mode: WorkflowPanelMode = 'empty', generate
                   : { stale: mode === 'stale' }
           );
           view.job = workflowAgentJob({ status: 'completed', exitCode: 0 });
+        }
+        if (mode === 'readyPrompt') {
+          view.canPrepare = false;
+          view.stage = 'keyframes_review';
+          view.proposal = workflowProposal('prompt');
+          view.job = workflowAgentJob({ id: view.proposal.jobId, status: 'completed', exitCode: 0 });
         }
         if (mode === 'manual') Object.assign(view, { manual: true, singleFrame: true });
         if (mode === 'failedJob') {
@@ -433,18 +442,29 @@ export function workflowPanelOptions(mode: WorkflowPanelMode = 'empty', generate
             model.saved =
               after.stage === 'description'
                 ? after.description
-                : after.stage === 'frames'
-                  ? `Кандидат ${after.images[0]?.id}; K01 сохранена`
-                  : 'Материалы сохранены';
+                : after.stage === 'prompt'
+                  ? after.prompt
+                  : after.stage === 'frames'
+                    ? `Кандидат ${after.images[0]?.id}; K01 сохранена`
+                    : 'Материалы сохранены';
             model.view = {
               ...model.view,
               packageDir: dir ?? WORKFLOW_STORY_PACKAGE,
-              stage: after.stage === 'frames' ? 'keyframes_review' : 'description_review',
+              stage: after.stage === 'frames' ? 'keyframes_review' : after.stage === 'prompt' ? 'prompt_review' : 'description_review',
               proposal: null,
               canPrepare: false,
               canGenerateFrames: false,
               nextFrame: null
             };
+            model.publish();
+            return snapshot();
+          },
+          applyAnswered: async (project, shot, dir, id, verdict, note) => {
+            const stage = model.view.proposal?.stage;
+            if ((stage !== 'description' && stage !== 'prompt') || verdict !== 'approve' || note)
+              throw new Error('В этой истории утверждается только готовый текст.');
+            await session.api.productionWorkflow.apply(project, shot, dir, id);
+            model.saved += stage === 'description' ? '. Описание утверждено' : '. Видеопромпт утверждён';
             model.publish();
             return snapshot();
           },
@@ -603,9 +623,7 @@ export function WorkflowPanelStory() {
       <Typography data-testid="workflow-busy">
         Занятость: {model.busy ? 'да' : 'нет'}. Занятость наблюдалась: {model.busySeen ? 'да' : 'нет'}.
       </Typography>
-      <Typography data-testid="workflow-saved">
-        {model.saved ? `Сохранено: ${model.saved}. Согласование требуется отдельно.` : 'Исходные материалы сохранены.'}
-      </Typography>
+      <Typography data-testid="workflow-saved">{model.saved ? `Сохранено: ${model.saved}.` : 'Исходные материалы сохранены.'}</Typography>
       {model.mode === 'frames' && (
         <Typography data-testid="workflow-frames">
           {Object.entries(model.images)

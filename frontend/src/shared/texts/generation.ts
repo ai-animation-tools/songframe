@@ -14,6 +14,8 @@ export const generationTexts = {
     `Стоимость: ${credits(cost)}. Остаток: ${credits(balance)}. Кредитов недостаточно.`,
   balanceUnconfirmed: ({ cost, balance }: { cost: Credits; balance: Credits }) =>
     `Стоимость: ${credits(cost)}. Остаток: ${credits(balance)}. Остаток кредитов не подтверждён, отправка недоступна.`,
+  priceFromObservedCharge: 'Стоимость оценена по предыдущему списанию за запрос с теми же параметрами.',
+  priceAndBalanceUnknown: 'Стоимость и остаток неизвестны. Чтобы разрешить один запрос, нажмите «Я согласен», затем подтвердите отправку.',
   priceAfterCharges: ({ balance, provider }: { balance: Credits; provider: string }) =>
     `Стоимость: станет известна после первого такого запроса. Остаток: ${credits(balance)}. ${provider} не сообщает цену заранее; приложение запомнит фактическое списание и покажет цену для таких же запросов. Чтобы разрешить этот запрос, нажмите «Я согласен».`,
   unknownPrice: ({ balance }: { balance: Credits }) =>

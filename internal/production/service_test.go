@@ -364,8 +364,9 @@ func TestQuoteChangesBurnConsent(t *testing.T) {
 // даёт одну отправку; согласие не переносится на новую оценку.
 func TestUnknownPriceNeedsConsent(t *testing.T) {
 	e := newEnv(t, "test-video-fast")
+	configure(t, e.service, `{"balance":null,"submit":{"credits_consumed":17}}`)
 	quote := e.quote()
-	if quote.Verdict != production.VerdictUnknown || quote.Credits != nil {
+	if quote.Verdict != production.VerdictUnknown || quote.Credits != nil || quote.Balance != nil || quote.FromObservedCharge {
 		t.Fatalf("оценка %+v", quote)
 	}
 	if _, err := e.submit(quote, ""); err == nil {
@@ -386,7 +387,17 @@ func TestUnknownPriceNeedsConsent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e.wait(info)
+	if done := e.wait(info); done.Status != jobs.StatusDone {
+		t.Fatal(done.Log)
+	}
+	// В следующей попытке меняется промпт, тарифная конфигурация совпадает с прежним списанием.
+	configure(t, e.service, `{"balance":1000}`)
+	e.pkg = filepath.Join(e.project, "plan", "batches", "M03-attempt-02")
+	e.prepareVideo("test-video-fast", "", "Тот же запрос по тарифу с другим промптом.", mediatest.BuiltinPNG)
+	observed := e.quote()
+	if observed.Verdict != production.VerdictOK || observed.Credits == nil || *observed.Credits != 17 || !observed.FromObservedCharge {
+		t.Fatalf("ожидалась цена из прежнего списания: %+v", observed)
+	}
 	if e.paid() != 1 {
 		t.Fatalf("отправок %d", e.paid())
 	}

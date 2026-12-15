@@ -271,7 +271,7 @@ describe('проверка границ строки', () => {
   it.each([
     ['', timingEditorTexts.partial({ number: 1 })],
     ['не время', timingEditorTexts.invalid({ number: 1 })],
-    ['0,9', timingTexts.main.lineTooShort({ id: 1, minLength: 0.3 })],
+    ['0,9', timingTexts.main.lineTooShort({ id: 1, minLength: '0,3' })],
     ['4,5', timingTexts.main.overlappingLines({ first: 1, second: 2 })]
   ])('оставляет ввод %j и заметку до исправления, затем записывает один раз', async (raw, problem) => {
     const note = 'Не потерять тихий вход';

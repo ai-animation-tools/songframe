@@ -36,7 +36,8 @@ describe('Просмотр предложения производства', () 
     const html = render(proposal);
     expect(html).toContain(proposal.before);
     expect(html).toContain('Новый промпт');
-    expect(html).toContain(texts.notice({ stale: false, status: PRODUCTION_PROPOSAL_LABELS.ready }));
+    expect(html).toContain(texts.notice({ stale: false, status: PRODUCTION_PROPOSAL_LABELS.ready, stage: 'prompt' }));
+    expect(html).toContain('«Принять» сразу утверждает видеопромпт.');
     expect(button(html, texts.apply)).not.toContain('disabled=""');
     action.mock.calls.find(([props]) => props.children === texts.apply)![0].onClick!({} as never);
     expect(onApply).toHaveBeenCalledOnce();
@@ -152,7 +153,8 @@ describe('Просмотр предложения производства', () 
   });
 
   it('инструкции сохраняют отдельное решение по опорам и путь к замечанию после отказа', () => {
-    expect(texts.notice({ stale: false, status: PRODUCTION_PROPOSAL_LABELS.ready })).toContain('не принимает опоры');
+    expect(texts.notice({ stale: false, status: PRODUCTION_PROPOSAL_LABELS.ready, stage: 'frames' })).toContain('После применения выберите опору отдельно.');
+    expect(texts.notice({ stale: false, status: PRODUCTION_PROPOSAL_LABELS.ready, stage: 'description' })).toContain('«Принять» сразу утверждает описание.');
     expect(texts.refusedHint).toContain('отклоните предложение: сохранённое замечание откроется на шаге');
   });
 });

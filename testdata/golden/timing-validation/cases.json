@@ -597,7 +597,7 @@
       "duration": 10
     },
     "expected": [
-      {"key": "lineTooShort", "id": "1", "minLength": "0.3"}
+      {"key": "lineTooShort", "id": "1", "minLength": "0,3"}
     ]
   },
   {
@@ -725,7 +725,7 @@
       "duration": 10
     },
     "expected": [
-      {"key": "lineTooShort", "id": "1", "minLength": "0.3"}
+      {"key": "lineTooShort", "id": "1", "minLength": "0,3"}
     ]
   },
   {
@@ -855,7 +855,7 @@
       "duration": 10
     },
     "expected": [
-      {"key": "lineTooShort", "id": "1", "minLength": "0.3"}
+      {"key": "lineTooShort", "id": "1", "minLength": "0,3"}
     ]
   },
   {
@@ -2417,7 +2417,7 @@
       "duration": 10
     },
     "expected": [
-      {"key": "lineTooShort", "id": "2", "minLength": "0.3"},
+      {"key": "lineTooShort", "id": "2", "minLength": "0,3"},
       {"key": "duplicateId", "id": "2"},
       {"key": "missingSourceLine", "id": "2", "sourceLine": "1"},
       {"key": "negativeStart", "id": "2"},

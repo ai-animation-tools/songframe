@@ -3,6 +3,7 @@ package timing
 import (
 	"math"
 	"sort"
+	"strings"
 
 	"songframe/internal/dynvalue"
 )
@@ -27,7 +28,7 @@ func invalidBoundaries(id any) string {
 	return "строка " + dynvalue.ToString(id) + ": границы не числа."
 }
 func lineTooShort(id any, minLength string) string {
-	return "строка " + dynvalue.ToString(id) + ": длиннее " + minLength + " с должна быть каждая строка."
+	return "Строка " + dynvalue.ToString(id) + " должна длиться не менее " + minLength + " с."
 }
 func negativeStart(id any) string {
 	return "строка " + dynvalue.ToString(id) + ": начало раньше нуля."
@@ -132,7 +133,7 @@ func Validate(timing any, lyrics []LyricsLine, duration *float64) ([]string, err
 		case !dynvalue.IsFinite(start) || !dynvalue.IsFinite(end):
 			problems = append(problems, invalidBoundaries(id))
 		case !HasMinimumTimingLength(start.(float64), end.(float64)):
-			problems = append(problems, lineTooShort(id, dynvalue.NumberToString(MinTimingLength)))
+			problems = append(problems, lineTooShort(id, strings.Replace(dynvalue.NumberToString(MinTimingLength), ".", ",", 1)))
 		case start.(float64) < 0:
 			problems = append(problems, negativeStart(id))
 		case knownDuration && end.(float64) > *duration+0.5:

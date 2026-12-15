@@ -758,3 +758,32 @@ export const G20ChecklistTemplateRetry: Story = {
     await expect(template()).toHaveValue('Литерал {{А}}');
   }
 };
+
+export const DamagedCast: Story = {
+  tags: ['ci'],
+  name: 'Повреждённый кастинг · создание из исходников убеждается, что файл на месте',
+  parameters: {
+    songframe: {
+      ...referencePageOptions('cast'),
+      createApi: () => {
+        const session = referencePageOptions('cast').createApi!();
+        if (!('api' in session)) throw new Error('Нужна сессия кастинга.');
+        const view = session.api.cast.view;
+        session.api.cast.view = async (project) => ({ ...(await view(project)), cast: null, problems: ['Кастинг не читается.'] });
+        session.api.cast.init = async () => {
+          throw new Error('Кастинг повреждён. Файл сохранён.');
+        };
+        return session;
+      }
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const feedback = within(canvasElement.ownerDocument.body);
+    await expect(await canvas.findByText(castTexts.unreadable)).toBeVisible();
+    await expect(canvas.queryByText(castTexts.empty)).not.toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: castTexts.create }));
+    await expect(await feedback.findByText('Кастинг повреждён. Файл сохранён.')).toBeVisible();
+    await expect(canvas.getByText(castTexts.unreadable)).toBeVisible();
+  }
+};

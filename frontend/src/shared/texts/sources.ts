@@ -82,7 +82,7 @@ export const sourcesTexts = {
       `Получение обложки остановлено. Запрос мог быть отправлен в ${title}; отмена ожидания не возвращает кредиты.`,
     coverSeriesUnsupported: ({ series }: { series: string }) => `Для обложки нужен обычный режим без серии ${series}.`,
     coverProviderRequired: ({ title }: { title: string }) => `Выберите ${title} для изображений в настройках проекта.`,
-    coverPriceFailed: ({ title }: { title: string }) => `Не удалось получить стоимость и остаток кредитов ${title}.`,
+    coverPriceFailed: 'Не удалось проверить стоимость и остаток кредитов.',
     coverSingleImageRequired: ({ title }: { title: string }) => `${title} должен вернуть ровно одно изображение обложки.`
   },
   promptReadBlocked: 'Не удалось прочитать некоторые промпты референсов: восстановите файлы или введите текст заново.',

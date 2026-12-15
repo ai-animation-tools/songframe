@@ -19,6 +19,7 @@ import (
 
 	"songframe/internal/acceptshot"
 	"songframe/internal/builtoutput"
+	"songframe/internal/costcheck"
 	"songframe/internal/dynvalue"
 	"songframe/internal/exportbundle"
 	"songframe/internal/jobs"
@@ -77,6 +78,8 @@ type Quote struct {
 	Credits    *float64 `json:"credits"`
 	Balance    *float64 `json:"balance"`
 	Reasons    []string `json:"reasons"`
+	// FromObservedCharge отмечает оценку по прежнему списанию за такой же запрос.
+	FromObservedCharge bool `json:"fromObservedCharge,omitempty"`
 	// Looks — образы запроса, требующие внимания перед отправкой (savedlooks.Verify): missing
 	// блокирует отправку, changed и stale — предупреждения. Пустой список — образов нет или все в порядке.
 	Looks []savedlooks.UseCheck `json:"looks"`
@@ -406,7 +409,8 @@ func (s *Service) price(project, requestDir string) Quote {
 			}
 		}
 	}
-	return Quote{Verdict: checked, Credits: credits, Balance: balance, Reasons: reasons}
+	return Quote{Verdict: checked, Credits: credits, Balance: balance, Reasons: reasons,
+		FromObservedCharge: credits != nil && costcheck.IsObservedSource(dynvalue.ToString(value.Value("estimate_source")))}
 }
 
 // Quote — метод quote контракта window.api: актуальная стоимость показанного

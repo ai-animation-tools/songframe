@@ -36,6 +36,7 @@ import {
   imageStoryInspection,
   imageStoryOptions
 } from '../testing/imageStories';
+import { generationTexts } from '@shared/texts/generation';
 import { ImageGenerateDialog } from './ImageGenerateDialog';
 import { ActionButton } from './ActionButton';
 import { expectImplicitCloseBlocked } from '../testing/dialogStories';
@@ -585,9 +586,11 @@ export const PreparationFailure: Story = {
 };
 export const KnownPrice: Story = {
   tags: ['ci'],
-  name: 'Цена известна — новое согласование промпта с параметрами запроса',
+  name: 'Цена по прошлому списанию — новое согласование промпта с параметрами запроса',
+  parameters: { songframe: imageStoryOptions({ quote: 'observed' }) },
   play: async (context) => {
     await prepare(context);
+    await expect(await screenOf(context).findByText(generationTexts.priceFromObservedCharge, { exact: false })).toBeVisible();
     const confirmation = await screenOf(context).findByRole('dialog', { name: sourcesTexts.confirmPromptTitle });
     // Подтверждение повторяет модель и параметры запроса, за который будет списание.
     const shown = within(within(confirmation).getByRole('region', { name: productionTexts.requestParameters.heading }));
@@ -598,11 +601,12 @@ export const KnownPrice: Story = {
 };
 export const UnknownPrice: Story = {
   tags: ['ci'],
-  name: 'Цена неизвестна — отдельное согласие и параметры запроса',
-  parameters: { songframe: imageStoryOptions({ quote: 'unknown' }) },
+  name: 'Цена и остаток неизвестны — отдельное согласие и параметры запроса',
+  parameters: { songframe: imageStoryOptions({ quote: 'bothUnknown' }) },
   play: async (context) => {
     await prepare(context);
     const screen = screenOf(context);
+    await expect(await screen.findByText(generationTexts.priceAndBalanceUnknown)).toBeVisible();
     // Перед согласием на неизвестную цену видно, что уйдёт: параметры замороженного запроса.
     const shown = within(await screen.findByRole('region', { name: productionTexts.requestParameters.heading }));
     await expect(shown.getByRole('rowheader', { name: 'detail' })).toBeInTheDocument();

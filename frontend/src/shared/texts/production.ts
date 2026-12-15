@@ -1,3 +1,4 @@
+import type { ProductionPass } from '../production-workflow';
 import { countLabel, plural } from '../plural';
 import { commonTexts } from './common';
 import { navigationTexts } from './navigation';
@@ -96,7 +97,7 @@ export const productionTexts = {
       attemptNotPrepared: 'Эта попытка уже отправлялась или не готова к отправке.',
       submitAdapterMissing: ({ provider }: { provider: string | undefined }) => `Для провайдера ${provider ?? 'не указан'} не подключён исполнитель отправки.`,
       questionOrMaterialsChanged: 'Вопрос или материалы изменились. Откройте подтверждение заново.',
-      costAndBalanceUnknown: 'Не удалось определить стоимость и остаток кредитов.',
+      costAndBalanceUnknown: 'Не удалось проверить стоимость и остаток кредитов.',
       materialsChangedDuringQuote: 'Материалы изменились во время проверки стоимости.',
       frameQuestionWriteFailed: ({ frame }: { frame: string }) => `Кандидат сохранён; не удалось записать вопрос об опоре ${frame}.`,
       decisionMaterialsChanged: 'Вопрос или материалы изменились. Обновите пакет перед ответом.',
@@ -1287,10 +1288,19 @@ export const productionTexts = {
     discardDescription: 'Предложение будет отклонено без применения к попытке.',
     discardConfirm: commonTexts.proposal.discardConfirm,
     apply: 'Принять',
-    applyDescription: 'Предложение будет записано в попытку и изменит соответствующие материалы. Принятие и платная отправка требуют отдельного согласования.',
     title: ({ stage }: { stage: string }) => `Предложение агента · ${stage}`,
-    notice: ({ stale, message, status }: { stale: boolean; message?: string; status: string }) =>
-      `${stale ? 'Исходные материалы изменились. Подготовьте новое предложение.' : (message ?? `${status}.`)} Применение сохраняет материалы для отдельного согласования; оно не принимает опоры, промпт или платную отправку.`,
+    notice: ({ stale, message, status, stage }: { stale: boolean; message?: string; status: string; stage?: ProductionPass }) => {
+      if (stale) return 'Исходные материалы изменились. Подготовьте новое предложение.';
+      const state = message ?? `${status}.`;
+      if (!stage) return state;
+      const effect = {
+        description: '«Принять» сразу утверждает описание.',
+        prompt: '«Принять» сразу утверждает видеопромпт.',
+        frames: 'После применения выберите опору отдельно.',
+        request: '«Принять» сохраняет запрос.'
+      }[stage];
+      return `${state} ${effect} Для платной отправки нужно отдельное подтверждение.`;
+    },
     current: 'Сейчас в попытке',
     currentFrame: ({ id, role, seconds, state }: { id: string; role: string; seconds: string; state: string }) => `${id} · ${role} · ${seconds} с — ${state}`,
     currentFrameState: { approved: 'утверждена', candidate: 'ждёт решения', missing: 'ещё не создана' },

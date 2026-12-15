@@ -151,6 +151,30 @@ export const ManualBoundaryRoundTrip: Story = {
   }
 };
 
+export const MinimumBoundaryLength: Story = {
+  tags: ['ci'],
+  name: 'Минимальная длина строки · 299 мс отклоняются, 300 мс сохраняются',
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await enterManual(canvasElement);
+    await selectSource(canvasElement, 2);
+    const start = canvas.getByRole('textbox', { name: timingTexts.lineStart({ id: 2 }) });
+    const end = canvas.getByRole('textbox', { name: timingTexts.lineEnd({ id: 2 }) });
+    await userEvent.clear(start);
+    await userEvent.type(start, '2');
+    await userEvent.clear(end);
+    await userEvent.type(end, '2,299');
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
+    await expect(await canvas.findByText(timingTexts.main.lineTooShort({ id: 2, minLength: '0,3' }))).toBeVisible();
+    await expect(timingPageInspection().requests).toHaveLength(0);
+    await userEvent.clear(end);
+    await userEvent.type(end, '2,3');
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
+    await waitFor(() => expect(timingPageInspection().requests).toHaveLength(1));
+    await expect(timingPageInspection().saved.timing?.lines[0]).toMatchObject({ start: 2, end: 2.3 });
+  }
+};
+
 export const ManualIncompleteBoundary: Story = {
   tags: ['ci'],
   name: 'Пропуск в середине · пустые поля · сырой черновик переживает строки и фильтры',

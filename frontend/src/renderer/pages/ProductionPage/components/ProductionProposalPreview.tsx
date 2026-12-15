@@ -537,7 +537,8 @@ export function ProductionProposalPreview({
         {productionTexts.productionProposalPreview.notice({
           stale: proposal.stale,
           message: proposal.message,
-          status: PRODUCTION_PROPOSAL_LABELS[proposal.status]
+          status: PRODUCTION_PROPOSAL_LABELS[proposal.status],
+          stage: proposal.status === 'ready' ? after?.stage : undefined
         })}
       </Alert>
       {after?.stage === 'frames' ? (

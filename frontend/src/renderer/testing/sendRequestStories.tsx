@@ -18,7 +18,7 @@ import { DELIVERY_PROJECT, deliveryJob, deliveryPackage, deliveryQuote } from '.
 import { createStoryApi, type StoryOptions } from './storybook';
 
 export interface SendRequestOptions {
-  quote?: 'known' | 'unknown' | 'unknownBalance' | 'insufficient' | 'mismatch';
+  quote?: 'known' | 'observed' | 'unknown' | 'unknownBalance' | 'insufficient' | 'mismatch';
   quotePending?: boolean;
   failQuoteOnce?: boolean;
   failSubmitOnce?: boolean;
@@ -139,7 +139,8 @@ export function sendRequestOptions(options: SendRequestOptions = {}): StoryOptio
             if (options.failQuoteOnce && model.quotes === 1) throw new Error('Не удалось получить оценку. Повторите проверку стоимости.');
             const quote = deliveryQuote(model.package, {
               token: `send-story-quote-${++tokenSequence}`,
-              ...(options.quote === 'unknown' ? { credits: null, verdict: 'cost_or_balance_unknown' } : {}),
+              ...(options.quote === 'unknown' ? { credits: null, balance: null, verdict: 'cost_or_balance_unknown' } : {}),
+              ...(options.quote === 'observed' ? { fromObservedCharge: true } : {}),
               ...(options.quote === 'unknownBalance' ? { balance: null, verdict: 'cost_or_balance_unknown' } : {}),
               ...(options.quote === 'insufficient' ? { balance: 2, verdict: 'insufficient_balance' } : {}),
               ...(options.quote === 'mismatch' ? { requestSha: '0'.repeat(64) } : {}),

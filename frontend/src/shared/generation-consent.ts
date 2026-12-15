@@ -4,6 +4,7 @@ export interface GenerationPrice {
   credits: number | null;
   balance: number | null;
   verdict: 'ok' | 'insufficient_balance' | 'cost_or_balance_unknown';
+  fromObservedCharge?: boolean;
 }
 
 export function canAgreeToUnknownCost(quote: GenerationPrice | null | undefined): boolean {
@@ -33,9 +34,11 @@ export function priceNotice(
 ): PriceNotice | null {
   if (!quote) return null;
   const values = { cost: quote.credits, balance: quote.balance };
-  if (quote.verdict === 'ok') return { severity: 'info', text: generationTexts.priceConfirmed(values) };
-  if (quote.verdict === 'insufficient_balance') return { severity: 'error', text: generationTexts.insufficientBalance(values) };
-  if (!canAgreeToUnknownCost(quote) || quote.balance === null) return { severity: 'warning', text: generationTexts.balanceUnconfirmed(values) };
+  const source = quote.fromObservedCharge && quote.credits !== null ? ` ${generationTexts.priceFromObservedCharge}` : '';
+  if (quote.verdict === 'ok') return { severity: 'info', text: generationTexts.priceConfirmed(values) + source };
+  if (quote.verdict === 'insufficient_balance') return { severity: 'error', text: generationTexts.insufficientBalance(values) + source };
+  if (!canAgreeToUnknownCost(quote)) return { severity: 'warning', text: generationTexts.balanceUnconfirmed(values) + source };
+  if (quote.balance === null) return { severity: 'warning', text: generationTexts.priceAndBalanceUnknown };
   if (provider?.learnsPriceFromCharges)
     return {
       severity: 'info',

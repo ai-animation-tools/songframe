@@ -7584,7 +7584,8 @@
       "quote": {
        "credits": 5,
        "balance": 100,
-       "verdict": "ok"
+       "verdict": "ok",
+       "fromObservedCharge": true
       },
       "parameters": {
        "aspect_ratio": "1:1"
@@ -7609,7 +7610,8 @@
       "quote": {
        "credits": 5,
        "balance": 100,
-       "verdict": "ok"
+       "verdict": "ok",
+       "fromObservedCharge": true
       },
       "parameters": {
        "aspect_ratio": "1:1"
@@ -7702,7 +7704,8 @@
       "quote": {
        "credits": 5,
        "balance": 100,
-       "verdict": "ok"
+       "verdict": "ok",
+       "fromObservedCharge": true
       }
      },
      "session": {
@@ -7720,7 +7723,8 @@
       "quote": {
        "credits": 5,
        "balance": 100,
-       "verdict": "ok"
+       "verdict": "ok",
+       "fromObservedCharge": true
       }
      },
      "rootTree": "unchanged",
@@ -7749,7 +7753,8 @@
       "quote": {
        "credits": 5,
        "balance": 100,
-       "verdict": "ok"
+       "verdict": "ok",
+       "fromObservedCharge": true
       }
      },
      "rootTree": [

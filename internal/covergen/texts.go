@@ -10,16 +10,16 @@ import (
 // те же тексты, где часть заменена referenceGenerationMessages: назначение меняет только сообщения,
 // проверки, цены и токены согласования общие. TestTextsMatchFrontend сверяет строки со словарями.
 type texts struct {
-	generationStopped, taskTitle, pathMissing, resultInvalid                  string
-	applicationStopping, projectRequired, projectMissing, projectPlanMissing  string
-	promptInvalid, busy, alreadyAccepted, requestPrepareFailed, prepareFailed string
-	acceptedNeedsNewSession, requestRequired, promptConfirmationRequired      string
-	providerChanged, notReady, cropInvalid, cropSaveFailed, sessionClosed     string
-	fileInvalid, imageReadFailed, fileReadFailed, preparationStopped          string
-	stoppedBeforeSubmit, resolutionConflict, attemptUsed, priceUnconfirmed    string
-	priceChanged, submitActionRequired, submitFailed, watchFailed             string
-	adapterMissing, costBlocked, stoppedAfterSubmit, seriesUnsupported        func(string) string
-	providerRequired, priceFailed, singleImageRequired                        func(string) string
+	generationStopped, taskTitle, pathMissing, resultInvalid                   string
+	applicationStopping, projectRequired, projectMissing, projectPlanMissing   string
+	promptInvalid, busy, alreadyAccepted, requestPrepareFailed, prepareFailed  string
+	acceptedNeedsNewSession, requestRequired, promptConfirmationRequired       string
+	providerChanged, notReady, cropInvalid, cropSaveFailed, sessionClosed      string
+	fileInvalid, imageReadFailed, fileReadFailed, preparationStopped           string
+	stoppedBeforeSubmit, resolutionConflict, attemptUsed, priceUnconfirmed     string
+	priceChanged, priceFailed, submitActionRequired, submitFailed, watchFailed string
+	adapterMissing, costBlocked, stoppedAfterSubmit, seriesUnsupported         func(string) string
+	providerRequired, singleImageRequired                                      func(string) string
 }
 
 // coverTexts — sourcesTexts.main.
@@ -72,9 +72,7 @@ var coverTexts = texts{
 	providerRequired: func(title string) string {
 		return "Выберите " + title + " для изображений в настройках проекта."
 	},
-	priceFailed: func(title string) string {
-		return "Не удалось получить стоимость и остаток кредитов " + title + "."
-	},
+	priceFailed: "Не удалось проверить стоимость и остаток кредитов.",
 	singleImageRequired: func(title string) string {
 		return title + " должен вернуть ровно одно изображение обложки."
 	},

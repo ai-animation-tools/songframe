@@ -51,14 +51,14 @@ func capabilityFields(values any) (*toolrt.Dict, error) {
 				}
 			}
 			if !ok {
-				return nil, valueError("who_am_i вернул неверные допустимые значения параметра.")
+				return nil, valueError(textAllowedInvalid)
 			}
 			entry.Set("allowed", allowed)
 		}
 		if limit, found := value.Get("maxItems"); found {
 			number, ok := limit.(toolrt.Int)
 			if !ok || number.Sign() < 1 {
-				return nil, valueError("who_am_i вернул неверный лимит параметра или слота.")
+				return nil, valueError(textLimitInvalid)
 			}
 			entry.Set("max_items", limit)
 		}
@@ -80,10 +80,10 @@ func (a *Adapter) capabilityCatalog(ctx context.Context, timeout time.Duration, 
 	session := a.open(timeout, nil)
 	wrap := func(err error) error {
 		if mcp.IsAuthRequired(err) {
-			return valueError(err.Error() + " Объявления моделей недоступны.")
+			return valueError(textCatalogUnavailable(err.Error()))
 		}
 		if mcp.IsKlingError(err) || toolrt.Is(err, toolrt.OSError) {
-			return valueError("Discovery " + mcp.Title + " недоступен: сервер не ответил или ответил ошибкой.")
+			return valueError(textDiscoveryFailed)
 		}
 		return err
 	}
@@ -93,7 +93,7 @@ func (a *Adapter) capabilityCatalog(ctx context.Context, timeout time.Duration, 
 	}
 	for _, tool := range tools {
 		if _, ok := tool.(*toolrt.Dict); !ok {
-			return catalog{}, valueError("tools/list вернул неверное объявление команд.")
+			return catalog{}, valueError(textToolsInvalid)
 		}
 	}
 	arguments := toolrt.NewDict()
@@ -110,7 +110,7 @@ func (a *Adapter) capabilityCatalog(ctx context.Context, timeout time.Duration, 
 	}
 	values, ok := body.(*toolrt.Dict)
 	if !ok {
-		return catalog{}, valueError("who_am_i вернул неверный ответ; сырой ответ скрыт.")
+		return catalog{}, valueError(textCatalogInvalid)
 	}
 	names := map[string]bool{}
 	for _, tool := range tools {
@@ -126,7 +126,7 @@ func (a *Adapter) capabilityCatalog(ctx context.Context, timeout time.Duration, 
 // модели, иначе только указанная (необъявленная — ValueError со списком).
 func commandCapabilities(command string, model any, snapshot catalog) (*toolrt.Dict, error) {
 	if !snapshot.tools[command] {
-		return nil, valueError("Команда не объявлена в tool_list текущего аккаунта.")
+		return nil, valueError(textCommandUnavailable)
 	}
 	available, found := snapshot.body.Get("availableModels")
 	if !found {
@@ -134,7 +134,7 @@ func commandCapabilities(command string, model any, snapshot catalog) (*toolrt.D
 	}
 	declared, ok := available.(*toolrt.Dict)
 	if !ok {
-		return nil, valueError("who_am_i не вернул объявления моделей.")
+		return nil, valueError(textModelsMissing)
 	}
 	entries, found := declared.Get(command)
 	if !found {
@@ -147,14 +147,14 @@ func commandCapabilities(command string, model any, snapshot catalog) (*toolrt.D
 	}
 	list, ok := entries.([]any)
 	if !ok {
-		return nil, valueError("who_am_i вернул неверное объявление моделей команды.")
+		return nil, valueError(textCommandModelsInvalid)
 	}
 	models := toolrt.NewDict()
 	for _, item := range list {
 		value, ok := item.(*toolrt.Dict)
 		name, isName := value.Value("model").(string)
 		if !ok || !isName || name == "" || models.Has(name) {
-			return nil, valueError("who_am_i вернул неверное объявление модели.")
+			return nil, valueError(textModelInvalid)
 		}
 		limits := toolrt.NewDict()
 		for _, pair := range [][2]string{
@@ -183,7 +183,7 @@ func commandCapabilities(command string, model any, snapshot catalog) (*toolrt.D
 		models.Set(name, entry)
 	}
 	if models.Len() == 0 {
-		return nil, valueError("who_am_i не объявил модели для этой команды; обновите возможности и проверьте доступность команды.")
+		return nil, valueError(textModelsUnavailable)
 	}
 	if model != nil {
 		has, err := toolrt.Contains(models, model)
@@ -193,7 +193,7 @@ func commandCapabilities(command string, model any, snapshot catalog) (*toolrt.D
 		if !has {
 			names := models.Keys()
 			sort.Strings(names)
-			return nil, valueError("Модель не объявлена для этой команды: " + strings.Join(names, ", "))
+			return nil, valueError(textModelUnavailable(strings.Join(names, ", ")))
 		}
 		name := model.(string)
 		only := toolrt.NewDict()
@@ -349,8 +349,7 @@ func (a *Adapter) normalizeInputs(spec *toolrt.Dict, load func(command string) (
 			}
 		}
 		if slot == "" {
-			return nil, valueError("Для входа " + toolrt.Str(flag) + " модель " + toolrt.Str(model) +
-				" не объявляет подходящего слота; повторите запрос вручную в новой подготовке.")
+			return nil, valueError(textSlotUnavailable(toolrt.Str(flag), toolrt.Str(model)))
 		}
 		used["s"+slot] = true
 		values.Set("flag", "input")
@@ -367,3 +366,28 @@ func asDict(value any) (*toolrt.Dict, error) {
 	}
 	return values, nil
 }
+
+func textModelUnavailable(models string) string {
+	return "Модель не объявлена для этой команды: " + models
+}
+
+func textSlotUnavailable(flag, model string) string {
+	return "Для входа " + flag + " модель " + model + " не объявляет подходящего слота; повторите запрос вручную в новой подготовке."
+}
+
+func textCatalogUnavailable(reason string) string {
+	return reason + " Объявления моделей недоступны."
+}
+
+const (
+	textAllowedInvalid       = "who_am_i вернул неверные допустимые значения параметра."
+	textLimitInvalid         = "who_am_i вернул неверный лимит параметра или слота."
+	textToolsInvalid         = "tools/list вернул неверное объявление команд."
+	textCatalogInvalid       = "who_am_i вернул неверный ответ; сырой ответ скрыт."
+	textCommandUnavailable   = "Команда не объявлена в tool_list текущего аккаунта."
+	textModelsMissing        = "who_am_i не вернул объявления моделей."
+	textCommandModelsInvalid = "who_am_i вернул неверное объявление моделей команды."
+	textModelInvalid         = "who_am_i вернул неверное объявление модели."
+	textModelsUnavailable    = "who_am_i не объявил модели для этой команды; обновите возможности и проверьте доступность команды."
+	textDiscoveryFailed      = "Discovery " + mcp.Title + " недоступен: сервер не ответил или ответил ошибкой."
+)

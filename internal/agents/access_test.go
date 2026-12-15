@@ -85,7 +85,7 @@ func checkAccessDecision(t *testing.T, checker *AccessChecker, project, kind str
 func TestAccessSelection(t *testing.T) {
 	checker, _, calls := accessFixture(t, nil)
 	access, err := checker.GetAccess(t.Context(), nil, "")
-	if err != nil || access.Agent.Selected || access.Agent.Message != TextAgentRequired || access.Image.Message != textMediaImageRequired || access.Video.Message != textMediaVideoRequired || *calls != 0 {
+	if err != nil || access.Agent.Selected || access.Agent.Message != TextAgentRequired || access.Image.Message != TextMediaImageRequired || access.Video.Message != textMediaVideoRequired || *calls != 0 {
 		t.Fatalf("без выбора: %+v %v", access, err)
 	}
 	if ActionProblem(access, KindAgent) != TextAgentRequired || checker.AssertSelection(nil, KindAgent) == nil {
@@ -141,7 +141,7 @@ func TestAccessSelection(t *testing.T) {
 	if access.Image.Selected || access.Video.Message != textProviderUnsupported || access.Video.Available {
 		t.Fatalf("defaults: %+v", access)
 	}
-	if err := checker.RequireAccess(t.Context(), &other, KindImage); err == nil || err.Error() != textMediaImageRequired {
+	if err := checker.RequireAccess(t.Context(), &other, KindImage); err == nil || err.Error() != TextMediaImageRequired {
 		t.Fatalf("RequireAccess image: %v", err)
 	}
 	missing := filepath.Join(t.TempDir(), "missing")

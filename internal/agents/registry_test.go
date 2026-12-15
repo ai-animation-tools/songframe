@@ -78,7 +78,7 @@ func TestTextsMatchFrontend(t *testing.T) {
 	for name, value := range messages {
 		fields, key := agent, texttest.Key(name)
 		switch name {
-		case "textMediaImageRequired", "textMediaVideoRequired", "textAvailableImageRequired", "textAvailableVideoRequired":
+		case "TextMediaImageRequired", "textMediaVideoRequired", "textAvailableImageRequired", "textAvailableVideoRequired":
 			// Эти четыре строки получаются из двух шаблонов ниже.
 			continue
 		case "textAgentLabel":

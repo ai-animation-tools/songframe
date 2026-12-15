@@ -67,7 +67,7 @@
     "expected": {
       "error": {
         "type": "сбой соединения",
-        "message": "HTTP 200: Регистрация клиента в Kling не удалась."
+        "message": {"key": "registrationFailed", "status": "200"}
       },
       "requests": "[{\"method\": \"POST\", \"url\": \"http://kling.test/auth/register\", \"headers\": [[\"Content-Type\", \"application/json\"], [\"Accept\", \"application/json\"]], \"body\": \"eyJjbGllbnRfbmFtZSI6ICJzb25nZnJhbWUiLCAiYXBwbGljYXRpb25fdHlwZSI6ICJuYXRpdmUiLCAicmVkaXJlY3RfdXJpcyI6IFsiaHR0cDovLzEyNy4wLjAuMTo4Nzg3L2NhbGxiYWNrIiwgImh0dHA6Ly9sb2NhbGhvc3Q6ODc4Ny9jYWxsYmFjayIsICJodHRwOi8vMTI3LjAuMC4xOjg3ODgvY2FsbGJhY2siLCAiaHR0cDovL2xvY2FsaG9zdDo4Nzg4L2NhbGxiYWNrIiwgImh0dHA6Ly8xMjcuMC4wLjE6ODc4OS9jYWxsYmFjayIsICJodHRwOi8vbG9jYWxob3N0Ojg3ODkvY2FsbGJhY2siLCAiaHR0cDovLzEyNy4wLjAuMTo4NzkwL2NhbGxiYWNrIiwgImh0dHA6Ly9sb2NhbGhvc3Q6ODc5MC9jYWxsYmFjayJdLCAiZ3JhbnRfdHlwZXMiOiBbImF1dGhvcml6YXRpb25fY29kZSIsICJyZWZyZXNoX3Rva2VuIl0sICJyZXNwb25zZV90eXBlcyI6IFsiY29kZSJdLCAidG9rZW5fZW5kcG9pbnRfYXV0aF9tZXRob2QiOiAibm9uZSJ9\", \"timeout\": 30}]",
       "unused": 0,
@@ -106,7 +106,7 @@
     "expected": {
       "error": {
         "type": "нужен вход",
-        "message": "Войдите в Kling на странице «Среда»."
+        "message": {"key": "loginRequired"}
       },
       "requests": "[]",
       "unused": 0,
@@ -157,7 +157,7 @@
     "expected": {
       "error": {
         "type": "нужен вход",
-        "message": "Войдите в Kling на странице «Среда»."
+        "message": {"key": "loginRequired"}
       },
       "requests": "[{\"method\": \"POST\", \"url\": \"http://kling.test/auth/token\", \"headers\": [[\"Content-Type\", \"application/x-www-form-urlencoded\"], [\"Accept\", \"application/json\"]], \"body\": \"Z3JhbnRfdHlwZT1yZWZyZXNoX3Rva2VuJmNsaWVudF9pZD1jbGllbnQtMSZyZWZyZXNoX3Rva2VuPXJlZnJlc2gtMSZyZXNvdXJjZT1odHRwJTNBJTJGJTJGa2xpbmcudGVzdCUyRm1jcA==\", \"timeout\": 30}]",
       "unused": 0,
@@ -172,7 +172,7 @@
     "expected": {
       "error": {
         "type": "запрос не отправлен",
-        "message": "Не удалось обновить вход в Kling: HTTP 503."
+        "message": {"key": "refreshFailed", "reason": "HTTP 503."}
       },
       "requests": "[{\"method\": \"POST\", \"url\": \"http://kling.test/auth/token\", \"headers\": [[\"Content-Type\", \"application/x-www-form-urlencoded\"], [\"Accept\", \"application/json\"]], \"body\": \"Z3JhbnRfdHlwZT1yZWZyZXNoX3Rva2VuJmNsaWVudF9pZD1jbGllbnQtMSZyZWZyZXNoX3Rva2VuPXJlZnJlc2gtMSZyZXNvdXJjZT1odHRwJTNBJTJGJTJGa2xpbmcudGVzdCUyRm1jcA==\", \"timeout\": 30}]",
       "unused": 0,
@@ -187,7 +187,7 @@
     "expected": {
       "error": {
         "type": "запрос не отправлен",
-        "message": "Не удалось обновить вход в Kling: Соединение с Kling прервано после отправки: время ожидания истекло."
+        "message": {"key": "refreshInterrupted"}
       },
       "requests": "[{\"method\": \"POST\", \"url\": \"http://kling.test/auth/token\", \"headers\": [[\"Content-Type\", \"application/x-www-form-urlencoded\"], [\"Accept\", \"application/json\"]], \"body\": \"Z3JhbnRfdHlwZT1yZWZyZXNoX3Rva2VuJmNsaWVudF9pZD1jbGllbnQtMSZyZWZyZXNoX3Rva2VuPXJlZnJlc2gtMSZyZXNvdXJjZT1odHRwJTNBJTJGJTJGa2xpbmcudGVzdCUyRm1jcA==\", \"timeout\": 30}]",
       "unused": 0,
@@ -202,7 +202,7 @@
     "expected": {
       "error": {
         "type": "нужен вход",
-        "message": "Войдите в Kling на странице «Среда»."
+        "message": {"key": "loginRequired"}
       },
       "requests": "[]",
       "unused": 0,
@@ -241,7 +241,7 @@
     "expected": {
       "error": {
         "type": "нужен вход",
-        "message": "Войдите в Kling на странице «Среда»."
+        "message": {"key": "loginRequired"}
       },
       "requests": "[{\"method\": \"POST\", \"url\": \"http://kling.test/mcp\", \"headers\": [[\"Authorization\", \"Bearer access-1\"], [\"Content-Type\", \"application/json\"], [\"Accept\", \"application/json, text/event-stream\"]], \"body\": \"eyJqc29ucnBjIjogIjIuMCIsICJpZCI6IDAsICJtZXRob2QiOiAiaW5pdGlhbGl6ZSIsICJwYXJhbXMiOiB7InByb3RvY29sVmVyc2lvbiI6ICIyMDI1LTExLTI1IiwgImNhcGFiaWxpdGllcyI6IHt9LCAiY2xpZW50SW5mbyI6IHsibmFtZSI6ICJzb25nZnJhbWUiLCAidmVyc2lvbiI6ICJzb25nZnJhbWUifX19\", \"timeout\": 60}, {\"method\": \"POST\", \"url\": \"http://kling.test/auth/token\", \"headers\": [[\"Content-Type\", \"application/x-www-form-urlencoded\"], [\"Accept\", \"application/json\"]], \"body\": \"Z3JhbnRfdHlwZT1yZWZyZXNoX3Rva2VuJmNsaWVudF9pZD1jbGllbnQtMSZyZWZyZXNoX3Rva2VuPXJlZnJlc2gtMSZyZXNvdXJjZT1odHRwJTNBJTJGJTJGa2xpbmcudGVzdCUyRm1jcA==\", \"timeout\": 30}, {\"method\": \"POST\", \"url\": \"http://kling.test/mcp\", \"headers\": [[\"Authorization\", \"Bearer access-2\"], [\"Content-Type\", \"application/json\"], [\"Accept\", \"application/json, text/event-stream\"]], \"body\": \"eyJqc29ucnBjIjogIjIuMCIsICJpZCI6IDAsICJtZXRob2QiOiAiaW5pdGlhbGl6ZSIsICJwYXJhbXMiOiB7InByb3RvY29sVmVyc2lvbiI6ICIyMDI1LTExLTI1IiwgImNhcGFiaWxpdGllcyI6IHt9LCAiY2xpZW50SW5mbyI6IHsibmFtZSI6ICJzb25nZnJhbWUiLCAidmVyc2lvbiI6ICJzb25nZnJhbWUifX19\", \"timeout\": 60}]",
       "unused": 0,
@@ -337,7 +337,7 @@
     "expected": {
       "error": {
         "type": "сбой соединения",
-        "message": "HTTP 429: загрузка файла кадр 01.png не принята"
+        "message": {"key": "uploadRejected", "status": "429", "file": "кадр 01.png"}
       },
       "requests": "[{\"method\": \"POST\", \"url\": \"http://kling.test/mcp\", \"headers\": [[\"Authorization\", \"Bearer access-1\"], [\"Content-Type\", \"application/json\"], [\"Accept\", \"application/json, text/event-stream\"]], \"body\": \"eyJqc29ucnBjIjogIjIuMCIsICJpZCI6IDAsICJtZXRob2QiOiAiaW5pdGlhbGl6ZSIsICJwYXJhbXMiOiB7InByb3RvY29sVmVyc2lvbiI6ICIyMDI1LTExLTI1IiwgImNhcGFiaWxpdGllcyI6IHt9LCAiY2xpZW50SW5mbyI6IHsibmFtZSI6ICJzb25nZnJhbWUiLCAidmVyc2lvbiI6ICJzb25nZnJhbWUifX19\", \"timeout\": 60}, {\"method\": \"POST\", \"url\": \"http://kling.test/mcp\", \"headers\": [[\"Authorization\", \"Bearer access-1\"], [\"Content-Type\", \"application/json\"], [\"Accept\", \"application/json, text/event-stream\"], [\"mcp-protocol-version\", \"2025-06-18\"]], \"body\": \"eyJqc29ucnBjIjogIjIuMCIsICJtZXRob2QiOiAibm90aWZpY2F0aW9ucy9pbml0aWFsaXplZCJ9\", \"timeout\": 60}, {\"method\": \"POST\", \"url\": \"http://kling.test/mcp\", \"headers\": [[\"Authorization\", \"Bearer access-1\"], [\"Content-Type\", \"application/json\"], [\"Accept\", \"application/json, text/event-stream\"], [\"mcp-protocol-version\", \"2025-06-18\"]], \"body\": \"eyJqc29ucnBjIjogIjIuMCIsICJpZCI6IDEsICJtZXRob2QiOiAidG9vbHMvY2FsbCIsICJwYXJhbXMiOiB7Im5hbWUiOiAiZmlsZV91cGxvYWQiLCAiYXJndW1lbnRzIjogeyJmaWxlbmFtZSI6ICLQutCw0LTRgCAwMS5wbmciLCAiY29udGVudFR5cGUiOiAiaW1hZ2UvcG5nIiwgInNpemUiOiAxNiwgInRhc2tUcmFjZUlkIjogInQifX19\", \"timeout\": 60}, {\"method\": \"POST\", \"url\": \"http://kling.test/upload\", \"headers\": [[\"Content-Type\", \"multipart/form-data; boundary=songframe-00000000000000000000000000000000\"]], \"body\": \"LS1zb25nZnJhbWUtMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDANCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgbmFtZT0idGlja2V0Ig0KDQp0DQotLXNvbmdmcmFtZS0wMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMA0KQ29udGVudC1EaXNwb3NpdGlvbjogZm9ybS1kYXRhOyBuYW1lPSJmaWxlIjsgZmlsZW5hbWU9ItC60LDQtNGAIDAxLnBuZyINCkNvbnRlbnQtVHlwZTogaW1hZ2UvcG5nDQoNColQTkcgZXhhY3QgYnl0ZXMNCi0tc29uZ2ZyYW1lLTAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwLS0NCg==\", \"timeout\": 121}]",
       "unused": 0,
@@ -352,7 +352,7 @@
     "expected": {
       "error": {
         "type": "сбой соединения",
-        "message": "HTTP 200: загрузка файла кадр 01.png не принята"
+        "message": {"key": "uploadRejected", "status": "200", "file": "кадр 01.png"}
       },
       "requests": "[{\"method\": \"POST\", \"url\": \"http://kling.test/mcp\", \"headers\": [[\"Authorization\", \"Bearer access-1\"], [\"Content-Type\", \"application/json\"], [\"Accept\", \"application/json, text/event-stream\"]], \"body\": \"eyJqc29ucnBjIjogIjIuMCIsICJpZCI6IDAsICJtZXRob2QiOiAiaW5pdGlhbGl6ZSIsICJwYXJhbXMiOiB7InByb3RvY29sVmVyc2lvbiI6ICIyMDI1LTExLTI1IiwgImNhcGFiaWxpdGllcyI6IHt9LCAiY2xpZW50SW5mbyI6IHsibmFtZSI6ICJzb25nZnJhbWUiLCAidmVyc2lvbiI6ICJzb25nZnJhbWUifX19\", \"timeout\": 60}, {\"method\": \"POST\", \"url\": \"http://kling.test/mcp\", \"headers\": [[\"Authorization\", \"Bearer access-1\"], [\"Content-Type\", \"application/json\"], [\"Accept\", \"application/json, text/event-stream\"], [\"mcp-protocol-version\", \"2025-06-18\"]], \"body\": \"eyJqc29ucnBjIjogIjIuMCIsICJtZXRob2QiOiAibm90aWZpY2F0aW9ucy9pbml0aWFsaXplZCJ9\", \"timeout\": 60}, {\"method\": \"POST\", \"url\": \"http://kling.test/mcp\", \"headers\": [[\"Authorization\", \"Bearer access-1\"], [\"Content-Type\", \"application/json\"], [\"Accept\", \"application/json, text/event-stream\"], [\"mcp-protocol-version\", \"2025-06-18\"]], \"body\": \"eyJqc29ucnBjIjogIjIuMCIsICJpZCI6IDEsICJtZXRob2QiOiAidG9vbHMvY2FsbCIsICJwYXJhbXMiOiB7Im5hbWUiOiAiZmlsZV91cGxvYWQiLCAiYXJndW1lbnRzIjogeyJmaWxlbmFtZSI6ICLQutCw0LTRgCAwMS5wbmciLCAiY29udGVudFR5cGUiOiAiaW1hZ2UvcG5nIiwgInNpemUiOiAxNiwgInRhc2tUcmFjZUlkIjogInQifX19\", \"timeout\": 60}, {\"method\": \"POST\", \"url\": \"http://kling.test/upload\", \"headers\": [[\"Content-Type\", \"multipart/form-data; boundary=songframe-00000000000000000000000000000000\"]], \"body\": \"LS1zb25nZnJhbWUtMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDANCkNvbnRlbnQtRGlzcG9zaXRpb246IGZvcm0tZGF0YTsgbmFtZT0idGlja2V0Ig0KDQp0DQotLXNvbmdmcmFtZS0wMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMA0KQ29udGVudC1EaXNwb3NpdGlvbjogZm9ybS1kYXRhOyBuYW1lPSJmaWxlIjsgZmlsZW5hbWU9ItC60LDQtNGAIDAxLnBuZyINCkNvbnRlbnQtVHlwZTogaW1hZ2UvcG5nDQoNColQTkcgZXhhY3QgYnl0ZXMNCi0tc29uZ2ZyYW1lLTAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwLS0NCg==\", \"timeout\": 121}]",
       "unused": 0,
@@ -367,7 +367,7 @@
     "expected": {
       "error": {
         "type": "ошибка протокола",
-        "message": "Kling не выдал тикет загрузки."
+        "message": {"key": "ticketMissing"}
       },
       "requests": "[{\"method\": \"POST\", \"url\": \"http://kling.test/mcp\", \"headers\": [[\"Authorization\", \"Bearer access-1\"], [\"Content-Type\", \"application/json\"], [\"Accept\", \"application/json, text/event-stream\"]], \"body\": \"eyJqc29ucnBjIjogIjIuMCIsICJpZCI6IDAsICJtZXRob2QiOiAiaW5pdGlhbGl6ZSIsICJwYXJhbXMiOiB7InByb3RvY29sVmVyc2lvbiI6ICIyMDI1LTExLTI1IiwgImNhcGFiaWxpdGllcyI6IHt9LCAiY2xpZW50SW5mbyI6IHsibmFtZSI6ICJzb25nZnJhbWUiLCAidmVyc2lvbiI6ICJzb25nZnJhbWUifX19\", \"timeout\": 60}, {\"method\": \"POST\", \"url\": \"http://kling.test/mcp\", \"headers\": [[\"Authorization\", \"Bearer access-1\"], [\"Content-Type\", \"application/json\"], [\"Accept\", \"application/json, text/event-stream\"], [\"mcp-protocol-version\", \"2025-06-18\"]], \"body\": \"eyJqc29ucnBjIjogIjIuMCIsICJtZXRob2QiOiAibm90aWZpY2F0aW9ucy9pbml0aWFsaXplZCJ9\", \"timeout\": 60}, {\"method\": \"POST\", \"url\": \"http://kling.test/mcp\", \"headers\": [[\"Authorization\", \"Bearer access-1\"], [\"Content-Type\", \"application/json\"], [\"Accept\", \"application/json, text/event-stream\"], [\"mcp-protocol-version\", \"2025-06-18\"]], \"body\": \"eyJqc29ucnBjIjogIjIuMCIsICJpZCI6IDEsICJtZXRob2QiOiAidG9vbHMvY2FsbCIsICJwYXJhbXMiOiB7Im5hbWUiOiAiZmlsZV91cGxvYWQiLCAiYXJndW1lbnRzIjogeyJmaWxlbmFtZSI6ICLQutCw0LTRgCAwMS5wbmciLCAiY29udGVudFR5cGUiOiAiaW1hZ2UvcG5nIiwgInNpemUiOiAxNiwgInRhc2tUcmFjZUlkIjogInQifX19\", \"timeout\": 60}]",
       "unused": 0,
@@ -418,7 +418,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Недопустимый адрес сервера."
+        "message": {"key": "serverInvalid"}
       },
       "requests": "[]",
       "unused": 0,

@@ -94,7 +94,7 @@ func inside(directory string, name any) (string, error) {
 	}
 	path := toolrt.ResolvePath(toolrt.JoinPath(directory, text))
 	if !toolrt.IsRelativeTo(path, toolrt.ResolvePath(directory)) || !toolrt.IsFile(path) {
-		return "", valueError("Нет локального файла подготовленной попытки.")
+		return "", valueError(textFileMissing)
 	}
 	return path, nil
 }
@@ -126,13 +126,13 @@ func (a *Adapter) Submit(ctx context.Context, directory string, request, state *
 			return nil, err
 		}
 		if !toolrt.Equal(values.Value("flag"), "input") || !toolrt.Truthy(values.Value("slot")) {
-			return nil, &NotSubmittedError{"Входы запроса передаются только именованными слотами; подготовьте новую попытку."}
+			return nil, &NotSubmittedError{textSlotRequired}
 		}
 	}
 	session := a.open(timeout, state.Value("task_trace_id"))
 	notSubmitted := func(err error) error {
 		if notSubmittedCause(err) {
-			return &NotSubmittedError{err.Error() + " Загрузка не завершена, отправка не начиналась."}
+			return &NotSubmittedError{err.Error() + " " + textUploadFailed}
 		}
 		return err
 	}
@@ -210,7 +210,7 @@ func (a *Adapter) Submit(ctx context.Context, directory string, request, state *
 	switch {
 	case err == nil:
 	case mcp.IsAuthRequired(err), mcp.IsNotSent(err):
-		return nil, &NotSubmittedError{err.Error() + " Отправка не начиналась."}
+		return nil, &NotSubmittedError{err.Error() + " " + textNotSubmitted}
 	case mcp.IsToolError(err):
 		// isError — явный ответ сервера без созданного задания.
 		return nil, &RejectedRequestError{err.Error()}
@@ -224,7 +224,7 @@ func (a *Adapter) Submit(ctx context.Context, directory string, request, state *
 	}
 	generationID, ok := generation.(string)
 	if !ok || generationID == "" {
-		failure := valueError("ответ без generationId")
+		failure := valueError(textGenerationMissing)
 		status := 200
 		dumped, _ := toolrt.DumpsJSON(body, toolrt.DumpOptions{})
 		a.Client.Debug("submit", failure, &status, &dumped)
@@ -270,7 +270,7 @@ func (a *Adapter) Poll(ctx context.Context, directory string, request, state *to
 func pollAnswer(value any, request *toolrt.Dict, generationID any) (*toolrt.Dict, error) {
 	body, ok := value.(*toolrt.Dict)
 	if !ok {
-		return nil, valueError("query_tasks вернул неверный ответ.")
+		return nil, valueError(textPollInvalid)
 	}
 	reported, found := body.Get("generationId")
 	if !found {
@@ -280,7 +280,7 @@ func pollAnswer(value any, request *toolrt.Dict, generationID any) (*toolrt.Dict
 		}
 	}
 	if !toolrt.Equal(reported, generationID) {
-		return nil, valueError("query_tasks вернул состояние другого задания.")
+		return nil, valueError(textTaskMismatch)
 	}
 	status, found := body.Get("status")
 	if !found {
@@ -444,3 +444,13 @@ func (a *Adapter) Fetch(ctx context.Context, url, destination string) error {
 	}
 	return nil
 }
+
+const (
+	textFileMissing       = "Нет локального файла подготовленной попытки."
+	textSlotRequired      = "Входы запроса передаются только именованными слотами; подготовьте новую попытку."
+	textGenerationMissing = "ответ без generationId"
+	textPollInvalid       = "query_tasks вернул неверный ответ."
+	textTaskMismatch      = "query_tasks вернул состояние другого задания."
+	textUploadFailed      = "Загрузка не завершена, отправка не начиналась."
+	textNotSubmitted      = "Отправка не начиналась."
+)

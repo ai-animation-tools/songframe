@@ -20,7 +20,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Недопустимый параметр команды; файлы передаются через inputs."
+        "message": {"key": "reservedParameter"}
       }
     }
   },
@@ -34,7 +34,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Недопустимый параметр команды; файлы передаются через inputs."
+        "message": {"key": "reservedParameter"}
       }
     }
   },
@@ -48,7 +48,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Недопустимый параметр команды; файлы передаются через inputs."
+        "message": {"key": "reservedParameter"}
       }
     }
   },
@@ -62,7 +62,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Недопустимый параметр команды; файлы передаются через inputs."
+        "message": {"key": "reservedParameter"}
       }
     }
   },
@@ -76,7 +76,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Недопустимый параметр команды; файлы передаются через inputs."
+        "message": {"key": "reservedParameter"}
       }
     }
   },
@@ -90,7 +90,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Недопустимый параметр команды; файлы передаются через inputs."
+        "message": {"key": "reservedParameter"}
       }
     }
   },
@@ -104,7 +104,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Неизвестная команда генерации."
+        "message": {"key": "unknownCommand"}
       }
     }
   },
@@ -118,7 +118,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Неизвестная команда генерации."
+        "message": {"key": "unknownCommand"}
       }
     }
   },
@@ -146,7 +146,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Неизвестная команда генерации."
+        "message": {"key": "unknownCommand"}
       }
     }
   },
@@ -160,7 +160,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Вид результата не соответствует команде."
+        "message": {"key": "kindMismatch"}
       }
     }
   },
@@ -188,7 +188,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Не указан точный идентификатор модели."
+        "message": {"key": "modelRequired"}
       }
     }
   },
@@ -230,7 +230,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Не указан точный идентификатор модели."
+        "message": {"key": "modelRequired"}
       }
     }
   },
@@ -244,7 +244,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Не указан точный идентификатор модели."
+        "message": {"key": "modelRequired"}
       }
     }
   },
@@ -258,7 +258,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Неверное число результатов."
+        "message": {"key": "outputCountInvalid"}
       }
     }
   },
@@ -272,7 +272,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Неверное число результатов."
+        "message": {"key": "outputCountInvalid"}
       }
     }
   },
@@ -286,7 +286,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "outputs и imageCount должны совпадать."
+        "message": {"key": "imageCountMismatch"}
       }
     }
   },
@@ -325,7 +325,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "outputs и imageCount должны совпадать."
+        "message": {"key": "imageCountMismatch"}
       }
     }
   },
@@ -350,7 +350,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "outputs и imageCount должны совпадать."
+        "message": {"key": "imageCountMismatch"}
       }
     }
   },
@@ -364,7 +364,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Для этой команды нет входов."
+        "message": {"key": "inputsRequired"}
       }
     }
   },
@@ -400,7 +400,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Вход должен быть именованным слотом: flag=input и slot из объявления модели."
+        "message": {"key": "namedSlotRequired"}
       }
     }
   },
@@ -414,7 +414,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Вход должен быть именованным слотом: flag=input и slot из объявления модели."
+        "message": {"key": "namedSlotRequired"}
       }
     }
   },
@@ -442,7 +442,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Вход должен быть именованным слотом: flag=input и slot из объявления модели."
+        "message": {"key": "namedSlotRequired"}
       }
     }
   },
@@ -456,7 +456,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Вход должен быть именованным слотом: flag=input и slot из объявления модели."
+        "message": {"key": "namedSlotRequired"}
       }
     }
   },
@@ -470,7 +470,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Один входной слот указан дважды."
+        "message": {"key": "duplicateSlot"}
       }
     }
   },
@@ -512,7 +512,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "preferredModel должен быть точным идентификатором модели или null."
+        "message": {"key": "preferredModelInvalid"}
       }
     }
   },
@@ -576,7 +576,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Для этой модели укажите prefer_multi_shots явно: для единого плана — false."
+        "message": {"key": "multiShotsRequired"}
       }
     }
   },
@@ -590,7 +590,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Для этой модели укажите prefer_multi_shots явно: для единого плана — false."
+        "message": {"key": "multiShotsRequired"}
       }
     }
   },
@@ -626,7 +626,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Для этой модели укажите resolution явно: по умолчанию сервис даёт 720p."
+        "message": {"key": "resolutionRequired"}
       }
     }
   },
@@ -743,7 +743,7 @@
       "prompt": "\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\""
     },
     "expected": {
-      "result": "[\"Промпт длиннее 3000 символов (3001): сервис может обрезать или ослабить хвост текста.\"]"
+      "result": [{"key": "promptLength", "limit": "3000", "length": "3001"}]
     }
   },
   {
@@ -754,7 +754,7 @@
       "prompt": "\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\""
     },
     "expected": {
-      "result": "[\"Промпт длиннее 3000 символов (3001): сервис может обрезать или ослабить хвост текста.\"]"
+      "result": [{"key": "promptLength", "limit": "3000", "length": "3001"}]
     }
   },
   {
@@ -765,7 +765,7 @@
       "prompt": "\"\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\\r\\n\""
     },
     "expected": {
-      "result": "[\"Промпт длиннее 3000 символов (3100): сервис может обрезать или ослабить хвост текста.\"]"
+      "result": [{"key": "promptLength", "limit": "3000", "length": "3100"}]
     }
   },
   {
@@ -776,7 +776,7 @@
       "prompt": "\"слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово слово \""
     },
     "expected": {
-      "result": "[\"Промпт длиннее 3000 символов (3600): сервис может обрезать или ослабить хвост текста.\"]"
+      "result": [{"key": "promptLength", "limit": "3000", "length": "3600"}]
     }
   },
   {
@@ -800,7 +800,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "who_am_i вернул неверное объявление параметров или слотов."
+        "message": {"key": "badField"}
       }
     }
   },
@@ -858,7 +858,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "who_am_i вернул неверные допустимые значения параметра."
+        "message": {"key": "allowedInvalid"}
       }
     }
   },
@@ -872,7 +872,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "who_am_i вернул неверные допустимые значения параметра."
+        "message": {"key": "allowedInvalid"}
       }
     }
   },
@@ -886,7 +886,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "who_am_i вернул неверное объявление параметров или слотов."
+        "message": {"key": "badField"}
       }
     }
   },
@@ -900,7 +900,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "who_am_i вернул неверное объявление параметров или слотов."
+        "message": {"key": "badField"}
       }
     }
   },
@@ -914,7 +914,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "who_am_i вернул неверное объявление параметров или слотов."
+        "message": {"key": "badField"}
       }
     }
   },
@@ -928,7 +928,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "who_am_i вернул неверное объявление параметров или слотов."
+        "message": {"key": "badField"}
       }
     }
   },
@@ -942,7 +942,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "who_am_i вернул неверное объявление параметров или слотов."
+        "message": {"key": "badField"}
       }
     }
   },
@@ -956,7 +956,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "who_am_i вернул неверный лимит параметра или слота."
+        "message": {"key": "limitInvalid"}
       }
     }
   },
@@ -970,7 +970,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "who_am_i вернул неверный лимит параметра или слота."
+        "message": {"key": "limitInvalid"}
       }
     }
   },
@@ -984,7 +984,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "who_am_i вернул неверный лимит параметра или слота."
+        "message": {"key": "limitInvalid"}
       }
     }
   },
@@ -1040,7 +1040,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Модель не объявлена для этой команды: kling-video-v3_0, kling-video-v4_0"
+        "message": {"key": "modelUnavailable", "models": "kling-video-v3_0, kling-video-v4_0"}
       }
     }
   },
@@ -1057,7 +1057,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Модель не объявлена для этой команды: kling-video-v3_0, kling-video-v4_0"
+        "message": {"key": "modelUnavailable", "models": "kling-video-v3_0, kling-video-v4_0"}
       }
     }
   },
@@ -1074,7 +1074,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Команда не объявлена в tool_list текущего аккаунта."
+        "message": {"key": "commandUnavailable"}
       }
     }
   },
@@ -1091,7 +1091,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "who_am_i не объявил модели для этой команды; обновите возможности и проверьте доступность команды."
+        "message": {"key": "modelsUnavailable"}
       }
     }
   },
@@ -1108,7 +1108,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "who_am_i не вернул объявления моделей."
+        "message": {"key": "modelsMissing"}
       }
     }
   },
@@ -1125,7 +1125,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "who_am_i не вернул объявления моделей."
+        "message": {"key": "modelsMissing"}
       }
     }
   },
@@ -1156,7 +1156,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "who_am_i не вернул объявления моделей."
+        "message": {"key": "modelsMissing"}
       }
     }
   },
@@ -1173,7 +1173,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "who_am_i вернул неверное объявление моделей команды."
+        "message": {"key": "commandModelsInvalid"}
       }
     }
   },
@@ -1190,7 +1190,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "who_am_i не объявил модели для этой команды; обновите возможности и проверьте доступность команды."
+        "message": {"key": "modelsUnavailable"}
       }
     }
   },
@@ -1207,7 +1207,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "who_am_i вернул неверное объявление модели."
+        "message": {"key": "modelInvalid"}
       }
     }
   },
@@ -1224,7 +1224,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "who_am_i вернул неверное объявление модели."
+        "message": {"key": "modelInvalid"}
       }
     }
   },
@@ -1241,7 +1241,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "who_am_i вернул неверное объявление параметров или слотов."
+        "message": {"key": "badField"}
       }
     }
   },
@@ -1258,7 +1258,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "who_am_i вернул неверные допустимые значения параметра."
+        "message": {"key": "allowedInvalid"}
       }
     }
   },
@@ -1275,7 +1275,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Модель не объявлена для этой команды: B, a, Я, б"
+        "message": {"key": "modelUnavailable", "models": "B, a, Я, б"}
       }
     }
   },
@@ -1289,7 +1289,7 @@
       "body": "{\"user\": {\"userId\": 1}, \"availableModels\": {\"image_to_video\": {\"models\": [{\"model\": \"kling-video-v3_0\", \"arguments\": [{\"name\": \"prompt\", \"required\": true}, {\"name\": \"duration\", \"default\": \"5\", \"allowedValues\": [\"3\", \"4\", \"5\", \"6\", \"7\", \"8\", \"9\", \"10\", \"11\", \"12\", \"13\", \"14\", \"15\"]}, {\"name\": \"resolution\", \"default\": \"1080p\", \"allowedValues\": [\"720p\", \"1080p\", \"4k\"]}, {\"name\": \"prefer_multi_shots\", \"default\": \"true\", \"allowedValues\": [\"true\", \"false\"]}, {\"name\": \"elements\", \"maxItems\": 7}], \"inputs\": [{\"name\": \"first_image\", \"required\": true}, {\"name\": \"tail_image\", \"required\": false}]}, {\"model\": \"kling-video-v4_0\", \"arguments\": [{\"name\": \"duration\", \"default\": \"10\", \"allowedValues\": [\"3\", \"4\", \"5\"]}, {\"name\": \"resolution\", \"default\": \"720p\", \"allowedValues\": [\"720p\", \"1080p\"]}], \"inputs\": [{\"name\": \"first_image\", \"required\": true}, {\"name\": \"tail_image\", \"required\": false}, {\"name\": \"keyframe_1\", \"required\": false}], \"combinedItemCap\": {\"maxItems\": 10, \"arguments\": [], \"inputPrefixes\": [\"first_image\", \"tail_image\", \"keyframe_\"]}}]}}}"
     },
     "expected": {
-      "result": "{\"reports\": [{\"command\": \"image_to_video\", \"models\": {\"kling-video-v3_0\": {\"arguments\": {\"prompt\": {\"required\": true}, \"duration\": {\"default\": \"5\", \"allowed\": [\"3\", \"4\", \"5\", \"6\", \"7\", \"8\", \"9\", \"10\", \"11\", \"12\", \"13\", \"14\", \"15\"]}, \"resolution\": {\"default\": \"1080p\", \"allowed\": [\"720p\", \"1080p\", \"4k\"]}, \"prefer_multi_shots\": {\"default\": \"true\", \"allowed\": [\"true\", \"false\"]}, \"elements\": {\"max_items\": 7}}, \"slots\": {\"first_image\": {\"required\": true}, \"tail_image\": {\"required\": false}}, \"limits\": {}}, \"kling-video-v4_0\": {\"arguments\": {\"duration\": {\"default\": \"10\", \"allowed\": [\"3\", \"4\", \"5\"]}, \"resolution\": {\"default\": \"720p\", \"allowed\": [\"720p\", \"1080p\"]}}, \"slots\": {\"first_image\": {\"required\": true}, \"tail_image\": {\"required\": false}, \"keyframe_1\": {\"required\": false}}, \"limits\": {\"combined_item_cap\": {\"maxItems\": 10, \"arguments\": [], \"inputPrefixes\": [\"first_image\", \"tail_image\", \"keyframe_\"]}}}}}], \"problems\": [{\"command\": \"text_to_video\", \"message\": \"who_am_i не объявил модели для этой команды; обновите возможности и проверьте доступность команды.\"}, {\"command\": \"omni_ref_video\", \"message\": \"who_am_i не объявил модели для этой команды; обновите возможности и проверьте доступность команды.\"}, {\"command\": \"motion_control\", \"message\": \"who_am_i не объявил модели для этой команды; обновите возможности и проверьте доступность команды.\"}]}"
+      "result": {"reports": [{"command": "image_to_video", "models": {"kling-video-v3_0": {"arguments": {"prompt": {"required": true}, "duration": {"default": "5", "allowed": ["3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15"]}, "resolution": {"default": "1080p", "allowed": ["720p", "1080p", "4k"]}, "prefer_multi_shots": {"default": "true", "allowed": ["true", "false"]}, "elements": {"max_items": 7}}, "slots": {"first_image": {"required": true}, "tail_image": {"required": false}}, "limits": {}}, "kling-video-v4_0": {"arguments": {"duration": {"default": "10", "allowed": ["3", "4", "5"]}, "resolution": {"default": "720p", "allowed": ["720p", "1080p"]}}, "slots": {"first_image": {"required": true}, "tail_image": {"required": false}, "keyframe_1": {"required": false}}, "limits": {"combined_item_cap": {"maxItems": 10, "arguments": [], "inputPrefixes": ["first_image", "tail_image", "keyframe_"]}}}}}], "problems": [{"command": "text_to_video", "message": {"key": "modelsUnavailable"}}, {"command": "omni_ref_video", "message": {"key": "modelsUnavailable"}}, {"command": "motion_control", "message": {"key": "modelsUnavailable"}}]}
     }
   },
   {
@@ -1302,7 +1302,7 @@
       "body": "{\"user\": {\"userId\": 1}, \"availableModels\": {\"image_to_video\": {\"models\": [{\"model\": \"kling-video-v3_0\", \"arguments\": [{\"name\": \"prompt\", \"required\": true}, {\"name\": \"duration\", \"default\": \"5\", \"allowedValues\": [\"3\", \"4\", \"5\", \"6\", \"7\", \"8\", \"9\", \"10\", \"11\", \"12\", \"13\", \"14\", \"15\"]}, {\"name\": \"resolution\", \"default\": \"1080p\", \"allowedValues\": [\"720p\", \"1080p\", \"4k\"]}, {\"name\": \"prefer_multi_shots\", \"default\": \"true\", \"allowedValues\": [\"true\", \"false\"]}, {\"name\": \"elements\", \"maxItems\": 7}], \"inputs\": [{\"name\": \"first_image\", \"required\": true}, {\"name\": \"tail_image\", \"required\": false}]}, {\"model\": \"kling-video-v4_0\", \"arguments\": [{\"name\": \"duration\", \"default\": \"10\", \"allowedValues\": [\"3\", \"4\", \"5\"]}, {\"name\": \"resolution\", \"default\": \"720p\", \"allowedValues\": [\"720p\", \"1080p\"]}], \"inputs\": [{\"name\": \"first_image\", \"required\": true}, {\"name\": \"tail_image\", \"required\": false}, {\"name\": \"keyframe_1\", \"required\": false}], \"combinedItemCap\": {\"maxItems\": 10, \"arguments\": [], \"inputPrefixes\": [\"first_image\", \"tail_image\", \"keyframe_\"]}}]}, \"text_to_image\": {\"models\": [{\"model\": \"kling-video-v3_0\", \"arguments\": [{\"name\": \"prompt\", \"required\": true}, {\"name\": \"duration\", \"default\": \"5\", \"allowedValues\": [\"3\", \"4\", \"5\", \"6\", \"7\", \"8\", \"9\", \"10\", \"11\", \"12\", \"13\", \"14\", \"15\"]}, {\"name\": \"resolution\", \"default\": \"1080p\", \"allowedValues\": [\"720p\", \"1080p\", \"4k\"]}, {\"name\": \"prefer_multi_shots\", \"default\": \"true\", \"allowedValues\": [\"true\", \"false\"]}, {\"name\": \"elements\", \"maxItems\": 7}], \"inputs\": [{\"name\": \"first_image\", \"required\": true}, {\"name\": \"tail_image\", \"required\": false}]}, {\"model\": \"kling-video-v4_0\", \"arguments\": [{\"name\": \"duration\", \"default\": \"10\", \"allowedValues\": [\"3\", \"4\", \"5\"]}, {\"name\": \"resolution\", \"default\": \"720p\", \"allowedValues\": [\"720p\", \"1080p\"]}], \"inputs\": [{\"name\": \"first_image\", \"required\": true}, {\"name\": \"tail_image\", \"required\": false}, {\"name\": \"keyframe_1\", \"required\": false}], \"combinedItemCap\": {\"maxItems\": 10, \"arguments\": [], \"inputPrefixes\": [\"first_image\", \"tail_image\", \"keyframe_\"]}}]}}}"
     },
     "expected": {
-      "result": "{\"reports\": [{\"command\": \"text_to_image\", \"models\": {\"kling-video-v3_0\": {\"arguments\": {\"prompt\": {\"required\": true}, \"duration\": {\"default\": \"5\", \"allowed\": [\"3\", \"4\", \"5\", \"6\", \"7\", \"8\", \"9\", \"10\", \"11\", \"12\", \"13\", \"14\", \"15\"]}, \"resolution\": {\"default\": \"1080p\", \"allowed\": [\"720p\", \"1080p\", \"4k\"]}, \"prefer_multi_shots\": {\"default\": \"true\", \"allowed\": [\"true\", \"false\"]}, \"elements\": {\"max_items\": 7}}, \"slots\": {\"first_image\": {\"required\": true}, \"tail_image\": {\"required\": false}}, \"limits\": {}}, \"kling-video-v4_0\": {\"arguments\": {\"duration\": {\"default\": \"10\", \"allowed\": [\"3\", \"4\", \"5\"]}, \"resolution\": {\"default\": \"720p\", \"allowed\": [\"720p\", \"1080p\"]}}, \"slots\": {\"first_image\": {\"required\": true}, \"tail_image\": {\"required\": false}, \"keyframe_1\": {\"required\": false}}, \"limits\": {\"combined_item_cap\": {\"maxItems\": 10, \"arguments\": [], \"inputPrefixes\": [\"first_image\", \"tail_image\", \"keyframe_\"]}}}}}], \"problems\": [{\"command\": \"image_to_image\", \"message\": \"who_am_i не объявил модели для этой команды; обновите возможности и проверьте доступность команды.\"}]}"
+      "result": {"reports": [{"command": "text_to_image", "models": {"kling-video-v3_0": {"arguments": {"prompt": {"required": true}, "duration": {"default": "5", "allowed": ["3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15"]}, "resolution": {"default": "1080p", "allowed": ["720p", "1080p", "4k"]}, "prefer_multi_shots": {"default": "true", "allowed": ["true", "false"]}, "elements": {"max_items": 7}}, "slots": {"first_image": {"required": true}, "tail_image": {"required": false}}, "limits": {}}, "kling-video-v4_0": {"arguments": {"duration": {"default": "10", "allowed": ["3", "4", "5"]}, "resolution": {"default": "720p", "allowed": ["720p", "1080p"]}}, "slots": {"first_image": {"required": true}, "tail_image": {"required": false}, "keyframe_1": {"required": false}}, "limits": {"combined_item_cap": {"maxItems": 10, "arguments": [], "inputPrefixes": ["first_image", "tail_image", "keyframe_"]}}}}}], "problems": [{"command": "image_to_image", "message": {"key": "modelsUnavailable"}}]}
     }
   },
   {
@@ -1315,7 +1315,7 @@
       "body": "{\"user\": {\"userId\": 1}, \"availableModels\": {\"image_to_video\": {\"models\": [{\"model\": \"kling-video-v3_0\", \"arguments\": [{\"name\": \"prompt\", \"required\": true}, {\"name\": \"duration\", \"default\": \"5\", \"allowedValues\": [\"3\", \"4\", \"5\", \"6\", \"7\", \"8\", \"9\", \"10\", \"11\", \"12\", \"13\", \"14\", \"15\"]}, {\"name\": \"resolution\", \"default\": \"1080p\", \"allowedValues\": [\"720p\", \"1080p\", \"4k\"]}, {\"name\": \"prefer_multi_shots\", \"default\": \"true\", \"allowedValues\": [\"true\", \"false\"]}, {\"name\": \"elements\", \"maxItems\": 7}], \"inputs\": [{\"name\": \"first_image\", \"required\": true}, {\"name\": \"tail_image\", \"required\": false}]}, {\"model\": \"kling-video-v4_0\", \"arguments\": [{\"name\": \"duration\", \"default\": \"10\", \"allowedValues\": [\"3\", \"4\", \"5\"]}, {\"name\": \"resolution\", \"default\": \"720p\", \"allowedValues\": [\"720p\", \"1080p\"]}], \"inputs\": [{\"name\": \"first_image\", \"required\": true}, {\"name\": \"tail_image\", \"required\": false}, {\"name\": \"keyframe_1\", \"required\": false}], \"combinedItemCap\": {\"maxItems\": 10, \"arguments\": [], \"inputPrefixes\": [\"first_image\", \"tail_image\", \"keyframe_\"]}}]}, \"text_to_video\": {\"models\": \"invalid\"}}}"
     },
     "expected": {
-      "result": "{\"reports\": [{\"command\": \"image_to_video\", \"models\": {\"kling-video-v3_0\": {\"arguments\": {\"prompt\": {\"required\": true}, \"duration\": {\"default\": \"5\", \"allowed\": [\"3\", \"4\", \"5\", \"6\", \"7\", \"8\", \"9\", \"10\", \"11\", \"12\", \"13\", \"14\", \"15\"]}, \"resolution\": {\"default\": \"1080p\", \"allowed\": [\"720p\", \"1080p\", \"4k\"]}, \"prefer_multi_shots\": {\"default\": \"true\", \"allowed\": [\"true\", \"false\"]}, \"elements\": {\"max_items\": 7}}, \"slots\": {\"first_image\": {\"required\": true}, \"tail_image\": {\"required\": false}}, \"limits\": {}}, \"kling-video-v4_0\": {\"arguments\": {\"duration\": {\"default\": \"10\", \"allowed\": [\"3\", \"4\", \"5\"]}, \"resolution\": {\"default\": \"720p\", \"allowed\": [\"720p\", \"1080p\"]}}, \"slots\": {\"first_image\": {\"required\": true}, \"tail_image\": {\"required\": false}, \"keyframe_1\": {\"required\": false}}, \"limits\": {\"combined_item_cap\": {\"maxItems\": 10, \"arguments\": [], \"inputPrefixes\": [\"first_image\", \"tail_image\", \"keyframe_\"]}}}}}], \"problems\": [{\"command\": \"text_to_video\", \"message\": \"who_am_i вернул неверное объявление моделей команды.\"}, {\"command\": \"omni_ref_video\", \"message\": \"who_am_i не объявил модели для этой команды; обновите возможности и проверьте доступность команды.\"}, {\"command\": \"motion_control\", \"message\": \"who_am_i не объявил модели для этой команды; обновите возможности и проверьте доступность команды.\"}]}"
+      "result": {"reports": [{"command": "image_to_video", "models": {"kling-video-v3_0": {"arguments": {"prompt": {"required": true}, "duration": {"default": "5", "allowed": ["3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15"]}, "resolution": {"default": "1080p", "allowed": ["720p", "1080p", "4k"]}, "prefer_multi_shots": {"default": "true", "allowed": ["true", "false"]}, "elements": {"max_items": 7}}, "slots": {"first_image": {"required": true}, "tail_image": {"required": false}}, "limits": {}}, "kling-video-v4_0": {"arguments": {"duration": {"default": "10", "allowed": ["3", "4", "5"]}, "resolution": {"default": "720p", "allowed": ["720p", "1080p"]}}, "slots": {"first_image": {"required": true}, "tail_image": {"required": false}, "keyframe_1": {"required": false}}, "limits": {"combined_item_cap": {"maxItems": 10, "arguments": [], "inputPrefixes": ["first_image", "tail_image", "keyframe_"]}}}}}], "problems": [{"command": "text_to_video", "message": {"key": "commandModelsInvalid"}}, {"command": "omni_ref_video", "message": {"key": "modelsUnavailable"}}, {"command": "motion_control", "message": {"key": "modelsUnavailable"}}]}
     }
   },
   {
@@ -1328,7 +1328,7 @@
       "body": "{\"user\": {\"userId\": 1}, \"availableModels\": {\"image_to_video\": {\"models\": [{\"model\": \"kling-video-v3_0\", \"arguments\": [{\"name\": \"prompt\", \"required\": true}, {\"name\": \"duration\", \"default\": \"5\", \"allowedValues\": [\"3\", \"4\", \"5\", \"6\", \"7\", \"8\", \"9\", \"10\", \"11\", \"12\", \"13\", \"14\", \"15\"]}, {\"name\": \"resolution\", \"default\": \"1080p\", \"allowedValues\": [\"720p\", \"1080p\", \"4k\"]}, {\"name\": \"prefer_multi_shots\", \"default\": \"true\", \"allowedValues\": [\"true\", \"false\"]}, {\"name\": \"elements\", \"maxItems\": 7}], \"inputs\": [{\"name\": \"first_image\", \"required\": true}, {\"name\": \"tail_image\", \"required\": false}]}, {\"model\": \"kling-video-v4_0\", \"arguments\": [{\"name\": \"duration\", \"default\": \"10\", \"allowedValues\": [\"3\", \"4\", \"5\"]}, {\"name\": \"resolution\", \"default\": \"720p\", \"allowedValues\": [\"720p\", \"1080p\"]}], \"inputs\": [{\"name\": \"first_image\", \"required\": true}, {\"name\": \"tail_image\", \"required\": false}, {\"name\": \"keyframe_1\", \"required\": false}], \"combinedItemCap\": {\"maxItems\": 10, \"arguments\": [], \"inputPrefixes\": [\"first_image\", \"tail_image\", \"keyframe_\"]}}]}}}"
     },
     "expected": {
-      "result": "{\"reports\": [], \"problems\": [{\"command\": \"text_to_video\", \"message\": \"who_am_i не объявил модели для этой команды; обновите возможности и проверьте доступность команды.\"}, {\"command\": \"image_to_video\", \"message\": \"Команда не объявлена в tool_list текущего аккаунта.\"}, {\"command\": \"omni_ref_video\", \"message\": \"Команда не объявлена в tool_list текущего аккаунта.\"}, {\"command\": \"motion_control\", \"message\": \"Команда не объявлена в tool_list текущего аккаунта.\"}]}"
+      "result": {"reports": [], "problems": [{"command": "text_to_video", "message": {"key": "modelsUnavailable"}}, {"command": "image_to_video", "message": {"key": "commandUnavailable"}}, {"command": "omni_ref_video", "message": {"key": "commandUnavailable"}}, {"command": "motion_control", "message": {"key": "commandUnavailable"}}]}
     }
   },
   {
@@ -1380,7 +1380,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Для входа video модель kling-video-v3_0 не объявляет подходящего слота; повторите запрос вручную в новой подготовке."
+        "message": {"key": "slotUnavailable", "flag": "video", "model": "kling-video-v3_0"}
       },
       "spec": "{\"command\": \"image_to_video\", \"model\": \"kling-video-v3_0\", \"inputs\": [{\"flag\": \"video\", \"path\": \"c\"}]}",
       "catalog": "[[\"image_to_video\"]]"
@@ -1396,7 +1396,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Для входа mask модель kling-video-v3_0 не объявляет подходящего слота; повторите запрос вручную в новой подготовке."
+        "message": {"key": "slotUnavailable", "flag": "mask", "model": "kling-video-v3_0"}
       },
       "spec": "{\"command\": \"image_to_video\", \"model\": \"kling-video-v3_0\", \"inputs\": [{\"flag\": \"mask\", \"path\": \"c\"}]}",
       "catalog": "[[\"image_to_video\"]]"
@@ -1412,7 +1412,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Для входа None модель kling-video-v3_0 не объявляет подходящего слота; повторите запрос вручную в новой подготовке."
+        "message": {"key": "slotUnavailable", "flag": "None", "model": "kling-video-v3_0"}
       },
       "spec": "{\"command\": \"image_to_video\", \"model\": \"kling-video-v3_0\", \"inputs\": [{\"path\": \"c\"}]}",
       "catalog": "[[\"image_to_video\"]]"
@@ -1457,7 +1457,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Для входа image модель kling-video-v4_0 не объявляет подходящего слота; повторите запрос вручную в новой подготовке."
+        "message": {"key": "slotUnavailable", "flag": "image", "model": "kling-video-v4_0"}
       },
       "spec": "{\"command\": \"image_to_video\", \"model\": \"kling-video-v4_0\", \"inputs\": [{\"flag\": \"input\", \"path\": \"a\", \"slot\": \"first_image\"}, {\"flag\": \"input\", \"path\": \"b\", \"slot\": \"keyframe_1\"}, {\"flag\": \"image\", \"path\": \"c\"}]}",
       "catalog": "[[\"image_to_video\"]]"
@@ -1473,7 +1473,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Модель не объявлена для этой команды: kling-video-v3_0, kling-video-v4_0"
+        "message": {"key": "modelUnavailable", "models": "kling-video-v3_0, kling-video-v4_0"}
       },
       "spec": "{\"command\": \"image_to_video\", \"model\": \"kling-video-v9\", \"inputs\": [{\"flag\": \"image\", \"path\": \"a\"}]}",
       "catalog": "[[\"image_to_video\"]]"
@@ -1489,7 +1489,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Команда не объявлена в tool_list текущего аккаунта."
+        "message": {"key": "commandUnavailable"}
       },
       "spec": "{\"command\": \"omni_ref_video\", \"model\": \"kling-video-v3_0\", \"inputs\": [{\"flag\": \"image\", \"path\": \"a\"}]}",
       "catalog": "[[\"omni_ref_video\"]]"
@@ -1919,7 +1919,7 @@
     "expected": {
       "error": {
         "type": "отказ сервиса",
-        "message": "отказ без пояснения"
+        "message": {"key": "refusalUnspecified"}
       }
     }
   },
@@ -1958,7 +1958,7 @@
     "expected": {
       "error": {
         "type": "ошибка протокола",
-        "message": "Kling вернул результат инструмента без текста."
+        "message": {"key": "toolTextMissing"}
       }
     }
   },
@@ -1972,7 +1972,7 @@
     "expected": {
       "error": {
         "type": "ошибка протокола",
-        "message": "Kling вернул результат инструмента без текста."
+        "message": {"key": "toolTextMissing"}
       }
     }
   },
@@ -1986,7 +1986,7 @@
     "expected": {
       "error": {
         "type": "ошибка протокола",
-        "message": "Kling вернул результат инструмента без текста."
+        "message": {"key": "toolTextMissing"}
       }
     }
   },
@@ -2000,7 +2000,7 @@
     "expected": {
       "error": {
         "type": "ошибка протокола",
-        "message": "Kling вернул неверный результат инструмента."
+        "message": {"key": "toolInvalid"}
       }
     }
   },
@@ -2168,7 +2168,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "неверный адрес IPv6"
+        "message": {"key": "ipv6Invalid"}
       }
     }
   },
@@ -2248,7 +2248,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Kling принимает загрузку только PNG, JPEG, MP4, WAV и MP3: g.mov."
+        "message": {"key": "uploadType", "file": "g.mov"}
       }
     }
   },
@@ -2262,7 +2262,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Kling принимает загрузку только PNG, JPEG, MP4, WAV и MP3: noext."
+        "message": {"key": "uploadType", "file": "noext"}
       }
     }
   },
@@ -2276,7 +2276,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Kling принимает загрузку только PNG, JPEG, MP4, WAV и MP3: .png."
+        "message": {"key": "uploadType", "file": ".png"}
       }
     }
   },
@@ -2301,7 +2301,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Kling принимает загрузку только PNG, JPEG, MP4, WAV и MP3: x.png.txt."
+        "message": {"key": "uploadType", "file": "x.png.txt"}
       }
     }
   },
@@ -2421,7 +2421,7 @@
     "expected": {
       "error": {
         "type": "ошибка протокола",
-        "message": "Kling не выдал токен доступа."
+        "message": {"key": "tokenMissing"}
       }
     }
   },
@@ -2437,7 +2437,7 @@
     "expected": {
       "error": {
         "type": "ошибка протокола",
-        "message": "Kling не выдал токен доступа."
+        "message": {"key": "tokenMissing"}
       }
     }
   },
@@ -2712,7 +2712,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "неверный адрес IPv6"
+        "message": {"key": "ipv6Invalid"}
       }
     }
   },
@@ -2870,7 +2870,7 @@
     "expected": {
       "error": {
         "type": "ошибка протокола",
-        "message": "Kling не вернул ответ JSON-RPC на запрос tools/call."
+        "message": {"key": "rpcMissing", "method": "tools/call"}
       }
     }
   },
@@ -2902,7 +2902,7 @@
     "expected": {
       "error": {
         "type": "ошибка протокола",
-        "message": "Kling: tools/call: ошибка JSON-RPC (None)."
+        "message": {"key": "rpcError", "method": "tools/call", "code": "None"}
       }
     }
   },
@@ -2918,7 +2918,7 @@
     "expected": {
       "error": {
         "type": "ошибка протокола",
-        "message": "Kling: tools/call: ошибка JSON-RPC (None)."
+        "message": {"key": "rpcError", "method": "tools/call", "code": "None"}
       }
     }
   },
@@ -2947,7 +2947,7 @@
     "expected": {
       "error": {
         "type": "ошибка протокола",
-        "message": "Kling не вернул ответ JSON-RPC на запрос tools/call."
+        "message": {"key": "rpcMissing", "method": "tools/call"}
       }
     }
   },
@@ -2963,7 +2963,7 @@
     "expected": {
       "error": {
         "type": "ошибка протокола",
-        "message": "Kling не вернул ответ JSON-RPC на запрос tools/call."
+        "message": {"key": "rpcMissing", "method": "tools/call"}
       }
     }
   }

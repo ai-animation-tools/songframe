@@ -260,7 +260,7 @@
       "y": 0,
       "size": 6
      },
-     "error": "Сначала дождитесь готовой обложки.",
+     "error": {"key": "coverNotReady"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -269,7 +269,7 @@
     },
     {
      "op": "generate",
-     "error": "Обложка уже выбрана. Откройте новую сессию для другой обложки.",
+     "error": {"key": "coverAcceptedNeedsNewSession"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -278,7 +278,7 @@
     },
     {
      "op": "prepare",
-     "error": "Обложка уже выбрана.",
+     "error": {"key": "coverAlreadyAccepted"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -288,7 +288,7 @@
     {
      "op": "close",
      "session": {
-      "error": "Сессия обложки закрыта. Откройте генерацию заново."
+      "error": {"key": "coverSessionClosed"}
      },
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -297,7 +297,7 @@
     },
     {
      "op": "view",
-     "error": "Сессия обложки закрыта. Откройте генерацию заново.",
+     "error": {"key": "coverSessionClosed"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -386,7 +386,7 @@
       "y": 0,
       "size": 6
      },
-     "error": "Сначала дождитесь готовой обложки.",
+     "error": {"key": "coverNotReady"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -525,7 +525,7 @@
       "y": 0,
       "size": 6
      },
-     "error": "Выберите квадратную область внутри изображения с целыми координатами.",
+     "error": {"key": "coverCropInvalid"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -539,7 +539,7 @@
       "y": 1,
       "size": 6
      },
-     "error": "Выберите квадратную область внутри изображения с целыми координатами.",
+     "error": {"key": "coverCropInvalid"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -553,7 +553,7 @@
       "y": 0,
       "size": 2
      },
-     "error": "Выберите квадратную область внутри изображения с целыми координатами.",
+     "error": {"key": "coverCropInvalid"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -567,7 +567,7 @@
       "y": 0,
       "size": 0
      },
-     "error": "Выберите квадратную область внутри изображения с целыми координатами.",
+     "error": {"key": "coverCropInvalid"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -581,7 +581,7 @@
       "y": 0,
       "size": 2
      },
-     "error": "Выберите квадратную область внутри изображения с целыми координатами.",
+     "error": {"key": "coverCropInvalid"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -591,7 +591,7 @@
     {
      "op": "accept",
      "crop": null,
-     "error": "Выберите квадратную область внутри изображения с целыми координатами.",
+     "error": {"key": "coverCropInvalid"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -601,7 +601,7 @@
     {
      "op": "close",
      "session": {
-      "error": "Сессия обложки закрыта. Откройте генерацию заново."
+      "error": {"key": "coverSessionClosed"}
      },
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -689,7 +689,7 @@
     },
     {
      "op": "generate",
-     "error": "Сначала подготовьте и проверьте новый запрос обложки.",
+     "error": {"key": "coverRequestRequired"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -741,7 +741,7 @@
     {
      "op": "generate",
      "confirmed": false,
-     "error": "Подтвердите показанный промпт для текущей попытки генерации обложки.",
+     "error": {"key": "coverPromptConfirmationRequired"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -751,7 +751,7 @@
     {
      "op": "generate",
      "token": "wrong",
-     "error": "Подтвердите показанный промпт для текущей попытки генерации обложки.",
+     "error": {"key": "coverPromptConfirmationRequired"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -761,7 +761,7 @@
     {
      "op": "generate",
      "token": "none",
-     "error": "Подтвердите показанный промпт для текущей попытки генерации обложки.",
+     "error": {"key": "coverPromptConfirmationRequired"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -771,7 +771,7 @@
     {
      "op": "generate",
      "sha": "wrong",
-     "error": "Сначала подготовьте и проверьте новый запрос обложки.",
+     "error": {"key": "coverRequestRequired"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -781,7 +781,7 @@
     {
      "op": "generate",
      "sha": "none",
-     "error": "Сначала подготовьте и проверьте новый запрос обложки.",
+     "error": {"key": "coverRequestRequired"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -825,7 +825,7 @@
     },
     {
      "op": "generate",
-     "error": "Дождитесь завершения подготовки или генерации обложки.",
+     "error": {"key": "coverBusy"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -882,7 +882,7 @@
     },
     {
      "op": "generate",
-     "error": "Сначала подготовьте и проверьте новый запрос обложки.",
+     "error": {"key": "coverRequestRequired"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -950,7 +950,7 @@
     {
      "op": "generate",
      "token": "previous",
-     "error": "Подтвердите показанный промпт для текущей попытки генерации обложки.",
+     "error": {"key": "coverPromptConfirmationRequired"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -1019,7 +1019,7 @@
      "op": "generate",
      "token": "previous",
      "sha": "previous",
-     "error": "Сначала подготовьте и проверьте новый запрос обложки.",
+     "error": {"key": "coverRequestRequired"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -1120,7 +1120,7 @@
     {
      "op": "close",
      "session": {
-      "error": "Сессия обложки закрыта. Откройте генерацию заново."
+      "error": {"key": "coverSessionClosed"}
      },
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -1312,7 +1312,7 @@
       "referenceImages": [],
       "status": "failed",
       "image": null,
-      "error": "Нужен настоящий PNG, JPEG или WebP внутри временной папки обложки без символических ссылок.",
+      "error": {"key": "coverFileInvalid"},
       "provider": "test-agent",
       "model": null,
       "preparing": false,
@@ -1338,7 +1338,7 @@
     },
     {
      "op": "generate",
-     "error": "Сначала подготовьте и проверьте новый запрос обложки.",
+     "error": {"key": "coverRequestRequired"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -1433,7 +1433,7 @@
       "referenceImages": [],
       "status": "failed",
       "image": null,
-      "error": "Не удалось прочитать файл обложки. Создайте изображение заново.",
+      "error": {"key": "coverFileReadFailed"},
       "provider": "test-agent",
       "model": null,
       "preparing": false,
@@ -1548,7 +1548,7 @@
       "referenceImages": [],
       "status": "failed",
       "image": null,
-      "error": "Нужен настоящий PNG, JPEG или WebP внутри временной папки обложки без символических ссылок.",
+      "error": {"key": "coverFileInvalid"},
       "provider": "test-agent",
       "model": null,
       "preparing": false,
@@ -1815,7 +1815,7 @@
       "referenceImages": [],
       "status": "failed",
       "image": null,
-      "error": "Нужен настоящий PNG, JPEG или WebP внутри временной папки обложки без символических ссылок.",
+      "error": {"key": "coverFileInvalid"},
       "provider": "test-agent",
       "model": null,
       "preparing": false,
@@ -2007,7 +2007,7 @@
     {
      "op": "close",
      "session": {
-      "error": "Сессия обложки закрыта. Откройте генерацию заново."
+      "error": {"key": "coverSessionClosed"}
      },
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -2189,7 +2189,7 @@
     {
      "op": "close",
      "session": {
-      "error": "Сессия обложки закрыта. Откройте генерацию заново."
+      "error": {"key": "coverSessionClosed"}
      },
      "rootTree": [
       {
@@ -2210,7 +2210,7 @@
     },
     {
      "op": "view",
-     "error": "Сессия обложки закрыта. Откройте генерацию заново.",
+     "error": {"key": "coverSessionClosed"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -2219,7 +2219,7 @@
     },
     {
      "op": "prepare",
-     "error": "Сессия обложки закрыта. Откройте генерацию заново.",
+     "error": {"key": "coverSessionClosed"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -2341,7 +2341,7 @@
     },
     {
      "op": "generate",
-     "error": "Сначала подготовьте и проверьте новый запрос обложки.",
+     "error": {"key": "coverRequestRequired"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -2351,7 +2351,7 @@
     {
      "op": "close",
      "session": {
-      "error": "Сессия обложки закрыта. Откройте генерацию заново."
+      "error": {"key": "coverSessionClosed"}
      },
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -2490,7 +2490,7 @@
     },
     {
      "op": "generate",
-     "error": "Сначала выберите провайдера изображений в настройках проекта.",
+     "error": {"key": "mediaImageRequired"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -2499,7 +2499,7 @@
     },
     {
      "op": "prepare",
-     "error": "Сначала выберите провайдера изображений в настройках проекта.",
+     "error": {"key": "mediaImageRequired"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -2522,7 +2522,7 @@
     },
     {
      "op": "generate",
-     "error": "Провайдер изображений изменился. Подготовьте новый запрос обложки.",
+     "error": {"key": "coverProviderChanged"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -2629,7 +2629,7 @@
     {
      "op": "close",
      "session": {
-      "error": "Сессия обложки закрыта. Откройте генерацию заново."
+      "error": {"key": "coverSessionClosed"}
      },
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -2647,7 +2647,7 @@
      "op": "create",
      "project": "relative/path",
      "prompt": "Обложка",
-     "error": "Выберите папку проекта.",
+     "error": {"key": "projectRequired"},
      "session": null,
      "rootTree": null,
      "projectTree": [
@@ -2662,7 +2662,7 @@
      "op": "create",
      "project": "<missing>",
      "prompt": "Обложка",
-     "error": "Папка проекта не найдена. Выберите её заново.",
+     "error": {"key": "projectMissing"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -2672,7 +2672,7 @@
     {
      "op": "create",
      "prompt": "Обложка",
-     "error": "В папке нет plan/project.json.",
+     "error": {"key": "projectPlanMissing"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -2696,7 +2696,7 @@
     {
      "op": "create",
      "prompt": "Обложка",
-     "error": "Выберите поддерживаемого провайдера изображений в настройках проекта: Kling или Codex или Тестовый сервис или Тестовый агент изображений.",
+     "error": {"key": "imageProviderRequired"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -2719,7 +2719,7 @@
     {
      "op": "create",
      "prompt": "Обложка",
-     "error": "Сначала выберите провайдера изображений в настройках проекта.",
+     "error": {"key": "mediaImageRequired"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -2743,7 +2743,7 @@
     {
      "op": "create",
      "prompt": "   ",
-     "error": "Введите описание обложки длиной не более 32 КБ.",
+     "error": {"key": "coverPromptInvalid"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -2753,7 +2753,7 @@
     {
      "op": "create",
      "prompt": "a\u0000b",
-     "error": "Введите описание обложки длиной не более 32 КБ.",
+     "error": {"key": "coverPromptInvalid"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -2766,7 +2766,7 @@
       "repeat": "я",
       "count": 16385
      },
-     "error": "Введите описание обложки длиной не более 32 КБ.",
+     "error": {"key": "coverPromptInvalid"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -2821,7 +2821,7 @@
        "label": "A"
       }
      ],
-     "error": "Не удалось прочитать опорные изображения. Проверьте файлы объекта.",
+     "error": {"key": "inputsInvalid"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -2837,7 +2837,7 @@
        "label": "A"
       }
      ],
-     "error": "Не удалось прочитать опорные изображения. Проверьте файлы объекта.",
+     "error": {"key": "inputsInvalid"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -2888,7 +2888,7 @@
        "label": "  "
       }
      ],
-     "error": "Не удалось прочитать опорные изображения. Проверьте файлы объекта.",
+     "error": {"key": "inputsInvalid"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -2905,7 +2905,7 @@
        "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
       }
      ],
-     "error": "Опорные изображения изменились. Подготовьте новый запрос изображения.",
+     "error": {"key": "inputsChanged"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -2922,7 +2922,7 @@
        "sha256": "XYZ"
       }
      ],
-     "error": "Не удалось прочитать опорные изображения. Проверьте файлы объекта.",
+     "error": {"key": "inputsInvalid"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -2938,7 +2938,7 @@
        "label": "A"
       }
      ],
-     "error": "Не удалось прочитать опорные изображения. Проверьте файлы объекта.",
+     "error": {"key": "inputsInvalid"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -2948,7 +2948,7 @@
     {
      "op": "shutdown",
      "session": {
-      "error": "Сессия обложки закрыта. Откройте генерацию заново."
+      "error": {"key": "coverSessionClosed"}
      },
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -2958,7 +2958,7 @@
     {
      "op": "create",
      "prompt": "Обложка",
-     "error": "Приложение завершает работу.",
+     "error": {"key": "applicationStopping"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -3627,7 +3627,7 @@
     },
     {
      "op": "generate",
-     "error": "Опорные изображения изменились. Подготовьте новый запрос изображения.",
+     "error": {"key": "inputsChanged"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -3659,7 +3659,7 @@
        "width": 4,
        "height": 4
       },
-      "error": "Опорные изображения изменились. Подготовьте новый запрос изображения.",
+      "error": {"key": "inputsChanged"},
       "provider": "test-agent",
       "model": null,
       "preparing": false,
@@ -3690,7 +3690,7 @@
        "width": 4,
        "height": 4
       },
-      "error": "Опорные изображения изменились. Подготовьте новый запрос изображения.",
+      "error": {"key": "inputsChanged"},
       "provider": "test-agent",
       "model": null,
       "preparing": false,
@@ -3744,7 +3744,7 @@
     {
      "op": "close",
      "session": {
-      "error": "Сессия обложки закрыта. Откройте генерацию заново."
+      "error": {"key": "coverSessionClosed"}
      },
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -3960,7 +3960,7 @@
     },
     {
      "op": "acceptReference",
-     "error": "Сначала получите готовое изображение референса.",
+     "error": {"key": "referenceNotReady"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -5076,7 +5076,7 @@
     {
      "op": "attach",
      "entity": "nobody",
-     "error": "Сущность больше не существует. Обновите кастинг и выберите её заново.",
+     "error": {"key": "entityMissing"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -5085,7 +5085,7 @@
     },
     {
      "op": "prepare",
-     "error": "Изображение уже выбрано.",
+     "error": {"key": "coverAlreadyAccepted"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -5094,7 +5094,7 @@
     },
     {
      "op": "generate",
-     "error": "Изображение уже выбрано. Откройте новую сессию для другого изображения.",
+     "error": {"key": "coverAcceptedNeedsNewSession"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -5104,7 +5104,7 @@
     {
      "op": "close",
      "session": {
-      "error": "Сессия изображения закрыта. Откройте генерацию заново."
+      "error": {"key": "coverSessionClosed"}
      },
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -5113,7 +5113,7 @@
     },
     {
      "op": "view",
-     "error": "Сессия изображения закрыта. Откройте генерацию заново.",
+     "error": {"key": "coverSessionClosed"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -5857,7 +5857,7 @@
     {
      "op": "shutdown",
      "session": {
-      "error": "Сессия изображения закрыта. Откройте генерацию заново."
+      "error": {"key": "coverSessionClosed"}
      },
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -5866,7 +5866,7 @@
     },
     {
      "op": "view",
-     "error": "Сессия изображения закрыта. Откройте генерацию заново.",
+     "error": {"key": "coverSessionClosed"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -6087,7 +6087,7 @@
     {
      "op": "close",
      "session": {
-      "error": "Сессия изображения закрыта. Откройте генерацию заново."
+      "error": {"key": "coverSessionClosed"}
      },
      "rootTree": "unchanged",
      "projectTree": [
@@ -6490,7 +6490,7 @@
     {
      "op": "close",
      "session": {
-      "error": "Сессия обложки закрыта. Откройте генерацию заново."
+      "error": {"key": "coverSessionClosed"}
      },
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -6730,7 +6730,7 @@
       "referenceImages": [],
       "status": "failed",
       "image": null,
-      "error": "Стоимость или остаток изменились. Подготовьте запрос и подтвердите цену заново; отправка не выполнялась.",
+      "error": {"key": "coverPriceChanged"},
       "provider": "test",
       "model": "test-image",
       "preparing": false,
@@ -6753,7 +6753,7 @@
     },
     {
      "op": "generate",
-     "error": "Сначала подготовьте и проверьте новый запрос обложки.",
+     "error": {"key": "coverRequestRequired"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -6929,7 +6929,7 @@
       "referenceImages": [],
       "status": "failed",
       "image": null,
-      "error": "Стоимость или остаток изменились. Подготовьте запрос и подтвердите цену заново; отправка не выполнялась.",
+      "error": {"key": "coverPriceChanged"},
       "provider": "test",
       "model": "test-image",
       "preparing": false,
@@ -7253,7 +7253,7 @@
     {
      "op": "close",
      "session": {
-      "error": "Сессия обложки закрыта. Откройте генерацию заново."
+      "error": {"key": "coverSessionClosed"}
      },
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -7424,7 +7424,7 @@
     },
     {
      "op": "generate",
-     "error": "Стоимость или баланс Тестовый сервис не позволяют отправить этот запрос.",
+     "error": {"key": "coverCostBlocked", "title": "Тестовый сервис"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -7678,7 +7678,7 @@
      "op": "generate",
      "token": "previous",
      "allowUnknownCost": true,
-     "error": "Подтвердите показанный промпт для текущей попытки генерации обложки.",
+     "error": {"key": "coverPromptConfirmationRequired"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -7840,7 +7840,7 @@
     {
      "op": "close",
      "session": {
-      "error": "Сессия обложки закрыта. Откройте генерацию заново."
+      "error": {"key": "coverSessionClosed"}
      },
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -8011,7 +8011,7 @@
     {
      "op": "generate",
      "allowUnknownCost": true,
-     "error": "Стоимость или баланс Тестовый сервис не позволяют отправить этот запрос.",
+     "error": {"key": "coverCostBlocked", "title": "Тестовый сервис"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -8123,7 +8123,7 @@
     {
      "op": "generate",
      "allowUnknownCost": true,
-     "error": "Стоимость или баланс Тестовый сервис не позволяют отправить этот запрос.",
+     "error": {"key": "coverCostBlocked", "title": "Тестовый сервис"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -8133,7 +8133,7 @@
     {
      "op": "close",
      "session": {
-      "error": "Сессия обложки закрыта. Откройте генерацию заново."
+      "error": {"key": "coverSessionClosed"}
      },
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -8323,7 +8323,7 @@
        }
       },
       "second": {
-       "error": "Дождитесь завершения подготовки или генерации обложки."
+       "error": {"key": "coverBusy"}
       }
      },
      "session": {
@@ -8438,7 +8438,7 @@
      "op": "generate",
      "token": "previous",
      "sha": "previous",
-     "error": "Сначала подготовьте и проверьте новый запрос обложки.",
+     "error": {"key": "coverRequestRequired"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -8448,7 +8448,7 @@
     {
      "op": "close",
      "session": {
-      "error": "Сессия обложки закрыта. Откройте генерацию заново."
+      "error": {"key": "coverSessionClosed"}
      },
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -8670,7 +8670,7 @@
       "referenceImages": [],
       "status": "failed",
       "image": null,
-      "error": "Сервис отклонил запрос до оплаты: Сервис отклонил запрос. Генерация не создана, кредиты не списаны.",
+      "error": {"key": "rejected", "reason": "Сервис отклонил запрос."},
       "provider": "test",
       "model": "test-image",
       "preparing": false,
@@ -8735,7 +8735,7 @@
      "op": "generate",
      "token": "previous",
      "sha": "previous",
-     "error": "Сначала подготовьте и проверьте новый запрос обложки.",
+     "error": {"key": "coverRequestRequired"},
      "session": "unchanged",
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -8745,7 +8745,7 @@
     {
      "op": "close",
      "session": {
-      "error": "Сессия обложки закрыта. Откройте генерацию заново."
+      "error": {"key": "coverSessionClosed"}
      },
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -8846,7 +8846,7 @@
       "referenceImages": [],
       "status": "failed",
       "image": null,
-      "error": "Нет совместимой модели Тестовый сервис для команды text_to_image. test-image: Разрешение обложки конфликтует с явной настройкой generation.image.resolution.",
+      "error": {"key": "resolutionConflict"},
       "provider": "test",
       "model": null,
       "preparing": false,
@@ -8860,7 +8860,7 @@
       "referenceImages": [],
       "status": "failed",
       "image": null,
-      "error": "Нет совместимой модели Тестовый сервис для команды text_to_image. test-image: Разрешение обложки конфликтует с явной настройкой generation.image.resolution.",
+      "error": {"key": "resolutionConflict"},
       "provider": "test",
       "model": null,
       "preparing": false,
@@ -8907,7 +8907,7 @@
       "referenceImages": [],
       "status": "failed",
       "image": null,
-      "error": "Нет совместимой модели Тестовый сервис для команды text_to_image. test-image: Для обложки нужен обычный режим без серии story_mode.",
+      "error": {"key": "seriesUnsupported", "series": "story_mode"},
       "provider": "test",
       "model": null,
       "preparing": false,
@@ -8921,7 +8921,7 @@
       "referenceImages": [],
       "status": "failed",
       "image": null,
-      "error": "Нет совместимой модели Тестовый сервис для команды text_to_image. test-image: Для обложки нужен обычный режим без серии story_mode.",
+      "error": {"key": "seriesUnsupported", "series": "story_mode"},
       "provider": "test",
       "model": null,
       "preparing": false,
@@ -8962,7 +8962,7 @@
       "referenceImages": [],
       "status": "failed",
       "image": null,
-      "error": "Нет совместимой модели Тестовый сервис для команды text_to_image. test-image: Параметр resolution=\"2k\" не объявлен для модели или передаётся отдельно.",
+      "error": {"key": "undeclaredParameter", "name": "resolution", "value": "\"2k\""},
       "provider": "test",
       "model": null,
       "preparing": false,
@@ -8976,7 +8976,7 @@
       "referenceImages": [],
       "status": "failed",
       "image": null,
-      "error": "Нет совместимой модели Тестовый сервис для команды text_to_image. test-image: Параметр resolution=\"2k\" не объявлен для модели или передаётся отдельно.",
+      "error": {"key": "undeclaredParameter", "name": "resolution", "value": "\"2k\""},
       "provider": "test",
       "model": null,
       "preparing": false,
@@ -9016,7 +9016,7 @@
       "referenceImages": [],
       "status": "failed",
       "image": null,
-      "error": "Выберите поддерживаемого провайдера изображений в настройках проекта: Kling или Codex или Тестовый сервис или Тестовый агент изображений.",
+      "error": {"key": "imageProviderRequired"},
       "provider": "test",
       "model": null,
       "preparing": false,
@@ -9030,7 +9030,7 @@
       "referenceImages": [],
       "status": "failed",
       "image": null,
-      "error": "Выберите поддерживаемого провайдера изображений в настройках проекта: Kling или Codex или Тестовый сервис или Тестовый агент изображений.",
+      "error": {"key": "imageProviderRequired"},
       "provider": "test",
       "model": null,
       "preparing": false,
@@ -9046,7 +9046,7 @@
     {
      "op": "close",
      "session": {
-      "error": "Сессия обложки закрыта. Откройте генерацию заново."
+      "error": {"key": "coverSessionClosed"}
      },
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -9143,7 +9143,7 @@
       "referenceImages": [],
       "status": "failed",
       "image": null,
-      "error": "Нет подтверждённых возможностей выбранного медиа Тестовый сервис: Тестовый сервис не подтвердил возможности. Повторите попытку.",
+      "error": {"key": "capabilitiesUnavailable"},
       "provider": "test",
       "model": null,
       "preparing": false,
@@ -9157,7 +9157,7 @@
       "referenceImages": [],
       "status": "failed",
       "image": null,
-      "error": "Нет подтверждённых возможностей выбранного медиа Тестовый сервис: Тестовый сервис не подтвердил возможности. Повторите попытку.",
+      "error": {"key": "capabilitiesUnavailable"},
       "provider": "test",
       "model": null,
       "preparing": false,
@@ -9186,7 +9186,7 @@
     {
      "op": "close",
      "session": {
-      "error": "Сессия обложки закрыта. Откройте генерацию заново."
+      "error": {"key": "coverSessionClosed"}
      },
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -10154,7 +10154,7 @@
     {
      "op": "close",
      "session": {
-      "error": "Сессия изображения закрыта. Откройте генерацию заново."
+      "error": {"key": "coverSessionClosed"}
      },
      "rootTree": "unchanged",
      "projectTree": "unchanged",
@@ -10222,7 +10222,7 @@
    "name": "missing-images",
    "files": [],
    "images": null,
-   "error": "Не удалось прочитать опорные изображения. Проверьте файлы объекта."
+   "error": {"key": "inputsInvalid"}
   },
   {
    "name": "relative",
@@ -10238,7 +10238,7 @@
      "label": "A"
     }
    ],
-   "error": "Не удалось прочитать опорные изображения. Проверьте файлы объекта."
+   "error": {"key": "inputsInvalid"}
   },
   {
    "name": "changed-sha",
@@ -10255,7 +10255,7 @@
      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
     }
    ],
-   "error": "Опорные изображения изменились. Подготовьте новый запрос изображения."
+   "error": {"key": "inputsChanged"}
   },
   {
    "name": "wrong-extension",
@@ -10271,7 +10271,7 @@
      "label": "A"
     }
    ],
-   "error": "Не удалось прочитать опорные изображения. Проверьте файлы объекта."
+   "error": {"key": "inputsInvalid"}
   },
   {
    "name": "symlink",
@@ -10291,7 +10291,7 @@
      "label": "A"
     }
    ],
-   "error": "Не удалось прочитать опорные изображения. Проверьте файлы объекта."
+   "error": {"key": "inputsInvalid"}
   },
   {
    "name": "directory",
@@ -10307,7 +10307,7 @@
      "label": "A"
     }
    ],
-   "error": "Не удалось прочитать опорные изображения. Проверьте файлы объекта."
+   "error": {"key": "inputsInvalid"}
   }
  ],
  "context": [
@@ -10505,7 +10505,7 @@
     }
    ],
    "drafts": null,
-   "error": "Не удалось прочитать контекст клипа. Проверьте название, идею, текст песни и визуальный стиль сценария.",
+   "error": {"key": "contextInvalid"},
    "after": [
     {
      "path": "plan/"
@@ -10537,7 +10537,7 @@
     }
    ],
    "drafts": null,
-   "error": "Не удалось прочитать контекст клипа. Проверьте название, идею, текст песни и визуальный стиль сценария.",
+   "error": {"key": "contextInvalid"},
    "after": [
     {
      "path": "plan/"
@@ -10569,7 +10569,7 @@
     }
    ],
    "drafts": null,
-   "error": "Не удалось прочитать контекст клипа. Проверьте название, идею, текст песни и визуальный стиль сценария.",
+   "error": {"key": "contextInvalid"},
    "after": [
     {
      "path": "plan/"
@@ -10601,7 +10601,7 @@
     }
    ],
    "drafts": null,
-   "error": "Не удалось прочитать контекст клипа. Проверьте название, идею, текст песни и визуальный стиль сценария.",
+   "error": {"key": "contextInvalid"},
    "after": [
     {
      "path": "plan/"
@@ -10627,7 +10627,7 @@
     }
    ],
    "drafts": null,
-   "error": "Не удалось прочитать контекст клипа. Проверьте название, идею, текст песни и визуальный стиль сценария.",
+   "error": {"key": "contextInvalid"},
    "after": [
     {
      "path": "plan/"
@@ -10653,7 +10653,7 @@
      "count": 262145
     }
    },
-   "error": "Идея клипа превышает 256 КБ. Сократите идею на странице «Исходники».",
+   "error": {"key": "ideaTooLarge"},
    "after": [
     {
      "path": "plan/"
@@ -10683,7 +10683,7 @@
      "count": 133120
     }
    },
-   "error": "Название клипа, идея, текст песни и визуальные правила сценария вместе превышают 256 КБ. Сократите идею, текст песни или визуальные правила.",
+   "error": {"key": "contextTooLarge"},
    "after": [
     {
      "path": "plan/"

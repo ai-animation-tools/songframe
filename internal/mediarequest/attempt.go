@@ -489,7 +489,7 @@ func Submit(ctx context.Context, root, directory, confirmation string, quoted *f
 				if err := writeState(workDir, state); err != nil {
 					return err
 				}
-				return &mediaapi.RejectedRequest{Message: "Сервис отклонил запрос до оплаты: " + rejected.Message + " Генерация не создана, кредиты не списаны."}
+				return &mediaapi.RejectedRequest{Message: TextRejectedBeforePayment(rejected.Message)}
 			case mediaapi.IsNotSubmitted(sendErr):
 				state.Set("status", "prepared")
 				if err := writeState(workDir, state); err != nil {
@@ -1669,4 +1669,9 @@ func uuid7() string {
 	value[8] = value[8]&0x3f | 0x80
 	text := hex.EncodeToString(value[:])
 	return text[0:8] + "-" + text[8:12] + "-" + text[12:16] + "-" + text[16:20] + "-" + text[20:32]
+}
+
+// TextRejectedBeforePayment поясняет подтверждённый отказ сервиса без создания задания.
+func TextRejectedBeforePayment(reason string) string {
+	return "Сервис отклонил запрос до оплаты: " + reason + " Генерация не создана, кредиты не списаны."
 }

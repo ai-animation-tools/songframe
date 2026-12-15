@@ -71,8 +71,8 @@ const (
 	textDiagnosticsFailed    = "Не удалось получить диагностику агента."
 	textSessionClosed        = "Сессия диагностики закрыта."
 
-	// Тексты aiAccessTexts.
-	textMediaImageRequired  = "Сначала выберите провайдера изображений в настройках проекта."
+	// TextMediaImageRequired — провайдер изображения ещё не выбран в проекте (aiAccessTexts).
+	TextMediaImageRequired  = "Сначала выберите провайдера изображений в настройках проекта."
 	textMediaVideoRequired  = "Сначала выберите провайдера видео в настройках проекта."
 	textAgentUnchecked      = "Доступность агента ещё не проверена."
 	textProviderUnchecked   = "Доступность провайдера ещё не проверена."

@@ -191,7 +191,7 @@ func answerFor(method string, identifier any, contentType string, data []byte) (
 		}
 	}
 	if answer == nil {
-		return nil, &ProtocolError{fmt.Sprintf("%s не вернул ответ JSON-RPC на запрос %s.", Title, method)}
+		return nil, &ProtocolError{fmt.Sprintf(textRPCMissing, Title, method)}
 	}
 	if answer.Has("error") {
 		failure, ok := answer.Value("error").(*toolrt.Dict)
@@ -200,7 +200,7 @@ func answerFor(method string, identifier any, contentType string, data []byte) (
 		}
 		message, found := failure.Get("message")
 		if !found {
-			message = "ошибка JSON-RPC"
+			message = textRPCError
 		}
 		return nil, &ProtocolError{fmt.Sprintf("%s: %s: %s (%s).", Title, method, toolrt.Str(message), toolrt.Str(failure.Value("code")))}
 	}
@@ -300,7 +300,7 @@ func (s *Session) Upload(ctx context.Context, path string, traceID any) (string,
 	ticketID, ticketOK := ticket.Value("ticket").(string)
 	targetURL, targetOK := target.(string)
 	if !isDict || !ticketOK || !targetOK {
-		return "", &ProtocolError{Title + " не выдал тикет загрузки."}
+		return "", &ProtocolError{textTicketMissing}
 	}
 	body, multipartType := Multipart([]Field{{"ticket", ticketID}}, "file", name, contentType, data, "songframe-"+tokenHex(16))
 	// Авторизует одноразовый тикет: токен на адрес загрузки не отправляется.
@@ -314,7 +314,7 @@ func (s *Session) Upload(ctx context.Context, path string, traceID any) (string,
 		return "", err
 	}
 	if answer.status < 200 || answer.status >= 300 || url == "" {
-		return "", &TransportError{Status: answer.status, Text: "загрузка файла " + name + " не принята"}
+		return "", &TransportError{Status: answer.status, Text: textUploadRejected(name)}
 	}
 	return url, nil
 }
@@ -342,7 +342,7 @@ func SSEMessages(text string) []any {
 func ToolBody(result any) (any, error) {
 	values, ok := result.(*toolrt.Dict)
 	if !ok {
-		return nil, &ProtocolError{Title + " вернул неверный результат инструмента."}
+		return nil, &ProtocolError{textToolInvalid}
 	}
 	var text any
 	if content, ok := values.Value("content").([]any); ok && len(content) > 0 {
@@ -351,7 +351,7 @@ func ToolBody(result any) (any, error) {
 		}
 	}
 	if values.Value("isError") == true {
-		message := "отказ без пояснения"
+		message := textRefusalUnspecified
 		if text != nil {
 			message = toolrt.Str(text)
 		}
@@ -362,7 +362,7 @@ func ToolBody(result any) (any, error) {
 	}
 	body, ok := text.(string)
 	if !ok {
-		return nil, &ProtocolError{Title + " вернул результат инструмента без текста."}
+		return nil, &ProtocolError{textToolTextMissing}
 	}
 	data, err := toolrt.EncodeUTF8(body)
 	if err != nil {
@@ -413,7 +413,7 @@ func FindUploadURL(value any) (string, error) {
 func UploadType(path string) (string, error) {
 	contentType, ok := UploadTypes[strings.ToLower(toolrt.PathSuffix(path))]
 	if !ok {
-		return "", toolrt.Raise(toolrt.ValueError, "%s принимает загрузку только PNG, JPEG, MP4, WAV и MP3: %s.", Title, toolrt.PathName(path))
+		return "", toolrt.Raise(toolrt.ValueError, textUploadType, Title, toolrt.PathName(path))
 	}
 	return contentType, nil
 }
@@ -462,3 +462,17 @@ func (c *Client) Debug(event string, err error, status *int, body *string) {
 	}
 	_, _ = stream.WriteString(toolrt.TextMode(text))
 }
+
+func textUploadRejected(file string) string {
+	return "загрузка файла " + file + " не принята"
+}
+
+const (
+	textTicketMissing      = Title + " не выдал тикет загрузки."
+	textToolInvalid        = Title + " вернул неверный результат инструмента."
+	textToolTextMissing    = Title + " вернул результат инструмента без текста."
+	textRefusalUnspecified = "отказ без пояснения"
+	textRPCError           = "ошибка JSON-RPC"
+	textUploadType         = "%s принимает загрузку только PNG, JPEG, MP4, WAV и MP3: %s."
+	textRPCMissing         = "%s не вернул ответ JSON-RPC на запрос %s."
+)

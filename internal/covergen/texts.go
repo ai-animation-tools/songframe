@@ -141,5 +141,9 @@ func imageProviderRequired() string {
 			titles = append(titles, info.Title)
 		}
 	}
+	return textImageProviderRequired(titles)
+}
+
+func textImageProviderRequired(titles []string) string {
 	return "Выберите поддерживаемого провайдера изображений в настройках проекта: " + strings.Join(titles, " или ") + "."
 }

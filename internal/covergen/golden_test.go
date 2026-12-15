@@ -27,6 +27,7 @@ import (
 	"songframe/internal/mediaapi"
 	"songframe/internal/mediafile"
 	"songframe/internal/mediaproviders"
+	"songframe/internal/mediarequest"
 	"songframe/internal/mediatest"
 	"songframe/internal/providers"
 	"songframe/internal/providers/agentexec"
@@ -517,7 +518,7 @@ func TestGoldenScenarios(t *testing.T) {
 			if dump := os.Getenv("COVER_DUMP"); dump != "" {
 				_ = os.WriteFile(filepath.Join(dump, scenario.Name+".json"), got, 0o666)
 			}
-			diffs, err := golden.Diff(raw, got)
+			diffs, err := golden.Diff(expandErrors(t, raw, scenario.Reference), got)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -582,6 +583,23 @@ func runScenario(t *testing.T, scenario goldenScenario) []byte {
 	id := ""
 	lastRoot := ""
 	callsSeen := 0
+	serviceCalls := func() []string {
+		calls := []string{}
+		if data, err := os.ReadFile(filepath.Join(service, "calls.jsonl")); err == nil {
+			for _, line := range strings.Split(string(data), "\n") {
+				if line != "" {
+					calls = append(calls, line)
+				}
+			}
+		} else if !errors.Is(err, os.ErrNotExist) {
+			t.Fatal(err)
+		}
+		if len(calls) < callsSeen {
+			t.Fatal("журнал вызовов сервиса сократился")
+		}
+		return calls
+	}
+
 	previousSession, previousRoot, previousProject := "", "", ""
 	view := func() string {
 		if id == "" {
@@ -589,6 +607,10 @@ func runScenario(t *testing.T, scenario goldenScenario) []byte {
 		}
 		session, err := generator.View(id)
 		if err != nil {
+			var closed *covergen.SessionClosedError
+			if !errors.As(err, &closed) || closed.Reference != scenario.Reference {
+				t.Fatalf("просмотр сессии после шага: %v", err)
+			}
 			return encode(t, map[string]string{"error": err.Error()})
 		}
 		return encode(t, session)
@@ -856,14 +878,7 @@ func runScenario(t *testing.T, scenario goldenScenario) []byte {
 			}
 		}
 		previousRoot, previousProject = rootTree, projectTree
-		calls := []string{}
-		if data, err := os.ReadFile(filepath.Join(service, "calls.jsonl")); err == nil {
-			for _, line := range strings.Split(string(data), "\n") {
-				if line != "" {
-					calls = append(calls, line)
-				}
-			}
-		}
+		calls := serviceCalls()
 		entry.add(t, "calls", "["+strings.Join(calls[callsSeen:], ",")+"]")
 		callsSeen = len(calls)
 		agent.mu.Lock()
@@ -875,6 +890,9 @@ func runScenario(t *testing.T, scenario goldenScenario) []byte {
 	gates.open()
 	if err := generator.Shutdown(); err != nil {
 		t.Fatal(err)
+	}
+	if len(serviceCalls()) != callsSeen || len(agent.runs) != 0 {
+		t.Error("после последнего шага появились лишние вызовы сервиса или агента")
 	}
 	document := &object{}
 	document.add(t, "name", encode(t, scenario.Name))
@@ -923,6 +941,7 @@ func TestGoldenInspect(t *testing.T) {
 					input.Images[index].Path = strings.Replace(input.Images[index].Path, "<project>", dir, 1)
 				}
 			}
+			golden.ExpectUnchanged(t, dir)
 			result, err := referenceimage.Inspect(input)
 			assertOutcome(t, raw, result, err, nil, dir)
 		})
@@ -958,6 +977,7 @@ func TestGoldenContext(t *testing.T) {
 					drafts.Lyrics = &text
 				}
 			}
+			golden.ExpectUnchanged(t, dir)
 			result, err := referenceimage.ReadContext(dir, drafts)
 			after := json.RawMessage(treeJSON(t, tree(t, dir, nil)))
 			assertOutcome(t, raw, result, err, after, dir)
@@ -987,11 +1007,60 @@ func assertOutcome(t *testing.T, raw json.RawMessage, result any, err error, aft
 	if marshalErr != nil {
 		t.Fatal(marshalErr)
 	}
-	diffs, diffErr := golden.Diff(raw, got)
+	diffs, diffErr := golden.Diff(expandErrors(t, raw, true), got)
 	if diffErr != nil {
 		t.Fatal(diffErr)
 	}
 	if len(diffs) > 0 {
 		t.Fatalf("случай отличается от эталона (%d):\n%s", len(diffs), strings.Join(diffs, "\n"))
 	}
+}
+
+// expandErrors раскрывает только причины отказа шага, результата и сессии.
+// Входы подставных исполнителей и дословные ответы агента остаются данными.
+func expandErrors(t *testing.T, raw json.RawMessage, reference bool) []byte {
+	t.Helper()
+	messages := covergen.GoldenMessages(reference)
+	messages["mediaImageRequired"] = agents.TextMediaImageRequired
+	messages["inputsInvalid"] = mediafile.TextReferenceInputsInvalid
+	messages["inputsChanged"] = mediafile.TextReferenceInputsChanged
+	messages["entityMissing"] = referenceimage.TextEntityMissing
+	messages["contextInvalid"] = referenceimage.TextContextInvalid
+	messages["contextTooLarge"] = referenceimage.TextContextTooLarge
+	messages["ideaTooLarge"] = referenceimage.TextIdeaTooLarge
+	messages["rejected"] = mediarequest.TextRejectedBeforePayment("${reason}")
+	messages["capabilitiesUnavailable"] = providers.TextCapabilitiesUnavailableWith("Тестовый сервис", []string{"Тестовый сервис не подтвердил возможности."})
+	incompatible := func(detail string) string {
+		return providers.TextCompatibleModelUnavailable("Тестовый сервис", "text_to_image", "test-image: "+detail)
+	}
+	messages["resolutionConflict"] = incompatible(messages["coverResolutionConflict"])
+	messages["seriesUnsupported"] = incompatible(messages["coverSeriesUnsupported"])
+	messages["undeclaredParameter"] = incompatible(providers.TextUndeclaredParameter("${name}", "${value}"))
+
+	var entry map[string]any
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	if err := decoder.Decode(&entry); err != nil {
+		t.Fatal(err)
+	}
+	expand := func(value any) {
+		fields, _ := value.(map[string]any)
+		if problem, ok := fields["error"].(map[string]any); ok {
+			fields["error"] = golden.Message(t, problem, messages)
+		}
+	}
+	expand(entry)
+	steps, _ := entry["steps"].([]any)
+	for _, item := range steps {
+		step := item.(map[string]any)
+		expand(step)
+		expand(step["session"])
+		expand(step["result"])
+		if step["op"] == "double" {
+			result := step["result"].(map[string]any)
+			expand(result["first"])
+			expand(result["second"])
+		}
+	}
+	return []byte(encode(t, entry))
 }

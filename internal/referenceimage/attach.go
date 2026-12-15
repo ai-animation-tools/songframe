@@ -25,9 +25,10 @@ import (
 // frontend/src/shared/texts/reference-images.ts).
 const (
 	textManifestMissing = "Сначала сохраните исходники проекта на странице «Исходники»."
-	textEntityMissing   = "Сущность больше не существует. Обновите кастинг и выберите её заново."
-	textImageInvalid    = "Оригинал изображения отсутствует или имеет неверный формат."
-	textUnknownView     = "Неизвестный вид изображения референса: %q."
+	// TextEntityMissing — к моменту прикрепления референса сущность удалена.
+	TextEntityMissing = "Сущность больше не существует. Обновите кастинг и выберите её заново."
+	textImageInvalid  = "Оригинал изображения отсутствует или имеет неверный формат."
+	textUnknownView   = "Неизвестный вид изображения референса: %q."
 )
 
 // Result — ReferenceImageResult контракта: принятый полный оригинал сессии референса. Path —
@@ -97,7 +98,7 @@ func Attach(project, entityID string, result Result, view string) error {
 		}
 	}
 	if entity == nil {
-		return errors.New(textEntityMissing)
+		return errors.New(TextEntityMissing)
 	}
 	if !mediafile.ExtensionMatches(result.Path) {
 		return errors.New(textImageInvalid)

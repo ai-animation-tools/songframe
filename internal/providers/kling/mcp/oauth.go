@@ -138,7 +138,7 @@ func (c *Client) register(ctx context.Context, endpoints Endpoints) (string, err
 	value, _ := jsonBody(answer.data).(*toolrt.Dict)
 	clientID, ok := value.Value("client_id").(string)
 	if (answer.status != 200 && answer.status != 201) || value == nil || !ok {
-		return "", &TransportError{Status: answer.status, Text: "Регистрация клиента в " + Title + " не удалась."}
+		return "", &TransportError{Status: answer.status, Text: textRegistrationFailed}
 	}
 	return clientID, nil
 }
@@ -149,7 +149,7 @@ func (c *Client) register(ctx context.Context, endpoints Endpoints) (string, err
 func TokenRecord(previous, answer *toolrt.Dict, now float64) (*toolrt.Dict, error) {
 	access, ok := answer.Value("access_token").(string)
 	if !ok || access == "" {
-		return nil, &ProtocolError{Title + " не выдал токен доступа."}
+		return nil, &ProtocolError{textTokenMissing}
 	}
 	record := previous.Clone()
 	record.Set("access_token", access)
@@ -238,7 +238,7 @@ func (c *Client) Refresh(ctx context.Context, staleToken any) (*toolrt.Dict, err
 		}
 		status, answer, err := c.oauthPost(ctx, toolrt.Str(endpoint), fields)
 		if transport, ok := err.(*TransportError); ok {
-			return &NotSentError{"Не удалось обновить вход в " + Title + ": " + transport.Error()}
+			return &NotSentError{textRefreshFailed(transport.Error())}
 		}
 		if err != nil {
 			return err
@@ -247,7 +247,7 @@ func (c *Client) Refresh(ctx context.Context, staleToken any) (*toolrt.Dict, err
 			return &AuthRequiredError{LoginRequired}
 		}
 		if status != 200 || answer == nil {
-			return &NotSentError{fmt.Sprintf("Не удалось обновить вход в %s: HTTP %d.", Title, status)}
+			return &NotSentError{textRefreshFailed(fmt.Sprintf("HTTP %d.", status))}
 		}
 		if record, err = TokenRecord(record, answer, c.now()); err != nil {
 			return err
@@ -328,3 +328,12 @@ func UUID7() string {
 	text := hex.EncodeToString(value)
 	return text[:8] + "-" + text[8:12] + "-" + text[12:16] + "-" + text[16:20] + "-" + text[20:]
 }
+
+func textRefreshFailed(reason string) string {
+	return "Не удалось обновить вход в " + Title + ": " + reason
+}
+
+const (
+	textTokenMissing       = Title + " не выдал токен доступа."
+	textRegistrationFailed = "Регистрация клиента в " + Title + " не удалась."
+)

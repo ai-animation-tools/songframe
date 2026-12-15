@@ -2,14 +2,15 @@ package kling
 
 import (
 	"context"
+	"encoding/base64"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 	"time"
-
-	"encoding/base64"
 
 	"songframe/internal/golden"
 	"songframe/internal/providers/kling/mcp"
@@ -39,6 +40,51 @@ func dumps(t *testing.T, value any) string {
 	return text
 }
 
+// messages задаёт причины отказов. Дословные ответы подставного сервиса и диагностики toolrt остаются строками.
+var messages = map[string]string{
+	"accountUnavailable":    textAccountUnavailable,
+	"allowedInvalid":        textAllowedInvalid,
+	"authOffline":           textAuthOffline,
+	"authUnconfirmed":       textAuthUnconfirmed,
+	"badField":              textBadField,
+	"balanceMissing":        textBalanceMissing,
+	"catalogInvalid":        textCatalogInvalid,
+	"catalogUnavailable":    textCatalogUnavailable("${reason}"),
+	"commandModelsInvalid":  textCommandModelsInvalid,
+	"commandUnavailable":    textCommandUnavailable,
+	"discoveryFailed":       textDiscoveryFailed,
+	"duplicateSlot":         textDuplicateSlot,
+	"fileMissing":           textFileMissing + " " + textUploadFailed,
+	"generationMissing":     textGenerationMissing,
+	"imageCountMismatch":    textImageCountMismatch,
+	"inputsRequired":        textInputsRequired,
+	"kindMismatch":          textKindMismatch,
+	"limitInvalid":          textLimitInvalid,
+	"loginFailed":           textLoginFailed("${reason}"),
+	"loginRequired":         mcp.LoginRequired,
+	"loginSucceeded":        textLoginSucceeded,
+	"modelInvalid":          textModelInvalid,
+	"modelRequired":         textModelRequired,
+	"modelUnavailable":      textModelUnavailable("${models}"),
+	"modelsMissing":         textModelsMissing,
+	"modelsUnavailable":     textModelsUnavailable,
+	"multiShotsRequired":    textMultiShotsRequired,
+	"namedSlotRequired":     textNamedSlotRequired,
+	"notSubmitted":          "${reason} " + textNotSubmitted,
+	"outputCountInvalid":    textOutputCountInvalid,
+	"pollInvalid":           textPollInvalid,
+	"preferredModelInvalid": textPreferredModelInvalid,
+	"promptLength":          fmt.Sprintf(textPromptLength, "${limit}", "${length}"),
+	"reservedParameter":     textReservedParameter,
+	"resolutionRequired":    textResolutionRequired,
+	"slotRequired":          textSlotRequired,
+	"slotUnavailable":       textSlotUnavailable("${flag}", "${model}"),
+	"taskMismatch":          textTaskMismatch,
+	"toolsInvalid":          textToolsInvalid,
+	"unknownCommand":        textUnknownCommand,
+	"uploadFailed":          "${reason} " + textUploadFailed,
+}
+
 // assertOutcome сверяет исход с {result} или {error: {type, message}} эталона.
 func assertOutcome(t *testing.T, label string, expected any, got any, err error, normalize func(string) string) {
 	t.Helper()
@@ -47,10 +93,18 @@ func assertOutcome(t *testing.T, label string, expected any, got any, err error,
 	}
 	want := expected.(*toolrt.Dict)
 	if failure, ok := want.Value("error").(*toolrt.Dict); ok {
-		wantType, wantMessage := failure.Value("type").(string), failure.Value("message").(string)
+		wantType, wantMessage := failure.Value("type").(string), golden.ToolMessage(t, failure.Value("message"), messages)
 		if err == nil {
 			t.Errorf("%s: ожидалось %s: %s, получено %s", label, wantType, wantMessage, dumps(t, got))
 			return
+		}
+		// Именно эти типы разрешают общему циклу вернуть попытку в prepared.
+		var notSubmitted *NotSubmittedError
+		var rejected *RejectedRequestError
+		wantUnsent := wantType == (&NotSubmittedError{}).ExceptionType()
+		wantRejected := wantType == (&RejectedRequestError{}).ExceptionType()
+		if errors.As(err, &notSubmitted) != wantUnsent || errors.As(err, &rejected) != wantRejected {
+			t.Errorf("%s: нарушена граница отправки, получено %T", label, err)
 		}
 		if gotType := mcp.ErrorTypeName(err); gotType != wantType || normalize(err.Error()) != wantMessage {
 			t.Errorf("%s: исключение\n  ожидалось %s: %s\n  получено  %s: %s", label, wantType, wantMessage, gotType, normalize(err.Error()))
@@ -61,8 +115,9 @@ func assertOutcome(t *testing.T, label string, expected any, got any, err error,
 		t.Errorf("%s: ожидалось %s, получено исключение %s: %v", label, want.Value("result"), mcp.ErrorTypeName(err), err)
 		return
 	}
-	if text := normalize(dumps(t, got)); text != want.Value("result") {
-		t.Errorf("%s:\n  ожидалось %s\n  получено  %s", label, want.Value("result"), text)
+	wantText := expectedResult(t, want)
+	if text := normalize(dumps(t, got)); text != wantText {
+		t.Errorf("%s:\n  ожидалось %s\n  получено  %s", label, wantText, text)
 	}
 }
 
@@ -154,8 +209,8 @@ func TestPureGolden(t *testing.T) {
 		count++
 		assertOutcome(t, name, expected, got, err, nil)
 	}
-	if count < 120 {
-		t.Fatalf("проверено %d случаев адаптера — меньше ожидаемого", count)
+	if count < 136 {
+		t.Fatalf("проверено %d случаев адаптера, ожидалось не менее 136", count)
 	}
 }
 
@@ -289,6 +344,8 @@ func TestAdapterGolden(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			golden.ExpectUnchanged(t, directory)
+			golden.ExpectUnchanged(t, state)
 			timeout := func() time.Duration {
 				value, _ := arg(t, entry, "timeout").(toolrt.Int).Int64()
 				return time.Duration(value) * time.Second
@@ -331,11 +388,14 @@ func TestAdapterGolden(t *testing.T) {
 			}
 			data, readErr := os.ReadFile(debug)
 			if want, ok := expected.Value("debug").(string); ok {
+				if strings.Contains(want, "<message>") {
+					want = strings.Replace(want, "<message>", golden.ToolMessage(t, field(expected.Value("error"), "message"), messages), 1)
+				}
 				if text := debugTime.ReplaceAllString(string(data), "--- $1 <time> "); readErr != nil || text != want {
 					t.Errorf("отладка\n  ожидалось %q\n  получено  %q", want, text)
 				}
-			} else if readErr == nil {
-				t.Errorf("лишняя отладочная запись: %s", data)
+			} else if !os.IsNotExist(readErr) {
+				t.Errorf("ожидалось отсутствие отладочной записи, получено %q (%v)", data, readErr)
 			}
 		})
 	}
@@ -355,4 +415,35 @@ func iterDict(value any) map[string]any {
 func nanValue() float64 {
 	zero := 0.0
 	return zero / zero
+}
+
+// expectedResult раскрывает ключи только в предупреждениях промпта, проблемах
+// каталога и сообщениях входа и баланса. Сравнение JSON остаётся побайтным.
+func expectedResult(t *testing.T, want *toolrt.Dict) string {
+	t.Helper()
+	value := want.Value("result")
+	if text, ok := value.(string); ok {
+		return text
+	}
+	expand := func(entry *toolrt.Dict, key string) {
+		if problem, ok := entry.Value(key).(*toolrt.Dict); ok {
+			entry.Set(key, golden.ToolMessage(t, problem, messages))
+		}
+	}
+	switch result := value.(type) {
+	case []any:
+		for i, warning := range result {
+			result[i] = golden.ToolMessage(t, warning, messages)
+		}
+	case *toolrt.Dict:
+		expand(result, "source")
+		expand(result, "message")
+		problems, _ := result.Value("problems").([]any)
+		for _, problem := range problems {
+			expand(problem.(*toolrt.Dict), "message")
+		}
+	default:
+		t.Fatalf("ожидалась строка JSON или результат с ключами сообщений, получено %T", value)
+	}
+	return dumps(t, value)
 }

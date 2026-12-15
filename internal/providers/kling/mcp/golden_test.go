@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"encoding/base64"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -46,6 +47,25 @@ func dumps(t *testing.T, value any) string {
 	return text
 }
 
+// messages задаёт причины отказов. Дословные ответы подставного сервиса и диагностики toolrt остаются строками.
+var messages = map[string]string{
+	"ipv6Invalid":        textIPv6Invalid,
+	"loginRequired":      LoginRequired,
+	"refreshInterrupted": textRefreshFailed(textInterrupted("<socket>")),
+	"refreshFailed":      textRefreshFailed("${reason}"),
+	"refusalUnspecified": textRefusalUnspecified,
+	"registrationFailed": "HTTP ${status}: " + textRegistrationFailed,
+	"rpcError":           Title + ": ${method}: " + textRPCError + " (${code}).",
+	"rpcMissing":         fmt.Sprintf(textRPCMissing, Title, "${method}"),
+	"serverInvalid":      textServerInvalid,
+	"ticketMissing":      textTicketMissing,
+	"tokenMissing":       textTokenMissing,
+	"toolInvalid":        textToolInvalid,
+	"toolTextMissing":    textToolTextMissing,
+	"uploadRejected":     "HTTP ${status}: " + textUploadRejected("${file}"),
+	"uploadType":         fmt.Sprintf(textUploadType, Title, "${file}"),
+}
+
 // assertOutcome сверяет исход с {result} или {error: {type, message}} эталона; normalize
 // приводит текст перед сравнением (nil — без изменений).
 func assertOutcome(t *testing.T, label string, expected any, got any, err error, normalize func(string) string) {
@@ -55,7 +75,7 @@ func assertOutcome(t *testing.T, label string, expected any, got any, err error,
 	}
 	want := expected.(*toolrt.Dict)
 	if failure, ok := want.Value("error").(*toolrt.Dict); ok {
-		wantType, wantMessage := failure.Value("type").(string), failure.Value("message").(string)
+		wantType, wantMessage := failure.Value("type").(string), golden.ToolMessage(t, failure.Value("message"), messages)
 		if err == nil {
 			t.Errorf("%s: ожидалось %s: %s, получено %s", label, wantType, wantMessage, dumps(t, got))
 			return
@@ -163,8 +183,8 @@ func TestPureGolden(t *testing.T) {
 		count++
 		assertOutcome(t, name, expected, got, err, nil)
 	}
-	if count < 80 {
-		t.Fatalf("проверено %d случаев клиента — меньше ожидаемого", count)
+	if count < 93 {
+		t.Fatalf("проверено %d случаев клиента, ожидалось не менее 93", count)
 	}
 }
 
@@ -228,9 +248,9 @@ func replacer(from, to string) *strings.Replacer {
 	return strings.NewReplacer(from, to, url.QueryEscape(from), url.QueryEscape(to))
 }
 
-// socketName — описание сбоя соединения в тексте ошибки транспорта (SocketFailure): обрыв
-// сценария даёт другой сбой, чем записан в эталоне.
-var socketName = regexp.MustCompile(`(прервано после отправки|Нет соединения с Kling): [^.:]+\.`)
+// При обрыве соединения ОС определяет конкретный сбой сокета.
+// Проверяем стадию отправки и причину отказа обновления независимо от ОС.
+var socketName = regexp.MustCompile(strings.Replace(regexp.QuoteMeta(textInterrupted("<socket>")), "<socket>", `[^.:]+`, 1))
 
 // TestTracesGolden — точные запросы клиента (метод, адрес, явные заголовки, тело), результаты и
 // байты записи входа на сценариях traces.json.
@@ -243,6 +263,7 @@ func TestTracesGolden(t *testing.T) {
 	if err := os.WriteFile(upload, data, 0o644); err != nil {
 		t.Fatal(err)
 	}
+	golden.ExpectUnchanged(t, filepath.Dir(upload))
 	previous := tokenHex
 	tokenHex = func(int) string { return strings.Repeat("0", 32) }
 	t.Cleanup(func() { tokenHex = previous })
@@ -267,7 +288,9 @@ func TestTracesGolden(t *testing.T) {
 			script.mu.Lock()
 			defer script.mu.Unlock()
 			expected := field(entry, "expected").(*toolrt.Dict)
-			normalize := func(text string) string { return socketName.ReplaceAllString(out.Replace(text), "$1: <socket>.") }
+			normalize := func(text string) string {
+				return socketName.ReplaceAllLiteralString(out.Replace(text), textInterrupted("<socket>"))
+			}
 			assertOutcome(t, name, expected, result, err, normalize)
 			wantRequests := golden.ParseValue(t, expected.Value("requests").(string)).([]any)
 			if len(wantRequests) != len(script.requests) {
@@ -284,8 +307,8 @@ func TestTracesGolden(t *testing.T) {
 				if readErr != nil || out.Replace(string(stored)) != wantText {
 					t.Errorf("credentials.json:\n  ожидалось %q\n  получено  %q (%v)", wantText, out.Replace(string(stored)), readErr)
 				}
-			} else if readErr == nil {
-				t.Errorf("credentials.json не ожидался: %s", stored)
+			} else if !os.IsNotExist(readErr) {
+				t.Errorf("ожидалось отсутствие credentials.json, получено %q (%v)", stored, readErr)
 			}
 		})
 	}

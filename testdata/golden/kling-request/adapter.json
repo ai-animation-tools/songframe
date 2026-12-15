@@ -82,10 +82,10 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "ответ без generationId"
+        "message": {"key": "generationMissing"}
       },
       "log": "[[\"session\", 60, \"0190-trace\"], [\"initialize\"], [\"upload\", \"01.png\"], [\"call\", \"image_to_video\", {\"model\": \"test-model\", \"arguments\": [{\"name\": \"prompt\", \"value\": \"--model A single take. $(touch X) `cmd`\\r\\nВторая строка.\"}, {\"name\": \"duration\", \"value\": \"6\"}, {\"name\": \"enable_audio\", \"value\": \"false\"}, {\"name\": \"imageCount\", \"value\": \"1\"}, {\"name\": \"resolution\", \"value\": \"1080p\"}], \"rationale\": \"\", \"inputs\": [{\"name\": \"image_1\", \"inputType\": \"URL\", \"url\": \"https://cdn.test/01.png\"}]}, 300]]",
-      "debug": "--- submit <time> неверное значение: ответ без generationId\nstatus: 200\nbody: {\"generationId\": \"\"}\n"
+      "debug": "--- submit <time> неверное значение: <message>\nstatus: 200\nbody: {\"generationId\": \"\"}\n"
     }
   },
   {
@@ -103,10 +103,10 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "ответ без generationId"
+        "message": {"key": "generationMissing"}
       },
       "log": "[[\"session\", 60, \"0190-trace\"], [\"initialize\"], [\"upload\", \"01.png\"], [\"call\", \"image_to_video\", {\"model\": \"test-model\", \"arguments\": [{\"name\": \"prompt\", \"value\": \"--model A single take. $(touch X) `cmd`\\r\\nВторая строка.\"}, {\"name\": \"duration\", \"value\": \"6\"}, {\"name\": \"enable_audio\", \"value\": \"false\"}, {\"name\": \"imageCount\", \"value\": \"1\"}, {\"name\": \"resolution\", \"value\": \"1080p\"}], \"rationale\": \"\", \"inputs\": [{\"name\": \"image_1\", \"inputType\": \"URL\", \"url\": \"https://cdn.test/01.png\"}]}, 300]]",
-      "debug": "--- submit <time> неверное значение: ответ без generationId\nstatus: 200\nbody: {\"error\": \"https://secret.test/TOKEN\"}\n"
+      "debug": "--- submit <time> неверное значение: <message>\nstatus: 200\nbody: {\"error\": \"https://secret.test/TOKEN\"}\n"
     }
   },
   {
@@ -124,10 +124,10 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "ответ без generationId"
+        "message": {"key": "generationMissing"}
       },
       "log": "[[\"session\", 60, \"0190-trace\"], [\"initialize\"], [\"upload\", \"01.png\"], [\"call\", \"image_to_video\", {\"model\": \"test-model\", \"arguments\": [{\"name\": \"prompt\", \"value\": \"--model A single take. $(touch X) `cmd`\\r\\nВторая строка.\"}, {\"name\": \"duration\", \"value\": \"6\"}, {\"name\": \"enable_audio\", \"value\": \"false\"}, {\"name\": \"imageCount\", \"value\": \"1\"}, {\"name\": \"resolution\", \"value\": \"1080p\"}], \"rationale\": \"\", \"inputs\": [{\"name\": \"image_1\", \"inputType\": \"URL\", \"url\": \"https://cdn.test/01.png\"}]}, 300]]",
-      "debug": "--- submit <time> неверное значение: ответ без generationId\nstatus: 200\nbody: \"plain\"\n"
+      "debug": "--- submit <time> неверное значение: <message>\nstatus: 200\nbody: \"plain\"\n"
     }
   },
   {
@@ -165,7 +165,7 @@
     "expected": {
       "error": {
         "type": "отправка не начиналась",
-        "message": "Войдите в Kling на странице «Среда». Отправка не начиналась."
+        "message": {"key": "notSubmitted", "reason": "Войдите в Kling на странице «Среда»."}
       },
       "log": "[[\"session\", 60, \"0190-trace\"], [\"initialize\"], [\"upload\", \"01.png\"], [\"call\", \"image_to_video\", {\"model\": \"test-model\", \"arguments\": [{\"name\": \"prompt\", \"value\": \"--model A single take. $(touch X) `cmd`\\r\\nВторая строка.\"}, {\"name\": \"duration\", \"value\": \"6\"}, {\"name\": \"enable_audio\", \"value\": \"false\"}, {\"name\": \"imageCount\", \"value\": \"1\"}, {\"name\": \"resolution\", \"value\": \"1080p\"}], \"rationale\": \"\", \"inputs\": [{\"name\": \"image_1\", \"inputType\": \"URL\", \"url\": \"https://cdn.test/01.png\"}]}, 300]]"
     }
@@ -185,7 +185,7 @@
     "expected": {
       "error": {
         "type": "отправка не начиналась",
-        "message": "Нет соединения с Kling: в соединении отказано. Отправка не начиналась."
+        "message": {"key": "notSubmitted", "reason": "Нет соединения с Kling: в соединении отказано."}
       },
       "log": "[[\"session\", 60, \"0190-trace\"], [\"initialize\"], [\"upload\", \"01.png\"], [\"call\", \"image_to_video\", {\"model\": \"test-model\", \"arguments\": [{\"name\": \"prompt\", \"value\": \"--model A single take. $(touch X) `cmd`\\r\\nВторая строка.\"}, {\"name\": \"duration\", \"value\": \"6\"}, {\"name\": \"enable_audio\", \"value\": \"false\"}, {\"name\": \"imageCount\", \"value\": \"1\"}, {\"name\": \"resolution\", \"value\": \"1080p\"}], \"rationale\": \"\", \"inputs\": [{\"name\": \"image_1\", \"inputType\": \"URL\", \"url\": \"https://cdn.test/01.png\"}]}, 300]]"
     }
@@ -268,7 +268,7 @@
     "expected": {
       "error": {
         "type": "отправка не начиналась",
-        "message": "Войдите в Kling на странице «Среда». Загрузка не завершена, отправка не начиналась."
+        "message": {"key": "uploadFailed", "reason": "Войдите в Kling на странице «Среда»."}
       },
       "log": "[[\"session\", 60, \"0190-trace\"], [\"initialize\"]]"
     }
@@ -288,7 +288,7 @@
     "expected": {
       "error": {
         "type": "отправка не начиналась",
-        "message": "Нет соединения с Kling: в соединении отказано. Загрузка не завершена, отправка не начиналась."
+        "message": {"key": "uploadFailed", "reason": "Нет соединения с Kling: в соединении отказано."}
       },
       "log": "[[\"session\", 60, \"0190-trace\"], [\"initialize\"]]"
     }
@@ -308,7 +308,7 @@
     "expected": {
       "error": {
         "type": "отправка не начиналась",
-        "message": "HTTP 500: busy Загрузка не завершена, отправка не начиналась."
+        "message": {"key": "uploadFailed", "reason": "HTTP 500: busy"}
       },
       "log": "[[\"session\", 60, \"0190-trace\"], [\"initialize\"]]"
     }
@@ -328,7 +328,7 @@
     "expected": {
       "error": {
         "type": "отправка не начиналась",
-        "message": "Kling MCP is handling too many requests Загрузка не завершена, отправка не начиналась."
+        "message": {"key": "uploadFailed", "reason": "Kling MCP is handling too many requests"}
       },
       "log": "[[\"session\", 60, \"0190-trace\"], [\"initialize\"], [\"upload\", \"01.png\"]]"
     }
@@ -348,7 +348,7 @@
     "expected": {
       "error": {
         "type": "отправка не начиналась",
-        "message": "HTTP 500: загрузка файла 01.png не принята Загрузка не завершена, отправка не начиналась."
+        "message": {"key": "uploadFailed", "reason": "HTTP 500: загрузка файла 01.png не принята"}
       },
       "log": "[[\"session\", 60, \"0190-trace\"], [\"initialize\"], [\"upload\", \"01.png\"]]"
     }
@@ -368,7 +368,7 @@
     "expected": {
       "error": {
         "type": "отправка не начиналась",
-        "message": "Kling принимает загрузку только PNG, JPEG, MP4, WAV и MP3: 01.png. Загрузка не завершена, отправка не начиналась."
+        "message": {"key": "uploadFailed", "reason": "Kling принимает загрузку только PNG, JPEG, MP4, WAV и MP3: 01.png."}
       },
       "log": "[[\"session\", 60, \"0190-trace\"], [\"initialize\"], [\"upload\", \"01.png\"]]"
     }
@@ -388,7 +388,7 @@
     "expected": {
       "error": {
         "type": "отправка не начиналась",
-        "message": "Входы запроса передаются только именованными слотами; подготовьте новую попытку."
+        "message": {"key": "slotRequired"}
       },
       "log": "[]"
     }
@@ -408,7 +408,7 @@
     "expected": {
       "error": {
         "type": "отправка не начиналась",
-        "message": "Входы запроса передаются только именованными слотами; подготовьте новую попытку."
+        "message": {"key": "slotRequired"}
       },
       "log": "[]"
     }
@@ -445,7 +445,7 @@
     "expected": {
       "error": {
         "type": "отправка не начиналась",
-        "message": "Нет локального файла подготовленной попытки. Загрузка не завершена, отправка не начиналась."
+        "message": {"key": "fileMissing"}
       },
       "log": "[[\"session\", 60, \"0190-trace\"]]"
     }
@@ -465,7 +465,7 @@
     "expected": {
       "error": {
         "type": "отправка не начиналась",
-        "message": "Нет локального файла подготовленной попытки. Загрузка не завершена, отправка не начиналась."
+        "message": {"key": "fileMissing"}
       },
       "log": "[[\"session\", 60, \"0190-trace\"]]"
     }
@@ -485,7 +485,7 @@
     "expected": {
       "error": {
         "type": "отправка не начиналась",
-        "message": "текст не в UTF-8: байт 0xff в позиции 3, неверный начальный байт Загрузка не завершена, отправка не начиналась."
+        "message": {"key": "uploadFailed", "reason": "текст не в UTF-8: байт 0xff в позиции 3, неверный начальный байт"}
       },
       "log": "[[\"session\", 60, \"0190-trace\"]]"
     }
@@ -505,7 +505,7 @@
     "expected": {
       "error": {
         "type": "отправка не начиналась",
-        "message": "Нет локального файла подготовленной попытки. Загрузка не завершена, отправка не начиналась."
+        "message": {"key": "fileMissing"}
       },
       "log": "[[\"session\", 60, \"0190-trace\"], [\"initialize\"]]"
     }
@@ -801,7 +801,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "query_tasks вернул состояние другого задания."
+        "message": {"key": "taskMismatch"}
       },
       "log": "[[\"session\", 5, \"tr\"], [\"call\", \"query_tasks\", {\"generationId\": \"job-123\"}, null]]"
     }
@@ -855,7 +855,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "query_tasks вернул неверный ответ."
+        "message": {"key": "pollInvalid"}
       },
       "log": "[[\"session\", 5, \"tr\"], [\"call\", \"query_tasks\", {\"generationId\": \"job-123\"}, null]]"
     }
@@ -1180,7 +1180,7 @@
       "credentials": true
     },
     "expected": {
-      "result": "{\"balance\": null, \"source\": \"ответ query_membership_and_credits не получен или не разобран\"}",
+      "result": {"balance": null, "source": {"key": "accountUnavailable"}},
       "log": "[[\"session\", 60, null], [\"call\", \"query_membership_and_credits\", null, null]]"
     }
   },
@@ -1195,7 +1195,7 @@
       "credentials": true
     },
     "expected": {
-      "result": "{\"balance\": null, \"source\": \"в ответе query_membership_and_credits нет числового поля остатка\"}",
+      "result": {"balance": null, "source": {"key": "balanceMissing"}},
       "log": "[[\"session\", 60, null], [\"call\", \"query_membership_and_credits\", null, null]]"
     }
   },
@@ -1225,7 +1225,7 @@
       "credentials": true
     },
     "expected": {
-      "result": "{\"balance\": null, \"source\": \"ответ query_membership_and_credits не получен или не разобран\"}",
+      "result": {"balance": null, "source": {"key": "accountUnavailable"}},
       "log": "[[\"session\", 60, null], [\"call\", \"query_membership_and_credits\", null, null]]"
     }
   },
@@ -1240,7 +1240,7 @@
       "credentials": true
     },
     "expected": {
-      "result": "{\"balance\": null, \"source\": \"ответ query_membership_and_credits не получен или не разобран\"}",
+      "result": {"balance": null, "source": {"key": "accountUnavailable"}},
       "log": "[[\"session\", 60, null], [\"call\", \"query_membership_and_credits\", null, null]]"
     }
   },
@@ -1270,7 +1270,7 @@
       "credentials": false
     },
     "expected": {
-      "result": "{\"status\": \"unauthenticated\", \"message\": \"Войдите в Kling на странице «Среда».\"}",
+      "result": {"status": "unauthenticated", "message": {"key": "loginRequired"}},
       "log": "[]"
     }
   },
@@ -1300,7 +1300,7 @@
       "credentials": true
     },
     "expected": {
-      "result": "{\"status\": \"unknown\", \"message\": \"Нет соединения с Kling. Проверьте сеть и повторите проверку.\"}",
+      "result": {"status": "unknown", "message": {"key": "authOffline"}},
       "log": "[[\"session\", 30, null], [\"call\", \"who_am_i\", null, null]]"
     }
   },
@@ -1315,7 +1315,7 @@
       "credentials": true
     },
     "expected": {
-      "result": "{\"status\": \"unknown\", \"message\": \"Kling не подтвердил вход. Повторите проверку позже.\"}",
+      "result": {"status": "unknown", "message": {"key": "authUnconfirmed"}},
       "log": "[[\"session\", 30, null], [\"call\", \"who_am_i\", null, null]]"
     }
   },
@@ -1330,7 +1330,7 @@
       "credentials": true
     },
     "expected": {
-      "result": "{\"status\": \"unknown\", \"message\": \"Kling не подтвердил вход. Повторите проверку позже.\"}",
+      "result": {"status": "unknown", "message": {"key": "authUnconfirmed"}},
       "log": "[[\"session\", 30, null], [\"call\", \"who_am_i\", null, null]]"
     }
   },
@@ -1345,7 +1345,7 @@
       "credentials": true
     },
     "expected": {
-      "result": "{\"status\": \"unknown\", \"message\": \"Kling не подтвердил вход. Повторите проверку позже.\"}",
+      "result": {"status": "unknown", "message": {"key": "authUnconfirmed"}},
       "log": "[[\"session\", 30, null], [\"call\", \"who_am_i\", null, null]]"
     }
   },
@@ -1361,7 +1361,7 @@
       "credentials": true
     },
     "expected": {
-      "result": "{\"reports\": [{\"command\": \"image_to_video\", \"models\": {\"kling-video-v3_0\": {\"arguments\": {\"prompt\": {\"required\": true}, \"duration\": {\"default\": \"5\", \"allowed\": [\"3\", \"4\", \"5\", \"6\", \"7\", \"8\", \"9\", \"10\", \"11\", \"12\", \"13\", \"14\", \"15\"]}, \"resolution\": {\"default\": \"1080p\", \"allowed\": [\"720p\", \"1080p\", \"4k\"]}, \"prefer_multi_shots\": {\"default\": \"true\", \"allowed\": [\"true\", \"false\"]}, \"elements\": {\"max_items\": 7}}, \"slots\": {\"first_image\": {\"required\": true}, \"tail_image\": {\"required\": false}}, \"limits\": {}}, \"kling-video-v4_0\": {\"arguments\": {\"duration\": {\"default\": \"10\", \"allowed\": [\"3\", \"4\", \"5\"]}, \"resolution\": {\"default\": \"720p\", \"allowed\": [\"720p\", \"1080p\"]}}, \"slots\": {\"first_image\": {\"required\": true}, \"tail_image\": {\"required\": false}, \"keyframe_1\": {\"required\": false}}, \"limits\": {\"combined_item_cap\": {\"maxItems\": 10, \"arguments\": [], \"inputPrefixes\": [\"first_image\", \"tail_image\", \"keyframe_\"]}}}}}], \"problems\": [{\"command\": \"text_to_video\", \"message\": \"who_am_i не объявил модели для этой команды; обновите возможности и проверьте доступность команды.\"}, {\"command\": \"omni_ref_video\", \"message\": \"who_am_i не объявил модели для этой команды; обновите возможности и проверьте доступность команды.\"}, {\"command\": \"motion_control\", \"message\": \"who_am_i не объявил модели для этой команды; обновите возможности и проверьте доступность команды.\"}]}",
+      "result": {"reports": [{"command": "image_to_video", "models": {"kling-video-v3_0": {"arguments": {"prompt": {"required": true}, "duration": {"default": "5", "allowed": ["3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15"]}, "resolution": {"default": "1080p", "allowed": ["720p", "1080p", "4k"]}, "prefer_multi_shots": {"default": "true", "allowed": ["true", "false"]}, "elements": {"max_items": 7}}, "slots": {"first_image": {"required": true}, "tail_image": {"required": false}}, "limits": {}}, "kling-video-v4_0": {"arguments": {"duration": {"default": "10", "allowed": ["3", "4", "5"]}, "resolution": {"default": "720p", "allowed": ["720p", "1080p"]}}, "slots": {"first_image": {"required": true}, "tail_image": {"required": false}, "keyframe_1": {"required": false}}, "limits": {"combined_item_cap": {"maxItems": 10, "arguments": [], "inputPrefixes": ["first_image", "tail_image", "keyframe_"]}}}}}], "problems": [{"command": "text_to_video", "message": {"key": "modelsUnavailable"}}, {"command": "omni_ref_video", "message": {"key": "modelsUnavailable"}}, {"command": "motion_control", "message": {"key": "modelsUnavailable"}}]},
       "log": "[[\"session\", 60, null], [\"tools\"], [\"call\", \"who_am_i\", {\"tools\": [\"text_to_video\", \"image_to_video\", \"omni_ref_video\", \"motion_control\"]}, null]]"
     }
   },
@@ -1379,7 +1379,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "tools/list вернул неверное объявление команд."
+        "message": {"key": "toolsInvalid"}
       },
       "log": "[[\"session\", 60, null], [\"tools\"]]"
     }
@@ -1396,7 +1396,7 @@
       "credentials": true
     },
     "expected": {
-      "result": "{\"reports\": [{\"command\": \"image_to_video\", \"models\": {\"kling-video-v3_0\": {\"arguments\": {\"prompt\": {\"required\": true}, \"duration\": {\"default\": \"5\", \"allowed\": [\"3\", \"4\", \"5\", \"6\", \"7\", \"8\", \"9\", \"10\", \"11\", \"12\", \"13\", \"14\", \"15\"]}, \"resolution\": {\"default\": \"1080p\", \"allowed\": [\"720p\", \"1080p\", \"4k\"]}, \"prefer_multi_shots\": {\"default\": \"true\", \"allowed\": [\"true\", \"false\"]}, \"elements\": {\"max_items\": 7}}, \"slots\": {\"first_image\": {\"required\": true}, \"tail_image\": {\"required\": false}}, \"limits\": {}}, \"kling-video-v4_0\": {\"arguments\": {\"duration\": {\"default\": \"10\", \"allowed\": [\"3\", \"4\", \"5\"]}, \"resolution\": {\"default\": \"720p\", \"allowed\": [\"720p\", \"1080p\"]}}, \"slots\": {\"first_image\": {\"required\": true}, \"tail_image\": {\"required\": false}, \"keyframe_1\": {\"required\": false}}, \"limits\": {\"combined_item_cap\": {\"maxItems\": 10, \"arguments\": [], \"inputPrefixes\": [\"first_image\", \"tail_image\", \"keyframe_\"]}}}}}], \"problems\": [{\"command\": \"text_to_video\", \"message\": \"Команда не объявлена в tool_list текущего аккаунта.\"}, {\"command\": \"omni_ref_video\", \"message\": \"Команда не объявлена в tool_list текущего аккаунта.\"}, {\"command\": \"motion_control\", \"message\": \"Команда не объявлена в tool_list текущего аккаунта.\"}]}",
+      "result": {"reports": [{"command": "image_to_video", "models": {"kling-video-v3_0": {"arguments": {"prompt": {"required": true}, "duration": {"default": "5", "allowed": ["3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15"]}, "resolution": {"default": "1080p", "allowed": ["720p", "1080p", "4k"]}, "prefer_multi_shots": {"default": "true", "allowed": ["true", "false"]}, "elements": {"max_items": 7}}, "slots": {"first_image": {"required": true}, "tail_image": {"required": false}}, "limits": {}}, "kling-video-v4_0": {"arguments": {"duration": {"default": "10", "allowed": ["3", "4", "5"]}, "resolution": {"default": "720p", "allowed": ["720p", "1080p"]}}, "slots": {"first_image": {"required": true}, "tail_image": {"required": false}, "keyframe_1": {"required": false}}, "limits": {"combined_item_cap": {"maxItems": 10, "arguments": [], "inputPrefixes": ["first_image", "tail_image", "keyframe_"]}}}}}], "problems": [{"command": "text_to_video", "message": {"key": "commandUnavailable"}}, {"command": "omni_ref_video", "message": {"key": "commandUnavailable"}}, {"command": "motion_control", "message": {"key": "commandUnavailable"}}]},
       "log": "[[\"session\", 60, null], [\"tools\"], [\"call\", \"who_am_i\", {\"tools\": [\"text_to_video\", \"image_to_video\", \"omni_ref_video\", \"motion_control\"]}, null]]"
     }
   },
@@ -1414,7 +1414,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "who_am_i вернул неверный ответ; сырой ответ скрыт."
+        "message": {"key": "catalogInvalid"}
       },
       "log": "[[\"session\", 60, null], [\"tools\"], [\"call\", \"who_am_i\", {\"tools\": [\"text_to_video\", \"image_to_video\", \"omni_ref_video\", \"motion_control\"]}, null]]"
     }
@@ -1433,7 +1433,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Discovery Kling недоступен: сервер не ответил или ответил ошибкой."
+        "message": {"key": "discoveryFailed"}
       },
       "log": "[[\"session\", 60, null], [\"tools\"], [\"call\", \"who_am_i\", {\"tools\": [\"text_to_video\", \"image_to_video\", \"omni_ref_video\", \"motion_control\"]}, null]]"
     }
@@ -1452,7 +1452,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Discovery Kling недоступен: сервер не ответил или ответил ошибкой."
+        "message": {"key": "discoveryFailed"}
       },
       "log": "[[\"session\", 60, null], [\"tools\"]]"
     }
@@ -1471,7 +1471,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Войдите в Kling на странице «Среда». Объявления моделей недоступны."
+        "message": {"key": "catalogUnavailable", "reason": "Войдите в Kling на странице «Среда»."}
       },
       "log": "[[\"session\", 60, null], [\"tools\"]]"
     }
@@ -1490,7 +1490,7 @@
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": "Discovery Kling недоступен: сервер не ответил или ответил ошибкой."
+        "message": {"key": "discoveryFailed"}
       },
       "log": "[[\"session\", 60, null], [\"tools\"]]"
     }
@@ -1507,7 +1507,7 @@
       "credentials": true
     },
     "expected": {
-      "result": "{\"reports\": [], \"problems\": [{\"command\": \"text_to_image\", \"message\": \"who_am_i не объявил модели для этой команды; обновите возможности и проверьте доступность команды.\"}, {\"command\": \"image_to_image\", \"message\": \"who_am_i не объявил модели для этой команды; обновите возможности и проверьте доступность команды.\"}]}",
+      "result": {"reports": [], "problems": [{"command": "text_to_image", "message": {"key": "modelsUnavailable"}}, {"command": "image_to_image", "message": {"key": "modelsUnavailable"}}]},
       "log": "[[\"session\", 60, null], [\"tools\"], [\"call\", \"who_am_i\", {\"tools\": [\"text_to_image\", \"image_to_image\"]}, null]]"
     }
   },
@@ -1523,7 +1523,7 @@
       "credentials": true
     },
     "expected": {
-      "result": "{\"ok\": true, \"message\": \"Вход в Kling выполнен, авторизация сохранена.\"}",
+      "result": {"ok": true, "message": {"key": "loginSucceeded"}},
       "log": "[]"
     }
   },
@@ -1539,7 +1539,7 @@
       "credentials": true
     },
     "expected": {
-      "result": "{\"ok\": false, \"message\": \"Вход в Kling не завершён: отменён\"}",
+      "result": {"ok": false, "message": {"key": "loginFailed", "reason": "отменён"}},
       "log": "[]"
     }
   },
@@ -1555,7 +1555,7 @@
       "credentials": true
     },
     "expected": {
-      "result": "{\"ok\": false, \"message\": \"Вход в Kling не завершён: HTTP 400: Kling не обменял код авторизации на токен.\"}",
+      "result": {"ok": false, "message": {"key": "loginFailed", "reason": "HTTP 400: Kling не обменял код авторизации на токен."}},
       "log": "[]"
     }
   },
@@ -1571,7 +1571,7 @@
       "credentials": true
     },
     "expected": {
-      "result": "{\"ok\": false, \"message\": \"Вход в Kling не завершён: Недопустимый адрес сервера.\"}",
+      "result": {"ok": false, "message": {"key": "loginFailed", "reason": "Недопустимый адрес сервера."}},
       "log": "[]"
     }
   },
@@ -1587,7 +1587,7 @@
       "credentials": true
     },
     "expected": {
-      "result": "{\"ok\": false, \"message\": \"Вход в Kling не завершён: Порты входа 8787–8790 заняты: закройте программу, которая их использует, и повторите вход.\"}",
+      "result": {"ok": false, "message": {"key": "loginFailed", "reason": "Порты входа 8787–8790 заняты: закройте программу, которая их использует, и повторите вход."}},
       "log": "[]"
     }
   },

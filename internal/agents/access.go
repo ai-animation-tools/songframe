@@ -55,7 +55,7 @@ type AccessChecker struct {
 // mediaSelectionRequired — aiAccessTexts.main.mediaSelectionRequired.
 func mediaSelectionRequired(kind string) string {
 	if kind == KindImage {
-		return textMediaImageRequired
+		return TextMediaImageRequired
 	}
 	return textMediaVideoRequired
 }

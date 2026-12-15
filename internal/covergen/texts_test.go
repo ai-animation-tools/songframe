@@ -35,48 +35,7 @@ func TestTextsMatchFrontend(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			generator := New(Options{Reference: ref})
 			set := generator.texts
-			messages := map[string]string{
-				"coverGenerationStopped":          set.generationStopped,
-				"coverTaskTitle":                  set.taskTitle,
-				"coverPathMissing":                set.pathMissing,
-				"coverResultInvalid":              set.resultInvalid,
-				"applicationStopping":             set.applicationStopping,
-				"projectRequired":                 set.projectRequired,
-				"projectMissing":                  set.projectMissing,
-				"projectPlanMissing":              set.projectPlanMissing,
-				"coverPromptInvalid":              set.promptInvalid,
-				"coverBusy":                       set.busy,
-				"coverAlreadyAccepted":            set.alreadyAccepted,
-				"coverRequestPrepareFailed":       set.requestPrepareFailed,
-				"coverPrepareFailed":              set.prepareFailed,
-				"coverAcceptedNeedsNewSession":    set.acceptedNeedsNewSession,
-				"coverRequestRequired":            set.requestRequired,
-				"coverPromptConfirmationRequired": set.promptConfirmationRequired,
-				"coverProviderChanged":            set.providerChanged,
-				"coverNotReady":                   set.notReady,
-				"coverCropInvalid":                set.cropInvalid,
-				"coverCropSaveFailed":             set.cropSaveFailed,
-				"coverSessionClosed":              set.sessionClosed,
-				"coverFileInvalid":                set.fileInvalid,
-				"coverImageReadFailed":            set.imageReadFailed,
-				"coverFileReadFailed":             set.fileReadFailed,
-				"coverPreparationStopped":         set.preparationStopped,
-				"coverStoppedBeforeSubmit":        set.stoppedBeforeSubmit,
-				"coverResolutionConflict":         set.resolutionConflict,
-				"coverAttemptUsed":                set.attemptUsed,
-				"coverPriceUnconfirmed":           set.priceUnconfirmed,
-				"coverPriceChanged":               set.priceChanged,
-				"coverSubmitActionRequired":       set.submitActionRequired,
-				"coverSubmitFailed":               set.submitFailed,
-				"coverWatchFailed":                set.watchFailed,
-				"coverAdapterMissing":             set.adapterMissing("${title}"),
-				"coverCostBlocked":                set.costBlocked("${title}"),
-				"coverStoppedAfterSubmit":         set.stoppedAfterSubmit("${title}"),
-				"coverSeriesUnsupported":          set.seriesUnsupported("${series}"),
-				"coverProviderRequired":           set.providerRequired("${title}"),
-				"coverPriceFailed":                set.priceFailed("${title}"),
-				"coverSingleImageRequired":        set.singleImageRequired("${title}"),
-			}
+			messages := generationMessages(set)
 			if len(messages) != reflect.TypeOf(set).NumField() {
 				t.Fatal("не все сообщения генератора сопоставлены с ключами словаря")
 			}
@@ -96,4 +55,59 @@ func TestTextsMatchFrontend(t *testing.T) {
 	texttest.Check(t, texttest.Read(t, "application.ts", "applicationTexts"), map[string]string{
 		"coverCropFailed": textCropFailed,
 	})
+}
+
+// generationMessages связывает ключи интерфейса с полями генератора для обоих назначений.
+func generationMessages(set texts) map[string]string {
+	return map[string]string{
+		"coverGenerationStopped":          set.generationStopped,
+		"coverTaskTitle":                  set.taskTitle,
+		"coverPathMissing":                set.pathMissing,
+		"coverResultInvalid":              set.resultInvalid,
+		"applicationStopping":             set.applicationStopping,
+		"projectRequired":                 set.projectRequired,
+		"projectMissing":                  set.projectMissing,
+		"projectPlanMissing":              set.projectPlanMissing,
+		"coverPromptInvalid":              set.promptInvalid,
+		"coverBusy":                       set.busy,
+		"coverAlreadyAccepted":            set.alreadyAccepted,
+		"coverRequestPrepareFailed":       set.requestPrepareFailed,
+		"coverPrepareFailed":              set.prepareFailed,
+		"coverAcceptedNeedsNewSession":    set.acceptedNeedsNewSession,
+		"coverRequestRequired":            set.requestRequired,
+		"coverPromptConfirmationRequired": set.promptConfirmationRequired,
+		"coverProviderChanged":            set.providerChanged,
+		"coverNotReady":                   set.notReady,
+		"coverCropInvalid":                set.cropInvalid,
+		"coverCropSaveFailed":             set.cropSaveFailed,
+		"coverSessionClosed":              set.sessionClosed,
+		"coverFileInvalid":                set.fileInvalid,
+		"coverImageReadFailed":            set.imageReadFailed,
+		"coverFileReadFailed":             set.fileReadFailed,
+		"coverPreparationStopped":         set.preparationStopped,
+		"coverStoppedBeforeSubmit":        set.stoppedBeforeSubmit,
+		"coverResolutionConflict":         set.resolutionConflict,
+		"coverAttemptUsed":                set.attemptUsed,
+		"coverPriceUnconfirmed":           set.priceUnconfirmed,
+		"coverPriceChanged":               set.priceChanged,
+		"coverSubmitActionRequired":       set.submitActionRequired,
+		"coverSubmitFailed":               set.submitFailed,
+		"coverWatchFailed":                set.watchFailed,
+		"coverAdapterMissing":             set.adapterMissing("${title}"),
+		"coverCostBlocked":                set.costBlocked("${title}"),
+		"coverStoppedAfterSubmit":         set.stoppedAfterSubmit("${title}"),
+		"coverSeriesUnsupported":          set.seriesUnsupported("${series}"),
+		"coverProviderRequired":           set.providerRequired("${title}"),
+		"coverPriceFailed":                set.priceFailed("${title}"),
+		"coverSingleImageRequired":        set.singleImageRequired("${title}"),
+	}
+}
+
+// GoldenMessages открывает внешнему тесту словарь выбранного назначения.
+func GoldenMessages(reference bool) map[string]string {
+	messages := generationMessages(textsFor(reference))
+	messages["referenceNotReady"] = textReferenceNotReady
+	// Состав и порядок провайдеров заданы независимо от обхода реестра.
+	messages["imageProviderRequired"] = textImageProviderRequired([]string{"Kling", "Codex", "Тестовый сервис", "Тестовый агент изображений"})
+	return messages
 }

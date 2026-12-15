@@ -27,8 +27,8 @@ type URLParts struct {
 // schemeChars — символы, допустимые в схеме адреса (кроме первого, который должен быть буквой).
 const schemeChars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-."
 
-// ParseURL — разбор адреса на части. Ошибка — ValueError("неверный адрес IPv6") при непарной
-// квадратной скобке в netloc.
+// ParseURL — разбор адреса на части. При непарной
+// квадратной скобке в netloc возвращает ValueError.
 func ParseURL(raw string) (URLParts, error) {
 	// WHATWG: ведущие управляющие символы и пробел отбрасываются, \t \r \n удаляются везде.
 	raw = strings.TrimLeftFunc(raw, func(r rune) bool { return r <= ' ' })
@@ -61,7 +61,7 @@ func ParseURL(raw string) (URLParts, error) {
 		parts.Netloc, raw = raw[2:end], raw[end:]
 		open, closed := strings.Contains(parts.Netloc, "["), strings.Contains(parts.Netloc, "]")
 		if open != closed {
-			return URLParts{}, toolrt.New(toolrt.ValueError, "неверный адрес IPv6")
+			return URLParts{}, toolrt.New(toolrt.ValueError, textIPv6Invalid)
 		}
 	}
 	if index := strings.IndexByte(raw, '#'); index >= 0 {
@@ -278,3 +278,5 @@ func DecodeReplace(data []byte) string {
 	}
 	return builder.String()
 }
+
+const textIPv6Invalid = "неверный адрес IPv6"

@@ -234,7 +234,7 @@ func (c *Client) request(ctx context.Context, method, rawURL string, body []byte
 	}
 	hostname := parts.Hostname()
 	if (parts.Scheme != "http" && parts.Scheme != "https") || hostname == "" {
-		return response{}, toolrt.New(toolrt.ValueError, "Недопустимый адрес сервера.")
+		return response{}, toolrt.New(toolrt.ValueError, textServerInvalid)
 	}
 	port, hasPort, err := parts.Port()
 	if err != nil {
@@ -253,7 +253,7 @@ func (c *Client) request(ctx context.Context, method, rawURL string, body []byte
 	}
 	request, err := http.NewRequestWithContext(WithSocketTimeout(ctx, timeout), method, parts.Scheme+"://"+host+"/", reader)
 	if err != nil {
-		return response{}, toolrt.New(toolrt.ValueError, "Недопустимый адрес сервера.")
+		return response{}, toolrt.New(toolrt.ValueError, textServerInvalid)
 	}
 	path := parts.Path
 	if path == "" {
@@ -286,12 +286,12 @@ func (c *Client) request(ctx context.Context, method, rawURL string, body []byte
 		if !connected.Load() && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
 			return response{}, &NotSentError{"Нет соединения с " + Title + ": " + SocketFailure(err, false) + "."}
 		}
-		return response{}, &TransportError{Text: "Соединение с " + Title + " прервано после отправки: " + SocketFailure(err, false) + "."}
+		return response{}, &TransportError{Text: textInterrupted(SocketFailure(err, false))}
 	}
 	defer answer.Body.Close()
 	data, err := io.ReadAll(answer.Body)
 	if err != nil {
-		return response{}, &TransportError{Text: "Соединение с " + Title + " прервано после отправки: " + SocketFailure(err, true) + "."}
+		return response{}, &TransportError{Text: textInterrupted(SocketFailure(err, true))}
 	}
 	return response{status: answer.StatusCode, contentType: answer.Header.Get("Content-Type"), data: data}, nil
 }
@@ -364,4 +364,10 @@ func (c *Client) getJSON(ctx context.Context, rawURL string, timeout time.Durati
 	}
 	value, _ := jsonBody(answer.data).(*toolrt.Dict)
 	return value, nil
+}
+
+const textServerInvalid = "Недопустимый адрес сервера."
+
+func textInterrupted(reason string) string {
+	return "Соединение с " + Title + " прервано после отправки: " + reason + "."
 }

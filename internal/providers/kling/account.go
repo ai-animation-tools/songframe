@@ -81,7 +81,7 @@ func (a *Adapter) Account(ctx context.Context, timeout time.Duration) (*toolrt.D
 			return accountResult(nil, err.Error()), nil
 		}
 		if notSubmittedCause(err) {
-			return accountResult(nil, "ответ query_membership_and_credits не получен или не разобран"), nil
+			return accountResult(nil, textAccountUnavailable), nil
 		}
 		return nil, err
 	}
@@ -95,7 +95,7 @@ func balanceOf(body any) (*toolrt.Dict, error) {
 		return nil, err
 	}
 	if len(found) == 0 {
-		return accountResult(nil, "в ответе query_membership_and_credits нет числового поля остатка"), nil
+		return accountResult(nil, textBalanceMissing), nil
 	}
 	choice := found[0]
 	for _, field := range found {
@@ -136,11 +136,11 @@ func (a *Adapter) Login(ctx context.Context, options mcp.LoginOptions) *toolrt.D
 	_, err := login(ctx, options)
 	switch {
 	case err == nil:
-		return loginResult(true, "Вход в "+mcp.Title+" выполнен, авторизация сохранена.")
+		return loginResult(true, textLoginSucceeded)
 	case ctx.Err() != nil || mcp.IsCancelled(err):
 		return loginResult(false, loginCancelled)
 	case notSubmittedCause(err):
-		return loginResult(false, "Вход в "+mcp.Title+" не завершён: "+err.Error())
+		return loginResult(false, textLoginFailed(err.Error()))
 	}
 	return loginResult(false, loginIncomplete)
 }
@@ -169,9 +169,21 @@ func (a *Adapter) AuthStatus(ctx context.Context, timeout time.Duration) *toolrt
 	case mcp.IsAuthRequired(err):
 		return authResult("unauthenticated", err.Error())
 	case mcp.IsNotSent(err):
-		return authResult("unknown", "Нет соединения с "+mcp.Title+". Проверьте сеть и повторите проверку.")
+		return authResult("unknown", textAuthOffline)
 	case notSubmittedCause(err):
-		return authResult("unknown", mcp.Title+" не подтвердил вход. Повторите проверку позже.")
+		return authResult("unknown", textAuthUnconfirmed)
 	}
 	return authResult("unknown", authCheckFailed)
 }
+
+func textLoginFailed(reason string) string {
+	return "Вход в " + mcp.Title + " не завершён: " + reason
+}
+
+const (
+	textAccountUnavailable = "ответ query_membership_and_credits не получен или не разобран"
+	textBalanceMissing     = "в ответе query_membership_and_credits нет числового поля остатка"
+	textLoginSucceeded     = "Вход в " + mcp.Title + " выполнен, авторизация сохранена."
+	textAuthOffline        = "Нет соединения с " + mcp.Title + ". Проверьте сеть и повторите проверку."
+	textAuthUnconfirmed    = mcp.Title + " не подтвердил вход. Повторите проверку позже."
+)

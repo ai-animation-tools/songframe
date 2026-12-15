@@ -87,13 +87,13 @@ func (a *Adapter) ValidateSpec(spec *toolrt.Dict) error {
 	}
 	name, ok := command.(string)
 	if !ok || !commands[name] {
-		return valueError("Неизвестная команда генерации.")
+		return valueError(textUnknownCommand)
 	}
 	model, _ := toolrt.DictGet(spec, "model", "")
 	if matched, err := fullMatch(identifierPattern, model); err != nil {
 		return err
 	} else if !matched {
-		return valueError("Не указан точный идентификатор модели.")
+		return valueError(textModelRequired)
 	}
 	expected := "video"
 	if strings.HasSuffix(name, "_image") {
@@ -104,7 +104,7 @@ func (a *Adapter) ValidateSpec(spec *toolrt.Dict) error {
 		return err
 	}
 	if !toolrt.Equal(expected, kind) {
-		return valueError("Вид результата не соответствует команде.")
+		return valueError(textKindMismatch)
 	}
 	if spec.Has("model_selection") {
 		preferred, err := toolrt.GetItem(spec.Value("model_selection"), "preferredModel")
@@ -115,7 +115,7 @@ func (a *Adapter) ValidateSpec(spec *toolrt.Dict) error {
 			if matched, err := fullMatch(identifierPattern, preferred); err != nil {
 				return err
 			} else if !matched {
-				return valueError("preferredModel должен быть точным идентификатором модели или null.")
+				return valueError(textPreferredModelInvalid)
 			}
 		}
 	}
@@ -138,7 +138,7 @@ func (a *Adapter) ValidateSpec(spec *toolrt.Dict) error {
 			}
 		}
 		if bad {
-			return valueError("Недопустимый параметр команды; файлы передаются через inputs.")
+			return valueError(textReservedParameter)
 		}
 	}
 	if toolrt.Equal(kind, "video") {
@@ -148,14 +148,14 @@ func (a *Adapter) ValidateSpec(spec *toolrt.Dict) error {
 			return err
 		}
 		if multiShotModels[modelName] && !hasMultiShot {
-			return valueError("Для этой модели укажите prefer_multi_shots явно: для единого плана — false.")
+			return valueError(textMultiShotsRequired)
 		}
 		hasResolution, err := toolrt.Contains(parameters, "resolution")
 		if err != nil && explicitResolutionModels[modelName] {
 			return err
 		}
 		if explicitResolutionModels[modelName] && !hasResolution {
-			return valueError("Для этой модели укажите resolution явно: по умолчанию сервис даёт 720p.")
+			return valueError(textResolutionRequired)
 		}
 	}
 	count, _ := toolrt.DictGet(spec, "outputs", toolrt.NewInt(1))
@@ -169,7 +169,7 @@ func (a *Adapter) ValidateSpec(spec *toolrt.Dict) error {
 		}
 	}
 	if !inRange {
-		return valueError("Неверное число результатов.")
+		return valueError(textOutputCountInvalid)
 	}
 	hasCount, err := toolrt.Contains(parameters, "imageCount")
 	if err != nil {
@@ -181,11 +181,11 @@ func (a *Adapter) ValidateSpec(spec *toolrt.Dict) error {
 			return err
 		}
 		if toolrt.Str(value) != toolrt.Str(count) {
-			return valueError("outputs и imageCount должны совпадать.")
+			return valueError(textImageCountMismatch)
 		}
 	}
 	if !strings.HasPrefix(name, "text_to_") && !toolrt.Truthy(spec.Value("inputs")) {
-		return valueError("Для этой команды нет входов.")
+		return valueError(textInputsRequired)
 	}
 	inputs, _ := toolrt.DictGet(spec, "inputs", []any{})
 	items, err := toolrt.Iter(inputs)
@@ -210,11 +210,11 @@ func (a *Adapter) ValidateSpec(spec *toolrt.Dict) error {
 			bad = !matched
 		}
 		if bad {
-			return valueError("Вход должен быть именованным слотом: flag=input и slot из объявления модели.")
+			return valueError(textNamedSlotRequired)
 		}
 		slot := item.(*toolrt.Dict).Value("slot").(string)
 		if slots[slot] {
-			return valueError("Один входной слот указан дважды.")
+			return valueError(textDuplicateSlot)
 		}
 		slots[slot] = true
 	}
@@ -226,7 +226,23 @@ func (a *Adapter) ValidateSpec(spec *toolrt.Dict) error {
 func (a *Adapter) ValidatePrompt(prompt string) []string {
 	length := toolrt.Len(prompt)
 	if length > PromptWarningChars {
-		return []string{fmt.Sprintf("Промпт длиннее %d символов (%d): сервис может обрезать или ослабить хвост текста.", PromptWarningChars, length)}
+		return []string{fmt.Sprintf(textPromptLength, PromptWarningChars, length)}
 	}
 	return []string{}
 }
+
+const (
+	textUnknownCommand        = "Неизвестная команда генерации."
+	textModelRequired         = "Не указан точный идентификатор модели."
+	textKindMismatch          = "Вид результата не соответствует команде."
+	textPreferredModelInvalid = "preferredModel должен быть точным идентификатором модели или null."
+	textReservedParameter     = "Недопустимый параметр команды; файлы передаются через inputs."
+	textMultiShotsRequired    = "Для этой модели укажите prefer_multi_shots явно: для единого плана — false."
+	textResolutionRequired    = "Для этой модели укажите resolution явно: по умолчанию сервис даёт 720p."
+	textOutputCountInvalid    = "Неверное число результатов."
+	textImageCountMismatch    = "outputs и imageCount должны совпадать."
+	textInputsRequired        = "Для этой команды нет входов."
+	textNamedSlotRequired     = "Вход должен быть именованным слотом: flag=input и slot из объявления модели."
+	textDuplicateSlot         = "Один входной слот указан дважды."
+	textPromptLength          = "Промпт длиннее %v символов (%v): сервис может обрезать или ослабить хвост текста."
+)

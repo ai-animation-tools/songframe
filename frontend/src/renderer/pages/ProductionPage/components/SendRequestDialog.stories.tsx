@@ -1,6 +1,10 @@
 /** Истории проходят рабочее подтверждение, оценку и отправку; платная сторона заменена локальной моделью. */
+import { DELIVERY_PROJECT, deliveryPackage } from '../../../testing/deliveryStories';
+import { TEST_PROVIDER, testProviderInfo } from '@shared/testing/media-provider';
+import { mediaParameterLabel } from '@shared/media-providers';
+import { generationTexts } from '@shared/texts/generation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import { productionTexts } from '@shared/texts/production';
 import { expectImplicitCloseBlocked } from '../../../testing/dialogStories';
 import { commonTexts } from '@shared/texts/common';
@@ -11,6 +15,10 @@ const labels = productionTexts.sendRequestDialog;
 const meta = {
   title: 'Производство/Отправка/Подтверждение запроса',
   component: SendRequestStory,
+  beforeEach() {
+    spyOn(window.api.production, 'quote');
+    spyOn(window.api.production, 'submit');
+  },
   // Диалог управляет фокусом и Escape; последовательности выполняются только в Canvas.
   tags: ['!autodocs'],
   parameters: { songframe: sendRequestOptions(), controls: { disable: true } },
@@ -40,17 +48,28 @@ async function closed(context: PlayContext): Promise<void> {
 
 async function counts(context: PlayContext, quotes: number, submits: number): Promise<void> {
   await waitFor(() => expect(screenOf(context).getByTestId('send-counts')).toHaveTextContent(`Проверок стоимости: ${quotes}. Попыток отправки: ${submits}.`));
+  // Модель считает только прошедшие валидацию вызовы. Лишнее обращение со старой оценкой тоже ошибка.
+  await expect(window.api.production.quote).toHaveBeenCalledTimes(quotes);
+  await expect(window.api.production.submit).toHaveBeenCalledTimes(submits);
 }
 
 export const KnownPrice: Story = {
   name: 'Цена известна · одна отправка запускает получение',
   play: async (context) => {
     const dialog = await ready(context);
+    const pkg = deliveryPackage('video', 'prepared');
+    await expect(dialog.getByText(generationTexts.priceConfirmed({ cost: 12, balance: 100 }))).toBeVisible();
+    const parameters = within(dialog.getByRole('region', { name: productionTexts.requestParameters.heading }));
+    await expect(parameters.getByRole('rowheader', { name: mediaParameterLabel(TEST_PROVIDER, 'duration') })).toBeVisible();
+    await expect(parameters.getByRole('cell', { name: '8' })).toBeVisible();
+    await expect(dialog.getByText(pkg.request!.promptText!)).toBeVisible();
     await expect(dialog.queryByRole('button', { name: labels.agree })).not.toBeInTheDocument();
     await expect(dialog.getByRole('button', { name: labels.confirm })).toBeEnabled();
+    await counts(context, 1, 0);
     await userEvent.click(dialog.getByRole('button', { name: labels.confirm }));
     await closed(context);
     await counts(context, 1, 1);
+    await expect(window.api.production.submit).toHaveBeenCalledWith(DELIVERY_PROJECT, pkg.dir, pkg.request!.sha256, pkg.decisionToken, 'send-story-quote-1');
     await expect(screenOf(context).getByText('Запрос отправлен. Задание получения: running. Результат ещё не получен.')).toBeInTheDocument();
   }
 };
@@ -65,9 +84,10 @@ export const SavedLooks: Story = {
     await expect(within(list).getByText(savedLooksTexts.requestLook({ entity: 'Причал', name: 'Причал' }))).toBeVisible();
     // В таблице параметров нет служебных имён и JSON: образы показаны отдельным блоком, звук имеет понятную подпись.
     const parameters = dialog.getByRole('region', { name: productionTexts.requestParameters.heading });
-    await expect(within(parameters).getByText('Звук исходного видео')).toBeVisible();
+    await expect(within(parameters).getByText(mediaParameterLabel(TEST_PROVIDER, 'keepOriginalSound'))).toBeVisible();
     for (const hidden of ['elements', 'keepOriginalSound', 'bindName', '[{', productionTexts.requestParameters.looks])
       await expect(within(parameters).queryByText(hidden, { exact: false })).not.toBeInTheDocument();
+    await counts(context, 1, 0);
   }
 };
 export const SavedLookMissing: Story = {
@@ -103,6 +123,7 @@ export const SavedLookWarnings: Story = {
     await expect(dialog.getByText(savedLooksTexts.checkChanged({ entity: 'Лодка', name: 'Лодка у причала' }))).toBeVisible();
     await expect(dialog.getByRole('button', { name: `${savedLooksTexts.openFromCast}: Лодка` })).toBeEnabled();
     await expect(dialog.getByRole('button', { name: labels.confirm })).toBeEnabled();
+    await counts(context, 1, 0);
   }
 };
 export const LostLooks: Story = {
@@ -112,6 +133,7 @@ export const LostLooks: Story = {
     const dialog = await ready(context);
     await expect(dialog.getByText(savedLooksTexts.lostLooks({ entities: 'Лодка, Причал' }))).toBeVisible();
     await expect(dialog.getByRole('button', { name: labels.confirm })).toBeEnabled();
+    await counts(context, 1, 0);
   }
 };
 export const UnknownPrice: Story = {
@@ -123,6 +145,7 @@ export const UnknownPrice: Story = {
     await expect(dialog.getByRole('button', { name: labels.confirm })).toBeDisabled();
     await userEvent.click(dialog.getByRole('button', { name: labels.agree }));
     await expect(dialog.getByText(labels.agreed)).toBeInTheDocument();
+    await counts(context, 1, 0);
     await expect(dialog.getByRole('button', { name: labels.confirm })).toBeEnabled();
     await userEvent.click(dialog.getByRole('button', { name: labels.confirm }));
     await closed(context);
@@ -136,7 +159,18 @@ export const InsufficientBalance: Story = {
     const dialog = await ready(context);
     await expect(dialog.getByRole('button', { name: labels.confirm })).toBeDisabled();
     await expect(dialog.queryByRole('button', { name: labels.agree })).not.toBeInTheDocument();
-    await expect(dialog.getByText(/Кредитов недостаточно/)).toBeInTheDocument();
+    await expect(dialog.getByText(generationTexts.insufficientBalance({ cost: 12, balance: 2 }))).toBeInTheDocument();
+    await counts(context, 1, 0);
+  }
+};
+export const UnknownBalance: Story = {
+  name: 'Цена известна без остатка · согласие на неизвестную цену недоступно',
+  parameters: { songframe: sendRequestOptions({ quote: 'unknownBalance' }) },
+  play: async (context) => {
+    const dialog = await ready(context);
+    await expect(dialog.getByText(generationTexts.balanceUnconfirmed({ cost: 12, balance: null }))).toBeVisible();
+    await expect(dialog.getByRole('button', { name: labels.confirm })).toBeDisabled();
+    await expect(dialog.queryByRole('button', { name: labels.agree })).not.toBeInTheDocument();
     await counts(context, 1, 0);
   }
 };
@@ -145,7 +179,7 @@ export const QuoteLoading: Story = {
   parameters: { songframe: sendRequestOptions({ quotePending: true }) },
   play: async (context) => {
     const dialog = await dialogOf(context);
-    await expect(dialog.getByText(labels.checking({ providerTitle: 'Тестовый сервис' }))).toBeInTheDocument();
+    await expect(dialog.getByText(labels.checking({ providerTitle: testProviderInfo.title }))).toBeInTheDocument();
     await expect(dialog.getByRole('button', { name: labels.confirm })).toBeDisabled();
     await expect(dialog.getByRole('button', { name: labels.refresh })).toBeDisabled();
     await userEvent.click(dialog.getByRole('button', { name: commonTexts.cancel }));
@@ -298,5 +332,13 @@ export const ChangedRequest: Story = {
     await expect(dialog.getByRole('button', { name: labels.agree })).toBeEnabled();
     await expect(dialog.getByRole('button', { name: labels.confirm })).toBeDisabled();
     await counts(context, 2, 0);
+    await userEvent.click(dialog.getByRole('button', { name: labels.agree }));
+    await counts(context, 2, 0);
+    await userEvent.click(dialog.getByRole('button', { name: labels.confirm }));
+    await closed(context);
+    await counts(context, 2, 1);
+    const current = [DELIVERY_PROJECT, deliveryPackage('video', 'prepared').dir, 'f'.repeat(64), 'e'.repeat(64)];
+    await expect(window.api.production.quote).toHaveBeenLastCalledWith(...current);
+    await expect(window.api.production.submit).toHaveBeenCalledWith(...current, 'send-story-quote-2', 'send-story-quote-2');
   }
 };

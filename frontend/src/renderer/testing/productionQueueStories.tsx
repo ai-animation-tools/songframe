@@ -239,9 +239,7 @@ export function ProductionShotStory({ initialShot, initialSelected = '', busy = 
         operation={{ job }}
       />
       <RegenerateDialog shot={confirm} problem={shot.regenerateProblem} onClose={() => setConfirm(null)} onConfirm={repeat} />
-      {selected && (
-        <Alert severity="info">Открыт пакет: {shot.packages.find((pkg) => pkg.dir === selected)?.relative ?? selected}. Отправок генерации: 0.</Alert>
-      )}
+      {selected && <Alert severity="info">Открыт пакет: {shot.packages.find((pkg) => pkg.dir === selected)?.relative ?? selected}.</Alert>}
       <Typography variant="caption" data-testid="shot-model">
         Попыток: {shot.packages.length}. Принятый комплект: {shot.asset ? 'сохранён' : 'нет'}. Статус: {shot.stageLabel}.
       </Typography>
@@ -389,7 +387,7 @@ export function ProductionQueueStory({
           }, failFirst);
         }}
       />
-      <Typography variant="body2">Фильтр: {filter === 'queued' ? 'Очередь' : 'Все планы'}. Отправок генерации: 0.</Typography>
+      <Typography variant="body2">Фильтр: {filter === 'queued' ? 'Очередь' : 'Все планы'}.</Typography>
       {current && (
         <Alert severity="info">
           Открыт запрос {current.shot}

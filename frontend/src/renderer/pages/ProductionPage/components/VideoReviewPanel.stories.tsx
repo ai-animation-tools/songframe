@@ -1,10 +1,15 @@
 /** Проверяем отчёт, настоящее видео, доступность отдельной приёмки и жизненный цикл hook. */
+import { componentsTexts } from '@shared/texts/components';
+import { commonTexts } from '@shared/texts/common';
+import { productionTexts } from '@shared/texts/production';
+import { withoutSubmission } from '../../../testing/productionPlay';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { videoReviewTexts } from '@shared/texts/video-review';
 import { VIDEO_REVIEW_ERROR, VideoReviewStory, videoReviewStoryOptions } from '../../../testing/videoReviewStories';
 
 const meta = {
+  ...withoutSubmission,
   title: 'Производство/Пакет/Проверка видео агентом',
   component: VideoReviewStory,
   tags: ['!autodocs'],
@@ -22,9 +27,9 @@ export const StartAndReopen: Story = {
     await waitFor(() => expect(canvas.getByRole('button', { name: videoReviewTexts.start })).toBeEnabled());
     await userEvent.click(canvas.getByRole('button', { name: videoReviewTexts.start }));
     await canvas.findByText(videoReviewTexts.status.preparing);
-    await expect(canvas.getByRole('button', { name: 'Принять' })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: productionTexts.verdictLabels.accept })).toBeEnabled();
     await canvas.findByText(videoReviewTexts.verdict.mismatch, {}, { timeout: 6000 });
-    await expect(canvas.getByTestId('review-accepts')).toHaveTextContent('Подтверждений приёмки: 0');
+    await expect(canvas.getByTestId('review-accepts')).toHaveTextContent(/^Подтверждений приёмки: 0$/);
     await userEvent.click(canvas.getByRole('button', { name: 'Закрыть результат' }));
     await expect(canvas.queryByText(videoReviewTexts.heading)).not.toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: 'Открыть результат' }));
@@ -43,20 +48,24 @@ export const Evidence: Story = {
     await canvas.findByText(videoReviewTexts.verdict.uncertain);
     const video = canvasElement.querySelector('video');
     await waitFor(() => expect(video?.duration).toBe(8));
-    await userEvent.click(canvas.getByRole('button', { name: 'Перейти к 0:02.50 в исходном видео' }));
+    await userEvent.click(canvas.getByRole('button', { name: videoReviewTexts.seek({ time: '0:02.50' }) }));
     await waitFor(() => expect(video?.currentTime).toBeCloseTo(2.5));
-    await userEvent.click(canvas.getByRole('button', { name: 'Открыть крупно: Кадр F002 · 0:02.50' }));
+    await userEvent.click(
+      canvas.getByRole('button', { name: componentsTexts.gallery.openLarge({ label: videoReviewTexts.frame({ id: 'F002', time: '0:02.50' }) }) })
+    );
     let dialog = await screen.findByRole('dialog');
     await expect(within(dialog).getByRole('img')).toHaveAttribute('src', expect.stringContaining('frame=2'));
     await userEvent.keyboard('{ArrowRight}');
     await expect(within(dialog).getByRole('img')).toHaveAttribute('src', expect.stringContaining('frame=3'));
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await userEvent.click(canvas.getByRole('button', { name: 'Открыть крупно: Кадр F001 · 0:00.00' }));
+    await userEvent.click(
+      canvas.getByRole('button', { name: componentsTexts.gallery.openLarge({ label: videoReviewTexts.frame({ id: 'F001', time: '0:00.00' }) }) })
+    );
     dialog = await screen.findByRole('dialog');
     await expect(within(dialog).getByRole('img')).toHaveAttribute('src', expect.stringContaining('frame=1'));
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Закрыть' }));
-    await expect(canvas.getByTestId('review-accepts')).toHaveTextContent('Подтверждений приёмки: 0');
+    await userEvent.click(within(dialog).getByRole('button', { name: commonTexts.close }));
+    await expect(canvas.getByTestId('review-accepts')).toHaveTextContent(/^Подтверждений приёмки: 0$/);
   }
 };
 
@@ -69,8 +78,8 @@ export const Cancel: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: videoReviewTexts.cancel }));
     await canvas.findByText(videoReviewTexts.status.cancelled);
     await expect(canvas.getByRole('button', { name: videoReviewTexts.repeat })).toBeEnabled();
-    await expect(canvas.getByRole('button', { name: 'Принять' })).toBeEnabled();
-    await expect(canvas.getByTestId('review-accepts')).toHaveTextContent('Подтверждений приёмки: 0');
+    await expect(canvas.getByRole('button', { name: productionTexts.verdictLabels.accept })).toBeEnabled();
+    await expect(canvas.getByTestId('review-accepts')).toHaveTextContent(/^Подтверждений приёмки: 0$/);
   }
 };
 
@@ -87,7 +96,7 @@ export const StartFailure: Story = {
     const panel = within(canvas.getByRole('region', { name: videoReviewTexts.heading }));
     await panel.findByText(VIDEO_REVIEW_ERROR);
     await expect(canvasElement.querySelector('video')).toHaveAttribute('src', original);
-    await expect(canvas.getByRole('button', { name: 'Принять' })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: productionTexts.verdictLabels.accept })).toBeEnabled();
     await userEvent.click(canvas.getByRole('button', { name: videoReviewTexts.start }));
     await canvas.findByText(videoReviewTexts.verdict.match, {}, { timeout: 6000 });
     await expect(panel.queryByText(VIDEO_REVIEW_ERROR)).not.toBeInTheDocument();
@@ -113,7 +122,7 @@ export const Stale: Story = {
     const canvas = within(canvasElement);
     await canvas.findByText(videoReviewTexts.main.stale);
     await expect(canvas.getByRole('button', { name: videoReviewTexts.repeat })).toBeEnabled();
-    await expect(canvas.getByRole('button', { name: 'Принять' })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: productionTexts.verdictLabels.accept })).toBeEnabled();
   }
 };
 
@@ -129,7 +138,7 @@ export const Accepted: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText(videoReviewTexts.verdict.mismatch);
-    await expect(canvas.queryByRole('button', { name: 'Принять' })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: productionTexts.verdictLabels.accept })).not.toBeInTheDocument();
   }
 };
 
@@ -159,7 +168,7 @@ export const RefreshAvailability: Story = {
     await expect(canvas.getByRole('button', { name: videoReviewTexts.start })).toHaveAttribute('title', expect.stringContaining(videoReviewTexts.main.busy));
     // Пока проект занят, панель перечитывает вид сама: освобождение открывает запуск без ручного действия.
     await waitFor(() => expect(canvas.getByRole('button', { name: videoReviewTexts.start })).toBeEnabled(), { timeout: 6000 });
-    await expect(canvas.getByTestId('review-accepts')).toHaveTextContent('Подтверждений приёмки: 0');
+    await expect(canvas.getByTestId('review-accepts')).toHaveTextContent(/^Подтверждений приёмки: 0$/);
   }
 };
 

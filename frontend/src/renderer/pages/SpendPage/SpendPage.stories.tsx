@@ -1,6 +1,6 @@
 /** Настоящая страница «Расход» на локальной модели журнала: таблица по планам, фильтры, записи без даты, расход вне приложения и экспорт. */
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fireEvent, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import { registerMediaProviderForTests } from '@shared/media-providers';
 import { TEST_PROVIDER, testProviderInfo } from '@shared/testing/media-provider';
 import { productionTexts } from '@shared/texts/production';
@@ -139,9 +139,12 @@ export const Undated: Story = {
     const section = within(await screen.findByTestId('spend-undated'));
     await expect(section.getAllByTestId('spend-undated-row')).toHaveLength(2);
     await expect(section.getByRole('button', { name: texts.undated.saveRow({ record: 'M03' }) })).toBeDisabled();
+    const setDate = spyOn(window.api.spend, 'setDate');
     fireEvent.change(section.getByLabelText(texts.undated.dateLabel({ record: 'M03' })), { target: { value: '2026-11-04' } });
     await userEvent.click(section.getByRole('button', { name: texts.undated.saveRow({ record: 'M03' }) }));
     await screen.findByText(texts.undated.saved);
+    await expect(setDate).toHaveBeenCalledTimes(1);
+    await expect(setDate).toHaveBeenCalledWith(PROJECT, expect.objectContaining({ shot: 'M03' }), '2026-11-04');
     await waitFor(() => expect(within(screen.getByTestId('spend-undated')).getAllByTestId('spend-undated-row')).toHaveLength(1));
     // У записи появился месяц, а с ним и курс: без $ осталось две записи.
     await expect(within(screen.getByTestId('spend-summary')).getByText(texts.summary.noUsd({ count: 2 }))).toBeVisible();
@@ -283,6 +286,7 @@ export const OutsideAdd: Story = {
     const screen = body(canvasElement);
     const section = within(await screen.findByTestId('spend-outside'));
     await expect(section.getAllByTestId('spend-outside-row')).toHaveLength(2);
+    const add = spyOn(window.api.spend, 'addOutside');
     await userEvent.click(screen.getByRole('button', { name: texts.add }));
     const dialog = within(await screen.findByRole('dialog', { name: texts.dialog.addTitle }));
     const save = dialog.getByRole('button', { name: texts.dialog.save });
@@ -297,10 +301,16 @@ export const OutsideAdd: Story = {
     // Случайное закрытие не теряет черновик.
     await userEvent.keyboard('{Escape}');
     await expect(screen.getByRole('dialog', { name: texts.dialog.addTitle })).toBeVisible();
+    await expect(add).not.toHaveBeenCalled();
     await userEvent.click(save);
     await screen.findByText(texts.dialog.added);
     await waitFor(() => expect(within(screen.getByTestId('spend-outside')).getAllByTestId('spend-outside-row')).toHaveLength(3));
     await expect(within(screen.getByTestId('spend-outside')).getByText('Видео из кабинета другого сервиса')).toBeVisible();
+    await expect(add).toHaveBeenCalledTimes(1);
+    await expect(add).toHaveBeenCalledWith(
+      PROJECT,
+      expect.objectContaining({ kind: 'video', amount: 250, unit: 'credits', provider: TEST_PROVIDER, note: 'Видео из кабинета другого сервиса' })
+    );
     await expect(screen.queryByRole('dialog', { name: texts.dialog.addTitle })).not.toBeInTheDocument();
   }
 };
@@ -309,6 +319,7 @@ export const OutsideRubles: Story = {
   name: 'Расход вне приложения · рубли без сервиса',
   play: async ({ canvasElement }) => {
     const screen = body(canvasElement);
+    const add = spyOn(window.api.spend, 'addOutside');
     await userEvent.click(await screen.findByRole('button', { name: texts.add }));
     const dialog = within(await screen.findByRole('dialog', { name: texts.dialog.addTitle }));
     await userEvent.type(dialog.getByRole('spinbutton', { name: new RegExp(texts.dialog.amount) }), '90');
@@ -319,6 +330,8 @@ export const OutsideRubles: Story = {
     await userEvent.click(dialog.getByRole('button', { name: texts.dialog.save }));
     await screen.findByText(texts.dialog.added);
     await expect(within(screen.getByTestId('spend-outside')).getByText('Оплата монтажёру')).toBeVisible();
+    await expect(add).toHaveBeenCalledTimes(1);
+    await expect(add).toHaveBeenCalledWith(PROJECT, expect.objectContaining({ amount: 90, unit: 'RUB', provider: '', note: 'Оплата монтажёру' }));
   }
 };
 
@@ -328,6 +341,8 @@ export const OutsideEditDelete: Story = {
   play: async ({ canvasElement }) => {
     const screen = body(canvasElement);
     const section = within(await screen.findByTestId('spend-outside'));
+    const update = spyOn(window.api.spend, 'updateOutside');
+    const remove = spyOn(window.api.spend, 'deleteOutside');
     await userEvent.click(section.getByRole('button', { name: texts.outside.editRow({ note: 'Лицензия на футаж' }) }));
     const dialog = within(await screen.findByRole('dialog', { name: texts.dialog.editTitle }));
     const note = dialog.getByRole('textbox', { name: new RegExp(texts.dialog.note) });
@@ -336,14 +351,27 @@ export const OutsideEditDelete: Story = {
     await userEvent.type(note, 'Лицензия на музыку');
     await userEvent.click(dialog.getByRole('button', { name: texts.dialog.save }));
     await screen.findByText(texts.dialog.saved);
+    await expect(update).toHaveBeenCalledTimes(1);
+    await expect(update).toHaveBeenCalledWith(PROJECT, 'o2', {
+      date: '2026-10-20',
+      kind: 'image',
+      amount: 12,
+      unit: 'USD',
+      provider: '',
+      note: 'Лицензия на музыку'
+    });
     await expect(await within(screen.getByTestId('spend-outside')).findByText('Лицензия на музыку')).toBeVisible();
 
     await userEvent.click(within(screen.getByTestId('spend-outside')).getByRole('button', { name: texts.outside.deleteRow({ note: 'Лицензия на музыку' }) }));
     const confirm = within(await screen.findByRole('dialog', { name: texts.outside.deleteTitle }));
+    await expect(remove).not.toHaveBeenCalled();
     await userEvent.click(confirm.getByRole('button', { name: texts.outside.delete }));
     await screen.findByText(texts.outside.deleted);
+    await expect(remove).toHaveBeenCalledTimes(1);
+    await expect(remove).toHaveBeenCalledWith(PROJECT, 'o2');
     await waitFor(() => expect(within(screen.getByTestId('spend-outside')).getAllByTestId('spend-outside-row')).toHaveLength(1));
     await expect(screen.queryByText('Лицензия на музыку')).not.toBeInTheDocument();
+    await expect(within(screen.getByTestId('spend-outside')).getByText('Видео из кабинета сервиса')).toBeVisible();
   }
 };
 
@@ -358,12 +386,14 @@ export const Export: Story = {
     await screen.findByTestId('spend-table');
     await userEvent.click(screen.getByRole('button', { name: texts.exportCsv }));
     await screen.findByText(texts.exported({ path: '/mock/Загрузки/spend.csv' }));
+    await expect(exportHolder.calls!.exports).toHaveLength(1);
     await expect(exportHolder.calls!.exports[0]).toEqual(['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'u1', 'a7', 'c1', 'u2', 'outside:o1', 'outside:o2']);
     // С фильтром в файл идут только оставшиеся строки.
     await userEvent.click(screen.getByRole('combobox', { name: texts.filters.status }));
     await userEvent.click(await screen.findByRole('option', { name: texts.filters.statuses.accepted }));
     await userEvent.click(screen.getByRole('button', { name: texts.exportCsv }));
     await waitFor(() => expect(exportHolder.calls!.exports[1]).toEqual(['a1', 'a2', 'a7']));
+    await expect(exportHolder.calls!.exports).toHaveLength(2);
   }
 };
 

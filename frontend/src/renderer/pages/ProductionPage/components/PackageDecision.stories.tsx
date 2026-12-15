@@ -1,4 +1,5 @@
 /** Согласование опоры меняет пакет; ошибка не снимает вопрос и не теряет введённое замечание. */
+import { frameButton, noteScope, withoutSubmission } from '../../../testing/productionPlay';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { productionTexts } from '@shared/texts/production';
@@ -15,6 +16,7 @@ type Canvas = ReturnType<typeof within>;
 const openRevision = (canvas: Canvas): Promise<void> => userEvent.click(canvas.getByRole('button', reviseButton));
 
 const meta = {
+  ...withoutSubmission,
   title: 'Производство/Опоры/Решения',
   component: KeyframeReviewStory,
   // Последовательные клики по вопросам требуют собственного Canvas и фокуса.
@@ -67,7 +69,7 @@ export const NoteBlocksApprove: Story = {
     await expect(canvas.getByRole('button', reviseButton)).toBeEnabled();
     await userEvent.clear(canvas.getByRole('textbox', noteField));
     await waitFor(() => expect(approve()).toBeEnabled());
-    await expect(canvas.getByText(/Опоры · утверждено 1 из 4/)).toBeInTheDocument();
+    await expect(canvas.getByText(productionTexts.packageKeyframes.heading({ approved: 1, frames: 4 }), { exact: false })).toBeInTheDocument();
   }
 };
 export const ApproveSequence: Story = {
@@ -76,10 +78,10 @@ export const ApproveSequence: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', approveButton));
     await canvas.findByRole('button', { name: texts.approve({ frame: 'K03' }) });
-    await expect(canvas.getByText(/Опоры · утверждено 2 из 4/)).toBeInTheDocument();
+    await expect(canvas.getByText(productionTexts.packageKeyframes.heading({ approved: 2, frames: 4 }), { exact: false })).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: texts.approve({ frame: 'K03' }) }));
     await canvas.findByText('Утверждена только K03.');
-    await expect(canvas.getByText(/Опоры · утверждено 3 из 4/)).toBeInTheDocument();
+    await expect(canvas.getByText(productionTexts.packageKeyframes.heading({ approved: 3, frames: 4 }), { exact: false })).toBeInTheDocument();
     await expect(canvas.queryByRole('button', { name: /Утвердить K/ })).not.toBeInTheDocument();
   }
 };
@@ -93,9 +95,9 @@ export const ReviseFollowing: Story = {
     await canvas.findByText('Кандидат K02 снят; замечание сохранено. Новая генерация не запускалась.');
     await expect(canvas.getByText('Камера ниже.')).toBeInTheDocument();
     // Дата замечания добавляется к той же подписи; проверяем охват независимо от её форматирования.
-    await expect(canvas.getAllByText(/^K02 и следующие опоры(?: ·|$)/)).toHaveLength(2);
-    await expect(canvas.queryByRole('button', { name: /Открыть крупно: K02/ })).not.toBeInTheDocument();
-    await expect(canvas.getByRole('button', { name: /Открыть крупно: K03/ })).toBeInTheDocument();
+    await expect(canvas.getAllByText(noteScope(productionTexts.keyframeNotes.followingFrames({ frame: 'K02' })))).toHaveLength(2);
+    await expect(canvas.queryByRole('button', frameButton('K02'))).not.toBeInTheDocument();
+    await expect(canvas.getByRole('button', frameButton('K03'))).toBeInTheDocument();
   }
 };
 export const ReviseSingle: Story = {
@@ -107,7 +109,7 @@ export const ReviseSingle: Story = {
     await userEvent.type(canvas.getByRole('textbox', noteField), 'Ворота целиком в кадре.');
     await userEvent.click(canvas.getByRole('button', reviseButton));
     await canvas.findByText('Кандидат K02 снят; замечание сохранено. Новая генерация не запускалась.');
-    await expect(canvas.getByText(/^только K02(?: ·|$)/)).toBeInTheDocument();
+    await expect(canvas.getByText(noteScope(productionTexts.keyframeNotes.singleFrame({ frame: 'K02' })))).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: 'Подставить готового кандидата' }));
     // Новый вопрос начинает с закрытого поля, пустого замечания и охвата по умолчанию.
     await canvas.findByRole('button', reviseButton);
@@ -137,7 +139,7 @@ export const ReviseLastFrame: Story = {
     await expect(canvas.getByText(productionTexts.keyframeNoteScopeField.lastHint)).toBeInTheDocument();
     await userEvent.type(canvas.getByRole('textbox', { name: texts.frameNote({ frame: 'K04' }) }), 'Свет справа.');
     await userEvent.click(canvas.getByRole('button', { name: texts.revise({ frame: 'K04' }) }));
-    await expect(await canvas.findByText(/^только K04(?: ·|$)/)).toBeInTheDocument();
+    await expect(await canvas.findByText(noteScope(productionTexts.keyframeNotes.singleFrame({ frame: 'K04' })))).toBeInTheDocument();
   }
 };
 export const ScopeReset: Story = {
@@ -160,19 +162,19 @@ export const ModelReset: Story = {
     await openRevision(canvas);
     await userEvent.click(canvas.getByRole('checkbox', { name: SCOPE }));
     await userEvent.type(canvas.getByRole('textbox', noteField), 'Черновик до сброса.');
-    await userEvent.click(canvas.getByRole('button', { name: 'Снять замечание к K02' }));
+    await userEvent.click(canvas.getByRole('button', { name: productionTexts.keyframeNotes.removeFrame({ frame: 'K02' }) }));
     await canvas.findByText('Замечание снято и больше не учитывается.');
     await userEvent.click(canvas.getByRole('button', { name: 'Сбросить модель' }));
     await expect(canvas.queryByRole('textbox', noteField)).not.toBeInTheDocument();
     await openRevision(canvas);
     await expect(canvas.getByRole('checkbox', { name: SCOPE })).toBeChecked();
     await expect(canvas.getByRole('textbox', noteField)).toHaveValue('');
-    await expect(canvas.getByRole('button', { name: 'Снять замечание к K02' })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: productionTexts.keyframeNotes.removeFrame({ frame: 'K02' }) })).toBeEnabled();
     await userEvent.type(canvas.getByRole('textbox', noteField), 'Замечание после сброса.');
     await userEvent.click(canvas.getByRole('button', reviseButton));
     await canvas.findByText('Кандидат K02 снят; замечание сохранено. Новая генерация не запускалась.');
-    await expect(canvas.getAllByText(/^K02 и следующие опоры(?: ·|$)/)).toHaveLength(2);
-    await expect(canvas.queryByText(/^только K02(?: ·|$)/)).not.toBeInTheDocument();
+    await expect(canvas.getAllByText(noteScope(productionTexts.keyframeNotes.followingFrames({ frame: 'K02' })))).toHaveLength(2);
+    await expect(canvas.queryByText(noteScope(productionTexts.keyframeNotes.singleFrame({ frame: 'K02' })))).not.toBeInTheDocument();
   }
 };
 export const FailureRetry: Story = {
@@ -183,7 +185,7 @@ export const FailureRetry: Story = {
     await userEvent.click(canvas.getByRole('button', reviseButton));
     await canvas.findByText('Не удалось сохранить решение. Кандидаты и замечание сохранены: повторите действие.');
     await expect(canvas.getByRole('textbox', noteField)).toHaveValue('Сохранить исходное освещение.');
-    await expect(canvas.getByRole('button', { name: /Открыть крупно: K02/ })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', frameButton('K02'))).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', reviseButton));
     await canvas.findByText('Кандидат K02 снят; замечание сохранено. Новая генерация не запускалась.');
     await expect(canvas.getByText('Сохранить исходное освещение.')).toBeInTheDocument();

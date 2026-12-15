@@ -1,4 +1,7 @@
 /** Опоры и их решения используют одну локальную модель: изменение видно сразу в соседнем блоке. */
+import { commonTexts } from '@shared/texts/common';
+import { componentsTexts } from '@shared/texts/components';
+import { frameButton, noteScope, withoutSubmission } from '../../../testing/productionPlay';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { KeyframeReviewStory, keyframePackage } from '../../../testing/keyframeStories';
@@ -17,6 +20,7 @@ function approvedPackage(overrides: Partial<PackageView> = {}): PackageView {
 }
 
 const meta = {
+  ...withoutSubmission,
   title: 'Производство/Опоры/Материалы и замечания',
   component: KeyframeReviewStory,
   // Галерея и подтверждение управляют фокусом, поэтому play выполняется только в отдельном Canvas.
@@ -177,12 +181,16 @@ export const Gallery: Story = {
   name: 'Галерея · клавиатура и возврат в блок',
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: /Открыть крупно: K02/ }));
+    await userEvent.click(canvas.getByRole('button', frameButton('K02')));
     const screen = within(canvasElement.ownerDocument.body);
     const dialog = await screen.findByRole('dialog');
-    await expect(within(dialog).getByText('Опора · 2 / 3')).toBeInTheDocument();
+    await expect(
+      within(dialog).getByText(componentsTexts.gallery.position({ kind: productionTexts.packageKeyframes.galleryKind, position: 2, total: 3 }))
+    ).toBeInTheDocument();
     await userEvent.keyboard('{ArrowRight}');
-    await expect(within(dialog).getByText('Опора · 3 / 3')).toBeInTheDocument();
+    await expect(
+      within(dialog).getByText(componentsTexts.gallery.position({ kind: productionTexts.packageKeyframes.galleryKind, position: 3, total: 3 }))
+    ).toBeInTheDocument();
     await expect(within(dialog).getByRole('img')).toHaveAttribute('src', expect.stringContaining('frame=K03'));
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -193,15 +201,15 @@ export const RemoveNote: Story = {
   args: { initialNote: 'Несохранённый черновик к текущей опоре.' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Снять замечание к K02' }));
+    await userEvent.click(canvas.getByRole('button', { name: productionTexts.keyframeNotes.removeFrame({ frame: 'K02' }) }));
     await canvas.findByText('Замечание снято и больше не учитывается.');
     await expect(canvas.queryByText('Сохранить куртку и направление света из утверждённой K01.')).not.toBeInTheDocument();
-    const note = canvas.getByRole('textbox', { name: 'Что исправить в опоре K02' });
+    const note = canvas.getByRole('textbox', { name: productionTexts.packageDecision.frameNote({ frame: 'K02' }) });
     await expect(note).toHaveValue('Несохранённый черновик к текущей опоре.');
     // Пока черновик замечания не отправлен и не очищен, утверждение потеряло бы его.
-    await expect(canvas.getByRole('button', { name: 'Утвердить K02' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: productionTexts.packageDecision.approve({ frame: 'K02' }) })).toBeDisabled();
     await userEvent.clear(note);
-    await expect(canvas.getByRole('button', { name: 'Утвердить K02' })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: productionTexts.packageDecision.approve({ frame: 'K02' }) })).toBeEnabled();
   }
 };
 export const Reopen: Story = {
@@ -209,25 +217,25 @@ export const Reopen: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const screen = within(canvasElement.ownerDocument.body);
-    await userEvent.click(canvas.getByRole('button', { name: 'Вернуть на доработку' }));
+    await userEvent.click(canvas.getByRole('button', { name: productionTexts.packageKeyframes.reopen }));
     let dialog = await screen.findByRole('dialog');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Отмена' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: commonTexts.cancel }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await expect(canvas.getByText(/Опоры · утверждено 1 из 4/)).toBeInTheDocument();
-    await userEvent.click(canvas.getByRole('button', { name: 'Вернуть на доработку' }));
+    await expect(canvas.getByText(productionTexts.packageKeyframes.heading({ approved: 1, frames: 4 }), { exact: false })).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: productionTexts.packageKeyframes.reopen }));
     dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByRole('textbox'), 'Сохранить форму ворот.');
     await expectImplicitCloseBlocked(dialog);
     await expect(within(dialog).getByRole('textbox')).toHaveValue('Сохранить форму ворот.');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Вернуть на доработку' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: productionTexts.keyframeReopenDialog.confirm }));
     await canvas.findByText('Утверждение K01 снято; замечание сохранено. Остальные опоры сохранены.');
-    await expect(canvas.getByText(/Опоры · утверждено 0 из 4/)).toBeInTheDocument();
+    await expect(canvas.getByText(productionTexts.packageKeyframes.heading({ approved: 0, frames: 4 }), { exact: false })).toBeInTheDocument();
     await expect(canvas.getByText('Сохранить форму ворот.')).toBeInTheDocument();
-    await expect(canvas.getByRole('button', { name: /Открыть крупно: K02/ })).toBeInTheDocument();
-    await expect(canvas.getByRole('button', { name: 'Утвердить K02' })).toBeEnabled();
+    await expect(canvas.getByRole('button', frameButton('K02'))).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: productionTexts.packageDecision.approve({ frame: 'K02' }) })).toBeEnabled();
     await expect(canvas.getByRole('button', { name: 'Подставить готового кандидата' })).toBeDisabled();
     await expect(canvas.queryByText('Нет открытого вопроса. Следующий кандидат требует отдельной подготовки и согласования.')).not.toBeInTheDocument();
-    await expect(canvas.queryByRole('button', { name: /Открыть крупно: K01/ })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('button', frameButton('K01'))).not.toBeInTheDocument();
   }
 };
 export const ReopenWithoutNote: Story = {
@@ -239,8 +247,8 @@ export const ReopenWithoutNote: Story = {
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: productionTexts.keyframeReopenDialog.confirm }));
     await canvas.findByText('Утверждение K01 снято без замечания. Остальные опоры сохранены.');
-    await expect(canvas.getByText(/Опоры · утверждено 0 из 4/)).toBeInTheDocument();
-    await expect(canvas.queryByText(/только K01/)).not.toBeInTheDocument();
+    await expect(canvas.getByText(productionTexts.packageKeyframes.heading({ approved: 0, frames: 4 }), { exact: false })).toBeInTheDocument();
+    await expect(canvas.queryByText(noteScope(productionTexts.keyframeNotes.singleFrame({ frame: 'K01' })))).not.toBeInTheDocument();
   }
 };
 export const ReplaceApproved: Story = {
@@ -252,8 +260,8 @@ export const ReplaceApproved: Story = {
     await expect(canvas.getAllByRole('button', { name: productionTexts.packageKeyframes.replace })).toHaveLength(1);
     await userEvent.click(canvas.getByRole('button', { name: productionTexts.packageKeyframes.replace }));
     await canvas.findByText(productionTexts.useProductionPage.frameReplaced({ frame: 'K01' }));
-    await expect(canvas.getByText(/Опоры · утверждено 0 из 4/)).toBeInTheDocument();
-    await expect(canvas.getByRole('button', { name: /Открыть крупно: K01/ }).querySelector('img')).toHaveAttribute('src', expect.stringContaining('own=K01'));
+    await expect(canvas.getByText(productionTexts.packageKeyframes.heading({ approved: 0, frames: 4 }), { exact: false })).toBeInTheDocument();
+    await expect(canvas.getByRole('button', frameButton('K01')).querySelector('img')).toHaveAttribute('src', expect.stringContaining('own=K01'));
     await expect(canvas.getByRole('button', { name: productionTexts.packageKeyframes.variants({ count: 1 }) })).toBeVisible();
     await expect(canvas.queryByRole('dialog')).not.toBeInTheDocument();
   }
@@ -290,7 +298,7 @@ export const FrameVariants: Story = {
     await canvas.findByText(productionTexts.useProductionPage.frameRestored({ frame: 'K02' }));
     // Вернувшийся вариант — кандидат K02, заменённый файл сам стал прежним вариантом.
     await expect(canvas.getByRole('button', { name: productionTexts.packageKeyframes.variants({ count: 2 }) })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: /Открыть крупно: K02/ }).querySelector('img')).toHaveAttribute('src', expect.stringContaining('variant=1'));
+    await expect(canvas.getByRole('button', frameButton('K02')).querySelector('img')).toHaveAttribute('src', expect.stringContaining('variant=1'));
   }
 };
 export const AllApproved: Story = {

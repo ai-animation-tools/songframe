@@ -389,7 +389,7 @@ function DeliveryStory({ resume, busy = false, providerAvailable = true, showDec
       <Typography variant="caption" data-testid="delivery-state" sx={{ overflowWrap: 'anywhere' }}>
         Статус: {pkg.request?.attemptStatus}; ID: {pkg.request?.generationId ?? 'нет'}; ручной результат: {String(pkg.request?.manualResult)}; оригиналов:{' '}
         {pkg.request?.downloads.length ?? 0}; получение: {state.resumeCalls}; выбор файлов: {state.pickerCalls}; выбор кандидата: {state.selectionCalls};
-        приёмка: {state.acceptCalls}; отправка: 0.
+        приёмка: {state.acceptCalls}.
       </Typography>
       {state.lastGenerationId && <Typography variant="caption">Получение продолжено по ID: {state.lastGenerationId}</Typography>}
       {pkg.request?.kind === 'image' && (

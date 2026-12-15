@@ -1,4 +1,5 @@
 /** Проверки приёмки используют рабочий диалог и отделяют запуск от завершения задания. */
+import { withoutSubmission } from '../../../testing/productionPlay';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { productionTexts } from '@shared/texts/production';
@@ -7,6 +8,7 @@ import { expectImplicitCloseBlocked } from '../../../testing/dialogStories';
 import { AcceptResultStory } from '../../../testing/acceptResultStories';
 
 const meta = {
+  ...withoutSubmission,
   title: 'Производство/Пакет/Приёмка результата',
   component: AcceptResultStory,
   tags: ['!autodocs'],
@@ -56,7 +58,9 @@ export const CutDefault: Story = {
     await expect(dialog.getByRole('spinbutton', { name: texts.holdLast })).toHaveValue(0);
     await expect(dialog.getByText(texts.cutFrame({ frame: 150, seconds: '5' }))).toBeInTheDocument();
     await expect(dialog.getByTestId('accept-original')).toHaveTextContent(texts.original({ frames: 240, seconds: '8' }));
-    await expect(dialog.getByText(/Длина оригинала \(240 кадров — 8 с\) не совпадает с окном плана \(150 кадров — 5 с\)/)).toBeInTheDocument();
+    await expect(
+      dialog.getByText(texts.durationMismatch({ original: { frames: 240, seconds: '8' }, window: { frames: 150, seconds: '5' } }))
+    ).toBeInTheDocument();
     await userEvent.click(dialog.getByRole('combobox', { name: texts.section }));
     const screen = within(canvasElement.ownerDocument.body);
     await expect(screen.getByRole('option', { name: texts.full })).toHaveAttribute('aria-disabled', 'true');
@@ -439,10 +443,11 @@ export const HoldLast: Story = {
     const dialog = await open(canvasElement);
     await expect(dialog.getByRole('spinbutton', { name: texts.cutEnd })).toHaveValue(240);
     await expect(dialog.getByRole('spinbutton', { name: texts.holdLast })).toHaveValue(60);
-    await expect(dialog.getByText(/с удержанием последнего кадра/)).toBeInTheDocument();
+    await expect(dialog.getByRole('spinbutton', { name: texts.holdFirst })).toHaveValue(0);
+    await expect(dialog.getByTestId('accept-cut-result')).toHaveTextContent(texts.cutResultFit({ frames: 300, seconds: '10' }));
     await userEvent.click(dialog.getByRole('button', { name: texts.accept }));
     await done(canvasElement);
-    await expect(within(canvasElement).getByText(/Переданные параметры:/)).toHaveTextContent('"holdLast":60');
+    await expect(within(canvasElement).getByText(/Переданные параметры:/)).toHaveTextContent(/"holdLast":60[,}]/);
   }
 };
 export const ReplacementCancel: Story = {
@@ -454,7 +459,7 @@ export const ReplacementCancel: Story = {
     await expect(dialog.getByRole('button', { name: texts.replace })).toBeDisabled();
     await userEvent.click(dialog.getByRole('checkbox', { name: texts.replaceCheckbox }));
     await expect(dialog.getByRole('button', { name: texts.replace })).toBeEnabled();
-    await userEvent.click(dialog.getByRole('button', { name: 'Отмена' }));
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.cancel }));
     await closed(canvasElement);
     await expect(within(canvasElement).getByText('Принятый комплект: прежний результат.')).toBeInTheDocument();
     dialog = await open(canvasElement);
@@ -500,7 +505,7 @@ export const SpeechMissing: Story = {
     const confirm = dialog.getByRole('button', { name: texts.accept });
     await expect(confirm).toBeDisabled();
     await expect(confirm).toHaveAttribute('title', texts.speechRequired);
-    await userEvent.click(dialog.getByRole('button', { name: 'Отмена' }));
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.cancel }));
     await closed(canvasElement);
     await expect(within(canvasElement).getByText('Вызовы production.accept: 0.')).toBeInTheDocument();
   }
@@ -522,7 +527,7 @@ export const CancelEscape: Story = {
     dialog = await open(canvasElement);
     await expect(dialog.getByRole('spinbutton', { name: texts.cutStart })).toHaveValue(0);
     await expect(dialog.getByRole('textbox', { name: texts.speed })).toHaveValue('1');
-    await userEvent.click(dialog.getByRole('button', { name: 'Отмена' }));
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.cancel }));
     await closed(canvasElement);
     await expect(within(canvasElement).getByText('Вызовы production.accept: 0.')).toBeInTheDocument();
   }

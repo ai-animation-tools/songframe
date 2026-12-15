@@ -338,5 +338,9 @@ export const TargetVersionChange: Story = {
         replace: true
       })
     );
+    await closed(context);
+    await acceptRunning(context, panelTexts.replace);
+    await acceptDone(context);
+    await counted(context, 0, ['preview-1 с заменой']);
   }
 };

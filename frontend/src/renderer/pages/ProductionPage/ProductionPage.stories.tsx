@@ -1,4 +1,5 @@
 /** Целая страница «Производство»: настоящий опрос, выбор плана и попытки, путь плана, якоря и переходы ответов на локальной модели API. */
+import { withoutSubmission } from '../../testing/productionPlay';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { expectImplicitCloseBlocked } from '../../testing/dialogStories';
@@ -82,6 +83,7 @@ const options = (model: Partial<ProductionPageModelOptions> = {}, route?: string
   productionPageOptions({ shots: () => baseShots(), ...model }, route, workspaceWidth);
 
 const meta = {
+  ...withoutSubmission,
   title: 'Страницы/Производство',
   component: ProductionPageStory,
   // Якоря прокручивают документ, диалоги переводят фокус, опрос идёт каждые 1800 мс: сценарии запускаются только в Canvas.
@@ -175,7 +177,7 @@ export const RevisionInStageStep: Story = {
     await expect(await frames.findByText('K01', {}, POLL_TIMEOUT)).toBeInTheDocument();
     // Шаг опор не показывает завершённое задание описания и его доработку.
     await expect(frames.queryByText('ai-clip-scene:M02:description')).not.toBeInTheDocument();
-    await expect(frames.queryByRole('button', { name: /Доработать/ })).not.toBeInTheDocument();
+    for (const name of Object.values(texts.productionWorkflowPanel.reviseOpenFor)) await expect(frames.queryByRole('button', { name })).not.toBeInTheDocument();
     const description = within(planStep(context, 'description'));
     await expect(description.queryByText('ai-clip-scene:M02:description')).not.toBeInTheDocument();
     await userEvent.click(description.getByRole('button', { name: new RegExp(steps.titles.description) }));
@@ -309,7 +311,7 @@ export const Anchors: Story = {
     });
     // Ссылка из сообщения на текущей странице сохраняет ?shot= и подсвечивает фильтр «Показать».
     const problems = within(screen.getByText(/Сохранённые запросы ждут решения/).closest<HTMLElement>('[role="alert"]')!);
-    await userEvent.click(problems.getByRole('link', { name: '«Очередь»' }));
+    await userEvent.click(problems.getByRole('link', { name: `«${navigationTexts.blocks.productionQueue}»` }));
     const filter = document.querySelector<HTMLElement>(`[data-anchor="${ANCHORS.productionFilter}"]`)!;
     await waitFor(() => expect(filter).toHaveAttribute('data-anchor-highlight'));
     await waitFor(() => expect(route(context)).toHaveTextContent(/^\/project\/production\?shot=M02$/));
@@ -419,7 +421,7 @@ export const ReadFailure: Story = {
     await userEvent.click(within(alert).getByRole('button', { name: commonTexts.refresh }));
     await pageReady(context);
     await shotHeading(context, 'M02');
-    await expect(counts(context)).toHaveTextContent(/Чтений: [2-9]/);
+    await expect(readCount(context)).toBeGreaterThanOrEqual(2);
   }
 };
 
@@ -1075,7 +1077,9 @@ export const FrameSourceChanged: Story = {
     await expect(frames.getByText(PANEL_ORIGIN_PROBLEM)).toBeVisible();
     await expect(screen.getByText('Не удалось прочитать замечания.')).toBeVisible();
     await expect(frames.getByText('Уточните настройки видео.')).toBeVisible();
-    await expect(frames.getByRole('button', { name: /Создать K02/ })).toBeDisabled();
+    await expect(
+      frames.getByRole('button', { name: texts.productionFrameGenerationButton.create({ frame: 'K02', title: mediaProviderInfo('codex', 'image')!.title }) })
+    ).toBeDisabled();
     await expect(frames.getAllByRole('button', { name: texts.frameActions.own })[1]).toBeDisabled();
   }
 };
@@ -1114,7 +1118,8 @@ export const FrameMandatoryLimit: Story = {
     await expect(await screen.findByText(overLimit, {}, POLL_TIMEOUT)).toBeVisible();
     await expect(screen.getByText(steps.now({ text: steps.importFrame({ frame: 'K02' }) }))).toBeVisible();
     const frames = within(planStep(context, 'frames'));
-    const button = () => frames.getByRole('button', { name: /Создать K02/ });
+    const button = () =>
+      frames.getByRole('button', { name: texts.productionFrameGenerationButton.create({ frame: 'K02', title: mediaProviderInfo('codex', 'image')!.title }) });
     await expect(button()).toBeDisabled();
     const toggle = frames.getByRole('switch', { name: texts.composition.label });
     await userEvent.click(toggle);
@@ -1299,6 +1304,7 @@ export const RequestByApp: Story = {
     await expect(await reopened.findByRole('combobox', { name: change.model })).toHaveTextContent('test-video-pro');
     await expect(reopened.getByRole('combobox', { name: 'enable_audio' })).toHaveTextContent(change.yes);
     await userEvent.click(reopened.getByRole('button', { name: commonTexts.cancel }));
+    await expect(counts(context)).toHaveTextContent('Отправок генерации: 0.');
   }
 };
 
@@ -1318,7 +1324,7 @@ export const RequestProbeAdvice: Story = {
     const step = within(planStep(context, 'request'));
     await expect(await step.findByText(texts.packageRequest.probeTitle({ resolution: '720p' }), {}, POLL_TIMEOUT)).toBeVisible();
     // Отсылка к блоку настроек проекта — ссылка с переходом.
-    await expect(step.getByRole('link', { name: '«Генерация видео»' })).toBeInTheDocument();
+    await expect(step.getByRole('link', { name: `«${navigationTexts.blocks.projectVideoGeneration}»` })).toBeInTheDocument();
   }
 };
 
@@ -1716,7 +1722,7 @@ export const AcceptedPlanRecut: Story = {
     await expect(await dialog.findByTestId('cut-preview')).toBeInTheDocument();
     await userEvent.click(confirm());
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await expect(await screen.findByText(/Новых участков: 1/, {}, POLL_TIMEOUT)).toHaveTextContent('"holdFirst":30');
+    await expect(await screen.findByText(/Новых участков: 1\b/, {}, POLL_TIMEOUT)).toHaveTextContent('"holdFirst":30');
     // Пока пересобирается видео, номер кадра из прежнего плеера брать нельзя.
     await expect(screen.getByRole('button', { name: texts.acceptedKit.takeFrame })).toBeDisabled();
     await expect(screen.getByRole('button', { name: texts.acceptedKit.recut })).toBeDisabled();
@@ -1773,7 +1779,7 @@ export const AcceptedPlanRecutOriginalEdges: Story = {
     await expect(end).toHaveValue(156);
     await userEvent.click(dialog.getByRole('button', { name: dialogTexts.recutConfirm }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await expect(await screen.findByText(/Новых участков: 1/, {}, POLL_TIMEOUT)).toHaveTextContent('"cutEnd":5.2');
+    await expect(await screen.findByText(/Новых участков: 1\b/, {}, POLL_TIMEOUT)).toHaveTextContent('"cutEnd":5.2');
   }
 };
 export const AcceptedPlanTakeFrame: Story = {
@@ -1882,13 +1888,13 @@ export const AcceptedProviderPlan: Story = {
     // Расход плана бейджем в карточке: попытки удалены приёмкой, но отправки учтены журналом.
     // Список планов сумм не показывает, только пометки о неполном расходе — здесь их нет.
     const spend = texts.shotSpend;
-    await expect(within(screen.getByTestId('shot-spend')).getByText('26 кредитов')).toBeInTheDocument();
+    await expect(within(screen.getByTestId('shot-spend')).getByText(spend.amount({ amount: 26, unit: 'credits' }))).toBeInTheDocument();
     await expect(screen.getAllByTestId('spend-chips')).toHaveLength(1);
     await userEvent.click(screen.getByRole('button', { name: spend.open }));
-    const dialog = within(await screen.findByRole('dialog', { name: /^Расход M\d+/ }));
+    const dialog = within(await screen.findByRole('dialog', { name: spend.title({ shot: 'M01' }) }));
     await expect(dialog.getByText(spend.sends({ attempts: 2, removed: 0, videos: 2, images: 0, manual: 0 }))).toBeInTheDocument();
     await expect(dialog.getByText(spend.acceptedTotal({ seconds: '5,00', rejected: 1 }))).toBeInTheDocument();
-    await expect(dialog.getByText(`${spend.perSecond}: 5,2 кредита (${testProviderInfo.title})`)).toBeInTheDocument();
+    await expect(dialog.getByText(`${spend.perSecond}: ${spend.amount({ amount: 5.2, unit: 'credits' })} (${testProviderInfo.title})`)).toBeInTheDocument();
     await userEvent.click(dialog.getByRole('button', { name: spend.close }));
   }
 };
@@ -2052,7 +2058,7 @@ export const Empty: Story = {
     const screen = screenOf(context);
     await pageReady(context);
     await expect(screen.queryByText(texts.productionPage.chooseShot)).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('link', { name: '«Сценарий»' }));
+    await userEvent.click(screen.getByRole('link', { name: `«${navigationTexts.pages.scenario}»` }));
     await waitFor(() => expect(route(context)).toHaveTextContent(/^\/project\/scenario$/));
   }
 };
@@ -2104,7 +2110,7 @@ export const VideoReviewPersists: Story = {
     const summary = panel.getByText(/^M02: Персонаж и автомобиль/).textContent;
     const video = await originalVideo(context);
     await waitFor(() => expect(video?.duration).toBe(8));
-    await userEvent.click(panel.getByRole('button', { name: 'Перейти к 0:02.50 в исходном видео' }));
+    await userEvent.click(panel.getByRole('button', { name: videoReviewTexts.seek({ time: '0:02.50' }) }));
     await waitFor(() => expect(video?.currentTime).toBeCloseTo(2.5));
     panel = await chooseReviewPackage(context, true);
     await panel.findByText(videoReviewTexts.status.idle);
@@ -2586,7 +2592,7 @@ async function approvedPromptActions(context: Context): Promise<ReturnType<typeo
   await expect(revise).toHaveAttribute('title', panel.revisePromptHint);
   // Обе кнопки — в одной строке.
   await expect(edit.parentElement).toBe(revise.parentElement);
-  await expect(step.queryByRole('button', { name: 'Вернуть на доработку' })).not.toBeInTheDocument();
+  await expect(step.queryByRole('button', { name: texts.packageKeyframes.reopen })).not.toBeInTheDocument();
   await expect(step.getAllByRole('button', { name: panel.reviseOpenFor.prompt })).toHaveLength(1);
   return step;
 }
@@ -3243,7 +3249,7 @@ export const ChangedContinuitySource: Story = {
     await userEvent.click(await description.findByRole('button', { name: new RegExp(steps.titles.description) }, POLL_TIMEOUT));
     await expect(await description.findByRole('button', { name: texts.productionWorkflowPanel.reviseOpenFor.description })).toBeVisible();
     await userEvent.click(description.getByRole('button', { name: texts.productionWorkflowPanel.reviseOpenFor.description }));
-    await expect(await description.findByRole('textbox', { name: texts.productionWorkflowPanel.note })).toBeVisible();
+    await expect(await description.findByRole('textbox', { name: texts.productionWorkflowPanel.noteFor.description })).toBeVisible();
   }
 };
 
@@ -3424,12 +3430,14 @@ export const FrameInstructionFailureKeepsInput: Story = {
     await userEvent.click(await frames.findByRole('button', { name: texts.frameActions.instructionOpen }));
     const input = await frames.findByRole('textbox', { name: texts.frameActions.instruction });
     await userEvent.type(input, 'Сохранить жест руки');
-    const create = screen.getByRole('button', { name: texts.productionFrameGenerationButton.prepareRequest({ frame: 'K02', title: testProviderInfo.title }) });
-    await userEvent.click(create);
+    // На время записи выключенную кнопку оборачивает DisabledHint. После отказа у кнопки новый DOM-узел.
+    const create = () =>
+      frames.getByRole('button', { name: texts.productionFrameGenerationButton.prepareRequest({ frame: 'K02', title: testProviderInfo.title }) });
+    await userEvent.click(create());
     await screen.findByText('Не удалось сохранить указание к опоре.');
-    await expect(input).toHaveValue('Сохранить жест руки');
-    await expect(counts(context)).toHaveTextContent('Созданий опор: 0.');
-    await userEvent.click(create);
+    await expect(frames.getByRole('textbox', { name: texts.frameActions.instruction })).toHaveValue('Сохранить жест руки');
+    await expect(counts(context)).toHaveTextContent('Указаний к опорам: нет. Созданий опор: 0.');
+    await userEvent.click(create());
     await waitFor(() => expect(counts(context)).toHaveTextContent('Указаний к опорам: K02/frame: Сохранить жест руки. Созданий опор: 1.'), POLL_TIMEOUT);
   }
 };

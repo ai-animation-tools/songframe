@@ -1,4 +1,5 @@
 /** Решение о постановке меняет флаг пакета только после подтверждения и успешной записи. */
+import { commonTexts } from '@shared/texts/common';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { productionTexts } from '@shared/texts/production';
@@ -45,7 +46,7 @@ export const Retain: Story = {
     const screen = within(canvasElement.ownerDocument.body);
     await userEvent.click(canvas.getByRole('button', { name: texts.retain }));
     let dialog = await screen.findByRole('dialog');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Отмена' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: commonTexts.cancel }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await expect(canvas.getByRole('button', { name: texts.retain })).toBeEnabled();
     await userEvent.click(canvas.getByRole('button', { name: texts.retain }));

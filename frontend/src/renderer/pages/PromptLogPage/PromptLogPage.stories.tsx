@@ -140,14 +140,18 @@ export const Journal: Story = {
     await screen.findByText(texts.count({ shown: 1, total: 3 }));
     await userEvent.click(screen.getByText(VIDEO.title));
     await screen.findByText(`${texts.error}: ${VIDEO.error}`);
-    await expect(screen.getByRole('region', { name: texts.parameters })).toBeInTheDocument();
+    await expect(screen.getByRole('region', { name: texts.parameters }).textContent).toBe(RECORDS[VIDEO.id].context);
+    await expect(screen.getByRole('region', { name: texts.prompt }).textContent).toBe(RECORDS[VIDEO.id].prompt);
+    await expect(screen.getByRole('region', { name: texts.response }).textContent).toBe(RECORDS[VIDEO.id].response);
+    await userEvent.click(screen.getByText(VIDEO.title));
+    await waitFor(() => expect(screen.queryByRole('region', { name: texts.parameters })).not.toBeInTheDocument());
     await userEvent.click(screen.getByRole('combobox', { name: texts.statusFilter }));
     await userEvent.click(await screen.findByRole('option', { name: texts.all }));
     await userEvent.click(screen.getByText(texts.title(SCENE.title)));
-    const prompts = await screen.findAllByRole('region', { name: texts.prompt });
-    await waitFor(() => expect(prompts.some((item) => item.textContent?.includes('Опиши события плана M02'))).toBe(true));
+    const prompt = await screen.findByRole('region', { name: texts.prompt });
+    await expect(prompt.textContent).toBe(RECORDS[SCENE.id].prompt);
     await expect(screen.getByText('source/pier.png', { exact: false })).toBeInTheDocument();
-    const link = screen.getAllByRole('link', { name: texts.openShot({ page: navigationTexts.pages.production, shot: 'M02' }) })[0];
+    const link = screen.getByRole('link', { name: texts.openShot({ page: navigationTexts.pages.production, shot: 'M02' }) });
     await userEvent.click(link);
     await waitFor(() => expect(screen.getByTestId('story-route')).toHaveTextContent('/project/production?shot=M02'));
   }
@@ -167,8 +171,9 @@ export const Expanded: Story = {
   play: async ({ canvasElement }) => {
     const screen = body(canvasElement);
     await userEvent.click(await screen.findByText(texts.title(SCENE.title)));
-    await screen.findByRole('region', { name: texts.response });
-    await expect(screen.getByRole('region', { name: texts.context })).toHaveTextContent('{"shot":"M02"}');
+    const response = await screen.findByRole('region', { name: texts.response });
+    await expect(response.textContent).toBe(RECORDS[SCENE.id].response);
+    await expect(screen.getByRole('region', { name: texts.context }).textContent).toBe(RECORDS[SCENE.id].context);
   }
 };
 
@@ -208,7 +213,8 @@ export const SwitchProject: Story = {
     await expect(await screen.findByText(VIDEO.title)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Открыть другой проект' }));
     await userEvent.click(await screen.findByText(NEXT_ENTRY.title));
-    await expect(await screen.findByRole('region', { name: texts.prompt })).toHaveTextContent('Промпт другого проекта');
+    const prompt = await screen.findByRole('region', { name: texts.prompt });
+    await expect(prompt.textContent).toBe('Промпт другого проекта');
     await expect(screen.queryByText(VIDEO.title)).not.toBeInTheDocument();
   }
 };

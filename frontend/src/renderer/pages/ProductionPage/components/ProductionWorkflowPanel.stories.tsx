@@ -1,4 +1,7 @@
 /** Сценарии проходят реальные hook, опрос и подтверждения; данные и исполнитель существуют только в памяти. */
+import { navigationTexts } from '@shared/texts/navigation';
+import { testAgentProviderInfo } from '@shared/testing/media-provider';
+import { withoutSubmission } from '../../../testing/productionPlay';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { commonTexts } from '@shared/texts/common';
@@ -6,10 +9,12 @@ import { productionTexts } from '@shared/texts/production';
 import { PANEL_ORIGIN_PROBLEM, PANEL_SAVED_NOTE, WorkflowPanelStory, workflowPanelOptions } from '../../../testing/workflowPanelStories';
 import { WORKFLOW_STORY_DESCRIPTION, WORKFLOW_STORY_PROJECT } from '../../../testing/productionWorkflowStories';
 
+const frameRequest = { frame: 'K02', title: testAgentProviderInfo.title };
 const labels = productionTexts.productionWorkflowPanel;
 const proposalLabels = productionTexts.productionProposalPreview;
 const dialogLabels = productionTexts.productionProposalDialog;
 const meta = {
+  ...withoutSubmission,
   title: 'Производство/Подготовка/Рабочая панель',
   component: WorkflowPanelStory,
   // Модальные окна управляют фокусом; сценарии запускаются только в Canvas.
@@ -29,7 +34,7 @@ async function ready(context: Context) {
 async function openProposal(context: Context) {
   const screen = screenOf(context);
   await userEvent.click(await screen.findByRole('button', { name: dialogLabels.open }, { timeout: 4000 }));
-  const element = await screen.findByRole('dialog', { name: /Предложение для производства/ });
+  const element = await screen.findByRole('dialog', { name: dialogLabels.title({ stage: productionTexts.passLabels.description }) });
   // Даём MUI закончить перевод фокуса перед Escape и вложенным подтверждением.
   await new Promise<void>((resolve) => setTimeout(resolve, 250));
   return within(element);
@@ -37,7 +42,7 @@ async function openProposal(context: Context) {
 async function confirm(context: Context, action: 'apply' | 'discard', cancel = false) {
   const screen = screenOf(context);
   const label = action === 'apply' ? proposalLabels.apply : proposalLabels.discard;
-  const dialog = within(screen.getByRole('dialog', { name: /Предложение для производства/ }));
+  const dialog = within(screen.getByRole('dialog', { name: dialogLabels.title({ stage: productionTexts.passLabels.description }) }));
   await userEvent.click(dialog.getByRole('button', { name: label }));
   // «Принять» применяет сразу: окно сравнения и есть просмотр перед решением.
   if (action === 'apply') return;
@@ -303,7 +308,10 @@ export const Blocked: Story = {
   parameters: { songframe: workflowPanelOptions('blocked') },
   play: async (context) => {
     const screen = screenOf(context);
-    await expect(within(await screen.findByRole('alert')).getByRole('link', { name: '«Сценарий»' })).toHaveAttribute('href', '/project/scenario');
+    await expect(within(await screen.findByRole('alert')).getByRole('link', { name: `«${navigationTexts.pages.scenario}»` })).toHaveAttribute(
+      'href',
+      '/project/scenario'
+    );
     const button = screen.getByRole('button', { name: labels.prepare });
     await expect(button).toBeDisabled();
     await userEvent.hover(button.parentElement!);
@@ -385,7 +393,7 @@ export const FrameMissingOrigin: Story = {
   play: async (context) => {
     const screen = screenOf(context);
     await expect(await screen.findByText(missingOrigin)).toBeVisible();
-    await expect(screen.getByRole('button', { name: /Создать K02/ })).toBeDisabled();
+    await expect(screen.getByRole('button', { name: productionTexts.productionFrameGenerationButton.create(frameRequest) })).toBeDisabled();
     await userEvent.click(screen.getByRole('button', { name: productionTexts.frameActions.own }));
     await waitFor(() => expect(counts(context)).toHaveTextContent('Запусков: 0. Применений: 1.'));
     await expect(screen.getByTestId('workflow-saved')).toHaveTextContent('Кандидат K02; K01 сохранена. Согласование требуется отдельно.');
@@ -406,15 +414,15 @@ export const SingleFrame: Story = {
     await expect(screen.getByTestId('workflow-frames')).toHaveTextContent('K01: утверждена; /mock/story-image.png?frame=K01');
     await expect(screen.getByTestId('workflow-frames')).toHaveTextContent('K02: кандидат; /mock/story-image.png');
     await userEvent.click(screen.getByRole('button', { name: 'Сбросить модель' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: /Создать K02/ })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: productionTexts.productionFrameGenerationButton.create(frameRequest) })).toBeEnabled());
     // Генерация исполнителем — только после подтверждения; отказ ничего не запускает.
-    await userEvent.click(screen.getByRole('button', { name: /Создать K02/ }));
-    let confirmation = within(await screen.findByRole('dialog', { name: /Создать K02 в .+\?/ }));
+    await userEvent.click(screen.getByRole('button', { name: productionTexts.productionFrameGenerationButton.create(frameRequest) }));
+    let confirmation = within(await screen.findByRole('dialog', { name: productionTexts.productionFrameGenerationButton.confirmTitle(frameRequest) }));
     await userEvent.click(confirmation.getByRole('button', { name: commonTexts.cancel }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await expect(counts(context)).toHaveTextContent('Запусков: 0.');
-    await userEvent.click(screen.getByRole('button', { name: /Создать K02/ }));
-    confirmation = within(await screen.findByRole('dialog', { name: /Создать K02 в .+\?/ }));
+    await userEvent.click(screen.getByRole('button', { name: productionTexts.productionFrameGenerationButton.create(frameRequest) }));
+    confirmation = within(await screen.findByRole('dialog', { name: productionTexts.productionFrameGenerationButton.confirmTitle(frameRequest) }));
     await userEvent.click(confirmation.getByRole('button', { name: productionTexts.productionFrameGenerationButton.confirm({ frame: 'K02' }) }));
     await waitFor(() => expect(screen.queryByRole('button', { name: commonTexts.stop })).not.toBeInTheDocument(), { timeout: 4000 });
     // Опора агента применяется сама: вопрос об утверждении откроется у карточки опоры.
@@ -447,7 +455,7 @@ export const ChangedContinuitySource: Story = {
   play: async (context) => {
     const screen = screenOf(context);
     await expect(await screen.findByText(PANEL_ORIGIN_PROBLEM)).toBeVisible();
-    const note = await screen.findByRole('textbox', { name: labels.note });
+    const note = await screen.findByRole('textbox', { name: labels.noteFor.description });
     await expect(note).toBeVisible();
     await userEvent.type(note, 'Использовать актуальный конец предыдущего плана.');
     await expect(screen.getByRole('button', { name: labels.revise })).toBeEnabled();

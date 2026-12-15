@@ -138,11 +138,11 @@ export const Accepted: Story = {
   play: async ({ canvasElement }) => {
     const chips = within(within(canvasElement).getByTestId('shot-spend'));
     // Видео и опора сервиса — одна сумма в его кредитах; своя опора без цены тревоги не вызывает.
-    await expect(chips.getByText('28 кредитов')).toBeInTheDocument();
+    await expect(chips.getByText(texts.amount({ amount: 28, unit: 'credits' }))).toBeInTheDocument();
     await expect(chips.queryByText(texts.chipUnpriced)).not.toBeInTheDocument();
     const dialog = await openDialog(canvasElement);
     await expect(dialog.getByText(texts.acceptedTotal({ seconds: '5,00', rejected: 1 }))).toBeInTheDocument();
-    await expect(dialog.getByText(`${texts.perSecond}: 5,6 кредита (${provider})`)).toBeInTheDocument();
+    await expect(dialog.getByText(`${texts.perSecond}: ${texts.amount({ amount: 5.6, unit: 'credits' })} (${provider})`)).toBeInTheDocument();
     await expect(dialog.getAllByText(texts.videoSent({ source: provider }))).toHaveLength(2);
     await expect(dialog.getByText(`${texts.acceptedMark} · ${texts.removed}`)).toBeInTheDocument();
     // Списание сервиса не правится: кнопка есть только у своей опоры.
@@ -151,7 +151,7 @@ export const Accepted: Story = {
     await enterCost(dialog, '50', '₽');
     await expect(await dialog.findByText('50 ₽')).toBeInTheDocument();
     await waitFor(() => expect(chips.getByText('50 ₽')).toBeInTheDocument());
-    await expect(chips.getByText('28 кредитов')).toBeInTheDocument();
+    await expect(chips.getByText(texts.amount({ amount: 28, unit: 'credits' }))).toBeInTheDocument();
   }
 };
 
@@ -188,7 +188,7 @@ export const AcceptedWithoutEntry: Story = {
     await expect(dialog.getByText(texts.missing)).toBeInTheDocument();
     await userEvent.click(dialog.getByRole('button', { name: texts.priceAccepted }));
     await enterCost(dialog, '300', 'кредиты');
-    await waitFor(() => expect(chips.getByText('300 кредитов')).toBeInTheDocument());
+    await waitFor(() => expect(chips.getByText(texts.amount({ amount: 300, unit: 'credits' }))).toBeInTheDocument());
     await expect(dialog.queryByText(texts.missing)).not.toBeInTheDocument();
     await expect(dialog.getByText(texts.videoKit)).toBeInTheDocument();
   }
@@ -222,7 +222,7 @@ export const UnknownCharge: Story = {
     await userEvent.click(dialog.getByRole('button', { name: `${texts.set}: ${texts.videoSent({ source: provider })}` }));
     await expect(dialog.getByRole('button', { name: texts.save })).toHaveAttribute('title', productionTexts.manualGeneration.costInvalid);
     await enterCost(dialog, '20', 'кредиты');
-    await waitFor(() => expect(chips.getByText('20 кредитов')).toBeInTheDocument());
+    await waitFor(() => expect(chips.getByText(texts.amount({ amount: 20, unit: 'credits' }))).toBeInTheDocument());
     await expect(dialog.getByText(texts.userAmount)).toBeInTheDocument();
   }
 };
@@ -234,7 +234,7 @@ export const EstimatedCharge: Story = {
   parameters: { songframe: options(ESTIMATED) },
   play: async ({ canvasElement }) => {
     const chips = within(within(canvasElement).getByTestId('shot-spend'));
-    await expect(chips.getByText('48 кредитов')).toBeInTheDocument();
+    await expect(chips.getByText(texts.amount({ amount: 48, unit: 'credits' }))).toBeInTheDocument();
     await expect(chips.queryByText(texts.chipUnknown)).not.toBeInTheDocument();
     const dialog = await openDialog(canvasElement);
     await expect(dialog.queryByText(texts.unknown({ count: 1 }))).not.toBeInTheDocument();
@@ -242,7 +242,7 @@ export const EstimatedCharge: Story = {
     await userEvent.click(dialog.getByRole('button', { name: `${texts.edit}: ${texts.videoSent({ source: provider })}` }));
     await expect(dialog.queryByRole('button', { name: texts.clear })).not.toBeInTheDocument();
     await enterCost(dialog, '50', 'кредиты');
-    await waitFor(() => expect(chips.getByText('50 кредитов')).toBeInTheDocument());
+    await waitFor(() => expect(chips.getByText(texts.amount({ amount: 50, unit: 'credits' }))).toBeInTheDocument());
     await expect(dialog.getByText(new RegExp(texts.userAmount))).toBeInTheDocument();
     await expect(dialog.queryByText(new RegExp(texts.estimated))).not.toBeInTheDocument();
   }

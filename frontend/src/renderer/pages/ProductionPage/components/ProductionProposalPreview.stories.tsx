@@ -1,4 +1,5 @@
 /** Предложения четырёх этапов и сохранение после явного решения пользователя. */
+import { withoutSubmission } from '../../../testing/productionPlay';
 import { commonTexts } from '@shared/texts/common';
 import { componentsTexts } from '@shared/texts/components';
 import { productionTexts } from '@shared/texts/production';
@@ -17,6 +18,7 @@ const zoomOf = (dialog: HTMLElement): string | null => dialog.querySelector('[da
 const zoomViewport = (dialog: HTMLElement): HTMLElement => dialog.querySelector<HTMLElement>('[data-zoom-viewport]')!;
 
 const meta = {
+  ...withoutSubmission,
   title: 'Производство/Подготовка/Предложение и сравнение',
   component: ProposalPreviewStory,
   // Подтверждения и галерея переводят фокус: взаимодействия выполняются в отдельном Canvas.
@@ -224,12 +226,12 @@ export const Frames: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const body = within(document.body);
-    await userEvent.click(canvas.getByRole('button', { name: /Открыть крупно: K01/ }));
+    await userEvent.click(canvas.getByRole('button', { name: componentsTexts.gallery.openLarge({ label: labels.candidate({ id: 'K01' }) }) }));
     let gallery = body.getByRole('dialog');
-    await expect(within(gallery).getByText('Кандидат опоры · 1 / 2')).toBeInTheDocument();
-    await expect(within(gallery).getByRole('button', { name: 'Предыдущее изображение' })).toBeDisabled();
+    await expect(within(gallery).getByText(componentsTexts.gallery.position({ kind: labels.galleryKind, position: 1, total: 2 }))).toBeInTheDocument();
+    await expect(within(gallery).getByRole('button', { name: componentsTexts.gallery.previousImage })).toBeDisabled();
     await userEvent.keyboard('{ArrowRight}');
-    await expect(within(gallery).getByText('Кандидат опоры · 2 / 2')).toBeInTheDocument();
+    await expect(within(gallery).getByText(componentsTexts.gallery.position({ kind: labels.galleryKind, position: 2, total: 2 }))).toBeInTheDocument();
     // Двойной щелчок — 1:1, масштаб держится при листании (сброс при закрытии проверяет история просмотра изображений).
     await userEvent.dblClick(zoomViewport(gallery));
     await expect(zoomOf(gallery)).toBe('100');
@@ -237,11 +239,11 @@ export const Frames: Story = {
     await expect(zoomOf(gallery)).toBe('100');
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(body.queryByRole('dialog')).not.toBeInTheDocument());
-    await userEvent.click(canvas.getByRole('button', { name: /Открыть крупно: K02/ }));
+    await userEvent.click(canvas.getByRole('button', { name: componentsTexts.gallery.openLarge({ label: labels.candidate({ id: 'K02' }) }) }));
     gallery = body.getByRole('dialog');
-    await expect(within(gallery).getByText('Кандидат опоры · 2 / 2')).toBeInTheDocument();
+    await expect(within(gallery).getByText(componentsTexts.gallery.position({ kind: labels.galleryKind, position: 2, total: 2 }))).toBeInTheDocument();
     await expect(within(gallery).getByRole('slider')).toBeInTheDocument();
-    await userEvent.click(within(gallery).getByRole('button', { name: 'Закрыть' }));
+    await userEvent.click(within(gallery).getByRole('button', { name: commonTexts.close }));
     await waitFor(() => expect(body.queryByRole('dialog')).not.toBeInTheDocument());
     await userEvent.click(canvas.getByRole('button', { name: labels.apply }));
     await waitFor(() => expect(canvas.getByTestId('saved-materials')).toHaveTextContent('Сохранены кандидаты: K01, K02. Все требуют отдельного утверждения.'));
@@ -296,10 +298,10 @@ export const Refused: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Причина отказа')).toBeInTheDocument();
+    await expect(canvas.getByText(labels.refusalReason)).toBeInTheDocument();
     // В отказе нечего дорабатывать: подсказка ведёт к исправлению замечания через отклонение.
     await expect(canvas.getByText(productionTexts.productionProposalPreview.refusedHint)).toBeVisible();
-    await expect(canvas.queryByText('Причина проверки')).not.toBeInTheDocument();
+    await expect(canvas.queryByText(labels.validationReason)).not.toBeInTheDocument();
     await expect(canvas.getByRole('button', { name: labels.apply })).toBeDisabled();
   }
 };
@@ -425,7 +427,7 @@ export const LongDialog: Story = {
     // Длинный сохранённый текст модели прокручивается локально и тоже доступен с клавиатуры.
     await expect(canvas.getByRole('region', { name: 'Сохранённые материалы' })).toHaveAttribute('tabindex', '0');
     await userEvent.click(canvas.getByRole('button', { name: dialogLabels.open }));
-    let dialog = body.getByRole('dialog', { name: /Предложение для производства/ });
+    let dialog = body.getByRole('dialog', { name: dialogLabels.title({ stage: productionTexts.passLabels.description }) });
     await waitFor(() => expect(within(dialog).getByRole('button', { name: dialogLabels.close })).toBeVisible());
     // Колонки прокручиваются локально и доступны с клавиатуры под своими заголовками.
     for (const name of [productionTexts.productionProposalPreview.current, productionTexts.productionProposalPreview.proposed]) {
@@ -436,7 +438,7 @@ export const LongDialog: Story = {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(body.queryByRole('dialog')).not.toBeInTheDocument());
     await userEvent.click(canvas.getByRole('button', { name: dialogLabels.open }));
-    dialog = body.getByRole('dialog', { name: /Предложение для производства/ });
+    dialog = body.getByRole('dialog', { name: dialogLabels.title({ stage: productionTexts.passLabels.description }) });
     // Повторно открытый диалог становится доступным после начала появления, как и при первом открытии.
     await waitFor(() => expect(within(dialog).getByRole('button', { name: labels.apply })).toBeVisible());
     await userEvent.click(within(dialog).getByRole('button', { name: labels.apply }));
@@ -449,7 +451,7 @@ export const LongDialog: Story = {
     await expect(canvas.getByTestId('saved-materials')).toHaveTextContent('Предложенный фрагмент 1.');
     await userEvent.click(canvas.getByRole('button', { name: 'Сбросить модель' }));
     await userEvent.click(canvas.getByRole('button', { name: dialogLabels.open }));
-    await expect(body.getByRole('dialog', { name: /Предложение для производства/ })).toBeInTheDocument();
+    await expect(body.getByRole('dialog', { name: dialogLabels.title({ stage: productionTexts.passLabels.description }) })).toBeInTheDocument();
     await userEvent.click(body.getByRole('button', { name: dialogLabels.close }));
     await waitFor(() => expect(body.queryByRole('dialog')).not.toBeInTheDocument());
   }

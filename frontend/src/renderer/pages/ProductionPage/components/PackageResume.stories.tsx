@@ -1,10 +1,14 @@
 /** Продолжение существующей попытки и ручное выяснение исхода никогда не выполняют новую платную отправку. */
+import { testProviderInfo } from '@shared/testing/media-provider';
+import { OFFLINE_MESSAGE } from '../../../network';
+import { withoutSubmission } from '../../../testing/productionPlay';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { productionTexts } from '@shared/texts/production';
 import { RECEIVE_ERROR, receivingPackage, resultStoryOptions, ResumeStory } from '../../../testing/resultStories';
 
 const meta = {
+  ...withoutSubmission,
   title: 'Производство/Пакет/Получение результата',
   component: ResumeStory,
   // Подтверждение и галерея управляют фокусом: взаимодействия выполняются только в Canvas.
@@ -21,16 +25,15 @@ export const ExistingId: Story = {
     // Строка получения называет модель запроса, а не служебную команду провайдера.
     await expect(canvas.getByText(`${productionTexts.packageResume.receivingVideo}`, { exact: false })).toHaveTextContent('Демонстрационная модель');
     await expect(canvas.getByText(`${productionTexts.packageResume.receivingVideo}`, { exact: false })).not.toHaveTextContent('image_to_video');
-    await userEvent.click(canvas.getByRole('button', { name: 'Продолжить получение' }));
-    await expect(canvas.getByRole('button', { name: 'Продолжить получение' })).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: productionTexts.packageResume.resume }));
+    await expect(canvas.getByRole('button', { name: productionTexts.packageResume.resume })).toBeDisabled();
     await canvas.findByText('Получение продолжено по ID: demo-video-01');
     await waitFor(() => expect(canvas.getByTestId('delivery-state')).toHaveTextContent('Статус: downloaded; ID: demo-video-01'));
-    await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('получение: 1');
-    await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('отправка: 0');
+    await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('получение: 1;');
     await expect(canvas.getByText('Принять полученный результат?')).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: 'Сбросить модель' }));
-    await expect(canvas.getByRole('button', { name: 'Продолжить получение' })).toBeEnabled();
-    await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('получение: 0');
+    await expect(canvas.getByRole('button', { name: productionTexts.packageResume.resume })).toBeEnabled();
+    await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('получение: 0;');
   }
 };
 
@@ -39,12 +42,12 @@ export const FailureRetry: Story = {
   parameters: { songframe: resultStoryOptions({ pkg: receivingPackage('download_failed'), failFirst: true }) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Продолжить получение' }));
+    await userEvent.click(canvas.getByRole('button', { name: productionTexts.packageResume.resume }));
     await canvas.findByText(RECEIVE_ERROR);
     await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('Статус: download_failed; ID: demo-video-01');
-    await userEvent.click(canvas.getByRole('button', { name: 'Продолжить получение' }));
+    await userEvent.click(canvas.getByRole('button', { name: productionTexts.packageResume.resume }));
     await waitFor(() => expect(canvas.getByTestId('delivery-state')).toHaveTextContent('Статус: downloaded; ID: demo-video-01'));
-    await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('получение: 2');
+    await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('получение: 2;');
     await expect(canvas.queryByText(RECEIVE_ERROR)).not.toBeInTheDocument();
   }
 };
@@ -56,21 +59,21 @@ export const PartialDownload: Story = {
     const canvas = within(canvasElement);
     const original = canvasElement.querySelector('video');
     await expect(original).toBeInTheDocument();
-    await expect(canvas.queryByRole('button', { name: 'Принять' })).not.toBeInTheDocument();
-    await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('оригиналов: 1');
+    await expect(canvas.queryByRole('button', { name: productionTexts.verdictLabels.accept })).not.toBeInTheDocument();
+    await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('оригиналов: 1;');
     // Тот же файл оригинала; метка ?v= — токен результата, он меняется с составом полученных оригиналов.
     const file = (): string | undefined => canvasElement.querySelector('video')?.getAttribute('src')?.split('?')[0];
     const source = file();
     await expect(source).toBeTruthy();
-    await userEvent.click(canvas.getByRole('button', { name: 'Продолжить получение' }));
+    await userEvent.click(canvas.getByRole('button', { name: productionTexts.packageResume.resume }));
     await canvas.findByText(RECEIVE_ERROR);
     await expect(file()).toBe(source);
     await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('Статус: download_partial');
-    await expect(canvas.queryByRole('button', { name: 'Принять' })).not.toBeInTheDocument();
-    await userEvent.click(canvas.getByRole('button', { name: 'Продолжить получение' }));
+    await expect(canvas.queryByRole('button', { name: productionTexts.verdictLabels.accept })).not.toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: productionTexts.packageResume.resume }));
     await waitFor(() => expect(canvas.getByTestId('delivery-state')).toHaveTextContent('Статус: downloaded'));
     await expect(file()).toBe(source);
-    await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('оригиналов: 1');
+    await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('оригиналов: 1;');
   }
 };
 
@@ -79,13 +82,12 @@ export const ImageExistingId: Story = {
   parameters: { songframe: resultStoryOptions({ pkg: receivingPackage('outputs_pending', { kind: 'image' }) }) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(/Получение изображения · опора K02/)).toBeInTheDocument();
-    await userEvent.click(canvas.getByRole('button', { name: 'Продолжить получение' }));
-    await canvas.findByRole('button', { name: 'Выбрать как опору' });
+    await expect(canvas.getByText(productionTexts.packageResume.receivingImage({ frameId: 'K02' }), { exact: false })).toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: productionTexts.packageResume.resume }));
+    await canvas.findByRole('button', { name: productionTexts.packageResult.select });
     await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('Статус: downloaded; ID: demo-image-01');
     await expect(canvas.getByText('Опора K02: кандидат не выбран; утверждена: false.')).toBeInTheDocument();
-    await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('выбор кандидата: 0');
-    await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('отправка: 0');
+    await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('выбор кандидата: 0;');
   }
 };
 
@@ -94,12 +96,11 @@ export const UnknownAttach: Story = {
   parameters: { songframe: resultStoryOptions({ pkg: receivingPackage('submission_unknown', { unknown: true }) }, true) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.queryByRole('button', { name: 'Продолжить получение' })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: productionTexts.packageResume.resume })).not.toBeInTheDocument();
     // Ручной результат доступен без сети: файл уже скачан пользователем из истории сервиса.
-    await userEvent.click(canvas.getByRole('button', { name: 'Загрузить результат вручную' }));
+    await userEvent.click(canvas.getByRole('button', { name: productionTexts.packageResume.upload }));
     await waitFor(() => expect(canvas.getByTestId('delivery-state')).toHaveTextContent('Статус: downloaded; ID: нет; ручной результат: true'));
-    await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('выбор файлов: 1');
-    await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('отправка: 0');
+    await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('выбор файлов: 1;');
     await expect(canvasElement.querySelector('video')).toBeInTheDocument();
   }
 };
@@ -109,10 +110,10 @@ export const CancelFilePicker: Story = {
   parameters: { songframe: resultStoryOptions({ pkg: receivingPackage('submitting', { unknown: true }), cancelPicker: true }) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Загрузить результат вручную' }));
-    await waitFor(() => expect(canvas.getByTestId('delivery-state')).toHaveTextContent('выбор файлов: 1'));
+    await userEvent.click(canvas.getByRole('button', { name: productionTexts.packageResume.upload }));
+    await waitFor(() => expect(canvas.getByTestId('delivery-state')).toHaveTextContent('выбор файлов: 1;'));
     await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('Статус: submitting; ID: нет; ручной результат: false; оригиналов: 0');
-    await expect(canvas.getByRole('button', { name: 'Задание не создано' })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: productionTexts.packageResume.notCreated })).toBeEnabled();
   }
 };
 
@@ -122,24 +123,23 @@ export const NotCreated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const screen = within(canvasElement.ownerDocument.body);
-    await userEvent.click(canvas.getByRole('button', { name: 'Задание не создано' }));
+    await userEvent.click(canvas.getByRole('button', { name: productionTexts.packageResume.notCreated }));
     let dialog = await screen.findByRole('dialog');
     await expect(within(dialog).getByRole('alert')).toHaveTextContent(productionTexts.packageResume.duplicateWarning);
     await waitFor(() => expect(dialog).toBeVisible());
-    await expect(within(dialog).getByText(/повторная отправка спишет кредиты ещё раз/)).toBeInTheDocument();
+    await expect(within(dialog).getByRole('alert')).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('Статус: submission_unknown');
-    await userEvent.click(canvas.getByRole('button', { name: 'Задание не создано' }));
+    await userEvent.click(canvas.getByRole('button', { name: productionTexts.packageResume.notCreated }));
     dialog = await screen.findByRole('dialog');
     await waitFor(() => expect(dialog).toBeVisible());
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Задание не создано' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: productionTexts.packageResume.notCreatedConfirm }));
     await canvas.findByText(/Требуются новая оценка стоимости и отдельное подтверждение отправки/);
     await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('Статус: prepared; ID: нет');
-    await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('отправка: 0');
     await userEvent.click(canvas.getByRole('button', { name: 'Сбросить модель' }));
     await expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    await expect(canvas.getByRole('button', { name: 'Задание не создано' })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: productionTexts.packageResume.notCreated })).toBeEnabled();
   }
 };
 
@@ -148,11 +148,11 @@ export const ManualInterrupted: Story = {
   parameters: { songframe: resultStoryOptions({ pkg: receivingPackage('downloaded', { manual: true }) }) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.queryByRole('button', { name: 'Загрузить результат вручную' })).not.toBeInTheDocument();
-    await userEvent.click(canvas.getByRole('button', { name: 'Продолжить получение' }));
-    await waitFor(() => expect(canvas.queryByRole('button', { name: 'Продолжить получение' })).not.toBeInTheDocument());
+    await expect(canvas.queryByRole('button', { name: productionTexts.packageResume.upload })).not.toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: productionTexts.packageResume.resume }));
+    await waitFor(() => expect(canvas.queryByRole('button', { name: productionTexts.packageResume.resume })).not.toBeInTheDocument());
     await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('Статус: downloaded; ID: нет; ручной результат: true; оригиналов: 1');
-    await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('выбор файлов: 0');
+    await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('выбор файлов: 0;');
   }
 };
 
@@ -162,8 +162,8 @@ export const Busy: Story = {
   parameters: { songframe: resultStoryOptions({ pkg: receivingPackage('submission_unknown', { unknown: true }) }) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Загрузить результат вручную' })).toBeDisabled();
-    await expect(canvas.getByRole('button', { name: 'Задание не создано' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: productionTexts.packageResume.upload })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: productionTexts.packageResume.notCreated })).toBeDisabled();
   }
 };
 
@@ -172,9 +172,9 @@ export const Offline: Story = {
   parameters: { songframe: resultStoryOptions({ pkg: receivingPackage() }, true) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const button = canvas.getByRole('button', { name: 'Продолжить получение' });
+    const button = canvas.getByRole('button', { name: productionTexts.packageResume.resume });
     await expect(button).toBeDisabled();
-    await expect(button).toHaveAttribute('title', expect.stringMatching(/сети|интернет/i));
+    await expect(button).toHaveAttribute('title', expect.stringContaining(OFFLINE_MESSAGE));
   }
 };
 
@@ -182,9 +182,9 @@ export const ProviderUnavailable: Story = {
   name: 'Программа провайдера отсутствует · причина блокировки',
   args: { providerAvailable: false },
   play: async ({ canvasElement }) => {
-    const button = within(canvasElement).getByRole('button', { name: 'Продолжить получение' });
+    const button = within(canvasElement).getByRole('button', { name: productionTexts.packageResume.resume });
     await expect(button).toBeDisabled();
-    await expect(button).toHaveAttribute('title', expect.stringContaining('Программа Тестовый сервис не найдена'));
+    await expect(button).toHaveAttribute('title', expect.stringContaining(productionTexts.packageResume.providerMissing({ title: testProviderInfo.title })));
   }
 };
 
@@ -207,6 +207,5 @@ export const ResetInterrupted: Story = {
     await expect(canvas.queryByRole('button', { name: productionTexts.packageResume.upload })).not.toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: productionTexts.packageResume.finishReset }));
     await expect(canvas.queryByRole('button', { name: productionTexts.packageResume.finishReset })).not.toBeInTheDocument();
-    await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('отправка: 0');
   }
 };

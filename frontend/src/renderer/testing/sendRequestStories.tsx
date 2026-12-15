@@ -17,7 +17,7 @@ import { DELIVERY_PROJECT, deliveryJob, deliveryPackage, deliveryQuote } from '.
 import { createStoryApi, type StoryOptions } from './storybook';
 
 export interface SendRequestOptions {
-  quote?: 'known' | 'unknown' | 'insufficient' | 'mismatch';
+  quote?: 'known' | 'unknown' | 'unknownBalance' | 'insufficient' | 'mismatch';
   quotePending?: boolean;
   failQuoteOnce?: boolean;
   failSubmitOnce?: boolean;
@@ -139,6 +139,7 @@ export function sendRequestOptions(options: SendRequestOptions = {}): StoryOptio
             const quote = deliveryQuote(model.package, {
               token: `send-story-quote-${++tokenSequence}`,
               ...(options.quote === 'unknown' ? { credits: null, verdict: 'cost_or_balance_unknown' } : {}),
+              ...(options.quote === 'unknownBalance' ? { balance: null, verdict: 'cost_or_balance_unknown' } : {}),
               ...(options.quote === 'insufficient' ? { balance: 2, verdict: 'insufficient_balance' } : {}),
               ...(options.quote === 'mismatch' ? { requestSha: '0'.repeat(64) } : {}),
               looks: structuredClone(options.lookChecks ?? [])

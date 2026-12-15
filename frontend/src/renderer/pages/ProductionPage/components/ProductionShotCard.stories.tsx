@@ -1,4 +1,5 @@
 /** Шапка плана: выбор попытки, редкие действия в меню и принятое видео производного плана. */
+import { withoutSubmission } from '../../../testing/productionPlay';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { ProductionShotStory, productionShot, preparedPackage, queuedPackage, RETRY_ERROR } from '../../../testing/productionQueueStories';
@@ -27,6 +28,7 @@ async function expectRetryBlocked(canvasElement: HTMLElement, reason: string) {
 }
 
 const meta = {
+  ...withoutSubmission,
   title: 'Производство/Планы/Карточка плана',
   component: ProductionShotStory,
   // Подтверждение повтора управляет фокусом и выполняется только в отдельном Canvas.
@@ -343,7 +345,7 @@ export const PrepareRetry: Story = {
     await expect(canvas.queryByText(/Открыт пакет:/)).not.toBeInTheDocument();
     await userEvent.click(within(await chooseRetry(canvasElement)).getByRole('button', { name: confirmRetry }));
     await canvas.findByText(/Подготовка повтора M02: выполнено/);
-    await expect(canvas.getByText(/Открыт пакет: plan\/batches\/M02-attempt-01\. Отправок генерации: 0/)).toBeInTheDocument();
+    await expect(canvas.getByText(/Открыт пакет: plan\/batches\/M02-attempt-01\./)).toBeInTheDocument();
     await expect(canvas.getByTestId('shot-model')).toHaveTextContent(`Попыток: 1. ${KEEPS_ASSET}`);
     await userEvent.click(canvas.getByRole('button', { name: 'Сбросить модель' }));
     await expect(canvas.queryByText(/Открыт пакет:/)).not.toBeInTheDocument();

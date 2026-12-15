@@ -80,6 +80,18 @@ func publicationWait(t *testing.T, signal <-chan struct{}) {
 	}
 }
 
+// checkSnapshotRefusal отличает смену проекта во время рендера от отказа
+// до рендера по уже устаревшему снимку сценария в самом черновике.
+func checkSnapshotRefusal(t *testing.T, result *toolrt.Dict, err error) {
+	t.Helper()
+	if result != nil || !errors.Is(err, projectfs.ErrSnapshotChanged) {
+		t.Fatalf("ожидался отказ из-за изменения проекта: %v, %v", result, err)
+	}
+	if err.Error() != projectfs.ErrSnapshotChanged.Error() || strings.TrimSpace(err.Error()) == "" {
+		t.Fatal("потеряно объяснение смены снимка")
+	}
+}
+
 // TestPublicationConcurrentMontagesKeepOneRevision запускает обе подготовки до публикации:
 // второй монтаж обязан отказаться по общему снимку, не смешав комплекты первого.
 func TestPublicationConcurrentMontagesKeepOneRevision(t *testing.T) {
@@ -182,12 +194,7 @@ func TestPublicationConcurrentMontagesKeepOneRevision(t *testing.T) {
 	if firstErr != nil || firstResult == nil || firstResult.Value("revision") != ids[0] || firstResult.Value("status") != "applied" {
 		t.Fatalf("первая публикация: %v, %v", firstResult, firstErr)
 	}
-	if secondResult != nil || !errors.Is(secondErr, projectfs.ErrSnapshotChanged) {
-		t.Fatalf("второй монтаж не отказал по общей свежести: %v, %v", secondResult, secondErr)
-	}
-	if secondErr.Error() != projectfs.ErrSnapshotChanged.Error() || strings.TrimSpace(secondErr.Error()) == "" {
-		t.Fatal("потеряно объяснение смены снимка")
-	}
+	checkSnapshotRefusal(t, secondResult, secondErr)
 	select {
 	case <-secondPublishing:
 		t.Fatal("второй монтаж попытался заменить файл после первой публикации")

@@ -1,38 +1,24 @@
 package montage
 
+import "errors"
+
 // Тексты ошибок монтажа: Go возвращает готовые фразы, renderer показывает их как есть.
 const (
-	textRelativePathRequired = "Укажите относительный путь от корня проекта через /."
-	textInvalidData          = "Некорректная структура данных."
-	textInvalidDraftID       = "Некорректный идентификатор монтажного черновика."
-	textEmptyScenario        = "В сценарии пока нет планов. Добавьте их на странице «Сценарий»."
-	textInvalidScenario      = "Не удалось прочитать сценарий. Проверьте и исправьте его на странице «Сценарий»."
-	textLyricTimingMissing   = "Разметка строк песни недоступна. Создайте её на странице «Тайминги»."
-	textLyricTrackChanged    = "Разметка относится к другому треку. Проверьте её на странице «Тайминги»."
-	textLyricTimingInvalid   = "Разметка не соответствует тексту или содержит неверные границы. Проверьте её на странице «Тайминги»."
-	textLyricTimingEmpty     = "В разметке пока нет строк песни. Добавьте их на странице «Тайминги»."
-	labelSceneMaterials      = "описание материалов плана"
-	labelWorkflow            = "состояние рабочего пакета"
-	labelRequest             = "запрос рабочего пакета"
-	labelAttempt             = "результат попытки генерации"
-	labelDraft               = "монтажный черновик"
-	textSceneCard            = "Карточка плана"
-	textInvalidDraft         = "Некорректная структура монтажного черновика."
-	textSnapshotMissing      = "Черновик не содержит снимок сценария и манифестов."
-	textInvalidAudioBounds   = "Некорректные кадровые границы музыки."
-	textDuplicateClip        = "Коды планов и идентификаторы фрагментов должны быть неповторяющимися."
-	textTotalLengthExceeded  = "Суммарная длина монтажа слишком велика."
-	textLengthMismatch       = "Длина видеодорожки должна совпадать с выбранным участком музыки."
-	textAudioChanged         = "Выбранная музыка не совпадает с текущим треком проекта."
-	textAudioBoundsExceeded  = "Выбранный участок выходит за пределы музыки."
-	textExportStep           = "Сборка ручной пробы"
-	textRegistryChanged      = "Сценарий изменился: заново откройте материалы перед применением."
-	textManifestsChanged     = "Манифесты комплектов изменились: заново откройте материалы перед применением."
-	textApplyStep            = "Применение ручного монтажа к планам"
-	textExportVideoMissing   = "Готовая видеопроба не найдена. Дождитесь успешного экспорта."
-	textExportRecipeMissing  = "Экспорт ещё не завершён: нет рецепта готовой пробы."
-	textExportUnconfirmed    = "Нет подтверждения успешной сборки пробы."
-	textExportDestination    = "Выберите папку для показа результата вне source, assets и plan: здесь хранятся рабочие материалы проекта."
+	textInvalidData        = "Некорректная структура данных."
+	textEmptyScenario      = "В сценарии пока нет планов. Добавьте их на странице «Сценарий»."
+	textInvalidScenario    = "Не удалось прочитать сценарий. Проверьте и исправьте его на странице «Сценарий»."
+	textLyricTimingMissing = "Разметка строк песни недоступна. Создайте её на странице «Тайминги»."
+	textLyricTrackChanged  = "Разметка относится к другому треку. Проверьте её на странице «Тайминги»."
+	textLyricTimingInvalid = "Разметка не соответствует тексту или содержит неверные границы. Проверьте её на странице «Тайминги»."
+	textLyricTimingEmpty   = "В разметке пока нет строк песни. Добавьте их на странице «Тайминги»."
+	labelSceneMaterials    = "описание материалов плана"
+	labelWorkflow          = "состояние рабочего пакета"
+	labelRequest           = "запрос рабочего пакета"
+	labelAttempt           = "результат попытки генерации"
+	labelDraft             = "монтажный черновик"
+	textSceneCard          = "Карточка плана"
+	textExportStep         = "Сборка ручной пробы"
+	textApplyStep          = "Применение ручного монтажа к планам"
 
 	// textScenarioRequired — commonTexts.scenario.requiredForWork.
 	textScenarioRequired = "Сначала нужен сценарий. Создайте его на странице «Сценарий»."
@@ -96,3 +82,23 @@ func textRecoveryBackupCorrupt(path, directory string) string {
 func textLocalReadFailed(path, reason string) string {
 	return "Не удалось прочитать " + path + ": " + reason + ". Файл сохранён; исправьте его или перенесите в резервную папку."
 }
+
+// Причины отказов без параметров различимы даже при совпадающих подписях.
+var (
+	errRelativePathRequired = errors.New("Укажите относительный путь от корня проекта через /.")
+	errInvalidDraftID       = errors.New("Некорректный идентификатор монтажного черновика.")
+	errInvalidDraft         = errors.New("Некорректная структура монтажного черновика.")
+	errSnapshotMissing      = errors.New("Черновик не содержит снимок сценария и манифестов.")
+	errInvalidAudioBounds   = errors.New("Некорректные кадровые границы музыки.")
+	errDuplicateClip        = errors.New("Коды планов и идентификаторы фрагментов должны быть неповторяющимися.")
+	errTotalLengthExceeded  = errors.New("Суммарная длина монтажа слишком велика.")
+	errLengthMismatch       = errors.New("Длина видеодорожки должна совпадать с выбранным участком музыки.")
+	errAudioChanged         = errors.New("Выбранная музыка не совпадает с текущим треком проекта.")
+	errAudioBoundsExceeded  = errors.New("Выбранный участок выходит за пределы музыки.")
+	errRegistryChanged      = errors.New("Сценарий изменился: заново откройте материалы перед применением.")
+	errManifestsChanged     = errors.New("Манифесты комплектов изменились: заново откройте материалы перед применением.")
+	errExportVideoMissing   = errors.New("Готовая видеопроба не найдена. Дождитесь успешного экспорта.")
+	errExportRecipeMissing  = errors.New("Экспорт ещё не завершён: нет рецепта готовой пробы.")
+	errExportUnconfirmed    = errors.New("Нет подтверждения успешной сборки пробы.")
+	errExportDestination    = errors.New("Выберите папку для показа результата вне source, assets и plan: здесь хранятся рабочие материалы проекта.")
+)

@@ -6,12 +6,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"image/png"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"reflect"
 	"slices"
-	"sort"
 	"strings"
 	"testing"
 
@@ -329,7 +328,7 @@ func injectIDs(t *testing.T, ids []string) {
 // TestApplyMontageGolden запускает Run на каждом случае эталона и сверяет коды, потоки
 // и всё изменённое дерево проекта: тексты манифестов, журналов, реестра, статуса и представлений
 // побайтно, новые MP4 — SHA-256, размером и сводкой ffprobe. ID транзакций выдаются те же, что в
-// эталоне. Карточки аниматика (PNG) сверяются отдельным правилом: см. cardsDiffer.
+// эталоне. Карточки аниматика (PNG) сверяются отдельным правилом: см. cardExpectations.
 // Без FFmpeg пропускаются случаи с медиа и с проверкой длины источника ffprobe; при другой версии
 // FFmpeg пропускаются случаи, публикующие новые MP4.
 func TestApplyMontageGolden(t *testing.T) {
@@ -359,7 +358,16 @@ func TestApplyMontageGolden(t *testing.T) {
 				for position, arg := range step.Args {
 					args[position] = real(arg, project, inputs)
 				}
+				inputFiles := golden.BundleTree(t, inputs)
 				output := Run(context.Background(), project, args)
+				if !maps.Equal(inputFiles, golden.BundleTree(t, inputs)) {
+					t.Errorf("шаг %d изменил исходные черновики", index)
+				}
+				// Первое восстановление уже должно вернуть все файлы. Повтор
+				// с тем же журналом не должен дописывать пропущенные изменения.
+				if index+1 < len(item.Steps) && slices.Contains(args, "--recover") && slices.Equal(step.Args, item.Steps[index+1].Args) {
+					compareTrees(t, project, before, snapshot(t, project, base, true), item)
+				}
 				want := item.Expected.Steps[index]
 				mark := func(text string) string {
 					return strings.ReplaceAll(strings.ReplaceAll(text, project, "<project>"), inputs, "<inputs>")
@@ -370,91 +378,78 @@ func TestApplyMontageGolden(t *testing.T) {
 				}
 			}
 			after := snapshot(t, project, base, true)
-			pngRoot = project
-			compareTrees(t, before, after, item)
+			compareTrees(t, project, before, after, item)
 		})
 	}
 }
 
-// compareTrees сверяет changed/removed эталона с фактической разностью снимков.
-func compareTrees(t *testing.T, before, after map[string]treeEntry, item goldenCase) {
+// cardExpectations учитывает различия байтов PNG между отрисовщиками. Пути,
+// размеры и исходные версии задаёт образец. Квитанция должна ссылаться на
+// опубликованные PNG, журнал — на каждую замену с точной резервной копией.
+func cardExpectations(t *testing.T, project string, before, after, want map[string]treeEntry) {
 	t.Helper()
-	compareTreesIn(t, before, after, item)
-}
-
-// pngRoot — корень проекта случая для checkPNG (задаётся тестом перед сравнением).
-var pngRoot string
-
-// cardPNG — карточка аниматика в проекте или её резервная копия в журнале монтажа.
-func cardPNG(name string) bool {
-	if !strings.HasSuffix(name, ".png") {
-		return false
-	}
-	directory := filepath.ToSlash(filepath.Dir(name))
-	return directory == "plan/animatic/cards" || (strings.HasPrefix(directory, History+"/") && strings.HasSuffix(directory, "/before/plan/animatic/cards"))
-}
-
-// checkPNG — перерисованная карточка остаётся PNG 1280×720.
-func checkPNG(t *testing.T, after map[string]treeEntry, name string) {
-	t.Helper()
-	file, err := os.Open(filepath.Join(pngRoot, filepath.FromSlash(name)))
-	if err != nil {
-		t.Errorf("%s: %v", name, err)
+	const manifest = "plan/animatic/cards/manifest.json"
+	receiptFile, ok := want[manifest]
+	if !ok {
 		return
 	}
-	defer file.Close()
-	config, err := png.DecodeConfig(file)
-	if err != nil || config.Width != 1280 || config.Height != 720 {
-		t.Errorf("%s: не PNG 1280×720: %v", name, err)
+	receipt := golden.ParseDict(t, *receiptFile.Text)
+	cards := receipt.Value("cards").(*toolrt.Dict)
+	for _, sid := range cards.Keys() {
+		card := cards.Value(sid).(*toolrt.Dict)
+		name := card.Value("path").(string)
+		data, err := os.ReadFile(join(project, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		config, err := png.DecodeConfig(bytes.NewReader(data))
+		if err != nil || config.Width != 1280 || config.Height != 720 {
+			t.Fatalf("%s: не PNG 1280×720: %v", name, err)
+		}
+		card.Set("sha256", after[name].SHA256)
 	}
-}
-
-// maskCards — текст для сравнения без SHA-256 PNG карточек: в квитанции карточек — маркер вместо
-// SHA файла, в журнале монтажа — без строк карточек и с маркером SHA новой квитанции. Байты
-// PNG карточек эталоном не фиксируются (как в эталоне scene-views); остальное сравнивается
-// побайтно.
-func maskCards(t *testing.T, name, text string) string {
-	t.Helper()
-	switch {
-	case name == "plan/animatic/cards/manifest.json":
-		value, err := toolrt.LoadsJSON(text)
+	encode := func(name string, value *toolrt.Dict) {
+		data, err := JSONBytes(value)
 		if err != nil {
-			return text
+			t.Fatal(err)
 		}
-		if cards, ok := value.(*toolrt.Dict).Value("cards").(*toolrt.Dict); ok {
-			for _, sid := range cards.Keys() {
-				cards.Value(sid).(*toolrt.Dict).Set("sha256", "<sha256>")
-			}
+		text := string(data)
+		want[name] = treeEntry{Text: &text}
+	}
+	encode(manifest, receipt)
+	for _, name := range slices.Collect(maps.Keys(want)) {
+		if !strings.HasPrefix(name, History+"/") || !strings.HasSuffix(name, "/journal.json") {
+			continue
 		}
-		masked, _ := toolrt.DumpsJSON(value, toolrt.Indented)
-		return masked
-	case strings.HasPrefix(name, History+"/") && strings.HasSuffix(name, "/journal.json"):
-		value, err := toolrt.LoadsJSON(text)
-		if err != nil {
-			return text
-		}
-		journal := value.(*toolrt.Dict)
+		journal := golden.ParseDict(t, *want[name].Text)
 		files := []any{}
-		for _, raw := range journal.Value("files").([]any) {
-			entry := raw.(*toolrt.Dict)
+		for _, v := range journal.Value("files").([]any) {
+			entry := v.(*toolrt.Dict)
 			path := entry.Value("path").(string)
-			if cardPNG(path) {
-				continue
-			}
-			if path == "plan/animatic/cards/manifest.json" {
-				entry.Set("after", "<sha256>")
+			switch {
+			case path == manifest:
+				digest, err := sha(join(project, path))
+				if err != nil {
+					t.Fatal(err)
+				}
+				entry.Set("after", digest)
+			case strings.HasPrefix(path, "plan/animatic/cards/") && strings.HasSuffix(path, ".png"):
+				if sameEntry(before[path], after[path]) {
+					continue
+				}
+				entry.Set("after", after[path].SHA256)
+				want[path] = treeEntry{SHA256: after[path].SHA256}
+				want[strings.TrimSuffix(name, "journal.json")+"before/"+path] = before[path]
 			}
 			files = append(files, entry)
 		}
 		journal.Set("files", files)
-		masked, _ := toolrt.DumpsJSON(journal, toolrt.Indented)
-		return masked
+		encode(name, journal)
 	}
-	return text
 }
 
-// compareTreesIn — сравнение снимков с правилом карточек.
-func compareTreesIn(t *testing.T, before, after map[string]treeEntry, item goldenCase) {
+// compareTrees сверяет все записи и удаления, включая историю применения.
+func compareTrees(t *testing.T, project string, before, after map[string]treeEntry, item goldenCase) {
 	t.Helper()
 	got := map[string]treeEntry{}
 	for name, entry := range after {
@@ -468,42 +463,25 @@ func compareTreesIn(t *testing.T, before, after map[string]treeEntry, item golde
 			removed = append(removed, name)
 		}
 	}
-	sort.Strings(removed)
-	if !reflect.DeepEqual(removed, item.Expected.Removed) && !(len(removed) == 0 && len(item.Expected.Removed) == 0) {
+	slices.Sort(removed)
+	if !slices.Equal(removed, item.Expected.Removed) {
 		t.Errorf("удалены %v, ожидалось %v", removed, item.Expected.Removed)
 	}
-	names := map[string]bool{}
-	for name := range got {
-		names[name] = true
+	want := map[string]treeEntry{}
+	for name, raw := range item.Expected.Changed {
+		want[name] = expectedEntry(t, raw)
 	}
-	for name := range item.Expected.Changed {
-		names[name] = true
-	}
-	sorted := make([]string, 0, len(names))
-	for name := range names {
-		sorted = append(sorted, name)
-	}
-	sort.Strings(sorted)
-	for _, name := range sorted {
-		raw, expected := item.Expected.Changed[name]
+	cardExpectations(t, project, before, after, want)
+	for _, name := range slices.Sorted(maps.Keys(want)) {
 		entry, changed := got[name]
-		if cardPNG(name) && changed && !expected {
-			// Перерисованная карточка: байты PNG эталоном не фиксируются (правило scene-views).
-			checkPNG(t, after, name)
-			continue
+		if !changed {
+			t.Errorf("нет изменения %s: ожидалось %s", name, describe(want[name]))
+		} else if !sameEntry(want[name], entry) {
+			t.Errorf("%s:\n got  %s\n want %s", name, describe(entry), describe(want[name]))
 		}
-		if expected && changed && entry.Text != nil {
-			if want := expectedEntry(t, raw); want.Text != nil && maskCards(t, name, *want.Text) == maskCards(t, name, *entry.Text) {
-				continue
-			}
-		}
-		switch {
-		case !expected:
-			t.Errorf("лишнее изменение %s: %s", name, describe(entry))
-		case !changed:
-			t.Errorf("нет изменения %s: ожидалось %s", name, describe(expectedEntry(t, raw)))
-		case !sameEntry(expectedEntry(t, raw), entry):
-			t.Errorf("%s:\n got  %s\n want %s", name, describe(entry), describe(expectedEntry(t, raw)))
-		}
+		delete(got, name)
+	}
+	for _, name := range slices.Sorted(maps.Keys(got)) {
+		t.Errorf("лишнее изменение %s: %s", name, describe(got[name]))
 	}
 }

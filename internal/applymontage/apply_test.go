@@ -127,6 +127,30 @@ func sameFiles(t *testing.T, want, got map[string][]byte) {
 // boundary — перенос стыка M01/M02 (два клипа).
 var boundary = []interval{{"M01", 0, 255}, {"M02", 5, 110}}
 
+// checkStoppedMontage проверяет, что после сбоя сохранён именно переданный
+// черновик, а при следующем запуске не понадобится повторять завершённый откат.
+func checkStoppedMontage(t *testing.T, root string, draft *toolrt.Dict, state string) {
+	t.Helper()
+	journals := toolrt.Glob(filepath.Join(root, filepath.FromSlash(History)), "*/journal.json")
+	if len(journals) != 1 {
+		t.Fatalf("журналы %v", journals)
+	}
+	journal, err := toolrt.LoadJSONFile(journals[0])
+	if err != nil || journal.(*toolrt.Dict).Value("state") != state {
+		t.Fatalf("журнал %v: %v", journal, err)
+	}
+	if _, err := os.Stat(filepath.Join(filepath.Dir(journals[0]), "staging")); !os.IsNotExist(err) {
+		t.Fatalf("staging не удалён: %v", err)
+	}
+	if state == "failed" && toolrt.Exists(filepath.Join(filepath.Dir(journals[0]), "before")) {
+		t.Fatal("до отказа началось резервирование файлов проекта")
+	}
+	saved, err := toolrt.LoadJSONFile(filepath.Join(filepath.Dir(journals[0]), "draft.json"))
+	if err != nil || !toolrt.Equal(saved, draft) {
+		t.Fatalf("не сохранён черновик в истории: %v", err)
+	}
+}
+
 // TestRenderFailureHasNoPartialMutation — ошибка второго рендера не меняет проект.
 func TestRenderFailureHasNoPartialMutation(t *testing.T) {
 	root := sampleProject(t)
@@ -148,6 +172,7 @@ func TestRenderFailureHasNoPartialMutation(t *testing.T) {
 		t.Fatalf("рендеров %d", calls)
 	}
 	sameFiles(t, before, projectFiles(t, root))
+	checkStoppedMontage(t, root, draft, "failed")
 	if Active() {
 		t.Fatal("признак применения не снят после ошибки")
 	}
@@ -171,10 +196,9 @@ func TestChangeDuringRenderIsRejectedBeforePublication(t *testing.T) {
 		return os.WriteFile(registry, append(data, '\n'), 0o644)
 	}
 	t.Cleanup(func() { renderEditHook = RenderEdit })
-	_, err := Apply(context.Background(), draft, root, false)
-	if err == nil || err.Error() != textRegistry {
-		t.Fatalf("ожидался отказ по реестру: %v", err)
-	}
+	result, err := Apply(context.Background(), draft, root, false)
+	checkSnapshotRefusal(t, result, err)
+	checkStoppedMontage(t, root, draft, "failed")
 	before["plan/scenes.json"] = append(before["plan/scenes.json"], '\n')
 	sameFiles(t, before, projectFiles(t, root))
 }
@@ -197,7 +221,8 @@ func TestPublicationErrorRollsBack(t *testing.T) {
 		return nil
 	}
 	t.Cleanup(func() { publishFileHook = PublishFile })
-	_, err := Apply(context.Background(), makeDraft(t, root, boundary...), root, true)
+	draft := makeDraft(t, root, boundary...)
+	_, err := Apply(context.Background(), draft, root, true)
 	if !toolrt.Is(err, toolrt.OSError) {
 		t.Fatalf("ожидался OSError: %v", err)
 	}
@@ -205,17 +230,7 @@ func TestPublicationErrorRollsBack(t *testing.T) {
 		t.Fatalf("публикаций %d", calls)
 	}
 	sameFiles(t, before, projectFiles(t, root))
-	journals := toolrt.Glob(filepath.Join(root, filepath.FromSlash(History)), "*/journal.json")
-	if len(journals) != 1 {
-		t.Fatalf("журналы %v", journals)
-	}
-	journal, err := toolrt.LoadJSONFile(journals[0])
-	if err != nil || journal.(*toolrt.Dict).Value("state") != "rolled_back" {
-		t.Fatalf("журнал %v: %v", journal, err)
-	}
-	if _, err := os.Stat(filepath.Join(filepath.Dir(journals[0]), "staging")); !os.IsNotExist(err) {
-		t.Fatalf("staging не удалён: %v", err)
-	}
+	checkStoppedMontage(t, root, draft, "rolled_back")
 }
 
 // TestNextLaunchRecoversInterruptedPublication — аварийная остановка посреди публикации

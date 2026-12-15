@@ -2,6 +2,7 @@ package montage
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -14,6 +15,7 @@ import (
 	"songframe/internal/dynvalue"
 	"songframe/internal/golden"
 	"songframe/internal/jobs"
+	"songframe/internal/timing"
 )
 
 // Эталон testdata/golden/montage/cases.json фиксирует операции монтажа: черновики, экспорт и
@@ -134,17 +136,176 @@ func treeText(t *testing.T, root string) map[string]any {
 	return result
 }
 
-// jsonParse — причина ошибки разбора JSON в эталоне записана с другой позицией и формулировкой,
-// чем у dynvalue.Parse: такие ошибки сверяются по тексту до причины и после неё.
-var jsonParse = regexp.MustCompile(`^(Не удалось прочитать .*?: )неверный JSON: .*?(\. Файл сохранён; .*)$`)
+// Для отказов без параметров проверяем саму причину, для остальных —
+// сообщение владельца с указанными в сценарии путями, именами и кодами планов.
+var montageErrors = map[string]error{
+	"relativePathRequired": errRelativePathRequired,
+	"invalidDraftID":       errInvalidDraftID,
+	"invalidDraft":         errInvalidDraft,
+	"snapshotMissing":      errSnapshotMissing,
+	"invalidAudioBounds":   errInvalidAudioBounds,
+	"duplicateClip":        errDuplicateClip,
+	"totalLengthExceeded":  errTotalLengthExceeded,
+	"lengthMismatch":       errLengthMismatch,
+	"audioChanged":         errAudioChanged,
+	"audioBoundsExceeded":  errAudioBoundsExceeded,
+	"registryChanged":      errRegistryChanged,
+	"manifestsChanged":     errManifestsChanged,
+	"exportVideoMissing":   errExportVideoMissing,
+	"exportRecipeMissing":  errExportRecipeMissing,
+	"exportUnconfirmed":    errExportUnconfirmed,
+	"exportDestination":    errExportDestination,
+}
 
-// sameError сравнивает текст ошибки с эталоном с поправкой на jsonParse.
-func sameError(want, got string) bool {
-	if want == got {
-		return true
+// Только для заведомо оборванного журнала «{» берём причину у парсера JSON.
+// Путь журнала и выбор сообщения определяются независимо от него.
+func montageMessages() map[string]string {
+	_, syntax := dynvalue.Parse([]byte("{"))
+	return map[string]string{
+		"emptyScenario":           textEmptyScenario,
+		"invalidScenario":         textInvalidScenario,
+		"lyricTimingMissing":      textLyricTimingMissing,
+		"lyricTrackChanged":       textLyricTrackChanged,
+		"lyricTimingInvalid":      textLyricTimingInvalid,
+		"lyricTimingEmpty":        textLyricTimingEmpty,
+		"sceneCard":               textSceneCard,
+		"exportStep":              textExportStep,
+		"applyStep":               textApplyStep,
+		"scenarioRequired":        textScenarioRequired,
+		"original":                textOriginal,
+		"accepted":                textAccepted,
+		"lyricsRequired":          timing.TextLyricsRequired,
+		"unreadableTiming":        timing.TextUnreadableTiming,
+		"trackChanged":            timing.TextTrackChanged,
+		"lyricsChanged":           timing.TextLyricsChanged,
+		"readDraft":               textReadFailed(labelDraft),
+		"sceneMaterials":          "${scene}: " + textReadFailed(labelSceneMaterials),
+		"workflow":                "${name}: " + textReadFailed(labelWorkflow),
+		"request":                 "${name}: " + textReadFailed(labelRequest),
+		"draftUnreadable":         textDraftReadFailed("${file}", textReadFailed(labelDraft)),
+		"draftMalformed":          textDraftReadFailed("${file}", errInvalidDraft.Error()),
+		"sceneFileMissing":        "${scene}: " + textProjectFileMissing("${path}"),
+		"fileMissing":             dynvalue.FsError("open", "${path}", os.ErrNotExist).Error(),
+		"invalidJournal":          textLocalReadFailed("${path}", syntax.Error()),
+		"invalidProjectPath":      textInvalidProjectPath("${value}"),
+		"projectFileMissing":      textProjectFileMissing("${value}"),
+		"attemptSource":           textAttemptSource("${name}"),
+		"sceneMediaMissing":       textSceneMediaMissing("${scene}", "${path}"),
+		"invalidManifestSnapshot": textInvalidManifestSnapshot("${scene}"),
+		"unknownClipKind":         textUnknownClipKind("${scene}"),
+		"invalidClipBounds":       textInvalidClipBounds("${scene}"),
+		"invalidSourceLength":     textInvalidSourceLength("${scene}"),
+		"invalidCardStart":        textInvalidCardStart("${scene}"),
+		"sourceBoundsExceeded":    textSourceBoundsExceeded("${scene}"),
+		"sceneMissing":            textSceneMissing("${scene}"),
+		"exportTitle":             textExportTitle("${name}"),
+		"applyTitle":              textApplyTitle("${name}"),
+		"unknownJournal":          textUnknownJournal("${path}"),
+		"recoveryFileChanged":     textRecoveryFileChanged("${path}", "${directory}"),
+		"recoveryBackupCorrupt":   textRecoveryBackupCorrupt("${path}", "${directory}"),
 	}
-	parts := jsonParse.FindStringSubmatch(want)
-	return parts != nil && strings.HasPrefix(got, parts[1]) && strings.HasSuffix(got, parts[2])
+}
+
+// expandMontage раскрывает только подписи интерфейса. Названия планов, строки
+// песни и неизвестные поля загруженного черновика остаются данными пользователя.
+func expandMontage(t *testing.T, step map[string]any, messages map[string]string) {
+	t.Helper()
+	expand := func(value any) string { return golden.Message(t, value.(map[string]any), messages) }
+	result, _ := step["result"].(map[string]any)
+	if step["op"] == "view" && result != nil {
+		if problem := result["lyricProblem"]; problem != nil {
+			result["lyricProblem"] = expand(problem)
+		}
+		problems := result["problems"].([]any)
+		for i, v := range problems {
+			problems[i] = expand(v)
+		}
+		for _, v := range result["sources"].([]any) {
+			source := v.(map[string]any)
+			source["label"] = expand(source["label"])
+		}
+	}
+	if started, ok := step["started"].(map[string]any); ok {
+		job := result
+		if step["op"] == "export" {
+			job = result["job"].(map[string]any)
+		}
+		job["title"] = expand(job["title"])
+		started["title"] = expand(started["title"])
+		for _, v := range started["steps"].([]any) {
+			item := v.(map[string]any)
+			item["label"] = expand(item["label"])
+		}
+	}
+}
+
+// checkMontageError проверяет и выбор сообщения, и доступные детали причины
+// до преобразования ошибки в строку на границе приложения.
+func (m *marks) checkMontageError(t *testing.T, problem map[string]any, err error, messages map[string]string) {
+	t.Helper()
+	key := problem["key"].(string)
+	if cause := montageErrors[key]; cause != nil {
+		if len(problem) != 1 || !errors.Is(err, cause) || err.Error() != cause.Error() || strings.TrimSpace(err.Error()) == "" {
+			t.Fatalf("ожидался отказ %s, получено %v", key, err)
+		}
+		return
+	}
+	switch key {
+	case "fileMissing":
+		var file *dynvalue.FileError
+		if !errors.As(err, &file) || file.Code != "ENOENT" {
+			t.Fatalf("ожидалось отсутствие файла, получено %v", err)
+		}
+	case "recoveryFileChanged":
+		var conflict *FileConflictError
+		if !errors.As(err, &conflict) || conflict.Path != problem["path"] || m.mark(t, conflict.Directory) != problem["directory"] {
+			t.Fatalf("неверный конфликт восстановления: %v", err)
+		}
+	}
+	want := golden.Message(t, problem, messages)
+	if err == nil || m.mark(t, err.Error()) != want {
+		t.Fatalf("ожидался отказ %s (%s), получено %v", key, want, err)
+	}
+}
+
+// checkProject дополняет снимок только разрешёнными записями. При отказе
+// даже перечисленный в files повреждённый черновик должен остаться прежним.
+func (m *marks) checkProject(t *testing.T, step map[string]any, before map[string]golden.TreeEntry) {
+	t.Helper()
+	files, _ := step["files"].(map[string]any)
+	for name, value := range files {
+		path := m.unmark(name)
+		entry := golden.TreeEntry{Content: m.unmark(value.(string))}
+		if step["error"] != nil {
+			if got, ok := before[path]; !ok || got != entry {
+				t.Fatalf("неверный исходный файл %s", name)
+			}
+			continue
+		}
+		before[path] = entry
+		if !filepath.IsLocal(path) {
+			t.Fatalf("ожидался путь от проекта: %s", name)
+		}
+		for dir := filepath.Dir(path); dir != "."; dir = filepath.Dir(dir) {
+			before[filepath.ToSlash(dir)] = golden.TreeEntry{Type: os.ModeDir}
+		}
+	}
+	if step["op"] == "copyVideo" && step["error"] == nil {
+		if name, ok := strings.CutPrefix(step["result"].(string), "<project>/"); ok {
+			before[name] = golden.TreeEntry{Content: step["copied"].(string)}
+		}
+	}
+	after := golden.BundleTree(t, m.project)
+	for name, entry := range before {
+		if got, ok := after[name]; !ok || got != entry {
+			t.Errorf("удалён или изменён %s", name)
+		}
+	}
+	for name := range after {
+		if _, ok := before[name]; !ok {
+			t.Errorf("лишняя запись %s", name)
+		}
+	}
 }
 
 // TestMontageGolden воспроизводит сценарии эталона и сверяет каждый исход действия.
@@ -155,6 +316,7 @@ func TestMontageGolden(t *testing.T) {
 	if err := json.Unmarshal(golden.ReadFile(t, "montage", "cases.json"), &file); err != nil {
 		t.Fatal(err)
 	}
+	messages := montageMessages()
 	for _, scenario := range file.Scenarios {
 		t.Run(scenario.Name, func(t *testing.T) {
 			work, err := filepath.EvalSymlinks(t.TempDir())
@@ -194,10 +356,19 @@ func TestMontageGolden(t *testing.T) {
 					return value
 				}
 				outcome := map[string]any{}
+				var project map[string]golden.TreeEntry
+				switch op {
+				case "view", "load", "save", "export", "apply", "videoPath", "copyVideo":
+					project = golden.BundleTree(t, m.project)
+				}
 				done := func(result any, err error) {
-					if err != nil {
-						outcome["error"] = err.Error()
+					t.Helper()
+					if problem, ok := expected["error"]; ok {
+						m.checkMontageError(t, problem.(map[string]any), err, messages)
 						return
+					}
+					if err != nil {
+						t.Fatalf("шаг %d (%s): %v", index, op, err)
 					}
 					outcome["result"] = result
 				}
@@ -240,71 +411,23 @@ func TestMontageGolden(t *testing.T) {
 						value := text("id")
 						id = &value
 					}
-					saved, err := Save(m.project, draft(), id)
-					done(saved, err)
-					name := saved.ID
-					if err != nil && id != nil {
-						name = *id
-					}
-					if name != "" {
-						rel := "plan/montage/" + name + ".json"
-						if info, err := os.Lstat(filepath.Join(m.project, filepath.FromSlash(rel))); err == nil && info.Mode().IsRegular() {
-							data, _ := os.ReadFile(filepath.Join(m.project, filepath.FromSlash(rel)))
-							outcome["files"] = map[string]any{rel: string(data)}
-						}
-					}
+					done(Save(m.project, draft(), id))
 				case "export":
 					result, err := service.Export(m.project, draft())
-					if err != nil {
-						done(nil, err)
-						break
-					}
-					done(map[string]any{"job": jobJSON(result.Job), "video": result.Video}, nil)
-					folder := filepath.ToSlash(filepath.Dir(filepath.FromSlash(result.Video)))
-					files := map[string]any{}
-					for _, name := range []string{"montage.json", "review-spec.json"} {
-						data, err := os.ReadFile(filepath.Join(m.project, filepath.FromSlash(folder), name))
-						if err != nil {
-							t.Fatal(err)
-						}
-						files[folder+"/"+name] = string(data)
-					}
-					// Пинованные входы — заданная часть контракта Export. Читаем только
-					// перечисленные ожиданием файлы sources, без общего снимка папки.
-					if expectedFiles, ok := expected["files"].(map[string]any); ok {
-						for name := range expectedFiles {
-							if !strings.Contains(name, "/sources/") {
-								continue
-							}
-							actual := folder + "/sources/" + filepath.Base(name)
-							data, err := os.ReadFile(filepath.Join(m.project, filepath.FromSlash(actual)))
-							if err != nil {
-								t.Fatal(err)
-							}
-							files[actual] = string(data)
-						}
-					}
-					outcome["files"] = files
+					done(map[string]any{"job": jobJSON(result.Job), "video": result.Video}, err)
 				case "apply":
 					info, err := service.Apply(m.project, draft())
-					if err != nil {
-						done(nil, err)
-						break
-					}
-					done(jobJSON(info), nil)
-					spec := starter.started[len(starter.started)-1].Steps[0].Args[1]
-					data, err := os.ReadFile(filepath.Join(m.project, filepath.FromSlash(spec)))
-					if err != nil {
-						t.Fatal(err)
-					}
-					outcome["files"] = map[string]any{spec: string(data)}
+					done(jobJSON(info), err)
 				case "videoPath":
 					done(VideoPath(m.project, text("video")))
 				case "copyVideo":
 					target, err := CopyVideo(m.project, text("video"), text("destination"))
 					done(target, err)
 					if err == nil {
-						data, _ := os.ReadFile(target)
+						data, readErr := os.ReadFile(target)
+						if readErr != nil {
+							t.Fatal(readErr)
+						}
 						outcome["copied"] = string(data)
 					}
 					outcome["out"] = treeText(t, m.out)
@@ -315,26 +438,31 @@ func TestMontageGolden(t *testing.T) {
 				default:
 					t.Fatalf("неизвестный шаг %q", op)
 				}
-				if len(starter.started) > before {
+				expandMontage(t, expected, messages)
+				starts := 0
+				if expected["started"] != nil {
+					starts = 1
+				}
+				if count := len(starter.started) - before; count != starts {
+					t.Fatalf("шаг %d (%s): запусков %d, ожидалось %d", index, op, count, starts)
+				}
+				if starts == 1 {
 					outcome["started"] = startedJSON(starter.started[len(starter.started)-1])
 				}
 				// Поля исхода обходятся в порядке эталона: UUID нумеруются по первому появлению.
-				ordered := []string{"result", "error", "files", "copied", "out", "tree", "started"}
-				got := map[string]any{}
-				for _, key := range ordered {
-					if value, ok := outcome[key]; ok {
-						got[key] = m.mark(t, value)
-					}
-				}
+				ordered := []string{"result", "copied", "out", "tree", "started"}
 				for _, key := range ordered {
 					want, wantOK := expected[key]
-					value, gotOK := got[key]
-					if key == "error" && wantOK && gotOK && sameError(want.(string), value.(string)) {
-						continue
+					value, gotOK := outcome[key]
+					if gotOK {
+						value = m.mark(t, value)
 					}
 					if wantOK != gotOK || !reflect.DeepEqual(want, value) {
 						t.Errorf("шаг %d (%s) %s:\n got  %s\n want %s", index, op, key, short(value), short(want))
 					}
+				}
+				if project != nil {
+					m.checkProject(t, expected, project)
 				}
 			}
 		})

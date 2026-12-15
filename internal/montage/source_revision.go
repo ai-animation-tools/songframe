@@ -248,7 +248,7 @@ func publishExport(ctx context.Context, project, video, pendingVideo, pendingJSO
 		return err
 	}
 	if !dynvalue.StrictEqual(manifest.Value("video_sha256"), digest) || !(dynvalue.ToNumber(manifest.Value("total_frames")) > 0) {
-		return errors.New(textExportUnconfirmed)
+		return errExportUnconfirmed
 	}
 	target := filepath.Join(project, filepath.FromSlash(video))
 	targetJSON := strings.TrimSuffix(target, ".mp4") + ".json"

@@ -75,7 +75,9 @@
             "trackSha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4",
             "duration": 4,
             "lyricLines": [],
-            "lyricProblem": "Разметка строк песни недоступна. Создайте её на странице «Тайминги».",
+            "lyricProblem": {
+              "key": "lyricTimingMissing"
+            },
             "scenes": [
               {
                 "id": "M01",
@@ -101,7 +103,9 @@
                 "id": "M01:assets/shots/M01/original.mp4",
                 "scene": "M01",
                 "title": "Первый план",
-                "label": "Оригинал генерации",
+                "label": {
+                  "key": "original"
+                },
                 "path": "assets/shots/M01/original.mp4",
                 "kind": "video",
                 "frames": 60,
@@ -112,7 +116,9 @@
                 "id": "M01:assets/shots/M01/video.mp4",
                 "scene": "M01",
                 "title": "Первый план",
-                "label": "Принятый монтаж",
+                "label": {
+                  "key": "accepted"
+                },
                 "path": "assets/shots/M01/video.mp4",
                 "kind": "video",
                 "frames": 30,
@@ -123,7 +129,9 @@
                 "id": "M02:assets/shots/M02/original.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Оригинал генерации",
+                "label": {
+                  "key": "original"
+                },
                 "path": "assets/shots/M02/original.mp4",
                 "kind": "video",
                 "frames": 60,
@@ -134,7 +142,9 @@
                 "id": "M02:assets/shots/M02/video.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Принятый монтаж",
+                "label": {
+                  "key": "accepted"
+                },
                 "path": "assets/shots/M02/video.mp4",
                 "kind": "video",
                 "frames": 30,
@@ -145,7 +155,9 @@
                 "id": "M03:plan/animatic/cards/M03.png",
                 "scene": "M03",
                 "title": "Карточка",
-                "label": "Карточка плана",
+                "label": {
+                  "key": "sceneCard"
+                },
                 "path": "plan/animatic/cards/M03.png",
                 "kind": "card",
                 "frames": null,
@@ -283,7 +295,9 @@
                 "id": "M01:assets/shots/M01/original.mp4",
                 "scene": "M01",
                 "title": "Первый план",
-                "label": "Оригинал генерации",
+                "label": {
+                  "key": "original"
+                },
                 "path": "assets/shots/M01/original.mp4",
                 "kind": "video",
                 "frames": 60,
@@ -294,7 +308,9 @@
                 "id": "M01:assets/shots/M01/video.mp4",
                 "scene": "M01",
                 "title": "Первый план",
-                "label": "Принятый монтаж",
+                "label": {
+                  "key": "accepted"
+                },
                 "path": "assets/shots/M01/video.mp4",
                 "kind": "video",
                 "frames": 30,
@@ -305,7 +321,9 @@
                 "id": "M02:assets/shots/M02/original.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Оригинал генерации",
+                "label": {
+                  "key": "original"
+                },
                 "path": "assets/shots/M02/original.mp4",
                 "kind": "video",
                 "frames": 60,
@@ -316,7 +334,9 @@
                 "id": "M02:assets/shots/M02/video.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Принятый монтаж",
+                "label": {
+                  "key": "accepted"
+                },
                 "path": "assets/shots/M02/video.mp4",
                 "kind": "video",
                 "frames": 30,
@@ -327,7 +347,9 @@
                 "id": "M03:plan/animatic/cards/M03.png",
                 "scene": "M03",
                 "title": "Карточка",
-                "label": "Карточка плана",
+                "label": {
+                  "key": "sceneCard"
+                },
                 "path": "plan/animatic/cards/M03.png",
                 "kind": "card",
                 "frames": null,
@@ -358,7 +380,9 @@
             "trackSha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4",
             "duration": 4,
             "lyricLines": [],
-            "lyricProblem": "Разметка относится к другому треку. Проверьте её на странице «Тайминги».",
+            "lyricProblem": {
+              "key": "lyricTrackChanged"
+            },
             "scenes": [
               {
                 "id": "M01",
@@ -384,7 +408,9 @@
                 "id": "M01:assets/shots/M01/original.mp4",
                 "scene": "M01",
                 "title": "Первый план",
-                "label": "Оригинал генерации",
+                "label": {
+                  "key": "original"
+                },
                 "path": "assets/shots/M01/original.mp4",
                 "kind": "video",
                 "frames": 60,
@@ -395,7 +421,9 @@
                 "id": "M01:assets/shots/M01/video.mp4",
                 "scene": "M01",
                 "title": "Первый план",
-                "label": "Принятый монтаж",
+                "label": {
+                  "key": "accepted"
+                },
                 "path": "assets/shots/M01/video.mp4",
                 "kind": "video",
                 "frames": 30,
@@ -406,7 +434,9 @@
                 "id": "M02:assets/shots/M02/original.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Оригинал генерации",
+                "label": {
+                  "key": "original"
+                },
                 "path": "assets/shots/M02/original.mp4",
                 "kind": "video",
                 "frames": 60,
@@ -417,7 +447,9 @@
                 "id": "M02:assets/shots/M02/video.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Принятый монтаж",
+                "label": {
+                  "key": "accepted"
+                },
                 "path": "assets/shots/M02/video.mp4",
                 "kind": "video",
                 "frames": 30,
@@ -428,7 +460,9 @@
                 "id": "M03:plan/animatic/cards/M03.png",
                 "scene": "M03",
                 "title": "Карточка",
-                "label": "Карточка плана",
+                "label": {
+                  "key": "sceneCard"
+                },
                 "path": "plan/animatic/cards/M03.png",
                 "kind": "card",
                 "frames": null,
@@ -443,7 +477,9 @@
             },
             "saved": [],
             "problems": [
-              "Разметка сделана для другого трека: трек заменён после разметки."
+              {
+                "key": "trackChanged"
+              }
             ]
           }
         },
@@ -461,7 +497,9 @@
             "trackSha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4",
             "duration": 4,
             "lyricLines": [],
-            "lyricProblem": "Разметка не соответствует тексту или содержит неверные границы. Проверьте её на странице «Тайминги».",
+            "lyricProblem": {
+              "key": "lyricTimingInvalid"
+            },
             "scenes": [
               {
                 "id": "M01",
@@ -487,7 +525,9 @@
                 "id": "M01:assets/shots/M01/original.mp4",
                 "scene": "M01",
                 "title": "Первый план",
-                "label": "Оригинал генерации",
+                "label": {
+                  "key": "original"
+                },
                 "path": "assets/shots/M01/original.mp4",
                 "kind": "video",
                 "frames": 60,
@@ -498,7 +538,9 @@
                 "id": "M01:assets/shots/M01/video.mp4",
                 "scene": "M01",
                 "title": "Первый план",
-                "label": "Принятый монтаж",
+                "label": {
+                  "key": "accepted"
+                },
                 "path": "assets/shots/M01/video.mp4",
                 "kind": "video",
                 "frames": 30,
@@ -509,7 +551,9 @@
                 "id": "M02:assets/shots/M02/original.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Оригинал генерации",
+                "label": {
+                  "key": "original"
+                },
                 "path": "assets/shots/M02/original.mp4",
                 "kind": "video",
                 "frames": 60,
@@ -520,7 +564,9 @@
                 "id": "M02:assets/shots/M02/video.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Принятый монтаж",
+                "label": {
+                  "key": "accepted"
+                },
                 "path": "assets/shots/M02/video.mp4",
                 "kind": "video",
                 "frames": 30,
@@ -531,7 +577,9 @@
                 "id": "M03:plan/animatic/cards/M03.png",
                 "scene": "M03",
                 "title": "Карточка",
-                "label": "Карточка плана",
+                "label": {
+                  "key": "sceneCard"
+                },
                 "path": "plan/animatic/cards/M03.png",
                 "kind": "card",
                 "frames": null,
@@ -546,7 +594,9 @@
             },
             "saved": [],
             "problems": [
-              "После изменения текста часть строк разметки больше не соответствует словам песни и скрыта в редакторе. Повторите автоматическую разметку, чтобы восстановить соответствие. Сохранённая разметка пока не изменена."
+              {
+                "key": "lyricsChanged"
+              }
             ]
           }
         },
@@ -564,7 +614,9 @@
             "trackSha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4",
             "duration": 4,
             "lyricLines": [],
-            "lyricProblem": "Разметка не соответствует тексту или содержит неверные границы. Проверьте её на странице «Тайминги».",
+            "lyricProblem": {
+              "key": "lyricTimingInvalid"
+            },
             "scenes": [
               {
                 "id": "M01",
@@ -590,7 +642,9 @@
                 "id": "M01:assets/shots/M01/original.mp4",
                 "scene": "M01",
                 "title": "Первый план",
-                "label": "Оригинал генерации",
+                "label": {
+                  "key": "original"
+                },
                 "path": "assets/shots/M01/original.mp4",
                 "kind": "video",
                 "frames": 60,
@@ -601,7 +655,9 @@
                 "id": "M01:assets/shots/M01/video.mp4",
                 "scene": "M01",
                 "title": "Первый план",
-                "label": "Принятый монтаж",
+                "label": {
+                  "key": "accepted"
+                },
                 "path": "assets/shots/M01/video.mp4",
                 "kind": "video",
                 "frames": 30,
@@ -612,7 +668,9 @@
                 "id": "M02:assets/shots/M02/original.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Оригинал генерации",
+                "label": {
+                  "key": "original"
+                },
                 "path": "assets/shots/M02/original.mp4",
                 "kind": "video",
                 "frames": 60,
@@ -623,7 +681,9 @@
                 "id": "M02:assets/shots/M02/video.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Принятый монтаж",
+                "label": {
+                  "key": "accepted"
+                },
                 "path": "assets/shots/M02/video.mp4",
                 "kind": "video",
                 "frames": 30,
@@ -634,7 +694,9 @@
                 "id": "M03:plan/animatic/cards/M03.png",
                 "scene": "M03",
                 "title": "Карточка",
-                "label": "Карточка плана",
+                "label": {
+                  "key": "sceneCard"
+                },
                 "path": "plan/animatic/cards/M03.png",
                 "kind": "card",
                 "frames": null,
@@ -665,7 +727,9 @@
             "trackSha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4",
             "duration": 4,
             "lyricLines": [],
-            "lyricProblem": "Разметка не соответствует тексту или содержит неверные границы. Проверьте её на странице «Тайминги».",
+            "lyricProblem": {
+              "key": "lyricTimingInvalid"
+            },
             "scenes": [
               {
                 "id": "M01",
@@ -691,7 +755,9 @@
                 "id": "M01:assets/shots/M01/original.mp4",
                 "scene": "M01",
                 "title": "Первый план",
-                "label": "Оригинал генерации",
+                "label": {
+                  "key": "original"
+                },
                 "path": "assets/shots/M01/original.mp4",
                 "kind": "video",
                 "frames": 60,
@@ -702,7 +768,9 @@
                 "id": "M01:assets/shots/M01/video.mp4",
                 "scene": "M01",
                 "title": "Первый план",
-                "label": "Принятый монтаж",
+                "label": {
+                  "key": "accepted"
+                },
                 "path": "assets/shots/M01/video.mp4",
                 "kind": "video",
                 "frames": 30,
@@ -713,7 +781,9 @@
                 "id": "M02:assets/shots/M02/original.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Оригинал генерации",
+                "label": {
+                  "key": "original"
+                },
                 "path": "assets/shots/M02/original.mp4",
                 "kind": "video",
                 "frames": 60,
@@ -724,7 +794,9 @@
                 "id": "M02:assets/shots/M02/video.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Принятый монтаж",
+                "label": {
+                  "key": "accepted"
+                },
                 "path": "assets/shots/M02/video.mp4",
                 "kind": "video",
                 "frames": 30,
@@ -735,7 +807,9 @@
                 "id": "M03:plan/animatic/cards/M03.png",
                 "scene": "M03",
                 "title": "Карточка",
-                "label": "Карточка плана",
+                "label": {
+                  "key": "sceneCard"
+                },
                 "path": "plan/animatic/cards/M03.png",
                 "kind": "card",
                 "frames": null,
@@ -766,7 +840,9 @@
             "trackSha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4",
             "duration": 4,
             "lyricLines": [],
-            "lyricProblem": "В разметке пока нет строк песни. Добавьте их на странице «Тайминги».",
+            "lyricProblem": {
+              "key": "lyricTimingEmpty"
+            },
             "scenes": [
               {
                 "id": "M01",
@@ -792,7 +868,9 @@
                 "id": "M01:assets/shots/M01/original.mp4",
                 "scene": "M01",
                 "title": "Первый план",
-                "label": "Оригинал генерации",
+                "label": {
+                  "key": "original"
+                },
                 "path": "assets/shots/M01/original.mp4",
                 "kind": "video",
                 "frames": 60,
@@ -803,7 +881,9 @@
                 "id": "M01:assets/shots/M01/video.mp4",
                 "scene": "M01",
                 "title": "Первый план",
-                "label": "Принятый монтаж",
+                "label": {
+                  "key": "accepted"
+                },
                 "path": "assets/shots/M01/video.mp4",
                 "kind": "video",
                 "frames": 30,
@@ -814,7 +894,9 @@
                 "id": "M02:assets/shots/M02/original.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Оригинал генерации",
+                "label": {
+                  "key": "original"
+                },
                 "path": "assets/shots/M02/original.mp4",
                 "kind": "video",
                 "frames": 60,
@@ -825,7 +907,9 @@
                 "id": "M02:assets/shots/M02/video.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Принятый монтаж",
+                "label": {
+                  "key": "accepted"
+                },
                 "path": "assets/shots/M02/video.mp4",
                 "kind": "video",
                 "frames": 30,
@@ -836,7 +920,9 @@
                 "id": "M03:plan/animatic/cards/M03.png",
                 "scene": "M03",
                 "title": "Карточка",
-                "label": "Карточка плана",
+                "label": {
+                  "key": "sceneCard"
+                },
                 "path": "plan/animatic/cards/M03.png",
                 "kind": "card",
                 "frames": null,
@@ -867,7 +953,9 @@
             "trackSha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4",
             "duration": 4,
             "lyricLines": [],
-            "lyricProblem": "Разметка строк песни недоступна. Создайте её на странице «Тайминги».",
+            "lyricProblem": {
+              "key": "lyricTimingMissing"
+            },
             "scenes": [
               {
                 "id": "M01",
@@ -893,7 +981,9 @@
                 "id": "M01:assets/shots/M01/original.mp4",
                 "scene": "M01",
                 "title": "Первый план",
-                "label": "Оригинал генерации",
+                "label": {
+                  "key": "original"
+                },
                 "path": "assets/shots/M01/original.mp4",
                 "kind": "video",
                 "frames": 60,
@@ -904,7 +994,9 @@
                 "id": "M01:assets/shots/M01/video.mp4",
                 "scene": "M01",
                 "title": "Первый план",
-                "label": "Принятый монтаж",
+                "label": {
+                  "key": "accepted"
+                },
                 "path": "assets/shots/M01/video.mp4",
                 "kind": "video",
                 "frames": 30,
@@ -915,7 +1007,9 @@
                 "id": "M02:assets/shots/M02/original.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Оригинал генерации",
+                "label": {
+                  "key": "original"
+                },
                 "path": "assets/shots/M02/original.mp4",
                 "kind": "video",
                 "frames": 60,
@@ -926,7 +1020,9 @@
                 "id": "M02:assets/shots/M02/video.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Принятый монтаж",
+                "label": {
+                  "key": "accepted"
+                },
                 "path": "assets/shots/M02/video.mp4",
                 "kind": "video",
                 "frames": 30,
@@ -937,7 +1033,9 @@
                 "id": "M03:plan/animatic/cards/M03.png",
                 "scene": "M03",
                 "title": "Карточка",
-                "label": "Карточка плана",
+                "label": {
+                  "key": "sceneCard"
+                },
                 "path": "plan/animatic/cards/M03.png",
                 "kind": "card",
                 "frames": null,
@@ -952,7 +1050,9 @@
             },
             "saved": [],
             "problems": [
-              "Не удалось прочитать сохранённую разметку. Восстановите её из копии или выполните автоматическую разметку заново."
+              {
+                "key": "unreadableTiming"
+              }
             ]
           }
         },
@@ -1003,7 +1103,9 @@
                 "id": "M01:assets/shots/M01/original.mp4",
                 "scene": "M01",
                 "title": "Первый план",
-                "label": "Оригинал генерации",
+                "label": {
+                  "key": "original"
+                },
                 "path": "assets/shots/M01/original.mp4",
                 "kind": "video",
                 "frames": 60,
@@ -1014,7 +1116,9 @@
                 "id": "M01:assets/shots/M01/video.mp4",
                 "scene": "M01",
                 "title": "Первый план",
-                "label": "Принятый монтаж",
+                "label": {
+                  "key": "accepted"
+                },
                 "path": "assets/shots/M01/video.mp4",
                 "kind": "video",
                 "frames": 30,
@@ -1025,7 +1129,9 @@
                 "id": "M02:assets/shots/M02/original.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Оригинал генерации",
+                "label": {
+                  "key": "original"
+                },
                 "path": "assets/shots/M02/original.mp4",
                 "kind": "video",
                 "frames": 60,
@@ -1036,7 +1142,9 @@
                 "id": "M02:assets/shots/M02/video.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Принятый монтаж",
+                "label": {
+                  "key": "accepted"
+                },
                 "path": "assets/shots/M02/video.mp4",
                 "kind": "video",
                 "frames": 30,
@@ -1047,7 +1155,9 @@
                 "id": "M03:plan/animatic/cards/M03.png",
                 "scene": "M03",
                 "title": "Карточка",
-                "label": "Карточка плана",
+                "label": {
+                  "key": "sceneCard"
+                },
                 "path": "plan/animatic/cards/M03.png",
                 "kind": "card",
                 "frames": null,
@@ -1077,7 +1187,9 @@
             "trackSha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4",
             "duration": 4,
             "lyricLines": [],
-            "lyricProblem": "Разметка не соответствует тексту или содержит неверные границы. Проверьте её на странице «Тайминги».",
+            "lyricProblem": {
+              "key": "lyricTimingInvalid"
+            },
             "scenes": [
               {
                 "id": "M01",
@@ -1103,7 +1215,9 @@
                 "id": "M01:assets/shots/M01/original.mp4",
                 "scene": "M01",
                 "title": "Первый план",
-                "label": "Оригинал генерации",
+                "label": {
+                  "key": "original"
+                },
                 "path": "assets/shots/M01/original.mp4",
                 "kind": "video",
                 "frames": 60,
@@ -1114,7 +1228,9 @@
                 "id": "M01:assets/shots/M01/video.mp4",
                 "scene": "M01",
                 "title": "Первый план",
-                "label": "Принятый монтаж",
+                "label": {
+                  "key": "accepted"
+                },
                 "path": "assets/shots/M01/video.mp4",
                 "kind": "video",
                 "frames": 30,
@@ -1125,7 +1241,9 @@
                 "id": "M02:assets/shots/M02/original.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Оригинал генерации",
+                "label": {
+                  "key": "original"
+                },
                 "path": "assets/shots/M02/original.mp4",
                 "kind": "video",
                 "frames": 60,
@@ -1136,7 +1254,9 @@
                 "id": "M02:assets/shots/M02/video.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Принятый монтаж",
+                "label": {
+                  "key": "accepted"
+                },
                 "path": "assets/shots/M02/video.mp4",
                 "kind": "video",
                 "frames": 30,
@@ -1147,7 +1267,9 @@
                 "id": "M03:plan/animatic/cards/M03.png",
                 "scene": "M03",
                 "title": "Карточка",
-                "label": "Карточка плана",
+                "label": {
+                  "key": "sceneCard"
+                },
                 "path": "plan/animatic/cards/M03.png",
                 "kind": "card",
                 "frames": null,
@@ -1162,8 +1284,12 @@
             },
             "saved": [],
             "problems": [
-              "Сначала добавьте текст песни на странице «Исходники».",
-              "После изменения текста часть строк разметки больше не соответствует словам песни и скрыта в редакторе. Повторите автоматическую разметку, чтобы восстановить соответствие. Сохранённая разметка пока не изменена."
+              {
+                "key": "lyricsRequired"
+              },
+              {
+                "key": "lyricsChanged"
+              }
             ]
           }
         }
@@ -1269,7 +1395,9 @@
             "manifestSha256": {},
             "saved": [],
             "problems": [
-              "Сначала нужен сценарий. Создайте его на странице «Сценарий»."
+              {
+                "key": "scenarioRequired"
+              }
             ]
           }
         },
@@ -1294,7 +1422,9 @@
             "manifestSha256": {},
             "saved": [],
             "problems": [
-              "В сценарии пока нет планов. Добавьте их на странице «Сценарий»."
+              {
+                "key": "emptyScenario"
+              }
             ]
           }
         },
@@ -1319,7 +1449,9 @@
             "manifestSha256": {},
             "saved": [],
             "problems": [
-              "Не удалось прочитать сценарий. Проверьте и исправьте его на странице «Сценарий»."
+              {
+                "key": "invalidScenario"
+              }
             ]
           }
         },
@@ -1344,7 +1476,9 @@
             "manifestSha256": {},
             "saved": [],
             "problems": [
-              "Не удалось прочитать сценарий. Проверьте и исправьте его на странице «Сценарий»."
+              {
+                "key": "invalidScenario"
+              }
             ]
           }
         },
@@ -1369,7 +1503,9 @@
             "manifestSha256": {},
             "saved": [],
             "problems": [
-              "Не удалось прочитать сценарий. Проверьте и исправьте его на странице «Сценарий»."
+              {
+                "key": "invalidScenario"
+              }
             ]
           }
         },
@@ -1394,7 +1530,9 @@
             "manifestSha256": {},
             "saved": [],
             "problems": [
-              "Не удалось прочитать сценарий. Проверьте и исправьте его на странице «Сценарий»."
+              {
+                "key": "invalidScenario"
+              }
             ]
           }
         },
@@ -1422,7 +1560,9 @@
             "manifestSha256": {},
             "saved": [],
             "problems": [
-              "Не удалось прочитать сценарий. Проверьте и исправьте его на странице «Сценарий»."
+              {
+                "key": "invalidScenario"
+              }
             ]
           }
         }
@@ -1540,7 +1680,9 @@
             "trackSha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4",
             "duration": 4,
             "lyricLines": [],
-            "lyricProblem": "Разметка строк песни недоступна. Создайте её на странице «Тайминги».",
+            "lyricProblem": {
+              "key": "lyricTimingMissing"
+            },
             "scenes": [
               {
                 "id": "M01",
@@ -1584,7 +1726,9 @@
                 "id": "M02:assets/shots/M02/original.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Оригинал генерации",
+                "label": {
+                  "key": "original"
+                },
                 "path": "assets/shots/M02/original.mp4",
                 "kind": "video",
                 "frames": 100,
@@ -1595,7 +1739,9 @@
                 "id": "M04:source/clip.mp4",
                 "scene": "M04",
                 "title": "Исходный текст",
-                "label": "Оригинал генерации",
+                "label": {
+                  "key": "original"
+                },
                 "path": "source/clip.mp4",
                 "kind": "video",
                 "frames": 60,
@@ -1606,7 +1752,9 @@
                 "id": "M04:assets/shots/M02/video.mp4",
                 "scene": "M04",
                 "title": "Исходный текст",
-                "label": "Принятый монтаж",
+                "label": {
+                  "key": "accepted"
+                },
                 "path": "assets/shots/M02/video.mp4",
                 "kind": "video",
                 "frames": null,
@@ -1617,7 +1765,9 @@
                 "id": "M03:plan/animatic/cards/M03.png",
                 "scene": "M03",
                 "title": "Карточка",
-                "label": "Карточка плана",
+                "label": {
+                  "key": "sceneCard"
+                },
                 "path": "plan/animatic/cards/M03.png",
                 "kind": "card",
                 "frames": null,
@@ -1635,12 +1785,34 @@
             },
             "saved": [],
             "problems": [
-              "M01: Не удалось прочитать описание материалов плана. Файл сохранён; исправьте его или перенесите в резервную папку.",
-              "M02: Файл проекта не найден: assets/shots/M02/missing.mp4",
-              "M05: Не удалось прочитать описание материалов плана. Файл сохранён; исправьте его или перенесите в резервную папку.",
-              "M01: нет видео и карточки plan/animatic/cards/M01.png.",
-              "M05: нет видео и карточки plan/animatic/cards/M05.png.",
-              "M06: нет видео и карточки plan/animatic/cards/M06.png."
+              {
+                "key": "sceneMaterials",
+                "scene": "M01"
+              },
+              {
+                "key": "sceneFileMissing",
+                "scene": "M02",
+                "path": "assets/shots/M02/missing.mp4"
+              },
+              {
+                "key": "sceneMaterials",
+                "scene": "M05"
+              },
+              {
+                "key": "sceneMediaMissing",
+                "scene": "M01",
+                "path": "plan/animatic/cards/M01.png"
+              },
+              {
+                "key": "sceneMediaMissing",
+                "scene": "M05",
+                "path": "plan/animatic/cards/M05.png"
+              },
+              {
+                "key": "sceneMediaMissing",
+                "scene": "M06",
+                "path": "plan/animatic/cards/M06.png"
+              }
             ]
           }
         }
@@ -1829,7 +2001,9 @@
             "trackSha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4",
             "duration": 4,
             "lyricLines": [],
-            "lyricProblem": "Разметка строк песни недоступна. Создайте её на странице «Тайминги».",
+            "lyricProblem": {
+              "key": "lyricTimingMissing"
+            },
             "scenes": [
               {
                 "id": "M01",
@@ -1855,7 +2029,9 @@
                 "id": "M01:assets/shots/M01/original.mp4",
                 "scene": "M01",
                 "title": "Первый план",
-                "label": "Оригинал генерации",
+                "label": {
+                  "key": "original"
+                },
                 "path": "assets/shots/M01/original.mp4",
                 "kind": "video",
                 "frames": 60,
@@ -1866,7 +2042,9 @@
                 "id": "M01:assets/shots/M01/video.mp4",
                 "scene": "M01",
                 "title": "Первый план",
-                "label": "Принятый монтаж",
+                "label": {
+                  "key": "accepted"
+                },
                 "path": "assets/shots/M01/video.mp4",
                 "kind": "video",
                 "frames": 30,
@@ -1877,7 +2055,9 @@
                 "id": "M02:assets/shots/M02/original.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Оригинал генерации",
+                "label": {
+                  "key": "original"
+                },
                 "path": "assets/shots/M02/original.mp4",
                 "kind": "video",
                 "frames": 60,
@@ -1888,7 +2068,9 @@
                 "id": "M02:assets/shots/M02/video.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Принятый монтаж",
+                "label": {
+                  "key": "accepted"
+                },
                 "path": "assets/shots/M02/video.mp4",
                 "kind": "video",
                 "frames": 30,
@@ -1899,7 +2081,10 @@
                 "id": "M02:plan/batches/M02-noattempt/request/original.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Результат попытки: M02-noattempt",
+                "label": {
+                  "key": "attemptSource",
+                  "name": "M02-noattempt"
+                },
                 "path": "plan/batches/M02-noattempt/request/original.mp4",
                 "kind": "video",
                 "frames": null,
@@ -1911,7 +2096,10 @@
                 "id": "M03:plan/batches/M03-attempt/requests/video-01/download.mp4",
                 "scene": "M03",
                 "title": "Карточка",
-                "label": "Результат попытки: M03-attempt",
+                "label": {
+                  "key": "attemptSource",
+                  "name": "M03-attempt"
+                },
                 "path": "plan/batches/M03-attempt/requests/video-01/download.mp4",
                 "kind": "video",
                 "frames": null,
@@ -1923,7 +2111,10 @@
                 "id": "M03:plan/batches/M03-attempt/requests/video-01/original-2.mp4",
                 "scene": "M03",
                 "title": "Карточка",
-                "label": "Результат попытки: M03-attempt",
+                "label": {
+                  "key": "attemptSource",
+                  "name": "M03-attempt"
+                },
                 "path": "plan/batches/M03-attempt/requests/video-01/original-2.mp4",
                 "kind": "video",
                 "frames": null,
@@ -1935,7 +2126,10 @@
                 "id": "M03:plan/batches/M03-attempt/requests/video-01/original.mp4",
                 "scene": "M03",
                 "title": "Карточка",
-                "label": "Результат попытки: M03-attempt",
+                "label": {
+                  "key": "attemptSource",
+                  "name": "M03-attempt"
+                },
                 "path": "plan/batches/M03-attempt/requests/video-01/original.mp4",
                 "kind": "video",
                 "frames": null,
@@ -1947,7 +2141,10 @@
                 "id": "M02:plan/awaiting/M02-wait/request/download.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Результат попытки: M02-wait",
+                "label": {
+                  "key": "attemptSource",
+                  "name": "M02-wait"
+                },
                 "path": "plan/awaiting/M02-wait/request/download.mp4",
                 "kind": "video",
                 "frames": null,
@@ -1963,9 +2160,19 @@
             },
             "saved": [],
             "problems": [
-              "M02-bad: Не удалось прочитать состояние рабочего пакета. Файл сохранён; исправьте его или перенесите в резервную папку.",
-              "M02-noreq: Не удалось прочитать запрос рабочего пакета. Файл сохранён; исправьте его или перенесите в резервную папку.",
-              "M03: Файл проекта не найден: plan/batches/M03-attempt/requests/video-01/ORIGINAL.MP4"
+              {
+                "key": "workflow",
+                "name": "M02-bad"
+              },
+              {
+                "key": "request",
+                "name": "M02-noreq"
+              },
+              {
+                "key": "sceneFileMissing",
+                "scene": "M03",
+                "path": "plan/batches/M03-attempt/requests/video-01/ORIGINAL.MP4"
+              }
             ]
           }
         }
@@ -2093,7 +2300,9 @@
             "trackSha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4",
             "duration": 4,
             "lyricLines": [],
-            "lyricProblem": "Разметка строк песни недоступна. Создайте её на странице «Тайминги».",
+            "lyricProblem": {
+              "key": "lyricTimingMissing"
+            },
             "scenes": [
               {
                 "id": "M01",
@@ -2119,7 +2328,9 @@
                 "id": "M01:assets/shots/M01/original.mp4",
                 "scene": "M01",
                 "title": "Первый план",
-                "label": "Оригинал генерации",
+                "label": {
+                  "key": "original"
+                },
                 "path": "assets/shots/M01/original.mp4",
                 "kind": "video",
                 "frames": 60,
@@ -2130,7 +2341,9 @@
                 "id": "M01:assets/shots/M01/video.mp4",
                 "scene": "M01",
                 "title": "Первый план",
-                "label": "Принятый монтаж",
+                "label": {
+                  "key": "accepted"
+                },
                 "path": "assets/shots/M01/video.mp4",
                 "kind": "video",
                 "frames": 30,
@@ -2141,7 +2354,9 @@
                 "id": "M02:assets/shots/M02/original.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Оригинал генерации",
+                "label": {
+                  "key": "original"
+                },
                 "path": "assets/shots/M02/original.mp4",
                 "kind": "video",
                 "frames": 60,
@@ -2152,7 +2367,9 @@
                 "id": "M02:assets/shots/M02/video.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Принятый монтаж",
+                "label": {
+                  "key": "accepted"
+                },
                 "path": "assets/shots/M02/video.mp4",
                 "kind": "video",
                 "frames": 30,
@@ -2163,7 +2380,9 @@
                 "id": "M03:plan/animatic/cards/M03.png",
                 "scene": "M03",
                 "title": "Карточка",
-                "label": "Карточка плана",
+                "label": {
+                  "key": "sceneCard"
+                },
                 "path": "plan/animatic/cards/M03.png",
                 "kind": "card",
                 "frames": null,
@@ -2273,12 +2492,16 @@
         {
           "op": "load",
           "id": "../other",
-          "error": "Некорректный идентификатор монтажного черновика."
+          "error": {
+            "key": "invalidDraftID"
+          }
         },
         {
           "op": "load",
           "id": "00000000-0000-4000-8000-000000000001",
-          "error": "Не удалось прочитать монтажный черновик. Файл сохранён; исправьте его или перенесите в резервную папку."
+          "error": {
+            "key": "readDraft"
+          }
         },
         {
           "op": "write",
@@ -2288,7 +2511,9 @@
         {
           "op": "load",
           "id": "00000000-0000-4000-8000-000000000001",
-          "error": "Не удалось прочитать монтажный черновик. Файл сохранён; исправьте его или перенесите в резервную папку."
+          "error": {
+            "key": "readDraft"
+          }
         },
         {
           "op": "save",
@@ -2327,7 +2552,9 @@
             }
           },
           "id": "00000000-0000-4000-8000-000000000001",
-          "error": "Не удалось прочитать монтажный черновик. Файл сохранён; исправьте его или перенесите в резервную папку.",
+          "error": {
+            "key": "readDraft"
+          },
           "files": {
             "plan/montage/00000000-0000-4000-8000-000000000001.json": "{ неверный JSON"
           }
@@ -2374,7 +2601,9 @@
             }
           },
           "id": "00000000-0000-4000-8000-000000000002",
-          "error": "Некорректная структура монтажного черновика.",
+          "error": {
+            "key": "invalidDraft"
+          },
           "files": {
             "plan/montage/00000000-0000-4000-8000-000000000002.json": "{\"schema_version\":1,\"name\":\"x\",\"audio\":{},\"clips\":\"вместо массива\"}"
           }
@@ -2403,7 +2632,9 @@
             "trackSha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4",
             "duration": 4,
             "lyricLines": [],
-            "lyricProblem": "Разметка строк песни недоступна. Создайте её на странице «Тайминги».",
+            "lyricProblem": {
+              "key": "lyricTimingMissing"
+            },
             "scenes": [
               {
                 "id": "M01",
@@ -2429,7 +2660,9 @@
                 "id": "M01:assets/shots/M01/original.mp4",
                 "scene": "M01",
                 "title": "Первый план",
-                "label": "Оригинал генерации",
+                "label": {
+                  "key": "original"
+                },
                 "path": "assets/shots/M01/original.mp4",
                 "kind": "video",
                 "frames": 60,
@@ -2440,7 +2673,9 @@
                 "id": "M01:assets/shots/M01/video.mp4",
                 "scene": "M01",
                 "title": "Первый план",
-                "label": "Принятый монтаж",
+                "label": {
+                  "key": "accepted"
+                },
                 "path": "assets/shots/M01/video.mp4",
                 "kind": "video",
                 "frames": 30,
@@ -2451,7 +2686,9 @@
                 "id": "M02:assets/shots/M02/original.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Оригинал генерации",
+                "label": {
+                  "key": "original"
+                },
                 "path": "assets/shots/M02/original.mp4",
                 "kind": "video",
                 "frames": 60,
@@ -2462,7 +2699,9 @@
                 "id": "M02:assets/shots/M02/video.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Принятый монтаж",
+                "label": {
+                  "key": "accepted"
+                },
                 "path": "assets/shots/M02/video.mp4",
                 "kind": "video",
                 "frames": 30,
@@ -2473,7 +2712,9 @@
                 "id": "M03:plan/animatic/cards/M03.png",
                 "scene": "M03",
                 "title": "Карточка",
-                "label": "Карточка плана",
+                "label": {
+                  "key": "sceneCard"
+                },
                 "path": "plan/animatic/cards/M03.png",
                 "kind": "card",
                 "frames": null,
@@ -2494,8 +2735,14 @@
               }
             ],
             "problems": [
-              "Черновик 00000000-0000-4000-8000-000000000001.json: Не удалось прочитать монтажный черновик. Файл сохранён; исправьте его или перенесите в резервную папку.",
-              "Черновик 00000000-0000-4000-8000-000000000002.json: Некорректная структура монтажного черновика."
+              {
+                "key": "draftUnreadable",
+                "file": "00000000-0000-4000-8000-000000000001.json"
+              },
+              {
+                "key": "draftMalformed",
+                "file": "00000000-0000-4000-8000-000000000002.json"
+              }
             ]
           }
         }
@@ -2674,7 +2921,9 @@
             "trackSha256": "44125f0c7214ca196dc73b25e15d8ee818b33b7c44afdbbbc19599ddcdf149a4",
             "duration": 4,
             "lyricLines": [],
-            "lyricProblem": "Разметка строк песни недоступна. Создайте её на странице «Тайминги».",
+            "lyricProblem": {
+              "key": "lyricTimingMissing"
+            },
             "scenes": [
               {
                 "id": "M01",
@@ -2700,7 +2949,9 @@
                 "id": "M01:assets/shots/M01/original.mp4",
                 "scene": "M01",
                 "title": "Первый план",
-                "label": "Оригинал генерации",
+                "label": {
+                  "key": "original"
+                },
                 "path": "assets/shots/M01/original.mp4",
                 "kind": "video",
                 "frames": 60,
@@ -2711,7 +2962,9 @@
                 "id": "M01:assets/shots/M01/video.mp4",
                 "scene": "M01",
                 "title": "Первый план",
-                "label": "Принятый монтаж",
+                "label": {
+                  "key": "accepted"
+                },
                 "path": "assets/shots/M01/video.mp4",
                 "kind": "video",
                 "frames": 30,
@@ -2722,7 +2975,9 @@
                 "id": "M02:assets/shots/M02/original.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Оригинал генерации",
+                "label": {
+                  "key": "original"
+                },
                 "path": "assets/shots/M02/original.mp4",
                 "kind": "video",
                 "frames": 60,
@@ -2733,7 +2988,9 @@
                 "id": "M02:assets/shots/M02/video.mp4",
                 "scene": "M02",
                 "title": "Вступление",
-                "label": "Принятый монтаж",
+                "label": {
+                  "key": "accepted"
+                },
                 "path": "assets/shots/M02/video.mp4",
                 "kind": "video",
                 "frames": 30,
@@ -2744,7 +3001,9 @@
                 "id": "M03:plan/animatic/cards/M03.png",
                 "scene": "M03",
                 "title": "Карточка",
-                "label": "Карточка плана",
+                "label": {
+                  "key": "sceneCard"
+                },
                 "path": "plan/animatic/cards/M03.png",
                 "kind": "card",
                 "frames": null,
@@ -3145,12 +3404,16 @@
         {
           "op": "save",
           "draft": null,
-          "error": "Некорректная структура монтажного черновика."
+          "error": {
+            "key": "invalidDraft"
+          }
         },
         {
           "op": "save",
           "draft": [],
-          "error": "Некорректная структура монтажного черновика."
+          "error": {
+            "key": "invalidDraft"
+          }
         },
         {
           "op": "save",
@@ -3188,7 +3451,9 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Некорректная структура монтажного черновика."
+          "error": {
+            "key": "invalidDraft"
+          }
         },
         {
           "op": "save",
@@ -3221,7 +3486,9 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Некорректная структура монтажного черновика."
+          "error": {
+            "key": "invalidDraft"
+          }
         },
         {
           "op": "save",
@@ -3240,7 +3507,9 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Некорректная структура монтажного черновика."
+          "error": {
+            "key": "invalidDraft"
+          }
         },
         {
           "op": "save",
@@ -3278,7 +3547,9 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Черновик не содержит снимок сценария и манифестов."
+          "error": {
+            "key": "snapshotMissing"
+          }
         },
         {
           "op": "save",
@@ -3313,7 +3584,9 @@
             "base_scenes_sha256": "64e0081dbf495733d8f800799e5c28df035ee4e736ead65b7005c12fcd912b25",
             "base_manifest_sha256": []
           },
-          "error": "Черновик не содержит снимок сценария и манифестов."
+          "error": {
+            "key": "snapshotMissing"
+          }
         },
         {
           "op": "save",
@@ -3350,7 +3623,10 @@
               "M1": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
             }
           },
-          "error": "Некорректный снимок манифеста: M1"
+          "error": {
+            "key": "invalidManifestSnapshot",
+            "scene": "M1"
+          }
         },
         {
           "op": "save",
@@ -3431,7 +3707,10 @@
               "M01": 5
             }
           },
-          "error": "Некорректный снимок манифеста: M01"
+          "error": {
+            "key": "invalidManifestSnapshot",
+            "scene": "M01"
+          }
         },
         {
           "op": "save",
@@ -3469,7 +3748,9 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Укажите относительный путь от корня проекта через /."
+          "error": {
+            "key": "relativePathRequired"
+          }
         },
         {
           "op": "save",
@@ -3507,7 +3788,9 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Укажите относительный путь от корня проекта через /."
+          "error": {
+            "key": "relativePathRequired"
+          }
         },
         {
           "op": "save",
@@ -3545,7 +3828,9 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Укажите относительный путь от корня проекта через /."
+          "error": {
+            "key": "relativePathRequired"
+          }
         },
         {
           "op": "save",
@@ -3583,7 +3868,9 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Укажите относительный путь от корня проекта через /."
+          "error": {
+            "key": "relativePathRequired"
+          }
         },
         {
           "op": "save",
@@ -3621,7 +3908,9 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Укажите относительный путь от корня проекта через /."
+          "error": {
+            "key": "relativePathRequired"
+          }
         },
         {
           "op": "save",
@@ -3659,7 +3948,10 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Недопустимый путь проекта: source//track.mp3"
+          "error": {
+            "key": "invalidProjectPath",
+            "value": "source//track.mp3"
+          }
         },
         {
           "op": "save",
@@ -3697,7 +3989,10 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Недопустимый путь проекта: source/./track.mp3"
+          "error": {
+            "key": "invalidProjectPath",
+            "value": "source/./track.mp3"
+          }
         },
         {
           "op": "save",
@@ -3735,7 +4030,10 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Недопустимый путь проекта: assets/../«ролик» & <1>.mp4"
+          "error": {
+            "key": "invalidProjectPath",
+            "value": "assets/../«ролик» & <1>.mp4"
+          }
         },
         {
           "op": "save",
@@ -3863,7 +4161,9 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Некорректные кадровые границы музыки."
+          "error": {
+            "key": "invalidAudioBounds"
+          }
         },
         {
           "op": "save",
@@ -3901,7 +4201,9 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Некорректные кадровые границы музыки."
+          "error": {
+            "key": "invalidAudioBounds"
+          }
         },
         {
           "op": "save",
@@ -3939,7 +4241,9 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Некорректные кадровые границы музыки."
+          "error": {
+            "key": "invalidAudioBounds"
+          }
         },
         {
           "op": "save",
@@ -3977,7 +4281,9 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Коды планов и идентификаторы фрагментов должны быть неповторяющимися."
+          "error": {
+            "key": "duplicateClip"
+          }
         },
         {
           "op": "save",
@@ -4015,7 +4321,9 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Коды планов и идентификаторы фрагментов должны быть неповторяющимися."
+          "error": {
+            "key": "duplicateClip"
+          }
         },
         {
           "op": "save",
@@ -4053,7 +4361,9 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Коды планов и идентификаторы фрагментов должны быть неповторяющимися."
+          "error": {
+            "key": "duplicateClip"
+          }
         },
         {
           "op": "save",
@@ -4091,7 +4401,9 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Коды планов и идентификаторы фрагментов должны быть неповторяющимися."
+          "error": {
+            "key": "duplicateClip"
+          }
         },
         {
           "op": "save",
@@ -4121,7 +4433,9 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Коды планов и идентификаторы фрагментов должны быть неповторяющимися."
+          "error": {
+            "key": "duplicateClip"
+          }
         },
         {
           "op": "save",
@@ -4159,7 +4473,10 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "M01: неизвестный вид материала."
+          "error": {
+            "key": "unknownClipKind",
+            "scene": "M01"
+          }
         },
         {
           "op": "save",
@@ -4197,7 +4514,10 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Недопустимый путь проекта: ../video.mp4"
+          "error": {
+            "key": "invalidProjectPath",
+            "value": "../video.mp4"
+          }
         },
         {
           "op": "save",
@@ -4235,7 +4555,10 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "M01: задайте целые кадровые границы непустого участка."
+          "error": {
+            "key": "invalidClipBounds",
+            "scene": "M01"
+          }
         },
         {
           "op": "save",
@@ -4273,7 +4596,10 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "M01: задайте целые кадровые границы непустого участка."
+          "error": {
+            "key": "invalidClipBounds",
+            "scene": "M01"
+          }
         },
         {
           "op": "save",
@@ -4311,7 +4637,10 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "M01: задайте целые кадровые границы непустого участка."
+          "error": {
+            "key": "invalidClipBounds",
+            "scene": "M01"
+          }
         },
         {
           "op": "save",
@@ -4349,7 +4678,10 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "M01: некорректная длина исходника."
+          "error": {
+            "key": "invalidSourceLength",
+            "scene": "M01"
+          }
         },
         {
           "op": "save",
@@ -4387,7 +4719,10 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "M01: некорректная длина исходника."
+          "error": {
+            "key": "invalidSourceLength",
+            "scene": "M01"
+          }
         },
         {
           "op": "save",
@@ -4424,7 +4759,10 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "M01: некорректная длина исходника."
+          "error": {
+            "key": "invalidSourceLength",
+            "scene": "M01"
+          }
         },
         {
           "op": "save",
@@ -4462,7 +4800,10 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "M01: карточка должна начинаться с кадра 0."
+          "error": {
+            "key": "invalidCardStart",
+            "scene": "M01"
+          }
         },
         {
           "op": "save",
@@ -4799,7 +5140,9 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Суммарная длина монтажа слишком велика."
+          "error": {
+            "key": "totalLengthExceeded"
+          }
         }
       ]
     },
@@ -4916,7 +5259,10 @@
             "job": {
               "id": "job-1",
               "kind": "review",
-              "title": "Ручная проба: «Проба» & <черновик>\nC:\\видео",
+              "title": {
+                "key": "exportTitle",
+                "name": "«Проба» & <черновик>\nC:\\видео"
+              },
               "status": "running"
             },
             "video": "plan/batches/review-manual-<uuid1>/review.mp4"
@@ -4930,7 +5276,10 @@
           },
           "started": {
             "kind": "review",
-            "title": "Ручная проба: «Проба» & <черновик>\nC:\\видео",
+            "title": {
+              "key": "exportTitle",
+              "name": "«Проба» & <черновик>\nC:\\видео"
+            },
             "project": "<project>",
             "steps": [
               {
@@ -4941,7 +5290,9 @@
                   "--output",
                   "<project>/plan/batches/review-manual-<uuid1>/pending-review.mp4"
                 ],
-                "label": "Сборка ручной пробы"
+                "label": {
+                  "key": "exportStep"
+                }
               }
             ]
           }
@@ -4985,7 +5336,9 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Длина видеодорожки должна совпадать с выбранным участком музыки."
+          "error": {
+            "key": "lengthMismatch"
+          }
         },
         {
           "op": "export",
@@ -5005,7 +5358,9 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Длина видеодорожки должна совпадать с выбранным участком музыки."
+          "error": {
+            "key": "lengthMismatch"
+          }
         },
         {
           "op": "export",
@@ -5046,7 +5401,10 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "В сценарии больше нет плана M07."
+          "error": {
+            "key": "sceneMissing",
+            "scene": "M07"
+          }
         },
         {
           "op": "write",
@@ -5092,7 +5450,9 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Выбранная музыка не совпадает с текущим треком проекта."
+          "error": {
+            "key": "audioChanged"
+          }
         },
         {
           "op": "export",
@@ -5133,7 +5493,9 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Выбранный участок выходит за пределы музыки."
+          "error": {
+            "key": "audioBoundsExceeded"
+          }
         },
         {
           "op": "export",
@@ -5178,7 +5540,10 @@
             "job": {
               "id": "job-2",
               "kind": "review",
-              "title": "Ручная проба: Новая проба",
+              "title": {
+                "key": "exportTitle",
+                "name": "Новая проба"
+              },
               "status": "running"
             },
             "video": "plan/batches/review-manual-<uuid2>/review.mp4"
@@ -5192,7 +5557,10 @@
           },
           "started": {
             "kind": "review",
-            "title": "Ручная проба: Новая проба",
+            "title": {
+              "key": "exportTitle",
+              "name": "Новая проба"
+            },
             "project": "<project>",
             "steps": [
               {
@@ -5203,7 +5571,9 @@
                   "--output",
                   "<project>/plan/batches/review-manual-<uuid2>/pending-review.mp4"
                 ],
-                "label": "Сборка ручной пробы"
+                "label": {
+                  "key": "exportStep"
+                }
               }
             ]
           }
@@ -5262,7 +5632,10 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "M03: выбранный участок выходит за пределы исходника."
+          "error": {
+            "key": "sourceBoundsExceeded",
+            "scene": "M03"
+          }
         },
         {
           "op": "export",
@@ -5307,7 +5680,10 @@
             "job": {
               "id": "job-3",
               "kind": "review",
-              "title": "Ручная проба: Новая проба",
+              "title": {
+                "key": "exportTitle",
+                "name": "Новая проба"
+              },
               "status": "running"
             },
             "video": "plan/batches/review-manual-<uuid3>/review.mp4"
@@ -5321,7 +5697,10 @@
           },
           "started": {
             "kind": "review",
-            "title": "Ручная проба: Новая проба",
+            "title": {
+              "key": "exportTitle",
+              "name": "Новая проба"
+            },
             "project": "<project>",
             "steps": [
               {
@@ -5332,7 +5711,9 @@
                   "--output",
                   "<project>/plan/batches/review-manual-<uuid3>/pending-review.mp4"
                 ],
-                "label": "Сборка ручной пробы"
+                "label": {
+                  "key": "exportStep"
+                }
               }
             ]
           }
@@ -5385,7 +5766,10 @@
             "job": {
               "id": "job-4",
               "kind": "review",
-              "title": "Ручная проба: Новая проба",
+              "title": {
+                "key": "exportTitle",
+                "name": "Новая проба"
+              },
               "status": "running"
             },
             "video": "plan/batches/review-manual-<uuid4>/review.mp4"
@@ -5399,7 +5783,10 @@
           },
           "started": {
             "kind": "review",
-            "title": "Ручная проба: Новая проба",
+            "title": {
+              "key": "exportTitle",
+              "name": "Новая проба"
+            },
             "project": "<project>",
             "steps": [
               {
@@ -5410,7 +5797,9 @@
                   "--output",
                   "<project>/plan/batches/review-manual-<uuid4>/pending-review.mp4"
                 ],
-                "label": "Сборка ручной пробы"
+                "label": {
+                  "key": "exportStep"
+                }
               }
             ]
           }
@@ -5458,7 +5847,10 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Файл проекта не найден: source/track.mp3"
+          "error": {
+            "key": "projectFileMissing",
+            "value": "source/track.mp3"
+          }
         }
       ]
     },
@@ -5569,7 +5961,10 @@
           "result": {
             "id": "job-1",
             "kind": "tool",
-            "title": "Применение монтажа: «Проба» & <черновик>\nC:\\видео",
+            "title": {
+              "key": "applyTitle",
+              "name": "«Проба» & <черновик>\nC:\\видео"
+            },
             "status": "running"
           },
           "files": {
@@ -5577,7 +5972,10 @@
           },
           "started": {
             "kind": "tool",
-            "title": "Применение монтажа: «Проба» & <черновик>\nC:\\видео",
+            "title": {
+              "key": "applyTitle",
+              "name": "«Проба» & <черновик>\nC:\\видео"
+            },
             "project": "<project>",
             "steps": [
               {
@@ -5586,7 +5984,9 @@
                   "--spec",
                   "plan/batches/apply-manual-<uuid1>/montage.json"
                 ],
-                "label": "Применение ручного монтажа к планам"
+                "label": {
+                  "key": "applyStep"
+                }
               }
             ]
           }
@@ -5638,7 +6038,10 @@
           "result": {
             "id": "job-2",
             "kind": "tool",
-            "title": "Применение монтажа: Новая проба",
+            "title": {
+              "key": "applyTitle",
+              "name": "Новая проба"
+            },
             "status": "running"
           },
           "files": {
@@ -5646,7 +6049,10 @@
           },
           "started": {
             "kind": "tool",
-            "title": "Применение монтажа: Новая проба",
+            "title": {
+              "key": "applyTitle",
+              "name": "Новая проба"
+            },
             "project": "<project>",
             "steps": [
               {
@@ -5655,7 +6061,9 @@
                   "--spec",
                   "plan/batches/apply-manual-<uuid2>/montage.json"
                 ],
-                "label": "Применение ручного монтажа к планам"
+                "label": {
+                  "key": "applyStep"
+                }
               }
             ]
           }
@@ -5704,7 +6112,9 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Манифесты комплектов изменились: заново откройте материалы перед применением."
+          "error": {
+            "key": "manifestsChanged"
+          }
         },
         {
           "op": "write",
@@ -5750,7 +6160,9 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Сценарий изменился: заново откройте материалы перед применением."
+          "error": {
+            "key": "registryChanged"
+          }
         },
         {
           "op": "apply",
@@ -5791,7 +6203,9 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Манифесты комплектов изменились: заново откройте материалы перед применением."
+          "error": {
+            "key": "manifestsChanged"
+          }
         },
         {
           "op": "apply",
@@ -5831,7 +6245,9 @@
               "M01": "89cb8b5ab260944cd502c7dab85fcc9ca0ef23036f34b23f9a642fc631fa2f6a"
             }
           },
-          "error": "Манифесты комплектов изменились: заново откройте материалы перед применением."
+          "error": {
+            "key": "manifestsChanged"
+          }
         },
         {
           "op": "apply",
@@ -5872,7 +6288,9 @@
               "M02": "ea9151d592d243b9800947f108cbb2a2ef9e92be8baf44a5b364ca260a5ca8fc"
             }
           },
-          "error": "Длина видеодорожки должна совпадать с выбранным участком музыки."
+          "error": {
+            "key": "lengthMismatch"
+          }
         }
       ]
     },
@@ -5891,12 +6309,21 @@
         {
           "op": "videoPath",
           "video": "plan/batches/review-manual-x/review.mp4",
-          "error": "Готовая видеопроба не найдена. Дождитесь успешного экспорта."
+          "error": {
+            "key": "exportVideoMissing"
+          }
         },
         {
           "op": "write",
           "path": "plan/batches/review-manual-x/review.mp4",
           "text": "готовый ролик"
+        },
+        {
+          "op": "videoPath",
+          "video": "plan/batches/review-manual-x/review.mp4",
+          "error": {
+            "key": "exportRecipeMissing"
+          }
         },
         {
           "op": "write",
@@ -5916,7 +6343,9 @@
         {
           "op": "videoPath",
           "video": "plan/batches/review-manual-x/review.mp4",
-          "error": "Экспорт ещё не завершён: нет рецепта готовой пробы."
+          "error": {
+            "key": "exportRecipeMissing"
+          }
         },
         {
           "op": "write",
@@ -5926,7 +6355,9 @@
         {
           "op": "videoPath",
           "video": "plan/batches/review-manual-x/review.mp4",
-          "error": "Нет подтверждения успешной сборки пробы."
+          "error": {
+            "key": "exportUnconfirmed"
+          }
         },
         {
           "op": "write",
@@ -5936,7 +6367,9 @@
         {
           "op": "videoPath",
           "video": "plan/batches/review-manual-x/review.mp4",
-          "error": "Нет подтверждения успешной сборки пробы."
+          "error": {
+            "key": "exportUnconfirmed"
+          }
         },
         {
           "op": "write",
@@ -5971,7 +6404,9 @@
         {
           "op": "videoPath",
           "video": "plan/batches/review-other/review.mp4",
-          "error": "Готовая видеопроба не найдена. Дождитесь успешного экспорта."
+          "error": {
+            "key": "exportVideoMissing"
+          }
         },
         {
           "op": "write",
@@ -5986,7 +6421,9 @@
         {
           "op": "videoPath",
           "video": "plan/batches/review-manual-y/proba.mp4",
-          "error": "Готовая видеопроба не найдена. Дождитесь успешного экспорта."
+          "error": {
+            "key": "exportVideoMissing"
+          }
         },
         {
           "op": "write",
@@ -6028,7 +6465,26 @@
           "op": "copyVideo",
           "video": "plan/batches/review-manual-z/review.mp4",
           "destination": "<project>/source/original.mp4",
-          "error": "Выберите папку для показа результата вне source, assets и plan: здесь хранятся рабочие материалы проекта.",
+          "error": {
+            "key": "exportDestination"
+          },
+          "out": {
+            "second.MP4": "готовый ролик",
+            "проба.mp4": "готовый ролик"
+          }
+        },
+        {
+          "op": "write",
+          "path": "assets/shots/M01/original.mp4",
+          "text": "принятый оригинал"
+        },
+        {
+          "op": "copyVideo",
+          "video": "plan/batches/review-manual-z/review.mp4",
+          "destination": "<project>/assets/shots/M01/original.mp4",
+          "error": {
+            "key": "exportDestination"
+          },
           "out": {
             "second.MP4": "готовый ролик",
             "проба.mp4": "готовый ролик"
@@ -6038,7 +6494,9 @@
           "op": "copyVideo",
           "video": "plan/batches/review-manual-z/review.mp4",
           "destination": "<project>/plan/x.mp4",
-          "error": "Выберите папку для показа результата вне source, assets и plan: здесь хранятся рабочие материалы проекта.",
+          "error": {
+            "key": "exportDestination"
+          },
           "out": {
             "second.MP4": "готовый ролик",
             "проба.mp4": "готовый ролик"
@@ -6059,7 +6517,10 @@
           "op": "copyVideo",
           "video": "plan/batches/review-manual-z/review.mp4",
           "destination": "<project>/export/x.mp4",
-          "error": "нет такого файла или каталога: '<project>/export'",
+          "error": {
+            "key": "fileMissing",
+            "path": "<project>/export"
+          },
           "out": {
             "second.MP4": "готовый ролик",
             "проба.mp4": "готовый ролик"
@@ -6251,7 +6712,11 @@
         },
         {
           "op": "recover",
-          "error": "После прерывания монтажа изменён assets/shots/M01/manifest.json. Восстановление остановлено; резервы: <project>/plan/montage-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+          "error": {
+            "key": "recoveryFileChanged",
+            "path": "assets/shots/M01/manifest.json",
+            "directory": "<project>/plan/montage-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
           "tree": {
             "assets": "dir",
             "assets/shots": "dir",
@@ -6326,7 +6791,11 @@
         },
         {
           "op": "recover",
-          "error": "Повреждён резерв plan/scenes.json: <project>/plan/montage-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+          "error": {
+            "key": "recoveryBackupCorrupt",
+            "path": "plan/scenes.json",
+            "directory": "<project>/plan/montage-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
           "tree": {
             "assets": "dir",
             "assets/shots": "dir",
@@ -6400,7 +6869,10 @@
         },
         {
           "op": "recover",
-          "error": "нет такого файла или каталога: '<project>/plan/montage-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/before/plan/scenes.json'",
+          "error": {
+            "key": "fileMissing",
+            "path": "<project>/plan/montage-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/before/plan/scenes.json"
+          },
           "tree": {
             "assets": "dir",
             "assets/shots": "dir",
@@ -6471,7 +6943,10 @@
         },
         {
           "op": "recover",
-          "error": "Неизвестный журнал ручного монтажа: <project>/plan/montage-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json. Резервы сохранены.",
+          "error": {
+            "key": "unknownJournal",
+            "path": "<project>/plan/montage-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json"
+          },
           "tree": {
             "assets": "dir",
             "assets/shots": "dir",
@@ -6532,7 +7007,10 @@
         },
         {
           "op": "recover",
-          "error": "Неизвестный журнал ручного монтажа: <project>/plan/montage-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json. Резервы сохранены.",
+          "error": {
+            "key": "unknownJournal",
+            "path": "<project>/plan/montage-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json"
+          },
           "tree": {
             "assets": "dir",
             "assets/shots": "dir",
@@ -6593,7 +7071,10 @@
         },
         {
           "op": "recover",
-          "error": "Неизвестный журнал ручного монтажа: <project>/plan/montage-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json. Резервы сохранены.",
+          "error": {
+            "key": "unknownJournal",
+            "path": "<project>/plan/montage-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json"
+          },
           "tree": {
             "assets": "dir",
             "assets/shots": "dir",
@@ -6654,7 +7135,10 @@
         },
         {
           "op": "recover",
-          "error": "Неизвестный журнал ручного монтажа: <project>/plan/montage-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json. Резервы сохранены.",
+          "error": {
+            "key": "unknownJournal",
+            "path": "<project>/plan/montage-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json"
+          },
           "tree": {
             "assets": "dir",
             "assets/shots": "dir",
@@ -6715,7 +7199,10 @@
         },
         {
           "op": "recover",
-          "error": "Неизвестный журнал ручного монтажа: <project>/plan/montage-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json. Резервы сохранены.",
+          "error": {
+            "key": "unknownJournal",
+            "path": "<project>/plan/montage-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json"
+          },
           "tree": {
             "assets": "dir",
             "assets/shots": "dir",
@@ -6776,7 +7263,10 @@
         },
         {
           "op": "recover",
-          "error": "Неизвестный журнал ручного монтажа: <project>/plan/montage-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json. Резервы сохранены.",
+          "error": {
+            "key": "unknownJournal",
+            "path": "<project>/plan/montage-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json"
+          },
           "tree": {
             "assets": "dir",
             "assets/shots": "dir",
@@ -6837,7 +7327,10 @@
         },
         {
           "op": "recover",
-          "error": "Неизвестный журнал ручного монтажа: <project>/plan/montage-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json. Резервы сохранены.",
+          "error": {
+            "key": "unknownJournal",
+            "path": "<project>/plan/montage-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json"
+          },
           "tree": {
             "assets": "dir",
             "assets/shots": "dir",
@@ -7029,7 +7522,10 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось прочитать <project>/plan/montage-history/33333333333333333333333333333333/journal.json: неверный JSON: ожидалось имя поля или «}», позиция 1 (строка 1, столбец 2). Файл сохранён; исправьте его или перенесите в резервную папку.",
+          "error": {
+            "key": "invalidJournal",
+            "path": "<project>/plan/montage-history/33333333333333333333333333333333/journal.json"
+          },
           "tree": {
             "assets": "dir",
             "assets/shots": "dir",

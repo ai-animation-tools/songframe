@@ -94,7 +94,7 @@ func win32Absolute(value string) bool {
 func projectPath(project string, value any, requireFile bool) (string, error) {
 	text, ok := value.(string)
 	if !ok || text == "" || strings.Contains(text, `\`) || dynvalue.IsAbs(text) || strings.HasPrefix(text, "/") || win32Absolute(text) {
-		return "", errors.New(textRelativePathRequired)
+		return "", errRelativePathRequired
 	}
 	for _, part := range strings.Split(text, "/") {
 		if part == "" || part == "." || part == ".." {

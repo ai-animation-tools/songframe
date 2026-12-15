@@ -22,18 +22,18 @@ type checkedDraft struct {
 func validate(project string, value any, complete bool, view *View, checkFiles bool) (checkedDraft, error) {
 	object, ok := dynvalue.AsObject(value)
 	if !ok {
-		return checkedDraft{}, errors.New(textInvalidDraft)
+		return checkedDraft{}, errInvalidDraft
 	}
 	name, nameOK := object.Value("name").(string)
 	audio, audioOK := dynvalue.AsObject(object.Value("audio"))
 	clips, clipsOK := dynvalue.AsArray(object.Value("clips"))
 	if !dynvalue.StrictEqual(object.Value("schema_version"), 1.0) || !nameOK || !audioOK || !clipsOK {
-		return checkedDraft{}, errors.New(textInvalidDraft)
+		return checkedDraft{}, errInvalidDraft
 	}
 	scenesSha, shaOK := object.Value("base_scenes_sha256").(string)
 	snapshot, snapshotOK := dynvalue.AsObject(object.Value("base_manifest_sha256"))
 	if !shaOK || !sha256Pattern.MatchString(scenesSha) || !snapshotOK {
-		return checkedDraft{}, errors.New(textSnapshotMissing)
+		return checkedDraft{}, errSnapshotMissing
 	}
 	for _, scene := range snapshot.Keys() {
 		sha, ok := snapshot.Value(scene).(string)
@@ -49,7 +49,7 @@ func validate(project string, value any, complete bool, view *View, checkFiles b
 	}
 	start, end := audio.Value("start_frame"), audio.Value("end_frame_exclusive")
 	if !isFrame(start) || !isFrame(end) || end.(float64) < start.(float64) {
-		return checkedDraft{}, errors.New(textInvalidAudioBounds)
+		return checkedDraft{}, errInvalidAudioBounds
 	}
 	result := checkedDraft{object: object, name: name, audio: audio}
 	scenes, ids := map[string]bool{}, map[string]bool{}
@@ -64,7 +64,7 @@ func validate(project string, value any, complete bool, view *View, checkFiles b
 		_, idString := dynvalue.Get(item, "id").(string)
 		_, sceneString := dynvalue.Get(item, "scene").(string)
 		if !ok || !idString || id == "" || ids[id] || !sceneString || !shotPattern.MatchString(scene) || scenes[scene] {
-			return checkedDraft{}, errors.New(textDuplicateClip)
+			return checkedDraft{}, errDuplicateClip
 		}
 		ids[id], scenes[scene] = true, true
 		kind := clip.Value("kind")
@@ -116,19 +116,19 @@ func validate(project string, value any, complete bool, view *View, checkFiles b
 		}
 		total += last.(float64) - first.(float64)
 		if !dynvalue.IsSafeInteger(total) {
-			return checkedDraft{}, errors.New(textTotalLengthExceeded)
+			return checkedDraft{}, errTotalLengthExceeded
 		}
 		result.clips = append(result.clips, clip)
 	}
 	if complete {
 		if len(clips) == 0 || total != end.(float64)-start.(float64) {
-			return checkedDraft{}, errors.New(textLengthMismatch)
+			return checkedDraft{}, errLengthMismatch
 		}
 		if view.TrackPath == nil || !dynvalue.StrictEqual(audio.Value("path"), *view.TrackPath) {
-			return checkedDraft{}, errors.New(textAudioChanged)
+			return checkedDraft{}, errAudioChanged
 		}
 		if view.Duration != nil && dynvalue.IsFinite(*view.Duration) && end.(float64) > secondsToFrames(*view.Duration, view.FPS) {
-			return checkedDraft{}, errors.New(textAudioBoundsExceeded)
+			return checkedDraft{}, errAudioBoundsExceeded
 		}
 	}
 	return result, nil

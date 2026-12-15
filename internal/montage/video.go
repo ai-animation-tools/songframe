@@ -1,7 +1,6 @@
 package montage
 
 import (
-	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -24,16 +23,16 @@ func VideoPath(project, video string) (string, error) {
 	path := dynvalue.Resolve(project, video)
 	name := filepath.ToSlash(dynvalue.Relative(dynvalue.Resolve(project), path))
 	if !reviewVideo.MatchString(name) || !dynvalue.Exists(path) {
-		return "", errors.New(textExportVideoMissing)
+		return "", errExportVideoMissing
 	}
 	recipe := path[:len(path)-4] + ".json"
 	data, err := os.ReadFile(recipe)
 	if err != nil {
-		return "", errors.New(textExportRecipeMissing)
+		return "", errExportRecipeMissing
 	}
 	manifest, err := dynvalue.Parse([]byte(dynvalue.DecodeUTF8(data)))
 	if err != nil {
-		return "", errors.New(textExportRecipeMissing)
+		return "", errExportRecipeMissing
 	}
 	sha, err := dynvalue.Prop(manifest, "video_sha256")
 	if err != nil {
@@ -41,7 +40,7 @@ func VideoPath(project, video string) (string, error) {
 	}
 	frames, _ := dynvalue.Prop(manifest, "total_frames")
 	if !dynvalue.Truthy(sha) || !(dynvalue.ToNumber(frames) > 0) {
-		return "", errors.New(textExportUnconfirmed)
+		return "", errExportUnconfirmed
 	}
 	return path, nil
 }
@@ -89,7 +88,7 @@ func CopyVideo(project, video, destination string) (string, error) {
 	name := dynvalue.Relative(root, actual)
 	inside := name != ".." && !strings.HasPrefix(name, ".."+string(filepath.Separator)) && !dynvalue.IsAbs(name)
 	if inside && workFolders.MatchString(name) {
-		return "", errors.New(textExportDestination)
+		return "", errExportDestination
 	}
 	temporary := target + "." + RandomUUID() + ".tmp"
 	defer os.Remove(temporary)

@@ -12,12 +12,13 @@ import (
 	"songframe/internal/sources"
 )
 
-// Тексты timingTexts.main для просмотра разметки.
+// Эти сообщения timingTexts.main видны и в редакторе разметки, и в каталоге монтажа.
 const (
-	lyricsRequired    = "Сначала добавьте текст песни на странице «Исходники»."
-	unreadableTiming  = "Не удалось прочитать сохранённую разметку. Восстановите её из копии или выполните автоматическую разметку заново."
-	trackChanged      = "Разметка сделана для другого трека: трек заменён после разметки."
-	lyricsChanged     = "После изменения текста часть строк разметки больше не соответствует словам песни и скрыта в редакторе. Повторите автоматическую разметку, чтобы восстановить соответствие. Сохранённая разметка пока не изменена."
+	TextLyricsRequired   = "Сначала добавьте текст песни на странице «Исходники»."
+	TextUnreadableTiming = "Не удалось прочитать сохранённую разметку. Восстановите её из копии или выполните автоматическую разметку заново."
+	TextTrackChanged     = "Разметка сделана для другого трека: трек заменён после разметки."
+	TextLyricsChanged    = "После изменения текста часть строк разметки больше не соответствует словам песни и скрыта в редакторе. Повторите автоматическую разметку, чтобы восстановить соответствие. Сохранённая разметка пока не изменена."
+
 	trackRecalculate  = "Разметка относится к другому треку. В автоматической разметке выберите «Пересчитать все строки, включая подтверждённые»."
 	trackUnbound      = "Для сохранённой разметки нельзя подтвердить версию трека. В автоматической разметке выберите «Пересчитать все строки, включая подтверждённые»."
 	lyricsRecalculate = "Текст песни изменился. В автоматической разметке выберите «Пересчитать все строки, включая подтверждённые»."
@@ -138,7 +139,7 @@ func ViewProject(project string) (View, error) {
 		fingerprint := LyricsFingerprint(text)
 		view.LyricsSha256 = &fingerprint
 	} else {
-		view.Problems = append(view.Problems, lyricsRequired)
+		view.Problems = append(view.Problems, TextLyricsRequired)
 	}
 	trackPath := filepath.Join(project, "source", "track.mp3")
 	manifest := sources.ReadManifest(project)
@@ -147,16 +148,16 @@ func ViewProject(project string) (View, error) {
 		timing = false
 	}
 	if timing == false {
-		view.Problems = append(view.Problems, unreadableTiming)
+		view.Problems = append(view.Problems, TextUnreadableTiming)
 	}
 	track := dynvalue.Get(manifest, "track")
 	if dynvalue.Truthy(timing) && dynvalue.Truthy(track) {
 		if sha := dynvalue.Get(timing, "sha256"); dynvalue.Truthy(sha) && !dynvalue.StrictEqual(sha, dynvalue.Get(track, "sha256")) {
-			view.Problems = append(view.Problems, trackChanged)
+			view.Problems = append(view.Problems, TextTrackChanged)
 		}
 	}
 	if dynvalue.Truthy(timing) && hasInvalidLines(timing, view.Lyrics) {
-		view.Problems = append(view.Problems, lyricsChanged)
+		view.Problems = append(view.Problems, TextLyricsChanged)
 	} else if dynvalue.Truthy(timing) && view.LyricsSha256 != nil && LyricsSourceChanged(timing, *view.LyricsSha256) {
 		view.Problems = append(view.Problems, lyricsRecalculate)
 	}

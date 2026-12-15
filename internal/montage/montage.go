@@ -12,7 +12,6 @@ package montage
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"sync"
@@ -99,7 +98,7 @@ func (s *Service) ViewProject(project string) (*View, error) {
 // draftPath — путь черновика plan/montage/<uuid>.json; id не в форме UUID — ошибка.
 func draftPath(project, id string) (string, error) {
 	if !uuidPattern.MatchString(id) {
-		return "", errors.New(textInvalidDraftID)
+		return "", errInvalidDraftID
 	}
 	return filepath.Join(project, "plan", "montage", id+".json"), nil
 }
@@ -226,14 +225,14 @@ func (s *Service) Apply(project string, draft any) (jobs.Info, error) {
 		return jobs.Info{}, err
 	}
 	if !dynvalue.StrictEqual(checked.object.Value("base_scenes_sha256"), view.ScenesSha256) {
-		return jobs.Info{}, errors.New(textRegistryChanged)
+		return jobs.Info{}, errRegistryChanged
 	}
 	snapshot, _ := dynvalue.AsObject(checked.object.Value("base_manifest_sha256"))
 	for _, clip := range checked.clips {
 		scene := clip.Value("scene").(string)
 		current, ok := view.manifests[scene]
 		if !ok || current == "" || !dynvalue.StrictEqual(snapshot.Value(scene), current) {
-			return jobs.Info{}, errors.New(textManifestsChanged)
+			return jobs.Info{}, errManifestsChanged
 		}
 	}
 	spec := "plan/batches/apply-manual-" + RandomUUID() + "/montage.json"

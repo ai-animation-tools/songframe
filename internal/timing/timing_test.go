@@ -15,14 +15,14 @@ import (
 // TestViewMatchesGolden сверяет ViewProject с эталонами timing-view и неизменность входа.
 func TestViewMatchesGolden(t *testing.T) {
 	messages := map[string]string{
-		"lyricsRequired":      lyricsRequired,
+		"lyricsRequired":      TextLyricsRequired,
 		"lyricsNoLines":       TextLyricsNoLines,
 		"lyricsMarkdown":      fmt.Sprintf(lyricsMarkdown, "${line}"),
 		"lyricsInvalidHeader": fmt.Sprintf(lyricsInvalidHeader, "${line}"),
 		"lyricsUnmarked":      fmt.Sprintf(unmarkedSections, "${titles}", "${numbers}", "${example}"),
-		"lyricsChanged":       lyricsChanged,
-		"unreadableTiming":    unreadableTiming,
-		"trackChanged":        trackChanged,
+		"lyricsChanged":       TextLyricsChanged,
+		"unreadableTiming":    TextUnreadableTiming,
+		"trackChanged":        TextTrackChanged,
 	}
 	for _, item := range golden.Load(t, "timing-view") {
 		t.Run(item.Name, func(t *testing.T) {

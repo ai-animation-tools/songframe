@@ -15,6 +15,7 @@ import (
 	"strings"
 	"testing"
 
+	"songframe/internal/applymontage"
 	"songframe/internal/assetpackage"
 	"songframe/internal/golden"
 	"songframe/internal/mediacmd"
@@ -99,9 +100,8 @@ func applyOps(t *testing.T, project, inputs string, ops []setupOp) {
 			if err = os.MkdirAll(filepath.Dir(target), 0o755); err == nil {
 				err = os.WriteFile(target, []byte(op.Text), 0o644)
 			}
-			if err == nil && strings.HasPrefix(name, History+"/") && strings.HasSuffix(name, "/journal.json") {
-				localCards(t, project, target)
-			}
+		case "journal-state":
+			setInterruptedState(t, project, target, op.Text)
 		case "append":
 			var data []byte
 			var file *os.File
@@ -137,41 +137,52 @@ func applyOps(t *testing.T, project, inputs string, ops []setupOp) {
 	}
 }
 
-// localCards подставляет в журнал из эталона отпечатки карточек, нарисованных в этом прогоне:
-// байты PNG карточек эталон не фиксирует (правило эталона scene-views), а откат сверяет
-// отпечатки журнала с файлами проекта. Прочие записи журнала не меняются.
-func localCards(t *testing.T, project, path string) {
+// setInterruptedState ставит publishing для остановки перед отметкой committed.
+// Состояние failed проверяет пропуск завершённого отказа. Записи сверяются до порчи входа.
+func setInterruptedState(t *testing.T, project, path, state string) {
 	t.Helper()
 	value, err := readJSON(path)
 	if err != nil {
-		return // Случаи с повреждённым журналом проверяют именно такой текст.
+		t.Fatal(err)
 	}
 	journal, ok := value.(*toolrt.Dict)
-	if !ok {
-		return
+	if !ok || journal.Value("state") != "committed" {
+		t.Fatalf("ожидался журнал завершённой приёмки: %s", path)
 	}
-	list, ok := journal.Value("files").([]any)
-	if !ok {
-		return
+	directory := filepath.Dir(path)
+	files, err := journalFiles(journal)
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, raw := range list {
-		entry := raw.(*toolrt.Dict)
-		name := entry.Value("path").(string)
-		if !cardPNG(name) && name != "plan/animatic/cards/manifest.json" {
-			continue
-		}
-		if entry.Value("after") != nil {
-			if digest, err := assetpackage.FileSHA256(filepath.Join(project, filepath.FromSlash(name))); err == nil {
-				entry.Set("after", digest)
-			}
-		}
-		if entry.Value("before") != nil {
-			if digest, err := assetpackage.FileSHA256(filepath.Join(filepath.Dir(path), "before", filepath.FromSlash(name))); err == nil {
-				entry.Set("before", digest)
-			}
+	check := func(target string, want any) {
+		t.Helper()
+		actual, err := applymontage.DigestOrNone(target)
+		if err != nil || !toolrt.Equal(actual, want) {
+			t.Fatalf("до имитации сбоя файл не совпадает с журналом: %s (%v)", target, err)
 		}
 	}
-	if err := saveJournal(filepath.Dir(path), journal); err != nil {
+	for _, entry := range files {
+		name := filepath.FromSlash(entry.path)
+		check(filepath.Join(project, name), entry.after)
+		check(filepath.Join(directory, "before", name), entry.before)
+	}
+	kit := journal.Value("directory")
+	for _, version := range []struct{ path, digest string }{{"path", "after"}, {"backup", "before"}, {"retired", "before"}} {
+		target, err := kitField(kit, version.path, project)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want, err := toolrt.Item(kit, version.digest)
+		if err != nil {
+			t.Fatal(err)
+		}
+		actual, err := treeDigest(target)
+		if err != nil || !toolrt.Equal(actual, want) {
+			t.Fatalf("до имитации сбоя комплект не совпадает с журналом: %s (%v)", target, err)
+		}
+	}
+	journal.Set("state", state)
+	if err := saveJournal(directory, journal); err != nil {
 		t.Fatal(err)
 	}
 }

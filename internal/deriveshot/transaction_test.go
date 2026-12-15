@@ -211,17 +211,16 @@ func restoreOriginals(t *testing.T) {
 // TestForeignEditStopsRollback — файл, изменённый после сбоя, останавливает откат: журнал остаётся
 // publishing, данные не теряются, а после возврата файла восстановление завершается.
 func TestForeignEditStopsRollback(t *testing.T) {
-	t.Run("подставная проба", func(t *testing.T) { checkForeignEdit(t, publicationFixture(t)) })
-	t.Run("сборка через CLI", func(t *testing.T) { checkForeignEdit(t, newFixture(t)) })
+	t.Run("подставная проба", func(t *testing.T) { checkForeignEdit(t, publicationFixture(t), "plan/production-status.json") })
+	t.Run("сборка через CLI", func(t *testing.T) { checkForeignEdit(t, newFixture(t), "plan/production-status.json") })
+	t.Run("правка ROADMAP", func(t *testing.T) { checkForeignEdit(t, newFixture(t), "ROADMAP.md") })
 }
 
-// checkForeignEdit сравнивает последствия одного сбоя на обеих пробах.
-// Подставная не зависит от версии FFmpeg, вторая проходит сборку через CLI.
-func checkForeignEdit(t *testing.T, f *fixture) {
+// checkForeignEdit проверяет откат при чужой правке одного документа, входящего в публикацию.
+func checkForeignEdit(t *testing.T, f *fixture, name string) {
 	t.Helper()
-	const name = "plan/production-status.json"
-	status := toolrt.JoinPath(f.project, name)
-	original, err := os.ReadFile(status)
+	document := toolrt.JoinPath(f.project, name)
+	original, err := os.ReadFile(document)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -231,7 +230,7 @@ func checkForeignEdit(t *testing.T, f *fixture) {
 		if interrupted != nil {
 			t.Fatal("публикация продолжилась после сбоя")
 		}
-		if err := os.WriteFile(status, []byte("{\"чужая\": true}\n"), 0o644); err != nil {
+		if err := os.WriteFile(document, []byte("{\"чужая\": true}\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		// Снимок до первого автоматического отката включает комплект, журнал, резервы и staging.
@@ -262,7 +261,7 @@ func checkForeignEdit(t *testing.T, f *fixture) {
 		t.Fatalf("CLI не передал объяснение с обоими путями: код %d %q", code, message)
 	}
 	sameState(t, interrupted, treeSnapshot(t, f.project, f.project))
-	if err := os.WriteFile(status, original, 0o644); err != nil {
+	if err := os.WriteFile(document, original, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	result, err = Recover(f.project)

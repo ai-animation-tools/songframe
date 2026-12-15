@@ -12,7 +12,6 @@ import (
 	"songframe/internal/acceptance"
 	"songframe/internal/dynvalue"
 	"songframe/internal/golden"
-	"songframe/internal/scenario"
 	"songframe/internal/scenarioapply"
 )
 
@@ -215,78 +214,6 @@ func TestDerivedStaleBySourceStaysStale(t *testing.T) {
 			}
 			if bytes.Equal(before, readBytes(t, project, "plan/production-status.json")) {
 				t.Fatal("принятие M01 не перенесено")
-			}
-		})
-	}
-}
-
-// TestKeepDerivedRetryAfterFailure: прежняя попытка сохранения перенесла принятие источника и упала
-// до записи реестра. Оценка повтора не называет источник устаревшим, а повтор с другим выбором
-// (теперь и производный план) пишет подтверждение, хотя принятие источника уже на новом отпечатке.
-func TestKeepDerivedRetryAfterFailure(t *testing.T) {
-	project := derivedCase(t, "mini-complete")
-	draft := editSourceAction(t, project)
-	prepared, err := scenario.PrepareScenes(project, dynvalue.DeepClone(draft))
-	if err != nil {
-		t.Fatal(err)
-	}
-	next, _ := fingerprintsOf(project, prepared).Value("M01").(string)
-	// Так оставляет статус первая попытка с keep [M01], упавшая на записи реестра.
-	if err := writeAcceptedFingerprints(project, []string{"M01"}, map[string]string{"M01": next}, nil); err != nil {
-		t.Fatal(err)
-	}
-	impact, err := SaveImpact(project, dynvalue.DeepClone(draft))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, shot := range impact.Shots {
-		if shot.ID == "M01" && (shot.NothingToKeep || shot.AcceptanceLost) {
-			t.Fatalf("M01 после сбоя: %+v", shot)
-		}
-	}
-	if _, err := SaveScenesKeeping(project, draft, []string{"M01", "M03"}); err != nil {
-		t.Fatal(err)
-	}
-	result := acceptanceOf(t, project)
-	if result.Accepted["M01"] != acceptance.Completed || result.Accepted["M03"] != acceptance.Completed {
-		t.Fatalf("после повтора M01 = %q, M03 = %q (%q)", result.Accepted["M01"], result.Accepted["M03"], result.Reasons["M03"])
-	}
-}
-
-// TestKeepDerivedImpactAfterFailure: прежняя попытка с выбором «оставить M01 и M03» перенесла принятие
-// M01 и подтверждение M03 и упала до записи реестра. Оценка повтора не называет M03 устаревшим:
-// сохранение вернёт его принятым.
-func TestKeepDerivedImpactAfterFailure(t *testing.T) {
-	for _, name := range []string{"mini-complete", "mini-derived-review-ok"} {
-		t.Run(name, func(t *testing.T) {
-			project := derivedCase(t, name)
-			draft := editSourceAction(t, project)
-			prepared, err := scenario.PrepareScenes(project, dynvalue.DeepClone(draft))
-			if err != nil {
-				t.Fatal(err)
-			}
-			shots, previous, next, err := affectedShots(project, readRegistry(project), prepared)
-			if err != nil {
-				t.Fatal(err)
-			}
-			// Так оставляет статус перенос первой попытки, упавшей на записи реестра.
-			if err := keepFingerprints(project, prepared, shots, previous, next, func(id string) bool { return id == "M01" || id == "M03" }); err != nil {
-				t.Fatal(err)
-			}
-			impact, err := SaveImpact(project, dynvalue.DeepClone(draft))
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, shot := range impact.Shots {
-				if (shot.ID == "M01" || shot.ID == "M03") && (shot.NothingToKeep || shot.AcceptanceLost) {
-					t.Fatalf("%s после сбоя: %+v", shot.ID, shot)
-				}
-			}
-			if _, err := SaveScenesKeeping(project, draft, []string{"M01", "M03"}); err != nil {
-				t.Fatal(err)
-			}
-			if result := acceptanceOf(t, project); result.Accepted["M03"] != acceptance.Completed {
-				t.Fatalf("после повтора M03 = %q (%q)", result.Accepted["M03"], result.Reasons["M03"])
 			}
 		})
 	}

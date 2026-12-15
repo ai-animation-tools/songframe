@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -257,6 +258,78 @@ func TestSavePublicationKeepsDerived(t *testing.T) {
 			}
 			if journal.Pending(project) {
 				t.Fatal("перенос производного оставил журнал")
+			}
+		})
+	}
+}
+
+// TestKeepDerivedRetryAfterFailure проверяет повтор из диалога после отказа публикации:
+// пользователь добавляет к прежнему выбору производный план, исходные материалы сохраняются.
+func TestKeepDerivedRetryAfterFailure(t *testing.T) {
+	for _, name := range []string{"mini-complete", "mini-derived-review-ok"} {
+		t.Run(name, func(t *testing.T) {
+			project := derivedCase(t, name)
+			saver := Saver{Journal: scenarioapply.NewStore(t.TempDir())}
+			draft := editSourceAction(t, project)
+			impact, err := saver.SaveImpact(project, draft)
+			if err != nil {
+				t.Fatal(err)
+			}
+			before := golden.TreeFiles(t, project)
+			oldSource := current(t, project, "M01")
+			const owner = "test-derived-retry"
+			const reason = "Запись проекта заблокирована после подготовки."
+			original := beforeSavePublish
+			t.Cleanup(func() {
+				beforeSavePublish = original
+				projectfs.SetWriteCheck(owner, nil)
+			})
+			beforeSavePublish = func(root string) error {
+				projectfs.SetWriteCheck(owner, func(project string) []string {
+					if project == root {
+						return []string{reason}
+					}
+					return nil
+				})
+				return nil
+			}
+			_, err = saver.SaveScenesKeeping(project, draft, []string{"M01"}, impact.ProductionVersion)
+			var blocked *projectfs.BlockedError
+			if !errors.As(err, &blocked) || !strings.Contains(err.Error(), reason) || saver.Journal.Pending(project) {
+				t.Fatalf("ожидался отказ шлюза публикации без журнала: %v", err)
+			}
+			assertPublicationTree(t, project, before)
+
+			beforeSavePublish = original
+			projectfs.SetWriteCheck(owner, nil)
+			again, err := saver.SaveImpact(project, draft)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var offered []string
+			for _, shot := range again.Shots {
+				if (shot.ID == "M01" || shot.ID == "M03") && !shot.NothingToKeep && !shot.AcceptanceLost {
+					offered = append(offered, shot.ID)
+				}
+			}
+			if !slices.Equal(offered, []string{"M01", "M03"}) || again.ProductionVersion != impact.ProductionVersion {
+				t.Fatalf("после отказа изменилась оценка сохранения: %v", again.Shots)
+			}
+			if _, err := saver.SaveScenesKeeping(project, draft, []string{"M01", "M03"}, again.ProductionVersion); err != nil {
+				t.Fatal(err)
+			}
+			result := acceptanceOf(t, project)
+			if result.Accepted["M01"] != acceptance.Completed || result.Accepted["M03"] != acceptance.Completed {
+				t.Fatalf("после повтора M01 = %q, M03 = %q (%q)", result.Accepted["M01"], result.Accepted["M03"], result.Reasons["M03"])
+			}
+			review := sourceReview(t, project, "M03")
+			newSource := current(t, project, "M01")
+			if newSource == oldSource || review == nil || review.Value("source_scene_sha256") != newSource {
+				t.Fatal("принятый производный план не связан с новой постановкой источника")
+			}
+			changes := golden.Changes(before, golden.TreeFiles(t, project))
+			if len(changes) != 2 || changes["plan/scenes.json"] != "changed" || changes["plan/production-status.json"] != "changed" || saver.Journal.Pending(project) {
+				t.Fatalf("после повтора ожидалась запись сценария и статуса без журнала: %v", changes)
 			}
 		})
 	}

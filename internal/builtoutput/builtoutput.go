@@ -37,12 +37,21 @@ const (
 	textFileRequired         = "Собранный результат должен быть обычным файлом."
 )
 
+var (
+	// ErrAbsolutePathRequired — для удаления нужен абсолютный путь результата.
+	ErrAbsolutePathRequired = errors.New(textAbsolutePathRequired)
+	// ErrOutsideBatches — путь вне допустимой глубины или папки результатов.
+	ErrOutsideBatches = errors.New(textOutsideBatches)
+	// ErrMissingOrLink — компонент пути недоступен или является ссылкой.
+	ErrMissingOrLink = errors.New(textMissingOrLink)
+)
+
 // Checked возвращает абсолютный нормализованный путь результата или понятную ошибку.
 // Directory/File сохраняют фиксированную глубину проб; BundleDirectory/BundleFile разрешают
 // вложенные папки пакетов, но не общий plan/batches и не файлы непосредственно в нём.
 func Checked(project, path string, kind Kind) (string, error) {
 	if !filepath.IsAbs(path) {
-		return "", errors.New(textAbsolutePathRequired)
+		return "", ErrAbsolutePathRequired
 	}
 	root, err := filepath.Abs(project)
 	if err != nil {
@@ -51,7 +60,7 @@ func Checked(project, path string, kind Kind) (string, error) {
 	target := filepath.Clean(path)
 	relative, err := filepath.Rel(root, target)
 	if err != nil {
-		return "", errors.New(textOutsideBatches)
+		return "", ErrOutsideBatches
 	}
 	parts := strings.Split(relative, string(filepath.Separator))
 	isFile := kind == File || kind == BundleFile
@@ -61,14 +70,14 @@ func Checked(project, path string, kind Kind) (string, error) {
 		want = 4
 	}
 	if len(parts) < want || !isBundle && len(parts) != want || parts[0] != "plan" || parts[1] != "batches" {
-		return "", errors.New(textOutsideBatches)
+		return "", ErrOutsideBatches
 	}
 	current := root
 	for index, part := range parts {
 		current = filepath.Join(current, part)
 		info, err := os.Lstat(current)
 		if err != nil || info.Mode()&os.ModeSymlink != 0 {
-			return "", errors.New(textMissingOrLink)
+			return "", ErrMissingOrLink
 		}
 		if index < len(parts)-1 || kind == Directory || kind == BundleDirectory {
 			if !info.IsDir() {

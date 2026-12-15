@@ -3,6 +3,7 @@ package golden
 import (
 	"bytes"
 	"encoding/json"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -132,4 +133,48 @@ func Changes(before, after map[string][]byte) map[string]string {
 		}
 	}
 	return result
+}
+
+// TreeEntry различает байты файла, пустую папку и ссылку с её исходной целью.
+type TreeEntry struct {
+	Type    fs.FileMode
+	Content string
+}
+
+// BundleTree фиксирует рабочую папку экспорта вместе с соседними файлами.
+// Ссылки не разыменовываем: при отказе важна сохранность и самой ссылки, и её цели.
+func BundleTree(t testing.TB, root string) map[string]TreeEntry {
+	t.Helper()
+	tree := map[string]TreeEntry{}
+	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || path == root {
+			return err
+		}
+		relative, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
+		}
+		relative = filepath.ToSlash(relative)
+		switch {
+		case entry.IsDir():
+			tree[relative] = TreeEntry{Type: os.ModeDir}
+		case entry.Type()&os.ModeSymlink != 0:
+			target, err := os.Readlink(path)
+			if err != nil {
+				return err
+			}
+			tree[relative] = TreeEntry{Type: os.ModeSymlink, Content: target}
+		default:
+			data, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			tree[relative] = TreeEntry{Content: string(data)}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tree
 }

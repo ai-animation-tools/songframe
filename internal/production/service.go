@@ -2031,7 +2031,19 @@ var (
 	ErrBundleAbsolutePathRequired = errors.New(textBundleAbsolutePathRequired)
 	// ErrBundlePathInvalid означает, что путь внутри проекта ведёт за пределы plan/batches.
 	ErrBundlePathInvalid = errors.New(textBundlePathInvalid)
+	// ErrBundleBusy — назначение пересекается с ещё выполняющимся экспортом.
+	ErrBundleBusy = errors.New(textBundleBusy)
+	// ErrBundleMissing — пакета нет среди готовых результатов проекта.
+	ErrBundleMissing = errors.New(textBundleMissing)
+	// ErrScenePackageNotBundle — в папке есть признаки рабочего пакета плана.
+	ErrScenePackageNotBundle = errors.New(textScenePackageNotBundle)
 )
+
+// BundleFolderNotEmptyError указывает занятую папку, которую нельзя заменить экспортом.
+type BundleFolderNotEmptyError struct{ Path string }
+
+// Error показывает пользователю проверенный путь назначения.
+func (e *BundleFolderNotEmptyError) Error() string { return textBundleFolderNotEmpty(e.Path) }
 
 // ExportBundle резервирует пустое назначение до запуска задания. Проверка занятости
 // и запись ID идут под одним замком; инструмент считает карточки в собственной копии.
@@ -2044,7 +2056,7 @@ func (s *Service) ExportBundle(project, requested string, copyMedia bool) (jobs.
 	separator := string(filepath.Separator)
 	batches := filepath.Join(root, "plan", "batches")
 	if target == root {
-		return jobs.Info{}, errors.New(textBundleFolderNotEmpty(target))
+		return jobs.Info{}, &BundleFolderNotEmptyError{Path: target}
 	}
 	if strings.HasPrefix(target, root+separator) && target != batches && !strings.HasPrefix(target, batches+separator) {
 		return jobs.Info{}, ErrBundlePathInvalid
@@ -2056,7 +2068,7 @@ func (s *Service) ExportBundle(project, requested string, copyMedia bool) (jobs.
 	defer s.mu.Unlock()
 	for path, id := range s.bundleJobs {
 		if exportbundle.TargetsOverlap(path, target) && s.running(id) {
-			return jobs.Info{}, errors.New(textBundleBusy)
+			return jobs.Info{}, ErrBundleBusy
 		}
 	}
 	lock := projectfs.LockProject(root)
@@ -2073,7 +2085,7 @@ func (s *Service) ExportBundle(project, requested string, copyMedia bool) (jobs.
 			return jobs.Info{}, err
 		}
 		if len(entries) > 0 {
-			return jobs.Info{}, errors.New(textBundleFolderNotEmpty(target))
+			return jobs.Info{}, &BundleFolderNotEmptyError{Path: target}
 		}
 	}
 	if err := os.MkdirAll(target, 0o777); err != nil {
@@ -2083,7 +2095,7 @@ func (s *Service) ExportBundle(project, requested string, copyMedia bool) (jobs.
 	if copyMedia {
 		args = append(args, "--copy")
 	}
-	steps := []jobs.Step{s.toolStep(project, "export_edit_bundle", args, textBundleExportStep, false, nil)}
+	steps := []jobs.Step{s.toolStep(project, "export_edit_bundle", args, BundleExportStep, false, nil)}
 	info, err := s.start(jobs.KindTool, BundleJobTitle(copyMedia), project, steps)
 	if err != nil {
 		return jobs.Info{}, err
@@ -2114,7 +2126,7 @@ func (s *Service) RemoveBundle(project, path string) error {
 		return err
 	}
 	if busy {
-		return errors.New(textBundleBusy)
+		return ErrBundleBusy
 	}
 	if _, err := builtoutput.Checked(project, filepath.Join(directory, "bundle.json"), builtoutput.BundleFile); err != nil {
 		return err
@@ -2122,7 +2134,7 @@ func (s *Service) RemoveBundle(project, path string) error {
 	// Старые рабочие пакеты определяются по запросу, даже если workflow.json ещё не использовался.
 	for _, marker := range []string{"workflow.json", "request.json", filepath.Join("request", "request.json")} {
 		if dynvalue.Exists(filepath.Join(directory, marker)) {
-			return errors.New(textScenePackageNotBundle)
+			return ErrScenePackageNotBundle
 		}
 	}
 	bundles, err := listBundlesLocked(project)
@@ -2130,7 +2142,7 @@ func (s *Service) RemoveBundle(project, path string) error {
 		return err
 	}
 	if !slices.ContainsFunc(bundles, func(bundle Bundle) bool { return dynvalue.Resolve(bundle.Dir) == directory }) {
-		return errors.New(textBundleMissing)
+		return ErrBundleMissing
 	}
 	defer lock.Changed()
 	return removeAll(directory)

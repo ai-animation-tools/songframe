@@ -144,36 +144,6 @@ func copyProject(t *testing.T, target string) {
 	}
 }
 
-// listTree — все пути рабочей папки: файл — содержимое, папка и ссылка — пометка.
-func listTree(t *testing.T, root string) map[string]string {
-	t.Helper()
-	tree := map[string]string{}
-	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil || path == root {
-			return err
-		}
-		relative, _ := filepath.Rel(root, path)
-		relative = filepath.ToSlash(relative)
-		switch {
-		case entry.IsDir():
-			tree[relative] = "\x00dir"
-		case entry.Type()&os.ModeSymlink != 0:
-			tree[relative] = "\x00link"
-		default:
-			data, err := os.ReadFile(path)
-			if err != nil {
-				return err
-			}
-			tree[relative] = string(data)
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return tree
-}
-
 // prepare — рабочая папка случая: копия образца с разностью из эталона.
 func (c bundleCase) prepare(t *testing.T, tmp string) string {
 	t.Helper()
@@ -245,7 +215,7 @@ func TestExportGolden(t *testing.T) {
 				t.Fatal(err)
 			}
 			project := c.prepare(t, tmp)
-			before := listTree(t, tmp)
+			before := golden.BundleTree(t, tmp)
 			args := make([]string, len(c.Args))
 			for index, arg := range c.Args {
 				args[index] = strings.ReplaceAll(strings.ReplaceAll(arg, "<tmp>", tmp), "<project>", project)
@@ -272,11 +242,11 @@ func TestExportGolden(t *testing.T) {
 			} else if got := norm(output.Stderr); got != c.Expected.Stderr {
 				t.Errorf("stderr\n%q\nожидался\n%q", got, c.Expected.Stderr)
 			}
-			after := listTree(t, tmp)
+			after := golden.BundleTree(t, tmp)
 			created := map[string]bool{}
-			for path, content := range after {
+			for path, entry := range after {
 				if previous, found := before[path]; found {
-					if previous != content {
+					if previous != entry {
 						t.Errorf("изменён вход %s", path)
 					}
 					continue
@@ -287,11 +257,14 @@ func TestExportGolden(t *testing.T) {
 					t.Errorf("лишний файл %s", path)
 					continue
 				}
+				content := entry.Content
 				switch {
 				case want.Dir:
-					if content != "\x00dir" {
+					if !entry.Type.IsDir() {
 						t.Errorf("%s: ожидалась папка", path)
 					}
+				case !entry.Type.IsRegular():
+					t.Errorf("%s: ожидался обычный файл", path)
 				case want.Text != nil:
 					expected := *want.Text
 					if strings.HasSuffix(path, ".fcpxml") {

@@ -21,10 +21,11 @@ func TestBundleDestinationReservation(t *testing.T) {
 	root := t.TempDir()
 	manager := jobs.New(filepath.Join(root, "state"), jobs.Options{SkipRestore: true})
 	t.Cleanup(func() { _ = manager.Shutdown(context.Background(), "конец проверки") })
-	runner := newGatedRuns()
+	runner := newGatedRuns(t)
 	service := production.New(production.Options{Jobs: manager, Run: runner.run})
 	project := filepath.Join(root, "project")
 	target := filepath.Join(project, "plan/batches/архив/пакет")
+	first := runner.expect(project, "export_edit_bundle", []string{"--out", target, "--copy"})
 	start := make(chan struct{})
 	var wait sync.WaitGroup
 	var infos [2]jobs.Info
@@ -55,7 +56,7 @@ func TestBundleDestinationReservation(t *testing.T) {
 	if len(info.Steps) != 1 || info.Steps[0].Tool != "export_edit_bundle" {
 		t.Fatalf("лишние записывающие шаги: %+v", info.Steps)
 	}
-	runner.args(t, target)
+	first.waitStart(t)
 	for _, other := range []string{target, filepath.Dir(target), filepath.Join(target, "ещё-пакет")} {
 		if _, err := service.ExportBundle(project, other, false); err == nil {
 			t.Fatalf("пересекающееся назначение принято: %s", other)
@@ -67,15 +68,17 @@ func TestBundleDestinationReservation(t *testing.T) {
 	if err := service.RemoveBundle(project, target); err == nil {
 		t.Fatal("идущий экспорт разрешено удалить")
 	}
-	runner.gate(target) <- 1
+	first.finish <- 1
 	if _, err := manager.Wait(context.Background(), info.ID); err != nil {
 		t.Fatal(err)
 	}
+	second := runner.expect(project, "export_edit_bundle", []string{"--out", target})
 	retry, err := service.ExportBundle(project, target, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	runner.gate(target) <- 0
+	second.waitStart(t)
+	second.finish <- 0
 	if _, err := manager.Wait(context.Background(), retry.ID); err != nil {
 		t.Fatal(err)
 	}

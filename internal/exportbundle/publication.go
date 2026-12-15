@@ -51,12 +51,15 @@ func reserveTarget(target string) (func(), error) {
 	return func() { targets.Lock(); delete(targets.paths, target); targets.Unlock() }, nil
 }
 
+// ErrBatchesRoot запрещает занимать общий каталог пакетов одним экспортом.
+var ErrBatchesRoot error = toolrt.New(toolrt.ValueError, "Укажите отдельную папку пакета внутри plan/batches, а не сам plan/batches.")
+
 // CheckTarget согласует сервис и инструмент: общий каталог не является пакетом,
 // а новый пакет не вкладывается внутрь другого готового или рабочего результата.
 func CheckTarget(root, target string) error {
 	batches := filepath.Join(root, "plan", "batches")
 	if target == batches {
-		return toolrt.New(toolrt.ValueError, "Укажите отдельную папку пакета внутри plan/batches, а не сам plan/batches.")
+		return ErrBatchesRoot
 	}
 	if toolrt.IsRelativeTo(target, root) && !toolrt.IsRelativeTo(target, batches) {
 		return toolrt.New(toolrt.ValueError, textOutsideProject)

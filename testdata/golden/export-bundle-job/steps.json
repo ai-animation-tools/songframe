@@ -6,7 +6,7 @@
       "export": {
         "target": "plan/batches/rel"
       },
-      "error": "Укажите абсолютный путь папки пакета.",
+      "error": "absolutePath",
       "exists": {
         "<tmp>/project/plan/batches/rel": false
       }
@@ -16,7 +16,7 @@
       "export": {
         "target": "<tmp>/project/plan/edit"
       },
-      "error": "Внутри проекта пакет можно собирать только в plan/batches; иначе выберите папку вне проекта.",
+      "error": "invalidPath",
       "exists": {
         "<tmp>/project/plan/edit": false
       }
@@ -26,7 +26,7 @@
       "export": {
         "target": "<tmp>/project"
       },
-      "error": "Папка не пуста: <tmp>/project",
+      "error": "notEmpty",
       "exists": {}
     },
     {
@@ -34,24 +34,10 @@
       "export": {
         "target": "<tmp>/project/plan/batches-x"
       },
-      "job": {
-        "kind": "tool",
-        "title": "Пакет для монтажёра",
-        "steps": [
-          {
-            "tool": "export_edit_bundle",
-            "args": [
-              "--out",
-              "<tmp>/project/plan/batches-x"
-            ],
-            "label": "Сборка пакета для монтажёра"
-          }
-        ]
-      },
       "exists": {
-        "<tmp>/project/plan/batches-x": true
+        "<tmp>/project/plan/batches-x": false
       },
-      "rejectedBeforeRun": "Проверка префикса без разделителя: папка plan/batches-x не создаётся, отказ даёт проверка цели до запуска."
+      "error": "invalidPath"
     },
     {
       "label": "not-empty",
@@ -63,7 +49,7 @@
       "export": {
         "target": "<tmp>/full"
       },
-      "error": "Папка не пуста: <tmp>/full",
+      "error": "notEmpty",
       "exists": {}
     },
     {
@@ -76,7 +62,7 @@
       "export": {
         "target": "<tmp>/plain"
       },
-      "error": "не каталог: '<tmp>/plain'",
+      "error": "notDirectory",
       "exists": {}
     },
     {
@@ -84,7 +70,7 @@
       "export": {
         "target": "<tmp>/plain/bundle"
       },
-      "error": "не каталог: '<tmp>/plain/bundle'",
+      "error": "notDirectory",
       "exists": {}
     },
     {
@@ -95,7 +81,7 @@
       },
       "job": {
         "kind": "tool",
-        "title": "Пакет для монтажёра",
+        "title": "withoutMedia",
         "steps": [
           {
             "tool": "export_edit_bundle",
@@ -103,7 +89,7 @@
               "--out",
               "<tmp>/пакет"
             ],
-            "label": "Сборка пакета для монтажёра"
+            "label": "exportBundle"
           }
         ]
       },
@@ -119,7 +105,7 @@
       },
       "job": {
         "kind": "tool",
-        "title": "Пакет для монтажёра с медиа",
+        "title": "withMedia",
         "steps": [
           {
             "tool": "export_edit_bundle",
@@ -128,7 +114,7 @@
               "<tmp>/project/plan/batches/edit-bundle-a",
               "--copy"
             ],
-            "label": "Сборка пакета для монтажёра"
+            "label": "exportBundle"
           }
         ]
       },
@@ -144,7 +130,7 @@
       },
       "job": {
         "kind": "tool",
-        "title": "Пакет для монтажёра с медиа",
+        "title": "withMedia",
         "steps": [
           {
             "tool": "export_edit_bundle",
@@ -153,7 +139,7 @@
               "<tmp>/project/plan/batches/edit-bundle-b",
               "--copy"
             ],
-            "label": "Сборка пакета для монтажёра"
+            "label": "exportBundle"
           }
         ]
       },
@@ -173,7 +159,7 @@
       },
       "job": {
         "kind": "tool",
-        "title": "Пакет для монтажёра",
+        "title": "withoutMedia",
         "steps": [
           {
             "tool": "export_edit_bundle",
@@ -181,7 +167,7 @@
               "--out",
               "<tmp>/empty"
             ],
-            "label": "Сборка пакета для монтажёра"
+            "label": "exportBundle"
           }
         ]
       },
@@ -198,7 +184,7 @@
       "export": {
         "target": "<tmp>/project/plan/batches"
       },
-      "error": "Укажите отдельную папку пакета внутри plan/batches, а не сам plan/batches.",
+      "error": "batchesRoot",
       "exists": {}
     },
     {
@@ -211,7 +197,7 @@
       },
       "job": {
         "kind": "tool",
-        "title": "Пакет для монтажёра",
+        "title": "withoutMedia",
         "steps": [
           {
             "tool": "export_edit_bundle",
@@ -219,7 +205,7 @@
               "--out",
               "<tmp>/project/plan/batches/edit-bundle-c"
             ],
-            "label": "Сборка пакета для монтажёра"
+            "label": "exportBundle"
           }
         ]
       },
@@ -231,7 +217,7 @@
         "bundle": "<tmp>/project/plan/batches/edit-bundle-b"
       },
       "remove": "<tmp>/project/plan/batches/edit-bundle-b",
-      "error": "Пакет ещё собирается. Дождитесь завершения задания.",
+      "error": "busy",
       "exists": {
         "<tmp>/project/plan/batches/edit-bundle-b": true
       }
@@ -286,7 +272,7 @@
       },
       "job": {
         "kind": "tool",
-        "title": "Пакет для монтажёра",
+        "title": "withoutMedia",
         "steps": [
           {
             "tool": "export_edit_bundle",
@@ -294,7 +280,7 @@
               "--out",
               "<tmp>/project/plan/batches/edit-bundle-e"
             ],
-            "label": "Сборка пакета для монтажёра"
+            "label": "exportBundle"
           }
         ]
       },
@@ -303,7 +289,7 @@
     {
       "label": "remove-busy-unbuilt-call",
       "remove": "<tmp>/project/plan/batches/edit-bundle-e",
-      "error": "Пакет ещё собирается. Дождитесь завершения задания.",
+      "error": "busy",
       "exists": {
         "<tmp>/project/plan/batches/edit-bundle-e": true
       }
@@ -315,7 +301,7 @@
         "done"
       ],
       "remove": "<tmp>/project/plan/batches/edit-bundle-e",
-      "error": "Результат отсутствует или путь содержит символическую ссылку. Обновите список.",
+      "error": "missingOrLink",
       "exists": {
         "<tmp>/project/plan/batches/edit-bundle-e": true
       }
@@ -323,19 +309,19 @@
     {
       "label": "remove-relative",
       "remove": "plan/batches/edit-bundle-e",
-      "error": "Укажите абсолютный путь собранного результата.",
+      "error": "absoluteResult",
       "exists": {}
     },
     {
       "label": "remove-outside",
       "remove": "<tmp>/пакет",
-      "error": "Удалять можно только собранные результаты внутри plan/batches выбранного проекта.",
+      "error": "outsideBatches",
       "exists": {}
     },
     {
       "label": "remove-missing",
       "remove": "<tmp>/project/plan/batches/нет",
-      "error": "Результат отсутствует или путь содержит символическую ссылку. Обновите список.",
+      "error": "missingOrLink",
       "exists": {}
     },
     {
@@ -346,7 +332,7 @@
         }
       },
       "remove": "<tmp>/project/plan/batches/bad",
-      "error": "Собранный пакет не найден. Обновите список.",
+      "error": "missingBundle",
       "exists": {
         "<tmp>/project/plan/batches/bad": true
       }
@@ -360,7 +346,7 @@
         }
       },
       "remove": "<tmp>/project/plan/batches/pack",
-      "error": "Нельзя удалить рабочий пакет плана как пакет для монтажёра.",
+      "error": "workPackage",
       "exists": {
         "<tmp>/project/plan/batches/pack": true
       }
@@ -374,7 +360,7 @@
         }
       },
       "remove": "<tmp>/project/plan/batches/pack2",
-      "error": "Нельзя удалить рабочий пакет плана как пакет для монтажёра.",
+      "error": "workPackage",
       "exists": {
         "<tmp>/project/plan/batches/pack2": true
       }
@@ -390,7 +376,7 @@
         }
       },
       "remove": "<tmp>/project/plan/batches/link",
-      "error": "Результат отсутствует или путь содержит символическую ссылку. Обновите список.",
+      "error": "missingOrLink",
       "exists": {
         "<tmp>/real": true
       }

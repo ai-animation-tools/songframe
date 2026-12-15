@@ -160,7 +160,6 @@ const (
 	textMoveAssetsStep               = "перенос в assets"
 	textBundleAbsolutePathRequired   = "Укажите абсолютный путь папки пакета."
 	textBundlePathInvalid            = "Внутри проекта пакет можно собирать только в plan/batches; иначе выберите папку вне проекта."
-	textBundleExportStep             = "Сборка пакета для монтажёра"
 	textBundleBusy                   = "Пакет ещё собирается. Дождитесь завершения задания."
 	textBundleMissing                = "Собранный пакет не найден. Обновите список."
 	textScenePackageNotBundle        = "Нельзя удалить рабочий пакет плана как пакет для монтажёра."
@@ -180,12 +179,21 @@ func textAcceptBoundsInvalid(fps int) string {
 // textBundleFolderNotEmpty — productionTexts.main.bundleFolderNotEmpty.
 func textBundleFolderNotEmpty(path string) string { return "Папка не пуста: " + path }
 
+const (
+	// BundleExportStep — подпись шага экспорта в журнале заданий.
+	BundleExportStep = "Сборка пакета для монтажёра"
+	// BundleTitleWithMedia отличает задание с копированием исходников.
+	BundleTitleWithMedia = "Пакет для монтажёра с медиа"
+	// BundleTitleWithoutMedia обозначает пакет со ссылками на файлы проекта.
+	BundleTitleWithoutMedia = "Пакет для монтажёра"
+)
+
 // BundleJobTitle — заголовок задания в журнале с учётом копирования медиа.
 func BundleJobTitle(copyMedia bool) string {
 	if copyMedia {
-		return "Пакет для монтажёра с медиа"
+		return BundleTitleWithMedia
 	}
-	return "Пакет для монтажёра"
+	return BundleTitleWithoutMedia
 }
 
 func textAttentionQuestion(name, question string) string {

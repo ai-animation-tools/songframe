@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"testing"
 
+	"songframe/internal/golden"
 	"songframe/internal/projectfs"
 	"songframe/internal/toolrt"
 )
@@ -73,7 +74,7 @@ func TestBundleCommitRetry(t *testing.T) {
 		t.Run(failure, func(t *testing.T) {
 			project := filepath.Join(t.TempDir(), "project")
 			copyProject(t, project)
-			before := listTree(t, project)
+			before := golden.BundleTree(t, project)
 			target := filepath.Join(t.TempDir(), "bundle")
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
@@ -99,14 +100,14 @@ func TestBundleCommitRetry(t *testing.T) {
 				t.Fatal("ожидался отказ")
 			}
 			assertEmptyBundleTarget(t, target)
-			if !reflect.DeepEqual(before, listTree(t, project)) {
+			if !reflect.DeepEqual(before, golden.BundleTree(t, project)) {
 				t.Fatal("отказ изменил исходный проект")
 			}
 			beforeBundlePublish, renameBundle = oldBarrier, oldRename
 			if _, err := export(context.Background(), project, target, true); err != nil {
 				t.Fatal(err)
 			}
-			if !reflect.DeepEqual(before, listTree(t, project)) {
+			if !reflect.DeepEqual(before, golden.BundleTree(t, project)) {
 				t.Fatal("повтор изменил исходный проект")
 			}
 		})
@@ -122,12 +123,12 @@ func TestBundleCopyPreparesViewsInCopy(t *testing.T) {
 	if err := os.WriteFile(card, []byte("устаревшая карточка"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	before := listTree(t, project)
+	before := golden.BundleTree(t, project)
 	target := filepath.Join(t.TempDir(), "bundle")
 	if _, err := export(context.Background(), project, target, true); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(before, listTree(t, project)) {
+	if !reflect.DeepEqual(before, golden.BundleTree(t, project)) {
 		t.Fatal("экспорт изменил исходники")
 	}
 	data, err := os.ReadFile(filepath.Join(target, "media/plan/animatic/cards/M03.png"))

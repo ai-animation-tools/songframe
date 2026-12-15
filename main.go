@@ -20,13 +20,11 @@ import (
 	shell "songframe/internal/app"
 	"songframe/internal/appversion"
 	"songframe/internal/components"
-	"songframe/internal/derivedworkflow"
 	"songframe/internal/jobs"
 	"songframe/internal/media"
 	"songframe/internal/mediaadapters"
 	"songframe/internal/mediacmd"
 	"songframe/internal/mediafile"
-	"songframe/internal/montage"
 	"songframe/internal/production"
 	"songframe/internal/productionworkflow"
 	"songframe/internal/project"
@@ -146,20 +144,9 @@ func run() error {
 	if err := productionworkflow.RecoverInterrupted(profilePath); err != nil {
 		log.Print(err)
 	}
-	// Прерванное применение монтажа (журналы apply_montage) откатывается в текущем проекте и в
-	// проектах истории до открытия окна.
-	if err := montage.RecoverProjects(profilePath); err != nil {
+	// Монтаж и приёмка производных планов восстанавливаются в текущем проекте и истории.
+	if err := shell.RecoverStartupEdits(projects); err != nil {
 		log.Print(err)
-		if closeErr := projects.Close(); closeErr != nil {
-			log.Print(closeErr)
-		}
-	}
-	// Прерванная приёмка производного плана (журналы derive_shot) откатывается так же.
-	if err := derivedworkflow.RecoverProjects(profilePath); err != nil {
-		log.Print(err)
-		if closeErr := projects.Close(); closeErr != nil {
-			log.Print(closeErr)
-		}
 	}
 	componentManager, err := components.NewManager(profilePath)
 	if err != nil {

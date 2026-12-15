@@ -242,8 +242,18 @@ func RecoverOpened(project string) error {
 }
 
 // RecoverProjects — восстановление при запуске приложения: текущий проект и все проекты истории
-// каталога состояния localDir. Первая ошибка прерывает обход; вызывающий снимает текущий проект.
+// каталога состояния localDir. Первая ошибка прерывает обход.
 func RecoverProjects(localDir string) error { return EachKnownProject(localDir, RecoverApplications) }
+
+// ProjectRecoveryError указывает проект, журнал которого не удалось восстановить.
+// Вызывающий может отличить его от ошибки чтения самого профиля, сохранив исходную причину.
+type ProjectRecoveryError struct {
+	Project string
+	Err     error
+}
+
+func (e *ProjectRecoveryError) Error() string { return e.Err.Error() }
+func (e *ProjectRecoveryError) Unwrap() error { return e.Err }
 
 // EachKnownProject вызывает visit для текущего проекта и проектов истории каталога состояния
 // localDir, по одному разу, в порядке «текущий, затем история». Первая ошибка (чтение состояния или
@@ -269,7 +279,7 @@ func EachKnownProject(localDir string, visit func(project string) error) error {
 		}
 		seen[project] = true
 		if err := visit(project); err != nil {
-			return err
+			return &ProjectRecoveryError{Project: project, Err: err}
 		}
 	}
 	return nil

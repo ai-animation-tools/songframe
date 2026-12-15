@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -64,6 +65,32 @@ func NewProjectService(media MediaRegistry, localDir string) *ProjectService {
 	}
 }
 
+// RecoverStartupEdits восстанавливает монтаж и приёмку производных планов до открытия окна.
+// Только ошибка восстановления текущего проекта снимает выбор. Ошибки чтения профиля
+// сохраняют оба документа, чтобы пользователь мог восстановить повреждённый файл.
+func RecoverStartupEdits(s *ProjectService) error {
+	var failures []error
+	for _, recoverProjects := range []func(string) error{montage.RecoverProjects, derivedworkflow.RecoverProjects} {
+		err := recoverProjects(s.localDir)
+		if err == nil {
+			continue
+		}
+		failures = append(failures, err)
+		var failure *montage.ProjectRecoveryError
+		if !errors.As(err, &failure) {
+			// Второй обход потребовал бы те же нечитаемые документы профиля.
+			break
+		}
+		current, err := s.state.Current()
+		if err != nil {
+			failures = append(failures, err)
+		} else if current == failure.Project {
+			failures = append(failures, s.Close())
+		}
+	}
+	return errors.Join(failures...)
+}
+
 // ReadDraft — projects.readDraft: черновик несохранённых правок страницы kind (schemes, scenes); нет — "".
 func (s *ProjectService) ReadDraft(project, kind string) (string, error) {
 	return wire.Done(s.drafts.Read(project, kind))
@@ -122,6 +149,12 @@ func (s *ProjectService) Open(path string) (status.ProjectStatus, error) {
 	if _, err := s.state.History(); err != nil {
 		return status.ProjectStatus{}, err
 	}
+	// Статус читается до смены выбора: исправного маркера недостаточно, если
+	// содержимое проекта нельзя показать. Такой отказ сохраняет профиль и медиакорни.
+	view, err := status.Compute(target)
+	if err != nil {
+		return wire.Done(view, err)
+	}
 	if err := s.state.WriteCurrent(target); err != nil {
 		return status.ProjectStatus{}, err
 	}
@@ -134,7 +167,7 @@ func (s *ProjectService) Open(path string) (status.ProjectStatus, error) {
 			return status.ProjectStatus{}, err
 		}
 	}
-	return wire.Done(status.Compute(target))
+	return wire.Fill(view), nil
 }
 
 // Status — projects.status: полный read-only статус, включая проверку согласования сценария.

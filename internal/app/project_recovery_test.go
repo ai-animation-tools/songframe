@@ -6,16 +6,90 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
+	"songframe/internal/montage"
 	"songframe/internal/productionworkflow"
 	"songframe/internal/scenarioapply"
 	"songframe/internal/store"
 )
+
+// TestRecoverStartupEditsKeepsUnrelatedSelection проверяет, как запуск обрабатывает
+// неразрешённый конфликт журнала в текущем проекте и в другом проекте из истории.
+func TestRecoverStartupEditsKeepsUnrelatedSelection(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		setup     func(*testing.T, string) string
+		path      string
+		published string
+	}{
+		{"монтаж", func(t *testing.T, project string) string { return interruptedMontage(t, project, "новый") }, "plan/scenes.json", "новый"},
+		{"производный план", interruptedDerived, "assets/shots/M01/manifest.json", "новый"},
+	} {
+		for _, place := range []string{"текущий", "история"} {
+			t.Run(tc.name+"/"+place, func(t *testing.T) {
+				local, healthy, affected := t.TempDir(), t.TempDir(), t.TempDir()
+				journal := tc.setup(t, affected)
+				writeFiles(t, affected, map[string]string{tc.path: "правка после сбоя"})
+				writeFiles(t, healthy, map[string]string{"plan/project.json": `{"name":"Исправный проект"}`})
+				service := NewProjectService(nil, local)
+				if _, err := service.Open(healthy); err != nil {
+					t.Fatal(err)
+				}
+				if err := service.state.Touch(affected, "Проект из истории"); err != nil {
+					t.Fatal(err)
+				}
+				wantCurrent := healthy
+				profile, _ := treeOf(t, local)
+				if place == "текущий" {
+					if err := service.state.WriteCurrent(affected); err != nil {
+						t.Fatal(err)
+					}
+					delete(profile, store.CurrentFile)
+					wantCurrent = ""
+				}
+				files, dirs := treeOf(t, affected)
+				err := RecoverStartupEdits(service)
+				var recovery *montage.ProjectRecoveryError
+				if !errors.As(err, &recovery) || recovery.Project != affected || !strings.Contains(err.Error(), filepath.Dir(journal)) {
+					t.Fatalf("потеряна причина ошибки восстановления: %v", err)
+				}
+				if after, _ := treeOf(t, local); !maps.Equal(profile, after) {
+					t.Fatal("восстановление неожиданно изменило выбор или историю")
+				}
+				if after, folders := treeOf(t, affected); !maps.Equal(files, after) || !slices.Equal(dirs, folders) {
+					t.Fatal("конфликт изменил файлы проекта, журнал или резервы")
+				}
+				registry := &registrySpy{}
+				app := NewAppService(fakeProfile{path: local}, registry, false, nil)
+				snapshot, err := app.State()
+				if err != nil || len(snapshot.History) != 2 {
+					t.Fatalf("снимок запуска: %+v, %v", snapshot, err)
+				}
+				if wantCurrent == "" {
+					if snapshot.Current != nil || len(registry.roots) != 0 {
+						t.Fatal("проект с конфликтом автоматически открылся")
+					}
+				} else if snapshot.Current == nil || *snapshot.Current != wantCurrent || !slices.Equal(registry.roots, []string{healthy}) {
+					t.Fatal("конфликт в истории закрыл исправный проект")
+				}
+				writeFiles(t, affected, map[string]string{tc.path: tc.published})
+				if err := RecoverStartupEdits(service); err != nil {
+					t.Fatalf("повтор восстановления: %v", err)
+				}
+				if opened, err := service.Open(affected); err != nil || opened.Path != affected {
+					t.Fatalf("открытие после восстановления: %q, %v", opened.Path, err)
+				}
+			})
+		}
+	}
+}
 
 // interruptedScenario оставляет в каталоге состояния журнал прерванной публикации сценария:
 // plan/cast.json уже заменён (current), резерв хранит прежние байты (old).

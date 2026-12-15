@@ -1,9 +1,11 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"maps"
+	"net/http"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -12,6 +14,7 @@ import (
 	"testing"
 
 	"songframe/internal/golden"
+	"songframe/internal/media"
 	"songframe/internal/montage"
 	"songframe/internal/status"
 	"songframe/internal/store"
@@ -125,13 +128,9 @@ func TestProjectServiceOpenMatchesGolden(t *testing.T) {
 			service := NewProjectService(media, local)
 			if open.Error != nil {
 				missingMarker := *open.Error == "missingMarker"
-				if missingMarker {
-					golden.ExpectUnchanged(t, local)
-				}
+				golden.ExpectUnchanged(t, local)
 				value, err := service.Open(root)
-				// При ошибке расчёта сервис может уже разрешить папку. Ни один
-				// отказ не требует другой папки или регистрации отдельных файлов.
-				if len(media.paths) != 0 || len(media.roots) > 0 && (missingMarker || !slices.Equal(media.roots, []string{root})) {
+				if len(media.paths) != 0 || len(media.roots) != 0 {
 					t.Fatalf("лишние обращения к медиасерверу: %+v", media)
 				}
 				if missingMarker {
@@ -180,6 +179,90 @@ func TestProjectServiceOpenMatchesGolden(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestProjectStatusFailureKeepsSelection открывает папку с исправным маркером и повреждённым
+// реестром поверх выбранного проекта. После исправления реестра та же папка должна открыться.
+func TestProjectStatusFailureKeepsSelection(t *testing.T) {
+	var target string
+	var repairedScenes []byte
+	for _, item := range golden.Load(t, "status") {
+		switch item.Name {
+		case "mini-scene-ids-non-string":
+			target = item.CopyProject(t)
+		case "mini-complete":
+			repairedScenes = item.Read(t, "project/plan/scenes.json")
+		}
+	}
+	if target == "" || len(repairedScenes) == 0 {
+		t.Fatal("нужны исправный и повреждённый образцы")
+	}
+	root, local, previous := filepath.Dir(target), t.TempDir(), t.TempDir()
+	const track = "source/probe.mp3"
+	writeFiles(t, previous, map[string]string{"plan/project.json": `{"name":"Первый"}`, track: "ID3-first"})
+	writeFiles(t, target, map[string]string{track: "ID3-second"})
+	startMedia := func() *media.Server {
+		t.Helper()
+		server, err := media.Start()
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = server.Close(context.Background()) })
+		return server
+	}
+	checkMedia := func(server *media.Server, project string, want int) {
+		t.Helper()
+		response, err := http.Get(media.FileURL(server.BaseURL(), filepath.Join(project, track)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		response.Body.Close()
+		if response.StatusCode != want {
+			t.Fatalf("медиа %s: получен статус %d, ожидался %d", project, response.StatusCode, want)
+		}
+	}
+	server := startMedia()
+	service := NewProjectService(server, local)
+	if _, err := service.Open(previous); err != nil {
+		t.Fatal(err)
+	}
+	profile, profileDirs := treeOf(t, local)
+	files, dirs := treeOf(t, root)
+	_, err := service.Open(target)
+	golden.AssertTypeError(t, "nonStringPath", err)
+	if after, folders := treeOf(t, local); !maps.Equal(profile, after) || !slices.Equal(profileDirs, folders) {
+		t.Fatal("отказ изменил выбор или историю на диске")
+	}
+	if after, folders := treeOf(t, root); !maps.Equal(files, after) || !slices.Equal(dirs, folders) {
+		t.Fatal("отказ изменил повреждённый проект")
+	}
+	checkMedia(server, previous, http.StatusOK)
+	checkMedia(server, target, http.StatusNotFound)
+
+	// Новый экземпляр читает сохранённый выбор и разрешает его на новом медиасервере.
+	restarted := startMedia()
+	app := NewAppService(fakeProfile{path: local}, restarted, false, nil)
+	snapshot, err := app.State()
+	if err != nil || snapshot.Current == nil || *snapshot.Current != previous || len(snapshot.History) != 1 || snapshot.History[0].Path != previous {
+		t.Fatalf("снимок после перезапуска: %+v, %v", snapshot, err)
+	}
+	service = NewProjectService(restarted, local)
+	if view, err := service.Status(*snapshot.Current); err != nil || view.Path != previous {
+		t.Fatalf("прежний проект нельзя показать: %q, %v", view.Path, err)
+	}
+	checkMedia(restarted, previous, http.StatusOK)
+	checkMedia(restarted, target, http.StatusNotFound)
+
+	writeFiles(t, target, map[string]string{"plan/scenes.json": string(repairedScenes)})
+	if view, err := service.Open(target); err != nil || view.Path != target {
+		t.Fatalf("повтор после исправления: %q, %v", view.Path, err)
+	}
+	snapshot, err = app.State()
+	if err != nil || snapshot.Current == nil || *snapshot.Current != target || len(snapshot.History) != 2 ||
+		snapshot.History[0].Path != target || snapshot.History[1].Path != previous {
+		t.Fatalf("снимок после успешного повтора: %+v, %v", snapshot, err)
+	}
+	checkMedia(restarted, target, http.StatusOK)
 }
 
 func TestProjectServiceHistoryAndClose(t *testing.T) {
@@ -264,6 +347,9 @@ func TestProjectServiceDamagedProfile(t *testing.T) {
 				t.Fatalf("проект открыт при отказе: %q", opened.Path)
 			}
 			check("Open", err)
+			check("восстановление при запуске", RecoverStartupEdits(service))
+			_, err = NewAppService(fakeProfile{path: local}, nil, false, nil).State()
+			check("снимок приложения", err)
 			check("EachKnownProject", montage.EachKnownProject(local, func(target string) error {
 				t.Fatalf("началось восстановление %q", target)
 				return nil
@@ -276,6 +362,13 @@ func TestProjectServiceDamagedProfile(t *testing.T) {
 
 			// После возврата исходного документа открытие разрешено без сброса профиля.
 			writeFiles(t, local, map[string]string{file: string(original)})
+			if err := RecoverStartupEdits(service); err != nil {
+				t.Fatal(err)
+			}
+			snapshot, err := NewAppService(fakeProfile{path: local}, nil, false, nil).State()
+			if err != nil || snapshot.Current == nil || *snapshot.Current != previous || len(snapshot.History) != 1 || snapshot.History[0].Path != previous {
+				t.Fatalf("снимок после восстановления повреждённого файла: %+v, %v", snapshot, err)
+			}
 			opened, err = service.Open(project)
 			if err != nil || opened.Path != project || !slices.Equal(media.roots, []string{project}) || len(media.paths) != 0 {
 				t.Fatalf("повторное открытие: %q, %v, %+v", opened.Path, err, media)

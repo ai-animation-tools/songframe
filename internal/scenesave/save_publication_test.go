@@ -23,10 +23,12 @@ func publicationSave(t *testing.T, project, kind string, saver Saver) func() err
 	if kind == "кастинг" {
 		document := readCastDocument(t, project)
 		addLamp(document, map[string]any{"condition": "горит"})
+		const replacement = "heroes/mira-alternate.png"
+		versionPut(t, project, "source/"+replacement, "другое изображение")
 		for _, entity := range document["entities"].([]any) {
 			if entity.(map[string]any)["id"] == "mira" {
 				entity.(map[string]any)["appearance"] = "Новое общее описание."
-				entity.(map[string]any)["images"] = []any{}
+				entity.(map[string]any)["images"] = []any{replacement}
 			}
 		}
 		input = castInput(t, document)

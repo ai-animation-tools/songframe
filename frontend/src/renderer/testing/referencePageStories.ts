@@ -30,6 +30,8 @@ export const REFERENCE_PAGE_BACK = 'characters/back/story-image.png';
 export const REFERENCE_PAGE_SHARED_DESCRIPTION = 'Светлая куртка, короткие волосы; сохранять лицо и пропорции.';
 export const REFERENCE_PAGE_READ_ERROR = 'Не удалось прочитать кастинг для проверки удаления.';
 export const REFERENCE_PAGE_SAVE_ERROR = 'Не удалось сохранить общее описание. Повторите сохранение.';
+export const REFERENCE_PAGE_REQUIRED_IMAGE_ERROR =
+  'Кастинг не сохранён. Оставьте или выберите другое изображение для референсов, которые используются в планах.\n«Механик» (hero). Планы M01, M02.';
 export const REFERENCE_PAGE_TEMPLATE_ERROR =
   "Словарь типа character, свойство coat: неверный шаблон проверки: нет ключа 'А'. Используйте {value}; буквальные скобки — {{ и }}.";
 export const REFERENCE_PAGE_PRODUCTION_CHANGED = 'Производство изменилось. Повторите сохранение и заново выберите, какие материалы оставить.';
@@ -116,6 +118,8 @@ export interface ReferencePageModelOptions {
   sameViewImages?: boolean;
   failSourceSaveOnce?: boolean;
   failCastSaveOnce?: boolean;
+  /** Героя используют M01 и M02. Единственное выбранное изображение можно заменить из описи. */
+  requiredCastImage?: boolean;
   failCastRead?: boolean;
   /** Кастинг сохранился, а описи исходников нет. */
   missingManifest?: boolean;
@@ -220,6 +224,9 @@ export function referencePageOptions(page: 'sources' | 'cast', options: Referenc
         );
         savedCast.entities[0].images = [REFERENCE_PAGE_PROFILE, REFERENCE_PAGE_SAVED];
       }
+      if (options.requiredCastImage) {
+        savedManifest.references[0].files.push({ ...FILE, path: REFERENCE_PAGE_PROFILE, view: 'side', note: REFERENCE_PAGE_PROFILE_NOTE });
+      }
       if (options.sameViewImages) {
         savedManifest.references[0].files.push(
           { ...FILE, sha256: 'e'.repeat(64), path: REFERENCE_PAGE_PROFILE, view: 'front', note: 'Закрытая дверь. Снято изнутри лестницы' },
@@ -232,9 +239,15 @@ export function referencePageOptions(page: 'sources' | 'cast', options: Referenc
       activeSnapshot = snapshot;
       const paths = (): Record<string, string> =>
         Object.fromEntries(savedManifest.references.flatMap((ref) => ref.files.map((file) => [file.path, `${IMAGE_STORY_PROJECT}/source/${file.path}`])));
+      const checkRequiredImage = (input: CastFile): void => {
+        if (options.requiredCastImage && !input.entities.find((entity) => entity.id === 'hero')?.images.length) {
+          throw new Error(REFERENCE_PAGE_REQUIRED_IMAGE_ERROR);
+        }
+      };
       const writeCast = async (input: CastFile, keep: string[], expectedProduction: string): Promise<CastFile> => {
         // Как decisionToken производства: отказ предшествует любой записи и не считается попыткой сохранения.
         if (!expectedProduction || expectedProduction !== productionVersion()) throw new Error(REFERENCE_PAGE_PRODUCTION_CHANGED);
+        checkRequiredImage(input);
         // Узкий отказ воспроизводит ответ cast.CheckChecklist; синтаксис шаблона вычисляет только Go.
         if (options.checklistTemplate && input.properties.character.some((property) => property.checklist === 'Литерал {А}'))
           throw new Error(REFERENCE_PAGE_TEMPLATE_ERROR);
@@ -330,6 +343,7 @@ export function referencePageOptions(page: 'sources' | 'cast', options: Referenc
           saveKeeping: async (_project, input, keep, version) => writeCast(input, keep, version),
           // Как Go: выбор нужен, только если изменилось начальное состояние; какие планы затронуты, задаёт история.
           saveImpact: async (_project, input) => {
+            checkRequiredImage(input);
             const states = (value: CastFile) => JSON.stringify(Object.fromEntries(value.entities.map((entity) => [entity.id, entity.initial_state])));
             return {
               productionVersion: productionVersion(),

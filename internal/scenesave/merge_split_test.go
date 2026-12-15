@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"songframe/internal/dynvalue"
-	"songframe/internal/golden"
 	"songframe/internal/scenario"
 )
 
@@ -17,16 +16,7 @@ import (
 // сохраняет итог состояния, поэтому отпечаток принятого M02 не меняется, сохранение не включает
 // его в затронутые и оставляет его приёмку.
 func TestSplitAndMergeKeepAcceptedShot(t *testing.T) {
-	var item golden.Case
-	for _, candidate := range golden.Load(t, "scenario-scenes") {
-		if candidate.Name == "mini-state-keep" {
-			item = candidate
-		}
-	}
-	if item.Name == "" {
-		t.Fatal("нет случая mini-state-keep")
-	}
-	project := item.CopyProject(t)
+	project := stateKeepProject(t)
 	registry := readScenes(t, project)
 	scenes := registry["scenes"].([]any)
 	first := scenes[0].(map[string]any)
@@ -120,13 +110,7 @@ func cloneMap(t *testing.T, value map[string]any) map[string]any {
 // state_from перешла к объединённому плану, состояние то же, и причина называет именно это,
 // а не изменённую постановку.
 func TestReasonStateLinkOnly(t *testing.T) {
-	var item golden.Case
-	for _, candidate := range golden.Load(t, "scenario-scenes") {
-		if candidate.Name == "mini-state-keep" {
-			item = candidate
-		}
-	}
-	project := item.CopyProject(t)
+	project := stateKeepProject(t)
 	parse := func(registry map[string]any) any {
 		raw, err := json.Marshal(registry)
 		if err != nil {
@@ -164,13 +148,7 @@ func TestReasonStateLinkOnly(t *testing.T) {
 // TestReasonViewpointOnly: правка одной точки съёмки названа отдельной причиной, а вместе с другим
 // полем постановки — общей «изменена постановка плана».
 func TestReasonViewpointOnly(t *testing.T) {
-	var item golden.Case
-	for _, candidate := range golden.Load(t, "scenario-scenes") {
-		if candidate.Name == "mini-state-keep" {
-			item = candidate
-		}
-	}
-	project := item.CopyProject(t)
+	project := stateKeepProject(t)
 	parse := func(registry map[string]any) any {
 		raw, err := json.Marshal(registry)
 		if err != nil {

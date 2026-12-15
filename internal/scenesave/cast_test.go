@@ -16,28 +16,48 @@ import (
 	"songframe/internal/scenario"
 )
 
-// castCase — копия проекта эталона mini-state-keep: принятые M01 и M02, пакет M02 в работе и
-// производный от M01 план M03 с пакетом в awaiting.
-func castCase(t *testing.T) string {
+// stateKeepProject приводит состояния и приёмку копии mini-state-keep к её постановке.
+// Пропущенный в старом образце state_from означает предыдущее событие M01.
+// Отпечатки M02 в статусе и текущей попытке описывают эту исходную постановку.
+// Пакет M03 в ожидании намеренно остаётся с прежним отпечатком.
+func stateKeepProject(t *testing.T) string {
 	t.Helper()
 	for _, item := range golden.Load(t, "scenario-scenes") {
 		if item.Name == "mini-state-keep" {
 			project := item.CopyProject(t)
-			// Запись кастинга проверяет наличие изображений, а эталон сценария их не содержит.
-			for _, image := range []string{"heroes/mira.png", "vehicles/boat.png"} {
-				path := filepath.Join(project, "source", filepath.FromSlash(image))
-				if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.WriteFile(path, []byte("png"), 0o644); err != nil {
-					t.Fatal(err)
-				}
+			registry, ok := dynvalue.ReadJSONFile(filepath.Join(project, "plan/scenes.json"))
+			if !ok {
+				t.Fatal("нужен реестр сценария")
 			}
+			scenes, _ := dynvalue.AsArray(dynvalue.Get(registry, "scenes"))
+			scenes[1].(*dynvalue.Object).Set("state_from", "M01")
+			writeSyntheticJSON(t, project, "plan/scenes.json", registry)
+			fingerprint := current(t, project, "M02")
+			const workflowPath = "plan/batches/M02-attempt-01/workflow.json"
+			status, ok := dynvalue.ReadJSONFile(filepath.Join(project, statusPath))
+			workflow, workflowOK := dynvalue.ReadJSONFile(filepath.Join(project, workflowPath))
+			if !ok || !workflowOK {
+				t.Fatal("нужны статус приёмки и текущая попытка")
+			}
+			dynvalue.GetPath(status, "shots", "M02").(*dynvalue.Object).Set("scene_sha256", fingerprint)
+			workflow.(*dynvalue.Object).Set("scene_sha256", fingerprint)
+			writeSyntheticJSON(t, project, statusPath, status)
+			writeSyntheticJSON(t, project, workflowPath, workflow)
 			return project
 		}
 	}
 	t.Fatal("нет случая mini-state-keep")
 	return ""
+}
+
+// castCase добавляет к сценарию изображения, наличие которых проверяет запись кастинга.
+func castCase(t *testing.T) string {
+	t.Helper()
+	project := stateKeepProject(t)
+	for _, image := range []string{"source/heroes/mira.png", "source/vehicles/boat.png"} {
+		versionPut(t, project, image, "png")
+	}
+	return project
 }
 
 // readCastDocument читает plan/cast.json как обычные значения JSON для правки в тесте.
@@ -318,6 +338,110 @@ func TestCastSaveWithoutStateChange(t *testing.T) {
 	}
 	if after, _ := os.ReadFile(filepath.Join(project, "plan", "production-status.json")); string(after) != string(statusBefore) {
 		t.Fatal("production-status изменён")
+	}
+}
+
+// TestCastSavePreservesSceneReferences проходит оценку, отказ записи и повтор
+// с заменой картинки. M02 ссылается на героя только из карточки, M01 и M03 — из плана.
+func TestCastSavePreservesSceneReferences(t *testing.T) {
+	project := derivedCase(t, "mini-complete")
+	registry := readScenes(t, project)
+	m02 := registry["scenes"].([]any)[1].(map[string]any)
+	m02["references"] = []any{}
+	writeSyntheticJSON(t, project, "plan/scenes.json", castInput(t, registry))
+	const replacement = "heroes/mira-other.png"
+	versionPut(t, project, "source/"+replacement, "другое изображение")
+	document := readCastDocument(t, project)
+	hero := document["entities"].([]any)[1].(map[string]any)
+	hero["images"] = []any{}
+	draft := castInput(t, document)
+	encoded := dynvalue.Stringify(draft)
+	saver := versionSaver(t)
+	before := golden.TreeFiles(t, project)
+	impact, impactErr := saver.CastSaveImpact(project, draft)
+	assertPublicationTree(t, project, before)
+	version := testSaveVersion(t, project, draft, "cast")
+	saveErr := checkRefusedSave(t, project, saver, nil, func() error {
+		saved, err := saver.SaveCastKeeping(project, draft, nil, version)
+		if saved != nil {
+			t.Fatal("отказ вернул сохранённый кастинг")
+		}
+		return err
+	})
+	for _, err := range []error{impactErr, saveErr} {
+		if err == nil || !strings.Contains(err.Error(), "«Мира» (mira). Планы M01, M02, M03.") {
+			t.Fatalf("ожидался отказ со ссылками на все планы: %v", err)
+		}
+	}
+	if impact.ProductionVersion != "" || dynvalue.Stringify(draft) != encoded {
+		t.Fatal("отказ выдал версию записи или изменил черновик")
+	}
+	if view, err := production.ViewProduction(project); err != nil || len(view.Shots) != 3 {
+		t.Fatalf("после отказа производство не читается: %v", err)
+	}
+
+	hero["images"] = []any{replacement}
+	draft = castInput(t, document)
+	impact, err := saver.CastSaveImpact(project, draft)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := saver.SaveCastKeeping(project, draft, nil, impact.ProductionVersion); err != nil {
+		t.Fatal(err)
+	}
+	after := readScenes(t, project)
+	refs := after["references"].(map[string]any)
+	if path := refs["mira"].(map[string]any)["path"]; path != "source/"+replacement || saver.Journal.Pending(project) {
+		t.Fatalf("замена опубликована не полностью: %v", path)
+	}
+	if dynvalue.Stringify(dynvalue.Get(castInput(t, after), "scenes")) != dynvalue.Stringify(dynvalue.Get(castInput(t, registry), "scenes")) {
+		t.Fatal("замена картинки изменила постановку планов")
+	}
+	if view, err := production.ViewProduction(project); err != nil || len(view.Shots) != 3 {
+		t.Fatalf("после замены производство не читается: %v", err)
+	}
+	for _, path := range golden.Changes(before, golden.TreeFiles(t, project)) {
+		if strings.HasPrefix(path, "assets/") || strings.HasSuffix(path, ".png") {
+			t.Fatalf("замена изменила защищённый файл %s", path)
+		}
+	}
+}
+
+// TestCastSaveAllowsUnusedReferenceRemoval проверяет, что запрет касается планов,
+// а последний выбранный референс неучаствующего героя можно отвязать.
+func TestCastSaveAllowsUnusedReferenceRemoval(t *testing.T) {
+	project := derivedCase(t, "mini-complete")
+	const image = "heroes/ivan.png"
+	versionPut(t, project, "source/"+image, "референс вне планов")
+	document := readCastDocument(t, project)
+	other := map[string]any{
+		"id": "ivan", "kind": "character", "name": "Иван", "short_name": "Иван",
+		"role": "", "appearance": "", "images": []any{image}, "initial_state": map[string]any{},
+	}
+	document["entities"] = append(document["entities"].([]any), other)
+	saver := versionSaver(t)
+	save := func() {
+		t.Helper()
+		draft := castInput(t, document)
+		impact, err := saver.CastSaveImpact(project, draft)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := saver.SaveCastKeeping(project, draft, nil, impact.ProductionVersion); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save()
+	other["images"] = []any{}
+	save()
+	if refs := readScenes(t, project)["references"].(map[string]any); refs["ivan"] != nil || refs["mira"] == nil {
+		t.Fatalf("неверная карта после отвязки: %v", refs)
+	}
+	if data := string(readBytes(t, project, "source/"+image)); data != "референс вне планов" {
+		t.Fatal("отвязка изменила исходное изображение")
+	}
+	if view, err := production.ViewProduction(project); err != nil || len(view.Shots) != 3 || saver.Journal.Pending(project) {
+		t.Fatalf("после отвязки производство не читается или остался журнал: %v", err)
 	}
 }
 

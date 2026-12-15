@@ -119,11 +119,14 @@ func (e *castViewpointError) Error() string {
 // castShots — планы сохранённого реестра registry, чей отпечаток меняет замена кастинга
 // previousCast на nextCast, и отпечатки до и после. Причина пустая, если ни одна изменённая
 // сущность к плану не относится (sceneEntities); сущность вида world относится ко всем планам.
-// Иначе причина называет изменённые сущности плана. Новые нарушения точек отклоняются до
-// расчёта переноса, даже если отпечатки не изменились. Без реестра или при невычислимых отпечатках — пусто.
+// Иначе причина называет изменённые сущности плана. Новые нарушения точек и потеря
+// используемых референсов отклоняются до расчёта переноса, даже если отпечатки совпадают.
 func castShots(registry, previousCast, nextCast any) ([]affected, *dynvalue.Object, *dynvalue.Object, error) {
 	if problems := scenario.NewCastViewpointProblems(registry, previousCast, nextCast); len(problems) > 0 {
 		return nil, nil, nil, &castViewpointError{problems: problems}
+	}
+	if err := scenario.CheckCastReferences(registry, nextCast); err != nil {
+		return nil, nil, nil, err
 	}
 	previousInitial, previousErr := cast.InitialStates(previousCast)
 	nextInitial, nextErr := cast.InitialStates(nextCast)

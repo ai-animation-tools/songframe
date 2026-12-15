@@ -21,6 +21,7 @@ import {
   REFERENCE_PAGE_BACK,
   REFERENCE_PAGE_SHARED_DESCRIPTION,
   REFERENCE_PAGE_SAVE_ERROR,
+  REFERENCE_PAGE_REQUIRED_IMAGE_ERROR,
   REFERENCE_PAGE_PRODUCTION_CHANGED,
   REFERENCE_PAGE_TEMPLATE_ERROR,
   referencePageChangeProduction,
@@ -39,6 +40,35 @@ const meta = { title: 'Страницы/Состав', component: CastPage, tags
 >;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+export const RequiredCastImage: Story = {
+  name: 'Кастинг · отказ удаления последней картинки и сохранение замены',
+  tags: ['ci'],
+  parameters: { songframe: referencePageOptions('cast', { requiredCastImage: true }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const screen = within(canvasElement.ownerDocument.body);
+    const before = referencePageSnapshot();
+    const remove = castTexts.removeImage({ name: `${REFERENCE_PAGE_NAME} — ${REFERENCE_VIEW_LABELS.front}` });
+    const save = () => canvas.getByRole('button', { name: commonTexts.save });
+    await userEvent.click(await canvas.findByRole('button', { name: remove }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: commonTexts.remove }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await userEvent.click(save());
+    const notice = (await screen.findByText(/Кастинг не сохранён/)).closest('[role="alert"]');
+    for (const line of REFERENCE_PAGE_REQUIRED_IMAGE_ERROR.split('\n')) await expect(notice).toHaveTextContent(line);
+    await expect(referencePageSnapshot()).toEqual(before);
+    await expect(canvas.queryByRole('button', { name: remove })).not.toBeInTheDocument();
+    await expect(save()).toBeEnabled();
+
+    await userEvent.click(canvas.getByRole('combobox', { name: castTexts.addImage }));
+    await userEvent.click(await screen.findByRole('option', { name: `${REFERENCE_PAGE_NAME} — ${REFERENCE_VIEW_LABELS.side}` }));
+    await userEvent.click(save());
+    await expect(await screen.findByText(castTexts.saved)).toBeVisible();
+    await expect(referencePageSnapshot().cast.entities[0].images).toEqual([REFERENCE_PAGE_PROFILE]);
+    await expect(referencePageSnapshot().castSaves).toBe(1);
+  }
+};
 
 export const UnsavedReferenceNavigation: Story = {
   name: 'Переход к референсу · кнопка и ссылка берегут черновик при ошибке сохранения',

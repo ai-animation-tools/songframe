@@ -134,17 +134,56 @@ func TestPinnedKindChangeKeepsFiles(t *testing.T) {
 	}
 }
 
-// TestPinnedReferences — референсы планов с готовыми материалами (принятый комплект или пакет)
-// закреплены за этими планами; ссылка через card.primary_reference тоже считается.
+// TestPinnedReferences проверяет прямую ссылку, ссылку только из карточки и защиту
+// исходников, когда повреждённый реестр не позволяет вычислить наличие материалов.
 func TestPinnedReferences(t *testing.T) {
-	project := caseByName(t, "scenario-scenes", "mini-bounds").ProjectPath()
-	got := PinnedReferences(project)
-	want := map[string][]string{"mira": {"M01", "M02", "M03"}, "boat": {"M02"}}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatalf("закрепление %v, ожидалось %v", got, want)
-	}
-	kinds := EntityKinds(project)
-	if kinds["mira"] != "character" || kinds["boat"] != "vehicle" || kinds["world"] != "world" {
-		t.Fatalf("типы сущностей: %v", kinds)
-	}
+	item := caseByName(t, "scenario-scenes", "mini-bounds")
+	t.Run("повреждённый реестр", func(t *testing.T) {
+		project := item.ReadOnlyProject(t)
+		want := map[string][]string{"mira": {}, "boat": {}}
+		if got := PinnedReferences(project); !reflect.DeepEqual(got, want) {
+			t.Fatalf("закрепление при отказе чтения: %v, ожидалось %v", got, want)
+		}
+	})
+	t.Run("принятые планы и пакеты", func(t *testing.T) {
+		project := item.CopyProject(t)
+		path := filepath.Join(project, "plan", "scenes.json")
+		registry := readJSON(t, path)
+		m02 := registry["scenes"].([]any)[1].(map[string]any)
+		// В исходном образце пропущена ссылка на предыдущее событие. Явно задаём
+		// её на копии и оставляем лодку только в карточке, чтобы проверить оба пути закрепления.
+		m02["state_from"] = "M01"
+		m02["references"] = []string{"mira"}
+		m02["card"].(map[string]any)["primary_reference"] = "boat"
+		bytes, err := json.Marshal(registry)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, bytes, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		before := golden.TreeFiles(t, project)
+		want := map[string][]string{"mira": {"M01", "M02", "M03"}, "boat": {"M02"}}
+		if got := PinnedReferences(project); !reflect.DeepEqual(got, want) {
+			t.Fatalf("закрепление планов: %v, ожидалось %v", got, want)
+		}
+		wantKinds := map[string]string{"mira": "character", "boat": "vehicle", "world": "world"}
+		if kinds := EntityKinds(project); !reflect.DeepEqual(kinds, wantKinds) {
+			t.Fatalf("типы сущностей: %v", kinds)
+		}
+		if changed := golden.Changes(before, golden.TreeFiles(t, project)); len(changed) != 0 {
+			t.Fatalf("чтение изменило проект: %v", changed)
+		}
+
+		// У M03 есть только пакет в ожидании. План и его ссылки сохраняются
+		// после удаления пакета, но закреплять референс за M03 больше нечему.
+		if err := os.RemoveAll(filepath.Join(project, "plan", "awaiting", "M03-attempt-01")); err != nil {
+			t.Fatal(err)
+		}
+		golden.ExpectUnchanged(t, project)
+		want["mira"] = []string{"M01", "M02"}
+		if got := PinnedReferences(project); !reflect.DeepEqual(got, want) {
+			t.Fatalf("закрепление без пакета M03: %v, ожидалось %v", got, want)
+		}
+	})
 }

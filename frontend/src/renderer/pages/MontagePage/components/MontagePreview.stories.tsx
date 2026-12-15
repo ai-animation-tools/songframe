@@ -2,7 +2,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { montageTexts } from '@shared/texts/montage';
-import { MontagePreviewStory, MONTAGE_LOCKED_REASON } from '../../../testing/montageStories';
+import { MontagePreviewStory, MONTAGE_LOCKED_REASON, MONTAGE_MISSING_SOURCE } from '../../../testing/montageStories';
 import type { StoryOptions } from '../../../testing/storybook';
 
 const meta = {
@@ -80,8 +80,8 @@ export const MissingVideo: Story = {
   args: { missingVideo: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await waitFor(() => expect(canvas.getByRole('alert')).toHaveTextContent('Не удалось открыть видео M01'), { timeout: 10000 });
-    await expect(canvas.getByRole('alert')).toHaveTextContent('недоступный-оригинал.mp4');
+    const alert = await canvas.findByRole('alert', {}, { timeout: 10000 });
+    await expect(alert).toHaveTextContent(montageTexts.videoOpenFailed({ scene: 'M01', path: MONTAGE_MISSING_SOURCE }));
   }
 };
 export const NoTrack: Story = {

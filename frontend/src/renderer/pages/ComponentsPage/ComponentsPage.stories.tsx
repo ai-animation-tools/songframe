@@ -50,7 +50,7 @@ export const AutomaticReady: Story = {
     await expect(canvas.getByText(text.storageHint)).not.toBeVisible();
   }
 };
-export const Dark: Story = { ...AutomaticReady, globals: { theme: 'dark' } };
+export const Dark: Story = { ...AutomaticReady, tags: ['dark-only'], globals: { theme: 'dark' } };
 // Backend сообщает расчётные entrypoints и при отсутствии файлов. Воспроизводим эту
 // реальную форму ответа, чтобы закрытая витрина не прятала противоречивое «Расположение».
 const missingPathsModel = createComponentsModel({ foundFFmpeg: false });
@@ -217,11 +217,11 @@ export const ComponentError: Story = {
     await expect(canvasElement.querySelector('.MuiSnackbar-root')).toBeNull();
   }
 };
-export const LongPathDark: Story = {
+export const LongPath: Story = {
   parameters: { songframe: componentsStoryOptions({ longPath: true }) },
-  globals: { theme: 'dark' },
   play: AutomaticReady.play
 };
+export const LongPathDark: Story = { ...LongPath, tags: ['dark-only'], globals: { theme: 'dark' } };
 export const CatalogRecovery: Story = {
   parameters: { songframe: componentsStoryOptions({ failCatalogOnce: true }) },
   play: async ({ canvasElement }) => {

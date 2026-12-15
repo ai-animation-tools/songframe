@@ -177,7 +177,8 @@ describe('короткие фоновые задания общего наблю
     const pending = deferred<JobInfo[]>();
     api.jobs.list.mockReturnValue(pending.promise);
     api.agents.list.mockRejectedValue(new Error('Канал агента недоступен'));
-    await tick(); await tick();
+    await tick();
+    await tick();
     expect(api.jobs.list).toHaveBeenCalledTimes(1);
     pending.resolve([toolJob('done')]);
     await settle();

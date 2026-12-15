@@ -1021,7 +1021,6 @@ export const ArchivedReceiving: Story = {
 export const ArchivedDownloadedWithoutView: Story = {
   tags: ['ci'],
   name: 'Архив — локальный результат без ракурса принимается как «Другое»',
-  globals: { theme: 'dark' },
   parameters: { songframe: imageStoryOptions({ archive: 'downloaded', archiveWithoutView: true }) },
   play: async (context) => {
     await restoreArchived(context, true);

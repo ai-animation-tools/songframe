@@ -149,6 +149,7 @@ export const ReadingFailureRetry: Story = {
 export const ReadingFailureRetryDark: Story = {
   ...ReadingFailureRetry,
   name: 'Чтение страницы · отказ и обновление · тёмная тема',
+  tags: ['ci', 'dark-only'],
   globals: { theme: 'dark' }
 };
 
@@ -301,5 +302,6 @@ export const StartPendingRetry: Story = {
 export const StartPendingRetryDark: Story = {
   ...StartPendingRetry,
   name: 'Запуск проверок · ожидание, отказ и повтор · тёмная тема',
+  tags: ['ci', 'dark-only'],
   globals: { theme: 'dark' }
 };

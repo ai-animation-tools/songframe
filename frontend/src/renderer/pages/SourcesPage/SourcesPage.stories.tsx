@@ -880,7 +880,6 @@ export const TrackCoverPreview: Story = {
 export const ArchivedReference: Story = {
   tags: ['ci'],
   name: 'Архив изображений — локальный оригинал добавляется в черновик с прежним промптом и ракурсом',
-  globals: { theme: 'dark' },
   parameters: { songframe: referencePageOptions('sources', { archive: 'downloaded' }) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement),

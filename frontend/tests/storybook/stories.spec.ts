@@ -7,7 +7,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { hexToRgb } from '@mui/material/styles';
 import { expect, test } from '@playwright/test';
+import { themePalettes } from '../../src/renderer/theme-palette';
 
 interface IndexEntry {
   id: string;
@@ -107,7 +109,8 @@ function describeViolation(violation: A11yViolation): string {
 
 for (const story of stories) {
   test(`${story.title} › ${story.name}`, async ({ page }, info) => {
-    const { theme, workspace } = info.project.metadata as { theme: string; workspace: number };
+    const { theme, workspace } = info.project.metadata as { theme: keyof typeof themePalettes; workspace: number };
+    if (story.tags?.includes('dark-only')) test.skip(theme === 'light', 'Отдельная демонстрация тёмной темы');
     const problems: string[] = [];
     page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`));
     page.on('console', (message) => {
@@ -157,6 +160,9 @@ for (const story of stories) {
 
     expect([...outcome.events, ...problems], 'play и выполнение истории без ошибок').toEqual([]);
     expect(outcome.status, 'статус завершения истории').toBe('success');
+    // globals истории могут перекрыть тему в URL. CssBaseline задаёт фон body из фактической палитры MUI.
+    const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(background, `фон истории в теме ${theme}`).toBe(hexToRgb(themePalettes[theme].background!.default!));
     expect(overflow, 'выход за ширину рабочей области или окна, px').toBeLessThanOrEqual(1);
     const a11y = outcome.reporters.find((reporter) => reporter.type === 'a11y');
     expect(a11y, 'отчёт addon-a11y').toBeDefined();

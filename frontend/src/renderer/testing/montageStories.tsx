@@ -16,6 +16,7 @@ import { STORY_IMAGE_PATH, STORY_TRACK_PATH } from './storybook';
 
 export const MONTAGE_PROJECT = '/mock/Музыкальный клип/Материалы режиссёрской версии с очень длинным названием';
 export const MONTAGE_SOURCE = 'assets/shots/M01/полный оригинал для проверки длинных путей/story-derived-source-150.mp4';
+export const MONTAGE_MISSING_SOURCE = 'assets/shots/M01/недоступный-оригинал.mp4';
 export const MONTAGE_LOCKED_REASON = 'Дождитесь завершения экспорта пробы.';
 
 /** Синтетические события передаются тому же слою, который в окне захватывает настоящий указатель. */
@@ -247,7 +248,7 @@ export function MontagePreviewStory({ noTrack = false, missingVideo = false, sus
     const value = montageDraft();
     // Подготовленный ролик содержит ровно 150 кадров: длину читает настоящий video, без ffprobe.
     value.clips = value.clips.map((clip) => ({ ...clip, source_frames: null }));
-    if (missingVideo) value.clips[0].path = 'assets/shots/M01/недоступный-оригинал.mp4';
+    if (missingVideo) value.clips[0].path = MONTAGE_MISSING_SOURCE;
     if (card) value.clips[0] = { ...value.clips[0], kind: 'card', path: STORY_IMAGE_PATH, source_start_frame: 0, source_end_frame_exclusive: 45 };
     return value;
   });

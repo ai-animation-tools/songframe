@@ -1,7 +1,7 @@
 {
-  "code": 1,
-  "stdout": "",
-  "stderr": "Устарели представления: plan/storyboard.md, ROADMAP.md\n",
+  "code": 0,
+  "stdout": "Представления актуальны.\n",
+  "stderr": "",
   "unhandled": false,
   "cards": [
     "plan/animatic/cards/M03.png",

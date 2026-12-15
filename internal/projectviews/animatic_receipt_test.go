@@ -114,7 +114,7 @@ func TestRoadmapKeepsShotAcceptanceErrors(t *testing.T) {
 }
 
 // TestRoadmapIndependentAnimaticFixtures сверяет адресные ожидаемые документы на копиях
-// общего синтетического образца. Только Render читает готовые входы, карточки и медиа не строятся.
+// общего синтетического образца. Статус аниматика не меняет ни одной строки ROADMAP.
 func TestRoadmapIndependentAnimaticFixtures(t *testing.T) {
 	base, err := golden.Root()
 	if err != nil {
@@ -137,7 +137,7 @@ func TestRoadmapIndependentAnimaticFixtures(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := string(item.Read(t, "files/ROADMAP.md"))
+			want := string(golden.ReadFile(t, "checks-base", "project/ROADMAP.md"))
 			if result != want {
 				t.Fatalf("ROADMAP отличается от адресного ожидания:\n%s", result)
 			}

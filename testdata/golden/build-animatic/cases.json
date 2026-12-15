@@ -62,10 +62,10 @@
             "stdout": "M01 подготовлена\nM02 подготовлена\n{\n  \"status\": \"passed\",\n  \"video_sha256\": \"e2522b28ba7c9e4c8b0fced333dc9c2d4b9e172e71ab53d9dadcfbd2c3f51574\",\n  \"shots\": 2,\n  \"video\": 1,\n  \"cards\": 1,\n  \"keyframes\": 0,\n  \"segments_created\": 2,\n  \"segments_reused\": 0,\n  \"seconds\": \"<seconds>\"\n}\n",
             "stderr": "",
             "changes": {
-              "plan/animatic/.cache/segments/54a399325e51ec2c6a6850823c8bca48802360581fca61771901caef2f393461.json": "1eb3bfc7797008107cb4c9002747df8684a0c622d2b346be86fdac047c3cd902",
-              "plan/animatic/.cache/segments/54a399325e51ec2c6a6850823c8bca48802360581fca61771901caef2f393461.mp4": "9be0c22fc1d40090f881ab19d6c0f88f199f9eb32782e30d355b596a0640d166",
-              "plan/animatic/.cache/segments/e7d86c65d7f9784402f209a0ebed71545425d141989232983ba79a9c3fe7c066.json": "19b1bc712ca70111f58e4a3d233314baba9f8575462650150e8a6ee32b1b0ab7",
-              "plan/animatic/.cache/segments/e7d86c65d7f9784402f209a0ebed71545425d141989232983ba79a9c3fe7c066.mp4": "368d3f89b1df3f04a8de6265e74f31d39c5479a28f26151071141bd8d0207b38",
+              "plan/animatic/.cache/segments/8004c1f5217cdc8954f5106a7f4eff97eb14d434ad058f1a8af012135212fc83.json": "9771e9bd6a33530a81e0c761a72ac59cff8033804b9c3142ef955b12352acd7d",
+              "plan/animatic/.cache/segments/8004c1f5217cdc8954f5106a7f4eff97eb14d434ad058f1a8af012135212fc83.mp4": "9be0c22fc1d40090f881ab19d6c0f88f199f9eb32782e30d355b596a0640d166",
+              "plan/animatic/.cache/segments/4d3e7d7ddb57239a50a24eabbf7ed9a0c5dcd331e31ac15dbbcfedd26ea5302f.json": "f9eb04fad8fd2313593342f907abb87d64678dfaa9e54543860c0bb61f9a8f98",
+              "plan/animatic/.cache/segments/4d3e7d7ddb57239a50a24eabbf7ed9a0c5dcd331e31ac15dbbcfedd26ea5302f.mp4": "368d3f89b1df3f04a8de6265e74f31d39c5479a28f26151071141bd8d0207b38",
               "plan/animatic/latest/README.md": "5c1692f23e5d7a7cf28984199268b7039ecdaaf5b6823721fac5fccf03853eba",
               "plan/animatic/latest/index.html": null,
               "plan/animatic/latest/manifest.json": "b224de7f5fc0a596aab017dec360a114e9a7e4870014aa12ff4820e35bf807a2",
@@ -109,7 +109,8 @@
                 ]
               }
             }
-          }
+          },
+          "segmentsEncoded": 2
         },
         {
           "op": "run",
@@ -157,7 +158,8 @@
                 ]
               }
             }
-          }
+          },
+          "segmentsEncoded": 0
         },
         {
           "op": "remove",
@@ -171,10 +173,10 @@
             "stdout": "M01 подготовлена\nM02 подготовлена\n{\n  \"status\": \"passed\",\n  \"video_sha256\": \"e2522b28ba7c9e4c8b0fced333dc9c2d4b9e172e71ab53d9dadcfbd2c3f51574\",\n  \"shots\": 2,\n  \"video\": 1,\n  \"cards\": 1,\n  \"keyframes\": 0,\n  \"segments_created\": 2,\n  \"segments_reused\": 0,\n  \"seconds\": \"<seconds>\"\n}\n",
             "stderr": "",
             "changes": {
-              "plan/animatic/.cache/segments/54a399325e51ec2c6a6850823c8bca48802360581fca61771901caef2f393461.json": "1eb3bfc7797008107cb4c9002747df8684a0c622d2b346be86fdac047c3cd902",
-              "plan/animatic/.cache/segments/54a399325e51ec2c6a6850823c8bca48802360581fca61771901caef2f393461.mp4": "9be0c22fc1d40090f881ab19d6c0f88f199f9eb32782e30d355b596a0640d166",
-              "plan/animatic/.cache/segments/e7d86c65d7f9784402f209a0ebed71545425d141989232983ba79a9c3fe7c066.json": "19b1bc712ca70111f58e4a3d233314baba9f8575462650150e8a6ee32b1b0ab7",
-              "plan/animatic/.cache/segments/e7d86c65d7f9784402f209a0ebed71545425d141989232983ba79a9c3fe7c066.mp4": "368d3f89b1df3f04a8de6265e74f31d39c5479a28f26151071141bd8d0207b38"
+              "plan/animatic/.cache/segments/8004c1f5217cdc8954f5106a7f4eff97eb14d434ad058f1a8af012135212fc83.json": "9771e9bd6a33530a81e0c761a72ac59cff8033804b9c3142ef955b12352acd7d",
+              "plan/animatic/.cache/segments/8004c1f5217cdc8954f5106a7f4eff97eb14d434ad058f1a8af012135212fc83.mp4": "9be0c22fc1d40090f881ab19d6c0f88f199f9eb32782e30d355b596a0640d166",
+              "plan/animatic/.cache/segments/4d3e7d7ddb57239a50a24eabbf7ed9a0c5dcd331e31ac15dbbcfedd26ea5302f.json": "f9eb04fad8fd2313593342f907abb87d64678dfaa9e54543860c0bb61f9a8f98",
+              "plan/animatic/.cache/segments/4d3e7d7ddb57239a50a24eabbf7ed9a0c5dcd331e31ac15dbbcfedd26ea5302f.mp4": "368d3f89b1df3f04a8de6265e74f31d39c5479a28f26151071141bd8d0207b38"
             },
             "texts": {
               "plan/animatic/latest/manifest.json": "{\n  \"schema_version\": 1,\n  \"version\": \"latest\",\n  \"path_base\": \"project_root\",\n  \"resolution\": [\n    1920,\n    1080\n  ],\n  \"fps\": 30,\n  \"total_frames\": 24,\n  \"video_duration\": 0.8,\n  \"source_audio\": \"source/track.mp3\",\n  \"source_audio_sha256\": \"f935fb9e6a2b71d7407e3d5cce9f50e9ced5a79b6ae5a07649ff3bd703a53613\",\n  \"source_audio_duration\": 0.8,\n  \"scene_registry_sha256\": \"81c25c5130985208ca91de88e58eb7fe9a52a506d67154bd8318508886b22cea\",\n  \"project_inputs\": {\n    \"name\": \"Тестовый клип\",\n    \"animatic_video\": \"test-output.mp4\"\n  },\n  \"shots\": [\n    {\n      \"id\": \"M01\",\n      \"original\": \"M01\",\n      \"sequence\": \"intro\",\n      \"start_frame\": 0,\n      \"end_frame_exclusive\": 12,\n      \"camera\": \"Статика\",\n      \"action\": \"Технический кадр\",\n      \"continuity\": \"\",\n      \"references\": [\n        \"pier\"\n      ],\n      \"card\": {\n        \"primary_reference\": \"pier\"\n      },\n      \"state_from\": null,\n      \"state_changes\": {},\n      \"title\": \"Тест\",\n      \"sequence_title\": \"Тест\",\n      \"start\": \"0\",\n      \"end\": \"0.4\",\n      \"duration\": \"0.4\",\n      \"interval\": \"00:00.0–00:00.4\",\n      \"frames\": 12,\n      \"state\": \"\",\n      \"refs\": [\n        \"pier\"\n      ],\n      \"media\": \"video\",\n      \"path\": \"assets/shots/M01/accepted-edit.mp4\",\n      \"sha256\": \"43906c5699a39d644e2a8ee1d0e36c638d3925ccb4e78e442babe525d723e4bf\"\n    },\n    {\n      \"id\": \"M02\",\n      \"original\": \"M02\",\n      \"sequence\": \"intro\",\n      \"start_frame\": 12,\n      \"end_frame_exclusive\": 24,\n      \"camera\": \"Статика\",\n      \"action\": \"Технический кадр\",\n      \"continuity\": \"\",\n      \"references\": [\n        \"pier\"\n      ],\n      \"card\": {\n        \"primary_reference\": \"pier\"\n      },\n      \"state_from\": null,\n      \"state_changes\": {},\n      \"title\": \"Тест\",\n      \"sequence_title\": \"Тест\",\n      \"start\": \"0.4\",\n      \"end\": \"0.8\",\n      \"duration\": \"0.4\",\n      \"interval\": \"00:00.4–00:00.8\",\n      \"frames\": 12,\n      \"state\": \"\",\n      \"refs\": [\n        \"pier\"\n      ],\n      \"media\": \"card\",\n      \"path\": \"plan/animatic/cards/M02.png\",\n      \"card_sources\": {\n        \"source/pier.png\": \"9fdd8559d75373ae1839671e057e2dfd300b8a3a05d5bda8adc26812491240d1\"\n      },\n      \"sha256\": \"b2d3f411f1ca05feeb59296eebe5b1d5a263f2282d22a706f44527ff3ceb0769\"\n    }\n  ],\n  \"source_hashes\": {\n    \"assets/shots/M01/accepted-edit.mp4\": \"43906c5699a39d644e2a8ee1d0e36c638d3925ccb4e78e442babe525d723e4bf\",\n    \"plan/animatic/cards/M02.png\": \"b2d3f411f1ca05feeb59296eebe5b1d5a263f2282d22a706f44527ff3ceb0769\",\n    \"source/track.mp3\": \"f935fb9e6a2b71d7407e3d5cce9f50e9ced5a79b6ae5a07649ff3bd703a53613\",\n    \"source/pier.png\": \"9fdd8559d75373ae1839671e057e2dfd300b8a3a05d5bda8adc26812491240d1\"\n  },\n  \"video_file\": \"test-output.mp4\",\n  \"toolchain_sha256\": \"dcdc2caec0716ea42c33d61266dacd086191742b545966a7332c73ec066503ab\",\n  \"video_sha256\": \"e2522b28ba7c9e4c8b0fced333dc9c2d4b9e172e71ab53d9dadcfbd2c3f51574\"\n}\n",
@@ -214,7 +216,8 @@
                 ]
               }
             }
-          }
+          },
+          "segmentsEncoded": 2
         },
         {
           "op": "write",
@@ -234,8 +237,8 @@
             "stdout": "M01 из кэша\nM02 подготовлена\n{\n  \"status\": \"passed\",\n  \"video_sha256\": \"3096cddc896c9a4820f5110c8e5f2f02a2e75b11ac0611c7b24737f10156606b\",\n  \"shots\": 2,\n  \"video\": 1,\n  \"cards\": 1,\n  \"keyframes\": 0,\n  \"segments_created\": 1,\n  \"segments_reused\": 1,\n  \"seconds\": \"<seconds>\"\n}\n",
             "stderr": "",
             "changes": {
-              "plan/animatic/.cache/segments/56133b1f6378f083afe4dd39c7e1af72d872831e4430208b4579aedc75a106ee.json": "92b840bc4ae6295bede553263af9753b0c9c19a9475ce1d7699683997ec957ed",
-              "plan/animatic/.cache/segments/56133b1f6378f083afe4dd39c7e1af72d872831e4430208b4579aedc75a106ee.mp4": "47a29e67a80ed1f0bfbe0dca21900e9c6e6a9b5925be9a785ef258189aca9d77",
+              "plan/animatic/.cache/segments/88ecc9e7cc03fdf36a69fda4d1ed2e266a8a8f33c778b8e8a9ee62e826b7628e.json": "c03dd7d2e74a098a2d23b902850ad9758a37263419819140bd3af70ae2d07bbc",
+              "plan/animatic/.cache/segments/88ecc9e7cc03fdf36a69fda4d1ed2e266a8a8f33c778b8e8a9ee62e826b7628e.mp4": "47a29e67a80ed1f0bfbe0dca21900e9c6e6a9b5925be9a785ef258189aca9d77",
               "plan/animatic/latest/manifest.json": "43eb4c35a19a5b3d69f6cd444a17a510ded246680c655ca94365e57b16e099d6",
               "plan/animatic/latest/test-output.mp4": "3096cddc896c9a4820f5110c8e5f2f02a2e75b11ac0611c7b24737f10156606b"
             },
@@ -277,7 +280,8 @@
                 ]
               }
             }
-          }
+          },
+          "segmentsEncoded": 1
         },
         {
           "op": "remove",
@@ -351,10 +355,10 @@
             "stdout": "M01 подготовлена\nM02 подготовлена\n{\n  \"status\": \"passed\",\n  \"video_sha256\": \"e2522b28ba7c9e4c8b0fced333dc9c2d4b9e172e71ab53d9dadcfbd2c3f51574\",\n  \"shots\": 2,\n  \"video\": 1,\n  \"cards\": 1,\n  \"keyframes\": 0,\n  \"segments_created\": 2,\n  \"segments_reused\": 0,\n  \"seconds\": \"<seconds>\"\n}\n",
             "stderr": "",
             "changes": {
-              "plan/animatic/.cache/segments/54a399325e51ec2c6a6850823c8bca48802360581fca61771901caef2f393461.json": "1eb3bfc7797008107cb4c9002747df8684a0c622d2b346be86fdac047c3cd902",
-              "plan/animatic/.cache/segments/54a399325e51ec2c6a6850823c8bca48802360581fca61771901caef2f393461.mp4": "9be0c22fc1d40090f881ab19d6c0f88f199f9eb32782e30d355b596a0640d166",
-              "plan/animatic/.cache/segments/e7d86c65d7f9784402f209a0ebed71545425d141989232983ba79a9c3fe7c066.json": "19b1bc712ca70111f58e4a3d233314baba9f8575462650150e8a6ee32b1b0ab7",
-              "plan/animatic/.cache/segments/e7d86c65d7f9784402f209a0ebed71545425d141989232983ba79a9c3fe7c066.mp4": "368d3f89b1df3f04a8de6265e74f31d39c5479a28f26151071141bd8d0207b38",
+              "plan/animatic/.cache/segments/8004c1f5217cdc8954f5106a7f4eff97eb14d434ad058f1a8af012135212fc83.json": "9771e9bd6a33530a81e0c761a72ac59cff8033804b9c3142ef955b12352acd7d",
+              "plan/animatic/.cache/segments/8004c1f5217cdc8954f5106a7f4eff97eb14d434ad058f1a8af012135212fc83.mp4": "9be0c22fc1d40090f881ab19d6c0f88f199f9eb32782e30d355b596a0640d166",
+              "plan/animatic/.cache/segments/4d3e7d7ddb57239a50a24eabbf7ed9a0c5dcd331e31ac15dbbcfedd26ea5302f.json": "f9eb04fad8fd2313593342f907abb87d64678dfaa9e54543860c0bb61f9a8f98",
+              "plan/animatic/.cache/segments/4d3e7d7ddb57239a50a24eabbf7ed9a0c5dcd331e31ac15dbbcfedd26ea5302f.mp4": "368d3f89b1df3f04a8de6265e74f31d39c5479a28f26151071141bd8d0207b38",
               "plan/animatic/latest/README.md": "5c1692f23e5d7a7cf28984199268b7039ecdaaf5b6823721fac5fccf03853eba",
               "plan/animatic/latest/manifest.json": "b224de7f5fc0a596aab017dec360a114e9a7e4870014aa12ff4820e35bf807a2",
               "plan/animatic/latest/test-output.mp4": "e2522b28ba7c9e4c8b0fced333dc9c2d4b9e172e71ab53d9dadcfbd2c3f51574"
@@ -397,16 +401,17 @@
                 ]
               }
             }
-          }
+          },
+          "segmentsEncoded": 2
         },
         {
           "op": "write",
-          "path": "plan/animatic/.cache/segments/54a399325e51ec2c6a6850823c8bca48802360581fca61771901caef2f393461.mp4",
+          "path": "plan/animatic/.cache/segments/8004c1f5217cdc8954f5106a7f4eff97eb14d434ad058f1a8af012135212fc83.mp4",
           "text": "broken"
         },
         {
           "op": "write",
-          "path": "plan/animatic/.cache/segments/e7d86c65d7f9784402f209a0ebed71545425d141989232983ba79a9c3fe7c066.json",
+          "path": "plan/animatic/.cache/segments/4d3e7d7ddb57239a50a24eabbf7ed9a0c5dcd331e31ac15dbbcfedd26ea5302f.json",
           "text": "{не json"
         },
         {
@@ -417,8 +422,8 @@
             "stdout": "M01 подготовлена\nM02 подготовлена\n{\n  \"status\": \"passed\",\n  \"video_sha256\": \"e2522b28ba7c9e4c8b0fced333dc9c2d4b9e172e71ab53d9dadcfbd2c3f51574\",\n  \"shots\": 2,\n  \"video\": 1,\n  \"cards\": 1,\n  \"keyframes\": 0,\n  \"segments_created\": 2,\n  \"segments_reused\": 0,\n  \"seconds\": \"<seconds>\"\n}\n",
             "stderr": "",
             "changes": {
-              "plan/animatic/.cache/segments/54a399325e51ec2c6a6850823c8bca48802360581fca61771901caef2f393461.mp4": "9be0c22fc1d40090f881ab19d6c0f88f199f9eb32782e30d355b596a0640d166",
-              "plan/animatic/.cache/segments/e7d86c65d7f9784402f209a0ebed71545425d141989232983ba79a9c3fe7c066.json": "19b1bc712ca70111f58e4a3d233314baba9f8575462650150e8a6ee32b1b0ab7"
+              "plan/animatic/.cache/segments/8004c1f5217cdc8954f5106a7f4eff97eb14d434ad058f1a8af012135212fc83.mp4": "9be0c22fc1d40090f881ab19d6c0f88f199f9eb32782e30d355b596a0640d166",
+              "plan/animatic/.cache/segments/4d3e7d7ddb57239a50a24eabbf7ed9a0c5dcd331e31ac15dbbcfedd26ea5302f.json": "f9eb04fad8fd2313593342f907abb87d64678dfaa9e54543860c0bb61f9a8f98"
             },
             "texts": {
               "plan/animatic/latest/manifest.json": "{\n  \"schema_version\": 1,\n  \"version\": \"latest\",\n  \"path_base\": \"project_root\",\n  \"resolution\": [\n    1920,\n    1080\n  ],\n  \"fps\": 30,\n  \"total_frames\": 24,\n  \"video_duration\": 0.8,\n  \"source_audio\": \"source/track.mp3\",\n  \"source_audio_sha256\": \"f935fb9e6a2b71d7407e3d5cce9f50e9ced5a79b6ae5a07649ff3bd703a53613\",\n  \"source_audio_duration\": 0.8,\n  \"scene_registry_sha256\": \"81c25c5130985208ca91de88e58eb7fe9a52a506d67154bd8318508886b22cea\",\n  \"project_inputs\": {\n    \"name\": \"Тестовый клип\",\n    \"animatic_video\": \"test-output.mp4\"\n  },\n  \"shots\": [\n    {\n      \"id\": \"M01\",\n      \"original\": \"M01\",\n      \"sequence\": \"intro\",\n      \"start_frame\": 0,\n      \"end_frame_exclusive\": 12,\n      \"camera\": \"Статика\",\n      \"action\": \"Технический кадр\",\n      \"continuity\": \"\",\n      \"references\": [\n        \"pier\"\n      ],\n      \"card\": {\n        \"primary_reference\": \"pier\"\n      },\n      \"state_from\": null,\n      \"state_changes\": {},\n      \"title\": \"Тест\",\n      \"sequence_title\": \"Тест\",\n      \"start\": \"0\",\n      \"end\": \"0.4\",\n      \"duration\": \"0.4\",\n      \"interval\": \"00:00.0–00:00.4\",\n      \"frames\": 12,\n      \"state\": \"\",\n      \"refs\": [\n        \"pier\"\n      ],\n      \"media\": \"video\",\n      \"path\": \"assets/shots/M01/accepted-edit.mp4\",\n      \"sha256\": \"43906c5699a39d644e2a8ee1d0e36c638d3925ccb4e78e442babe525d723e4bf\"\n    },\n    {\n      \"id\": \"M02\",\n      \"original\": \"M02\",\n      \"sequence\": \"intro\",\n      \"start_frame\": 12,\n      \"end_frame_exclusive\": 24,\n      \"camera\": \"Статика\",\n      \"action\": \"Технический кадр\",\n      \"continuity\": \"\",\n      \"references\": [\n        \"pier\"\n      ],\n      \"card\": {\n        \"primary_reference\": \"pier\"\n      },\n      \"state_from\": null,\n      \"state_changes\": {},\n      \"title\": \"Тест\",\n      \"sequence_title\": \"Тест\",\n      \"start\": \"0.4\",\n      \"end\": \"0.8\",\n      \"duration\": \"0.4\",\n      \"interval\": \"00:00.4–00:00.8\",\n      \"frames\": 12,\n      \"state\": \"\",\n      \"refs\": [\n        \"pier\"\n      ],\n      \"media\": \"card\",\n      \"path\": \"plan/animatic/cards/M02.png\",\n      \"card_sources\": {\n        \"source/pier.png\": \"9fdd8559d75373ae1839671e057e2dfd300b8a3a05d5bda8adc26812491240d1\"\n      },\n      \"sha256\": \"b2d3f411f1ca05feeb59296eebe5b1d5a263f2282d22a706f44527ff3ceb0769\"\n    }\n  ],\n  \"source_hashes\": {\n    \"assets/shots/M01/accepted-edit.mp4\": \"43906c5699a39d644e2a8ee1d0e36c638d3925ccb4e78e442babe525d723e4bf\",\n    \"plan/animatic/cards/M02.png\": \"b2d3f411f1ca05feeb59296eebe5b1d5a263f2282d22a706f44527ff3ceb0769\",\n    \"source/track.mp3\": \"f935fb9e6a2b71d7407e3d5cce9f50e9ced5a79b6ae5a07649ff3bd703a53613\",\n    \"source/pier.png\": \"9fdd8559d75373ae1839671e057e2dfd300b8a3a05d5bda8adc26812491240d1\"\n  },\n  \"video_file\": \"test-output.mp4\",\n  \"toolchain_sha256\": \"dcdc2caec0716ea42c33d61266dacd086191742b545966a7332c73ec066503ab\",\n  \"video_sha256\": \"e2522b28ba7c9e4c8b0fced333dc9c2d4b9e172e71ab53d9dadcfbd2c3f51574\"\n}\n",
@@ -458,11 +463,12 @@
                 ]
               }
             }
-          }
+          },
+          "segmentsEncoded": 2
         },
         {
           "op": "remove",
-          "path": "plan/animatic/.cache/segments/54a399325e51ec2c6a6850823c8bca48802360581fca61771901caef2f393461.json"
+          "path": "plan/animatic/.cache/segments/8004c1f5217cdc8954f5106a7f4eff97eb14d434ad058f1a8af012135212fc83.json"
         },
         {
           "op": "run",
@@ -472,7 +478,7 @@
             "stdout": "M01 подготовлена\nM02 из кэша\n{\n  \"status\": \"passed\",\n  \"video_sha256\": \"e2522b28ba7c9e4c8b0fced333dc9c2d4b9e172e71ab53d9dadcfbd2c3f51574\",\n  \"shots\": 2,\n  \"video\": 1,\n  \"cards\": 1,\n  \"keyframes\": 0,\n  \"segments_created\": 1,\n  \"segments_reused\": 1,\n  \"seconds\": \"<seconds>\"\n}\n",
             "stderr": "",
             "changes": {
-              "plan/animatic/.cache/segments/54a399325e51ec2c6a6850823c8bca48802360581fca61771901caef2f393461.json": "1eb3bfc7797008107cb4c9002747df8684a0c622d2b346be86fdac047c3cd902"
+              "plan/animatic/.cache/segments/8004c1f5217cdc8954f5106a7f4eff97eb14d434ad058f1a8af012135212fc83.json": "9771e9bd6a33530a81e0c761a72ac59cff8033804b9c3142ef955b12352acd7d"
             },
             "texts": {
               "plan/animatic/latest/manifest.json": "{\n  \"schema_version\": 1,\n  \"version\": \"latest\",\n  \"path_base\": \"project_root\",\n  \"resolution\": [\n    1920,\n    1080\n  ],\n  \"fps\": 30,\n  \"total_frames\": 24,\n  \"video_duration\": 0.8,\n  \"source_audio\": \"source/track.mp3\",\n  \"source_audio_sha256\": \"f935fb9e6a2b71d7407e3d5cce9f50e9ced5a79b6ae5a07649ff3bd703a53613\",\n  \"source_audio_duration\": 0.8,\n  \"scene_registry_sha256\": \"81c25c5130985208ca91de88e58eb7fe9a52a506d67154bd8318508886b22cea\",\n  \"project_inputs\": {\n    \"name\": \"Тестовый клип\",\n    \"animatic_video\": \"test-output.mp4\"\n  },\n  \"shots\": [\n    {\n      \"id\": \"M01\",\n      \"original\": \"M01\",\n      \"sequence\": \"intro\",\n      \"start_frame\": 0,\n      \"end_frame_exclusive\": 12,\n      \"camera\": \"Статика\",\n      \"action\": \"Технический кадр\",\n      \"continuity\": \"\",\n      \"references\": [\n        \"pier\"\n      ],\n      \"card\": {\n        \"primary_reference\": \"pier\"\n      },\n      \"state_from\": null,\n      \"state_changes\": {},\n      \"title\": \"Тест\",\n      \"sequence_title\": \"Тест\",\n      \"start\": \"0\",\n      \"end\": \"0.4\",\n      \"duration\": \"0.4\",\n      \"interval\": \"00:00.0–00:00.4\",\n      \"frames\": 12,\n      \"state\": \"\",\n      \"refs\": [\n        \"pier\"\n      ],\n      \"media\": \"video\",\n      \"path\": \"assets/shots/M01/accepted-edit.mp4\",\n      \"sha256\": \"43906c5699a39d644e2a8ee1d0e36c638d3925ccb4e78e442babe525d723e4bf\"\n    },\n    {\n      \"id\": \"M02\",\n      \"original\": \"M02\",\n      \"sequence\": \"intro\",\n      \"start_frame\": 12,\n      \"end_frame_exclusive\": 24,\n      \"camera\": \"Статика\",\n      \"action\": \"Технический кадр\",\n      \"continuity\": \"\",\n      \"references\": [\n        \"pier\"\n      ],\n      \"card\": {\n        \"primary_reference\": \"pier\"\n      },\n      \"state_from\": null,\n      \"state_changes\": {},\n      \"title\": \"Тест\",\n      \"sequence_title\": \"Тест\",\n      \"start\": \"0.4\",\n      \"end\": \"0.8\",\n      \"duration\": \"0.4\",\n      \"interval\": \"00:00.4–00:00.8\",\n      \"frames\": 12,\n      \"state\": \"\",\n      \"refs\": [\n        \"pier\"\n      ],\n      \"media\": \"card\",\n      \"path\": \"plan/animatic/cards/M02.png\",\n      \"card_sources\": {\n        \"source/pier.png\": \"9fdd8559d75373ae1839671e057e2dfd300b8a3a05d5bda8adc26812491240d1\"\n      },\n      \"sha256\": \"b2d3f411f1ca05feeb59296eebe5b1d5a263f2282d22a706f44527ff3ceb0769\"\n    }\n  ],\n  \"source_hashes\": {\n    \"assets/shots/M01/accepted-edit.mp4\": \"43906c5699a39d644e2a8ee1d0e36c638d3925ccb4e78e442babe525d723e4bf\",\n    \"plan/animatic/cards/M02.png\": \"b2d3f411f1ca05feeb59296eebe5b1d5a263f2282d22a706f44527ff3ceb0769\",\n    \"source/track.mp3\": \"f935fb9e6a2b71d7407e3d5cce9f50e9ced5a79b6ae5a07649ff3bd703a53613\",\n    \"source/pier.png\": \"9fdd8559d75373ae1839671e057e2dfd300b8a3a05d5bda8adc26812491240d1\"\n  },\n  \"video_file\": \"test-output.mp4\",\n  \"toolchain_sha256\": \"dcdc2caec0716ea42c33d61266dacd086191742b545966a7332c73ec066503ab\",\n  \"video_sha256\": \"e2522b28ba7c9e4c8b0fced333dc9c2d4b9e172e71ab53d9dadcfbd2c3f51574\"\n}\n",
@@ -512,7 +518,8 @@
                 ]
               }
             }
-          }
+          },
+          "segmentsEncoded": 1
         }
       ]
     },
@@ -535,10 +542,10 @@
             "stdout": "M01 подготовлена\nM02 подготовлена\n{\n  \"status\": \"passed\",\n  \"video_sha256\": \"e2522b28ba7c9e4c8b0fced333dc9c2d4b9e172e71ab53d9dadcfbd2c3f51574\",\n  \"shots\": 2,\n  \"video\": 1,\n  \"cards\": 1,\n  \"keyframes\": 0,\n  \"segments_created\": 2,\n  \"segments_reused\": 0,\n  \"seconds\": \"<seconds>\"\n}\n",
             "stderr": "",
             "changes": {
-              "plan/animatic/.cache/segments/54a399325e51ec2c6a6850823c8bca48802360581fca61771901caef2f393461.json": "1eb3bfc7797008107cb4c9002747df8684a0c622d2b346be86fdac047c3cd902",
-              "plan/animatic/.cache/segments/54a399325e51ec2c6a6850823c8bca48802360581fca61771901caef2f393461.mp4": "9be0c22fc1d40090f881ab19d6c0f88f199f9eb32782e30d355b596a0640d166",
-              "plan/animatic/.cache/segments/e7d86c65d7f9784402f209a0ebed71545425d141989232983ba79a9c3fe7c066.json": "19b1bc712ca70111f58e4a3d233314baba9f8575462650150e8a6ee32b1b0ab7",
-              "plan/animatic/.cache/segments/e7d86c65d7f9784402f209a0ebed71545425d141989232983ba79a9c3fe7c066.mp4": "368d3f89b1df3f04a8de6265e74f31d39c5479a28f26151071141bd8d0207b38",
+              "plan/animatic/.cache/segments/8004c1f5217cdc8954f5106a7f4eff97eb14d434ad058f1a8af012135212fc83.json": "9771e9bd6a33530a81e0c761a72ac59cff8033804b9c3142ef955b12352acd7d",
+              "plan/animatic/.cache/segments/8004c1f5217cdc8954f5106a7f4eff97eb14d434ad058f1a8af012135212fc83.mp4": "9be0c22fc1d40090f881ab19d6c0f88f199f9eb32782e30d355b596a0640d166",
+              "plan/animatic/.cache/segments/4d3e7d7ddb57239a50a24eabbf7ed9a0c5dcd331e31ac15dbbcfedd26ea5302f.json": "f9eb04fad8fd2313593342f907abb87d64678dfaa9e54543860c0bb61f9a8f98",
+              "plan/animatic/.cache/segments/4d3e7d7ddb57239a50a24eabbf7ed9a0c5dcd331e31ac15dbbcfedd26ea5302f.mp4": "368d3f89b1df3f04a8de6265e74f31d39c5479a28f26151071141bd8d0207b38",
               "plan/animatic/latest/README.md": "5c1692f23e5d7a7cf28984199268b7039ecdaaf5b6823721fac5fccf03853eba",
               "plan/animatic/latest/manifest.json": "b224de7f5fc0a596aab017dec360a114e9a7e4870014aa12ff4820e35bf807a2",
               "plan/animatic/latest/test-output.mp4": "e2522b28ba7c9e4c8b0fced333dc9c2d4b9e172e71ab53d9dadcfbd2c3f51574"
@@ -601,13 +608,13 @@
             "stdout": "M01 из кэша\nM02 из кэша\n{\n  \"status\": \"passed\",\n  \"video_sha256\": \"0e73ce4e2cc23162d2deac17415a7fa75fce59fab92ad9da90685ba4f4240c9f\",\n  \"shots\": 2,\n  \"video\": 1,\n  \"cards\": 1,\n  \"keyframes\": 0,\n  \"segments_created\": 0,\n  \"segments_reused\": 2,\n  \"seconds\": \"<seconds>\"\n}\n",
             "stderr": "",
             "changes": {
-              "ROADMAP.md": "0f245fcd1b9e467bbfe88a28ed925e2e82e5673cd7adb846da6640b767ef5bbc",
+              "ROADMAP.md": "29546fff09fa3cc777c467317a1a7a01f2c41054fc66c728127ef3d0fdef4086",
               "plan/animatic/latest/README.md": "424b47dff10e34f54dc76c0093d8d4790b232c4a4d362865aefcf486eea6e712",
               "plan/animatic/latest/another-output.mp4": "0e73ce4e2cc23162d2deac17415a7fa75fce59fab92ad9da90685ba4f4240c9f",
               "plan/animatic/latest/manifest.json": "f4dbeb2b7a406ab2a59041e58f2c661416b99611213877273721122cc02b7f11",
               "plan/animatic/latest/test-output.mp4": null,
               "plan/edit-list.md": "23bd9a34d237c89533e23a1bc02ff8fece7de5d81c684ab0bfc68131486ea135",
-              "plan/storyboard.md": "88e884d5c570309dde05ecd0dfd61f1b1a8c5fae73d2a6505763ab62d830c87a"
+              "plan/storyboard.md": "b0e5f8c0eb9bab36e3e64e916a8158b40548fbe46943be47630a794a9e920884"
             },
             "texts": {
               "plan/animatic/latest/manifest.json": "{\n  \"schema_version\": 1,\n  \"version\": \"latest\",\n  \"path_base\": \"project_root\",\n  \"resolution\": [\n    1920,\n    1080\n  ],\n  \"fps\": 30,\n  \"total_frames\": 24,\n  \"video_duration\": 0.8,\n  \"source_audio\": \"source/track.mp3\",\n  \"source_audio_sha256\": \"f935fb9e6a2b71d7407e3d5cce9f50e9ced5a79b6ae5a07649ff3bd703a53613\",\n  \"source_audio_duration\": 0.8,\n  \"scene_registry_sha256\": \"81c25c5130985208ca91de88e58eb7fe9a52a506d67154bd8318508886b22cea\",\n  \"project_inputs\": {\n    \"name\": \"Клип <A>&;#=\\\\\",\n    \"animatic_video\": \"another-output.mp4\"\n  },\n  \"shots\": [\n    {\n      \"id\": \"M01\",\n      \"original\": \"M01\",\n      \"sequence\": \"intro\",\n      \"start_frame\": 0,\n      \"end_frame_exclusive\": 12,\n      \"camera\": \"Статика\",\n      \"action\": \"Технический кадр\",\n      \"continuity\": \"\",\n      \"references\": [\n        \"pier\"\n      ],\n      \"card\": {\n        \"primary_reference\": \"pier\"\n      },\n      \"state_from\": null,\n      \"state_changes\": {},\n      \"title\": \"Тест\",\n      \"sequence_title\": \"Тест\",\n      \"start\": \"0\",\n      \"end\": \"0.4\",\n      \"duration\": \"0.4\",\n      \"interval\": \"00:00.0–00:00.4\",\n      \"frames\": 12,\n      \"state\": \"\",\n      \"refs\": [\n        \"pier\"\n      ],\n      \"media\": \"video\",\n      \"path\": \"assets/shots/M01/accepted-edit.mp4\",\n      \"sha256\": \"43906c5699a39d644e2a8ee1d0e36c638d3925ccb4e78e442babe525d723e4bf\"\n    },\n    {\n      \"id\": \"M02\",\n      \"original\": \"M02\",\n      \"sequence\": \"intro\",\n      \"start_frame\": 12,\n      \"end_frame_exclusive\": 24,\n      \"camera\": \"Статика\",\n      \"action\": \"Технический кадр\",\n      \"continuity\": \"\",\n      \"references\": [\n        \"pier\"\n      ],\n      \"card\": {\n        \"primary_reference\": \"pier\"\n      },\n      \"state_from\": null,\n      \"state_changes\": {},\n      \"title\": \"Тест\",\n      \"sequence_title\": \"Тест\",\n      \"start\": \"0.4\",\n      \"end\": \"0.8\",\n      \"duration\": \"0.4\",\n      \"interval\": \"00:00.4–00:00.8\",\n      \"frames\": 12,\n      \"state\": \"\",\n      \"refs\": [\n        \"pier\"\n      ],\n      \"media\": \"card\",\n      \"path\": \"plan/animatic/cards/M02.png\",\n      \"card_sources\": {\n        \"source/pier.png\": \"9fdd8559d75373ae1839671e057e2dfd300b8a3a05d5bda8adc26812491240d1\"\n      },\n      \"sha256\": \"b2d3f411f1ca05feeb59296eebe5b1d5a263f2282d22a706f44527ff3ceb0769\"\n    }\n  ],\n  \"source_hashes\": {\n    \"assets/shots/M01/accepted-edit.mp4\": \"43906c5699a39d644e2a8ee1d0e36c638d3925ccb4e78e442babe525d723e4bf\",\n    \"plan/animatic/cards/M02.png\": \"b2d3f411f1ca05feeb59296eebe5b1d5a263f2282d22a706f44527ff3ceb0769\",\n    \"source/track.mp3\": \"f935fb9e6a2b71d7407e3d5cce9f50e9ced5a79b6ae5a07649ff3bd703a53613\",\n    \"source/pier.png\": \"9fdd8559d75373ae1839671e057e2dfd300b8a3a05d5bda8adc26812491240d1\"\n  },\n  \"video_file\": \"another-output.mp4\",\n  \"toolchain_sha256\": \"dcdc2caec0716ea42c33d61266dacd086191742b545966a7332c73ec066503ab\",\n  \"video_sha256\": \"0e73ce4e2cc23162d2deac17415a7fa75fce59fab92ad9da90685ba4f4240c9f\"\n}\n",
@@ -679,10 +686,10 @@
             "stdout": "M01 подготовлена\nM02 подготовлена\n{\n  \"status\": \"passed\",\n  \"video_sha256\": \"e2522b28ba7c9e4c8b0fced333dc9c2d4b9e172e71ab53d9dadcfbd2c3f51574\",\n  \"shots\": 2,\n  \"video\": 1,\n  \"cards\": 1,\n  \"keyframes\": 0,\n  \"segments_created\": 2,\n  \"segments_reused\": 0,\n  \"seconds\": \"<seconds>\"\n}\n",
             "stderr": "",
             "changes": {
-              "plan/animatic/.cache/segments/54a399325e51ec2c6a6850823c8bca48802360581fca61771901caef2f393461.json": "1eb3bfc7797008107cb4c9002747df8684a0c622d2b346be86fdac047c3cd902",
-              "plan/animatic/.cache/segments/54a399325e51ec2c6a6850823c8bca48802360581fca61771901caef2f393461.mp4": "9be0c22fc1d40090f881ab19d6c0f88f199f9eb32782e30d355b596a0640d166",
-              "plan/animatic/.cache/segments/e7d86c65d7f9784402f209a0ebed71545425d141989232983ba79a9c3fe7c066.json": "19b1bc712ca70111f58e4a3d233314baba9f8575462650150e8a6ee32b1b0ab7",
-              "plan/animatic/.cache/segments/e7d86c65d7f9784402f209a0ebed71545425d141989232983ba79a9c3fe7c066.mp4": "368d3f89b1df3f04a8de6265e74f31d39c5479a28f26151071141bd8d0207b38",
+              "plan/animatic/.cache/segments/8004c1f5217cdc8954f5106a7f4eff97eb14d434ad058f1a8af012135212fc83.json": "9771e9bd6a33530a81e0c761a72ac59cff8033804b9c3142ef955b12352acd7d",
+              "plan/animatic/.cache/segments/8004c1f5217cdc8954f5106a7f4eff97eb14d434ad058f1a8af012135212fc83.mp4": "9be0c22fc1d40090f881ab19d6c0f88f199f9eb32782e30d355b596a0640d166",
+              "plan/animatic/.cache/segments/4d3e7d7ddb57239a50a24eabbf7ed9a0c5dcd331e31ac15dbbcfedd26ea5302f.json": "f9eb04fad8fd2313593342f907abb87d64678dfaa9e54543860c0bb61f9a8f98",
+              "plan/animatic/.cache/segments/4d3e7d7ddb57239a50a24eabbf7ed9a0c5dcd331e31ac15dbbcfedd26ea5302f.mp4": "368d3f89b1df3f04a8de6265e74f31d39c5479a28f26151071141bd8d0207b38",
               "plan/animatic/latest/README.md": "5c1692f23e5d7a7cf28984199268b7039ecdaaf5b6823721fac5fccf03853eba",
               "plan/animatic/latest/manifest.json": "b224de7f5fc0a596aab017dec360a114e9a7e4870014aa12ff4820e35bf807a2",
               "plan/animatic/latest/test-output.mp4": "e2522b28ba7c9e4c8b0fced333dc9c2d4b9e172e71ab53d9dadcfbd2c3f51574"
@@ -932,10 +939,10 @@
             "stdout": "M01 подготовлена\nM02 подготовлена\n{\n  \"status\": \"passed\",\n  \"video_sha256\": \"8b4919d8fcf6859e2c76f11556f87e64ac1061a8cf2258253c7c62b69469438b\",\n  \"shots\": 2,\n  \"video\": 1,\n  \"cards\": 0,\n  \"keyframes\": 1,\n  \"segments_created\": 2,\n  \"segments_reused\": 0,\n  \"seconds\": \"<seconds>\"\n}\n",
             "stderr": "",
             "changes": {
-              "plan/animatic/.cache/segments/54a399325e51ec2c6a6850823c8bca48802360581fca61771901caef2f393461.json": "1eb3bfc7797008107cb4c9002747df8684a0c622d2b346be86fdac047c3cd902",
-              "plan/animatic/.cache/segments/54a399325e51ec2c6a6850823c8bca48802360581fca61771901caef2f393461.mp4": "9be0c22fc1d40090f881ab19d6c0f88f199f9eb32782e30d355b596a0640d166",
-              "plan/animatic/.cache/segments/6872200d57c2adee577a56bb3e562ab41ee3cfaac5171b19fbab30bc776029e8.json": "05613468a349c837bd4afdeb54a0b10e1e0ce4bba58a229ac20274f4ffd4084e",
-              "plan/animatic/.cache/segments/6872200d57c2adee577a56bb3e562ab41ee3cfaac5171b19fbab30bc776029e8.mp4": "995193974ab6ecb5eae3f478b774080ed234df24e62607921bf47ef05a5bc6bb",
+              "plan/animatic/.cache/segments/8004c1f5217cdc8954f5106a7f4eff97eb14d434ad058f1a8af012135212fc83.json": "9771e9bd6a33530a81e0c761a72ac59cff8033804b9c3142ef955b12352acd7d",
+              "plan/animatic/.cache/segments/8004c1f5217cdc8954f5106a7f4eff97eb14d434ad058f1a8af012135212fc83.mp4": "9be0c22fc1d40090f881ab19d6c0f88f199f9eb32782e30d355b596a0640d166",
+              "plan/animatic/.cache/segments/32d6a93ba8f08a95b954ba93ce4bf34757023cdda196c7129ab3e52f0bd36f9e.json": "40dff813531e76960c738ad96ff3acc25aea1d2e33b2ca595e10096470fdafc1",
+              "plan/animatic/.cache/segments/32d6a93ba8f08a95b954ba93ce4bf34757023cdda196c7129ab3e52f0bd36f9e.mp4": "995193974ab6ecb5eae3f478b774080ed234df24e62607921bf47ef05a5bc6bb",
               "plan/animatic/latest/README.md": "5c1692f23e5d7a7cf28984199268b7039ecdaaf5b6823721fac5fccf03853eba",
               "plan/animatic/latest/manifest.json": "898eb7167359180d5a1b0dad0b4192e47b528e8c126c7d7b9c0b202c848591bb",
               "plan/animatic/latest/test-output.mp4": "8b4919d8fcf6859e2c76f11556f87e64ac1061a8cf2258253c7c62b69469438b"
@@ -1085,10 +1092,10 @@
             "stdout": "M01 подготовлена\nM02 подготовлена\n{\n  \"status\": \"passed\",\n  \"video_sha256\": \"4cd60e745dcc75d6ce3bd99060b15949ecabd1ab04c2b4fc2d990863a46189e1\",\n  \"shots\": 2,\n  \"video\": 1,\n  \"cards\": 1,\n  \"keyframes\": 0,\n  \"segments_created\": 2,\n  \"segments_reused\": 0,\n  \"seconds\": \"<seconds>\"\n}\n",
             "stderr": "",
             "changes": {
-              "plan/animatic/.cache/segments/54a399325e51ec2c6a6850823c8bca48802360581fca61771901caef2f393461.json": "1eb3bfc7797008107cb4c9002747df8684a0c622d2b346be86fdac047c3cd902",
-              "plan/animatic/.cache/segments/54a399325e51ec2c6a6850823c8bca48802360581fca61771901caef2f393461.mp4": "9be0c22fc1d40090f881ab19d6c0f88f199f9eb32782e30d355b596a0640d166",
-              "plan/animatic/.cache/segments/e7d86c65d7f9784402f209a0ebed71545425d141989232983ba79a9c3fe7c066.json": "19b1bc712ca70111f58e4a3d233314baba9f8575462650150e8a6ee32b1b0ab7",
-              "plan/animatic/.cache/segments/e7d86c65d7f9784402f209a0ebed71545425d141989232983ba79a9c3fe7c066.mp4": "368d3f89b1df3f04a8de6265e74f31d39c5479a28f26151071141bd8d0207b38",
+              "plan/animatic/.cache/segments/8004c1f5217cdc8954f5106a7f4eff97eb14d434ad058f1a8af012135212fc83.json": "9771e9bd6a33530a81e0c761a72ac59cff8033804b9c3142ef955b12352acd7d",
+              "plan/animatic/.cache/segments/8004c1f5217cdc8954f5106a7f4eff97eb14d434ad058f1a8af012135212fc83.mp4": "9be0c22fc1d40090f881ab19d6c0f88f199f9eb32782e30d355b596a0640d166",
+              "plan/animatic/.cache/segments/4d3e7d7ddb57239a50a24eabbf7ed9a0c5dcd331e31ac15dbbcfedd26ea5302f.json": "f9eb04fad8fd2313593342f907abb87d64678dfaa9e54543860c0bb61f9a8f98",
+              "plan/animatic/.cache/segments/4d3e7d7ddb57239a50a24eabbf7ed9a0c5dcd331e31ac15dbbcfedd26ea5302f.mp4": "368d3f89b1df3f04a8de6265e74f31d39c5479a28f26151071141bd8d0207b38",
               "plan/animatic/latest/README.md": "5c1692f23e5d7a7cf28984199268b7039ecdaaf5b6823721fac5fccf03853eba",
               "plan/animatic/latest/manifest.json": "110245075627a8d6a5accceacb75a6123a546c9feaaed8d45f8e54445aef860c",
               "plan/animatic/latest/test-output.mp4": "4cd60e745dcc75d6ce3bd99060b15949ecabd1ab04c2b4fc2d990863a46189e1"
@@ -2058,10 +2065,10 @@
             "stdout": "M01 подготовлена\nM02 подготовлена\n",
             "stderr": "Нет обязательного файла: plan/audio/timing.json\n",
             "changes": {
-              "plan/animatic/.cache/segments/54a399325e51ec2c6a6850823c8bca48802360581fca61771901caef2f393461.json": "1eb3bfc7797008107cb4c9002747df8684a0c622d2b346be86fdac047c3cd902",
-              "plan/animatic/.cache/segments/54a399325e51ec2c6a6850823c8bca48802360581fca61771901caef2f393461.mp4": "9be0c22fc1d40090f881ab19d6c0f88f199f9eb32782e30d355b596a0640d166",
-              "plan/animatic/.cache/segments/e7d86c65d7f9784402f209a0ebed71545425d141989232983ba79a9c3fe7c066.json": "19b1bc712ca70111f58e4a3d233314baba9f8575462650150e8a6ee32b1b0ab7",
-              "plan/animatic/.cache/segments/e7d86c65d7f9784402f209a0ebed71545425d141989232983ba79a9c3fe7c066.mp4": "368d3f89b1df3f04a8de6265e74f31d39c5479a28f26151071141bd8d0207b38",
+              "plan/animatic/.cache/segments/8004c1f5217cdc8954f5106a7f4eff97eb14d434ad058f1a8af012135212fc83.json": "9771e9bd6a33530a81e0c761a72ac59cff8033804b9c3142ef955b12352acd7d",
+              "plan/animatic/.cache/segments/8004c1f5217cdc8954f5106a7f4eff97eb14d434ad058f1a8af012135212fc83.mp4": "9be0c22fc1d40090f881ab19d6c0f88f199f9eb32782e30d355b596a0640d166",
+              "plan/animatic/.cache/segments/4d3e7d7ddb57239a50a24eabbf7ed9a0c5dcd331e31ac15dbbcfedd26ea5302f.json": "f9eb04fad8fd2313593342f907abb87d64678dfaa9e54543860c0bb61f9a8f98",
+              "plan/animatic/.cache/segments/4d3e7d7ddb57239a50a24eabbf7ed9a0c5dcd331e31ac15dbbcfedd26ea5302f.mp4": "368d3f89b1df3f04a8de6265e74f31d39c5479a28f26151071141bd8d0207b38",
               "plan/animatic/latest/README.md": "5c1692f23e5d7a7cf28984199268b7039ecdaaf5b6823721fac5fccf03853eba",
               "plan/animatic/latest/manifest.json": "b224de7f5fc0a596aab017dec360a114e9a7e4870014aa12ff4820e35bf807a2",
               "plan/animatic/latest/test-output.mp4": "e2522b28ba7c9e4c8b0fced333dc9c2d4b9e172e71ab53d9dadcfbd2c3f51574"
@@ -2104,7 +2111,8 @@
                 ]
               }
             }
-          }
+          },
+          "segmentsEncoded": 2
         }
       ]
     }

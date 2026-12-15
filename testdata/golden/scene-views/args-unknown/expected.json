@@ -5,9 +5,9 @@
   "unhandled": false,
   "files": {},
   "recheck": {
-    "code": 1,
-    "stdout": "",
-    "stderr": "Устарели представления: ROADMAP.md\n"
+    "code": 0,
+    "stdout": "Представления актуальны.\n",
+    "stderr": ""
   },
   "cards": [
     "plan/animatic/cards/M03.png",

@@ -2,6 +2,8 @@ package checks_test
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -72,22 +74,50 @@ func TestRunAllJournal(t *testing.T) {
 	_, assets, _ := sample(t, "check-assets", "sample")
 	_, workspace, _ := sample(t, "check-workspace", "sample")
 	_, status, _ := sample(t, "shot-status", "sample")
-	_, views, _ := sample(t, "scene-views", "check-actual")
+	const views = "Представления актуальны.\n"
 	manager := jobs.New(t.TempDir(), jobs.Options{SkipRestore: true})
 	service := checks.New(manager)
 
 	finish := waiter(t, manager)
-	done := finish(service.RunAll(lintCase.BuildProject(t), checks.Options{}))
-	wantLog := "\n$ Данные планов \n" + lint + "\n$ Карточки и списки --check\n" + views + "\n$ Комплекты планов \n" + assets + "\n$ Порядок в папке проекта \n" + workspace + "\n$ Статусы планов \n" + status
-	if done.Status != jobs.StatusDone || done.Title != "Все проверки" || done.Kind != jobs.KindCheck || done.Log != wantLog {
+	project := lintCase.BuildProject(t)
+	golden.ExpectUnchanged(t, project)
+	const viewsHeader = "\n$ Карточки и списки --check\n"
+	const lintHeader = "\n$ Данные планов \n"
+	tail := "\n$ Комплекты планов \n" + assets + "\n$ Порядок в папке проекта \n" + workspace + "\n$ Статусы планов \n" + status
+	done := finish(service.RunAll(project, checks.Options{}))
+	wantLog := lintHeader + lint + viewsHeader + views + tail
+	if done.Status != jobs.StatusDone || done.Code == nil || *done.Code != 0 || done.Error != nil ||
+		done.Title != "Все проверки" || done.Kind != jobs.KindCheck || done.Log != wantLog {
 		t.Fatalf("задание %+v\n--- журнал\n%s", done, done.Log)
 	}
-	if len(done.Steps) != 5 || done.Steps[0].Tool != "lint_registry" || done.Steps[1].Tool != "update_scene_views" || done.Steps[4].Label != "Статусы планов" {
-		t.Fatalf("шаги %+v", done.Steps)
-	}
+	checkAllSteps(t, done, [5]int{})
 
-	// Вывод прочих шагов на этом образце эталонами не зафиксирован: проверяется, что они выполнены по порядку.
-	done = finish(service.RunAll(strictCase.BuildProject(t), checks.Options{Strict: true, Next: true}))
+	t.Run("storyboard-damaged", func(t *testing.T) {
+		project := lintCase.BuildProject(t)
+		path := filepath.Join(project, "plan", "storyboard.md")
+		original, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, append(original, []byte("\nЧужая правка раскадровки.\n")...), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		golden.ExpectUnchanged(t, project)
+		const reason = "Устарели представления: plan/storyboard.md"
+		done := waiter(t, manager)(service.RunAll(project, checks.Options{}))
+		wantLog := lintHeader + lint + viewsHeader + reason + "\n\nШаг «Карточки и списки» завершился с кодом 1.\n" + tail
+		if done.Status != jobs.StatusFailed || done.Code == nil || *done.Code != 1 ||
+			done.Error == nil || *done.Error != reason || done.Log != wantLog {
+			t.Fatalf("задание %+v\n--- журнал\n%s", done, done.Log)
+		}
+		checkAllSteps(t, done, [5]int{0, 1})
+	})
+
+	// Замена сценария для strict также делает представления устаревшими.
+	// Причиной задания остаётся отказ lint, остальные проверки доходят до конца.
+	strictProject := strictCase.BuildProject(t)
+	golden.ExpectUnchanged(t, strictProject)
+	done = finish(service.RunAll(strictProject, checks.Options{Strict: true, Next: true}))
 	if done.Status != jobs.StatusFailed || done.Code == nil || *done.Code != 1 || done.Error == nil || *done.Error != strings.TrimSpace(strictLint) {
 		t.Fatalf("strict: %+v", done)
 	}
@@ -102,8 +132,24 @@ func TestRunAllJournal(t *testing.T) {
 		}
 		rest = rest[index+len(header):]
 	}
-	if len(done.Steps) != 5 || done.Steps[0].Status != "failed" || done.Steps[4].Status == "failed" {
-		t.Fatalf("шаги strict %+v", done.Steps)
+	checkAllSteps(t, done, [5]int{1, 1})
+}
+
+func checkAllSteps(t *testing.T, done jobs.Info, codes [5]int) {
+	t.Helper()
+	want := checks.List()
+	if len(done.Steps) != len(codes) || len(want) != len(codes) {
+		t.Fatalf("шаги %+v", done.Steps)
+	}
+	for i, step := range done.Steps {
+		status, code := jobs.StepDone, codes[i]
+		if code != 0 {
+			status = jobs.StepFailed
+		}
+		if step.Label != want[i].Label || step.Tool != want[i].Tool ||
+			step.Status != status || step.Code == nil || *step.Code != code {
+			t.Errorf("шаг %d: %+v, ожидалось %s, код %d", i+1, step, status, code)
+		}
 	}
 }
 

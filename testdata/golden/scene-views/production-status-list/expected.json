@@ -1,7 +1,13 @@
 {
   "code": 1,
   "stdout": "",
-  "stderr": "Ошибка: индекс списка должен быть целым числом, получено: строка\n",
+  "stderr": "Ошибка: plan/production-status.json: ожидается объект.\n",
   "unhandled": true,
+  "files": {},
+  "recheck": {
+    "code": 1,
+    "stdout": "",
+    "stderr": "Ошибка: plan/production-status.json: ожидается объект.\n"
+  },
   "cards": null
 }

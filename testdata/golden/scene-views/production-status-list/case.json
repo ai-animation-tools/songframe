@@ -1,15 +1,13 @@
 {
-  "description": "plan/production-status.json списком: TypeError — необработанная ошибка.",
+  "description": "Статус производства списком: обновление и повторная проверка отказывают до записи.",
   "call": "update_scene_views",
   "project": "project",
   "base": "checks-base",
   "covers": [
-    "TypeError"
+    "plan/production-status.json: ожидается объект."
   ],
   "stubbedMedia": [],
-  "args": [
-    "--check"
-  ],
+  "args": [],
   "remove": [],
   "mkdir": []
 }

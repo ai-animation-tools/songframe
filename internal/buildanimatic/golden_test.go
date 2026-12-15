@@ -37,13 +37,14 @@ type goldenCase struct {
 }
 
 type goldenStep struct {
-	Op           string    `json:"op"`
-	Path         string    `json:"path"`
-	Text         *string   `json:"text"`
-	File         string    `json:"file"`
-	Args         []string  `json:"args"`
-	Expected     *expected `json:"expected"`
-	FFmpegStderr bool      `json:"ffmpegStderr"`
+	Op              string    `json:"op"`
+	Path            string    `json:"path"`
+	Text            *string   `json:"text"`
+	File            string    `json:"file"`
+	Args            []string  `json:"args"`
+	Expected        *expected `json:"expected"`
+	FFmpegStderr    bool      `json:"ffmpegStderr"`
+	SegmentsEncoded *int      `json:"segmentsEncoded"`
 }
 
 type expected struct {
@@ -130,11 +131,17 @@ func TestGolden(t *testing.T) {
 	}
 }
 
-// checkMediaCalls проверяет границу отказа независимо от текста CLI.
+// checkMediaCalls проверяет повторное использование сегментов и границу отказа независимо от текста CLI.
 // Проверка входов читает песню без кодирования. У повреждённого клипа
 // к этому добавляются запрос версии и проверка потока до первого сегмента.
 func checkMediaCalls(t *testing.T, name string, step goldenStep, calls buildCalls) {
 	t.Helper()
+	if step.SegmentsEncoded != nil {
+		if calls.audio != 1 || calls.segments != *step.SegmentsEncoded || calls.joins != 1 {
+			t.Fatalf("ожидались одно чтение песни, %d кодирований сегментов и одна склейка, получено %+v", *step.SegmentsEncoded, calls)
+		}
+		return
+	}
 	audio, commands := 0, 0
 	switch name {
 	case "clip-damaged", "clip-size", "clip-frames":

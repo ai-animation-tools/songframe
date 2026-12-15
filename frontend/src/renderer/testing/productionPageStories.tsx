@@ -34,7 +34,7 @@ import { productionTexts } from '@shared/texts/production';
 import { TEST_PROVIDER, testProviderInfo } from '@shared/testing/media-provider';
 import { ProductionPage } from '../pages/ProductionPage/ProductionPage';
 import { storyAccess } from './commonStories';
-import { assertDeliveryAcceptOptions, DELIVERY_PROJECT, deliveryJob, deliveryPackage } from './deliveryStories';
+import { assertDeliveryAcceptOptions, DELIVERY_PROJECT, deliveryJob, deliveryPackage, deliveryQuote } from './deliveryStories';
 import { createDerivedScenario, type DerivedScenarioOptions } from './derivedStories';
 import { fragmentModel } from './fragmentStories';
 import { keyframePackage, keyframeQuestion } from './keyframeStories';
@@ -822,6 +822,11 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             Object.assign(shot, { state: 'completed', stageLabel: 'Готово', staleReason: null, staleCode: undefined });
             publish();
           },
+          quote: async (project, dir, sha, decisionToken) => {
+            const { pkg } = find(project, dir);
+            if (!pkg.request || pkg.request.sha256 !== sha || pkg.decisionToken !== decisionToken) throw new Error('Запрос изменился.');
+            return deliveryQuote(pkg);
+          },
           submit: async () => {
             model.submissions++;
             publish();
@@ -1249,6 +1254,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
                 stageLabel: 'Запрос готов'
               });
               Object.assign(pkg.request!, { dir: `${dir}/request`, attemptStatus: 'prepared', generationId: null, creditsConsumed: null, downloads: [] });
+              for (const input of pkg.request!.inputs) input.imagePath = `${pkg.request!.dir}/${input.path}`;
               shot.packages.unshift(pkg);
               ask(shot, pkg, {
                 stage: 'request_choice',

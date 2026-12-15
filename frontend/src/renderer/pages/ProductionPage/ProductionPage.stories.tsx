@@ -4,6 +4,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { expectImplicitCloseBlocked } from '../../testing/dialogStories';
 import { TEST_PROVIDER, testProviderInfo } from '@shared/testing/media-provider';
+import { generationTexts } from '@shared/texts/generation';
 import { commonTexts } from '@shared/texts/common';
 import { componentsTexts } from '@shared/texts/components';
 import { navigationTexts } from '@shared/texts/navigation';
@@ -3129,6 +3130,17 @@ export const ReferencesResult: Story = {
   }
 };
 
+// Подтверждение открывается из шага запроса. Оценка локальная, отправка из этой модели запрещена.
+async function paymentDialog(context: Context) {
+  const request = within(planStep(context, 'request'));
+  await userEvent.click(request.getByRole('button', { name: texts.verdictLabels.send }));
+  const dialog = within(await screenOf(context).findByRole('dialog', { name: texts.sendRequestDialog.title }));
+  await expect(await dialog.findByText(generationTexts.priceConfirmed({ cost: 12, balance: 100 }))).toBeVisible();
+  await expect(dialog.getByRole('button', { name: texts.sendRequestDialog.confirm })).toBeEnabled();
+  await expect(counts(context)).toHaveTextContent('Отправок генерации: 0.');
+  return dialog;
+}
+
 /** Запрос попытки по референсам: входы image_N подписаны ролью — «Начало» и именем героя или места. */
 export const ReferencesRequest: Story = {
   tags: ['ci'],
@@ -3145,9 +3157,9 @@ export const ReferencesRequest: Story = {
           request: {
             ...source.request!,
             inputs: [
-              { slot: 'image_1', role: 'Начало', path: 'references/R01.png', imagePath: `${STORY_IMAGE_PATH}?reference=R01` },
-              { slot: 'image_2', role: 'Фёдор', path: 'references/R02.png', imagePath: `${STORY_IMAGE_PATH}?reference=R02` },
-              { slot: 'image_3', role: 'Место: Старые ворота', path: 'references/R03.png', imagePath: `${STORY_IMAGE_PATH}?reference=R03` }
+              { slot: 'image_1', role: 'Начало', path: 'references/R01.png', imagePath: '/mock/story-frame-a.png' },
+              { slot: 'image_2', role: 'Фёдор', path: 'references/R02.png', imagePath: '/mock/story-frame-square.png' },
+              { slot: 'image_3', role: 'Место: Старые ворота', path: 'references/R03.png', imagePath: '/mock/story-frame-b.png' }
             ]
           },
           pendingDecision: source.pendingDecision,
@@ -3163,6 +3175,12 @@ export const ReferencesRequest: Story = {
     await expect(await step.findByText('Начало (Изображение 1): references/R01.png', {}, POLL_TIMEOUT)).toBeInTheDocument();
     await expect(step.getByText('Фёдор (Изображение 2): references/R02.png')).toBeInTheDocument();
     await expect(step.getByText('Место: Старые ворота (Изображение 3): references/R03.png')).toBeInTheDocument();
+    const dialog = await paymentDialog(context);
+    await expect(dialog.getAllByRole('img').map((image) => image.getAttribute('alt'))).toEqual([
+      'Начало (Изображение 1)',
+      'Фёдор (Изображение 2)',
+      'Место: Старые ворота (Изображение 3)'
+    ]);
   }
 };
 
@@ -3244,6 +3262,11 @@ export const EditRequest: Story = {
     await expect(await step.findByText(/Исходное видео правки.*: inputs\/01\.mp4/, {}, POLL_TIMEOUT)).toBeInTheDocument();
     await expect(step.queryByText(texts.packageRequest.probeTitle({ resolution: '720p' }))).not.toBeInTheDocument();
     await expect(step.queryByText(/720p/)).not.toBeInTheDocument();
+    const dialog = await paymentDialog(context);
+    await expect(dialog.getByText('Участок: 1–7 с (6 с)')).toBeVisible();
+    await expect(dialog.getByText(/Исходное видео правки.*: inputs\/01\.mp4/)).toBeVisible();
+    await expect(dialog.getAllByRole('img')).toHaveLength(1);
+    await expect(dialog.getByRole('img', { name: 'Референс (Изображение 1)' })).toBeVisible();
   }
 };
 
@@ -3523,9 +3546,19 @@ function retrySourceStory(fromResult: boolean): Story {
             const first = receivedPackage('video', { question: true });
             const last = preparedPackage('02');
             first.request!.promptText = firstText;
-            first.request!.inputs[0].path = 'inputs/first.png';
+            first.request!.inputs[0] = {
+              slot: 'first_image',
+              role: 'first',
+              path: 'inputs/story-frame-a.png',
+              imagePath: `${first.request!.dir}/inputs/story-frame-a.png`
+            };
             last.request!.promptText = lastText;
-            last.request!.inputs[0].path = 'inputs/second.png';
+            last.request!.inputs[0] = {
+              slot: 'first_image',
+              role: 'first',
+              path: 'inputs/story-frame-b.png',
+              imagePath: `${last.request!.dir}/inputs/story-frame-b.png`
+            };
             return baseShots({ packages: [last, first] });
           }
         },
@@ -3556,9 +3589,13 @@ function retrySourceStory(fromResult: boolean): Story {
       await waitFor(() => expect(attemptSelect(context)).toHaveTextContent(steps.attempt({ number: '3' })), POLL_TIMEOUT);
       const request = within(planStep(context, 'request'));
       await expect(await request.findByText(fromResult ? firstText : lastText)).toBeVisible();
-      await expect(request.getByText(fromResult ? /inputs\/first.png/ : /inputs\/second.png/)).toBeVisible();
-      await expect(request.getByRole('button', { name: texts.verdictLabels.send })).toBeEnabled();
-      await expect(counts(context)).toHaveTextContent('Отправок генерации: 0.');
+      const frame = fromResult ? 'story-frame-a.png' : 'story-frame-b.png';
+      await expect(request.getByText(`Первый кадр: inputs/${frame}`)).toBeVisible();
+      const payment = await paymentDialog(context);
+      await expect(payment.getByText(fromResult ? firstText : lastText)).toBeVisible();
+      const image = payment.getByRole('img', { name: 'Первый кадр' }) as HTMLImageElement;
+      await waitFor(() => expect(image.naturalWidth).toBeGreaterThan(0));
+      await expect(image.src).toContain(frame);
     }
   };
 }

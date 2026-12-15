@@ -7,6 +7,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import { productionTexts } from '@shared/texts/production';
 import { expectImplicitCloseBlocked } from '../../../testing/dialogStories';
+import { componentsTexts } from '@shared/texts/components';
 import { commonTexts } from '@shared/texts/common';
 import { savedLooksTexts } from '@shared/texts/saved-looks';
 import { SendRequestStory, sendRequestOptions } from '../../../testing/sendRequestStories';
@@ -320,16 +321,56 @@ export const CancelAndReopen: Story = {
     await counts(context, 2, 0);
   }
 };
+export const ImageReferences: Story = {
+  tags: ['ci'],
+  name: 'Запрос опоры · повтор файла, недоступная картинка и число вариантов',
+  parameters: { songframe: sendRequestOptions({ inputs: 'references' }) },
+  play: async (context) => {
+    const dialog = await ready(context);
+    await expect(await dialog.findByText(labels.imageUnavailable)).toBeVisible();
+    await expect(dialog.getByText('Референс (Изображение 2): inputs/missing.png')).toBeVisible();
+    const first = 'Референс (Изображение 1)';
+    const third = 'Референс (Изображение 3)';
+    await expect(dialog.getAllByRole('img').map((image) => image.getAttribute('alt'))).toEqual([first, third]);
+    await expect(dialog.getByRole('rowheader', { name: mediaParameterLabel(TEST_PROVIDER, 'imageCount') })).toBeVisible();
+    await expect(dialog.getByRole('cell', { name: '3' })).toBeVisible();
+    const thumbnail = dialog.getByRole('button', { name: componentsTexts.gallery.openLarge({ label: third }) });
+    await userEvent.click(thumbnail);
+    const gallery = await screenOf(context).findByRole('dialog', { name: /Изображение 3/ });
+    // Диалог появляется до загрузки изображения и расчёта масштаба.
+    await waitFor(() => expect(within(gallery).getByRole('img', { name: third })).toBeVisible());
+    await waitFor(() => expect(within(gallery).getByRole('slider', { name: componentsTexts.imageZoom.label })).toBeEnabled());
+    await userEvent.keyboard('{ArrowLeft}');
+    await waitFor(() => expect(within(gallery).getByRole('img', { name: first })).toBeVisible());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(gallery).not.toBeInTheDocument());
+    await expect(thumbnail).toHaveFocus();
+    await expect(dialog.getByRole('button', { name: labels.confirm })).toBeVisible();
+    await counts(context, 1, 0);
+  }
+};
+
+/** После перестановки сохраняются роли, но в каждой позиции теперь другой файл. */
+async function checkFrames(dialog: ReturnType<typeof within>, files: string[]) {
+  const images = dialog.getAllByRole('img') as HTMLImageElement[];
+  await expect(images.map((image) => image.alt)).toEqual(['Первый кадр', 'Последний кадр']);
+  await waitFor(() => expect(images.every((image) => image.naturalWidth > 0)).toBe(true));
+  await expect(images.map((image) => new URL(image.src).pathname.split('/').pop())).toEqual(files);
+}
+
 export const ChangedRequest: Story = {
-  name: 'Новая версия запроса · промпт, SHA и согласие обновляются',
-  parameters: { songframe: sendRequestOptions({ quote: 'unknown' }) },
+  tags: ['ci'],
+  name: 'Новая версия запроса · кадры меняются местами, промпт и согласие обновляются',
+  parameters: { songframe: sendRequestOptions({ quote: 'unknown', inputs: 'frames' }) },
   play: async (context) => {
     let dialog = await ready(context);
+    await checkFrames(dialog, ['story-frame-a.png', 'story-frame-b.png']);
     await userEvent.click(dialog.getByRole('button', { name: labels.agree }));
     await userEvent.click(dialog.getByRole('button', { name: commonTexts.cancel }));
     await closed(context);
     await userEvent.click(screenOf(context).getByRole('button', { name: 'Открыть изменённый запрос' }));
     dialog = await ready(context);
+    await checkFrames(dialog, ['story-frame-b.png', 'story-frame-a.png']);
     await expect(dialog.getByText('Камера отъезжает от ворот: новая версия запроса.')).toBeInTheDocument();
     await expect(dialog.getByText(labels.hash({ sha256: 'f'.repeat(64) }))).toBeInTheDocument();
     await expect(dialog.getByRole('button', { name: labels.agree })).toBeEnabled();

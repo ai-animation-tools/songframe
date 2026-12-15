@@ -1835,6 +1835,7 @@ export const productionTexts = {
     heading: `Промпт запроса`
   },
   sendRequestDialog: {
+    imageUnavailable: 'Не удалось открыть изображение.',
     consentGiven: 'Согласие на этот запрос уже дано.',
     service: 'сервисе',
     sending: 'Запрос уже отправляется.',

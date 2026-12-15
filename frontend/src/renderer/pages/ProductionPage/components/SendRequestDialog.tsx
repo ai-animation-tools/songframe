@@ -9,7 +9,7 @@ import { canAgreeToUnknownCost, priceAllowsGeneration, priceNotice } from '@shar
 import { mediaProviderInfo, normalizeMediaProvider } from '@shared/media-providers';
 import { aiActionProblem } from '@shared/ai-access';
 import type { PackageView } from '@shared/types';
-import { productionInputLabel } from '@shared/production-labels';
+import { RequestInputs } from './RequestInputs';
 import { useApp } from '../../../state';
 import { useRequestQuote } from '../useRequestQuote';
 import { RequestModelSelection } from './RequestModelSelection';
@@ -138,11 +138,7 @@ export function SendRequestDialog({
           </Typography>
           <RequestParameters parameters={pkg.request.parameters} provider={normalizeMediaProvider(pkg.request.provider)} looksShown />
           {pkg.request.promptText ? <RequestPrompt text={pkg.request.promptText} looks={pkg.request.savedLooks} lostLooks={pkg.request.lostLooks} /> : null}
-          {pkg.request.inputs.map((input) => (
-            <Typography key={`${input.slot}:${input.path}`} variant="caption">
-              {productionInputLabel(input)}: {input.path}
-            </Typography>
-          ))}
+          <RequestInputs key={pkg.decisionToken} request={pkg.request} edit={pkg.edit} />
           <Alert severity="warning">{productionTexts.sendRequestDialog.paymentDescription({ providerTitle })}</Alert>
           <Stack spacing={1}>
             {loading ? <Alert severity="info">{productionTexts.sendRequestDialog.checking({ providerTitle })}</Alert> : null}

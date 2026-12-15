@@ -24,6 +24,7 @@ export interface SendRequestOptions {
   failSubmitOnce?: boolean;
   submitPending?: boolean;
   missingSha?: boolean;
+  inputs?: 'frames' | 'references';
   offline?: boolean;
   /** Запрос с сохранёнными образами: разметка провайдера в тексте и список «герой → образ». */
   savedLooks?: boolean;
@@ -65,7 +66,27 @@ export function sendRequestOptions(options: SendRequestOptions = {}): StoryOptio
         listeners.forEach((listener) => listener());
       };
       const initial = (): PackageView => {
-        const pkg = deliveryPackage('video', 'prepared');
+        const pkg = deliveryPackage(options.inputs === 'references' ? 'image' : 'video', 'prepared');
+        const request = pkg.request!;
+        if (options.inputs === 'references') {
+          request.command = 'image_to_image';
+          request.parameters.imageCount = 3;
+          request.inputs = ['story-frame-b.png', 'missing.png', 'story-frame-b.png'].map((name, index) => ({
+            slot: `image_${index + 1}`,
+            role: 'reference',
+            path: `inputs/${name}`,
+            imagePath: `${request.dir}/inputs/${name}`
+          }));
+        } else {
+          request.inputs = [{ slot: 'first_image', role: 'first', path: 'inputs/story-frame-a.png', imagePath: `${request.dir}/inputs/story-frame-a.png` }];
+          if (options.inputs === 'frames')
+            request.inputs.push({
+              slot: 'tail_image',
+              role: 'last',
+              path: 'inputs/story-frame-b.png',
+              imagePath: `${request.dir}/inputs/story-frame-b.png`
+            });
+        }
         if (options.savedLooks)
           return {
             ...pkg,
@@ -98,10 +119,16 @@ export function sendRequestOptions(options: SendRequestOptions = {}): StoryOptio
         },
         changeRequest() {
           const pkg = model.package;
+          const files = pkg.request!.inputs.map(({ path, imagePath }) => ({ path, imagePath })).reverse();
           model.package = {
             ...pkg,
             decisionToken: 'e'.repeat(64),
-            request: { ...pkg.request!, sha256: 'f'.repeat(64), promptText: 'Камера отъезжает от ворот: новая версия запроса.' }
+            request: {
+              ...pkg.request!,
+              inputs: pkg.request!.inputs.map((input, index) => ({ ...input, ...files[index] })),
+              sha256: 'f'.repeat(64),
+              promptText: 'Камера отъезжает от ворот: новая версия запроса.'
+            }
           };
           quotes.clear();
           notify();

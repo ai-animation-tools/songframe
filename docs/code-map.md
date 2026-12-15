@@ -202,7 +202,7 @@
 
 | Страница | Назначение |
 | --- | --- |
-| [`ProductionPage`](../frontend/src/renderer/pages/ProductionPage/ProductionPage.tsx) | Производство: список планов и один путь выбранного плана с решениями и подтверждениями платных действий. |
+| [`ProductionPage`](../frontend/src/renderer/pages/ProductionPage/ProductionPage.tsx) | Производство: список планов и путь выбранного плана с решениями, просмотром материалов запроса и подтверждением платной отправки. |
 | [`ScenesPage`](../frontend/src/renderer/pages/ScenesPage/ScenesPage.tsx) | Дашборд сцен: сводка, шкала, сетка карточек, подробности плана (постановка и состояние до и после) и отбор сцен для ручного монтажа. |
 | [`SpendPage`](../frontend/src/renderer/pages/SpendPage/SpendPage.tsx) | «Расход»: деньги клипа по журналу расходов. |
 | [`ChecksPage`](../frontend/src/renderer/pages/ChecksPage/ChecksPage.tsx) | Панель проверок: инструменты комплекса, проба стыков и текущие результаты. |

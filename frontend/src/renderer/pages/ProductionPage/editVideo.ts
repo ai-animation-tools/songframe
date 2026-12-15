@@ -3,6 +3,8 @@
  * картинок с образами. Чистые функции без состояния: пределы и длину исходников сообщает Go (productionWorkflow.editOptions),
  * окончательную проверку делает он же при создании попытки.
  */
+import { productionTexts } from '@shared/texts/production';
+import type { PackageEdit } from '@shared/types';
 import type { ProductionEditSource } from '@shared/production-workflow';
 
 /** Участок исходника в секундах. */
@@ -75,4 +77,13 @@ export function editSegmentLength(segment: EditSegment): number {
 /** Секунды для текста: до двух знаков без лишних нулей, десятичная запятая. */
 export function formatEditSeconds(value: number): string {
   return String(Math.round(value * 100) / 100).replace('.', ',');
+}
+
+/** Участок исходника одинаково обозначен в правке и при подтверждении её отправки. */
+export function editSegmentLabel(edit: PackageEdit): string {
+  return productionTexts.packageEdit.segment({
+    start: formatEditSeconds(edit.startSeconds),
+    end: formatEditSeconds(edit.endSeconds),
+    seconds: formatEditSeconds(edit.seconds)
+  });
 }

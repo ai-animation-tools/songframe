@@ -421,6 +421,21 @@ describe('Подтверждение промпта и неизвестной ц
     expect(buttons.some((button) => button.includes(`>${labels.agree}<`))).toBe(consent);
   }
 
+  it.each(['png', 'jpg', 'jpeg', 'webp'])('показывает копию %s из запроса, у среза речи оставляет подпись', (extension) => {
+    const attempt = fixture('video');
+    const path = `inputs/01.${extension}`;
+    attempt.request!.inputs = [
+      { slot: 'first_image', role: 'first', path, imagePath: `/fixture/request/${path}` },
+      { slot: 'audio_1', role: 'Срез речи', path: 'inputs/02.wav', imagePath: '/fixture/request/inputs/02.wav' }
+    ];
+    const html = renderToStaticMarkup(
+      createElement(SendRequestDialog, { project: '/fixture', pkg: attempt, busy: false, onClose: unchanged, onConfirm: async () => {} })
+    );
+    expect(html.match(/<img [^>]+>/g)).toEqual([expect.stringContaining(`src="songframe-file:///fixture/request/${path}?v=request-sha"`)]);
+    expect(html).toContain(`Первый кадр: ${path}`);
+    expect(html).toContain('Срез речи (Аудио 1): inputs/02.wav');
+  });
+
   it('показывает полный промпт и требует отдельного согласия для неизвестной стоимости', () => {
     context.quote = {
       token: 'quote-1',

@@ -7,6 +7,7 @@ export function ImageThumbnail({
   path,
   label,
   onOpen,
+  onError,
   width = '100%',
   aspectRatio = '16 / 9',
   fit = 'contain',
@@ -20,6 +21,8 @@ export function ImageThumbnail({
   /** Короткая подпись для доступного имени и alt, без пути. */
   label: string;
   onOpen(): void;
+  /** Родитель может оставить подпись вместо недоступной миниатюры и исключить её из просмотра. */
+  onError?(): void;
   width?: number | string;
   /** Пропорция области миниатюры; null — по размеру самого изображения. */
   aspectRatio?: string | null;
@@ -54,6 +57,7 @@ export function ImageThumbnail({
         component="img"
         src={version ? `${window.api.shell.fileUrl(path)}?v=${encodeURIComponent(version)}` : window.api.shell.fileUrl(path)}
         alt={label}
+        onError={onError}
         sx={{ display: 'block', width: '100%', aspectRatio: aspectRatio ?? undefined, objectFit: fit, cursor: 'zoom-in' }}
       />
     </ButtonBase>

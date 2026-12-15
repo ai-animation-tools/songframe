@@ -12,7 +12,7 @@ import { HelpArticleLink } from '../../../components/HelpArticleLink';
 import { ImageGallery } from '../../../components/ImageGallery';
 import { ImageThumbnail } from '../../../components/ImageThumbnail';
 import { VideoPlayer } from '../../../components/VideoPlayer';
-import { formatEditSeconds } from '../editVideo';
+import { editSegmentLabel } from '../editVideo';
 
 const texts = productionTexts.packageEdit;
 
@@ -48,7 +48,7 @@ export function PackageEditView({ pkg, entityNames }: { pkg: PackageView; entity
       <Typography variant="subtitle2">{texts.heading}</Typography>
       <Typography variant="body2">{texts.from({ source })}</Typography>
       <Typography variant="body2" color="text.secondary">
-        {texts.segment({ start: formatEditSeconds(edit.startSeconds), end: formatEditSeconds(edit.endSeconds), seconds: formatEditSeconds(edit.seconds) })}
+        {editSegmentLabel(edit)}
       </Typography>
       {edit.path ? (
         <Box sx={{ maxWidth: 640 }}>

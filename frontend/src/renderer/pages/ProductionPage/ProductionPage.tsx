@@ -1,7 +1,7 @@
 import { commonTexts } from '@shared/texts/common';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { productionTexts } from '@shared/texts/production';
-/** Производство: список планов и один путь выбранного плана с решениями и подтверждениями платных действий. */
+/** Производство: список планов и путь выбранного плана с решениями, просмотром материалов запроса и подтверждением платной отправки. */
 import { useState, type ReactElement } from 'react';
 import { usePageLoading } from '../../components/PageLoader';
 import { Alert, Button, Box, Paper, Stack, Typography } from '@mui/material';

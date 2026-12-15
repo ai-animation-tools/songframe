@@ -2,7 +2,15 @@
   "load_cast": {
     "error": {
       "type": "ValueError",
-      "message": "a: тип должен быть кодом из латиницы, цифр и подчёркивания. a: нет названия. entities: элемент не объект. entities: сущность без id. w2: путь изображения должен быть вида heroes/<файл>. w2: initial_state должен быть объектом из непустых строк. Сущность типа world должна быть одна."
+      "message": [
+        {"key": "entityKind", "id": "a"},
+        {"key": "entityName", "id": "a"},
+        {"key": "entityObject"},
+        {"key": "entityID"},
+        {"key": "imagePath", "id": "w2"},
+        {"key": "initialState", "id": "w2"},
+        {"key": "singleWorld"}
+      ]
     }
   },
   "initial_states_for": {

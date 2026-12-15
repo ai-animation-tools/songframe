@@ -2,7 +2,7 @@
   "load_cast": {
     "error": {
       "type": "ValueError",
-      "message": "source/manifest.json повреждён."
+      "message": {"key": "manifest"}
     }
   },
   "initial_states_for": {

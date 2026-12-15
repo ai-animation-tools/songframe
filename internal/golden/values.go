@@ -79,10 +79,39 @@ func ParseDict(t testing.TB, text string) *toolrt.Dict {
 	return dict
 }
 
+// ToolMessage раскрывает ключ и параметры из словаря инструментов без
+// повторного разбора JSON. Список задаёт порядок проблем в одном исключении.
+// Точные диагностики самой модели остаются строками.
+func ToolMessage(t testing.TB, value any, messages map[string]string) string {
+	t.Helper()
+	if text, ok := value.(string); ok {
+		return text
+	}
+	list, ok := value.([]any)
+	if !ok {
+		list = []any{value}
+	}
+	if len(list) == 0 {
+		t.Fatal("для исключения нужен непустой список причин")
+	}
+	problems := make(Problems, len(list))
+	for i, item := range list {
+		spec, ok := item.(*toolrt.Dict)
+		if !ok {
+			t.Fatalf("ожидается описание сообщения, получено %T", item)
+		}
+		problems[i] = make(map[string]any, spec.Len())
+		for _, key := range spec.Keys() {
+			problems[i][key] = spec.Value(key)
+		}
+	}
+	return strings.Join(problems.messages(t, messages), " ")
+}
+
 // AssertOutcome сверяет исход вызова с эталоном {result: dumps} или {error: {type, message}}.
 // Результат сериализуется toolrt.DumpsJSON с параметрами по умолчанию. root, если не пуст,
 // заменяется маркером <project> в тексте результата и сообщения.
-func AssertOutcome(t testing.TB, label string, want any, got any, err error, root string) {
+func AssertOutcome(t testing.TB, label string, want any, got any, err error, root string, messages map[string]string) {
 	t.Helper()
 	expected, ok := want.(*toolrt.Dict)
 	if !ok {
@@ -95,7 +124,7 @@ func AssertOutcome(t testing.TB, label string, want any, got any, err error, roo
 		return strings.ReplaceAll(text, root, ProjectMarker)
 	}
 	if failure, ok := expected.Value("error").(*toolrt.Dict); ok {
-		wantType, wantMessage := failure.Value("type").(string), failure.Value("message").(string)
+		wantType, wantMessage := failure.Value("type").(string), ToolMessage(t, failure.Value("message"), messages)
 		if err == nil {
 			text, _ := toolrt.DumpsJSON(got, toolrt.DumpOptions{})
 			t.Errorf("%s: ожидалось %s: %s, получено значение %s", label, wantType, wantMessage, text)

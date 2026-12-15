@@ -2,7 +2,7 @@
   "load_cast": {
     "error": {
       "type": "ValueError",
-      "message": "source/manifest.json: description референса mira должен быть строкой."
+      "message": {"key": "description", "id": "mira"}
     }
   },
   "initial_states_for": {

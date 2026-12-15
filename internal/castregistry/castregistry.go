@@ -29,16 +29,22 @@ const (
 // (зафиксировано эталонами инструментов).
 var kindPattern = regexp.MustCompile(`^[a-z][a-z0-9_]*\n?\z`)
 
-// Тексты проблем Validate и отказов чтения; зафиксированы эталонами инструментов.
+// Тексты проверок кастинга и описи. Первые четыре сообщения дополняют
+// идентификатор сущности. Порядок проблем при чтении проверяет эталон реестра сцен.
 const (
-	textStructure        = "cast.json: нужны schema_version 1, entities и properties."
-	textEntityNotObject  = "entities: элемент не объект."
-	textEntityWithoutID  = "entities: сущность без id."
-	textWorldNotSingle   = "Сущность типа world должна быть одна."
-	textCastDamaged      = CastPath + " повреждён."
-	textManifestDamaged  = SourceManifest + " повреждён."
-	textReferencesNoList = SourceManifest + ": references должен быть списком."
-	textReferenceNoID    = SourceManifest + ": у референса нет строкового id."
+	TextEntityKind           = ": тип должен быть кодом из латиницы, цифр и подчёркивания."
+	TextEntityName           = ": нет названия."
+	TextImagePath            = ": путь изображения должен быть вида heroes/<файл>."
+	TextInitialState         = ": initial_state должен быть объектом из непустых строк."
+	TextReferenceDescription = SourceManifest + ": description референса %s должен быть строкой."
+	textStructure            = "cast.json: нужны schema_version 1, entities и properties."
+	TextEntityNotObject      = "entities: элемент не объект."
+	TextEntityWithoutID      = "entities: сущность без id."
+	TextWorldNotSingle       = "Сущность типа world должна быть одна."
+	textCastDamaged          = CastPath + " повреждён."
+	TextManifestDamaged      = SourceManifest + " повреждён."
+	textReferencesNoList     = SourceManifest + ": references должен быть списком."
+	TextReferenceNoID        = SourceManifest + ": у референса нет строкового id."
 )
 
 // Validate — список проблем структуры кастинга (пустой — кастинг пригоден).
@@ -57,12 +63,12 @@ func Validate(data any) ([]string, error) {
 	for _, item := range entities {
 		entity, ok := item.(*toolrt.Dict)
 		if !ok {
-			problems = append(problems, textEntityNotObject)
+			problems = append(problems, TextEntityNotObject)
 			continue
 		}
 		id, isString := entity.Value("id").(string)
 		if !isString || id == "" {
-			problems = append(problems, textEntityWithoutID)
+			problems = append(problems, TextEntityWithoutID)
 			continue
 		}
 		if seen[id] {
@@ -70,10 +76,10 @@ func Validate(data any) ([]string, error) {
 		}
 		seen[id] = true
 		if kind, isString := entity.Value("kind").(string); !isString || !kindPattern.MatchString(kind) {
-			problems = append(problems, id+": тип должен быть кодом из латиницы, цифр и подчёркивания.")
+			problems = append(problems, id+TextEntityKind)
 		}
 		if name, isString := entity.Value("name").(string); !isString || toolrt.Strip(name) == "" {
-			problems = append(problems, id+": нет названия.")
+			problems = append(problems, id+TextEntityName)
 		}
 		images, _ := toolrt.DictGet(entity, "images", []any{})
 		if !toolrt.Truthy(images) {
@@ -85,12 +91,12 @@ func Validate(data any) ([]string, error) {
 		}
 		for _, image := range list {
 			if text, isString := image.(string); !isString || !strings.Contains(text, "/") {
-				problems = append(problems, id+": путь изображения должен быть вида heroes/<файл>.")
+				problems = append(problems, id+TextImagePath)
 			}
 		}
 		state, _ := toolrt.DictGet(entity, "initial_state", toolrt.NewDict())
 		if !validState(state) {
-			problems = append(problems, id+": initial_state должен быть объектом из непустых строк.")
+			problems = append(problems, id+TextInitialState)
 		}
 	}
 	worlds := 0
@@ -100,7 +106,7 @@ func Validate(data any) ([]string, error) {
 		}
 	}
 	if worlds > 1 {
-		problems = append(problems, textWorldNotSingle)
+		problems = append(problems, TextWorldNotSingle)
 	}
 	return problems, nil
 }
@@ -133,12 +139,12 @@ func SourceDescriptions(manifest *toolrt.Dict) (map[string]string, error) {
 		reference, ok := item.(*toolrt.Dict)
 		id, isString := reference.Value("id").(string)
 		if !ok || !isString {
-			return nil, toolrt.New(toolrt.ValueError, textReferenceNoID)
+			return nil, toolrt.New(toolrt.ValueError, TextReferenceNoID)
 		}
 		description, _ := toolrt.DictGet(reference, "description", "")
 		text, isString := description.(string)
 		if !isString {
-			return nil, toolrt.Raise(toolrt.ValueError, "%s: description референса %s должен быть строкой.", SourceManifest, id)
+			return nil, toolrt.Raise(toolrt.ValueError, TextReferenceDescription, id)
 		}
 		descriptions[id] = text
 	}
@@ -159,7 +165,7 @@ func projectSavedDescriptions(root string, cast *toolrt.Dict) (*toolrt.Dict, err
 	}
 	manifest, ok := value.(*toolrt.Dict)
 	if !ok || !toolrt.Equal(manifest.Value("schema_version"), toolrt.NewInt(1)) {
-		return nil, toolrt.New(toolrt.ValueError, textManifestDamaged)
+		return nil, toolrt.New(toolrt.ValueError, TextManifestDamaged)
 	}
 	descriptions, err := SourceDescriptions(manifest)
 	if err != nil {

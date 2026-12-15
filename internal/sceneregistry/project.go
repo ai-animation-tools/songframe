@@ -28,6 +28,25 @@ import (
 	"songframe/internal/toolrt"
 )
 
+// Сообщения проверок и их параметры используются также в эталонах инструментов.
+const (
+	textProjectName  = "В plan/project.json нужны схема и непустое название проекта."
+	textAnimaticName = "animatic_video должен быть именем MP4 без пути к папке."
+	textInstructions = "plan/project.json: agent_instructions должен быть строкой."
+	textGeneration   = "generation должен быть объектом настроек."
+	textBlocks       = "В generation нужны независимые блоки video и image."
+	textKind         = "Вид генерации должен быть video или image."
+	textMissingBlock = "В plan/project.json нет блока generation.%s."
+	textInvalidBlock = "В plan/project.json нет корректного блока generation.%s."
+	textRequired     = "В generation.%s не заполнены поля: %s."
+	textDuration     = "duration_rule должен быть одним из: %s."
+	textSetting      = "generation.%s.%s должен быть непустой строкой."
+	textRatio        = "aspect_ratio записывается как 16:9 или auto."
+	textSelected     = "generation.%s.provider_selected должен быть логическим значением."
+	textOptions      = "generation.%s.options должен быть объектом."
+	textOutputs      = "generation.image.outputs должен быть положительным целым числом."
+)
+
 // Пути внутри проекта.
 const (
 	ProjectPath      = "plan/project.json"
@@ -96,28 +115,28 @@ func ValidateProject(data any, validateGeneration bool) (*toolrt.Dict, error) {
 	name, isString := document.Value("name").(string)
 	if !ok || !toolrt.Equal(document.Value("schema_version"), toolrt.NewInt(1)) || !isString ||
 		toolrt.Strip(name) == "" || strings.ContainsAny(name, newlineChars) {
-		return nil, valueError("В plan/project.json нужны схема и непустое название проекта.")
+		return nil, valueError(textProjectName)
 	}
 	filename, isString := document.Value("animatic_video").(string)
 	if !isString || !mp4Name.MatchString(filename) || strings.HasPrefix(filename, ".") {
-		return nil, valueError("animatic_video должен быть именем MP4 без пути к папке.")
+		return nil, valueError(textAnimaticName)
 	}
 	if fps, isInt := document.Value("fps").(toolrt.Int); !isInt || !FrameRate(fps) {
 		return nil, valueError(projectfile.FrameRateInvalid)
 	}
 	if value, ok := document.Get("agent_instructions"); ok {
 		if _, isString := value.(string); !isString {
-			return nil, valueError("plan/project.json: agent_instructions должен быть строкой.")
+			return nil, valueError(textInstructions)
 		}
 	}
 	generation := document.Value("generation")
 	if validateGeneration && generation != nil {
 		block, ok := generation.(*toolrt.Dict)
 		if !ok {
-			return nil, valueError("generation должен быть объектом настроек.")
+			return nil, valueError(textGeneration)
 		}
 		if !block.Has("video") && !block.Has("image") {
-			return nil, valueError("В generation нужны независимые блоки video и image.")
+			return nil, valueError(textBlocks)
 		}
 		for _, kind := range []string{"video", "image"} {
 			if block.Value(kind) != nil {
@@ -134,18 +153,18 @@ func ValidateProject(data any, validateGeneration bool) (*toolrt.Dict, error) {
 // или generation.image без изменения данных проекта.
 func GenerationSettings(data any, kind string) (*toolrt.Dict, error) {
 	if kind != "video" && kind != "image" {
-		return nil, valueError("Вид генерации должен быть video или image.")
+		return nil, valueError(textKind)
 	}
 	var generation *toolrt.Dict
 	if document, ok := data.(*toolrt.Dict); ok {
 		generation, _ = document.Value("generation").(*toolrt.Dict)
 	}
 	if generation == nil {
-		return nil, valueError("В plan/project.json нет блока generation.%s.", kind)
+		return nil, valueError(textMissingBlock, kind)
 	}
 	block, ok := generation.Value(kind).(*toolrt.Dict)
 	if !ok {
-		return nil, valueError("В plan/project.json нет корректного блока generation.%s.", kind)
+		return nil, valueError(textInvalidBlock, kind)
 	}
 	fields := []string{"provider"}
 	if kind == "video" {
@@ -165,7 +184,7 @@ func GenerationSettings(data any, kind string) (*toolrt.Dict, error) {
 		}
 	}
 	if len(missing) > 0 {
-		return nil, valueError("В generation.%s не заполнены поля: %s.", kind, strings.Join(missing, ", "))
+		return nil, valueError(textRequired, kind, strings.Join(missing, ", "))
 	}
 	if kind == "video" {
 		rule := block.Value("duration_rule").(string)
@@ -174,19 +193,19 @@ func GenerationSettings(data any, kind string) (*toolrt.Dict, error) {
 			known = known || item == rule
 		}
 		if !known {
-			return nil, valueError("duration_rule должен быть одним из: %s.", strings.Join(DurationRules, ", "))
+			return nil, valueError(textDuration, strings.Join(DurationRules, ", "))
 		}
 	}
 	for _, field := range []string{"resolution", "aspect_ratio", "model"} {
 		if value, ok := block.Get(field); ok {
 			if text, isString := value.(string); !isString || toolrt.Strip(text) == "" {
-				return nil, valueError("generation.%s.%s должен быть непустой строкой.", kind, field)
+				return nil, valueError(textSetting, kind, field)
 			}
 		}
 	}
 	// auto допускается в настройках обоих медиа; возможности модели проверяются при подготовке запроса.
 	if value, ok := block.Get("aspect_ratio"); ok && !aspectRatio.MatchString(value.(string)) && value != "auto" {
-		return nil, valueError("aspect_ratio записывается как 16:9 или auto.")
+		return nil, valueError(textRatio)
 	}
 	if value, ok := block.Get("watermark"); ok {
 		if _, isBool := value.(bool); !isBool {
@@ -195,17 +214,17 @@ func GenerationSettings(data any, kind string) (*toolrt.Dict, error) {
 	}
 	if value, ok := block.Get("provider_selected"); ok {
 		if _, isBool := value.(bool); !isBool {
-			return nil, valueError("generation.%s.provider_selected должен быть логическим значением.", kind)
+			return nil, valueError(textSelected, kind)
 		}
 	}
 	if value, ok := block.Get("options"); ok {
 		if _, isDict := value.(*toolrt.Dict); !isDict {
-			return nil, valueError("generation.%s.options должен быть объектом.", kind)
+			return nil, valueError(textOptions, kind)
 		}
 	}
 	if value, ok := block.Get("outputs"); ok && kind == "image" {
 		if number, isInt := value.(toolrt.Int); !isInt || number.Sign() < 1 {
-			return nil, valueError("generation.image.outputs должен быть положительным целым числом.")
+			return nil, valueError(textOutputs)
 		}
 	}
 	return toolrt.DeepCopy(block).(*toolrt.Dict), nil

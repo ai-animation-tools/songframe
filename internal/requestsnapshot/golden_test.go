@@ -23,23 +23,16 @@ func TestGolden(t *testing.T) {
 		input := golden.ParseValue(t, raw)
 		want := entry.(*toolrt.Dict).Value("expected").(*toolrt.Dict)
 		t.Run(name, func(t *testing.T) {
-			failure, failed := want.Value("error").(*toolrt.Dict)
-			if spec, ok := failure.Value("message").(*toolrt.Dict); ok {
-				problem := make(map[string]any)
-				for _, key := range spec.Keys() {
-					problem[key] = spec.Value(key)
-				}
-				failure.Set("message", golden.Message(t, problem, specMessages))
-			}
+			_, failed := want.Value("error").(*toolrt.Dict)
 			switch call {
 			case "validate_spec":
-				golden.AssertOutcome(t, name, want, nil, ValidateSpec(input), "")
+				golden.AssertOutcome(t, name, want, nil, ValidateSpec(input), "", specMessages)
 				if failed {
 					checkRejectedSpec(t, raw, want)
 				}
 			case "encoded":
 				digest, err := Digest(input)
-				golden.AssertOutcome(t, name, want, digest, err, "")
+				golden.AssertOutcome(t, name, want, digest, err, "", specMessages)
 			default:
 				t.Fatalf("неизвестный вызов %s", call)
 			}
@@ -78,7 +71,7 @@ func checkRejectedSpec(t *testing.T, raw string, want *toolrt.Dict) {
 	}
 	golden.ExpectUnchanged(t, root)
 	result, err := Prepare(path, filepath.Join(root, "attempt"), nil)
-	golden.AssertOutcome(t, "prepare", want, result, err, "")
+	golden.AssertOutcome(t, "prepare", want, result, err, "", specMessages)
 	entries, readErr := os.ReadDir(root)
 	if result != nil || readErr != nil || len(entries) != 1 {
 		t.Fatalf("отказ оставил результат или изменил каталог: %v, %v", entries, readErr)

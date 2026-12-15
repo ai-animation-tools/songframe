@@ -258,13 +258,13 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "Неизвестная схема или пустой сценарий."
+          "message": {"key": "schema"}
         }
       },
       "fingerprints": {
         "error": {
           "type": "ValueError",
-          "message": "Неизвестная схема или пустой сценарий."
+          "message": {"key": "schema"}
         }
       },
       "states": {
@@ -277,19 +277,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "Неизвестная схема или пустой сценарий."
+            "message": {"key": "schema"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "Неизвестная схема или пустой сценарий."
+            "message": {"key": "schema"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "Неизвестная схема или пустой сценарий."
+            "message": {"key": "schema"}
           }
         }
       },
@@ -297,19 +297,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "Неизвестная схема или пустой сценарий."
+            "message": {"key": "schema"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "Неизвестная схема или пустой сценарий."
+            "message": {"key": "schema"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "Неизвестная схема или пустой сценарий."
+            "message": {"key": "schema"}
           }
         }
       }
@@ -441,13 +441,13 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "Неизвестная схема или пустой сценарий."
+          "message": {"key": "schema"}
         }
       },
       "fingerprints": {
         "error": {
           "type": "ValueError",
-          "message": "Неизвестная схема или пустой сценарий."
+          "message": {"key": "schema"}
         }
       },
       "states": {
@@ -472,13 +472,13 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "X2: повтор, разрыв или неверная граница плана."
+          "message": {"key": "window", "shot": "X2"}
         }
       },
       "fingerprints": {
         "error": {
           "type": "ValueError",
-          "message": "X2: повтор, разрыв или неверная граница плана."
+          "message": {"key": "window", "shot": "X2"}
         }
       },
       "states": {
@@ -491,19 +491,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "X2: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "X2"}
           }
         },
         "X2": {
           "error": {
             "type": "ValueError",
-            "message": "X2: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "X2"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "X2: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "X2"}
           }
         }
       },
@@ -511,19 +511,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "X2: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "X2"}
           }
         },
         "X2": {
           "error": {
             "type": "ValueError",
-            "message": "X2: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "X2"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "X2: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "X2"}
           }
         }
       }
@@ -643,13 +643,13 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "M02: повтор, разрыв или неверная граница плана."
+          "message": {"key": "window", "shot": "M02"}
         }
       },
       "fingerprints": {
         "error": {
           "type": "ValueError",
-          "message": "M02: повтор, разрыв или неверная граница плана."
+          "message": {"key": "window", "shot": "M02"}
         }
       },
       "states": {
@@ -662,13 +662,13 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M02: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M02"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M02: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M02"}
           }
         }
       },
@@ -676,13 +676,13 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M02: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M02"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M02: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M02"}
           }
         }
       }
@@ -700,13 +700,13 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "M02: повтор, разрыв или неверная граница плана."
+          "message": {"key": "window", "shot": "M02"}
         }
       },
       "fingerprints": {
         "error": {
           "type": "ValueError",
-          "message": "M02: повтор, разрыв или неверная граница плана."
+          "message": {"key": "window", "shot": "M02"}
         }
       },
       "states": {
@@ -719,19 +719,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M02: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M02"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M02: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M02"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M02: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M02"}
           }
         }
       },
@@ -739,19 +739,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M02: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M02"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M02: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M02"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M02: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M02"}
           }
         }
       }
@@ -769,13 +769,13 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "M01: повтор, разрыв или неверная граница плана."
+          "message": {"key": "window", "shot": "M01"}
         }
       },
       "fingerprints": {
         "error": {
           "type": "ValueError",
-          "message": "M01: повтор, разрыв или неверная граница плана."
+          "message": {"key": "window", "shot": "M01"}
         }
       },
       "states": {
@@ -788,19 +788,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M01: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M01"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M01: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M01"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M01: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M01"}
           }
         }
       },
@@ -808,19 +808,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M01: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M01"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M01: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M01"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M01: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M01"}
           }
         }
       }
@@ -838,13 +838,13 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "M01: повтор, разрыв или неверная граница плана."
+          "message": {"key": "window", "shot": "M01"}
         }
       },
       "fingerprints": {
         "error": {
           "type": "ValueError",
-          "message": "M01: повтор, разрыв или неверная граница плана."
+          "message": {"key": "window", "shot": "M01"}
         }
       },
       "states": {
@@ -857,19 +857,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M01: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M01"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M01: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M01"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M01: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M01"}
           }
         }
       },
@@ -877,19 +877,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M01: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M01"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M01: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M01"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M01: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M01"}
           }
         }
       }
@@ -907,13 +907,13 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "M01: повтор, разрыв или неверная граница плана."
+          "message": {"key": "window", "shot": "M01"}
         }
       },
       "fingerprints": {
         "error": {
           "type": "ValueError",
-          "message": "M01: повтор, разрыв или неверная граница плана."
+          "message": {"key": "window", "shot": "M01"}
         }
       },
       "states": {
@@ -926,19 +926,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M01: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M01"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M01: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M01"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M01: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M01"}
           }
         }
       },
@@ -946,19 +946,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M01: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M01"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M01: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M01"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M01: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M01"}
           }
         }
       }
@@ -1045,13 +1045,13 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "M02: повтор, разрыв или неверная граница плана."
+          "message": {"key": "window", "shot": "M02"}
         }
       },
       "fingerprints": {
         "error": {
           "type": "ValueError",
-          "message": "M02: повтор, разрыв или неверная граница плана."
+          "message": {"key": "window", "shot": "M02"}
         }
       },
       "states": {
@@ -1064,19 +1064,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M02: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M02"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M02: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M02"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M02: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M02"}
           }
         }
       },
@@ -1084,19 +1084,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M02: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M02"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M02: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M02"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M02: повтор, разрыв или неверная граница плана."
+            "message": {"key": "window", "shot": "M02"}
           }
         }
       }
@@ -1183,13 +1183,13 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "M02: неизвестный референс."
+          "message": {"key": "reference", "shot": "M02"}
         }
       },
       "fingerprints": {
         "error": {
           "type": "ValueError",
-          "message": "M02: неизвестный референс."
+          "message": {"key": "reference", "shot": "M02"}
         }
       },
       "states": {
@@ -1202,19 +1202,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M02: неизвестный референс."
+            "message": {"key": "reference", "shot": "M02"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M02: неизвестный референс."
+            "message": {"key": "reference", "shot": "M02"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M02: неизвестный референс."
+            "message": {"key": "reference", "shot": "M02"}
           }
         }
       },
@@ -1222,19 +1222,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M02: неизвестный референс."
+            "message": {"key": "reference", "shot": "M02"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M02: неизвестный референс."
+            "message": {"key": "reference", "shot": "M02"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M02: неизвестный референс."
+            "message": {"key": "reference", "shot": "M02"}
           }
         }
       }
@@ -1252,13 +1252,13 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "M02: неизвестный референс."
+          "message": {"key": "reference", "shot": "M02"}
         }
       },
       "fingerprints": {
         "error": {
           "type": "ValueError",
-          "message": "M02: неизвестный референс."
+          "message": {"key": "reference", "shot": "M02"}
         }
       },
       "states": {
@@ -1271,19 +1271,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M02: неизвестный референс."
+            "message": {"key": "reference", "shot": "M02"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M02: неизвестный референс."
+            "message": {"key": "reference", "shot": "M02"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M02: неизвестный референс."
+            "message": {"key": "reference", "shot": "M02"}
           }
         }
       },
@@ -1291,19 +1291,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M02: неизвестный референс."
+            "message": {"key": "reference", "shot": "M02"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M02: неизвестный референс."
+            "message": {"key": "reference", "shot": "M02"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M02: неизвестный референс."
+            "message": {"key": "reference", "shot": "M02"}
           }
         }
       }
@@ -1390,13 +1390,13 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "Монтажный конец расходится с концом песни."
+          "message": {"key": "end"}
         }
       },
       "fingerprints": {
         "error": {
           "type": "ValueError",
-          "message": "Монтажный конец расходится с концом песни."
+          "message": {"key": "end"}
         }
       },
       "states": {
@@ -1409,19 +1409,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "Монтажный конец расходится с концом песни."
+            "message": {"key": "end"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "Монтажный конец расходится с концом песни."
+            "message": {"key": "end"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "Монтажный конец расходится с концом песни."
+            "message": {"key": "end"}
           }
         }
       },
@@ -1429,19 +1429,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "Монтажный конец расходится с концом песни."
+            "message": {"key": "end"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "Монтажный конец расходится с концом песни."
+            "message": {"key": "end"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "Монтажный конец расходится с концом песни."
+            "message": {"key": "end"}
           }
         }
       }
@@ -1801,38 +1801,38 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "M03: derived_from должен быть объектом {\"shot\": \"Mxx\"}."
+          "message": {"key": "derivedFormat", "shot": "M03"}
         }
       },
       "fingerprints": {
         "error": {
           "type": "ValueError",
-          "message": "M03: derived_from должен быть объектом {\"shot\": \"Mxx\"}."
+          "message": {"key": "derivedFormat", "shot": "M03"}
         }
       },
       "states": {
         "result": "{\"M01\": {\"before\": {\"mira\": {\"position\": \"у причала\"}, \"world\": {\"time_of_day\": \"вечер\", \"weather\": \"ясно\"}}, \"after\": {\"mira\": {\"position\": \"у причала\", \"hands\": \"фонарь\"}, \"world\": {\"weather\": \"ясно\"}}}, \"M02\": {\"before\": {\"mira\": {\"position\": \"у причала\", \"hands\": \"фонарь\"}, \"world\": {\"weather\": \"ясно\"}, \"boat\": {\"light\": \"горит\"}}, \"after\": {\"mira\": {\"position\": \"у причала\"}, \"world\": {\"weather\": \"ясно\"}, \"boat\": {\"light\": \"горит\"}}}, \"M03\": {\"before\": {\"mira\": {\"position\": \"у причала\"}, \"world\": {\"time_of_day\": \"вечер\", \"weather\": \"ясно\"}}, \"after\": {\"mira\": {\"position\": \"у причала\", \"hands\": \"фонарь\"}, \"world\": {\"weather\": \"ясно\"}}}}"
       },
       "derived": {
-        "result": "[[\"M03\", \"derived_from должен быть объектом {\\\"shot\\\": \\\"Mxx\\\"}.\"]]"
+        "problems": [["M03", {"key": "derivedFormatProblem"}]]
       },
       "state": {
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M03: derived_from должен быть объектом {\"shot\": \"Mxx\"}."
+            "message": {"key": "derivedFormat", "shot": "M03"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M03: derived_from должен быть объектом {\"shot\": \"Mxx\"}."
+            "message": {"key": "derivedFormat", "shot": "M03"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M03: derived_from должен быть объектом {\"shot\": \"Mxx\"}."
+            "message": {"key": "derivedFormat", "shot": "M03"}
           }
         }
       },
@@ -1840,19 +1840,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M03: derived_from должен быть объектом {\"shot\": \"Mxx\"}."
+            "message": {"key": "derivedFormat", "shot": "M03"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M03: derived_from должен быть объектом {\"shot\": \"Mxx\"}."
+            "message": {"key": "derivedFormat", "shot": "M03"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M03: derived_from должен быть объектом {\"shot\": \"Mxx\"}."
+            "message": {"key": "derivedFormat", "shot": "M03"}
           }
         }
       }
@@ -1870,38 +1870,38 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "M03: derived_from должен быть объектом {\"shot\": \"Mxx\"}."
+          "message": {"key": "derivedFormat", "shot": "M03"}
         }
       },
       "fingerprints": {
         "error": {
           "type": "ValueError",
-          "message": "M03: derived_from должен быть объектом {\"shot\": \"Mxx\"}."
+          "message": {"key": "derivedFormat", "shot": "M03"}
         }
       },
       "states": {
         "result": "{\"M01\": {\"before\": {\"mira\": {\"position\": \"у причала\"}, \"world\": {\"time_of_day\": \"вечер\", \"weather\": \"ясно\"}}, \"after\": {\"mira\": {\"position\": \"у причала\", \"hands\": \"фонарь\"}, \"world\": {\"weather\": \"ясно\"}}}, \"M02\": {\"before\": {\"mira\": {\"position\": \"у причала\", \"hands\": \"фонарь\"}, \"world\": {\"weather\": \"ясно\"}, \"boat\": {\"light\": \"горит\"}}, \"after\": {\"mira\": {\"position\": \"у причала\"}, \"world\": {\"weather\": \"ясно\"}, \"boat\": {\"light\": \"горит\"}}}, \"M03\": {\"before\": {\"mira\": {\"position\": \"у причала\"}, \"world\": {\"time_of_day\": \"вечер\", \"weather\": \"ясно\"}}, \"after\": {\"mira\": {\"position\": \"у причала\", \"hands\": \"фонарь\"}, \"world\": {\"weather\": \"ясно\"}}}}"
       },
       "derived": {
-        "result": "[[\"M03\", \"derived_from должен быть объектом {\\\"shot\\\": \\\"Mxx\\\"}.\"]]"
+        "problems": [["M03", {"key": "derivedFormatProblem"}]]
       },
       "state": {
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M03: derived_from должен быть объектом {\"shot\": \"Mxx\"}."
+            "message": {"key": "derivedFormat", "shot": "M03"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M03: derived_from должен быть объектом {\"shot\": \"Mxx\"}."
+            "message": {"key": "derivedFormat", "shot": "M03"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M03: derived_from должен быть объектом {\"shot\": \"Mxx\"}."
+            "message": {"key": "derivedFormat", "shot": "M03"}
           }
         }
       },
@@ -1909,19 +1909,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M03: derived_from должен быть объектом {\"shot\": \"Mxx\"}."
+            "message": {"key": "derivedFormat", "shot": "M03"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M03: derived_from должен быть объектом {\"shot\": \"Mxx\"}."
+            "message": {"key": "derivedFormat", "shot": "M03"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M03: derived_from должен быть объектом {\"shot\": \"Mxx\"}."
+            "message": {"key": "derivedFormat", "shot": "M03"}
           }
         }
       }
@@ -1939,38 +1939,38 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "M03: derived_from не может ссылаться на сам план."
+          "message": {"key": "derivedSelf", "shot": "M03"}
         }
       },
       "fingerprints": {
         "error": {
           "type": "ValueError",
-          "message": "M03: derived_from не может ссылаться на сам план."
+          "message": {"key": "derivedSelf", "shot": "M03"}
         }
       },
       "states": {
         "result": "{\"M01\": {\"before\": {\"mira\": {\"position\": \"у причала\"}, \"world\": {\"time_of_day\": \"вечер\", \"weather\": \"ясно\"}}, \"after\": {\"mira\": {\"position\": \"у причала\", \"hands\": \"фонарь\"}, \"world\": {\"weather\": \"ясно\"}}}, \"M02\": {\"before\": {\"mira\": {\"position\": \"у причала\", \"hands\": \"фонарь\"}, \"world\": {\"weather\": \"ясно\"}, \"boat\": {\"light\": \"горит\"}}, \"after\": {\"mira\": {\"position\": \"у причала\"}, \"world\": {\"weather\": \"ясно\"}, \"boat\": {\"light\": \"горит\"}}}, \"M03\": {\"before\": {\"mira\": {\"position\": \"у причала\"}, \"world\": {\"time_of_day\": \"вечер\", \"weather\": \"ясно\"}}, \"after\": {\"mira\": {\"position\": \"у причала\", \"hands\": \"фонарь\"}, \"world\": {\"weather\": \"ясно\"}}}}"
       },
       "derived": {
-        "result": "[[\"M03\", \"derived_from не может ссылаться на сам план.\"]]"
+        "problems": [["M03", {"key": "derivedSelfProblem"}]]
       },
       "state": {
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M03: derived_from не может ссылаться на сам план."
+            "message": {"key": "derivedSelf", "shot": "M03"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M03: derived_from не может ссылаться на сам план."
+            "message": {"key": "derivedSelf", "shot": "M03"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M03: derived_from не может ссылаться на сам план."
+            "message": {"key": "derivedSelf", "shot": "M03"}
           }
         }
       },
@@ -1978,19 +1978,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M03: derived_from не может ссылаться на сам план."
+            "message": {"key": "derivedSelf", "shot": "M03"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M03: derived_from не может ссылаться на сам план."
+            "message": {"key": "derivedSelf", "shot": "M03"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M03: derived_from не может ссылаться на сам план."
+            "message": {"key": "derivedSelf", "shot": "M03"}
           }
         }
       }
@@ -2008,38 +2008,38 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "M03: derived_from ссылается на неизвестный план M09."
+          "message": {"key": "derivedUnknown", "shot": "M03", "source": "M09"}
         }
       },
       "fingerprints": {
         "error": {
           "type": "ValueError",
-          "message": "M03: derived_from ссылается на неизвестный план M09."
+          "message": {"key": "derivedUnknown", "shot": "M03", "source": "M09"}
         }
       },
       "states": {
         "result": "{\"M01\": {\"before\": {\"mira\": {\"position\": \"у причала\"}, \"world\": {\"time_of_day\": \"вечер\", \"weather\": \"ясно\"}}, \"after\": {\"mira\": {\"position\": \"у причала\", \"hands\": \"фонарь\"}, \"world\": {\"weather\": \"ясно\"}}}, \"M02\": {\"before\": {\"mira\": {\"position\": \"у причала\", \"hands\": \"фонарь\"}, \"world\": {\"weather\": \"ясно\"}, \"boat\": {\"light\": \"горит\"}}, \"after\": {\"mira\": {\"position\": \"у причала\"}, \"world\": {\"weather\": \"ясно\"}, \"boat\": {\"light\": \"горит\"}}}, \"M03\": {\"before\": {\"mira\": {\"position\": \"у причала\"}, \"world\": {\"time_of_day\": \"вечер\", \"weather\": \"ясно\"}}, \"after\": {\"mira\": {\"position\": \"у причала\", \"hands\": \"фонарь\"}, \"world\": {\"weather\": \"ясно\"}}}}"
       },
       "derived": {
-        "result": "[[\"M03\", \"derived_from ссылается на неизвестный план M09.\"]]"
+        "problems": [["M03", {"key": "derivedUnknownProblem", "source": "M09"}]]
       },
       "state": {
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M03: derived_from ссылается на неизвестный план M09."
+            "message": {"key": "derivedUnknown", "shot": "M03", "source": "M09"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M03: derived_from ссылается на неизвестный план M09."
+            "message": {"key": "derivedUnknown", "shot": "M03", "source": "M09"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M03: derived_from ссылается на неизвестный план M09."
+            "message": {"key": "derivedUnknown", "shot": "M03", "source": "M09"}
           }
         }
       },
@@ -2047,19 +2047,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M03: derived_from ссылается на неизвестный план M09."
+            "message": {"key": "derivedUnknown", "shot": "M03", "source": "M09"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M03: derived_from ссылается на неизвестный план M09."
+            "message": {"key": "derivedUnknown", "shot": "M03", "source": "M09"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M03: derived_from ссылается на неизвестный план M09."
+            "message": {"key": "derivedUnknown", "shot": "M03", "source": "M09"}
           }
         }
       }
@@ -2077,38 +2077,38 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "M03: источник M02 сам собирается из другого плана; укажите исходный план."
+          "message": {"key": "derivedChain", "shot": "M03", "source": "M02"}
         }
       },
       "fingerprints": {
         "error": {
           "type": "ValueError",
-          "message": "M03: источник M02 сам собирается из другого плана; укажите исходный план."
+          "message": {"key": "derivedChain", "shot": "M03", "source": "M02"}
         }
       },
       "states": {
         "result": "{\"M01\": {\"before\": {\"mira\": {\"position\": \"у причала\"}, \"world\": {\"time_of_day\": \"вечер\", \"weather\": \"ясно\"}}, \"after\": {\"mira\": {\"position\": \"у причала\", \"hands\": \"фонарь\"}, \"world\": {\"weather\": \"ясно\"}}}, \"M02\": {\"before\": {\"mira\": {\"position\": \"у причала\", \"hands\": \"фонарь\"}, \"world\": {\"weather\": \"ясно\"}, \"boat\": {\"light\": \"горит\"}}, \"after\": {\"mira\": {\"position\": \"у причала\"}, \"world\": {\"weather\": \"ясно\"}, \"boat\": {\"light\": \"горит\"}}}, \"M03\": {\"before\": {\"mira\": {\"position\": \"у причала\"}, \"world\": {\"time_of_day\": \"вечер\", \"weather\": \"ясно\"}}, \"after\": {\"mira\": {\"position\": \"у причала\", \"hands\": \"фонарь\"}, \"world\": {\"weather\": \"ясно\"}}}}"
       },
       "derived": {
-        "result": "[[\"M03\", \"источник M02 сам собирается из другого плана; укажите исходный план.\"]]"
+        "problems": [["M03", {"key": "derivedChainProblem", "source": "M02"}]]
       },
       "state": {
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M03: источник M02 сам собирается из другого плана; укажите исходный план."
+            "message": {"key": "derivedChain", "shot": "M03", "source": "M02"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M03: источник M02 сам собирается из другого плана; укажите исходный план."
+            "message": {"key": "derivedChain", "shot": "M03", "source": "M02"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M03: источник M02 сам собирается из другого плана; укажите исходный план."
+            "message": {"key": "derivedChain", "shot": "M03", "source": "M02"}
           }
         }
       },
@@ -2116,19 +2116,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M03: источник M02 сам собирается из другого плана; укажите исходный план."
+            "message": {"key": "derivedChain", "shot": "M03", "source": "M02"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M03: источник M02 сам собирается из другого плана; укажите исходный план."
+            "message": {"key": "derivedChain", "shot": "M03", "source": "M02"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M03: источник M02 сам собирается из другого плана; укажите исходный план."
+            "message": {"key": "derivedChain", "shot": "M03", "source": "M02"}
           }
         }
       }
@@ -2146,19 +2146,19 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "Цикл state_from: M01 → M02 → M01"
+          "message": {"key": "cycle", "chain": "M01 → M02 → M01"}
         }
       },
       "fingerprints": {
         "error": {
           "type": "ValueError",
-          "message": "Цикл state_from: M01 → M02 → M01"
+          "message": {"key": "cycle", "chain": "M01 → M02 → M01"}
         }
       },
       "states": {
         "error": {
           "type": "ValueError",
-          "message": "Цикл state_from: M01 → M02 → M01"
+          "message": {"key": "cycle", "chain": "M01 → M02 → M01"}
         }
       },
       "derived": {
@@ -2168,19 +2168,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "Цикл state_from: M01 → M02 → M01"
+            "message": {"key": "cycle", "chain": "M01 → M02 → M01"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "Цикл state_from: M01 → M02 → M01"
+            "message": {"key": "cycle", "chain": "M01 → M02 → M01"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "Цикл state_from: M01 → M02 → M01"
+            "message": {"key": "cycle", "chain": "M01 → M02 → M01"}
           }
         }
       },
@@ -2188,19 +2188,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "Цикл state_from: M01 → M02 → M01"
+            "message": {"key": "cycle", "chain": "M01 → M02 → M01"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "Цикл state_from: M01 → M02 → M01"
+            "message": {"key": "cycle", "chain": "M01 → M02 → M01"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "Цикл state_from: M01 → M02 → M01"
+            "message": {"key": "cycle", "chain": "M01 → M02 → M01"}
           }
         }
       }
@@ -2218,19 +2218,19 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "M07: неизвестный источник state_from."
+          "message": {"key": "unknownSource", "shot": "M07"}
         }
       },
       "fingerprints": {
         "error": {
           "type": "ValueError",
-          "message": "M07: неизвестный источник state_from."
+          "message": {"key": "unknownSource", "shot": "M07"}
         }
       },
       "states": {
         "error": {
           "type": "ValueError",
-          "message": "M07: неизвестный источник state_from."
+          "message": {"key": "unknownSource", "shot": "M07"}
         }
       },
       "derived": {
@@ -2240,19 +2240,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M07: неизвестный источник state_from."
+            "message": {"key": "unknownSource", "shot": "M07"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M07: неизвестный источник state_from."
+            "message": {"key": "unknownSource", "shot": "M07"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M07: неизвестный источник state_from."
+            "message": {"key": "unknownSource", "shot": "M07"}
           }
         }
       },
@@ -2260,19 +2260,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M07: неизвестный источник state_from."
+            "message": {"key": "unknownSource", "shot": "M07"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M07: неизвестный источник state_from."
+            "message": {"key": "unknownSource", "shot": "M07"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M07: неизвестный источник state_from."
+            "message": {"key": "unknownSource", "shot": "M07"}
           }
         }
       }
@@ -2290,19 +2290,19 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "M02: нужны state_from и state_changes."
+          "message": {"key": "stateFields", "shot": "M02"}
         }
       },
       "fingerprints": {
         "error": {
           "type": "ValueError",
-          "message": "M02: нужны state_from и state_changes."
+          "message": {"key": "stateFields", "shot": "M02"}
         }
       },
       "states": {
         "error": {
           "type": "ValueError",
-          "message": "M02: нужны state_from и state_changes."
+          "message": {"key": "stateFields", "shot": "M02"}
         }
       },
       "derived": {
@@ -2312,19 +2312,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M02: нужны state_from и state_changes."
+            "message": {"key": "stateFields", "shot": "M02"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M02: нужны state_from и state_changes."
+            "message": {"key": "stateFields", "shot": "M02"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M02: нужны state_from и state_changes."
+            "message": {"key": "stateFields", "shot": "M02"}
           }
         }
       },
@@ -2332,19 +2332,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M02: нужны state_from и state_changes."
+            "message": {"key": "stateFields", "shot": "M02"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M02: нужны state_from и state_changes."
+            "message": {"key": "stateFields", "shot": "M02"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M02: нужны state_from и state_changes."
+            "message": {"key": "stateFields", "shot": "M02"}
           }
         }
       }
@@ -2362,19 +2362,19 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "M03: неверная ссылка state_from."
+          "message": {"key": "stateLink", "shot": "M03"}
         }
       },
       "fingerprints": {
         "error": {
           "type": "ValueError",
-          "message": "M03: неверная ссылка state_from."
+          "message": {"key": "stateLink", "shot": "M03"}
         }
       },
       "states": {
         "error": {
           "type": "ValueError",
-          "message": "M03: неверная ссылка state_from."
+          "message": {"key": "stateLink", "shot": "M03"}
         }
       },
       "derived": {
@@ -2384,19 +2384,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M03: неверная ссылка state_from."
+            "message": {"key": "stateLink", "shot": "M03"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M03: неверная ссылка state_from."
+            "message": {"key": "stateLink", "shot": "M03"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M03: неверная ссылка state_from."
+            "message": {"key": "stateLink", "shot": "M03"}
           }
         }
       },
@@ -2404,19 +2404,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M03: неверная ссылка state_from."
+            "message": {"key": "stateLink", "shot": "M03"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M03: неверная ссылка state_from."
+            "message": {"key": "stateLink", "shot": "M03"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M03: неверная ссылка state_from."
+            "message": {"key": "stateLink", "shot": "M03"}
           }
         }
       }
@@ -2434,19 +2434,19 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "M03: неверный источник или фаза state_from."
+          "message": {"key": "statePhase", "shot": "M03"}
         }
       },
       "fingerprints": {
         "error": {
           "type": "ValueError",
-          "message": "M03: неверный источник или фаза state_from."
+          "message": {"key": "statePhase", "shot": "M03"}
         }
       },
       "states": {
         "error": {
           "type": "ValueError",
-          "message": "M03: неверный источник или фаза state_from."
+          "message": {"key": "statePhase", "shot": "M03"}
         }
       },
       "derived": {
@@ -2456,19 +2456,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M03: неверный источник или фаза state_from."
+            "message": {"key": "statePhase", "shot": "M03"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M03: неверный источник или фаза state_from."
+            "message": {"key": "statePhase", "shot": "M03"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M03: неверный источник или фаза state_from."
+            "message": {"key": "statePhase", "shot": "M03"}
           }
         }
       },
@@ -2476,19 +2476,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M03: неверный источник или фаза state_from."
+            "message": {"key": "statePhase", "shot": "M03"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M03: неверный источник или фаза state_from."
+            "message": {"key": "statePhase", "shot": "M03"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M03: неверный источник или фаза state_from."
+            "message": {"key": "statePhase", "shot": "M03"}
           }
         }
       }
@@ -2506,19 +2506,19 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "M01: неверный источник или фаза state_from."
+          "message": {"key": "statePhase", "shot": "M01"}
         }
       },
       "fingerprints": {
         "error": {
           "type": "ValueError",
-          "message": "M01: неверный источник или фаза state_from."
+          "message": {"key": "statePhase", "shot": "M01"}
         }
       },
       "states": {
         "error": {
           "type": "ValueError",
-          "message": "M01: неверный источник или фаза state_from."
+          "message": {"key": "statePhase", "shot": "M01"}
         }
       },
       "derived": {
@@ -2528,19 +2528,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M01: неверный источник или фаза state_from."
+            "message": {"key": "statePhase", "shot": "M01"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M01: неверный источник или фаза state_from."
+            "message": {"key": "statePhase", "shot": "M01"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M01: неверный источник или фаза state_from."
+            "message": {"key": "statePhase", "shot": "M01"}
           }
         }
       },
@@ -2548,19 +2548,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M01: неверный источник или фаза state_from."
+            "message": {"key": "statePhase", "shot": "M01"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M01: неверный источник или фаза state_from."
+            "message": {"key": "statePhase", "shot": "M01"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M01: неверный источник или фаза state_from."
+            "message": {"key": "statePhase", "shot": "M01"}
           }
         }
       }
@@ -2578,19 +2578,19 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "M02: неверный источник или фаза state_from."
+          "message": {"key": "statePhase", "shot": "M02"}
         }
       },
       "fingerprints": {
         "error": {
           "type": "ValueError",
-          "message": "M02: неверный источник или фаза state_from."
+          "message": {"key": "statePhase", "shot": "M02"}
         }
       },
       "states": {
         "error": {
           "type": "ValueError",
-          "message": "M02: неверный источник или фаза state_from."
+          "message": {"key": "statePhase", "shot": "M02"}
         }
       },
       "derived": {
@@ -2600,19 +2600,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M02: неверный источник или фаза state_from."
+            "message": {"key": "statePhase", "shot": "M02"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M02: неверный источник или фаза state_from."
+            "message": {"key": "statePhase", "shot": "M02"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M02: неверный источник или фаза state_from."
+            "message": {"key": "statePhase", "shot": "M02"}
           }
         }
       },
@@ -2620,19 +2620,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M02: неверный источник или фаза state_from."
+            "message": {"key": "statePhase", "shot": "M02"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M02: неверный источник или фаза state_from."
+            "message": {"key": "statePhase", "shot": "M02"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M02: неверный источник или фаза state_from."
+            "message": {"key": "statePhase", "shot": "M02"}
           }
         }
       }
@@ -2650,19 +2650,19 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "M02: state_changes допускает только before и after."
+          "message": {"key": "changeKeys", "shot": "M02"}
         }
       },
       "fingerprints": {
         "error": {
           "type": "ValueError",
-          "message": "M02: state_changes допускает только before и after."
+          "message": {"key": "changeKeys", "shot": "M02"}
         }
       },
       "states": {
         "error": {
           "type": "ValueError",
-          "message": "M02: state_changes допускает только before и after."
+          "message": {"key": "changeKeys", "shot": "M02"}
         }
       },
       "derived": {
@@ -2672,19 +2672,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M02: state_changes допускает только before и after."
+            "message": {"key": "changeKeys", "shot": "M02"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M02: state_changes допускает только before и after."
+            "message": {"key": "changeKeys", "shot": "M02"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M02: state_changes допускает только before и after."
+            "message": {"key": "changeKeys", "shot": "M02"}
           }
         }
       },
@@ -2692,19 +2692,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M02: state_changes допускает только before и after."
+            "message": {"key": "changeKeys", "shot": "M02"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M02: state_changes допускает только before и after."
+            "message": {"key": "changeKeys", "shot": "M02"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M02: state_changes допускает только before и after."
+            "message": {"key": "changeKeys", "shot": "M02"}
           }
         }
       }
@@ -2722,19 +2722,19 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "M03: повтор same не допускает своих state_changes."
+          "message": {"key": "sameChanges", "shot": "M03"}
         }
       },
       "fingerprints": {
         "error": {
           "type": "ValueError",
-          "message": "M03: повтор same не допускает своих state_changes."
+          "message": {"key": "sameChanges", "shot": "M03"}
         }
       },
       "states": {
         "error": {
           "type": "ValueError",
-          "message": "M03: повтор same не допускает своих state_changes."
+          "message": {"key": "sameChanges", "shot": "M03"}
         }
       },
       "derived": {
@@ -2744,19 +2744,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M03: повтор same не допускает своих state_changes."
+            "message": {"key": "sameChanges", "shot": "M03"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M03: повтор same не допускает своих state_changes."
+            "message": {"key": "sameChanges", "shot": "M03"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M03: повтор same не допускает своих state_changes."
+            "message": {"key": "sameChanges", "shot": "M03"}
           }
         }
       },
@@ -2764,19 +2764,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M03: повтор same не допускает своих state_changes."
+            "message": {"key": "sameChanges", "shot": "M03"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M03: повтор same не допускает своих state_changes."
+            "message": {"key": "sameChanges", "shot": "M03"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M03: повтор same не допускает своих state_changes."
+            "message": {"key": "sameChanges", "shot": "M03"}
           }
         }
       }
@@ -2794,19 +2794,19 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "M02: изменения состояния должны быть объектом."
+          "message": {"key": "delta", "shot": "M02"}
         }
       },
       "fingerprints": {
         "error": {
           "type": "ValueError",
-          "message": "M02: изменения состояния должны быть объектом."
+          "message": {"key": "delta", "shot": "M02"}
         }
       },
       "states": {
         "error": {
           "type": "ValueError",
-          "message": "M02: изменения состояния должны быть объектом."
+          "message": {"key": "delta", "shot": "M02"}
         }
       },
       "derived": {
@@ -2816,19 +2816,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M02: изменения состояния должны быть объектом."
+            "message": {"key": "delta", "shot": "M02"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M02: изменения состояния должны быть объектом."
+            "message": {"key": "delta", "shot": "M02"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M02: изменения состояния должны быть объектом."
+            "message": {"key": "delta", "shot": "M02"}
           }
         }
       },
@@ -2836,19 +2836,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M02: изменения состояния должны быть объектом."
+            "message": {"key": "delta", "shot": "M02"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M02: изменения состояния должны быть объектом."
+            "message": {"key": "delta", "shot": "M02"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M02: изменения состояния должны быть объектом."
+            "message": {"key": "delta", "shot": "M02"}
           }
         }
       }
@@ -2866,19 +2866,19 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "M02: неверный объект состояния."
+          "message": {"key": "entity", "shot": "M02"}
         }
       },
       "fingerprints": {
         "error": {
           "type": "ValueError",
-          "message": "M02: неверный объект состояния."
+          "message": {"key": "entity", "shot": "M02"}
         }
       },
       "states": {
         "error": {
           "type": "ValueError",
-          "message": "M02: неверный объект состояния."
+          "message": {"key": "entity", "shot": "M02"}
         }
       },
       "derived": {
@@ -2888,19 +2888,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M02: неверный объект состояния."
+            "message": {"key": "entity", "shot": "M02"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M02: неверный объект состояния."
+            "message": {"key": "entity", "shot": "M02"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M02: неверный объект состояния."
+            "message": {"key": "entity", "shot": "M02"}
           }
         }
       },
@@ -2908,19 +2908,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M02: неверный объект состояния."
+            "message": {"key": "entity", "shot": "M02"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M02: неверный объект состояния."
+            "message": {"key": "entity", "shot": "M02"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M02: неверный объект состояния."
+            "message": {"key": "entity", "shot": "M02"}
           }
         }
       }
@@ -2938,19 +2938,19 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "M02: неверное свойство состояния."
+          "message": {"key": "property", "shot": "M02"}
         }
       },
       "fingerprints": {
         "error": {
           "type": "ValueError",
-          "message": "M02: неверное свойство состояния."
+          "message": {"key": "property", "shot": "M02"}
         }
       },
       "states": {
         "error": {
           "type": "ValueError",
-          "message": "M02: неверное свойство состояния."
+          "message": {"key": "property", "shot": "M02"}
         }
       },
       "derived": {
@@ -2960,19 +2960,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M02: неверное свойство состояния."
+            "message": {"key": "property", "shot": "M02"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M02: неверное свойство состояния."
+            "message": {"key": "property", "shot": "M02"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M02: неверное свойство состояния."
+            "message": {"key": "property", "shot": "M02"}
           }
         }
       },
@@ -2980,19 +2980,19 @@
         "M01": {
           "error": {
             "type": "ValueError",
-            "message": "M02: неверное свойство состояния."
+            "message": {"key": "property", "shot": "M02"}
           }
         },
         "M02": {
           "error": {
             "type": "ValueError",
-            "message": "M02: неверное свойство состояния."
+            "message": {"key": "property", "shot": "M02"}
           }
         },
         "M03": {
           "error": {
             "type": "ValueError",
-            "message": "M02: неверное свойство состояния."
+            "message": {"key": "property", "shot": "M02"}
           }
         }
       }
@@ -3297,7 +3297,7 @@
       "other": {
         "error": {
           "type": "ValueError",
-          "message": "Вид генерации должен быть video или image."
+          "message": {"key": "kind"}
         }
       }
     }
@@ -3313,31 +3313,31 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "В plan/project.json нужны схема и непустое название проекта."
+          "message": {"key": "projectName"}
         }
       },
       "validateLoose": {
         "error": {
           "type": "ValueError",
-          "message": "В plan/project.json нужны схема и непустое название проекта."
+          "message": {"key": "projectName"}
         }
       },
       "video": {
         "error": {
           "type": "ValueError",
-          "message": "В plan/project.json нет блока generation.video."
+          "message": {"key": "missingBlock", "kind": "video"}
         }
       },
       "image": {
         "error": {
           "type": "ValueError",
-          "message": "В plan/project.json нет блока generation.image."
+          "message": {"key": "missingBlock", "kind": "image"}
         }
       },
       "other": {
         "error": {
           "type": "ValueError",
-          "message": "Вид генерации должен быть video или image."
+          "message": {"key": "kind"}
         }
       }
     }
@@ -3353,13 +3353,13 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "В plan/project.json нужны схема и непустое название проекта."
+          "message": {"key": "projectName"}
         }
       },
       "validateLoose": {
         "error": {
           "type": "ValueError",
-          "message": "В plan/project.json нужны схема и непустое название проекта."
+          "message": {"key": "projectName"}
         }
       },
       "video": {
@@ -3371,7 +3371,7 @@
       "other": {
         "error": {
           "type": "ValueError",
-          "message": "Вид генерации должен быть video или image."
+          "message": {"key": "kind"}
         }
       }
     }
@@ -3387,13 +3387,13 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "В plan/project.json нужны схема и непустое название проекта."
+          "message": {"key": "projectName"}
         }
       },
       "validateLoose": {
         "error": {
           "type": "ValueError",
-          "message": "В plan/project.json нужны схема и непустое название проекта."
+          "message": {"key": "projectName"}
         }
       },
       "video": {
@@ -3405,7 +3405,7 @@
       "other": {
         "error": {
           "type": "ValueError",
-          "message": "Вид генерации должен быть video или image."
+          "message": {"key": "kind"}
         }
       }
     }
@@ -3421,13 +3421,13 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "В plan/project.json нужны схема и непустое название проекта."
+          "message": {"key": "projectName"}
         }
       },
       "validateLoose": {
         "error": {
           "type": "ValueError",
-          "message": "В plan/project.json нужны схема и непустое название проекта."
+          "message": {"key": "projectName"}
         }
       },
       "video": {
@@ -3439,7 +3439,7 @@
       "other": {
         "error": {
           "type": "ValueError",
-          "message": "Вид генерации должен быть video или image."
+          "message": {"key": "kind"}
         }
       }
     }
@@ -3455,13 +3455,13 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "animatic_video должен быть именем MP4 без пути к папке."
+          "message": {"key": "animaticName"}
         }
       },
       "validateLoose": {
         "error": {
           "type": "ValueError",
-          "message": "animatic_video должен быть именем MP4 без пути к папке."
+          "message": {"key": "animaticName"}
         }
       },
       "video": {
@@ -3473,7 +3473,7 @@
       "other": {
         "error": {
           "type": "ValueError",
-          "message": "Вид генерации должен быть video или image."
+          "message": {"key": "kind"}
         }
       }
     }
@@ -3489,13 +3489,13 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "animatic_video должен быть именем MP4 без пути к папке."
+          "message": {"key": "animaticName"}
         }
       },
       "validateLoose": {
         "error": {
           "type": "ValueError",
-          "message": "animatic_video должен быть именем MP4 без пути к папке."
+          "message": {"key": "animaticName"}
         }
       },
       "video": {
@@ -3507,7 +3507,7 @@
       "other": {
         "error": {
           "type": "ValueError",
-          "message": "Вид генерации должен быть video или image."
+          "message": {"key": "kind"}
         }
       }
     }
@@ -3535,7 +3535,7 @@
       "other": {
         "error": {
           "type": "ValueError",
-          "message": "Вид генерации должен быть video или image."
+          "message": {"key": "kind"}
         }
       }
     }
@@ -3551,13 +3551,13 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "plan/project.json: agent_instructions должен быть строкой."
+          "message": {"key": "instructions"}
         }
       },
       "validateLoose": {
         "error": {
           "type": "ValueError",
-          "message": "plan/project.json: agent_instructions должен быть строкой."
+          "message": {"key": "instructions"}
         }
       },
       "video": {
@@ -3569,7 +3569,7 @@
       "other": {
         "error": {
           "type": "ValueError",
-          "message": "Вид генерации должен быть video или image."
+          "message": {"key": "kind"}
         }
       }
     }
@@ -3585,7 +3585,7 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "generation должен быть объектом настроек."
+          "message": {"key": "generation"}
         }
       },
       "validateLoose": {
@@ -3594,19 +3594,19 @@
       "video": {
         "error": {
           "type": "ValueError",
-          "message": "В plan/project.json нет блока generation.video."
+          "message": {"key": "missingBlock", "kind": "video"}
         }
       },
       "image": {
         "error": {
           "type": "ValueError",
-          "message": "В plan/project.json нет блока generation.image."
+          "message": {"key": "missingBlock", "kind": "image"}
         }
       },
       "other": {
         "error": {
           "type": "ValueError",
-          "message": "Вид генерации должен быть video или image."
+          "message": {"key": "kind"}
         }
       }
     }
@@ -3622,7 +3622,7 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "В generation нужны независимые блоки video и image."
+          "message": {"key": "blocks"}
         }
       },
       "validateLoose": {
@@ -3631,19 +3631,19 @@
       "video": {
         "error": {
           "type": "ValueError",
-          "message": "В plan/project.json нет корректного блока generation.video."
+          "message": {"key": "invalidBlock", "kind": "video"}
         }
       },
       "image": {
         "error": {
           "type": "ValueError",
-          "message": "В plan/project.json нет корректного блока generation.image."
+          "message": {"key": "invalidBlock", "kind": "image"}
         }
       },
       "other": {
         "error": {
           "type": "ValueError",
-          "message": "Вид генерации должен быть video или image."
+          "message": {"key": "kind"}
         }
       }
     }
@@ -3659,7 +3659,7 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "В generation.video не заполнены поля: watermark."
+          "message": {"key": "required", "kind": "video", "fields": "watermark"}
         }
       },
       "validateLoose": {
@@ -3668,7 +3668,7 @@
       "video": {
         "error": {
           "type": "ValueError",
-          "message": "В generation.video не заполнены поля: watermark."
+          "message": {"key": "required", "kind": "video", "fields": "watermark"}
         }
       },
       "image": {
@@ -3677,7 +3677,7 @@
       "other": {
         "error": {
           "type": "ValueError",
-          "message": "Вид генерации должен быть video или image."
+          "message": {"key": "kind"}
         }
       }
     }
@@ -3693,7 +3693,7 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "В generation.video не заполнены поля: provider, resolution."
+          "message": {"key": "required", "kind": "video", "fields": "provider, resolution"}
         }
       },
       "validateLoose": {
@@ -3702,7 +3702,7 @@
       "video": {
         "error": {
           "type": "ValueError",
-          "message": "В generation.video не заполнены поля: provider, resolution."
+          "message": {"key": "required", "kind": "video", "fields": "provider, resolution"}
         }
       },
       "image": {
@@ -3711,7 +3711,7 @@
       "other": {
         "error": {
           "type": "ValueError",
-          "message": "Вид генерации должен быть video или image."
+          "message": {"key": "kind"}
         }
       }
     }
@@ -3727,7 +3727,7 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "duration_rule должен быть одним из: min_supported_strictly_greater_than_window, min_supported_not_less_than_window, exact_window."
+          "message": {"key": "duration", "rules": "min_supported_strictly_greater_than_window, min_supported_not_less_than_window, exact_window"}
         }
       },
       "validateLoose": {
@@ -3736,7 +3736,7 @@
       "video": {
         "error": {
           "type": "ValueError",
-          "message": "duration_rule должен быть одним из: min_supported_strictly_greater_than_window, min_supported_not_less_than_window, exact_window."
+          "message": {"key": "duration", "rules": "min_supported_strictly_greater_than_window, min_supported_not_less_than_window, exact_window"}
         }
       },
       "image": {
@@ -3745,7 +3745,7 @@
       "other": {
         "error": {
           "type": "ValueError",
-          "message": "Вид генерации должен быть video или image."
+          "message": {"key": "kind"}
         }
       }
     }
@@ -3761,7 +3761,7 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "generation.image.model должен быть непустой строкой."
+          "message": {"key": "setting", "kind": "image", "field": "model"}
         }
       },
       "validateLoose": {
@@ -3773,13 +3773,13 @@
       "image": {
         "error": {
           "type": "ValueError",
-          "message": "generation.image.model должен быть непустой строкой."
+          "message": {"key": "setting", "kind": "image", "field": "model"}
         }
       },
       "other": {
         "error": {
           "type": "ValueError",
-          "message": "Вид генерации должен быть video или image."
+          "message": {"key": "kind"}
         }
       }
     }
@@ -3807,7 +3807,7 @@
       "other": {
         "error": {
           "type": "ValueError",
-          "message": "Вид генерации должен быть video или image."
+          "message": {"key": "kind"}
         }
       }
     }
@@ -3823,7 +3823,7 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "aspect_ratio записывается как 16:9 или auto."
+          "message": {"key": "ratio"}
         }
       },
       "validateLoose": {
@@ -3832,7 +3832,7 @@
       "video": {
         "error": {
           "type": "ValueError",
-          "message": "aspect_ratio записывается как 16:9 или auto."
+          "message": {"key": "ratio"}
         }
       },
       "image": {
@@ -3841,7 +3841,7 @@
       "other": {
         "error": {
           "type": "ValueError",
-          "message": "Вид генерации должен быть video или image."
+          "message": {"key": "kind"}
         }
       }
     }
@@ -3857,7 +3857,7 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "generation.video.provider_selected должен быть логическим значением."
+          "message": {"key": "selected", "kind": "video"}
         }
       },
       "validateLoose": {
@@ -3866,7 +3866,7 @@
       "video": {
         "error": {
           "type": "ValueError",
-          "message": "generation.video.provider_selected должен быть логическим значением."
+          "message": {"key": "selected", "kind": "video"}
         }
       },
       "image": {
@@ -3875,7 +3875,7 @@
       "other": {
         "error": {
           "type": "ValueError",
-          "message": "Вид генерации должен быть video или image."
+          "message": {"key": "kind"}
         }
       }
     }
@@ -3891,7 +3891,7 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "generation.image.options должен быть объектом."
+          "message": {"key": "options", "kind": "image"}
         }
       },
       "validateLoose": {
@@ -3903,13 +3903,13 @@
       "image": {
         "error": {
           "type": "ValueError",
-          "message": "generation.image.options должен быть объектом."
+          "message": {"key": "options", "kind": "image"}
         }
       },
       "other": {
         "error": {
           "type": "ValueError",
-          "message": "Вид генерации должен быть video или image."
+          "message": {"key": "kind"}
         }
       }
     }
@@ -3925,7 +3925,7 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "generation.image.outputs должен быть положительным целым числом."
+          "message": {"key": "outputs"}
         }
       },
       "validateLoose": {
@@ -3937,13 +3937,13 @@
       "image": {
         "error": {
           "type": "ValueError",
-          "message": "generation.image.outputs должен быть положительным целым числом."
+          "message": {"key": "outputs"}
         }
       },
       "other": {
         "error": {
           "type": "ValueError",
-          "message": "Вид генерации должен быть video или image."
+          "message": {"key": "kind"}
         }
       }
     }
@@ -3959,7 +3959,7 @@
       "validate": {
         "error": {
           "type": "ValueError",
-          "message": "generation.image.outputs должен быть положительным целым числом."
+          "message": {"key": "outputs"}
         }
       },
       "validateLoose": {
@@ -3971,13 +3971,13 @@
       "image": {
         "error": {
           "type": "ValueError",
-          "message": "generation.image.outputs должен быть положительным целым числом."
+          "message": {"key": "outputs"}
         }
       },
       "other": {
         "error": {
           "type": "ValueError",
-          "message": "Вид генерации должен быть video или image."
+          "message": {"key": "kind"}
         }
       }
     }
@@ -4002,13 +4002,13 @@
       "image": {
         "error": {
           "type": "ValueError",
-          "message": "В plan/project.json нет корректного блока generation.image."
+          "message": {"key": "invalidBlock", "kind": "image"}
         }
       },
       "other": {
         "error": {
           "type": "ValueError",
-          "message": "Вид генерации должен быть video или image."
+          "message": {"key": "kind"}
         }
       }
     }
@@ -4113,13 +4113,13 @@
       "with": {
         "error": {
           "type": "ValueError",
-          "message": "M02: неверный отпечаток постановки 'abc'."
+          "message": {"key": "digest", "shot": "M02", "value": "'abc'"}
         }
       },
       "withBytes": {
         "error": {
           "type": "ValueError",
-          "message": "M02: неверный отпечаток постановки 'abc'."
+          "message": {"key": "digest", "shot": "M02", "value": "'abc'"}
         }
       }
     }
@@ -4140,13 +4140,13 @@
       "with": {
         "error": {
           "type": "ValueError",
-          "message": "X1: неверный отпечаток постановки 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'."
+          "message": {"key": "digest", "shot": "X1", "value": "'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'"}
         }
       },
       "withBytes": {
         "error": {
           "type": "ValueError",
-          "message": "X1: неверный отпечаток постановки 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'."
+          "message": {"key": "digest", "shot": "X1", "value": "'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'"}
         }
       }
     }
@@ -4167,13 +4167,13 @@
       "with": {
         "error": {
           "type": "ValueError",
-          "message": "M03: неверный отпечаток постановки 5."
+          "message": {"key": "digest", "shot": "M03", "value": "5"}
         }
       },
       "withBytes": {
         "error": {
           "type": "ValueError",
-          "message": "M03: неверный отпечаток постановки 5."
+          "message": {"key": "digest", "shot": "M03", "value": "5"}
         }
       }
     }
@@ -4191,19 +4191,19 @@
       "accepted": {
         "error": {
           "type": "ValueError",
-          "message": "plan/production-status.json: shots должен быть объектом {\"Mxx\": {\"scene_sha256\": \"...\"}}."
+          "message": {"key": "shots", "path": "plan/production-status.json"}
         }
       },
       "with": {
         "error": {
           "type": "ValueError",
-          "message": "plan/production-status.json: shots должен быть объектом {\"Mxx\": {\"scene_sha256\": \"...\"}}."
+          "message": {"key": "shots", "path": "plan/production-status.json"}
         }
       },
       "withBytes": {
         "error": {
           "type": "ValueError",
-          "message": "plan/production-status.json: shots должен быть объектом {\"Mxx\": {\"scene_sha256\": \"...\"}}."
+          "message": {"key": "shots", "path": "plan/production-status.json"}
         }
       }
     }
@@ -4221,19 +4221,19 @@
       "accepted": {
         "error": {
           "type": "ValueError",
-          "message": "plan/production-status.json: shots.M01 должен содержать scene_sha256 из 64 hex-символов."
+          "message": {"key": "entry", "path": "plan/production-status.json", "shot": "M01"}
         }
       },
       "with": {
         "error": {
           "type": "ValueError",
-          "message": "plan/production-status.json: shots.M01 должен содержать scene_sha256 из 64 hex-символов."
+          "message": {"key": "entry", "path": "plan/production-status.json", "shot": "M01"}
         }
       },
       "withBytes": {
         "error": {
           "type": "ValueError",
-          "message": "plan/production-status.json: shots.M01 должен содержать scene_sha256 из 64 hex-символов."
+          "message": {"key": "entry", "path": "plan/production-status.json", "shot": "M01"}
         }
       }
     }
@@ -4251,19 +4251,19 @@
       "accepted": {
         "error": {
           "type": "ValueError",
-          "message": "plan/production-status.json: shots.Z1 должен содержать scene_sha256 из 64 hex-символов."
+          "message": {"key": "entry", "path": "plan/production-status.json", "shot": "Z1"}
         }
       },
       "with": {
         "error": {
           "type": "ValueError",
-          "message": "plan/production-status.json: shots.Z1 должен содержать scene_sha256 из 64 hex-символов."
+          "message": {"key": "entry", "path": "plan/production-status.json", "shot": "Z1"}
         }
       },
       "withBytes": {
         "error": {
           "type": "ValueError",
-          "message": "plan/production-status.json: shots.Z1 должен содержать scene_sha256 из 64 hex-символов."
+          "message": {"key": "entry", "path": "plan/production-status.json", "shot": "Z1"}
         }
       }
     }

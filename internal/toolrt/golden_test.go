@@ -98,12 +98,13 @@ func checkLoads(t *testing.T, input string, expected *toolrt.Dict) {
 	if want := golden.ValueString(t, expected, "repr"); toolrt.Repr(value) != want {
 		t.Errorf("repr:\n  ожидалось %q\n  получено  %q", want, toolrt.Repr(value))
 	}
-	_, err = toolrt.EncodeIndented(value)
+	data, err := toolrt.EncodeIndented(value)
 	if expected.Value("encodable") == true {
-		if err != nil {
-			t.Errorf("запись: неожиданная ошибка %v", err)
+		// Файл инструмента завершается переводом строки, в отличие от самого DumpsJSON.
+		if want := golden.ValueString(t, expected, "indent") + "\n"; err != nil || string(data) != want {
+			t.Errorf("запись: ожидалось %q, получено %q (%v)", want, data, err)
 		}
-	} else if err == nil || err.Error() != expected.Value("encodeError") {
-		t.Errorf("запись: ожидалось %v, получено %v", expected.Value("encodeError"), err)
+	} else if !toolrt.Is(err, toolrt.UnicodeEncodeError) || err.Error() != expected.Value("encodeError") || len(data) != 0 {
+		t.Errorf("запись: ожидалось UnicodeEncodeError %v без данных, получено %T %v и %d байт", expected.Value("encodeError"), err, err, len(data))
 	}
 }

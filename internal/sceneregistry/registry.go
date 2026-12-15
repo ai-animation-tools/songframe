@@ -1,12 +1,24 @@
 package sceneregistry
 
 import (
+	"fmt"
 	"path/filepath"
-	"songframe/internal/projectfile"
 	"strings"
 
 	"songframe/internal/castregistry"
+	"songframe/internal/projectfile"
 	"songframe/internal/toolrt"
+)
+
+// Сообщения проверок и их параметры используются также в эталонах инструментов.
+const (
+	textSchema         = "Неизвестная схема или пустой сценарий."
+	textWindow         = "%s: повтор, разрыв или неверная граница плана."
+	textReference      = "%s: неизвестный референс."
+	textEnd            = "Монтажный конец расходится с концом песни."
+	textDerivedSelf    = "derived_from не может ссылаться на сам план."
+	textDerivedUnknown = "derived_from ссылается на неизвестный план %s."
+	textDerivedChain   = "источник %s сам собирается из другого плана; укажите исходный план."
 )
 
 // keyed — словарь по коду плана с ключами любого хешируемого значения toolrt: порядок первого
@@ -103,14 +115,14 @@ func DerivedFromProblems(scenes any) ([]DerivedProblem, error) {
 		case !isString || !ShotID.MatchString(text):
 			problems = append(problems, DerivedProblem{sid, DerivedFormat})
 		case toolrt.Equal(source, sid):
-			problems = append(problems, DerivedProblem{sid, "derived_from не может ссылаться на сам план."})
+			problems = append(problems, DerivedProblem{sid, textDerivedSelf})
 		default:
 			target, found, _ := byID.get(source)
 			switch {
 			case !found:
-				problems = append(problems, DerivedProblem{sid, "derived_from ссылается на неизвестный план " + text + "."})
+				problems = append(problems, DerivedProblem{sid, fmt.Sprintf(textDerivedUnknown, text)})
 			case target.(*toolrt.Dict).Has("derived_from"):
-				problems = append(problems, DerivedProblem{sid, "источник " + text + " сам собирается из другого плана; укажите исходный план."})
+				problems = append(problems, DerivedProblem{sid, fmt.Sprintf(textDerivedChain, text)})
 			}
 		}
 	}
@@ -129,7 +141,7 @@ func Validate(data any, initial *toolrt.Dict) (*toolrt.Dict, error) {
 	}
 	document := data.(*toolrt.Dict)
 	if !toolrt.Equal(schema, toolrt.NewInt(1)) || !RegistryFPS(document.Value("fps")) || !toolrt.Truthy(document.Value("scenes")) {
-		return nil, valueError("Неизвестная схема или пустой сценарий.")
+		return nil, valueError(textSchema)
 	}
 	seen := map[string]bool{}
 	end := toolrt.NewInt(0)
@@ -187,7 +199,7 @@ func validateWindow(document *toolrt.Dict, scene any, seen, groups map[string]bo
 		return err
 	}
 	broken := func() error {
-		return valueError("%s: повтор, разрыв или неверная граница плана.", toolrt.Str(sid))
+		return valueError(textWindow, toolrt.Str(sid))
 	}
 	if !matched || seen[sid.(string)] {
 		return broken()
@@ -241,7 +253,7 @@ func validateWindow(document *toolrt.Dict, scene any, seen, groups map[string]bo
 			return err
 		}
 		if !found {
-			return valueError("%s: неизвестный референс.", sid.(string))
+			return valueError(textReference, sid.(string))
 		}
 	}
 	seen[sid.(string)] = true
@@ -290,7 +302,7 @@ func checkEnd(document *toolrt.Dict, end toolrt.Int) error {
 		return err
 	}
 	if order >= 0 {
-		return valueError("Монтажный конец расходится с концом песни.")
+		return valueError(textEnd)
 	}
 	return nil
 }

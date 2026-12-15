@@ -11,7 +11,7 @@
   "load_project_generation": {
     "error": {
       "type": "ValueError",
-      "message": "В generation.video не заполнены поля: resolution, aspect_ratio, watermark, duration_rule."
+      "message": {"key": "required", "kind": "video", "fields": "resolution, aspect_ratio, watermark, duration_rule"}
     }
   },
   "read_production_status": {

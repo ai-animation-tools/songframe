@@ -20,7 +20,7 @@
   "project_shot_acceptance": {
     "error": {
       "type": "ValueError",
-      "message": "plan/production-status.json: shots.M01 должен содержать scene_sha256 из 64 hex-символов."
+      "message": {"key": "entry", "path": "plan/production-status.json", "shot": "M01"}
     }
   },
   "source_video_snapshot": "{\"M01\": [\"41cf6794ba4200b839c53531555f0f3998df4cbb01a4d5cb0b94e3ca5e23947d\", \"41cf6794ba4200b839c53531555f0f3998df4cbb01a4d5cb0b94e3ca5e23947d\"], \"M02\": [null, null], \"M03\": [null, \"5b3975651c3cab92d044c096dc30a1c2d9525497457472de48c51ecb363d1f4a\"], \"M99\": [null, null]}"

@@ -11,6 +11,15 @@ import (
 	"songframe/internal/toolrt"
 )
 
+// Сообщения проверок и их параметры используются также в эталонах инструментов.
+const (
+	textShots        = `%s: shots должен быть объектом {"Mxx": {"scene_sha256": "..."}}.`
+	textReadStatus   = "Не удалось прочитать %s: %s"
+	textStatusObject = "%s должен быть объектом."
+	textEntry        = "%s: shots.%s должен содержать scene_sha256 из 64 hex-символов."
+	textDigest       = "%s: неверный отпечаток постановки %s."
+)
+
 // Принятие плана привязано к постановке: отпечаток хранится в plan/production-status.json →
 // shots.Mxx.scene_sha256. То же правило для страниц приложения применяет internal/acceptance.
 
@@ -44,20 +53,20 @@ func ReadProductionStatus(root string) (*toolrt.Dict, error) {
 			return nil, nil
 		}
 		if toolrt.IsAny(err, toolrt.OSError, toolrt.ValueError) {
-			return nil, valueError("Не удалось прочитать %s: %s", ProductionStatus, err.Error())
+			return nil, valueError(textReadStatus, ProductionStatus, err.Error())
 		}
 		return nil, err
 	}
 	status, ok := value.(*toolrt.Dict)
 	if !ok {
-		return nil, valueError("%s должен быть объектом.", ProductionStatus)
+		return nil, valueError(textStatusObject, ProductionStatus)
 	}
 	return status, nil
 }
 
 // ErrInvalidShots отличает неверный тип всего поля shots от ошибки одной
 // приёмки. Для инструментов обе причины остаются ValueError.
-var ErrInvalidShots = valueError(`%s: shots должен быть объектом {"Mxx": {"scene_sha256": "..."}}.`, ProductionStatus)
+var ErrInvalidShots = valueError(textShots, ProductionStatus)
 
 // AcceptedFingerprints — отпечатки постановки, по которым приняты
 // комплекты, {Mxx: sha} в порядке файла; nil-статус или пустой объект без shots — пусто. Неверная
@@ -79,7 +88,7 @@ func AcceptedFingerprints(status *toolrt.Dict) (*toolrt.Dict, error) {
 		}
 		text, isString := digest.(string)
 		if !ShotID.MatchString(sid) || !isString || !SHA256.MatchString(text) {
-			return nil, valueError("%s: shots.%s должен содержать scene_sha256 из 64 hex-символов.", ProductionStatus, sid)
+			return nil, valueError(textEntry, ProductionStatus, sid)
 		}
 		result.Set(sid, text)
 	}
@@ -105,7 +114,7 @@ func WithAcceptedFingerprints(status *toolrt.Dict, updates *toolrt.Dict, clearSo
 		digest := updates.Value(sid)
 		text, isString := digest.(string)
 		if !ShotID.MatchString(sid) || !isString || !SHA256.MatchString(text) {
-			return nil, valueError("%s: неверный отпечаток постановки %s.", sid, toolrt.Repr(digest))
+			return nil, valueError(textDigest, sid, toolrt.Repr(digest))
 		}
 		entry := toolrt.NewDict()
 		if previous, ok := shots.Value(sid).(*toolrt.Dict); ok {

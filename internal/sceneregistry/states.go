@@ -9,24 +9,38 @@ import (
 	"songframe/internal/toolrt"
 )
 
+// Сообщения проверок и их параметры используются также в эталонах инструментов.
+const (
+	textDelta         = "%s: изменения состояния должны быть объектом."
+	textEntity        = "%s: неверный объект состояния."
+	textProperty      = "%s: неверное свойство состояния."
+	textCycle         = "Цикл state_from: %s"
+	textUnknownSource = "%s: неизвестный источник state_from."
+	textStateFields   = "%s: нужны state_from и state_changes."
+	textStateLink     = "%s: неверная ссылка state_from."
+	textStatePhase    = "%s: неверный источник или фаза state_from."
+	textChangeKeys    = "%s: state_changes допускает только before и after."
+	textSameChanges   = "%s: повтор same не допускает своих state_changes."
+)
+
 // apply — изменения состояния delta поверх state (копия): null удаляет факт, который больше не
 // установлен (а не делает героя «чистым»), строка задаёт значение; сущность без фактов исчезает.
 func apply(state any, delta any, sid any) (*toolrt.Dict, error) {
 	result := toolrt.DeepCopy(state).(*toolrt.Dict)
 	changes, ok := delta.(*toolrt.Dict)
 	if !ok {
-		return nil, valueError("%s: изменения состояния должны быть объектом.", toolrt.Str(sid))
+		return nil, valueError(textDelta, toolrt.Str(sid))
 	}
 	for _, entity := range changes.Keys() {
 		attributes, ok := changes.Value(entity).(*toolrt.Dict)
 		if !slug.MatchString(entity) || !ok {
-			return nil, valueError("%s: неверный объект состояния.", toolrt.Str(sid))
+			return nil, valueError(textEntity, toolrt.Str(sid))
 		}
 		for _, key := range attributes.Keys() {
 			value := attributes.Value(key)
 			text, isString := value.(string)
 			if !slug.MatchString(key) || value != nil && (!isString || toolrt.Strip(text) == "") {
-				return nil, valueError("%s: неверное свойство состояния.", toolrt.Str(sid))
+				return nil, valueError(textProperty, toolrt.Str(sid))
 			}
 			if value == nil {
 				if facts, ok := result.Value(entity).(*toolrt.Dict); ok {
@@ -70,7 +84,7 @@ func (r *resolver) visit(sid any) (*toolrt.Dict, error) {
 	}
 	for _, item := range r.visiting {
 		if toolrt.Equal(item, sid) {
-			return nil, valueError("Цикл state_from: %s", joinShots(append(append([]any{}, r.visiting...), sid)))
+			return nil, valueError(textCycle, joinShots(append(append([]any{}, r.visiting...), sid)))
 		}
 	}
 	found, ok, err := r.scenes.get(sid)
@@ -78,7 +92,7 @@ func (r *resolver) visit(sid any) (*toolrt.Dict, error) {
 		return nil, err
 	}
 	if !ok {
-		return nil, valueError("%s: неизвестный источник state_from.", toolrt.Str(sid))
+		return nil, valueError(textUnknownSource, toolrt.Str(sid))
 	}
 	r.visiting = append(r.visiting, sid)
 	scene, isDict := found.(*toolrt.Dict)
@@ -86,13 +100,13 @@ func (r *resolver) visit(sid any) (*toolrt.Dict, error) {
 		return nil, toolrt.Raise(toolrt.AttributeError, "ожидается объект, получено: %s", toolrt.TypeName(found))
 	}
 	if !scene.Has("state_from") || !scene.Has("state_changes") {
-		return nil, valueError("%s: нужны state_from и state_changes.", toolrt.Str(sid))
+		return nil, valueError(textStateFields, toolrt.Str(sid))
 	}
 	source := scene.Value("state_from")
 	var phase any = "after"
 	if link, ok := source.(*toolrt.Dict); ok {
 		if link.Len() != 2 || !link.Has("scene") || !link.Has("phase") {
-			return nil, valueError("%s: неверная ссылка state_from.", toolrt.Str(sid))
+			return nil, valueError(textStateLink, toolrt.Str(sid))
 		}
 		source, phase = link.Value("scene"), link.Value("phase")
 	}
@@ -102,7 +116,7 @@ func (r *resolver) visit(sid any) (*toolrt.Dict, error) {
 		knownPhase = knownPhase || toolrt.Equal(phase, item)
 	}
 	if source != nil && !sourceIsString || !knownPhase || source == nil && !toolrt.Equal(phase, "after") {
-		return nil, valueError("%s: неверный источник или фаза state_from.", toolrt.Str(sid))
+		return nil, valueError(textStatePhase, toolrt.Str(sid))
 	}
 	changeValue, _ := toolrt.DictGet(scene, "state_changes", toolrt.NewDict())
 	changes, ok := changeValue.(*toolrt.Dict)
@@ -114,7 +128,7 @@ func (r *resolver) visit(sid any) (*toolrt.Dict, error) {
 		}
 	}
 	if !ok {
-		return nil, valueError("%s: state_changes допускает только before и after.", toolrt.Str(sid))
+		return nil, valueError(textChangeKeys, toolrt.Str(sid))
 	}
 	var incoming *toolrt.Dict
 	if source != nil {
@@ -131,7 +145,7 @@ func (r *resolver) visit(sid any) (*toolrt.Dict, error) {
 		// Повтор во вступлении использует обе границы исходного события, не копируя его изменения
 		// и не создавая второго события в сюжете.
 		if changes.Len() > 0 {
-			return nil, valueError("%s: повтор same не допускает своих state_changes.", toolrt.Str(sid))
+			return nil, valueError(textSameChanges, toolrt.Str(sid))
 		}
 		value = toolrt.DeepCopy(incoming).(*toolrt.Dict)
 	} else {

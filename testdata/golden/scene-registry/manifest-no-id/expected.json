@@ -2,7 +2,7 @@
   "load_cast": {
     "error": {
       "type": "ValueError",
-      "message": "source/manifest.json: у референса нет строкового id."
+      "message": {"key": "referenceID"}
     }
   },
   "initial_states_for": {

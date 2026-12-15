@@ -459,15 +459,48 @@ func TestInsufficientBalance(t *testing.T) {
 	}
 }
 
-// TestPriceChangedBeforeSubmit — цена изменилась между оценкой и отправкой: отказ без оплаты.
+// TestUnknownBalanceBlocksPayment — согласие на неизвестную цену не заменяет
+// сверку остатка, когда цена известна.
+func TestUnknownBalanceBlocksPayment(t *testing.T) {
+	e := newEnv(t, "test-video")
+	configure(t, e.service, `{"balance": null}`)
+	quote := e.quote()
+	if quote.Verdict != production.VerdictUnknown || quote.Credits == nil || *quote.Credits != 37 || quote.Balance != nil {
+		t.Fatalf("оценка %+v", quote)
+	}
+	check := e.beforeRefusal()
+	if _, err := e.submit(quote, quote.Token); !errors.Is(err, production.ErrQuoteRequired) {
+		t.Fatalf("отправка при неизвестном остатке: %v", err)
+	}
+	check()
+}
+
+// TestPriceChangedBeforeSubmit — после оценки и нехватка средств, и новый тариф
+// требуют повторного подтверждения, даже если денег на новую цену хватает.
 func TestPriceChangedBeforeSubmit(t *testing.T) {
 	e := newEnv(t, "test-video")
 	quote := e.quote()
 	configure(t, e.service, `{"balance": 20}`)
-	if _, err := e.submit(quote, ""); err == nil {
-		t.Fatal("отправка после изменения остатка")
+	e.rejectedSubmit(quote, "account")
+
+	configure(t, e.service, `{"balance": 42}`)
+	quote = e.quote()
+	if quote.Verdict != production.VerdictOK || quote.Credits == nil || *quote.Credits != 37 {
+		t.Fatalf("исходная оценка %+v", quote)
 	}
-	if e.paid() != 0 {
+	changed := strings.Replace(pricing, `"1080p": 7`, `"1080p": 8`, 1)
+	if err := os.WriteFile(e.pricing, []byte(changed), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e.rejectedSubmit(quote, "account")
+
+	// Новую цену (2 + 5 × 8) можно подтвердить при остатке ровно на одну отправку.
+	fresh := e.quote()
+	if fresh.Verdict != production.VerdictOK || fresh.Credits == nil || *fresh.Credits != 42 || fresh.Balance == nil || *fresh.Balance != 42 {
+		t.Fatalf("новая оценка %+v", fresh)
+	}
+	submitted(t, e, fresh)
+	if e.paid() != 1 {
 		t.Fatalf("отправок %d", e.paid())
 	}
 }

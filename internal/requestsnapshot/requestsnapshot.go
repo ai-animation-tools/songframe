@@ -113,6 +113,16 @@ func nonEmptyString(value any) bool {
 	return ok && toolrt.Strip(text) != ""
 }
 
+// requiredField указывает первое незаполненное поле спецификации.
+func requiredField(field string) string {
+	return "Поле " + field + " должно быть непустой строкой."
+}
+
+// requiredInputField отличает ошибку входа от ошибки самой спецификации.
+func requiredInputField(field string) string {
+	return "У входа нет непустого " + field + "."
+}
+
 // ValidateSpec проверяет общую форму спецификации без предположений о командах и слотах
 // провайдера. spec — любое разобранное значение JSON; нарушение — ValueError, сообщение даёт первая
 // нарушенная проверка, поэтому порядок проверок зафиксирован эталоном.
@@ -123,7 +133,7 @@ func ValidateSpec(value any) error {
 	}
 	for _, field := range []string{"provider", "command", "model", "prompt_file"} {
 		if !nonEmptyString(spec.Value(field)) {
-			return toolrt.New(toolrt.ValueError, "Поле "+field+" должно быть непустой строкой.")
+			return toolrt.New(toolrt.ValueError, requiredField(field))
 		}
 	}
 	if kind := spec.Value("kind"); !toolrt.Equal(kind, "image") && !toolrt.Equal(kind, "video") {
@@ -168,7 +178,7 @@ func ValidateSpec(value any) error {
 		}
 		for _, field := range []string{"flag", "path"} {
 			if !nonEmptyString(item.Value(field)) {
-				return toolrt.New(toolrt.ValueError, "У входа нет непустого "+field+".")
+				return toolrt.New(toolrt.ValueError, requiredInputField(field))
 			}
 		}
 		if slot, has := item.Get("slot"); has && !nonEmptyString(slot) {

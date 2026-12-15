@@ -25,7 +25,7 @@
     "expected": {
       "error": {
         "type": "ValueError",
-        "message": "Неизвестная схема запроса."
+        "message": {"key": "unknownSchema"}
       }
     }
   },
@@ -37,7 +37,7 @@
     "expected": {
       "error": {
         "type": "ValueError",
-        "message": "Неизвестная схема запроса."
+        "message": {"key": "unknownSchema"}
       }
     }
   },
@@ -67,7 +67,7 @@
     "expected": {
       "error": {
         "type": "ValueError",
-        "message": "Поле provider должно быть непустой строкой."
+        "message": {"key": "required", "field": "provider"}
       }
     }
   },
@@ -79,7 +79,7 @@
     "expected": {
       "error": {
         "type": "ValueError",
-        "message": "Поле command должно быть непустой строкой."
+        "message": {"key": "required", "field": "command"}
       }
     }
   },
@@ -91,7 +91,7 @@
     "expected": {
       "error": {
         "type": "ValueError",
-        "message": "Поле model должно быть непустой строкой."
+        "message": {"key": "required", "field": "model"}
       }
     }
   },
@@ -103,7 +103,7 @@
     "expected": {
       "error": {
         "type": "ValueError",
-        "message": "Поле prompt_file должно быть непустой строкой."
+        "message": {"key": "required", "field": "prompt_file"}
       }
     }
   },
@@ -115,7 +115,7 @@
     "expected": {
       "error": {
         "type": "ValueError",
-        "message": "Поле provider должно быть непустой строкой."
+        "message": {"key": "required", "field": "provider"}
       }
     }
   },
@@ -127,7 +127,7 @@
     "expected": {
       "error": {
         "type": "ValueError",
-        "message": "Поле provider должно быть непустой строкой."
+        "message": {"key": "required", "field": "provider"}
       }
     }
   },
@@ -139,7 +139,7 @@
     "expected": {
       "error": {
         "type": "ValueError",
-        "message": "Не указан вид результата."
+        "message": {"key": "noKind"}
       }
     }
   },
@@ -151,7 +151,7 @@
     "expected": {
       "error": {
         "type": "ValueError",
-        "message": "Не указан вид результата."
+        "message": {"key": "noKind"}
       }
     }
   },
@@ -163,7 +163,7 @@
     "expected": {
       "error": {
         "type": "ValueError",
-        "message": "Неизвестные поля запроса."
+        "message": {"key": "unknownFields"}
       }
     }
   },
@@ -175,7 +175,7 @@
     "expected": {
       "error": {
         "type": "ValueError",
-        "message": "parameters должен быть объектом."
+        "message": {"key": "parameters"}
       }
     }
   },
@@ -187,7 +187,7 @@
     "expected": {
       "error": {
         "type": "ValueError",
-        "message": "Неверное число результатов."
+        "message": {"key": "outputs"}
       }
     }
   },
@@ -199,7 +199,7 @@
     "expected": {
       "error": {
         "type": "ValueError",
-        "message": "Неверное число результатов."
+        "message": {"key": "outputs"}
       }
     }
   },
@@ -211,7 +211,7 @@
     "expected": {
       "error": {
         "type": "ValueError",
-        "message": "Неверное число результатов."
+        "message": {"key": "outputs"}
       }
     }
   },
@@ -223,7 +223,7 @@
     "expected": {
       "error": {
         "type": "ValueError",
-        "message": "inputs должен быть списком."
+        "message": {"key": "inputsList"}
       }
     }
   },
@@ -235,7 +235,7 @@
     "expected": {
       "error": {
         "type": "ValueError",
-        "message": "Неизвестные поля входа."
+        "message": {"key": "inputFields"}
       }
     }
   },
@@ -247,7 +247,7 @@
     "expected": {
       "error": {
         "type": "ValueError",
-        "message": "Неизвестные поля входа."
+        "message": {"key": "inputFields"}
       }
     }
   },
@@ -259,7 +259,7 @@
     "expected": {
       "error": {
         "type": "ValueError",
-        "message": "У входа нет непустого flag."
+        "message": {"key": "requiredInput", "field": "flag"}
       }
     }
   },
@@ -271,7 +271,7 @@
     "expected": {
       "error": {
         "type": "ValueError",
-        "message": "У входа нет непустого path."
+        "message": {"key": "requiredInput", "field": "path"}
       }
     }
   },
@@ -283,7 +283,7 @@
     "expected": {
       "error": {
         "type": "ValueError",
-        "message": "slot должен быть непустой строкой."
+        "message": {"key": "slot"}
       }
     }
   },
@@ -295,7 +295,7 @@
     "expected": {
       "error": {
         "type": "ValueError",
-        "message": "У входа нет корректного SHA-256."
+        "message": {"key": "inputSHA"}
       }
     }
   },
@@ -316,7 +316,7 @@
     "expected": {
       "error": {
         "type": "ValueError",
-        "message": "У входа нет корректного SHA-256."
+        "message": {"key": "inputSHA"}
       }
     }
   },
@@ -337,7 +337,7 @@
     "expected": {
       "error": {
         "type": "ValueError",
-        "message": "model_selection должен содержать только preferredModel, selectedModel и reason."
+        "message": {"key": "selectionFields"}
       }
     }
   },
@@ -349,7 +349,7 @@
     "expected": {
       "error": {
         "type": "ValueError",
-        "message": "model_selection должен содержать только preferredModel, selectedModel и reason."
+        "message": {"key": "selectionFields"}
       }
     }
   },
@@ -361,7 +361,7 @@
     "expected": {
       "error": {
         "type": "ValueError",
-        "message": "preferredModel должен быть идентификатором модели или null."
+        "message": {"key": "preferredModel"}
       }
     }
   },
@@ -373,7 +373,7 @@
     "expected": {
       "error": {
         "type": "ValueError",
-        "message": "preferredModel должен быть идентификатором модели или null."
+        "message": {"key": "preferredModel"}
       }
     }
   },
@@ -385,7 +385,7 @@
     "expected": {
       "error": {
         "type": "ValueError",
-        "message": "selectedModel должен совпадать с model запроса."
+        "message": {"key": "selectedModel"}
       }
     }
   },
@@ -397,7 +397,7 @@
     "expected": {
       "error": {
         "type": "ValueError",
-        "message": "reason должен быть непустой строкой с причиной выбора модели."
+        "message": {"key": "selectionReason"}
       }
     }
   },

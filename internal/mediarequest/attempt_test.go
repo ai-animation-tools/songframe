@@ -3,6 +3,7 @@ package mediarequest
 import (
 	"context"
 	"errors"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -39,12 +40,28 @@ func TestUUID7(t *testing.T) {
 	}
 }
 
-// cancellingAdapter — адаптер, у которого задание отменяют посреди отправки.
-type cancellingAdapter struct{ cancel context.CancelFunc }
+// submitProbe читает журнал при входе в провайдер. После возврата уже нельзя
+// отличить запись до отправки от запоздалой записи после неё.
+type submitProbe struct {
+	t      *testing.T
+	calls  int
+	quoted any
+	cancel context.CancelFunc
+}
 
-func (a cancellingAdapter) Submit(ctx context.Context, _ string, _, _ *toolrt.Dict, _ time.Duration) (mediaapi.SubmitResult, error) {
-	a.cancel()
-	return mediaapi.SubmitResult{}, ctx.Err()
+func (a *submitProbe) Submit(ctx context.Context, work string, request, state *toolrt.Dict, _ time.Duration) (mediaapi.SubmitResult, error) {
+	a.calls++
+	frozen, saved, err := LoadAttempt(work, true)
+	if err != nil || saved.Value("status") != "submitting" || saved.Has("generation_id") ||
+		!toolrt.Equal(saved, state) || !toolrt.Equal(frozen, request) {
+		a.t.Fatalf("при входе в провайдер запрос и журнал не соответствуют отправке: %v", err)
+	}
+	a.quoted = saved.Value("quoted_credits")
+	if a.cancel != nil {
+		a.cancel()
+		return mediaapi.SubmitResult{}, ctx.Err()
+	}
+	return mediaapi.SubmitResult{GenerationID: "gen-1"}, nil
 }
 
 // silentAdapter — адаптер без отправки (Submitter не реализован).
@@ -82,37 +99,80 @@ func prepared(t *testing.T, id string) (string, string, string) {
 // submitting, повторная отправка запрещена, исход выясняется через not-created или resume.
 func TestSubmitCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
-	defer mediaadapters.Register("cancelling", cancellingAdapter{cancel: cancel})()
+	defer cancel()
+	probe := &submitProbe{t: t, cancel: cancel}
+	defer mediaadapters.Register("cancelling", probe)()
 	root, work, sha := prepared(t, "cancelling")
-	if _, err := Submit(ctx, root, work, sha, nil, 60); err == nil || ctx.Err() == nil {
+	if _, err := Submit(ctx, root, work, sha, nil, 60); !errors.Is(err, context.Canceled) || ctx.Err() == nil {
 		t.Fatalf("ожидалась отмена, получено %v", err)
 	}
 	_, state, err := LoadAttempt(work, false)
 	if err != nil || state.Value("status") != "submitting" {
 		t.Fatalf("статус %v, %v", state.Value("status"), err)
 	}
-	if _, err := Submit(context.Background(), root, work, sha, nil, 60); err == nil || err.Error() != textAlreadySent {
-		t.Fatalf("повтор после отмены: %v", err)
+	if err := rejectedSubmit(t, root, work, sha); err.Error() != textAlreadySent || probe.calls != 1 {
+		t.Fatalf("повтор после отмены: %v, всего отправок %d", err, probe.calls)
 	}
 	if result, err := NotCreated(root, work); err != nil || result.Value("status") != "prepared" {
 		t.Fatalf("not-created: %v", err)
 	}
 }
 
-// quietAdapter — адаптер, который принимает запрос и не сообщает списание.
-type quietAdapter struct{}
-
-func (quietAdapter) Submit(context.Context, string, *toolrt.Dict, *toolrt.Dict, time.Duration) (mediaapi.SubmitResult, error) {
-	return mediaapi.SubmitResult{GenerationID: "gen-1"}, nil
+// TestSubmitJournalFailure воспроизводит отказ записи через ошибку кодирования
+// журнала. После вызова провайдера потеря его ID уже не разрешает повтор.
+func TestSubmitJournalFailure(t *testing.T) {
+	for _, phase := range []string{"submitting", "submitted"} {
+		t.Run(phase, func(t *testing.T) {
+			probe := &submitProbe{t: t}
+			defer mediaadapters.Register("quiet", probe)()
+			root, work, sha := prepared(t, "quiet")
+			saved := hooks.journal
+			defer func() { hooks.journal = saved }()
+			injected := false
+			hooks.journal = func(state *toolrt.Dict) {
+				if state.Value("status") == phase {
+					injected = true
+					state.Set("test_invalid_number", math.NaN())
+				}
+			}
+			result, err := Submit(context.Background(), root, work, sha, nil, 60)
+			if !injected || result != nil || !toolrt.Is(err, toolrt.ValueError) {
+				t.Fatalf("ожидался отказ записи, получено %v, %v", result, err)
+			}
+			_, state, err := LoadAttempt(work, true)
+			if err != nil || state.Has("generation_id") || state.Has("test_invalid_number") {
+				t.Fatalf("повреждён журнал: %v, %v", state, err)
+			}
+			if phase == "submitting" {
+				if probe.calls != 0 || state.Value("status") != "prepared" {
+					t.Fatalf("отправка без записи намерения: %d, %v", probe.calls, state)
+				}
+				return
+			}
+			if state.Value("status") != "submitting" {
+				t.Fatalf("после потери ID изменился статус: %v", state)
+			}
+			if err := rejectedSubmit(t, root, work, sha); err.Error() != textAlreadySent || probe.calls != 1 {
+				t.Fatalf("повтор после потери ID: %v, всего отправок %d", err, probe.calls)
+			}
+		})
+	}
 }
 
 // TestSubmitQuotedCredits — одобренная цена записывается в quoted_credits, credits_consumed без
 // ответа сервиса не появляется; недопустимая цена отклоняется до отправки.
 func TestSubmitQuotedCredits(t *testing.T) {
-	defer mediaadapters.Register("quiet", quietAdapter{})()
+	probe := &submitProbe{t: t}
+	defer mediaadapters.Register("quiet", probe)()
 	root, work, sha := prepared(t, "quiet")
-	if _, err := Submit(context.Background(), root, work, sha, ptr(-1), 60); err == nil || err.Error() != textQuotedCredits {
+	if err := rejectedSubmit(t, root, work, "other"); err.Error() != textConfirm {
+		t.Fatalf("чужое подтверждение: %v", err)
+	}
+	if err := rejectedQuote(t, root, work, sha, ptr(-1)); err.Error() != textQuotedCredits {
 		t.Fatalf("отрицательная цена: %v", err)
+	}
+	if probe.calls != 0 {
+		t.Fatal("вызов провайдера до согласованной отправки")
 	}
 	if _, err := Submit(context.Background(), root, work, sha, ptr(48), 60); err != nil {
 		t.Fatal(err)
@@ -121,16 +181,23 @@ func TestSubmitQuotedCredits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !toolrt.Equal(state.Value("quoted_credits"), toolrt.NewInt(48)) || state.Has("credits_consumed") || state.Value("status") != "submitted" {
-		t.Fatalf("состояние %v", state)
+	if probe.calls != 1 || !toolrt.Equal(probe.quoted, toolrt.NewInt(48)) ||
+		!toolrt.Equal(state.Value("quoted_credits"), probe.quoted) || state.Has("credits_consumed") || state.Value("status") != "submitted" {
+		t.Fatalf("отправок %d, состояние %v", probe.calls, state)
 	}
 }
 
 func ptr(value float64) *float64 { return &value }
 
-// rejectedSubmit проверяет отказ до записи, включая перезапись тех же байтов.
-// Штатный файл замка создаём заранее, чтобы сравнить все файлы без исключений.
+// rejectedSubmit проверяет отказ без переданной цены.
 func rejectedSubmit(t *testing.T, root, work, sha string) error {
+	t.Helper()
+	return rejectedQuote(t, root, work, sha, nil)
+}
+
+// rejectedQuote проверяет отказ до записи, включая перезапись тех же байтов.
+// Штатный файл замка создаём заранее, чтобы сравнить все файлы без исключений.
+func rejectedQuote(t *testing.T, root, work, sha string, quoted *float64) error {
 	t.Helper()
 	if err := withLock(work, func() error { return nil }); err != nil {
 		t.Fatal(err)
@@ -142,7 +209,7 @@ func rejectedSubmit(t *testing.T, root, work, sha string) error {
 	saved := hooks.journal
 	hooks.journal = func(*toolrt.Dict) { t.Fatal("запись попытки при отказе") }
 	defer func() { hooks.journal = saved }()
-	result, err := Submit(context.Background(), root, work, sha, nil, 60)
+	result, err := Submit(context.Background(), root, work, sha, quoted, 60)
 	if result != nil || !toolrt.Is(err, toolrt.ValueError) || strings.TrimSpace(err.Error()) == "" {
 		t.Fatalf("ожидался отказ без результата, получен результат: %t, ошибка: %v", result != nil, err)
 	}

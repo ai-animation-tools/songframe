@@ -27,8 +27,8 @@ export const Mixed: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getAllByRole('listitem')).toHaveLength(4);
-    await expect(canvas.getByRole('progressbar', { name: 'FFmpeg: выполняется проверка' })).toBeVisible();
-    await expect(canvas.getByText('Ожидает проверки')).toBeVisible();
+    await expect(canvas.getByRole('progressbar', { name: environmentTexts.checking('FFmpeg') })).toBeVisible();
+    await expect(canvas.getByText(environmentTexts.pending)).toBeVisible();
     await expect(canvas.getByText('Ресурсы не найдены.')).toBeVisible();
   }
 };
@@ -37,7 +37,7 @@ export const OptionalPrograms: Story = {
   args: { title: environmentTexts.externalGroup, category: 'external', items: environmentChecks().filter((check) => check.external) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Эти программы устанавливаются отдельно по необходимости; без них приложение работает.')).toBeVisible();
+    await expect(canvas.getByText(environmentTexts.externalExplanation)).toBeVisible();
     await expect(canvas.getByText('—')).toBeVisible();
   }
 };

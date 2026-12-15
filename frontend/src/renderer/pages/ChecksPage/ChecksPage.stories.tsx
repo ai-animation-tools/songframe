@@ -5,7 +5,7 @@ import { checksTexts } from '@shared/texts/checks';
 import { commonTexts } from '@shared/texts/common';
 import { navigationTexts } from '@shared/texts/navigation';
 import { ANCHORS } from '../../components/linkTargets';
-import { checksPageInspection, checksPageOptions, checksPageReview } from '../../testing/checksPageStories';
+import { CHECKS_PAGE_PROJECT, checksPageInspection, checksPageOptions, checksPageReview } from '../../testing/checksPageStories';
 import { ChecksPage } from './ChecksPage';
 
 const meta = {
@@ -125,8 +125,13 @@ export const ReadingFailureRetry: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const alert = within(await canvas.findByRole('alert'));
-    await alert.findByText(checksTexts.readingFailed({ source: checksTexts.readingSources.shots, reason: 'Синтетический отказ чтения планов' }));
-    await alert.findByText(checksTexts.readingFailed({ source: checksTexts.readingSources.jobs, reason: 'Синтетический отказ чтения заданий' }));
+    await expect(
+      await alert.findByText(checksTexts.readingFailed({ source: checksTexts.readingSources.shots, reason: 'Синтетический отказ чтения планов' }))
+    ).toBeVisible();
+    await expect(
+      await alert.findByText(checksTexts.readingFailed({ source: checksTexts.readingSources.jobs, reason: 'Синтетический отказ чтения заданий' }))
+    ).toBeVisible();
+    await expect(canvas.getByRole('button', { name: checksTexts.runAll })).toBeDisabled();
     await expect(canvas.getByRole('button', { name: checksTexts.runAll })).toHaveAttribute('title', expect.stringContaining(checksTexts.readingUnavailable));
     await expect(canvas.queryByText(checksTexts.scenesRequired)).toBeNull();
     // Успешные независимые чтения остаются видны рядом с ошибкой.
@@ -137,7 +142,7 @@ export const ReadingFailureRetry: Story = {
     await expect(await canvas.findByRole('button', { name: 'M01' })).toBeVisible();
     await expect(canvas.getByRole('button', { name: checksTexts.runAll })).toBeEnabled();
     await expect(checksPageInspection().reads).toEqual({ checks: 2, shots: 2, jobs: 2, reviews: 2 });
-    await expect(checksPageInspection().runAll).toEqual([]);
+    await expect(checksPageInspection()).toMatchObject({ runAll: [], runs: [], updateViews: 0, reviews: [] });
   }
 };
 
@@ -219,11 +224,21 @@ export const ReviewWatchAndRemove: Story = {
     const review = await reviewPanel(canvasElement);
     const panel = within(review);
     await panel.findByText(checksTexts.savedReviews);
+    const target = checksPageReview(['M01', 'M02']);
+    const inspection = checksPageInspection();
     await userEvent.click(panel.getByRole('button', { name: commonTexts.watch }));
     const video = review.querySelector('video');
     await expect(video).toHaveAttribute('src', expect.stringContaining('media/story-video.mp4'));
     await waitFor(() => expect(video?.duration).toBe(8));
+    await expect([...inspection.videoPaths]).toEqual([target.video]);
+    await expect(inspection.openedPaths).toEqual([]);
     await userEvent.click(panel.getByRole('button', { name: commonTexts.openFolder }));
+    await expect(inspection.openedPaths).toEqual([target.dir]);
+    // После размонтирования плеера уже нельзя проверить, снят ли источник до вызова сервиса.
+    let released = false;
+    inspection.beforeRemove = () => {
+      released = !!video && video.paused && !video.hasAttribute('src');
+    };
 
     const screen = within(canvasElement.ownerDocument.body);
     // Отмена диалога ничего не удаляет.
@@ -232,13 +247,18 @@ export const ReviewWatchAndRemove: Story = {
     await expect(within(dialog).getByText(checksTexts.deleteReviewDescription('story-video.mp4'))).toBeVisible();
     await userEvent.click(within(dialog).getByRole('button', { name: commonTexts.cancel }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await expect(checksPageInspection().removedReviews).toEqual([]);
+    await expect(inspection.removedReviews).toEqual([]);
+    await expect(review.querySelector('video')).toBe(video);
+    await expect(video).toHaveAttribute('src', expect.stringContaining('media/story-video.mp4'));
+    await expect(panel.getByTitle(target.dir)).toBeVisible();
 
     await userEvent.click(panel.getByRole('button', { name: checksTexts.deleteReview }));
     dialog = await screen.findByRole('dialog', { name: `${checksTexts.deleteReview}?` });
     await userEvent.click(within(dialog).getByRole('button', { name: commonTexts.delete }));
-    await screen.findByText(checksTexts.reviewRemoved);
-    await expect(checksPageInspection().removedReviews).toEqual([checksPageReview(['M01', 'M02']).video]);
+    await expect(await screen.findByText(checksTexts.reviewRemoved)).toBeVisible();
+    await expect(inspection.removedReviews).toEqual([{ project: CHECKS_PAGE_PROJECT, path: target.video }]);
+    await expect(released).toBe(true);
+    await expect(inspection.openedPaths).toEqual([target.dir]);
     // Плеер закрыт до удаления, список пуст.
     await waitFor(() => expect(panel.queryByText(checksTexts.savedReviews)).toBeNull());
     await expect(review.querySelector('video')).toBeNull();
@@ -253,27 +273,28 @@ export const StartPendingRetry: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText(checksTexts.sceneDataLabel);
-    const all = canvas.getByRole('button', { name: checksTexts.runAll });
-    const views = within(row(canvasElement, checksTexts.viewsLabel)).getByRole('button', { name: checksTexts.rebuildViews });
-    const single = within(row(canvasElement, checksTexts.sceneDataLabel)).getByRole('button', { name: commonTexts.run });
-    await waitFor(() => expect(all).toBeEnabled());
-    await userEvent.dblClick(all);
+    // ActionButton при блокировке добавляет обёртку подсказки. После перехода ищем текущую кнопку.
+    const all = () => canvas.getByRole('button', { name: checksTexts.runAll });
+    const views = () => within(row(canvasElement, checksTexts.viewsLabel)).getByRole('button', { name: checksTexts.rebuildViews });
+    await waitFor(() => expect(all()).toBeEnabled());
+    await userEvent.dblClick(all());
     await expect(checksPageInspection().runAll).toHaveLength(1);
-    for (const button of [all, views, single]) {
+    const single = within(row(canvasElement, checksTexts.sceneDataLabel)).getByRole('button', { name: commonTexts.run });
+    for (const button of [all(), views(), single]) {
       await expect(button).toBeDisabled();
       await expect(button).toHaveAttribute('title', expect.stringContaining(commonTexts.operationPending));
     }
     await expect(checksPageInspection().pendingStarts).toBe(1);
     checksPageInspection().releaseStart();
-    await within(canvasElement.ownerDocument.body).findByText('Синтетический отказ запуска проверки');
-    await waitFor(() => expect(views).toBeEnabled());
-    await userEvent.dblClick(views);
+    await expect(await within(canvasElement.ownerDocument.body).findByText('Синтетический отказ запуска проверки')).toBeVisible();
+    await waitFor(() => expect(views()).toBeEnabled());
+    await userEvent.dblClick(views());
     await expect(checksPageInspection().updateViews).toBe(1);
-    await expect(all).toBeDisabled();
+    await expect(all()).toBeDisabled();
     checksPageInspection().releaseStart();
     await within(canvasElement.ownerDocument.body).findByText(checksTexts.jobsDone([checksTexts.updateViewsJobTitle]), undefined, { timeout: 5000 });
-    await waitFor(() => expect(all).toBeEnabled());
-    await expect(checksPageInspection().runs).toEqual([]);
+    await waitFor(() => expect(all()).toBeEnabled());
+    await expect(checksPageInspection()).toMatchObject({ runAll: [{ strict: false, next: false }], updateViews: 1, runs: [], pendingStarts: 0, reviews: [] });
   }
 };
 

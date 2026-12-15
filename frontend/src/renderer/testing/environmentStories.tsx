@@ -7,10 +7,16 @@ import type { EnvironmentCheck, ProviderBalance } from '@shared/types';
 import { commonTexts } from '@shared/texts/common';
 import { environmentTexts } from '@shared/texts/environment';
 import { providerTexts } from '@shared/texts/providers';
+import { formatDateTime } from '../format';
 import { ActionButton } from '../components/ActionButton';
 import { EnvironmentCheckRow, type ProviderAuthStatus, type ProviderLogin } from '../pages/EnvironmentPage/components/EnvironmentCheckRow';
 import { EnvironmentDiagnostics } from '../pages/EnvironmentPage/components/EnvironmentDiagnostics';
 
+export const STORY_BALANCE = { credits: 1250, checkedAt: '2026-11-22T10:15:30.000Z' };
+// Поиск по тексту нормализует неразрывный пробел между разрядами.
+export const STORY_BALANCE_TEXT = environmentTexts
+  .balance({ credits: STORY_BALANCE.credits, checkedAt: formatDateTime(STORY_BALANCE.checkedAt) })
+  .replaceAll('\u00a0', ' ');
 export const ENVIRONMENT_STORY_PROVIDER = 'story-media-provider';
 export const ENVIRONMENT_STORY_LOGIN_URL = 'https://provider.example.invalid/authorize?session=storybook';
 export const ENVIRONMENT_STORY_LONG_PATH =

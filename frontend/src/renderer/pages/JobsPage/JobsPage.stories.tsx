@@ -7,6 +7,7 @@ import { componentsTexts } from '@shared/texts/components';
 import type { PreviousSessionInfo } from '@shared/types';
 import { draftDialogOptions, retryJob } from '../../testing/dialogDraftStories';
 import { checkDraftDialog } from '../../testing/dialogDraftPlay';
+import { formatDateTime } from '../../format';
 import { JobsPage } from './JobsPage';
 import { createAgentListStory, createJobHistoryStory, createToolLogStory } from '../../testing/jobHistoryStories';
 const meta = { title: 'Страницы/Задания', component: JobsPage, tags: ['!autodocs'], parameters: { songframe: draftDialogOptions(true) } } satisfies Meta<
@@ -49,10 +50,12 @@ export const PreviousSessionCrashed: Story = {
     const canvas = within(canvasElement);
     const alert = await canvas.findByText(jobsTexts.previousCrashTitle);
     await expect(alert).toBeVisible();
-    await expect(canvas.getByText(/версия 1\.1\.0/)).toBeVisible();
+    const warning = within(canvas.getByRole('alert'));
+    await expect(warning.getByText(jobsTexts.previousCrash({ startedAt: formatDateTime('2026-11-20T08:15:30.000Z'), version: '1.1.0' }))).toBeVisible();
+    await expect(canvas.getByRole('alert')).toHaveTextContent('1.1.0');
     const before = crashSaved.count;
-    await userEvent.click(within(alert.closest('[role="alert"]') as HTMLElement).getByRole('button', { name: jobsTexts.saveReportShort }));
-    await expect(await canvas.findByText(/Отчёт сохранён: \/mock\/songframe-diagnostics\.txt/)).toBeVisible();
+    await userEvent.click(warning.getByRole('button', { name: jobsTexts.saveReportShort }));
+    await expect(await canvas.findByText(jobsTexts.reportSaved({ path: '/mock/songframe-diagnostics.txt' }))).toBeVisible();
     await expect(crashSaved.count).toBe(before + 1);
   }
 };

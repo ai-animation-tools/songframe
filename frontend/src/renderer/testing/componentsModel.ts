@@ -82,7 +82,8 @@ export function createComponentsModel(
   let installFailures = options.failInstallOnce ? 1 : 0,
     catalogFailures = options.failCatalogOnce ? 1 : 0;
   let connectFailures = options.failConnectOnce ? 1 : 0;
-  let connections = 0,
+  let cancellations = 0,
+    connections = 0,
     directInstalls = 0;
   let lastRequest: string[] = [];
   let checks = 0,
@@ -263,6 +264,7 @@ export function createComponentsModel(
       throw new Error('UI должен использовать единый Download или Connect.');
     },
     cancelInstall: async () => {
+      cancellations++;
       installation = installationFixture('cancelled');
     },
     chooseDirectory: async (component) => {
@@ -279,11 +281,19 @@ export function createComponentsModel(
     installation: () => installation,
     installCalls: () => installs,
     lastRequest: () => [...lastRequest],
-    counters: () => ({ checks, reads, manualChecks, installs, connections, directInstalls })
+    counters: () => ({ checks, reads, manualChecks, installs, connections, directInstalls, cancellations })
   };
 }
 
 type ComponentsModel = ReturnType<typeof createComponentsModel>;
+
+let currentModel: ComponentsModel | undefined;
+
+/** История читает счётчики той же модели, которая обслуживает текущую страницу. */
+export function componentsInspection(): ComponentsModel {
+  if (!currentModel) throw new Error('Модель компонентов не открыта.');
+  return currentModel;
+}
 
 /** Снимок приложения витрины: от localDir страница строит папку компонентов по умолчанию. */
 const storyAppState: AppState = {
@@ -304,6 +314,9 @@ export function componentsStoryOptions(source: ComponentsModel | Parameters<type
     shell: 'page',
     route,
     app: { state: storyAppState },
-    createApi: () => ({ components: ('api' in source ? source : createComponentsModel(source)).api })
+    createApi: () => {
+      currentModel = 'api' in source ? source : createComponentsModel(source);
+      return { components: currentModel.api };
+    }
   };
 }

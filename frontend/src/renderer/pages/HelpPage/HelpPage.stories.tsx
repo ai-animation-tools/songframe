@@ -2,6 +2,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { AGENT_PROVIDER_IDS, AGENT_PROVIDERS } from '@shared/agent-providers';
+import { helpTexts } from '@shared/texts/help';
 import type { StoryOptions } from '../../testing/storybook';
 import { HelpPage } from './HelpPage';
 import { ANCHOR_HIGHLIGHT_ATTR } from '../../hooks/useAnchorTarget';
@@ -20,23 +21,29 @@ export const NeutralInstructions: Story = {
   tags: ['ci'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const search = canvas.getByRole('searchbox', { name: 'Поиск по справке' });
+    const search = canvas.getByRole('searchbox', { name: helpTexts.search });
     await userEvent.type(search, 'предложения ИИ');
-    const setup = canvasElement.querySelector('#agent-setup');
+    const setup = canvasElement.querySelector<HTMLElement>('#agent-setup')!;
+    await expect(setup).toBeVisible();
+    const settings = within(setup).getByRole('link', { name: '«Настройках»' });
+    await expect(settings).toBeVisible();
+    await expect(settings).toHaveAttribute('href', '/settings');
     await expect(setup).toHaveTextContent('Установите и авторизуйте внешнего агента, затем выберите его в «Настройках» и проверьте доступность.');
     await userEvent.clear(search);
     await userEvent.type(search, 'Подготовка приложения и вход');
     const environment = canvasElement.querySelector('#environment-check');
+    await expect(environment).toBeVisible();
     await expect(environment).toHaveTextContent('Внешнего агента нужно установить и авторизовать отдельно, если нужны его предложения.');
     await expect(environment).toHaveTextContent('Внешний агент запускается из приложения в Linux и Windows.');
     await userEvent.clear(search);
     await userEvent.type(search, 'провайдер');
     const provider = canvasElement.querySelector('#provider');
+    await expect(provider).toBeVisible();
     await expect(provider).toHaveTextContent('Провайдер изображений, которого исполняет программа-агент, доступен при любом выбранном агенте и без агента');
     // Имена допустимы в найденных синонимах, а общие объяснения не зависят от состава реестра.
     for (const id of AGENT_PROVIDER_IDS) {
-      await expect(setup?.textContent ?? '').not.toContain(AGENT_PROVIDERS[id].title);
-      await expect(environment?.textContent ?? '').not.toContain(AGENT_PROVIDERS[id].title);
+      await expect(setup).not.toHaveTextContent(AGENT_PROVIDERS[id].title);
+      await expect(environment).not.toHaveTextContent(AGENT_PROVIDERS[id].title);
       await expect(provider).not.toHaveTextContent(AGENT_PROVIDERS[id].title);
     }
   }
@@ -46,14 +53,14 @@ export const SearchByAgentName: Story = {
   name: 'Поиск по имени агента из реестра',
   tags: ['ci'],
   play: async ({ canvasElement }) => {
-    const search = within(canvasElement).getByRole('searchbox', { name: 'Поиск по справке' });
+    const search = within(canvasElement).getByRole('searchbox', { name: helpTexts.search });
     for (const id of AGENT_PROVIDER_IDS) {
       await userEvent.clear(search);
       await userEvent.type(search, AGENT_PROVIDERS[id].title);
       for (const articleId of ['agent', 'agent-setup']) {
         const article = canvasElement.querySelector(`#${articleId}`);
         await expect(article).toBeVisible();
-        await expect(article).toHaveTextContent(`Также называется: ${AGENT_PROVIDERS[id].title}`);
+        await expect(article).toHaveTextContent(helpTexts.aliases.replace('{aliases}', AGENT_PROVIDERS[id].title));
       }
     }
   }
@@ -65,6 +72,7 @@ export const ArticleLink: Story = {
   parameters: { songframe: { route: '/help?anchor=saved-looks', shell: 'page' } satisfies StoryOptions },
   play: async ({ canvasElement }) => {
     const article = canvasElement.querySelector('#saved-looks');
+    await expect(article).toBeVisible();
     await expect(article).toHaveTextContent('Сохранённый образ');
     await waitFor(() => expect(article).toHaveAttribute(ANCHOR_HIGHLIGHT_ATTR));
   }

@@ -1,4 +1,5 @@
 /** Сводка использует настоящую классификацию ресурсов, ошибок и необязательных зависимостей. */
+import { commonTexts } from '@shared/texts/common';
 import { environmentTexts } from '@shared/texts/environment';
 import { providerTexts } from '@shared/texts/providers';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -25,9 +26,10 @@ export const OptionalMissing: Story = {
   args: { checks: environmentChecks() },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('alert')).toHaveTextContent('Ресурсы и библиотеки приложения доступны.');
+    await expect(canvas.getByRole('alert')).toBeVisible();
+    await expect(canvas.getByRole('alert')).toHaveTextContent(environmentTexts.resourcesAvailable);
     await expect(canvas.getAllByText('—')).toHaveLength(1);
-    await expect(canvas.getByText('Внешние программы — по необходимости')).toBeVisible();
+    await expect(canvas.getByText(environmentTexts.externalGroup)).toBeVisible();
     await expect(canvas.getByText('Git LFS')).toBeVisible();
     await expect(canvas.getByText(environmentTexts.gitLfsMissing)).toBeVisible();
     await expect(canvas.getByText('git version 2.43.0')).toBeVisible();
@@ -43,7 +45,8 @@ export const GitMissing: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('alert')).toHaveTextContent('Ресурсы и библиотеки приложения доступны.');
+    await expect(canvas.getByRole('alert')).toBeVisible();
+    await expect(canvas.getByRole('alert')).toHaveTextContent(environmentTexts.resourcesAvailable);
     await expect(canvas.getAllByText('—')).toHaveLength(2);
     await expect(canvas.getAllByText('Команда не найдена: git')).toHaveLength(2);
   }
@@ -53,17 +56,17 @@ export const CoreFailure: Story = {
   args: { checks: environmentChecks().map((check) => (check.id === 'story-provider-client' ? { ...check, ok: false, detail: 'Клиент не найден.' } : check)) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('alert')).toHaveTextContent('Без этого приложение работает не полностью: Клиент провайдера изображений.');
-    await expect(canvas.queryByText('Ресурсы и библиотеки приложения доступны.')).not.toBeInTheDocument();
+    await expect(canvas.getByRole('alert')).toBeVisible();
+    await expect(canvas.getByRole('alert')).toHaveTextContent(environmentTexts.missingCore(environmentCheck().label));
+    await expect(canvas.queryByText(environmentTexts.resourcesAvailable)).not.toBeInTheDocument();
   }
 };
 export const ProductionFailure: Story = {
   name: 'Просмотр работает · производство требует зависимости',
   args: { checks: environmentChecks().map((check) => (check.id === 'ffmpeg' ? { ...check, ok: false, detail: 'FFmpeg не найден.' } : check)) },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('alert')).toHaveTextContent(
-      'Просмотр и редактирование работают. Не найдены локальные зависимости: Встроенный FFmpeg.'
-    );
+    await expect(within(canvasElement).getByRole('alert')).toBeVisible();
+    await expect(within(canvasElement).getByRole('alert')).toHaveTextContent(environmentTexts.missingProduction('Встроенный FFmpeg'));
   }
 };
 export const PartialProgress: Story = {
@@ -88,12 +91,13 @@ export const RunAndFinish: Story = {
   render: () => <EnvironmentDiagnosticsStory />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Проверка среды ещё не выполнена.')).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: 'Проверить' }));
-    await expect(canvas.getByRole('button', { name: 'Проверка' })).toBeDisabled();
-    await canvas.findByRole('progressbar', { name: 'Клиент провайдера изображений: выполняется проверка' });
-    await canvas.findByText('Ресурсы и библиотеки приложения доступны.');
-    await expect(canvas.getByRole('button', { name: 'Проверить' })).toBeEnabled();
+    await expect(canvas.getByText(environmentTexts.notChecked)).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.check }));
+    await expect(canvas.getByRole('button', { name: commonTexts.checking })).toBeDisabled();
+    await canvas.findByRole('progressbar', { name: environmentTexts.checking(environmentCheck().label) });
+    await expect(await canvas.findByText(environmentTexts.resourcesAvailable)).toBeVisible();
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(4);
+    await expect(canvas.getByRole('button', { name: commonTexts.check })).toBeEnabled();
     await expect(canvas.queryByRole('progressbar')).not.toBeInTheDocument();
   }
 };
@@ -102,13 +106,15 @@ export const FailureAndRetry: Story = {
   render: () => <EnvironmentDiagnosticsStory failFirst />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Проверить' }));
-    await canvas.findByText('Не удалось завершить проверку: Демонстрационный worker завершился без ответа. Показаны последние доступные результаты.');
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.check }));
+    await expect(await canvas.findByText(environmentTexts.checkInterrupted('Демонстрационный worker завершился без ответа'))).toBeVisible();
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(1);
     await expect(canvas.getByText(providerTexts.bundledClient)).toBeVisible();
     await expect(canvas.queryByRole('progressbar')).not.toBeInTheDocument();
-    await userEvent.click(canvas.getByRole('button', { name: 'Проверить' }));
-    await canvas.findByText('Ресурсы и библиотеки приложения доступны.');
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.check }));
+    await expect(await canvas.findByText(environmentTexts.resourcesAvailable)).toBeVisible();
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(4);
     await waitFor(() => expect(canvas.getAllByRole('alert')).toHaveLength(1));
-    await expect(canvas.getByRole('button', { name: 'Проверить' })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: commonTexts.check })).toBeEnabled();
   }
 };

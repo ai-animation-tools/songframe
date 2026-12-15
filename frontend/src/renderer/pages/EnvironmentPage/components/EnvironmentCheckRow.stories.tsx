@@ -3,9 +3,12 @@ import { environmentTexts } from '@shared/texts/environment';
 import { providerTexts } from '@shared/texts/providers';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { OFFLINE_MESSAGE } from '../../../network';
 import { List } from '@mui/material';
 import { EnvironmentCheckRow } from './EnvironmentCheckRow';
 import {
+  STORY_BALANCE,
+  STORY_BALANCE_TEXT,
   ENVIRONMENT_STORY_LOGIN_URL,
   ENVIRONMENT_STORY_LONG_PATH,
   EnvironmentProviderStory,
@@ -33,8 +36,8 @@ export const Running: Story = {
   args: { check: environmentCheck({ ok: false, status: 'running' }) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('progressbar', { name: 'Клиент провайдера изображений: выполняется проверка' })).toBeVisible();
-    await expect(canvas.getByText('Проверка выполняется')).toBeVisible();
+    await expect(canvas.getByRole('progressbar', { name: environmentTexts.checking(environmentCheck().label) })).toBeVisible();
+    await expect(canvas.getByText(environmentTexts.running)).toBeVisible();
     await expect(canvas.queryByText(providerTexts.bundledClient)).not.toBeInTheDocument();
   }
 };
@@ -107,11 +110,11 @@ export const CheckingAuth: Story = {
   render: () => <EnvironmentProviderStory initialStatus="checking" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const button = canvas.getByRole('button', { name: 'Проверка входа' });
+    const button = canvas.getByRole('button', { name: environmentTexts.checkingLogin });
     await expect(button).toBeDisabled();
     await userEvent.hover(button.parentElement!);
     const tooltip = await within(canvasElement.ownerDocument.body).findByRole('tooltip');
-    await expect(tooltip).toHaveTextContent('Дождитесь окончания проверки входа.');
+    await expect(tooltip).toHaveTextContent(environmentTexts.waitForAuth);
   }
 };
 export const WaitingLogin: Story = {
@@ -119,13 +122,13 @@ export const WaitingLogin: Story = {
   render: () => <EnvironmentProviderStory initialWaiting />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const link = canvas.getByRole('link', { name: 'откройте страницу входа' });
+    const link = canvas.getByRole('link', { name: environmentTexts.openLogin });
     await expect(link).toHaveAttribute('href', ENVIRONMENT_STORY_LOGIN_URL);
     await expect(link).toHaveAttribute('target', '_blank');
     await expect(link).toHaveAttribute('rel', 'noreferrer');
-    await userEvent.click(canvas.getByRole('button', { name: 'Отменить вход' }));
+    await userEvent.click(canvas.getByRole('button', { name: environmentTexts.cancelLogin }));
     await expect(canvas.queryByRole('link')).not.toBeInTheDocument();
-    await expect(canvas.getByRole('button', { name: 'Войти' })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: environmentTexts.login })).toBeEnabled();
     await expect(canvas.getByText('Вход отменён. Демонстрационный аккаунт не подключён.')).toBeVisible();
   }
 };
@@ -134,16 +137,16 @@ export const LoginAndCancel: Story = {
   render: () => <EnvironmentProviderStory allowCompletion />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Войти' }));
-    await expect(canvas.getByRole('link', { name: 'откройте страницу входа' })).toHaveAttribute('href', ENVIRONMENT_STORY_LOGIN_URL);
-    await userEvent.click(canvas.getByRole('button', { name: 'Отменить вход' }));
+    await userEvent.click(canvas.getByRole('button', { name: environmentTexts.login }));
+    await expect(canvas.getByRole('link', { name: environmentTexts.openLogin })).toHaveAttribute('href', ENVIRONMENT_STORY_LOGIN_URL);
+    await userEvent.click(canvas.getByRole('button', { name: environmentTexts.cancelLogin }));
     await expect(canvas.queryByRole('link')).not.toBeInTheDocument();
-    await userEvent.click(canvas.getByRole('button', { name: 'Войти' }));
+    await userEvent.click(canvas.getByRole('button', { name: environmentTexts.login }));
     await userEvent.click(canvas.getByRole('button', { name: 'Подтвердить вход в модели' }));
-    await expect(canvas.getByText('Вход выполнен.')).toBeVisible();
-    await expect(canvas.getByRole('button', { name: 'Сменить аккаунт' })).toBeEnabled();
+    await expect(canvas.getByText(environmentTexts.authenticated)).toBeVisible();
+    await expect(canvas.getByRole('button', { name: environmentTexts.changeAccount })).toBeEnabled();
     await expect(canvas.queryByRole('link')).not.toBeInTheDocument();
-    await expect(canvas.queryByRole('button', { name: 'Отменить вход' })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('button', { name: environmentTexts.cancelLogin })).not.toBeInTheDocument();
   }
 };
 export const CheckRetry: Story = {
@@ -151,12 +154,12 @@ export const CheckRetry: Story = {
   render: () => <EnvironmentProviderStory initialStatus="unknown" failCheckOnce />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Проверить вход' }));
-    await expect(canvas.getByRole('button', { name: 'Проверка входа' })).toBeDisabled();
-    await canvas.findByText('Не удалось проверить вход: демонстрационный ответ недоступен. Повторите проверку.');
-    await userEvent.click(canvas.getByRole('button', { name: 'Проверить вход' }));
-    await waitFor(() => expect(canvas.getByRole('button', { name: 'Сменить аккаунт' })).toBeEnabled());
-    await expect(canvas.getByText('Вход выполнен.')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: environmentTexts.checkLogin }));
+    await expect(canvas.getByRole('button', { name: environmentTexts.checkingLogin })).toBeDisabled();
+    await expect(await canvas.findByText('Не удалось проверить вход: демонстрационный ответ недоступен. Повторите проверку.')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: environmentTexts.checkLogin }));
+    await waitFor(() => expect(canvas.getByRole('button', { name: environmentTexts.changeAccount })).toBeEnabled());
+    await expect(canvas.getByText(environmentTexts.authenticated)).toBeVisible();
   }
 };
 export const Offline: Story = {
@@ -164,13 +167,13 @@ export const Offline: Story = {
   render: () => <EnvironmentProviderStory offline />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const button = canvas.getByRole('button', { name: 'Войти' });
+    const button = canvas.getByRole('button', { name: environmentTexts.login });
     await expect(button).toBeDisabled();
     const wrapper = button.parentElement!;
     wrapper.focus();
     await expect(wrapper).toHaveFocus();
     const tooltip = await within(canvasElement.ownerDocument.body).findByRole('tooltip');
-    await expect(tooltip).toHaveTextContent('Нет подключения к сети');
+    await expect(tooltip).toHaveTextContent(OFFLINE_MESSAGE);
     await expect(canvas.queryByRole('link')).not.toBeInTheDocument();
   }
 };
@@ -178,30 +181,32 @@ export const CheckPendingLoginBlocked: Story = {
   name: 'Среда ещё не проверена · вход недоступен',
   render: () => <EnvironmentProviderStory checkStatus="pending" />,
   play: async ({ canvasElement }) => {
-    const button = within(canvasElement).getByRole('button', { name: 'Войти' });
+    const button = within(canvasElement).getByRole('button', { name: environmentTexts.login });
     await expect(button).toBeDisabled();
-    await expect(button).toHaveAttribute('title', 'Дождитесь окончания проверки среды.');
+    await expect(button).toHaveAttribute('title', environmentTexts.waitForEnvironment);
   }
 };
 export const ClientUnavailable: Story = {
   name: 'Клиент недоступен · вход требует исправления среды',
   render: () => <EnvironmentProviderStory checkOk={false} />,
   play: async ({ canvasElement }) => {
-    const button = within(canvasElement).getByRole('button', { name: 'Войти' });
+    const button = within(canvasElement).getByRole('button', { name: environmentTexts.login });
     await expect(button).toBeDisabled();
-    await expect(button).toHaveAttribute('title', 'Сначала устраните проблему, указанную в этой строке, и повторите проверку.');
+    await expect(button).toHaveAttribute('title', environmentTexts.fixCheckProblem);
   }
 };
-const STORY_BALANCE = { credits: 1250, checkedAt: '2026-11-22T10:15:30.000Z' };
 export const BalanceShown: Story = {
   name: 'Вход выполнен · остаток кредитов со временем запроса',
   tags: ['ci'],
   render: () => <EnvironmentProviderStory initialStatus="authenticated" balance={STORY_BALANCE} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Вход выполнен.')).toBeVisible();
-    await expect(canvas.getByText(/^Остаток: 1\s250 кредитов · запрошен .*2026/)).toBeVisible();
-    await expect(canvas.getByRole('button', { name: 'Сменить аккаунт' })).toBeEnabled();
+    await expect(canvas.getByText(environmentTexts.authenticated)).toBeVisible();
+    const balance = canvas.getByText(STORY_BALANCE_TEXT);
+    await expect(balance).toBeVisible();
+    await expect(balance).toHaveTextContent(/1\s250 кредитов/);
+    await expect(balance).toHaveTextContent('2026');
+    await expect(canvas.getByRole('button', { name: environmentTexts.changeAccount })).toBeEnabled();
   }
 };
 export const BalanceUnavailable: Story = {
@@ -210,8 +215,9 @@ export const BalanceUnavailable: Story = {
   render: () => <EnvironmentProviderStory initialStatus="authenticated" balance={null} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Вход выполнен.')).toBeVisible();
+    await expect(canvas.getByText(environmentTexts.authenticated)).toBeVisible();
     await expect(canvas.queryByText(/Остаток/)).not.toBeInTheDocument();
+    await expect(canvas.queryByText(STORY_BALANCE_TEXT)).not.toBeInTheDocument();
   }
 };
 export const BalanceHiddenWithoutLogin: Story = {
@@ -219,7 +225,8 @@ export const BalanceHiddenWithoutLogin: Story = {
   render: () => <EnvironmentProviderStory initialStatus="unauthenticated" balance={STORY_BALANCE} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Вход не выполнен.')).toBeVisible();
+    await expect(canvas.getByText(environmentTexts.unauthenticated)).toBeVisible();
     await expect(canvas.queryByText(/Остаток/)).not.toBeInTheDocument();
+    await expect(canvas.queryByText(STORY_BALANCE_TEXT)).not.toBeInTheDocument();
   }
 };

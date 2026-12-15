@@ -6,7 +6,7 @@
  */
 import type { CheckId, CheckInfo, CheckOptions, JobInfo, ReviewInfo, ReviewOptions, ShotProduction } from '@shared/types';
 import { checksTexts } from '@shared/texts/checks';
-import type { StoryOptions } from './storybook';
+import { storyFileUrl, type StoryOptions } from './storybook';
 
 export const CHECKS_PAGE_PROJECT = '/mock/checks-project';
 
@@ -64,7 +64,10 @@ interface ChecksPageInspection {
   pendingStarts: number;
   releaseStart: () => void;
   reviews: ReviewOptions[];
-  removedReviews: string[];
+  openedPaths: string[];
+  videoPaths: Set<string>;
+  removedReviews: { project: string; path: string }[];
+  beforeRemove?: () => void;
   /** Чтения считают отдельно: отказ первого вызова не подменяется отказом предметного действия. */
   reads: Record<ChecksPageReadingSource, number>;
 }
@@ -109,6 +112,8 @@ export function checksPageOptions({
         pendingStarts: 0,
         releaseStart: () => undefined,
         reviews: [],
+        openedPaths: [],
+        videoPaths: new Set(),
         removedReviews: [],
         reads: { checks: 0, shots: 0, jobs: 0, reviews: 0 }
       };
@@ -214,8 +219,9 @@ export function checksPageOptions({
             read('reviews');
             return structuredClone(reviews);
           },
-          removeReview: async (_project, path) => {
-            inspection.removedReviews.push(path);
+          removeReview: async (project, path) => {
+            inspection.beforeRemove?.();
+            inspection.removedReviews.push({ project, path });
             if (!reviews.some((review) => review.video === path)) throw new Error(checksTexts.reviewNotFound);
             reviews = reviews.filter((review) => review.video !== path);
           }
@@ -238,7 +244,16 @@ export function checksPageOptions({
             };
           }
         },
-        shell: { openPath: async () => undefined }
+        shell: {
+          openPath: async (path) => {
+            inspection.openedPaths.push(path);
+          },
+          // Разные каталоги пробы дают одинаковый URL медиа в витрине. Сохраняем исходный путь.
+          fileUrl: (path) => {
+            inspection.videoPaths.add(path);
+            return storyFileUrl(path);
+          }
+        }
       };
     }
   };

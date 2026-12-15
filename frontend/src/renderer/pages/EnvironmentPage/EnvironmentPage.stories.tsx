@@ -3,7 +3,13 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { ProviderBalance } from '@shared/types';
 import { environmentTexts } from '@shared/texts/environment';
-import { ENVIRONMENT_STORY_LOGIN_URL, ENVIRONMENT_STORY_PROVIDER, environmentProviderCheck } from '../../testing/environmentStories';
+import {
+  STORY_BALANCE,
+  STORY_BALANCE_TEXT,
+  ENVIRONMENT_STORY_LOGIN_URL,
+  ENVIRONMENT_STORY_PROVIDER,
+  environmentProviderCheck
+} from '../../testing/environmentStories';
 import type { StoryOptions } from '../../testing/storybook';
 import { EnvironmentPage } from './EnvironmentPage';
 
@@ -11,7 +17,7 @@ const meta = { title: 'Страницы/Окружение', component: Environm
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const calls = { balance: 0, login: 0, cancel: 0 };
+const calls = { balance: [] as string[], login: [] as string[], cancel: [] as string[], external: [] as string[] };
 
 /**
  * Модель API: вход выполнен сразу (loggedIn) либо после loginProvider; остаток отдаёт balances по очереди
@@ -31,30 +37,33 @@ function environmentPageOptions({
     createApi: () => {
       let authenticated = loggedIn;
       let active = resumeLogin;
-      calls.balance = 0;
-      calls.login = 0;
-      calls.cancel = 0;
+      calls.balance.length = 0;
+      calls.external.length = 0;
+      calls.login.length = 0;
+      calls.cancel.length = 0;
       return {
+        shell: {
+          openExternal: async (url: string) => {
+            calls.external.push(url);
+          }
+        },
         environment: {
           check: async () => [environmentProviderCheck()],
           activeLogins: async (): Promise<Record<string, string>> => (active ? { [ENVIRONMENT_STORY_PROVIDER]: ENVIRONMENT_STORY_LOGIN_URL } : {}),
           providerAuth: async () => ({ status: authenticated ? ('authenticated' as const) : ('unauthenticated' as const) }),
           providerBalance: async (provider: string) => {
+            calls.balance.push(provider);
             if (provider !== ENVIRONMENT_STORY_PROVIDER) return null;
-            const value = balances[Math.min(calls.balance, balances.length - 1)] ?? null;
-            calls.balance += 1;
-            return value;
+            return balances[Math.min(calls.balance.length - 1, balances.length - 1)] ?? null;
           },
-          loginProvider: async () => {
-            calls.login += 1;
+          loginProvider: async (provider: string) => {
+            calls.login.push(provider);
             authenticated = true;
-            return { ok: true, message: 'Вход выполнен.' };
+            return { ok: true, message: environmentTexts.authenticated };
           },
           cancelLogin: async (provider: string) => {
-            if (provider === ENVIRONMENT_STORY_PROVIDER) {
-              active = false;
-              calls.cancel += 1;
-            }
+            calls.cancel.push(provider);
+            if (provider === ENVIRONMENT_STORY_PROVIDER) active = false;
           }
         }
       };
@@ -62,17 +71,15 @@ function environmentPageOptions({
   };
 }
 
-const BALANCE_TEXT = /^Остаток: 1\s250 кредитов · запрошен /;
-
 export const BalanceAfterOpen: Story = {
   name: 'Вход выполнен · остаток появляется после открытия',
   tags: ['ci'],
-  parameters: { songframe: environmentPageOptions({ loggedIn: true, balances: [{ credits: 1250, checkedAt: '2026-11-22T10:15:30.000Z' }] }) },
+  parameters: { songframe: environmentPageOptions({ loggedIn: true, balances: [STORY_BALANCE] }) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByText('Вход выполнен.')).toBeVisible();
-    await expect(await canvas.findByText(BALANCE_TEXT)).toBeVisible();
-    await expect(calls.balance).toBe(1);
+    await expect(await canvas.findByText(environmentTexts.authenticated)).toBeVisible();
+    await expect(await canvas.findByText(STORY_BALANCE_TEXT)).toBeVisible();
+    await expect(calls).toEqual({ balance: [ENVIRONMENT_STORY_PROVIDER], login: [], cancel: [], external: [] });
   }
 };
 
@@ -82,11 +89,14 @@ export const BalanceUnavailable: Story = {
   parameters: { songframe: environmentPageOptions({ loggedIn: true, balances: [null] }) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByText('Вход выполнен.')).toBeVisible();
-    await waitFor(() => expect(calls.balance).toBe(1));
+    await expect(await canvas.findByText(environmentTexts.authenticated)).toBeVisible();
+    await waitFor(() => expect(calls.balance).toEqual([ENVIRONMENT_STORY_PROVIDER]));
     await expect(canvas.queryByText(/Остаток/)).not.toBeInTheDocument();
     // На странице остаётся сводка диагностики; ни одно предупреждение не говорит об остатке.
-    await expect(canvas.queryAllByRole('alert').some((alert) => /остат/i.test(alert.textContent ?? ''))).toBe(false);
+    const summary = canvas.getByRole('alert');
+    await expect(summary).toBeVisible();
+    await expect(summary.textContent).toBe(environmentTexts.resourcesAvailable);
+    await expect(canvas.getByRole('button', { name: environmentTexts.changeAccount })).toBeEnabled();
   }
 };
 
@@ -96,8 +106,8 @@ export const NoBalanceWithoutLogin: Story = {
   parameters: { songframe: environmentPageOptions({ loggedIn: false, balances: [{ credits: 10, checkedAt: '2026-11-22T10:15:30.000Z' }] }) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByText('Вход не выполнен.')).toBeVisible();
-    await expect(calls.balance).toBe(0);
+    await expect(await canvas.findByText(environmentTexts.unauthenticated)).toBeVisible();
+    await expect(calls).toEqual({ balance: [], login: [], cancel: [], external: [] });
     await expect(canvas.queryByText(/Остаток/)).not.toBeInTheDocument();
   }
 };
@@ -105,14 +115,17 @@ export const NoBalanceWithoutLogin: Story = {
 export const BalanceAfterLogin: Story = {
   name: 'Вход → остаток запрашивается заново',
   tags: ['ci'],
-  parameters: { songframe: environmentPageOptions({ loggedIn: false, balances: [{ credits: 1250, checkedAt: '2026-11-22T10:15:30.000Z' }] }) },
+  parameters: { songframe: environmentPageOptions({ loggedIn: false, balances: [STORY_BALANCE] }) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const login = await canvas.findByRole('button', { name: 'Войти' });
+    const login = await canvas.findByRole('button', { name: environmentTexts.login });
     await waitFor(() => expect(login).toBeEnabled());
+    await expect(calls.balance).toEqual([]);
     await userEvent.click(login);
-    await expect(await canvas.findByText(BALANCE_TEXT)).toBeVisible();
-    await expect(canvas.getByRole('button', { name: 'Сменить аккаунт' })).toBeEnabled();
+    await expect(await within(canvas.getByRole('listitem')).findByText(environmentTexts.authenticated)).toBeVisible();
+    await expect(await canvas.findByText(STORY_BALANCE_TEXT)).toBeVisible();
+    await expect(canvas.getByRole('button', { name: environmentTexts.changeAccount })).toBeEnabled();
+    await expect(calls).toEqual({ login: [ENVIRONMENT_STORY_PROVIDER], balance: [ENVIRONMENT_STORY_PROVIDER], cancel: [], external: [] });
   }
 };
 
@@ -122,11 +135,15 @@ export const ResumeLogin: Story = {
   parameters: { songframe: environmentPageOptions({ loggedIn: false, balances: [null], resumeLogin: true }) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByRole('link', { name: environmentTexts.openLogin })).toHaveAttribute('href', ENVIRONMENT_STORY_LOGIN_URL);
+    const link = await canvas.findByRole('link', { name: environmentTexts.openLogin });
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute('href', ENVIRONMENT_STORY_LOGIN_URL);
+    await expect(calls.external).toEqual([]);
+    await userEvent.click(link);
+    await expect(calls.external).toEqual([ENVIRONMENT_STORY_LOGIN_URL]);
     await userEvent.click(canvas.getByRole('button', { name: environmentTexts.cancelLogin }));
     await expect(await canvas.findByRole('button', { name: environmentTexts.login })).toBeEnabled();
     await expect(canvas.queryByRole('link', { name: environmentTexts.openLogin })).not.toBeInTheDocument();
-    await expect(calls.cancel).toBe(1);
-    await expect(calls.login).toBe(0);
+    await expect(calls).toEqual({ cancel: [ENVIRONMENT_STORY_PROVIDER], login: [], balance: [], external: [ENVIRONMENT_STORY_LOGIN_URL] });
   }
 };

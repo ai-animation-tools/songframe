@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"songframe/internal/agents"
+	"songframe/internal/golden"
 	"songframe/internal/projectfs"
 )
 
@@ -176,28 +177,33 @@ func TestReviewReplacementOwnsPreviousSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	old := filepath.Join(h.directory, reviewDir, previous.id())
-	oldRecord := readFile(t, filepath.Join(h.directory, reviewDir, "latest.json"))
-	projectfs.SetWriteCheck("video-review-cleanup-test", func(root string) []string {
-		if root == h.project {
-			return []string{"подставной запрет публикации"}
+	// Сверяем весь проект, пока следующий запуск ещё не заменил прежнюю выборку.
+	t.Run("запрет записи", func(t *testing.T) {
+		if files, err := os.ReadDir(old); err != nil || len(files) != 5 {
+			t.Fatalf("до замены ожидались три кадра и две опоры, получено %v, %v", files, err)
 		}
-		return nil
+		golden.ExpectUnchanged(t, h.project)
+		projectfs.SetWriteCheck("video-review-cleanup-test", func(root string) []string {
+			if root == h.project {
+				return []string{"подставной запрет публикации"}
+			}
+			return nil
+		})
+		t.Cleanup(func() { projectfs.SetWriteCheck("video-review-cleanup-test", nil) })
+		if _, err := review.Start(h.project, h.directory); err == nil {
+			t.Fatal("запрет публикации проигнорирован")
+		}
+		if len(h.toolCalls) != 3 || h.agents.attempts != 1 {
+			t.Fatal("при запрете записи повторилась подготовка или запуск агента")
+		}
 	})
-	t.Cleanup(func() { projectfs.SetWriteCheck("video-review-cleanup-test", nil) })
-	if _, err := review.Start(h.project, h.directory); err == nil {
-		t.Fatal("запрет публикации проигнорирован")
-	}
-	if _, err := os.Stat(old); err != nil {
-		t.Fatalf("прежние кадры потеряны: %v", err)
-	}
-	if string(oldRecord) != string(readFile(t, filepath.Join(h.directory, reviewDir, "latest.json"))) {
-		t.Fatal("отказ изменил прежний отчёт")
-	}
-	projectfs.SetWriteCheck("video-review-cleanup-test", nil)
 	if _, err := review.Start(h.project, h.directory); err != nil {
 		t.Fatal(err)
 	}
 	h.wait(review, StatusRunning)
+	if len(h.toolCalls) != 6 || h.agents.attempts != 2 || len(h.agents.starts) != 2 {
+		t.Fatal("ожидалась ровно одна повторная подготовка и передача агенту")
+	}
 	if _, err := os.Stat(old); !os.IsNotExist(err) {
 		t.Fatalf("прежняя выборка не удалена: %v", err)
 	}

@@ -12032,7 +12032,9 @@
       },
       "expected": {
         "code": 1,
-        "stderr": "Не удалось подготовить кадры: Лимит размера изображений проверки слишком мал.\n",
+        "stderr": {
+          "key": "budgetTooSmall"
+        },
         "outEntries": null,
         "siblings": [],
         "inputsUnchanged": true
@@ -12062,7 +12064,9 @@
       },
       "expected": {
         "code": 1,
-        "stderr": "Не удалось подготовить кадры: Бюджет изображений должен быть целым числом от 1 до 16777216 байт.\n",
+        "stderr": {
+          "key": "budgetRange"
+        },
         "outEntries": null,
         "siblings": [],
         "inputsUnchanged": true
@@ -12092,7 +12096,9 @@
       },
       "expected": {
         "code": 1,
-        "stderr": "Не удалось подготовить кадры: Бюджет изображений должен быть целым числом от 1 до 16777216 байт.\n",
+        "stderr": {
+          "key": "budgetRange"
+        },
         "outEntries": null,
         "siblings": [],
         "inputsUnchanged": true
@@ -12107,13 +12113,15 @@
           "bytes": "broken"
         }
       ],
-      "stderrPrefix": "Не удалось подготовить кадры: Ошибка обработки видео: ",
       "inputSha256": {
         "video.mkv": "f526795c95399cea27c055c842c3d6ab018ed0fa4f66f701c28ab22dec28237b"
       },
       "expected": {
         "code": 1,
-        "stderr": "Не удалось подготовить кадры: Ошибка обработки видео: Truncating packet of size 12139 to 2\n[matroska,webm @ 0x5a39af672ec0] EBML header parsing failed\n<inputs>/video.mkv: Invalid data found when processing input\n\n",
+        "stderr": {
+          "key": "mediaFailed",
+          "detail": "Truncating packet of size 12139 to 2\n[matroska,webm @ 0x5a39af672ec0] EBML header parsing failed\n<inputs>/video.mkv: Invalid data found when processing input\n\n"
+        },
         "outEntries": null,
         "siblings": [],
         "inputsUnchanged": true
@@ -12140,7 +12148,9 @@
       },
       "expected": {
         "code": 1,
-        "stderr": "Не удалось подготовить кадры: В файле нет видеопотока.\n",
+        "stderr": {
+          "key": "noVideoStream"
+        },
         "outEntries": null,
         "siblings": [],
         "inputsUnchanged": true
@@ -12170,7 +12180,9 @@
       },
       "expected": {
         "code": 1,
-        "stderr": "Не удалось подготовить кадры: Папка результата должна быть новой или пустой.\n",
+        "stderr": {
+          "key": "outputNotEmpty"
+        },
         "outEntries": [
           "keep.txt"
         ],
@@ -12204,7 +12216,9 @@
       },
       "expected": {
         "code": 1,
-        "stderr": "Не удалось подготовить кадры: Пути --video и --out должны быть абсолютными.\n",
+        "stderr": {
+          "key": "pathsAbsolute"
+        },
         "outEntries": null,
         "siblings": [],
         "inputsUnchanged": true
@@ -12218,7 +12232,9 @@
       "inputSha256": {},
       "expected": {
         "code": 1,
-        "stderr": "Не удалось подготовить кадры: Локальный файл видео не найден.\n",
+        "stderr": {
+          "key": "videoMissing"
+        },
         "outEntries": null,
         "siblings": [],
         "inputsUnchanged": true
@@ -12282,7 +12298,9 @@
       },
       "expected": {
         "code": 1,
-        "stderr": "Не удалось подготовить кадры: Допускается не больше 20 опорных изображений.\n",
+        "stderr": {
+          "key": "referencesLimit"
+        },
         "outEntries": null,
         "siblings": [],
         "inputsUnchanged": true
@@ -12314,7 +12332,9 @@
       },
       "expected": {
         "code": 1,
-        "stderr": "Не удалось подготовить кадры: Опоры должны быть существующими изображениями с абсолютными путями.\n",
+        "stderr": {
+          "key": "referencesInvalid"
+        },
         "outEntries": null,
         "siblings": [],
         "inputsUnchanged": true

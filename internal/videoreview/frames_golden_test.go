@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -58,17 +59,15 @@ type framesCase struct {
 	OutFile       string            `json:"outFile"`
 	RelativeVideo bool              `json:"relativeVideo"`
 	VideoName     string            `json:"videoName"`
-	StderrPrefix  string            `json:"stderrPrefix"`
 	InputSHA256   map[string]string `json:"inputSha256"`
 	Expected      struct {
-		Code            int             `json:"code"`
-		Stderr          *string         `json:"stderr"`
-		Manifest        json.RawMessage `json:"manifest"`
-		ManifestFile    string          `json:"manifestFile"`
-		Images          []framesImage   `json:"images"`
-		OutEntries      []string        `json:"outEntries"`
-		Siblings        []string        `json:"siblings"`
-		InputsUnchanged bool            `json:"inputsUnchanged"`
+		Code         int             `json:"code"`
+		Stderr       map[string]any  `json:"stderr"`
+		Manifest     json.RawMessage `json:"manifest"`
+		ManifestFile string          `json:"manifestFile"`
+		Images       []framesImage   `json:"images"`
+		OutEntries   []string        `json:"outEntries"`
+		Siblings     []string        `json:"siblings"`
 	} `json:"expected"`
 }
 
@@ -159,6 +158,21 @@ func imageGrid(t *testing.T, path string) (int, int, [][3]float64) {
 	return w, h, cells
 }
 
+// Для повреждённого файла ffprobe добавляет свой вывод с адресом в памяти.
+var probeAddress = regexp.MustCompile(`@ 0x[0-9a-f]+`)
+
+var frameMessages = map[string]string{
+	"budgetTooSmall":    textBudgetTooSmall,
+	"budgetRange":       textBudgetRange,
+	"mediaFailed":       textMediaFailed + "${detail}",
+	"noVideoStream":     textNoVideoStream,
+	"outputNotEmpty":    textOutputNotEmpty,
+	"pathsAbsolute":     textPathsAbsolute,
+	"videoMissing":      textVideoMissing,
+	"referencesLimit":   textReferencesLimit,
+	"referencesInvalid": textReferencesInvalid,
+}
+
 func TestExtractGolden(t *testing.T) {
 	tools := mediaTools(t)
 	var document framesGolden
@@ -206,6 +220,10 @@ func TestExtractGolden(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			golden.ExpectUnchanged(t, inputs)
+			if item.OutFile != "" {
+				golden.ExpectUnchanged(t, out)
+			}
 			videoName := item.VideoName
 			if videoName == "" {
 				videoName = "video.mkv"
@@ -226,17 +244,23 @@ func TestExtractGolden(t *testing.T) {
 			replace := strings.NewReplacer(out, "<out>", inputs, "<inputs>")
 			expected := item.Expected
 			if expected.Code != 0 {
+				want := textFramesPrefix + golden.Message(t, expected.Stderr, frameMessages)
 				if err == nil {
-					t.Fatalf("ожидалась ошибка %q", *expected.Stderr)
+					t.Fatalf("ожидалась ошибка %q", want)
 				}
-				want := strings.TrimSpace(*expected.Stderr)
 				got := replace.Replace(err.Error())
-				if item.StderrPrefix != "" {
-					if !strings.HasPrefix(got, item.StderrPrefix) {
-						t.Fatalf("ошибка %q, ожидался префикс %q", got, item.StderrPrefix)
+				if expected.Stderr["key"] == "mediaFailed" && !sameFFmpeg {
+					// У другой сборки ffprobe подробности могут отличаться.
+					detail, ok := strings.CutPrefix(got, textFramesPrefix+textMediaFailed)
+					if !ok || strings.TrimSpace(detail) == "" {
+						t.Fatalf("ожидалась ошибка обработки с подробностями, получено %q", got)
 					}
-				} else if got != want {
-					t.Fatalf("ошибка\n got %q\nwant %q", got, want)
+				} else {
+					// Последний перевод строки stderr добавляет инструмент при печати ошибки.
+					want = strings.TrimSuffix(want, "\n")
+					if probeAddress.ReplaceAllString(got, "@ <addr>") != probeAddress.ReplaceAllString(want, "@ <addr>") {
+						t.Fatalf("ошибка\n got %q\nwant %q", got, want)
+					}
 				}
 			} else {
 				if err != nil {
@@ -294,11 +318,6 @@ func TestExtractGolden(t *testing.T) {
 			}
 			if strings.Join(siblings, ",") != strings.Join(expected.Siblings, ",") {
 				t.Errorf("временная папка осталась: %v", siblings)
-			}
-			for name, digest := range item.InputSHA256 {
-				if sameFFmpeg && fileSHA(t, filepath.Join(inputs, name)) != digest {
-					t.Errorf("вход %s изменён", name)
-				}
 			}
 		})
 	}

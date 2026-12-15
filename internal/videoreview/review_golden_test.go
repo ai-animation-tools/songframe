@@ -31,10 +31,11 @@ const onePixelPNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP
 
 var uuidPattern = regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}`)
 
-type goldenStep struct {
+// В эталоне отказ задан ключом с параметрами, в результате шага — сообщением.
+type goldenStep[T any] struct {
 	Op     string          `json:"op"`
 	View   json.RawMessage `json:"view"`
-	Throws *string         `json:"throws"`
+	Throws T               `json:"throws"`
 	Latest *string         `json:"latest"`
 }
 
@@ -47,10 +48,10 @@ type goldenStart struct {
 }
 
 type goldenScenario struct {
-	Name        string          `json:"name"`
-	Steps       []goldenStep    `json:"steps"`
-	ToolCalls   json.RawMessage `json:"toolCalls"`
-	AgentStarts []goldenStart   `json:"agentStarts"`
+	Name        string                       `json:"name"`
+	Steps       []goldenStep[map[string]any] `json:"steps"`
+	ToolCalls   json.RawMessage              `json:"toolCalls"`
+	AgentStarts []goldenStart                `json:"agentStarts"`
 }
 
 type goldenParse struct {
@@ -58,7 +59,7 @@ type goldenParse struct {
 	Input    json.RawMessage `json:"input"`
 	Duration float64         `json:"duration"`
 	Result   json.RawMessage `json:"result"`
-	Throws   *string         `json:"throws"`
+	Throws   map[string]any  `json:"throws"`
 }
 
 type reviewGolden struct {
@@ -92,8 +93,9 @@ func TestParseReportGolden(t *testing.T) {
 			}
 			report, err := ParseReport(input, document.Frames, item.Duration)
 			if item.Throws != nil {
-				if err == nil || err.Error() != *item.Throws {
-					t.Fatalf("ожидалась ошибка %q, получено %v", *item.Throws, err)
+				want := golden.Message(t, item.Throws, reportMessages)
+				if err == nil || err.Error() != want || report != nil {
+					t.Fatalf("ожидался отказ %q без отчёта, получено %v, %v", want, err, report)
 				}
 				return
 			}
@@ -121,10 +123,11 @@ func sameJSON(t *testing.T, left, right []byte) bool {
 
 // fakeAgents — подставной менеджер заданий агента в памяти теста: запоминает запуски и их входы.
 type fakeAgents struct {
-	mu     sync.Mutex
-	jobs   map[string]*agents.Job
-	order  []string
-	starts []agents.StartInput
+	mu       sync.Mutex
+	jobs     map[string]*agents.Job
+	order    []string
+	starts   []agents.StartInput
+	attempts int // Включая вызовы, отклонённые в BeforeStart.
 }
 
 func newFakeAgents() *fakeAgents { return &fakeAgents{jobs: map[string]*agents.Job{}} }
@@ -132,6 +135,7 @@ func newFakeAgents() *fakeAgents { return &fakeAgents{jobs: map[string]*agents.J
 func (f *fakeAgents) Start(input agents.StartInput) (agents.Job, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.attempts++
 	job := &agents.Job{SchemaVersion: 1, ID: fmt.Sprintf("job-%d", len(f.jobs)+1), Project: input.Project, Provider: "codex", Task: input.Task, Status: "running"}
 	// Как настоящий менеджер, подставной исполнитель фиксирует связь до создания задания.
 	if input.BeforeStart != nil {
@@ -394,6 +398,9 @@ func (h *harness) viewJSON(view View) []byte {
 		"status": view.Status, "report": view.Report, "frames": view.Frames, "stale": view.Stale, "canStart": view.CanStart,
 		"reason": view.Reason, "error": view.Error, "durationSeconds": view.DurationSeconds, "job": nil,
 	}
+	if view.Busy {
+		value["busy"] = true
+	}
 	if view.Job != nil {
 		value["job"] = map[string]any{"id": view.Job.ID, "status": view.Job.Status}
 	}
@@ -407,12 +414,12 @@ func (h *harness) viewJSON(view View) []byte {
 // steps накапливает шаги сценария в форме эталона.
 type steps struct {
 	h     *harness
-	items []goldenStep
+	items []goldenStep[*string]
 }
 
 func (s *steps) do(op string, run func() (View, error)) View {
 	view, err := run()
-	step := goldenStep{Op: op, Latest: s.h.latest()}
+	step := goldenStep[*string]{Op: op, Latest: s.h.latest()}
 	if err != nil {
 		message := s.h.normalize(err.Error())
 		step.Throws = &message
@@ -445,7 +452,7 @@ func (s *steps) startStep(op string, review *Service) View {
 
 // note — шаг без представления (изменение окружения).
 func (s *steps) note(op string) {
-	s.items = append(s.items, goldenStep{Op: op, Latest: s.h.latest()})
+	s.items = append(s.items, goldenStep[*string]{Op: op, Latest: s.h.latest()})
 }
 
 func (h *harness) wait(service *Service, status string) {
@@ -510,6 +517,7 @@ var scenarios = map[string]func(h *harness, s *steps){
 		s.do("view-other", func() (View, error) { return review.View(h.project, other) })
 		s.do("start-again", func() (View, error) { return review.Start(h.project, h.directory) })
 		writeFile(h.t, h.original, []byte("Оригинал заменён во время извлечения"))
+		golden.ExpectUnchanged(h.t, h.original)
 		h.open()
 		h.wait(review, StatusFailed)
 		s.do("view", func() (View, error) { return review.View(h.project, h.directory) })
@@ -760,8 +768,10 @@ func init() {
 			switch source {
 			case "original":
 				writeFile(h.t, h.original, []byte("Другой оригинал"))
+				golden.ExpectUnchanged(h.t, h.original)
 			case "reference":
 				writeFile(h.t, h.references[0], changed)
+				golden.ExpectUnchanged(h.t, h.references[0])
 			case "scenario":
 				changeJSON(h.t, filepath.Join(h.project, "plan", "scenes.json"), func(value *dynvalue.Object) {
 					scenes, _ := dynvalue.AsArray(value.Value("scenes"))
@@ -804,6 +814,26 @@ func copyTree(t *testing.T, from, to string) {
 	}
 }
 
+// expectedView раскрывает только причины самой проверки. Сохранённые ошибки,
+// поля отчёта и пользовательские данные остаются без изменений.
+func expectedView(t *testing.T, raw json.RawMessage) []byte {
+	t.Helper()
+	var fields map[string]any
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"reason", "error"} {
+		if problem, ok := fields[field].(map[string]any); ok {
+			fields[field] = golden.Message(t, problem, reviewMessages)
+		}
+	}
+	data, err := json.Marshal(fields)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
 func TestReviewGolden(t *testing.T) {
 	document := loadReviewGolden(t)
 	if len(document.Scenarios) != len(scenarios) {
@@ -817,6 +847,15 @@ func TestReviewGolden(t *testing.T) {
 			}
 			h := newHarness(t)
 			s := &steps{h: h}
+			// В этих сценариях сам тест заменяет оригинал или первую опору.
+			if item.Name != "busy-repeat" && item.Name != "stale-original" {
+				golden.ExpectUnchanged(t, h.original)
+			}
+			for i, path := range h.references {
+				if item.Name != "stale-reference" || i != 0 {
+					golden.ExpectUnchanged(t, path)
+				}
+			}
 			run(h, s)
 			for _, service := range h.services {
 				service.Shutdown()
@@ -830,11 +869,18 @@ func TestReviewGolden(t *testing.T) {
 				if got.Op != want.Op {
 					t.Fatalf("%s: операция %s", label, got.Op)
 				}
-				if (want.Throws == nil) != (got.Throws == nil) || (want.Throws != nil && *want.Throws != *got.Throws) {
-					t.Errorf("%s: ошибка %v, ожидалась %v", label, deref(got.Throws), deref(want.Throws))
+				var refusal *string
+				if want.Throws != nil {
+					refusal = text(golden.Message(t, want.Throws, reviewMessages))
 				}
-				if want.View != nil && string(want.View) != "null" && !sameJSON(t, got.View, want.View) {
-					t.Errorf("%s: представление\n got %s\nwant %s", label, got.View, want.View)
+				if !reflect.DeepEqual(refusal, got.Throws) {
+					t.Errorf("%s: ошибка %v, ожидалась %v", label, deref(got.Throws), deref(refusal))
+				}
+				if want.View != nil {
+					view := expectedView(t, want.View)
+					if got.View == nil || !sameJSON(t, got.View, view) {
+						t.Errorf("%s: представление\n got %s\nwant %s", label, got.View, view)
+					}
 				}
 				if deref(want.Latest) != deref(got.Latest) {
 					t.Errorf("%s: latest.json\n got %s\nwant %s", label, deref(got.Latest), deref(want.Latest))
@@ -843,6 +889,21 @@ func TestReviewGolden(t *testing.T) {
 			calls, _ := json.Marshal(h.toolCalls)
 			if !sameJSON(t, []byte(h.normalize(string(calls))), item.ToolCalls) {
 				t.Errorf("вызовы инструментов\n got %s\nwant %s", h.normalize(string(calls)), item.ToolCalls)
+			}
+			if len(item.AgentStarts) == 0 {
+				// До передачи агенту даже частично собранные изображения должны быть удалены.
+				entries, err := os.ReadDir(filepath.Join(h.directory, reviewDir))
+				if err != nil || len(entries) != 1 || entries[0].Name() != "latest.json" {
+					t.Errorf("после отказа ожидался только latest.json, получено %v, %v", entries, err)
+				}
+			}
+			attempts := len(item.AgentStarts)
+			if item.Name == "busy-repeat" {
+				// Первая подготовка дошла до менеджера, но BeforeStart отклонил смену оригинала.
+				attempts++
+			}
+			if h.agents.attempts != attempts {
+				t.Errorf("обращений к агенту %d, ожидалось %d", h.agents.attempts, attempts)
 			}
 			if len(h.agents.starts) != len(item.AgentStarts) {
 				t.Fatalf("запусков агента %d, ожидалось %d", len(h.agents.starts), len(item.AgentStarts))

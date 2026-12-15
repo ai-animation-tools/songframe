@@ -236,7 +236,11 @@ func TestRunGolden(t *testing.T) {
 				}
 			}
 			for name, want := range item.InputSHA256 {
-				if spec := filepath.Join(root, filepath.FromSlash(name)); sameFFmpeg && digest(t, spec) != want {
+				path := filepath.Join(root, filepath.FromSlash(name))
+				if item.Expected.InputsUnchanged {
+					golden.ExpectUnchanged(t, path)
+				}
+				if sameFFmpeg && digest(t, path) != want {
 					t.Fatalf("вход %s не совпал побайтно со съёмкой", name)
 				}
 			}
@@ -315,11 +319,6 @@ func TestRunGolden(t *testing.T) {
 							t.Errorf("%s: ячейка %d канал %d: %.3f, ожидалось %.3f", name, index, channel, grid[index][channel], want.Grid[index][channel])
 						}
 					}
-				}
-			}
-			for name, want := range item.InputSHA256 {
-				if sameFFmpeg && expected.InputsUnchanged && digest(t, filepath.Join(root, filepath.FromSlash(name))) != want {
-					t.Errorf("вход %s изменён", name)
 				}
 			}
 			left, _ := os.ReadDir(temporary)

@@ -14,6 +14,8 @@ import (
 // production.ReadPackage. Повреждённые значения (нестроковые пути, неверные массивы) возвращаются
 // ошибкой с текстом исключения dynvalue; она становится причиной недоступности проверки.
 
+const stageTypeMessage = "workflow.stage: ожидается строка"
+
 // keyframe — опора пакета (PackageKeyframe): исходные значения workflow.json без проверки типов.
 type keyframe struct {
 	id, role, timeSeconds any
@@ -121,7 +123,7 @@ func readPackage(dir string) (*packageView, error) {
 	}
 	stage, ok := dynvalue.Get(workflow, "stage").(string)
 	if !ok {
-		return nil, &dynvalue.TypeError{Message: "workflow.stage: ожидается строка"}
+		return nil, &dynvalue.TypeError{Message: stageTypeMessage}
 	}
 	view.stage = stage
 	active := dynvalue.Get(workflow, "request_dir")

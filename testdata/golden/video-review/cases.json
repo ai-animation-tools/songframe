@@ -92,7 +92,9 @@
         ]
       },
       "duration": 1,
-      "throws": "Ответ агента отклонён: в наблюдении 1 указан кадр, которого нет в выборке."
+      "throws": {
+        "key": "unknown-frame"
+      }
     },
     {
       "name": "time-between-frames",
@@ -114,7 +116,9 @@
         ]
       },
       "duration": 1,
-      "throws": "Ответ агента отклонён: в наблюдении 1 время 0,25 с не совпадает со временем ни одного из его кадров."
+      "throws": {
+        "key": "time-between-frames"
+      }
     },
     {
       "name": "time-at-duration",
@@ -136,7 +140,9 @@
         ]
       },
       "duration": 1,
-      "throws": "Ответ агента отклонён: в наблюдении 1 время 1 с вне видео длительностью 1 с."
+      "throws": {
+        "key": "time-at-duration"
+      }
     },
     {
       "name": "time-within-millisecond",
@@ -196,7 +202,9 @@
         ]
       },
       "duration": 1,
-      "throws": "Ответ агента отклонён: в наблюдении 1 время 0,5011 с не совпадает со временем ни одного из его кадров."
+      "throws": {
+        "key": "time-beyond-millisecond"
+      }
     },
     {
       "name": "negative-time",
@@ -218,7 +226,9 @@
         ]
       },
       "duration": 1,
-      "throws": "Ответ агента отклонён: в наблюдении 1 время -0,1 с вне видео длительностью 1 с."
+      "throws": {
+        "key": "negative-time"
+      }
     },
     {
       "name": "empty-frame-ids",
@@ -238,7 +248,9 @@
         ]
       },
       "duration": 1,
-      "throws": "Ответ агента отклонён: в наблюдении 1 указано 0 кадров, допускается от 1 до 8."
+      "throws": {
+        "key": "empty-frame-ids"
+      }
     },
     {
       "name": "duplicate-frame-ids",
@@ -261,7 +273,9 @@
         ]
       },
       "duration": 1,
-      "throws": "Ответ агента отклонён: в наблюдении 1 один кадр указан дважды."
+      "throws": {
+        "key": "duplicate-frame-ids"
+      }
     },
     {
       "name": "second-frame-witness",
@@ -331,7 +345,9 @@
         ]
       },
       "duration": 1,
-      "throws": "Ответ агента отклонён: в наблюдении 1 указано 9 кадров, допускается от 1 до 8."
+      "throws": {
+        "key": "nine-frame-ids"
+      }
     },
     {
       "name": "extra-finding-key",
@@ -354,7 +370,9 @@
         ]
       },
       "duration": 1,
-      "throws": "Ответ агента отклонён: наблюдение 1 должно быть объектом только с полями verdict, timeSeconds, description и frameIds."
+      "throws": {
+        "key": "extra-finding-key"
+      }
     },
     {
       "name": "extra-report-key",
@@ -377,7 +395,9 @@
         "accept": true
       },
       "duration": 1,
-      "throws": "Ответ агента отклонён: в отчёте есть лишние поля, допускаются только schemaVersion, summary, findings и limitations."
+      "throws": {
+        "key": "extra-report-key"
+      }
     },
     {
       "name": "missing-limitations",
@@ -396,7 +416,9 @@
         ]
       },
       "duration": 1,
-      "throws": "Ответ агента отклонён: limitations должен быть списком от 1 до 20 пунктов."
+      "throws": {
+        "key": "missing-limitations"
+      }
     },
     {
       "name": "empty-limitations",
@@ -416,7 +438,9 @@
         "limitations": []
       },
       "duration": 1,
-      "throws": "Ответ агента отклонён: в limitations — 0 пунктов, допускается от 1 до 20."
+      "throws": {
+        "key": "empty-limitations"
+      }
     },
     {
       "name": "blank-limitation",
@@ -438,7 +462,9 @@
         ]
       },
       "duration": 1,
-      "throws": "Ответ агента отклонён: в пункте 1 limitations нет текста, нужен текст до 1000 знаков."
+      "throws": {
+        "key": "blank-limitation"
+      }
     },
     {
       "name": "long-limitation",
@@ -460,7 +486,9 @@
         ]
       },
       "duration": 1,
-      "throws": "Ответ агента отклонён: в пункте 1 limitations — 1001 знак, допускается до 1000."
+      "throws": {
+        "key": "long-limitation"
+      }
     },
     {
       "name": "limitation-1000",
@@ -540,7 +568,9 @@
         ]
       },
       "duration": 1,
-      "throws": "Ответ агента отклонён: в limitations — 21 пункт, допускается от 1 до 20."
+      "throws": {
+        "key": "twenty-one-limitations"
+      }
     },
     {
       "name": "empty-findings",
@@ -553,7 +583,9 @@
         ]
       },
       "duration": 1,
-      "throws": "Ответ агента отклонён: в findings — 0 наблюдений, допускается от 1 до 40."
+      "throws": {
+        "key": "empty-findings"
+      }
     },
     {
       "name": "forty-one-findings",
@@ -895,7 +927,9 @@
         ]
       },
       "duration": 1,
-      "throws": "Ответ агента отклонён: в findings — 41 наблюдение, допускается от 1 до 40."
+      "throws": {
+        "key": "forty-one-findings"
+      }
     },
     {
       "name": "forty-findings",
@@ -1579,7 +1613,9 @@
         ]
       },
       "duration": 1,
-      "throws": "Ответ агента отклонён: schemaVersion должен быть равен 1."
+      "throws": {
+        "key": "schema-2"
+      }
     },
     {
       "name": "blank-summary",
@@ -1601,7 +1637,9 @@
         ]
       },
       "duration": 1,
-      "throws": "Ответ агента отклонён: в summary нет текста, нужен текст до 4000 знаков."
+      "throws": {
+        "key": "blank-summary"
+      }
     },
     {
       "name": "summary-4001",
@@ -1623,7 +1661,9 @@
         ]
       },
       "duration": 1,
-      "throws": "Ответ агента отклонён: в summary — 4001 знак, допускается до 4000."
+      "throws": {
+        "key": "summary-4001"
+      }
     },
     {
       "name": "emoji-summary",
@@ -1683,7 +1723,9 @@
         ]
       },
       "duration": 1,
-      "throws": "Ответ агента отклонён: в summary — 4002 знака, допускается до 4000."
+      "throws": {
+        "key": "emoji-summary-over"
+      }
     },
     {
       "name": "bad-verdict",
@@ -1705,7 +1747,9 @@
         ]
       },
       "duration": 1,
-      "throws": "Ответ агента отклонён: в наблюдении 1 verdict должен быть match, mismatch или uncertain."
+      "throws": {
+        "key": "bad-verdict"
+      }
     },
     {
       "name": "array-verdict",
@@ -1769,7 +1813,9 @@
         ]
       },
       "duration": 1,
-      "throws": "Ответ агента отклонён: в наблюдении 1 timeSeconds не является числом."
+      "throws": {
+        "key": "string-time"
+      }
     },
     {
       "name": "description-2001",
@@ -1791,31 +1837,41 @@
         ]
       },
       "duration": 1,
-      "throws": "Ответ агента отклонён: в description наблюдения 1 — 2001 знак, допускается до 2000."
+      "throws": {
+        "key": "description-2001"
+      }
     },
     {
       "name": "not-json",
       "input": "Ответ без JSON",
       "duration": 1,
-      "throws": "Ответ агента отклонён: ответ не является JSON-объектом отчёта."
+      "throws": {
+        "key": "not-json"
+      }
     },
     {
       "name": "array",
       "input": "[1]",
       "duration": 1,
-      "throws": "Ответ агента отклонён: ответ не является JSON-объектом отчёта."
+      "throws": {
+        "key": "not-json"
+      }
     },
     {
       "name": "null",
       "input": null,
       "duration": 1,
-      "throws": "Ответ агента отклонён: ответ не является JSON-объектом отчёта."
+      "throws": {
+        "key": "not-json"
+      }
     },
     {
       "name": "number-string",
       "input": "1",
       "duration": 1,
-      "throws": "Ответ агента отклонён: ответ не является JSON-объектом отчёта."
+      "throws": {
+        "key": "not-json"
+      }
     },
     {
       "name": "integer-time",
@@ -1859,7 +1915,9 @@
       "name": "zero-duration",
       "input": "{\"schemaVersion\":1,\"summary\":\"Лодка видна у причала.\",\"findings\":[{\"verdict\":\"match\",\"timeSeconds\":0.5,\"description\":\"Лодка остаётся у причала.\",\"frameIds\":[\"F002\"]}],\"limitations\":[\"Проверена выборка кадров; звук и движение между ними не оценены.\"]}",
       "duration": 0,
-      "throws": "Ответ агента отклонён: в наблюдении 1 время 0,5 с вне видео длительностью 0 с."
+      "throws": {
+        "key": "zero-duration"
+      }
     }
   ],
   "scenarios": [
@@ -1891,9 +1949,12 @@
             "frames": [],
             "stale": false,
             "canStart": false,
-            "reason": "Дождитесь завершения текущего задания проекта.",
+            "reason": {
+              "key": "busy"
+            },
             "error": null,
-            "durationSeconds": null
+            "durationSeconds": null,
+            "busy": true
           }
         },
         {
@@ -1925,9 +1986,12 @@
             ],
             "stale": false,
             "canStart": false,
-            "reason": "Дождитесь завершения текущего задания проекта.",
+            "reason": {
+              "key": "busy"
+            },
             "error": null,
-            "durationSeconds": 1
+            "durationSeconds": 1,
+            "busy": true
           }
         },
         {
@@ -2100,9 +2164,12 @@
             "frames": [],
             "stale": false,
             "canStart": false,
-            "reason": "Дождитесь завершения текущего задания проекта.",
+            "reason": {
+              "key": "busy"
+            },
             "error": null,
-            "durationSeconds": null
+            "durationSeconds": null,
+            "busy": true
           }
         },
         {
@@ -2134,9 +2201,12 @@
             ],
             "stale": false,
             "canStart": false,
-            "reason": "Дождитесь завершения текущего задания проекта.",
+            "reason": {
+              "key": "busy"
+            },
             "error": null,
-            "durationSeconds": 1
+            "durationSeconds": 1,
+            "busy": true
           }
         }
       ],
@@ -3165,9 +3235,12 @@
             "frames": [],
             "stale": false,
             "canStart": false,
-            "reason": "Дождитесь завершения текущего задания проекта.",
+            "reason": {
+              "key": "busy"
+            },
             "error": null,
-            "durationSeconds": null
+            "durationSeconds": null,
+            "busy": true
           }
         },
         {
@@ -3180,45 +3253,34 @@
             "frames": [],
             "stale": false,
             "canStart": false,
-            "reason": "Дождитесь завершения текущего задания проекта.",
+            "reason": {
+              "key": "busy"
+            },
             "error": null,
-            "durationSeconds": null
+            "durationSeconds": null,
+            "busy": true
           }
         },
         {
           "op": "start-again",
-          "throws": "Дождитесь завершения текущего задания проекта.",
+          "throws": {
+            "key": "busy"
+          },
           "latest": "{\n  \"schemaVersion\": 1,\n  \"id\": \"<id>\",\n  \"shot\": \"M01\",\n  \"sourceHash\": \"21e5910aaab5b7160a4c1bcc8c66fbb38ebf4ff9659b86efd888407f17c335e6\",\n  \"status\": \"preparing\",\n  \"durationSeconds\": null,\n  \"frames\": [],\n  \"imageHashes\": {},\n  \"jobId\": null,\n  \"report\": null,\n  \"error\": null\n}\n"
         },
         {
           "op": "view",
-          "latest": "{\n  \"schemaVersion\": 1,\n  \"id\": \"<id>\",\n  \"shot\": \"M01\",\n  \"sourceHash\": \"21e5910aaab5b7160a4c1bcc8c66fbb38ebf4ff9659b86efd888407f17c335e6\",\n  \"status\": \"failed\",\n  \"durationSeconds\": 1,\n  \"frames\": [\n    {\n      \"id\": \"F001\",\n      \"timeSeconds\": 0,\n      \"path\": \"video-review/<id>/F001.png\"\n    },\n    {\n      \"id\": \"F002\",\n      \"timeSeconds\": 0.5,\n      \"path\": \"video-review/<id>/F002.png\"\n    },\n    {\n      \"id\": \"F003\",\n      \"timeSeconds\": 0.9,\n      \"path\": \"video-review/<id>/F003.png\"\n    }\n  ],\n  \"imageHashes\": {\n    \"video-review/<id>/F001.png\": \"6ed0526f3afebbde67ff2d97b7db873b48cfc16c566d9a5bbfdc3693805f463f\",\n    \"video-review/<id>/F002.png\": \"54ebc89dcd5a38814bbda090a14832a057f37d04553f8b2c1c632ce2fcfa5cda\",\n    \"video-review/<id>/F003.png\": \"5c0e8366bb2ef7c57f3e3a976c64b2414b2f3aea7ce852bb24fa6e449c6a12ab\",\n    \"video-review/<id>/R001.png\": \"427f51b1d868b311ef7a4efff05ef54b1304529c68618a0c54b3500ffad558ff\",\n    \"video-review/<id>/R002.png\": \"427f51b1d868b311ef7a4efff05ef54b1304529c68618a0c54b3500ffad558ff\"\n  },\n  \"jobId\": null,\n  \"report\": null,\n  \"error\": \"Исходное видео или материалы пакета изменились во время проверки. Запустите проверку заново.\"\n}\n",
+          "latest": "{\n  \"schemaVersion\": 1,\n  \"id\": \"<id>\",\n  \"shot\": \"M01\",\n  \"sourceHash\": \"21e5910aaab5b7160a4c1bcc8c66fbb38ebf4ff9659b86efd888407f17c335e6\",\n  \"status\": \"failed\",\n  \"durationSeconds\": null,\n  \"frames\": [],\n  \"imageHashes\": {},\n  \"jobId\": null,\n  \"report\": null,\n  \"error\": \"Исходное видео или материалы пакета изменились во время проверки. Запустите проверку заново.\"\n}\n",
           "view": {
             "status": "failed",
             "job": null,
             "report": null,
-            "frames": [
-              {
-                "id": "F001",
-                "timeSeconds": 0,
-                "path": "<project>/plan/batches/review-M01/video-review/<id>/F001.png"
-              },
-              {
-                "id": "F002",
-                "timeSeconds": 0.5,
-                "path": "<project>/plan/batches/review-M01/video-review/<id>/F002.png"
-              },
-              {
-                "id": "F003",
-                "timeSeconds": 0.9,
-                "path": "<project>/plan/batches/review-M01/video-review/<id>/F003.png"
-              }
-            ],
+            "frames": [],
             "stale": true,
             "canStart": true,
             "reason": null,
             "error": "Исходное видео или материалы пакета изменились во время проверки. Запустите проверку заново.",
-            "durationSeconds": 1
+            "durationSeconds": null
           }
         }
       ],
@@ -3273,9 +3335,12 @@
             "frames": [],
             "stale": false,
             "canStart": false,
-            "reason": "Дождитесь завершения текущего задания проекта.",
+            "reason": {
+              "key": "busy"
+            },
             "error": null,
-            "durationSeconds": null
+            "durationSeconds": null,
+            "busy": true
           }
         },
         {
@@ -3288,9 +3353,12 @@
             "frames": [],
             "stale": false,
             "canStart": false,
-            "reason": "Дождитесь завершения текущего задания проекта.",
+            "reason": {
+              "key": "busy"
+            },
             "error": "Проверка видео остановлена.",
-            "durationSeconds": null
+            "durationSeconds": null,
+            "busy": true
           }
         },
         {
@@ -3318,9 +3386,12 @@
             "frames": [],
             "stale": false,
             "canStart": false,
-            "reason": "Дождитесь завершения текущего задания проекта.",
+            "reason": {
+              "key": "busy"
+            },
             "error": null,
-            "durationSeconds": null
+            "durationSeconds": null,
+            "busy": true
           }
         },
         {
@@ -3352,9 +3423,12 @@
             ],
             "stale": false,
             "canStart": false,
-            "reason": "Дождитесь завершения текущего задания проекта.",
+            "reason": {
+              "key": "busy"
+            },
             "error": null,
-            "durationSeconds": 1
+            "durationSeconds": 1,
+            "busy": true
           }
         }
       ],
@@ -3458,9 +3532,12 @@
             ],
             "stale": false,
             "canStart": false,
-            "reason": "Дождитесь завершения текущего задания проекта.",
+            "reason": {
+              "key": "busy"
+            },
             "error": null,
-            "durationSeconds": 1
+            "durationSeconds": 1,
+            "busy": true
           }
         },
         {
@@ -3597,9 +3674,12 @@
             "frames": [],
             "stale": false,
             "canStart": false,
-            "reason": "Дождитесь завершения текущего задания проекта.",
+            "reason": {
+              "key": "busy"
+            },
             "error": null,
-            "durationSeconds": null
+            "durationSeconds": null,
+            "busy": true
           }
         },
         {
@@ -3651,9 +3731,12 @@
             "frames": [],
             "stale": false,
             "canStart": false,
-            "reason": "Дождитесь завершения текущего задания проекта.",
+            "reason": {
+              "key": "busy"
+            },
             "error": null,
-            "durationSeconds": null
+            "durationSeconds": null,
+            "busy": true
           }
         },
         {
@@ -3705,40 +3788,27 @@
             "frames": [],
             "stale": false,
             "canStart": false,
-            "reason": "Дождитесь завершения текущего задания проекта.",
+            "reason": {
+              "key": "busy"
+            },
             "error": null,
-            "durationSeconds": null
+            "durationSeconds": null,
+            "busy": true
           }
         },
         {
           "op": "view",
-          "latest": "{\n  \"schemaVersion\": 1,\n  \"id\": \"<id>\",\n  \"shot\": \"M01\",\n  \"sourceHash\": \"21e5910aaab5b7160a4c1bcc8c66fbb38ebf4ff9659b86efd888407f17c335e6\",\n  \"status\": \"failed\",\n  \"durationSeconds\": 1,\n  \"frames\": [\n    {\n      \"id\": \"F001\",\n      \"timeSeconds\": 0,\n      \"path\": \"video-review/<id>/F001.png\"\n    },\n    {\n      \"id\": \"F002\",\n      \"timeSeconds\": 0.5,\n      \"path\": \"video-review/<id>/F002.png\"\n    },\n    {\n      \"id\": \"F003\",\n      \"timeSeconds\": 0.9,\n      \"path\": \"video-review/<id>/F003.png\"\n    }\n  ],\n  \"imageHashes\": {\n    \"video-review/<id>/F001.png\": \"6ed0526f3afebbde67ff2d97b7db873b48cfc16c566d9a5bbfdc3693805f463f\",\n    \"video-review/<id>/F002.png\": \"54ebc89dcd5a38814bbda090a14832a057f37d04553f8b2c1c632ce2fcfa5cda\",\n    \"video-review/<id>/F003.png\": \"5c0e8366bb2ef7c57f3e3a976c64b2414b2f3aea7ce852bb24fa6e449c6a12ab\",\n    \"video-review/<id>/R001.png\": \"427f51b1d868b311ef7a4efff05ef54b1304529c68618a0c54b3500ffad558ff\",\n    \"video-review/<id>/R002.png\": \"427f51b1d868b311ef7a4efff05ef54b1304529c68618a0c54b3500ffad558ff\"\n  },\n  \"jobId\": null,\n  \"report\": null,\n  \"error\": \"Нет плана M01.\"\n}\n",
+          "latest": "{\n  \"schemaVersion\": 1,\n  \"id\": \"<id>\",\n  \"shot\": \"M01\",\n  \"sourceHash\": \"21e5910aaab5b7160a4c1bcc8c66fbb38ebf4ff9659b86efd888407f17c335e6\",\n  \"status\": \"failed\",\n  \"durationSeconds\": null,\n  \"frames\": [],\n  \"imageHashes\": {},\n  \"jobId\": null,\n  \"report\": null,\n  \"error\": \"Нет плана M01.\"\n}\n",
           "view": {
             "status": "failed",
             "job": null,
             "report": null,
-            "frames": [
-              {
-                "id": "F001",
-                "timeSeconds": 0,
-                "path": "<project>/plan/batches/review-M01/video-review/<id>/F001.png"
-              },
-              {
-                "id": "F002",
-                "timeSeconds": 0.5,
-                "path": "<project>/plan/batches/review-M01/video-review/<id>/F002.png"
-              },
-              {
-                "id": "F003",
-                "timeSeconds": 0.9,
-                "path": "<project>/plan/batches/review-M01/video-review/<id>/F003.png"
-              }
-            ],
+            "frames": [],
             "stale": false,
             "canStart": true,
             "reason": null,
             "error": "Нет плана M01.",
-            "durationSeconds": 1
+            "durationSeconds": null
           }
         }
       ],
@@ -4007,9 +4077,12 @@
             "frames": [],
             "stale": false,
             "canStart": false,
-            "reason": "Дождитесь завершения текущего задания проекта.",
+            "reason": {
+              "key": "busy"
+            },
             "error": null,
-            "durationSeconds": null
+            "durationSeconds": null,
+            "busy": true
           }
         },
         {
@@ -4160,13 +4233,17 @@
             "stale": true,
             "canStart": true,
             "reason": null,
-            "error": "Ответ агента не соответствует формату отчёта проверки видео.",
+            "error": {
+              "key": "invalidReport"
+            },
             "durationSeconds": null
           }
         },
         {
           "op": "cancel",
-          "throws": "Ответ агента не соответствует формату отчёта проверки видео.",
+          "throws": {
+            "key": "invalidReport"
+          },
           "latest": "{\"schemaVersion\":1,\"id\":\"<id>\",\"shot\":\"M01\",\"sourceHash\":\"21e5910aaab5b7160a4c1bcc8c66fbb38ebf4ff9659b86efd888407f17c335e6\",\"status\":\"completed\",\"durationSeconds\":1,\"frames\":[{\"id\":\"F001\",\"timeSeconds\":0,\"path\":\"video-review/<id>/F001.png\"},{\"id\":\"F002\",\"timeSeconds\":0.5,\"path\":\"video-review/<id>/F002.png\"},{\"id\":\"F003\",\"timeSeconds\":0.9,\"path\":\"video-review/<id>/F003.png\"}],\"imageHashes\":{\"video-review/<id>/F002.png\":\"54ebc89dcd5a38814bbda090a14832a057f37d04553f8b2c1c632ce2fcfa5cda\",\"video-review/<id>/F003.png\":\"5c0e8366bb2ef7c57f3e3a976c64b2414b2f3aea7ce852bb24fa6e449c6a12ab\",\"video-review/<id>/R001.png\":\"427f51b1d868b311ef7a4efff05ef54b1304529c68618a0c54b3500ffad558ff\",\"video-review/<id>/R002.png\":\"427f51b1d868b311ef7a4efff05ef54b1304529c68618a0c54b3500ffad558ff\"},\"jobId\":\"job-1\",\"report\":{\"schemaVersion\":1,\"summary\":\"Лодка видна у причала.\",\"findings\":[{\"verdict\":\"match\",\"timeSeconds\":0.5,\"description\":\"Лодка остаётся у причала.\",\"frameIds\":[\"F002\"]}],\"limitations\":[\"Проверена выборка кадров; звук и движение между ними не оценены.\"]},\"error\":null}"
         }
       ],
@@ -4235,9 +4312,12 @@
             "frames": [],
             "stale": false,
             "canStart": false,
-            "reason": "Дождитесь завершения текущего задания проекта.",
+            "reason": {
+              "key": "busy"
+            },
             "error": null,
-            "durationSeconds": null
+            "durationSeconds": null,
+            "busy": true
           }
         },
         {
@@ -4289,14 +4369,17 @@
             "frames": [],
             "stale": false,
             "canStart": false,
-            "reason": "Дождитесь завершения текущего задания проекта.",
+            "reason": {
+              "key": "busy"
+            },
             "error": null,
-            "durationSeconds": null
+            "durationSeconds": null,
+            "busy": true
           }
         },
         {
           "op": "view",
-          "latest": "{\n  \"schemaVersion\": 1,\n  \"id\": \"<id>\",\n  \"shot\": \"M01\",\n  \"sourceHash\": \"21e5910aaab5b7160a4c1bcc8c66fbb38ebf4ff9659b86efd888407f17c335e6\",\n  \"status\": \"failed\",\n  \"durationSeconds\": null,\n  \"frames\": [],\n  \"imageHashes\": {\n    \"video-review/<id>/F001.png\": \"6ed0526f3afebbde67ff2d97b7db873b48cfc16c566d9a5bbfdc3693805f463f\",\n    \"video-review/<id>/F002.png\": \"54ebc89dcd5a38814bbda090a14832a057f37d04553f8b2c1c632ce2fcfa5cda\"\n  },\n  \"jobId\": null,\n  \"report\": null,\n  \"error\": \"Кадры проверки повреждены или отсутствуют. Запустите проверку заново.\"\n}\n",
+          "latest": "{\n  \"schemaVersion\": 1,\n  \"id\": \"<id>\",\n  \"shot\": \"M01\",\n  \"sourceHash\": \"21e5910aaab5b7160a4c1bcc8c66fbb38ebf4ff9659b86efd888407f17c335e6\",\n  \"status\": \"failed\",\n  \"durationSeconds\": null,\n  \"frames\": [],\n  \"imageHashes\": {},\n  \"jobId\": null,\n  \"report\": null,\n  \"error\": \"Кадры проверки повреждены или отсутствуют. Запустите проверку заново.\"\n}\n",
           "view": {
             "status": "failed",
             "job": null,
@@ -4437,22 +4520,31 @@
       "steps": [
         {
           "op": "relative-project",
-          "throws": "Выбранный пакет не найден или не принадлежит текущему проекту.",
+          "throws": {
+            "key": "invalidPackage"
+          },
           "latest": null
         },
         {
           "op": "outside-package",
-          "throws": "Выбранный пакет не найден или не принадлежит текущему проекту.",
+          "throws": {
+            "key": "invalidPackage"
+          },
           "latest": null
         },
         {
           "op": "escaping-package",
-          "throws": "Путь выходит из проекта: ../elsewhere",
+          "throws": {
+            "key": "outsideProject",
+            "path": "../elsewhere"
+          },
           "latest": null
         },
         {
           "op": "missing-workflow",
-          "throws": "Выбранный пакет не найден или не принадлежит текущему проекту.",
+          "throws": {
+            "key": "invalidPackage"
+          },
           "latest": null
         },
         {
@@ -4465,14 +4557,18 @@
             "frames": [],
             "stale": false,
             "canStart": false,
-            "reason": "Для подготовки кадров нужны FFmpeg и ffprobe. Проверьте их на странице «Среда».",
+            "reason": {
+              "key": "toolsMissing"
+            },
             "error": null,
             "durationSeconds": null
           }
         },
         {
           "op": "tools-missing-start",
-          "throws": "Для подготовки кадров нужны FFmpeg и ffprobe. Проверьте их на странице «Среда».",
+          "throws": {
+            "key": "toolsMissing"
+          },
           "latest": null
         },
         {
@@ -4485,9 +4581,12 @@
             "frames": [],
             "stale": false,
             "canStart": false,
-            "reason": "Дождитесь завершения текущего задания проекта.",
+            "reason": {
+              "key": "busy"
+            },
             "error": null,
-            "durationSeconds": null
+            "durationSeconds": null,
+            "busy": true
           }
         },
         {
@@ -4500,9 +4599,12 @@
             "frames": [],
             "stale": false,
             "canStart": false,
-            "reason": "Дождитесь завершения текущего задания проекта.",
+            "reason": {
+              "key": "busy"
+            },
             "error": null,
-            "durationSeconds": null
+            "durationSeconds": null,
+            "busy": true
           }
         },
         {
@@ -4515,7 +4617,9 @@
             "frames": [],
             "stale": false,
             "canStart": false,
-            "reason": "Для проверки нужен полностью скачанный оригинал видео на этапе просмотра результата.",
+            "reason": {
+              "key": "videoRequired"
+            },
             "error": null,
             "durationSeconds": null
           }
@@ -4545,14 +4649,18 @@
             "frames": [],
             "stale": false,
             "canStart": false,
-            "reason": "В пакете нет утверждённых опор для сравнения с видео.",
+            "reason": {
+              "key": "referencesRequired"
+            },
             "error": null,
             "durationSeconds": null
           }
         },
         {
           "op": "no-approved-start",
-          "throws": "В пакете нет утверждённых опор для сравнения с видео.",
+          "throws": {
+            "key": "referencesRequired"
+          },
           "latest": null
         },
         {
@@ -4565,7 +4673,9 @@
             "frames": [],
             "stale": false,
             "canStart": false,
-            "reason": "Для проверки нужен полностью скачанный оригинал видео на этапе просмотра результата.",
+            "reason": {
+              "key": "videoRequired"
+            },
             "error": null,
             "durationSeconds": null
           }
@@ -4580,7 +4690,9 @@
             "frames": [],
             "stale": false,
             "canStart": false,
-            "reason": "workflow.stage: ожидается строка",
+            "reason": {
+              "key": "stageType"
+            },
             "error": null,
             "durationSeconds": null
           }
@@ -4595,7 +4707,9 @@
             "frames": [],
             "stale": false,
             "canStart": false,
-            "reason": "Для проверки нужен полностью скачанный оригинал видео на этапе просмотра результата.",
+            "reason": {
+              "key": "videoRequired"
+            },
             "error": null,
             "durationSeconds": null
           }
@@ -4610,7 +4724,9 @@
             "frames": [],
             "stale": false,
             "canStart": false,
-            "reason": "Для проверки нужен полностью скачанный оригинал видео на этапе просмотра результата.",
+            "reason": {
+              "key": "videoRequired"
+            },
             "error": null,
             "durationSeconds": null
           }
@@ -4625,7 +4741,9 @@
             "frames": [],
             "stale": false,
             "canStart": false,
-            "reason": "Для проверки нужен полностью скачанный оригинал видео на этапе просмотра результата.",
+            "reason": {
+              "key": "videoRequired"
+            },
             "error": null,
             "durationSeconds": null
           }
@@ -4640,7 +4758,9 @@
             "frames": [],
             "stale": false,
             "canStart": false,
-            "reason": "Исходное видео или материалы пакета изменились во время проверки. Запустите проверку заново.",
+            "reason": {
+              "key": "sourceChanged"
+            },
             "error": null,
             "durationSeconds": null
           }
@@ -4655,7 +4775,9 @@
             "frames": [],
             "stale": false,
             "canStart": false,
-            "reason": "Для проверки нужен полностью скачанный оригинал видео на этапе просмотра результата.",
+            "reason": {
+              "key": "videoRequired"
+            },
             "error": null,
             "durationSeconds": null
           }
@@ -4671,13 +4793,17 @@
             "stale": true,
             "canStart": true,
             "reason": null,
-            "error": "Ответ агента не соответствует формату отчёта проверки видео.",
+            "error": {
+              "key": "invalidReport"
+            },
             "durationSeconds": null
           }
         },
         {
           "op": "latest-corrupted-cancel",
-          "throws": "Ответ агента не соответствует формату отчёта проверки видео.",
+          "throws": {
+            "key": "invalidReport"
+          },
           "latest": "{\"schemaVersion\":1"
         },
         {
@@ -4690,9 +4816,12 @@
             "frames": [],
             "stale": false,
             "canStart": false,
-            "reason": "Дождитесь завершения текущего задания проекта.",
+            "reason": {
+              "key": "busy"
+            },
             "error": null,
-            "durationSeconds": null
+            "durationSeconds": null,
+            "busy": true
           }
         },
         {
@@ -4724,9 +4853,12 @@
             ],
             "stale": false,
             "canStart": false,
-            "reason": "Дождитесь завершения текущего задания проекта.",
+            "reason": {
+              "key": "busy"
+            },
             "error": null,
-            "durationSeconds": 1
+            "durationSeconds": 1,
+            "busy": true
           }
         }
       ],
@@ -4795,9 +4927,12 @@
             "frames": [],
             "stale": false,
             "canStart": false,
-            "reason": "Дождитесь завершения текущего задания проекта.",
+            "reason": {
+              "key": "busy"
+            },
             "error": null,
-            "durationSeconds": null
+            "durationSeconds": null,
+            "busy": true
           }
         },
         {
@@ -4829,9 +4964,12 @@
             ],
             "stale": false,
             "canStart": false,
-            "reason": "Дождитесь завершения текущего задания проекта.",
+            "reason": {
+              "key": "busy"
+            },
             "error": null,
-            "durationSeconds": 1
+            "durationSeconds": 1,
+            "busy": true
           }
         }
       ],

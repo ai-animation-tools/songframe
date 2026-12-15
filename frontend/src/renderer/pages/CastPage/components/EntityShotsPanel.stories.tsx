@@ -1,5 +1,8 @@
 /** Таблица «Сущности по планам» на локальной модели API: Go не вызывается, переходы только отмечаются под таблицей. */
 import { useState, type ReactElement } from 'react';
+import { REFERENCE_VIEW_LABELS } from '@shared/types';
+import { scenarioTexts } from '@shared/texts/scenario';
+import { componentsTexts } from '@shared/texts/components';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { Stack, Typography } from '@mui/material';
@@ -130,11 +133,13 @@ export const Table: Story = {
     await waitFor(() => expect(reads).toBeGreaterThanOrEqual(2));
     await expect(table.getByRole('columnheader', { name: texts.columns.look })).toBeVisible();
     await expect(table.getByText(texts.shotCount({ count: 4 }))).toBeVisible();
-    await expect(table.getByText(texts.side({ side: 'С юга', count: 3 }))).toBeVisible();
-    await expect(table.getByText(texts.side({ side: 'С севера', count: 2 }))).toBeVisible();
+    await expect(table.getByText(texts.side({ side: scenarioTexts.viewpoint.sides.south, count: 3 }))).toBeVisible();
+    await expect(table.getByText(texts.side({ side: scenarioTexts.viewpoint.sides.north, count: 2 }))).toBeVisible();
     // Подпись под миниатюрой — вид; без вида — подпись изображения; примечание целиком — в подсказке.
-    await expect(table.getByText('Лист')).toBeVisible();
-    await expect(table.getByText('Лицо')).toBeVisible();
+    await expect(table.getByText(REFERENCE_VIEW_LABELS.sheet)).toBeVisible();
+    await expect(table.getByText(REFERENCE_VIEW_LABELS.face)).toBeVisible();
+    const gate = table.getByRole('figure', { name: 'Старые ворота. Вид с улицы днём.' });
+    await expect(within(gate).getByText('Старые ворота')).toBeVisible();
     const sheet = table.getByRole('figure', { name: `Вера — Лист. ${SHEET_NOTE}` });
     const body = within(canvasElement.ownerDocument.body);
     await userEvent.hover(within(sheet).getByRole('button'));
@@ -144,12 +149,15 @@ export const Table: Story = {
     await userEvent.click(within(sheet).getByRole('button'));
     const gallery = await body.findByRole('dialog');
     await expect(gallery).toHaveTextContent(`${texts.galleryKind} · 2 / 3`);
+    await expect(within(gallery).getByRole('img')).toHaveAttribute('src', window.api.shell.fileUrl(IMAGE_PATHS['heroes/vera-sheet.png']));
+    await userEvent.keyboard('{ArrowRight}');
+    await expect(within(gallery).getByRole('img')).toHaveAttribute('src', window.api.shell.fileUrl(IMAGE_PATHS['heroes/vera-face.png']));
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(body.queryByRole('dialog')).not.toBeInTheDocument());
     await expect(table.getByText(savedLooksTexts.status.ready)).toBeVisible();
     await expect(table.getByText(savedLooksTexts.status.stale)).toBeVisible();
     // Переход к «Исходникам» — у каждой сущности; без изображений — ещё и предупреждение.
-    await expect(table.getAllByRole('button', { name: /^Открыть на «Исходниках»: / })).toHaveLength(3);
+    for (const { name } of VIEW.rows) await expect(table.getByRole('button', { name: texts.openSourcesFor({ name }) })).toBeEnabled();
     await expect(table.getByText(texts.noImages)).toBeVisible();
     await userEvent.click(table.getByRole('button', { name: texts.openSourcesFor({ name: 'Вера' }) }));
     await expect(canvas.getByTestId('story-action')).toHaveTextContent('sources:vera');
@@ -158,9 +166,9 @@ export const Table: Story = {
     await userEvent.click(table.getByRole('button', { name: texts.openEntity({ name: 'Старые ворота' }) }));
     await expect(canvas.getByTestId('story-action')).toHaveTextContent('card:gate');
     // Коды планов — ссылки на план в «Сценарии»; M12 у Веры и у велосипеда — и в планах, и среди крупных.
-    const links = table.getAllByRole('link', { name: /^Открыть план M12/ });
+    const links = table.getAllByRole('link', { name: componentsTexts.shot.openPlan({ shot: 'M12', title: componentsTexts.shot.pages.scenario.title }) });
     await expect(links).toHaveLength(4);
-    await expect(links[0]).toHaveAttribute('href', expect.stringContaining('M12'));
+    for (const link of links) await expect(link).toHaveAttribute('href', '/project/scenario?shot=M12');
   }
 };
 
@@ -187,7 +195,7 @@ export const UnsavedCast: Story = {
   args: { dirty: true },
   play: async ({ canvasElement }) => {
     const table = await open(canvasElement);
-    await expect(table.queryByRole('link', { name: /^Открыть план/ })).not.toBeInTheDocument();
+    await expect(table.queryByRole('link')).not.toBeInTheDocument();
     await expect(table.getByRole('button', { name: texts.openSourcesFor({ name: 'Вера' }) })).toBeDisabled();
     // Карточка на этой же странице открывается и с несохранёнными правками.
     await expect(table.getByRole('button', { name: texts.openEntity({ name: 'Вера' }) })).toBeEnabled();

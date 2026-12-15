@@ -16,6 +16,15 @@ import { useCastNumberValidity } from '../pages/CastPage/useCastNumberValidity';
 import { storyAccess } from './commonStories';
 import { createStoryApi, STORY_IMAGE_PATH, type StoryOptions } from './storybook';
 
+export const castStoryTexts = {
+  saved: 'Кастинг сохранён в локальную модель.',
+  failed: 'Не удалось сохранить кастинг. Черновик сохранён в форме; повторите сохранение.',
+  open: 'Переход к референсу на «Исходниках»',
+  reset: 'Сбросить модель',
+  states: 'Начальные состояния сущностей',
+  generate: (name: string) => `Запрошено открытие диалога для «${name}». Генерация не запускалась.`
+};
+
 export const castStoryKinds: SourceKind[] = [...DEFAULT_SOURCE_KINDS, { id: 'world', label: 'Мир сцены', dir: '' }];
 const FRONT = 'references/Олег — анфас.png';
 const SIDE = 'references/Олег — профиль.png';
@@ -168,7 +177,7 @@ export function CastStory({ variant = 'regular', mode = 'entities', collapsed = 
             if (!dirty || saveBlockedReason) return;
             if (failSaveOnce && !failed.current) {
               failed.current = true;
-              setNotice({ error: true, text: 'Не удалось сохранить кастинг. Черновик сохранён в форме; повторите сохранение.' });
+              setNotice({ error: true, text: castStoryTexts.failed });
               return;
             }
             // Сохранение обрезает поля как страница с настоящим API, сохраняя свободные свойства состояния.
@@ -200,7 +209,7 @@ export function CastStory({ variant = 'regular', mode = 'entities', collapsed = 
             }
             setSaved(structuredClone(next));
             setDraft(next);
-            setNotice({ text: 'Кастинг сохранён в локальную модель.' });
+            setNotice({ text: castStoryTexts.saved });
           }}
         >
           {commonTexts.save}
@@ -217,7 +226,7 @@ export function CastStory({ variant = 'regular', mode = 'entities', collapsed = 
             setEpoch((current) => current + 1);
           }}
         >
-          Сбросить модель
+          {castStoryTexts.reset}
         </ActionButton>
       </Stack>
       {notice && <Alert severity={notice.error ? 'error' : 'success'}>{notice.text}</Alert>}
@@ -236,7 +245,7 @@ export function CastStory({ variant = 'regular', mode = 'entities', collapsed = 
             }}
           />
           <Alert severity="info">Удаление свойства из словаря сохраняет уже записанные значения сущностей.</Alert>
-          <Stack role="region" aria-label="Начальные состояния сущностей" spacing={1}>
+          <Stack role="region" aria-label={castStoryTexts.states} spacing={1}>
             {draft.entities.map((entity) => (
               <Typography key={entity.id} variant="body2" sx={{ overflowWrap: 'anywhere' }}>
                 {entity.name}:{' '}
@@ -268,7 +277,7 @@ export function CastStory({ variant = 'regular', mode = 'entities', collapsed = 
               onOpenSavedLook={
                 savedLook
                   ? () => {
-                      if (!dirty) setNotice({ text: 'Переход к референсу на «Исходниках»' });
+                      if (!dirty) setNotice({ text: castStoryTexts.open });
                     }
                   : undefined
               }
@@ -289,7 +298,7 @@ export function CastStory({ variant = 'regular', mode = 'entities', collapsed = 
               onGenerate={() => {
                 // Доступность повторно проверяется обработчиком; сохранение и открытие генерации остаются разными шагами.
                 if (dirty) return;
-                setNotice({ text: `Запрошено открытие диалога для «${entity.name || entity.id}». Генерация не запускалась.` });
+                setNotice({ text: castStoryTexts.generate(entity.name || entity.id) });
               }}
             />
           ))}

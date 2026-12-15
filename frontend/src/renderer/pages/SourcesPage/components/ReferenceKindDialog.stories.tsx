@@ -10,14 +10,25 @@ import type { KindForm } from '../types';
 import { ReferenceKindDialog } from './ReferenceKindDialog';
 import { expectImplicitCloseBlocked } from '../../../testing/dialogStories';
 
-function Preview(): ReactElement {
+function Preview({ onAdd, onClose }: { onAdd: () => void; onClose: () => void }): ReactElement {
   const [value, setValue] = useState<KindForm | null>(null);
   return (
     <>
       <Button startIcon={<AddIcon />} onClick={() => setValue({ label: '', id: '', dir: '' })}>
         {sourcesTexts.addKind}
       </Button>
-      <ReferenceKindDialog value={value} onChange={setValue} onClose={() => setValue(null)} onAdd={() => setValue(null)} />
+      <ReferenceKindDialog
+        value={value}
+        onChange={setValue}
+        onClose={() => {
+          onClose();
+          setValue(null);
+        }}
+        onAdd={() => {
+          onAdd();
+          setValue(null);
+        }}
+      />
     </>
   );
 }
@@ -25,7 +36,7 @@ const meta = {
   title: 'Исходники/Новый тип референса',
   component: ReferenceKindDialog,
   args: { value: null, onChange: fn(), onClose: fn(), onAdd: fn() },
-  render: () => <Preview />
+  render: (args) => <Preview onClose={args.onClose} onAdd={args.onAdd} />
 } satisfies Meta<typeof ReferenceKindDialog>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -33,7 +44,7 @@ type Story = StoryObj<typeof meta>;
 export const ProtectedDraft: Story = {
   name: 'Черновик типа — только явная отмена',
   tags: ['ci'],
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     const screen = within(canvasElement.ownerDocument.body);
     const open = canvas.getByRole('button', { name: sourcesTexts.addKind });
@@ -52,11 +63,15 @@ export const ProtectedDraft: Story = {
     await userEvent.click(fields.getByRole('button', { name: commonTexts.cancel }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await waitFor(() => expect(open).toHaveFocus());
+    await expect(args.onClose).toHaveBeenCalledTimes(1);
+    await expect(args.onAdd).not.toHaveBeenCalled();
     await userEvent.click(open);
     const reopened = within(await screen.findByRole('dialog', { name: sourcesTexts.newKind }));
     await expect(reopened.getByRole('textbox', { name: commonTexts.label })).toHaveValue('');
     await userEvent.type(reopened.getByRole('textbox', { name: commonTexts.label }), 'Животные');
     await userEvent.click(reopened.getByRole('button', { name: commonTexts.add }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(args.onAdd).toHaveBeenCalledTimes(1);
+    await expect(args.onClose).toHaveBeenCalledTimes(1);
   }
 };

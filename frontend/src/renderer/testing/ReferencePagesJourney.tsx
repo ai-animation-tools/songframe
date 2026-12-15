@@ -7,6 +7,10 @@ import { ActionButton } from '../components/ActionButton';
 import { SourcesPage } from '../pages/SourcesPage';
 import { CastPage } from '../pages/CastPage';
 
+export const OPEN_CAST = 'Открыть кастинг';
+
+export const OPEN_SOURCES = 'Открыть исходники';
+
 export function ReferencePagesJourney() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -14,10 +18,10 @@ export function ReferencePagesJourney() {
     <Stack spacing={2}>
       <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', gap: 1 }} aria-label="Переход между страницами в истории">
         <ActionButton startIcon={<AudiotrackIcon />} onClick={() => navigate('/project/sources')}>
-          Открыть исходники
+          {OPEN_SOURCES}
         </ActionButton>
         <ActionButton startIcon={<GroupsIcon />} onClick={() => navigate('/project/cast?entity=hero')}>
-          Открыть кастинг
+          {OPEN_CAST}
         </ActionButton>
       </Stack>
       {location.pathname.endsWith('/cast') ? <CastPage /> : <SourcesPage />}

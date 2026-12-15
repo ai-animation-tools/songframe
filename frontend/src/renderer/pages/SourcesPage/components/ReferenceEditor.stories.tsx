@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { DEFAULT_SOURCE_KINDS } from '@shared/types';
+import { DEFAULT_SOURCE_KINDS, REFERENCE_VIEW_LABELS } from '@shared/types';
 import { sourcesTexts } from '@shared/texts/sources';
 import { componentsTexts } from '@shared/texts/components';
 import { commonTexts } from '@shared/texts/common';
@@ -58,7 +58,9 @@ export const ImagePreview: Story = {
     await userEvent.click(canvas.getByRole('button', { name: /Герой/ }));
     const description = canvas.getByRole('textbox', { name: sourcesTexts.entityDescription });
     await userEvent.type(description, ' и шляпа');
-    const trigger = canvas.getByRole('button', { name: componentsTexts.gallery.openLarge({ label: 'Герой — Спереди' }) });
+    const trigger = canvas.getByRole('button', {
+      name: componentsTexts.gallery.openLarge({ label: sourcesTexts.referenceImageAlt({ name: 'Герой', view: REFERENCE_VIEW_LABELS.front }) })
+    });
     trigger.focus();
     await userEvent.keyboard('{Enter}');
     const dialog = await screen.findByRole('dialog');
@@ -84,7 +86,7 @@ export const CheckingUsage: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: /Герой/ }));
     await expect(canvas.getByRole('status')).toHaveTextContent(sourcesTexts.referenceRemovalChecking);
-    await expect(canvas.getByRole('button', { name: sourcesTexts.removeReferenceImage({ view: 'Спереди' }) })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: sourcesTexts.removeReferenceImage({ view: REFERENCE_VIEW_LABELS.front }) })).toBeDisabled();
     await expect(canvas.getByRole('button', { name: sourcesTexts.removeReference({ name: 'Герой' }) })).toBeDisabled();
   }
 };
@@ -115,8 +117,8 @@ export const SheetViewHint: Story = {
     await expect(canvas.queryByText(sourcesTexts.imageNoteSheetHint)).not.toBeInTheDocument();
     const [, secondView] = canvas.getAllByRole('combobox', { name: sourcesTexts.view });
     await userEvent.click(secondView);
-    await userEvent.click(await screen.findByRole('option', { name: 'Лист' }));
-    await expect(secondView).toHaveTextContent('Лист');
+    await userEvent.click(await screen.findByRole('option', { name: REFERENCE_VIEW_LABELS.sheet }));
+    await expect(secondView).toHaveTextContent(REFERENCE_VIEW_LABELS.sheet);
     await expect(canvas.getAllByText(sourcesTexts.imageNoteSheetHint)).toHaveLength(1);
     await expect(canvas.getAllByText(sourcesTexts.imageNoteHint)).toHaveLength(1);
   }

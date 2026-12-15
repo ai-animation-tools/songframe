@@ -28,6 +28,7 @@ export const REFERENCE_PAGE_ORIGINAL_PROMPT =
 export const REFERENCE_PAGE_PROFILE = 'characters/profile/story-image.png';
 export const REFERENCE_PAGE_BACK = 'characters/back/story-image.png';
 export const REFERENCE_PAGE_SHARED_DESCRIPTION = 'Светлая куртка, короткие волосы; сохранять лицо и пропорции.';
+export const REFERENCE_PAGE_READ_ERROR = 'Не удалось прочитать кастинг для проверки удаления.';
 export const REFERENCE_PAGE_SAVE_ERROR = 'Не удалось сохранить общее описание. Повторите сохранение.';
 export const REFERENCE_PAGE_TEMPLATE_ERROR =
   "Словарь типа character, свойство coat: неверный шаблон проверки: нет ключа 'А'. Используйте {value}; буквальные скобки — {{ и }}.";
@@ -317,7 +318,7 @@ export function referencePageOptions(page: 'sources' | 'cast', options: Referenc
         },
         cast: {
           view: async (): Promise<CastView> => {
-            if (options.failCastRead) throw new Error('Не удалось прочитать кастинг для проверки удаления.');
+            if (options.failCastRead) throw new Error(REFERENCE_PAGE_READ_ERROR);
             return {
               cast: projectDescriptions(),
               manifest: options.missingManifest ? null : structuredClone(savedManifest),

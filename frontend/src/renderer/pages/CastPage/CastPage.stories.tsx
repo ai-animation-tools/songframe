@@ -1,14 +1,18 @@
 /** Настоящая страница состава передаёт привязки выбранной сущности в общий диалог генерации. */
+import { REFERENCE_VIEW_LABELS } from '@shared/types';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { castTexts } from '@shared/texts/cast';
 import { commonTexts } from '@shared/texts/common';
 import { scenarioTexts } from '@shared/texts/scenario';
 import type { ScenarioImpactShot } from '@shared/types';
-import { ReferencePagesJourney } from '../../testing/ReferencePagesJourney';
+import { expectDescriptionSaved, expectReferenceConfirmation } from '../../testing/referencePagePlay';
+import { OPEN_CAST, OPEN_SOURCES, ReferencePagesJourney } from '../../testing/ReferencePagesJourney';
 import { sourcesTexts } from '@shared/texts/sources';
 import { IMAGE_STORY_PROJECT, IMAGE_STORY_STYLE } from '../../testing/imageStories';
 import {
+  REFERENCE_PAGE_UPLOAD,
+  REFERENCE_PAGE_FOREIGN,
   REFERENCE_PAGE_NAME,
   REFERENCE_PAGE_NOTE,
   REFERENCE_PAGE_PROFILE_NOTE,
@@ -85,7 +89,7 @@ export const UnsavedReferenceNavigation: Story = {
     await waitFor(() => expect(canvasElement.querySelector('[data-anchor="reference-hero"]')).toHaveAttribute(ANCHOR_HIGHLIGHT_ATTR));
     await userEvent.click(await canvas.findByRole('button', { name: new RegExp(REFERENCE_PAGE_NAME) }));
     await expect(await canvas.findByRole('textbox', { name: sourcesTexts.entityDescription })).toHaveValue(REFERENCE_PAGE_SHARED_DESCRIPTION);
-    await userEvent.click(canvas.getByRole('button', { name: 'Открыть кастинг' }));
+    await userEvent.click(canvas.getByRole('button', { name: OPEN_CAST }));
     await canvas.findByRole('textbox', { name: castTexts.appearance });
     await expect(link()).toHaveAttribute('href', '/project/sources');
     await userEvent.click(link());
@@ -115,7 +119,9 @@ export const UnsavedMessageNavigation: Story = {
     const screen = within(canvasElement.ownerDocument.body);
     const role = await canvas.findByRole<HTMLInputElement>('textbox', { name: castTexts.role });
     const initial = role.value;
-    const missingSources = () => within(canvas.getByText(/^Исходников ещё нет/)).getByRole('link', { name: '«Исходники»' });
+    // LinkedText разбивает сообщение между текстовыми узлами и ссылкой.
+    const message = (text: string) => (content: string, element: Element | null) => content.length > 0 && element?.textContent === text;
+    const missingSources = () => within(canvas.getByText(message(castTexts.sourcesMissing))).getByRole('link', { name: '«Исходники»' });
     const save = () => canvas.getByRole('button', { name: commonTexts.save });
     await expect(missingSources()).toHaveAttribute('href', '/project/sources');
     await userEvent.type(role, ' Новая деталь.');
@@ -133,10 +139,10 @@ export const UnsavedMessageNavigation: Story = {
       await userEvent.click(canvas.getByRole('button', { name: new RegExp(name) }));
     }
     const otherLinks = [
-      await within(canvas.getByText(/^Проверьте планы/)).findByRole('link', { name: '«Сценарий»' }),
-      await within(await canvas.findByText(/^Не удалось прочитать совет/)).findByRole('link', { name: '«Проверки»' }),
-      await within(await canvas.findByText(/^Не удалось прочитать таблицу/)).findByRole('link', { name: '«Проект»' }),
-      await within(canvas.getByText(/^Свойства типа задают/)).findByRole('link', { name: '«Сценарий»' })
+      await within(canvas.getByText(message(CAST_DIAGNOSTIC))).findByRole('link', { name: '«Сценарий»' }),
+      await within(await canvas.findByText(message(ADVICE_DIAGNOSTIC))).findByRole('link', { name: '«Проверки»' }),
+      await within(await canvas.findByText(message(SHOTS_DIAGNOSTIC))).findByRole('link', { name: '«Проект»' }),
+      await within(canvas.getByText(message(castTexts.propertiesHelp))).findByRole('link', { name: '«Сценарий»' })
     ];
     for (const link of otherLinks) {
       await expect(link).toHaveAttribute('aria-disabled', 'true');
@@ -152,7 +158,7 @@ export const UnsavedMessageNavigation: Story = {
     await expect(missingSources()).toHaveAttribute('href', '/project/sources');
     await userEvent.click(missingSources());
     await expect(canvas.queryByRole('textbox', { name: castTexts.role })).not.toBeInTheDocument();
-    await userEvent.click(canvas.getByRole('button', { name: 'Открыть кастинг' }));
+    await userEvent.click(canvas.getByRole('button', { name: OPEN_CAST }));
     await expect(await canvas.findByRole('textbox', { name: castTexts.role })).toHaveValue(`${initial} Сохранённая деталь.`);
   }
 };
@@ -189,25 +195,26 @@ export const ReferenceIdentity: Story = {
     const castBeforeDismiss = referencePageSnapshot().cast;
     await expectImplicitCloseBlocked(dialog, async () => {
       await expect(draft).toHaveValue(promptBeforeDismiss);
-      await expect(within(dialog).getByRole('checkbox', { name: sourcesTexts.referenceUseImage({ label: 'Спереди' }) })).toBeChecked();
+      await expect(within(dialog).getByRole('checkbox', { name: sourcesTexts.referenceUseImage({ label: REFERENCE_VIEW_LABELS.front }) })).toBeChecked();
       await expect(referencePageInspection()).toMatchObject({ closes: [], generations: 0 });
       await expect(referencePageSnapshot().cast).toEqual(castBeforeDismiss);
     });
     await userEvent.click(within(dialog).getByRole('button', { name: sourcesTexts.generateReferenceImage }));
     const confirmation = await screen.findByRole('dialog', { name: sourcesTexts.confirmPromptTitle });
-    const text = within(confirmation).getByRole<HTMLTextAreaElement>('textbox', { name: sourcesTexts.confirmedPrompt }).value;
+    const text = await expectReferenceConfirmation(confirmation);
     await expect(text).toContain(REFERENCE_PAGE_NAME);
     await expect(text).not.toContain('Ремонтирует ворота');
     await expect(text).not.toContain(REFERENCE_PAGE_NOTE);
     await expect(text).toContain(referencePageSnapshot().manifest.references[0].description);
     await expect(text).not.toContain(IMAGE_STORY_STYLE);
     await expect(referencePageInspection().creates[0].input).toMatchObject({
-      images: [{ path: `${IMAGE_STORY_PROJECT}/source/${REFERENCE_PAGE_SAVED}`, label: 'Спереди' }]
+      images: [{ path: `${IMAGE_STORY_PROJECT}/source/${REFERENCE_PAGE_SAVED}`, label: REFERENCE_VIEW_LABELS.front }]
     });
     await expect(referencePageInspection().generations).toBe(0);
     await userEvent.click(within(confirmation).getByRole('button', { name: commonTexts.cancel }));
     await userEvent.click(await within(dialog).findByRole('button', { name: commonTexts.cancel }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(referencePageInspection().generations).toBe(0);
     await expect(referencePageSnapshot().cast).toEqual(castBeforeDismiss);
     await expect(canvas.getByRole('textbox', { name: castTexts.appearance })).toHaveValue(castBeforeDismiss.entities[0].appearance);
   }
@@ -295,7 +302,7 @@ export const SupplementPreservesSelection: Story = {
       await expect(referencePageSnapshot().cast.entities[0].images).not.toContain(REFERENCE_PAGE_BACK);
       await expect(canvas.getByTitle(REFERENCE_PAGE_PROFILE)).toHaveClass(/MuiChip-colorPrimary/);
     }
-    await expect(referencePageSnapshot().cast.entities.find((entity) => entity.id === 'garden')?.images).toHaveLength(1);
+    await expect(referencePageSnapshot().cast.entities.find((entity) => entity.id === 'garden')?.images).toEqual([REFERENCE_PAGE_FOREIGN]);
     await expect(referencePageInspection().generations).toBe(0);
   }
 };
@@ -329,13 +336,13 @@ export const SharedAppearanceSaveFailure: Story = {
     await userEvent.clear(description);
     await userEvent.type(description, REFERENCE_PAGE_SHARED_DESCRIPTION);
     await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
-    await expect(await screen.findByText(REFERENCE_PAGE_SAVE_ERROR)).toBeInTheDocument();
+    await expect(await screen.findByText(REFERENCE_PAGE_SAVE_ERROR)).toBeVisible();
     await expect(description).toHaveValue(REFERENCE_PAGE_SHARED_DESCRIPTION);
-    await expect(referencePageSnapshot().manifest).toEqual(before.manifest);
-    await expect(referencePageSnapshot().cast).toEqual(before.cast);
+    await expect(referencePageSnapshot()).toEqual({ ...before, castSaves: 1 });
     await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
     await expect(await screen.findByText(castTexts.saved)).toBeInTheDocument();
-    await userEvent.click(canvas.getByRole('button', { name: 'Открыть исходники' }));
+    await expectDescriptionSaved(before, 'cast');
+    await userEvent.click(canvas.getByRole('button', { name: OPEN_SOURCES }));
     await userEvent.click(await canvas.findByRole('button', { name: new RegExp(REFERENCE_PAGE_NAME) }));
     await expect(canvas.getByRole('textbox', { name: sourcesTexts.entityDescription })).toHaveValue(REFERENCE_PAGE_SHARED_DESCRIPTION);
   }
@@ -361,21 +368,24 @@ export const ReferenceSupportNotes: Story = {
     await expect(prompt()).not.toContain(REFERENCE_PAGE_NOTE);
     await expect(prompt()).not.toContain(REFERENCE_PAGE_PROFILE_NOTE);
     await userEvent.click(toggle);
-    await expect(prompt()).toContain('Опора 1 (Сбоку):\n' + REFERENCE_PAGE_PROFILE_NOTE);
-    await expect(prompt()).toContain('Опора 2 (Спереди):\n' + REFERENCE_PAGE_NOTE);
+    await expect(prompt()).toContain(
+      sourcesTexts.referenceSupportNoteItem({ number: 1, label: REFERENCE_VIEW_LABELS.side }) + ':\n' + REFERENCE_PAGE_PROFILE_NOTE
+    );
+    await expect(prompt()).toContain(sourcesTexts.referenceSupportNoteItem({ number: 2, label: REFERENCE_VIEW_LABELS.front }) + ':\n' + REFERENCE_PAGE_NOTE);
     await expect(prompt()).not.toContain('Не выбирать автоматически');
-    await userEvent.click(within(dialog).getByRole('checkbox', { name: sourcesTexts.referenceUseImage({ label: 'Спереди' }) }));
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: sourcesTexts.referenceUseImage({ label: REFERENCE_VIEW_LABELS.front }) }));
     await waitFor(() => expect(prompt()).toContain(REFERENCE_PAGE_PROFILE_NOTE));
     await expect(prompt()).not.toContain(REFERENCE_PAGE_NOTE);
     await waitFor(() => expect(within(dialog).getByRole('button', { name: sourcesTexts.generateReferenceImage })).toBeEnabled());
     await userEvent.click(within(dialog).getByRole('button', { name: sourcesTexts.generateReferenceImage }));
     const confirmation = await screen.findByRole('dialog', { name: sourcesTexts.confirmPromptTitle });
-    const prepared = within(confirmation).getByRole<HTMLTextAreaElement>('textbox', { name: sourcesTexts.confirmedPrompt }).value;
-    await expect(prepared).toContain('Опора 1 (Сбоку):\n' + REFERENCE_PAGE_PROFILE_NOTE);
+    const prepared = await expectReferenceConfirmation(confirmation);
+    await expect(prepared).toContain(
+      sourcesTexts.referenceSupportNoteItem({ number: 1, label: REFERENCE_VIEW_LABELS.side }) + ':\n' + REFERENCE_PAGE_PROFILE_NOTE
+    );
     await expect(prepared).not.toContain(REFERENCE_PAGE_NOTE);
-    await expect(referencePageInspection().creates[0].prompt).toBe(prepared);
     await expect(referencePageInspection().creates[0].input?.images).toMatchObject([
-      { path: `${IMAGE_STORY_PROJECT}/source/${REFERENCE_PAGE_PROFILE}`, label: 'Сбоку' }
+      { path: `${IMAGE_STORY_PROJECT}/source/${REFERENCE_PAGE_PROFILE}`, label: REFERENCE_VIEW_LABELS.side }
     ]);
     await expect(referencePageInspection().generations).toBe(0);
   }
@@ -504,8 +514,11 @@ export const ExternalImageSupport: Story = {
     await waitFor(() => expect(local.getByRole('button', { name: sourcesTexts.generateReferenceImage })).toBeEnabled());
     await userEvent.click(local.getByRole('button', { name: sourcesTexts.generateReferenceImage }));
     const confirmation = await screen.findByRole('dialog', { name: sourcesTexts.confirmPromptTitle });
-    await expect(referencePageInspection().creates[0].input?.images).toHaveLength(2);
-    await expect(referencePageInspection().creates[0].input?.images[1].path).toBe('/mock/uploads/profile/story-image.png');
+    await expectReferenceConfirmation(confirmation);
+    await expect(referencePageInspection().creates[0].input?.images.map((image) => image.path)).toEqual([
+      `${IMAGE_STORY_PROJECT}/source/${REFERENCE_PAGE_SAVED}`,
+      REFERENCE_PAGE_UPLOAD
+    ]);
     await userEvent.click(within(confirmation).getByRole('button', { name: commonTexts.cancel }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: sourcesTexts.confirmPromptTitle })).not.toBeInTheDocument());
     await userEvent.click(local.getByRole('button', { name: commonTexts.cancel }));
@@ -602,6 +615,7 @@ export const InitialStateOutdatedOnly: Story = {
     await expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await expect(referencePageSnapshot().castSaves).toBe(1);
     await expect(referencePageSnapshot().kept).toEqual([]);
+    await expect(referencePageSnapshot().cast.entities[0].initial_state.coat).toBe('серая');
   }
 };
 
@@ -641,7 +655,14 @@ export const ArchivedReference: Story = {
     await expect(referencePageInspection()).toMatchObject({ creates: [], generations: 0, preparations: 0, attachments: [] });
     await userEvent.click(dialog.getByRole('button', { name: sourcesTexts.accept }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await expect(referencePageInspection()).toMatchObject({ attachments: ['hero'], attachedViews: ['side'], creates: [], generations: 0, preparations: 0 });
+    await expect(referencePageInspection()).toMatchObject({
+      resumes: [{ project: IMAGE_STORY_PROJECT, sessionId: 'archived-image', attemptId: 'attempt-1' }],
+      attachments: ['hero'],
+      attachedViews: ['side'],
+      creates: [],
+      generations: 0,
+      preparations: 0
+    });
     await expect(await screen.findByText(castTexts.imageAttached)).toBeVisible();
   }
 };

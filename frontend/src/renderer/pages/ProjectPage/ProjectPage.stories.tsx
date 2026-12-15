@@ -205,7 +205,6 @@ export const ImageCapabilitiesPending: Story = {
 let savedImageSettings: ProjectSettings | null = null;
 const imageChoicesOptions = (): StoryOptions => {
   const base = draftDialogOptions(true);
-  savedImageSettings = null;
   const models = [
     { command: 'text_to_image', values: ['standard', 'high', 'max'] },
     { command: 'image_to_image', values: ['standard', 'high'] }
@@ -218,12 +217,19 @@ const imageChoicesOptions = (): StoryOptions => {
       limits: {},
       choices: [{ name: 'detail', values, default: 'standard' }]
     },
-    { id: 'test-image', command, arguments: { img_resolution: { allowed: ['2k'] }, aspect_ratio: { allowed: ['16:9'] } }, slots: {}, limits: {} }
+    {
+      id: command === 'text_to_image' ? 'test-text' : 'test-image',
+      command,
+      arguments: { img_resolution: { allowed: ['2k'] }, aspect_ratio: { allowed: ['16:9'] } },
+      slots: {},
+      limits: {}
+    }
   ]);
   return {
     ...base,
     createApi: () => {
       const overrides = base.createApi!() as ApiOverrides;
+      savedImageSettings = null;
       let stored: ProjectSettings = {
         name: 'Клип с параметром модели изображений',
         agentInstructions: '',
@@ -279,6 +285,7 @@ export const ImageModelChoices: Story = {
     const page = within(canvasElement.ownerDocument.body);
     await canvas.findByText(navigationTexts.blocks.projectImageGeneration);
     const block = within(canvasElement.querySelector<HTMLElement>(`[data-anchor="${ANCHORS.projectImageGeneration}"]`)!);
+    await expect(await block.findByText(projectTexts.generation.imageModelHelp)).toBeVisible();
     // Подписи у тестового провайдера нет — поле называется именем параметра API.
     const detail = await block.findByRole('combobox', { name: 'detail' });
     await expect(detail).toHaveTextContent('high');
@@ -294,9 +301,19 @@ export const ImageModelChoices: Story = {
     await waitFor(() => expect(block.queryByRole('combobox', { name: 'detail' })).not.toBeInTheDocument());
     await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
     await waitFor(() => expect(savedImageSettings).not.toBeNull());
+    await expect(savedImageSettings!.generation!.image!.model).toBeUndefined();
     const options = savedImageSettings!.generation!.image!.options!;
     await expect(Object.hasOwn(options, 'detail') && options.detail === undefined).toBe(true);
     await expect(options.seed_note).toBe('ручная настройка');
+    // Модель только для текста можно сохранить. Входы конкретной опоры известны лишь на «Производстве».
+    const model = block.getByRole('combobox', { name: projectTexts.generation.preferredImageModel });
+    await expect(model).toHaveTextContent(testProviderInfo.defaultModelLabel);
+    await userEvent.click(model);
+    await userEvent.click(await page.findByRole('option', { name: /test-text.*text_to_image/ }));
+    await expect(model).toHaveTextContent('test-text');
+    await expect(block.getByText(projectTexts.generation.imagePreferences)).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
+    await waitFor(() => expect(savedImageSettings?.generation?.image?.model).toBe('test-text'));
   }
 };
 

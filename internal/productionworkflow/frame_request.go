@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
-	"slices"
 	"strconv"
 
 	"songframe/internal/agents"
@@ -65,9 +64,8 @@ func sameMediaProvider(left any, right string) bool {
 // валидатор). Серия изображений для одной опоры запрещена, объявленная моделью серия выключается.
 // Референсы — изображения внутри проекта в именованных слотах. За референсами описания идут
 // утверждённые опоры пакета (input.ApprovedFrames): промпт называет их слоты, чтобы модель сохранила
-// внешность, одежду, свет и расстановку. Если модель не принимает столько входов, опоры
-// отбрасываются с последней — до запроса без них, как прежде. Модель выбирает общий селектор до
-// показа платного подтверждения; settings — generation.image проекта как есть.
+// внешность, одежду, свет и расстановку. Для выбора команды важен весь набор, даже если
+// в описании нет референсов. settings — generation.image проекта как есть.
 func frameImageRequest(paid providers.Paid, input mediaapi.ImagesInput, settings any, caps mediaapi.Capabilities, validate func(string) bool) (providers.PaidInput, error) {
 	info, _ := mediaproviders.Lookup(paid.ID)
 	rules := paid.Rules
@@ -119,7 +117,7 @@ func frameImageRequest(paid providers.Paid, input mediaapi.ImagesInput, settings
 			}
 		}
 	}
-	references := make([]string, 0, len(frame.ReferencePaths))
+	paths := make([]string, 0, len(frame.ReferencePaths))
 	for _, path := range frame.ReferencePaths {
 		full, err := ProductionPath(input.Project, path)
 		if err != nil {
@@ -128,15 +126,14 @@ func frameImageRequest(paid providers.Paid, input mediaapi.ImagesInput, settings
 		if !mediafile.IsImage(full) || !validate(full) {
 			return providers.PaidInput{}, errors.New(textReferenceUnavailable(path))
 		}
-		references = append(references, full)
+		paths = append(paths, full)
 	}
-	approved := []string{}
 	if input.ApprovedFrames != nil {
 		for _, item := range *input.ApprovedFrames {
 			if !mediafile.IsImage(item.Path) || !validate(item.Path) {
 				return providers.PaidInput{}, errors.New(textReferenceUnavailable(item.ID))
 			}
-			approved = append(approved, item.Path)
+			paths = append(paths, item.Path)
 		}
 	}
 	number := 1
@@ -151,43 +148,48 @@ func frameImageRequest(paid providers.Paid, input mediaapi.ImagesInput, settings
 	} else if outputs == 0 {
 		outputs = 1
 	}
-	// candidate — запрос с первыми count утверждёнными опорами после референсов описания.
-	candidate := func(count int) providers.PaidInput {
-		paths := append(slices.Clone(references), approved[:count]...)
-		inputs := make([]providers.PaidInputItem, len(paths))
-		slots := []string{}
-		for index, path := range paths {
-			slot := rules.Image.ReferenceSlot(index)
-			inputs[index] = providers.PaidInputItem{Flag: "input", Slot: slot, Path: path, Role: "reference"}
-			if index >= len(references) {
-				slots = append(slots, slot)
-			}
-		}
-		prompt := frame.Prompt
-		if len(slots) > 0 {
-			prompt += framesApprovedLabel(slots)
-		}
-		return providers.PaidInput{
-			Project: input.Project, WorkDir: filepath.Join(input.PackageDir, "image-"+frame.ID+"-"+strconv.Itoa(number)), Shot: input.Shot,
-			Kind: mediaproviders.Image, Command: rules.Image.Command(len(paths)), Model: model, PreferredModel: &model,
-			Prompt: prompt, Parameters: parameters, Outputs: outputs, FrameID: frame.ID, Inputs: inputs,
+	inputs := make([]providers.PaidInputItem, len(paths))
+	slots := []string{}
+	for index, path := range paths {
+		slot := rules.Image.ReferenceSlot(index)
+		inputs[index] = providers.PaidInputItem{Flag: "input", Slot: slot, Path: path, Role: "reference"}
+		if index >= len(frame.ReferencePaths) {
+			slots = append(slots, slot)
 		}
 	}
-	// Отказ из-за числа входов не должен лишать опору запроса: опоры отбрасываются с последней, а
-	// ошибка запроса без них — прежняя ошибка селектора.
-	for count := len(approved); count > 0; count-- {
-		if request, err := selectFrameRequest(paid, candidate(count), caps, parameters, series); err == nil {
-			return request, nil
+	prompt := frame.Prompt
+	if len(slots) > 0 {
+		prompt += framesApprovedLabel(slots)
+	}
+	request := providers.PaidInput{
+		Project: input.Project, WorkDir: filepath.Join(input.PackageDir, "image-"+frame.ID+"-"+strconv.Itoa(number)), Shot: input.Shot,
+		Kind: mediaproviders.Image, Command: rules.Image.Command(len(paths)), Model: model, PreferredModel: &model,
+		Prompt: prompt, Parameters: parameters, Outputs: outputs, FrameID: frame.ID, Inputs: inputs,
+	}
+	return selectFrameRequest(paid, request, caps)
+}
+
+// frameModels оставляет для опоры только модели нужной команды. До подбора Model —
+// выбор пользователя или пустая строка, при повторной проверке в Prepare — уже
+// выбранная модель. Общий селектор считает модель предпочтением и пробует остальные.
+func frameModels(caps mediaapi.Capabilities, request providers.PaidInput) mediaapi.Capabilities {
+	models := caps.Models
+	caps.Models = nil
+	for _, item := range models {
+		if item.Command == request.Command && (request.Model == "" || item.ID == request.Model) {
+			caps.Models = append(caps.Models, item)
 		}
 	}
-	return selectFrameRequest(paid, candidate(0), caps, parameters, series)
+	return caps
 }
 
 // selectFrameRequest — общий селектор модели для черновика опоры; объявленная моделью серия
 // изображений выключается, если её не задали явно.
-func selectFrameRequest(paid providers.Paid, request providers.PaidInput, caps mediaapi.Capabilities, parameters *dynvalue.Object, series *mediaapi.ImageSeries) (providers.PaidInput, error) {
-	return providers.SelectPaidRequest(paid, request, caps, func(item mediaapi.Model) *dynvalue.Object {
-		candidate := parameters.Clone()
+func selectFrameRequest(paid providers.Paid, request providers.PaidInput, caps mediaapi.Capabilities) (providers.PaidInput, error) {
+	caps = frameModels(caps, request)
+	selected, err := providers.SelectPaidRequest(paid, request, caps, func(item mediaapi.Model) *dynvalue.Object {
+		candidate := request.Parameters.Clone()
+		series := paid.Rules.Image.Series
 		// Неявный обычный режим добавляем только при наличии объявления; пользовательские options не удаляем.
 		if series != nil && !hasAny(candidate, series.Names) {
 			arguments, _ := dynvalue.Parse(item.Arguments)
@@ -202,6 +204,26 @@ func selectFrameRequest(paid providers.Paid, request providers.PaidInput, caps m
 		}
 		return candidate
 	})
+	var selection *providers.ModelSelectionError
+	if !errors.As(err, &selection) {
+		return selected, err
+	}
+	// Список в настройках объединяет команды. Модель для текста может отсутствовать
+	// в каталоге для картинок и наоборот. При сбое каталога сохраняем причину сервиса.
+	if len(caps.Models) == 0 {
+		if len(caps.Problems) > 0 {
+			return providers.PaidInput{}, errors.New(providers.TextCapabilitiesUnavailableWith(providers.Title(paid.ID, paid.ID), caps.Problems))
+		}
+		return providers.PaidInput{}, errors.New(textFrameModelMissing(request.Model, len(request.Inputs) > 0))
+	}
+	// Только отказ всех моделей по слотам доказывает, что набор не помещается.
+	for _, failure := range selection.Failures {
+		var missing *providers.InputNotDeclaredError
+		if !errors.As(failure.Cause, &missing) {
+			return providers.PaidInput{}, err
+		}
+	}
+	return providers.PaidInput{}, errors.New(textFrameInputsExceeded(request.Model, len(request.Inputs)))
 }
 
 // prepareImageRequest — платный провайдер изображений проекта готовит неизменяемый запрос одной
@@ -235,7 +257,7 @@ func (w *Workflow) prepareImageRequest(ctx context.Context, input mediaapi.Image
 	if err != nil {
 		return err
 	}
-	if _, err := media.Prepare(ctx, request, caps); err != nil {
+	if _, err := media.Prepare(ctx, request, frameModels(caps, request)); err != nil {
 		return err
 	}
 	name := filepath.Base(request.WorkDir)

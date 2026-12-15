@@ -253,6 +253,8 @@ export interface ProductionPageModelOptions {
   spend?: (shot: string) => ShotSpend | null;
   /** Создание опоры оставляет задание агента идущим: вид попытки показывает идущее предложение опор и задание. */
   frameJob?: boolean;
+  /** Отказ при подготовке платной опоры после получения каталога. */
+  frameRequestError?: string;
   /** Поля вида прохода агента поверх вычисленных моделью: задание, предложение, доступная доработка. */
   workflowView?: (shot: string, packageDir: string | undefined) => Partial<ProductionWorkflowView>;
   /**
@@ -1461,6 +1463,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
           },
           generateFrames: async (project, shot, dir) => {
             find(project, dir);
+            if (options.frameRequestError) throw new Error(options.frameRequestError);
             model.frameRuns++;
             if (options.frameJob) frameJobs.add(dir);
             publish();

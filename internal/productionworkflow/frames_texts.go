@@ -1,6 +1,7 @@
 package productionworkflow
 
 import (
+	"strconv"
 	"strings"
 
 	"songframe/internal/dynvalue"
@@ -104,6 +105,29 @@ func textImagesFramesModerated(provider string) string {
 
 func textImageProviderMismatch(provider string) string {
 	return "Выберите " + provider + " для изображений в настройках проекта."
+}
+
+const textChangeFrameModel = " В «Генерации изображений» выберите другую модель или «Автоматически по задаче»."
+
+// textFrameModelMissing различает отсутствие подходящей команды и отказ конкретной модели.
+func textFrameModelMissing(model string, pictures bool) string {
+	if pictures {
+		if model == "" {
+			return "У провайдера нет модели для создания опоры по входным картинкам. Выберите другого провайдера изображений или загрузите свой файл."
+		}
+		return "Модель " + model + " не принимает входные картинки для опоры." + textChangeFrameModel
+	}
+	if model == "" {
+		return "У провайдера нет модели для создания опоры только по тексту. Выберите другого провайдера изображений или загрузите свой файл."
+	}
+	return "Модель " + model + " не создаёт опоры только по тексту." + textChangeFrameModel
+}
+
+func textFrameInputsExceeded(model string, count int) string {
+	if model == "" {
+		return "Ни одна доступная модель не принимает весь набор картинок для опоры (" + strconv.Itoa(count) + "). Выберите другого провайдера изображений или загрузите свой файл."
+	}
+	return "Модель " + model + " не принимает весь набор картинок для опоры (" + strconv.Itoa(count) + ")." + textChangeFrameModel
 }
 
 func textSeriesUnsupported(series string) string {

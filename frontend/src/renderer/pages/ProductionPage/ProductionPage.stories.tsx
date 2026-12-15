@@ -870,6 +870,30 @@ export const TakeShotFrame: Story = {
   }
 };
 
+const modelError = 'Модель test-text не принимает входные картинки для опоры. В «Генерации изображений» выберите другую модель или «Автоматически по задаче».';
+
+export const FrameModelRefusal: Story = {
+  tags: ['ci'],
+  name: 'Модель опоры · отказ при подготовке с утверждённой K01',
+  parameters: { songframe: options({ shots: () => baseShots({ attention: null, packages: [noCandidates()] }), frameRequestError: modelError }) },
+  play: async (context) => {
+    const screen = screenOf(context);
+    const prepare = await screen.findByRole(
+      'button',
+      { name: texts.productionFrameGenerationButton.prepareRequest({ frame: 'K02', title: testProviderInfo.title }) },
+      POLL_TIMEOUT
+    );
+    const frames = within(planStep(context, 'frames'));
+    await userEvent.click(prepare);
+    await expect((await screen.findAllByText(modelError))[0]).toBeVisible();
+    await expect(prepare).toBeEnabled();
+    await expect(frames.getAllByRole('button', { name: texts.frameActions.own })[1]).toBeEnabled();
+    await expect(counts(context)).toHaveTextContent('Утверждено опор: M02:K01.');
+    await expect(counts(context)).toHaveTextContent('Созданий опор: 0.');
+    await expect(counts(context)).toHaveTextContent('Отправок генерации: 0.');
+  }
+};
+
 export const FrameInstruction: Story = {
   tags: ['ci'],
   name: 'Указание к опоре · необязательно, сохраняется замечанием перед созданием',

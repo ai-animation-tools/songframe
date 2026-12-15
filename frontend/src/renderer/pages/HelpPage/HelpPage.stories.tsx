@@ -46,6 +46,12 @@ export const NeutralInstructions: Story = {
       await expect(environment).not.toHaveTextContent(AGENT_PROVIDERS[id].title);
       await expect(provider).not.toHaveTextContent(AGENT_PROVIDERS[id].title);
     }
+    await userEvent.clear(search);
+    await userEvent.type(search, 'автоматически по задаче');
+    const generation = canvasElement.querySelector('#project-generation-settings');
+    await expect(generation).toBeVisible();
+    await expect(generation).toHaveTextContent('Конкретную модель для опоры приложение не заменит');
+    await expect(generation).toHaveTextContent('Для видео модель остаётся предпочтением');
   }
 };
 

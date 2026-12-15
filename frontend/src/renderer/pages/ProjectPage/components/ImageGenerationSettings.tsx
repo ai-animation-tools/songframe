@@ -196,7 +196,7 @@ export function ImageGenerationSettings({
                         : projectTexts.generation.modelUnavailable({ model: value.model })
                       : executor && info
                         ? projectTexts.generation.agentModelHelp({ provider: info.title })
-                        : projectTexts.generation.modelHelp
+                        : projectTexts.generation.imageModelHelp
                   }
                 >
                   {modelChoices.map((id) => (

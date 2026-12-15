@@ -156,11 +156,13 @@ describe('Настройки независимых медиапровайдер
       })
     );
     expect(video).toContain('Предпочтительная модель видео');
-    expect(image).toContain('Предпочтительная модель изображений');
+    expect(image).toContain('Модель изображений');
+    expect(video).toContain('Автоматически — подбор по требованиям задачи');
+    expect(video).toContain('несовместимая будет заменена с объяснением при согласовании');
+    expect(image).toContain('Конкретную модель приложение не заменит');
+    expect(image).not.toContain('несовместимая будет заменена');
     for (const html of [video, image]) {
       expect(html).toContain('>Автоматически по задаче</div>');
-      expect(html).toContain('Автоматически — подбор по требованиям задачи');
-      expect(html).toContain('несовместимая будет заменена с объяснением при согласовании');
       expect(html).not.toContain('ввести ID вручную');
       expect(html).not.toContain('Логотип сервиса допустим');
       expect(html).not.toContain('Снять предпочтение логотипа');
@@ -191,7 +193,7 @@ describe('Настройки независимых медиапровайдер
     for (const kind of ['video', 'image']) {
       const id = `${kind}-generation-model`;
       const value = `future-${kind}-model`;
-      expect(fields.get(id)).toMatchObject({ value, error: false, helperText: texts.modelHelp });
+      expect(fields.get(id)).toMatchObject({ value, error: false, helperText: kind === 'image' ? texts.imageModelHelp : texts.modelHelp });
       expect(menuItems(id).map(({ value, disabled }) => [value, disabled])).toEqual([
         ['', false],
         [value, true]
@@ -291,7 +293,7 @@ describe('Настройки независимых медиапровайдер
     expect(html).toContain('Сейчас создаётся один вариант для каждой опоры.');
     expect(html).toContain('Параметры запроса — количество вариантов, разрешение и пропорции — к этому исполнителю не применяются.');
     expect(html).toContain(AGENT_INFO.settingsNotes.image);
-    expect(html).not.toContain('Предпочтительная модель изображений');
+    expect(html).not.toContain(texts.preferredImageModel);
     expect(html).not.toContain('Разрешение изображений');
     expect(html).not.toContain('Количество изображений');
   });

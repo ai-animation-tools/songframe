@@ -1253,6 +1253,7 @@ export const GenerationStep: Story = {
     const generation = within(planStep(context, 'generation'));
     await expect(generation.getByRole('progressbar', { name: steps.titles.generation })).toBeInTheDocument();
     await expect(generation.getByText(steps.generationWait)).toBeInTheDocument();
+    await expect(generation.queryByRole('button', { name: texts.packageResume.resume })).not.toBeInTheDocument();
     // Запрос уже отправлен: шаг свёрнут в итог, а открытый только показывает материалы.
     const request = within(planStep(context, 'request'));
     await expect(request.getByText(steps.requestSummary({ credits: 12 }))).toBeInTheDocument();
@@ -1608,6 +1609,26 @@ export const SpeechRequest: Story = {
     const request = within(planStep(context, 'request'));
     await expect(request.getByText(slice)).toBeInTheDocument();
     await expect(planStep(context, 'request').querySelector('audio')).toHaveAttribute('src', expect.stringContaining('media/'));
+  }
+};
+
+export const GenerationFailed: Story = {
+  tags: ['ci'],
+  name: 'Шаг генерации · окончательная ошибка заказа и новая попытка без отправки',
+  parameters: {
+    songframe: options({
+      shots: () => baseShots({ stageLabel: texts.attemptLabels.failed, attention: null, packages: [receivingPackage('failed')] })
+    })
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await screen.findByText(steps.now({ text: texts.attemptLabels.failed }), {}, POLL_TIMEOUT);
+    const generation = within(planStep(context, 'generation'));
+    await expect(generation.getByRole('alert')).toHaveTextContent(texts.packageResume.orderFailed);
+    await expect(generation.queryByRole('button', { name: texts.packageResume.resume })).not.toBeInTheDocument();
+    await userEvent.click((await openMenu(context)).getByRole('menuitem', { name: steps.newAttempt }));
+    await screen.findByText(steps.now({ text: steps.prepareDescription }), {}, POLL_TIMEOUT);
+    await expect(counts(context)).toHaveTextContent('Отправок генерации: 0.');
   }
 };
 
@@ -2293,6 +2314,8 @@ export const UnknownSubmissionWarning: Story = {
   },
   play: async (context) => {
     const screen = screenOf(context);
+    await screen.findByText(steps.now({ text: steps.unknownSubmission }), {}, POLL_TIMEOUT);
+    await expect(within(planStep(context, 'request')).getByText(texts.attemptLabels.submission_unknown)).toBeInTheDocument();
     await userEvent.click(await screen.findByRole('button', { name: texts.packageResume.notCreated }, POLL_TIMEOUT));
     const dialog = await screen.findByRole('dialog', { name: texts.packageResume.notCreatedTitle });
     await expect(within(dialog).getByRole('alert')).toHaveTextContent(texts.packageResume.duplicateWarning);

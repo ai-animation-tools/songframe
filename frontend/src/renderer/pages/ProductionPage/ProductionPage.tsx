@@ -124,6 +124,7 @@ export function ProductionPage(): ReactElement {
     </Alert>
   ) : null;
   if (!view) return readFailure ?? <></>;
+  const operation = selectedPackage ? operationFor(selectedPackage.dir) : null;
   // Смена плана или попытки сбрасывает черновики пути и устаревшую фразу шапки.
   const pathKey = `${project}:${shot?.id ?? ''}:${packageSelection}`;
   /**
@@ -226,7 +227,7 @@ export function ProductionPage(): ReactElement {
             detail={
               shot ? (
                 <Stack spacing={2}>
-                  {selectedPackage ? <ProductionOperationNotice operation={operationFor(selectedPackage.dir)} stickyTop={stickyTop} /> : null}
+                  {operation ? <ProductionOperationNotice operation={operation} stickyTop={stickyTop} /> : null}
                   <ProductionShotCard
                     shot={shot}
                     busy={busyFor('') || !!shot.packages.find((pkg) => busyFor(pkg.dir) || workflowBusyFor(pkg.dir))}
@@ -258,6 +259,7 @@ export function ProductionPage(): ReactElement {
                         shot={shot}
                         pkg={selectedPackage}
                         packageSelection={packageSelection}
+                        orderRunning={operation?.job?.kind === 'submit' && operation.job.status === 'running'}
                         newAttempt={newAttempt}
                         onNewAttempt={shot.derivedFrom || (!shot.packages.length && !shot.asset) ? undefined : () => selectPackage('__new__')}
                         note={selectedPackage ? noteFor(selectedPackage) : ''}

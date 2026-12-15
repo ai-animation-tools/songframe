@@ -54,9 +54,10 @@ export const FailureRetry: Story = {
 
 export const PartialDownload: Story = {
   name: 'Часть оригиналов получена · сохранить при продолжении',
-  parameters: { songframe: resultStoryOptions({ pkg: receivingPackage('download_partial', { partial: true }), failFirst: true }) },
+  parameters: { songframe: resultStoryOptions({ pkg: receivingPackage('download_pending', { partial: true }), failFirst: true }) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await expect(canvas.getByText(productionTexts.packageResume.saved(1))).toBeInTheDocument();
     const original = canvasElement.querySelector('video');
     await expect(original).toBeInTheDocument();
     await expect(canvas.queryByRole('button', { name: productionTexts.verdictLabels.accept })).not.toBeInTheDocument();
@@ -68,12 +69,13 @@ export const PartialDownload: Story = {
     await userEvent.click(canvas.getByRole('button', { name: productionTexts.packageResume.resume }));
     await canvas.findByText(RECEIVE_ERROR);
     await expect(file()).toBe(source);
-    await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('Статус: download_partial');
+    await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('Статус: download_pending');
     await expect(canvas.queryByRole('button', { name: productionTexts.verdictLabels.accept })).not.toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: productionTexts.packageResume.resume }));
     await waitFor(() => expect(canvas.getByTestId('delivery-state')).toHaveTextContent('Статус: downloaded'));
     await expect(file()).toBe(source);
-    await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('оригиналов: 1;');
+    await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('оригиналов: 2;');
+    await expect(canvas.getByText('Принять полученный результат?')).toBeInTheDocument();
   }
 };
 

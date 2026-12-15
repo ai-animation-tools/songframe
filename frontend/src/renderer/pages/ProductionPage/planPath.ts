@@ -203,7 +203,9 @@ function stepSummary(key: PlanStepKey, pkg: PackageView | null, manual: boolean)
           })
         : null;
     case 'request':
-      return manual ? texts.manualSummary : texts.requestSummary({ credits: pkg?.request?.creditsConsumed });
+      if (manual) return texts.manualSummary;
+      if (!pkg?.request?.generationId) return pkg?.request?.attemptStatus === 'submission_unknown' ? productionTexts.attemptLabels.submission_unknown : null;
+      return texts.requestSummary({ credits: pkg.request.creditsConsumed });
     case 'generation':
       return texts.generationSummary;
     case 'assemble':
@@ -227,6 +229,16 @@ function nowState(
   if (proposal?.status === 'running') return wait(proposal.stage === 'frames' ? texts.frameWorking : texts.agentWorking);
   if (proposal && proposal.status !== 'applied') return action(proposal.status === 'ready' && !proposal.stale ? texts.proposalReady : texts.proposalProblem);
   if (pkg?.request?.notCreatedRecovery) return action(productionTexts.packageResume.finishReset);
+  const status = pkg?.request?.attemptStatus;
+  if (status === 'prepared' && receiving) return wait(texts.checkingRequest);
+  // Платная опора проходит те же состояния заказа внутри шага «Опоры».
+  if (current === 'generation' || (current === 'frames' && pkg?.request?.kind === 'image')) {
+    if (status === 'failed') return action(productionTexts.attemptLabels.failed);
+    if (status === 'submission_unknown') return action(texts.unknownSubmission);
+    if (status === 'submitting') return receiving ? wait(texts.sendingRequest) : action(texts.unknownSubmission);
+    if (pkg?.request?.generationId && (REQUEST_IN_FLIGHT.includes(status ?? '') || pkg.stage === 'image_submitted'))
+      return receiving ? wait(texts.waitService) : action(texts.receiveResult);
+  }
   const pending = pkg?.pendingDecision;
   if (pending?.frame) return action(texts.frameQuestion({ frame: pending.frame }));
   if (pending && pending.stage === 'request_choice') return action(texts.sendRequest);
@@ -253,10 +265,7 @@ function nowState(
       if (manual) return receiving ? wait(texts.manualUploading) : action(pkg?.request ? texts.uploadManual : texts.buildManual);
       return action(pkg?.request ? texts.sendRequest : texts.prepareRequest);
     case 'generation':
-      if (pkg?.request?.attemptStatus === 'submission_unknown') return action(texts.unknownSubmission);
-      // Без идущего получения приложение ничего не ждёт, даже если статус попытки ещё «отправлен».
-      if (!receiving) return action(pkg?.request?.attemptStatus === 'submitting' ? texts.unknownSubmission : texts.receiveResult);
-      return wait(texts.waitService);
+      return action(texts.receiveResult);
     case 'assemble':
       return action(texts.assemble);
     case 'result':

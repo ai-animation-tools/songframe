@@ -94,6 +94,7 @@ export function ProductionPath({
   shot,
   pkg,
   packageSelection,
+  orderRunning,
   newAttempt,
   note,
   setNote,
@@ -134,6 +135,8 @@ export function ProductionPath({
   pkg: PackageView | null;
   /** Выбор попытки: ключ панели, смена сбрасывает её черновики. */
   packageSelection: string;
+  /** Страница уже получила задание отправки или получения, а панель ещё ждёт очередного опроса. */
+  orderRunning: boolean;
   /** Пользователь сам начал новую попытку: принятый план не показывается пройденным. */
   newAttempt: boolean;
   note: string;
@@ -188,8 +191,8 @@ export function ProductionPath({
   const workflow: ProductionWorkflow = useProductionWorkflow(project, shot.id, packageDir, onApplied);
   const view = workflow.view;
   const { notify, describeError } = useApp();
-  // Занятость читается у Go: задание получения переживает уход со страницы, а локальное состояние — нет.
-  const receiving = !!view?.busy;
+  // Получение переживает уход со страницы. До отправки общая занятость может относиться к другой операции.
+  const receiving = orderRunning || (pkg?.request?.attemptStatus !== 'prepared' && !!view?.busy);
   const path = planPath(shot, pkg, view, newAttempt, receiving);
   const manual = manualGeneration(pkg, view);
   // Утверждение перенесённого видеопромпта: идёт запись ответа; после неё — вид панели, прочитанный до записи:
@@ -534,7 +537,7 @@ export function ProductionPath({
   // Заметная индикация ожидания сервиса: и для видео, и для платной опоры.
   const attemptStatus = pkg?.request?.attemptStatus ?? '';
   const waiting =
-    receiving && REQUEST_IN_FLIGHT.includes(attemptStatus) ? (
+    receiving && REQUEST_IN_FLIGHT.includes(attemptStatus) && (attemptStatus === 'submitting' || pkg?.request?.generationId) ? (
       <Stack spacing={1}>
         <LinearProgress aria-label={productionTexts.planPath.titles.generation} />
         <Typography variant="body2" color="text.secondary">
@@ -629,7 +632,7 @@ export function ProductionPath({
               <>
                 {waiting}
                 {request}
-                {resume}
+                {waiting ? null : resume}
                 {result}
               </>
             ) : null}
@@ -758,7 +761,7 @@ export function ProductionPath({
         return (
           <>
             {current ? waiting : null}
-            {pkg?.request?.kind !== 'image' ? resume : null}
+            {!waiting && pkg?.request?.kind !== 'image' ? resume : null}
           </>
         );
       case 'assemble':

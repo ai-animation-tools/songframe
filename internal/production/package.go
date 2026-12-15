@@ -551,12 +551,21 @@ func readPackage(project, dir string, fingerprint fingerprintFunc) (*PackageView
 	if stage == "prompt_review" && dynvalue.Get(dynvalue.Get(workflow, "prompt"), "approved") == true {
 		stageLabel = textPromptApproved
 	}
-	if stage == "submitted" && request != nil && request.AttemptStatus != nil && *request.AttemptStatus != "" {
-		label, ok := attemptLabels[*request.AttemptStatus]
-		if !ok {
-			label = *request.AttemptStatus
+	// При обрыве этап может ещё ждать подтверждения, а при отказе — обещать результат.
+	if request != nil && request.AttemptStatus != nil {
+		status := *request.AttemptStatus
+		label := attemptLabels[status]
+		if label == "" {
+			label = status
 		}
-		stageLabel = stageLabels["submitted"] + ": " + label
+		switch {
+		case status == "failed" || status == "submitting" || status == "submission_unknown":
+			stageLabel = label
+		case status == "downloaded" && (stage == "submitted" || stage == "image_submitted"):
+			stageLabel = textFinishDownload
+		case stage == "submitted" && status != "":
+			stageLabel += ": " + label
+		}
 	}
 	view := &PackageView{
 		Dir: dir, Relative: dynvalue.Relative(project, dir), Shot: shot, Stage: stage, StageLabel: stageLabel,

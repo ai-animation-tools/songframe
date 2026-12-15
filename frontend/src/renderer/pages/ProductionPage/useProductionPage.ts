@@ -642,8 +642,8 @@ export function useProductionPage() {
         if (job && currentProject()) {
           const key = operationKey(pkg.dir, pkg.shot);
           setOperations((current) => ({ ...current, [key]: { job } }));
-          // Диалог закрывается сразу: подтверждаем, что платный запрос ушёл, а итог придёт отдельным уведомлением.
-          notify(productionTexts.useProductionPage.requestSubmitted({ shot: pkg.shot }), 'info');
+          // Запущено фоновое задание. Проверка материалов ещё может остановить отправку.
+          notify(productionTexts.useProductionPage.requestStarted({ shot: pkg.shot }), 'info');
         }
       }),
       () => currentProject() && currentDialog(),

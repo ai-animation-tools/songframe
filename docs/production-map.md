@@ -211,7 +211,8 @@ flowchart TD
   recheck -- "совпадает" --> submit["Отправка сервису"]
   submit -- "сервис отклонил до оплаты" --> choice
   submit -- "ID задания получен" --> watch["Генерация и получение<br/>по сохранённому ID"]
-  watch -- "приложение закрыто" --> resume["Продолжить получение<br/>без повторной оплаты"]
+  watch -- "заказ завершён с ошибкой" --> failed["Проверить историю сервиса<br/>Новая попытка оплачивается отдельно"]
+  watch -- "приложение закрыто, сбой связи,<br/>тайм-аут или обрыв загрузки" --> resume["Продолжить получение<br/>без повторной оплаты"]
   resume --> watch
   watch --> downloaded(["Результат скачан"])
   submit -- "обрыв во время отправки" --> unknown["Исход неизвестен<br/>повторная отправка запрещена"]
@@ -224,7 +225,7 @@ flowchart TD
   class prep,folder,change,queue,recheck app
   class quote,price,send paid
   class submit,watch,resume service
-  class blocked,unknown bad
+  class blocked,unknown,failed bad
   classDef user fill:#FAEEDA,stroke:#BA7517,color:#412402
   classDef agent fill:#EEEDFE,stroke:#534AB7,color:#26215C
   classDef app fill:#E6F1FB,stroke:#185FA5,color:#042C53

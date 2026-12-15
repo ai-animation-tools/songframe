@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { registerMediaProviderForTests } from '@shared/media-providers';
 import { TEST_PROVIDER, testProviderInfo } from '@shared/testing/media-provider';
 import { button, findButton } from '../../testing/productionButtons';
+import { deliveryPackage } from '../../testing/deliveryStories';
 import { workflowView } from '../../testing/productionWorkflowStories';
 import { FrameActions } from './components/FrameActions';
 import { PackageResume } from './components/PackageResume';
@@ -201,8 +202,15 @@ describe('путь плана', () => {
     expect(planPath(shot(), pkg({ stage: 'image_submitted', keyframes: [frame('K01', false)] }), view()).current).toBe('frames');
   });
 
+  it('при запуске проверки ещё нет принятого заказа', () => {
+    const attempt = deliveryPackage('video', 'prepared');
+    const path = planPath(shot(), attempt, view(), false, true);
+    expectCurrent(path, 'request', texts.checkingRequest, 'wait');
+    expect(path.steps.find((step) => step.key === 'request')?.summary).toBeNull();
+  });
+
   it('по сохранённому ID ждёт активное получение, после перезапуска предлагает продолжить', () => {
-    const request = { kind: 'video', provider: TEST_PROVIDER, attemptStatus: 'running', generationId: 'video-7' } as PackageView['request'];
+    const request = { ...deliveryPackage('video', 'submitted').request!, attemptStatus: 'running' };
     const submitted = pkg({ stage: 'submitted', request });
     expectCurrent(planPath(shot(), submitted, view(), false, true), 'generation', texts.waitService, 'wait');
     expectCurrent(planPath(shot(), submitted, view()), 'generation', texts.receiveResult);
@@ -212,10 +220,23 @@ describe('путь плана', () => {
     expect(findButton(html, productionTexts.packageResume.notCreated)).toBeUndefined();
   });
 
+  it.each(['video', 'image'] as const)('окончательная ошибка %s не предлагает продолжить получение или отправить ещё раз', (kind) => {
+    const request = { ...deliveryPackage(kind, 'submitted').request!, attemptStatus: 'failed' };
+    const attempt = pkg({ stage: kind === 'image' ? 'image_submitted' : 'submitted', request });
+    expectCurrent(planPath(shot(), attempt, view()), kind === 'image' ? 'frames' : 'generation', productionTexts.attemptLabels.failed);
+    const html = recoveryActions(attempt);
+    expect(html).toContain(productionTexts.packageResume.orderFailed);
+    expect(html).not.toContain('<button');
+  });
+
   it.each(['submission_unknown', 'submitting'])('без ID после остановки на %s предлагает выяснить исход, исключает повтор с опорами', (attemptStatus) => {
     const request = { kind: 'video', provider: TEST_PROVIDER, attemptStatus, generationId: null } as PackageView['request'];
     const attempt = pkg({ stage: 'submitted', request, keyframes: [frame('K01', true), frame('K02', true)] });
-    expectCurrent(planPath(shot(), attempt, view()), 'generation', texts.unknownSubmission);
+    const path = planPath(shot(), attempt, view());
+    expectCurrent(path, 'generation', texts.unknownSubmission);
+    expect(path.steps.find((step) => step.key === 'request')?.summary).toBe(
+      attemptStatus === 'submitting' ? null : productionTexts.attemptLabels.submission_unknown
+    );
     const html = recoveryActions(attempt);
     expect(findButton(html, productionTexts.packageResume.resume)).toBeUndefined();
     for (const label of [productionTexts.packageResume.upload, productionTexts.packageResume.notCreated])

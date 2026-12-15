@@ -434,7 +434,7 @@ export const productionTexts = {
     download_pending: 'ждём скачивания',
     downloading: 'скачивается',
     downloaded: 'скачано',
-    failed: 'сервис сообщил об ошибке'
+    failed: 'заказ завершён с ошибкой'
   },
   inputRoles: {
     first: labels.firstFrame,
@@ -527,7 +527,7 @@ export const productionTexts = {
       `Принято: опор ${frames}${seconds ? `, запрос на ${seconds} с` : ''}`,
     promptSummary: ({ characters }: { characters: number }) => `Утверждён, символов: ${characters}`,
     speechSummary: ({ start, end, seconds }: { start: string; end: string; seconds: string }) => `Срез готов: ${start}–${end} (${seconds})`,
-    requestSummary: ({ credits }: { credits: number | null | undefined }) => `Отправлен${credits ? `, списано кредитов: ${credits}` : ''}`,
+    requestSummary: ({ credits }: { credits: number | null | undefined }) => `Заказ принят${credits ? `, списано кредитов: ${credits}` : ''}`,
     generationSummary: 'Видео получено',
     manualSummary: 'Видео загружено',
     uploadOwnVideo: 'загрузите своё видео MP4',
@@ -554,12 +554,13 @@ export const productionTexts = {
     prepareSpeech: 'подготовьте срез речи',
     prepareRequest: 'подготовьте запрос',
     sendRequest: 'проверьте запрос и отправьте',
-    waitService: 'ждём сервис, видео генерируется',
-    receiveResult: 'получите результат',
+    checkingRequest: 'проверяем запрос перед отправкой',
+    sendingRequest: 'отправляем запрос',
+    waitService: 'получаем результат заказа',
+    receiveResult: 'продолжите получение результата',
     unknownSubmission: 'выясните исход отправки',
     reviewResult: 'посмотрите результат и решите',
-    generationWait:
-      'Сервис генерирует. Статус виден и в списке планов. Если закрыть приложение, получение остановится, а задание останется на сервисе: результат можно будет забрать кнопкой «Продолжить получение», без повторной оплаты.',
+    generationWait: 'Сервис принял заказ. Если закрыть приложение, получение можно будет продолжить без повторной оплаты.',
     submissionWait: 'Запрос отправляется. Не закрывайте приложение, пока отправка не завершится: иначе её исход останется неизвестным.',
     resultQuestion: 'Что делаем с результатом?',
     moreActions: 'Другие действия',
@@ -621,7 +622,7 @@ export const productionTexts = {
     frameNoteDeactivated: 'Замечание снято: агент больше не получит его при создании опор.',
     candidateUnconfirmed: 'Результат не подтверждён. Обновите попытку перед выбором опоры.',
     candidateSelected: 'Изображение выбрано как опора. Утвердите опоры отдельно.',
-    requestSubmitted: ({ shot }: { shot: string }) => `Запрос ${shot} отправлен. Результат придёт уведомлением, когда сервис его вернёт.`,
+    requestStarted: ({ shot }: { shot: string }) => `Началась проверка запроса ${shot} перед отправкой. Не закрывайте приложение до окончания отправки.`,
     attemptDeleted: ({ relative }: { relative: string }) => `Попытка ${relative} удалена`,
     attemptRetried: ({ relative }: { relative: string }) => `Новая попытка с опорами из ${relative} создана`,
     attemptFirstFrame: ({ relative }: { relative: string }) => `Новая попытка с первой опорой из ${relative} создана`,
@@ -1003,6 +1004,9 @@ export const productionTexts = {
     createSummary: `Сделать техническую сводку`
   },
   packageResume: {
+    orderFailed:
+      'Заказ завершён с ошибкой. Получить результат нельзя. Чтобы начать заново, выберите «Другие действия» → «Новая попытка с описания». Для новой отправки потребуется отдельно подтвердить стоимость.',
+    saved: (count: number) => `Сохранено файлов: ${count}. Продолжение не создаст новый заказ и не потребует повторной оплаты.`,
     finishReset: 'Завершить возврат к запросу',
     resetPending: 'Отсутствие генерации уже отмечено. Завершите возврат к запросу: перед отправкой потребуются новая оценка стоимости и подтверждение.',
     unknownDescription: ({ title, history }: { title: string; history: string }) =>

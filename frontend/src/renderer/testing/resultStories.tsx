@@ -47,6 +47,7 @@ export function receivingPackage(
   const pkg = deliveryPackage(options.kind ?? 'video', 'submitted');
   return {
     ...pkg,
+    stageLabel: status === 'failed' ? productionTexts.attemptLabels.failed : pkg.stageLabel,
     request: {
       ...pkg.request!,
       attemptStatus: status,
@@ -131,7 +132,8 @@ function createResultSession(options: ResultModelOptions): StoryApiSession {
   const completeResult = (pkg: PackageView, manual = false): PackageView => {
     const image = pkg.request?.kind === 'image';
     const stage = image ? 'image_downloaded' : 'downloaded';
-    const path = `${pkg.request!.dir}/original-1/${image ? 'story-image.png' : 'story-video.mp4'}`;
+    const number = pkg.request!.attemptStatus === 'download_pending' ? pkg.request!.downloads.length + 1 : 1;
+    const path = `${pkg.request!.dir}/original-${number}/${image ? 'story-image.png' : 'story-video.mp4'}`;
     const next: PackageView = {
       ...pkg,
       stage,
@@ -339,7 +341,7 @@ function DeliveryStory({ resume, busy = false, providerAvailable = true, showDec
     model.reset();
     navigate('/project/production?shot=M02');
   };
-  const partial = pkg.request?.attemptStatus === 'download_partial';
+  const partial = !!pkg.request?.downloads.length && pkg.request.attemptStatus === 'download_pending';
   return (
     <Stack spacing={2}>
       <Paper variant="outlined" sx={{ p: 2 }}>

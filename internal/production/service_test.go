@@ -538,6 +538,59 @@ func TestServiceRefusalAsksAgain(t *testing.T) {
 	}
 }
 
+// TestOrderStopped отличает окончательный ответ сервиса от обрыва загрузки.
+// В обоих случаях ID уже записан и попытка не должна попасть на приёмку.
+func TestOrderStopped(t *testing.T) {
+	for _, test := range []struct{ status, config, message string }{
+		{"failed", `{"poll":{"status":"failed"}}`, "Продолжить получение нельзя"},
+		{"download_pending", `{"fetch_errors":[1]}`, "Нажмите «Продолжить получение»"},
+	} {
+		t.Run(test.status, func(t *testing.T) {
+			e := newEnv(t, "test-video")
+			configure(t, e.service, test.config)
+			quote := e.quote()
+			info, err := e.submit(quote, "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			done := e.wait(info)
+			if done.Status != jobs.StatusFailed || done.Error == nil {
+				t.Fatalf("ожидалась остановка с причиной, статус %s", done.Status)
+			}
+			if !strings.Contains(*done.Error, test.message) || strings.Contains(*done.Error, e.project) {
+				t.Fatalf("причина остановки: %s", *done.Error)
+			}
+			v := e.view()
+			if v.Stage != "submitted" || v.Pending() != nil || v.Request == nil || v.Request.AttemptStatus == nil || *v.Request.AttemptStatus != test.status ||
+				v.Request.GenerationID == nil || *v.Request.GenerationID != "test-generation-1" || len(v.Request.Downloads) != 0 {
+				t.Fatal("неверное состояние заказа")
+			}
+			if _, err := e.submit(quote, ""); err == nil || e.paid() != 1 || len(e.service.Calls("poll")) != 1 {
+				t.Fatal("повторная отправка или лишний опрос")
+			}
+			if test.status == "failed" {
+				if v.StageLabel != "заказ завершён с ошибкой" || len(e.service.Calls("fetch")) != 0 {
+					t.Fatal("ожидание после отказа")
+				}
+				return
+			}
+			calls := len(e.service.Calls(""))
+			resume, err := e.prod.Resume(e.project, e.pkg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if result := e.wait(resume); result.Status != jobs.StatusDone {
+				t.Fatal(result.Log)
+			}
+			checkProviderCalls(t, e.service, calls, []string{"poll", "fetch"})
+			got := e.view()
+			if e.service.Calls("poll")[1].Value("generation_id") != *v.Request.GenerationID || got.Stage != "downloaded" || got.Pending() == nil || len(got.Request.Downloads) != 1 {
+				t.Fatal("не восстановлен результат прежнего заказа")
+			}
+		})
+	}
+}
+
 // TestBrokenSubmissionWithoutID — обрыв после отправки без ID: исход неизвестен, вопрос не
 // возвращается, получение и повтор недоступны до решения пользователя.
 func TestBrokenSubmissionWithoutID(t *testing.T) {
@@ -547,7 +600,7 @@ func TestBrokenSubmissionWithoutID(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if finished := e.wait(info); finished.Status != jobs.StatusFailed {
+	if finished := e.wait(info); finished.Status != jobs.StatusFailed || finished.Error == nil || !strings.Contains(*finished.Error, "историю генераций") {
 		t.Fatalf("задание %+v", finished)
 	}
 	time.Sleep(50 * time.Millisecond)

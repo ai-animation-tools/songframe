@@ -4,6 +4,7 @@ import { Alert, Button, Stack, Typography } from '@mui/material';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import SendIcon from '@mui/icons-material/Send';
 import EditIcon from '@mui/icons-material/Edit';
+import { productionTexts } from '@shared/texts/production';
 import type { Api } from '@shared/api';
 import type { JobInfo, PackageView, ProductionQuote } from '@shared/types';
 import type { SavedLookCheck } from '@shared/saved-looks';
@@ -199,7 +200,7 @@ export function sendRequestOptions(options: SendRequestOptions = {}): StoryOptio
   };
 }
 
-/** Родитель использует рабочее решение sendConfirmedRequest и отдельно показывает запуск получения результата. */
+/** Родитель использует рабочее решение sendConfirmedRequest и показывает запуск проверки до результата отправки. */
 export function SendRequestStory({ busy = false }: { busy?: boolean }) {
   const model = models.get(window.api);
   if (!model) throw new Error('Для отправки нужна локальная API-сессия истории.');
@@ -214,7 +215,7 @@ export function SendRequestStory({ busy = false }: { busy?: boolean }) {
       <Typography data-testid="send-counts">
         Проверок стоимости: {model.quotes}. Попыток отправки: {model.submissions}.
       </Typography>
-      {job && <Alert severity="success">Запрос отправлен. Задание получения: {job.status}. Результат ещё не получен.</Alert>}
+      {job && <Alert severity="info">{productionTexts.useProductionPage.requestStarted({ shot: model.package.shot })}</Alert>}
       <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap' }}>
         <Button startIcon={<SendIcon />} onClick={() => setOpen(true)} disabled={!!job}>
           Открыть подтверждение

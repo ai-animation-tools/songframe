@@ -70,7 +70,7 @@ export const KnownPrice: Story = {
     await closed(context);
     await counts(context, 1, 1);
     await expect(window.api.production.submit).toHaveBeenCalledWith(DELIVERY_PROJECT, pkg.dir, pkg.request!.sha256, pkg.decisionToken, 'send-story-quote-1');
-    await expect(screenOf(context).getByText('Запрос отправлен. Задание получения: running. Результат ещё не получен.')).toBeInTheDocument();
+    await expect(screenOf(context).getByText(productionTexts.useProductionPage.requestStarted({ shot: 'M02' }))).toBeInTheDocument();
   }
 };
 export const SavedLooks: Story = {
@@ -279,7 +279,7 @@ export const SubmitFailure: Story = {
     await userEvent.click(dialog.getByRole('button', { name: labels.confirm }));
     await closed(context);
     await counts(context, 2, 2);
-    await expect(screenOf(context).getByText(/Задание получения: running/)).toBeInTheDocument();
+    await expect(screenOf(context).getByText(productionTexts.useProductionPage.requestStarted({ shot: 'M02' }))).toBeInTheDocument();
   }
 };
 export const SubmitPending: Story = {

@@ -305,6 +305,7 @@ describe('Сохранность формы приёмки', () => {
     api.submit.mockResolvedValue(job('running', 'submit'));
     await render().confirmRequest('new-quote', 'new-quote');
     expect(api.submit).toHaveBeenCalledExactlyOnceWith(fixture.project, dir, 'shown-request', 'shown-question', 'new-quote', 'new-quote');
+    expect(fixture.notify).toHaveBeenCalledExactlyOnceWith(productionTexts.useProductionPage.requestStarted({ shot: pkg.shot }), 'info');
     expect(render().confirmSend).toBeNull();
   });
 });

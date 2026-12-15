@@ -12,21 +12,9 @@ import { BUSY_REASON } from '../constants';
 import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
 import { mediaProviderInfo, normalizeMediaProvider } from '@shared/media-providers';
 import type { PackageView } from '@shared/types';
+import { REQUEST_IN_FLIGHT } from '../planPath';
 
-const RESUMABLE = [
-  'submission_unknown',
-  'submitting',
-  'submitted',
-  'running',
-  'watermark_free_pending',
-  'outputs_pending',
-  'download_pending',
-  'downloading',
-  'polling',
-  'download_failed',
-  'download_partial',
-  'failed'
-];
+const RESUMABLE = [...REQUEST_IN_FLIGHT, 'download_failed', 'download_partial'];
 
 export function PackageResume({
   pkg,
@@ -67,6 +55,7 @@ export function PackageResume({
         </ActionButton>
       </Stack>
     );
+  if (request?.attemptStatus === 'failed') return <Alert severity="error">{productionTexts.packageResume.orderFailed}</Alert>;
   if (
     !request ||
     (!RESUMABLE.includes(request.attemptStatus ?? '') &&
@@ -135,16 +124,19 @@ export function PackageResume({
           </ConfirmationDialog>
         </>
       ) : (
-        <AiButton
-          aiKind={kind}
-          startIcon={<DownloadIcon />}
-          sx={{ alignSelf: 'start' }}
-          disabled={busy || !providerAvailable}
-          disabledReason={busy ? busyReason : productionTexts.packageResume.providerMissing({ title })}
-          onClick={() => onResume()}
-        >
-          {productionTexts.packageResume.resume}
-        </AiButton>
+        <>
+          <Typography variant="body2">{productionTexts.packageResume.saved(request.downloads.length)}</Typography>
+          <AiButton
+            aiKind={kind}
+            startIcon={<DownloadIcon />}
+            sx={{ alignSelf: 'start' }}
+            disabled={busy || !providerAvailable}
+            disabledReason={busy ? busyReason : productionTexts.packageResume.providerMissing({ title })}
+            onClick={() => onResume()}
+          >
+            {productionTexts.packageResume.resume}
+          </AiButton>
+        </>
       )}
     </Stack>
   );

@@ -984,9 +984,46 @@ func (s *Service) toolStep(project, tool string, args []string, label string, op
 			if message == "" {
 				message = dynvalue.Trim(result.Stdout)
 			}
+			if tool == "media_request" && len(arguments) >= 3 && arguments[1] == "--work-dir" {
+				message = orderFailure(arguments[0], arguments[2], result, message)
+			}
 			return &jobs.StepError{Code: *result.Code, Message: message}
 		},
 	}
+}
+
+// orderFailure оставляет полный отчёт инструмента в журнале. Причину определяют
+// статус попытки и итог watch, без разбора человеческого текста ошибок.
+func orderFailure(action, requestDir string, result tools.Result, message string) string {
+	switch action {
+	case "submit":
+		if dynvalue.Get(readJSON(filepath.Join(requestDir, "attempt.json")), "status") == "submission_unknown" {
+			return textOrderUnknown
+		}
+	case "watch":
+		if *result.Code != 2 || result.Stderr != "" {
+			return message
+		}
+		// После строк прогресса watch печатает один объект с итогами по папкам.
+		// Производство ждёт ровно одну папку. При тайм-ауте остаётся последний
+		// статус сервиса, при сбое опроса или загрузки watch возвращает error.
+		var report map[string]struct {
+			Status string `json:"status"`
+		}
+		start := strings.LastIndex(result.Stdout, "\n{")
+		if json.Unmarshal([]byte(result.Stdout[start+1:]), &report) == nil {
+			for _, entry := range report {
+				if entry.Status != "" && entry.Status != "error" {
+					return textOrderTimeout
+				}
+			}
+		}
+		if dynvalue.Get(readJSON(filepath.Join(requestDir, "attempt.json")), "status") == "download_pending" {
+			return textOrderDownload
+		}
+		return textOrderPoll
+	}
+	return message
 }
 
 // paidStep — шаг платной отправки, записанный в журнал отправок проекта (internal/promptlog):
@@ -1250,6 +1287,9 @@ func (s *Service) Regenerate(project, shot, packageDir string) (jobs.Info, error
 // сохранённый результат.
 func downloadComplete(requestDir string) error {
 	attempt := readJSON(filepath.Join(requestDir, "attempt.json"))
+	if dynvalue.Get(attempt, "status") == "failed" {
+		return errors.New(textOrderFailed)
+	}
 	downloads, isList := dynvalue.AsArray(dynvalue.Get(attempt, "downloads"))
 	if !dynvalue.StrictEqual(dynvalue.Get(attempt, "status"), "downloaded") || !isList || len(downloads) == 0 {
 		return errors.New(textResultIncomplete)

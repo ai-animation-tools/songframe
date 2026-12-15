@@ -9,12 +9,16 @@ import (
 
 	"songframe/internal/animatic"
 	"songframe/internal/animaticfresh"
+	"songframe/internal/cast"
 	"songframe/internal/dynvalue"
+	"songframe/internal/golden"
+	"songframe/internal/scenarioapply"
+	"songframe/internal/scenesave"
 	"songframe/internal/sceneviews"
 	"songframe/internal/shoteffects"
 )
 
-// freshViewsProject добавляет синтетический итоговый MP4 и согласованное принятие к образцу.
+// freshViewsProject добавляет синтетический итоговый MP4 к образцу.
 // Для варианта с эффектом рецепт и его байты создаются напрямую, без запуска медиапроцессов.
 func freshViewsProject(t *testing.T, root string, effect bool) {
 	t.Helper()
@@ -78,26 +82,41 @@ func freshViewsProject(t *testing.T, root string, effect bool) {
 	if err := os.WriteFile(path, jsonBytes(manifest), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	raw, ok := readJSONFile(filepath.Join(root, "plan", "production-status.json"))
-	if !ok {
-		t.Fatal("нет статуса")
-	}
-	state := raw.(*dynvalue.Object)
-	state.Set("current_animatic_status", "approved")
-	approved := dynvalue.NewObject()
-	approved.Set("video_sha256", manifest.Value("video_sha256"))
-	state.Set("approved_animatic", approved)
-	if err := os.WriteFile(filepath.Join(root, "plan", "production-status.json"), jsonBytes(state), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if view, err := animatic.ViewAnimatic(root); err != nil || view.Built == nil || !view.Built.Fresh || !view.Approval.Current {
-		t.Fatalf("контроль свежей сборки: %+v, %v", view, err)
+	golden.ExpectUnchanged(t, filepath.Dir(path))
+	requireFreshAnimatic(t, root)
+}
+
+// requireFreshAnimatic сверяет самостоятельную пробу по фактическим входам до и после правки.
+func requireFreshAnimatic(t *testing.T, root string) {
+	t.Helper()
+	if view, err := animatic.ViewAnimatic(root); err != nil || view.Built == nil || !view.Built.Fresh {
+		t.Fatalf("ожидалась свежая сборка: %v, %v", view.Problems, err)
 	}
 }
 
-// TestPublishStateOnlyKeepsFreshRoadmap проверяет настоящий Apply с полным снимком: чистая
-// правка состояния сохраняет свежесть и приёмку аниматика с треком и с выбранным эффектом.
-func TestPublishStateOnlyKeepsFreshRoadmap(t *testing.T) {
+// checkSampleRoadmap сверяет готовность двух снятых планов образца независимо от пробы.
+func checkSampleRoadmap(t *testing.T, root, summary, status string) {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(root, "ROADMAP.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if !strings.Contains(text, summary) || strings.Contains(text, "Полная сборка") || strings.Contains(text, "Сборка устарела") {
+		t.Fatalf("неверная сводка готовности:\n%s", text)
+	}
+	for _, id := range []string{"M01", "M02"} {
+		_, row, found := strings.Cut(text, "| **"+id+"** |")
+		line, _, _ := strings.Cut(row, "\n")
+		if !found || !strings.Contains(line, "| **"+status+"** |") {
+			t.Fatalf("для %s ожидалось «%s», строка: %s", id, status, line)
+		}
+	}
+}
+
+// TestPublishStateOnlyKeepsFreshAnimatic применяет правку состояния M03.
+// Она не меняет входы сборки с треком или с эффектом и не затрагивает принятые M01 и M02.
+func TestPublishStateOnlyKeepsFreshAnimatic(t *testing.T) {
 	for _, effect := range []bool{false, true} {
 		name := "трек"
 		if effect {
@@ -106,61 +125,42 @@ func TestPublishStateOnlyKeepsFreshRoadmap(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			root := sampleProject(t)
 			freshViewsProject(t, root, effect)
-			agents := &fakeAgents{}
-			workflow := New(Options{LocalDir: t.TempDir(), Agents: agents})
-			if _, err := workflow.ApproveCurrent(root); err != nil {
-				t.Fatal(err)
-			}
-			note := "Уточнить состояние"
-			view, err := workflow.Start(StartInput{Project: root, Pass: "revise", Note: &note, SelectedIDs: []string{"M03"}})
-			if err != nil {
-				t.Fatal(err)
-			}
-			agents.update(func(job *AgentJob) {
-				job.Status, job.ExitCode, job.Result = "completed", new(int), `{"schemaVersion":1,"pass":"revise","patches":[{"id":"M03","state_changes":{"after":{"boat":{"dirt":"сухая палуба"}}}}]}`
-			})
-			view, err = workflow.View(root)
-			if err != nil || view.Proposal == nil || view.Proposal.Status != "ready" {
-				t.Fatalf("предложение: %+v, %v", view.Proposal, err)
+			workflow, agents := revisionRunner(t, root)
+			view := finishRevision(t, workflow, agents, root, "M03", `{"schemaVersion":1,"pass":"revise","patches":[{"id":"M03","state_changes":{"after":{"boat":{"dirt":"сухая палуба"}}}}]}`, nil)
+			if view.Proposal.Status != "ready" {
+				t.Fatalf("предложение: %+v", view.Proposal)
 			}
 			if _, err := workflow.Apply(root, view.Proposal.ID); err != nil {
 				t.Fatal(err)
 			}
-			roadmap, err := os.ReadFile(filepath.Join(root, "ROADMAP.md"))
-			if err != nil || !strings.Contains(string(roadmap), "Полная сборка принята.") {
-				t.Fatalf("ложное устаревание ROADMAP: %v\n%s", err, roadmap)
+			shot := revisionShot(revisionScenes(t, root), "M03")
+			if dynvalue.GetPath(shot, "state_changes", "after", "boat", "dirt") != "сухая палуба" {
+				t.Fatal("правка M03 не применена")
 			}
-			if view, err := animatic.ViewAnimatic(root); err != nil || !view.Approval.Current {
-				t.Fatalf("UI потерял приёмку: %+v, %v", view, err)
-			}
+			requireFreshAnimatic(t, root)
+			checkSampleRoadmap(t, root, "Всего 5 планов; готовы 2.", "Готово")
 		})
 	}
 }
 
-// TestRoadmapUsesScenarioReview меняет начальное состояние после утверждения пары:
-// тот же признак пересмотра, которым UI блокирует актуальную приёмку, действует в ROADMAP.
-func TestRoadmapUsesScenarioReview(t *testing.T) {
+// TestWorldChangeRequiresReview сохраняет новое состояние мира с выбором «Переснять».
+// Пересмотр сценария и потеря готовности планов отражаются каждый в своём представлении.
+func TestWorldChangeRequiresReview(t *testing.T) {
 	root := sampleProject(t)
 	freshViewsProject(t, root, false)
-	workflow := New(Options{LocalDir: t.TempDir(), Agents: &fakeAgents{}})
-	if _, err := workflow.ApproveCurrent(root); err != nil {
-		t.Fatal(err)
+	workflow, _ := revisionRunner(t, root)
+	value := cast.Read(root).Value
+	for _, entity := range arrayItems(dynvalue.Get(value, "entities")) {
+		if dynvalue.Get(entity, "kind") == "world" {
+			dynvalue.Get(entity, "initial_state").(*dynvalue.Object).Set("weather", "дождь")
+		}
 	}
-	path := filepath.Join(root, "plan", "cast.json")
-	data, err := os.ReadFile(path)
+	saver := scenesave.Saver{Journal: scenarioapply.NewStore(workflow.options.LocalDir)}
+	impact, err := saver.CastSaveImpact(root, value)
 	if err != nil {
 		t.Fatal(err)
 	}
-	value, err := dynvalue.Parse(data)
-	if err != nil {
-		t.Fatal(err)
-	}
-	entities := arrayItems(dynvalue.Get(value, "entities"))
-	entity := entities[0].(*dynvalue.Object)
-	initial := dynvalue.Spread(entity.Value("initial_state"))
-	initial.Set("dirt", "проверочное состояние")
-	entity.Set("initial_state", initial)
-	if err := os.WriteFile(path, jsonBytes(value), 0o644); err != nil {
+	if _, err := saver.SaveCastKeeping(root, value, nil, impact.ProductionVersion); err != nil {
 		t.Fatal(err)
 	}
 	if view, err := workflow.View(root); err != nil || !view.ScenesNeedReview {
@@ -172,10 +172,8 @@ func TestRoadmapUsesScenarioReview(t *testing.T) {
 	if _, err := sceneviews.Update(root, false); err != nil {
 		t.Fatal(err)
 	}
-	roadmap, err := os.ReadFile(filepath.Join(root, "ROADMAP.md"))
-	if err != nil || strings.Contains(string(roadmap), "Полная сборка принята.") || !strings.Contains(string(roadmap), "Сборка устарела") {
-		t.Fatalf("ROADMAP не учитывает пересмотр: %v\n%s", err, roadmap)
-	}
+	checkSampleRoadmap(t, root, "Всего 5 планов; готовы 0.", "Постановка изменена")
+	requireFreshAnimatic(t, root)
 }
 
 // TestScenarioReviewMatchesSavedInputSet сравнивает читающий предикат с действующим UI:

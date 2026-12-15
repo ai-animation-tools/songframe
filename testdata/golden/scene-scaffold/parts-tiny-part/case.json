@@ -1,9 +1,9 @@
 {
-  "description": "Две границы в одном кадре: пустое окно и отказ validate.",
+  "description": "При 30 кадрах/с границы 8 и 8,01 с совпадают на кадре 240.",
   "call": "scene_scaffold",
   "project": "project",
   "covers": [
-    "validate после каркаса"
+    "отказ по пустому окну verse до построения планов"
   ],
   "stubbedMedia": [],
   "args": [

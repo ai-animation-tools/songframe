@@ -4027,10 +4027,10 @@
         "result": "{}"
       },
       "with": {
-        "result": "{\"schema_version\": 1, \"current_animatic\": null, \"current_animatic_status\": \"none\", \"shots\": {\"M01\": {\"scene_sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}}}"
+        "result": "{\"schema_version\": 1, \"shots\": {\"M01\": {\"scene_sha256\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}}}"
       },
       "withBytes": {
-        "result": "\"{\\n  \\\"schema_version\\\": 1,\\n  \\\"current_animatic\\\": null,\\n  \\\"current_animatic_status\\\": \\\"none\\\",\\n  \\\"shots\\\": {\\n    \\\"M01\\\": {\\n      \\\"scene_sha256\\\": \\\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\\\"\\n    }\\n  }\\n}\\n\""
+        "result": "\"{\\n  \\\"schema_version\\\": 1,\\n  \\\"shots\\\": {\\n    \\\"M01\\\": {\\n      \\\"scene_sha256\\\": \\\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\\\"\\n    }\\n  }\\n}\\n\""
       }
     }
   },

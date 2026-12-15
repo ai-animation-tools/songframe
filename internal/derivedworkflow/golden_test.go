@@ -2,16 +2,16 @@ package derivedworkflow
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
-	"regexp"
 	"sort"
 	"strings"
 	"testing"
 
-	"songframe/internal/assetpackage"
 	"songframe/internal/dynvalue"
 	"songframe/internal/golden"
 	"songframe/internal/jobs"
@@ -36,11 +36,11 @@ type goldenStep struct {
 	Token         string            `json:"token"`
 	TargetVersion string            `json:"targetVersion"`
 	Replace       bool              `json:"replace"`
-	Result        json.RawMessage   `json:"result"`
-	Error         *string           `json:"error"`
+	Result        map[string]any    `json:"result"`
+	Error         map[string]any    `json:"error"`
 	Changed       map[string]string `json:"changed"`
 	Removed       []string          `json:"removed"`
-	Started       json.RawMessage   `json:"started"`
+	Started       []any             `json:"started"`
 	Tree          map[string]string `json:"tree"`
 }
 
@@ -88,65 +88,31 @@ func (f *fakeJobs) Get(id string) (jobs.Info, bool) {
 	return jobs.Info{}, false
 }
 
-var uuidPattern = regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`)
-
-// normalizer — нормализация, как в эталоне: путь проекта → <project>, UUID → <uuidN> по первому
-// появлению. back возвращает настоящие значения для входа шагов.
+// Маркеры соответствуют только ID, выданным подставным генератором.
+// Посторонний UUID в результате не должен стать первым ожидаемым ID.
 type normalizer struct {
 	project func() string
-	ids     map[string]string
-	reverse []string
+	ids     []string
+}
+
+func (n *normalizer) newID() string {
+	id := fmt.Sprintf("d0000000-0000-4000-8000-%012d", len(n.ids)+1)
+	n.ids = append(n.ids, id)
+	return id
 }
 
 func (n *normalizer) text(value string) string {
-	return uuidPattern.ReplaceAllStringFunc(strings.ReplaceAll(value, n.project(), "<project>"), func(id string) string {
-		if strings.HasPrefix(id, "c0000000-") {
-			return id
-		}
-		if _, ok := n.ids[id]; !ok {
-			n.reverse = append(n.reverse, id)
-			n.ids[id] = fmt.Sprintf("<uuid%d>", len(n.reverse))
-		}
-		return n.ids[id]
-	})
+	for index, id := range n.ids {
+		value = strings.ReplaceAll(value, id, fmt.Sprintf("<uuid%d>", index+1))
+	}
+	return strings.ReplaceAll(value, n.project(), "<project>")
 }
 
 func (n *normalizer) back(value string) string {
-	for index := len(n.reverse) - 1; index >= 0; index-- {
-		value = strings.ReplaceAll(value, fmt.Sprintf("<uuid%d>", index+1), n.reverse[index])
+	for index, id := range n.ids {
+		value = strings.ReplaceAll(value, fmt.Sprintf("<uuid%d>", index+1), id)
 	}
 	return strings.ReplaceAll(value, "<project>", n.project())
-}
-
-// tree — снимок дерева проекта в формате эталона.
-func tree(t *testing.T, folder string) map[string]string {
-	t.Helper()
-	result := map[string]string{}
-	textName := regexp.MustCompile(`\.(json|txt|mp4|mp3|md)$`)
-	err := filepath.Walk(folder, func(path string, info os.FileInfo, err error) error {
-		if err != nil || info.IsDir() {
-			return err
-		}
-		name, _ := filepath.Rel(folder, path)
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		if textName.MatchString(info.Name()) && len(data) < 20000 {
-			result[filepath.ToSlash(name)] = dynvalue.DecodeUTF8(data)
-			return nil
-		}
-		digest, err := assetpackage.FileSHA256(path)
-		if err != nil {
-			return err
-		}
-		result[filepath.ToSlash(name)] = "sha256:" + digest
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return result
 }
 
 // copyProject — копия образца в папку сценария.
@@ -209,44 +175,173 @@ func applyInput(t *testing.T, project string, step goldenStep, back func(string)
 	}
 }
 
-// decoded — значение JSON-текста для сравнения по смыслу.
-func decoded(t *testing.T, text []byte) any {
+// Сообщения раскрываем только в полях интерфейса. Названия планов,
+// действие из сценария и записанные файлы остаются данными проекта.
+func (step goldenStep) expand(t *testing.T, messages map[string]string) {
 	t.Helper()
-	var value any
-	if err := json.Unmarshal(text, &value); err != nil {
-		t.Fatalf("%s: %v", text, err)
-	}
-	return value
-}
-
-// sameJSON сравнивает JSON-значения; при расхождении показывает оба.
-func sameJSON(t *testing.T, label string, want, got []byte) {
-	t.Helper()
-	if !reflect.DeepEqual(decoded(t, want), decoded(t, got)) {
-		t.Errorf("%s:\n got  %s\n want %s", label, got, want)
-	}
-}
-
-// diffTrees — изменённые и удалённые файлы между двумя снимками дерева.
-func diffTrees(before, after map[string]string) (map[string]string, []string) {
-	changed := map[string]string{}
-	for path, text := range after {
-		if value, ok := before[path]; !ok || value != text {
-			changed[path] = text
+	expand := func(obj map[string]any, field string) {
+		if raw := obj[field]; raw != nil {
+			obj[field] = golden.Message(t, raw.(map[string]any), messages)
 		}
 	}
+	expand(step.Result, "problem")
+	expand(step.Result, "toolsProblem")
+	if preview, ok := step.Result["preview"].(map[string]any); ok {
+		expand(preview, "problem")
+	}
+	jobLabels := func(job map[string]any) {
+		expand(job, "title")
+		for _, raw := range job["steps"].([]any) {
+			expand(raw.(map[string]any), "label")
+		}
+	}
+	if job, ok := step.Result["job"].(map[string]any); ok {
+		jobLabels(job)
+	}
+	for _, job := range step.Started {
+		jobLabels(job.(map[string]any))
+	}
+}
+
+// sameJSON нормализует только фактический ответ, сохраняя проверку всех полей.
+func (n *normalizer) sameJSON(t *testing.T, label string, want, got any) {
+	t.Helper()
+	data, err := json.Marshal(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var actual any
+	if err := json.Unmarshal([]byte(n.text(string(data))), &actual); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(want, actual) {
+		t.Errorf("%s: получено %v, ожидалось %v", label, actual, want)
+	}
+}
+
+var workflowErrors = map[string]error{
+	"recipeInvalid":       errRecipeInvalid,
+	"frameInvalid":        errFrameInvalid,
+	"intervalInvalid":     errIntervalInvalid,
+	"projectInvalid":      errProjectInvalid,
+	"sceneMissing":        errSceneMissing,
+	"previewMissing":      errPreviewMissing,
+	"busy":                errBusy,
+	"replacementRequired": errReplacementRequired,
+}
+
+// Для оборванного журнала причина известна из входа «{». Путь и выбор
+// сообщения проверяем независимо от чтения файла.
+func workflowMessages() map[string]string {
+	_, syntax := dynvalue.Parse([]byte("{"))
+	return map[string]string{
+		"sourceStale":        textSourceStale,
+		"sourceUnavailable":  textSourceUnavailable,
+		"notDerived":         textNotDerived,
+		"invalidSource":      textInvalidSource,
+		"lipsyncUnsupported": textLipsyncUnsupported,
+		"toolsUnavailable":   textToolsUnavailable,
+		"sourceBounds":       textSourceBounds,
+		"previewStale":       textPreviewStale,
+		"buildTitle":         textBuildTitle("${shot}"),
+		"acceptTitle":        textAcceptTitle("${shot}"),
+		"buildStep":          textBuildStep,
+		"acceptStep":         textAcceptStep,
+		"recoveryFailed":     textRecoveryFailed("${path}"),
+		"invalidJournal":     montage.TextLocalReadFailed("${path}", syntax.Error()),
+		"journalObject":      montage.TextLocalReadFailed("${path}", montage.ObjectExpected),
+	}
+}
+
+// При изменении комплекта и порче резерва текст одинаков, но только
+// в первом случае ошибка указывает план с посторонними изменениями.
+func (n *normalizer) checkError(t *testing.T, label string, problem map[string]any, err error, messages map[string]string) {
+	t.Helper()
+	key := problem["key"].(string)
+	if cause := workflowErrors[key]; cause != nil {
+		if len(problem) != 1 || !errors.Is(err, cause) || err.Error() != cause.Error() || strings.TrimSpace(err.Error()) == "" {
+			t.Fatalf("%s: ожидался отказ %s, получено %v", label, key, err)
+		}
+		return
+	}
+	if key == "fileMissing" {
+		var file *dynvalue.FileError
+		want := dynvalue.FsError("lstat", filepath.Join(n.project(), problem["path"].(string)), os.ErrNotExist)
+		if len(problem) != 2 || !errors.As(err, &file) || file.Code != "ENOENT" || err.Error() != want.Error() {
+			t.Fatalf("%s: ожидалось %v, получено %v", label, want, err)
+		}
+		return
+	}
+	var conflict *KitConflictError
+	if errors.As(err, &conflict) != (key == "kitConflict") {
+		t.Fatalf("%s: неверный тип отказа %T для %s", label, err, key)
+	}
+	if conflict != nil {
+		if len(problem) != 3 || conflict.Shot != problem["shot"] || n.text(conflict.Journal) != problem["path"] {
+			t.Fatalf("%s: неверный план или журнал конфликта", label)
+		}
+		problem = map[string]any{"key": "recoveryFailed", "path": problem["path"]}
+	}
+	want := golden.Message(t, problem, messages)
+	if err == nil || n.text(err.Error()) != want {
+		t.Fatalf("%s: ожидался отказ %s (%s), получено %v", label, key, want, err)
+	}
+}
+
+// checkTree сверяет байты до подстановки маркеров. У восстановления
+// отдельно задан полный список файлов, включая резерв с двоичным содержимым.
+func (n *normalizer) checkTree(t *testing.T, label string, step goldenStep, before, after map[string]golden.TreeEntry) {
+	t.Helper()
+	if len(step.Changed) == 0 && len(step.Removed) == 0 {
+		if !maps.Equal(before, after) {
+			t.Errorf("%s: неожиданное изменение дерева проекта", label)
+		}
+		if step.Op != "recover" {
+			return
+		}
+	}
+	changed := map[string]string{}
 	removed := []string{}
-	for path := range before {
-		if _, ok := after[path]; !ok {
-			removed = append(removed, path)
+	files := map[string]string{}
+	for name, entry := range after {
+		if entry.Type.IsDir() {
+			continue
+		}
+		text := entry.Content
+		if entry.Type != 0 {
+			t.Errorf("%s: неожиданный тип файла %s", label, name)
+		}
+		if old, ok := before[name]; !ok || old != entry {
+			changed[name] = text
+		}
+		if step.Op == "recover" {
+			if strings.HasPrefix(step.Tree[name], "sha256:") {
+				text = "sha256:" + sha(text)
+			}
+			files[name] = text
+		}
+	}
+	for name, entry := range before {
+		if _, ok := after[name]; !ok && !entry.Type.IsDir() {
+			removed = append(removed, name)
 		}
 	}
 	sort.Strings(removed)
-	return changed, removed
+	want := map[string]string{}
+	for name, text := range step.Changed {
+		want[n.back(name)] = n.back(text)
+	}
+	golden.AssertFiles(t, want, changed)
+	if !reflect.DeepEqual(removed, step.Removed) {
+		t.Errorf("%s: удалено %v, ожидалось %v", label, removed, step.Removed)
+	}
+	if step.Op == "recover" {
+		golden.AssertFiles(t, step.Tree, files)
+	}
 }
 
 // TestDerivedWorkflowGolden проходит все сценарии эталона на копии образца с подставным
-// менеджером заданий: результат или текст ошибки, изменённые файлы побайтно, запущенные задания и
+// менеджером заданий: результат или причина отказа, изменённые файлы побайтно, запущенные задания и
 // дерево после восстановления.
 func TestDerivedWorkflowGolden(t *testing.T) {
 	var file goldenFile
@@ -257,6 +352,7 @@ func TestDerivedWorkflowGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	messages := workflowMessages()
 	for _, item := range file.Scenarios {
 		t.Run(item.Name, func(t *testing.T) {
 			parent, err := filepath.EvalSymlinks(t.TempDir())
@@ -271,16 +367,13 @@ func TestDerivedWorkflowGolden(t *testing.T) {
 			}
 			fake := &fakeJobs{}
 			flow := New(fake)
-			count := 0
+			names := &normalizer{project: func() string { return project }}
 			previous, ready := montage.RandomUUID, mediaReady
 			available := true
-			montage.RandomUUID = func() string {
-				count++
-				return fmt.Sprintf("d0000000-0000-4000-8000-%012d", count)
-			}
+			montage.RandomUUID = names.newID
 			mediaReady = func() bool { return available }
 			t.Cleanup(func() { montage.RandomUUID, mediaReady = previous, ready })
-			names := &normalizer{project: func() string { return project }, ids: map[string]string{}}
+
 			for index, step := range item.Steps {
 				switch step.Op {
 				case "write", "append", "remove", "rmtree", "copy":
@@ -303,7 +396,8 @@ func TestDerivedWorkflowGolden(t *testing.T) {
 					project = moved
 					continue
 				}
-				before := tree(t, project)
+				step.expand(t, messages)
+				before := golden.BundleTree(t, project)
 				already := len(fake.started)
 				path := project
 				if step.Project != nil {
@@ -327,78 +421,22 @@ func TestDerivedWorkflowGolden(t *testing.T) {
 					t.Fatalf("неизвестное действие %s", step.Op)
 				}
 				label := fmt.Sprintf("шаг %d %s", index, step.Op)
-				if failure != nil {
-					if step.Error == nil {
-						t.Fatalf("%s: ошибка %q, ожидался результат", label, names.text(failure.Error()))
-					}
-					want := *step.Error
-					if got := sameParse(names.text(failure.Error())); got != sameParse(want) {
-						t.Fatalf("%s: ошибка %q, ожидалась %q", label, got, want)
-					}
-				} else if step.Error != nil {
-					t.Fatalf("%s: нет ошибки %q, результат %+v", label, *step.Error, result)
-				} else if result != nil {
-					data, err := json.Marshal(result)
-					if err != nil {
-						t.Fatal(err)
-					}
-					sameJSON(t, label, step.Result, []byte(names.text(string(data))))
+				if step.Error != nil {
+					names.checkError(t, label, step.Error, failure, messages)
+				} else if failure != nil {
+					t.Fatalf("%s: неожиданный отказ %v", label, failure)
+				} else if step.Op != "recover" {
+					names.sameJSON(t, label, step.Result, result)
 				}
-				after := tree(t, project)
-				changed, removed := diffTrees(before, after)
-				paths := make([]string, 0, len(changed))
-				for name := range changed {
-					paths = append(paths, name)
-				}
-				sort.Strings(paths)
-				got := map[string]string{}
-				for _, name := range paths {
-					got[names.text(name)] = names.text(changed[name])
-				}
-				for name, text := range step.Changed {
-					if got[name] != text {
-						t.Errorf("%s: файл %s:\n got  %q\n want %q", label, name, got[name], text)
-					}
-				}
-				for name := range got {
-					if _, ok := step.Changed[name]; !ok {
-						t.Errorf("%s: лишнее изменение %s", label, name)
-					}
-				}
-				if strings.Join(removed, "\n") != strings.Join(step.Removed, "\n") {
-					t.Errorf("%s: удалено %v, ожидалось %v", label, removed, step.Removed)
-				}
-				if len(fake.started) > already {
-					data, err := json.Marshal(fake.started[already:])
-					if err != nil {
-						t.Fatal(err)
-					}
-					sameJSON(t, label+" задания", step.Started, []byte(names.text(string(data))))
+				names.checkTree(t, label, step, before, golden.BundleTree(t, project))
+				if len(fake.started)-already != len(step.Started) {
+					t.Errorf("%s: запущено заданий %d, ожидалось %d", label, len(fake.started)-already, len(step.Started))
 				} else if len(step.Started) > 0 {
-					t.Errorf("%s: задание не запущено", label)
-				}
-				if step.Op == "recover" {
-					for name, text := range step.Tree {
-						if value, ok := after[names.back(name)]; !ok || names.text(value) != text {
-							t.Errorf("%s: дерево %s: %q, ожидалось %q", label, name, value, text)
-						}
-					}
-					if len(after) != len(step.Tree) {
-						t.Errorf("%s: файлов %d, ожидалось %d", label, len(after), len(step.Tree))
-					}
+					names.sameJSON(t, label+" задания", step.Started, fake.started[already:])
 				}
 			}
 		})
 	}
-}
-
-// parseReason — причина разбора JSON в тексте ошибки чтения журнала: эталон её не фиксирует,
-// поэтому сравниваются начало и окончание текста SongFrame.
-var parseReason = regexp.MustCompile(`journal\.json: неверный JSON: [^.]*\. Файл сохранён`)
-
-// sameParse убирает из текста ошибки причину разбора JSON.
-func sameParse(text string) string {
-	return parseReason.ReplaceAllString(text, "journal.json: <разбор>. Файл сохранён")
 }
 
 // parseRecipe — рецепт шага значением renderer.

@@ -79,7 +79,7 @@
 | `export-edit-bundle/` | инструмент `export_edit_bundle` (`cases.json`), числа и форматы модуля (`numbers.json`) | 144 + 617 значений |
 | `export-bundle-job/steps.json` | `production.Service` `ExportBundle` и `RemoveBundle` | 27 шагов |
 | `derive-shot/cases.json` | инструмент `derive_shot` | 113 |
-| `derived-workflow/cases.json` | `derivedworkflow.Workflow` (`View`, `Save`, `Build`, `Accept`) и `derivedworkflow.RecoverApplications` | 112 сценариев, 1101 шаг |
+| `derived-workflow/cases.json` | `derivedworkflow.Workflow` (`View`, `Save`, `Build`, `Accept`) и `derivedworkflow.RecoverApplications` | 112 сценариев, 1106 шагов |
 | `viewframe/cases.json` | `viewframe.Compute`: факты кадра точки съёмки по схеме локации; та же таблица проверяет карту на TypeScript (`frontend/src/shared/viewframe.test.ts`) | 21 |
 
 Тесты домена ищутся по имени каталога: `git grep -l '"<домен>"' -- '*_test.go'`.
@@ -255,8 +255,8 @@
 
 ### Производные планы
 
-- `derive-shot/cases.json` — `{ffmpegVersion, base, cases}`; случай `{setup, steps, expected}` с операциями write/append/copy/rename/remove/rmtree/mkdir. `expected.changed`: каталог — `"dir"`, резервы `/before/` и `/before-kit/` — SHA, `.json`/`.md` — текст, новые MP4 — SHA, размер и сводка ffprobe; `revisions` — uuid4 транзакций. SHA PNG карточек тест маскирует, перед откатом в журналы подставляются SHA карточек, нарисованных при прогоне.
-- `derived-workflow/cases.json` — `{scenarios}`; сценарий `{base: sample|empty, steps}`. Шаг — вход, управление окружением `job`, `clearJobs`, `tools`, `moveProject` или `view`, `save`, `build`, `accept`, `recover` с исходом `result`/`error`, `changed`, `removed`, `started`, `tree`. Причина разбора JSON в `recover-corrupt` не сравнивается.
+- `derive-shot/cases.json` — `{ffmpegVersion, base, cases}`; случай `{setup, steps, expected}` с операциями write/append/copy/rename/remove/rmtree/mkdir. `expected.changed`: каталог — `"dir"`, резервы `/before/` и `/before-kit/` — SHA, `.json`/`.md` — текст, новые MP4 — SHA, размер и сводка ffprobe; `revisions` — uuid4 транзакций. SHA PNG карточек тест маскирует, перед откатом в журналы подставляются SHA карточек, нарисованных при прогоне. Совпадение версии FFmpeg требуется только для сценариев с рендером. Справка, отказы до рендера и самостоятельное восстановление проверяются и без FFmpeg.
+- `derived-workflow/cases.json` — `{scenarios}`; сценарий `{base: sample|empty, steps}`. Шаг — вход, управление окружением `job`, `clearJobs`, `tools`, `moveProject` или `view`, `save`, `build`, `accept`, `recover` с исходом `result`/`error`, `changed`, `removed`, `started`, `tree`. В `error`, причинах недоступности и подписях заданий указаны ключи сообщений с параметрами. Для `recover-corrupt` причина берётся у парсера для оборванного объекта. Названия планов, действия, аргументы заданий и файлы сравниваются с данными сценария.
 - Сбои публикации, чужая правка и отмена — точки подмены в `internal/deriveshot/transaction_test.go`.
 
 ## Покрытие

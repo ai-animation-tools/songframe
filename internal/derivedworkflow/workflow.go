@@ -239,14 +239,14 @@ func acceptedResult(project, shot string, receipt any) bool {
 // плана.
 func checkProject(project, shot string) (string, error) {
 	if !dynvalue.IsAbs(project) || !shotPattern.MatchString(shot) {
-		return "", errors.New(textProjectInvalid)
+		return "", errProjectInvalid
 	}
 	canonical, err := dynvalue.Realpath(project)
 	if err != nil {
 		return "", err
 	}
 	if !dynvalue.Exists(filepath.Join(canonical, "plan", "project.json")) {
-		return "", errors.New(textProjectInvalid)
+		return "", errProjectInvalid
 	}
 	return canonical, nil
 }
@@ -431,7 +431,7 @@ func (w *Workflow) View(project, shot string) (*View, error) {
 	scenes, _ := dynvalue.AsArray(dynvalue.Get(registry, "scenes"))
 	target := findByID(scenes, shot)
 	if !dynvalue.Truthy(target) {
-		return nil, errors.New(textSceneMissing)
+		return nil, errSceneMissing
 	}
 	sourceShot := dynvalue.Coalesce(dynvalue.GetPath(target, "derived_from", "shot"), nil)
 	source := findByID(scenes, sourceShot)
@@ -537,7 +537,7 @@ func (w *Workflow) Save(project, shot string, value any) (*View, error) {
 		return nil, errors.New(textNotDerived)
 	}
 	if w.active(view.Project) != nil {
-		return nil, errors.New(textBusy)
+		return nil, errBusy
 	}
 	recipe, err := CheckedRecipe(value)
 	if err != nil {
@@ -560,7 +560,7 @@ func (w *Workflow) Save(project, shot string, value any) (*View, error) {
 // blocked — общий отказ Build и Accept: идёт операция либо есть проблема источника или инструментов.
 func (w *Workflow) blocked(view *View) error {
 	if w.active(view.Project) != nil {
-		return errors.New(textBusy)
+		return errBusy
 	}
 	if view.Problem != nil {
 		return errors.New(*view.Problem)
@@ -642,7 +642,7 @@ func (w *Workflow) Accept(project, shot, id, token, targetVersion string, replac
 	}
 	preview := view.Preview
 	if preview == nil || preview.ID != id || preview.ResultToken != token {
-		return nil, errors.New(textPreviewMissing)
+		return nil, errPreviewMissing
 	}
 	if !preview.Fresh {
 		return nil, errors.New(textPreviewStale)
@@ -653,7 +653,7 @@ func (w *Workflow) Accept(project, shot, id, token, targetVersion string, replac
 		return nil, errors.New("Комплект плана изменился. Заново подтвердите замену; пробу пересобирать не нужно.")
 	}
 	if view.TargetExists && !replace && !preview.Accepted {
-		return nil, errors.New(textReplacementRequired)
+		return nil, errReplacementRequired
 	}
 	args := []string{"accept", "--work-dir", "plan/derived/" + shot + "/" + id, "--confirm", token, "--target-version", targetVersion}
 	if replace {

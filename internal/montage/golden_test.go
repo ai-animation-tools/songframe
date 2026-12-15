@@ -186,7 +186,7 @@ func montageMessages() map[string]string {
 		"draftMalformed":          textDraftReadFailed("${file}", errInvalidDraft.Error()),
 		"sceneFileMissing":        "${scene}: " + textProjectFileMissing("${path}"),
 		"fileMissing":             dynvalue.FsError("open", "${path}", os.ErrNotExist).Error(),
-		"invalidJournal":          textLocalReadFailed("${path}", syntax.Error()),
+		"invalidJournal":          TextLocalReadFailed("${path}", syntax.Error()),
 		"invalidProjectPath":      textInvalidProjectPath("${value}"),
 		"projectFileMissing":      textProjectFileMissing("${value}"),
 		"attemptSource":           textAttemptSource("${name}"),

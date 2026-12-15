@@ -155,7 +155,9 @@
             "recipe": null,
             "preview": null,
             "job": null,
-            "problem": "Материал источника устарел. Сначала подготовьте и примите актуальный источник на странице «Производство».",
+            "problem": {
+              "key": "sourceStale"
+            },
             "toolsProblem": null,
             "hasAsset": true,
             "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
@@ -212,7 +214,9 @@
             "preview": null,
             "job": null,
             "problem": null,
-            "toolsProblem": "Для сборки нужен доступный FFmpeg. Проверьте страницу «Среда».",
+            "toolsProblem": {
+              "key": "toolsUnavailable"
+            },
             "hasAsset": true,
             "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
             "targetExists": true
@@ -247,7 +251,9 @@
             "preview": null,
             "job": null,
             "problem": null,
-            "toolsProblem": "Для сборки нужен доступный FFmpeg. Проверьте страницу «Среда».",
+            "toolsProblem": {
+              "key": "toolsUnavailable"
+            },
             "hasAsset": true,
             "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
             "targetExists": true
@@ -265,7 +271,9 @@
             "start_frame": 0,
             "end_frame_exclusive": 60
           },
-          "error": "Для сборки нужен доступный FFmpeg. Проверьте страницу «Среда».",
+          "error": {
+            "key": "toolsUnavailable"
+          },
           "changed": {},
           "removed": []
         }
@@ -433,7 +441,9 @@
           "op": "save",
           "shot": "M01",
           "recipe": null,
-          "error": "Неверный рецепт производного плана. Выберите режим и задайте его параметры заново.",
+          "error": {
+            "key": "recipeInvalid"
+          },
           "changed": {},
           "removed": []
         },
@@ -443,7 +453,9 @@
           "recipe": [
             1
           ],
-          "error": "Неверный рецепт производного плана. Выберите режим и задайте его параметры заново.",
+          "error": {
+            "key": "recipeInvalid"
+          },
           "changed": {},
           "removed": []
         },
@@ -451,7 +463,9 @@
           "op": "save",
           "shot": "M01",
           "recipe": "still",
-          "error": "Неверный рецепт производного плана. Выберите режим и задайте его параметры заново.",
+          "error": {
+            "key": "recipeInvalid"
+          },
           "changed": {},
           "removed": []
         },
@@ -461,7 +475,9 @@
           "recipe": {
             "mode": "slow"
           },
-          "error": "Неверный рецепт производного плана. Выберите режим и задайте его параметры заново.",
+          "error": {
+            "key": "recipeInvalid"
+          },
           "changed": {},
           "removed": []
         },
@@ -471,7 +487,9 @@
           "recipe": {
             "mode": "still"
           },
-          "error": "Неверный рецепт производного плана. Выберите режим и задайте его параметры заново.",
+          "error": {
+            "key": "recipeInvalid"
+          },
           "changed": {},
           "removed": []
         },
@@ -483,7 +501,9 @@
             "frame": 1,
             "hold": 2
           },
-          "error": "Неверный рецепт производного плана. Выберите режим и задайте его параметры заново.",
+          "error": {
+            "key": "recipeInvalid"
+          },
           "changed": {},
           "removed": []
         },
@@ -494,7 +514,9 @@
             "mode": "still",
             "frame": 1.5
           },
-          "error": "Кадры задаются целыми неотрицательными числами.",
+          "error": {
+            "key": "frameInvalid"
+          },
           "changed": {},
           "removed": []
         },
@@ -505,7 +527,9 @@
             "mode": "still",
             "frame": -1
           },
-          "error": "Кадры задаются целыми неотрицательными числами.",
+          "error": {
+            "key": "frameInvalid"
+          },
           "changed": {},
           "removed": []
         },
@@ -516,7 +540,9 @@
             "mode": "still",
             "frame": "1"
           },
-          "error": "Кадры задаются целыми неотрицательными числами.",
+          "error": {
+            "key": "frameInvalid"
+          },
           "changed": {},
           "removed": []
         },
@@ -527,7 +553,9 @@
             "mode": "trim",
             "start_frame": 9007199254740992
           },
-          "error": "Кадры задаются целыми неотрицательными числами.",
+          "error": {
+            "key": "frameInvalid"
+          },
           "changed": {},
           "removed": []
         },
@@ -539,7 +567,9 @@
             "start_frame": 5,
             "end_frame_exclusive": 5
           },
-          "error": "Конец фрагмента должен быть больше начала.",
+          "error": {
+            "key": "intervalInvalid"
+          },
           "changed": {},
           "removed": []
         },
@@ -551,7 +581,9 @@
             "start_frame": 6,
             "end_frame_exclusive": 5
           },
-          "error": "Конец фрагмента должен быть больше начала.",
+          "error": {
+            "key": "intervalInvalid"
+          },
           "changed": {},
           "removed": []
         }
@@ -572,7 +604,9 @@
             "mode": "still",
             "frame": 1
           },
-          "error": "Для плана не выбран источник derived_from в сценарии.",
+          "error": {
+            "key": "notDerived"
+          },
           "changed": {},
           "removed": []
         }
@@ -632,7 +666,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -642,7 +679,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -663,7 +702,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -678,7 +720,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -692,7 +736,9 @@
             "start_frame": 0,
             "end_frame_exclusive": 60
           },
-          "error": "Дождитесь завершения текущей операции с производным планом.",
+          "error": {
+            "key": "busy"
+          },
           "changed": {},
           "removed": []
         },
@@ -704,7 +750,9 @@
             "start_frame": 0,
             "end_frame_exclusive": 60
           },
-          "error": "Дождитесь завершения текущей операции с производным планом.",
+          "error": {
+            "key": "busy"
+          },
           "changed": {},
           "removed": []
         },
@@ -714,7 +762,9 @@
           "replace": true,
           "id": "x",
           "token": "y",
-          "error": "Дождитесь завершения текущей операции с производным планом.",
+          "error": {
+            "key": "busy"
+          },
           "changed": {},
           "removed": [],
           "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403"
@@ -742,7 +792,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -752,7 +805,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -821,7 +876,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -831,7 +889,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -852,7 +912,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -867,7 +930,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -904,7 +969,10 @@
             "job": {
               "id": "job-1",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -914,7 +982,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -935,7 +1005,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -950,7 +1023,9 @@
                     "plan/derived/M01/<uuid2>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -989,7 +1064,9 @@
             "mode": "still",
             "frame": 120
           },
-          "error": "Выбранный фрагмент выходит за пределы принятого клипа источника.",
+          "error": {
+            "key": "sourceBounds"
+          },
           "changed": {},
           "removed": []
         },
@@ -1000,7 +1077,9 @@
             "mode": "trim",
             "start_frame": 1
           },
-          "error": "Выбранный фрагмент выходит за пределы принятого клипа источника.",
+          "error": {
+            "key": "sourceBounds"
+          },
           "changed": {},
           "removed": []
         },
@@ -1012,7 +1091,9 @@
             "start_frame": 0,
             "end_frame_exclusive": 121
           },
-          "error": "Выбранный фрагмент выходит за пределы принятого клипа источника.",
+          "error": {
+            "key": "sourceBounds"
+          },
           "changed": {},
           "removed": []
         },
@@ -1024,7 +1105,9 @@
             "start_frame": 100,
             "end_frame_exclusive": 121
           },
-          "error": "Выбранный фрагмент выходит за пределы принятого клипа источника.",
+          "error": {
+            "key": "sourceBounds"
+          },
           "changed": {},
           "removed": []
         },
@@ -1034,7 +1117,9 @@
           "recipe": {
             "mode": "slow"
           },
-          "error": "Неверный рецепт производного плана. Выберите режим и задайте его параметры заново.",
+          "error": {
+            "key": "recipeInvalid"
+          },
           "changed": {},
           "removed": []
         },
@@ -1146,7 +1231,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -1156,7 +1244,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -1177,7 +1267,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -1192,7 +1285,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -1253,7 +1348,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -1263,7 +1361,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -1284,7 +1384,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -1299,7 +1402,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -1367,7 +1472,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -1377,7 +1485,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -1448,7 +1558,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -1458,7 +1571,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -1479,7 +1594,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -1494,7 +1612,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -1562,7 +1682,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -1572,7 +1695,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -1592,7 +1717,9 @@
           "shot": "M01",
           "token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "replace": false,
-          "error": "У плана уже есть принятый комплект. Подтвердите его замену.",
+          "error": {
+            "key": "replacementRequired"
+          },
           "id": "<uuid1>",
           "changed": {},
           "removed": [],
@@ -1637,7 +1764,10 @@
             "job": {
               "id": "job-1",
               "kind": "tool",
-              "title": "Приёмка производного плана M01",
+              "title": {
+                "key": "acceptTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -1647,7 +1777,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Принять производный комплект и обновить представления",
+                  "label": {
+                    "key": "acceptStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -1667,7 +1799,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Приёмка производного плана M01",
+              "title": {
+                "key": "acceptTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -1683,7 +1818,9 @@
                     "--replace",
                     "--json"
                   ],
-                  "label": "Принять производный комплект и обновить представления"
+                  "label": {
+                    "key": "acceptStep"
+                  }
                 }
               ]
             }
@@ -1695,7 +1832,9 @@
           "shot": "M01",
           "token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "replace": true,
-          "error": "Дождитесь завершения текущей операции с производным планом.",
+          "error": {
+            "key": "busy"
+          },
           "id": "<uuid1>",
           "changed": {},
           "removed": [],
@@ -1738,7 +1877,10 @@
             "job": {
               "id": "job-1",
               "kind": "tool",
-              "title": "Приёмка производного плана M01",
+              "title": {
+                "key": "acceptTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -1748,7 +1890,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Принять производный комплект и обновить представления",
+                  "label": {
+                    "key": "acceptStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -1817,7 +1961,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -1827,7 +1974,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -1848,7 +1997,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -1863,7 +2015,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -1931,7 +2085,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -1941,7 +2098,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -1997,7 +2156,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -2007,7 +2169,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -2061,7 +2225,10 @@
             "job": {
               "id": "job-1",
               "kind": "tool",
-              "title": "Приёмка производного плана M01",
+              "title": {
+                "key": "acceptTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -2071,7 +2238,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Принять производный комплект и обновить представления",
+                  "label": {
+                    "key": "acceptStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -2091,7 +2260,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Приёмка производного плана M01",
+              "title": {
+                "key": "acceptTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -2106,7 +2278,9 @@
                     "missing",
                     "--json"
                   ],
-                  "label": "Принять производный комплект и обновить представления"
+                  "label": {
+                    "key": "acceptStep"
+                  }
                 }
               ]
             }
@@ -2166,7 +2340,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -2176,7 +2353,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -2197,7 +2376,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -2212,7 +2394,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -2280,7 +2464,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -2290,7 +2477,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -2311,7 +2500,9 @@
           "replace": true,
           "id": "другой",
           "token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-          "error": "Сначала соберите готовый предпросмотр производного плана.",
+          "error": {
+            "key": "previewMissing"
+          },
           "changed": {},
           "removed": [],
           "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403"
@@ -2321,7 +2512,9 @@
           "shot": "M01",
           "token": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
           "replace": true,
-          "error": "Сначала соберите готовый предпросмотр производного плана.",
+          "error": {
+            "key": "previewMissing"
+          },
           "id": "<uuid1>",
           "changed": {},
           "removed": [],
@@ -2358,7 +2551,9 @@
           "replace": true,
           "id": "x",
           "token": "y",
-          "error": "Сначала соберите готовый предпросмотр производного плана.",
+          "error": {
+            "key": "previewMissing"
+          },
           "changed": {},
           "removed": [],
           "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403"
@@ -2417,7 +2612,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -2427,7 +2625,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -2448,7 +2648,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -2463,7 +2666,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -2531,7 +2736,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -2541,7 +2749,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -2590,13 +2800,18 @@
               },
               "frames": 240,
               "fresh": false,
-              "problem": "Источник, постановка, музыка или настройки изменились. Соберите и просмотрите новый результат.",
+              "problem": {
+                "key": "previewStale"
+              },
               "accepted": false
             },
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -2606,7 +2821,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -2628,7 +2845,9 @@
           "shot": "M01",
           "token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
           "replace": true,
-          "error": "Источник, постановка, музыка или настройки изменились. Соберите и просмотрите новый результат.",
+          "error": {
+            "key": "previewStale"
+          },
           "id": "<uuid1>",
           "changed": {},
           "removed": [],
@@ -2676,7 +2895,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -2686,7 +2908,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -2740,7 +2964,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -2750,7 +2977,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -2818,7 +3047,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -2828,7 +3060,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -2849,7 +3083,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -2864,7 +3101,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -2932,7 +3171,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -2942,7 +3184,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -2999,7 +3243,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -3009,7 +3256,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -3063,7 +3312,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -3073,7 +3325,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -3141,7 +3395,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -3151,7 +3408,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -3172,7 +3431,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -3187,7 +3449,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -3255,7 +3519,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -3265,7 +3532,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -3311,13 +3580,18 @@
               },
               "frames": 240,
               "fresh": false,
-              "problem": "Источник, постановка, музыка или настройки изменились. Соберите и просмотрите новый результат.",
+              "problem": {
+                "key": "previewStale"
+              },
               "accepted": false
             },
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -3327,7 +3601,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -3395,7 +3671,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -3405,7 +3684,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -3426,7 +3707,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -3441,7 +3725,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -3509,7 +3795,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -3519,7 +3808,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -3570,13 +3861,18 @@
               },
               "frames": 240,
               "fresh": false,
-              "problem": "Источник, постановка, музыка или настройки изменились. Соберите и просмотрите новый результат.",
+              "problem": {
+                "key": "previewStale"
+              },
               "accepted": false
             },
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -3586,7 +3882,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -3655,7 +3953,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -3665,7 +3966,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -3686,7 +3989,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -3701,7 +4007,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -3769,7 +4077,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -3779,7 +4090,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -3829,13 +4142,18 @@
               },
               "frames": 240,
               "fresh": false,
-              "problem": "Источник, постановка, музыка или настройки изменились. Соберите и просмотрите новый результат.",
+              "problem": {
+                "key": "previewStale"
+              },
               "accepted": false
             },
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -3845,17 +4163,47 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
               ]
             },
-            "problem": "У источника нет доступного принятого видео. Откройте источник на странице «Производство».",
+            "problem": {
+              "key": "sourceUnavailable"
+            },
             "toolsProblem": null,
             "hasAsset": true,
             "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
             "targetExists": true
+          },
+          "changed": {},
+          "removed": []
+        },
+        {
+          "op": "build",
+          "shot": "M01",
+          "recipe": {
+            "mode": "still",
+            "frame": 0
+          },
+          "error": {
+            "key": "sourceUnavailable"
+          },
+          "changed": {},
+          "removed": []
+        },
+        {
+          "op": "accept",
+          "shot": "M01",
+          "id": "<uuid1>",
+          "token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
+          "replace": true,
+          "error": {
+            "key": "sourceUnavailable"
           },
           "changed": {},
           "removed": []
@@ -3914,7 +4262,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -3924,7 +4275,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -3945,7 +4298,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -3960,7 +4316,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -4028,7 +4386,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -4038,7 +4399,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -4081,7 +4444,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -4091,7 +4457,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -4112,7 +4480,9 @@
           "replace": true,
           "id": "x",
           "token": "y",
-          "error": "Сначала соберите готовый предпросмотр производного плана.",
+          "error": {
+            "key": "previewMissing"
+          },
           "changed": {},
           "removed": [],
           "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403"
@@ -4170,7 +4540,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -4180,7 +4553,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -4201,7 +4576,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -4216,7 +4594,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -4284,7 +4664,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -4294,7 +4677,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -4337,7 +4722,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -4347,7 +4735,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -4415,7 +4805,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -4425,7 +4818,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -4446,7 +4841,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -4461,7 +4859,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -4529,7 +4929,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -4539,7 +4942,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -4581,7 +4986,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -4591,7 +4999,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -4659,7 +5069,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -4669,7 +5082,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -4690,7 +5105,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -4705,7 +5123,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -4773,7 +5193,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -4783,7 +5206,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -4826,7 +5251,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -4836,7 +5264,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -4904,7 +5334,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -4914,7 +5347,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -4935,7 +5370,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -4950,7 +5388,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -5018,7 +5458,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -5028,7 +5471,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -5071,7 +5516,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -5081,7 +5529,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -5149,7 +5599,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -5159,7 +5612,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -5180,7 +5635,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -5195,7 +5653,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -5263,7 +5723,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -5273,7 +5736,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -5316,7 +5781,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -5326,7 +5794,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -5394,7 +5864,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -5404,7 +5877,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -5425,7 +5900,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -5440,7 +5918,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -5508,7 +5988,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -5518,7 +6001,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -5561,7 +6046,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -5571,7 +6059,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -5639,7 +6129,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -5649,7 +6142,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -5670,7 +6165,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -5685,7 +6183,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -5753,7 +6253,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -5763,7 +6266,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -5806,7 +6311,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -5816,7 +6324,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -5884,7 +6394,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -5894,7 +6407,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -5915,7 +6430,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -5930,7 +6448,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -5998,7 +6518,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -6008,7 +6531,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -6051,7 +6576,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -6061,7 +6589,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -6129,7 +6659,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -6139,7 +6672,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -6160,7 +6695,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -6175,7 +6713,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -6243,7 +6783,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -6253,7 +6796,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -6296,7 +6841,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -6306,7 +6854,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -6374,7 +6924,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -6384,7 +6937,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -6405,7 +6960,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -6420,7 +6978,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -6488,7 +7048,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -6498,7 +7061,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -6541,7 +7106,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -6551,7 +7119,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -6619,7 +7189,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -6629,7 +7202,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -6650,7 +7225,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -6665,7 +7243,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -6733,7 +7313,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -6743,7 +7326,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -6786,7 +7371,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -6796,7 +7384,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -6864,7 +7454,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -6874,7 +7467,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -6895,7 +7490,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -6910,7 +7508,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -6978,7 +7578,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -6988,7 +7591,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -7031,7 +7636,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -7041,7 +7649,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -7109,7 +7719,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -7119,7 +7732,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -7140,7 +7755,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -7155,7 +7773,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -7223,7 +7843,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -7233,7 +7856,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -7284,13 +7909,18 @@
               },
               "frames": 1,
               "fresh": false,
-              "problem": "Источник, постановка, музыка или настройки изменились. Соберите и просмотрите новый результат.",
+              "problem": {
+                "key": "previewStale"
+              },
               "accepted": false
             },
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -7300,7 +7930,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -7368,7 +8000,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -7378,7 +8013,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -7399,7 +8036,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -7414,7 +8054,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -7482,7 +8124,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -7492,7 +8137,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -7543,13 +8190,18 @@
               },
               "frames": 240,
               "fresh": false,
-              "problem": "Источник, постановка, музыка или настройки изменились. Соберите и просмотрите новый результат.",
+              "problem": {
+                "key": "previewStale"
+              },
               "accepted": false
             },
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -7559,7 +8211,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -7627,7 +8281,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -7637,7 +8294,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -7658,7 +8317,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -7673,7 +8335,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -7741,7 +8405,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -7751,7 +8418,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -7802,13 +8471,18 @@
               },
               "frames": 240,
               "fresh": false,
-              "problem": "Источник, постановка, музыка или настройки изменились. Соберите и просмотрите новый результат.",
+              "problem": {
+                "key": "previewStale"
+              },
               "accepted": false
             },
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -7818,7 +8492,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -7886,7 +8562,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -7896,7 +8575,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -7917,7 +8598,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -7932,7 +8616,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -8000,7 +8686,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -8010,7 +8699,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -8061,13 +8752,18 @@
               },
               "frames": 240,
               "fresh": false,
-              "problem": "Источник, постановка, музыка или настройки изменились. Соберите и просмотрите новый результат.",
+              "problem": {
+                "key": "previewStale"
+              },
               "accepted": false
             },
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -8077,7 +8773,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -8145,7 +8843,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -8155,7 +8856,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -8176,7 +8879,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -8191,7 +8897,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -8259,7 +8967,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -8269,7 +8980,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -8320,13 +9033,18 @@
               },
               "frames": 240,
               "fresh": false,
-              "problem": "Источник, постановка, музыка или настройки изменились. Соберите и просмотрите новый результат.",
+              "problem": {
+                "key": "previewStale"
+              },
               "accepted": false
             },
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -8336,7 +9054,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -8404,7 +9124,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -8414,7 +9137,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -8435,7 +9160,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -8450,7 +9178,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -8518,7 +9248,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -8528,7 +9261,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -8579,13 +9314,18 @@
               },
               "frames": 240,
               "fresh": false,
-              "problem": "Источник, постановка, музыка или настройки изменились. Соберите и просмотрите новый результат.",
+              "problem": {
+                "key": "previewStale"
+              },
               "accepted": false
             },
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -8595,7 +9335,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -8664,7 +9406,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -8674,7 +9419,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -8695,7 +9442,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -8710,7 +9460,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -8778,7 +9530,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -8788,7 +9543,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -8839,13 +9596,18 @@
               },
               "frames": 240,
               "fresh": false,
-              "problem": "Источник, постановка, музыка или настройки изменились. Соберите и просмотрите новый результат.",
+              "problem": {
+                "key": "previewStale"
+              },
               "accepted": false
             },
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -8855,7 +9617,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -8923,7 +9687,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -8933,7 +9700,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -8954,7 +9723,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -8969,7 +9741,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -9037,7 +9811,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -9047,7 +9824,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -9097,13 +9876,18 @@
               },
               "frames": 240,
               "fresh": false,
-              "problem": "Источник, постановка, музыка или настройки изменились. Соберите и просмотрите новый результат.",
+              "problem": {
+                "key": "previewStale"
+              },
               "accepted": false
             },
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -9113,7 +9897,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -9181,7 +9967,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -9191,7 +9980,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -9212,7 +10003,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -9227,7 +10021,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -9295,7 +10091,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -9305,7 +10104,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -9356,13 +10157,18 @@
               },
               "frames": 240,
               "fresh": false,
-              "problem": "Источник, постановка, музыка или настройки изменились. Соберите и просмотрите новый результат.",
+              "problem": {
+                "key": "previewStale"
+              },
               "accepted": false
             },
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -9372,7 +10178,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -9440,7 +10248,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -9450,7 +10261,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -9471,7 +10284,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -9486,7 +10302,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -9554,7 +10372,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -9564,7 +10385,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -9615,13 +10438,18 @@
               },
               "frames": 240,
               "fresh": false,
-              "problem": "Источник, постановка, музыка или настройки изменились. Соберите и просмотрите новый результат.",
+              "problem": {
+                "key": "previewStale"
+              },
               "accepted": false
             },
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -9631,7 +10459,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -9699,7 +10529,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -9709,7 +10542,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -9730,7 +10565,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -9745,7 +10583,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -9813,7 +10653,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -9823,7 +10666,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -9873,13 +10718,18 @@
               },
               "frames": 240,
               "fresh": false,
-              "problem": "Источник, постановка, музыка или настройки изменились. Соберите и просмотрите новый результат.",
+              "problem": {
+                "key": "previewStale"
+              },
               "accepted": false
             },
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -9889,7 +10739,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -9961,7 +10813,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -9971,7 +10826,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -9992,7 +10849,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -10007,7 +10867,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -10075,7 +10937,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -10085,7 +10950,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -10136,13 +11003,18 @@
               },
               "frames": 240,
               "fresh": false,
-              "problem": "Источник, постановка, музыка или настройки изменились. Соберите и просмотрите новый результат.",
+              "problem": {
+                "key": "previewStale"
+              },
               "accepted": false
             },
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -10152,7 +11024,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -10220,7 +11094,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -10230,7 +11107,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -10251,7 +11130,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -10266,7 +11148,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -10334,7 +11218,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -10344,7 +11231,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -10400,13 +11289,18 @@
               },
               "frames": 240,
               "fresh": false,
-              "problem": "Источник, постановка, музыка или настройки изменились. Соберите и просмотрите новый результат.",
+              "problem": {
+                "key": "previewStale"
+              },
               "accepted": false
             },
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -10416,7 +11310,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -10484,7 +11380,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -10494,7 +11393,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -10515,7 +11416,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -10530,7 +11434,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -10598,7 +11504,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -10608,7 +11517,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -10659,13 +11570,18 @@
               },
               "frames": 240,
               "fresh": false,
-              "problem": "Источник, постановка, музыка или настройки изменились. Соберите и просмотрите новый результат.",
+              "problem": {
+                "key": "previewStale"
+              },
               "accepted": false
             },
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -10675,7 +11591,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -10743,7 +11661,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -10753,7 +11674,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -10774,7 +11697,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -10789,7 +11715,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -10857,7 +11785,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -10867,7 +11798,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -10918,13 +11851,18 @@
               },
               "frames": 240,
               "fresh": false,
-              "problem": "Источник, постановка, музыка или настройки изменились. Соберите и просмотрите новый результат.",
+              "problem": {
+                "key": "previewStale"
+              },
               "accepted": false
             },
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -10934,7 +11872,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -11003,7 +11943,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -11013,7 +11956,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -11034,7 +11979,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -11049,7 +11997,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -11117,7 +12067,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -11127,7 +12080,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -11262,7 +12217,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -11272,7 +12230,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -11293,7 +12253,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -11308,7 +12271,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -11376,7 +12341,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -11386,7 +12354,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -11568,7 +12538,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -11578,7 +12551,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -11599,7 +12574,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -11614,7 +12592,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -11682,7 +12662,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -11692,7 +12675,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -11876,7 +12861,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -11886,7 +12874,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -11907,7 +12897,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -11922,7 +12915,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -11990,7 +12985,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -12000,7 +12998,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -12184,7 +13184,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -12194,7 +13197,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -12215,7 +13220,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -12230,7 +13238,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -12298,7 +13308,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -12308,7 +13321,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -12491,7 +13506,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -12501,7 +13519,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -12522,7 +13542,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -12537,7 +13560,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -12605,7 +13630,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -12615,7 +13643,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -12799,7 +13829,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -12809,7 +13842,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -12830,7 +13865,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -12845,7 +13883,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -12913,7 +13953,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -12923,7 +13966,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -13107,7 +14152,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -13117,7 +14165,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -13138,7 +14188,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -13153,7 +14206,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -13221,7 +14276,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -13231,7 +14289,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -13415,7 +14475,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -13425,7 +14488,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -13446,7 +14511,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -13461,7 +14529,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -13529,7 +14599,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -13539,7 +14612,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -13727,7 +14802,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -13737,7 +14815,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -13758,7 +14838,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -13773,7 +14856,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -13841,7 +14926,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -13851,7 +14939,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -14035,7 +15125,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -14045,7 +15138,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -14066,7 +15161,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -14081,7 +15179,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -14149,7 +15249,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -14159,7 +15262,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -14304,7 +15409,9 @@
           "op": "view",
           "shot": "M01",
           "project": "relative/project",
-          "error": "Выберите существующую папку проекта.",
+          "error": {
+            "key": "projectInvalid"
+          },
           "changed": {},
           "removed": []
         }
@@ -14322,7 +15429,10 @@
           "op": "view",
           "shot": "M01",
           "project": "<project>/missing",
-          "error": "в папке проекта нет «missing». Если файл удалили или переместили вне приложения, верните его на место или повторите шаг, который его создаёт.",
+          "error": {
+            "key": "fileMissing",
+            "path": "missing"
+          },
           "changed": {},
           "removed": []
         }
@@ -14343,7 +15453,9 @@
         {
           "op": "view",
           "shot": "M01",
-          "error": "Выберите существующую папку проекта.",
+          "error": {
+            "key": "projectInvalid"
+          },
           "changed": {},
           "removed": []
         }
@@ -14360,21 +15472,27 @@
         {
           "op": "view",
           "shot": "M1",
-          "error": "Выберите существующую папку проекта.",
+          "error": {
+            "key": "projectInvalid"
+          },
           "changed": {},
           "removed": []
         },
         {
           "op": "view",
           "shot": "M01.x",
-          "error": "Выберите существующую папку проекта.",
+          "error": {
+            "key": "projectInvalid"
+          },
           "changed": {},
           "removed": []
         },
         {
           "op": "view",
           "shot": "../M01",
-          "error": "Выберите существующую папку проекта.",
+          "error": {
+            "key": "projectInvalid"
+          },
           "changed": {},
           "removed": []
         }
@@ -14391,7 +15509,9 @@
         {
           "op": "view",
           "shot": "M01.2",
-          "error": "План отсутствует в сценарии. Обновите страницу.",
+          "error": {
+            "key": "sceneMissing"
+          },
           "changed": {},
           "removed": []
         }
@@ -14408,7 +15528,9 @@
         {
           "op": "view",
           "shot": "M09",
-          "error": "План отсутствует в сценарии. Обновите страницу.",
+          "error": {
+            "key": "sceneMissing"
+          },
           "changed": {},
           "removed": []
         }
@@ -14430,7 +15552,9 @@
         {
           "op": "view",
           "shot": "M01",
-          "error": "План отсутствует в сценарии. Обновите страницу.",
+          "error": {
+            "key": "sceneMissing"
+          },
           "changed": {},
           "removed": []
         }
@@ -14451,7 +15575,9 @@
         {
           "op": "view",
           "shot": "M01",
-          "error": "План отсутствует в сценарии. Обновите страницу.",
+          "error": {
+            "key": "sceneMissing"
+          },
           "changed": {},
           "removed": []
         }
@@ -14481,7 +15607,9 @@
             "recipe": null,
             "preview": null,
             "job": null,
-            "problem": "Для плана не выбран источник derived_from в сценарии.",
+            "problem": {
+              "key": "notDerived"
+            },
             "toolsProblem": null,
             "hasAsset": true,
             "targetVersion": "7b034696a4f16fd99e51303ed868d1b458dd59afbf0ba87da8ab72093ce3bb3c",
@@ -14498,7 +15626,9 @@
             "start_frame": 0,
             "end_frame_exclusive": 60
           },
-          "error": "Для плана не выбран источник derived_from в сценарии.",
+          "error": {
+            "key": "notDerived"
+          },
           "changed": {},
           "removed": []
         }
@@ -14549,11 +15679,26 @@
             "recipe": null,
             "preview": null,
             "job": null,
-            "problem": "Источник отсутствует, совпадает с целью или сам является производным планом.",
+            "problem": {
+              "key": "invalidSource"
+            },
             "toolsProblem": null,
             "hasAsset": true,
             "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
             "targetExists": true
+          },
+          "changed": {},
+          "removed": []
+        },
+        {
+          "op": "build",
+          "shot": "M01",
+          "recipe": {
+            "mode": "still",
+            "frame": 0
+          },
+          "error": {
+            "key": "invalidSource"
           },
           "changed": {},
           "removed": []
@@ -14605,7 +15750,9 @@
             "recipe": null,
             "preview": null,
             "job": null,
-            "problem": "Источник отсутствует, совпадает с целью или сам является производным планом.",
+            "problem": {
+              "key": "invalidSource"
+            },
             "toolsProblem": null,
             "hasAsset": true,
             "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
@@ -14660,7 +15807,9 @@
             "recipe": null,
             "preview": null,
             "job": null,
-            "problem": "Источник отсутствует, совпадает с целью или сам является производным планом.",
+            "problem": {
+              "key": "invalidSource"
+            },
             "toolsProblem": null,
             "hasAsset": true,
             "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
@@ -14716,7 +15865,9 @@
             "recipe": null,
             "preview": null,
             "job": null,
-            "problem": "Для производного плана с липсинком изменение монтажа не гарантирует синхронизацию речи. Снимите отметку «Липсинк» в сценарии или используйте самостоятельную генерацию.",
+            "problem": {
+              "key": "lipsyncUnsupported"
+            },
             "toolsProblem": null,
             "hasAsset": true,
             "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
@@ -14733,7 +15884,9 @@
             "start_frame": 0,
             "end_frame_exclusive": 60
           },
-          "error": "Для производного плана с липсинком изменение монтажа не гарантирует синхронизацию речи. Снимите отметку «Липсинк» в сценарии или используйте самостоятельную генерацию.",
+          "error": {
+            "key": "lipsyncUnsupported"
+          },
           "changed": {},
           "removed": []
         }
@@ -14782,11 +15935,26 @@
             "recipe": null,
             "preview": null,
             "job": null,
-            "problem": "У источника нет доступного принятого видео. Откройте источник на странице «Производство».",
+            "problem": {
+              "key": "sourceUnavailable"
+            },
             "toolsProblem": null,
             "hasAsset": true,
             "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
             "targetExists": true
+          },
+          "changed": {},
+          "removed": []
+        },
+        {
+          "op": "build",
+          "shot": "M01",
+          "recipe": {
+            "mode": "still",
+            "frame": 0
+          },
+          "error": {
+            "key": "sourceUnavailable"
           },
           "changed": {},
           "removed": []
@@ -14837,7 +16005,9 @@
             "recipe": null,
             "preview": null,
             "job": null,
-            "problem": "У источника нет доступного принятого видео. Откройте источник на странице «Производство».",
+            "problem": {
+              "key": "sourceUnavailable"
+            },
             "toolsProblem": null,
             "hasAsset": true,
             "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
@@ -14893,7 +16063,9 @@
             "recipe": null,
             "preview": null,
             "job": null,
-            "problem": "У источника нет доступного принятого видео. Откройте источник на странице «Производство».",
+            "problem": {
+              "key": "sourceUnavailable"
+            },
             "toolsProblem": null,
             "hasAsset": true,
             "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
@@ -14949,7 +16121,9 @@
             "recipe": null,
             "preview": null,
             "job": null,
-            "problem": "У источника нет доступного принятого видео. Откройте источник на странице «Производство».",
+            "problem": {
+              "key": "sourceUnavailable"
+            },
             "toolsProblem": null,
             "hasAsset": true,
             "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
@@ -15005,11 +16179,26 @@
             "recipe": null,
             "preview": null,
             "job": null,
-            "problem": "Материал источника устарел. Сначала подготовьте и примите актуальный источник на странице «Производство».",
+            "problem": {
+              "key": "sourceStale"
+            },
             "toolsProblem": null,
             "hasAsset": true,
             "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
             "targetExists": true
+          },
+          "changed": {},
+          "removed": []
+        },
+        {
+          "op": "build",
+          "shot": "M01",
+          "recipe": {
+            "mode": "still",
+            "frame": 0
+          },
+          "error": {
+            "key": "sourceStale"
           },
           "changed": {},
           "removed": []
@@ -15061,7 +16250,9 @@
             "recipe": null,
             "preview": null,
             "job": null,
-            "problem": "Материал источника устарел. Сначала подготовьте и примите актуальный источник на странице «Производство».",
+            "problem": {
+              "key": "sourceStale"
+            },
             "toolsProblem": null,
             "hasAsset": true,
             "targetVersion": "6139cec8c44bd9307f9297e6104af4a3236bfe0aa9beac38205cd9a54990a403",
@@ -15347,7 +16538,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -15357,7 +16551,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -15378,7 +16574,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -15393,7 +16592,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -15461,7 +16662,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -15471,7 +16675,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -15574,7 +16780,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -15584,7 +16793,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -15605,7 +16816,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -15620,7 +16834,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -15688,7 +16904,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -15698,7 +16917,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -15801,7 +17022,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -15811,7 +17035,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -15832,7 +17058,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -15847,7 +17076,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -15915,7 +17146,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -15925,7 +17159,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -16028,7 +17264,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "running",
               "startedAt": "",
@@ -16038,7 +17277,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -16059,7 +17300,10 @@
           "started": [
             {
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "steps": [
                 {
@@ -16074,7 +17318,9 @@
                     "plan/derived/M01/<uuid1>",
                     "--json"
                   ],
-                  "label": "Собрать и проверить производный клип"
+                  "label": {
+                    "key": "buildStep"
+                  }
                 }
               ]
             }
@@ -16142,7 +17388,10 @@
             "job": {
               "id": "job-0",
               "kind": "tool",
-              "title": "Сборка производного плана M01",
+              "title": {
+                "key": "buildTitle",
+                "shot": "M01"
+              },
               "project": "<project>",
               "status": "done",
               "startedAt": "",
@@ -16152,7 +17401,9 @@
               "steps": [
                 {
                   "tool": "derive_shot",
-                  "label": "Собрать и проверить производный клип",
+                  "label": {
+                    "key": "buildStep"
+                  },
                   "status": "running",
                   "code": null
                 }
@@ -16626,7 +17877,11 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить приёмку производного плана: <project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json. Сохранены журнал и резервные копии.",
+          "error": {
+            "key": "kitConflict",
+            "path": "<project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json",
+            "shot": "M01"
+          },
           "changed": {},
           "removed": [],
           "tree": {
@@ -16703,7 +17958,10 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить приёмку производного плана: <project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json. Сохранены журнал и резервные копии.",
+          "error": {
+            "key": "recoveryFailed",
+            "path": "<project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json"
+          },
           "changed": {},
           "removed": [],
           "tree": {
@@ -16780,7 +18038,10 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить приёмку производного плана: <project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json. Сохранены журнал и резервные копии.",
+          "error": {
+            "key": "recoveryFailed",
+            "path": "<project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json"
+          },
           "changed": {},
           "removed": [],
           "tree": {
@@ -16857,7 +18118,10 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить приёмку производного плана: <project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json. Сохранены журнал и резервные копии.",
+          "error": {
+            "key": "recoveryFailed",
+            "path": "<project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json"
+          },
           "changed": {},
           "removed": [],
           "tree": {
@@ -16934,7 +18198,10 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить приёмку производного плана: <project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json. Сохранены журнал и резервные копии.",
+          "error": {
+            "key": "recoveryFailed",
+            "path": "<project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json"
+          },
           "changed": {},
           "removed": [],
           "tree": {
@@ -17011,7 +18278,10 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить приёмку производного плана: <project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json. Сохранены журнал и резервные копии.",
+          "error": {
+            "key": "recoveryFailed",
+            "path": "<project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json"
+          },
           "changed": {},
           "removed": [],
           "tree": {
@@ -17084,7 +18354,10 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить приёмку производного плана: <project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json. Сохранены журнал и резервные копии.",
+          "error": {
+            "key": "recoveryFailed",
+            "path": "<project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json"
+          },
           "changed": {},
           "removed": [],
           "tree": {
@@ -17156,7 +18429,10 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить приёмку производного плана: <project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json. Сохранены журнал и резервные копии.",
+          "error": {
+            "key": "recoveryFailed",
+            "path": "<project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json"
+          },
           "changed": {},
           "removed": [],
           "tree": {
@@ -17228,7 +18504,10 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить приёмку производного плана: <project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json. Сохранены журнал и резервные копии.",
+          "error": {
+            "key": "recoveryFailed",
+            "path": "<project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json"
+          },
           "changed": {},
           "removed": [],
           "tree": {
@@ -17300,7 +18579,10 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить приёмку производного плана: <project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json. Сохранены журнал и резервные копии.",
+          "error": {
+            "key": "recoveryFailed",
+            "path": "<project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json"
+          },
           "changed": {},
           "removed": [],
           "tree": {
@@ -17372,7 +18654,10 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить приёмку производного плана: <project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json. Сохранены журнал и резервные копии.",
+          "error": {
+            "key": "recoveryFailed",
+            "path": "<project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json"
+          },
           "changed": {},
           "removed": [],
           "tree": {
@@ -17444,7 +18729,10 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить приёмку производного плана: <project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json. Сохранены журнал и резервные копии.",
+          "error": {
+            "key": "recoveryFailed",
+            "path": "<project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json"
+          },
           "changed": {},
           "removed": [],
           "tree": {
@@ -17516,7 +18804,10 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить приёмку производного плана: <project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json. Сохранены журнал и резервные копии.",
+          "error": {
+            "key": "recoveryFailed",
+            "path": "<project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json"
+          },
           "changed": {},
           "removed": [],
           "tree": {
@@ -17588,7 +18879,10 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить приёмку производного плана: <project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json. Сохранены журнал и резервные копии.",
+          "error": {
+            "key": "recoveryFailed",
+            "path": "<project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json"
+          },
           "changed": {},
           "removed": [],
           "tree": {
@@ -17660,7 +18954,10 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить приёмку производного плана: <project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json. Сохранены журнал и резервные копии.",
+          "error": {
+            "key": "recoveryFailed",
+            "path": "<project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json"
+          },
           "changed": {},
           "removed": [],
           "tree": {
@@ -17804,7 +19101,10 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось прочитать <project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json: неверный JSON: ожидалось имя поля или «}», позиция 1 (строка 1, столбец 2). Файл сохранён; исправьте его или перенесите в резервную папку.",
+          "error": {
+            "key": "invalidJournal",
+            "path": "<project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json"
+          },
           "changed": {},
           "removed": [],
           "tree": {
@@ -17876,7 +19176,10 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось прочитать <project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json: ожидался JSON-объект. Файл сохранён; исправьте его или перенесите в резервную папку.",
+          "error": {
+            "key": "journalObject",
+            "path": "<project>/plan/derived-history/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/journal.json"
+          },
           "changed": {},
           "removed": [],
           "tree": {

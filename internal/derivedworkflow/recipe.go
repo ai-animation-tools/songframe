@@ -1,7 +1,6 @@
 package derivedworkflow
 
 import (
-	"errors"
 	"sort"
 	"strings"
 
@@ -30,7 +29,7 @@ func frameNumber(value any) bool {
 func CheckedRecipe(value any) (any, error) {
 	recipe, ok := dynvalue.AsObject(value)
 	if !ok || !dynvalue.IsRecord(value) {
-		return nil, errors.New(textRecipeInvalid)
+		return nil, errRecipeInvalid
 	}
 	mode := recipe.Value("mode")
 	known := false
@@ -43,22 +42,22 @@ func CheckedRecipe(value any) (any, error) {
 	// smooth — необязательный флаг «плавно» режима fit: только значение true, без него рецепт прежний.
 	if dynvalue.StrictEqual(mode, "fit") && recipe.Has("smooth") {
 		if !dynvalue.StrictEqual(recipe.Value("smooth"), true) {
-			return nil, errors.New(textRecipeInvalid)
+			return nil, errRecipeInvalid
 		}
 		keys = append(keys[:len(keys):len(keys)], "smooth")
 		sort.Strings(keys)
 	}
 	if !known || strings.Join(actual, "|") != strings.Join(keys, "|") {
-		return nil, errors.New(textRecipeInvalid)
+		return nil, errRecipeInvalid
 	}
 	for _, key := range keys {
 		if key != "mode" && key != "smooth" && !frameNumber(recipe.Value(key)) {
-			return nil, errors.New(textFrameInvalid)
+			return nil, errFrameInvalid
 		}
 	}
 	if (dynvalue.StrictEqual(mode, "fit") || dynvalue.StrictEqual(mode, "repeat")) &&
 		dynvalue.ToNumber(recipe.Value("end_frame_exclusive")) <= dynvalue.ToNumber(recipe.Value("start_frame")) {
-		return nil, errors.New(textIntervalInvalid)
+		return nil, errIntervalInvalid
 	}
 	return dynvalue.DeepClone(value), nil
 }

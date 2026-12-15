@@ -6,9 +6,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"image/png"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -490,6 +492,13 @@ func baseProject(t *testing.T, base string) string {
 	return filepath.Join(root, base, "project")
 }
 
+// renders отличает создание MP4 от справки и отказов до запуска FFmpeg.
+// Приёмка использует байты уже собранного кандидата.
+func (item *goldenCase) renders(index int) bool {
+	args := item.Steps[index].Args
+	return item.Expected.Steps[index].Code == 0 && len(args) > 0 && args[0] == "build" && !slices.Contains(args, "--help") && !slices.Contains(args, "-h")
+}
+
 // TestDeriveShotGolden запускает Run на каждом случае эталона и сверяет коды, потоки и всё
 // изменённое дерево проекта: тексты манифестов, журналов и представлений побайтно, новые MP4 —
 // SHA-256, размером и сводкой ffprobe. ID транзакций выдаются те же, что в эталоне. Случаи со
@@ -499,12 +508,13 @@ func TestDeriveShotGolden(t *testing.T) {
 	base := baseProject(t, file.Base)
 	for _, item := range file.Cases {
 		t.Run(item.Name, func(t *testing.T) {
-			media := false
-			for _, step := range item.Steps {
-				media = media || (len(step.Args) > 0 && (step.Args[0] == "build" || step.Args[0] == "accept"))
+			if len(item.Steps) != len(item.Expected.Steps) {
+				t.Fatal("число шагов и ожидаемых результатов различается")
 			}
-			if media && !sameFFmpeg {
-				t.Skip("версия FFmpeg отличается от съёмки: байты MP4 и токены не совпадут")
+			for index := range item.Steps {
+				if !sameFFmpeg && item.renders(index) {
+					t.Skip("версия FFmpeg отличается от съёмки: байты MP4 и токены не совпадут")
+				}
 			}
 			folder := t.TempDir()
 			project, inputs := filepath.Join(folder, "project"), filepath.Join(folder, "inputs")
@@ -515,14 +525,35 @@ func TestDeriveShotGolden(t *testing.T) {
 			applyOps(t, project, inputs, item.Setup)
 			before := treeSnapshot(t, project, base)
 			injectIDs(t, item.Expected.Revisions)
+			programs := mediacmd.Programs
+			requests := 0
+			replaced(t, &mediacmd.Programs, func() (string, string) {
+				requests++
+				return programs()
+			})
 			for index, step := range item.Steps {
 				applyOps(t, project, inputs, step.Setup)
 				args := make([]string, len(step.Args))
 				for position, arg := range step.Args {
 					args[position] = real(arg, project, inputs)
 				}
-				output := Run(context.Background(), project, args)
 				want := item.Expected.Steps[index]
+				// Подготовка шага может менять саму пробу. Отказ обязан сохранить
+				// и эту версию, даже если итоговая сверка остановится на выводе CLI.
+				var unchanged map[string]golden.TreeEntry
+				// При порче вложенного исходника уже начата транзакция.
+				// Её журнал failed входит в итоговую сверку дерева.
+				if want.Code != 0 && item.Name != "accept-nested-changed" {
+					unchanged = golden.BundleTree(t, folder)
+				}
+				previous := requests
+				output := Run(context.Background(), project, args)
+				if requests != previous && !item.renders(index) {
+					t.Errorf("шаг %d: лишний запрос медиапрограмм", index)
+				}
+				if unchanged != nil && !maps.Equal(unchanged, golden.BundleTree(t, folder)) {
+					t.Errorf("шаг %d: отказ изменил файлы или папки", index)
+				}
 				mark := func(text string) string {
 					return strings.ReplaceAll(strings.ReplaceAll(text, project, "<project>"), inputs, "<inputs>")
 				}

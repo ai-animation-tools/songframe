@@ -67,14 +67,14 @@ func ReadJournal(path string) (any, error) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, errors.New(textLocalReadFailed(path, ReadError(path, err).Error()))
+		return nil, errors.New(TextLocalReadFailed(path, ReadError(path, err).Error()))
 	}
 	value, err := dynvalue.Parse([]byte(dynvalue.DecodeUTF8(data)))
 	if err != nil {
-		return nil, errors.New(textLocalReadFailed(path, err.Error()))
+		return nil, errors.New(TextLocalReadFailed(path, err.Error()))
 	}
 	if _, isObject := dynvalue.AsObject(value); !isObject && !dynvalue.IsArray(value) {
-		return nil, errors.New(textLocalReadFailed(path, objectExpected))
+		return nil, errors.New(TextLocalReadFailed(path, ObjectExpected))
 	}
 	return value, nil
 }

@@ -25,8 +25,8 @@ const (
 	// textOriginal и textAccepted — scenesTexts.mediaEdit.original/accepted.
 	textOriginal = "Оригинал генерации"
 	textAccepted = "Принятый монтаж"
-	// objectExpected — причина ошибки ReadJournal, если в журнале восстановления не объект.
-	objectExpected = "ожидался JSON-объект"
+	// ObjectExpected — причина ошибки ReadJournal, если в журнале восстановления не объект.
+	ObjectExpected = "ожидался JSON-объект"
 )
 
 func textInvalidProjectPath(value string) string {
@@ -78,8 +78,8 @@ func textRecoveryBackupCorrupt(path, directory string) string {
 	return "Повреждён резерв " + path + ": " + directory + "."
 }
 
-// textLocalReadFailed — ошибка чтения локального JSON-файла с путём и причиной.
-func textLocalReadFailed(path, reason string) string {
+// TextLocalReadFailed — ошибка чтения локального JSON-файла с путём и причиной.
+func TextLocalReadFailed(path, reason string) string {
 	return "Не удалось прочитать " + path + ": " + reason + ". Файл сохранён; исправьте его или перенесите в резервную папку."
 }
 

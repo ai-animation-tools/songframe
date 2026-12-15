@@ -25,16 +25,24 @@ import (
 // Журнал проверяется прямо на входе watch; отказ учёта сохраняет оригинал и повторяется
 // при приёмке, не оплачивая второй запрос. Вариант обрыва оставляет расход в архиве.
 func TestReferenceSpendBeforeWatch(t *testing.T) {
-	for _, mode := range []string{"успех", "повреждённый журнал", "каталог вместо журнала", "обрыв ожидания"} {
+	for _, mode := range []string{"успех", "без оценки", "списание сервиса", "повреждённый журнал", "каталог вместо журнала", "обрыв ожидания"} {
 		t.Run(mode, func(t *testing.T) {
 			root, service, state := t.TempDir(), t.TempDir(), t.TempDir()
 			mkdirs(t, filepath.Join(root, "plan"))
 			originalJSON(t, filepath.Join(root, "plan", "project.json"), map[string]any{"name": "Проверка расхода", "generation": map[string]any{"image": map[string]any{"provider": "test", "provider_selected": true}}})
 			const generation = "test-reference"
 			const prompt = "Предмет на нейтральном фоне"
-			originalJSON(t, filepath.Join(service, "service.json"), map[string]any{"balance": 100, "submit": map[string]any{"generation_id": generation}})
+			submit := map[string]any{"generation_id": generation}
+			if mode == "списание сервиса" {
+				submit["credits_consumed"] = 5
+			}
+			originalJSON(t, filepath.Join(service, "service.json"), map[string]any{"balance": 100, "submit": submit})
+			models := map[string]any{}
+			if mode != "без оценки" {
+				models["test-image"] = map[string]any{"per_image": 3}
+			}
 			price := filepath.Join(service, "pricing.json")
-			originalJSON(t, price, map[string]any{"schema_version": 1, "currency": "credits", "models": map[string]any{"test-image": map[string]any{"per_image": 3}}, "observed": []any{}})
+			originalJSON(t, price, map[string]any{"schema_version": 1, "currency": "credits", "models": models, "observed": []any{}})
 			t.Cleanup(mediaproviders.Register("test", mediaproviders.Info{Title: "Подставное изображение", Kinds: []string{mediaproviders.Image}, Paid: true}))
 			fake := &mediatest.Service{Dir: service}
 			t.Cleanup(mediaadapters.Register("test", rulesService{Service: fake, gate: &gate{}}))
@@ -63,18 +71,35 @@ func TestReferenceSpendBeforeWatch(t *testing.T) {
 				row := stored.Entries[0]
 				if row.Source != spend.SourceCasting || row.Shot != "" || row.Provider != "test" || row.Kind != "image" ||
 					row.Status != spend.StatusSent || row.GenerationID == nil || *row.GenerationID != generation ||
-					row.RequestSHA256 != sha || row.Amount == nil || row.At == "" || row.Note != prompt {
+					row.RequestSHA256 != sha || row.UserAmount || row.At == "" || row.Note != prompt {
 					return errors.New("журнал не соответствует отправке")
+				}
+				if mode == "без оценки" {
+					if row.Quoted != nil || row.Amount != nil || row.Estimated {
+						return errors.New("без оценки и списания сумма должна остаться неизвестной")
+					}
+					return nil
+				}
+				if row.Quoted == nil || *row.Quoted != 3 {
+					return errors.New("потеряна одобренная цена референса")
+				}
+				if mode == "списание сервиса" {
+					if row.Amount == nil || *row.Amount != 5 || row.Estimated {
+						return errors.New("не учтено фактическое списание сервиса")
+					}
+				} else if row.Amount == nil || *row.Amount != 3 || !row.Estimated {
+					return errors.New("не учтена оценка референса")
 				}
 				return nil
 			}
+			broken := mode == "повреждённый журнал" || mode == "каталог вместо журнала"
 			run := func(ctx context.Context, project, name string, args []string) (tools.Result, error) {
 				if name == "media_request" && args[0] == "submit" {
 					submits.Add(1)
 				}
 				if name == "media_request" && args[0] == "watch" {
 					watches.Add(1)
-					if mode == "успех" || mode == "обрыв ожидания" {
+					if !broken {
 						if err := checkJournal(); err != nil {
 							return tools.Result{}, err
 						}
@@ -108,7 +133,7 @@ func TestReferenceSpendBeforeWatch(t *testing.T) {
 				}
 			}
 			sha = *prepared.RequestSha
-			approval := &covergen.Approval{ApprovalToken: *prepared.ApprovalToken, PromptConfirmed: true}
+			approval := &covergen.Approval{ApprovalToken: *prepared.ApprovalToken, PromptConfirmed: true, AllowUnknownCost: mode == "без оценки"}
 			if _, err = generator.Generate(session.ID, sha, approval); err != nil {
 				t.Fatal(err)
 			}
@@ -121,7 +146,11 @@ func TestReferenceSpendBeforeWatch(t *testing.T) {
 			if _, err := generator.Generate(session.ID, sha, approval); err == nil {
 				t.Fatal("использованное согласие разрешило повтор")
 			}
-			broken := mode == "повреждённый журнал" || mode == "каталог вместо журнала"
+			if !broken {
+				if err := checkJournal(); err != nil {
+					t.Fatalf("после ожидания: %v", err)
+				}
+			}
 			var original []byte
 			if mode == "обрыв ожидания" {
 				if session.Status != covergen.StatusFailed || session.Image != nil || session.Error == nil || *session.Error != interrupted.Error() {
@@ -220,6 +249,12 @@ func TestReferenceSpendBeforeWatch(t *testing.T) {
 			}
 			if after, err := os.ReadFile(journal); err != nil || !bytes.Equal(after, saved) {
 				t.Fatal("повтор Sync изменил расход")
+			}
+			if err := generator.Close(session.ID); err != nil {
+				t.Fatal(err)
+			}
+			if after, err := os.ReadFile(journal); err != nil || !bytes.Equal(after, saved) {
+				t.Fatal("закрытие изменило расход")
 			}
 			want := 1
 			if mode == "обрыв ожидания" {

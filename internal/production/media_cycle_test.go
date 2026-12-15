@@ -1,10 +1,12 @@
 package production_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -86,10 +88,42 @@ func itoa(value int) string {
 	return string(data)
 }
 
+// checkAcceptedRoadmap сверяет готовность и ссылку на текущий монтаж M03
+// независимо от штатной проверки всех представлений.
+func checkAcceptedRoadmap(t *testing.T, project, video string) {
+	t.Helper()
+	relative, err := filepath.Rel(project, video)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// В checks-base готовы M01 и M02 (360 кадров). Приёмка M03 добавляет 120
+	// из 900 кадров проекта. Готовность имеет приоритет над наличием пакета,
+	// поэтому его последующая очистка не меняет строку плана.
+	current, err := os.ReadFile(filepath.Join(project, "ROADMAP.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"Всего 5 планов; готовы 3.",
+		"| В процессе | 0 | 0,0% |",
+		"**По хронометражу готово 53,3%** — 00:16.0 из 00:30.0.",
+		"| **Готово** | [Постановка](plan/storyboard.md#m03) · [Манифест](assets/shots/M03/manifest.json) · [Видео](" + filepath.ToSlash(relative) + ") |",
+	} {
+		if !strings.Contains(string(current), want) {
+			t.Fatalf("в ROADMAP после приёмки нет %q", want)
+		}
+	}
+	result, err := tools.Run(project, "update_scene_views", []string{"--check"})
+	if err != nil || result.Code == nil || *result.Code != 0 || result.Stdout != "Представления актуальны.\n" || result.Stderr != "" {
+		t.Fatalf("представления после приёмки: %v\n%s\n%s", err, result.Stdout, result.Stderr)
+	}
+}
+
 // TestPaidCycleWithRealRender — на тестовом провайдере полный цикл оценка → согласие → отправка →
 // скачивание → техническая сводка → приёмка участка с настоящим рендером FFmpeg. Скачанный оригинал длиннее окна плана и со звуком генератора; комплект плана
 // получает отрендеренный участок ровно в окно (120 кадров на 30 к/с, 1920×1080, без звука),
 // побайтную копию оригинала, манифест режима и обновлённые представления, а пакет очищается.
+// Два повторных монтажа меняют принятый участок без новой отправки и расхода.
 func TestPaidCycleWithRealRender(t *testing.T) {
 	ffmpeg, ffprobe := realMedia(t)
 	e := newEnv(t, "test-video")
@@ -150,6 +184,11 @@ func TestPaidCycleWithRealRender(t *testing.T) {
 		t.Fatal("участок не по окну принят предпросмотром")
 	}
 	view = e.view()
+	roadmap := filepath.Join(e.project, "ROADMAP.md")
+	beforeAcceptance, err := os.ReadFile(roadmap)
+	if err != nil {
+		t.Fatal(err)
+	}
 	accepted, err := e.prod.Accept(e.project, "M03", e.pkg, production.AcceptOptions{Mode: "cut", ExpectedResultToken: view.ResultToken, CutStart: &start, CutEnd: &end})
 	if err != nil {
 		t.Fatal(err)
@@ -158,17 +197,6 @@ func TestPaidCycleWithRealRender(t *testing.T) {
 		t.Fatalf("приёмка участка: %s", finished.Log)
 	}
 	kit := filepath.Join(e.project, "assets", "shots", "M03")
-	frames, rate, size, audio := probeVideo(t, ffprobe, filepath.Join(kit, "video.mp4"))
-	if frames != "120" || rate != "30/1" || size != "1920x1080" || audio {
-		t.Fatalf("рендер участка: %s кадров, %s, %s, звук %v", frames, rate, size, audio)
-	}
-	if accepted := frameDigests(t, ffmpeg, filepath.Join(kit, "video.mp4")); strings.Join(accepted, "\n") != strings.Join(previewFrames, "\n") {
-		t.Fatalf("кадры предпросмотра (%d) и принятого видео (%d) различаются", len(previewFrames), len(accepted))
-	}
-	copied, err := os.ReadFile(filepath.Join(kit, "original.mp4"))
-	if err != nil || string(copied) != string(data) {
-		t.Fatalf("оригинал не сохранён побайтно: %v", err)
-	}
 	var manifest map[string]any
 	raw, err := os.ReadFile(filepath.Join(kit, "manifest.json"))
 	if err != nil {
@@ -183,33 +211,54 @@ func TestPaidCycleWithRealRender(t *testing.T) {
 	if _, err := os.Stat(e.pkg); !os.IsNotExist(err) {
 		t.Fatalf("пакет не очищен: %v", err)
 	}
-	// Очистка удалила попытку, но её отправка в журнале расходов: принятый дубль, 4 с материала.
-	summary, err := production.SpendFor(e.project, "M03")
-	if err != nil || summary.Videos != 1 || summary.Rejected != 0 || summary.AcceptedSeconds == nil || *summary.AcceptedSeconds != 4 {
-		t.Fatalf("расход принятого плана: %+v %v", summary, err)
-	}
-	productionView, err := production.ViewProduction(e.project)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, shot := range productionView.Shots {
-		if shot.ID == "M03" && shot.State != production.StateCompleted {
-			t.Fatalf("M03 после приёмки участка: %s", shot.State)
+	// Оба повторных монтажа используют тот же оригинал. Расход остаётся за пять
+	// заказанных секунд (2 + 5 × 7), даже когда в план вошли только четыре.
+	checkAccepted := func(wantFrames []string) string {
+		t.Helper()
+		if copied, err := os.ReadFile(filepath.Join(kit, "original.mp4")); err != nil || !bytes.Equal(copied, data) {
+			t.Fatalf("оригинал комплекта не сохранён побайтно: %v", err)
 		}
+		if e.paid() != 1 {
+			t.Fatalf("отправок после приёмки: %d", e.paid())
+		}
+		summary, err := production.SpendFor(e.project, "M03")
+		if err != nil || summary.Videos != 1 || summary.Attempts != 1 || summary.Rejected != 0 ||
+			summary.AcceptedSeconds == nil || *summary.AcceptedSeconds != 4 ||
+			len(summary.Entries) != 1 || !summary.Entries[0].Accepted || !summary.Entries[0].Estimated ||
+			len(summary.Totals) != 1 || summary.Totals[0].Amount != 37 {
+			t.Fatalf("расход принятого плана: %+v %v", summary, err)
+		}
+		// После «Изменить участок» video.mp4 остаётся прежней версией.
+		// Сверяем с предпросмотром именно тот файл, который откроет плеер.
+		view, err := production.ViewProduction(e.project)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, shot := range view.Shots {
+			if shot.ID != "M03" {
+				continue
+			}
+			if shot.State != production.StateCompleted || shot.Asset == nil || shot.Asset.Video == nil {
+				t.Fatalf("нет принятого видео M03: %+v", shot)
+			}
+			video := *shot.Asset.Video
+			if got := frameDigests(t, ffmpeg, video); len(got) != 120 || !slices.Equal(got, wantFrames) {
+				t.Fatalf("кадры принятого видео %s (%d) и предпросмотра (%d) различаются", video, len(got), len(wantFrames))
+			}
+			checkAcceptedRoadmap(t, e.project, video)
+			return video
+		}
+		t.Fatal("M03 пропал из производства")
+		return ""
 	}
-	// accept_shot обновляет представления до очистки пакета: карточки и документы планов свежие, а
-	// ROADMAP.md (перечисляет пакеты plan/batches) отстаёт до следующего обновления представлений.
-	// Статус проекта это не затрагивает.
-	result, err := tools.Run(e.project, "update_scene_views", []string{"--check"})
-	if err != nil || result.Code == nil || *result.Code != 1 || strings.TrimSpace(result.Stderr) != "Устарели представления: ROADMAP.md" {
-		t.Fatalf("представления после приёмки: %v\n%s\n%s", err, result.Stdout, result.Stderr)
-	}
-	if e.paid() != 1 {
-		t.Fatalf("приёмка отправила запрос: %d", e.paid())
+	firstVideo := checkAccepted(previewFrames)
+	frames, rate, size, audio := probeVideo(t, ffprobe, firstVideo)
+	if frames != "120" || rate != "30/1" || size != "1920x1080" || audio {
+		t.Fatalf("рендер участка: %s кадров, %s, %s, звук %v", frames, rate, size, audio)
 	}
 
 	// «Изменить участок»: эффект плана применён к принятому видео, затем участок меняется из
-	// оригинала комплекта с удержанием первого кадра. Меняются только видео и рецепт участка;
+	// оригинала комплекта с удержанием первого кадра. Создаётся новая ревизия участка;
 	// оригинал, сведения о генерации, отпечаток постановки и расход прежние, эффект устаревает
 	// с прежней цепочкой.
 	if _, err := shoteffects.Render(t.Context(), e.project, "M03", []shoteffects.Step{{Effect: "reverse"}}, func(string) {}); err != nil {
@@ -232,11 +281,10 @@ func TestPaidCycleWithRealRender(t *testing.T) {
 	if finished := e.wait(recut); finished.Status != jobs.StatusDone {
 		t.Fatalf("новый участок: %s", finished.Log)
 	}
-	if got := frameDigests(t, ffmpeg, filepath.Join(kit, "video.mp4")); strings.Join(got, "\n") != strings.Join(frameDigests(t, ffmpeg, recutPreview.Path), "\n") {
-		t.Fatal("кадры нового участка и его предпросмотра различаются")
-	}
-	if strings.Join(frameDigests(t, ffmpeg, filepath.Join(kit, "video.mp4")), "\n") == strings.Join(previewFrames, "\n") {
-		t.Fatal("видео комплекта не изменилось")
+	recutFrames := frameDigests(t, ffmpeg, recutPreview.Path)
+	recutVideo := checkAccepted(recutFrames)
+	if recutVideo == firstVideo || slices.Equal(recutFrames, previewFrames) {
+		t.Fatal("участок не изменился")
 	}
 	recutRaw, err := os.ReadFile(filepath.Join(kit, "manifest.json"))
 	if err != nil {
@@ -255,21 +303,12 @@ func TestPaidCycleWithRealRender(t *testing.T) {
 	if acceptedEdit["hold_first_seconds"] != 1.0 || acceptedEdit["frames"] != 120.0 {
 		t.Fatalf("рецепт участка: %v", acceptedEdit)
 	}
-	if copied, err := os.ReadFile(filepath.Join(kit, "original.mp4")); err != nil || string(copied) != string(data) {
-		t.Fatal("оригинал комплекта изменился")
-	}
-	if statusAfter, err := os.ReadFile(filepath.Join(e.project, "plan", "production-status.json")); err != nil || string(statusAfter) != string(statusBefore) {
+	if statusAfter, err := os.ReadFile(filepath.Join(e.project, "plan", "production-status.json")); err != nil || !bytes.Equal(statusAfter, statusBefore) {
 		t.Fatalf("отпечаток постановки изменился: %v", err)
-	}
-	if summary, err := production.SpendFor(e.project, "M03"); err != nil || summary.Videos != 1 || summary.Attempts != 1 {
-		t.Fatalf("расход после нового участка: %+v %v", summary, err)
 	}
 	effect, err := shoteffects.Read(e.project, "M03")
 	if err != nil || effect.Stale == "" || len(effect.Steps) != 1 || effect.Steps[0].Effect != "reverse" {
 		t.Fatalf("эффект после нового участка: %+v %v", effect, err)
-	}
-	if e.paid() != 1 {
-		t.Fatalf("новый участок отправил запрос: %d", e.paid())
 	}
 
 	// Скорость по частям: участок 1–4 с, первая секунда замедлена вдвое, остальное в реальной
@@ -288,8 +327,9 @@ func TestPaidCycleWithRealRender(t *testing.T) {
 	if finished := e.wait(partsRecut); finished.Status != jobs.StatusDone {
 		t.Fatalf("участок по частям: %s", finished.Log)
 	}
-	if got := frameDigests(t, ffmpeg, filepath.Join(kit, "video.mp4")); strings.Join(got, "\n") != strings.Join(frameDigests(t, ffmpeg, partsPreview.Path), "\n") {
-		t.Fatal("кадры участка по частям и его предпросмотра различаются")
+	partsVideo := checkAccepted(frameDigests(t, ffmpeg, partsPreview.Path))
+	if partsVideo == firstVideo || partsVideo == recutVideo {
+		t.Fatal("участок по частям не получил отдельную ревизию")
 	}
 	partsRaw, err := os.ReadFile(filepath.Join(kit, "manifest.json"))
 	if err != nil {
@@ -353,5 +393,17 @@ func TestPaidCycleWithRealRender(t *testing.T) {
 		if partsFrames[60+k] != sourceFrames[30+k] {
 			t.Fatalf("часть в реальной скорости: кадр %d не кадр %d оригинала", 60+k, 60+k)
 		}
+	}
+
+	// Контроль самой проверки: возвращаем только документ до приёмки.
+	if err := os.WriteFile(roadmap, beforeAcceptance, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	result, err := tools.Run(e.project, "update_scene_views", []string{"--check"})
+	if err != nil || result.Code == nil || *result.Code != 1 || result.Stdout != "" || result.Stderr != "Устарели представления: ROADMAP.md\n" {
+		t.Fatalf("устаревший ROADMAP: %v\n%s\n%s", err, result.Stdout, result.Stderr)
+	}
+	if after, err := os.ReadFile(roadmap); err != nil || !bytes.Equal(after, beforeAcceptance) {
+		t.Fatalf("проверка перезаписала ROADMAP: %v", err)
 	}
 }

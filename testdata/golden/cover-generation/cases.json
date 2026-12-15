@@ -9906,7 +9906,7 @@
       },
       {
        "path": "plan/spend.json",
-       "text": "{\n  \"schema_version\": 1,\n  \"entries\": [\n    {\n      \"shot\": \"\",\n      \"attempt\": \"plan/reference-images/<id1>/image-jobs/<id3>/request\",\n      \"kind\": \"image\",\n      \"provider\": \"test\",\n      \"request_sha256\": \"<request1>\",\n      \"generation_id\": \"test-generation-1\",\n      \"status\": \"sent\",\n      \"amount\": null,\n      \"unit\": \"credits\",\n      \"at\": \"<time>\",\n      \"source\": \"casting\",\n      \"note\": \"Лодка у причала\"\n    }\n  ]\n}\n"
+       "text": "{\n  \"schema_version\": 1,\n  \"entries\": [\n    {\n      \"shot\": \"\",\n      \"attempt\": \"plan/reference-images/<id1>/image-jobs/<id3>/request\",\n      \"kind\": \"image\",\n      \"provider\": \"test\",\n      \"request_sha256\": \"<request1>\",\n      \"generation_id\": \"test-generation-1\",\n      \"status\": \"sent\",\n      \"amount\": 3,\n      \"unit\": \"credits\",\n      \"quoted\": 3,\n      \"estimated\": true,\n      \"at\": \"<time>\",\n      \"source\": \"casting\",\n      \"note\": \"Лодка у причала\"\n    }\n  ]\n}\n"
       },
       {
        "path": "source/"
@@ -10104,7 +10104,7 @@
       },
       {
        "path": "plan/spend.json",
-       "text": "{\n  \"schema_version\": 1,\n  \"entries\": [\n    {\n      \"shot\": \"\",\n      \"attempt\": \"plan/reference-images/<id1>/image-jobs/<id3>/request\",\n      \"kind\": \"image\",\n      \"provider\": \"test\",\n      \"request_sha256\": \"<request1>\",\n      \"generation_id\": \"test-generation-1\",\n      \"status\": \"sent\",\n      \"amount\": null,\n      \"unit\": \"credits\",\n      \"at\": \"<time>\",\n      \"source\": \"casting\",\n      \"note\": \"Лодка у причала\"\n    }\n  ]\n}\n"
+       "text": "{\n  \"schema_version\": 1,\n  \"entries\": [\n    {\n      \"shot\": \"\",\n      \"attempt\": \"plan/reference-images/<id1>/image-jobs/<id3>/request\",\n      \"kind\": \"image\",\n      \"provider\": \"test\",\n      \"request_sha256\": \"<request1>\",\n      \"generation_id\": \"test-generation-1\",\n      \"status\": \"sent\",\n      \"amount\": 3,\n      \"unit\": \"credits\",\n      \"quoted\": 3,\n      \"estimated\": true,\n      \"at\": \"<time>\",\n      \"source\": \"casting\",\n      \"note\": \"Лодка у причала\"\n    }\n  ]\n}\n"
       },
       {
        "path": "source/"

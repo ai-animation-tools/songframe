@@ -1803,7 +1803,9 @@ export const productionTexts = {
   regenerateDialog: {
     title: ({ shot }: { shot: string }) => `Подготовить повтор ${shot}`,
     confirm: labels.prepareRetry,
-    description: `Будет взят сохранённый запрос плана и создана новая попытка. Запрос не отправляется, кредиты не списываются. Перед платной отправкой приложение покажет новую таблицу параметров, входы и SHA256 запроса для отдельного подтверждения.`
+    fromResult: ({ attempt }: { attempt: string }) => `Источник запроса — «${attempt}». В новую попытку перейдут её видеопромпт и входные файлы.`,
+    fromPlan: 'Для новой попытки приложение возьмёт последний подготовленный запрос плана. Если его нет, использует запрос принятого комплекта.',
+    description: `Запрос не отправляется, кредиты не списываются. Перед платной отправкой приложение покажет новую таблицу параметров, входы и SHA256 запроса для отдельного подтверждения.`
   },
   requestModelSelection: {
     replaced: ({ preferredModel, selectedModel, reason }: { preferredModel: string | null; selectedModel: string; reason: string }) =>

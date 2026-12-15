@@ -150,6 +150,8 @@ type Request struct {
 // PackageView — вид рабочего пакета плана. Документы workflow.json без
 // схемы (timing, pendingDecision, decision, keyframeNotes) передаются как есть.
 type PackageView struct {
+	// RetryProblem — причина недоступности повтора именно этого результата в обзоре плана.
+	RetryProblem string `json:"retryProblem,omitempty"`
 	// ResultToken — хеш показанных оригиналов: не меняется от записи ответа пользователя.
 	ResultToken string `json:"resultToken,omitempty"`
 	// DecisionToken — связь ответа с показанным вопросом и его материалами.

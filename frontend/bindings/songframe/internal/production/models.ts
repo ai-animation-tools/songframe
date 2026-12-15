@@ -430,6 +430,11 @@ export interface OwnVideoInput {
  */
 export interface PackageView {
     /**
+     * RetryProblem — причина недоступности повтора именно этого результата в обзоре плана.
+     */
+    "retryProblem"?: string;
+
+    /**
      * ResultToken — хеш показанных оригиналов: не меняется от записи ответа пользователя.
      */
     "resultToken"?: string;

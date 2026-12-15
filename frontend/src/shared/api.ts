@@ -396,7 +396,8 @@ export interface Api {
     attachOwnVideo(project: string, shot: string, result: ManualVideo, generation: OwnVideoGeneration): Promise<{ packageDir: string; job: JobInfo }>;
     /** Выбирает кандидат опоры; художественное утверждение кадра выполняется отдельно. */
     selectImage(project: string, packageDir: string, index: number, expectedResultToken: string): Promise<void>;
-    regenerate(project: string, shot: string): Promise<JobInfo>;
+    /** У результата повторяет запрос указанной попытки. Из меню плана берёт последний запрос. */
+    regenerate(project: string, shot: string, packageDir?: string): Promise<JobInfo>;
     accept(project: string, shot: string, packageDir: string, options: AcceptOptions): Promise<JobInfo>;
     /** Шаг «Сборка» попытки плана из опор: опоры-состояния, моменты смены, параметры и последний предпросмотр. */
     staticShot(project: string, packageDir: string): Promise<StaticShotView>;

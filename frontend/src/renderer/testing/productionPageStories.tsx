@@ -853,6 +853,12 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
               failedAction = true;
               throw new Error(PAGE_ACTION_ERROR);
             }
+            if (pending.stage === 'downloaded' && verdict === 'retry') {
+              pkg.decision = { stage: pending.stage, verdict, note, at: DATE };
+              ask(shot, pkg, null);
+              publish();
+              return;
+            }
             // Как Go: принятое описание переводит попытку к опорам, первая из них становится следующей.
             // Как approve-prompt: утверждённый промпт ведёт к запросу; предел провайдера Go проверяет и здесь, кроме ручной попытки.
             if (pending.stage === 'prompt_review' && verdict === 'approve' && pkg.prompt) {
@@ -1222,12 +1228,13 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             return { packageDir: dir, job: structuredClone(job) };
           },
           // Повтор создаёт подготовленную попытку; платная отправка в эту модель не входит.
-          regenerate: async (project, shotId) => {
+          regenerate: async (project, shotId, packageDir) => {
             checked(project);
             const shot = model.view.shots.find((item) => item.id === shotId);
-            const source = shot?.packages.find((pkg) => pkg.request);
-            if (!shot || !source) throw new Error('Нет сохранённого запроса для повтора.');
-            const dir = `${PAGE_PROJECT}/plan/batches/${shotId}-retry-${model.jobs.length + 1}`;
+            // В сценариях повтора запросы расположены от последнего подготовленного к первому.
+            const source = shot?.packages.find((pkg) => (packageDir ? pkg.dir === packageDir : pkg.request?.kind === 'video'));
+            if (!shot || !source?.request) throw new Error('Нет сохранённого запроса для повтора.');
+            const dir = `${PAGE_PROJECT}/plan/batches/${shotId}-attempt-${String(shot.packages.length + 1).padStart(2, '0')}`;
             const job = deliveryJob('regenerate', { id: `retry-${model.jobs.length + 1}`, project, title: `Подготовка повтора ${shotId}` });
             model.jobs.push(job);
             later(options.regenerateMs ?? 800, () => {
@@ -1235,12 +1242,14 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
               Object.assign(pkg, {
                 dir,
                 relative: dir.slice(PAGE_PROJECT.length + 1),
+                retryOf: source.relative,
                 resultToken: undefined,
+                decision: null,
                 stage: 'request_choice',
                 stageLabel: 'Запрос готов'
               });
-              if (pkg.request) pkg.request.attemptStatus = 'prepared';
-              shot.packages.push(pkg);
+              Object.assign(pkg.request!, { dir: `${dir}/request`, attemptStatus: 'prepared', generationId: null, creditsConsumed: null, downloads: [] });
+              shot.packages.unshift(pkg);
               ask(shot, pkg, {
                 stage: 'request_choice',
                 question: 'Что сделать с подготовленным запросом?',

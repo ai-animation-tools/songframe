@@ -3488,6 +3488,70 @@ export const UploadCompletionKeepsDraft: Story = {
   }
 };
 
+/** Вторая попытка подготовлена позже, но пользователь открыл результат первой. */
+function retrySourceStory(fromResult: boolean): Story {
+  const firstText = 'Камера остаётся на месте.';
+  const lastText = 'Камера движется вправо.';
+  return {
+    parameters: {
+      songframe: options(
+        {
+          shots: () => {
+            const first = receivedPackage('video', { question: true });
+            const last = preparedPackage('02');
+            first.request!.promptText = firstText;
+            first.request!.inputs[0].path = 'inputs/first.png';
+            last.request!.promptText = lastText;
+            last.request!.inputs[0].path = 'inputs/second.png';
+            return baseShots({ packages: [last, first] });
+          }
+        },
+        '/project/production?shot=M02'
+      )
+    },
+    play: async (context) => {
+      const screen = screenOf(context);
+      await shotHeading(context, 'M02');
+      await userEvent.click(attemptSelect(context));
+      const first = steps.attempt({ number: '1' });
+      await userEvent.click(await screen.findByRole('option', { name: new RegExp(first) }));
+      const retry = () => screen.findByRole('button', { name: texts.resultDecision.retry }, POLL_TIMEOUT);
+      const dialog = () => screen.findByRole('dialog', { name: texts.regenerateDialog.title({ shot: 'M02' }) });
+      if (fromResult) {
+        await userEvent.click(await retry());
+        await expect(await dialog()).toHaveTextContent(texts.regenerateDialog.fromResult({ attempt: first }));
+        await userEvent.keyboard('{Escape}');
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+        // После отмены ответ уже записан и кнопка повторно открывает окно без записи.
+        await userEvent.click(await retry());
+      } else {
+        await userEvent.click((await openMenu(context)).getByRole('menuitem', { name: steps.retryFromRequest }));
+      }
+      const confirmation = await dialog();
+      await expect(confirmation).toHaveTextContent(fromResult ? texts.regenerateDialog.fromResult({ attempt: first }) : texts.regenerateDialog.fromPlan);
+      await userEvent.click(within(confirmation).getByRole('button', { name: texts.regenerateDialog.confirm }));
+      await waitFor(() => expect(attemptSelect(context)).toHaveTextContent(steps.attempt({ number: '3' })), POLL_TIMEOUT);
+      const request = within(planStep(context, 'request'));
+      await expect(await request.findByText(fromResult ? firstText : lastText)).toBeVisible();
+      await expect(request.getByText(fromResult ? /inputs\/first.png/ : /inputs\/second.png/)).toBeVisible();
+      await expect(request.getByRole('button', { name: texts.verdictLabels.send })).toBeEnabled();
+      await expect(counts(context)).toHaveTextContent('Отправок генерации: 0.');
+    }
+  };
+}
+
+export const RetrySelectedResult: Story = {
+  ...retrySourceStory(true),
+  tags: ['ci'],
+  name: 'Источник повтора · результат первой попытки после отмены'
+};
+
+export const RetryLatestRequest: Story = {
+  ...retrySourceStory(false),
+  tags: ['ci'],
+  name: 'Источник повтора · меню плана при открытой первой попытке'
+};
+
 /** Повтор готовит запрос в исходном плане, пока пользователь пишет описание другого. */
 export const RegenerateCompletionKeepsDraft: Story = {
   tags: ['ci'],

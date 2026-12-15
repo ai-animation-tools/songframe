@@ -1,7 +1,7 @@
 // Package regenerateshot повторяет генерацию плана по сохранённому запросу без нового
-// согласования (инструмент regenerate_shot). Берёт зафиксированный запрос плана (последний
-// пакет в plan/batches или plan/awaiting с подготовленной попыткой, иначе снимок принятого
-// комплекта assets/shots/Mxx/generation-request.json), создаёт новый пакет с попыткой retry_of и
+// согласования (инструмент regenerate_shot). У результата берёт запрос только выбранной попытки.
+// Для плана берёт последний запрос в plan/batches или plan/awaiting, иначе снимок принятого
+// комплекта assets/shots/Mxx/generation-request.json. Создаёт новый пакет с попыткой retry_of и
 // вопросом отправки для приложения, печатает request_sha256 и оценку стоимости. Отправку выполняет
 // приложение после ответа send. Данных запроса нет или они в чужом формате — код 3.
 //
@@ -50,6 +50,7 @@ var Parser = toolrt.ArgParser{
 	Description: "Повтор генерации плана по сохранённому запросу.",
 	Flags: []toolrt.Flag{
 		{Name: "--source", Value: true, Choices: []string{"auto", "package", "asset"}},
+		{Name: "--package-dir", Value: true, Help: "Повторить только запрос указанной попытки плана"},
 		{Name: "--work-dir", Value: true, Help: "Папка нового пакета; по умолчанию plan/batches/Mxx-attempt-NN"},
 		{Name: "--no-account", Help: "Не запрашивать остаток у аккаунта"},
 		{Name: "--pricing", Value: true, Help: "Файл тарифов вместо таблицы адаптера провайдера (прогоны без расхода)"},
@@ -88,9 +89,9 @@ func nonEmpty(value any) bool {
 	return ok && toolrt.Strip(text) != ""
 }
 
-// findPackageRequest — последняя по времени подготовленная попытка плана среди рабочих пакетов
-// и очереди: папка пакета и путь request.json.
-func findPackageRequest(root, shot string) (string, string) {
+// findPackageRequest ищет среди рабочих пакетов и очереди. У результата важна
+// конкретная попытка, у команды плана — время подготовки запроса.
+func findPackageRequest(root, shot, selected string) (string, string) {
 	type candidate struct {
 		mtime               float64
 		packageDir, request string
@@ -102,6 +103,9 @@ func findPackageRequest(root, shot string) (string, string) {
 			continue
 		}
 		for _, path := range toolrt.Glob(folder, "*/workflow.json") {
+			if selected != "" && filepath.Dir(path) != selected {
+				continue
+			}
 			data, _ := toolrt.ReadJSON(path)
 			workflow := dict(data)
 			if workflow == nil || !toolrt.Equal(workflow.Value("shot"), shot) || !toolrt.Truthy(workflow.Value("request_dir")) {
@@ -513,6 +517,7 @@ func workflow(root string, args ...string) error {
 // Options — параметры Regenerate.
 type Options struct {
 	Source      string
+	PackageDir  string
 	WorkDir     string
 	UseAccount  bool
 	PricingPath string
@@ -522,25 +527,29 @@ type Options struct {
 
 // savedSource читает запрос и отпечаток его постановки под одной границей проекта.
 // Отсутствующий отпечаток нельзя заменить текущим: повтор тогда ложно скроет устаревание.
-func savedSource(root, shot, sourceName string) (*toolrt.Dict, string, string, error) {
+func savedSource(root, shot, sourceName, selected string) (*toolrt.Dict, string, string, error) {
 	lock := projectfs.LockProject(root)
 	defer lock.Unlock()
 	source := sourceName
-	if source == "" {
+	if selected != "" {
+		source = "package"
+	} else if source == "" {
 		source = "auto"
 	}
 	var spec *toolrt.Dict
 	packageDir := ""
 	errorsList := []string{}
 	if source == "auto" || source == "package" {
-		found, request := findPackageRequest(root, shot)
+		found, request := findPackageRequest(root, shot, selected)
 		if request != "" {
 			packageDir = found
-			// Последний запрос задаёт источник повтора: его повреждение нельзя скрывать снимком assets.
+			// Повреждение выбранного запроса нельзя скрывать снимком assets.
 			var err error
 			if spec, err = specFromFrozen(request, shot); err != nil {
 				return nil, "", "", err
 			}
+		} else if selected != "" {
+			return nil, "", "", lookup(shot + ": запрос выбранной попытки больше недоступен. Откройте результат заново.")
 		} else if source == "package" {
 			return nil, "", "", lookup("У плана " + shot + " нет пакета с подготовленной попыткой.")
 		}
@@ -616,7 +625,7 @@ func inheritFingerprint(root, directory, digest string) error {
 // Regenerate создаёт новый пакет и подготовленную попытку по сохранённому
 // запросу; результат — сведения для таблицы и JSON.
 func Regenerate(ctx context.Context, root, shot string, options Options) (*toolrt.Dict, error) {
-	spec, packageDir, digest, err := savedSource(root, shot, options.Source)
+	spec, packageDir, digest, err := savedSource(root, shot, options.Source, options.PackageDir)
 	if err != nil {
 		return nil, err
 	}
@@ -770,7 +779,7 @@ func Run(ctx context.Context, root string, args []string, localDir string) toolc
 	}
 	printer := &toolcli.Printer{}
 	info, err := Regenerate(ctx, root, value("shot"), Options{
-		Source: value("--source"), WorkDir: value("--work-dir"), UseAccount: !parsed.Bools["--no-account"],
+		Source: value("--source"), PackageDir: value("--package-dir"), WorkDir: value("--work-dir"), UseAccount: !parsed.Bools["--no-account"],
 		PricingPath: value("--pricing"), LocalDir: localDir,
 	})
 	if err != nil {

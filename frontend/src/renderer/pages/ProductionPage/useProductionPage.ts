@@ -175,7 +175,7 @@ export function useProductionPage() {
     fallbackPackage?: string;
   } | null>(null);
   const [confirmSend, setConfirmSend] = useState<PackageView | null>(null);
-  const [confirmRegenerate, setConfirmRegenerate] = useState<string | null>(null);
+  const [confirmRegenerate, setConfirmRegenerate] = useState<{ shot: string; source?: PackageView } | null>(null);
   const projectScope = useRef(new RequestScope()).current;
   projectScope.update(project);
   const sendScope = useRef(new RequestScope()).current;
@@ -562,7 +562,7 @@ export function useProductionPage() {
         setNoteFor(pkg, '');
         await after?.();
         if (verdict === 'accept') openAccept(pkg, !!shot?.asset, !!shot?.lipsync);
-        if (verdict === 'retry') setConfirmRegenerate(pkg.shot);
+        if (verdict === 'retry') setConfirmRegenerate({ shot: pkg.shot, source: pkg });
       },
       pkg.dir
     );

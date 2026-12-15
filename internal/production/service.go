@@ -1186,8 +1186,8 @@ func (s *Service) Submit(project, packageDir, expectedSha, decisionToken, quoteT
 }
 
 // Regenerate — подготовка повтора по сохранённому запросу ничего не отправляет: новый пакет снова
-// показывается пользователю с вопросом отправки.
-func (s *Service) Regenerate(project, shot string) (jobs.Info, error) {
+// показывается пользователю с вопросом отправки. Пустой packageDir — общая команда плана.
+func (s *Service) Regenerate(project, shot, packageDir string) (jobs.Info, error) {
 	key := shotKey(project, shot)
 	s.mu.Lock()
 	busy := s.running(s.shotJobs[key])
@@ -1214,17 +1214,30 @@ func (s *Service) Regenerate(project, shot string) (jobs.Info, error) {
 	if s.running(s.shotJobs[key]) {
 		return jobs.Info{}, errors.New(textRetryBusy)
 	}
+	var source *PackageView
 	for _, pkg := range current.Packages {
+		if pkg.Dir == packageDir {
+			source = pkg
+		}
 		status := pkg.attemptStatus()
 		if status == "submitting" || status == "submission_unknown" || s.busyLocked(project, pkg.Dir) {
 			return jobs.Info{}, errors.New(textUnknownSubmissionBlocksRetry)
 		}
 	}
-	if current.RegenerateProblem != nil {
+	args := []string{shot, "--json"}
+	if packageDir != "" {
+		if source == nil || source.Stage != "downloaded" {
+			return jobs.Info{}, errors.New(textRetryResultMissing(shot))
+		}
+		if source.RetryProblem != "" {
+			return jobs.Info{}, errors.New(source.RetryProblem)
+		}
+		args = append(args, "--package-dir", source.Dir)
+	} else if current.RegenerateProblem != nil {
 		return jobs.Info{}, errors.New(*current.RegenerateProblem)
 	}
 	info, err := s.start(jobs.KindRegenerate, textRetryJob(shot), project, []jobs.Step{
-		s.toolStep(project, "regenerate_shot", append([]string{shot, "--json"}, s.pricingArgs()...), textPrepareRetryStep, false, nil),
+		s.toolStep(project, "regenerate_shot", append(args, s.pricingArgs()...), textPrepareRetryStep, false, nil),
 	})
 	if err != nil {
 		return jobs.Info{}, err

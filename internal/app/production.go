@@ -311,11 +311,11 @@ func (s *ProductionService) SelectImage(project, packageDir string, index float6
 
 // Regenerate — подготовка повтора по сохранённому запросу; выбор провайдера проверяется без входа
 // в сервис. Повтор не создаёт пакет одновременно с применением предложения того же кадра.
-func (s *ProductionService) Regenerate(project, shot string) (jobs.Info, error) {
+func (s *ProductionService) Regenerate(project, shot, packageDir string) (jobs.Info, error) {
 	if s.flow != nil && s.flow.Busy(project, shot, "") {
 		return jobs.Info{}, errors.New(textShotBusy)
 	}
-	return wire.Done(s.production.Regenerate(project, shot))
+	return wire.Done(s.production.Regenerate(project, shot, packageDir))
 }
 
 // Accept — приёмка полученного видео в assets.

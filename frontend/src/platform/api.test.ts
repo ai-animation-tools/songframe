@@ -97,6 +97,20 @@ describe('Граница window.api', () => {
     expect(save).toHaveBeenCalledWith('/project', timing);
   });
 
+  it('передаёт причину отказа у результата и различает источники повтора', async () => {
+    const dir = '/клип/plan/awaiting/M01';
+    const view = { shots: [{ id: 'M01', packages: [{ dir, retryProblem: 'Другой провайдер.' }] }] };
+    const regenerate = vi.fn(async () => ({ kind: 'regenerate', status: 'running', steps: [] }));
+    const api = createApi(bindings({ production: { View: async () => structuredClone(view), Regenerate: regenerate } }));
+    await expect(api.production.view('/клип')).resolves.toStrictEqual(view);
+    await api.production.regenerate('/клип', 'M01', dir);
+    await api.production.regenerate('/клип', 'M01');
+    expect(regenerate.mock.calls).toEqual([
+      ['/клип', 'M01', dir],
+      ['/клип', 'M01', '']
+    ]);
+  });
+
   it('передаёт версию принятого видео из DTO без потери в адаптере', async () => {
     const view = { shots: [{ id: 'M01', asset: { video: '/video.mp4', version: 'accepted-v2' } }], problems: [], broken: [] };
     const api = createApi(bindings({ production: { View: async () => structuredClone(view) } }));

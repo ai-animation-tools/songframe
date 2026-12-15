@@ -12,6 +12,7 @@ import { PackageResume } from '../pages/ProductionPage/components/PackageResume'
 import { PackageResult } from '../pages/ProductionPage/components/PackageResult';
 import { PackageDecision } from '../pages/ProductionPage/components/PackageDecision';
 import { AcceptResultDialog } from '../pages/ProductionPage/components/AcceptResultDialog';
+import { attemptLabel } from '../pages/ProductionPage/planPath';
 import { RegenerateDialog } from '../pages/ProductionPage/components/RegenerateDialog';
 import { JobStatus } from '../components/JobStatus';
 import { acceptShownResult, acceptTargetFor, defaultAcceptOptions, reviewMontageRoute, type AcceptTarget } from '../pages/ProductionPage/decisions';
@@ -234,19 +235,21 @@ function createResultSession(options: ResultModelOptions): StoryApiSession {
           }
         });
       },
-      regenerate: async () =>
-        run('regenerate', (pkg) => {
+      regenerate: async (project, shot, packageDir) => {
+        if (checked(project, packageDir ?? '').shot !== shot) throw new Error('Потерян источник повтора.');
+        return run('regenerate', (pkg) => {
           const prepared = deliveryPackage('video', 'prepared');
           const dir = `${pkg.dir}-retry`;
           return {
             ...prepared,
             dir,
             relative: `${pkg.relative}-retry`,
-            retryOf: pkg.dir,
+            retryOf: pkg.relative,
             prompt: prepared.prompt ? { ...prepared.prompt, path: `${dir}/video-prompt.txt` } : null,
             request: { ...prepared.request!, dir: `${dir}/requests/video-01` }
           };
-        }),
+        });
+      },
       accept: async (project, shot, dir, acceptOptions) => {
         const pkg = checked(project, dir);
         if (shot !== pkg.shot || !pkg.resultToken || acceptOptions.expectedResultToken !== pkg.resultToken || pkg.request?.attemptStatus !== 'downloaded')
@@ -429,8 +432,10 @@ function DeliveryStory({ resume, busy = false, providerAvailable = true, showDec
       <RegenerateDialog
         key={`repeat-${state.epoch}`}
         shot={repeat ? pkg.shot : null}
+        attempt={attemptLabel(pkg)}
+        problem={pkg.retryProblem}
         onClose={() => setRepeat(false)}
-        onConfirm={() => act(window.api.production.regenerate(DELIVERY_PROJECT, pkg.shot).then(() => setRepeat(false)))}
+        onConfirm={() => act(window.api.production.regenerate(DELIVERY_PROJECT, pkg.shot, pkg.dir).then(() => setRepeat(false)))}
       />
     </Stack>
   );

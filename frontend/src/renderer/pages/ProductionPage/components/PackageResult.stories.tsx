@@ -71,6 +71,22 @@ export const SummaryGallery: Story = {
   }
 };
 
+export const RetryVideo: Story = {
+  tags: ['ci'],
+  name: 'Повтор результата · подготовка запроса без отправки',
+  parameters: { songframe: resultStoryOptions({ pkg: receivedPackage('video', { question: true }) }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const screen = within(canvasElement.ownerDocument.body);
+    await userEvent.click(canvas.getByRole('button', { name: productionTexts.verdictLabels.retry }));
+    const dialog = await screen.findByRole('dialog');
+    await expect(dialog).toHaveTextContent(productionTexts.regenerateDialog.fromResult({ attempt: productionTexts.planPath.attempt({ number: '1' }) }));
+    await userEvent.click(within(dialog).getByRole('button', { name: productionTexts.regenerateDialog.confirm }));
+    await waitFor(() => expect(canvas.getByTestId('delivery-state')).toHaveTextContent('Статус: prepared; ID: нет'));
+    await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('приёмка: 0.');
+  }
+};
+
 export const AcceptVideo: Story = {
   name: 'Принять видео · отмена и отдельное подтверждение участка',
   play: async ({ canvasElement }) => {

@@ -239,7 +239,10 @@ func textRetryManual(shot string) string {
 	return shot + ": видео речевого плана создаётся вне приложения, повтор запроса недоступен. Начните новую попытку."
 }
 func textRetryManualAttempt(shot string) string {
-	return shot + ": видео последней попытки создано вне приложения, повтор запроса недоступен. Начните новую попытку."
+	return shot + ": видео этой попытки создано вне приложения, повтор запроса недоступен. Начните новую попытку."
+}
+func textRetryResultMissing(shot string) string {
+	return shot + ": результат выбранной попытки больше недоступен. Откройте результат заново."
 }
 func textRetryRequestMissing(shot string) string {
 	return shot + ": нет сохранённого запроса для повтора. Подготовьте новый пакет."

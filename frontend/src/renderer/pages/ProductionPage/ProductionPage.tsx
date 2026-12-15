@@ -25,7 +25,7 @@ import type { ManualVideo, OwnVideoGeneration } from '@shared/types';
 import { useApp } from '../../state';
 import { useProductionPage } from './useProductionPage';
 import { attemptOriginals, unacceptedResults } from './decisions';
-import type { PlanPath } from './planPath';
+import { attemptLabel, type PlanPath } from './planPath';
 import { PageActionBar } from '../../components/PageActionBar';
 import { ProductionQueue } from './components/ProductionQueue';
 import { useStickyTop } from '../../hooks/useStickyTop';
@@ -231,7 +231,7 @@ export function ProductionPage(): ReactElement {
                     shot={shot}
                     busy={busyFor('') || !!shot.packages.find((pkg) => busyFor(pkg.dir) || workflowBusyFor(pkg.dir))}
                     operation={operationFor()}
-                    onRegenerate={setConfirmRegenerate}
+                    onRegenerate={(id) => setConfirmRegenerate({ shot: id })}
                     selectedPackage={packageSelection}
                     onOpenPackage={selectPackage}
                     broken={view.broken.filter((item) => item.shot === shot.id)}
@@ -287,7 +287,7 @@ export function ProductionPage(): ReactElement {
                         onSelectImage={(index) => selectedPackage && selectImage(selectedPackage, index)}
                         onAccept={() => selectedPackage && openAccept(selectedPackage, !!shot.asset, shot.lipsync)}
                         onRecut={() => openRecut(shot)}
-                        onRegenerate={() => setConfirmRegenerate(shot.id)}
+                        onRegenerate={() => selectedPackage && setConfirmRegenerate({ shot: shot.id, source: selectedPackage })}
                         onContactSheet={() =>
                           selectedPackage &&
                           act(
@@ -400,13 +400,16 @@ export function ProductionPage(): ReactElement {
       />
 
       <RegenerateDialog
-        shot={confirmRegenerate}
-        problem={view.shots.find((item) => item.id === confirmRegenerate)?.regenerateProblem}
+        shot={confirmRegenerate?.shot ?? null}
+        attempt={confirmRegenerate?.source && attemptLabel(confirmRegenerate.source)}
+        problem={
+          confirmRegenerate?.source ? confirmRegenerate.source.retryProblem : view.shots.find((item) => item.id === confirmRegenerate?.shot)?.regenerateProblem
+        }
         onClose={() => setConfirmRegenerate(null)}
         onConfirm={() => {
-          const id = confirmRegenerate!;
+          const { shot: id, source } = confirmRegenerate!;
           setConfirmRegenerate(null);
-          void act(productionTexts.productionPage.retryStarted, () => window.api.production.regenerate(project, id), '', id);
+          void act(productionTexts.productionPage.retryStarted, () => window.api.production.regenerate(project, id, source?.dir), '', id);
         }}
       />
 

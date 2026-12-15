@@ -1014,7 +1014,8 @@ export function createApi(b: Bindings): Api {
     call('production.markNotCreated', async () => (await production()).MarkNotCreated(project, packageDir), false);
   api.production.selectImage = (project, packageDir, index, expectedResultToken) =>
     call('production.selectImage', async () => (await production()).SelectImage(project, packageDir, index, expectedResultToken), false);
-  api.production.regenerate = (project, shot) => call('production.regenerate', async () => toJob(await (await production()).Regenerate(project, shot)), false);
+  api.production.regenerate = (project, shot, packageDir = '') =>
+    call('production.regenerate', async () => toJob(await (await production()).Regenerate(project, shot, packageDir)), false);
   api.production.accept = (project, shot, packageDir, options) =>
     call('production.accept', async () => toJob(await (await production()).Accept(project, shot, packageDir, options)), false);
   api.production.staticShot = (project, packageDir) =>

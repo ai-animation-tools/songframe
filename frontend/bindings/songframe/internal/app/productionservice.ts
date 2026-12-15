@@ -235,8 +235,8 @@ export function RecutPreview(project: string, shot: string, options: production$
  * Regenerate — подготовка повтора по сохранённому запросу; выбор провайдера проверяется без входа
  * в сервис. Повтор не создаёт пакет одновременно с применением предложения того же кадра.
  */
-export function Regenerate(project: string, shot: string): $CancellablePromise<jobs$0.Info> {
-    return $Call.ByID(1965963817, project, shot);
+export function Regenerate(project: string, shot: string, packageDir: string): $CancellablePromise<jobs$0.Info> {
+    return $Call.ByID(1965963817, project, shot, packageDir);
 }
 
 /**

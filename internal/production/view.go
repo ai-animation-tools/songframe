@@ -221,6 +221,35 @@ func manualProvider(selected string) bool {
 	return ok && info.LipSync == nil
 }
 
+// retryProviderProblem сверяет провайдера именно того запроса, который будет повторён.
+func retryProviderProblem(shot, selected, provider string) string {
+	if selected == "" {
+		return TextRetryProviderRequired(shot)
+	}
+	provider = dynvalue.Trim(provider)
+	if provider == "" {
+		return textRetryOriginalProviderMissing(shot)
+	}
+	if !sameProvider(provider, selected) {
+		return textRetryProviderMismatch(shot, provider, selected)
+	}
+	return ""
+}
+
+// resultRetryProblem проверяет запрос результата независимо от более новых попыток.
+func resultRetryProblem(shot, selected string, request *Request) string {
+	if request == nil {
+		return textRetryRequestMissing(shot)
+	}
+	if request.Mode == "manual" {
+		return textRetryManualAttempt(shot)
+	}
+	if request.Provider == nil {
+		return textRetryOriginalProviderMissing(shot)
+	}
+	return retryProviderProblem(shot, selected, *request.Provider)
+}
+
 // regenerateProblem — повтор выбирает источник как regenerate_shot --source auto: последний по
 // времени request.json пакетов плана, иначе снимок принятого комплекта; провайдер источника
 // должен совпадать с выбранным провайдером видео проекта. "" — повтор возможен. Инструменты не
@@ -229,21 +258,10 @@ func regenerateProblem(project, shot string, packages []*PackageView, selected s
 	if selected == "" {
 		return TextRetryProviderRequired(shot)
 	}
-	compare := func(value any) string {
-		provider, _ := value.(string)
-		provider = dynvalue.Trim(provider)
-		if provider == "" {
-			return textRetryOriginalProviderMissing(shot)
-		}
-		if !sameProvider(provider, selected) {
-			return textRetryProviderMismatch(shot, provider, selected)
-		}
-		return ""
-	}
 	type candidate struct {
 		modified int64
 		path     string
-		provider any
+		provider string
 		manual   bool
 	}
 	var requests []candidate
@@ -260,10 +278,7 @@ func regenerateProblem(project, shot string, packages []*PackageView, selected s
 			continue
 		}
 		request := readJSON(path)
-		var provider any = dynvalue.Undefined
-		if text, ok := dynvalue.Get(request, "provider").(string); ok {
-			provider = text
-		}
+		provider, _ := dynvalue.Get(request, "provider").(string)
 		requests = append(requests, candidate{modified: info.ModTime().UnixNano(), path: path, provider: provider, manual: dynvalue.Get(request, "mode") == "manual"})
 	}
 	sort.SliceStable(requests, func(i, j int) bool {
@@ -277,7 +292,7 @@ func regenerateProblem(project, shot string, packages []*PackageView, selected s
 		if requests[len(requests)-1].manual {
 			return textRetryManualAttempt(shot)
 		}
-		return compare(requests[len(requests)-1].provider)
+		return retryProviderProblem(shot, selected, requests[len(requests)-1].provider)
 	}
 	snapshotPath := filepath.Join(project, "assets", "shots", shot, "generation-request.json")
 	if !dynvalue.Exists(snapshotPath) {
@@ -292,7 +307,8 @@ func regenerateProblem(project, shot string, packages []*PackageView, selected s
 	if dynvalue.Get(snapshot, "mode") == "manual" || dynvalue.Truthy(dynvalue.Get(snapshot, "manual_generation")) {
 		return textRetryManualAttempt(shot)
 	}
-	return compare(dynvalue.Get(snapshot, "provider"))
+	provider, _ := dynvalue.Get(snapshot, "provider").(string)
+	return retryProviderProblem(shot, selected, provider)
 }
 
 // optional — непустая строка как указатель, "" — nil.
@@ -534,7 +550,20 @@ func shotProduction(project string, scene any, id string, packages []*PackageVie
 		// Речевой план у провайдера без липсинка делается вручную вне приложения: сохранённый запрос
 		// сервису повторять нельзя, нужна новая попытка с пакетом ручной генерации.
 		shot.RegenerateProblem = optional(textRetryManual(id))
-	} else {
+	}
+	// Ограничения самого плана действуют для обоих повторов. Провайдер и способ
+	// генерации зависят от источника и могут различаться даже у соседних попыток.
+	for _, pkg := range mine {
+		if pkg.Stage != "downloaded" {
+			continue
+		}
+		if shot.RegenerateProblem != nil {
+			pkg.RetryProblem = *shot.RegenerateProblem
+		} else {
+			pkg.RetryProblem = resultRetryProblem(id, selected, pkg.Request)
+		}
+	}
+	if shot.RegenerateProblem == nil {
 		shot.RegenerateProblem = optional(regenerateProblem(project, id, mine, selected))
 	}
 	if hasManifest {

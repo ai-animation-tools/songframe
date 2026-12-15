@@ -7,11 +7,13 @@ import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
 
 export function RegenerateDialog({
   shot,
+  attempt,
   problem,
   onClose,
   onConfirm
 }: {
   shot: string | null;
+  attempt?: string;
   problem?: string | null;
   onClose(): void;
   onConfirm(): void;
@@ -30,6 +32,9 @@ export function RegenerateDialog({
       confirmIcon={<ReplayIcon />}
       confirmColor="warning"
     >
+      <Typography variant="body2" sx={{ mt: 1 }}>
+        {attempt ? productionTexts.regenerateDialog.fromResult({ attempt }) : productionTexts.regenerateDialog.fromPlan}
+      </Typography>
       <Typography variant="body2" sx={{ mt: 1 }}>
         {productionTexts.regenerateDialog.description}
       </Typography>

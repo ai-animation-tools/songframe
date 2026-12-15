@@ -128,14 +128,19 @@ func newEnvSpec(t *testing.T, model, extra string) *env {
 		return "token-" + string(rune('a'+e.tokens-1))
 	}})
 	e.pkg = filepath.Join(project, "plan", "batches", "M03-attempt-01")
-	spec := filepath.Join(root, "spec")
-	if err := os.MkdirAll(spec, 0o755); err != nil {
+	e.prepareVideo(model, extra, "Один дубль.", mediatest.BuiltinPNG)
+	return e
+}
+
+// prepareVideo создаёт отдельный замороженный запрос M03 в выбранной папке попытки.
+func (e *env) prepareVideo(model, extra, prompt string, frame []byte) {
+	t := e.t
+	t.Helper()
+	spec := t.TempDir()
+	if err := os.WriteFile(filepath.Join(spec, "prompt.txt"), []byte(prompt), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(spec, "prompt.txt"), []byte("Один дубль."), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(spec, "frame.png"), mediatest.BuiltinPNG, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(spec, "frame.png"), frame, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	request := `{"schema_version": 1, "shot": "M03", "kind": "video", "provider": "test", "command": "image_to_video", "model": "` + model +
@@ -150,7 +155,6 @@ func newEnvSpec(t *testing.T, model, extra string) *env {
 	}
 	e.tool("shot_workflow", "set-stage", "--dir", e.pkg, "request_choice", "--request-dir", "request")
 	e.tool("shot_workflow", "ask", "--dir", e.pkg, "--stage", "request_choice")
-	return e
 }
 
 func configure(t *testing.T, service *mediatest.Service, text string) {
@@ -576,7 +580,7 @@ func TestUnknownOutcomeWithoutID(t *testing.T) {
 	if _, err := e.prod.Resume(e.project, e.pkg); err == nil {
 		t.Fatal("получение без ID")
 	}
-	if _, err := e.prod.Regenerate(e.project, "M03"); err == nil {
+	if _, err := e.prod.Regenerate(e.project, "M03", ""); err == nil {
 		t.Fatal("повтор при неизвестном исходе")
 	}
 	if err := e.prod.DiscardAttempt(e.project, e.pkg); err == nil {
@@ -799,7 +803,7 @@ func TestAcceptFullAndRegenerate(t *testing.T) {
 			t.Fatalf("M03 после приёмки: %s %v", shot.State, *shot.RegenerateProblem)
 		}
 	}
-	retry, err := e.prod.Regenerate(e.project, "M03")
+	retry, err := e.prod.Regenerate(e.project, "M03", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -852,7 +856,7 @@ func TestRegenerateManualLipSync(t *testing.T) {
 			t.Fatalf("причина повтора речевого плана: %v", shot.RegenerateProblem)
 		}
 	}
-	if _, err := e.prod.Regenerate(e.project, "M03"); err == nil || err.Error() != want {
+	if _, err := e.prod.Regenerate(e.project, "M03", ""); err == nil || err.Error() != want {
 		t.Fatalf("повтор речевого плана без липсинка: %v", err)
 	}
 }

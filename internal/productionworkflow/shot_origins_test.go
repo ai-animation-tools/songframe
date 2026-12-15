@@ -11,8 +11,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"songframe/internal/dynvalue"
+	"songframe/internal/jobs"
 	"songframe/internal/mediatest"
 	"songframe/internal/production"
 	"songframe/internal/shotworkflow"
@@ -306,28 +308,98 @@ func TestContinuityOriginsRetryPreservesVersion(t *testing.T) {
 	}
 }
 
-// Отмена после готового извлечения не публикует даже пригодные производные файлы.
+// Остановка до публикации оставляет прежнюю попытку. Остановка после завершения
+// сохраняет новый кадр и его квитанцию вместе с успешным итогом.
 func TestContinuityOriginsCancellationKeepsFiles(t *testing.T) {
-	run, w, _, dir := continuityReady(t)
-	before := treeBytes(t, dir)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	original := w.options.ExtractFrame
-	w.options.ExtractFrame = func(ctx context.Context, video, position, target string, side int) error {
-		if err := original(ctx, video, position, target, side); err != nil {
-			return err
-		}
-		cancel()
-		return nil
-	}
-	c, err := ReadContext(run.project, "M02", dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := w.placeShotFrames(ctx, run.project, dir, c.FramePrompts.Items); !errors.Is(err, context.Canceled) {
-		t.Fatalf("отмена проигнорирована: %v", err)
-	}
-	if !reflect.DeepEqual(before, treeBytes(t, dir)) {
-		t.Fatal("отмена переписала пакет")
+	for _, mode := range []string{"отмена вызова", "выход до публикации", "выход после завершения"} {
+		t.Run(mode, func(t *testing.T) {
+			run, w, input, dir := continuityReady(t)
+			before := treeBytes(t, dir)
+			replaceContinuityVideo(t, run.project)
+			manager := w.options.Jobs
+			previousJobs := len(manager.List())
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			stopBeforePublication := mode != "выход после завершения"
+			if stopBeforePublication {
+				extracted := make(chan struct{})
+				original := w.options.ExtractFrame
+				w.options.ExtractFrame = func(ctx context.Context, video, position, target string, side int) error {
+					if err := original(ctx, video, position, target, side); err != nil {
+						return err
+					}
+					// Кадр уже есть во временной папке. Возвращаем его вызывающему
+					// после получения сигнала остановки самим заданием.
+					close(extracted)
+					select {
+					case <-ctx.Done():
+						return nil
+					case <-time.After(5 * time.Second):
+						return errors.New("остановка не дошла до задания")
+					}
+				}
+				result := make(chan error, 1)
+				go func() {
+					_, err := w.SaveOwn(ctx, input)
+					result <- err
+				}()
+				select {
+				case <-extracted:
+				case err := <-result:
+					t.Fatalf("сохранение завершилось до контрольной точки извлечения: %v", err)
+				}
+				if mode == "отмена вызова" {
+					cancel()
+				} else if err := manager.Shutdown(context.Background(), ""); err != nil {
+					t.Fatal(err)
+				}
+				if err := <-result; !errors.Is(err, context.Canceled) {
+					t.Fatalf("сохранение не вернуло отмену: %v", err)
+				}
+				if !reflect.DeepEqual(before, treeBytes(t, dir)) {
+					t.Fatal("остановка изменила прежний пакет, включая PNG и квитанцию")
+				}
+			} else if _, err := w.SaveOwn(ctx, input); err != nil {
+				t.Fatal(err)
+			}
+
+			list := manager.List()
+			if len(list) != previousJobs+1 || len(list[0].Steps) != 1 || list[0].Steps[0].Tool != "description_frames" {
+				t.Fatalf("ожидалось одно новое задание подготовки кадров: %+v", list)
+			}
+			job := list[0]
+			if stopBeforePublication {
+				if job.Status != jobs.StatusFailed || job.Steps[0].Status != jobs.StepFailed || job.Error == nil || *job.Error != jobs.StoppedMessage {
+					t.Fatalf("неверный итог остановленного задания: %+v", job)
+				}
+				return
+			}
+			if job.Status != jobs.StatusDone || job.Steps[0].Status != jobs.StepDone || job.Error != nil {
+				t.Fatalf("неверный итог завершённого задания: %+v", job)
+			}
+			published := treeBytes(t, dir)
+			if err := manager.Shutdown(context.Background(), ""); err != nil {
+				t.Fatal(err)
+			}
+			final, ok := manager.Get(job.ID)
+			if !ok || !reflect.DeepEqual(job, final) || !reflect.DeepEqual(published, treeBytes(t, dir)) {
+				t.Fatal("выход изменил итог либо файлы завершённого задания")
+			}
+			const videoPath = "assets/shots/M01/video.mp4"
+			video, err := os.ReadFile(filepath.Join(run.project, videoPath))
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := append(bytes.Clone(mediatest.BuiltinPNG), video...)
+			if frame := published["continuity/M01-last.png"]; bytes.Equal(frame, before["continuity/M01-last.png"]) || !bytes.Equal(frame, want) {
+				t.Fatal("успешный итог не соответствует новому PNG")
+			}
+			origin, ok := production.ReadFrameOrigin(dir, "M01-last.png")
+			if !ok || origin != (production.FrameOrigin{
+				Shot: "M01", Position: "last", SourceVideoPath: videoPath, SourceVideoSHA256: digestHex(video), FrameSHA256: digestHex(want),
+			}) {
+				t.Fatal("квитанция не соответствует новому PNG и принятому видео")
+			}
+		})
 	}
 }

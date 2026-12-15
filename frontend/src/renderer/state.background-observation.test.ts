@@ -247,3 +247,110 @@ describe('общий итог при наличии предметного на�
     }
   });
 });
+
+describe('уведомления о завершении на странице производства и после ухода', () => {
+  const project = '/synthetic/alpha';
+  const productionRoute = '/project/production';
+  const derived: JobInfo = {
+    id: 'accept-1',
+    project: '/synthetic/canonical-alpha',
+    kind: 'tool',
+    title: 'Приёмка M02',
+    status: 'running',
+    startedAt: '2020-01-01T00:00:00Z',
+    finishedAt: null,
+    log: '',
+    code: null,
+    steps: [{ tool: 'derive_shot', label: 'Приёмка', status: 'running', code: null }]
+  };
+  const old = { ...derived, id: 'old-completed', status: 'done' as const };
+
+  async function poll(...jobs: JobInfo[]) {
+    const before = api.jobs.list.mock.calls.length;
+    api.jobs.list.mockResolvedValue(jobs);
+    await tick();
+    expect(api.jobs.list).toHaveBeenCalledTimes(before + 1);
+  }
+
+  it.each(['done', 'failed', 'interrupted'] as const)('после возврата в производство сообщает итог %s один раз и обновляет шапку', async (status) => {
+    window.location.hash = `#${productionRoute}`;
+    api.projects.status.mockClear();
+    await poll(derived, old);
+    expect(notice().open).toBe(false);
+    window.location.hash = '#/project/scenes';
+    await poll(derived, old);
+    expect(notice().open).toBe(false);
+
+    window.location.hash = `#${productionRoute}`;
+    const updated = projectStatus(project);
+    updated.checks.shotsDone = status === 'done' ? 1 : 0;
+    updated.checks.shotsTotal = 2;
+    api.projects.status.mockResolvedValue(updated);
+    const finished = { ...derived, status, error: status === 'done' ? undefined : 'Комплект не записан.' };
+    await poll(finished, old);
+    expect(notice()).toMatchObject({
+      open: true,
+      severity: status === 'done' ? 'success' : 'error',
+      text: status === 'done' ? 'Приёмка M02: выполнено.' : 'Приёмка M02: не выполнено. Комплект не записан. Подробности — в журнале заданий.'
+    });
+    // Задание хранит канонический путь, а шапка перечитывает текущий открытый путь.
+    expect(api.projects.status).toHaveBeenCalledExactlyOnceWith(project);
+    expect(render().status).toEqual(updated);
+    notice().close();
+
+    window.location.hash = '#/project/scenes';
+    await poll(finished, old);
+    expect(notice().open).toBe(false);
+    window.location.hash = `#${productionRoute}`;
+    await poll(finished, old);
+    expect(notice().open).toBe(false);
+    expect(api.projects.status).toHaveBeenCalledTimes(1);
+  });
+
+  it('показывает короткую приёмку между опросами и пропускает старую историю', async () => {
+    window.location.hash = `#${productionRoute}`;
+    api.projects.status.mockClear();
+    const fast = { ...derived, status: 'done' as const, startedAt: new Date().toISOString() };
+    // Если перепутать новую приёмку с историей, последним показанным станет другое сообщение.
+    await poll(fast, { ...old, title: 'Старая приёмка M01' });
+    expect(notice()).toMatchObject({ open: true, severity: 'success', text: 'Приёмка M02: выполнено.' });
+    expect(api.projects.status).toHaveBeenCalledExactlyOnceWith(project);
+    notice().close();
+    await poll(fast, old);
+    expect(notice().open).toBe(false);
+    expect(api.projects.status).toHaveBeenCalledTimes(1);
+  });
+
+  it('уступает итог зарегистрированному владельцу и сообщает результат после ухода со страницы', async () => {
+    window.location.hash = `#${productionRoute}`;
+    api.projects.status.mockClear();
+    const own = { ...derived, project, kind: 'submit' as const, steps: [], title: 'Отправка M01' };
+    const other = { ...own, id: 'submit-2', title: 'Отправка M02' };
+    const page = new HookHarness();
+    try {
+      page.render(() => useJobResultOwner(project, productionRoute, [own.id, other.id]));
+      await poll(own, other);
+      const done = { ...own, status: 'done' as const };
+      await poll(done, other);
+      expect(notice().open).toBe(false);
+      expect(api.projects.status).toHaveBeenCalledExactlyOnceWith(project);
+
+      window.location.hash = '#/project/scenes';
+      page.unmount();
+      const failed = { ...other, status: 'failed' as const, error: 'Нет связи.' };
+      await poll(done, failed);
+      expect(notice()).toMatchObject({
+        open: true,
+        severity: 'error',
+        text: 'Отправка M02: не выполнено. Нет связи. Подробности — в журнале заданий.'
+      });
+      notice().close();
+      window.location.hash = `#${productionRoute}`;
+      await poll(done, failed);
+      expect(notice().open).toBe(false);
+      expect(api.projects.status.mock.calls).toEqual([[project], [project]]);
+    } finally {
+      page.unmount();
+    }
+  });
+});

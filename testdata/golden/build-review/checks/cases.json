@@ -181,7 +181,7 @@
       },
       "started": {
         "kind": "review",
-        "title": "Проба M01 M02",
+        "titleShots": "M01 M02",
         "project": "<project>",
         "steps": [
           {
@@ -193,7 +193,7 @@
               "--output",
               "<project>/plan/batches/review-M01-M02-<stamp>/review.mp4"
             ],
-            "label": "Сборка пробы стыков"
+            "label": "build"
           }
         ]
       },
@@ -245,7 +245,7 @@
       },
       "started": {
         "kind": "review",
-        "title": "Проба M01 M02 M03 M04.1 (проверка без видео)",
+        "titleShots": "M01 M02 M03 M04.1",
         "project": "<project>",
         "steps": [
           {
@@ -260,7 +260,7 @@
               "<project>/plan/batches/review-M01-M04.1-<stamp>/review.mp4",
               "--plan-only"
             ],
-            "label": "Проверка пробы без видео"
+            "label": "check"
           }
         ]
       },
@@ -309,7 +309,7 @@
       },
       "started": {
         "kind": "review",
-        "title": "Проба M07",
+        "titleShots": "M07",
         "project": "<project>",
         "steps": [
           {
@@ -320,7 +320,7 @@
               "--output",
               "<project>/plan/batches/review-M07-<stamp>/review.mp4"
             ],
-            "label": "Сборка пробы стыков"
+            "label": "build"
           }
         ]
       },
@@ -361,7 +361,7 @@
         "shots": [],
         "planOnly": false
       },
-      "error": "Выберите хотя бы один план для пробы.",
+      "error": "shotsRequired",
       "tree": {
         "M01-attempt-01": "dir",
         "M01-attempt-01/workflow.json": "{}",
@@ -402,7 +402,7 @@
         ],
         "planOnly": true
       },
-      "error": "Выберите хотя бы один план для пробы.",
+      "error": "shotsRequired",
       "tree": {
         "M01-attempt-01": "dir",
         "M01-attempt-01/workflow.json": "{}",
@@ -445,7 +445,8 @@
         ],
         "planOnly": false
       },
-      "error": "Коды планов вида M05 или M05.1: M1, m03, M04.",
+      "error": "invalidShots",
+      "invalid": ["M1", "m03", "M04."],
       "tree": {
         "M01-attempt-01": "dir",
         "M01-attempt-01/workflow.json": "{}",
@@ -480,7 +481,7 @@
     {
       "op": "remove",
       "path": "plan/batches/review-a/review.mp4",
-      "error": "Укажите абсолютный путь собранного результата.",
+      "error": "absolutePath",
       "tree": {
         "M01-attempt-01": "dir",
         "M01-attempt-01/workflow.json": "{}",
@@ -515,7 +516,7 @@
     {
       "op": "remove",
       "path": "<project>/plan/review.mp4",
-      "error": "Удалять можно только собранные результаты внутри plan/batches выбранного проекта.",
+      "error": "outsideBatches",
       "tree": {
         "M01-attempt-01": "dir",
         "M01-attempt-01/workflow.json": "{}",
@@ -550,7 +551,7 @@
     {
       "op": "remove",
       "path": "<project>/plan/batches/review-a",
-      "error": "Удалять можно только собранные результаты внутри plan/batches выбранного проекта.",
+      "error": "outsideBatches",
       "tree": {
         "M01-attempt-01": "dir",
         "M01-attempt-01/workflow.json": "{}",
@@ -585,7 +586,7 @@
     {
       "op": "remove",
       "path": "<project>/plan/batches/review-z/missing.mp4",
-      "error": "Результат отсутствует или путь содержит символическую ссылку. Обновите список.",
+      "error": "missingOrLink",
       "tree": {
         "M01-attempt-01": "dir",
         "M01-attempt-01/workflow.json": "{}",
@@ -620,7 +621,7 @@
     {
       "op": "remove",
       "path": "<project>/plan/batches/review-link/review.mp4",
-      "error": "Результат отсутствует или путь содержит символическую ссылку. Обновите список.",
+      "error": "missingOrLink",
       "tree": {
         "M01-attempt-01": "dir",
         "M01-attempt-01/workflow.json": "{}",
@@ -655,7 +656,7 @@
     {
       "op": "remove",
       "path": "<project>/plan/batches/review-c/x.json",
-      "error": "Собранная проба не найдена. Обновите список.",
+      "error": "notFound",
       "tree": {
         "M01-attempt-01": "dir",
         "M01-attempt-01/workflow.json": "{}",
@@ -690,7 +691,7 @@
     {
       "op": "remove",
       "path": "<project>/plan/batches/review-d/y.mp4",
-      "error": "Собранная проба не найдена. Обновите список.",
+      "error": "notFound",
       "tree": {
         "M01-attempt-01": "dir",
         "M01-attempt-01/workflow.json": "{}",
@@ -821,7 +822,7 @@
     {
       "op": "removeOutput",
       "job": 2,
-      "error": "Проба ещё собирается. Дождитесь завершения задания.",
+      "error": "stillBuilding",
       "tree": {
         "M01-attempt-01": "dir",
         "M01-attempt-01/workflow.json": "{}",

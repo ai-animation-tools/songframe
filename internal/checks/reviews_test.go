@@ -3,16 +3,20 @@ package checks
 import (
 	"context"
 	"encoding/json"
-	"io/fs"
+	"errors"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"songframe/internal/builtoutput"
 	"songframe/internal/golden"
 	"songframe/internal/jobs"
 	"songframe/internal/tools"
@@ -21,7 +25,7 @@ import (
 // Эталон build-review/checks: сценарий checks.buildReview/listReviews/removeReview с ожидаемыми
 // исходами шагов и заданиями сборки. Менеджер заданий настоящий: задание сборки сверяется по
 // виду, названию, проекту, подписи шага и строке «$ подпись аргументы» журнала; «ещё собирается»
-// воспроизводится отдельным заданием, которое ждёт команды сценария.
+// воспроизводится ожиданием внутри шага до команды сценария.
 
 // reviewStep — шаг сценария: действие и ожидаемый исход.
 type reviewStep struct {
@@ -35,13 +39,14 @@ type reviewStep struct {
 	Status  string            `json:"status"`
 	Options ReviewOptions     `json:"options"`
 	Result  json.RawMessage   `json:"result"`
-	Error   *string           `json:"error"`
+	Error   string            `json:"error"`
+	Invalid []string          `json:"invalid"`
 	Tree    map[string]string `json:"tree"`
 	Started *struct {
-		Kind    string `json:"kind"`
-		Title   string `json:"title"`
-		Project string `json:"project"`
-		Steps   []struct {
+		Kind       string `json:"kind"`
+		TitleShots string `json:"titleShots"`
+		Project    string `json:"project"`
+		Steps      []struct {
 			Tool  string   `json:"tool"`
 			Args  []string `json:"args"`
 			Label string   `json:"label"`
@@ -52,24 +57,13 @@ type reviewStep struct {
 var reviewStamp = regexp.MustCompile(`-\d{8}-\d{6}`)
 
 func TestReviewsGolden(t *testing.T) {
-	root, err := golden.Root()
-	if err != nil {
-		t.Fatal(err)
-	}
-	data, err := os.ReadFile(filepath.Join(root, "build-review", "checks", "cases.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	data := golden.ReadFile(t, "build-review", "checks/cases.json")
 	var domain struct {
 		Steps []reviewStep `json:"steps"`
 	}
 	if err := json.Unmarshal(data, &domain); err != nil {
 		t.Fatal(err)
 	}
-	saved := tools.LocalDir
-	state := t.TempDir()
-	tools.LocalDir = func() (string, error) { return state, nil }
-	t.Cleanup(func() { tools.LocalDir = saved })
 	work, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -83,29 +77,81 @@ func TestReviewsGolden(t *testing.T) {
 	mark := func(text string) string {
 		return reviewStamp.ReplaceAllString(strings.ReplaceAll(text, project, "<project>"), "-<stamp>")
 	}
-	wait := func(id string) jobs.Info {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		info, err := manager.Wait(ctx, id)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return info
+	t.Cleanup(func() { _ = manager.Shutdown(context.Background(), "конец теста") })
+	reasons := map[string]error{
+		"shotsRequired":  errReviewShotsRequired,
+		"absolutePath":   builtoutput.ErrAbsolutePathRequired,
+		"outsideBatches": builtoutput.ErrOutsideBatches,
+		"missingOrLink":  builtoutput.ErrMissingOrLink,
+		"stillBuilding":  errReviewStillBuilding,
+		"notFound":       errReviewNotFound,
 	}
 	checkError := func(index int, step reviewStep, err error) {
 		t.Helper()
-		switch {
-		case step.Error == nil && err != nil:
-			t.Fatalf("шаг %d %s: ошибка %v", index, step.Op, err)
-		case step.Error != nil && (err == nil || mark(err.Error()) != *step.Error):
-			t.Fatalf("шаг %d %s: ошибка %v, ожидалась %q", index, step.Op, err, *step.Error)
+		if step.Error == "invalidShots" {
+			var bad *invalidReviewShotsError
+			if !errors.As(err, &bad) || !slices.Equal(bad.shots, step.Invalid) || err.Error() != textInvalidReviewShots(step.Invalid) {
+				t.Fatalf("шаг %d: отклонённые коды %v, ожидались %v", index, err, step.Invalid)
+			}
+			return
+		}
+		want := reasons[step.Error]
+		if step.Error != "" && want == nil {
+			t.Fatalf("шаг %d: неизвестная причина %q", index, step.Error)
+		}
+		if !errors.Is(err, want) || err != nil && err.Error() != want.Error() {
+			t.Fatalf("шаг %d %s: ошибка %v, ожидалось %q", index, step.Op, err, step.Error)
 		}
 	}
-	// Задания сборки по порядку и их состояние в сценарии эталона (running до op status).
-	outputs := []string{}
-	running := map[int]chan struct{}{}
+	// Только задания с явным завершением получают результат от сценария.
+	// Остальные вызывают настоящий инструмент на папке без сценария клипа.
+	release := map[int]chan struct{}{}
+	for _, step := range domain.Steps {
+		if step.Op == "status" {
+			release[step.Job] = make(chan struct{})
+		}
+	}
+	var calls atomic.Int32
+	started := make(chan []string, 1)
+	service.reviews.run = func(ctx context.Context, root, tool string, args []string) (tools.Result, error) {
+		job := int(calls.Add(1)) - 1
+		if root != project || tool != "build_review" {
+			t.Errorf("неверный вызов %s %s %v", root, tool, args)
+		}
+		select {
+		case started <- slices.Clone(args):
+		default:
+			return tools.Result{}, errors.New("лишний вызов пробы")
+		}
+		gate := release[job]
+		if gate == nil {
+			return tools.RunContext(ctx, root, tool, args)
+		}
+		select {
+		case <-gate:
+			code := 0
+			return tools.Result{Code: &code}, nil
+		case <-ctx.Done():
+			return tools.Result{}, ctx.Err()
+		}
+	}
+	type reviewJob struct{ id, output, command string }
+	var builds []reviewJob
+	finish := func(job int, status jobs.Status, code int) {
+		t.Helper()
+		info := guardWait(t, manager, builds[job].id)
+		log := mark(manager.ReadLog(info.ID, 1<<20))
+		if info.Status != status || info.Code == nil || *info.Code != code || !strings.Contains(log, builds[job].command+"\n") {
+			t.Fatalf("задание %d: %+v, журнал %q, ожидались %s, код %d и команда %q", job, info, log, status, code, builds[job].command)
+		}
+	}
 	for index, step := range domain.Steps {
 		target := filepath.Join(project, filepath.FromSlash(step.Path))
+		var before map[string]golden.TreeEntry
+		switch step.Op {
+		case "list", "build", "remove", "removeOutput":
+			before = golden.BundleTree(t, project)
+		}
 		switch step.Op {
 		case "list":
 			list, err := ListReviews(project)
@@ -147,64 +193,65 @@ func TestReviewsGolden(t *testing.T) {
 				t.Fatal(err)
 			}
 		case "build":
+			job := len(builds)
 			info, err := service.BuildReview(project, step.Options)
 			checkError(index, step, err)
-			if step.Started == nil {
+			want := step.Started
+			if want == nil {
+				if info.ID != "" {
+					t.Fatalf("шаг %d: отказ вернул задание %s", index, info.ID)
+				}
 				break
 			}
-			if err != nil {
-				t.Fatalf("шаг %d: задание не запущено", index)
+			var args []string
+			select {
+			case args = <-started:
+			case <-time.After(5 * time.Second):
+				t.Fatalf("шаг %d: инструмент не вызван", index)
 			}
-			done := wait(info.ID)
-			want := step.Started
-			command := "$ " + want.Steps[0].Label + " " + strings.Join(want.Steps[0].Args, " ")
-			if string(done.Kind) != want.Kind || done.Title != want.Title || done.Project == nil || mark(*done.Project) != want.Project ||
-				len(done.Steps) != 1 || done.Steps[0].Tool != want.Steps[0].Tool || done.Steps[0].Label != want.Steps[0].Label ||
-				!strings.Contains(mark(manager.ReadLog(info.ID, 1<<20)), command) {
-				t.Fatalf("шаг %d: задание %+v, журнал %q; ожидалось %+v, %q", index, done, manager.ReadLog(info.ID, 1<<20), want, command)
+			expected := want.Steps[0]
+			title := textReviewTitlePrefix + want.TitleShots
+			label := textBuildReviewStep
+			if expected.Label == "check" {
+				label = textCheckReviewStep
+				title += textReviewPlanOnlySuffix
+			} else if expected.Label != "build" {
+				t.Fatalf("неизвестный режим %q", expected.Label)
 			}
-			args := want.Steps[0].Args
-			output := mark(args[slicesIndex(args, "--output")+1])
-			// Настоящая метка папки — из журнала задания.
-			for _, line := range strings.Split(manager.ReadLog(info.ID, 1<<20), "\n") {
-				if fields := strings.Fields(line); len(fields) > 0 && fields[0] == "$" {
-					outputs = append(outputs, fields[slicesIndex(fields, "--output")+1])
-				}
+			if string(info.Kind) != want.Kind || info.Title != title || info.Project == nil || mark(*info.Project) != want.Project ||
+				len(info.Steps) != 1 || info.Steps[0].Tool != expected.Tool || info.Steps[0].Label != label ||
+				!slices.EqualFunc(args, expected.Args, func(got, want string) bool { return mark(got) == want }) {
+				t.Fatalf("шаг %d: задание %+v, вызов %v, ожидалось %+v", index, info, args, want)
 			}
-			if mark(outputs[len(outputs)-1]) != output {
-				t.Fatalf("шаг %d: выход %s, ожидался %s", index, outputs[len(outputs)-1], output)
-			}
-			// Сценарий эталона считает задание выполняющимся до op status: подставляется
-			// задание, которое ждёт этой команды.
-			release := make(chan struct{})
-			blocker, err := manager.Start(jobs.Spec{Kind: jobs.KindReview, Title: "ожидание", Project: project, Steps: []jobs.Step{{
-				Tool: "wait", Run: func(ctx context.Context, _ *jobs.StepContext) error {
-					select {
-					case <-release:
-					case <-ctx.Done():
-					}
-					return nil
-				},
-			}}})
-			if err != nil {
-				t.Fatal(err)
-			}
-			job := len(outputs) - 1
-			running[job] = release
-			service.reviews.mu.Lock()
-			service.reviews.jobs[outputs[job]] = blocker.ID
-			service.reviews.mu.Unlock()
-			t.Cleanup(func() {
-				if channel := running[job]; channel != nil {
-					close(channel)
-					running[job] = nil
-				}
-				wait(blocker.ID)
+			builds = append(builds, reviewJob{
+				id:      info.ID,
+				output:  args[slices.Index(args, "--output")+1],
+				command: "$ " + label + " " + strings.Join(expected.Args, " "),
 			})
-		case "remove":
-			checkError(index, step, service.RemoveReview(project, strings.ReplaceAll(step.Path, "<project>", project)))
+			if release[job] == nil {
+				finish(job, jobs.StatusFailed, 1)
+			}
+		case "remove", "removeOutput":
+			path := strings.ReplaceAll(step.Path, "<project>", project)
+			if step.Op == "removeOutput" {
+				path = builds[step.Job].output
+			}
+			checkError(index, step, service.RemoveReview(project, path))
+			if step.Error == "" {
+				relative, err := filepath.Rel(project, path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				video := filepath.ToSlash(relative)
+				delete(before, video)
+				delete(before, strings.TrimSuffix(video, ".mp4")+".json")
+				dir := filepath.ToSlash(filepath.Dir(relative))
+				if _, keep := step.Tree[strings.TrimPrefix(mark(dir), "plan/batches/")]; !keep {
+					delete(before, dir)
+				}
+			}
 		case "writeOutput":
-			path := strings.TrimSuffix(outputs[step.Job], ".mp4")
+			path := strings.TrimSuffix(builds[step.Job].output, ".mp4")
 			if step.Suffix == "" {
 				path += ".mp4"
 			} else {
@@ -220,64 +267,39 @@ func TestReviewsGolden(t *testing.T) {
 			if err := os.Chtimes(path, moment, moment); err != nil {
 				t.Fatal(err)
 			}
-		case "removeOutput":
-			checkError(index, step, service.RemoveReview(project, outputs[step.Job]))
 		case "status":
-			if channel := running[step.Job]; channel != nil {
-				close(channel)
-				running[step.Job] = nil
-				service.reviews.mu.Lock()
-				id := service.reviews.jobs[outputs[step.Job]]
-				service.reviews.mu.Unlock()
-				wait(id)
-			}
+			close(release[step.Job])
+			finish(step.Job, jobs.Status(step.Status), 0)
 		default:
 			t.Fatalf("шаг %d: неизвестная операция %s", index, step.Op)
 		}
+		if len(manager.List()) != len(builds) || int(calls.Load()) != len(builds) {
+			t.Fatalf("шаг %d: заданий %d, вызовов %d, ожидалось %d", index, len(manager.List()), calls.Load(), len(builds))
+		}
+		if before != nil && !maps.Equal(before, golden.BundleTree(t, project)) {
+			t.Fatalf("шаг %d %s: изменены посторонние файлы проекта", index, step.Op)
+		}
 		if step.Tree != nil {
-			if got := reviewsTree(t, filepath.Join(project, "plan", "batches"), mark); !reflect.DeepEqual(got, step.Tree) {
+			if got := reviewsTree(t, filepath.Join(project, "plan", "batches"), mark); !maps.Equal(got, step.Tree) {
 				t.Fatalf("шаг %d %s: дерево\n%v\nожидалось\n%v", index, step.Op, got, step.Tree)
 			}
 		}
 	}
 }
 
-// slicesIndex — позиция значения в списке (-1 — нет).
-func slicesIndex(list []string, value string) int {
-	for index, item := range list {
-		if item == value {
-			return index
-		}
-	}
-	return -1
-}
-
-// reviewsTree — дерево папки в формате эталона: ссылки — "symlink", каталоги — "dir", файлы — текст.
+// reviewsTree — представление снимка для эталона списка файлов пробы.
 func reviewsTree(t *testing.T, folder string, mark func(string) string) map[string]string {
 	t.Helper()
 	result := map[string]string{}
-	err := filepath.WalkDir(folder, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil || path == folder {
-			return err
+	for name, entry := range golden.BundleTree(t, folder) {
+		value := entry.Content
+		switch entry.Type {
+		case os.ModeSymlink:
+			value = "symlink"
+		case os.ModeDir:
+			value = "dir"
 		}
-		relative, _ := filepath.Rel(folder, path)
-		name := mark(filepath.ToSlash(relative))
-		switch {
-		case entry.Type()&fs.ModeSymlink != 0:
-			result[name] = "symlink"
-		case entry.IsDir():
-			result[name] = "dir"
-		default:
-			data, err := os.ReadFile(path)
-			if err != nil {
-				return err
-			}
-			result[name] = string(data)
-		}
-		return nil
-	})
-	if err != nil && !os.IsNotExist(err) {
-		t.Fatal(err)
+		result[mark(name)] = value
 	}
 	return result
 }

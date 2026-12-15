@@ -66,7 +66,19 @@ func ReviewOutput(project string, shots []string, now string) string {
 type reviews struct {
 	mu   sync.Mutex
 	jobs map[string]string
+	run  func(context.Context, string, string, []string) (tools.Result, error)
 }
+
+var (
+	errReviewShotsRequired = errors.New(textReviewShotsRequired)
+	errReviewStillBuilding = errors.New(textReviewStillBuilding)
+	errReviewNotFound      = errors.New(textReviewNotFound)
+)
+
+// invalidReviewShotsError сохраняет только отклонённые коды в порядке ввода.
+type invalidReviewShotsError struct{ shots []string }
+
+func (e *invalidReviewShotsError) Error() string { return textInvalidReviewShots(e.shots) }
 
 // BuildReview — checks.buildReview(project, options): задание «Проба M01 M02 …» с шагом
 // build_review --shots … --output <новая папка> [--plan-only]. Пустой набор и неверные коды —
@@ -79,7 +91,7 @@ func (s *Service) BuildReview(project string, options ReviewOptions) (jobs.Info,
 		}
 	}
 	if len(shots) == 0 {
-		return jobs.Info{}, errors.New(textReviewShotsRequired)
+		return jobs.Info{}, errReviewShotsRequired
 	}
 	bad := []string{}
 	for _, shot := range shots {
@@ -88,7 +100,7 @@ func (s *Service) BuildReview(project string, options ReviewOptions) (jobs.Info,
 		}
 	}
 	if len(bad) > 0 {
-		return jobs.Info{}, errors.New(textInvalidReviewShots(bad))
+		return jobs.Info{}, &invalidReviewShotsError{bad}
 	}
 	output := ReviewOutput(project, shots, stamp())
 	args := append(append([]string{"--shots"}, shots...), "--output", output)
@@ -100,7 +112,7 @@ func (s *Service) BuildReview(project string, options ReviewOptions) (jobs.Info,
 	step := jobs.Step{
 		Tool: "build_review", Label: label, Args: args,
 		Run: func(ctx context.Context, journal *jobs.StepContext) error {
-			result, err := tools.RunContext(ctx, project, "build_review", args)
+			result, err := s.reviews.run(ctx, project, "build_review", args)
 			if err != nil {
 				return err
 			}
@@ -141,7 +153,7 @@ func (s *Service) RemoveReview(project, path string) error {
 	id := s.reviews.jobs[video]
 	s.reviews.mu.Unlock()
 	if info, ok := s.jobs.Get(id); ok && info.Status == jobs.StatusRunning {
-		return errors.New(textReviewStillBuilding)
+		return errReviewStillBuilding
 	}
 	list, err := ListReviews(project)
 	if err != nil {
@@ -149,7 +161,7 @@ func (s *Service) RemoveReview(project, path string) error {
 	}
 	index := slices.IndexFunc(list, func(item ReviewInfo) bool { return dynvalue.Resolve(item.Video) == video })
 	if index < 0 {
-		return errors.New(textReviewNotFound)
+		return errReviewNotFound
 	}
 	manifest, err := builtoutput.Checked(project, list[index].Manifest, builtoutput.File)
 	if err != nil {

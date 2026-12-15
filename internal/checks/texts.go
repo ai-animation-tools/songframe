@@ -18,6 +18,7 @@ const (
 	textStatusDescription    = "Показать готовые планы, текущие попытки и очередь согласования. Помогает выбрать следующий план для работы."
 	textAllChecksJobTitle    = "Все проверки"
 	textUpdateViewsJobTitle  = "Обновление карточек и списков"
+	textReviewTitlePrefix    = "Проба "
 	textReviewShotsRequired  = "Выберите хотя бы один план для пробы."
 	textCheckReviewStep      = "Проверка пробы без видео"
 	textBuildReviewStep      = "Сборка пробы стыков"
@@ -46,5 +47,5 @@ func textReviewJobTitle(shots []string, planOnly bool) string {
 	if planOnly {
 		suffix = textReviewPlanOnlySuffix
 	}
-	return "Проба " + strings.Join(shots, " ") + suffix
+	return textReviewTitlePrefix + strings.Join(shots, " ") + suffix
 }

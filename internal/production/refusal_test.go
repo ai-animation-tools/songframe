@@ -5,7 +5,9 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"testing"
 
+	"songframe/internal/mediatest"
 	"songframe/internal/production"
 )
 
@@ -23,17 +25,23 @@ func (e *env) beforeRefusal() func(...string) {
 		if len(e.jobs.List()) != 0 || e.paid() != 0 || e.tokens != tokens {
 			e.t.Fatal("обнаружено задание, отправка или новая оценка при отказе")
 		}
-		log := e.service.Calls("")
-		if len(log) < calls {
-			e.t.Fatal("потерян журнал обращений")
-		}
-		var got []string
-		for _, call := range log[calls:] {
-			got = append(got, call.Value("action").(string))
-		}
-		if !slices.Equal(got, want) {
-			e.t.Fatalf("обращения при отказе %v, нужны %v", got, want)
-		}
+		checkProviderCalls(e.t, e.service, calls, want)
+	}
+}
+
+// checkProviderCalls сверяет только обращения со времени последнего действия.
+func checkProviderCalls(t *testing.T, service *mediatest.Service, count int, want []string) {
+	t.Helper()
+	log := service.Calls("")
+	if len(log) < count {
+		t.Fatal("потерян журнал обращений")
+	}
+	var got []string
+	for _, call := range log[count:] {
+		got = append(got, call.Value("action").(string))
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("обращения к провайдеру %v, нужны %v", got, want)
 	}
 }
 

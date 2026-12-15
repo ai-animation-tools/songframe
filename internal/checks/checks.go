@@ -129,7 +129,7 @@ type Service struct {
 
 // New связывает проверки с менеджером заданий приложения.
 func New(manager *jobs.Manager) *Service {
-	return &Service{jobs: manager, run: tools.Run, reviews: reviews{jobs: map[string]string{}}}
+	return &Service{jobs: manager, run: tools.Run, reviews: reviews{jobs: map[string]string{}, run: tools.RunContext}}
 }
 
 // Run — checks.run(project, id, options): одна проверка заданием «Проверка: <подпись>».

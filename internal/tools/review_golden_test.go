@@ -19,7 +19,7 @@ import (
 )
 
 // Эталоны build-review и production-tools/accept-edit: build_review и приёмка участка
-// accept_shot на синтетическом мини-проекте с настоящим FFmpeg. Медиа результатов сверяются
+// accept_shot на синтетическом мини-проекте с настоящим FFmpeg. Закодированные медиа сверяются
 // побайтно только при той же версии FFmpeg, что записана в эталоне; иначе — сводка ffprobe и рецепт без
 // SHA видео и строки версии.
 
@@ -92,10 +92,8 @@ func runReviewDomain(t *testing.T, name, overlay string) {
 	}
 	version, _ := exec.Command("ffmpeg", "-version").Output()
 	exact := strings.SplitN(string(version), "\n", 2)[0] == domain.FFmpegVersion
-	saved := tools.LocalDir
-	state := t.TempDir()
-	tools.LocalDir = func() (string, error) { return state, nil }
-	t.Cleanup(func() { tools.LocalDir = saved })
+	// Инструменты и журнал публикации комплекта должны использовать один временный профиль.
+	t.Setenv("SONGFRAME_LOCAL_DIR", t.TempDir())
 	savedTemp := buildreview.TempDir
 	t.Cleanup(func() { buildreview.TempDir = savedTemp })
 	for _, c := range domain.Cases {
@@ -255,7 +253,7 @@ func mediaSummary(path string) any {
 	return result
 }
 
-// compareTrees — дерево против эталона; при другой версии FFmpeg у новых MP4 сверяется только
+// compareTrees — дерево против эталона; при другой версии FFmpeg у перекодированных MP4 сверяется только
 // сводка, а JSON — без полей, зависящих от байтов кодирования.
 func compareTrees(t *testing.T, label string, got, want map[string]any, exact bool) {
 	t.Helper()
@@ -272,7 +270,8 @@ func compareTrees(t *testing.T, label string, got, want map[string]any, exact bo
 			compareText(t, label+": "+path, actual.(map[string]any)["text"].(string), text, exact)
 			continue
 		}
-		if isMap && entry["media"] != nil && !exact {
+		// Оригинал копируется без кодирования, его байты не зависят от версии FFmpeg.
+		if isMap && entry["media"] != nil && !exact && filepath.Base(path) != "original.mp4" {
 			if !reflect.DeepEqual(actual.(map[string]any)["media"], entry["media"]) {
 				t.Fatalf("%s: %s: сводка %v, ожидалась %v", label, path, actual, expected)
 			}
@@ -307,7 +306,8 @@ func compareText(t *testing.T, label, got, want string, exact bool) {
 			}
 		}
 	}
-	t.Fatalf("%s:\n%s\nожидалось\n%s", label, got, want)
+	// Различие текста не должно скрывать порчу медиа или ошибку очистки на следующем шаге.
+	t.Errorf("%s:\n%s\nожидалось\n%s", label, got, want)
 }
 
 // stripEncoded — копия JSON без значений, зависящих от версии FFmpeg.

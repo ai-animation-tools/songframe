@@ -3,6 +3,7 @@ package production_test
 import (
 	"encoding/hex"
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -80,7 +81,8 @@ func TestToolsGolden(t *testing.T) {
 	write(filepath.Join(spec, "frame.png"), captureFrame, 0o644)
 	write(filepath.Join(spec, "pricing.json"), inputs.Pricing, 0o644)
 	write(filepath.Join(spec, "spec.json"), inputs.Spec, 0o644)
-	write(filepath.Join(serviceDir, "video.mp4"), []byte("\x00\x00\x00\x18ftypmp42original video bytes"), 0o644)
+	const original = "\x00\x00\x00\x18ftypmp42original video bytes"
+	write(filepath.Join(serviceDir, "video.mp4"), []byte(original), 0o644)
 	write(filepath.Join(bin, "ffprobe"), []byte("#!/bin/sh\nprintf '%s' '"+string(inputs.Probe)+"'\n"), 0o755)
 	write(filepath.Join(bin, "ffmpeg"), []byte("#!/bin/sh\necho 'ffmpeg version test-build'\necho 'built with test'\n"), 0o755)
 	t.Cleanup(mediaproviders.Register("test", mediaproviders.Info{Title: "Тестовый сервис", Kinds: []string{"image", "video"}, Paid: true}))
@@ -96,9 +98,8 @@ func TestToolsGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(service.Register())
-	saved := tools.LocalDir
-	tools.LocalDir = func() (string, error) { return state, nil }
-	t.Cleanup(func() { tools.LocalDir = saved })
+	// Инструменты и журнал публикации комплекта должны использовать один временный профиль.
+	t.Setenv("SONGFRAME_LOCAL_DIR", state)
 	programs := mediacmd.Programs
 	mediacmd.Programs = func() (string, string) { return filepath.Join(bin, "ffmpeg"), filepath.Join(bin, "ffprobe") }
 	t.Cleanup(func() { mediacmd.Programs = programs })
@@ -110,9 +111,27 @@ func TestToolsGolden(t *testing.T) {
 		}
 		return goldenTime.ReplaceAllString(text, "<time>")
 	}
+	// Повтор готовит запрос и может уточнить баланс. Отправка разрешена только на шаге submit.
+	calls := map[string][]string{
+		"regenerate-package": {"account"},
+		"submit":             {"submit"},
+		"watch":              {"poll", "fetch"},
+		"regenerate-asset":   {"account"},
+	}
+	if len(steps) != len(expected) {
+		t.Fatalf("шагов %d, ожиданий %d", len(steps), len(expected))
+	}
 	sha := ""
 	for index, step := range steps {
 		want := expected[index]
+		if step.Label != want.Label {
+			t.Fatalf("шаг %d: %s, ожидался %s", index, step.Label, want.Label)
+		}
+		var before map[string]golden.TreeEntry
+		if want.Code != 0 {
+			before = golden.BundleTree(t, project)
+		}
+		count := len(service.Calls(""))
 		if step.Label == "submit" {
 			var attempt struct {
 				RequestSHA string `json:"request_sha256"`
@@ -134,6 +153,18 @@ func TestToolsGolden(t *testing.T) {
 		}
 		if result.Code == nil || *result.Code != want.Code {
 			t.Fatalf("%s: код %v, ожидался %d; stderr %q", step.Label, result.Code, want.Code, result.Stderr)
+		}
+		checkProviderCalls(t, service, count, calls[step.Label])
+		if before != nil && !maps.Equal(before, golden.BundleTree(t, project)) {
+			t.Fatalf("%s: отказ изменил проект", step.Label)
+		}
+		if step.Label == "accept" || step.Label == "regenerate-asset" {
+			for _, name := range []string{"original.mp4", "video.mp4"} {
+				data, err := os.ReadFile(filepath.Join(project, "assets/shots/M03", name))
+				if err != nil || string(data) != original {
+					t.Fatalf("%s: %s не совпадает с оригиналом: %v", step.Label, name, err)
+				}
+			}
 		}
 		if got := mark(result.Stdout); got != want.Stdout {
 			t.Fatalf("%s: stdout\n%s\nожидался\n%s", step.Label, got, want.Stdout)

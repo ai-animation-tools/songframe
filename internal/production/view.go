@@ -227,7 +227,7 @@ func manualProvider(selected string) bool {
 // запускаются.
 func regenerateProblem(project, shot string, packages []*PackageView, selected string) string {
 	if selected == "" {
-		return textRetryProviderRequired(shot)
+		return TextRetryProviderRequired(shot)
 	}
 	compare := func(value any) string {
 		provider, _ := value.(string)
@@ -409,7 +409,7 @@ func ViewProduction(project string) (View, error) {
 		view.Problems = append(view.Problems, textOrphanPackages(strings.Join(orphans, ", ")))
 	}
 	for _, item := range broken {
-		view.Problems = append(view.Problems, textBrokenPackageBlocksQueue(item.Relative, item.Reason))
+		view.Problems = append(view.Problems, TextBrokenPackageBlocksQueue(item.Relative, item.Reason))
 	}
 	// Расход планов для бейджей списка; повреждённый журнал — проблема страницы, а не отказ вида.
 	if entries, err := spend.Entries(project); err != nil {
@@ -480,14 +480,14 @@ func shotProduction(project string, scene any, id string, packages []*PackageVie
 		}
 	case hasManifest:
 		if video != nil {
-			stageLabel = textAcceptedVideoSaved
+			stageLabel = TextAcceptedVideoSaved
 		} else {
 			stageLabel = textAcceptedVideoMissing
 		}
 	case len(mine) > 0:
 		stageLabel = mine[0].StageLabel
 	default:
-		stageLabel = textNotStarted
+		stageLabel = TextNotStarted
 	}
 	for _, pkg := range mine {
 		if pending := pkg.Pending(); pending != nil {
@@ -495,7 +495,7 @@ func shotProduction(project string, scene any, id string, packages []*PackageVie
 			if hasManifest {
 				stageLabel = textAcceptedDecisionPending(question)
 			} else {
-				stageLabel = textDecisionPending(question)
+				stageLabel = TextDecisionPending(question)
 			}
 			break
 		}

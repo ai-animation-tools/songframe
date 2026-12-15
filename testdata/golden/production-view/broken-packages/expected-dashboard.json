@@ -27,7 +27,7 @@
         }
       ],
       "state": "completed",
-      "stageLabel": "принят, монтажное видео сохранено",
+      "stageLabel": {"key": "acceptedVideo"},
       "asset": {
         "dir": "<project>/assets/shots/M01",
         "video": "<project>/assets/shots/M01/video.mp4",
@@ -171,7 +171,7 @@
         }
       ],
       "state": "completed",
-      "stageLabel": "принят, монтажное видео сохранено",
+      "stageLabel": {"key": "acceptedVideo"},
       "asset": {
         "dir": "<project>/assets/shots/M02",
         "video": "<project>/assets/shots/M02/video.mp4",
@@ -320,11 +320,11 @@
         }
       ],
       "state": "progress",
-      "stageLabel": "ждёт вашего решения: Утвердить опоры?",
+      "stageLabel": {"key": "decisionPending", "question": "Утвердить опоры?"},
       "asset": null,
       "package": {
         "dir": "<project>/plan/batches/M03-attempt-01",
-        "stageLabel": "опоры на согласовании",
+        "stageLabel": {"key": "keyframesReview"},
         "prompt": "Бумажные фонарики качаются на ветру у воды, общий план сбоку.\n",
         "request": null,
         "preview": []
@@ -436,8 +436,8 @@
           "imagePath": "<project>/source/locations/pier.png"
         }
       ],
-      "state": "planned",
-      "stageLabel": "постановка есть, работа не начата",
+      "state": "unknown",
+      "stageLabel": {"key": "notStarted"},
       "asset": null,
       "package": null,
       "packagesCount": 0,
@@ -547,7 +547,7 @@
         }
       ],
       "state": "planned",
-      "stageLabel": "постановка есть, работа не начата",
+      "stageLabel": {"key": "notStarted"},
       "asset": null,
       "package": null,
       "packagesCount": 0,
@@ -630,10 +630,12 @@
     "total": 5,
     "completed": 2,
     "stale": 0,
-    "progress": 1,
-    "planned": 2,
+    "progress": 2,
+    "planned": 1,
     "duration": 30,
     "completedSeconds": 12
   },
-  "problems": []
+  "problems": [
+    {"key": "brokenWorkflow", "path": "plan/batches/M04-bad"}
+  ]
 }

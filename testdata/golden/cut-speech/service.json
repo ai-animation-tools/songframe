@@ -18,7 +18,7 @@
         "relative": "plan/batches/M03-attempt-01",
         "shot": "M03",
         "stage": "keyframes_review",
-        "stageLabel": "опоры на согласовании",
+        "stageLabel": {"key": "keyframesReview"},
         "waitReason": null,
         "mode": "shot",
         "retryOf": null,
@@ -107,7 +107,7 @@
         "relative": "plan/batches/M03-attempt-01",
         "shot": "M03",
         "stage": "keyframes_review",
-        "stageLabel": "опоры на согласовании",
+        "stageLabel": {"key": "keyframesReview"},
         "waitReason": null,
         "mode": "shot",
         "retryOf": null,
@@ -196,7 +196,7 @@
         "relative": "plan/batches/M03-attempt-01",
         "shot": "M03",
         "stage": "keyframes_review",
-        "stageLabel": "опоры на согласовании",
+        "stageLabel": {"key": "keyframesReview"},
         "waitReason": null,
         "mode": "shot",
         "retryOf": null,
@@ -279,7 +279,7 @@
         "start": 3,
         "end": 3
       },
-      "error": "Конец среза должен быть позже начала, границы — неотрицательные секунды.",
+      "error": {"key": "bounds"},
       "audio": {
         "audio-recipe.json": {
           "text": "{\n  \"schema_version\": 1,\n  \"source\": {\n    \"path\": \"source/track.mp3\",\n    \"sha256\": \"d9a1e87ce1414c8e86e5b58a38cd7efaa8e5c68e3a34e14989d1e0b8f9167640\",\n    \"bytes\": 120416\n  },\n  \"source_interval_seconds\": [\n    12.1,\n    12.3\n  ],\n  \"interval_end_exclusive\": true,\n  \"sample_rate\": 44100,\n  \"channels\": 2,\n  \"sample_width_bytes\": 2,\n  \"start_sample\": 533610,\n  \"end_sample_exclusive\": 542430,\n  \"output\": {\n    \"path\": \"speech.wav\",\n    \"sha256\": \"84b240e3f1ec8afbe489522c49bfa9ae0860ea7adf896badd50baa96e8f41535\",\n    \"bytes\": 35324\n  },\n  \"processing\": \"Декодирование полного MP3 в PCM s16le, затем срез по номерам сэмплов; без фильтров, нормализации и изменения скорости.\",\n  \"shot\": \"M03\",\n  \"timing_lines\": [\n    {\n      \"id\": 2,\n      \"source_line\": 3,\n      \"text\": \"Ветер качает бумажные огни\",\n      \"start\": 12.0,\n      \"end\": 16.0,\n      \"note\": null\n    }\n  ]\n}\n"
@@ -297,7 +297,7 @@
         "start": -1,
         "end": 2
       },
-      "error": "Конец среза должен быть позже начала, границы — неотрицательные секунды.",
+      "error": {"key": "bounds"},
       "audio": {
         "audio-recipe.json": {
           "text": "{\n  \"schema_version\": 1,\n  \"source\": {\n    \"path\": \"source/track.mp3\",\n    \"sha256\": \"d9a1e87ce1414c8e86e5b58a38cd7efaa8e5c68e3a34e14989d1e0b8f9167640\",\n    \"bytes\": 120416\n  },\n  \"source_interval_seconds\": [\n    12.1,\n    12.3\n  ],\n  \"interval_end_exclusive\": true,\n  \"sample_rate\": 44100,\n  \"channels\": 2,\n  \"sample_width_bytes\": 2,\n  \"start_sample\": 533610,\n  \"end_sample_exclusive\": 542430,\n  \"output\": {\n    \"path\": \"speech.wav\",\n    \"sha256\": \"84b240e3f1ec8afbe489522c49bfa9ae0860ea7adf896badd50baa96e8f41535\",\n    \"bytes\": 35324\n  },\n  \"processing\": \"Декодирование полного MP3 в PCM s16le, затем срез по номерам сэмплов; без фильтров, нормализации и изменения скорости.\",\n  \"shot\": \"M03\",\n  \"timing_lines\": [\n    {\n      \"id\": 2,\n      \"source_line\": 3,\n      \"text\": \"Ветер качает бумажные огни\",\n      \"start\": 12.0,\n      \"end\": 16.0,\n      \"note\": null\n    }\n  ]\n}\n"
@@ -315,7 +315,7 @@
         "start": 29,
         "end": 31
       },
-      "error": "Предупреждение: у M03 в сценарии lipsync=false.\nСрез выходит за конец песни: 30.000 с.",
+      "stderr": "Предупреждение: у M03 в сценарии lipsync=false.\nСрез выходит за конец песни: 30.000 с.",
       "audio": {}
     },
     {
@@ -331,7 +331,7 @@
         "relative": "plan/batches/M03-attempt-01",
         "shot": "M03",
         "stage": "keyframes_review",
-        "stageLabel": "опоры на согласовании",
+        "stageLabel": {"key": "keyframesReview"},
         "waitReason": null,
         "mode": "shot",
         "retryOf": null,
@@ -413,7 +413,7 @@
       "write": {
         "plan/audio/timing.json": "{\n  \"version\": 2,\n  \"status\": \"Разметка образца: границы заданы вручную и подтверждены\",\n  \"source\": \"source/track.mp3\",\n  \"sha256\": \"d9a1e87ce1414c8e86e5b58a38cd7efaa8e5c68e3a34e14989d1e0b8f9167640\",\n  \"duration_decoded\": 30,\n  \"duration_container\": 30.040816,\n  \"clock\": \"Секунды от начала декодированного звука, не SMPTE\",\n  \"lines\": [],\n  \"sections\": [\n    {\n      \"name\": \"Вступление\",\n      \"start\": 0,\n      \"end\": 8\n    },\n    {\n      \"name\": \"Куплет\",\n      \"start\": 8,\n      \"end\": 20\n    },\n    {\n      \"name\": \"Проигрыш\",\n      \"start\": 20,\n      \"end\": 30\n    }\n  ]\n}\n"
       },
-      "error": "Предупреждение: у M03 в сценарии lipsync=false.\nВ окне плана нет строк разметки; задайте границы явно через --start и --end.",
+      "stderr": "Предупреждение: у M03 в сценарии lipsync=false.\nВ окне плана нет строк разметки; задайте границы явно через --start и --end.",
       "audio": {}
     },
     {
@@ -432,7 +432,7 @@
         "relative": "plan/batches/M03-attempt-01",
         "shot": "M03",
         "stage": "keyframes_review",
-        "stageLabel": "опоры на согласовании",
+        "stageLabel": {"key": "keyframesReview"},
         "waitReason": null,
         "mode": "shot",
         "retryOf": null,
@@ -511,7 +511,7 @@
     {
       "label": "submitted",
       "packageDir": "plan/batches/M03-attempt-02",
-      "error": "Запрос этой попытки уже отправлен: её WAV менять нельзя. Подготовьте новую попытку.",
+      "error": {"key": "submitted"},
       "audio": {
         "audio-recipe.json": {
           "text": "{\n  \"schema_version\": 1,\n  \"source\": {\n    \"path\": \"source/track.mp3\",\n    \"sha256\": \"d9a1e87ce1414c8e86e5b58a38cd7efaa8e5c68e3a34e14989d1e0b8f9167640\",\n    \"bytes\": 120416\n  },\n  \"source_interval_seconds\": [\n    0.0,\n    0.000997732426303855\n  ],\n  \"interval_end_exclusive\": true,\n  \"sample_rate\": 44100,\n  \"channels\": 2,\n  \"sample_width_bytes\": 2,\n  \"start_sample\": 0,\n  \"end_sample_exclusive\": 44,\n  \"output\": {\n    \"path\": \"speech.wav\",\n    \"sha256\": \"76f28f887f29702880fbaacc28322298767dffabf5908cfcd7fd0db5a2e18658\",\n    \"bytes\": 220\n  },\n  \"processing\": \"Декодирование полного MP3 в PCM s16le, затем срез по номерам сэмплов; без фильтров, нормализации и изменения скорости.\",\n  \"shot\": \"M03\",\n  \"timing_lines\": [\n    {\n      \"id\": 2,\n      \"source_line\": 3,\n      \"text\": \"Ветер качает бумажные огни\",\n      \"start\": 12.0,\n      \"end\": 16.0,\n      \"note\": null\n    }\n  ]\n}\n"
@@ -525,7 +525,7 @@
     {
       "label": "empty-workflow",
       "packageDir": "plan/batches/M04-empty",
-      "error": "Пакет не найден.",
+      "error": {"key": "missing"},
       "audio": {
         "audio-recipe.json": {
           "text": "{\n  \"schema_version\": 1,\n  \"source\": {\n    \"path\": \"source/track.mp3\",\n    \"sha256\": \"d9a1e87ce1414c8e86e5b58a38cd7efaa8e5c68e3a34e14989d1e0b8f9167640\",\n    \"bytes\": 120416\n  },\n  \"source_interval_seconds\": [\n    0.0,\n    0.000997732426303855\n  ],\n  \"interval_end_exclusive\": true,\n  \"sample_rate\": 44100,\n  \"channels\": 2,\n  \"sample_width_bytes\": 2,\n  \"start_sample\": 0,\n  \"end_sample_exclusive\": 44,\n  \"output\": {\n    \"path\": \"speech.wav\",\n    \"sha256\": \"76f28f887f29702880fbaacc28322298767dffabf5908cfcd7fd0db5a2e18658\",\n    \"bytes\": 220\n  },\n  \"processing\": \"Декодирование полного MP3 в PCM s16le, затем срез по номерам сэмплов; без фильтров, нормализации и изменения скорости.\",\n  \"shot\": \"M03\",\n  \"timing_lines\": [\n    {\n      \"id\": 2,\n      \"source_line\": 3,\n      \"text\": \"Ветер качает бумажные огни\",\n      \"start\": 12.0,\n      \"end\": 16.0,\n      \"note\": null\n    }\n  ]\n}\n"
@@ -539,7 +539,7 @@
     {
       "label": "not-a-package",
       "packageDir": "plan/audio",
-      "error": "Выберите обычную папку рабочего пакета в plan/batches или plan/awaiting.",
+      "error": {"key": "folder"},
       "audio": {
         "audio-recipe.json": {
           "text": "{\n  \"schema_version\": 1,\n  \"source\": {\n    \"path\": \"source/track.mp3\",\n    \"sha256\": \"d9a1e87ce1414c8e86e5b58a38cd7efaa8e5c68e3a34e14989d1e0b8f9167640\",\n    \"bytes\": 120416\n  },\n  \"source_interval_seconds\": [\n    0.0,\n    0.000997732426303855\n  ],\n  \"interval_end_exclusive\": true,\n  \"sample_rate\": 44100,\n  \"channels\": 2,\n  \"sample_width_bytes\": 2,\n  \"start_sample\": 0,\n  \"end_sample_exclusive\": 44,\n  \"output\": {\n    \"path\": \"speech.wav\",\n    \"sha256\": \"76f28f887f29702880fbaacc28322298767dffabf5908cfcd7fd0db5a2e18658\",\n    \"bytes\": 220\n  },\n  \"processing\": \"Декодирование полного MP3 в PCM s16le, затем срез по номерам сэмплов; без фильтров, нормализации и изменения скорости.\",\n  \"shot\": \"M03\",\n  \"timing_lines\": [\n    {\n      \"id\": 2,\n      \"source_line\": 3,\n      \"text\": \"Ветер качает бумажные огни\",\n      \"start\": 12.0,\n      \"end\": 16.0,\n      \"note\": null\n    }\n  ]\n}\n"

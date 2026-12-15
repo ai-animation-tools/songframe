@@ -178,7 +178,7 @@ func prepareCase(t *testing.T, c golden.Case) toolCase {
 func (run toolCase) checkStreams(t *testing.T, result tools.Result, sortedStdout bool) {
 	t.Helper()
 	if want := run.expected.Value("code").(toolrt.Int).String(); result.Code == nil || want != toolrt.NewInt(int64(*result.Code)).String() {
-		t.Errorf("код завершения: ожидалось %s, получено %v (stderr %s)", want, result.Code, result.Stderr)
+		t.Errorf("код завершения: ожидалось %s, получено %v (stderr %s)", want, result, result.Stderr)
 	}
 	want, got := golden.ValueString(t, run.expected, "stdout"), run.markers.text(result.Stdout)
 	if sortedStdout {
@@ -219,6 +219,11 @@ func (run toolCase) snapshot(t *testing.T) snapshot {
 // изменённых файлов с files/ и tmp-files/ эталона (пути — маркерами).
 func (run toolCase) checkTree(t *testing.T, c golden.Case, before snapshot) {
 	t.Helper()
+	if run.spec.Value("project") == nil {
+		if _, err := os.Lstat(run.root); !os.IsNotExist(err) {
+			t.Errorf("ожидался отсутствующий каталог проекта: %v", err)
+		}
+	}
 	after := run.snapshot(t)
 	gotFiles, gotDirs, gotModes := map[string]string{}, map[string]string{}, map[string]string{}
 	diff := func(prefix, store string, old, new map[string]treeEntry, oldDirs, newDirs map[string]bool) {
@@ -293,13 +298,46 @@ func TestShotWorkflowGolden(t *testing.T) {
 					t.Skipf("адаптер %s не объявляет предел промпта", provider)
 				}
 			}
-			before := run.snapshot(t)
-			result, err := tools.Run(run.root, c.Call, run.markers.substitute(run.spec.Value("args").([]any)))
-			if err != nil {
-				t.Fatalf("tools.Run: %v", err)
+			args := run.markers.substitute(run.spec.Value("args").([]any))
+			if run.spec.Value("project") != nil && len(args) > 0 && (args[0] == "show" || args[0] == "check") {
+				golden.ExpectUnchanged(t, run.root)
 			}
-			run.checkStreams(t, result, false)
-			run.checkTree(t, c, before)
+			check := func() {
+				t.Helper()
+				before := run.snapshot(t)
+				result, err := tools.Run(run.root, c.Call, args)
+				if err != nil {
+					t.Fatalf("tools.Run: %v", err)
+				}
+				run.checkStreams(t, result, false)
+				run.checkTree(t, c, before)
+			}
+			check()
+
+			// Если пропустить запрет перехода, исходная команда всё равно
+			// откажет из-за отсутствия запроса или записи об отправке.
+			// Повторяем с недостающим файлом из успешного случая.
+			var source, file string
+			switch c.Name {
+			case "stage-skip":
+				source, file = "stage-request", "request/request.json"
+				args = append(args, "--request-dir", "request")
+			case "stage-image-submitted-no-send":
+				source, file = "stage-image-submitted", "image-01/attempt.json"
+			default:
+				return
+			}
+			relative := "plan/batches/M03-attempt-01/" + file
+			data := golden.ReadFile(t, "shot-workflow", source+"/overlay/"+relative)
+			target := filepath.Join(run.root, relative)
+			if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(target, data, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			golden.ExpectUnchanged(t, run.root)
+			check()
 		})
 	}
 }
@@ -316,6 +354,7 @@ func TestVerifyAssetReplayGolden(t *testing.T) {
 			if (ffmpegErr != nil || ffprobeErr != nil) && strings.Contains(golden.ValueString(t, run.expected, "stdout"), "RMS=") {
 				t.Skip("нет ffmpeg/ffprobe")
 			}
+			golden.ExpectUnchanged(t, run.root)
 			before := run.snapshot(t)
 			result, err := tools.Run(run.root, c.Call, run.markers.substitute(run.spec.Value("args").([]any)))
 			if err != nil {
@@ -323,16 +362,18 @@ func TestVerifyAssetReplayGolden(t *testing.T) {
 			}
 			run.checkStreams(t, result, true)
 			run.checkTree(t, c, before)
-			report, err := os.ReadFile(filepath.Join(run.out, "report.json"))
+			files := golden.TreeFiles(t, run.out)
 			switch want := run.expected.Value("report").(type) {
 			case nil:
-				if err == nil {
-					t.Errorf("отчёт не должен создаваться")
+				if len(files) != 0 {
+					t.Errorf("при отказе или справке созданы файлы: %d", len(files))
 				}
 			case string:
-				if err != nil || string(report) != want {
-					t.Errorf("отчёт (%v):\n--- ожидалось\n%s\n--- получено\n%s", err, want, report)
+				if len(files) != 1 || string(files["report.json"]) != want {
+					t.Errorf("ожидался только report.json с содержимым эталона, файлов: %d, отчёт: %s", len(files), files["report.json"])
 				}
+			default:
+				t.Fatal("ожидался текст отчёта или null")
 			}
 		})
 	}

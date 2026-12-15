@@ -10,6 +10,6 @@
     "completedSeconds": 0
   },
   "problems": [
-    "Сначала нужен сценарий. Создайте его на странице «Сценарий»."
+    {"key": "scenarioRequired"}
   ]
 }

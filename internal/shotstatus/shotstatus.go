@@ -148,6 +148,9 @@ func shotOf(directory string, documents ...*toolrt.Dict) any {
 	return nil
 }
 
+// TextWorkflowNotObject — документ попытки не удалось прочитать как объект.
+const TextWorkflowNotObject = "workflow.json повреждён: ожидается объект"
+
 // packageState — этап одного пакета очереди или попытки; nil — в папке
 // нет workflow.json. Отсутствие документа в распознанной папке учитывает workPackages.
 func packageState(directory string, fingerprints map[string]string) (*pkg, error) {
@@ -162,7 +165,7 @@ func packageState(directory string, fingerprints map[string]string) (*pkg, error
 	}
 	workflowDoc := workflow.dict()
 	if workflowDoc == nil {
-		return broken("workflow.json повреждён: ожидается объект")
+		return broken(TextWorkflowNotObject)
 	}
 	shot, hasShot := workflowDoc.Value("shot").(string)
 	raw, hasStage := workflowDoc.Value("stage").(string)

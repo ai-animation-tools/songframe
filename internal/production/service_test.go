@@ -861,19 +861,36 @@ func TestRegenerateManualLipSync(t *testing.T) {
 // по-прежнему отклоняет, без открытого вопроса отказывает, как устаревший токен.
 func TestDecideOpen(t *testing.T) {
 	e := newEnv(t, "test-video")
-	if err := e.prod.DecideOpen(e.project, e.pkg, "send", ""); err == nil {
-		t.Fatal("send через ответ операции должен отклоняться")
+	// Даже вызов инструмента без записи был бы лишним при отказе.
+	guard := production.New(production.Options{Jobs: e.jobs, Run: func(_ context.Context, _, name string, args []string) (tools.Result, error) {
+		t.Fatalf("при отказе вызван %s %q", name, args)
+		return tools.Result{}, nil
+	}})
+	refused := func(want string, action func() error) {
+		t.Helper()
+		check := e.beforeRefusal()
+		if err := action(); err == nil || err.Error() != want {
+			t.Fatalf("ожидался отказ %q, получено %v", want, err)
+		}
+		check()
 	}
+	token := e.view().DecisionToken
+	refused(production.SeparateCostConfirmation, func() error {
+		return guard.DecideOpen(e.project, e.pkg, "send", "")
+	})
+	refused(production.RefreshQuestion, func() error {
+		return guard.Decide(e.project, e.pkg, "revise", "короче", "", "")
+	})
 	if err := e.prod.DecideOpen(e.project, e.pkg, "revise", "короче"); err != nil {
 		t.Fatal(err)
 	}
-	view := e.view()
-	if pending := view.Pending(); pending != nil && pending.Stage == "request_choice" {
-		t.Fatalf("вопрос об отправке остался открытым: %+v", pending)
+	if e.view().Pending() != nil {
+		t.Fatal("вопрос остался открытым после ответа")
 	}
-	if view.Pending() == nil {
-		if err := e.prod.DecideOpen(e.project, e.pkg, "approve", ""); err == nil {
-			t.Fatal("ответ без открытого вопроса должен отклоняться")
-		}
-	}
+	refused(production.DecisionMaterialsChanged, func() error {
+		return guard.Decide(e.project, e.pkg, "approve", "", token, "")
+	})
+	refused(production.RefreshQuestion, func() error {
+		return guard.DecideOpen(e.project, e.pkg, "approve", "")
+	})
 }

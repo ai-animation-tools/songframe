@@ -27,7 +27,7 @@
         }
       ],
       "state": "planned",
-      "stageLabel": "постановка есть, работа не начата",
+      "stageLabel": {"key": "notStarted"},
       "asset": null,
       "package": null,
       "packagesCount": 0,
@@ -127,7 +127,7 @@
         }
       ],
       "state": "completed",
-      "stageLabel": "принят, монтажное видео сохранено",
+      "stageLabel": {"key": "acceptedVideo"},
       "asset": {
         "dir": "<project>/assets/shots/M02",
         "video": "<project>/assets/shots/M02/video.mp4",
@@ -276,11 +276,11 @@
         }
       ],
       "state": "progress",
-      "stageLabel": "ждёт вашего решения: Утвердить опоры?",
+      "stageLabel": {"key": "decisionPending", "question": "Утвердить опоры?"},
       "asset": null,
       "package": {
         "dir": "<project>/plan/batches/M03-attempt-01",
-        "stageLabel": "опоры на согласовании",
+        "stageLabel": {"key": "keyframesReview"},
         "prompt": "Бумажные фонарики качаются на ветру у воды, общий план сбоку.\n",
         "request": null,
         "preview": []
@@ -393,7 +393,7 @@
         }
       ],
       "state": "planned",
-      "stageLabel": "постановка есть, работа не начата",
+      "stageLabel": {"key": "notStarted"},
       "asset": null,
       "package": null,
       "packagesCount": 0,
@@ -503,7 +503,7 @@
         }
       ],
       "state": "planned",
-      "stageLabel": "постановка есть, работа не начата",
+      "stageLabel": {"key": "notStarted"},
       "asset": null,
       "package": null,
       "packagesCount": 0,

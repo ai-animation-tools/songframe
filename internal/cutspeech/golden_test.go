@@ -82,27 +82,9 @@ func ffmpegVersion(t *testing.T) string {
 	return strings.SplitN(string(out), "\n", 2)[0]
 }
 
-func snapshot(t *testing.T, root string) map[string][]byte {
-	t.Helper()
-	files := map[string][]byte{}
-	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
-		if err != nil || info.IsDir() {
-			return err
-		}
-		data, err := os.ReadFile(path)
-		rel, _ := filepath.Rel(root, path)
-		files[filepath.ToSlash(rel)] = data
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return files
-}
-
 func copyDir(t *testing.T, from, to string) {
 	t.Helper()
-	for rel, data := range snapshot(t, from) {
+	for rel, data := range golden.TreeFiles(t, from) {
 		target := filepath.Join(to, filepath.FromSlash(rel))
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			t.Fatal(err)
@@ -163,8 +145,7 @@ func TestGolden(t *testing.T) {
 			normalize := func(text string) string {
 				return strings.ReplaceAll(strings.ReplaceAll(text, resolved, "<project>"), project, "<project>")
 			}
-			versionText := false
-			before := snapshot(t, project)
+			before := golden.TreeFiles(t, project)
 			for number, step := range item.Steps {
 				path := func(rel string) string { return filepath.Join(project, filepath.FromSlash(rel)) }
 				switch {
@@ -225,30 +206,31 @@ func TestGolden(t *testing.T) {
 				if *result.Code != wantCode {
 					t.Errorf("шаг %d %v: код %d, ожидался %d (stderr %q)", number, step.Run, *result.Code, wantCode, gotStderr)
 				}
-				if step.FFmpegText && !sameFFmpeg {
-					versionText = true
-					if !strings.HasPrefix(gotStderr, strings.SplitN(wantStderr, ":", 2)[0]) {
-						t.Errorf("шаг %d: stderr %q, ожидалось начало %q", number, gotStderr, wantStderr)
-					}
-					continue
+				if step.FFmpegText && !sameFFmpeg && wantCode == 0 {
+					wantStdout = item.resampledRecipe(t, project, wantStdout)
 				}
 				if gotStdout != wantStdout {
 					t.Errorf("шаг %d %v: stdout\n%s\nожидалось\n%s", number, step.Run, gotStdout, wantStdout)
 				}
-				if gotStderr != wantStderr {
+				if step.FFmpegText && !sameFFmpeg && wantCode != 0 {
+					prefix, _, _ := strings.Cut(wantStderr, ":")
+					if !strings.HasPrefix(gotStderr, prefix+":") {
+						t.Errorf("шаг %d: stderr %q, ожидалось начало %q", number, gotStderr, prefix)
+					}
+				} else if gotStderr != wantStderr {
 					t.Errorf("шаг %d %v: stderr\n%q\nожидалось\n%q", number, step.Run, gotStderr, wantStderr)
 				}
-			}
-			if versionText {
-				return
 			}
 			want := item.Files
 			if item.Refusal != "" {
 				want = map[string]goldenFile{}
 			}
-			after := snapshot(t, project)
+			after := golden.TreeFiles(t, project)
 			names := map[string]bool{}
 			for name := range before {
+				names[name] = true
+			}
+			for name := range want {
 				names[name] = true
 			}
 			for name := range after {
@@ -285,4 +267,27 @@ func TestGolden(t *testing.T) {
 			}
 		})
 	}
+}
+
+// resampledRecipe меняет только зависящее от версии значение. Имена,
+// число байтов и весь остальной текст по-прежнему задаёт эталон.
+func (item goldenCase) resampledRecipe(t *testing.T, project, stdout string) string {
+	t.Helper()
+	for path, file := range item.Files {
+		if filepath.Base(path) != "speech.wav" {
+			continue
+		}
+		wav, err := os.ReadFile(filepath.Join(project, path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256(wav)
+		digest := hex.EncodeToString(sum[:])
+		recipe := item.Files[filepath.ToSlash(filepath.Join(filepath.Dir(path), "audio-recipe.json"))].Text
+		*recipe = strings.Replace(*recipe, file.SHA256, digest, 1)
+		stdout = strings.Replace(stdout, file.SHA256, digest, 1)
+		file.SHA256 = digest
+		item.Files[path] = file
+	}
+	return stdout
 }

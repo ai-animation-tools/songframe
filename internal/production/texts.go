@@ -11,16 +11,19 @@ import (
 // устаревания и отказы. Сообщения ошибок и подписи — часть контракта полей API и эталонов, поэтому
 // меняются только вместе с ними.
 
-// stageLabels — подписи этапов (stage) workflow.json пакета для вида производства.
 // textDescriptionAccepted — метка попытки с принятым описанием до первой опоры.
 const textDescriptionAccepted = "описание принято"
 
 // textPromptApproved — метка попытки с утверждённым видеопромптом до подготовки запроса.
 const textPromptApproved = "видеопромпт утверждён"
 
+// TextKeyframesReview — подпись попытки на шаге согласования опор.
+const TextKeyframesReview = "опоры на согласовании"
+
+// stageLabels — подписи этапов (stage) workflow.json пакета для вида производства.
 var stageLabels = map[string]string{
 	"description_review":   "описание на согласовании",
-	"keyframes_review":     "опоры на согласовании",
+	"keyframes_review":     TextKeyframesReview,
 	"prompt_review":        "видеопромпт на согласовании",
 	"request_choice":       "запрос на подтверждении",
 	"image_request_choice": "запрос изображения на подтверждении",
@@ -70,6 +73,12 @@ const SceneChanged = "Постановка или унаследованное �
 // TextScenarioRequired — commonTexts.scenario.requiredForWork.
 const TextScenarioRequired = "Сначала нужен сценарий. Создайте его на странице «Сценарий»."
 
+// TextAcceptedVideoSaved — подпись плана с доступным принятым монтажом.
+const TextAcceptedVideoSaved = "принят, монтажное видео сохранено"
+
+// TextNotStarted — подпись плана без пакета и принятого монтажа.
+const TextNotStarted = "постановка есть, работа не начата"
+
 const (
 	textRequestProviderMissing       = "В сохранённом запросе не указан провайдер."
 	textImageKindRequired            = "Активный запрос опоры должен иметь kind=image."
@@ -81,9 +90,7 @@ const (
 	textPackageFolderRequired        = "Выберите обычную папку рабочего пакета в plan/batches или plan/awaiting."
 	textBrokenWorkflowMissing        = "нет workflow.json: папка осталась после прерванной операции"
 	textAcceptedOldScene             = "принят по прежней постановке: нужно новое производство"
-	textAcceptedVideoSaved           = "принят, монтажное видео сохранено"
 	textAcceptedVideoMissing         = "принят, файл монтажного видео отсутствует"
-	textNotStarted                   = "постановка есть, работа не начата"
 	textPackageBusy                  = "Для этого пакета уже выполняется операция. Дождитесь её завершения."
 	textRequestChanged               = "Показанный запрос изменился. Откройте подтверждение заново."
 	textAttemptNotPrepared           = "Эта попытка уже отправлялась или не готова к отправке."
@@ -217,7 +224,9 @@ func textAttentionResult(name string) string {
 func textAttentionImage(name string) string {
 	return name + ": изображение получено, выберите опору"
 }
-func textRetryProviderRequired(shot string) string {
+
+// TextRetryProviderRequired — причина недоступности повтора до выбора провайдера.
+func TextRetryProviderRequired(shot string) string {
 	return shot + ": сначала выберите провайдера видео в настройках проекта."
 }
 func textRetryOriginalProviderMissing(shot string) string {
@@ -241,13 +250,17 @@ func textRetrySnapshotUnreadable(shot string) string {
 func textAcceptedDecisionPending(question string) string {
 	return "принят; новая попытка ждёт решения: " + question
 }
-func textDecisionPending(question string) string {
+
+// TextDecisionPending — подпись плана с вопросом открытой попытки.
+func TextDecisionPending(question string) string {
 	return "ждёт вашего решения: " + question
 }
 func textOrphanPackages(packages string) string {
 	return "Пакеты планов, которых нет в сценарии: " + packages + "."
 }
-func textBrokenPackageBlocksQueue(path, reason string) string {
+
+// TextBrokenPackageBlocksQueue — диагностика папки в производстве и сводке.
+func TextBrokenPackageBlocksQueue(path, reason string) string {
 	return path + ": " + reason + ". Папка мешает сохранению в очередь; удалите её в очереди или у плана."
 }
 

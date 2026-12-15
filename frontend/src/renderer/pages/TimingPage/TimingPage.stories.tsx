@@ -1,4 +1,5 @@
 /** Настоящая страница проверяет свободный ввод, сохранение и повторное чтение отдельной локальной модели. */
+import { sourceLineButton } from '../../testing/timingStories';
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -59,7 +60,7 @@ export const Regular: Story = {
 
 /** Клики по source_line различают одинаковые припевы и раскрывают единственную рабочую строку. */
 async function selectSource(canvasElement: HTMLElement, number: number): Promise<void> {
-  await userEvent.click(await within(canvasElement).findByRole('button', { name: new RegExp(`^Строка текста ${number} `) }));
+  await userEvent.click(await within(canvasElement).findByRole('button', sourceLineButton(number)));
 }
 
 async function openAutomatic(canvasElement: HTMLElement): Promise<void> {
@@ -92,8 +93,15 @@ export const ReplacedTrackPreservesTiming: Story = {
     await userEvent.clear(note);
     await userEvent.type(note, 'Уточнить начало');
     await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
-    await expect(await canvas.findByText(timingTexts.main.trackRecalculate)).toBeVisible();
-    await expect(note).toHaveValue('Уточнить начало');
+    const failure = await canvas.findByRole('alert', { name: timingTexts.saveProblemsTitle });
+    await expect(within(failure).getByText(timingTexts.main.trackRecalculate)).toBeVisible();
+    await expect(canvas.getByRole('textbox', { name: timingTexts.lineNote({ id: 2 }) })).toHaveValue('Уточнить начало');
+    await expect(timingPageInspection().requests).toHaveLength(1);
+    await expect(timingPageInspection().requests[0].lines.find((line) => line.source_line === 2)).toMatchObject({
+      start: 0,
+      end: 2.9,
+      note: 'Уточнить начало'
+    });
     await expect(timingPageInspection().saved.timing).toEqual(previous);
   }
 };
@@ -105,24 +113,25 @@ export const ManualBoundaryRoundTrip: Story = {
     const canvas = within(canvasElement);
     await enterManual(canvasElement);
     await selectSource(canvasElement, 2);
-    const start = canvas.getByRole('textbox', { name: 'Начало строки 2' });
-    const end = canvas.getByRole('textbox', { name: 'Конец строки 2' });
+    const start = canvas.getByRole('textbox', { name: timingTexts.lineStart({ id: 2 }) });
+    const end = canvas.getByRole('textbox', { name: timingTexts.lineEnd({ id: 2 }) });
     await userEvent.clear(start);
     await userEvent.type(start, '12');
     await userEvent.clear(end);
     await userEvent.type(end, '16');
     await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
-    await expect(await canvas.findByText('Строки 2 и 4 пересекаются.')).toBeVisible();
+    await expect(await canvas.findByText(timingTexts.main.overlappingLines({ first: 2, second: 4 }))).toBeVisible();
+    await expect(timingPageInspection().requests).toHaveLength(0);
     await selectSource(canvasElement, 3);
     await selectSource(canvasElement, 2);
-    await expect(canvas.getByRole('textbox', { name: 'Начало строки 2' })).toHaveValue('12');
+    await expect(canvas.getByRole('textbox', { name: timingTexts.lineStart({ id: 2 }) })).toHaveValue('12');
     for (const [number, begin, finish] of [
       [3, '17', '19'],
       [4, '20', '23']
     ] as const) {
       await selectSource(canvasElement, number);
-      const beginField = canvas.getByRole('textbox', { name: `Начало строки ${number}` });
-      const endField = canvas.getByRole('textbox', { name: `Конец строки ${number}` });
+      const beginField = canvas.getByRole('textbox', { name: timingTexts.lineStart({ id: number }) });
+      const endField = canvas.getByRole('textbox', { name: timingTexts.lineEnd({ id: number }) });
       await userEvent.clear(beginField);
       await userEvent.type(beginField, begin);
       await userEvent.clear(endField);
@@ -137,7 +146,7 @@ export const ManualBoundaryRoundTrip: Story = {
     ]);
     await userEvent.click(canvas.getByRole('button', { name: 'Открыть сохранённую страницу заново' }));
     await selectSource(canvasElement, 2);
-    await expect(canvas.getByRole('textbox', { name: 'Начало строки 2' })).toHaveValue('12');
+    await expect(canvas.getByRole('textbox', { name: timingTexts.lineStart({ id: 2 }) })).toHaveValue('12');
     await expect(canvas.getByRole('button', { name: commonTexts.save })).toBeDisabled();
   }
 };
@@ -149,18 +158,18 @@ export const ManualIncompleteBoundary: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await selectSource(canvasElement, 3);
-    const start = canvas.getByRole('textbox', { name: 'Начало строки 3' });
+    const start = canvas.getByRole('textbox', { name: timingTexts.lineStart({ id: 3 }) });
     await expect(start).toHaveValue('');
-    await expect(canvas.getByRole('textbox', { name: 'Конец строки 3' })).toHaveValue('');
+    await expect(canvas.getByRole('textbox', { name: timingTexts.lineEnd({ id: 3 }) })).toHaveValue('');
     await userEvent.type(start, 'ещё не время');
     await selectSource(canvasElement, 6);
     await userEvent.click(canvas.getByRole('button', { name: editorTexts.remaining }));
     await selectSource(canvasElement, 3);
-    await expect(canvas.getByRole('textbox', { name: 'Начало строки 3' })).toHaveValue('ещё не время');
+    await expect(canvas.getByRole('textbox', { name: timingTexts.lineStart({ id: 3 }) })).toHaveValue('ещё не время');
     await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
     await expect(await canvas.findByText(editorTexts.partial({ number: 3 }))).toBeVisible();
     await expect(timingPageInspection().requests).toHaveLength(0);
-    await userEvent.clear(canvas.getByRole('textbox', { name: 'Начало строки 3' }));
+    await userEvent.clear(canvas.getByRole('textbox', { name: timingTexts.lineStart({ id: 3 }) }));
     await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
     await waitFor(() => expect(timingPageInspection().requests).toHaveLength(1));
     await expect(timingPageInspection().saved.timing?.lines.map((line) => line.source_line)).toEqual([2, 4, 6]);
@@ -174,7 +183,7 @@ export const ManualSaveFailure: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await selectSource(canvasElement, 2);
-    const start = canvas.getByRole('textbox', { name: 'Начало строки 2' });
+    const start = canvas.getByRole('textbox', { name: timingTexts.lineStart({ id: 2 }) });
     await userEvent.clear(start);
     await userEvent.type(start, '0.25');
     await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
@@ -192,17 +201,17 @@ export const VerificationFilter: Story = {
   parameters: { songframe: timingPageOptions({ editor: 'gaps' }) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByText('подтверждено 1 из 4');
+    await canvas.findByText(timingTexts.verifiedCount({ verified: 1, total: 4 }));
     await userEvent.click(canvas.getByRole('button', { name: editorTexts.remaining }));
     await selectSource(canvasElement, 2);
     await userEvent.click(canvas.getByRole('button', { name: editorTexts.verify }));
-    await expect(canvas.queryByRole('button', { name: /^Строка текста 2 / })).not.toBeInTheDocument();
-    await expect(canvas.getByRole('textbox', { name: 'Начало строки 3' })).toHaveValue('');
+    await expect(canvas.queryByRole('button', sourceLineButton(2))).not.toBeInTheDocument();
+    await expect(canvas.getByRole('textbox', { name: timingTexts.lineStart({ id: 3 }) })).toHaveValue('');
     await userEvent.click(canvas.getByRole('button', { name: editorTexts.verified }));
     await selectSource(canvasElement, 2);
     await userEvent.click(canvas.getByRole('button', { name: editorTexts.unverify }));
     await userEvent.click(canvas.getByRole('button', { name: editorTexts.all }));
-    await expect(canvas.getAllByRole('button', { name: /^Строка текста/ })).toHaveLength(4);
+    await expect(canvas.getAllByRole('button', sourceLineButton())).toHaveLength(4);
   }
 };
 
@@ -213,9 +222,9 @@ export const CandidateBoundaries: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await selectSource(canvasElement, 3);
-    await expect(canvas.getByRole('textbox', { name: 'Начало строки 3' })).toHaveValue('1');
-    await expect(canvas.getByText(/Причина сомнения: Низкая акустическая оценка/)).toBeVisible();
-    await userEvent.type(canvas.getByRole('textbox', { name: 'Примечание к строке 3' }), 'Проверить тихий вход');
+    await expect(canvas.getByRole('textbox', { name: timingTexts.lineStart({ id: 3 }) })).toHaveValue('1');
+    await expect(canvas.getByText(`${editorTexts.candidateReason({ reason: 'Низкая акустическая оценка' })} ${editorTexts.candidateHint}`)).toBeVisible();
+    await userEvent.type(canvas.getByRole('textbox', { name: timingTexts.lineNote({ id: 3 }) }), 'Проверить тихий вход');
     await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
     await waitFor(() => expect(timingPageInspection().requests).toHaveLength(1));
     await expect(timingPageInspection().saved.timing?.lines.map((line) => line.source_line)).toEqual([2, 4, 6]);
@@ -223,10 +232,10 @@ export const CandidateBoundaries: Story = {
     await expect(timingPageInspection().saved.timing?.candidates?.[0].note).toBe('Проверить тихий вход');
     await userEvent.click(canvas.getByRole('button', { name: 'Открыть сохранённую страницу заново' }));
     await selectSource(canvasElement, 3);
-    await expect(canvas.getByRole('textbox', { name: 'Примечание к строке 3' })).toHaveValue('Проверить тихий вход');
+    await expect(canvas.getByRole('textbox', { name: timingTexts.lineNote({ id: 3 }) })).toHaveValue('Проверить тихий вход');
     for (const [name, value] of [
-      ['Начало строки 3', '4'],
-      ['Конец строки 3', '7']
+      [timingTexts.lineStart({ id: 3 }), '4'],
+      [timingTexts.lineEnd({ id: 3 }), '7']
     ] as const) {
       const field = canvas.getByRole('textbox', { name });
       await userEvent.clear(field);
@@ -249,14 +258,14 @@ export const ReorderRepeatedChorus: Story = {
     handle.focus();
     await userEvent.keyboard('{Alt>}{ArrowUp}{/Alt}');
     await expect(
-      canvas.getAllByRole('button', { name: /^Строка текста/ }).map((button) => button.closest('[data-source-line]')?.getAttribute('data-source-line'))
+      canvas.getAllByRole('button', sourceLineButton()).map((button) => button.closest('[data-source-line]')?.getAttribute('data-source-line'))
     ).toEqual(['2', '3', '6', '4']);
     await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
     await waitFor(() => expect(timingPageInspection().saved.timing?.line_order).toEqual([2, 3, 6, 4]));
     await userEvent.click(canvas.getByRole('button', { name: 'Открыть сохранённую страницу заново' }));
     await canvas.findByRole('button', { name: editorTexts.reorder({ number: 6 }) });
     await expect(
-      canvas.getAllByRole('button', { name: /^Строка текста/ }).map((button) => button.closest('[data-source-line]')?.getAttribute('data-source-line'))
+      canvas.getAllByRole('button', sourceLineButton()).map((button) => button.closest('[data-source-line]')?.getAttribute('data-source-line'))
     ).toEqual(['2', '3', '6', '4']);
   }
 };
@@ -291,7 +300,7 @@ export const LocalTimingNotesRoundTrip: Story = {
     await userEvent.click(reopened.getByRole('button', { name: commonTexts.cancel }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await selectSource(canvasElement, 2);
-    await expect(canvas.getByRole('textbox', { name: 'Начало строки 2' })).toHaveValue('12');
+    await expect(canvas.getByRole('textbox', { name: timingTexts.lineStart({ id: 2 }) })).toHaveValue('12');
     await expect(canvas.getByRole('textbox', { name: timingTexts.lineNote({ id: 2 }) })).toHaveValue('Моя ручная заметка');
     await userEvent.click(canvas.getByRole('button', { name: editorTexts.verify }));
     await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
@@ -316,7 +325,7 @@ export const VocalTimingWithDownload: Story = {
     await userEvent.click(modal.getByRole('button', { name: `${songTimingTexts.vocalSelect}: Voc FT` }));
     const before = timingPageInspection().saved;
     await expect(modal.getByRole('button', { name: commonTexts.run })).toBeDisabled();
-    const download = await modal.findByRole('button', { name: 'Скачать модель уточнения границ' });
+    const download = await modal.findByRole('button', { name: songTimingTexts.install });
     await waitFor(() => expect(download).toBeEnabled());
     await userEvent.click(download);
     await userEvent.keyboard('{Escape}');
@@ -329,7 +338,7 @@ export const VocalTimingWithDownload: Story = {
     await expectTimingReady(canvasElement);
     await expect(timingPageInspection().saved.timing!.lines[1]).toEqual(before.timing!.lines[1]);
     await selectSource(canvasElement, 2);
-    await expect(canvas.getByRole('textbox', { name: 'Начало строки 2' })).toHaveValue('12');
+    await expect(canvas.getByRole('textbox', { name: timingTexts.lineStart({ id: 2 }) })).toHaveValue('12');
   }
 };
 export const VocalTimingFailureRetry: Story = {
@@ -354,6 +363,7 @@ export const VocalTimingFailureRetry: Story = {
     await expect(timingPageInspection().saved).toEqual(before);
     await userEvent.click(modal.getByRole('button', { name: commonTexts.run }));
     await expectTimingReady(canvasElement);
+    await expect(timingLocalInspection().starts).toHaveLength(2);
   }
 };
 export const TimingCancellation: Story = {
@@ -389,9 +399,11 @@ export const TimingCancellation: Story = {
     await expect(cancel.getBoundingClientRect().left - footer.getBoundingClientRect().left).toBeLessThan(28);
 
     await userEvent.click(await modal.findByRole('button', { name: commonTexts.stop }));
-    await expect(await modal.findByText('Разметка остановлена пользователем.', {}, { timeout: 5000 })).toBeVisible();
-    await expect(modal.getByText('Разметка остановлена пользователем.').closest('[role="alert"]')).toHaveClass('MuiAlert-standardInfo');
+    await expect(await modal.findByText(songTimingTexts.cancelled, {}, { timeout: 5000 })).toBeVisible();
+    await expect(modal.getByText(songTimingTexts.cancelled).closest('[role="alert"]')).toHaveClass('MuiAlert-standardInfo');
     await expect(screen.getByRole('dialog')).toBeVisible();
+    await expect(timingLocalInspection().cancels).toBe(1);
+    await expect(timingLocalInspection().starts).toHaveLength(1);
     await expect(timingPageInspection().saved).toEqual(before);
     await userEvent.click(modal.getByRole('button', { name: commonTexts.cancel }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -411,8 +423,8 @@ export const TimingPartialResult: Story = {
     await expectTimingReady(canvasElement);
     await expect(timingPageInspection().saved.timing!.lines.some((line) => line.source_line === 2)).toBe(false);
     await selectSource(canvasElement, 2);
-    await expect(canvas.getByRole('textbox', { name: 'Начало строки 2' })).toHaveValue('');
-    await expect(canvas.getByRole('textbox', { name: 'Конец строки 2' })).toHaveValue('');
+    await expect(canvas.getByRole('textbox', { name: timingTexts.lineStart({ id: 2 }) })).toHaveValue('');
+    await expect(canvas.getByRole('textbox', { name: timingTexts.lineEnd({ id: 2 }) })).toHaveValue('');
   }
 };
 export const TimingResultReadRetry: Story = {
@@ -459,7 +471,7 @@ export const TimingUnsavedDraft: Story = {
     const before = timingPageInspection().saved;
     await enterManual(canvasElement);
     await selectSource(canvasElement, 2);
-    const start = canvas.getByRole('textbox', { name: 'Начало строки 2' });
+    const start = canvas.getByRole('textbox', { name: timingTexts.lineStart({ id: 2 }) });
     await userEvent.clear(start);
     await userEvent.type(start, 'ещё не время');
     await userEvent.click(canvas.getByRole('button', { name: editorTexts.recognize }));
@@ -486,10 +498,10 @@ export const TimingProjectChangeDuringStart: Story = {
     canvas.getByText('Сменить проект в модели').click();
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await selectSource(canvasElement, 2);
-    await expect(canvas.getByRole('textbox', { name: 'Начало строки 2' })).toHaveValue('30');
+    await expect(canvas.getByRole('textbox', { name: timingTexts.lineStart({ id: 2 }) })).toHaveValue('30');
     await new Promise((resolve) => setTimeout(resolve, 800));
     await expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    await expect(canvas.getByRole('textbox', { name: 'Начало строки 2' })).toHaveValue('30');
+    await expect(canvas.getByRole('textbox', { name: timingTexts.lineStart({ id: 2 }) })).toHaveValue('30');
     await expect(canvas.getByRole('button', { name: editorTexts.recognize })).toBeEnabled();
   }
 };
@@ -591,7 +603,7 @@ export const LoadFailureRetry: Story = {
     await expect(await canvas.findByText('Не удалось прочитать разметку. Повторите загрузку.')).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: commonTexts.retry }));
     await selectSource(canvasElement, 2);
-    await expect(canvas.getByRole('textbox', { name: 'Начало строки 2' })).toHaveValue('0');
+    await expect(canvas.getByRole('textbox', { name: timingTexts.lineStart({ id: 2 }) })).toHaveValue('0');
   }
 };
 
@@ -614,7 +626,7 @@ export const LoopNavigation: Story = {
     await waitFor(() => expect(canvas.queryByRole('button', { name: editorTexts.verify })).not.toBeInTheDocument());
     await userEvent.click(canvas.getByRole('button', { name: editorTexts.next }));
     await expect(audio.paused).toBe(true);
-    await expect(canvas.getByRole('textbox', { name: 'Начало строки 3' })).toBeVisible();
+    await expect(canvas.getByRole('textbox', { name: timingTexts.lineStart({ id: 3 }) })).toBeVisible();
     await expect(canvas.queryByRole('button', { name: selectionTexts.stopLoop })).not.toBeInTheDocument();
   }
 };
@@ -700,7 +712,7 @@ export const KeyboardRespectsFilterAndEmptyRange: Story = {
     await selectSource(canvasElement, 3);
     blurControl();
     await userEvent.keyboard('v');
-    await expect(canvas.getByRole('textbox', { name: 'Начало строки 3' })).toHaveValue('');
+    await expect(canvas.getByRole('textbox', { name: timingTexts.lineStart({ id: 3 }) })).toHaveValue('');
     await expect(canvas.getByRole('button', { name: editorTexts.verify })).toBeDisabled();
     await selectSource(canvasElement, 2);
     await userEvent.click(canvas.getByRole('button', { name: editorTexts.verify }));
@@ -708,20 +720,20 @@ export const KeyboardRespectsFilterAndEmptyRange: Story = {
     await selectSource(canvasElement, 2);
     blurControl();
     await userEvent.keyboard('{ArrowDown}');
-    await expect(canvas.getByRole('textbox', { name: 'Начало строки 4' })).toBeVisible();
-    await expect(canvas.queryByRole('textbox', { name: 'Начало строки 3' })).not.toBeInTheDocument();
+    await expect(canvas.getByRole('textbox', { name: timingTexts.lineStart({ id: 4 }) })).toBeVisible();
+    await expect(canvas.queryByRole('textbox', { name: timingTexts.lineStart({ id: 3 }) })).not.toBeInTheDocument();
     await userEvent.keyboard('{ArrowUp}');
-    await expect(canvas.getByRole('textbox', { name: 'Начало строки 2' })).toBeVisible();
+    await expect(canvas.getByRole('textbox', { name: timingTexts.lineStart({ id: 2 }) })).toBeVisible();
     await userEvent.keyboard('v');
-    await expect(canvas.queryByRole('button', { name: /^Строка текста 2 / })).not.toBeInTheDocument();
-    await expect(canvas.getByRole('textbox', { name: 'Начало строки 4' })).toBeVisible();
+    await expect(canvas.queryByRole('button', sourceLineButton(2))).not.toBeInTheDocument();
+    await expect(canvas.getByRole('textbox', { name: timingTexts.lineStart({ id: 4 }) })).toBeVisible();
   }
 };
 
 /** Настоящий canvas и Ctrl+Click проверяют выбор без подмены состояния hook. */
 async function readySelectionWave(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  await canvas.findByRole('button', { name: /^Строка текста 2 / });
+  await canvas.findByRole('button', sourceLineButton(2));
   const audio = canvasElement.querySelector('audio')!;
   await waitFor(() => expect(audio.readyState).toBeGreaterThanOrEqual(2), { timeout: 10000 });
   await waitFor(() => expect(canvas.queryByText(timingTexts.loadingWaveform)).not.toBeInTheDocument(), { timeout: 10000 });
@@ -1132,7 +1144,7 @@ export const SelectionZoomKeepsTime: Story = {
     // Страница использует штатную оболочку: после прокрутки controls остаются внутри минимальной рабочей области.
     const panel = canvas.getByRole('group', { name: selectionTexts.controls }).parentElement;
     if (!panel) throw new Error('Панель плеера не найдена.');
-    canvas.getByRole('button', { name: /^Строка текста 4 / }).scrollIntoView();
+    canvas.getByRole('button', sourceLineButton(4)).scrollIntoView();
     await waitFor(() => expect(panel.getBoundingClientRect().top).toBeGreaterThanOrEqual(0));
     await expect(panel.getBoundingClientRect().right).toBeLessThanOrEqual(canvasElement.getBoundingClientRect().right + 1);
   }
@@ -1235,8 +1247,8 @@ export const FinishedBeforeInitialRead: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await selectSource(canvasElement, 2);
-    await expect(canvas.getByRole('textbox', { name: 'Начало строки 2' })).toHaveValue('12');
-    await expect(canvas.getByRole('textbox', { name: 'Конец строки 2' })).toHaveValue('16');
+    await expect(canvas.getByRole('textbox', { name: timingTexts.lineStart({ id: 2 }) })).toHaveValue('12');
+    await expect(canvas.getByRole('textbox', { name: timingTexts.lineEnd({ id: 2 }) })).toHaveValue('16');
     await expect(timingLocalInspection().starts).toEqual([]);
     await expect(canvas.getByRole('button', { name: commonTexts.save })).toBeDisabled();
   }

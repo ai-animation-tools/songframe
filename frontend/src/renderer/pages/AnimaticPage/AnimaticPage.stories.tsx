@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Button } from '@mui/material';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import { animaticTexts } from '@shared/texts/animatic';
 import { commonTexts } from '@shared/texts/common';
 import { notificationsTexts } from '@shared/texts/notifications';
@@ -182,14 +182,18 @@ export const IndependentPreview: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const screen = body(canvasElement);
+    const build = spyOn(window.api.animatic, 'build');
     await canvas.findByText(animaticTexts.header.built);
     await expect(canvas.queryByRole('button', { name: commonTexts.accept })).toBeNull();
     await expect(canvas.queryByRole('button', { name: 'Вернуть на просмотр' })).toBeNull();
     await expect(canvas.getByRole('button', { name: commonTexts.check })).toBeEnabled();
     await userEvent.click(canvas.getByRole('button', { name: commonTexts.rebuild }));
+    await expect(build).not.toHaveBeenCalled();
     await confirmDialog(canvasElement, `${commonTexts.rebuild}?`, commonTexts.rebuild);
     await screen.findByText(animaticTexts.jobReady({ title: animaticTexts.main.buildTitle }), undefined, JOB_TIMEOUT);
     await canvas.findByText(animaticTexts.header.built);
+    await expect(build).toHaveBeenCalledTimes(1);
+    await expect(build).toHaveBeenCalledWith(ANIMATIC_PAGE_PROJECT, false);
     await expect(animaticPageInspection().builds).toEqual([false]);
     await expect(canvas.queryByRole('button', { name: commonTexts.accept })).toBeNull();
   }

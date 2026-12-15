@@ -589,7 +589,7 @@ export const ViewpointSet: Story = {
     // Расстановка уже во временном файле: падение программы её не потеряет.
     await waitFor(() => expect(scenarioStateInspection().draft).toContain('"entity":"hero"'));
     await userEvent.click(map.getByRole('button', { name: commonTexts.save }));
-    await waitFor(() => expect(screen.getByTestId('page-model-saves')).toHaveTextContent('Сохранений сценария: 1'));
+    await waitFor(() => expect(screen.getByTestId('page-model-saves')).toHaveTextContent(/Сохранений сценария: 1\b/));
     // Сохранение удаляет временный файл.
     await waitFor(() => expect(scenarioStateInspection().draft).toBeNull());
     const saved = scenarioStateInspection().saved.scenes!.scenes.find((shot) => shot.id === 'M03')!.viewpoint!;
@@ -599,7 +599,9 @@ export const ViewpointSet: Story = {
     // После закрытия карты бейдж блока говорит итог расстановки.
     await userEvent.click(map.getByRole('button', { name: commonTexts.close }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await expect(viewpointBlock(screen)).toHaveTextContent(viewpointTexts.badge({ side: 'С запада', size: 'Крупный', placed: true }));
+    await expect(viewpointBlock(screen)).toHaveTextContent(
+      viewpointTexts.badge({ side: viewpointTexts.sides.west, size: viewpointTexts.sizes.close, placed: true })
+    );
     const openMap = screen.getByRole('button', { name: viewpointTexts.openMap });
     await expect(openMap).toBeVisible();
     // «Убрать точку съёмки» стоит в одной строке с «Открыть карту», а не под ней.
@@ -656,11 +658,14 @@ export const ViewpointTracksHero: Story = {
     const scope = within(await screen.findByRole('dialog', { name: viewpointTexts.fullscreenTitle({ shot: 'M03' }) }));
     const svg = await previewOf(screen, scope);
     await expect(svg.querySelector('[data-camera-end]')).not.toBeNull();
+    // При смене фазы React обновляет тот же прямоугольник SVG. Запоминаем координаты до переключения.
     const start = svg.querySelector('[data-heading-handle="start"]')!;
+    const startX = Number(start.getAttribute('x'));
+    const startY = Number(start.getAttribute('y'));
     await userEvent.click(scope.getByRole('button', { name: viewpointTexts.phases.end }));
     const end = svg.querySelector('[data-heading-handle="end"]')!;
-    await expect(Number(end.getAttribute('x'))).toBeLessThan(Number(start.getAttribute('x')));
-    await expect(Number(end.getAttribute('y'))).toBeLessThan(Number(start.getAttribute('y')));
+    await expect(Number(end.getAttribute('x'))).toBeLessThan(startX);
+    await expect(Number(end.getAttribute('y'))).toBeLessThan(startY);
   }
 };
 
@@ -737,14 +742,16 @@ export const ViewpointFullscreen: Story = {
     await expect(document.querySelector('[data-camera-fields]')).toHaveTextContent('наклон −90° → −87°');
     // «Сохранить» в шапке окна записывает сценарий; закрытие окна ничего не спрашивает.
     await userEvent.click(dialog.getByRole('button', { name: commonTexts.save }));
-    await waitFor(() => expect(screen.getByTestId('page-model-saves')).toHaveTextContent('Сохранений сценария: 1'));
+    await waitFor(() => expect(screen.getByTestId('page-model-saves')).toHaveTextContent(/Сохранений сценария: 1\b/));
     await expect(scenarioStateInspection().saved.scenes!.scenes.find((shot) => shot.id === 'M03')!.viewpoint!.camera_height).toEqual({ start: 10, end: 2.5 });
     await expect(scenarioStateInspection().saved.scenes!.scenes.find((shot) => shot.id === 'M03')!.viewpoint!.tilt).toEqual({ start: -90, end: -87 });
     await userEvent.click(dialog.getByRole('button', { name: commonTexts.close }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     // Расстановка живёт только в окне карты; бейдж блока говорит, что герои на схеме.
     await expect(document.querySelector('[data-viewpoint-row]')).toBeNull();
-    await expect(viewpointBlock(screen)).toHaveTextContent(viewpointTexts.badge({ side: 'С юга', size: 'Общий', placed: true }));
+    await expect(viewpointBlock(screen)).toHaveTextContent(
+      viewpointTexts.badge({ side: viewpointTexts.sides.south, size: viewpointTexts.sizes.wide, placed: true })
+    );
   }
 };
 
@@ -816,7 +823,9 @@ export const ViewpointAcceptedUnlock: Story = {
     const map = within(await screen.findByRole('dialog', { name: viewpointTexts.fullscreenTitle({ shot: 'M02' }) }));
     await userEvent.click(map.getByRole('button', { name: commonTexts.close }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await expect(viewpointBlock(screen)).toHaveTextContent(viewpointTexts.badge({ side: 'С юга', size: 'Общий', placed: false }));
+    await expect(viewpointBlock(screen)).toHaveTextContent(
+      viewpointTexts.badge({ side: viewpointTexts.sides.south, size: viewpointTexts.sizes.wide, placed: false })
+    );
     // Остальная постановка принятого плана остаётся закрытой.
     await expect(field(screen, scenarioTexts.fields.camera)).toBeDisabled();
   }
@@ -856,7 +865,9 @@ export const MergeAndSplit: Story = {
     await userEvent.click(within(merge).getByRole('combobox', { name: scenarioTexts.shot.mergeUntil }));
     await userEvent.click(await screen.findByRole('option', { name: scenarioTexts.shot.mergeOption({ id: 'M03', seconds: '12.0' }) }));
     await expect(within(merge).getByText(scenarioTexts.shot.mergeTooLong({ seconds: '12.0', max: 10 }))).toBeVisible();
-    await expect(within(merge).getByText(/Коды M02, M03 исчезнут/)).toBeVisible();
+    await expect(
+      within(merge).getByText(scenarioTexts.shot.mergeSummary({ shot: 'M01', removed: 'M02, M03', start: '0:00.00', end: '0:12.00', seconds: '12.0' }))
+    ).toBeVisible();
     await userEvent.click(within(merge).getByRole('button', { name: scenarioTexts.shot.mergeConfirm }));
     await waitFor(() => expect(documentOf(context).querySelector('[data-shot-id="M02"]')).toBeNull());
     await expect(documentOf(context).querySelector('[data-shot-id="M03"]')).toBeNull();
@@ -869,7 +880,17 @@ export const MergeAndSplit: Story = {
     // Деление объединённого плана идёт по началу строки песни; новая половина получает свободный код M01.1.
     await userEvent.click(screen.getByRole('button', { name: scenarioTexts.shot.split }));
     const split = await screen.findByRole('dialog', { name: scenarioTexts.shot.splitTitle({ shot: 'M01' }) });
-    await expect(within(split).getByText(/по началу строки песни/)).toBeVisible();
+    await expect(
+      within(split).getByText(
+        scenarioTexts.shot.splitByLine({
+          shot: 'M01',
+          at: '0:04.00',
+          id: 'M01.1',
+          first: 'Я снова у ворот',
+          second: 'В окне горит огонь / Скрипит знакомая калитка'
+        })
+      )
+    ).toBeVisible();
     await userEvent.click(within(split).getByRole('button', { name: scenarioTexts.shot.splitConfirm }));
     await editorHeading(screen, 'M01.1');
     await expect(row(context, 'M01.1')).toHaveAttribute('aria-current', 'true');
@@ -1129,7 +1150,7 @@ export const ReferencesStaleWithProblems: Story = {
     const screen = await ready(context);
     await editorHeading(screen, 'M01');
     const checkWarnings = async (stale: boolean) => {
-      const link = screen.getByRole('link', { name: '«Кастинг»' });
+      const link = screen.getByRole('link', { name: `«${navigationTexts.pages.cast}»` });
       await expect(link).toBeVisible();
       await expect(link).toHaveAttribute('href', expect.stringContaining('/project/cast'));
       const expected = stale ? [...otherWarnings, scenarioTexts.main.referencesRefresh] : otherWarnings;
@@ -1306,10 +1327,10 @@ export const DraftProductionFailureAndCancel: Story = {
 };
 
 /** Открывает сравнение готового предложения и подтверждает применение сценария. */
-async function applyScenes(context: Context): Promise<void> {
+async function applyScenes(context: Context, pass: string): Promise<void> {
   const screen = screenOf(context);
   await userEvent.click(await screen.findByRole('button', { name: scenarioTexts.workflow.reviewProposal }));
-  const proposal = within(await screen.findByRole('dialog', { name: /Предложение для сценария/ }));
+  const proposal = within(await screen.findByRole('dialog', { name: scenarioTexts.proposal.scenarioTitle({ pass }) }));
   // Перевод фокуса MUI должен закончиться до вложенного подтверждения.
   await new Promise<void>((resolve) => setTimeout(resolve, 250));
   await userEvent.click(proposal.getByRole('button', { name: scenarioTexts.proposal.applyScenes }));
@@ -1327,7 +1348,7 @@ export const ApplyScenesProposal: Story = {
     const logline = field(screen, scenarioTexts.fields.logline);
     await userEvent.clear(logline);
     await userEvent.type(logline, 'Правка логлайна до применения.');
-    await applyScenes(context);
+    await applyScenes(context, navigationTexts.pages.scenario);
     // Запись правок сделала бы предложение устаревшим: остаются только отмена правок или возврат к редактору.
     const dialog = await screen.findByRole('dialog', { name: commonTexts.unsavedChanges });
     const conflict = within(dialog);
@@ -1361,7 +1382,7 @@ export const ProposalStaleAfterSave: Story = {
     // Опрос панели приносит признак устаревшего предложения из сверки хешей документов.
     await screen.findByText(scenarioTexts.workflow.proposalStale, undefined, { timeout: 3000 });
     await userEvent.click(screen.getByRole('button', { name: scenarioTexts.workflow.reviewProposal }));
-    const proposal = within(await screen.findByRole('dialog', { name: /Предложение для сценария/ }));
+    const proposal = within(await screen.findByRole('dialog', { name: scenarioTexts.proposal.scenarioTitle({ pass: navigationTexts.pages.scenario }) }));
     await expect(proposal.getByText(scenarioTexts.proposal.sourcesChanged)).toBeInTheDocument();
     const apply = proposal.getByRole('button', { name: scenarioTexts.proposal.applyScenes });
     await expect(apply).toBeDisabled();
@@ -1508,7 +1529,7 @@ export const CheckRevise: Story = {
     await userEvent.click(dialog.getByRole('button', { name: scenarioTexts.revise.prepare }));
     await waitFor(() => expect(screen.getByTestId('page-model-agent')).toHaveTextContent('Запусков агента: 1.'));
     // Применённая доработка, запущенная из проблемы, отмечает её исправленной: плашка у плана исчезает.
-    await applyScenes(context);
+    await applyScenes(context, scenarioTexts.proposal.revision);
     await waitFor(() => expect(screen.getByTestId('page-model-agent')).toHaveTextContent('Применений: 1.'));
     await expect(await panel.findByText(scenarioTexts.check.fixed)).toBeInTheDocument();
     await expect(panel.getByText(scenarioTexts.check.statusIssues({ count: 2 }))).toBeInTheDocument();
@@ -1529,7 +1550,7 @@ export const CheckResolve: Story = {
     // Отметка видна в заголовке проблемы и уменьшает число нерешённых, сценарий не записывается.
     await expect(await panel.findByText(scenarioTexts.check.resolvedHint)).toBeInTheDocument();
     await expect(panel.getByText(scenarioTexts.check.statusIssues({ count: 2 }))).toBeInTheDocument();
-    await expect(screen.getByTestId('page-model-saves')).toHaveTextContent('Сохранений сценария: 0');
+    await expect(screen.getByTestId('page-model-saves')).toHaveTextContent('Сохранений сценария: 0.');
     await userEvent.click(panel.getByRole('button', { name: scenarioTexts.check.unresolve }));
     await expect(await panel.findByText(scenarioTexts.check.statusIssues({ count: 3 }))).toBeInTheDocument();
     await expect(panel.queryByText(scenarioTexts.check.resolvedHint)).not.toBeInTheDocument();
@@ -1570,7 +1591,7 @@ export const CheckReviewed: Story = {
     await expect(panel.queryByText(/Сосед появляется раньше куплета/)).not.toBeInTheDocument();
     await expect(panel.queryByText(scenarioTexts.check.openCount({ count: 3 }))).not.toBeInTheDocument();
     await expect(panel.queryByRole('button', { name: scenarioTexts.check.resolveAll })).not.toBeInTheDocument();
-    await expect(screen.getByTestId('page-model-saves')).toHaveTextContent('Сохранений сценария: 0');
+    await expect(screen.getByTestId('page-model-saves')).toHaveTextContent('Сохранений сценария: 0.');
     // Отчёт раскрывается по запросу; снятая отметка возвращает обычный вид устаревшего отчёта.
     await userEvent.click(panel.getByRole('button', { name: scenarioTexts.check.showReport }));
     await userEvent.click(await panel.findByRole('button', { name: /Сосед появляется раньше куплета/ }));
@@ -1895,7 +1916,9 @@ export const ViewpointDraftRestore: Story = {
     await expect(await screen.findByText(commonTexts.draft.title)).toBeVisible();
     await expect(viewpointBlock(screen)).toHaveTextContent(viewpointTexts.badgeUnset);
     await userEvent.click(screen.getByRole('button', { name: commonTexts.draft.restore }));
-    await expect(viewpointBlock(screen)).toHaveTextContent(viewpointTexts.badge({ side: 'С юга', size: 'Средний', placed: true }));
+    await expect(viewpointBlock(screen)).toHaveTextContent(
+      viewpointTexts.badge({ side: viewpointTexts.sides.south, size: viewpointTexts.sizes.medium, placed: true })
+    );
     await expect(unsavedChip(screen)).toBeInTheDocument();
     await expect(screen.queryByText(commonTexts.draft.title)).toBeNull();
   }
@@ -2034,7 +2057,7 @@ export const ReviseInputSurvivesFailures: Story = {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await reopen();
     await waitFor(() => expect(screen.getByTestId('page-model-agent')).toHaveTextContent('Запусков агента: 1.'));
-    await applyScenes(context);
+    await applyScenes(context, scenarioTexts.proposal.revision);
     await expect(await panel.findByText(scenarioTexts.check.fixed)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: scenarioTexts.revise.title }));
     const empty = within(await screen.findByRole('dialog', { name: scenarioTexts.revise.dialogTitle }));

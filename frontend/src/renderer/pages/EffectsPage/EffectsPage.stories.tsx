@@ -2,10 +2,18 @@
 import { useState } from 'react';
 import { Button } from '@mui/material';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fireEvent, spyOn, userEvent, waitFor, within } from 'storybook/test';
+import { componentsTexts } from '@shared/texts/components';
 import { commonTexts } from '@shared/texts/common';
 import { effectsTexts as texts } from '@shared/texts/effects';
-import { EFFECTS_KIT_PROBLEM, EFFECTS_STALE_REASON, effectsPageInspection, effectsPageOptions } from '../../testing/effectsPageStories';
+import {
+  EFFECTS_PAGE_PROJECT,
+  EFFECT_KINDS,
+  EFFECTS_KIT_PROBLEM,
+  EFFECTS_STALE_REASON,
+  effectsPageInspection,
+  effectsPageOptions
+} from '../../testing/effectsPageStories';
 import { EffectsPage } from './EffectsPage';
 import { MEDIA_MAX_WIDTH } from './components/EffectShotPanel';
 import { FULL_WIDTH, PREVIEW_WIDTH } from './useEffectsPage';
@@ -52,9 +60,12 @@ export const Applied: Story = {
     await userEvent.click(drawer.getByRole('button', { name: texts.closeShots }));
     await waitFor(() => expect(body(canvasElement).queryByRole('dialog', { name: texts.listLabel })).toBeNull());
     // У эффекта — описание «когда и зачем», у параметра — числовое поле с подсказкой, диапазоном и значением по умолчанию.
-    await expect(canvas.getByText(/^Медленное приближение к выбранной точке кадра/)).toBeVisible();
+    const pushKind = EFFECT_KINDS.find((kind) => kind.id === 'push')!;
+    await expect(canvas.getByText(pushKind.hint)).toBeVisible();
     const amount = canvas.getByRole('spinbutton', { name: 'Наезд (+) или отъезд (−), доля' });
-    await expect(amount).toHaveAccessibleDescription(/Насколько приблизить кадр.*Допустимо от .+ до .+, по умолчанию .+\./);
+    await expect(amount).toHaveAccessibleDescription(
+      texts.paramHelper({ hint: pushKind.params.find((param) => param.name === 'amount')!.hint, min: -0.3, max: 0.3, value: 0.08 })
+    );
     // Панель эффекта сворачивается: параметры наезда скрыты, отметка изменений остаётся в заголовке.
     const push = canvas.getByRole('button', { name: /^Наезд/ });
     await expect(push).toHaveAttribute('aria-expanded', 'true');
@@ -90,14 +101,14 @@ export const FrameFullscreen: Story = {
     const screen = body(canvasElement);
     await canvas.findByRole('img', { name: texts.previewAlt({ shot: 'M01', frame: 36 }) }, WAIT);
     await waitFor(() => expect(effectsPageInspection().previews.at(-1)?.width).toBe(PREVIEW_WIDTH), WAIT);
-    await userEvent.click(canvas.getByRole('button', { name: 'На весь экран' }));
+    await userEvent.click(canvas.getByRole('button', { name: componentsTexts.videoPlayer.fullscreen }));
     const dialog = await screen.findByRole('dialog', { name: texts.frameFullscreen });
     // На весь экран кадр запрашивается в полном размере ролика: зерно не усредняется.
     await waitFor(() => expect(effectsPageInspection().previews.at(-1)).toMatchObject({ width: FULL_WIDTH, frame: 36 }), WAIT);
     await expect(within(dialog).getByRole('img', { name: texts.previewAlt({ shot: 'M01', frame: 36 }) })).toBeVisible();
     await userEvent.click(within(dialog).getByRole('button', { name: texts.previewBefore }));
     await waitFor(() => expect(effectsPageInspection().previews.at(-1)).toMatchObject({ width: FULL_WIDTH, steps: [] }), WAIT);
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Выйти из полноэкранного режима' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: componentsTexts.videoFullscreen.exit }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(effectsPageInspection().previews.at(-1)?.width).toBe(PREVIEW_WIDTH), WAIT);
   }
@@ -111,6 +122,7 @@ export const AddAndApply: Story = {
     const canvas = within(canvasElement);
     const screen = body(canvasElement);
     await canvas.findByText(texts.status.none);
+    const render = spyOn(window.api.effects, 'render');
     await expect(canvas.getByText(texts.chainEmpty)).toBeVisible();
     await expect(canvas.getByRole('button', { name: texts.apply })).toBeDisabled();
     await userEvent.click(canvas.getByRole('button', { name: texts.add }));
@@ -122,6 +134,7 @@ export const AddAndApply: Story = {
     await userEvent.click(canvas.getByRole('button', { name: texts.video }));
     await expect(canvas.getByText(texts.videoNone)).toBeVisible();
     await expect(canvasElement.querySelector('video')).toBeNull();
+    await expect(render).not.toHaveBeenCalled();
     await userEvent.click(canvas.getByRole('button', { name: texts.apply }));
     await expect(effectsPageInspection().renders).toEqual([{ shot: 'M02', steps: [{ effect: 'grain', given: {} }] }]);
     // Пока ролик считается, вместо прежнего состояния — заметная плашка идущего задания.
@@ -132,6 +145,8 @@ export const AddAndApply: Story = {
     await screen.findByText(texts.applied, undefined, WAIT);
     await canvas.findByText(texts.status.fresh, undefined, WAIT);
     await expect(canvas.queryByText(texts.status.dirty)).toBeNull();
+    await expect(render).toHaveBeenCalledTimes(1);
+    await expect(render).toHaveBeenCalledWith(EFFECTS_PAGE_PROJECT, 'M02', [{ effect: 'grain', given: {} }]);
     // Готовый ролик заменяет заглушку.
     await waitFor(() => expect(canvas.getByLabelText(texts.videoAfter)).toBeInTheDocument(), WAIT);
     await expect(canvas.queryByText(texts.videoNone)).toBeNull();
@@ -233,11 +248,22 @@ export const Remove: Story = {
     const canvas = within(canvasElement);
     const screen = body(canvasElement);
     await canvas.findByText(texts.status.fresh);
-    await userEvent.click(canvas.getByRole('button', { name: texts.removeEffect }));
-    const dialog = await screen.findByRole('dialog', { name: `${texts.removeTitle({ shot: 'M01' })}?` });
-    await userEvent.click(within(dialog).getByRole('button', { name: texts.removeEffect }));
+    const remove = spyOn(window.api.effects, 'remove');
+    const open = async () => {
+      await userEvent.click(await canvas.findByRole('button', { name: texts.removeEffect }));
+      return within(await screen.findByRole('dialog', { name: `${texts.removeTitle({ shot: 'M01' })}?` }));
+    };
+    const first = await open();
+    await userEvent.click(first.getByRole('button', { name: commonTexts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await expect(canvas.getByText(texts.status.fresh)).toBeVisible();
+    const dialog = await open();
+    await expect(remove).not.toHaveBeenCalled();
+    await userEvent.click(dialog.getByRole('button', { name: texts.removeEffect }));
     await screen.findByText(texts.removed);
     await canvas.findByText(texts.status.none);
+    await expect(remove).toHaveBeenCalledTimes(1);
+    await expect(remove).toHaveBeenCalledWith(EFFECTS_PAGE_PROJECT, 'M01');
     await expect(effectsPageInspection().removed).toEqual(['M01']);
     await userEvent.click(canvas.getByRole('button', { name: texts.video }));
     await expect(canvas.getByText(texts.videoNone)).toBeVisible();
@@ -263,8 +289,9 @@ export const Empty: Story = {
   name: 'Принятых планов нет',
   parameters: { songframe: effectsPageOptions({ state: 'empty' }) },
   play: async ({ canvasElement }) => {
-    // «Производство» в тексте — ссылка на страницу, поэтому сверяется начало фразы.
-    await within(canvasElement).findByText(/^Принятых планов пока нет/);
+    const alert = await within(canvasElement).findByRole('alert');
+    await expect(alert).toHaveTextContent(texts.empty);
+    await expect(within(alert).getByRole('link')).toHaveAttribute('href', '/project/production');
   }
 };
 
@@ -508,6 +535,10 @@ export const RestoreRunningEffects: Story = {
     const drawer = await openShots(canvasElement);
     await userEvent.click(drawer.getByRole('button', { name: /M02/ }));
     await canvas.findAllByText('Не удалось сохранить эффект второго плана.', undefined, WAIT);
-    await expect(canvas.getByRole('link', { name: commonTexts.job.openLog })).toHaveAttribute('href', '/jobs?job=restored-M02');
+    // До закрытия списка планов MUI скрывает от доступности ссылку на странице.
+    const link = await canvas.findByRole('link', { name: commonTexts.job.openLog });
+    await expect(link).toHaveAttribute('href', '/jobs?job=restored-M02');
+    await expect(link.closest('[role="alert"]')).toHaveTextContent('Не удалось сохранить эффект второго плана.');
+    await expect(effectsPageInspection().renders).toHaveLength(0);
   }
 };

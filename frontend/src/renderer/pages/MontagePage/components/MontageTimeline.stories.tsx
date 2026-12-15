@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Stack, Typography } from '@mui/material';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
+import { montageTexts } from '@shared/texts/montage';
 import { dragMusicFromZero, montageDraft } from '../../../testing/montageStories';
 import { MontageTimeline } from './MontageTimeline';
 function TimelineStory({ empty = false }: { empty?: boolean }) {
@@ -44,7 +45,7 @@ export const SelectedAndAdjacent: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('status')).toHaveTextContent('Выбрано: M01. Длительности: 45, 45.');
-    await expect(canvas.getAllByText('45 к · видео')).toHaveLength(2);
+    await expect(canvas.getAllByText(montageTexts.videoClipLength(45))).toHaveLength(2);
     // Надписи пропускают указатель к области клипа: выбираем тот же контейнер, что получает реальный клик.
     await userEvent.click(canvas.getByText('M02').closest<HTMLElement>('[draggable]')!);
     // Выбор плана переводит плеер к его началу, иначе звук остаётся на прежнем плане.

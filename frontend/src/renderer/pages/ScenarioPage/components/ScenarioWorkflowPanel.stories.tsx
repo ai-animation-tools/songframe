@@ -37,17 +37,25 @@ async function startPass(
   );
   await waitFor(() => expect(screen.queryByRole('dialog', { name: scenarioTexts.workflow.confirmTitle[pass] })).not.toBeInTheDocument());
 }
-async function preview(context: Context) {
+async function preview(context: Context, pass: 'treatment' | 'scenes' = 'treatment') {
   const screen = screenOf(context);
   await userEvent.click(await screen.findByRole('button', { name: scenarioTexts.workflow.reviewProposal }));
-  const dialog = within(await screen.findByRole('dialog', { name: /Предложение для сценария/ }));
+  const dialog = within(
+    await screen.findByRole('dialog', {
+      name: scenarioTexts.proposal.scenarioTitle({ pass: pass === 'scenes' ? navigationTexts.pages.scenario : scenarioTexts.proposal.castAndTreatment })
+    })
+  );
   // Перевод фокуса MUI должен закончиться до вложенного подтверждения и Escape.
   await new Promise<void>((resolve) => setTimeout(resolve, 250));
   return dialog;
 }
 async function confirmApply(context: Context, cancel = false, pass: 'treatment' | 'scenes' = 'treatment') {
   const screen = screenOf(context);
-  const dialog = within(screen.getByRole('dialog', { name: /Предложение для сценария/ }));
+  const dialog = within(
+    screen.getByRole('dialog', {
+      name: scenarioTexts.proposal.scenarioTitle({ pass: pass === 'scenes' ? navigationTexts.pages.scenario : scenarioTexts.proposal.castAndTreatment })
+    })
+  );
   const label = pass === 'treatment' ? scenarioTexts.proposal.applyTreatment : scenarioTexts.proposal.applyScenes;
   await userEvent.click(dialog.getByRole('button', { name: label }));
   const confirmation = within(await screen.findByRole('dialog', { name: `${label}?` }));
@@ -144,7 +152,7 @@ export const SequentialPasses: Story = {
     await userEvent.click(await screen.findByRole('button', { name: 'Завершить демонстрационное задание' }));
     await screen.findByRole('button', { name: scenarioTexts.workflow.reviewProposal }, { timeout: 4000 });
     await expect(screen.getByTestId('scenario-scene-M01')).toHaveTextContent('Герой подходит к воротам.');
-    await preview(context);
+    await preview(context, 'scenes');
     await confirmApply(context, false, 'scenes');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await expect(screen.getByTestId('scenario-saved').textContent).toBe(logline);
@@ -180,7 +188,7 @@ export const ApplyConflict: Story = {
     const screen = await ready(context);
     await preview(context);
     await confirmApply(context);
-    const dialog = within(await screen.findByRole('dialog', { name: /Предложение для сценария/ }));
+    const dialog = within(await screen.findByRole('dialog', { name: scenarioTexts.proposal.scenarioTitle({ pass: scenarioTexts.proposal.castAndTreatment }) }));
     await expect(await dialog.findByText(SCENARIO_APPLY_CONFLICT)).toBeVisible();
     await waitFor(() => expect(dialog.getByRole('button', { name: scenarioTexts.proposal.applyTreatment })).toBeDisabled());
     await expect(screen.getByTestId('scenario-counts')).toHaveTextContent('Обновлений редакторов: 0.');
@@ -198,7 +206,7 @@ export const ApplyFailure: Story = {
     const screen = await ready(context);
     await preview(context);
     await confirmApply(context);
-    const dialog = within(screen.getByRole('dialog', { name: /Предложение для сценария/ }));
+    const dialog = within(screen.getByRole('dialog', { name: scenarioTexts.proposal.scenarioTitle({ pass: scenarioTexts.proposal.castAndTreatment }) }));
     const failure = await dialog.findByText(SCENARIO_APPLY_FAILURE);
     await expect(failure).toBeVisible();
     // Ошибка стоит над кнопками вне прокручиваемого сравнения: её видно при любой прокрутке.

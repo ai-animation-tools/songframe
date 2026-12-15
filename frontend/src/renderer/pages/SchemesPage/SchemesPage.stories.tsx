@@ -134,18 +134,21 @@ export const ObjectColor: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const svg = await canvasOf(canvas, 'Площадь');
-    const pick = async (id: string): Promise<HTMLInputElement> => {
+    const pick = async (id: string, name: string) => {
       fireEvent.pointerDown(svg.querySelector(`[data-object-id="${id}"] path`)!, { pointerId: 1 });
       fireEvent.pointerUp(svg, { pointerId: 1 });
-      return (await canvas.findByLabelText(schemesTexts.color)) as HTMLInputElement;
+      // Свойства предыдущего объекта ещё могут быть в DOM, пока меняется выбор на холсте.
+      await waitFor(() => expect(canvas.getByRole('textbox', { name: schemesTexts.objectName })).toHaveValue(name));
+      return canvas.getByLabelText(schemesTexts.color) as HTMLInputElement;
     };
     // У сквера свой цвет: его можно сбросить. Дому задаётся произвольный цвет из системной палитры.
-    let color = await pick('o5');
+    let color = await pick('o5', 'Сквер');
     await expect(color.value).toBe('#4caf50');
     await userEvent.click(canvas.getByRole('button', { name: schemesTexts.colorReset }));
     await expect(canvas.queryByRole('button', { name: schemesTexts.colorReset })).toBeNull();
-    color = await pick('o2');
+    color = await pick('o2', 'Длинный дом');
     fireEvent.input(color, { target: { value: '#123abc' } });
+    await waitFor(() => expect(svg.querySelector('[data-object-id="o2"] path')).toHaveAttribute('fill', '#123abc'));
     await userEvent.click(saveButton(canvas));
     await waitFor(() => expect(schemesStorySnapshot().saves).toBe(1));
     const objects = schemesStorySnapshot().document.schemes[0].objects;
@@ -267,7 +270,10 @@ export const NoLocations: Story = {
   name: 'В кастинге нет локаций · подсказка',
   parameters: { songframe: schemesPageOptions({ noLocations: true }) },
   play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByText(/В кастинге нет локаций/)).toBeVisible();
+    const alert = await within(canvasElement).findByRole('alert');
+    await expect(alert).toBeVisible();
+    await expect(alert).toHaveTextContent(schemesTexts.noLocations);
+    await expect(within(alert).getByRole('link')).toHaveAttribute('href', '/project/cast');
   }
 };
 

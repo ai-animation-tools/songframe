@@ -1,4 +1,5 @@
 /** Панель раскрывает выбор режима, сохраняя явное сохранение и причины блокировки автоматического запуска. */
+import { commonTexts } from '@shared/texts/common';
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
@@ -47,7 +48,7 @@ export const MenuModes: Story = {
     await expect(screen.getByRole('menuitem', { name: texts.automatic })).not.toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(screen.getByRole('menuitem', { name: texts.manual }));
     await expect(canvas.getByText(texts.mode)).toBeVisible();
-    await expect(canvas.getByRole('button', { name: 'Сохранить' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: commonTexts.save })).toBeDisabled();
   }
 };
 export const MissingTrack: Story = {
@@ -73,6 +74,6 @@ export const Unsaved: Story = {
     await expect(screen.getByRole('menuitem', { name: texts.automatic })).toHaveAttribute('aria-disabled', 'true');
     await expect(screen.getByRole('menuitem', { name: texts.automatic })).toHaveAttribute('title', timingTexts.saveBeforeGenerate);
     await userEvent.click(screen.getByRole('menuitem', { name: texts.manual }));
-    await expect(canvas.getByRole('button', { name: 'Сохранить' })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: commonTexts.save })).toBeEnabled();
   }
 };

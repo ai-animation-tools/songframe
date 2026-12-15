@@ -2,8 +2,10 @@
 import { useState, type ReactElement } from 'react';
 import { Button } from '@mui/material';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fireEvent, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import type { JobInfo } from '@shared/types';
+import { commonTexts } from '@shared/texts/common';
+import { navigationTexts } from '@shared/texts/navigation';
 import { montageTexts } from '@shared/texts/montage';
 import { draftDialogOptions } from '../../testing/dialogDraftStories';
 import {
@@ -68,7 +70,7 @@ const openSavedDraft = async (canvasElement: HTMLElement): Promise<void> => {
   const canvas = within(canvasElement);
   const screen = within(canvasElement.ownerDocument.body);
   await userEvent.click(await canvas.findByRole('combobox', { name: montageTexts.openDraft }));
-  await userEvent.click(await screen.findByRole('option', { name: /Проба клипа/ }));
+  await userEvent.click(await screen.findByRole('option', { name: (name) => name.includes(SAVED_DRAFT.name) }));
   await expect(await canvas.findByRole('textbox', { name: montageTexts.draftName })).toHaveValue(SAVED_DRAFT.name);
 };
 export const OpenedDraftReopenKeepsScenes: Story = {
@@ -198,7 +200,7 @@ export const ScenarioReviewBlocksApply: Story = {
     // Причина видна на странице со ссылкой на «Сценарий», где сценарий утверждают заново.
     const alert = canvas.getAllByRole('alert').find((item) => item.textContent?.includes(MONTAGE_BLOCKED_REASON));
     await expect(alert).toBeDefined();
-    await expect(within(alert!).getByRole('link', { name: /Сценарий/ })).toHaveAttribute('href', '/project/scenario');
+    await expect(within(alert!).getByRole('link', { name: `«${navigationTexts.pages.scenario}»` })).toHaveAttribute('href', '/project/scenario');
     // Сохранение и проба не зависят от утверждения сценария.
     await expect(canvas.getByRole('button', { name: montageTexts.saveDraft })).toBeEnabled();
     await expect(canvas.getByRole('button', { name: montageTexts.exportVideo })).toBeEnabled();
@@ -444,7 +446,7 @@ export const ReturnedExport: Story = {
           steps: [{ tool: 'build_review', label: 'Сборка', status: completed ? 'done' : 'running', code: null }]
         });
         return {
-          montage: { view: async () => ({ ...montageView(), lastExport: { job: job(), video: 'plan/batches/review-manual-story/review.mp4' } }) },
+          montage: { view: async () => ({ ...montageView(), lastExport: { job: job(), video: 'plan/batches/review-manual-story/story-video.mp4' } }) },
           jobs: {
             get: async () => {
               completed = true;
@@ -458,7 +460,83 @@ export const ReturnedExport: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('textbox', { name: montageTexts.draftName });
+    const start = spyOn(window.api.montage, 'export');
     await userEvent.click(canvas.getByRole('button', { name: 'Вернуться в монтаж' }));
-    await expect(await canvas.findByText(montageTexts.exportReady)).toBeVisible();
+    // Подпись есть и в уведомлении. Только кнопка открывает результат восстановленного задания.
+    await userEvent.click(await canvas.findByRole('button', { name: montageTexts.exportReady }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: montageTexts.exportTitle }));
+    const video = dialog.getByLabelText(montageTexts.exportTitle) as HTMLVideoElement;
+    await waitFor(() => expect(video.readyState).toBeGreaterThanOrEqual(1));
+    await expect(video.src).toMatch(/\/media\/story-video\.mp4$/);
+    await expect(start).not.toHaveBeenCalled();
+  }
+};
+
+// Обычная модель содержит рабочую попытку M02. Для применения нужен материал принятого комплекта.
+const acceptedPath = 'assets/shots/M02/story-derived-source-150.mp4';
+const applyFailure = 'Не удалось записать новую версию монтажа.';
+const acceptedDraft = () => {
+  const draft = montageDraft();
+  draft.name = SAVED_DRAFT.name;
+  draft.clips[1].path = acceptedPath;
+  return draft;
+};
+
+export const ApplyFailureKeepsDraft: Story = {
+  name: 'Применение стыка · отмена и ошибка задания сохраняют оба фрагмента',
+  tags: ['ci'],
+  parameters: {
+    songframe: {
+      route: '/project/montage',
+      createApi: () => {
+        const job = { ...montageRunningJob, id: 'apply-cut', title: 'Применение монтажа' };
+        const view = montageView();
+        const second = view.sources.find((source) => source.id === 'M02-attempt')!;
+        Object.assign(second, { id: 'M02-accepted', label: 'Принятый монтаж сцены', path: acceptedPath, attempt: false });
+        return {
+          montage: {
+            view: async () => ({ ...structuredClone(view), saved: [SAVED_DRAFT] }),
+            load: async () => acceptedDraft(),
+            apply: async () => job
+          },
+          jobs: { get: async (id: string) => (id === job.id ? { ...job, status: 'failed' as const, error: applyFailure, code: 1 } : null) }
+        };
+      }
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const screen = within(canvasElement.ownerDocument.body);
+    const apply = spyOn(window.api.montage, 'apply');
+    await openSavedDraft(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: montageTexts.cutForward }));
+    const open = async () => {
+      await userEvent.click(await canvas.findByRole('button', { name: montageTexts.more }));
+      await userEvent.click(await screen.findByRole('menuitem', { name: new RegExp(montageTexts.applyToScenes) }));
+      const dialog = within(await screen.findByRole('dialog', { name: montageTexts.applyTitle }));
+      await expect(
+        dialog.getByText(montageTexts.applyRange({ scene: 'M01', start: '00:00:00', end: '00:01:16', previous: { start: '00:00:00', end: '00:01:15' } }))
+      ).toBeVisible();
+      await expect(
+        dialog.getByText(montageTexts.applyRange({ scene: 'M02', start: '00:01:16', end: '00:03:00', previous: { start: '00:01:15', end: '00:03:00' } }))
+      ).toBeVisible();
+      return dialog;
+    };
+    const first = await open();
+    await userEvent.click(first.getByRole('button', { name: commonTexts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const again = await open();
+    await expect(apply).not.toHaveBeenCalled();
+    await userEvent.click(again.getByRole('button', { name: montageTexts.applyToScenes }));
+    await screen.findByText(montageTexts.applyFailed(applyFailure), undefined, { timeout: 5000 });
+    const expected = acceptedDraft();
+    expected.clips[0].source_end_frame_exclusive = 61;
+    expected.clips[1].source_start_frame = 31;
+    await expect(apply).toHaveBeenCalledTimes(1);
+    await expect(apply).toHaveBeenCalledWith(MONTAGE_PROJECT, expected);
+    await expect(screen.queryByText(montageTexts.applied)).toBeNull();
+    await expect(canvas.getByText(montageTexts.unsavedChanges)).toBeVisible();
+    for (const frames of [46, 44]) await expect(canvas.getByText(montageTexts.videoClipLength(frames))).toBeVisible();
+    await expect(canvas.getByRole('button', { name: montageTexts.cutForward })).toBeEnabled();
   }
 };

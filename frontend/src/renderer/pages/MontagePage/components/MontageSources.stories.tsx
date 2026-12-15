@@ -42,7 +42,7 @@ export const SearchAndAdd: Story = {
     await expect(canvas.getByRole('button', { name: montageTexts.onTrack })).toBeDisabled();
     await userEvent.clear(search);
     await expect(canvas.getByText(montageTexts.noMaterial)).toBeInTheDocument();
-    await expect(canvas.getByTestId('montage-length')).toHaveTextContent('45 кадров');
+    await expect(canvas.getByTestId('montage-length')).toHaveTextContent('Длина видео: 45 кадров');
   }
 };
 
@@ -58,7 +58,7 @@ export const ReplaceWithConfirmation: Story = {
       return within(element);
     };
     let dialog = await open();
-    await expect(dialog.getByText(/Исходные файлы сохранятся/)).toBeInTheDocument();
+    await expect(dialog.getByText(montageTexts.replaceDescription({ scene: 'M01', label: 'Принятый монтаж сцены' }))).toBeInTheDocument();
     await userEvent.click(dialog.getByRole('button', { name: commonTexts.cancel }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await expect(canvas.getByTestId('source-selection')).toHaveTextContent(MONTAGE_SOURCE);
@@ -82,7 +82,7 @@ export const ReplaceWithConfirmation: Story = {
         .map((cell) => cell.textContent)
     ).toEqual(['M02', '30', '75', '45']);
     await expect(canvas.getByTestId('source-selection')).toHaveTextContent('M01-original, M01-accepted, M01-card, M02-attempt');
-    await expect(canvas.getByTestId('montage-length')).toHaveTextContent('90 кадров');
+    await expect(canvas.getByTestId('montage-length')).toHaveTextContent('Длина видео: 90 кадров');
   }
 };
 
@@ -149,7 +149,7 @@ export const ReadMetadata: Story = {
     await waitFor(() => expect(canvas.queryByText(montageTexts.readingLength)).not.toBeInTheDocument(), { timeout: 10000 });
     await expect(canvas.getAllByText('00:05:00')).toHaveLength(2);
     await expect(canvas.getByText('00:02:02')).toBeInTheDocument();
-    await expect(canvas.getByTestId('montage-length')).toHaveTextContent('90 кадров');
+    await expect(canvas.getByTestId('montage-length')).toHaveTextContent('Длина видео: 90 кадров');
   }
 };
 
@@ -166,7 +166,7 @@ export const MissingOriginal: Story = {
     await waitFor(() => expect(within(element).getByRole('alert')).toHaveTextContent(montageTexts.materialVideoFailed), { timeout: 10000 });
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await expect(canvas.getByTestId('montage-length')).toHaveTextContent('90 кадров');
+    await expect(canvas.getByTestId('montage-length')).toHaveTextContent('Длина видео: 90 кадров');
   }
 };
 

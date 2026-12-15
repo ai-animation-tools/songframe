@@ -52,7 +52,7 @@ export function timingPageOptions({
     createApi: () => {
       let saved = makeTimingStoryView();
       if (withoutLyrics) saved.lyrics = [];
-      if (!local) saved.trackPath = null;
+      if (!local && !replacedTrack) saved.trackPath = null;
       if (replacedTrack) {
         saved.trackSha256 = 'timing-replacement';
         saved.problems = [timingTexts.main.trackChanged];

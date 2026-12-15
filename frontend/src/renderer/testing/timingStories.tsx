@@ -1,4 +1,5 @@
 /** Модель ручной разметки использует рабочие таблицу, панель и плеер, сохраняя документ только в памяти. */
+import { timingEditorTexts } from '@shared/texts/timing-editor';
 import { useCallback, useRef, useState, type ReactElement } from 'react';
 import { Alert, Box, Stack, Typography } from '@mui/material';
 import { timingTexts } from '@shared/texts/timing';
@@ -44,6 +45,11 @@ export interface TimingStoryProps {
 function orderedTimingStoryLines(lines: TimingLine[]): TimingLine[] {
   return [...lines].sort((first, second) => first.start - second.start).map((line, index) => ({ ...line, id: index + 1 }));
 }
+
+/** После номера идут слова песни. Пробел отделяет строку 2 от строки 20 даже при одинаковом припеве. */
+export const sourceLineButton = (number?: number) => ({
+  name: (name: string) => name.startsWith(timingEditorTexts.sourcePrefix + ' ' + (number === undefined ? '' : number + ' '))
+});
 
 /** Повторяет нормализацию ответа Go (internal/timing), а общие правила заметок и секций берёт из рабочих чистых функций. */
 export function normalizeTimingStoryFile(timing: TimingFile, view: TimingView): TimingFile {

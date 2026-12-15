@@ -30,7 +30,7 @@ export const SeekAndFrames: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const activeVideo = () => Array.from(canvasElement.querySelectorAll('video')).find((video) => video.style.visibility === 'visible');
-    await waitFor(() => expect(canvas.getByTestId('preview-state')).toHaveTextContent('метаданные M01: 150'), { timeout: 10000 });
+    await waitFor(() => expect(canvas.getByTestId('preview-state')).toHaveTextContent('метаданные M01: 150;'), { timeout: 10000 });
     await waitFor(() => expect(activeVideo()?.readyState).toBeGreaterThanOrEqual(2), { timeout: 10000 });
     await userEvent.click(canvas.getByRole('button', { name: montageTexts.nextFrame }));
     await expect(canvas.getByTestId('preview-state')).toHaveTextContent('Кадр пробы: 1;');

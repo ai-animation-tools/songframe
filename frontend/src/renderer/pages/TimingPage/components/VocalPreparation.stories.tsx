@@ -1,4 +1,5 @@
 /** Рабочий блок с локальным кэшем, заданиями и синтетическим аудио. */
+import { commonTexts } from '@shared/texts/common';
 import type { JobInfo } from '@shared/types';
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -65,8 +66,8 @@ export const ExplicitSelection: Story = {
     await expect(await canvas.findByText('Разметка разрешена')).toBeVisible();
     await expect(timingLocalInspection().starts).toHaveLength(0);
     await expect(timingLocalInspection().selections).toHaveLength(1);
-    await expect(canvas.getAllByText('Вокал выбран для разметки.')).toHaveLength(1);
-    await expect(canvas.queryByText('Прослушайте варианты и явно выберите вокал для разметки.')).not.toBeInTheDocument();
+    await expect(canvas.getAllByText(texts.vocalReady)).toHaveLength(1);
+    await expect(canvas.queryByText(texts.vocalSelectRequired)).not.toBeInTheDocument();
   }
 };
 export const DownloadFailureRetry: Story = {
@@ -219,17 +220,17 @@ export const DeleteSelected: Story = {
     const audio = canvasElement.querySelector('audio')!;
     await waitFor(() => expect(audio.readyState).toBeGreaterThanOrEqual(1));
     await audio.play();
-    await userEvent.click(canvas.getByRole('button', { name: 'Удалить: Voc FT' }));
+    await userEvent.click(canvas.getByRole('button', { name: `${commonTexts.delete}: Voc FT` }));
     let dialog = within(await screen.findByRole('dialog', { name: texts.deleteVocalTitle }));
     await expect(canvasElement.querySelector('audio')).toBeNull();
     await expect(audio.paused).toBe(true);
     await expect(audio.hasAttribute('src')).toBe(false);
-    await userEvent.click(dialog.getByRole('button', { name: 'Отмена' }));
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.cancel }));
     await expect(timingLocalInspection().deletions).toHaveLength(0);
     await expect(canvas.getByText('Разметка разрешена')).toBeVisible();
-    await userEvent.click(await canvas.findByRole('button', { name: 'Удалить: Voc FT' }));
+    await userEvent.click(await canvas.findByRole('button', { name: `${commonTexts.delete}: Voc FT` }));
     dialog = within(await screen.findByRole('dialog', { name: texts.deleteVocalTitle }));
-    await userEvent.click(dialog.getByRole('button', { name: 'Удалить' }));
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.delete }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await expect(canvas.getByText('Разметка заблокирована')).toBeVisible();
     await expect(await canvas.findByRole('button', { name: `${texts.vocalPreview}: Voc FT` })).toBeVisible();
@@ -250,8 +251,8 @@ export const DeleteOther: Story = {
       screen = within(canvasElement.ownerDocument.body);
     await userEvent.click(await canvas.findByRole('combobox', { name: texts.vocalResult }));
     await userEvent.click(await screen.findByRole('option', { name: 'Voc FT · 2' }));
-    await userEvent.click(canvas.getByRole('button', { name: 'Удалить: Voc FT' }));
-    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Удалить' }));
+    await userEvent.click(canvas.getByRole('button', { name: `${commonTexts.delete}: Voc FT` }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: commonTexts.delete }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await expect(canvas.getByText('Разметка разрешена')).toBeVisible();
     await expect(await canvas.findByRole('button', { name: `${texts.vocalSelect}: Voc FT` })).toBeDisabled();
@@ -266,17 +267,17 @@ export const DeleteFailureRetry: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement),
       screen = within(canvasElement.ownerDocument.body);
-    await userEvent.click(await canvas.findByRole('button', { name: 'Удалить: Voc FT' }));
+    await userEvent.click(await canvas.findByRole('button', { name: `${commonTexts.delete}: Voc FT` }));
     const dialog = within(await screen.findByRole('dialog'));
-    await userEvent.click(dialog.getByRole('button', { name: 'Удалить' }));
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.delete }));
     await expect(await dialog.findByText('Не удалось удалить WAV. Готовый вокал и выбор сохранены.')).toBeVisible();
     // Проверяем сохранённый выбор после явного выхода из ошибки: фон модального окна недоступен для действий.
-    await userEvent.click(dialog.getByRole('button', { name: 'Отмена' }));
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.cancel }));
     await expect(await canvas.findByRole('button', { name: `${texts.vocalSelect}: Voc FT` })).toBeDisabled();
     await expect(canvas.getByText('Разметка разрешена')).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: 'Удалить: Voc FT' }));
+    await userEvent.click(canvas.getByRole('button', { name: `${commonTexts.delete}: Voc FT` }));
     const retryDialog = within(await screen.findByRole('dialog'));
-    await userEvent.click(retryDialog.getByRole('button', { name: 'Удалить' }));
+    await userEvent.click(retryDialog.getByRole('button', { name: commonTexts.delete }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await expect(canvas.getByText('Разметка заблокирована')).toBeVisible();
     await expect(timingLocalInspection().deletions).toHaveLength(2);
@@ -291,7 +292,7 @@ export const DeleteInUse: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement),
       screen = within(canvasElement.ownerDocument.body);
-    const button = await canvas.findByRole('button', { name: 'Удалить: Voc FT' });
+    const button = await canvas.findByRole('button', { name: `${commonTexts.delete}: Voc FT` });
     await expect(button).toBeDisabled();
     await userEvent.hover(button.closest('span')!);
     await expect(await screen.findByRole('tooltip')).toHaveTextContent(texts.vocalInUse);

@@ -18,6 +18,28 @@ import (
 	"songframe/internal/tools"
 )
 
+// Задание может завершиться между показом плана и отказом от предложения.
+// До Discard не вызываем View, иначе статус обновит сам просмотр.
+func TestDiscardAfterJobFailureWithoutView(t *testing.T) {
+	run := ownRun(t)
+	if _, err := run.workflow.Start(context.Background(), StartInput{Project: run.project, Shot: "M02", Action: "prepare"}); err != nil {
+		t.Fatal(err)
+	}
+	job := run.agents.last(t)
+	code := 1
+	job.Status, job.ExitCode = "failed", &code
+	stored := run.workflow.store.Read(run.project, "M02")
+	if stored == nil || stored.Status() != "running" {
+		t.Fatal("до отклонения ожидалась запись выполняющегося задания")
+	}
+	if _, err := run.workflow.Discard(run.project, "M02", "", stored.ID()); err != nil {
+		t.Fatal(err)
+	}
+	if run.workflow.store.Read(run.project, "M02") != nil {
+		t.Fatal("отклонённое предложение всё ещё доступно")
+	}
+}
+
 // TestProposalSurvivesProjectCopy проверяет перенос предложения без истории заданий.
 // Описание сохраняется сразу, но применить его можно только после сверки модели.
 // Импортированные опоры живут в проекте до применения или отклонения даже без исходных файлов.

@@ -36,11 +36,11 @@ export const TrimSlipAndCut: Story = {
     await expect(row('M02')).toEqual(['M02', '30', '75', '45']);
     await userEvent.click(canvas.getByRole('button', { name: montageTexts.slipForward }));
     await expect(row('M01')).toEqual(['M01', '19', '67', '48']);
-    await expect(canvas.getByTestId('montage-length')).toHaveTextContent('93 кадров');
+    await expect(canvas.getByTestId('montage-length')).toHaveTextContent('Длина видео: 93 кадров');
     await userEvent.click(canvas.getByRole('button', { name: montageTexts.cutForward }));
     await expect(row('M01')).toEqual(['M01', '19', '68', '49']);
     await expect(row('M02')).toEqual(['M02', '31', '75', '44']);
-    await expect(canvas.getByTestId('montage-length')).toHaveTextContent('93 кадров');
+    await expect(canvas.getByTestId('montage-length')).toHaveTextContent('Длина видео: 93 кадров');
     await expect(canvas.getByTestId('retained-materials')).toHaveTextContent(MONTAGE_SOURCE);
     await userEvent.click(canvas.getByRole('button', { name: 'Сбросить модель' }));
     await expect(row('M01')).toEqual(['M01', '15', '60', '45']);
@@ -103,7 +103,7 @@ export const Card: Story = {
         .getAllByRole('cell')
         .map((cell) => cell.textContent)
     ).toEqual(['M01', '0', '60', '60']);
-    await expect(canvas.getByTestId('montage-length')).toHaveTextContent('105 кадров');
+    await expect(canvas.getByTestId('montage-length')).toHaveTextContent('Длина видео: 105 кадров');
   }
 };
 
@@ -117,7 +117,7 @@ export const Busy: Story = {
       await expect(canvas.getByRole('button', { name })).toBeDisabled();
       await expect(canvas.getByRole('button', { name })).toHaveAttribute('title', MONTAGE_LOCKED_REASON);
     }
-    await expect(canvas.getByTestId('montage-length')).toHaveTextContent('90 кадров');
+    await expect(canvas.getByTestId('montage-length')).toHaveTextContent('Длина видео: 90 кадров');
   }
 };
 
@@ -128,7 +128,7 @@ export const AwaitingMetadata: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('alert')).toHaveTextContent(montageTexts.awaitSourceMetadata);
     await expect(canvas.getByRole('spinbutton', { name: montageTexts.sourceEnd })).toHaveAttribute('max', '60');
-    await expect(canvas.getByTestId('montage-length')).toHaveTextContent('90 кадров');
+    await expect(canvas.getByTestId('montage-length')).toHaveTextContent('Длина видео: 90 кадров');
   }
 };
 

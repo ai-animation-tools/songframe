@@ -1,4 +1,6 @@
 /** Изолированная модель проверяет выбор, черновики и порядок; настоящий audio проверяется историей страницы. */
+import { timingTexts } from '@shared/texts/timing';
+import { sourceLineButton } from '../../../testing/timingStories';
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -103,8 +105,8 @@ export const SectionMap: Story = {
     await expect(section('Куплет')).toHaveTextContent(texts.sectionRange({ start: 0, end: 10 }));
     await expect(section('Проигрыш после «Куплет»')).toHaveTextContent('без вокала');
     await expect(section('Финал без вокала')).toHaveTextContent(texts.sectionRange({ start: 14, end: 30 }));
-    await userEvent.click(canvas.getByRole('button', { name: /^Строка текста 6 / }));
-    const end = canvas.getByRole('textbox', { name: 'Конец строки 6' });
+    await userEvent.click(canvas.getByRole('button', sourceLineButton(6)));
+    const end = canvas.getByRole('textbox', { name: timingTexts.lineEnd({ id: 6 }) });
     await userEvent.clear(end);
     await userEvent.type(end, '20');
     await waitFor(() => expect(section('Припев')).toHaveTextContent(texts.sectionRange({ start: 12, end: 20 })));
@@ -116,9 +118,9 @@ export const Candidate: Story = {
   args: { candidate: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: /^Строка текста 3 / }));
-    await expect(canvas.getByText(/Причина сомнения: Низкая акустическая оценка/)).toBeVisible();
-    await expect(canvas.getByRole('textbox', { name: 'Начало строки 3' })).toHaveValue('1');
+    await userEvent.click(canvas.getByRole('button', sourceLineButton(3)));
+    await expect(canvas.getByText(`${texts.candidateReason({ reason: 'Низкая акустическая оценка' })} ${texts.candidateHint}`)).toBeVisible();
+    await expect(canvas.getByRole('textbox', { name: timingTexts.lineStart({ id: 3 }) })).toHaveValue('1');
   }
 };
 export const NativeDragAndKeyboard: Story = {
@@ -144,15 +146,15 @@ export const NativeDragAndKeyboard: Story = {
     await waitFor(() => expect(canvasElement.querySelector('[data-drop-position]')).toBeNull());
     dispatchDrag(handle, 'dragend');
     const numbers = () =>
-      canvas.getAllByRole('button', { name: /^Строка текста/ }).map((button) => button.closest('[data-source-line]')?.getAttribute('data-source-line'));
+      canvas.getAllByRole('button', sourceLineButton()).map((button) => button.closest('[data-source-line]')?.getAttribute('data-source-line'));
     // React применяет последовательность native drag-событий к DOM после завершения обработчиков.
     await waitFor(() => expect(numbers()).toEqual(['2', '6', '3', '4']));
     const moved = canvas.getByRole('button', { name: texts.reorder({ number: 6 }) });
     moved.focus();
     await userEvent.keyboard('{Alt>}{ArrowUp}{/Alt}');
     await expect(numbers()).toEqual(['6', '2', '3', '4']);
-    await userEvent.click(canvas.getByRole('button', { name: /^Строка текста 6 / }));
-    await expect(canvas.getByRole('textbox', { name: 'Начало строки 6' })).toHaveValue('12');
+    await userEvent.click(canvas.getByRole('button', sourceLineButton(6)));
+    await expect(canvas.getByRole('textbox', { name: timingTexts.lineStart({ id: 6 }) })).toHaveValue('12');
   }
 };
 export const DraftAndConfirmation: Story = {
@@ -160,15 +162,15 @@ export const DraftAndConfirmation: Story = {
   name: 'Незаконченный ввод переживает фильтр · проверка выбирает следующую',
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: /^Строка текста 3 / }));
-    await userEvent.type(canvas.getByRole('textbox', { name: 'Начало строки 3' }), '-ещё');
+    await userEvent.click(canvas.getByRole('button', sourceLineButton(3)));
+    await userEvent.type(canvas.getByRole('textbox', { name: timingTexts.lineStart({ id: 3 }) }), '-ещё');
     await userEvent.click(canvas.getByRole('button', { name: texts.verified }));
     await userEvent.click(canvas.getByRole('button', { name: texts.remaining }));
-    await userEvent.click(canvas.getByRole('button', { name: /^Строка текста 3 / }));
-    await expect(canvas.getByRole('textbox', { name: 'Начало строки 3' })).toHaveValue('-ещё');
-    await userEvent.click(canvas.getByRole('button', { name: /^Строка текста 2 / }));
+    await userEvent.click(canvas.getByRole('button', sourceLineButton(3)));
+    await expect(canvas.getByRole('textbox', { name: timingTexts.lineStart({ id: 3 }) })).toHaveValue('-ещё');
+    await userEvent.click(canvas.getByRole('button', sourceLineButton(2)));
     await userEvent.click(canvas.getByRole('button', { name: texts.verify }));
-    await expect(canvas.getByRole('textbox', { name: 'Начало строки 3' })).toHaveValue('-ещё');
+    await expect(canvas.getByRole('textbox', { name: timingTexts.lineStart({ id: 3 }) })).toHaveValue('-ещё');
   }
 };
 export const LoopStopsOnNavigation: Story = {
@@ -176,11 +178,11 @@ export const LoopStopsOnNavigation: Story = {
   name: 'Смена рабочей строки останавливает повтор',
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: /^Строка текста 2 / }));
+    await userEvent.click(canvas.getByRole('button', sourceLineButton(2)));
     const before = Number(canvas.getByRole('status').textContent?.match(/\d+/)?.[0]);
     // Редактор сообщает общей панели об остановке; настоящее audio проверяется историей страницы.
     await userEvent.click(canvas.getByRole('button', { name: texts.next }));
     await expect(canvas.getByRole('status')).toHaveTextContent(`Остановок прослушивания: ${before + 1}`);
-    await expect(canvas.getByRole('textbox', { name: 'Начало строки 3' })).toHaveValue('');
+    await expect(canvas.getByRole('textbox', { name: timingTexts.lineStart({ id: 3 }) })).toHaveValue('');
   }
 };

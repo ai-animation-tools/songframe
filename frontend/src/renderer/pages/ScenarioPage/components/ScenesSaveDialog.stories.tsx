@@ -76,7 +76,7 @@ export const Production: Story = {
     await userEvent.click(within(dialog).getByRole('button', { name: commonTexts.save }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await expect(canvas.getByTestId('saved-scenes')).toHaveTextContent(SCENARIO_DRAFT);
-    await expect(canvas.getByTestId('save-count')).toHaveTextContent('Успешных сохранений: 1');
+    await expect(canvas.getByTestId('save-count')).toHaveTextContent(/^Успешных сохранений: 1$/);
     await expect(canvas.getByText(SHOT_STATE_LABELS.stale.label, { exact: true })).toBeInTheDocument();
     await expect(canvas.getByTestId('package-state')).toHaveTextContent('требуется новое согласование');
     await expect(canvas.getByTestId('animatic-state')).toHaveTextContent('устарел');

@@ -326,8 +326,8 @@ const roundtrip: NonNullable<Story['play']> = async ({ canvasElement, args }) =>
   await waitFor(() => expect(model.messages.some((message) => message.type === 'state' && message.state.fps === fps)).toBe(true));
   await waitFor(() => expect(audio().currentTime).toBeCloseTo(2 + 240 / fps, 6));
   await expect(video().currentTime).toBeCloseTo(240 / fps - 3, 6);
-  await expect(state).toHaveTextContent(`звук: ${20 * fps}`);
-  await expect(state).toHaveTextContent(`"second.stub":${20 * fps}`);
+  await expect(state).toHaveTextContent(`звук: ${20 * fps};`);
+  await expect(state).toHaveTextContent(new RegExp(`"second[.]stub":${20 * fps}[,}]`));
   await expect(model.messages.some((message) => message.type === 'metadata' && message.frames === 20 * fps)).toBe(true);
   await expect(model.messages.some((message) => message.type === 'trackFrames' && message.frames === 20 * fps)).toBe(true);
   await userEvent.click(screen.getByRole('button', { name: 'Первый кадр' }));

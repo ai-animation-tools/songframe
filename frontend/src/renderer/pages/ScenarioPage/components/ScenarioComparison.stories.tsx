@@ -2,6 +2,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { commonTexts } from '@shared/texts/common';
+import { navigationTexts } from '@shared/texts/navigation';
 import { scenarioTexts } from '@shared/texts/scenario';
 import { ScenarioComparisonStory, scenarioDocuments, scenarioWorkflowOptions } from '../../../testing/scenarioWorkflowStories';
 import { ScenarioScenesComparison } from './ScenarioScenesComparison';
@@ -19,7 +20,7 @@ export const TreatmentAndCast: Story = {
   name: 'Кастинг и части · изменения, новое место и отсутствие изображения',
   play: async ({ canvasElement }) => {
     const screen = within(canvasElement.ownerDocument.body);
-    const dialog = within(await screen.findByRole('dialog', { name: /Предложение для сценария/ }));
+    const dialog = within(await screen.findByRole('dialog', { name: scenarioTexts.proposal.scenarioTitle({ pass: scenarioTexts.proposal.castAndTreatment }) }));
     // Dialog сначала монтирует содержимое с нулевой прозрачностью; ждём видимое состояние, а не только DOM.
     await waitFor(() => expect(dialog.getByText('Для «Старые ворота» ещё нет изображения. Перед подробным сценарием добавьте референс.')).toBeVisible());
     await expect(dialog.getByText('Герой возвращается к старым воротам и замечает свет в знакомом окне.')).toBeVisible();
@@ -28,7 +29,9 @@ export const TreatmentAndCast: Story = {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await expect(screen.getByTestId('scenario-counts')).toHaveTextContent('Применений: 0. Отклонений: 0.');
     await userEvent.click(screen.getByRole('button', { name: 'Открыть сравнение повторно' }));
-    await waitFor(() => expect(screen.getByRole('dialog', { name: /Предложение для сценария/ })).toBeVisible());
+    await waitFor(() =>
+      expect(screen.getByRole('dialog', { name: scenarioTexts.proposal.scenarioTitle({ pass: scenarioTexts.proposal.castAndTreatment }) })).toBeVisible()
+    );
   }
 };
 export const Scenes: Story = {
@@ -36,7 +39,7 @@ export const Scenes: Story = {
   parameters: { songframe: scenarioWorkflowOptions('scenes') },
   play: async ({ canvasElement }) => {
     const screen = within(canvasElement.ownerDocument.body);
-    const dialog = within(await screen.findByRole('dialog', { name: /Предложение для сценария/ }));
+    const dialog = within(await screen.findByRole('dialog', { name: scenarioTexts.proposal.scenarioTitle({ pass: navigationTexts.pages.scenario }) }));
     await waitFor(() => expect(dialog.getByText('Герой останавливается под дождём и смотрит на окно.')).toBeVisible());
     await new Promise<void>((resolve) => setTimeout(resolve, 250));
     await userEvent.click(dialog.getByRole('button', { name: scenarioTexts.proposal.applyScenes }));
@@ -59,7 +62,7 @@ export const ReviseContinuity: Story = {
   parameters: { songframe: scenarioWorkflowOptions('revise') },
   play: async ({ canvasElement }) => {
     const screen = within(canvasElement.ownerDocument.body);
-    const dialog = within(await screen.findByRole('dialog', { name: /Предложение для сценария/ }));
+    const dialog = within(await screen.findByRole('dialog', { name: scenarioTexts.proposal.scenarioTitle({ pass: scenarioTexts.proposal.revision }) }));
     await waitFor(() => expect(dialog.getByText(scenarioTexts.comparison.stateBefore({ shot: 'M02' }))).toBeVisible());
     await expect(dialog.getByText(scenarioTexts.comparison.allowedTargets({ ids: ['M01'] }))).toBeVisible();
     // Отпечаток M02 изменён наследованием: его собственные поля совпадают, но план остаётся в списке последствий.
@@ -104,7 +107,7 @@ export const BoundsComparison: Story = {
   parameters: { songframe: scenarioWorkflowOptions('bounds') },
   play: async ({ canvasElement }) => {
     const screen = within(canvasElement.ownerDocument.body);
-    const dialog = within(await screen.findByRole('dialog', { name: /Предложение для сценария/ }));
+    const dialog = within(await screen.findByRole('dialog', { name: scenarioTexts.proposal.scenarioTitle({ pass: scenarioTexts.proposal.boundaries }) }));
     await expect(dialog.getByText('Первый план заканчивается после завершения действия; следующий начинается с новой строки песни.')).toBeVisible();
     await expect(dialog.getAllByText(scenarioTexts.fields.durationSeconds).length).toBeGreaterThan(0);
     await expect(screen.getByTestId('scenario-scene-M01')).toHaveTextContent('M01: 0–120.');

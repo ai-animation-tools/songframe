@@ -85,10 +85,10 @@ func checkAccessDecision(t *testing.T, checker *AccessChecker, project, kind str
 func TestAccessSelection(t *testing.T) {
 	checker, _, calls := accessFixture(t, nil)
 	access, err := checker.GetAccess(t.Context(), nil, "")
-	if err != nil || access.Agent.Selected || access.Agent.Message != textAgentRequired || access.Image.Message != textMediaImageRequired || access.Video.Message != textMediaVideoRequired || *calls != 0 {
+	if err != nil || access.Agent.Selected || access.Agent.Message != TextAgentRequired || access.Image.Message != textMediaImageRequired || access.Video.Message != textMediaVideoRequired || *calls != 0 {
 		t.Fatalf("без выбора: %+v %v", access, err)
 	}
-	if ActionProblem(access, KindAgent) != textAgentRequired || checker.AssertSelection(nil, KindAgent) == nil {
+	if ActionProblem(access, KindAgent) != TextAgentRequired || checker.AssertSelection(nil, KindAgent) == nil {
 		t.Fatal("агент не выбран")
 	}
 
@@ -189,7 +189,7 @@ func TestRequireAccess(t *testing.T) {
 		}
 		return CheckResult{Availability: Available, Authorization: Authenticated}, nil
 	}
-	if err := checker.RequireAccess(t.Context(), &project, KindAgent); err == nil || err.Error() != textAgentRequired {
+	if err := checker.RequireAccess(t.Context(), &project, KindAgent); err == nil || err.Error() != TextAgentRequired {
 		t.Fatalf("агент снят во время проверки: %v", err)
 	}
 	if ActionProblem(Access{Agent: ExecutorAccess{Provider: pointer(Codex), Selected: true}}, KindAgent) != textAvailableAgentRequired {

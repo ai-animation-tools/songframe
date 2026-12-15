@@ -93,8 +93,8 @@
     "82a2b0b012e464d73fc9b0892814a3ad8ae3d835d17585e61cbfdd7062e5e411": "{\n  \"proposal\": {\n    \"id\": \"<id>\",\n    \"jobId\": \"job-2\",\n    \"stage\": \"description\",\n    \"status\": \"running\",\n    \"stale\": false,\n    \"before\": \"\",\n    \"after\": null\n  },\n  \"packageDir\": null,\n  \"target\": \"plan/batches/M01-attempt-01\",\n  \"hashes\": {\n    \"plan/batches/M01-attempt-01\": null,\n    \"plan/cast.json\": \"efbaf4c0b64ed7149577eea0ee06d03adeea24a25af0c9a79da530acf962c8bf\",\n    \"plan/project.json\": \"073448c98d17609c65a32a618dc42a43ebf13fd7322520b7137a35cee3768637\",\n    \"plan/scenes.json\": \"21ace587f4d4a1ba7170cacd7d61beee17adc894d0aef818862e8b90a001ef4e\",\n    \"plan/schemes.json\": null,\n    \"source/description.md\": \"73740c9758b5cd11ad19bacccc63760d4c63b532bedaff13ed2a2f55bd3d0037\",\n    \"source/locations/pier.png\": \"d226dce6924121c33e7c79a6a65da395c0d2398e0486033d46484a528c7f900e\",\n    \"source/manifest.json\": \"9003b4e856f2fd18ee7449c3a04a7c28253c7bc722162ec55d1eca4b91af29dc\",\n    \"source/text.md\": \"bc8939f30286d2e4b2c4154fa819f4c245e58563ba787f9fa345abb222ece0a0\",\n    \"source/track.mp3\": \"d9a1e87ce1414c8e86e5b58a38cd7efaa8e5c68e3a34e14989d1e0b8f9167640\",\n    \"source/vehicles/boat.png\": \"4c346189be0799d9a9c1ba5aac37eec8b8ea544e216412b0d5ff1242fe73bafe\",\n    \"plan/project.json#savedLooks\": null,\n    \"plan/project.json#capabilities\": \"c3241e89f4e04bdd9030b2319c6412e7a5e75ebe432e476504ed639794ad6e6e\"\n  },\n  \"rules\": {\n    \"stage\": \"description\",\n    \"windowSeconds\": 8,\n    \"durationRule\": \"min_supported_strictly_greater_than_window\",\n    \"requestSeconds\": null,\n    \"allowedPaths\": [\n      \"source/description.md\",\n      \"source/locations/pier.png\",\n      \"source/text.md\",\n      \"source/track.mp3\",\n      \"source/vehicles/boat.png\"\n    ],\n    \"framePrompts\": [],\n    \"lipSync\": null\n  },\n  \"capabilities\": [\n    {\n      \"command\": \"image_to_video\",\n      \"models\": {\n        \"test-video\": {\n          \"arguments\": {\n            \"duration\": {\n              \"allowed\": [\n                \"9\"\n              ]\n            },\n            \"resolution\": {\n              \"allowed\": [\n                \"1080p\"\n              ]\n            }\n          },\n          \"slots\": {\n            \"first_image\": {\n              \"required\": true\n            },\n            \"tail_image\": {}\n          },\n          \"limits\": {}\n        }\n      }\n    }\n  ],\n  \"retry\": {\n    \"action\": \"prepare\"\n  }\n}\n",
     "1a1b1d828953b1314f6acf78df03f4d0ffdbb1d2e6e3f026ff618a44be3ed045": "{\n  \"proposal\": {\n    \"id\": \"<id>\",\n    \"jobId\": \"job-3\",\n    \"stage\": \"description\",\n    \"status\": \"running\",\n    \"stale\": false,\n    \"before\": \"\",\n    \"after\": null\n  },\n  \"packageDir\": null,\n  \"target\": \"plan/batches/M02-attempt-01\",\n  \"hashes\": {\n    \"plan/batches/M02-attempt-01\": null,\n    \"plan/batches/M02-attempt-01/continuity/M01-first.png\": null,\n    \"plan/batches/M02-attempt-01/continuity/M01-last.png\": null,\n    \"plan/cast.json\": \"efbaf4c0b64ed7149577eea0ee06d03adeea24a25af0c9a79da530acf962c8bf\",\n    \"plan/project.json\": \"073448c98d17609c65a32a618dc42a43ebf13fd7322520b7137a35cee3768637\",\n    \"plan/scenes.json\": \"21ace587f4d4a1ba7170cacd7d61beee17adc894d0aef818862e8b90a001ef4e\",\n    \"plan/schemes.json\": null,\n    \"source/description.md\": \"73740c9758b5cd11ad19bacccc63760d4c63b532bedaff13ed2a2f55bd3d0037\",\n    \"source/heroes/lev.png\": \"04c771634b3f498bfa467560d1e8d22de453226051cf90325b21820399a014d6\",\n    \"source/heroes/mira.png\": \"0b0835fb8ff731d9ba611e1c9a46bda1788a0f10d2b02bb5d09358039fc02818\",\n    \"source/manifest.json\": \"9003b4e856f2fd18ee7449c3a04a7c28253c7bc722162ec55d1eca4b91af29dc\",\n    \"source/text.md\": \"bc8939f30286d2e4b2c4154fa819f4c245e58563ba787f9fa345abb222ece0a0\",\n    \"source/track.mp3\": \"d9a1e87ce1414c8e86e5b58a38cd7efaa8e5c68e3a34e14989d1e0b8f9167640\",\n    \"source/vehicles/boat.png\": \"4c346189be0799d9a9c1ba5aac37eec8b8ea544e216412b0d5ff1242fe73bafe\",\n    \"assets/shots/M01/manifest.json\": \"1c33d6f02dc19174e72bf67a29f55e448569594fdb7f7242f9fbdbff92e66ec0\",\n    \"assets/shots/M01/video.mp4\": \"9e81541c4931ca4aa5ce5100f383f95539e83fe63b4de62ca5f1c2c384483f27\",\n    \"plan/project.json#savedLooks\": null,\n    \"plan/project.json#capabilities\": \"c3241e89f4e04bdd9030b2319c6412e7a5e75ebe432e476504ed639794ad6e6e\"\n  },\n  \"rules\": {\n    \"stage\": \"description\",\n    \"windowSeconds\": 4,\n    \"durationRule\": \"min_supported_strictly_greater_than_window\",\n    \"requestSeconds\": null,\n    \"allowedPaths\": [\n      \"plan/batches/M02-attempt-01/continuity/M01-first.png\",\n      \"plan/batches/M02-attempt-01/continuity/M01-last.png\",\n      \"source/description.md\",\n      \"source/heroes/lev.png\",\n      \"source/heroes/mira.png\",\n      \"source/text.md\",\n      \"source/track.mp3\",\n      \"source/vehicles/boat.png\"\n    ],\n    \"framePrompts\": [],\n    \"lipSync\": null\n  },\n  \"capabilities\": [\n    {\n      \"command\": \"image_to_video\",\n      \"models\": {\n        \"test-video\": {\n          \"arguments\": {\n            \"duration\": {\n              \"allowed\": [\n                \"9\"\n              ]\n            },\n            \"resolution\": {\n              \"allowed\": [\n                \"1080p\"\n              ]\n            }\n          },\n          \"slots\": {\n            \"first_image\": {\n              \"required\": true\n            },\n            \"tail_image\": {}\n          },\n          \"limits\": {}\n        }\n      }\n    }\n  ],\n  \"retry\": {\n    \"action\": \"prepare\"\n  }\n}\n",
     "117b566aea54289a76108004e8978c242c07ebe79dfcd7721e285642f7a8af7b": "{\n  \"proposal\": {\n    \"id\": \"<id>\",\n    \"jobId\": \"job-2\",\n    \"stage\": \"description\",\n    \"status\": \"ready\",\n    \"stale\": false,\n    \"before\": \"\",\n    \"after\": {\n      \"schemaVersion\": 1,\n      \"stage\": \"description\",\n      \"description\": \"Лодка плывёт по спокойной реке.\",\n      \"requestSeconds\": 9,\n      \"keyframes\": [\n        {\n          \"id\": \"K01\",\n          \"role\": \"first\",\n          \"timeSeconds\": 0,\n          \"prompt\": \"Лодка у берега\",\n          \"referencePaths\": [\n            \"source/vehicles/boat.png\"\n          ]\n        },\n        {\n          \"id\": \"K02\",\n          \"role\": \"last\",\n          \"timeSeconds\": 9,\n          \"prompt\": \"Лодка у пристани\",\n          \"referencePaths\": [\n            \"source/vehicles/boat.png\"\n          ]\n        }\n      ]\n    }\n  },\n  \"packageDir\": null,\n  \"target\": \"plan/batches/M01-attempt-01\",\n  \"hashes\": {\n    \"plan/batches/M01-attempt-01\": null,\n    \"plan/cast.json\": \"efbaf4c0b64ed7149577eea0ee06d03adeea24a25af0c9a79da530acf962c8bf\",\n    \"plan/project.json\": \"073448c98d17609c65a32a618dc42a43ebf13fd7322520b7137a35cee3768637\",\n    \"plan/scenes.json\": \"21ace587f4d4a1ba7170cacd7d61beee17adc894d0aef818862e8b90a001ef4e\",\n    \"plan/schemes.json\": null,\n    \"source/description.md\": \"73740c9758b5cd11ad19bacccc63760d4c63b532bedaff13ed2a2f55bd3d0037\",\n    \"source/locations/pier.png\": \"d226dce6924121c33e7c79a6a65da395c0d2398e0486033d46484a528c7f900e\",\n    \"source/manifest.json\": \"9003b4e856f2fd18ee7449c3a04a7c28253c7bc722162ec55d1eca4b91af29dc\",\n    \"source/text.md\": \"bc8939f30286d2e4b2c4154fa819f4c245e58563ba787f9fa345abb222ece0a0\",\n    \"source/track.mp3\": \"d9a1e87ce1414c8e86e5b58a38cd7efaa8e5c68e3a34e14989d1e0b8f9167640\",\n    \"source/vehicles/boat.png\": \"4c346189be0799d9a9c1ba5aac37eec8b8ea544e216412b0d5ff1242fe73bafe\",\n    \"plan/project.json#savedLooks\": null,\n    \"plan/project.json#capabilities\": \"c3241e89f4e04bdd9030b2319c6412e7a5e75ebe432e476504ed639794ad6e6e\"\n  },\n  \"rules\": {\n    \"stage\": \"description\",\n    \"windowSeconds\": 8,\n    \"durationRule\": \"min_supported_strictly_greater_than_window\",\n    \"requestSeconds\": null,\n    \"allowedPaths\": [\n      \"source/description.md\",\n      \"source/locations/pier.png\",\n      \"source/text.md\",\n      \"source/track.mp3\",\n      \"source/vehicles/boat.png\"\n    ],\n    \"framePrompts\": [],\n    \"lipSync\": null\n  },\n  \"capabilities\": [\n    {\n      \"command\": \"image_to_video\",\n      \"models\": {\n        \"test-video\": {\n          \"arguments\": {\n            \"duration\": {\n              \"allowed\": [\n                \"9\"\n              ]\n            },\n            \"resolution\": {\n              \"allowed\": [\n                \"1080p\"\n              ]\n            }\n          },\n          \"slots\": {\n            \"first_image\": {\n              \"required\": true\n            },\n            \"tail_image\": {}\n          },\n          \"limits\": {}\n        }\n      }\n    }\n  ],\n  \"retry\": {\n    \"action\": \"prepare\"\n  }\n}\n",
-    "369ecbfa19f0564a7600d9279ebaf40ad77ef5427b28a32709efe17293c9e1da": "{\n  \"proposal\": {\n    \"id\": \"<id>\",\n    \"jobId\": \"job-3\",\n    \"stage\": \"description\",\n    \"status\": \"cancelled\",\n    \"stale\": false,\n    \"before\": \"\",\n    \"after\": null,\n    \"message\": \"Подготовка остановлена; при необходимости подготовьте новое предложение.\"\n  },\n  \"packageDir\": null,\n  \"target\": \"plan/batches/M02-attempt-01\",\n  \"hashes\": {\n    \"plan/batches/M02-attempt-01\": null,\n    \"plan/batches/M02-attempt-01/continuity/M01-first.png\": null,\n    \"plan/batches/M02-attempt-01/continuity/M01-last.png\": null,\n    \"plan/cast.json\": \"efbaf4c0b64ed7149577eea0ee06d03adeea24a25af0c9a79da530acf962c8bf\",\n    \"plan/project.json\": \"073448c98d17609c65a32a618dc42a43ebf13fd7322520b7137a35cee3768637\",\n    \"plan/scenes.json\": \"21ace587f4d4a1ba7170cacd7d61beee17adc894d0aef818862e8b90a001ef4e\",\n    \"plan/schemes.json\": null,\n    \"source/description.md\": \"73740c9758b5cd11ad19bacccc63760d4c63b532bedaff13ed2a2f55bd3d0037\",\n    \"source/heroes/lev.png\": \"04c771634b3f498bfa467560d1e8d22de453226051cf90325b21820399a014d6\",\n    \"source/heroes/mira.png\": \"0b0835fb8ff731d9ba611e1c9a46bda1788a0f10d2b02bb5d09358039fc02818\",\n    \"source/manifest.json\": \"9003b4e856f2fd18ee7449c3a04a7c28253c7bc722162ec55d1eca4b91af29dc\",\n    \"source/text.md\": \"bc8939f30286d2e4b2c4154fa819f4c245e58563ba787f9fa345abb222ece0a0\",\n    \"source/track.mp3\": \"d9a1e87ce1414c8e86e5b58a38cd7efaa8e5c68e3a34e14989d1e0b8f9167640\",\n    \"source/vehicles/boat.png\": \"4c346189be0799d9a9c1ba5aac37eec8b8ea544e216412b0d5ff1242fe73bafe\",\n    \"assets/shots/M01/manifest.json\": \"1c33d6f02dc19174e72bf67a29f55e448569594fdb7f7242f9fbdbff92e66ec0\",\n    \"assets/shots/M01/video.mp4\": \"9e81541c4931ca4aa5ce5100f383f95539e83fe63b4de62ca5f1c2c384483f27\",\n    \"plan/project.json#savedLooks\": null,\n    \"plan/project.json#capabilities\": \"c3241e89f4e04bdd9030b2319c6412e7a5e75ebe432e476504ed639794ad6e6e\"\n  },\n  \"rules\": {\n    \"stage\": \"description\",\n    \"windowSeconds\": 4,\n    \"durationRule\": \"min_supported_strictly_greater_than_window\",\n    \"requestSeconds\": null,\n    \"allowedPaths\": [\n      \"plan/batches/M02-attempt-01/continuity/M01-first.png\",\n      \"plan/batches/M02-attempt-01/continuity/M01-last.png\",\n      \"source/description.md\",\n      \"source/heroes/lev.png\",\n      \"source/heroes/mira.png\",\n      \"source/text.md\",\n      \"source/track.mp3\",\n      \"source/vehicles/boat.png\"\n    ],\n    \"framePrompts\": [],\n    \"lipSync\": null\n  },\n  \"capabilities\": [\n    {\n      \"command\": \"image_to_video\",\n      \"models\": {\n        \"test-video\": {\n          \"arguments\": {\n            \"duration\": {\n              \"allowed\": [\n                \"9\"\n              ]\n            },\n            \"resolution\": {\n              \"allowed\": [\n                \"1080p\"\n              ]\n            }\n          },\n          \"slots\": {\n            \"first_image\": {\n              \"required\": true\n            },\n            \"tail_image\": {}\n          },\n          \"limits\": {}\n        }\n      }\n    }\n  ],\n  \"retry\": {\n    \"action\": \"prepare\"\n  }\n}\n",
-    "7e5bafbbd499961fcb702d4338c20b84373554ac2525cc0d5c6342bdffdb709e": "{\n  \"proposal\": {\n    \"id\": \"<id>\",\n    \"jobId\": \"job-1\",\n    \"stage\": \"description\",\n    \"status\": \"invalid\",\n    \"stale\": false,\n    \"before\": \"\",\n    \"after\": null,\n    \"message\": \"Описание требует текст, длительность и от 1 до 20 опор.\",\n    \"agentText\": \"Лодка плывёт по спокойной реке.\"\n  },\n  \"packageDir\": null,\n  \"target\": \"plan/batches/M01-attempt-01\",\n  \"hashes\": {\n    \"plan/batches/M01-attempt-01\": null,\n    \"plan/cast.json\": \"efbaf4c0b64ed7149577eea0ee06d03adeea24a25af0c9a79da530acf962c8bf\",\n    \"plan/project.json\": \"073448c98d17609c65a32a618dc42a43ebf13fd7322520b7137a35cee3768637\",\n    \"plan/scenes.json\": \"21ace587f4d4a1ba7170cacd7d61beee17adc894d0aef818862e8b90a001ef4e\",\n    \"plan/schemes.json\": null,\n    \"source/description.md\": \"73740c9758b5cd11ad19bacccc63760d4c63b532bedaff13ed2a2f55bd3d0037\",\n    \"source/locations/pier.png\": \"d226dce6924121c33e7c79a6a65da395c0d2398e0486033d46484a528c7f900e\",\n    \"source/manifest.json\": \"9003b4e856f2fd18ee7449c3a04a7c28253c7bc722162ec55d1eca4b91af29dc\",\n    \"source/text.md\": \"bc8939f30286d2e4b2c4154fa819f4c245e58563ba787f9fa345abb222ece0a0\",\n    \"source/track.mp3\": \"d9a1e87ce1414c8e86e5b58a38cd7efaa8e5c68e3a34e14989d1e0b8f9167640\",\n    \"source/vehicles/boat.png\": \"4c346189be0799d9a9c1ba5aac37eec8b8ea544e216412b0d5ff1242fe73bafe\",\n    \"plan/project.json#savedLooks\": null,\n    \"plan/project.json#capabilities\": \"c3241e89f4e04bdd9030b2319c6412e7a5e75ebe432e476504ed639794ad6e6e\"\n  },\n  \"rules\": {\n    \"stage\": \"description\",\n    \"windowSeconds\": 8,\n    \"durationRule\": \"min_supported_strictly_greater_than_window\",\n    \"requestSeconds\": null,\n    \"allowedPaths\": [\n      \"source/description.md\",\n      \"source/locations/pier.png\",\n      \"source/text.md\",\n      \"source/track.mp3\",\n      \"source/vehicles/boat.png\"\n    ],\n    \"framePrompts\": [],\n    \"lipSync\": null\n  },\n  \"capabilities\": [\n    {\n      \"command\": \"image_to_video\",\n      \"models\": {\n        \"test-video\": {\n          \"arguments\": {\n            \"duration\": {\n              \"allowed\": [\n                \"9\"\n              ]\n            },\n            \"resolution\": {\n              \"allowed\": [\n                \"1080p\"\n              ]\n            }\n          },\n          \"slots\": {\n            \"first_image\": {\n              \"required\": true\n            },\n            \"tail_image\": {}\n          },\n          \"limits\": {}\n        }\n      }\n    }\n  ],\n  \"retry\": {\n    \"action\": \"prepare\"\n  }\n}\n",
+    "08e3cbe23e2c0489d93d6bf6c962f830a37bb1c9d6d750bfca8c1627b81d654a": "{\n  \"proposal\": {\n    \"id\": \"<id>\",\n    \"jobId\": \"job-3\",\n    \"stage\": \"description\",\n    \"status\": \"cancelled\",\n    \"stale\": false,\n    \"before\": \"\",\n    \"after\": null,\n    \"message\": {\n      \"key\": \"jobCancelled\"\n    }\n  },\n  \"packageDir\": null,\n  \"target\": \"plan/batches/M02-attempt-01\",\n  \"hashes\": {\n    \"plan/batches/M02-attempt-01\": null,\n    \"plan/batches/M02-attempt-01/continuity/M01-first.png\": null,\n    \"plan/batches/M02-attempt-01/continuity/M01-last.png\": null,\n    \"plan/cast.json\": \"efbaf4c0b64ed7149577eea0ee06d03adeea24a25af0c9a79da530acf962c8bf\",\n    \"plan/project.json\": \"073448c98d17609c65a32a618dc42a43ebf13fd7322520b7137a35cee3768637\",\n    \"plan/scenes.json\": \"21ace587f4d4a1ba7170cacd7d61beee17adc894d0aef818862e8b90a001ef4e\",\n    \"plan/schemes.json\": null,\n    \"source/description.md\": \"73740c9758b5cd11ad19bacccc63760d4c63b532bedaff13ed2a2f55bd3d0037\",\n    \"source/heroes/lev.png\": \"04c771634b3f498bfa467560d1e8d22de453226051cf90325b21820399a014d6\",\n    \"source/heroes/mira.png\": \"0b0835fb8ff731d9ba611e1c9a46bda1788a0f10d2b02bb5d09358039fc02818\",\n    \"source/manifest.json\": \"9003b4e856f2fd18ee7449c3a04a7c28253c7bc722162ec55d1eca4b91af29dc\",\n    \"source/text.md\": \"bc8939f30286d2e4b2c4154fa819f4c245e58563ba787f9fa345abb222ece0a0\",\n    \"source/track.mp3\": \"d9a1e87ce1414c8e86e5b58a38cd7efaa8e5c68e3a34e14989d1e0b8f9167640\",\n    \"source/vehicles/boat.png\": \"4c346189be0799d9a9c1ba5aac37eec8b8ea544e216412b0d5ff1242fe73bafe\",\n    \"assets/shots/M01/manifest.json\": \"1c33d6f02dc19174e72bf67a29f55e448569594fdb7f7242f9fbdbff92e66ec0\",\n    \"assets/shots/M01/video.mp4\": \"9e81541c4931ca4aa5ce5100f383f95539e83fe63b4de62ca5f1c2c384483f27\",\n    \"plan/project.json#savedLooks\": null,\n    \"plan/project.json#capabilities\": \"c3241e89f4e04bdd9030b2319c6412e7a5e75ebe432e476504ed639794ad6e6e\"\n  },\n  \"rules\": {\n    \"stage\": \"description\",\n    \"windowSeconds\": 4,\n    \"durationRule\": \"min_supported_strictly_greater_than_window\",\n    \"requestSeconds\": null,\n    \"allowedPaths\": [\n      \"plan/batches/M02-attempt-01/continuity/M01-first.png\",\n      \"plan/batches/M02-attempt-01/continuity/M01-last.png\",\n      \"source/description.md\",\n      \"source/heroes/lev.png\",\n      \"source/heroes/mira.png\",\n      \"source/text.md\",\n      \"source/track.mp3\",\n      \"source/vehicles/boat.png\"\n    ],\n    \"framePrompts\": [],\n    \"lipSync\": null\n  },\n  \"capabilities\": [\n    {\n      \"command\": \"image_to_video\",\n      \"models\": {\n        \"test-video\": {\n          \"arguments\": {\n            \"duration\": {\n              \"allowed\": [\n                \"9\"\n              ]\n            },\n            \"resolution\": {\n              \"allowed\": [\n                \"1080p\"\n              ]\n            }\n          },\n          \"slots\": {\n            \"first_image\": {\n              \"required\": true\n            },\n            \"tail_image\": {}\n          },\n          \"limits\": {}\n        }\n      }\n    }\n  ],\n  \"retry\": {\n    \"action\": \"prepare\"\n  }\n}\n",
+    "fb8402a2fae68d4de8b77284131016195352107578e4b016b4d6976a71a00095": "{\n  \"proposal\": {\n    \"id\": \"<id>\",\n    \"jobId\": \"job-1\",\n    \"stage\": \"description\",\n    \"status\": \"invalid\",\n    \"stale\": false,\n    \"before\": \"\",\n    \"after\": null,\n    \"message\": {\n      \"key\": \"descriptionInvalid\"\n    },\n    \"agentText\": \"Лодка плывёт по спокойной реке.\"\n  },\n  \"packageDir\": null,\n  \"target\": \"plan/batches/M01-attempt-01\",\n  \"hashes\": {\n    \"plan/batches/M01-attempt-01\": null,\n    \"plan/cast.json\": \"efbaf4c0b64ed7149577eea0ee06d03adeea24a25af0c9a79da530acf962c8bf\",\n    \"plan/project.json\": \"073448c98d17609c65a32a618dc42a43ebf13fd7322520b7137a35cee3768637\",\n    \"plan/scenes.json\": \"21ace587f4d4a1ba7170cacd7d61beee17adc894d0aef818862e8b90a001ef4e\",\n    \"plan/schemes.json\": null,\n    \"source/description.md\": \"73740c9758b5cd11ad19bacccc63760d4c63b532bedaff13ed2a2f55bd3d0037\",\n    \"source/locations/pier.png\": \"d226dce6924121c33e7c79a6a65da395c0d2398e0486033d46484a528c7f900e\",\n    \"source/manifest.json\": \"9003b4e856f2fd18ee7449c3a04a7c28253c7bc722162ec55d1eca4b91af29dc\",\n    \"source/text.md\": \"bc8939f30286d2e4b2c4154fa819f4c245e58563ba787f9fa345abb222ece0a0\",\n    \"source/track.mp3\": \"d9a1e87ce1414c8e86e5b58a38cd7efaa8e5c68e3a34e14989d1e0b8f9167640\",\n    \"source/vehicles/boat.png\": \"4c346189be0799d9a9c1ba5aac37eec8b8ea544e216412b0d5ff1242fe73bafe\",\n    \"plan/project.json#savedLooks\": null,\n    \"plan/project.json#capabilities\": \"c3241e89f4e04bdd9030b2319c6412e7a5e75ebe432e476504ed639794ad6e6e\"\n  },\n  \"rules\": {\n    \"stage\": \"description\",\n    \"windowSeconds\": 8,\n    \"durationRule\": \"min_supported_strictly_greater_than_window\",\n    \"requestSeconds\": null,\n    \"allowedPaths\": [\n      \"source/description.md\",\n      \"source/locations/pier.png\",\n      \"source/text.md\",\n      \"source/track.mp3\",\n      \"source/vehicles/boat.png\"\n    ],\n    \"framePrompts\": [],\n    \"lipSync\": null\n  },\n  \"capabilities\": [\n    {\n      \"command\": \"image_to_video\",\n      \"models\": {\n        \"test-video\": {\n          \"arguments\": {\n            \"duration\": {\n              \"allowed\": [\n                \"9\"\n              ]\n            },\n            \"resolution\": {\n              \"allowed\": [\n                \"1080p\"\n              ]\n            }\n          },\n          \"slots\": {\n            \"first_image\": {\n              \"required\": true\n            },\n            \"tail_image\": {}\n          },\n          \"limits\": {}\n        }\n      }\n    }\n  ],\n  \"retry\": {\n    \"action\": \"prepare\"\n  }\n}\n",
     "1b28d87e7e5a2b991e19da6d1770cb6bdc7e4b9aa3c7aa5eb51d816dee22eaa4": "{\n  \"proposal\": {\n    \"id\": \"<id>\",\n    \"jobId\": \"job-2\",\n    \"stage\": \"description\",\n    \"status\": \"applied\",\n    \"stale\": false,\n    \"before\": \"\",\n    \"after\": {\n      \"schemaVersion\": 1,\n      \"stage\": \"description\",\n      \"description\": \"Лодка плывёт по спокойной реке.\",\n      \"requestSeconds\": 9,\n      \"keyframes\": [\n        {\n          \"id\": \"K01\",\n          \"role\": \"first\",\n          \"timeSeconds\": 0,\n          \"prompt\": \"Лодка у берега\",\n          \"referencePaths\": [\n            \"source/vehicles/boat.png\"\n          ]\n        },\n        {\n          \"id\": \"K02\",\n          \"role\": \"last\",\n          \"timeSeconds\": 9,\n          \"prompt\": \"Лодка у пристани\",\n          \"referencePaths\": [\n            \"source/vehicles/boat.png\"\n          ]\n        }\n      ]\n    }\n  },\n  \"packageDir\": null,\n  \"target\": \"plan/batches/M01-attempt-01\",\n  \"hashes\": {\n    \"plan/batches/M01-attempt-01\": null,\n    \"plan/cast.json\": \"efbaf4c0b64ed7149577eea0ee06d03adeea24a25af0c9a79da530acf962c8bf\",\n    \"plan/project.json\": \"073448c98d17609c65a32a618dc42a43ebf13fd7322520b7137a35cee3768637\",\n    \"plan/scenes.json\": \"21ace587f4d4a1ba7170cacd7d61beee17adc894d0aef818862e8b90a001ef4e\",\n    \"plan/schemes.json\": null,\n    \"source/description.md\": \"73740c9758b5cd11ad19bacccc63760d4c63b532bedaff13ed2a2f55bd3d0037\",\n    \"source/locations/pier.png\": \"d226dce6924121c33e7c79a6a65da395c0d2398e0486033d46484a528c7f900e\",\n    \"source/manifest.json\": \"9003b4e856f2fd18ee7449c3a04a7c28253c7bc722162ec55d1eca4b91af29dc\",\n    \"source/text.md\": \"bc8939f30286d2e4b2c4154fa819f4c245e58563ba787f9fa345abb222ece0a0\",\n    \"source/track.mp3\": \"d9a1e87ce1414c8e86e5b58a38cd7efaa8e5c68e3a34e14989d1e0b8f9167640\",\n    \"source/vehicles/boat.png\": \"4c346189be0799d9a9c1ba5aac37eec8b8ea544e216412b0d5ff1242fe73bafe\",\n    \"plan/project.json#savedLooks\": null,\n    \"plan/project.json#capabilities\": \"c3241e89f4e04bdd9030b2319c6412e7a5e75ebe432e476504ed639794ad6e6e\"\n  },\n  \"rules\": {\n    \"stage\": \"description\",\n    \"windowSeconds\": 8,\n    \"durationRule\": \"min_supported_strictly_greater_than_window\",\n    \"requestSeconds\": null,\n    \"allowedPaths\": [\n      \"source/description.md\",\n      \"source/locations/pier.png\",\n      \"source/text.md\",\n      \"source/track.mp3\",\n      \"source/vehicles/boat.png\"\n    ],\n    \"framePrompts\": [],\n    \"lipSync\": null\n  },\n  \"capabilities\": [\n    {\n      \"command\": \"image_to_video\",\n      \"models\": {\n        \"test-video\": {\n          \"arguments\": {\n            \"duration\": {\n              \"allowed\": [\n                \"9\"\n              ]\n            },\n            \"resolution\": {\n              \"allowed\": [\n                \"1080p\"\n              ]\n            }\n          },\n          \"slots\": {\n            \"first_image\": {\n              \"required\": true\n            },\n            \"tail_image\": {}\n          },\n          \"limits\": {}\n        }\n      }\n    }\n  ],\n  \"retry\": {\n    \"action\": \"prepare\"\n  }\n}\n",
     "ca14f8eeff02ec974a92d74494dfd488c0524d85ba07e34edea3b2d44efbb783": "{\n  \"proposal\": {\n    \"id\": \"<id>\",\n    \"jobId\": \"job-1\",\n    \"stage\": \"description\",\n    \"status\": \"running\",\n    \"stale\": false,\n    \"before\": \"Лодка плывёт по спокойной реке.\\n\",\n    \"after\": null\n  },\n  \"packageDir\": \"plan/batches/M01-attempt-01\",\n  \"target\": \"plan/batches/M01-attempt-02\",\n  \"hashes\": {\n    \"plan/batches/M01-attempt-01/\": \"f0209a9f67bcc36367a0bbd303d4d3cd59bd00ef9338ac8d7f9049bbe8a1d211\",\n    \"plan/batches/M01-attempt-01/description.md\": \"0169c11107f9508dc2413ca401259a5327340b38ae735a626fb670b9c08a9d69\",\n    \"plan/batches/M01-attempt-01/frames/\": \"577ce0aafafcc5e2fa33fe870477c4e275c6308627a3ecec0256c3553040e3aa\",\n    \"plan/batches/M01-attempt-01/frames/K01.png\": \"4c346189be0799d9a9c1ba5aac37eec8b8ea544e216412b0d5ff1242fe73bafe\",\n    \"plan/batches/M01-attempt-01/frames/K02.png\": \"4c346189be0799d9a9c1ba5aac37eec8b8ea544e216412b0d5ff1242fe73bafe\",\n    \"plan/batches/M01-attempt-01/keyframe-prompts.json\": \"5d0b3755a10dbcb6d3cbcf7096d3e0335dca1d8389e2865c94dc2b970d4e32e4\",\n    \"plan/batches/M01-attempt-01/request/\": \"82e6786de14794381498c5112336c4f7ea41622f6eb2748ddc39f66034179fd6\",\n    \"plan/batches/M01-attempt-01/request/attempt.json\": \"769ecc3ce51e9058ea217cc78c9fdcdb3e7e0f77d99bd871537ff35ba80daf07\",\n    \"plan/batches/M01-attempt-01/request/original.mp4\": \"079e5e8d017855c3bffbcfe0a7a6bc040274bab05ea83c33857adee774bb4c46\",\n    \"plan/batches/M01-attempt-01/video-prompt.txt\": \"da981d3afa738d9ad0dcff344ed804aeedcc5afe28b3ba421d250f8a63f68e48\",\n    \"plan/batches/M01-attempt-01/workflow.json\": \"b88f4df32ca2e9a8da97f16ad6d92192c019d2c24cefce3f972fb621c1988d11\",\n    \"plan/batches/M01-attempt-02\": null,\n    \"plan/cast.json\": \"efbaf4c0b64ed7149577eea0ee06d03adeea24a25af0c9a79da530acf962c8bf\",\n    \"plan/project.json\": \"073448c98d17609c65a32a618dc42a43ebf13fd7322520b7137a35cee3768637\",\n    \"plan/scenes.json\": \"21ace587f4d4a1ba7170cacd7d61beee17adc894d0aef818862e8b90a001ef4e\",\n    \"plan/schemes.json\": null,\n    \"source/description.md\": \"73740c9758b5cd11ad19bacccc63760d4c63b532bedaff13ed2a2f55bd3d0037\",\n    \"source/locations/pier.png\": \"d226dce6924121c33e7c79a6a65da395c0d2398e0486033d46484a528c7f900e\",\n    \"source/manifest.json\": \"9003b4e856f2fd18ee7449c3a04a7c28253c7bc722162ec55d1eca4b91af29dc\",\n    \"source/text.md\": \"bc8939f30286d2e4b2c4154fa819f4c245e58563ba787f9fa345abb222ece0a0\",\n    \"source/track.mp3\": \"d9a1e87ce1414c8e86e5b58a38cd7efaa8e5c68e3a34e14989d1e0b8f9167640\",\n    \"source/vehicles/boat.png\": \"4c346189be0799d9a9c1ba5aac37eec8b8ea544e216412b0d5ff1242fe73bafe\",\n    \"plan/project.json#savedLooks\": null,\n    \"plan/project.json#capabilities\": \"c3241e89f4e04bdd9030b2319c6412e7a5e75ebe432e476504ed639794ad6e6e\"\n  },\n  \"rules\": {\n    \"stage\": \"description\",\n    \"windowSeconds\": 8,\n    \"durationRule\": \"min_supported_strictly_greater_than_window\",\n    \"requestSeconds\": 9,\n    \"allowedPaths\": [\n      \"plan/batches/M01-attempt-01/frames/K01.png\",\n      \"plan/batches/M01-attempt-01/frames/K02.png\",\n      \"source/description.md\",\n      \"source/locations/pier.png\",\n      \"source/text.md\",\n      \"source/track.mp3\",\n      \"source/vehicles/boat.png\"\n    ],\n    \"framePrompts\": [\n      {\n        \"id\": \"K01\",\n        \"role\": \"first\",\n        \"timeSeconds\": 0,\n        \"prompt\": \"Лодка у берега\",\n        \"referencePaths\": [\n          \"source/vehicles/boat.png\"\n        ]\n      },\n      {\n        \"id\": \"K02\",\n        \"role\": \"last\",\n        \"timeSeconds\": 9,\n        \"prompt\": \"Лодка у пристани\",\n        \"referencePaths\": [\n          \"source/vehicles/boat.png\"\n        ]\n      }\n    ],\n    \"lipSync\": null\n  },\n  \"capabilities\": [\n    {\n      \"command\": \"image_to_video\",\n      \"models\": {\n        \"test-video\": {\n          \"arguments\": {\n            \"duration\": {\n              \"allowed\": [\n                \"9\"\n              ]\n            },\n            \"resolution\": {\n              \"allowed\": [\n                \"1080p\"\n              ]\n            }\n          },\n          \"slots\": {\n            \"first_image\": {\n              \"required\": true\n            },\n            \"tail_image\": {}\n          },\n          \"limits\": {}\n        }\n      }\n    }\n  ],\n  \"retry\": {\n    \"action\": \"revise\",\n    \"note\": \"Новый взгляд камеры\"\n  }\n}\n",
     "60c7fba0c35d66d62a6aa3277b6931df0a7e6faf3d83cc358440b425adee18a7": "{\n  \"proposal\": {\n    \"id\": \"<id>\",\n    \"jobId\": \"job-1\",\n    \"stage\": \"description\",\n    \"status\": \"applied\",\n    \"stale\": false,\n    \"before\": \"Лодка плывёт по спокойной реке.\\n\",\n    \"after\": {\n      \"schemaVersion\": 1,\n      \"stage\": \"description\",\n      \"description\": \"Лодка плывёт по спокойной реке.\",\n      \"requestSeconds\": 9,\n      \"keyframes\": [\n        {\n          \"id\": \"K01\",\n          \"role\": \"first\",\n          \"timeSeconds\": 0,\n          \"prompt\": \"Лодка у берега\",\n          \"referencePaths\": [\n            \"source/vehicles/boat.png\"\n          ]\n        },\n        {\n          \"id\": \"K02\",\n          \"role\": \"last\",\n          \"timeSeconds\": 9,\n          \"prompt\": \"Лодка у пристани\",\n          \"referencePaths\": [\n            \"source/vehicles/boat.png\"\n          ]\n        }\n      ]\n    }\n  },\n  \"packageDir\": \"plan/batches/M01-attempt-01\",\n  \"target\": \"plan/batches/M01-attempt-02\",\n  \"hashes\": {\n    \"plan/batches/M01-attempt-01/\": \"f0209a9f67bcc36367a0bbd303d4d3cd59bd00ef9338ac8d7f9049bbe8a1d211\",\n    \"plan/batches/M01-attempt-01/description.md\": \"0169c11107f9508dc2413ca401259a5327340b38ae735a626fb670b9c08a9d69\",\n    \"plan/batches/M01-attempt-01/frames/\": \"577ce0aafafcc5e2fa33fe870477c4e275c6308627a3ecec0256c3553040e3aa\",\n    \"plan/batches/M01-attempt-01/frames/K01.png\": \"4c346189be0799d9a9c1ba5aac37eec8b8ea544e216412b0d5ff1242fe73bafe\",\n    \"plan/batches/M01-attempt-01/frames/K02.png\": \"4c346189be0799d9a9c1ba5aac37eec8b8ea544e216412b0d5ff1242fe73bafe\",\n    \"plan/batches/M01-attempt-01/keyframe-prompts.json\": \"5d0b3755a10dbcb6d3cbcf7096d3e0335dca1d8389e2865c94dc2b970d4e32e4\",\n    \"plan/batches/M01-attempt-01/request/\": \"82e6786de14794381498c5112336c4f7ea41622f6eb2748ddc39f66034179fd6\",\n    \"plan/batches/M01-attempt-01/request/attempt.json\": \"769ecc3ce51e9058ea217cc78c9fdcdb3e7e0f77d99bd871537ff35ba80daf07\",\n    \"plan/batches/M01-attempt-01/request/original.mp4\": \"079e5e8d017855c3bffbcfe0a7a6bc040274bab05ea83c33857adee774bb4c46\",\n    \"plan/batches/M01-attempt-01/video-prompt.txt\": \"da981d3afa738d9ad0dcff344ed804aeedcc5afe28b3ba421d250f8a63f68e48\",\n    \"plan/batches/M01-attempt-01/workflow.json\": \"b88f4df32ca2e9a8da97f16ad6d92192c019d2c24cefce3f972fb621c1988d11\",\n    \"plan/batches/M01-attempt-02\": null,\n    \"plan/cast.json\": \"efbaf4c0b64ed7149577eea0ee06d03adeea24a25af0c9a79da530acf962c8bf\",\n    \"plan/project.json\": \"073448c98d17609c65a32a618dc42a43ebf13fd7322520b7137a35cee3768637\",\n    \"plan/scenes.json\": \"21ace587f4d4a1ba7170cacd7d61beee17adc894d0aef818862e8b90a001ef4e\",\n    \"plan/schemes.json\": null,\n    \"source/description.md\": \"73740c9758b5cd11ad19bacccc63760d4c63b532bedaff13ed2a2f55bd3d0037\",\n    \"source/locations/pier.png\": \"d226dce6924121c33e7c79a6a65da395c0d2398e0486033d46484a528c7f900e\",\n    \"source/manifest.json\": \"9003b4e856f2fd18ee7449c3a04a7c28253c7bc722162ec55d1eca4b91af29dc\",\n    \"source/text.md\": \"bc8939f30286d2e4b2c4154fa819f4c245e58563ba787f9fa345abb222ece0a0\",\n    \"source/track.mp3\": \"d9a1e87ce1414c8e86e5b58a38cd7efaa8e5c68e3a34e14989d1e0b8f9167640\",\n    \"source/vehicles/boat.png\": \"4c346189be0799d9a9c1ba5aac37eec8b8ea544e216412b0d5ff1242fe73bafe\",\n    \"plan/project.json#savedLooks\": null,\n    \"plan/project.json#capabilities\": \"c3241e89f4e04bdd9030b2319c6412e7a5e75ebe432e476504ed639794ad6e6e\"\n  },\n  \"rules\": {\n    \"stage\": \"description\",\n    \"windowSeconds\": 8,\n    \"durationRule\": \"min_supported_strictly_greater_than_window\",\n    \"requestSeconds\": 9,\n    \"allowedPaths\": [\n      \"plan/batches/M01-attempt-01/frames/K01.png\",\n      \"plan/batches/M01-attempt-01/frames/K02.png\",\n      \"source/description.md\",\n      \"source/locations/pier.png\",\n      \"source/text.md\",\n      \"source/track.mp3\",\n      \"source/vehicles/boat.png\"\n    ],\n    \"framePrompts\": [\n      {\n        \"id\": \"K01\",\n        \"role\": \"first\",\n        \"timeSeconds\": 0,\n        \"prompt\": \"Лодка у берега\",\n        \"referencePaths\": [\n          \"source/vehicles/boat.png\"\n        ]\n      },\n      {\n        \"id\": \"K02\",\n        \"role\": \"last\",\n        \"timeSeconds\": 9,\n        \"prompt\": \"Лодка у пристани\",\n        \"referencePaths\": [\n          \"source/vehicles/boat.png\"\n        ]\n      }\n    ],\n    \"lipSync\": null\n  },\n  \"capabilities\": [\n    {\n      \"command\": \"image_to_video\",\n      \"models\": {\n        \"test-video\": {\n          \"arguments\": {\n            \"duration\": {\n              \"allowed\": [\n                \"9\"\n              ]\n            },\n            \"resolution\": {\n              \"allowed\": [\n                \"1080p\"\n              ]\n            }\n          },\n          \"slots\": {\n            \"first_image\": {\n              \"required\": true\n            },\n            \"tail_image\": {}\n          },\n          \"limits\": {}\n        }\n      }\n    }\n  ],\n  \"retry\": {\n    \"action\": \"revise\",\n    \"note\": \"Новый взгляд камеры\"\n  }\n}\n",
@@ -156,10 +156,18 @@
             "busy": true,
             "stage": null,
             "reasons": {
-              "prepare": "идёт задание агента или операция попытки",
-              "continue": "нужна выбранная попытка с принятым описанием и опорами",
-              "frames": "нужна выбранная попытка с принятым описанием",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "prepare": {
+                "key": "operationBusy"
+              },
+              "continue": {
+                "key": "acceptedDescriptionFrames"
+              },
+              "frames": {
+                "key": "acceptedDescriptionRequired"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": false,
@@ -255,7 +263,9 @@
           "op": "apply",
           "shot": "M01",
           "id": "current",
-          "error": "Применимо только завершённое актуальное предложение.",
+          "error": {
+            "key": "applyUnavailable"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -301,7 +311,9 @@
           "op": "apply",
           "shot": "M01",
           "id": "other",
-          "error": "Применимо только завершённое актуальное предложение.",
+          "error": {
+            "key": "applyUnavailable"
+          },
           "local": {
             "M01.json": "c4b016df071ddbf24dfa37d006f7a065788349035d56343a1d4b32ab45a649ed"
           },
@@ -313,7 +325,9 @@
           "shot": "M01",
           "packageDir": "plan/batches/M03-attempt-01",
           "id": "current",
-          "error": "Пакет отсутствует или относится к другому плану.",
+          "error": {
+            "key": "packageMissingOrWrongShot"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -330,9 +344,15 @@
             "stage": "description_review",
             "reasons": {
               "prepare": null,
-              "continue": "сначала ответьте на вопрос согласования на шаге плана",
-              "frames": "сначала ответьте на вопрос согласования на шаге плана",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "continue": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "frames": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": true,
@@ -540,9 +560,15 @@
             "stage": "description_review",
             "reasons": {
               "prepare": null,
-              "continue": "сначала ответьте на вопрос согласования на шаге плана",
-              "frames": "сначала ответьте на вопрос согласования на шаге плана",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "continue": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "frames": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": true,
@@ -653,7 +679,9 @@
           "op": "apply",
           "shot": "M01",
           "id": "current",
-          "error": "Применимо только завершённое актуальное предложение.",
+          "error": {
+            "key": "applyUnavailable"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -663,7 +691,9 @@
           "shot": "M01",
           "packageDir": "plan/batches/M01-attempt-01",
           "id": "current",
-          "error": "Применимо только завершённое актуальное предложение.",
+          "error": {
+            "key": "applyUnavailable"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -724,10 +754,18 @@
             "busy": true,
             "stage": null,
             "reasons": {
-              "prepare": "идёт задание агента или операция попытки",
-              "continue": "нужна выбранная попытка с принятым описанием и опорами",
-              "frames": "нужна выбранная попытка с принятым описанием",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "prepare": {
+                "key": "operationBusy"
+              },
+              "continue": {
+                "key": "acceptedDescriptionFrames"
+              },
+              "frames": {
+                "key": "acceptedDescriptionRequired"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": false,
@@ -861,9 +899,15 @@
             "stage": "description_review",
             "reasons": {
               "prepare": null,
-              "continue": "сначала ответьте на вопрос согласования на шаге плана",
-              "frames": "сначала ответьте на вопрос согласования на шаге плана",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "continue": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "frames": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": true,
@@ -1136,9 +1180,15 @@
             "stage": "keyframes_review",
             "reasons": {
               "prepare": null,
-              "continue": "сначала ответьте на вопрос согласования на шаге плана",
-              "frames": "сначала ответьте на вопрос согласования на шаге плана",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "continue": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "frames": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": true,
@@ -1468,8 +1518,12 @@
             "reasons": {
               "prepare": null,
               "continue": null,
-              "frames": "опоры уже приняты",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "frames": {
+                "key": "framesAlreadyAccepted"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": true,
@@ -1546,10 +1600,18 @@
             "busy": true,
             "stage": "keyframes_review",
             "reasons": {
-              "prepare": "идёт задание агента или операция попытки",
-              "continue": "идёт задание агента или операция попытки",
-              "frames": "идёт задание агента или операция попытки",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "prepare": {
+                "key": "operationBusy"
+              },
+              "continue": {
+                "key": "operationBusy"
+              },
+              "frames": {
+                "key": "operationBusy"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": false,
@@ -1685,9 +1747,15 @@
             "stage": "prompt_review",
             "reasons": {
               "prepare": null,
-              "continue": "сначала ответьте на вопрос согласования на шаге плана",
-              "frames": "сначала ответьте на вопрос согласования на шаге плана",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "continue": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "frames": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": true,
@@ -1942,10 +2010,18 @@
             "busy": true,
             "stage": null,
             "reasons": {
-              "prepare": "идёт задание агента или операция попытки",
-              "continue": "нужна выбранная попытка с принятым описанием и опорами",
-              "frames": "нужна выбранная попытка с принятым описанием",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "prepare": {
+                "key": "operationBusy"
+              },
+              "continue": {
+                "key": "acceptedDescriptionFrames"
+              },
+              "frames": {
+                "key": "acceptedDescriptionRequired"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": false,
@@ -2079,9 +2155,15 @@
             "stage": "description_review",
             "reasons": {
               "prepare": null,
-              "continue": "сначала ответьте на вопрос согласования на шаге плана",
-              "frames": "сначала ответьте на вопрос согласования на шаге плана",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "continue": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "frames": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": true,
@@ -2354,9 +2436,15 @@
             "stage": "keyframes_review",
             "reasons": {
               "prepare": null,
-              "continue": "сначала ответьте на вопрос согласования на шаге плана",
-              "frames": "сначала ответьте на вопрос согласования на шаге плана",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "continue": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "frames": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": true,
@@ -2689,10 +2777,18 @@
             "busy": true,
             "stage": "keyframes_review",
             "reasons": {
-              "prepare": "идёт задание агента или операция попытки",
-              "continue": "идёт задание агента или операция попытки",
-              "frames": "идёт задание агента или операция попытки",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "prepare": {
+                "key": "operationBusy"
+              },
+              "continue": {
+                "key": "operationBusy"
+              },
+              "frames": {
+                "key": "operationBusy"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": false,
@@ -2851,9 +2947,15 @@
             "stage": "description_review",
             "reasons": {
               "prepare": null,
-              "continue": "сначала ответьте на вопрос согласования на шаге плана",
-              "frames": "сначала ответьте на вопрос согласования на шаге плана",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "continue": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "frames": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": true,
@@ -3043,9 +3145,15 @@
             "stage": "description_review",
             "reasons": {
               "prepare": null,
-              "continue": "сначала ответьте на вопрос согласования на шаге плана",
-              "frames": "сначала ответьте на вопрос согласования на шаге плана",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "continue": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "frames": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": true,
@@ -3196,10 +3304,18 @@
             "busy": true,
             "stage": null,
             "reasons": {
-              "prepare": "идёт задание агента или операция попытки",
-              "continue": "нужна выбранная попытка с принятым описанием и опорами",
-              "frames": "нужна выбранная попытка с принятым описанием",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "prepare": {
+                "key": "operationBusy"
+              },
+              "continue": {
+                "key": "acceptedDescriptionFrames"
+              },
+              "frames": {
+                "key": "acceptedDescriptionRequired"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": false,
@@ -3332,7 +3448,9 @@
           "op": "apply",
           "shot": "M01",
           "id": "current",
-          "error": "Применимо только завершённое актуальное предложение.",
+          "error": {
+            "key": "applyUnavailable"
+          },
           "local": {
             "M01.json": "673d3bf36870f3f0f721494e74c7039b2d83aa8618f8393423c74ff36df4198e"
           },
@@ -3357,9 +3475,15 @@
             "stage": null,
             "reasons": {
               "prepare": null,
-              "continue": "нужна выбранная попытка с принятым описанием и опорами",
-              "frames": "нужна выбранная попытка с принятым описанием",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "continue": {
+                "key": "acceptedDescriptionFrames"
+              },
+              "frames": {
+                "key": "acceptedDescriptionRequired"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": true,
@@ -3393,10 +3517,18 @@
             "busy": true,
             "stage": null,
             "reasons": {
-              "prepare": "идёт задание агента или операция попытки",
-              "continue": "нужна выбранная попытка с принятым описанием и опорами",
-              "frames": "нужна выбранная попытка с принятым описанием",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "prepare": {
+                "key": "operationBusy"
+              },
+              "continue": {
+                "key": "acceptedDescriptionFrames"
+              },
+              "frames": {
+                "key": "acceptedDescriptionRequired"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": false,
@@ -3531,10 +3663,18 @@
             "busy": true,
             "stage": null,
             "reasons": {
-              "prepare": "идёт задание агента или операция попытки",
-              "continue": "нужна выбранная попытка с принятым описанием и опорами",
-              "frames": "нужна выбранная попытка с принятым описанием",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "prepare": {
+                "key": "operationBusy"
+              },
+              "continue": {
+                "key": "acceptedDescriptionFrames"
+              },
+              "frames": {
+                "key": "acceptedDescriptionRequired"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": false,
@@ -3631,7 +3771,9 @@
           "op": "apply",
           "shot": "M01",
           "id": "current",
-          "error": "Применимо только завершённое актуальное предложение.",
+          "error": {
+            "key": "applyUnavailable"
+          },
           "local": {
             "M01.json": "117b566aea54289a76108004e8978c242c07ebe79dfcd7721e285642f7a8af7b",
             "M02.json": "1a1b1d828953b1314f6acf78df03f4d0ffdbb1d2e6e3f026ff618a44be3ed045"
@@ -3657,9 +3799,15 @@
             "stage": null,
             "reasons": {
               "prepare": null,
-              "continue": "нужна выбранная попытка с принятым описанием и опорами",
-              "frames": "нужна выбранная попытка с принятым описанием",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "continue": {
+                "key": "acceptedDescriptionFrames"
+              },
+              "frames": {
+                "key": "acceptedDescriptionRequired"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": true,
@@ -3681,7 +3829,9 @@
               "stale": false,
               "before": "",
               "after": null,
-              "message": "Подготовка остановлена; при необходимости подготовьте новое предложение."
+              "message": {
+                "key": "jobCancelled"
+              }
             },
             "job": {
               "schemaVersion": 1,
@@ -3709,14 +3859,16 @@
           },
           "local": {
             "M01.json": "117b566aea54289a76108004e8978c242c07ebe79dfcd7721e285642f7a8af7b",
-            "M02.json": "369ecbfa19f0564a7600d9279ebaf40ad77ef5427b28a32709efe17293c9e1da"
+            "M02.json": "08e3cbe23e2c0489d93d6bf6c962f830a37bb1c9d6d750bfca8c1627b81d654a"
           }
         },
         {
           "op": "apply",
           "shot": "M02",
           "id": "current",
-          "error": "Применимо только завершённое актуальное предложение.",
+          "error": {
+            "key": "applyUnavailable"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -3732,7 +3884,9 @@
           "op": "apply",
           "shot": "M01",
           "id": "current",
-          "error": "Утверждение сценария устарело.",
+          "error": {
+            "key": "scenarioApprovalStale"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -3755,7 +3909,10 @@
           "op": "apply",
           "shot": "M01",
           "id": "current",
-          "error": "Прервано согласование",
+          "error": {
+            "key": "external",
+            "detail": "Прервано согласование"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged",
@@ -3813,9 +3970,15 @@
             "stage": null,
             "reasons": {
               "prepare": null,
-              "continue": "нужна выбранная попытка с принятым описанием и опорами",
-              "frames": "нужна выбранная попытка с принятым описанием",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "continue": {
+                "key": "acceptedDescriptionFrames"
+              },
+              "frames": {
+                "key": "acceptedDescriptionRequired"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": true,
@@ -3913,9 +4076,15 @@
             "stage": null,
             "reasons": {
               "prepare": null,
-              "continue": "нужна выбранная попытка с принятым описанием и опорами",
-              "frames": "нужна выбранная попытка с принятым описанием",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "continue": {
+                "key": "acceptedDescriptionFrames"
+              },
+              "frames": {
+                "key": "acceptedDescriptionRequired"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": true,
@@ -3934,7 +4103,7 @@
           },
           "local": {
             "M01.json": "8c357a03c82ace7b4c560984185f09f270ff455de5ed9942a91e6df8a6770f05",
-            "M02.json": "369ecbfa19f0564a7600d9279ebaf40ad77ef5427b28a32709efe17293c9e1da"
+            "M02.json": "08e3cbe23e2c0489d93d6bf6c962f830a37bb1c9d6d750bfca8c1627b81d654a"
           }
         },
         {
@@ -3950,10 +4119,18 @@
             "busy": true,
             "stage": null,
             "reasons": {
-              "prepare": "идёт задание агента или операция попытки",
-              "continue": "нужна выбранная попытка с принятым описанием и опорами",
-              "frames": "нужна выбранная попытка с принятым описанием",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "prepare": {
+                "key": "operationBusy"
+              },
+              "continue": {
+                "key": "acceptedDescriptionFrames"
+              },
+              "frames": {
+                "key": "acceptedDescriptionRequired"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": false,
@@ -4002,7 +4179,7 @@
           },
           "local": {
             "M01.json": "cc59247225239c479f547e48ed5fbd33450710b34fa6844c39737858cce812cb",
-            "M02.json": "369ecbfa19f0564a7600d9279ebaf40ad77ef5427b28a32709efe17293c9e1da"
+            "M02.json": "08e3cbe23e2c0489d93d6bf6c962f830a37bb1c9d6d750bfca8c1627b81d654a"
           },
           "starts": [
             {
@@ -4061,10 +4238,12 @@
           "op": "apply",
           "shot": "M01",
           "id": "current",
-          "error": "Применимо только завершённое актуальное предложение.",
+          "error": {
+            "key": "applyUnavailable"
+          },
           "local": {
-            "M01.json": "7e5bafbbd499961fcb702d4338c20b84373554ac2525cc0d5c6342bdffdb709e",
-            "M02.json": "369ecbfa19f0564a7600d9279ebaf40ad77ef5427b28a32709efe17293c9e1da"
+            "M01.json": "fb8402a2fae68d4de8b77284131016195352107578e4b016b4d6976a71a00095",
+            "M02.json": "08e3cbe23e2c0489d93d6bf6c962f830a37bb1c9d6d750bfca8c1627b81d654a"
           },
           "tree": "unchanged",
           "state": "unchanged"
@@ -4081,9 +4260,15 @@
             "stage": null,
             "reasons": {
               "prepare": null,
-              "continue": "нужна выбранная попытка с принятым описанием и опорами",
-              "frames": "нужна выбранная попытка с принятым описанием",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "continue": {
+                "key": "acceptedDescriptionFrames"
+              },
+              "frames": {
+                "key": "acceptedDescriptionRequired"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": true,
@@ -4102,7 +4287,7 @@
           },
           "local": {
             "M01.json": "8c357a03c82ace7b4c560984185f09f270ff455de5ed9942a91e6df8a6770f05",
-            "M02.json": "369ecbfa19f0564a7600d9279ebaf40ad77ef5427b28a32709efe17293c9e1da"
+            "M02.json": "08e3cbe23e2c0489d93d6bf6c962f830a37bb1c9d6d750bfca8c1627b81d654a"
           }
         },
         {
@@ -4118,10 +4303,18 @@
             "busy": true,
             "stage": null,
             "reasons": {
-              "prepare": "идёт задание агента или операция попытки",
-              "continue": "нужна выбранная попытка с принятым описанием и опорами",
-              "frames": "нужна выбранная попытка с принятым описанием",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "prepare": {
+                "key": "operationBusy"
+              },
+              "continue": {
+                "key": "acceptedDescriptionFrames"
+              },
+              "frames": {
+                "key": "acceptedDescriptionRequired"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": false,
@@ -4170,7 +4363,7 @@
           },
           "local": {
             "M01.json": "82a2b0b012e464d73fc9b0892814a3ad8ae3d835d17585e61cbfdd7062e5e411",
-            "M02.json": "369ecbfa19f0564a7600d9279ebaf40ad77ef5427b28a32709efe17293c9e1da"
+            "M02.json": "08e3cbe23e2c0489d93d6bf6c962f830a37bb1c9d6d750bfca8c1627b81d654a"
           },
           "starts": [
             {
@@ -4256,9 +4449,15 @@
             "stage": "description_review",
             "reasons": {
               "prepare": null,
-              "continue": "сначала ответьте на вопрос согласования на шаге плана",
-              "frames": "сначала ответьте на вопрос согласования на шаге плана",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "continue": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "frames": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": true,
@@ -4351,7 +4550,7 @@
           },
           "local": {
             "M01.json": "1b28d87e7e5a2b991e19da6d1770cb6bdc7e4b9aa3c7aa5eb51d816dee22eaa4",
-            "M02.json": "369ecbfa19f0564a7600d9279ebaf40ad77ef5427b28a32709efe17293c9e1da"
+            "M02.json": "08e3cbe23e2c0489d93d6bf6c962f830a37bb1c9d6d750bfca8c1627b81d654a"
           },
           "tree": {
             "plan/README.md": "664:text:7921f91829e6523c6cfc3e2721f9ebc75a2b9e0f635573931cd9c70495aeba54",
@@ -4510,7 +4709,7 @@
           "seed": "{\n  \"proposal\": {\n    \"id\": \"<id>\",\n    \"jobId\": \"\",\n    \"stage\": \"frames\",\n    \"status\": \"ready\",\n    \"stale\": false,\n    \"before\": \"[{\\\"id\\\":\\\"K01\\\",\\\"role\\\":\\\"first\\\",\\\"time_seconds\\\":0,\\\"note\\\":\\\"первый кадр\\\",\\\"path\\\":null,\\\"sha256\\\":null,\\\"approved\\\":false},{\\\"id\\\":\\\"K02\\\",\\\"role\\\":\\\"last\\\",\\\"time_seconds\\\":9,\\\"note\\\":\\\"конечный кадр\\\",\\\"path\\\":null,\\\"sha256\\\":null,\\\"approved\\\":false}]\",\n    \"after\": {\n      \"schemaVersion\": 1,\n      \"stage\": \"frames\",\n      \"images\": [\n        {\n          \"id\": \"K01\",\n          \"path\": \"plan/batches/proposals/M01/K01.png\"\n        }\n      ]\n    }\n  },\n  \"packageDir\": \"plan/batches/M01-attempt-01\",\n  \"target\": \"plan/batches/M01-attempt-01\",\n  \"hashes\": {\n    \"plan/batches/M01-attempt-01/\": \"62a7cc3412fc9d9d5717a38009486ed84611f845db2539f34c0f46566caff5c9\",\n    \"plan/batches/M01-attempt-01/description.md\": \"0169c11107f9508dc2413ca401259a5327340b38ae735a626fb670b9c08a9d69\",\n    \"plan/batches/M01-attempt-01/keyframe-prompts.json\": \"5d0b3755a10dbcb6d3cbcf7096d3e0335dca1d8389e2865c94dc2b970d4e32e4\",\n    \"plan/batches/M01-attempt-01/workflow.json\": \"b857e6647343edacdf7f96152ed4b0119292d35d5bfacf7771138abbc0b7c8c6\",\n    \"plan/cast.json\": \"efbaf4c0b64ed7149577eea0ee06d03adeea24a25af0c9a79da530acf962c8bf\",\n    \"plan/project.json\": \"073448c98d17609c65a32a618dc42a43ebf13fd7322520b7137a35cee3768637\",\n    \"plan/scenes.json\": \"21ace587f4d4a1ba7170cacd7d61beee17adc894d0aef818862e8b90a001ef4e\",\n    \"plan/schemes.json\": null,\n    \"source/description.md\": \"73740c9758b5cd11ad19bacccc63760d4c63b532bedaff13ed2a2f55bd3d0037\",\n    \"source/locations/pier.png\": \"d226dce6924121c33e7c79a6a65da395c0d2398e0486033d46484a528c7f900e\",\n    \"source/manifest.json\": \"9003b4e856f2fd18ee7449c3a04a7c28253c7bc722162ec55d1eca4b91af29dc\",\n    \"source/text.md\": \"bc8939f30286d2e4b2c4154fa819f4c245e58563ba787f9fa345abb222ece0a0\",\n    \"source/track.mp3\": \"d9a1e87ce1414c8e86e5b58a38cd7efaa8e5c68e3a34e14989d1e0b8f9167640\",\n    \"source/vehicles/boat.png\": \"4c346189be0799d9a9c1ba5aac37eec8b8ea544e216412b0d5ff1242fe73bafe\"\n  },\n  \"rules\": {\n    \"stage\": \"frames\",\n    \"windowSeconds\": 8,\n    \"durationRule\": \"min_supported_strictly_greater_than_window\",\n    \"requestSeconds\": 9,\n    \"allowedPaths\": [\n      \"source/description.md\",\n      \"source/locations/pier.png\",\n      \"source/text.md\",\n      \"source/track.mp3\",\n      \"source/vehicles/boat.png\"\n    ],\n    \"framePrompts\": [\n      {\n        \"id\": \"K01\",\n        \"role\": \"first\",\n        \"timeSeconds\": 0,\n        \"prompt\": \"Лодка у берега\",\n        \"referencePaths\": [\n          \"source/vehicles/boat.png\"\n        ]\n      },\n      {\n        \"id\": \"K02\",\n        \"role\": \"last\",\n        \"timeSeconds\": 9,\n        \"prompt\": \"Лодка у пристани\",\n        \"referencePaths\": [\n          \"source/vehicles/boat.png\"\n        ]\n      }\n    ],\n    \"lipSync\": null\n  },\n  \"imageHashes\": {\n    \"plan/batches/proposals/M01/K01.png\": \"4c346189be0799d9a9c1ba5aac37eec8b8ea544e216412b0d5ff1242fe73bafe\"\n  }\n}\n",
           "local": {
             "M01.json": "6dc91baa654f706fef6c40489f2d2d466f4ca9f735dea7b9570c8405015d9768",
-            "M02.json": "369ecbfa19f0564a7600d9279ebaf40ad77ef5427b28a32709efe17293c9e1da"
+            "M02.json": "08e3cbe23e2c0489d93d6bf6c962f830a37bb1c9d6d750bfca8c1627b81d654a"
           }
         },
         {
@@ -4525,7 +4724,9 @@
           "shot": "M01",
           "packageDir": "plan/batches/M01-attempt-01",
           "id": "current",
-          "error": "Применимо только завершённое актуальное предложение.",
+          "error": {
+            "key": "applyUnavailable"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -4543,9 +4744,13 @@
             "stage": "description_review",
             "reasons": {
               "prepare": null,
-              "continue": "сначала создайте и примите опоры",
+              "continue": {
+                "key": "createAndAcceptFramesFirst"
+              },
               "frames": null,
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": true,
@@ -4584,7 +4789,7 @@
           },
           "local": {
             "M01.json": "8c357a03c82ace7b4c560984185f09f270ff455de5ed9942a91e6df8a6770f05",
-            "M02.json": "369ecbfa19f0564a7600d9279ebaf40ad77ef5427b28a32709efe17293c9e1da"
+            "M02.json": "08e3cbe23e2c0489d93d6bf6c962f830a37bb1c9d6d750bfca8c1627b81d654a"
           }
         },
         {
@@ -4603,7 +4808,7 @@
           "seed": "{\n  \"proposal\": {\n    \"id\": \"<id>\",\n    \"jobId\": \"\",\n    \"stage\": \"frames\",\n    \"status\": \"ready\",\n    \"stale\": false,\n    \"before\": \"[{\\\"id\\\":\\\"K01\\\",\\\"role\\\":\\\"first\\\",\\\"time_seconds\\\":0,\\\"note\\\":\\\"первый кадр\\\",\\\"path\\\":null,\\\"sha256\\\":null,\\\"approved\\\":false},{\\\"id\\\":\\\"K02\\\",\\\"role\\\":\\\"last\\\",\\\"time_seconds\\\":9,\\\"note\\\":\\\"конечный кадр\\\",\\\"path\\\":null,\\\"sha256\\\":null,\\\"approved\\\":false}]\",\n    \"after\": {\n      \"schemaVersion\": 1,\n      \"stage\": \"frames\",\n      \"images\": [\n        {\n          \"id\": \"K01\",\n          \"path\": \"plan/batches/proposals/M01/K01.png\"\n        }\n      ]\n    }\n  },\n  \"packageDir\": \"plan/batches/M01-attempt-01\",\n  \"target\": \"plan/batches/M01-attempt-01\",\n  \"hashes\": {\n    \"plan/batches/M01-attempt-01/\": \"62a7cc3412fc9d9d5717a38009486ed84611f845db2539f34c0f46566caff5c9\",\n    \"plan/batches/M01-attempt-01/description.md\": \"0169c11107f9508dc2413ca401259a5327340b38ae735a626fb670b9c08a9d69\",\n    \"plan/batches/M01-attempt-01/keyframe-prompts.json\": \"5d0b3755a10dbcb6d3cbcf7096d3e0335dca1d8389e2865c94dc2b970d4e32e4\",\n    \"plan/batches/M01-attempt-01/workflow.json\": \"b857e6647343edacdf7f96152ed4b0119292d35d5bfacf7771138abbc0b7c8c6\",\n    \"plan/cast.json\": \"efbaf4c0b64ed7149577eea0ee06d03adeea24a25af0c9a79da530acf962c8bf\",\n    \"plan/project.json\": \"073448c98d17609c65a32a618dc42a43ebf13fd7322520b7137a35cee3768637\",\n    \"plan/scenes.json\": \"21ace587f4d4a1ba7170cacd7d61beee17adc894d0aef818862e8b90a001ef4e\",\n    \"plan/schemes.json\": null,\n    \"source/description.md\": \"73740c9758b5cd11ad19bacccc63760d4c63b532bedaff13ed2a2f55bd3d0037\",\n    \"source/locations/pier.png\": \"d226dce6924121c33e7c79a6a65da395c0d2398e0486033d46484a528c7f900e\",\n    \"source/manifest.json\": \"9003b4e856f2fd18ee7449c3a04a7c28253c7bc722162ec55d1eca4b91af29dc\",\n    \"source/text.md\": \"bc8939f30286d2e4b2c4154fa819f4c245e58563ba787f9fa345abb222ece0a0\",\n    \"source/track.mp3\": \"d9a1e87ce1414c8e86e5b58a38cd7efaa8e5c68e3a34e14989d1e0b8f9167640\",\n    \"source/vehicles/boat.png\": \"4c346189be0799d9a9c1ba5aac37eec8b8ea544e216412b0d5ff1242fe73bafe\"\n  },\n  \"rules\": {\n    \"stage\": \"frames\",\n    \"windowSeconds\": 8,\n    \"durationRule\": \"min_supported_strictly_greater_than_window\",\n    \"requestSeconds\": 9,\n    \"allowedPaths\": [\n      \"source/description.md\",\n      \"source/locations/pier.png\",\n      \"source/text.md\",\n      \"source/track.mp3\",\n      \"source/vehicles/boat.png\"\n    ],\n    \"framePrompts\": [\n      {\n        \"id\": \"K01\",\n        \"role\": \"first\",\n        \"timeSeconds\": 0,\n        \"prompt\": \"Лодка у берега\",\n        \"referencePaths\": [\n          \"source/vehicles/boat.png\"\n        ]\n      },\n      {\n        \"id\": \"K02\",\n        \"role\": \"last\",\n        \"timeSeconds\": 9,\n        \"prompt\": \"Лодка у пристани\",\n        \"referencePaths\": [\n          \"source/vehicles/boat.png\"\n        ]\n      }\n    ],\n    \"lipSync\": null\n  },\n  \"imageHashes\": {\n    \"plan/batches/proposals/M01/K01.png\": \"4c346189be0799d9a9c1ba5aac37eec8b8ea544e216412b0d5ff1242fe73bafe\"\n  }\n}\n",
           "local": {
             "M01.json": "6dc91baa654f706fef6c40489f2d2d466f4ca9f735dea7b9570c8405015d9768",
-            "M02.json": "369ecbfa19f0564a7600d9279ebaf40ad77ef5427b28a32709efe17293c9e1da"
+            "M02.json": "08e3cbe23e2c0489d93d6bf6c962f830a37bb1c9d6d750bfca8c1627b81d654a"
           }
         },
         {
@@ -4618,7 +4823,10 @@
           "shot": "M01",
           "packageDir": "plan/batches/M01-attempt-01",
           "id": "current",
-          "error": "Прервано согласование",
+          "error": {
+            "key": "external",
+            "detail": "Прервано согласование"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged",
@@ -4667,9 +4875,15 @@
             "stage": "keyframes_review",
             "reasons": {
               "prepare": null,
-              "continue": "сначала ответьте на вопрос согласования на шаге плана",
-              "frames": "сначала ответьте на вопрос согласования на шаге плана",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "continue": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "frames": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": true,
@@ -4724,7 +4938,7 @@
           },
           "local": {
             "M01.json": "bf8020b28a695b97206de5b1dee769c29e264486766a6b4bee1900ef1a566b5e",
-            "M02.json": "369ecbfa19f0564a7600d9279ebaf40ad77ef5427b28a32709efe17293c9e1da"
+            "M02.json": "08e3cbe23e2c0489d93d6bf6c962f830a37bb1c9d6d750bfca8c1627b81d654a"
           },
           "tree": {
             "plan/README.md": "664:text:7921f91829e6523c6cfc3e2721f9ebc75a2b9e0f635573931cd9c70495aeba54",
@@ -4959,10 +5173,18 @@
             "busy": true,
             "stage": "keyframes_review",
             "reasons": {
-              "prepare": "идёт задание агента или операция попытки",
-              "continue": "идёт задание агента или операция попытки",
-              "frames": "идёт задание агента или операция попытки",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "prepare": {
+                "key": "operationBusy"
+              },
+              "continue": {
+                "key": "operationBusy"
+              },
+              "frames": {
+                "key": "operationBusy"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": false,
@@ -5120,9 +5342,15 @@
             "stage": "description_review",
             "reasons": {
               "prepare": null,
-              "continue": "сначала ответьте на вопрос согласования на шаге плана",
-              "frames": "сначала ответьте на вопрос согласования на шаге плана",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "continue": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "frames": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": true,
@@ -5334,9 +5562,15 @@
             "stage": "description_review",
             "reasons": {
               "prepare": null,
-              "continue": "сначала ответьте на вопрос согласования на шаге плана",
-              "frames": "сначала ответьте на вопрос согласования на шаге плана",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "continue": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "frames": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": true,
@@ -5484,10 +5718,18 @@
             "busy": true,
             "stage": null,
             "reasons": {
-              "prepare": "идёт задание агента или операция попытки",
-              "continue": "нужна выбранная попытка с принятым описанием и опорами",
-              "frames": "нужна выбранная попытка с принятым описанием",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "prepare": {
+                "key": "operationBusy"
+              },
+              "continue": {
+                "key": "acceptedDescriptionFrames"
+              },
+              "frames": {
+                "key": "acceptedDescriptionRequired"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": false,
@@ -5647,7 +5889,9 @@
           "op": "apply",
           "shot": "M01",
           "id": "current",
-          "error": "Предыдущее применение не восстановлено. Перезапустите приложение.",
+          "error": {
+            "key": "applyPreviousUnrecovered"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -5739,7 +5983,9 @@
           "op": "apply",
           "shot": "M01",
           "id": "current",
-          "error": "Применимо только завершённое актуальное предложение.",
+          "error": {
+            "key": "applyUnavailable"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -5879,7 +6125,9 @@
           "op": "apply",
           "shot": "M01",
           "id": "current",
-          "error": "Применимо только завершённое актуальное предложение.",
+          "error": {
+            "key": "applyUnavailable"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -6029,7 +6277,9 @@
           "op": "apply",
           "shot": "M01",
           "id": "current",
-          "error": "Применимо только завершённое актуальное предложение.",
+          "error": {
+            "key": "applyUnavailable"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -6189,7 +6439,9 @@
           "op": "apply",
           "shot": "M01",
           "id": "current",
-          "error": "Применимо только завершённое актуальное предложение.",
+          "error": {
+            "key": "applyUnavailable"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -6255,9 +6507,15 @@
             "stage": "description_review",
             "reasons": {
               "prepare": null,
-              "continue": "сначала ответьте на вопрос согласования на шаге плана",
-              "frames": "сначала ответьте на вопрос согласования на шаге плана",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "continue": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "frames": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": true,
@@ -6582,10 +6840,18 @@
             "busy": true,
             "stage": "keyframes_review",
             "reasons": {
-              "prepare": "идёт задание агента или операция попытки",
-              "continue": "идёт задание агента или операция попытки",
-              "frames": "идёт задание агента или операция попытки",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "prepare": {
+                "key": "operationBusy"
+              },
+              "continue": {
+                "key": "operationBusy"
+              },
+              "frames": {
+                "key": "operationBusy"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": false,
@@ -7132,9 +7398,15 @@
             "stage": "prompt_review",
             "reasons": {
               "prepare": null,
-              "continue": "сначала ответьте на вопрос согласования на шаге плана",
-              "frames": "сначала ответьте на вопрос согласования на шаге плана",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "continue": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "frames": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": true,
@@ -7517,7 +7789,10 @@
             }
           ],
           "fail": "Прерван Apply",
-          "error": "Прерван Apply",
+          "error": {
+            "key": "external",
+            "detail": "Прерван Apply"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -7599,7 +7874,9 @@
           "packageDir": "plan/batches/M01-attempt-01",
           "writes": [],
           "fail": "не должно выполняться",
-          "error": "Предыдущее применение не восстановлено. Перезапустите приложение.",
+          "error": {
+            "key": "applyPreviousUnrecovered"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -7875,7 +8152,9 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить применение производства: История защищённых image-попыток изменилась.",
+          "error": {
+            "key": "recoverProtectedImageHistoryChanged"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -7909,7 +8188,9 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить применение производства: Защищённая image-попытка или её оригиналы изменились; автоматическое восстановление остановлено.",
+          "error": {
+            "key": "recoverProtectedImageChanged"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -7929,7 +8210,9 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить применение производства: Пакет содержит видео или неизвестную платную попытку; резерв сохранён.",
+          "error": {
+            "key": "recoverPackageContainsPaidRequest"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -7947,7 +8230,9 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить применение производства: Защищённая image-попытка или её оригиналы изменились; автоматическое восстановление остановлено.",
+          "error": {
+            "key": "recoverProtectedImageChanged"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -8020,7 +8305,9 @@
           "op": "journal",
           "packageDir": "plan/batches/M01-attempt-01",
           "writes": [],
-          "error": "После платной отправки видео или неизвестного запроса нужна новая попытка с retry_of.",
+          "error": {
+            "key": "applyPaidVideoRequiresRetry"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -8041,7 +8328,9 @@
           "op": "journal",
           "packageDir": "plan/batches/M01-attempt-01",
           "writes": [],
-          "error": "После платной отправки видео или неизвестного запроса нужна новая попытка с retry_of.",
+          "error": {
+            "key": "applyPaidVideoRequiresRetry"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -8062,7 +8351,9 @@
           "op": "journal",
           "packageDir": "plan/batches/M01-attempt-01",
           "writes": [],
-          "error": "После платной отправки видео или неизвестного запроса нужна новая попытка с retry_of.",
+          "error": {
+            "key": "applyPaidVideoRequiresRetry"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -8077,7 +8368,9 @@
           "op": "journal",
           "packageDir": "plan/batches/M01-attempt-01",
           "writes": [],
-          "error": "Сначала завершите image-попытку и выберите опору.",
+          "error": {
+            "key": "applyResolveImageAttemptFirst"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -8098,7 +8391,9 @@
           "op": "journal",
           "packageDir": "plan/batches/M01-attempt-01",
           "writes": [],
-          "error": "После платной отправки видео или неизвестного запроса нужна новая попытка с retry_of.",
+          "error": {
+            "key": "applyPaidVideoRequiresRetry"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -8112,7 +8407,9 @@
           "op": "journal",
           "packageDir": "plan",
           "writes": [],
-          "error": "Нужен отдельный рабочий пакет внутри plan/batches или plan/awaiting.",
+          "error": {
+            "key": "applyPackageFolderRequired"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -8127,7 +8424,10 @@
             }
           ],
           "fail": "сбой нового пакета",
-          "error": "сбой нового пакета",
+          "error": {
+            "key": "external",
+            "detail": "сбой нового пакета"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -8278,7 +8578,9 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить применение производства: Неверная запись восстановления.",
+          "error": {
+            "key": "recoveryRecordInvalid"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -8298,7 +8600,9 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить применение производства: Неверная запись восстановления.",
+          "error": {
+            "key": "recoveryRecordInvalid"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -8318,7 +8622,9 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить применение производства: Неверная запись восстановления.",
+          "error": {
+            "key": "recoveryRecordInvalid"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -8338,7 +8644,9 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить применение производства: Неверная запись восстановления.",
+          "error": {
+            "key": "recoveryRecordInvalid"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -8357,7 +8665,9 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить применение производства: Неверный снимок защищённых image-попыток.",
+          "error": {
+            "key": "recoverProtectedImagesSnapshotInvalid"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -8384,7 +8694,9 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить применение производства: Неверный снимок защищённых image-попыток.",
+          "error": {
+            "key": "recoverProtectedImagesSnapshotInvalid"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -8411,7 +8723,9 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить применение производства: Неверный снимок защищённых image-попыток.",
+          "error": {
+            "key": "recoverProtectedImagesSnapshotInvalid"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -8440,7 +8754,9 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить применение производства: Неверный снимок защищённых image-попыток.",
+          "error": {
+            "key": "recoverProtectedImagesSnapshotInvalid"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -8460,7 +8776,9 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить применение производства: Путь восстановления не совпадает с журналом.",
+          "error": {
+            "key": "recoveryPathMismatch"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -8480,7 +8798,9 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить применение производства: Нужен отдельный рабочий пакет внутри plan/batches или plan/awaiting.",
+          "error": {
+            "key": "recoverApplyPackageFolderRequired"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -8507,7 +8827,9 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить применение производства: Отсутствует резерв рабочего пакета.",
+          "error": {
+            "key": "recoverApplyBackupMissing"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -8528,7 +8850,9 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить применение производства: Резерв содержит платную попытку; автоматическое восстановление остановлено.",
+          "error": {
+            "key": "recoverApplyPaidBackupBlocksRecovery"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -8553,7 +8877,9 @@
         },
         {
           "op": "recover",
-          "error": "Не удалось восстановить применение производства: Проект недоступен по прежнему пути; резерв сохранён.",
+          "error": {
+            "key": "recoverApplyProjectUnavailable"
+          },
           "local": "unchanged",
           "tree": "unchanged",
           "state": "unchanged"
@@ -8670,10 +8996,18 @@
             "busy": true,
             "stage": null,
             "reasons": {
-              "prepare": "идёт задание агента или операция попытки",
-              "continue": "нужна выбранная попытка с принятым описанием и опорами",
-              "frames": "нужна выбранная попытка с принятым описанием",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "prepare": {
+                "key": "operationBusy"
+              },
+              "continue": {
+                "key": "acceptedDescriptionFrames"
+              },
+              "frames": {
+                "key": "acceptedDescriptionRequired"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": false,
@@ -8807,9 +9141,15 @@
             "stage": "description_review",
             "reasons": {
               "prepare": null,
-              "continue": "сначала ответьте на вопрос согласования на шаге плана",
-              "frames": "сначала ответьте на вопрос согласования на шаге плана",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "continue": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "frames": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": true,
@@ -9082,9 +9422,15 @@
             "stage": "keyframes_review",
             "reasons": {
               "prepare": null,
-              "continue": "сначала ответьте на вопрос согласования на шаге плана",
-              "frames": "сначала ответьте на вопрос согласования на шаге плана",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "continue": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "frames": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": true,
@@ -9414,8 +9760,12 @@
             "reasons": {
               "prepare": null,
               "continue": null,
-              "frames": "опоры уже приняты",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "frames": {
+                "key": "framesAlreadyAccepted"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": true,
@@ -9492,10 +9842,18 @@
             "busy": true,
             "stage": "keyframes_review",
             "reasons": {
-              "prepare": "идёт задание агента или операция попытки",
-              "continue": "идёт задание агента или операция попытки",
-              "frames": "идёт задание агента или операция попытки",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "prepare": {
+                "key": "operationBusy"
+              },
+              "continue": {
+                "key": "operationBusy"
+              },
+              "frames": {
+                "key": "operationBusy"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": false,
@@ -9634,9 +9992,15 @@
             "stage": "prompt_review",
             "reasons": {
               "prepare": null,
-              "continue": "сначала ответьте на вопрос согласования на шаге плана",
-              "frames": "сначала ответьте на вопрос согласования на шаге плана",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "continue": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "frames": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": true,
@@ -9921,10 +10285,18 @@
             "busy": true,
             "stage": "prompt_review",
             "reasons": {
-              "prepare": "идёт задание агента или операция попытки",
-              "continue": "идёт задание агента или операция попытки",
-              "frames": "идёт задание агента или операция попытки",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "prepare": {
+                "key": "operationBusy"
+              },
+              "continue": {
+                "key": "operationBusy"
+              },
+              "frames": {
+                "key": "operationBusy"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": false,
@@ -10066,9 +10438,15 @@
             "stage": "prompt_review",
             "reasons": {
               "prepare": null,
-              "continue": "сначала ответьте на вопрос согласования на шаге плана",
-              "frames": "сначала ответьте на вопрос согласования на шаге плана",
-              "edit": "Правка видео недоступна: провайдер видео проекта не правит готовые ролики."
+              "continue": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "frames": {
+                "key": "resolvePackageQuestionFirst"
+              },
+              "edit": {
+                "key": "editUnavailable"
+              }
             },
             "derivedFrom": null,
             "canPrepare": true,

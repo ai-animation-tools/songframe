@@ -149,15 +149,15 @@ func (r *applyRun) prepareRetry(t *testing.T, index int, step applyStep) {
 	if _, known := catalog.Local(r.project, mediatest.ID, mediaproviders.Video); known {
 		t.Fatalf("%d %s: после перезапуска каталог уже заполнен", index, step.Op)
 	}
-	project, local := treeBytes(t, r.project), treeBytes(t, r.local)
+	local := treeBytes(t, r.local)
 	unchanged := json.RawMessage(`"unchanged"`)
-	refusal := TextApplyUnavailable
+	refusal := map[string]any{"key": "applyUnavailable"}
 	r.step(t, index, applyStep{
-		goldenStep: goldenStep{Op: "apply", Shot: step.Shot, PackageDir: step.PackageDir, ID: r.crashID, Error: &refusal, Local: unchanged},
+		goldenStep: goldenStep{Op: "apply", Shot: step.Shot, PackageDir: step.PackageDir, ID: r.crashID, Error: refusal, Local: unchanged},
 		Tree:       unchanged, State: unchanged,
 	})
-	if !reflect.DeepEqual(project, treeBytes(t, r.project)) || !reflect.DeepEqual(local, treeBytes(t, r.local)) {
-		t.Fatalf("%d %s: отказ при неизвестной модели изменил файлы проекта или журнала", index, step.Op)
+	if !reflect.DeepEqual(local, treeBytes(t, r.local)) {
+		t.Fatalf("%d %s: отказ при неизвестной модели изменил локальные файлы журнала", index, step.Op)
 	}
 	if _, err := catalog.Read(context.Background(), r.project, mediatest.ID, mediaproviders.Video); err != nil {
 		t.Fatalf("%d %s: загрузка тестового каталога: %v", index, step.Op, err)
@@ -224,8 +224,7 @@ func (r *applyRun) create() *Workflow {
 }
 
 // runTool — запуск инструментов сценария: подставные capabilities (с limits) и сбой ask, остальное —
-// настоящие инструменты. Обрыв процесса имитируется вечным ожиданием вызова: незавершённый Apply
-// остаётся висеть, а сценарий продолжает новый экземпляр.
+// настоящие инструменты. В точке обрыва завершается горутина Apply. Сценарий продолжает новый экземпляр.
 func (r *applyRun) runTool(ctx context.Context, project, name string, args []string) (tools.Result, error) {
 	r.guard.Lock()
 	r.calls = append(r.calls, toolCall{Name: name, Args: slices.Clone(args)})
@@ -338,7 +337,7 @@ func (r *applyRun) walk(t *testing.T, folder, prefix string, result, texts map[s
 		} else {
 			name = rename(name)
 		}
-		// Записи предложений и копии кандидатов сверяет local, а не дерево пакетов.
+		// Записи предложений сверяет local. При отказе отдельно проверяем копии кандидатов.
 		if name == sceneregistry.ProposalsDir {
 			continue
 		}
@@ -480,24 +479,17 @@ func (r *applyRun) step(t *testing.T, index int, step applyStep) {
 	callsBefore := len(r.calls)
 	r.guard.Unlock()
 	manager := r.agents
+	before := refusalFiles(t, r.project, step.Error)
 	result, err := r.execute(t, step)
 	if manager != r.agents {
 		startsBefore = 0
 	}
-	if step.Error != nil {
-		if err == nil {
-			t.Fatalf("%s: ожидалась ошибка %q", label, *step.Error)
-		}
-		if got := r.normalize(err.Error()); got != *step.Error {
-			t.Fatalf("%s: ошибка\n got %s\nwant %s", label, got, *step.Error)
-		}
-	} else if err != nil {
-		t.Fatalf("%s: %v", label, err)
-	}
+	r.checkError(t, label, step.Error, err)
+	checkRefusalFiles(t, label, r.project, before, step.Local)
 	if step.Op != "finish" && step.Error == nil && len(step.Result) > 0 {
-		r.compareResult(t, label, step.Result, result)
+		r.compareResult(t, label, step.Result, result, r.normalize)
 	}
-	r.compareLocal(t, label, step.Local)
+	r.compareLocal(t, label, r.project, step.Local, r.normalize)
 	starts := r.agents.starts[startsBefore:]
 	if len(starts) != len(step.Starts) {
 		t.Fatalf("%s: запусков агента %d, ожидалось %d", label, len(starts), len(step.Starts))

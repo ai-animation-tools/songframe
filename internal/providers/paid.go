@@ -67,8 +67,8 @@ func textCapabilitiesUnavailable(title string) string {
 	return "Нет подтверждённых возможностей выбранного медиа " + title + "."
 }
 
-// textCapabilitiesUnavailableWith — отказ с причинами из Problems: первые две и счётчик остальных.
-func textCapabilitiesUnavailableWith(title string, problems []string) string {
+// TextCapabilitiesUnavailableWith — отказ с причинами из Problems: первые две и счётчик остальных.
+func TextCapabilitiesUnavailableWith(title string, problems []string) string {
 	if len(problems) == 0 {
 		return textCapabilitiesUnavailable(title)
 	}
@@ -100,10 +100,14 @@ func textUnreadableInitialFrame(path string) string {
 func textInitialFrameRatioMismatch(width, height int, expected, name string) string {
 	return fmt.Sprintf("Начальный кадр %d×%d не совпадает с пропорциями проекта %s (%s); ролик вышел бы другого формата. Используйте опору с пропорциями %s.", width, height, expected, name, expected)
 }
-func textUndeclaredParameter(name, value string) string {
+
+// TextUndeclaredParameter — модель не принимает параметр с указанным значением JSON.
+func TextUndeclaredParameter(name, value string) string {
 	return "Параметр " + name + "=" + value + " не объявлен для модели или передаётся отдельно."
 }
-func textDuplicateParameter(name string) string {
+
+// TextDuplicateParameter — параметр модели передан под несколькими именами.
+func TextDuplicateParameter(name string) string {
 	return "Параметр " + name + " указан дважды."
 }
 func textOutputCountNotDeclared(outputs int) string {
@@ -203,7 +207,9 @@ func textAutomaticModelSelected(id string, requested bool) string {
 	}
 	return "Предпочтительная модель не задана. Выбрана совместимая модель " + id + suffix + "."
 }
-func textCompatibleModelUnavailable(title, command, details string) string {
+
+// TextCompatibleModelUnavailable — итог подбора модели с причинами по кандидатам.
+func TextCompatibleModelUnavailable(title, command, details string) string {
 	if details == "" {
 		details = "Аккаунт не объявляет модели этой команды."
 	}
@@ -526,10 +532,10 @@ func validatePaid(rules mediaapi.RequestRules, input PaidInput, caps mediaapi.Ca
 			// Синонимы провайдера обозначают одно требование; значение не меняем.
 			name := parameterName(rules, input.Kind, item, supplied)
 			if name == "" || name == "prompt" || name == "model" {
-				return nil, nil, errors.New(textUndeclaredParameter(supplied, dynvalue.JSONText(value)))
+				return nil, nil, errors.New(TextUndeclaredParameter(supplied, dynvalue.JSONText(value)))
 			}
 			if parameters.Has(name) {
-				return nil, nil, errors.New(textDuplicateParameter(name))
+				return nil, nil, errors.New(TextDuplicateParameter(name))
 			}
 			parameters.Set(name, value)
 		}
@@ -764,7 +770,7 @@ func SelectCheckedPaidRequest(paid Paid, input PaidInput, caps mediaapi.Capabili
 		return PaidInput{}, errors.New(textCapabilitiesUnavailable(title))
 	}
 	if !caps.Available {
-		return PaidInput{}, errors.New(textCapabilitiesUnavailableWith(title, caps.Problems))
+		return PaidInput{}, errors.New(TextCapabilitiesUnavailableWith(title, caps.Problems))
 	}
 	preferred := input.Model
 	if input.PreferredModel != nil {
@@ -831,7 +837,7 @@ func SelectCheckedPaidRequest(paid Paid, input PaidInput, caps mediaapi.Capabili
 	for index, entry := range failures {
 		details[index] = entry.Model + ": " + entry.Cause.Error()
 	}
-	return PaidInput{}, &ModelSelectionError{Failures: failures, message: textCompatibleModelUnavailable(title, input.Command, strings.Join(details, " "))}
+	return PaidInput{}, &ModelSelectionError{Failures: failures, message: TextCompatibleModelUnavailable(title, input.Command, strings.Join(details, " "))}
 }
 
 // candidateRequest — запрос input моделью item: её параметры (candidate, без него —

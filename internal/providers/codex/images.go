@@ -38,8 +38,9 @@ const (
 
 // Тексты: общие сообщения медиа и диагностика каталога Codex адаптера.
 const (
-	textFramesRequired    = "Сначала подготовьте описания опор."
-	textReferenceInvalid  = "Референс не является изображением."
+	textFramesRequired = "Сначала подготовьте описания опор."
+	// TextReferenceInvalid — локальный файл существует, но не распознан как изображение.
+	TextReferenceInvalid  = "Референс не является изображением."
 	textPreparationUsed   = "Эта подготовка или подтверждение уже использованы. Для нового запуска подготовьте и подтвердите новый запрос."
 	textRequestChanged    = "Запрос или референсы изменились после согласования."
 	textModelsEmpty       = "Codex не вернул доступные модели агента."
@@ -232,7 +233,7 @@ func (e *ImageExecutor) Prepare(input mediaapi.ImagesInput) (*Prepared, error) {
 				return nil, err
 			}
 			if !mediafile.IsImage(file) {
-				return nil, errors.New(textReferenceInvalid)
+				return nil, errors.New(TextReferenceInvalid)
 			}
 			digest, err := fileHash(file)
 			if err != nil {

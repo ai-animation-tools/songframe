@@ -647,10 +647,10 @@ func TestCapabilitiesRefusalNamesCatalogError(t *testing.T) {
 	if err == nil || err.Error() != want {
 		t.Fatalf("%v, ожидалось %q", err, want)
 	}
-	if got := textCapabilitiesUnavailableWith("S", []string{"a", "b", "c", "d"}); got != "Нет подтверждённых возможностей выбранного медиа S: a; b и ещё 2. Повторите попытку." {
+	if got := TextCapabilitiesUnavailableWith("S", []string{"a", "b", "c", "d"}); got != "Нет подтверждённых возможностей выбранного медиа S: a; b и ещё 2. Повторите попытку." {
 		t.Fatal(got)
 	}
-	if got := textCapabilitiesUnavailableWith("S", nil); got != textCapabilitiesUnavailable("S") {
+	if got := TextCapabilitiesUnavailableWith("S", nil); got != textCapabilitiesUnavailable("S") {
 		t.Fatal(got)
 	}
 	cancelled, cancel := context.WithCancel(context.Background())

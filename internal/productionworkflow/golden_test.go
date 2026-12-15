@@ -1,9 +1,11 @@
 package productionworkflow
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -22,6 +24,7 @@ import (
 	"songframe/internal/mediatest"
 	"songframe/internal/providers"
 	"songframe/internal/providers/kling"
+	"songframe/internal/sceneregistry"
 	"songframe/internal/tools"
 )
 
@@ -60,7 +63,7 @@ type goldenStep struct {
 	FreshAgents bool                       `json:"freshAgents"`
 	Name        string                     `json:"name"`
 	Target      string                     `json:"target"`
-	Error       *string                    `json:"error"`
+	Error       map[string]any             `json:"error"`
 	Local       json.RawMessage            `json:"local"`
 	Starts      []struct {
 		Project string `json:"project"`
@@ -160,31 +163,9 @@ type captureConfig struct {
 }
 
 var (
-	parseErrorMessage = regexp.MustCompile(`(?s)^неверный JSON: .*$`)
-	uuidPattern       = regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}`)
-	videoCmds         = []string{"text_to_video", "image_to_video", "omni_ref_video", "motion_control"}
+	uuidPattern = regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}`)
+	videoCmds   = []string{"text_to_video", "image_to_video", "omni_ref_video", "motion_control"}
 )
-
-// notJSONDeviation — осознанное отличие от эталона: ответ, который не разбирается как JSON,
-// отклоняется текстом textProposalNotJSON, а эталон хранит на его месте текст ошибки разбора
-// JSON («неверный JSON: …»). Заменяет такие строки в дереве эталона.
-func notJSONDeviation(value any) any {
-	switch typed := value.(type) {
-	case string:
-		if parseErrorMessage.MatchString(typed) {
-			return textProposalNotJSON
-		}
-	case *dynvalue.Array:
-		for index, item := range typed.Items {
-			typed.Items[index] = notJSONDeviation(item)
-		}
-	case *dynvalue.Object:
-		for _, key := range typed.Keys() {
-			typed.Set(key, notJSONDeviation(typed.Value(key)))
-		}
-	}
-	return value
-}
 
 // goldenFields убирает поля вида, которых нет в эталоне и которые служат только интерфейсу
 // (NextStage, ReplaceFrame): остальной вид сверяется с эталоном как есть.
@@ -196,28 +177,60 @@ func goldenFields(value any) any {
 	return value
 }
 
-// canonical — компактный JSON dynvalue после замены текстов ошибки разбора.
-func canonical(t *testing.T, data []byte) string {
-	t.Helper()
-	value, err := dynvalue.Parse(data)
-	if err != nil {
-		t.Fatalf("%v: %s", err, data)
-	}
-	return dynvalue.Stringify(notJSONDeviation(value))
+// workflowChecks хранит ожидания одного сценария, включая последнее состояние
+// записей предложений для шагов с local: unchanged.
+type workflowChecks struct {
+	blobs, messages, expectedLocal map[string]string
 }
 
-// canonicalText — запись предложения эталона: файл JSON с отступом в два пробела и
-// переводом строки в конце или компактный JSON записи шага writeLocal.
-func canonicalText(t *testing.T, text string) string {
-	t.Helper()
+// Записи предложений хранятся с отступами. Не меняем формат и байты прочих файлов.
+func (r *workflowChecks) proposalText(t *testing.T, text string) string {
 	value, err := dynvalue.Parse([]byte(text))
-	if err != nil {
+	proposal, ok := dynvalue.AsObject(dynvalue.Get(value, "proposal"))
+	if err != nil || !ok || !proposal.Has("message") {
 		return text
 	}
-	if !strings.Contains(text, "\n") {
-		return dynvalue.Stringify(notJSONDeviation(value))
+	r.expand(t, value)
+	return dynvalue.StringifyIndent(value, "  ") + "\n"
+}
+
+// Проверяем и файлы за пределами сверяемых деревьев, включая исходники и копии
+// кандидатов. При отказе Apply обновление статуса предложения может быть ожидаемым.
+func refusalFiles(t *testing.T, project string, problem map[string]any) map[string][]byte {
+	t.Helper()
+	if problem == nil {
+		return nil
 	}
-	return dynvalue.StringifyIndent(notJSONDeviation(value), "  ") + "\n"
+	return treeBytes(t, project)
+}
+
+// checkRefusalFiles показывает первый затронутый файл по завершении шага.
+func checkRefusalFiles(t *testing.T, label, project string, before map[string][]byte, local json.RawMessage) {
+	t.Helper()
+	if before == nil {
+		return
+	}
+	after := treeBytes(t, project)
+	if string(local) != `"unchanged"` {
+		// При обновлении статуса сами записи сверяет compareLocal. Копии кандидатов
+		// в подпапках остаются под побайтовой проверкой.
+		for _, files := range []map[string][]byte{before, after} {
+			for name := range files {
+				if path.Dir(name) == sceneregistry.ProposalsDir {
+					delete(files, name)
+				}
+			}
+		}
+	}
+	for name, data := range before {
+		if got, ok := after[name]; !ok || !bytes.Equal(data, got) {
+			t.Fatalf("%s: при отказе изменён или удалён %s", label, name)
+		}
+		delete(after, name)
+	}
+	for name := range after {
+		t.Fatalf("%s: при отказе создан %s", label, name)
+	}
 }
 
 func TestGoldenProductionWorkflow(t *testing.T) {
@@ -247,13 +260,12 @@ func TestGoldenProductionWorkflow(t *testing.T) {
 // goldenRun — состояние одного сценария: проект, каталог состояния, поддельные зависимости.
 type goldenRun struct {
 	project, local string
-	blobs          map[string]string
-	config         captureConfig
-	agents         *fakeAgents
-	workflow       *Workflow
-	mu             sync.Mutex
-	calls          []toolCall
-	expectedLocal  map[string]string
+	workflowChecks
+	config   captureConfig
+	agents   *fakeAgents
+	workflow *Workflow
+	mu       sync.Mutex
+	calls    []toolCall
 }
 
 func newRun(t *testing.T, base string, blobs map[string]string) *goldenRun {
@@ -261,11 +273,12 @@ func newRun(t *testing.T, base string, blobs map[string]string) *goldenRun {
 	if err != nil {
 		t.Fatal(err)
 	}
-	run := &goldenRun{project: filepath.Join(work, "project"), local: filepath.Join(work, "local"), blobs: blobs, agents: &fakeAgents{},
-		config: captureConfig{ScenarioApproved: true}, expectedLocal: map[string]string{}}
+	run := &goldenRun{project: filepath.Join(work, "project"), local: filepath.Join(work, "local"), workflowChecks: workflowChecks{blobs: blobs}, agents: &fakeAgents{},
+		config: captureConfig{ScenarioApproved: true}}
 	if err := os.CopyFS(run.project, os.DirFS(base)); err != nil {
 		t.Fatal(err)
 	}
+	run.messages = workflowMessages(run.project)
 	run.workflow = run.create()
 	return run
 }
@@ -399,43 +412,40 @@ func (r *goldenRun) recordPath(shot string) string {
 // step исполняет шаг и сверяет его исход с эталоном.
 func (r *goldenRun) step(t *testing.T, index int, step goldenStep) {
 	t.Helper()
-	label := func() string { return dynvalue.NumberToString(float64(index)) + " " + step.Op }
+	label := strconv.Itoa(index) + " " + step.Op
 	startsBefore, callsBefore := len(r.agents.starts), len(r.calls)
 	manager := r.agents
+	before := refusalFiles(t, r.project, step.Error)
+	// В stale-snapshot подставной инструмент сам дописывает перевод строки в кастинг.
+	if change := r.config.MutateOnBrief; before != nil && change != nil && change.Append {
+		before[change.Path] = append(before[change.Path], change.Text...)
+	}
 	result, err := r.execute(t, step)
 	if manager != r.agents {
 		startsBefore = 0
 	}
-	if step.Error != nil {
-		if err == nil {
-			t.Fatalf("%s: ожидалась ошибка %q", label(), *step.Error)
-		}
-		if got := r.normalize(err.Error()); canonical(t, []byte(dynvalue.Quote(got))) != canonical(t, []byte(dynvalue.Quote(*step.Error))) {
-			t.Fatalf("%s: ошибка\n got %s\nwant %s", label(), got, *step.Error)
-		}
-	} else if err != nil {
-		t.Fatalf("%s: %v", label(), err)
-	}
+	r.checkError(t, label, step.Error, err)
+	checkRefusalFiles(t, label, r.project, before, step.Local)
 	if step.Op != "finish" && step.Error == nil && len(step.Result) > 0 {
-		r.compareResult(t, label(), step.Result, result)
+		r.compareResult(t, label, step.Result, result, r.normalize)
 	}
-	r.compareLocal(t, label(), step.Local)
+	r.compareLocal(t, label, r.project, step.Local, r.normalize)
 	starts := r.agents.starts[startsBefore:]
 	if len(starts) != len(step.Starts) {
-		t.Fatalf("%s: запусков агента %d, ожидалось %d", label(), len(starts), len(step.Starts))
+		t.Fatalf("%s: запусков агента %d, ожидалось %d", label, len(starts), len(step.Starts))
 	}
 	for position, start := range starts {
 		want := step.Starts[position]
 		if r.normalize(start.Project) != want.Project || start.Task != want.Task {
-			t.Fatalf("%s: запуск %s %s, ожидался %s %s", label(), start.Project, start.Task, want.Project, want.Task)
+			t.Fatalf("%s: запуск %s %s, ожидался %s %s", label, start.Project, start.Task, want.Project, want.Task)
 		}
 		if got := r.normalize(start.Prompt); got != r.blobs[want.Prompt] {
-			t.Fatalf("%s: промпт отличается\n%s", label(), firstDifference(got, r.blobs[want.Prompt]))
+			t.Fatalf("%s: промпт отличается\n%s", label, firstDifference(got, r.blobs[want.Prompt]))
 		}
 		if got := r.normalize(start.Context); got != r.blobs[want.Context] {
-			t.Fatalf("%s: контекст отличается\n%s", label(), firstDifference(got, r.blobs[want.Context]))
+			t.Fatalf("%s: контекст отличается\n%s", label, firstDifference(got, r.blobs[want.Context]))
 		}
-		r.compareAttachedFrames(t, label(), start)
+		r.compareAttachedFrames(t, label, start)
 	}
 	calls := r.calls[callsBefore:]
 	gotCalls, _ := json.Marshal(calls)
@@ -444,7 +454,7 @@ func (r *goldenRun) step(t *testing.T, index int, step goldenStep) {
 		return
 	}
 	if r.normalize(string(gotCalls)) != string(wantCalls) {
-		t.Fatalf("%s: вызовы инструментов\n got %s\nwant %s", label(), r.normalize(string(gotCalls)), wantCalls)
+		t.Fatalf("%s: вызовы инструментов\n got %s\nwant %s", label, r.normalize(string(gotCalls)), wantCalls)
 	}
 }
 
@@ -459,13 +469,13 @@ func firstDifference(got, want string) string {
 }
 
 // compareResult сверяет результат шага (вид, сводку) в форме компактного JSON.
-func (r *goldenRun) compareResult(t *testing.T, label string, want json.RawMessage, got any) {
+func (r *workflowChecks) compareResult(t *testing.T, label string, want json.RawMessage, got any, normalize func(string) string) {
 	t.Helper()
 	data, err := json.Marshal(goldenFields(got))
 	if err != nil {
 		t.Fatal(err)
 	}
-	gotText := canonical(t, []byte(r.normalize(dynvalue.Stringify(mustParse(t, data)))))
+	gotText := normalize(dynvalue.Stringify(mustParse(t, data)))
 	if summaries, ok := got.(map[string]Summary); ok {
 		// Порядок ключей сводки в эталоне не сравнивается; план ищется по ID.
 		expected := mustParse(t, want).(*dynvalue.Object)
@@ -474,13 +484,15 @@ func (r *goldenRun) compareResult(t *testing.T, label string, want json.RawMessa
 		}
 		for _, shot := range expected.Keys() {
 			summary, found := summaries[shot]
-			if !found || r.normalize(string(summary.Value)) != dynvalue.Stringify(expected.Value(shot)) {
+			if !found || normalize(string(summary.Value)) != dynvalue.Stringify(expected.Value(shot)) {
 				t.Fatalf("%s: сводка %s: %s, ожидалась %s", label, shot, summary.Value, dynvalue.Stringify(expected.Value(shot)))
 			}
 		}
 		return
 	}
-	if wantText := canonical(t, want); gotText != wantText {
+	expected := mustParse(t, want)
+	r.expand(t, expected)
+	if wantText := dynvalue.Stringify(expected); gotText != wantText {
 		t.Fatalf("%s: результат отличается\n%s", label, firstDifference(gotText, wantText))
 	}
 }
@@ -496,7 +508,7 @@ func mustParse(t *testing.T, data []byte) any {
 
 // compareLocal сверяет файлы записей предложений в папке проекта plan/batches/proposals (копии
 // кандидатов в подпапках планов сверяются через imageHashes записей и отдельными тестами).
-func (r *goldenRun) compareLocal(t *testing.T, label string, want json.RawMessage) {
+func (r *workflowChecks) compareLocal(t *testing.T, label, project string, want json.RawMessage, normalize func(string) string) {
 	t.Helper()
 	if string(want) != `"unchanged"` {
 		expected := map[string]string{}
@@ -505,12 +517,19 @@ func (r *goldenRun) compareLocal(t *testing.T, label string, want json.RawMessag
 		}
 		r.expectedLocal = map[string]string{}
 		for name, sha := range expected {
-			r.expectedLocal[name] = canonicalText(t, r.blobs[sha])
+			text, ok := r.blobs[sha]
+			if !ok || digestHex([]byte(text)) != sha {
+				t.Fatalf("%s: отсутствует или повреждён эталон записи %s", label, name)
+			}
+			r.expectedLocal[name] = r.proposalText(t, text)
 		}
 	}
 	got := map[string]string{}
-	folder := Store{}.Folder(r.project)
-	entries, _ := os.ReadDir(folder)
+	folder := Store{}.Folder(project)
+	entries, err := os.ReadDir(folder)
+	if err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
 	for _, entry := range entries {
 		if entry.IsDir() {
 			continue
@@ -519,13 +538,13 @@ func (r *goldenRun) compareLocal(t *testing.T, label string, want json.RawMessag
 		if err != nil {
 			t.Fatal(err)
 		}
-		got[entry.Name()] = r.normalize(string(data))
+		got[entry.Name()] = normalize(string(data))
 	}
 	if len(got) != len(r.expectedLocal) {
 		t.Fatalf("%s: записи предложений %v, ожидались %v", label, keysOf(got), keysOf(r.expectedLocal))
 	}
 	for name, text := range r.expectedLocal {
-		if got[name] != text {
+		if value, found := got[name]; !found || value != text {
 			t.Fatalf("%s: запись %s отличается\n%s", label, name, firstDifference(got[name], text))
 		}
 	}

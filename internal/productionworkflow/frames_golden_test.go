@@ -56,7 +56,7 @@ type framesStep struct {
 	ExitCode   json.RawMessage            `json:"exitCode"`
 	Message    string                     `json:"message"`
 	ID         string                     `json:"id"`
-	Error      *string                    `json:"error"`
+	Error      map[string]any             `json:"error"`
 	Local      json.RawMessage            `json:"local"`
 	Packages   json.RawMessage            `json:"packages"`
 	Jobs       json.RawMessage            `json:"jobs"`
@@ -135,7 +135,7 @@ func TestGoldenProductionFrames(t *testing.T) {
 // framesRun — состояние одного сценария: проект, каталоги состояния и сервиса, подставные зависимости.
 type framesRun struct {
 	project, local, service, temp string
-	blobs                         map[string]string
+	workflowChecks
 	scenarioApproved, packageBusy bool
 	agents                        *imageAgents
 	workflow                      *Workflow
@@ -143,7 +143,7 @@ type framesRun struct {
 	calls                         []toolCall
 	requests                      []string
 	serviceSeen                   int
-	// expected — ожидаемое последнее записанное состояние local/packages/jobs ("unchanged" — прежнее).
+	// expected — ожидаемое последнее записанное состояние packages/jobs ("unchanged" — прежнее).
 	expected map[string]json.RawMessage
 }
 
@@ -154,8 +154,8 @@ func newFramesRun(t *testing.T, base string, blobs map[string]string) *framesRun
 	}
 	r := &framesRun{
 		project: filepath.Join(work, "project"), local: filepath.Join(work, "local"), service: filepath.Join(work, "service"), temp: filepath.Join(work, "tmp"),
-		blobs: blobs, scenarioApproved: true, agents: &imageAgents{fakeAgents: &fakeAgents{}},
-		expected: map[string]json.RawMessage{"local": json.RawMessage("{}"), "packages": json.RawMessage("{}"), "jobs": json.RawMessage("{}")},
+		workflowChecks: workflowChecks{blobs: blobs}, scenarioApproved: true, agents: &imageAgents{fakeAgents: &fakeAgents{}},
+		expected: map[string]json.RawMessage{"packages": json.RawMessage("{}"), "jobs": json.RawMessage("{}")},
 	}
 	for _, path := range []string{r.service, r.temp} {
 		if err := os.MkdirAll(path, 0o755); err != nil {
@@ -176,6 +176,7 @@ func newFramesRun(t *testing.T, base string, blobs map[string]string) *framesRun
 	tools.LocalDir = func() (string, error) { return r.local, nil }
 	mediaadapters.StateDir = func() (string, error) { return r.local, nil }
 	t.Cleanup(func() { tools.LocalDir, mediaadapters.StateDir = savedLocal, savedState })
+	r.messages = workflowMessages(r.project)
 	r.workflow = r.create()
 	return r
 }
@@ -372,23 +373,19 @@ func (r *framesRun) step(t *testing.T, index int, step framesStep) {
 	t.Helper()
 	label := dynvalue.NumberToString(float64(index)) + " " + step.Op
 	startsBefore, callsBefore := len(r.agents.images), len(r.calls)
+	before := refusalFiles(t, r.project, step.Error)
 	result, err := r.execute(t, step)
+	if len(r.agents.starts) != 0 {
+		t.Fatalf("%s: запущен текстовый агент вместо исполнителя опор", label)
+	}
 	// Сначала рабочие папки: SHA запросов опор из job.json нужны нормализации остального.
 	jobs := r.jobFolders(t)
-	if step.Error != nil {
-		if err == nil {
-			t.Fatalf("%s: ожидалась ошибка %q", label, *step.Error)
-		}
-		if got := r.normalize(err.Error()); got != *step.Error {
-			t.Fatalf("%s: ошибка\n got %s\nwant %s", label, got, *step.Error)
-		}
-	} else if err != nil {
-		t.Fatalf("%s: %v", label, err)
-	}
+	r.checkError(t, label, step.Error, err)
+	checkRefusalFiles(t, label, r.project, before, step.Local)
 	if step.Op != "finish" && step.Error == nil && len(step.Result) > 0 {
-		r.compareResult(t, label, step.Result, result)
+		r.compareResult(t, label, step.Result, result, r.normalize)
 	}
-	r.compareState(t, label, "local", step.Local, r.localFiles(t))
+	r.compareLocal(t, label, r.project, step.Local, r.normalize)
 	r.compareState(t, label, "packages", step.Packages, r.packages(t))
 	r.compareState(t, label, "jobs", step.Jobs, jobs)
 
@@ -422,32 +419,6 @@ func (r *framesRun) step(t *testing.T, index int, step framesStep) {
 	r.compareList(t, label, "service", step.Service, service)
 }
 
-// compareResult сверяет результат шага (вид, сводку) в форме компактного JSON.
-func (r *framesRun) compareResult(t *testing.T, label string, want json.RawMessage, got any) {
-	t.Helper()
-	data, err := json.Marshal(goldenFields(got))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if summaries, ok := got.(map[string]Summary); ok {
-		expected := mustParse(t, want).(*dynvalue.Object)
-		if len(expected.Keys()) != len(summaries) {
-			t.Fatalf("%s: сводка %s, ожидалась %s", label, data, want)
-		}
-		for _, shot := range expected.Keys() {
-			summary, found := summaries[shot]
-			if !found || r.normalize(string(summary.Value)) != dynvalue.Stringify(expected.Value(shot)) {
-				t.Fatalf("%s: сводка %s: %s, ожидалась %s", label, shot, summary.Value, dynvalue.Stringify(expected.Value(shot)))
-			}
-		}
-		return
-	}
-	gotText := dynvalue.Stringify(mustParse(t, []byte(r.normalize(dynvalue.Stringify(mustParse(t, data))))))
-	if wantText := dynvalue.Stringify(mustParse(t, want)); gotText != wantText {
-		t.Fatalf("%s: результат отличается\n%s", label, firstDifference(gotText, wantText))
-	}
-}
-
 // compareList сверяет необязательный список шага (starts, tools, service): отсутствие — пустой.
 func (r *framesRun) compareList(t *testing.T, label, name string, want json.RawMessage, got []any) {
 	t.Helper()
@@ -460,7 +431,7 @@ func (r *framesRun) compareList(t *testing.T, label, name string, want json.RawM
 	}
 }
 
-// compareState сверяет состояние (local/packages/jobs) с последним записанным в эталоне. Текстовые
+// compareState сверяет состояние (packages/jobs) с последним записанным в эталоне. Текстовые
 // записи хранятся по SHA: при расхождении показывается окрестность первого отличия текста.
 func (r *framesRun) compareState(t *testing.T, label, name string, want json.RawMessage, got map[string]any) {
 	t.Helper()
@@ -480,38 +451,18 @@ func (r *framesRun) compareState(t *testing.T, label, name string, want json.Raw
 			continue
 		}
 		detail := "got " + left + "\nwant " + right
-		if want := r.textOf(wantObject.Value(key)); want != "" {
-			detail += "\n" + firstDifference(r.pendingText(gotObject.Value(key)), want)
+		wantHash, _ := dynvalue.Get(wantObject.Value(key), "text").(string)
+		if want := r.blobs[wantHash]; want != "" {
+			gotHash, _ := dynvalue.Get(gotObject.Value(key), "text").(string)
+			detail += "\n" + firstDifference(pendingTexts[gotHash], want)
 		}
 		t.Fatalf("%s: %s %s отличается\n%s", label, name, key, detail)
 	}
 	t.Fatalf("%s: %s отличается\n got %s\nwant %s", label, name, dynvalue.Stringify(gotValue), dynvalue.Stringify(expected))
 }
 
-// textOf — текст эталона записи {text: sha} либо SHA записи предложения.
-func (r *framesRun) textOf(value any) string {
-	if sha, ok := value.(string); ok {
-		return r.blobs[sha]
-	}
-	if sha, ok := dynvalue.Get(value, "text").(string); ok {
-		return r.blobs[sha]
-	}
-	return ""
-}
-
 // pendingTexts — тексты Go-состояния по SHA для показа расхождения.
 var pendingTexts = map[string]string{}
-
-// pendingText — текст Go-состояния записи {text: sha} либо SHA записи предложения.
-func (r *framesRun) pendingText(value any) string {
-	if sha, ok := value.(string); ok {
-		return pendingTexts[sha]
-	}
-	if sha, ok := dynvalue.Get(value, "text").(string); ok {
-		return pendingTexts[sha]
-	}
-	return ""
-}
 
 // remember — SHA текста Go-состояния с запоминанием текста для показа расхождения.
 func remember(text string) string {
@@ -546,26 +497,6 @@ func sortDeep(value any) any {
 		values[key] = sortDeep(object.Value(key))
 	}
 	return mapObject(values)
-}
-
-// localFiles — записи предложений в папке проекта plan/batches/proposals: имя `<план>.json`, SHA
-// нормализованного текста. Копии кандидатов в подпапках планов сверяются через imageHashes записей.
-func (r *framesRun) localFiles(t *testing.T) map[string]any {
-	t.Helper()
-	result := map[string]any{}
-	folder := Store{}.Folder(r.project)
-	entries, _ := os.ReadDir(folder)
-	for _, entry := range entries {
-		if entry.IsDir() {
-			continue
-		}
-		data, err := os.ReadFile(filepath.Join(folder, entry.Name()))
-		if err != nil {
-			t.Fatal(err)
-		}
-		result[entry.Name()] = remember(r.normalize(string(data)))
-	}
-	return result
 }
 
 // packages — дерево рабочих пакетов plan/batches без папки записей предложений (её сверяет local).

@@ -91,7 +91,7 @@ func (c *AccessChecker) selection(project *string) (Access, error) {
 		return Access{}, err
 	}
 	access := Access{
-		Agent: blocked(textAgentRequired),
+		Agent: blocked(TextAgentRequired),
 		Image: blocked(mediaSelectionRequired(KindImage)),
 		Video: blocked(mediaSelectionRequired(KindVideo)),
 	}

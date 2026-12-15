@@ -216,15 +216,7 @@ func TestProposalSurvivesProjectCopy(t *testing.T) {
 // агентов без истории и новым проходом (другая машина или перенесённая папка проекта).
 func relocate(t *testing.T, from *applyRun) *applyRun {
 	t.Helper()
-	work, err := filepath.EvalSymlinks(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	run := &applyRun{goldenRun: &goldenRun{project: filepath.Join(work, "project"), local: filepath.Join(work, "local"), blobs: from.blobs,
-		agents: &fakeAgents{}, config: captureConfig{ScenarioApproved: true}, expectedLocal: map[string]string{}}, config: applyConfig{ScenarioApproved: true}}
-	if err := os.CopyFS(run.project, os.DirFS(from.project)); err != nil {
-		t.Fatal(err)
-	}
+	run := &applyRun{goldenRun: newRun(t, from.project, from.blobs), config: applyConfig{ScenarioApproved: true}}
 	run.goldenRun.workflow = run.create()
 	return run
 }

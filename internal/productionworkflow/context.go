@@ -183,7 +183,7 @@ func ReadContext(path, shot, requested string) (*Context, error) {
 	// План из опор видео не генерирует: настройки видео проекта ему не нужны.
 	if scene.Value("static_shot") != true && (!slices.Contains(durationRules, dynvalue.ToString(durationRule)) || !providerString || !resolutionString ||
 		!aspectString || !watermarkBool || !mediaproviders.Supports(settings.Value("provider"), mediaproviders.Video)) {
-		problems = append(problems, textVideoSettingsRequired())
+		problems = append(problems, textVideoSettingsRequired(providerTitles(mediaproviders.Video)))
 	}
 	// Речевой план у провайдера с липсинком ограничен допустимой длиной звука; у провайдера без
 	// липсинка видео создаётся вручную вне приложения, и ограничений сервиса приложение не знает.

@@ -8,9 +8,7 @@ import (
 	"songframe/internal/mediaproviders"
 )
 
-// Тексты прохода агента производства: подготовка, проверка предложения и его применение. Они
-// уходят в ошибки Wails и в записи предложений и зафиксированы эталонами
-// testdata/golden/production-workflow*, поэтому меняются только вместе с поведением.
+// Сообщения Wails и записей предложений при подготовке, проверке и применении предложения.
 const (
 	textCastDamaged                 = "Не удалось прочитать кастинг plan/cast.json или описания исходников. Исправьте повреждённый документ перед подготовкой предложения; прежние файлы сохранены."
 	textSceneChangedReason          = "постановка плана изменилась после подготовки попытки: оставьте попытку для текущей постановки, доработайте описание или подготовьте новую попытку"
@@ -227,11 +225,16 @@ func providerTitles(kind string) string {
 			titles = append(titles, info.Title)
 		}
 	}
+	return textProviderChoices(titles...)
+}
+
+// textProviderChoices связывает названия сервисов для подсказок в настройках.
+func textProviderChoices(titles ...string) string {
 	return strings.Join(titles, " или ")
 }
 
-func textVideoSettingsRequired() string {
-	return textVideoSettingsIncomplete + " проекта: поддерживается провайдер " + providerTitles(mediaproviders.Video) + "."
+func textVideoSettingsRequired(providers string) string {
+	return textVideoSettingsIncomplete + " проекта: поддерживается провайдер " + providers + "."
 }
 
 func textSpeechWindowTooLong(seconds, provider string, max float64) string {

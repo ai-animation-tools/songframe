@@ -98,7 +98,9 @@ func TestTextsMatchFrontend(t *testing.T) {
 		case "textAgentUnchecked", "textProviderUnchecked", "textManualVideoReady", "textProviderUnsupported",
 			"textSettingsReadFailed", "textAgentCheckFailed", "textProviderCheckFailed", "textSettingsChanged":
 			fields = main
-		case "textAgentRequired", "textAvailableAgentRequired":
+		case "TextAgentRequired":
+			fields, key = access, "agentRequired"
+		case "textAvailableAgentRequired":
 			fields = access
 		}
 		texttest.Check(t, fields, map[string]string{key: value})

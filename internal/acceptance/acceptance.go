@@ -50,18 +50,6 @@ type Result struct {
 	Reasons map[string]string `json:"reasons"`
 	// Problem — ошибка вычисления отпечатков для показа пользователю или nil.
 	Problem *string `json:"problem"`
-	// Сохранённые отпечатки нужны для различения расхождения и отсутствия данных.
-	stored map[string]string
-}
-
-// SceneMatch сравнивает постановку отдельно от пригодности источника производного
-// плана. При отсутствии одного из отпечатков причина SceneChanged не доказывает правку.
-func (r Result) SceneMatch(id string) (matches, known bool) {
-	current, saved := r.Fingerprints[id], r.stored[id]
-	if current == "" || !sha256Pattern.MatchString(saved) {
-		return false, false
-	}
-	return current == saved, true
 }
 
 // TextSceneComparisonFailed передаёт причину ошибки вычисления отпечатков в статус проекта.
@@ -225,7 +213,7 @@ func Compute(project string, scenes any) (Result, error) {
 			result.Fingerprints[key] = fingerprints.Value(key).(string)
 		}
 	}
-	result.Accepted, result.Reasons, result.stored = accepted, reasons, stored
+	result.Accepted, result.Reasons = accepted, reasons
 	return result, nil
 }
 

@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"songframe/internal/acceptance"
 	"songframe/internal/dynvalue"
 	"songframe/internal/mediafile"
 	"songframe/internal/projectfs"
@@ -173,15 +172,15 @@ func capturePreviousSource(root string, folder previousFolder) (previousSource, 
 	return source, nil
 }
 
-// readDocuments не требует готовности к новому проходу и не переходит
-// по ссылкам на другие части истории. Непринятое предложение не читается.
+// readDocuments берёт историю из сохранённых документов выбранной части.
+// Автор сам определяет готовность клипа. Утверждения и приёмка планов
+// не должны менять снимок, если материалы истории остались прежними.
 func (source *previousSource) readDocuments(root string) error {
 	materials := source.Materials
 	manifest, err := sources.DescriptionManifest(root)
 	if err != nil {
 		return err
 	}
-	var scenesData, castData []byte
 	for _, path := range []string{"plan/scenes.json", "plan/cast.json"} {
 		data, err := scenarioapply.ReadFile(root, path)
 		if err != nil {
@@ -201,24 +200,17 @@ func (source *previousSource) readDocuments(root string) error {
 			if _, err := scenario.StoryOf(value); err != nil {
 				return err
 			}
-			scenesData = data
 			materials.Set("scenes", value)
 		} else {
 			projected, err := scenarioCast(value, manifest)
 			if err != nil {
 				return err
 			}
-			castData = data
 			materials.Set("cast", projected)
 		}
 	}
 	if view, ok := schemes.AgentView(root); ok {
 		materials.Set("schemes", view)
-	}
-	if scenesData != nil {
-		if err := previousStatus(root, materials, scenesData, castData); err != nil {
-			return err
-		}
 	}
 	return source.readImages(root, manifest)
 }
@@ -255,64 +247,5 @@ func (source *previousSource) readImages(root string, manifest any) error {
 		items = append(items, item)
 	}
 	source.Materials.Set("castImages", &dynvalue.Array{Items: items})
-	return nil
-}
-
-// previousStatus показывает факты утверждения и совпадение документов.
-// Готовность повторно запустить проход прошлого клипа сюда не входит:
-// она зависит также от его трека, разметки и всех файлов описи.
-func previousStatus(root string, materials *dynvalue.Object, scenesData, castData []byte) error {
-	state := readApprovals(root)
-	record := dynvalue.NewObject()
-	record.Set("reviewRequested", state.Value("needsScenesReview") == true)
-	record.Set("hasTreatmentApproval", state.Has("approval"))
-	record.Set("hasScenesApproval", state.Has("scenesApproval"))
-	if saved, ok := dynvalue.GetPath(state, "scenesApproval", "sceneHash").(string); ok {
-		record.Set("matchesApprovedDocument", saved == digestText(scenesData))
-	}
-	if approval, ok := dynvalue.AsObject(state.Value("approval")); ok {
-		if saved, ok := approval.Value("plan/cast.json").(string); ok {
-			record.Set("matchesApprovedCast", castData != nil && saved == digestText(castData))
-		}
-		if saved, ok := approval.Value(partsKey).(string); ok {
-			parts := partsDigest(scenesData)
-			record.Set("matchesApprovedParts", parts != nil && saved == *parts)
-		}
-	}
-	materials.Set("scenarioStatus", record)
-
-	scenes := materials.Value("scenes")
-	list := arrayItems(dynvalue.Get(scenes, "scenes"))
-	if len(list) == 0 {
-		return nil
-	}
-	result, err := acceptance.Compute(root, scenes)
-	if err != nil {
-		return err
-	}
-	if result.Problem != nil {
-		record.Set("comparisonProblem", *result.Problem)
-	}
-	// В порядке сценария, без попыток и без утверждений о содержании видео.
-	kits := dynvalue.NewObject()
-	for _, scene := range list {
-		id := dynvalue.ToString(dynvalue.Get(scene, "id"))
-		kitStatus, exists := result.Accepted[id]
-		if !exists {
-			continue
-		}
-		kit := dynvalue.NewObject()
-		kit.Set("status", kitStatus)
-		matches, known := result.SceneMatch(id)
-		// Без двух отпечатков не называем устаревание сменой постановки.
-		if reason := result.Reasons[id]; reason != "" && (reason != acceptance.SceneChanged || known) {
-			kit.Set("reason", reason)
-		}
-		if known {
-			kit.Set("matchesStaging", matches)
-		}
-		kits.Set(id, kit)
-	}
-	materials.Set("shotKits", kits)
 	return nil
 }

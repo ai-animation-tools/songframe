@@ -54,8 +54,6 @@ func previousSpare(t *testing.T, root string, other []byte) {
 // того же референса. У двух частей совпадают пути, коды и имена персонажей.
 func TestStoryPreviousPartsImages(t *testing.T) {
 	root, second := sampleProject(t), sampleProject(t)
-	revisionRunner(t, root)
-	revisionRunner(t, second)
 	read := previousReader(t, root)
 	const selected = "heroes/mira.png"
 	path := func(name string) string { return filepath.Join(root, "source", name) }
@@ -125,13 +123,12 @@ func TestStoryPreviousPartsSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	previousSpare(t, root, other)
-	workflow, _ := revisionRunner(t, root)
 	read := previousReader(t, root)
 	before := read()
 	document := cast.Read(root).Value
 	card := dynvalue.GetPath(document, "entities", "1").(*dynvalue.Object)
 	card.Set("images", stringArray([]string{previousSparePath}))
-	saver := scenesave.Saver{Journal: scenarioapply.NewStore(workflow.options.LocalDir)}
+	saver := scenesave.Saver{Journal: scenarioapply.NewStore(t.TempDir())}
 	impact, err := saver.CastSaveImpact(root, document)
 	if err != nil {
 		t.Fatal(err)
@@ -141,83 +138,24 @@ func TestStoryPreviousPartsSelection(t *testing.T) {
 	}
 	after := read()
 	if after.Digest == before.Digest || len(after.Images) != 4 || after.Images[previousSparePath] == nil || after.Images["heroes/mira.png"] != nil ||
-		dynvalue.GetPath(after.Materials, "castImages", "0", "note") != "Другой ракурс" ||
-		dynvalue.GetPath(after.Materials, "scenarioStatus", "matchesApprovedCast") != false {
-		t.Fatal("снятый выбор остался в снимке или не замечена правка кастинга")
+		dynvalue.GetPath(after.Materials, "castImages", "0", "note") != "Другой ракурс" {
+		t.Fatal("снимок не отражает выбор другого вида")
 	}
 }
 
-// TestStoryPreviousPartsAcceptance меняет направление двух частей. Для M01
-// автор выбирает пересъёмку, для M02 сохраняет приёмку. Последующее
-// утверждение всего сценария не должно отменять этот выбор.
-func TestStoryPreviousPartsAcceptance(t *testing.T) {
+// TestStoryPreviousPartsIndependentOfProduction проверяет, что утверждение сохранённых
+// кастинга и частей без правок не меняет основу продолжения. В образце уже
+// есть принятые планы, сведения об их производстве в историю не входят.
+func TestStoryPreviousPartsIndependentOfProduction(t *testing.T) {
 	root := sampleProject(t)
 	read := previousReader(t, root)
-	initial := read()
-	if dynvalue.GetPath(initial.Materials, "scenarioStatus", "hasScenesApproval") != false ||
-		dynvalue.GetPath(initial.Materials, "shotKits", "M01", "status") != "completed" ||
-		dynvalue.GetPath(initial.Materials, "shotKits", "M01", "matchesStaging") != true ||
-		dynvalue.GetPath(initial.Materials, "shotKits", "M03") != dynvalue.Undefined {
-		t.Fatal("смешаны отсутствие утверждения и приёмка комплектов")
+	before := read()
+	revisionRunner(t, root)
+	after := read()
+	if after.Digest != before.Digest {
+		t.Error("утверждение без правок изменило снимок истории")
 	}
-	workflow, _ := revisionRunner(t, root)
-	approved := read()
-	if initial.Digest == approved.Digest || dynvalue.GetPath(approved.Materials, "scenarioStatus", "hasTreatmentApproval") != true {
-		t.Fatal("не замечено утверждение пары")
-	}
-	saver := scenesave.Saver{Journal: scenarioapply.NewStore(workflow.options.LocalDir)}
-	doc := revisionScenes(t, root)
-	const direction = "Свет гаснет по всему берегу."
-	dynvalue.GetPath(doc, "sequences", "0").(*dynvalue.Object).Set("direction", direction)
-	dynvalue.GetPath(doc, "sequences", "1").(*dynvalue.Object).Set("direction", "Остаётся только свет звёзд.")
-	impact, err := saver.SaveImpact(root, doc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := saver.SaveScenesKeeping(root, doc, []string{"M02"}, impact.ProductionVersion); err != nil {
-		t.Fatal(err)
-	}
-	changed := read()
-	if dynvalue.GetPath(changed.Materials, "scenarioStatus", "matchesApprovedParts") != false {
-		t.Fatal("не замечена правка частей")
-	}
-	if _, err := workflow.ApproveCurrent(root); err != nil {
-		t.Fatal(err)
-	}
-	review := read()
-	if dynvalue.GetPath(review.Materials, "scenarioStatus", "reviewRequested") != true {
-		t.Fatal("потеряно требование пересмотра")
-	}
-	if _, err := workflow.ApproveScenes(root); err != nil {
-		t.Fatal(err)
-	}
-	final := read()
-	if dynvalue.GetPath(final.Materials, "scenarioStatus", "matchesApprovedDocument") != true ||
-		dynvalue.GetPath(final.Materials, "scenarioStatus", "reviewRequested") != false {
-		t.Fatal("не замечено утверждение планов")
-	}
-	for _, source := range []previousSource{changed, review, final} {
-		kits := source.Materials.Value("shotKits")
-		if dynvalue.GetPath(source.Materials, "scenes", "sequences", "0", "direction") != direction ||
-			dynvalue.GetPath(kits, "M01", "status") != "stale" || dynvalue.GetPath(kits, "M01", "reason") != "scene_changed" ||
-			dynvalue.GetPath(kits, "M01", "matchesStaging") != false || dynvalue.GetPath(kits, "M02", "status") != "completed" ||
-			dynvalue.GetPath(kits, "M02", "matchesStaging") != true {
-			t.Fatal("новая постановка подменила сведения о приёмке", dynvalue.Stringify(kits))
-		}
-	}
-}
-
-// TestStoryPreviousPartsMissingReceipt моделирует неполную копию проекта:
-// комплект без записи приёмки сам по себе не доказывает смену постановки.
-func TestStoryPreviousPartsMissingReceipt(t *testing.T) {
-	root := sampleProject(t)
-	if err := os.Remove(filepath.Join(root, "plan/production-status.json")); err != nil {
-		t.Fatal(err)
-	}
-	source := previousReader(t, root)()
-	kit := dynvalue.GetPath(source.Materials, "shotKits", "M01")
-	if dynvalue.Get(kit, "status") != "stale" || dynvalue.Get(kit, "matchesStaging") != dynvalue.Undefined ||
-		dynvalue.Get(kit, "reason") == "scene_changed" {
-		t.Fatal("без квитанции сделан вывод о постановке")
+	if after.Materials.Has("shotKits") || after.Materials.Has("scenarioStatus") {
+		t.Error("в историю попали сведения о производстве предыдущей части")
 	}
 }

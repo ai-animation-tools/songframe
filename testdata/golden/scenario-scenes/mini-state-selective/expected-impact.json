@@ -12,7 +12,8 @@
     {
       "id": "M02",
       "reason": {
-        "key": "impactInitialState"
+        "key": "impactInheritedState",
+        "source": "M01"
       },
       "state": "completed",
       "produced": true,

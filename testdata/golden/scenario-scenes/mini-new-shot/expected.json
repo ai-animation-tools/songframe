@@ -70,6 +70,7 @@
       },
       {
         "id": "M02",
+        "state_from": "M01",
         "original": "Строка M02",
         "sequence": "verse",
         "title": "План M02",
@@ -101,6 +102,7 @@
       },
       {
         "id": "M02.5",
+        "state_from": "M02",
         "original": "Строка M02",
         "sequence": "verse",
         "title": "План M02",

@@ -16,34 +16,12 @@ import (
 	"songframe/internal/scenario"
 )
 
-// stateKeepProject приводит состояния и приёмку копии mini-state-keep к её постановке.
-// Пропущенный в старом образце state_from означает предыдущее событие M01.
-// Отпечатки M02 в статусе и текущей попытке описывают эту исходную постановку.
-// Пакет M03 в ожидании намеренно остаётся с прежним отпечатком.
+// stateKeepProject копирует проект с принятыми M01 и M02 и попытками M02 и M03.
 func stateKeepProject(t *testing.T) string {
 	t.Helper()
 	for _, item := range golden.Load(t, "scenario-scenes") {
 		if item.Name == "mini-state-keep" {
-			project := item.CopyProject(t)
-			registry, ok := dynvalue.ReadJSONFile(filepath.Join(project, "plan/scenes.json"))
-			if !ok {
-				t.Fatal("нужен реестр сценария")
-			}
-			scenes, _ := dynvalue.AsArray(dynvalue.Get(registry, "scenes"))
-			scenes[1].(*dynvalue.Object).Set("state_from", "M01")
-			writeSyntheticJSON(t, project, "plan/scenes.json", registry)
-			fingerprint := current(t, project, "M02")
-			const workflowPath = "plan/batches/M02-attempt-01/workflow.json"
-			status, ok := dynvalue.ReadJSONFile(filepath.Join(project, statusPath))
-			workflow, workflowOK := dynvalue.ReadJSONFile(filepath.Join(project, workflowPath))
-			if !ok || !workflowOK {
-				t.Fatal("нужны статус приёмки и текущая попытка")
-			}
-			dynvalue.GetPath(status, "shots", "M02").(*dynvalue.Object).Set("scene_sha256", fingerprint)
-			workflow.(*dynvalue.Object).Set("scene_sha256", fingerprint)
-			writeSyntheticJSON(t, project, statusPath, status)
-			writeSyntheticJSON(t, project, workflowPath, workflow)
-			return project
+			return item.CopyProject(t)
 		}
 	}
 	t.Fatal("нет случая mini-state-keep")

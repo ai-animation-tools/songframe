@@ -70,6 +70,7 @@
       },
       {
         "id": "M02",
+        "state_from": "M01",
         "original": "Строка M02",
         "sequence": "verse",
         "title": "План M02",

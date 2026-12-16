@@ -1,5 +1,5 @@
 {
-  "description": "Изменение итога M01 меняет наследников M02 и M03; keep переписывает отпечатки и пакет M02, но не пакет M03 в awaiting по старому отпечатку не своего.",
+  "description": "Изменение итога M01 меняет наследников M02 и M03; keep переносит приёмки M01 и M02, рабочий пакет M02 и пакет M03 в awaiting.",
   "call": "scenesSaveImpact + validateScenes + saveScenesWithMode",
   "project": "project",
   "mode": "keep",

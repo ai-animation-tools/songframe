@@ -139,7 +139,13 @@ func TestPinnedKindChangeKeepsFiles(t *testing.T) {
 func TestPinnedReferences(t *testing.T) {
 	item := caseByName(t, "scenario-scenes", "mini-bounds")
 	t.Run("повреждённый реестр", func(t *testing.T) {
-		project := item.ReadOnlyProject(t)
+		project := item.CopyProject(t)
+		path := filepath.Join(project, "plan", "scenes.json")
+		registry := readJSON(t, path)
+		// Без источника состояния M02 производство не может проверить комплекты.
+		delete(registry["scenes"].([]any)[1].(map[string]any), "state_from")
+		dependencyJSON(t, path, registry)
+		golden.ExpectUnchanged(t, project)
 		want := map[string][]string{"mira": {}, "boat": {}}
 		if got := PinnedReferences(project); !reflect.DeepEqual(got, want) {
 			t.Fatalf("закрепление при отказе чтения: %v, ожидалось %v", got, want)
@@ -150,18 +156,10 @@ func TestPinnedReferences(t *testing.T) {
 		path := filepath.Join(project, "plan", "scenes.json")
 		registry := readJSON(t, path)
 		m02 := registry["scenes"].([]any)[1].(map[string]any)
-		// В исходном образце пропущена ссылка на предыдущее событие. Явно задаём
-		// её на копии и оставляем лодку только в карточке, чтобы проверить оба пути закрепления.
-		m02["state_from"] = "M01"
+		// Оставляем лодку только в карточке, чтобы проверить оба пути закрепления.
 		m02["references"] = []string{"mira"}
 		m02["card"].(map[string]any)["primary_reference"] = "boat"
-		bytes, err := json.Marshal(registry)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, bytes, 0o644); err != nil {
-			t.Fatal(err)
-		}
+		dependencyJSON(t, path, registry)
 		before := golden.TreeFiles(t, project)
 		want := map[string][]string{"mira": {"M01", "M02", "M03"}, "boat": {"M02"}}
 		if got := PinnedReferences(project); !reflect.DeepEqual(got, want) {

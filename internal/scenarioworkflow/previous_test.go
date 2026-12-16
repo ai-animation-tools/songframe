@@ -113,6 +113,7 @@ func TestStoryPreviousPartsPending(t *testing.T) {
 // и перепривязывает перемещённую часть без изменения сохранённого снимка.
 func TestStoryPreviousPartsRoundTrip(t *testing.T) {
 	current := earlyStoryProject(t)
+	saveStorySources(t, current)
 	old := previousProject(t, "Исходная", "Плащ")
 	w := New(Options{LocalDir: t.TempDir(), Agents: &fakeAgents{}})
 	folder := newPreviousFolder(old)
@@ -125,25 +126,12 @@ func TestStoryPreviousPartsRoundTrip(t *testing.T) {
 		t.Fatal(rows, err)
 	}
 	part := rows[0].Part
-	reopen := func(path string) []PreviousFolder {
+	reopen := func(path string) {
 		t.Helper()
 		rows, err := w.PreviousFolders(current, revisionScenes(t, current))
 		if err != nil || len(rows) != 1 || rows[0].Part != part || rows[0].Path != path {
 			t.Fatal(rows, err)
 		}
-		return rows
-	}
-	reopen(old)
-	moved := filepath.Join(filepath.Dir(old), "Перенос 夜")
-	if err := os.Rename(old, moved); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := readPreviousParts(current, reopen(old)); err == nil || !strings.Contains(err.Error(), "Маяк") {
-		t.Fatal("потеряна причина повторного выбора", err)
-	}
-	w = New(Options{LocalDir: t.TempDir(), Agents: &fakeAgents{}})
-	if _, err := readPreviousParts(current, reopen("")); err == nil || !strings.Contains(err.Error(), "Маяк") {
-		t.Fatal("потеряна часть без привязки", err)
 	}
 	// Путь изменился только на этой машине. Перепривязка не должна
 	// переформатировать даже компактную запись сценария.
@@ -151,21 +139,41 @@ func TestStoryPreviousPartsRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := workflowFiles(t, current)
+	reopen(old)
+	initial := captureStory(t, w, current, old)
+	moved := filepath.Join(filepath.Dir(old), "Перенос 夜")
+	if err := os.Rename(old, moved); err != nil {
+		t.Fatal(err)
+	}
+	refuse := func(path, reason string) {
+		t.Helper()
+		reopen(path)
+		got, err := w.readStorySnapshot(current)
+		if got != nil || err == nil || !strings.Contains(err.Error(), "№1 «Маяк»") || !strings.Contains(err.Error(), reason) {
+			t.Fatalf("ожидался адресный отказ: %v", err)
+		}
+		checkChanges(t, "отказ чтения", before, current)
+	}
+	refuse(old, "недоступна")
+	w = New(Options{LocalDir: t.TempDir(), Agents: &fakeAgents{}})
+	refuse("", "Выберите папку")
 	rows[0].Path = moved
 	if err := w.savePreviousFolders(current, rows); err != nil {
 		t.Fatal(err)
 	}
 	checkChanges(t, "перепривязка", before, current)
-	got, err := readPreviousParts(current, reopen(moved))
-	if err != nil || got[0].Digest != part.Snapshot {
-		t.Fatal("перенос изменил материалы", err)
+	reopen(moved)
+	got := captureStory(t, w, current, moved)
+	if !initial.matches(got) || got.previous[0].Digest != part.Snapshot {
+		t.Fatal("перенос изменил материалы")
 	}
 	changed := revisionScenes(t, moved)
 	changed.Set("logline", "Утро")
 	writeRevisionScenes(t, moved, changed)
-	got, err = readPreviousParts(current, reopen(moved))
-	if err != nil || got[0].Digest == part.Snapshot || got[0].Part != part {
-		t.Fatal("обновлён сохранённый снимок или не замечена правка", err)
+	reopen(moved)
+	got = captureStory(t, w, current, moved)
+	if initial.matches(got) || got.previous[0].Digest == part.Snapshot || got.previous[0].Part != part {
+		t.Fatal("обновлён сохранённый снимок или не замечена правка")
 	}
 }
 

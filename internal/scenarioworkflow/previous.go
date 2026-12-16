@@ -172,21 +172,21 @@ func capturePreviousSource(root string, folder PreviousFolder) (previousSource, 
 	return source, nil
 }
 
-// readStoryScenes читает исходный документ без нормализации частей.
+// readStoryScenes возвращает документ и его исходные байты для сверки перед записью.
 // Только отсутствие файла разрешает создать сценарий с нуля.
-func readStoryScenes(project string) (any, error) {
+func readStoryScenes(project string) (any, []byte, error) {
 	data, err := scenarioapply.ReadFile(project, "plan/scenes.json")
 	if err != nil || data == nil {
-		return nil, err
+		return nil, nil, err
 	}
 	value, err := dynvalue.Parse([]byte(dynvalue.DecodeUTF8(data)))
 	if err != nil {
-		return nil, fmt.Errorf("plan/scenes.json: %w", err)
+		return nil, nil, fmt.Errorf("plan/scenes.json: %w", err)
 	}
 	if err := checkScenesShape(value); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return value, nil
+	return value, data, nil
 }
 
 // readDocuments берёт историю из сохранённых документов выбранной части.
@@ -198,7 +198,7 @@ func (source *previousSource) readDocuments(root string) error {
 	if err != nil {
 		return err
 	}
-	scenes, err := readStoryScenes(root)
+	scenes, _, err := readStoryScenes(root)
 	if err != nil {
 		return err
 	}

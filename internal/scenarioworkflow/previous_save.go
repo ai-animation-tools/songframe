@@ -53,7 +53,7 @@ func (w *Workflow) SaveWithPrevious(project string, input any, folders []Previou
 	if saver.Journal.Pending(project) {
 		return nil, errors.New(textRecoveryPending)
 	}
-	current, err := readStoryScenes(project)
+	current, _, err := readStoryScenes(project)
 	if err != nil {
 		return nil, err
 	}

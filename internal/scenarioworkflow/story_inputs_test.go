@@ -76,7 +76,11 @@ func TestReopenTreatment(t *testing.T) {
 	before := workflowFiles(t, root)
 	agents := &fakeAgents{jobs: []AgentJob{{Project: root, ID: "job-0", Status: "running"}}}
 	options := Options{LocalDir: t.TempDir(), Agents: agents}
-	view, err := New(options).View(root)
+	w := New(options)
+	if _, err := w.readStorySnapshot(root); err != nil {
+		t.Fatal(err)
+	}
+	view, err := w.View(root)
 	if err != nil || !view.TreatmentApproved || view.Proposal == nil || view.Proposal.Pass != "treatment" ||
 		view.Proposal.Status != "running" || view.Proposal.Stale {
 		t.Fatalf("открытие: %+v, %v", view.Proposal, err)

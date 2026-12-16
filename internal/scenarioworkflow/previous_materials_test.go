@@ -122,9 +122,18 @@ func TestStoryPreviousPartsSelection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	previousSpare(t, root, other)
-	read := previousReader(t, root)
+	current := earlyStoryProject(t)
+	saveStorySources(t, current)
+	w := New(Options{LocalDir: t.TempDir(), Agents: &fakeAgents{}})
+	if err := w.savePreviousFolders(current, []PreviousFolder{newPreviousFolder(root)}); err != nil {
+		t.Fatal(err)
+	}
+	read := func() *storySnapshot { return captureStory(t, w, current, root) }
 	before := read()
+	previousSpare(t, root, other)
+	if !before.matches(read()) {
+		t.Fatal("невыбранный вид изменил снимок")
+	}
 	document := cast.Read(root).Value
 	card := dynvalue.GetPath(document, "entities", "1").(*dynvalue.Object)
 	card.Set("images", stringArray([]string{previousSparePath}))
@@ -136,10 +145,23 @@ func TestStoryPreviousPartsSelection(t *testing.T) {
 	if _, err := saver.SaveCastKeeping(root, document, nil, impact.ProductionVersion); err != nil {
 		t.Fatal(err)
 	}
-	after := read()
-	if after.Digest == before.Digest || len(after.Images) != 4 || after.Images[previousSparePath] == nil || after.Images["heroes/mira.png"] != nil ||
+	selected := read()
+	after := selected.previous[0]
+	if before.matches(selected) || after.Digest == before.previous[0].Digest || len(after.Images) != 4 ||
+		after.Images[previousSparePath] == nil || after.Images["heroes/mira.png"] != nil ||
 		dynvalue.GetPath(after.Materials, "castImages", "0", "note") != "Другой ракурс" {
 		t.Fatal("снимок не отражает выбор другого вида")
+	}
+	// При копировании поверх папки оригинал может смениться без правки описи.
+	original, err := os.ReadFile(filepath.Join(root, "source/heroes/mira.png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "source", previousSparePath), original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if selected.matches(read()) {
+		t.Fatal("не замечена замена выбранного изображения по прежнему пути")
 	}
 }
 

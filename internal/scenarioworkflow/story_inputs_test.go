@@ -85,6 +85,7 @@ func TestReopenTreatment(t *testing.T) {
 		view.Proposal.Status != "running" || view.Proposal.Stale {
 		t.Fatalf("открытие: %+v, %v", view.Proposal, err)
 	}
+	reopenScenes(t, w, root, "")
 	checkChanges(t, "открытие", before, root)
 	id := view.Proposal.ID
 	agents.update(func(job *AgentJob) {
@@ -99,6 +100,7 @@ func TestReopenTreatment(t *testing.T) {
 	if err != nil || view.Proposal == nil || view.Proposal.Status != "applied" || !view.CanStartScenes {
 		t.Fatalf("применение: %+v, %v", view.Proposal, err)
 	}
+	reopenScenes(t, w, root, "")
 }
 
 // TestStoryPassWithoutTiming читает ту же сохранённую форму, что и
@@ -176,5 +178,6 @@ func TestStoryUnusedImage(t *testing.T) {
 	if err != nil || view.CanStartScenes || !slices.Contains(view.Problems, textSourceImageChanged(missing)) {
 		t.Fatalf("пропавший вид: %+v, %v", view.Problems, err)
 	}
+	reopenScenes(t, w, root, textSourceImageChanged(missing))
 	checkChanges(t, "пропавший вид", before, root)
 }

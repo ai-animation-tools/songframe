@@ -1,5 +1,5 @@
-// Package scenarioworkflow сверяет источники и утверждения сюжета и кастинга
-// (story_inputs.go, cast_inputs.go),
+// Package scenarioworkflow проверяет готовность сюжета, кастинга и подробных планов
+// (story_inputs.go, cast_inputs.go, scenes_inputs.go),
 // читает документы и выбранные изображения предыдущих клипов без записи (previous.go),
 // сохраняет их список в текущем проекте (previous_save.go) и ведёт задания агента
 // по сценарию: сценарный проход (предложение
@@ -355,7 +355,7 @@ func (w *Workflow) view(project string) (View, *inputs, error) {
 	}
 	busy := w.busy(input.project)
 	approval, hasApproval := dynvalue.AsObject(state.Value("approval"))
-	treatmentApproved := input.pairValid && len(input.problems) == 0 && hasApproval && hashesFrom(approval).matches(input.approval)
+	treatmentApproved := input.pairApproved(approval)
 	scenesNeedReview := false
 	changedInputs := []string{}
 	if input.documents.Scenes != nil {

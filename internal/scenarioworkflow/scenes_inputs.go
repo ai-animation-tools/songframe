@@ -1,0 +1,95 @@
+package scenarioworkflow
+
+import (
+	"errors"
+	"strings"
+
+	"songframe/internal/dynvalue"
+	"songframe/internal/projectfile"
+	"songframe/internal/projectfs"
+)
+
+// scenesInputs — проверенные входы подробных планов. При оформленном
+// сюжете части с числовыми границами ещё предстоит предложить.
+// Без него основой остаются утверждённые кастинг и части из documents.
+type scenesInputs struct {
+	*inputs
+	fps  int
+	cast *castInputs
+}
+
+// pairApproved сверяет только зависимости пары. Список папок сам по себе
+// не меняет ни её утверждение, ни доступность подготовки планов.
+func (i *inputs) pairApproved(approval *dynvalue.Object) bool {
+	return i.pairValid && len(i.problems) == 0 && approval != nil && hashesFrom(approval).matches(i.approval)
+}
+
+// readScenesInputs проверяет сохранённые материалы независимо от занятости
+// агента. Утверждение пары не заменяет решения по оформленному сюжету.
+func (w *Workflow) readScenesInputs(path string) (*scenesInputs, error) {
+	result := &scenesInputs{}
+	current, err := w.readScenesCurrent(path, result)
+	if err != nil {
+		return nil, err
+	}
+	state := readApprovals(result.project)
+	if current == nil {
+		approval, _ := dynvalue.AsObject(state.Value("approval"))
+		if !result.pairApproved(approval) {
+			if !result.pairValid && len(result.documentProblems) > 0 {
+				return nil, errors.New(strings.Join(result.documentProblems, " "))
+			}
+			return nil, errors.New("Сначала утвердите актуальные кастинг и части.")
+		}
+	} else {
+		if err := result.cast.checkStory(current, state); err != nil {
+			return nil, err
+		}
+		if !result.cast.approved(state) {
+			return nil, errors.New("Сначала утвердите актуальный кастинг по сюжету.")
+		}
+	}
+	// Как у действия «Создать сценарий», достаточно одного выбранного вида
+	// на весь состав. Остальные карточки могут иметь только описание.
+	if !result.hasCastImage {
+		return nil, errors.New("На странице «Кастинг» добавьте изображение хотя бы одному герою или объекту.")
+	}
+	return result, nil
+}
+
+// readScenesCurrent собирает данные одной версии проекта. Папки других
+// клипов открывает вызывающий после освобождения блокировки.
+func (w *Workflow) readScenesCurrent(path string, result *scenesInputs) (*storyInputs, error) {
+	lock := projectfs.LockProject(path)
+	defer lock.Unlock()
+	if err := projectfs.CheckWrite(path); err != nil {
+		return nil, err
+	}
+	var err error
+	result.inputs, err = readInputs(path)
+	if err != nil {
+		return nil, err
+	}
+	if len(result.problems) > 0 {
+		return nil, errors.New(strings.Join(result.problems, " "))
+	}
+	result.fps, err = projectfile.FrameRate(result.project)
+	if err != nil {
+		return nil, err
+	}
+	scenes := result.documents.Scenes
+	if dynvalue.GetPath(scenes, "story", "outline") == dynvalue.Undefined {
+		return nil, nil
+	}
+	current := &storyInputs{project: result.project, scenes: scenes}
+	current.scenesDigest, _ = result.hashes.get("plan/scenes.json")
+	if err := current.readTexts(result.manifest); err != nil {
+		return nil, err
+	}
+	current.folders, err = w.PreviousFolders(result.project, scenes)
+	if err != nil {
+		return nil, err
+	}
+	result.cast = &castInputs{cards: result.documents.Cast}
+	return current, result.cast.readImages(result.project, result.manifest)
+}

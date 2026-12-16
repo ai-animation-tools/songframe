@@ -205,4 +205,5 @@ func TestStoryApprovalTreatment(t *testing.T) {
 		}
 	}
 	checkStoryApproval(t, w, root, false)
+	reopenScenes(t, w, root, "утвердите актуальный сюжет")
 }

@@ -48,10 +48,7 @@ func (w *Workflow) readEarlyInputs(path string, cast *castInputs) (*storyInputs,
 		return nil, err
 	}
 	result := &storyInputs{project: project}
-	if result.idea, err = storyText(project, manifest.Value("idea")); err != nil {
-		return nil, err
-	}
-	if result.lyrics, err = storyText(project, manifest.Value("lyrics")); err != nil {
+	if err := result.readTexts(manifest); err != nil {
 		return nil, err
 	}
 	scenes, data, err := readStoryScenes(project)
@@ -66,11 +63,26 @@ func (w *Workflow) readEarlyInputs(path string, cast *castInputs) (*storyInputs,
 		return nil, err
 	}
 	if cast != nil {
-		if err := cast.readMaterials(project, manifest); err != nil {
+		cast.cards, err = readStoryCast(project, manifest)
+		if err != nil {
+			return nil, err
+		}
+		if err := cast.readImages(project, manifest); err != nil {
 			return nil, err
 		}
 	}
 	return result, nil
+}
+
+// readTexts берёт одну и ту же основу сюжета на всех трёх шагах.
+func (s *storyInputs) readTexts(manifest *dynvalue.Object) error {
+	var err error
+	s.idea, err = storyText(s.project, manifest.Value("idea"))
+	if err != nil {
+		return err
+	}
+	s.lyrics, err = storyText(s.project, manifest.Value("lyrics"))
+	return err
 }
 
 // storyText сверяет с описью именно те байты, из которых получен текст.

@@ -16,15 +16,11 @@ type castInputs struct {
 	images     *dynvalue.Array
 }
 
-// readMaterials вызывается под блокировкой текущего проекта с описью,
+// readImages вызывается под блокировкой текущего проекта с описью,
 // по которой прочитаны идея и текст. Виды без привязки к карточкам не открываем.
-func (c *castInputs) readMaterials(project string, manifest *dynvalue.Object) error {
+func (c *castInputs) readImages(project string, manifest *dynvalue.Object) error {
 	c.references = manifest.Value("references")
 	var err error
-	c.cards, err = readStoryCast(project, manifest)
-	if err != nil {
-		return err
-	}
 	c.images, err = readCastImages(project, c.cards, manifest, nil)
 	return err
 }
@@ -37,14 +33,24 @@ func (w *Workflow) readCastInputs(path string) (*castInputs, error) {
 	if err != nil {
 		return nil, err
 	}
-	input.story, err = current.withPrevious()
-	if err != nil {
+	if err := input.checkStory(current, readApprovals(current.project)); err != nil {
 		return nil, err
 	}
-	if !input.story.approved(readApprovals(current.project)) {
-		return nil, errors.New("Сначала утвердите актуальный сюжет.")
-	}
 	return input, nil
+}
+
+// checkStory сверяет решение автора с материалами предыдущих частей.
+// Вызывать после освобождения блокировки текущего проекта.
+func (c *castInputs) checkStory(current *storyInputs, state *dynvalue.Object) error {
+	var err error
+	c.story, err = current.withPrevious()
+	if err != nil {
+		return err
+	}
+	if !c.story.approved(state) {
+		return errors.New("Сначала утвердите актуальный сюжет.")
+	}
+	return nil
 }
 
 // approval проверяет связи именно при утверждении. После правки сюжета

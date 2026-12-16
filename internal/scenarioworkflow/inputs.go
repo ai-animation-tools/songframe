@@ -338,7 +338,7 @@ func scenarioOutputPaths(project string) ([]string, error) {
 	return result, nil
 }
 
-// inputs — входы проекта для вида и действий сценарного прохода.
+// inputs — входы проходов с числовыми границами, проверки сценария и совета.
 type inputs struct {
 	project   string
 	documents Documents
@@ -490,19 +490,43 @@ func sourceChanged(project, relative string, changed func(string) string) error 
 	return errors.New(changed(relative))
 }
 
-// readSources — проверка исходников: маркер проекта, опись с SHA трёх исходников и референсов,
-// разметка версии 2 и её согласованность с текстом и треком. Первая ошибка прерывает проверку.
+// sourceRecord возвращает путь и контрольную сумму обязательного исходника.
+// Набор обязательных файлов и способ чтения зависят от прохода.
+func sourceRecord(project string, record any, required string) (string, string, error) {
+	expected, ok := dynvalue.Get(record, "sha256").(string)
+	if !ok {
+		return "", "", errors.New(required)
+	}
+	relative, err := sourcePath(project, dynvalue.Get(record, "path"))
+	return relative, expected, err
+}
+
+// readManifest проверяет общую часть описи. Состав референсов проверяют
+// только проходы, которым нужны изображения.
+func readManifest(project string) (*dynvalue.Object, error) {
+	raw, err := readJSON(project, sourceinputs.ManifestPath)
+	if err != nil {
+		return nil, err
+	}
+	manifest, ok := dynvalue.AsObject(raw)
+	if !ok || !dynvalue.StrictEqual(manifest.Value("schema_version"), 1.0) {
+		return nil, errors.New(textSourcesMissing)
+	}
+	return manifest, nil
+}
+
+// readSources проверяет исходники проходов с числовыми границами.
+// Первая ошибка прерывает проверку, в том числе при расхождении разметки с треком или текстом.
 func readSources(result *inputs, paths *orderedSet) error {
 	project := result.project
 	if !dynvalue.Exists(filepath.Join(project, "plan", "project.json")) {
 		return errors.New(textProjectSettingsUnreadable)
 	}
-	raw, err := readJSON(project, "source/manifest.json")
+	manifest, err := readManifest(project)
 	if err != nil {
 		return err
 	}
-	manifest, ok := dynvalue.AsObject(raw)
-	if !ok || !dynvalue.StrictEqual(manifest.Value("schema_version"), 1.0) || !dynvalue.IsArray(manifest.Value("references")) {
+	if !dynvalue.IsArray(manifest.Value("references")) {
 		return errors.New(textSourcesMissing)
 	}
 	// Совет использует опись и её пути даже без готового трека или при неверном изображении.
@@ -517,22 +541,24 @@ func readSources(result *inputs, paths *orderedSet) error {
 			paths.add(relative)
 		}
 	}
-	for _, key := range []string{"track", "lyrics", "idea"} {
-		source, ok := dynvalue.AsObject(manifest.Value(key))
-		if !ok || !isString(source.Value("sha256")) {
-			return errors.New(textScenarioSourcesRequired)
-		}
-		relative, err := sourcePath(project, source.Value("path"))
+	// Все распознанные пути уже в снимке, даже если проверка прервётся.
+	verify := func(record any, required string, changed func(string) string) error {
+		relative, expected, err := sourceRecord(project, record, required)
 		if err != nil {
 			return err
 		}
-		paths.add(relative)
 		current, err := fileHash(project, relative)
 		if err != nil {
 			return err
 		}
-		if current == nil || *current != source.Value("sha256").(string) {
-			return sourceChanged(project, relative, textSourceFileChanged)
+		if current == nil || *current != expected {
+			return sourceChanged(project, relative, changed)
+		}
+		return nil
+	}
+	for _, key := range []string{"track", "lyrics", "idea"} {
+		if err := verify(manifest.Value(key), textScenarioSourcesRequired, textSourceFileChanged); err != nil {
+			return err
 		}
 	}
 	for _, item := range arrayItems(manifest.Value("references")) {
@@ -545,21 +571,8 @@ func readSources(result *inputs, paths *orderedSet) error {
 			return errors.New(textSourceReferenceInvalid)
 		}
 		for _, file := range arrayItems(reference.Value("files")) {
-			record, ok := dynvalue.AsObject(file)
-			if !ok || !isString(record.Value("sha256")) {
-				return errors.New(textSourceImageInvalid)
-			}
-			relative, err := sourcePath(project, record.Value("path"))
-			if err != nil {
+			if err := verify(file, textSourceImageInvalid, textSourceImageChanged); err != nil {
 				return err
-			}
-			paths.add(relative)
-			current, err := fileHash(project, relative)
-			if err != nil {
-				return err
-			}
-			if current == nil || *current != record.Value("sha256").(string) {
-				return sourceChanged(project, relative, textSourceImageChanged)
 			}
 		}
 	}

@@ -1,6 +1,7 @@
-// Package scenarioworkflow читает документы и выбранные изображения предыдущих клипов без записи
-// (previous.go), сохраняет их список в текущем проекте (previous_save.go) и ведёт задания
-// агента по сценарию: сценарный проход (предложение
+// Package scenarioworkflow готовит тексты и список источников сюжета (story_inputs.go),
+// читает документы и выбранные изображения предыдущих клипов без записи (previous.go),
+// сохраняет их список в текущем проекте (previous_save.go) и ведёт задания агента
+// по сценарию: сценарный проход (предложение
 // кастинга и частей, планов или доработки выбранных планов, его разбор и проверка, утверждения
 // пары и сцен и применение одной транзакцией), проверку сценария с отчётом в
 // plan/scenario-check.json и исправлением её проблем (check.go, check_fixes.go), рекомендации по
@@ -477,12 +478,8 @@ func (w *Workflow) Start(input StartInput) (View, error) {
 // start — запуск прохода до финального view; preparing снимается до возврата.
 func (w *Workflow) start(input StartInput) (string, error) {
 	w.mu.Lock()
-	initial, err := readInputs(input.Project)
-	if err != nil {
-		w.mu.Unlock()
-		return "", err
-	}
-	view, _, err := w.view(initial.project)
+	// Доступность действия и данные для задания должны относиться к одному чтению.
+	view, initial, err := w.view(input.Project)
 	if err != nil {
 		w.mu.Unlock()
 		return "", err

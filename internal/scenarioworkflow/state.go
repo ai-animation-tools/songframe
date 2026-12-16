@@ -40,8 +40,30 @@ var sha256Text = regexp.MustCompile(`^[a-f0-9]{64}$`)
 // proposalStatuses — допустимые status предложения.
 var proposalStatuses = []string{"running", "ready", "invalid", "failed", "cancelled", "interrupted", "applied"}
 
-// passes — сценарные проходы.
-var passes = []string{"treatment", "scenes", "revise", "bounds"}
+// timedPasses работают с кадровыми окнами. Только для них есть задания агента.
+var timedPasses = []string{"treatment", "scenes", "revise", "bounds"}
+
+// newPending связывает предложение с заданием перед запуском. До ответа
+// снимки совпадают. Неизвестная длительность раннего прохода хранится как null.
+func newPending(jobID, pass string, selected []string, before Documents, expected *hashes, scaffold any, duration *float64) *dynvalue.Object {
+	proposal := dynvalue.NewObject()
+	proposal.Set("id", randomUUID())
+	proposal.Set("jobId", jobID)
+	proposal.Set("pass", pass)
+	proposal.Set("selectedIds", stringArray(selected))
+	proposal.Set("status", "running")
+	proposal.Set("warnings", stringArray(nil))
+	proposal.Set("stale", false)
+	proposal.Set("before", before.object())
+	proposal.Set("after", before.object())
+	proposal.Set("changedIds", stringArray(nil))
+	stored := dynvalue.NewObject()
+	stored.Set("proposal", proposal)
+	stored.Set("expectedHashes", expected.object())
+	stored.Set("scaffold", scaffold)
+	stored.Set("duration", durationValue(duration))
+	return stored
+}
 
 // StatePath — запись сценарного прохода относительно папки проекта.
 const StatePath = "plan/scenario-workflow.json"
@@ -76,7 +98,7 @@ func readApprovals(project string) *dynvalue.Object {
 		return emptyState()
 	}
 	record.Delete("pending")
-	if checkStoredState(record) != nil {
+	if checkApprovals(record) != nil {
 		return emptyState()
 	}
 	return record
@@ -86,11 +108,8 @@ func readApprovals(project string) *dynvalue.Object {
 // формы записи даёт пустую запись, ошибка предложения — запись без него.
 func readState(project string) *dynvalue.Object {
 	state := readApprovals(project)
-	if pending, ok := readJSONFile(pendingPath(project)); ok {
+	if pending, ok := readJSONFile(pendingPath(project)); ok && checkPending(pending) == nil {
 		state.Set("pending", pending)
-		if checkStoredState(state) != nil {
-			state.Delete("pending")
-		}
 	}
 	return state
 }
@@ -114,6 +133,9 @@ func writeState(project string, state *dynvalue.Object) error {
 
 // writePending сохраняет только временное предложение, не трогая утверждения проекта.
 func writePending(project string, state *dynvalue.Object) error {
+	if err := checkPending(state.Value("pending")); err != nil {
+		return err
+	}
 	return writeStateChanges(project, []scenarioapply.Change{pendingChange(state)})
 }
 
@@ -161,7 +183,7 @@ func approvalChange(state *dynvalue.Object) scenarioapply.Change {
 	return scenarioapply.Change{Path: StatePath, Next: scenario.Encode(record)}
 }
 
-// validHashes — hashes() из checkStoredState: объект путь → SHA-256 или null; путь непустой,
+// validHashes проверяет отпечатки утверждений и предложений. Путь непустой,
 // не абсолютный и без сегмента «..».
 func validHashes(value any) bool {
 	record, ok := dynvalue.AsObject(value)
@@ -180,7 +202,7 @@ func validHashes(value any) bool {
 	return true
 }
 
-// checkDocuments — documents() из checkStoredState: снимок документов проходит те же
+// checkDocuments — снимок документов проходит те же
 // нормализаторы, что и чтение проекта (части — черновиком, см. readDocuments).
 func checkDocuments(value any) error {
 	record, ok := dynvalue.AsObject(value)
@@ -205,8 +227,8 @@ func checkDocuments(value any) error {
 	return nil
 }
 
-// checkStoredState — проверка формы записи прохода и снимков документов.
-func checkStoredState(value any) error {
+// checkApprovals — проверка формы решений автора.
+func checkApprovals(value any) error {
 	state, ok := dynvalue.AsObject(value)
 	invalid := !ok || !dynvalue.StrictEqual(state.Value("schemaVersion"), 1.0)
 	if !invalid {
@@ -237,16 +259,18 @@ func checkStoredState(value any) error {
 	if invalid {
 		return errors.New(textWorkflowInvalidState)
 	}
-	pendingValue := state.Value("pending")
-	if pendingValue == dynvalue.Undefined {
-		return nil
-	}
-	stored, ok := dynvalue.AsObject(pendingValue)
+	return nil
+}
+
+// checkPending сверяет предложение независимо от утверждений. Готовая
+// редакция должна содержать результат своего шага даже после переоткрытия.
+func checkPending(value any) error {
+	stored, ok := dynvalue.AsObject(value)
 	if !ok || !validHashes(stored.Value("expectedHashes")) {
 		return errors.New(textWorkflowInvalidProposal)
 	}
-	duration, isNumber := stored.Value("duration").(float64)
-	if !isNumber || !dynvalue.IsFinite(duration) || duration <= 0 || !dynvalue.IsRecord(stored.Value("proposal")) {
+	proposal, ok := dynvalue.AsObject(stored.Value("proposal"))
+	if !ok {
 		return errors.New(textWorkflowInvalidProposal)
 	}
 	if scaffold := stored.Value("scaffold"); scaffold != nil {
@@ -254,14 +278,22 @@ func checkStoredState(value any) error {
 			return err
 		}
 	}
-	proposal, _ := dynvalue.AsObject(stored.Value("proposal"))
 	text := func(key string) (string, bool) {
 		value, ok := proposal.Value(key).(string)
 		return value, ok
 	}
 	id, idOK := text("id")
 	jobID, jobOK := text("jobId")
-	pass, passOK := text("pass")
+	pass, _ := text("pass")
+	early := pass == "story" || pass == "cast"
+	if !early && !slices.Contains(timedPasses, pass) {
+		return errors.New(textWorkflowInvalidMetadata)
+	}
+	duration := stored.Value("duration")
+	withoutTime := early && dynvalue.IsNullish(duration)
+	if !withoutTime && (!dynvalue.IsFinite(duration) || duration.(float64) <= 0) {
+		return errors.New(textWorkflowInvalidProposal)
+	}
 	status, statusOK := text("status")
 	_, staleOK := proposal.Value("stale").(bool)
 	explanation := proposal.Value("explanation")
@@ -270,7 +302,7 @@ func checkStoredState(value any) error {
 	}
 	message := proposal.Value("message")
 	_, messageOK := message.(string)
-	if !idOK || id == "" || !jobOK || jobID == "" || !passOK || !slices.Contains(passes, pass) || !statusOK ||
+	if !idOK || id == "" || !jobOK || jobID == "" || !statusOK ||
 		!slices.Contains(proposalStatuses, status) || !dynvalue.IsStringArray(proposal.Value("selectedIds")) ||
 		!dynvalue.IsStringArray(proposal.Value("warnings")) || !dynvalue.IsStringArray(proposal.Value("changedIds")) || !staleOK ||
 		(message != dynvalue.Undefined && !messageOK) {
@@ -279,5 +311,27 @@ func checkStoredState(value any) error {
 	if err := checkDocuments(proposal.Value("before")); err != nil {
 		return err
 	}
-	return checkDocuments(proposal.Value("after"))
+	if err := checkDocuments(proposal.Value("after")); err != nil {
+		return err
+	}
+	if early && (status == "ready" || status == "applied") {
+		edition := pendingEdition(proposal)
+		if _, err := scenario.StoryOf(edition.After.Scenes); err != nil {
+			return err
+		}
+		_, err := edition.proposal()
+		return err
+	}
+	return nil
+}
+
+// pendingEdition восстанавливает первую редакцию с заданием, которое дало
+// ответ. Входы задания остаются в снимке предложения.
+func pendingEdition(proposal *dynvalue.Object) proposalEdition {
+	return proposalEdition{
+		ID:    optionalString(proposal.Value("id")),
+		JobID: optionalString(proposal.Value("jobId")),
+		Pass:  optionalString(proposal.Value("pass")),
+		After: documentsFrom(proposal.Value("after")),
+	}
 }

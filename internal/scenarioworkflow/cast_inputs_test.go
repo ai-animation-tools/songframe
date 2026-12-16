@@ -62,6 +62,14 @@ func refuseCast(t *testing.T, w *Workflow, root, reason string) {
 	checkChanges(t, "отказ утверждения кастинга", before, root)
 }
 
+// guestReference готовит первый референс без карточки для сюжета из saveOutline.
+func guestReference(t *testing.T) sourceedit.ReferenceInput {
+	t.Helper()
+	image := filepath.Join(sampleProject(t), "source/heroes/lev.png")
+	return sourceedit.ReferenceInput{ID: "guest", Kind: "character", Name: "Гость", Description: new("В пальто"),
+		Files: []sourceedit.FileInput{{SourcePath: &image}}}
+}
+
 // TestStoryCastPassWithoutDuration проходит от референса без карточки
 // до утверждения состава, снятия выбора картинки и смены кода участника.
 func TestStoryCastPassWithoutDuration(t *testing.T) {
@@ -74,9 +82,7 @@ func TestStoryCastPassWithoutDuration(t *testing.T) {
 		t.Fatal(err)
 	}
 	saver := referenceimage.SourceSaver{Journal: scenarioapply.NewStore(w.options.LocalDir)}
-	image := filepath.Join(sampleProject(t), "source/heroes/lev.png")
-	ref := sourceedit.ReferenceInput{ID: "guest", Kind: "character", Name: "Гость", Description: new("В пальто"),
-		Files: []sourceedit.FileInput{{SourcePath: &image}}}
+	ref := guestReference(t)
 	saveReference := func() {
 		t.Helper()
 		if _, err := saver.SaveSources(t.Context(), root, sourceedit.Input{References: []sourceedit.ReferenceInput{ref}}, ""); err != nil {

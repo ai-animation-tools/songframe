@@ -190,7 +190,7 @@ func pendingProposal(state *dynvalue.Object) (*dynvalue.Object, *dynvalue.Object
 	return stored, proposal
 }
 
-// stringItems — массив строк записи (проверен checkStoredState).
+// stringItems возвращает строки уже проверенного списка.
 func stringItems(value any) []string {
 	result := []string{}
 	for _, item := range arrayItems(value) {
@@ -466,7 +466,7 @@ func (w *Workflow) Start(input StartInput) (View, error) {
 			return View{}, err
 		}
 	}
-	if !slices.Contains(passes, input.Pass) {
+	if !slices.Contains(timedPasses, input.Pass) {
 		return View{}, errors.New(textWorkflowInvalidStart)
 	}
 	project, err := w.start(input)
@@ -552,31 +552,17 @@ func (w *Workflow) start(input StartInput) (string, error) {
 		Context: context,
 		Place:   &AgentPlace{Page: "scenario"},
 	}
-	proposal := dynvalue.NewObject()
-	proposal.Set("id", randomUUID())
-	proposal.Set("jobId", "")
-	proposal.Set("pass", input.Pass)
-	proposal.Set("selectedIds", stringArray(selected))
-	proposal.Set("status", "running")
-	proposal.Set("warnings", &dynvalue.Array{Items: []any{}})
-	proposal.Set("stale", false)
-	proposal.Set("before", initial.documents.object())
-	proposal.Set("after", initial.documents.object())
-	proposal.Set("changedIds", &dynvalue.Array{Items: []any{}})
-	stored := dynvalue.NewObject()
-	stored.Set("proposal", proposal)
-	stored.Set("expectedHashes", initial.hashes.object())
-	stored.Set("scaffold", scaffold)
-	stored.Set("duration", *initial.duration)
+	var link *dynvalue.Object
 	if input.Pass == "revise" {
-		if link := checkIssueLink(initial.project, input.CheckIssue); link != nil {
-			stored.Set("checkIssue", link)
-		}
+		link = checkIssueLink(initial.project, input.CheckIssue)
 	}
 	state := readState(initial.project)
-	state.Set("pending", stored)
 	task.BeforeStart = func(jobID string) error {
-		proposal.Set("jobId", jobID)
+		stored := newPending(jobID, input.Pass, selected, initial.documents, initial.hashes, scaffold, initial.duration)
+		if link != nil {
+			stored.Set("checkIssue", link)
+		}
+		state.Set("pending", stored)
 		return writeState(initial.project, state)
 	}
 	_, err = w.options.Agents.Start(task)

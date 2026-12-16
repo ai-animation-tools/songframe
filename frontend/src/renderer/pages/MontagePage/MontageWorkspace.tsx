@@ -329,12 +329,13 @@ export function MontageWorkspace({ project, shots, preferred = {} }: { project: 
               </Box>
             </Box>
             <Stack spacing={1.5} sx={{ minWidth: 0 }}>
-              <Paper variant="outlined" sx={{ p: 2, pointerEvents: locked ? 'none' : undefined, opacity: locked ? 0.7 : 1 }}>
+              <Paper variant="outlined" sx={{ p: 2, pointerEvents: locked ? 'none' : undefined }}>
                 <Stack spacing={1.5}>
                   <TextField
                     key={`name-${page.savedId}-${draft.name}`}
                     size="small"
                     label={montageTexts.draftName}
+                    slotProps={{ input: { readOnly: locked } }}
                     defaultValue={draft.name}
                     onBlur={(event) => commit({ ...draft, name: event.target.value.trim() || montageTexts.defaultName })}
                     fullWidth
@@ -369,7 +370,7 @@ export function MontageWorkspace({ project, shots, preferred = {} }: { project: 
               >
                 {montageTexts.sceneMaterials}
               </Button>
-              <Box sx={{ minWidth: 0, pointerEvents: locked ? 'none' : undefined, opacity: locked ? 0.7 : 1 }}>
+              <Box sx={{ minWidth: 0, pointerEvents: locked ? 'none' : undefined }}>
                 <MontageClipEditor
                   draft={draft}
                   clip={selectedClip}
@@ -403,8 +404,7 @@ export function MontageWorkspace({ project, shots, preferred = {} }: { project: 
             p: 2,
             height: timelineHeight,
             overflowY: 'auto',
-            pointerEvents: locked ? 'none' : undefined,
-            opacity: locked ? 0.7 : 1
+            pointerEvents: locked ? 'none' : undefined
           }}
         >
           <Stack spacing={2}>

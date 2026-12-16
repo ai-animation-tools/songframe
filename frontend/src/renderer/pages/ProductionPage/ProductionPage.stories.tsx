@@ -1,7 +1,8 @@
 /** Целая страница «Производство»: настоящий опрос, выбор плана и попытки, путь плана, якоря и переходы ответов на локальной модели API. */
+import { deferred } from '../../testing/hookHarness';
 import { withoutSubmission } from '../../testing/productionPlay';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import { expectImplicitCloseBlocked } from '../../testing/dialogStories';
 import { TEST_PROVIDER, testProviderInfo } from '@shared/testing/media-provider';
 import { generationTexts } from '@shared/texts/generation';
@@ -1320,7 +1321,19 @@ export const RequestByApp: Story = {
     await expect(audio).toHaveTextContent(change.no);
     await userEvent.click(audio);
     await userEvent.click(await screen.findByRole('option', { name: change.yes }));
-    await userEvent.click(dialog.getByRole('button', { name: change.confirm }));
+    const prepareRequest = window.api.productionWorkflow.prepareRequest;
+    const pending = deferred<void>();
+    spyOn(window.api.productionWorkflow, 'prepareRequest').mockImplementationOnce(async (...args) => {
+      await pending.promise;
+      return prepareRequest(...args);
+    });
+    try {
+      await userEvent.click(dialog.getByRole('button', { name: change.confirm }));
+      await expect(await dialog.findByRole('progressbar', { name: change.rebuilding })).toBeVisible();
+      await expect(dialog.getByRole('button', { name: commonTexts.cancel })).toBeDisabled();
+    } finally {
+      pending.resolve();
+    }
     await waitFor(() => expect(screen.queryByRole('dialog', { name: change.title({ shot: 'M02' }) })).not.toBeInTheDocument(), POLL_TIMEOUT);
     await waitFor(() => expect(counts(context)).toHaveTextContent('Запросов приложения: test-video-fast, test-video-pro enable_audio=true.'), POLL_TIMEOUT);
     await expect(await screen.findByText(texts.useProductionWorkflow.requestChanged)).toBeInTheDocument();

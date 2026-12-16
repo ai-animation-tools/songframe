@@ -95,7 +95,7 @@ export function RequestChangeDialog({
       onClose={onClose}
       onConfirm={() => void onConfirm({ model, parameters }).then((done) => done && onClose())}
     >
-      {busy ? <LinearProgress sx={{ mt: 2 }} /> : null}
+      {busy ? <LinearProgress aria-label={texts.rebuilding} sx={{ mt: 2 }} /> : null}
       {error ? (
         <Alert severity="error" sx={{ mt: 2 }}>
           {error}
@@ -112,7 +112,10 @@ export function RequestChangeDialog({
             error={!!selected?.unavailable}
             helperText={selected?.unavailable ?? texts.modelHint}
             // Закрытое поле однострочное: причины недоступности видны только в списке.
-            slotProps={{ select: { renderValue: (value) => String(value) } }}
+            slotProps={{
+              select: { renderValue: (value) => String(value) },
+              formHelperText: { sx: { '&.Mui-disabled': { color: 'text.secondary' } } }
+            }}
             onChange={(event) => {
               const next = options.models.find((item) => item.id === event.target.value);
               setModel(event.target.value);

@@ -89,10 +89,13 @@ const screenOf = ({ canvasElement }: Context) => within(canvasElement.ownerDocum
 const dialog = async (context: Context) => within(await screenOf(context).findByRole('dialog', { name: texts.title({ shot: 'M02' }) }));
 
 export const WaitingForRequest: Story = {
+  tags: ['ci'],
   name: 'Пересборка запроса · подтверждение и отмена объясняют ожидание',
   args: { busy: true },
   play: async (context) => {
     const view = await dialog(context);
+    await expect(view.getByRole('progressbar', { name: texts.rebuilding })).toBeVisible();
+    await expect(await view.findByRole('combobox', { name: texts.model })).toHaveAccessibleDescription(texts.modelHint);
     for (const name of [texts.confirm, commonTexts.cancel]) {
       const button = view.getByRole('button', { name });
       await expect(button).toBeDisabled();

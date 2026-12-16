@@ -89,7 +89,7 @@ export function MontageActionBar(props: Props): ReactElement {
         ) : props.exportReady ? (
           <Chip color="success" variant="outlined" icon={<OndemandVideo />} label={montageTexts.exportReady} onClick={props.onOpenVideo} />
         ) : props.jobFailed ? (
-          <Tooltip title={montageTexts.openJobs}>
+          <Tooltip title={montageTexts.openJobs} describeChild>
             <Chip color="error" variant="outlined" icon={<ErrorOutline />} label={montageTexts.jobFailed} component={Link} to="/jobs" clickable />
           </Tooltip>
         ) : null}

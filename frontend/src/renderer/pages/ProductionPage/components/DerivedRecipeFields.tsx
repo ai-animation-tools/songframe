@@ -23,7 +23,7 @@ export function DerivedRecipeFields({
   const trimEnd = trimEndFrame(draft, targetFrames);
   const endRejected = typedEnd !== null && startForTrimEnd(typedEnd, targetFrames) === null;
   return (
-    <Stack spacing={1.5}>
+    <Stack spacing={1.5} sx={{ '& .MuiFormHelperText-root.Mui-disabled': { color: 'text.secondary' } }}>
       <TextField
         select
         label={texts.mode}

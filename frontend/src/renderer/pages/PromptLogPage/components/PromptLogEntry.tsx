@@ -182,7 +182,12 @@ export function PromptLogEntry({ project, entry }: { project: string; entry: Pro
       variant="outlined"
       slotProps={{ transition: { unmountOnExit: true } }}
     >
-      <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+      <AccordionSummary
+        expandIcon={<ExpandMoreIcon />}
+        sx={{
+          '&.Mui-focusVisible': { bgcolor: 'transparent', outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -2 }
+        }}
+      >
         <Stack spacing={0.5} sx={{ minWidth: 0 }}>
           <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
             <Chip size="small" color={STATUS_COLORS[entry.status]} label={texts.statuses[entry.status]} />

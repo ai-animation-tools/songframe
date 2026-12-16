@@ -154,6 +154,10 @@ async function acceptRunning(context: PlayContext, name: string): Promise<void> 
   await canvas.findByText(ACCEPT_TITLE, {}, JOB_TIMEOUT);
   await expect(canvas.queryByText(panelTexts.alreadyAccepted)).not.toBeInTheDocument();
   await expect(canvas.getByRole('button', { name })).toBeDisabled();
+  const start = canvas.getByRole('spinbutton', { name: panelTexts.start });
+  await expect(start).toBeDisabled();
+  await expect(start).toHaveAccessibleDescription(panelTexts.frameHint);
+  await expect(canvas.getByText(panelTexts.frameHint)).toBeVisible();
 }
 
 /** Итог приёмки приходит только с опросом после завершения задания; у принятого комплекта кнопка предлагает замену и выключена. */

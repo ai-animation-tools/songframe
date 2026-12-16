@@ -212,7 +212,12 @@ export const SwitchProject: Story = {
     const screen = body(canvasElement);
     await expect(await screen.findByText(VIDEO.title)).toBeVisible();
     await userEvent.click(screen.getByRole('button', { name: 'Открыть другой проект' }));
-    await userEvent.click(await screen.findByText(NEXT_ENTRY.title));
+    const entry = await screen.findByRole('button', { name: new RegExp(NEXT_ENTRY.title) });
+    screen.getByRole('combobox', { name: texts.statusFilter }).focus();
+    await userEvent.tab();
+    await expect(entry).toHaveFocus();
+    await expect(entry).toHaveClass('Mui-focusVisible');
+    await userEvent.keyboard('{Enter}');
     const prompt = await screen.findByRole('region', { name: texts.prompt });
     await expect(prompt.textContent).toBe('Промпт другого проекта');
     await expect(screen.queryByText(VIDEO.title)).not.toBeInTheDocument();

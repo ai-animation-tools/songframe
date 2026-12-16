@@ -406,6 +406,11 @@ export const RunningJobLocksAllEdits: Story = {
     await waitFor(() => expect(canvas.getByRole('button', { name: montageTexts.undo })).toBeDisabled());
     await expect(canvas.getByRole('spinbutton', { name: montageTexts.audioStart })).toBeDisabled();
     await expect(canvas.getByRole('spinbutton', { name: montageTexts.audioEnd })).toBeDisabled();
+    const lockedName = canvas.getByRole('textbox', { name: montageTexts.draftName });
+    await expect(lockedName).toHaveAttribute('readonly');
+    lockedName.focus();
+    await userEvent.keyboard('123');
+    await expect(lockedName).toHaveValue('Проба перед экспортом');
     pressHistoryKey('KeyZ', 'я');
     pressHistoryKey('KeyY', 'н');
     await userEvent.tab();
@@ -488,6 +493,7 @@ export const ApplyFailureKeepsDraft: Story = {
   parameters: {
     songframe: {
       route: '/project/montage',
+      shell: 'page',
       createApi: () => {
         const job = { ...montageRunningJob, id: 'apply-cut', title: 'Применение монтажа' };
         const view = montageView();
@@ -538,5 +544,13 @@ export const ApplyFailureKeepsDraft: Story = {
     await expect(canvas.getByText(montageTexts.unsavedChanges)).toBeVisible();
     for (const frames of [46, 44]) await expect(canvas.getByText(montageTexts.videoClipLength(frames))).toBeVisible();
     await expect(canvas.getByRole('button', { name: montageTexts.cutForward })).toBeEnabled();
+    const journal = canvas.getByRole('link', { name: montageTexts.jobFailed });
+    await expect(journal).toHaveAttribute('href', '/jobs');
+    journal.focus();
+    await userEvent.tab();
+    await userEvent.tab({ shift: true });
+    await expect(journal).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(screen.getByTestId('story-route')).toHaveTextContent(/^\/jobs$/);
   }
 };

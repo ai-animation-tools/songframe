@@ -146,6 +146,31 @@ type availability struct {
 	message   string
 }
 
+// availability сохраняет причину от сервиса и дополняет ответ без сообщения его названием.
+func (result ProviderAuth) availability(title string) availability {
+	available := result.Status == Authenticated
+	message := result.Message
+	if message == "" && available {
+		message = textLoginConfirmed(title)
+	} else if message == "" {
+		message = textLoginRequired(title)
+	}
+	return availability{available: available, message: message}
+}
+
+// RequireProviderLogin проверяет вход для уже принятого заказа независимо от настроек проекта.
+func (c *AccessChecker) RequireProviderLogin(ctx context.Context, provider string) error {
+	result, err := c.ProviderAuth(ctx, provider)
+	if err != nil {
+		return err
+	}
+	info, _ := mediaproviders.Lookup(provider)
+	if login := result.availability(info.Title); !login.available {
+		return errors.New(login.message)
+	}
+	return nil
+}
+
 // GetAccess — ai.access: выбор и проверенная доступность исполнителей. requiredKind "" проверяет
 // все выбранные; иначе только нужный вид. Одинаковая конфигурация агента проверяется один раз.
 // Ошибка чтения настроек блокирует всех исполнителей с её текстом.
@@ -195,14 +220,7 @@ func (c *AccessChecker) GetAccess(ctx context.Context, project *string, required
 			}
 			auth[provider] = result
 		}
-		available := result.Status == Authenticated
-		message := result.Message
-		if message == "" && available {
-			message = textLoginConfirmed(info.Title)
-		} else if message == "" {
-			message = textLoginRequired(info.Title)
-		}
-		return availability{available: available, message: message}, nil
+		return result.availability(info.Title), nil
 	}
 	agentConfig, err := c.Settings.Agent()
 	if err != nil {

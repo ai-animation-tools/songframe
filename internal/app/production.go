@@ -221,8 +221,14 @@ func (s *ProductionService) Submit(ctx context.Context, project, packageDir, exp
 
 // Resume — получение по сохранённому ID задания без новой отправки.
 func (s *ProductionService) Resume(ctx context.Context, project, packageDir string) (jobs.Info, error) {
-	if err := s.packageAccess(ctx, project, packageDir); err != nil {
+	provider, err := production.RetrievalProvider(project, packageDir)
+	if err != nil {
 		return jobs.Info{}, err
+	}
+	if s.access != nil {
+		if err := s.access.RequireProviderLogin(ctx, provider); err != nil {
+			return jobs.Info{}, err
+		}
 	}
 	if err := s.idle(project, packageDir); err != nil {
 		return jobs.Info{}, err

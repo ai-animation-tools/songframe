@@ -9,22 +9,40 @@ import (
 	"songframe/internal/projectfile"
 )
 
-// RequirePackageAccess — общая проверка доступа к
-// сохранённому запросу перед оценкой, отправкой и получением результата. В пакете должен быть
-// запрос с провайдером; require проверяет явный выбор и вход провайдера вида медиа запроса; выбор
-// проекта должен совпадать с провайдером запроса без учёта регистра и крайних пробелов — другой
-// провайдер требует нового запроса.
-func RequirePackageAccess(ctx context.Context, project, packageDir string, require func(ctx context.Context, project, kind string) error) error {
+// savedRequest проверяет общие для отправки и получения сведения о сервисе.
+func savedRequest(project, packageDir string) (*Request, error) {
 	view, err := ReadPackage(project, packageDir)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if view == nil || view.Request == nil {
-		return errors.New(textSavedRequestRequired)
+		return nil, errors.New(textSavedRequestRequired)
 	}
 	request := view.Request
 	if request.Provider == nil || *request.Provider == "" {
-		return errors.New(textRequestProviderMissing)
+		return nil, errors.New(textRequestProviderMissing)
+	}
+	return request, nil
+}
+
+// RetrievalProvider возвращает сервис, принявший заказ. Выбор проекта относится к новым отправкам.
+func RetrievalProvider(project, packageDir string) (string, error) {
+	request, err := savedRequest(project, packageDir)
+	if err != nil {
+		return "", err
+	}
+	if !isPaid(request.Provider) {
+		return "", errors.New(textRetrieveAdapterMissing(request.Provider))
+	}
+	id, _ := mediaproviders.Normalize(*request.Provider)
+	return id, nil
+}
+
+// RequirePackageAccess сверяет текущий выбор перед оценкой, отправкой и возвратом к подтверждению.
+func RequirePackageAccess(ctx context.Context, project, packageDir string, require func(ctx context.Context, project, kind string) error) error {
+	request, err := savedRequest(project, packageDir)
+	if err != nil {
+		return err
 	}
 	kind := mediaproviders.Video
 	if request.Kind == "image" {

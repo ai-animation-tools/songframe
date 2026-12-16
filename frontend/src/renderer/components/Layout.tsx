@@ -12,6 +12,7 @@ import {
   Drawer,
   GlobalStyles,
   List,
+  ListItem,
   ListItemButton,
   ListItemIcon,
   ListItemText,
@@ -179,37 +180,50 @@ export function Layout(): ReactElement {
       <Drawer variant="permanent" sx={{ width: WIDTH, flexShrink: 0, '& .MuiDrawer-paper': { width: WIDTH, boxSizing: 'border-box' } }}>
         {/* Меню начинается под шапкой и сдвигается вместе с ней, когда показано сообщение о сети. */}
         <Box sx={{ height: headerHeight - 1, flexShrink: 0 }} />
-        <List dense sx={{ pt: 1 }}>
-          {ITEMS.map((item, index) => {
-            const disabled = (item.needsProject && !hasProject) || item.stage !== undefined;
-            const button = (
-              <ListItemButton
-                key={item.to}
-                component={NavLink}
-                to={item.to}
-                end={item.to === '/project'}
-                disabled={disabled}
-                sx={{ '&.active': { bgcolor: 'action.selected', '& .MuiListItemIcon-root': { color: 'primary.main' } } }}
-              >
-                <ListItemIcon sx={{ minWidth: 36 }}>{item.icon}</ListItemIcon>
-                <ListItemText primary={item.label} secondary={item.stage ? commonTexts.shell.stage({ stage: item.stage }) : undefined} />
-              </ListItemButton>
-            );
-            return (
-              <Box key={item.to}>
-                {index === 1 || item.to === '/settings' ? <Divider sx={{ my: 1 }} /> : null}
-                {/* Недоступный пункт меню объясняет причину при наведении. */}
-                {disabled ? (
-                  <Tooltip title={item.stage ? commonTexts.shell.availableAtStage({ stage: item.stage }) : commonTexts.shell.selectProject} placement="right">
-                    <span>{button}</span>
-                  </Tooltip>
-                ) : (
-                  button
-                )}
-              </Box>
-            );
-          })}
-        </List>
+        <Box component="nav">
+          <List dense sx={{ pt: 1 }}>
+            {ITEMS.map((item, index) => {
+              const disabledReason =
+                item.stage !== undefined
+                  ? commonTexts.shell.availableAtStage({ stage: item.stage })
+                  : item.needsProject && !hasProject
+                    ? commonTexts.shell.selectProject
+                    : undefined;
+              const label = (
+                <>
+                  <ListItemIcon sx={{ minWidth: 36 }}>{item.icon}</ListItemIcon>
+                  <ListItemText primary={item.label} secondary={item.stage ? commonTexts.shell.stage({ stage: item.stage }) : undefined} />
+                </>
+              );
+              return (
+                <ListItem key={item.to} disablePadding sx={{ display: 'block' }}>
+                  {index === 1 || item.to === '/settings' ? <Divider component="div" aria-hidden="true" sx={{ my: 1 }} /> : null}
+                  {disabledReason ? (
+                    <Tooltip title={disabledReason} placement="right" describeChild>
+                      <span>
+                        <ListItemButton role="link" disabled aria-description={disabledReason}>
+                          {label}
+                        </ListItemButton>
+                      </span>
+                    </Tooltip>
+                  ) : (
+                    <ListItemButton
+                      component={NavLink}
+                      to={item.to}
+                      end={item.to === '/project'}
+                      sx={{
+                        '&.active': { bgcolor: 'action.selected', '& .MuiListItemIcon-root': { color: 'primary.main' } },
+                        '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: '-2px' }
+                      }}
+                    >
+                      {label}
+                    </ListItemButton>
+                  )}
+                </ListItem>
+              );
+            })}
+          </List>
+        </Box>
       </Drawer>
       {/* Страницы перестраивают блоки по доступной ширине рабочей области, уже без бокового меню. */}
       <Box component="main" sx={{ flex: 1, minWidth: 0, p: 3, containerType: 'inline-size', containerName: 'workspace' }}>

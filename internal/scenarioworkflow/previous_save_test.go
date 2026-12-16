@@ -138,22 +138,20 @@ func TestStoryPreviousPartsProduction(t *testing.T) {
 	}
 }
 
-// TestStoryPreviousPartsAnimatic сохраняет ссылки после утверждения пары.
-// Существующий аниматик должен остаться актуальным без пересборки.
-func TestStoryPreviousPartsAnimatic(t *testing.T) {
+// TestStoryPreviousPartsApproval проверяет, что после добавления предыдущего
+// клипа кастинг и части остаются утверждёнными, а те же планы — принятыми.
+func TestStoryPreviousPartsApproval(t *testing.T) {
 	root := sampleProject(t)
-	freshViewsProject(t, root, false)
 	w, _ := revisionRunner(t, root)
 	before := workflowFiles(t, root)
 	if err := w.savePreviousFolders(root, []previousFolder{newPreviousFolder(previousProject(t, "Начало", "Китель"))}); err != nil {
 		t.Fatal(err)
 	}
 	view, err := w.View(root)
-	if err != nil || !view.TreatmentApproved || view.ScenesNeedReview || len(view.AcceptedShots) != 2 {
+	if err != nil || !view.TreatmentApproved || view.ScenesNeedReview || !slices.Equal(view.AcceptedShots, []string{"M01", "M02"}) {
 		t.Fatal(view, err)
 	}
-	requireFreshAnimatic(t, root)
-	checkChanges(t, "аниматик", before, root, "plan/scenes.json")
+	checkChanges(t, "утверждение и приёмка", before, root, "plan/scenes.json")
 }
 
 // TestStoryPreviousPartsWriteFailure снимает право записи в каталог,

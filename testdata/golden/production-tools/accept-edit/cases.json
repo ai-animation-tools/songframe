@@ -233,7 +233,7 @@
             }
           },
           "plan/production-status.json": {
-            "text": "{\n  \"schema_version\": 1,\n  \"current_animatic\": null,\n  \"current_animatic_status\": \"none\",\n  \"shots\": {\n    \"M02\": {\n      \"scene_sha256\": \"57fb0a11d37a9f920899cb57089edd97d33d96a41a4c1549b2172642885f3e9c\"\n    }\n  }\n}\n"
+            "text": "{\n  \"schema_version\": 1,\n  \"shots\": {\n    \"M02\": {\n      \"scene_sha256\": \"57fb0a11d37a9f920899cb57089edd97d33d96a41a4c1549b2172642885f3e9c\"\n    }\n  }\n}\n"
           }
         },
         "removed": [],
@@ -317,7 +317,7 @@
             }
           },
           "plan/production-status.json": {
-            "text": "{\n  \"schema_version\": 1,\n  \"current_animatic\": null,\n  \"current_animatic_status\": \"none\",\n  \"shots\": {\n    \"M02\": {\n      \"scene_sha256\": \"57fb0a11d37a9f920899cb57089edd97d33d96a41a4c1549b2172642885f3e9c\"\n    }\n  }\n}\n"
+            "text": "{\n  \"schema_version\": 1,\n  \"shots\": {\n    \"M02\": {\n      \"scene_sha256\": \"57fb0a11d37a9f920899cb57089edd97d33d96a41a4c1549b2172642885f3e9c\"\n    }\n  }\n}\n"
           }
         },
         "removed": [],
@@ -403,7 +403,7 @@
             }
           },
           "plan/production-status.json": {
-            "text": "{\n  \"schema_version\": 1,\n  \"current_animatic\": null,\n  \"current_animatic_status\": \"none\",\n  \"shots\": {\n    \"M02\": {\n      \"scene_sha256\": \"57fb0a11d37a9f920899cb57089edd97d33d96a41a4c1549b2172642885f3e9c\"\n    }\n  }\n}\n"
+            "text": "{\n  \"schema_version\": 1,\n  \"shots\": {\n    \"M02\": {\n      \"scene_sha256\": \"57fb0a11d37a9f920899cb57089edd97d33d96a41a4c1549b2172642885f3e9c\"\n    }\n  }\n}\n"
           }
         },
         "removed": [],
@@ -490,7 +490,7 @@
             }
           },
           "plan/production-status.json": {
-            "text": "{\n  \"schema_version\": 1,\n  \"current_animatic\": null,\n  \"current_animatic_status\": \"none\",\n  \"shots\": {\n    \"M02\": {\n      \"scene_sha256\": \"57fb0a11d37a9f920899cb57089edd97d33d96a41a4c1549b2172642885f3e9c\"\n    }\n  }\n}\n"
+            "text": "{\n  \"schema_version\": 1,\n  \"shots\": {\n    \"M02\": {\n      \"scene_sha256\": \"57fb0a11d37a9f920899cb57089edd97d33d96a41a4c1549b2172642885f3e9c\"\n    }\n  }\n}\n"
           }
         },
         "removed": [],
@@ -593,7 +593,7 @@
             }
           },
           "plan/production-status.json": {
-            "text": "{\n  \"schema_version\": 1,\n  \"current_animatic\": null,\n  \"current_animatic_status\": \"none\",\n  \"shots\": {\n    \"M02\": {\n      \"scene_sha256\": \"57fb0a11d37a9f920899cb57089edd97d33d96a41a4c1549b2172642885f3e9c\"\n    }\n  }\n}\n"
+            "text": "{\n  \"schema_version\": 1,\n  \"shots\": {\n    \"M02\": {\n      \"scene_sha256\": \"57fb0a11d37a9f920899cb57089edd97d33d96a41a4c1549b2172642885f3e9c\"\n    }\n  }\n}\n"
           }
         },
         "removed": [

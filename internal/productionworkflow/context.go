@@ -146,24 +146,9 @@ func ReadContext(path, shot, requested string) (*Context, error) {
 	if err != nil {
 		return nil, err
 	}
-	scenes, err := readJSON(filepath.Join(project, "plan", "scenes.json"))
+	scene, registry, err := readPlanScene(project, shot)
 	if err != nil {
 		return nil, err
-	}
-	registry, ok := scenes.(*dynvalue.Object)
-	list, listOK := dynvalue.AsArray(dynvalue.Get(scenes, "scenes"))
-	if !ok || !listOK {
-		return nil, errors.New(textSceneRegistryInvalid)
-	}
-	var scene *dynvalue.Object
-	for _, item := range list {
-		if object, isObject := item.(*dynvalue.Object); isObject && object.Value("id") == shot {
-			scene = object
-			break
-		}
-	}
-	if scene == nil {
-		return nil, errors.New(textShotMissing(shot))
 	}
 	fps := dynvalue.ToNumber(registry.Value("fps"))
 	window := (dynvalue.ToNumber(scene.Value("end_frame_exclusive")) - dynvalue.ToNumber(scene.Value("start_frame"))) / fps
@@ -306,13 +291,9 @@ func ReadContext(path, shot, requested string) (*Context, error) {
 				context.LocationScheme = scheme
 			}
 		}
-		if frame, ok := viewframe.ForProject(project, viewpoint, context.Figures); ok {
-			if context.Frame, err = frame.Tree(); err != nil {
-				return nil, err
-			}
-		}
-		if scheme, ok := schemes.AgentLocation(project, dynvalue.ToString(dynvalue.Get(viewpoint, "location"))); ok {
-			context.Scheme = scheme
+		context.Frame, context.Scheme, err = agentGeometry(project, viewpoint, context.Figures)
+		if err != nil {
+			return nil, err
 		}
 	}
 	manifest, err := readJSON(filepath.Join(project, "source", "manifest.json"))
@@ -407,6 +388,45 @@ func ReadContext(path, shot, requested string) (*Context, error) {
 	}
 	context.DerivedFrom = derivedshot.Source(scene)
 	return context, nil
+}
+
+// readPlanScene находит план и возвращает его вместе с реестром, из которого берётся fps.
+func readPlanScene(project, shot string) (*dynvalue.Object, *dynvalue.Object, error) {
+	scenes, err := readJSON(filepath.Join(project, "plan", "scenes.json"))
+	if err != nil {
+		return nil, nil, err
+	}
+	registry, ok := scenes.(*dynvalue.Object)
+	list, listOK := dynvalue.AsArray(dynvalue.Get(scenes, "scenes"))
+	if !ok || !listOK {
+		return nil, nil, errors.New(textSceneRegistryInvalid)
+	}
+	var scene *dynvalue.Object
+	for _, item := range list {
+		if object, isObject := item.(*dynvalue.Object); isObject && object.Value("id") == shot {
+			scene = object
+			break
+		}
+	}
+	if scene == nil {
+		return nil, nil, errors.New(textShotMissing(shot))
+	}
+	return scene, registry, nil
+}
+
+// agentGeometry возвращает передаваемые агенту факты кадра и схему точки съёмки.
+func agentGeometry(project string, viewpoint any, figures viewframe.Cast) (frame, scheme any, err error) {
+	if viewpoint == dynvalue.Undefined {
+		return nil, nil, nil
+	}
+	if facts, ok := viewframe.ForProject(project, viewpoint, figures); ok {
+		frame, err = facts.Tree()
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+	scheme, _ = schemes.AgentLocation(project, dynvalue.ToString(dynvalue.Get(viewpoint, "location")))
+	return frame, scheme, nil
 }
 
 // videoSettings — блок generation.video настроек проекта; пустой объект, если его нет или он не объект.

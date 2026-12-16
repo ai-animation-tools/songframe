@@ -30,8 +30,8 @@ func inputProposal(t *testing.T, run *goldenRun, shot string) *Stored {
 	return stored
 }
 
-// TestProposalSchemesAndNeighbourInputs проверяет отсутствие/появление схемы, изменение
-// геометрии и video/manifest соседа. Цвет редактора не меняет значимую проекцию.
+// TestProposalSchemesAndNeighbourInputs проверяет, что без точки съёмки схемы не влияют
+// на описание, а video/manifest соседа остаются его входами.
 func TestProposalSchemesAndNeighbourInputs(t *testing.T) {
 	run := ownRun(t)
 	path := filepath.Join(run.project, "plan", "schemes.json")
@@ -58,13 +58,13 @@ func TestProposalSchemesAndNeighbourInputs(t *testing.T) {
 		}
 	}
 	write(path, scheme)
-	check(false)
+	check(true)
 	stored = inputProposal(t, run, "M02")
 	check(true)
 	write(path, strings.Replace(scheme, "#795548", "#112233", 1))
 	check(true)
 	write(path, strings.Replace(scheme, "[20,4]", "[21,4]", 1))
-	check(false)
+	check(true)
 	write(path, scheme)
 	folder := filepath.Join(run.project, "assets", "shots", "M01")
 	if err := os.RemoveAll(folder); err != nil {

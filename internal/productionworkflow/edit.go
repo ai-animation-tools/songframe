@@ -554,7 +554,7 @@ func (w *Workflow) createEdit(ctx context.Context, c *Context, input EditInput, 
 				allowed = append(allowed, filepath.ToSlash(relative))
 			}
 		}
-		hashes, err = snapshotLocked(c.Project, c.PackageDir, c.PackageDir, allowed)
+		hashes, err = snapshotLocked(c.Project, c.PackageDir, c.PackageDir, allowed, schemesSnapshotKey)
 	}
 	if err == nil {
 		err = projectfs.CopyVerifiedFile(source, frozen, sourceSHA)

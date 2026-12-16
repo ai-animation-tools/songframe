@@ -7,16 +7,24 @@ import (
 	"strings"
 
 	"path/filepath"
+	"songframe/internal/cast"
 	"songframe/internal/dynvalue"
 	"songframe/internal/filedigest"
 	"songframe/internal/projectfs"
 	"songframe/internal/schemes"
 	"songframe/internal/sourceinputs"
+	"songframe/internal/viewframe"
 )
 
 // snapshotBase — входы, которые есть в снимке любого предложения: настройки, реестр, кастинг,
 // и опись исходников.
-var snapshotBase = []string{"plan/project.json", "plan/scenes.json", "plan/cast.json", "plan/schemes.json", sourceinputs.ManifestPath}
+var snapshotBase = []string{"plan/project.json", "plan/scenes.json", "plan/cast.json", sourceinputs.ManifestPath}
+
+const schemesSnapshotKey = "plan/schemes.json"
+
+// Ключ с ID плана фиксирует новую область сверки и позволяет перечитать её после
+// перезапуска. У прежних предложений в снимке остался ключ всего файла.
+const descriptionGeometryPrefix = schemesSnapshotKey + "#description:"
 
 // requiredFileDigest — SHA-256 файла через общий кэш filedigest; недоступный файл — ошибка, а не
 // «нет файла»: устаревание тогда определяется явно.
@@ -36,12 +44,12 @@ func requiredFileDigest(path string) (string, error) {
 func Snapshot(project, packageDir, target string, allowed []string) (*dynvalue.Object, error) {
 	lock := projectfs.LockProject(project)
 	defer lock.Unlock()
-	return snapshotLocked(project, packageDir, target, allowed)
+	return snapshotLocked(project, packageDir, target, allowed, schemesSnapshotKey)
 }
 
 // snapshotLocked читает согласованный снимок под уже удерживаемой границей проекта.
-func snapshotLocked(project, packageDir, target string, allowed []string) (*dynvalue.Object, error) {
-	paths := map[string]bool{}
+func snapshotLocked(project, packageDir, target string, allowed []string, schemeKey string) (*dynvalue.Object, error) {
+	paths := map[string]bool{schemeKey: true}
 	for _, path := range snapshotBase {
 		paths[path] = true
 	}
@@ -106,12 +114,27 @@ func snapshotLocked(project, packageDir, target string, allowed []string) (*dynv
 
 // snapshotValue — значение одного пути снимка (string или nil).
 func snapshotValue(project, path string) (any, error) {
-	if path == "plan/schemes.json" {
+	if path == schemesSnapshotKey {
 		value, ok := schemes.AgentView(project)
 		if !ok {
 			return nil, nil
 		}
 		return digestHex([]byte(dynvalue.Stringify(value))), nil
+	}
+	if shot, ok := strings.CutPrefix(path, descriptionGeometryPrefix); ok {
+		scene, _, err := readPlanScene(project, shot)
+		if err != nil {
+			return nil, err
+		}
+		viewpoint := scene.Value("viewpoint")
+		if viewpoint == dynvalue.Undefined {
+			return nil, nil
+		}
+		frame, scheme, err := agentGeometry(project, viewpoint, viewframe.ReadCast(cast.Read(project).Value))
+		if err != nil || frame == nil && scheme == nil {
+			return nil, err
+		}
+		return digestHex([]byte(dynvalue.Stringify(&dynvalue.Array{Items: []any{frame, scheme}}))), nil
 	}
 	if path == sourceinputs.ManifestPath {
 		// Обложка оформляет проект и не меняет входы уже подготовленного предложения.
@@ -179,7 +202,14 @@ func SameSnapshot(project string, stored *Stored) (bool, error) {
 // sameFilesLocked сверяет файловую часть под общей границей проекта.
 func sameFilesLocked(project string, stored *Stored) (bool, error) {
 	rules := stored.Rules()
-	current, err := snapshotLocked(project, stored.PackageDir(), stored.Target(), rules.AllowedPaths)
+	schemeKey := schemesSnapshotKey
+	for _, key := range stored.Hashes().Keys() {
+		if strings.HasPrefix(key, descriptionGeometryPrefix) {
+			schemeKey = key
+			break
+		}
+	}
+	current, err := snapshotLocked(project, stored.PackageDir(), stored.Target(), rules.AllowedPaths, schemeKey)
 	if err != nil {
 		return false, err
 	}

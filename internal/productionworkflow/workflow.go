@@ -38,6 +38,7 @@ import (
 	"songframe/internal/jobs"
 	"songframe/internal/mediafile"
 	"songframe/internal/mediaproviders"
+	"songframe/internal/projectfile"
 	"songframe/internal/projectfs"
 	"songframe/internal/providers"
 	"songframe/internal/tools"
@@ -872,7 +873,17 @@ func (w *Workflow) prepare(input StartInput) (*preparedStart, error) {
 		}
 		slices.SortFunc(c.AllowedPaths, compareUTF16)
 	}
-	if prepared.hashes, err = snapshotLocked(c.Project, c.PackageDir, prepared.target, c.AllowedPaths); err != nil {
+	schemeKey := schemesSnapshotKey
+	if !input.own && prepared.stage == "description" {
+		settings, err := projectfile.ReadSettings(c.Project)
+		if err != nil {
+			return nil, err
+		}
+		if settings.AgentInstructions == "" {
+			schemeKey = descriptionGeometryPrefix + c.Shot
+		}
+	}
+	if prepared.hashes, err = snapshotLocked(c.Project, c.PackageDir, prepared.target, c.AllowedPaths, schemeKey); err != nil {
 		return nil, err
 	}
 	if prepared.stage == "description" {
@@ -1087,6 +1098,9 @@ func (w *Workflow) launch(ctx context.Context, input StartInput, prepared *prepa
 		return err
 	}
 	prompt := agentPrompt(stage, c.Settings.Value("provider"), dynvalue.Get(dynvalue.Get(generation, "image"), "provider"), c.method())
+	if prepared.hashes.Value(descriptionGeometryPrefix+c.Shot) != dynvalue.Undefined {
+		prompt += descriptionGeometryInstruction
+	}
 	contextInput := contextInput{stage: stage, briefs: briefs, description: nil, prompt: nil, lipSync: rules.LipSync, manual: rules.Manual,
 		manualVideo: c.Manual && !c.SingleFrame, capabilities: capabilities,
 		capabilitiesProblem: capabilitiesProblem}

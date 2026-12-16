@@ -1,7 +1,9 @@
 // Package scenarioworkflow проверяет готовность сюжета, кастинга и подробных планов
 // (story_inputs.go, cast_inputs.go, scenes_inputs.go),
 // читает документы и выбранные изображения предыдущих клипов без записи (previous.go),
-// сохраняет их список в текущем проекте (previous_save.go) и ведёт задания агента
+// сохраняет их список в текущем проекте (previous_save.go), сверяет основу
+// предложения (proposal_basis.go), хранит редакции и попытки доработки
+// (revisions.go) и ведёт задания агента
 // по сценарию: сценарный проход (предложение
 // кастинга и частей, планов или доработки выбранных планов, его разбор и проверка, утверждения
 // пары и сцен и применение одной транзакцией), проверку сценария с отчётом в
@@ -180,14 +182,13 @@ func randomUUID() string {
 	return fmt.Sprintf("%x-%x-%x-%x-%x", value[0:4], value[4:6], value[6:8], value[8:10], value[10:16])
 }
 
-// pendingProposal — state.pending.proposal или nil.
+// pendingProposal возвращает общую запись и выбранную редакцию либо nil.
 func pendingProposal(state *dynvalue.Object) (*dynvalue.Object, *dynvalue.Object) {
 	stored, ok := dynvalue.AsObject(state.Value("pending"))
 	if !ok {
 		return nil, nil
 	}
-	proposal, _ := dynvalue.AsObject(stored.Value("proposal"))
-	return stored, proposal
+	return stored, selectedProposal(stored)
 }
 
 // stringItems возвращает строки уже проверенного списка.
@@ -215,28 +216,61 @@ func (w *Workflow) refresh(input *inputs, state *dynvalue.Object) (*AgentJob, er
 	if proposal == nil {
 		return nil, nil
 	}
-	jobID := dynvalue.ToString(proposal.Value("jobId"))
-	found, known := w.options.Agents.Get(jobID)
+	request, _ := dynvalue.AsObject(stored.Value("request"))
+	revising := request != nil && request.Value("status") == "running"
+	jobID := proposal.Value("jobId")
+	if revising {
+		jobID = request.Value("jobId")
+	}
 	var job *AgentJob
-	if known {
+	if found, known := w.options.Agents.Get(optionalString(jobID)); known {
 		job = &found
 	}
-	expected := hashesFrom(stored.Value("expectedHashes"))
-	matches, err := snapshotMatches(input.project, expected)
-	if err != nil {
-		return nil, err
-	}
-	status := dynvalue.ToString(proposal.Value("status"))
-	proposal.Set("stale", status != "applied" && !matches)
-	if status != "running" {
+	if proposal.Value("status") == "applied" {
+		proposal.Set("stale", false)
 		return job, nil
 	}
+	stale := w.checkBasis(input.project, stored)
+	if stale != nil && !stored.Has("sources") && !errors.Is(stale, errProposalNotApplicable) {
+		return nil, stale
+	}
+	finished := (revising || proposal.Value("status") == "running") && (job == nil || job.Project != input.project || job.Status != "running")
+	if finished {
+		target := proposal
+		if revising {
+			target = proposal.Clone()
+			target.Set("id", randomUUID())
+			target.Set("jobId", jobID)
+			target.Delete("explanation")
+			target.Delete("message")
+		}
+		w.finishAttempt(input, stored, target, job)
+		if revising {
+			recordRevision(stored, proposal, target)
+		}
+		proposal = selectedProposal(stored)
+	}
+	proposal.Set("stale", stale != nil)
+	if finished {
+		if err := writePending(input.project, state); err != nil {
+			return nil, err
+		}
+	}
+	// Причину вычисляем заново при каждом открытии. Возврат к прежним
+	// материалам восстанавливает актуальность без переписывания предложения.
+	if stale != nil && stored.Has("sources") && proposal.Value("status") == "ready" {
+		proposal.Set("message", stale.Error())
+	}
+	return job, nil
+}
+
+// finishAttempt переводит закончившееся задание в состояние предложения.
+// Для доработки меняется только кандидат, пока ответ не прошёл проверку.
+func (w *Workflow) finishAttempt(input *inputs, stored, proposal *dynvalue.Object, job *AgentJob) {
 	switch {
-	case job == nil || job.Project != input.project || job.Status == "interrupted":
+	case job == nil || job.Project != input.project || job.ID != proposal.Value("jobId") || job.Status == "interrupted":
 		proposal.Set("status", "interrupted")
 		proposal.Set("message", textProposalInterrupted)
-	case job.Status == "running":
-		return job, nil
 	// Остановка по кнопке — решение пользователя, а не сбой агента.
 	case job.Status == "cancelled":
 		proposal.Set("status", "cancelled")
@@ -254,31 +288,36 @@ func (w *Workflow) refresh(input *inputs, state *dynvalue.Object) (*AgentJob, er
 			proposal.Set("message", err.Error())
 		}
 	}
-	if err := writePending(input.project, state); err != nil {
-		return nil, err
-	}
-	return job, nil
 }
 
 // acceptResult — ветка успешного задания в refresh: разбор ответа, проверка изображений
 // кастинга, изменённые планы и предупреждение о сущностях без референса.
 func (w *Workflow) acceptResult(input *inputs, stored, proposal *dynvalue.Object, result string) error {
 	pass := dynvalue.ToString(proposal.Value("pass"))
-	before := documentsFrom(proposal.Value("before"))
+	before := documentsFrom(dynvalue.GetPath(stored, "proposal", "before"))
 	duration, _ := stored.Value("duration").(float64)
 	after, err := proposalDocuments(result, pass, before, nullable(stored.Value("scaffold")), stringItems(proposal.Value("selectedIds")), duration, scenario.ExpectedFPS(input.project, before.Scenes))
 	if err != nil {
 		return err
 	}
+	if pass == "story" || pass == "cast" {
+		proposal.Set("after", after.object())
+		proposal.Set("status", "ready")
+		return nil
+	}
 	expected := hashesFrom(stored.Value("expectedHashes"))
 	base := filepath.Join(input.project, "source")
+	// Планы по сюжету берут неизменяемый кастинг из основы.
+	// Пропажа его файла делает ответ устаревшим при сверке входов,
+	// но не мешает сравнить постановку с исходной.
+	fromBasis := pass == "scenes" && stored.Has("sources")
 	for _, entity := range arrayItems(dynvalue.Get(after.Cast, "entities")) {
 		name := dynvalue.ToString(dynvalue.Get(entity, "name"))
 		for _, item := range arrayItems(dynvalue.Get(entity, "images")) {
 			image := dynvalue.ToString(item)
 			full := dynvalue.Resolve(base, image)
 			local := dynvalue.Relative(base, full)
-			if dynvalue.IsAbs(image) || strings.HasPrefix(local, "..") || !dynvalue.Exists(full) {
+			if dynvalue.IsAbs(image) || strings.HasPrefix(local, "..") || (!fromBasis && !dynvalue.Exists(full)) {
 				return errors.New(textProposalImageMissing(name, image))
 			}
 			// Новое изображение тоже становится входом применения, даже если его не было в исходной паре.
@@ -392,8 +431,8 @@ func (w *Workflow) view(project string) (View, *inputs, error) {
 		Problems:          append(append([]string{}, input.problems...), input.documentProblems...),
 		Job:               job,
 	}
-	if _, proposal := pendingProposal(state); proposal != nil {
-		view.Proposal = proposalView(proposal)
+	if stored, proposal := pendingProposal(state); proposal != nil {
+		view.Proposal = proposalView(stored, proposal)
 	}
 	return view, input, nil
 }
@@ -422,7 +461,7 @@ func acceptedShots(project string, scenes any) []string {
 }
 
 // proposalView — DTO предложения из записи прохода.
-func proposalView(proposal *dynvalue.Object) *Proposal {
+func proposalView(stored, proposal *dynvalue.Object) *Proposal {
 	message, _ := proposal.Value("message").(string)
 	stale, _ := proposal.Value("stale").(bool)
 	return &Proposal{
@@ -435,7 +474,7 @@ func proposalView(proposal *dynvalue.Object) *Proposal {
 		Explanation: optionalString(proposal.Value("explanation")),
 		Warnings:    stringItems(proposal.Value("warnings")),
 		Stale:       stale,
-		Before:      dynvalue.Raw(proposal.Value("before")),
+		Before:      dynvalue.Raw(dynvalue.GetPath(stored, "proposal", "before")),
 		After:       dynvalue.Raw(proposal.Value("after")),
 		ChangedIDs:  stringItems(proposal.Value("changedIds")),
 	}
@@ -557,6 +596,10 @@ func (w *Workflow) start(input StartInput) (string, error) {
 		link = checkIssueLink(initial.project, input.CheckIssue)
 	}
 	state := readState(initial.project)
+	// Обычный запуск не является явным отклонением редакций или черновика.
+	if stored, row := pendingProposal(state); row != nil && row.Value("status") == "ready" && (stored.Has("sources") || stored.Has("selectedId")) {
+		return "", errProposalNotApplicable
+	}
 	task.BeforeStart = func(jobID string) error {
 		stored := newPending(jobID, input.Pass, selected, initial.documents, initial.hashes, scaffold, initial.duration)
 		if link != nil {
@@ -670,6 +713,36 @@ var errProposalNotApplicable = errors.New(textProposalNotApplicable)
 // errBoundaryPreviewChanged запрещает подмену даже допустимых окон после просмотра.
 var errBoundaryPreviewChanged = errors.New("Предложение границ изменилось после просмотра. Создайте новое предложение.")
 
+// selectedResult заново разбирает успешный ответ именно выбранного задания.
+// К моменту применения история может быть недоступна после переноса проекта.
+func (w *Workflow) selectedResult(root string, stored, proposal *dynvalue.Object, before Documents) (Documents, error) {
+	job, known := w.options.Agents.Get(optionalString(proposal.Value("jobId")))
+	if !known || job.ID != proposal.Value("jobId") || job.Status != "completed" || job.ExitCode == nil || *job.ExitCode != 0 {
+		return Documents{}, errors.New(textAgentResultMissing)
+	}
+	pass := optionalString(proposal.Value("pass"))
+	duration, _ := stored.Value("duration").(float64)
+	after, err := proposalDocuments(job.Result, pass, before, nullable(stored.Value("scaffold")), stringItems(proposal.Value("selectedIds")), duration, scenario.ExpectedFPS(root, before.Scenes))
+	if err != nil {
+		return Documents{}, err
+	}
+	if pass == "bounds" || stored.Has("sources") || stored.Has("revisions") {
+		if !deepEqual(after.object(), proposal.Value("after")) {
+			if pass == "bounds" {
+				return Documents{}, errBoundaryPreviewChanged
+			}
+			return Documents{}, errProposalNotApplicable
+		}
+	}
+	if err := w.checkBasis(root, stored); err != nil {
+		if errors.Is(err, errProposalNotApplicable) {
+			return Documents{}, errors.New(textStaleProjectFiles)
+		}
+		return Documents{}, err
+	}
+	return after, nil
+}
+
 // Apply — scenarioWorkflow.apply: повторный разбор успешного ответа агента, проверка снимка и
 // публикация; после неё — утверждение опубликованного и статус applied.
 func (w *Workflow) Apply(project, id string) (View, error) {
@@ -682,49 +755,37 @@ func (w *Workflow) Apply(project, id string) (View, error) {
 
 func (w *Workflow) apply(project, id string) (string, error) {
 	w.mu.Lock()
-	view, _, err := w.view(project)
+	view, initial, err := w.view(project)
 	if err != nil {
 		w.mu.Unlock()
 		return "", err
 	}
 	state := readState(view.Project)
 	stored, proposal := pendingProposal(state)
+	if stored != nil && stored.Has("sources") && view.Proposal != nil && view.Proposal.Stale && view.Proposal.Status == "ready" {
+		w.mu.Unlock()
+		return "", errors.New(view.Proposal.Message)
+	}
 	if view.Busy || proposal == nil || !dynvalue.StrictEqual(proposal.Value("id"), id) || !dynvalue.StrictEqual(proposal.Value("status"), "ready") ||
 		(view.Proposal != nil && view.Proposal.Stale) {
 		w.mu.Unlock()
 		return "", errProposalNotApplicable
 	}
-	initial, err := readInputs(view.Project)
-	if err != nil {
-		w.mu.Unlock()
-		return "", err
-	}
 	pass := dynvalue.ToString(proposal.Value("pass"))
-	if pass != "treatment" && !view.TreatmentApproved {
+	early := pass == "story" || pass == "cast"
+	if pass != "treatment" && !early && !stored.Has("sources") && !view.TreatmentApproved {
 		w.mu.Unlock()
 		return "", errors.New(textPairApprovalStale)
 	}
-	if len(initial.problems) > 0 {
+	if !early && len(initial.problems) > 0 {
 		w.mu.Unlock()
 		return "", errors.New(strings.Join(initial.problems, " "))
 	}
-	// Повторный разбор берёт успешный результат менеджера, а не доверяет сохранённому предпросмотру.
-	job, known := w.options.Agents.Get(dynvalue.ToString(proposal.Value("jobId")))
-	if !known || job.Status != "completed" || job.ExitCode == nil || *job.ExitCode != 0 {
-		w.mu.Unlock()
-		return "", errors.New(textAgentResultMissing)
-	}
-	before := documentsFrom(proposal.Value("before"))
-	duration, _ := stored.Value("duration").(float64)
-	after, err := proposalDocuments(job.Result, pass, before, nullable(stored.Value("scaffold")), stringItems(proposal.Value("selectedIds")), duration, scenario.ExpectedFPS(initial.project, before.Scenes))
+	before := documentsFrom(dynvalue.GetPath(stored, "proposal", "before"))
+	after, err := w.selectedResult(view.Project, stored, proposal, before)
 	if err != nil {
 		w.mu.Unlock()
 		return "", err
-	}
-	if pass == "bounds" && !deepEqual(after.object(), proposal.Value("after")) {
-		// Повторная проверка не разрешает незаметно применить другие, хотя и допустимые окна.
-		w.mu.Unlock()
-		return "", errBoundaryPreviewChanged
 	}
 	if pass == "bounds" {
 		if err := checkBoundaryAlignment(initial, before, after); err != nil {
@@ -733,12 +794,11 @@ func (w *Workflow) apply(project, id string) (string, error) {
 		}
 	}
 	expected := hashesFrom(stored.Value("expectedHashes"))
-	if matches, err := snapshotMatches(view.Project, expected); err != nil || !matches {
+	// У ранних проходов пока есть проверка выбранного ответа, но нет
+	// публикации. Их нельзя записывать через сохранение подробных планов.
+	if early {
 		w.mu.Unlock()
-		if err != nil {
-			return "", err
-		}
-		return "", errors.New(textStaleProjectFiles)
+		return "", errProposalNotApplicable
 	}
 	w.preparing[view.Project] = true
 	w.mu.Unlock()
@@ -749,6 +809,9 @@ func (w *Workflow) apply(project, id string) (string, error) {
 	}()
 
 	publication := Publication{Project: view.Project, Pass: pass, Before: before, After: after, ExpectedHashes: expected}
+	if stored.Has("sources") {
+		publication.CheckSources = func() error { return w.checkBasis(view.Project, stored) }
+	}
 	publication.Finalize = func(stage string) ([]scenarioapply.Change, error) {
 		published, err := readInputs(stage)
 		if err != nil {
@@ -775,6 +838,7 @@ func (w *Workflow) apply(project, id string) (string, error) {
 			markScenesReview(state, published.approval, nil)
 		}
 		proposal.Set("status", "applied")
+		proposal.Set("stale", false)
 		proposal.Set("after", after.object())
 		changes := stateChanges(state)
 		if link := stored.Value("checkIssue"); link != dynvalue.Undefined {

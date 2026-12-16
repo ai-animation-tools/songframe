@@ -37,6 +37,8 @@ type Publication struct {
 	Pass           string
 	Before, After  Documents
 	ExpectedHashes *hashes
+	// CheckSources сверяет другие проекты после подготовки копии, до блокировки текущего.
+	CheckSources func() error
 	// Prepare заменяет обычную подготовку документов для исправления отчёта на копии.
 	// Finalize добавляет утверждения, предложение и отчёт к той же публикации.
 	Prepare  func(stage string) ([]scenarioapply.Change, error)
@@ -322,6 +324,11 @@ func (p publisher) publish(input Publication) error {
 	}
 	if err := beforePublish(project); err != nil {
 		return err
+	}
+	if input.CheckSources != nil {
+		if err := input.CheckSources(); err != nil {
+			return err
+		}
 	}
 	lock := projectfs.LockProject(project)
 	defer lock.Unlock()

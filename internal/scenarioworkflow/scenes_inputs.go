@@ -27,34 +27,40 @@ func (i *inputs) pairApproved(approval *dynvalue.Object) bool {
 // readScenesInputs проверяет сохранённые материалы независимо от занятости
 // агента. Утверждение пары не заменяет решения по оформленному сюжету.
 func (w *Workflow) readScenesInputs(path string) (*scenesInputs, error) {
-	result := &scenesInputs{}
-	current, err := w.readScenesCurrent(path, result)
+	b, err := w.readProposalBasis(path, "scenes")
 	if err != nil {
 		return nil, err
 	}
-	state := readApprovals(result.project)
-	if current == nil {
+	if err := b.ready(); err != nil {
+		return nil, err
+	}
+	return b.plans, nil
+}
+
+// ready проверяет основу и материалы до подготовки подробных планов.
+func (result *scenesInputs) ready(state *dynvalue.Object) error {
+	if result.cast == nil {
 		approval, _ := dynvalue.AsObject(state.Value("approval"))
 		if !result.pairApproved(approval) {
 			if !result.pairValid && len(result.documentProblems) > 0 {
-				return nil, errors.New(strings.Join(result.documentProblems, " "))
+				return errors.New(strings.Join(result.documentProblems, " "))
 			}
-			return nil, errors.New("Сначала утвердите актуальные кастинг и части.")
+			return errors.New("Сначала утвердите актуальные кастинг и части.")
 		}
 	} else {
-		if err := result.cast.checkStory(current, state); err != nil {
-			return nil, err
+		if err := result.cast.requireStory(state); err != nil {
+			return err
 		}
 		if !result.cast.approved(state) {
-			return nil, errors.New("Сначала утвердите актуальный кастинг по сюжету.")
+			return errors.New("Сначала утвердите актуальный кастинг по сюжету.")
 		}
 	}
 	// Как у действия «Создать сценарий», достаточно одного выбранного вида
 	// на весь состав. Остальные карточки могут иметь только описание.
 	if !result.hasCastImage {
-		return nil, errors.New("На странице «Кастинг» добавьте изображение хотя бы одному герою или объекту.")
+		return errors.New("На странице «Кастинг» добавьте изображение хотя бы одному герою или объекту.")
 	}
-	return result, nil
+	return nil
 }
 
 // readScenesCurrent собирает данные одной версии проекта. Папки других

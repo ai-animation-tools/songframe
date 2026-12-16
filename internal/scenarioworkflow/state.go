@@ -22,6 +22,9 @@ import (
 // клипом: копия папки, `git pull` на другом компьютере и откат через Git видят те же утверждения,
 // что и файлы. Сама запись в отпечатки и снимки предложений не входит.
 //
+// В pending общая основа хранится один раз в proposal.before. Для доработки
+// добавляются revisions, selectedId, draft и request (revisions.go). Снимок
+// sources отделён от файлов expectedHashes (proposal_basis.go).
 // Ожидающее предложение (pending: proposal, expectedHashes, scaffold, duration и необязательный
 // checkIssue — проблема проверки, из которой запущена доработка) — временное состояние до
 // «Применить» или «Отклонить» с полными снимками сценария и кастинга. Оно лежит отдельно, в
@@ -266,7 +269,7 @@ func checkApprovals(value any) error {
 // редакция должна содержать результат своего шага даже после переоткрытия.
 func checkPending(value any) error {
 	stored, ok := dynvalue.AsObject(value)
-	if !ok || !validHashes(stored.Value("expectedHashes")) {
+	if !ok || !validHashes(stored.Value("expectedHashes")) || (stored.Has("sources") && !validHashes(stored.Value("sources"))) {
 		return errors.New(textWorkflowInvalidProposal)
 	}
 	proposal, ok := dynvalue.AsObject(stored.Value("proposal"))
@@ -278,6 +281,17 @@ func checkPending(value any) error {
 			return err
 		}
 	}
+	if err := checkDocuments(proposal.Value("before")); err != nil {
+		return err
+	}
+	if err := checkProposal(stored, proposal); err != nil {
+		return err
+	}
+	return checkRevisions(stored, proposal)
+}
+
+// checkProposal проверяет одну редакцию. Основа и время общие для всех веток.
+func checkProposal(stored, proposal *dynvalue.Object) error {
 	text := func(key string) (string, bool) {
 		value, ok := proposal.Value(key).(string)
 		return value, ok
@@ -286,6 +300,9 @@ func checkPending(value any) error {
 	jobID, jobOK := text("jobId")
 	pass, _ := text("pass")
 	early := pass == "story" || pass == "cast"
+	if early && !stored.Has("sources") {
+		return errors.New(textWorkflowInvalidProposal)
+	}
 	if !early && !slices.Contains(timedPasses, pass) {
 		return errors.New(textWorkflowInvalidMetadata)
 	}
@@ -308,9 +325,6 @@ func checkPending(value any) error {
 		(message != dynvalue.Undefined && !messageOK) {
 		return errors.New(textWorkflowInvalidMetadata)
 	}
-	if err := checkDocuments(proposal.Value("before")); err != nil {
-		return err
-	}
 	if err := checkDocuments(proposal.Value("after")); err != nil {
 		return err
 	}
@@ -325,13 +339,15 @@ func checkPending(value any) error {
 	return nil
 }
 
-// pendingEdition восстанавливает первую редакцию с заданием, которое дало
+// pendingEdition восстанавливает редакцию с заданием, которое дало
 // ответ. Входы задания остаются в снимке предложения.
 func pendingEdition(proposal *dynvalue.Object) proposalEdition {
 	return proposalEdition{
-		ID:    optionalString(proposal.Value("id")),
-		JobID: optionalString(proposal.Value("jobId")),
-		Pass:  optionalString(proposal.Value("pass")),
-		After: documentsFrom(proposal.Value("after")),
+		ID:       optionalString(proposal.Value("id")),
+		ParentID: optionalString(proposal.Value("parentId")),
+		Note:     optionalString(proposal.Value("note")),
+		JobID:    optionalString(proposal.Value("jobId")),
+		Pass:     optionalString(proposal.Value("pass")),
+		After:    documentsFrom(proposal.Value("after")),
 	}
 }

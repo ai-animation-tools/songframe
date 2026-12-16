@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"slices"
 
+	"songframe/internal/cast"
 	"songframe/internal/dynvalue"
+	"songframe/internal/scenario"
 )
 
 // proposalEdition — готовый результат одной итерации. Note породило эту
@@ -109,4 +111,32 @@ func (v proposalEdition) proposal() (*dynvalue.Object, error) {
 		return nil, err
 	}
 	return result, nil
+}
+
+// earlyDocuments восстанавливает предпросмотр из ответа и сохранённой
+// основы. Временная шкала и утверждение результата здесь не требуются.
+func earlyDocuments(value *dynvalue.Object, pass string, before Documents, fps float64) (Documents, error) {
+	if err := checkEdition(pass, value); err != nil {
+		return Documents{}, err
+	}
+	after := before
+	var err error
+	if pass == "story" {
+		line, ok := value.Value("logline").(string)
+		if !ok {
+			return Documents{}, errors.New(textProposalInvalidDocument)
+		}
+		after.Scenes, err = scenario.WithOutline(before.Scenes, line, value.Value("outline"), fps)
+	} else {
+		after.Cast, err = cast.Normalize(value.Value("cast"), cast.LoadDefaults())
+		if err != nil {
+			return Documents{}, err
+		}
+		after.Scenes, err = scenario.WithBindings(before.Scenes, value.Value("bindings"))
+	}
+	if err != nil {
+		return Documents{}, err
+	}
+	after.Treatment = scenario.TreatmentOf(after.Scenes)
+	return after, nil
 }

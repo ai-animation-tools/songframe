@@ -75,6 +75,12 @@ type previousSource struct {
 // readPreviousParts сохраняет порядок автора и область имён каждого клипа.
 // Вызывать без блокировки текущего проекта. Каждая часть читается отдельно.
 func readPreviousParts(project string, folders []PreviousFolder) ([]previousSource, error) {
+	return previousSnapshots(project, folders, true)
+}
+
+// previousSnapshots при опросе сверяет байты тех же оригиналов без повторного
+// декодирования и сжатия JPEG. Вложения нужны только при сборе материалов.
+func previousSnapshots(project string, folders []PreviousFolder, previews bool) ([]previousSource, error) {
 	result := make([]previousSource, 0, len(folders))
 	if len(folders) == 0 {
 		return result, nil
@@ -85,7 +91,7 @@ func readPreviousParts(project string, folders []PreviousFolder) ([]previousSour
 	}
 	seen := make([]os.FileInfo, 0, len(folders))
 	for i, folder := range folders {
-		source, info, err := readPreviousSource(folder, current, seen)
+		source, info, err := readPreviousSource(folder, current, seen, previews)
 		if err != nil {
 			label := folder.Part.Title
 			if label == "" {
@@ -101,7 +107,7 @@ func readPreviousParts(project string, folders []PreviousFolder) ([]previousSour
 
 // readPreviousSource сверяет сами папки, включая ссылки и разное написание
 // одного пути. Обычное открытие проекта запустило бы восстановление журналов.
-func readPreviousSource(folder PreviousFolder, current os.FileInfo, seen []os.FileInfo) (previousSource, os.FileInfo, error) {
+func readPreviousSource(folder PreviousFolder, current os.FileInfo, seen []os.FileInfo, previews bool) (previousSource, os.FileInfo, error) {
 	if !filepath.IsAbs(folder.Path) {
 		return previousSource{}, nil, errors.New("Выберите папку этого клипа заново.")
 	}
@@ -121,7 +127,7 @@ func readPreviousSource(folder PreviousFolder, current os.FileInfo, seen []os.Fi
 	if err != nil {
 		return previousSource{}, nil, err
 	}
-	source, err := capturePreviousSource(root, folder)
+	source, err := capturePreviousSource(root, folder, previews)
 	if err != nil {
 		return previousSource{}, nil, err
 	}
@@ -141,7 +147,7 @@ func readPreviousSource(folder PreviousFolder, current os.FileInfo, seen []os.Fi
 // capturePreviousSource читает документы и оригиналы выбранных видов. Журналы
 // в профиле адресуются абсолютным путём, поэтому при выборе через ссылку
 // проверяем и выбранный путь, и фактическую папку под общей блокировкой.
-func capturePreviousSource(root string, folder PreviousFolder) (previousSource, error) {
+func capturePreviousSource(root string, folder PreviousFolder, previews bool) (previousSource, error) {
 	lock := projectfs.LockProject(root)
 	defer lock.Unlock()
 	paths := []string{root}
@@ -165,7 +171,10 @@ func capturePreviousSource(root string, folder PreviousFolder) (previousSource, 
 	if part.Title == "" {
 		part.Title = marker.Name
 	}
-	source := previousSource{Part: part, Materials: dynvalue.NewObject(), Images: make(map[string][]byte)}
+	source := previousSource{Part: part, Materials: dynvalue.NewObject()}
+	if previews {
+		source.Images = make(map[string][]byte)
+	}
 	if err := source.readDocuments(root); err != nil {
 		return previousSource{}, err
 	}

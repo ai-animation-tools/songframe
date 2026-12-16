@@ -115,12 +115,12 @@ func (w *Workflow) readStorySnapshot(path string) (*storySnapshot, error) {
 	if err != nil {
 		return nil, err
 	}
-	return current.withPrevious()
+	return current.withPrevious(true)
 }
 
 // withPrevious открывает другие проекты после освобождения текущего.
-func (current *storyInputs) withPrevious() (*storySnapshot, error) {
-	previous, err := readPreviousParts(current.project, current.folders)
+func (current *storyInputs) withPrevious(previews bool) (*storySnapshot, error) {
+	previous, err := previousSnapshots(current.project, current.folders, previews)
 	if err != nil {
 		return nil, err
 	}

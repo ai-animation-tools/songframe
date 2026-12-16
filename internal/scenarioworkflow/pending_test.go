@@ -23,7 +23,7 @@ func TestStoryPending(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	checkEarlyPending(t, snapshot, "story", Documents{Scenes: doc}, "pass", "logline", "outline")
+	checkEarlyPending(t, &proposalBasis{pass: "story", story: snapshot}, Documents{Scenes: doc}, "pass", "logline", "outline")
 }
 
 // TestCastPending готовит предложение по утверждённому сюжету с первым
@@ -49,21 +49,20 @@ func TestCastPending(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	checkEarlyPending(t, input.story, "cast", Documents{Scenes: doc, Cast: cards}, "pass", "cast", "bindings")
+	checkEarlyPending(t, &proposalBasis{pass: "cast", story: input.story, cast: input}, Documents{Scenes: doc, Cast: cards}, "pass", "cast", "bindings")
 }
 
 // checkEarlyPending проверяет хранилище до подключения заданий. Вместо ответа
 // агента передаём документы, подготовленные владельцами сюжета и карточек.
-func checkEarlyPending(t *testing.T, snapshot *storySnapshot, pass string, after Documents, fields ...string) {
+func checkEarlyPending(t *testing.T, basis *proposalBasis, after Documents, fields ...string) {
 	t.Helper()
+	snapshot, pass := basis.story, basis.pass
 	root := snapshot.current.project
 	before := Documents{Scenes: snapshot.current.scenes, Treatment: scenario.TreatmentOf(snapshot.current.scenes)}
 	after.Treatment = scenario.TreatmentOf(after.Scenes)
 	files := workflowFiles(t, root)
-	expected := snapshot.sourceHashes()
-	expected.set("plan/scenes.json", snapshot.current.scenesDigest)
 	state := readState(root)
-	state.Set("pending", newPending("job-1", pass, nil, before, expected, nil, nil))
+	state.Set("pending", basis.pending("job-1"))
 	saveAndRead := func() *dynvalue.Object {
 		t.Helper()
 		if err := writePending(root, state); err != nil {

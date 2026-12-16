@@ -28,25 +28,18 @@ func (c *castInputs) readImages(project string, manifest *dynvalue.Object) error
 // readCastInputs допускает подготовку первого состава без карточек,
 // разметки и длительности, но только по актуальному решению о сюжете.
 func (w *Workflow) readCastInputs(path string) (*castInputs, error) {
-	input := &castInputs{}
-	current, err := w.readEarlyInputs(path, input)
+	b, err := w.readProposalBasis(path, "cast")
 	if err != nil {
 		return nil, err
 	}
-	if err := input.checkStory(current, readApprovals(current.project)); err != nil {
+	if err := b.ready(); err != nil {
 		return nil, err
 	}
-	return input, nil
+	return b.cast, nil
 }
 
-// checkStory сверяет решение автора с материалами предыдущих частей.
-// Вызывать после освобождения блокировки текущего проекта.
-func (c *castInputs) checkStory(current *storyInputs, state *dynvalue.Object) error {
-	var err error
-	c.story, err = current.withPrevious()
-	if err != nil {
-		return err
-	}
+// requireStory сверяет решение с уже прочитанными источниками.
+func (c *castInputs) requireStory(state *dynvalue.Object) error {
 	if !c.story.approved(state) {
 		return errors.New("Сначала утвердите актуальный сюжет.")
 	}

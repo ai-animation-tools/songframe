@@ -381,6 +381,10 @@ func proposalDocuments(raw, pass string, before Documents, scaffold any, selecte
 	if !ok || !dynvalue.StrictEqual(value.Value("schemaVersion"), 1.0) || !dynvalue.StrictEqual(value.Value("pass"), pass) {
 		return Documents{}, errors.New(textProposalInvalidDocument)
 	}
+	if pass == "story" || pass == "cast" {
+		value.Delete("schemaVersion")
+		return earlyDocuments(value, pass, before, fps)
+	}
 	expected := map[string][]string{"treatment": {"cast", "treatment"}, "scenes": {"scenes", "explanation"}, "revise": {"patches"}, "bounds": {"boundaries", "explanation"}}[pass]
 	for _, key := range value.Keys() {
 		if key != "schemaVersion" && key != "pass" && !slices.Contains(expected, key) {
@@ -414,6 +418,15 @@ func proposalDocuments(raw, pass string, before Documents, scaffold any, selecte
 		scenes = value.Value("scenes")
 		if err := checkScenesShape(scenes); err != nil {
 			return Documents{}, err
+		}
+		// В основе нарезки нет story. Полный ответ не должен удалить
+		// список источников или заменить его своим при публикации.
+		story := dynvalue.Get(before.Scenes, "story")
+		if sent := dynvalue.Get(scenes, "story"); sent != dynvalue.Undefined && !deepEqual(sent, story) {
+			return Documents{}, errors.New("Предложение планов изменяет сюжет или предыдущие клипы.")
+		}
+		if story != dynvalue.Undefined {
+			scenes.(*dynvalue.Object).Set("story", story)
 		}
 		basis, err := sceneBasis(before, duration, fps)
 		if err != nil {

@@ -383,3 +383,21 @@ func TestDiagnosticsCastIndependentSemantics(t *testing.T) {
 		t.Fatalf("неверные images скрыли независимую ошибку кастинга: %+v", report.Errors)
 	}
 }
+
+// TestScenarioStoryField разрешает только объект сюжета. Его содержимое
+// проверяет scenario.StoryOf при чтении материалов сценарного прохода.
+func TestScenarioStoryField(t *testing.T) {
+	root := diagnosticProject(t, "sample")
+	const path = "plan/scenes.json"
+	doc := diagnosticObject(t, root, path)
+	doc["story"] = map[string]any{"previousParts": []any{}}
+	diagnosticWrite(t, root, path, doc)
+	diagnosticRun(t, root, 0, "--scenario-only")
+	doc["story"] = nil
+	doc["other"] = true
+	diagnosticWrite(t, root, path, doc)
+	report := diagnosticRun(t, root, 1, "--scenario-only")
+	if !diagnosticHas(report.Errors, path, "$.story", "") || !diagnosticHas(report.Errors, path, "$", "неизвестное поле other") {
+		t.Fatal(report.Errors)
+	}
+}

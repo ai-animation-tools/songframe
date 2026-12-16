@@ -66,18 +66,24 @@ func emptyState() *dynvalue.Object {
 	return state
 }
 
-// readState — проверенная запись с ожидающим предложением под ключом pending. Ошибка чтения или
-// формы записи даёт пустую запись, ошибка предложения — запись без него.
-func readState(project string) *dynvalue.Object {
-	state := emptyState()
+// readApprovals читает только постоянную запись прохода. При сборе истории
+// другого клипа его неприменённые предложения не нужны даже для проверки.
+func readApprovals(project string) *dynvalue.Object {
 	if value, ok := readJSONFile(statePath(project)); ok {
 		if record, isRecord := dynvalue.AsObject(value); isRecord {
 			record.Delete("pending")
 			if checkStoredState(record) == nil {
-				state = record
+				return record
 			}
 		}
 	}
+	return emptyState()
+}
+
+// readState добавляет к утверждениям проверенное ожидающее предложение.
+// Повреждённое предложение не снимает утверждений.
+func readState(project string) *dynvalue.Object {
+	state := readApprovals(project)
 	if pending, ok := readJSONFile(pendingPath(project)); ok {
 		state.Set("pending", pending)
 		if checkStoredState(state) != nil {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"image"
 	"image/jpeg"
+	"io"
 	"os"
 
 	"golang.org/x/image/draw"
@@ -19,7 +20,13 @@ func ShrinkJPEG(path string, side, quality int) ([]byte, error) {
 		return nil, err
 	}
 	defer file.Close()
-	source, _, err := image.Decode(file)
+	return ShrinkJPEGFrom(file, side, quality)
+}
+
+// ShrinkJPEGFrom готовит ту же копию из уже прочитанного снимка. Повторное
+// открытие пути после снятия блокировки могло бы подставить другой оригинал.
+func ShrinkJPEGFrom(reader io.Reader, side, quality int) ([]byte, error) {
+	source, _, err := image.Decode(reader)
 	if err != nil {
 		return nil, err
 	}

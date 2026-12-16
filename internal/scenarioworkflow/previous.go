@@ -1,13 +1,16 @@
 package scenarioworkflow
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"songframe/internal/acceptance"
 	"songframe/internal/dynvalue"
+	"songframe/internal/mediafile"
 	"songframe/internal/projectfs"
 	"songframe/internal/scenario"
 	"songframe/internal/scenarioapply"
@@ -65,6 +68,9 @@ type previousSource struct {
 	Part      scenario.PreviousPart
 	Materials *dynvalue.Object
 	Digest    string
+	// Images — копии по пути внутри source этого клипа. Одинаковые пути в
+	// разных частях независимы, повторный выбор в одной части делит копию.
+	Images map[string][]byte
 }
 
 // readPreviousParts сохраняет порядок автора и область имён каждого клипа.
@@ -120,11 +126,20 @@ func readPreviousSource(folder previousFolder, current os.FileInfo, seen []os.Fi
 	if err != nil {
 		return previousSource{}, nil, err
 	}
+	// Оригиналы уже отделены от файлов проекта. Декодируем по одному за
+	// пределами блокировки и оставляем только уменьшенные копии.
+	for path, data := range source.Images {
+		preview, err := mediafile.ShrinkJPEGFrom(bytes.NewReader(data), checkImageSide, checkImageQuality)
+		if err != nil {
+			return previousSource{}, nil, fmt.Errorf("source/%s: %w", path, err)
+		}
+		source.Images[path] = preview
+	}
 	source.Digest = digestText(scenario.Encode(source.Materials))
 	return source, info, nil
 }
 
-// capturePreviousSource читает только канонические документы. Журналы
+// capturePreviousSource читает документы и оригиналы выбранных видов. Журналы
 // в профиле адресуются абсолютным путём, поэтому при выборе через ссылку
 // проверяем и выбранный путь, и фактическую папку под общей блокировкой.
 func capturePreviousSource(root string, folder previousFolder) (previousSource, error) {
@@ -151,54 +166,153 @@ func capturePreviousSource(root string, folder previousFolder) (previousSource, 
 	if part.Title == "" {
 		part.Title = marker.Name
 	}
-	materials, err := previousDocuments(root)
-	if err != nil {
+	source := previousSource{Part: part, Materials: dynvalue.NewObject(), Images: make(map[string][]byte)}
+	if err := source.readDocuments(root); err != nil {
 		return previousSource{}, err
 	}
-	return previousSource{Part: part, Materials: materials}, nil
+	return source, nil
 }
 
-// previousDocuments не требует готовности к новому проходу и не переходит
+// readDocuments не требует готовности к новому проходу и не переходит
 // по ссылкам на другие части истории. Непринятое предложение не читается.
-func previousDocuments(root string) (*dynvalue.Object, error) {
-	materials := dynvalue.NewObject()
+func (source *previousSource) readDocuments(root string) error {
+	materials := source.Materials
 	manifest, err := sources.DescriptionManifest(root)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	if manifest != nil {
-		materials.Set("references", dynvalue.Get(manifest, "references"))
-	}
+	var scenesData, castData []byte
 	for _, path := range []string{"plan/scenes.json", "plan/cast.json"} {
 		data, err := scenarioapply.ReadFile(root, path)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if data == nil {
 			continue
 		}
 		value, err := dynvalue.Parse([]byte(dynvalue.DecodeUTF8(data)))
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", path, err)
+			return fmt.Errorf("%s: %w", path, err)
 		}
 		if path == "plan/scenes.json" {
 			if err := checkScenesShape(value); err != nil {
-				return nil, err
+				return err
 			}
 			if _, err := scenario.StoryOf(value); err != nil {
-				return nil, err
+				return err
 			}
+			scenesData = data
 			materials.Set("scenes", value)
 		} else {
 			projected, err := scenarioCast(value, manifest)
 			if err != nil {
-				return nil, err
+				return err
 			}
+			castData = data
 			materials.Set("cast", projected)
 		}
 	}
 	if view, ok := schemes.AgentView(root); ok {
 		materials.Set("schemes", view)
 	}
-	return materials, nil
+	if scenesData != nil {
+		if err := previousStatus(root, materials, scenesData, castData); err != nil {
+			return err
+		}
+	}
+	return source.readImages(root, manifest)
+}
+
+// readImages берёт выбор из карточек. Описание уже перенесено в appearance.
+// Подпись чипа зависит даже от числа невыбранных вариантов в описи, поэтому
+// в снимок входят только собственные сведения выбранного изображения.
+func (source *previousSource) readImages(root string, manifest any) error {
+	images := castImageList(source.Materials.Value("cast"), manifest)
+	items := make([]any, 0, len(images))
+	for _, image := range images {
+		data, found := source.Images[image.path]
+		if !found {
+			relative, err := sourcePath(root, image.path)
+			if err != nil {
+				return fmt.Errorf("%s: %w", image.path, err)
+			}
+			data, err = scenarioapply.ReadFile(root, relative)
+			if err != nil {
+				return err
+			}
+			if data == nil {
+				return errors.New(textCastImageMissing(image.name, relative))
+			}
+			source.Images[image.path] = data
+		}
+		item := dynvalue.NewObject()
+		item.Set("id", image.id)
+		item.Set("entity", image.entity)
+		item.Set("path", image.path)
+		item.Set("view", image.view)
+		item.Set("note", image.note)
+		item.Set("digest", digestText(data))
+		items = append(items, item)
+	}
+	source.Materials.Set("castImages", &dynvalue.Array{Items: items})
+	return nil
+}
+
+// previousStatus показывает факты утверждения и совпадение документов.
+// Готовность повторно запустить проход прошлого клипа сюда не входит:
+// она зависит также от его трека, разметки и всех файлов описи.
+func previousStatus(root string, materials *dynvalue.Object, scenesData, castData []byte) error {
+	state := readApprovals(root)
+	record := dynvalue.NewObject()
+	record.Set("reviewRequested", state.Value("needsScenesReview") == true)
+	record.Set("hasTreatmentApproval", state.Has("approval"))
+	record.Set("hasScenesApproval", state.Has("scenesApproval"))
+	if saved, ok := dynvalue.GetPath(state, "scenesApproval", "sceneHash").(string); ok {
+		record.Set("matchesApprovedDocument", saved == digestText(scenesData))
+	}
+	if approval, ok := dynvalue.AsObject(state.Value("approval")); ok {
+		if saved, ok := approval.Value("plan/cast.json").(string); ok {
+			record.Set("matchesApprovedCast", castData != nil && saved == digestText(castData))
+		}
+		if saved, ok := approval.Value(partsKey).(string); ok {
+			parts := partsDigest(scenesData)
+			record.Set("matchesApprovedParts", parts != nil && saved == *parts)
+		}
+	}
+	materials.Set("scenarioStatus", record)
+
+	scenes := materials.Value("scenes")
+	list := arrayItems(dynvalue.Get(scenes, "scenes"))
+	if len(list) == 0 {
+		return nil
+	}
+	result, err := acceptance.Compute(root, scenes)
+	if err != nil {
+		return err
+	}
+	if result.Problem != nil {
+		record.Set("comparisonProblem", *result.Problem)
+	}
+	// В порядке сценария, без попыток и без утверждений о содержании видео.
+	kits := dynvalue.NewObject()
+	for _, scene := range list {
+		id := dynvalue.ToString(dynvalue.Get(scene, "id"))
+		kitStatus, exists := result.Accepted[id]
+		if !exists {
+			continue
+		}
+		kit := dynvalue.NewObject()
+		kit.Set("status", kitStatus)
+		matches, known := result.SceneMatch(id)
+		// Без двух отпечатков не называем устаревание сменой постановки.
+		if reason := result.Reasons[id]; reason != "" && (reason != acceptance.SceneChanged || known) {
+			kit.Set("reason", reason)
+		}
+		if known {
+			kit.Set("matchesStaging", matches)
+		}
+		kits.Set(id, kit)
+	}
+	materials.Set("shotKits", kits)
+	return nil
 }

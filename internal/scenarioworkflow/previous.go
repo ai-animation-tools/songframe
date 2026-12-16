@@ -172,6 +172,23 @@ func capturePreviousSource(root string, folder previousFolder) (previousSource, 
 	return source, nil
 }
 
+// readStoryScenes читает исходный документ без нормализации частей.
+// Только отсутствие файла разрешает создать сценарий с нуля.
+func readStoryScenes(project string) (any, error) {
+	data, err := scenarioapply.ReadFile(project, "plan/scenes.json")
+	if err != nil || data == nil {
+		return nil, err
+	}
+	value, err := dynvalue.Parse([]byte(dynvalue.DecodeUTF8(data)))
+	if err != nil {
+		return nil, fmt.Errorf("plan/scenes.json: %w", err)
+	}
+	if err := checkScenesShape(value); err != nil {
+		return nil, err
+	}
+	return value, nil
+}
+
 // readDocuments берёт историю из сохранённых документов выбранной части.
 // Автор сам определяет готовность клипа. Утверждения и приёмка планов
 // не должны менять снимок, если материалы истории остались прежними.
@@ -181,33 +198,30 @@ func (source *previousSource) readDocuments(root string) error {
 	if err != nil {
 		return err
 	}
-	for _, path := range []string{"plan/scenes.json", "plan/cast.json"} {
-		data, err := scenarioapply.ReadFile(root, path)
+	scenes, err := readStoryScenes(root)
+	if err != nil {
+		return err
+	}
+	if scenes != nil {
+		if _, err := scenario.StoryOf(scenes); err != nil {
+			return err
+		}
+		materials.Set("scenes", scenes)
+	}
+	data, err := scenarioapply.ReadFile(root, "plan/cast.json")
+	if err != nil {
+		return err
+	}
+	if data != nil {
+		value, err := dynvalue.Parse([]byte(dynvalue.DecodeUTF8(data)))
+		if err != nil {
+			return fmt.Errorf("plan/cast.json: %w", err)
+		}
+		projected, err := scenarioCast(value, manifest)
 		if err != nil {
 			return err
 		}
-		if data == nil {
-			continue
-		}
-		value, err := dynvalue.Parse([]byte(dynvalue.DecodeUTF8(data)))
-		if err != nil {
-			return fmt.Errorf("%s: %w", path, err)
-		}
-		if path == "plan/scenes.json" {
-			if err := checkScenesShape(value); err != nil {
-				return err
-			}
-			if _, err := scenario.StoryOf(value); err != nil {
-				return err
-			}
-			materials.Set("scenes", value)
-		} else {
-			projected, err := scenarioCast(value, manifest)
-			if err != nil {
-				return err
-			}
-			materials.Set("cast", projected)
-		}
+		materials.Set("cast", projected)
 	}
 	if view, ok := schemes.AgentView(root); ok {
 		materials.Set("schemes", view)

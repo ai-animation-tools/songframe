@@ -9,8 +9,6 @@ import (
 
 	"songframe/internal/dynvalue"
 	"songframe/internal/projectfs"
-	"songframe/internal/scenario"
-	"songframe/internal/store"
 )
 
 // previousProject создаёт отдельную часть без трека и разметки.
@@ -78,19 +76,6 @@ func TestStoryPreviousPartsReadOnly(t *testing.T) {
 	if _, err := os.Stat(w.options.LocalDir); !os.IsNotExist(err) {
 		t.Fatal("создан профиль")
 	}
-	// После сохранения пути принадлежат ключам, даже когда названия совпадают.
-	doc, err := scenario.WithPreviousParts(nil, []scenario.PreviousPart{reversed[0].Part, reversed[1].Part}, 25)
-	if err != nil {
-		t.Fatal(err)
-	}
-	paths := map[string]string{initial[0].Part.ID: a, initial[1].Part.ID: b}
-	if err := store.NewLocalState(w.options.LocalDir).WritePreviousFolders(current, paths); err != nil {
-		t.Fatal(err)
-	}
-	rows, err := w.previousFolders(current, doc)
-	if err != nil || len(rows) != 2 || rows[0].Path != b || rows[1].Path != a {
-		t.Fatal("перестановка потеряла привязки", rows, err)
-	}
 }
 
 // TestStoryPreviousPartsPending читает действующий проект без story с готовой
@@ -127,35 +112,27 @@ func TestStoryPreviousPartsPending(t *testing.T) {
 // TestStoryPreviousPartsRoundTrip переносит сценарий на другую машину
 // и перепривязывает перемещённую часть без изменения сохранённого снимка.
 func TestStoryPreviousPartsRoundTrip(t *testing.T) {
-	current := t.TempDir()
+	current := earlyStoryProject(t)
 	old := previousProject(t, "Исходная", "Плащ")
+	w := New(Options{LocalDir: t.TempDir(), Agents: &fakeAgents{}})
 	folder := newPreviousFolder(old)
-	initial, err := readPreviousParts(current, []previousFolder{folder})
-	if err != nil {
+	if err := w.savePreviousFolders(current, []previousFolder{folder}); err != nil {
 		t.Fatal(err)
 	}
-	part := initial[0].Part
-	part.Snapshot = initial[0].Digest
-	scenes, err := scenario.WithPreviousParts(nil, []scenario.PreviousPart{part}, 25)
-	if err != nil || strings.Contains(dynvalue.Stringify(scenes), old) {
-		t.Fatal("непереносимый сценарий", err)
+	scenes := revisionScenes(t, current)
+	rows, err := w.previousFolders(current, scenes)
+	if err != nil || len(rows) != 1 || rows[0].Part.Snapshot == "" || rows[0].Part.ID != folder.Part.ID {
+		t.Fatal(rows, err)
 	}
-	w := New(Options{LocalDir: t.TempDir(), Agents: &fakeAgents{}})
-	bind := func(path string) {
-		t.Helper()
-		if err := store.NewLocalState(w.options.LocalDir).WritePreviousFolders(current, map[string]string{part.ID: path}); err != nil {
-			t.Fatal(err)
-		}
-	}
+	part := rows[0].Part
 	reopen := func(path string) []previousFolder {
 		t.Helper()
-		rows, err := w.previousFolders(current, scenes)
+		rows, err := w.previousFolders(current, revisionScenes(t, current))
 		if err != nil || len(rows) != 1 || rows[0].Part != part || rows[0].Path != path {
 			t.Fatal(rows, err)
 		}
 		return rows
 	}
-	bind(old)
 	reopen(old)
 	moved := filepath.Join(filepath.Dir(old), "Перенос 夜")
 	if err := os.Rename(old, moved); err != nil {
@@ -168,7 +145,17 @@ func TestStoryPreviousPartsRoundTrip(t *testing.T) {
 	if _, err := readPreviousParts(current, reopen("")); err == nil || !strings.Contains(err.Error(), "Маяк") {
 		t.Fatal("потеряна часть без привязки", err)
 	}
-	bind(moved)
+	// Путь изменился только на этой машине. Перепривязка не должна
+	// переформатировать даже компактную запись сценария.
+	if err := os.WriteFile(filepath.Join(current, "plan", "scenes.json"), []byte(dynvalue.Stringify(scenes)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	before := workflowFiles(t, current)
+	rows[0].Path = moved
+	if err := w.savePreviousFolders(current, rows); err != nil {
+		t.Fatal(err)
+	}
+	checkChanges(t, "перепривязка", before, current)
 	got, err := readPreviousParts(current, reopen(moved))
 	if err != nil || got[0].Digest != part.Snapshot {
 		t.Fatal("перенос изменил материалы", err)

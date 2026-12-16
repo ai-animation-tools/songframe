@@ -7,7 +7,9 @@ import (
 	"sort"
 
 	"songframe/internal/dynvalue"
+	"songframe/internal/projectfile"
 	"songframe/internal/projectfs"
+	"songframe/internal/scenario"
 	"songframe/internal/scenarioapply"
 )
 
@@ -137,4 +139,29 @@ func (s Saver) SaveScenesWithMode(project string, input any, mode string, expect
 // SaveCastKeeping публикует кастинг, общие описания, references и перенос keep вместе.
 func (s Saver) SaveCastKeeping(project string, input any, keep []string, expectedVersion string) (*dynvalue.Object, error) {
 	return s.publish(project, input, "cast", expectedVersion, func(stage string) (*dynvalue.Object, error) { return SaveCastKeeping(stage, input, keep) })
+}
+
+// PreviousPartsChange готовит единственную возможную замену по списку клипов.
+// Вызывающий читает current и публикует результат под одной блокировкой.
+// Полный PrepareScenes здесь изменил бы даже нетронутые направления и секунды.
+func PreviousPartsChange(project string, current any, parts []scenario.PreviousPart) ([]scenarioapply.Change, error) {
+	var fps int
+	if current == nil {
+		var err error
+		fps, err = projectfile.FrameRate(project)
+		if err != nil {
+			return nil, err
+		}
+	}
+	next, err := scenario.WithPreviousParts(current, parts, float64(fps))
+	if err != nil {
+		return nil, err
+	}
+	// Повторная привязка перенесённой папки может изменить только профиль.
+	// В этом случае сохраняем даже исходное форматирование документа.
+	if dynvalue.DeepStrictEqual(dynvalue.GetPath(current, "story", "previousParts"),
+		dynvalue.GetPath(next, "story", "previousParts")) {
+		return nil, nil
+	}
+	return []scenarioapply.Change{{Path: "plan/scenes.json", Next: scenario.Encode(next)}}, nil
 }

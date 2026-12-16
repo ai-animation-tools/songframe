@@ -13,6 +13,7 @@ import (
 	"songframe/internal/dynvalue"
 	"songframe/internal/golden"
 	"songframe/internal/projectfs"
+	"songframe/internal/scenario"
 	"songframe/internal/scenarioapply"
 )
 
@@ -332,5 +333,48 @@ func TestKeepDerivedRetryAfterFailure(t *testing.T) {
 				t.Fatalf("после повтора ожидалась запись сценария и статуса без журнала: %v", changes)
 			}
 		})
+	}
+}
+
+// TestPreviousPartsChangePreservesStaging проверяет договор чтения существующего
+// документа с ручными секундами и расширениями. Обычный редактор при полной
+// записи частей округляет такие границы и обрезает пробелы.
+func TestPreviousPartsChangePreservesStaging(t *testing.T) {
+	project := stateKeepProject(t)
+	current, ok := dynvalue.ReadJSONFile(filepath.Join(project, "plan/scenes.json"))
+	if !ok {
+		t.Fatal("нет сценария")
+	}
+	part := dynvalue.GetPath(current, "sequences", "0").(*dynvalue.Object)
+	part.Set("direction", "  Свет у окна.  ")
+	part.Set("end", 5.99997)
+	part.Set("extra", nil)
+	dynvalue.GetPath(current, "sequences", "1").(*dynvalue.Object).Set("start", 5.99997)
+	doc := current.(*dynvalue.Object)
+	existing, err := dynvalue.Parse([]byte(`{"outline":{"summary":"Утро","episodes":[],"questions":[]},"bindings":{},"extra":[]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc.Set("story", existing)
+	before := dynvalue.Stringify(doc)
+	changes, err := PreviousPartsChange(project, doc, []scenario.PreviousPart{{ID: "a", Title: "Маяк"}})
+	if err != nil || len(changes) != 1 {
+		t.Fatal(err)
+	}
+	raw, err := dynvalue.Parse(changes[0].Next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shots, old, next, err := affectedShots(project, current, raw)
+	if err != nil || len(shots) != 0 || old == nil || !dynvalue.DeepStrictEqual(old, next) {
+		t.Fatal(shots, err)
+	}
+	if impact, err := impactOf(project, shots, raw, old, next); err != nil || len(impact.Shots) != 0 {
+		t.Fatal(impact, err)
+	}
+	story := dynvalue.Get(raw, "story").(*dynvalue.Object)
+	story.Delete("previousParts")
+	if dynvalue.Stringify(raw) != before || dynvalue.Stringify(doc) != before {
+		t.Fatal("изменены соседние поля или исходный документ")
 	}
 }

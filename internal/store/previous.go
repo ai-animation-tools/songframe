@@ -4,6 +4,8 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"maps"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -71,19 +73,43 @@ func readPreviousFolders(path string) (map[string]string, error) {
 	return doc.Folders, nil
 }
 
-// WritePreviousFolders атомарно заменяет привязки одного проекта при явном
-// сохранении. Повреждённую запись сохраняет для исправления.
-func (s *LocalState) WritePreviousFolders(project string, folders map[string]string) error {
+// PublishPreviousFolders под блокировкой вызывающего сначала заменяет привязки.
+// При отказе публикации сценария возвращает прежний файл профиля побайтно.
+// Журнал проекта восстанавливает только документы внутри проекта.
+func (s *LocalState) PublishPreviousFolders(project string, folders map[string]string, publish func() error) error {
 	path, err := s.previousPath(project)
 	if err != nil {
 		return err
 	}
-	if _, err := readPreviousFolders(path); err != nil {
+	current, err := readPreviousFolders(path)
+	if err != nil {
 		return err
 	}
 	doc := previousDocument{Version: 1, Folders: folders}
 	if err := doc.validate(path); err != nil {
 		return err
 	}
-	return projectfs.WriteJSON(path, doc)
+	if maps.Equal(current, folders) {
+		return publish()
+	}
+	before, err := os.ReadFile(path)
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	if err := projectfs.WriteJSON(path, doc); err != nil {
+		return err
+	}
+	if err := publish(); err != nil {
+		var restore error
+		if before == nil {
+			restore = os.Remove(path)
+		} else {
+			restore = projectfs.WriteFile(path, before, 0)
+		}
+		if restore != nil {
+			return errors.Join(err, fmt.Errorf("Не удалось восстановить привязки предыдущих клипов: %w", restore))
+		}
+		return err
+	}
+	return nil
 }

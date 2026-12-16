@@ -21,10 +21,13 @@ func TestPreviousFolders(t *testing.T) {
 	}
 	first := map[string]string{"a": filepath.Join(one, "Старый путь")}
 	second := map[string]string{"a": t.TempDir()}
-	if err := state.WritePreviousFolders(one, first); err != nil {
+	write := func(project string, folders map[string]string) error {
+		return state.PublishPreviousFolders(project, folders, func() error { return nil })
+	}
+	if err := write(one, first); err != nil {
 		t.Fatal(err)
 	}
-	if err := state.WritePreviousFolders(two, second); err != nil {
+	if err := write(two, second); err != nil {
 		t.Fatal(err)
 	}
 	check := func(project string, want map[string]string) {
@@ -35,7 +38,7 @@ func TestPreviousFolders(t *testing.T) {
 	}
 	check(one, first)
 	check(two, second)
-	if err := state.WritePreviousFolders(one, map[string]string{"a": "relative"}); err == nil {
+	if err := write(one, map[string]string{"a": "relative"}); err == nil {
 		t.Fatal("сохранён относительный путь")
 	}
 	check(one, first)
@@ -57,7 +60,7 @@ func TestPreviousFolders(t *testing.T) {
 		if _, err := state.PreviousFolders(one); err == nil {
 			t.Fatal("прочитаны повреждённые привязки")
 		}
-		if err := state.WritePreviousFolders(one, second); err == nil {
+		if err := write(one, second); err == nil {
 			t.Fatal("заменены повреждённые привязки")
 		}
 		if data, err := os.ReadFile(path); err != nil || string(data) != damaged {

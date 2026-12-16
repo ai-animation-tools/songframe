@@ -191,20 +191,6 @@ func checkDocuments(value any) error {
 	return nil
 }
 
-// stringsArray — массив строк.
-func stringsArray(value any) bool {
-	items, ok := dynvalue.AsArray(value)
-	if !ok {
-		return false
-	}
-	for _, item := range items {
-		if !isString(item) {
-			return false
-		}
-	}
-	return true
-}
-
 // checkStoredState — проверка формы записи прохода и снимков документов.
 func checkStoredState(value any) error {
 	state, ok := dynvalue.AsObject(value)
@@ -228,7 +214,7 @@ func checkStoredState(value any) error {
 				invalid = true
 			}
 		}
-		if reasons := state.Value("reviewInputs"); reasons != dynvalue.Undefined && !stringsArray(reasons) {
+		if reasons := state.Value("reviewInputs"); reasons != dynvalue.Undefined && !dynvalue.IsStringArray(reasons) {
 			invalid = true
 		}
 	}
@@ -269,8 +255,8 @@ func checkStoredState(value any) error {
 	message := proposal.Value("message")
 	_, messageOK := message.(string)
 	if !idOK || id == "" || !jobOK || jobID == "" || !passOK || !slices.Contains(passes, pass) || !statusOK ||
-		!slices.Contains(proposalStatuses, status) || !stringsArray(proposal.Value("selectedIds")) ||
-		!stringsArray(proposal.Value("warnings")) || !stringsArray(proposal.Value("changedIds")) || !staleOK ||
+		!slices.Contains(proposalStatuses, status) || !dynvalue.IsStringArray(proposal.Value("selectedIds")) ||
+		!dynvalue.IsStringArray(proposal.Value("warnings")) || !dynvalue.IsStringArray(proposal.Value("changedIds")) || !staleOK ||
 		(message != dynvalue.Undefined && !messageOK) {
 		return errors.New(textWorkflowInvalidMetadata)
 	}

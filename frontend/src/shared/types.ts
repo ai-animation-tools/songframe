@@ -383,6 +383,28 @@ export interface SceneReference {
   short_name?: string;
 }
 
+/** Источники идут в порядке истории. Путь к папке хранится локально. */
+export interface PreviousPart {
+  id: string;
+  title: string;
+  snapshot?: string;
+}
+
+/** Словесные эпизоды до разметки песни. Логлайн остаётся у ScenesFile. */
+export interface StoryOutline {
+  summary: string;
+  episodes: { id: string; music: string; action: string; needs: string[] }[];
+  questions: string[];
+}
+
+/** Предыдущие части можно выбрать до написания сюжета и подбора состава. */
+export interface ScenarioStory {
+  previousParts?: PreviousPart[];
+  outline?: StoryOutline;
+  /** Требование эпизода → код сущности текущего кастинга. */
+  bindings?: Record<string, string>;
+}
+
 /** plan/scenes.json: сценарий одним документом — логлайн, части песни и планы с кадровой сеткой и постановкой.
  * До построения планов список scenes пуст, а audio и references появляются вместе с каркасом планов. */
 export interface ScenesFile {
@@ -391,6 +413,7 @@ export interface ScenesFile {
   audio?: { path: string; end_seconds: string };
   references?: Record<string, SceneReference>;
   visual_direction?: string;
+  story?: ScenarioStory;
   logline: string;
   sequences: TreatmentSequence[];
   scenes: SceneShot[];

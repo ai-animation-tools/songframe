@@ -61,20 +61,6 @@ func isString(value any) bool {
 	return ok
 }
 
-// stringList — значение — массив, все элементы которого строки.
-func stringList(value any) bool {
-	items, ok := dynvalue.AsArray(value)
-	if !ok {
-		return false
-	}
-	for _, item := range items {
-		if !isString(item) {
-			return false
-		}
-	}
-	return true
-}
-
 // texts — строки массива, уже проверенного stringList.
 func texts(value any) []string {
 	items, _ := dynvalue.AsArray(value)
@@ -234,7 +220,7 @@ func shotShape(scene *dynvalue.Object) bool {
 	card, cardOK := dynvalue.AsObject(scene.Value("card"))
 	_, lipsync := scene.Value("lipsync").(bool)
 	if !dynvalue.IsInteger(scene.Value("start_frame")) || !dynvalue.IsInteger(scene.Value("end_frame_exclusive")) ||
-		!stringList(scene.Value("references")) || !lipsync || !cardOK || !isString(card.Value("primary_reference")) {
+		!dynvalue.IsStringArray(scene.Value("references")) || !lipsync || !cardOK || !isString(card.Value("primary_reference")) {
 		return false
 	}
 	for _, key := range []string{"title", "notes"} {

@@ -411,6 +411,17 @@ func AsArray(value any) ([]any, bool) {
 	return array.Items, true
 }
 
+// IsStringArray отличает пустой список от отсутствующего поля и null.
+func IsStringArray(value any) bool {
+	items, ok := AsArray(value)
+	for _, item := range items {
+		if _, text := item.(string); !text {
+			return false
+		}
+	}
+	return ok
+}
+
 // IsArray — значение является массивом.
 func IsArray(value any) bool {
 	_, ok := value.(*Array)

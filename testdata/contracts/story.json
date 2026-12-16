@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "fps": 25,
+  "logline": "  Дежурная слышит сигнал.  ",
+  "sequences": [],
+  "scenes": [],
+  "extra": null,
+  "story": {
+    "previousParts": [
+      { "id": "z", "title": "Станция № 2", "snapshot": "снимок-1", "extra": [] },
+      { "id": "a", "title": "夜行列車" }
+    ],
+    "outline": {
+      "summary": "Дежурная узнаёт позывной.\r\nСтанция отвечает.",
+      "episodes": [
+        { "id": "Э-01", "music": "Припев", "action": "  Настраивает приёмник.  ", "needs": ["дежурная"] },
+        { "id": "Э-02", "music": "Припев", "action": "Звучит ответ.", "needs": [] }
+      ],
+      "questions": []
+    },
+    "bindings": { "дежурная": "radio_07" },
+    "extra": { "color": null }
+  }
+}

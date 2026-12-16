@@ -11,10 +11,11 @@ import (
 // proposalBasis связывает предложение с теми материалами, из которых
 // будет составлено задание. В публикацию планов идут только файловые ключи.
 type proposalBasis struct {
-	pass  string
-	story *storySnapshot
-	cast  *castInputs
-	plans *scenesInputs
+	fromScenario bool
+	pass         string
+	story        *storySnapshot
+	cast         *castInputs
+	plans        *scenesInputs
 }
 
 // readProposalBasis повторно читает материалы до проверки утверждений.
@@ -102,55 +103,20 @@ func (b *proposalBasis) pending(jobID string) *dynvalue.Object {
 	if b.story != nil {
 		stored.Set("sources", b.sourceHashes().object())
 	}
+	if b.fromScenario {
+		stored.Set("fromScenario", true)
+	}
 	return stored
 }
 
 // checkBasis не передаёт ключи содержательных зависимостей файловому
 // проверяющему. Источники открываются по очереди без общей блокировки.
 func (w *Workflow) checkBasis(root string, stored *dynvalue.Object) error {
-	files := hashesFrom(stored.Value("expectedHashes"))
 	if stored.Has("sources") {
-		b, err := w.proposalSnapshot(root, optionalString(dynvalue.GetPath(stored, "proposal", "pass")), false)
-		if err != nil {
-			return err
-		}
-		if b.story == nil {
-			return errors.New("Изменился сюжет текущего клипа.")
-		}
-		expected := hashesFrom(stored.Value("sources"))
-		current := b.sourceHashes()
-		for _, field := range []struct{ key, reason string }{
-			{"idea", "Изменилась идея клипа."}, {"lyrics", "Изменился текст песни."},
-			{"cast", "Изменился кастинг."}, {"references", "Изменились референсы."}, {"castImages", "Изменился выбор изображений."},
-		} {
-			if !sameDigest(current.values[field.key], expected.values[field.key]) {
-				return errors.New(field.reason)
-			}
-		}
-		if !expected.matches(current) {
-			previous := arrayItems(dynvalue.GetPath(stored, "proposal", "before", "scenes", "story", "previousParts"))
-			for i, source := range b.story.previous {
-				if i >= len(previous) || dynvalue.Get(previous[i], "id") != source.Part.ID {
-					break
-				}
-				if !sameDigest(expected.values[fmt.Sprintf("part%d", i+1)], &source.Digest) {
-					return fmt.Errorf("Изменились материалы предыдущего клипа №%d «%s».", i+1, source.Part.Title)
-				}
-			}
-			return errors.New("Изменился список или порядок предыдущих клипов.")
-		}
-		if !sameDigest(files.values["plan/scenes.json"], b.story.current.scenesDigest) {
-			return errors.New("Изменился сценарий текущего клипа.")
-		}
-		if err := b.ready(); err != nil {
-			return err
-		}
-		if b.plans != nil && !files.matches(b.plans.hashes) {
-			return errors.New(textStaleProjectFiles)
-		}
-		return nil
+		_, err := w.checkedBasis(root, stored, false)
+		return err
 	}
-	matches, err := snapshotMatches(root, files)
+	matches, err := snapshotMatches(root, hashesFrom(stored.Value("expectedHashes")))
 	if err != nil {
 		return err
 	}
@@ -173,4 +139,55 @@ func (w *Workflow) recordProposal(root string, basis *proposalBasis, jobID strin
 	}
 	state.Set("pending", stored)
 	return writePending(root, state)
+}
+
+// checkedBasis возвращает тот же снимок, который прошёл сверку. Для
+// повторного задания он уже содержит готовые вложения.
+func (w *Workflow) checkedBasis(root string, stored *dynvalue.Object, previews bool) (*proposalBasis, error) {
+	b, err := w.proposalSnapshot(root, optionalString(dynvalue.GetPath(stored, "proposal", "pass")), previews)
+	if err != nil {
+		return nil, err
+	}
+	b.fromScenario = stored.Value("fromScenario") == true
+	return b, b.matchesPending(stored)
+}
+
+// matchesPending сверяет источники с общей основой всех редакций.
+func (b *proposalBasis) matchesPending(stored *dynvalue.Object) error {
+	files := hashesFrom(stored.Value("expectedHashes"))
+	if b.story == nil {
+		return errors.New("Изменился сюжет текущего клипа.")
+	}
+	expected := hashesFrom(stored.Value("sources"))
+	current := b.sourceHashes()
+	for _, field := range []struct{ key, reason string }{
+		{"idea", "Изменилась идея клипа."}, {"lyrics", "Изменился текст песни."},
+		{"cast", "Изменился кастинг."}, {"references", "Изменились референсы."}, {"castImages", "Изменился выбор изображений."},
+	} {
+		if !sameDigest(current.values[field.key], expected.values[field.key]) {
+			return errors.New(field.reason)
+		}
+	}
+	if !expected.matches(current) {
+		previous := arrayItems(dynvalue.GetPath(stored, "proposal", "before", "scenes", "story", "previousParts"))
+		for i, source := range b.story.previous {
+			if i >= len(previous) || dynvalue.Get(previous[i], "id") != source.Part.ID {
+				break
+			}
+			if !sameDigest(expected.values[fmt.Sprintf("part%d", i+1)], &source.Digest) {
+				return fmt.Errorf("Изменились материалы предыдущего клипа №%d «%s».", i+1, source.Part.Title)
+			}
+		}
+		return errors.New("Изменился список или порядок предыдущих клипов.")
+	}
+	if !sameDigest(files.values["plan/scenes.json"], b.story.current.scenesDigest) {
+		return errors.New("Изменился сценарий текущего клипа.")
+	}
+	if err := b.ready(); err != nil {
+		return err
+	}
+	if b.plans != nil && !files.matches(b.plans.hashes) {
+		return errors.New(textStaleProjectFiles)
+	}
+	return nil
 }

@@ -146,6 +146,7 @@ export function ScenarioPage(): ReactElement {
         key={scenario.project}
         project={scenario.project}
         workflow={workflow}
+        saved={view.scenes}
         selected={selected}
         hasShots={hasShots}
         scenesDirty={scenesDirty}

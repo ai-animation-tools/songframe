@@ -238,3 +238,21 @@ describe('window.api.scenarioWorkflow', () => {
     expect(methods.ResolveCheckIssue).toHaveBeenCalledWith({ project: '/клип', issue: 0, resolved: true });
   });
 });
+
+it('передаёт выбор сюжета, историю, замечание и ручной текст через сервис сценария', async () => {
+  const edit = { project: '/клип', id: 'v2', logline: 'Путь', outline: { summary: 'Утро', episodes: [], questions: [] } };
+  const history = { draft: 'Снова\nдождь', message: 'Остановка', versions: [{ ...edit, parentId: 'v1', note: 'Утро' }] };
+  const methods = {
+    SaveRevisionDraft: vi.fn(async () => view({ pass: 'story', history })),
+    ApproveStory: vi.fn(async () => view()),
+    Start: vi.fn(async () => view())
+  };
+  const api = createApi(bindings(methods)).scenarioWorkflow;
+  expect((await api.saveRevisionDraft(edit.project, 'v1', edit.id, history.draft)).proposal?.history).toEqual(history);
+  expect(methods.SaveRevisionDraft).toHaveBeenCalledWith(edit.project, 'v1', edit.id, history.draft);
+  const start = { project: edit.project, pass: 'story', revisionId: edit.id } as const;
+  await api.start(start);
+  expect(methods.Start).toHaveBeenCalledWith(start);
+  await api.approveStory(edit);
+  expect(methods.ApproveStory).toHaveBeenCalledWith(edit);
+});

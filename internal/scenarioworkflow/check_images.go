@@ -74,15 +74,23 @@ func castImageList(castValue, manifest any) []checkImage {
 	return result
 }
 
-// checkImagesDir — папка копий проекта в каталоге состояния; одна на проект, очищается перед
+// imageBudget возвращает бюджет выбранного агента для JPEG-копий.
+func (w *Workflow) imageBudget() int {
+	if w.options.CheckImageBudget != nil {
+		return w.options.CheckImageBudget()
+	}
+	return DefaultCheckImageBudget
+}
+
+// imageDirectory — папка копий проекта в каталоге состояния; одна на проект, очищается перед
 // подготовкой: проверка сценария у проекта одна.
-func (w *Workflow) checkImagesDir(project string) (string, error) {
+func (w *Workflow) imageDirectory(project, kind string) (string, error) {
 	base := w.options.LocalDir
 	if base == "" {
 		base = os.TempDir()
 	}
 	sum := sha256.Sum256([]byte(project))
-	directory := filepath.Join(base, "scenario-check", hex.EncodeToString(sum[:8]))
+	directory := filepath.Join(base, kind, hex.EncodeToString(sum[:8]))
 	if err := os.RemoveAll(directory); err != nil {
 		return "", err
 	}
@@ -96,7 +104,7 @@ func (w *Workflow) prepareCheckImages(project string, images []checkImage, budge
 	if len(images) == 0 {
 		return images, "", nil
 	}
-	directory, err := w.checkImagesDir(project)
+	directory, err := w.imageDirectory(project, "scenario-check")
 	if err != nil {
 		return nil, "", err
 	}

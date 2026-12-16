@@ -138,3 +138,14 @@ func (s *ScenarioWorkflowService) ApplyCheckFixes(input scenarioworkflow.CheckFi
 func (s *ScenarioWorkflowService) ResolveCheckIssue(input scenarioworkflow.CheckResolveInput) (scenarioworkflow.CheckView, error) {
 	return wire.Done(s.workflow.ResolveCheckIssue(input))
 }
+
+// SaveRevisionDraft сохраняет выбор версии и замечание до отправки агенту.
+func (s *ScenarioWorkflowService) SaveRevisionDraft(project, id, selected, note string) (scenarioworkflow.View, error) {
+	return wire.Done(s.workflow.SaveRevisionDraft(project, id, selected, note))
+}
+
+// ApproveStory применяет авторскую правку к выбранному предложению или самостоятельному сюжету.
+func (s *ScenarioWorkflowService) ApproveStory(edit scenarioworkflow.StoryEdit) (scenarioworkflow.View, error) {
+	projectgit.Before(context.Background(), edit.Project, projectgit.OperationScenarioApply)
+	return wire.Done(s.workflow.ApproveStory(edit))
+}

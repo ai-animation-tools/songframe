@@ -16,6 +16,7 @@ import { ScenarioScenesComparison } from './ScenarioScenesComparison';
 import { ScenarioContinuityComparison } from './ScenarioContinuityComparison';
 
 const PASS_LABELS: Record<ScenarioProposal['pass'], string> = {
+  story: scenarioTexts.story.title,
   treatment: scenarioTexts.proposal.castAndTreatment,
   scenes: navigationTexts.pages.scenario,
   revise: scenarioTexts.proposal.revision,

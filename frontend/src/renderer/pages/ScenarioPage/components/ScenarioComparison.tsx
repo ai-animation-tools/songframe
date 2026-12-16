@@ -18,7 +18,19 @@ function same(field: ComparisonField): boolean {
  * Блок сравнения сворачивается: изменённые блоки раскрыты, прочие свёрнуты, в заголовке число изменённых полей.
  * Одинаковые поля остаются рядом с изменёнными, чтобы оценить предложение в контексте.
  */
-export function ScenarioComparison({ title, fields, defaultExpanded }: { title: string; fields: ComparisonField[]; defaultExpanded?: boolean }): ReactElement {
+export function ScenarioComparison({
+  title,
+  fields,
+  defaultExpanded,
+  left,
+  right
+}: {
+  left?: string;
+  right?: string;
+  title: string;
+  fields: ComparisonField[];
+  defaultExpanded?: boolean;
+}): ReactElement {
   const changed = fields.filter((field) => !same(field));
   const expanded = defaultExpanded ?? changed.length > 0;
   return (
@@ -45,8 +57,8 @@ export function ScenarioComparison({ title, fields, defaultExpanded }: { title: 
           <TableHead>
             <TableRow>
               <TableCell sx={{ width: '22%' }}>{scenarioTexts.comparison.field}</TableCell>
-              <TableCell>{scenarioTexts.comparison.current}</TableCell>
-              <TableCell>{scenarioTexts.comparison.proposal}</TableCell>
+              <TableCell>{left ?? scenarioTexts.comparison.current}</TableCell>
+              <TableCell>{right ?? scenarioTexts.comparison.proposal}</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>

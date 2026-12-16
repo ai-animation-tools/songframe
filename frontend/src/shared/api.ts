@@ -26,6 +26,7 @@ import type {
   ScenarioCheckView,
   ReferenceAdviceView,
   EntityShotsView,
+  StoryEdit,
   ScenarioWorkflowStart,
   ScenarioWorkflowView
 } from './scenario-workflow';
@@ -203,6 +204,8 @@ export interface Api {
     view(project: string): Promise<ScenarioWorkflowView>;
     start(input: ScenarioWorkflowStart): Promise<ScenarioWorkflowView>;
     apply(project: string, id: string): Promise<ScenarioWorkflowView>;
+    saveRevisionDraft(project: string, id: string, selected: string, note: string): Promise<ScenarioWorkflowView>;
+    approveStory(edit: StoryEdit): Promise<ScenarioWorkflowView>;
     approveCurrent(project: string): Promise<ScenarioWorkflowView>;
     approveScenes(project: string): Promise<ScenarioWorkflowView>;
     discard(project: string, id: string): Promise<ScenarioWorkflowView>;

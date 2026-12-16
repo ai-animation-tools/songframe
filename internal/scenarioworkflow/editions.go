@@ -22,6 +22,8 @@ type proposalEdition struct {
 // revisionInput добавляется к актуальным входам прохода. В нём только
 // выбранное предложение и замечания его ветки, без остальных версий.
 type revisionInput struct {
+	// Снимок нужен сборщику. В JSON идут только поля предложения и замечания.
+	basis         *proposalBasis
 	Previous      *dynvalue.Object `json:"previous"`
 	PreviousNotes []string         `json:"previousNotes"`
 	Note          string           `json:"note"`
@@ -125,6 +127,9 @@ func earlyDocuments(value *dynvalue.Object, pass string, before Documents, fps f
 		line, ok := value.Value("logline").(string)
 		if !ok {
 			return Documents{}, errors.New(textProposalInvalidDocument)
+		}
+		if err := checkStoryEdit(line, value.Value("outline")); err != nil {
+			return Documents{}, err
 		}
 		after.Scenes, err = scenario.WithOutline(before.Scenes, line, value.Value("outline"), fps)
 	} else {

@@ -132,6 +132,8 @@ export function apiSkeleton(): Api {
       view: stub('scenarioWorkflow.view'),
       start: stub('scenarioWorkflow.start'),
       apply: stub('scenarioWorkflow.apply'),
+      saveRevisionDraft: stub('scenarioWorkflow.saveRevisionDraft'),
+      approveStory: stub('scenarioWorkflow.approveStory'),
       approveCurrent: stub('scenarioWorkflow.approveCurrent'),
       approveScenes: stub('scenarioWorkflow.approveScenes'),
       discard: stub('scenarioWorkflow.discard'),

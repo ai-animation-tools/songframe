@@ -3,7 +3,7 @@
 // читает документы и выбранные изображения предыдущих клипов без записи (previous.go),
 // сохраняет их список в текущем проекте (previous_save.go), сверяет основу
 // предложения (proposal_basis.go), хранит редакции и попытки доработки
-// (revisions.go) и ведёт задания агента
+// (revisions.go), публикует сюжет отдельно от постановки (story_editor.go) и ведёт задания агента
 // по сценарию: сценарный проход (предложение
 // кастинга и частей, планов или доработки выбранных планов, его разбор и проверка, утверждения
 // пары и сцен и применение одной транзакцией), проверку сценария с отчётом в
@@ -43,10 +43,12 @@ import (
 
 // StartInput — ScenarioWorkflowStart: проход и, для revise, замечание и выбранные планы.
 type StartInput struct {
-	Project     string   `json:"project"`
-	Pass        string   `json:"pass"`
-	Note        *string  `json:"note,omitempty"`
-	SelectedIDs []string `json:"selectedIds,omitempty"`
+	Project      string   `json:"project"`
+	Pass         string   `json:"pass"`
+	RevisionID   string   `json:"revisionId,omitempty"`
+	FromScenario bool     `json:"fromScenario,omitempty"`
+	Note         *string  `json:"note,omitempty"`
+	SelectedIDs  []string `json:"selectedIds,omitempty"`
 	// CheckIssue — номер проблемы отчёта проверки, из которой запущена доработка: после применения
 	// предложения проблема отмечается исправленной.
 	CheckIssue *int `json:"checkIssue,omitempty"`
@@ -68,6 +70,7 @@ type Proposal struct {
 	After       json.RawMessage `json:"after"`
 	ChangedIDs  []string        `json:"changedIds"`
 	Explanation string          `json:"explanation,omitempty"`
+	History     *StoryHistory   `json:"history,omitempty"`
 }
 
 // View — ScenarioWorkflowView: состояние прохода и доступность действий страницы «Сценарий».
@@ -433,6 +436,9 @@ func (w *Workflow) view(project string) (View, *inputs, error) {
 	}
 	if stored, proposal := pendingProposal(state); proposal != nil {
 		view.Proposal = proposalView(stored, proposal)
+		if view.Proposal.Pass == "story" && view.Proposal.Status == "ready" {
+			view.Proposal.History = storyHistory(stored)
+		}
 	}
 	return view, input, nil
 }
@@ -504,6 +510,9 @@ func (w *Workflow) Start(input StartInput) (View, error) {
 		if err := w.options.RequireAgentAccess(input.Project); err != nil {
 			return View{}, err
 		}
+	}
+	if input.Pass == "story" {
+		return w.startStory(input)
 	}
 	if !slices.Contains(timedPasses, input.Pass) {
 		return View{}, errors.New(textWorkflowInvalidStart)
@@ -734,6 +743,11 @@ func (w *Workflow) selectedResult(root string, stored, proposal *dynvalue.Object
 			return Documents{}, errProposalNotApplicable
 		}
 	}
+	// Для сюжета снимок сверяется при публикации и сразу становится
+	// основой утверждения. Повторно читать все изображения здесь не нужно.
+	if pass == "story" {
+		return after, nil
+	}
 	if err := w.checkBasis(root, stored); err != nil {
 		if errors.Is(err, errProposalNotApplicable) {
 			return Documents{}, errors.New(textStaleProjectFiles)
@@ -746,14 +760,14 @@ func (w *Workflow) selectedResult(root string, stored, proposal *dynvalue.Object
 // Apply — scenarioWorkflow.apply: повторный разбор успешного ответа агента, проверка снимка и
 // публикация; после неё — утверждение опубликованного и статус applied.
 func (w *Workflow) Apply(project, id string) (View, error) {
-	resolved, err := w.apply(project, id)
+	resolved, err := w.apply(project, id, nil)
 	if err != nil {
 		return View{}, err
 	}
 	return w.View(resolved)
 }
 
-func (w *Workflow) apply(project, id string) (string, error) {
+func (w *Workflow) apply(project, id string, edit *StoryEdit) (string, error) {
 	w.mu.Lock()
 	view, initial, err := w.view(project)
 	if err != nil {
@@ -773,6 +787,10 @@ func (w *Workflow) apply(project, id string) (string, error) {
 	}
 	pass := dynvalue.ToString(proposal.Value("pass"))
 	early := pass == "story" || pass == "cast"
+	if edit != nil && pass != "story" {
+		w.mu.Unlock()
+		return "", errProposalNotApplicable
+	}
 	if pass != "treatment" && !early && !stored.Has("sources") && !view.TreatmentApproved {
 		w.mu.Unlock()
 		return "", errors.New(textPairApprovalStale)
@@ -794,9 +812,15 @@ func (w *Workflow) apply(project, id string) (string, error) {
 		}
 	}
 	expected := hashesFrom(stored.Value("expectedHashes"))
-	// У ранних проходов пока есть проверка выбранного ответа, но нет
-	// публикации. Их нельзя записывать через сохранение подробных планов.
-	if early {
+	if pass == "story" {
+		defer w.mu.Unlock()
+		b, err := w.checkedBasis(view.Project, stored, false)
+		if err != nil {
+			return "", err
+		}
+		return view.Project, w.publishStory(view.Project, state, proposal, after.Scenes, edit, b.story)
+	}
+	if pass == "cast" {
 		w.mu.Unlock()
 		return "", errProposalNotApplicable
 	}
@@ -1000,11 +1024,17 @@ func (w *Workflow) Discard(project, id string) (View, error) {
 		return View{}, err
 	}
 	state := readState(input.project)
-	if _, proposal := pendingProposal(state); proposal == nil || !dynvalue.StrictEqual(proposal.Value("id"), id) {
+	_, proposal := pendingProposal(state)
+	if proposal == nil || !dynvalue.StrictEqual(proposal.Value("id"), id) {
 		return View{}, errors.New(textProposalMissing)
 	}
 	state.Delete("pending")
-	if err := writeState(input.project, state); err != nil {
+	changes := stateChanges(state)
+	if proposal.Value("pass") == "story" {
+		// До разметки файла утверждений может ещё не быть.
+		changes = []scenarioapply.Change{pendingChange(state)}
+	}
+	if err := writeStateChanges(input.project, changes); err != nil {
 		return View{}, err
 	}
 	view, _, err := w.view(input.project)

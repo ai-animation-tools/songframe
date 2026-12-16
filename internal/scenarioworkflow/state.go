@@ -43,7 +43,7 @@ var sha256Text = regexp.MustCompile(`^[a-f0-9]{64}$`)
 // proposalStatuses — допустимые status предложения.
 var proposalStatuses = []string{"running", "ready", "invalid", "failed", "cancelled", "interrupted", "applied"}
 
-// timedPasses работают с кадровыми окнами. Только для них есть задания агента.
+// timedPasses работают с кадровыми окнами.
 var timedPasses = []string{"treatment", "scenes", "revise", "bounds"}
 
 // newPending связывает предложение с заданием перед запуском. До ответа

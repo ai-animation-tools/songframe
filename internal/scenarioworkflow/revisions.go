@@ -130,7 +130,12 @@ func (w *Workflow) startRevision(root, id string, build func(revisionInput) (Age
 	if err != nil {
 		return err
 	}
-	if err := w.checkBasis(root, stored); err != nil {
+	if stored.Has("sources") {
+		revision.basis, err = w.checkedBasis(root, stored, true)
+	} else {
+		err = w.checkBasis(root, stored)
+	}
+	if err != nil {
 		return err
 	}
 	task, err := build(revision)

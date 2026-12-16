@@ -105,15 +105,13 @@ func TestTimedPendingDuration(t *testing.T) {
 	}
 }
 
-// TestEarlyPassesNotStarted отличает поддержку хранения от доступа к агенту.
-func TestEarlyPassesNotStarted(t *testing.T) {
+// TestCastPassNotStarted хранение состава ещё не открывает его запуск.
+func TestCastPassNotStarted(t *testing.T) {
 	root := sampleProject(t)
 	w, agents := revisionRunner(t, root)
 	before := workflowFiles(t, root)
-	for _, pass := range []string{"story", "cast"} {
-		if _, err := w.Start(StartInput{Project: root, Pass: pass}); err == nil || err.Error() != textWorkflowInvalidStart {
-			t.Fatalf("%s: %v", pass, err)
-		}
+	if _, err := w.Start(StartInput{Project: root, Pass: "cast"}); err == nil || err.Error() != textWorkflowInvalidStart {
+		t.Fatal(err)
 	}
 	if agents.starts != 0 {
 		t.Fatal("запущен агент")

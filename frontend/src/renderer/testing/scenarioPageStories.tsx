@@ -52,6 +52,7 @@ export type ScenarioPageVariant = 'regular' | 'long' | 'produced' | 'proposal' |
 export interface ScenarioPageOptions {
   variant?: ScenarioPageVariant;
   failScenesSaveOnce?: boolean;
+  failStoryOnce?: boolean;
   /** Первый запрос схем для точки съёмки завершается разовым отказом. */
   failSchemesOnce?: boolean;
   /** Схема выбранной локации читается, но у фигуры отсутствует размер. */
@@ -579,6 +580,7 @@ export function scenarioPageOptions({
   route = '/project/scenario',
   links = ['M02', 'M05'],
   failScenesSaveOnce = false,
+  failStoryOnce = false,
   failSchemesOnce = false,
   unusableScheme = false,
   failStartOnce = false,
@@ -827,6 +829,7 @@ export function scenarioPageOptions({
         model.draft = draftEnvelope({ document: null, folders: [{ part: { id: 'part-a', title: '' }, path: '/mock/Часть 1' }] }, model.saved.scenes);
       }
       const picks = [...folderPicks];
+      let storyDraft = '';
       const session: StoryApiSession = createStoryApi({
         dialog: { pickFolder: async () => picks.shift() ?? null },
         // Отдельное окно вида из камеры: как Go, открытое окно сообщает о готовности, закрытие доходит до владельца.
@@ -850,12 +853,20 @@ export function scenarioPageOptions({
           }
         },
         projects: {
-          readDraft: async () => model.draft ?? '',
+          readDraft: async (_project, kind) => (kind === 'story' ? storyDraft : (model.draft ?? '')),
           writeDraft: async (_project, _kind, content) => {
+            if (_kind === 'story') {
+              storyDraft = content;
+              return;
+            }
             model.draft = content;
             model.publish();
           },
-          removeDraft: async () => {
+          removeDraft: async (_project, kind) => {
+            if (kind === 'story') {
+              storyDraft = '';
+              return;
+            }
             model.draft = null;
             model.publish();
           }
@@ -1024,13 +1035,60 @@ export function scenarioPageOptions({
             validate(project);
             return snapshot();
           },
-          start: async ({ project, pass, note, selectedIds, checkIssue }) => {
+          saveRevisionDraft: async (project, id, selected, note) => {
+            validate(project);
+            const p = model.workflow.proposal;
+            const v = p?.history?.versions.find((v) => v.id === selected);
+            if (!p?.history || p.id !== id || !v) throw new Error(scenarioTexts.main.proposalNotApplicable);
+            p.history.draft = note;
+            p.id = v.id;
+            const scenes = p.after.scenes!;
+            scenes.logline = v.logline;
+            scenes.story = { ...scenes.story, outline: v.outline };
+            return snapshot();
+          },
+          approveStory: async ({ project, id, logline, outline }) => {
+            validate(project);
+            const p = model.workflow.proposal;
+            if (failStoryOnce) {
+              failStoryOnce = false;
+              throw new Error('Не удалось записать сюжет.');
+            }
+            if (id && p?.id !== id) throw new Error(scenarioTexts.main.proposalNotApplicable);
+            const base = model.saved.scenes ?? { schema_version: 1, fps: DEFAULT_FPS, logline: '', sequences: [], scenes: [] };
+            model.saved.scenes = { ...base, logline, story: { ...base.story, outline } };
+            if (p) p.status = 'applied';
+            model.applies++;
+            model.publish();
+            return snapshot();
+          },
+          start: async ({ project, pass, note, selectedIds, checkIssue, revisionId }) => {
             validate(project);
             if (failStartOnce && !failedStart) {
               failedStart = true;
               throw new Error('Не удалось запустить доработку. Повторите запуск.');
             }
             const view = model.workflow;
+            if (pass === 'story') {
+              const parent = revisionId ? view.proposal : null;
+              const logline = parent ? 'Поезд приходит на рассвете' : 'Пустой перрон';
+              const outline = {
+                summary: 'Путник возвращается домой.',
+                episodes: [{ id: 'home', music: 'Куплет', action: 'Зажигается фонарь.', needs: ['Фонарь'] }],
+                questions: ['Кто встречает поезд?']
+              };
+              const version = { id: 'story-' + ++model.starts, parentId: parent?.id ?? '', note: parent?.history?.draft ?? '', logline, outline };
+              const base = model.saved.scenes ?? { schema_version: 1, fps: DEFAULT_FPS, logline: '', sequences: [], scenes: [] };
+              view.proposal = scenarioProposal(pass, {
+                id: version.id,
+                status: 'ready',
+                before: { cast: null, treatment: null, scenes: model.saved.scenes },
+                after: { cast: null, treatment: null, scenes: { ...base, logline, story: { ...base.story, outline } } },
+                history: { versions: [...(parent?.history?.versions ?? []), version], draft: '', message: '' }
+              });
+              model.publish();
+              return snapshot();
+            }
             if (
               view.busy ||
               !(pass === 'treatment'
@@ -1092,7 +1150,8 @@ export function scenarioPageOptions({
             const proposal = model.workflow.proposal;
             if (model.workflow.busy || proposal?.id !== proposalId || proposal.status !== 'ready' || proposal.stale)
               throw new Error(scenarioTexts.main.proposalNotApplicable);
-            if (proposal.pass !== 'treatment' && !model.workflow.treatmentApproved) throw new Error(scenarioTexts.main.pairApprovalStale);
+            if (proposal.pass !== 'story' && proposal.pass !== 'treatment' && !model.workflow.treatmentApproved)
+              throw new Error(scenarioTexts.main.pairApprovalStale);
             model.applies++;
             // Как в Go: первый проход владеет кастингом и частями сценария (планы остаются), сценарий и доработка — планами.
             if (proposal.pass === 'treatment') {

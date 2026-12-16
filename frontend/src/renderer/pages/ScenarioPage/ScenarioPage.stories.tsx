@@ -2449,3 +2449,69 @@ export const G20ConstructorState: Story = {
     await expect(saved.cast).toEqual(before.saved.cast);
   }
 };
+
+const storyLabels = scenarioTexts.story;
+
+/** Смена редакции, сохранение замечания при закрытии и ручное утверждение. */
+export const StoryRevisions: Story = {
+  name: 'Сюжет · доработка и возврат к первой редакции',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ variant: 'regular', failStoryOnce: true }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    const button = async (name: string) => userEvent.click(await screen.findByRole('button', { name }));
+    const confirm = async (name: string) => {
+      await button(name);
+      const dialog = within(await screen.findByRole('dialog', { name }));
+      await userEvent.click(dialog.getByRole('button', { name }));
+    };
+    const original = structuredClone(scenarioStateInspection().saved.scenes);
+    await confirm(storyLabels.replace);
+    await button(storyLabels.review);
+    await button(storyLabels.revise);
+    const note = 'Оставить финал.\nДобавить поезд.';
+    await fireEvent.change(screen.getByLabelText(storyLabels.note), { target: { value: note } });
+    await button(commonTexts.close);
+    await button(storyLabels.review);
+    await expect(await screen.findByLabelText(storyLabels.note)).toHaveValue(note);
+    await confirm(storyLabels.send);
+    await button(storyLabels.review);
+    await expect(await screen.findByText('Поезд приходит на рассвете')).toBeVisible();
+    await userEvent.click(screen.getByRole('combobox', { name: storyLabels.choice }));
+    await userEvent.click(await screen.findByRole('option', { name: storyLabels.version(1) }));
+    await waitFor(() => expect(screen.getByRole('combobox', { name: storyLabels.choice })).toHaveTextContent(storyLabels.version(1)));
+    await button(storyLabels.edit);
+    const line = await within(screen.getByRole('dialog')).findByLabelText(scenarioTexts.fields.logline);
+    await expect(line).toHaveValue('Пустой перрон');
+    await fireEvent.change(line, { target: { value: 'Фонарь на перроне' } });
+    await expect(scenarioStateInspection().saved.scenes).toEqual(original);
+    await button(storyLabels.apply);
+    await expect(await screen.findByText('Не удалось записать сюжет.')).toBeVisible();
+    await expect(line).toHaveValue('Фонарь на перроне');
+    await expect(scenarioStateInspection().saved.scenes).toEqual(original);
+    await button(storyLabels.apply);
+    await waitFor(() => expect(scenarioStateInspection().saved.scenes?.logline).toBe('Фонарь на перроне'));
+    await expect(scenarioStateInspection().saved.scenes?.scenes).toEqual(original?.scenes);
+  }
+};
+
+export const ManualStory: Story = {
+  name: 'Сюжет · ручное утверждение до появления сценария',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ variant: 'noScenario' }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    await userEvent.click(await screen.findByRole('button', { name: storyLabels.manual }));
+    const dialog = within(await screen.findByRole('dialog'));
+    const set = async (label: string, value: string) => fireEvent.change(dialog.getByLabelText(label), { target: { value } });
+    await set(scenarioTexts.fields.logline, 'Ночной путь');
+    await set(storyLabels.summary, 'Путник находит дорогу.');
+    await userEvent.click(dialog.getByRole('button', { name: storyLabels.add }));
+    await set(storyLabels.music, 'Припев');
+    await set(storyLabels.action, 'Загорается свет.');
+    await userEvent.click(dialog.getByRole('button', { name: storyLabels.compare }));
+    await expect(scenarioStateInspection().saved.scenes).toBeNull();
+    await userEvent.click(dialog.getByRole('button', { name: storyLabels.apply }));
+    await waitFor(() => expect(scenarioStateInspection().saved.scenes?.story?.outline?.episodes[0].music).toBe('Припев'));
+  }
+};

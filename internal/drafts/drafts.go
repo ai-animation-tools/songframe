@@ -24,8 +24,8 @@ import (
 )
 
 // Kinds — виды черновиков: schemes — plan/schemes.json страницы «Схемы», scenes — plan/scenes.json
-// страницы «Сценарий».
-var Kinds = []string{"schemes", "scenes"}
+// страницы «Сценарий», story — ручная правка в отдельном окне сюжета.
+var Kinds = []string{"schemes", "scenes", "story"}
 
 // Store — черновики в каталоге состояния localDir. Значение без состояния: каждый вызов работает с файлами.
 type Store struct {

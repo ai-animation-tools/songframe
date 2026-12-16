@@ -253,6 +253,7 @@ export interface Proposal {
     "after": json$0.RawMessage;
     "changedIds": string[];
     "explanation"?: string;
+    "history"?: StoryHistory | null;
 }
 
 /**
@@ -270,6 +271,8 @@ export interface SideCount {
 export interface StartInput {
     "project": string;
     "pass": string;
+    "revisionId"?: string;
+    "fromScenario"?: boolean;
     "note"?: string | null;
     "selectedIds"?: string[];
 
@@ -278,6 +281,37 @@ export interface StartInput {
      * предложения проблема отмечается исправленной.
      */
     "checkIssue"?: number | null;
+}
+
+/**
+ * StoryEdit содержит только редактируемые поля. ID связывает ручную правку
+ * с просмотренным ответом. Без ID автор пишет сюжет самостоятельно.
+ */
+export interface StoryEdit {
+    "project": string;
+    "id": string;
+    "logline": string;
+    "outline": json$0.RawMessage;
+}
+
+/**
+ * StoryHistory отделяет последние замечание и ошибку запроса от готовых версий.
+ */
+export interface StoryHistory {
+    "versions": StoryVersion[];
+    "draft": string;
+    "message": string;
+}
+
+/**
+ * StoryVersion даёт редактору сюжет без копий постановки и кастинга.
+ */
+export interface StoryVersion {
+    "id": string;
+    "parentId": string;
+    "note": string;
+    "logline": string;
+    "outline": json$0.RawMessage;
 }
 
 /**

@@ -22,5 +22,8 @@ export type {
     Proposal,
     SideCount,
     StartInput,
+    StoryEdit,
+    StoryHistory,
+    StoryVersion,
     View
 } from "./models.js";

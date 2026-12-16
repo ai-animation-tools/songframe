@@ -410,10 +410,7 @@ func (w *Workflow) startCheck(project string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	budget := DefaultCheckImageBudget
-	if w.options.CheckImageBudget != nil {
-		budget = w.options.CheckImageBudget()
-	}
+	budget := w.imageBudget()
 	images, imagesProblem, err := w.prepareCheckImages(initial.project, castImageList(initial.documents.Cast, initial.manifest), budget)
 	if err != nil {
 		return "", err

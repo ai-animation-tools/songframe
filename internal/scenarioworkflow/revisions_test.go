@@ -31,7 +31,9 @@ func registerAttempt(t *testing.T, w *Workflow, root, pass string) {
 
 func storyResult(line string) string {
 	return dynvalue.Stringify(agentCutObject("schemaVersion", 1.0, "pass", "story", "logline", line,
-		"outline", agentCutObject("summary", "Ночной рейс", "episodes", stringArray(nil), "questions", stringArray(nil))))
+		"outline", agentCutObject("summary", "Ночной рейс", "episodes", &dynvalue.Array{Items: []any{
+			agentCutObject("id", "arrival", "action", "Поезд прибывает.", "music", "Куплет", "needs", stringArray(nil)),
+		}}, "questions", stringArray(nil))))
 }
 
 // revisionTask отдаёт тестовому менеджеру только проверяемую часть задания.

@@ -53,6 +53,13 @@ export function ApproveScenes(project: string): $CancellablePromise<scenariowork
 }
 
 /**
+ * ApproveStory применяет авторскую правку к выбранному предложению или самостоятельному сюжету.
+ */
+export function ApproveStory(edit: scenarioworkflow$0.StoryEdit): $CancellablePromise<scenarioworkflow$0.View> {
+    return $Call.ByID(2225869985, edit);
+}
+
+/**
  * CheckFixPreview — scenarioWorkflow.checkFixPreview: правки выбранных проблем проверки и задетые
  * ими планы, без записи.
  */
@@ -94,6 +101,13 @@ export function ResolveCheckIssue(input: scenarioworkflow$0.CheckResolveInput): 
  */
 export function SaveAdvice(project: string): $CancellablePromise<string | null> {
     return $Call.ByID(4224457966, project);
+}
+
+/**
+ * SaveRevisionDraft сохраняет выбор версии и замечание до отправки агенту.
+ */
+export function SaveRevisionDraft(project: string, id: string, selected: string, note: string): $CancellablePromise<scenarioworkflow$0.View> {
+    return $Call.ByID(3310354814, project, id, selected, note);
 }
 
 /**

@@ -1,10 +1,29 @@
 /** Предложения сценария строятся по сохранённым документам проекта; запись выполняется отдельным подтверждением. */
 import type { AgentJob } from './agents';
-import type { CastFile, ScenesFile, TreatmentFile } from './types';
+import type { CastFile, ScenesFile, StoryOutline, TreatmentFile } from './types';
 import type { SavedLookStatus } from './saved-looks';
 import type { ViewpointSide } from './viewpoint';
 
-export type ScenarioPass = 'treatment' | 'scenes' | 'revise' | 'bounds';
+export interface StoryText {
+  logline: string;
+  outline: StoryOutline;
+}
+export interface StoryEdit extends StoryText {
+  project: string;
+  id: string;
+}
+export interface StoryVersion extends StoryText {
+  id: string;
+  parentId: string;
+  note: string;
+}
+export interface StoryHistory {
+  versions: StoryVersion[];
+  draft: string;
+  message: string;
+}
+
+export type ScenarioPass = 'story' | 'treatment' | 'scenes' | 'revise' | 'bounds';
 
 export interface ScenarioDocuments {
   cast: CastFile | null;
@@ -16,6 +35,8 @@ export interface ScenarioWorkflowStart {
   project: string;
   pass: ScenarioPass;
   note?: string;
+  revisionId?: string;
+  fromScenario?: boolean;
   selectedIds?: string[];
   /** Номер проблемы отчёта проверки, из которой запущена доработка: применённое предложение отметит её исправленной. */
   checkIssue?: number;
@@ -24,6 +45,7 @@ export interface ScenarioWorkflowStart {
 export interface ScenarioProposal {
   id: string;
   jobId: string;
+  history?: StoryHistory | null;
   pass: ScenarioPass;
   selectedIds: string[];
   /** cancelled: пользователь остановил задание агента; interrupted: задание оборвалось без его решения. */

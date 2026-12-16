@@ -1,4 +1,5 @@
-// Package scenarioworkflow сверяет источники и отдельное утверждение сюжета (story_inputs.go),
+// Package scenarioworkflow сверяет источники и утверждения сюжета и кастинга
+// (story_inputs.go, cast_inputs.go),
 // читает документы и выбранные изображения предыдущих клипов без записи (previous.go),
 // сохраняет их список в текущем проекте (previous_save.go) и ведёт задания агента
 // по сценарию: сценарный проход (предложение
@@ -849,8 +850,6 @@ func scenesApproval(input *inputs) *dynvalue.Object {
 }
 
 // approveStory утверждает уже сохранённый сюжет без запуска агента.
-// Чтение других клипов заканчивается до блокировки записи прохода.
-// Публикуется только файл утверждений, даже при готовом предложении частей.
 func (w *Workflow) approveStory(project string) error {
 	snapshot, err := w.readStorySnapshot(project)
 	if err != nil {
@@ -860,14 +859,32 @@ func (w *Workflow) approveStory(project string) error {
 	if approval == nil {
 		return errors.New("Для утверждения сохраните логлайн и сюжет.")
 	}
+	return w.saveApproval(snapshot.current.project, "storyApproval", approval)
+}
+
+// approveCast утверждает сохранённый состав и его связи с эпизодами.
+func (w *Workflow) approveCast(project string) error {
+	input, err := w.readCastInputs(project)
+	if err != nil {
+		return err
+	}
+	approval, err := input.approval()
+	if err != nil {
+		return err
+	}
+	return w.saveApproval(input.story.current.project, "castApproval", approval)
+}
+
+// saveApproval меняет только одно решение автора. Чтение других клипов
+// уже завершено, файл ожидающего предложения не участвует в публикации.
+func (w *Workflow) saveApproval(root, key string, approval *hashes) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	root := snapshot.current.project
 	if w.busy(root) {
 		return errors.New(textCheckBusy)
 	}
 	state := readApprovals(root)
-	state.Set("storyApproval", approval.object())
+	state.Set(key, approval.object())
 	return scenarioapply.NewStore(w.options.LocalDir).Publish(root, []scenarioapply.Change{approvalChange(state)})
 }
 

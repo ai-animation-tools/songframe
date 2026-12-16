@@ -25,6 +25,12 @@ type storyInputs struct {
 // readStoryInputs читает тексты, сценарий и привязки под одной блокировкой.
 // Открывать сами предыдущие проекты можно только после её освобождения.
 func (w *Workflow) readStoryInputs(path string) (*storyInputs, error) {
+	return w.readEarlyInputs(path, nil)
+}
+
+// readEarlyInputs берёт карточки и тексты из одной версии проекта.
+// Для самого сюжета кастинг и его изображения не требуются.
+func (w *Workflow) readEarlyInputs(path string, cast *castInputs) (*storyInputs, error) {
 	project, err := dynvalue.Realpath(path)
 	if err != nil {
 		return nil, err
@@ -59,6 +65,11 @@ func (w *Workflow) readStoryInputs(path string) (*storyInputs, error) {
 	if result.folders, err = w.PreviousFolders(project, result.scenes); err != nil {
 		return nil, err
 	}
+	if cast != nil {
+		if err := cast.readMaterials(project, manifest); err != nil {
+			return nil, err
+		}
+	}
 	return result, nil
 }
 
@@ -92,6 +103,11 @@ func (w *Workflow) readStorySnapshot(path string) (*storySnapshot, error) {
 	if err != nil {
 		return nil, err
 	}
+	return current.withPrevious()
+}
+
+// withPrevious открывает другие проекты после освобождения текущего.
+func (current *storyInputs) withPrevious() (*storySnapshot, error) {
 	previous, err := readPreviousParts(current.project, current.folders)
 	if err != nil {
 		return nil, err
@@ -131,8 +147,13 @@ func (s *storySnapshot) approval() *hashes {
 	}
 	result := s.sourceHashes()
 	result.set("logline", new(digestText([]byte(logline))))
-	result.set("outline", new(digestText([]byte(scenario.CanonicalJSON(outline)))))
+	result.set("outline", documentDigest(outline))
 	return result
+}
+
+// documentDigest сохраняет порядок списков, но не порядок полей объектов.
+func documentDigest(value any) *string {
+	return new(digestText([]byte(scenario.CanonicalJSON(value))))
 }
 
 // approved проверяет содержимое, поэтому возврат к утверждённой редакции

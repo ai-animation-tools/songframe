@@ -16,7 +16,7 @@ import (
 )
 
 // Запись сценарного прохода — файл проекта StatePath. В ней утверждения
-// сюжета (storyApproval), пары (approval) и сцен (scenesApproval), а также
+// сюжета (storyApproval), состава (castApproval), пары (approval) и сцен (scenesApproval), а также
 // признак needsScenesReview с видами изменившихся входов reviewInputs.
 // Пути в отпечатках отсчитываются от проекта, поэтому запись переезжает вместе с
 // клипом: копия папки, `git pull` на другом компьютере и откат через Git видят те же утверждения,
@@ -210,7 +210,7 @@ func checkStoredState(value any) error {
 	state, ok := dynvalue.AsObject(value)
 	invalid := !ok || !dynvalue.StrictEqual(state.Value("schemaVersion"), 1.0)
 	if !invalid {
-		for _, key := range []string{"approval", "storyApproval"} {
+		for _, key := range []string{"approval", "storyApproval", "castApproval"} {
 			if approval := state.Value(key); approval != dynvalue.Undefined && !validHashes(approval) {
 				invalid = true
 			}

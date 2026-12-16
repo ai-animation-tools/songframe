@@ -112,11 +112,7 @@ func TestStoryApprovalPrevious(t *testing.T) {
 	}
 	checkStoryApproval(t, w, root, true, a, b)
 	// Связь с карточкой принадлежит кастингу, хотя записана рядом с outline.
-	bound, err := scenario.WithBindings(revisionScenes(t, root), agentCutObject("друг", "lev"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	saveStoryDraft(t, w, root, bound)
+	bindFriend(t, w, root, "lev")
 	checkStoryApproval(t, w, root, true, a, b)
 	slices.Reverse(rows)
 	if err := w.savePreviousFolders(root, rows); err != nil {
@@ -134,7 +130,7 @@ func TestStoryApprovalPrevious(t *testing.T) {
 	}
 }
 
-// TestStoryApprovalTreatment сохраняет утверждение при готовом ответе.
+// TestStoryApprovalTreatment проверяет оба утверждения при готовом ответе.
 // Применение treatment меняет логлайн и требует сверить прежний сюжет.
 func TestStoryApprovalTreatment(t *testing.T) {
 	root := sampleProject(t)
@@ -146,6 +142,7 @@ func TestStoryApprovalTreatment(t *testing.T) {
 	}
 	pairKeys := hashesFrom(dynvalue.Get(fixture, "approval")).keys
 	saveOutline(t, w, root, "Друзья готовят праздник.", "Зажигаются фонари.")
+	bindFriend(t, w, root, "lev")
 	if _, err := w.ApproveCurrent(root); err != nil {
 		t.Fatal(err)
 	}
@@ -173,11 +170,20 @@ func TestStoryApprovalTreatment(t *testing.T) {
 	}
 	checkChanges(t, "утверждение сюжета", before, root, StatePath)
 	checkStoryApproval(t, w, root, true)
-	after := readApprovals(root)
-	approved := dynvalue.Stringify(after.Value("storyApproval"))
-	after.Delete("storyApproval")
-	if dynvalue.Stringify(record) != dynvalue.Stringify(after) {
+	withStory := readApprovals(root)
+	record.Set("storyApproval", withStory.Value("storyApproval"))
+	if dynvalue.Stringify(record) != dynvalue.Stringify(withStory) {
 		t.Fatal("изменились прежние утверждения")
+	}
+	if err := w.approveCast(root); err != nil {
+		t.Fatal(err)
+	}
+	checkChanges(t, "утверждение кастинга", before, root, StatePath)
+	reopenCast(t, w, root, true)
+	withCast := readApprovals(root)
+	record.Set("castApproval", withCast.Value("castApproval"))
+	if dynvalue.Stringify(record) != dynvalue.Stringify(withCast) {
+		t.Fatal("утверждение кастинга изменило прежние решения")
 	}
 	id := view.Proposal.ID
 	view, err = New(w.options).View(root)
@@ -192,8 +198,11 @@ func TestStoryApprovalTreatment(t *testing.T) {
 	if dynvalue.Stringify(revisionScenes(t, root).Value("story")) != story {
 		t.Fatal("применение частей изменило содержание сюжета")
 	}
-	if dynvalue.Stringify(readApprovals(root).Value("storyApproval")) != approved {
-		t.Fatal("применение частей изменило запись утверждения сюжета")
+	applied := readApprovals(root)
+	for _, key := range []string{"storyApproval", "castApproval"} {
+		if dynvalue.Stringify(applied.Value(key)) != dynvalue.Stringify(record.Value(key)) {
+			t.Fatalf("применение частей изменило %s", key)
+		}
 	}
 	checkStoryApproval(t, w, root, false)
 }

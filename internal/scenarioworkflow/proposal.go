@@ -245,15 +245,23 @@ func shotShape(scene *dynvalue.Object) bool {
 // filled — непустой после trim текст без «ЗАПОЛНИТЬ».
 func filled(text string) bool { return dynvalue.Trim(text) != "" && !placeholder.MatchString(text) }
 
+// castEntities даёт карточки по коду для проверки ссылок из сюжета, частей и планов.
+func castEntities(castValue any) map[string]*dynvalue.Object {
+	entities := map[string]*dynvalue.Object{}
+	for _, item := range arrayItems(dynvalue.Get(castValue, "entities")) {
+		if entity, ok := dynvalue.AsObject(item); ok {
+			if id, ok := entity.Value("id").(string); ok {
+				entities[id] = entity
+			}
+		}
+	}
+	return entities
+}
+
 // checkTreatmentCast — логлайн и постановка частей заполнены, части
 // ссылаются только на сущности кастинга. Документы уже нормализованы (cast.Normalize, части).
 func checkTreatmentCast(castValue, treatment any) error {
-	entities := map[string]bool{}
-	for _, entity := range arrayItems(dynvalue.Get(castValue, "entities")) {
-		if id, ok := dynvalue.Get(entity, "id").(string); ok {
-			entities[id] = true
-		}
-	}
+	entities := castEntities(castValue)
 	logline, _ := dynvalue.Get(treatment, "logline").(string)
 	if !filled(logline) {
 		return errors.New(textTreatmentLoglineMissing)
@@ -265,7 +273,7 @@ func checkTreatmentCast(castValue, treatment any) error {
 			return errors.New(textPartDirectionMissing(id))
 		}
 		for _, entity := range arrayItems(dynvalue.Get(part, "entities")) {
-			if name, _ := entity.(string); !entities[name] {
+			if name, _ := entity.(string); entities[name] == nil {
 				return errors.New(textPartUnknownEntity(id, dynvalue.ToString(entity)))
 			}
 		}
@@ -307,14 +315,7 @@ func checkScenesReadiness(scenes, castValue any, duration, fps float64, selected
 	if direction, _ := dynvalue.Get(scenes, "visual_direction").(string); !filled(direction) {
 		problems = append(problems, textRegistryDirectionMissing)
 	}
-	entities := map[string]*dynvalue.Object{}
-	for _, item := range arrayItems(dynvalue.Get(castValue, "entities")) {
-		if entity, ok := dynvalue.AsObject(item); ok {
-			if id, ok := entity.Value("id").(string); ok {
-				entities[id] = entity
-			}
-		}
-	}
+	entities := castEntities(castValue)
 	unfilled := []string{}
 	for _, item := range arrayItems(dynvalue.Get(scenes, "scenes")) {
 		shot := item.(*dynvalue.Object)

@@ -11,8 +11,6 @@ import (
 	"songframe/internal/cast"
 	"songframe/internal/dynvalue"
 	"songframe/internal/projectfs"
-	"songframe/internal/scenarioapply"
-	"songframe/internal/scenesave"
 )
 
 // previousReader повторно читает один источник и проверяет оба дерева, включая
@@ -137,14 +135,7 @@ func TestStoryPreviousPartsSelection(t *testing.T) {
 	document := cast.Read(root).Value
 	card := dynvalue.GetPath(document, "entities", "1").(*dynvalue.Object)
 	card.Set("images", stringArray([]string{previousSparePath}))
-	saver := scenesave.Saver{Journal: scenarioapply.NewStore(t.TempDir())}
-	impact, err := saver.CastSaveImpact(root, document)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := saver.SaveCastKeeping(root, document, nil, impact.ProductionVersion); err != nil {
-		t.Fatal(err)
-	}
+	saveCastDraft(t, w, root, document)
 	selected := read()
 	after := selected.previous[0]
 	if before.matches(selected) || after.Digest == before.previous[0].Digest || len(after.Images) != 4 ||

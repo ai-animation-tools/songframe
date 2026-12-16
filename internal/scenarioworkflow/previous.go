@@ -208,48 +208,62 @@ func (source *previousSource) readDocuments(root string) error {
 		}
 		materials.Set("scenes", scenes)
 	}
-	data, err := scenarioapply.ReadFile(root, "plan/cast.json")
+	cards, err := readStoryCast(root, manifest)
 	if err != nil {
 		return err
 	}
-	if data != nil {
-		value, err := dynvalue.Parse([]byte(dynvalue.DecodeUTF8(data)))
-		if err != nil {
-			return fmt.Errorf("plan/cast.json: %w", err)
-		}
-		projected, err := scenarioCast(value, manifest)
-		if err != nil {
-			return err
-		}
-		materials.Set("cast", projected)
+	if cards != nil {
+		materials.Set("cast", cards)
 	}
 	if view, ok := schemes.AgentView(root); ok {
 		materials.Set("schemes", view)
 	}
-	return source.readImages(root, manifest)
+	images, err := readCastImages(root, cards, manifest, source.Images)
+	if err != nil {
+		return err
+	}
+	materials.Set("castImages", images)
+	return nil
 }
 
-// readImages берёт выбор из карточек. Описание уже перенесено в appearance.
+// readStoryCast читает сохранённые карточки с описаниями из описи.
+// Отсутствие файла допустимо, в том числе перед первым кастингом.
+func readStoryCast(root string, manifest any) (any, error) {
+	data, err := scenarioapply.ReadFile(root, "plan/cast.json")
+	if err != nil || data == nil {
+		return nil, err
+	}
+	value, err := dynvalue.Parse([]byte(dynvalue.DecodeUTF8(data)))
+	if err != nil {
+		return nil, fmt.Errorf("plan/cast.json: %w", err)
+	}
+	return scenarioCast(value, manifest)
+}
+
+// readCastImages берёт выбор из карточек. Описание уже перенесено в appearance.
 // Подпись чипа зависит даже от числа невыбранных вариантов в описи, поэтому
 // в снимок входят только собственные сведения выбранного изображения.
-func (source *previousSource) readImages(root string, manifest any) error {
-	images := castImageList(source.Materials.Value("cast"), manifest)
+// Оригиналы оставляем только для подготовки вложений предыдущей части.
+func readCastImages(root string, cards, manifest any, originals map[string][]byte) (*dynvalue.Array, error) {
+	images := castImageList(cards, manifest)
 	items := make([]any, 0, len(images))
 	for _, image := range images {
-		data, found := source.Images[image.path]
+		data, found := originals[image.path]
 		if !found {
 			relative, err := sourcePath(root, image.path)
 			if err != nil {
-				return fmt.Errorf("%s: %w", image.path, err)
+				return nil, fmt.Errorf("%s: %w", image.path, err)
 			}
 			data, err = scenarioapply.ReadFile(root, relative)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			if data == nil {
-				return errors.New(textCastImageMissing(image.name, relative))
+				return nil, errors.New(textCastImageMissing(image.name, relative))
 			}
-			source.Images[image.path] = data
+			if originals != nil {
+				originals[image.path] = data
+			}
 		}
 		item := dynvalue.NewObject()
 		item.Set("id", image.id)
@@ -260,6 +274,5 @@ func (source *previousSource) readImages(root string, manifest any) error {
 		item.Set("digest", digestText(data))
 		items = append(items, item)
 	}
-	source.Materials.Set("castImages", &dynvalue.Array{Items: items})
-	return nil
+	return &dynvalue.Array{Items: items}, nil
 }

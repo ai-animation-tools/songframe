@@ -23,7 +23,7 @@ func previousReader(t *testing.T, root string) func() previousSource {
 	return func() previousSource {
 		t.Helper()
 		before := workflowFiles(t, root)
-		got, err := readPreviousParts(current, []previousFolder{folder})
+		got, err := readPreviousParts(current, []PreviousFolder{folder})
 		if err != nil || len(got) != 1 {
 			t.Fatalf("чтение части: %v", err)
 		}
@@ -87,7 +87,7 @@ func TestStoryPreviousPartsImages(t *testing.T) {
 	if err := projectfs.WriteFile(path(selected), other, 0600); err != nil {
 		t.Fatal(err)
 	}
-	got, err := readPreviousParts(t.TempDir(), []previousFolder{newPreviousFolder(root), newPreviousFolder(second)})
+	got, err := readPreviousParts(t.TempDir(), []PreviousFolder{newPreviousFolder(root), newPreviousFolder(second)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func TestStoryPreviousPartsImages(t *testing.T) {
 			t.Fatal(err)
 		}
 		before := workflowFiles(t, root)
-		got, err := readPreviousParts(t.TempDir(), []previousFolder{newPreviousFolder(second), newPreviousFolder(root)})
+		got, err := readPreviousParts(t.TempDir(), []PreviousFolder{newPreviousFolder(second), newPreviousFolder(root)})
 		if err == nil || len(got) != 0 || !strings.Contains(err.Error(), "№2") || !strings.Contains(err.Error(), selected) {
 			t.Fatal("нет адресной причины отказа", err)
 		}

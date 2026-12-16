@@ -96,6 +96,7 @@ import type {
   ProjectStatus,
   ScenarioSaveImpact,
   ScenarioView,
+  PreviousFolder,
   ScenesFile,
   ScenesSaveMode,
   SourceManifest,
@@ -342,8 +343,17 @@ export interface Api {
     saveScenes(project: string, scenes: ScenesFile, mode: ScenesSaveMode, productionVersion: string): Promise<ScenesFile>;
     /** Запись сценария с выбором по плану: принятые планы из keep остаются принятыми, остальные задетые — «Постановка изменена». */
     saveScenesKeeping(project: string, scenes: ScenesFile, keep: string[], productionVersion: string): Promise<ScenesFile>;
-    /** Какие планы затронет сохранение черновика: сравнение отпечатков постановки без записи. */
-    saveImpact(project: string, scenes: ScenesFile): Promise<ScenarioSaveImpact>;
+    /** Изменённый список сохраняется вместе с постановкой. При scenes = null меняется только список. */
+    saveWithPrevious(
+      project: string,
+      scenes: ScenesFile | null,
+      folders: PreviousFolder[],
+      mode: ScenesSaveMode,
+      keep: string[],
+      productionVersion: string
+    ): Promise<ScenesFile>;
+    /** Версия учитывает и порядок выбранных папок, если список редактировали. */
+    saveImpact(project: string, scenes: ScenesFile, folders?: PreviousFolder[]): Promise<ScenarioSaveImpact>;
     /** Проверка реестра без записи: список проблем. */
     validateScenes(project: string, scenes: ScenesFile): Promise<string[]>;
     brief(project: string, scenes: ScenesFile, shot: string, phase: 'before' | 'after'): Promise<BriefResult>;

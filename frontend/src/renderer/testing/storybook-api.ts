@@ -230,6 +230,7 @@ export function unconfiguredStoryApi(): Api {
       status: async () => unconfigured('scenario.status'),
       view: async () => unconfigured('scenario.view'),
       saveScenes: async () => unconfigured('scenario.saveScenes'),
+      saveWithPrevious: async () => unconfigured('scenario.saveWithPrevious'),
       saveScenesKeeping: async () => unconfigured('scenario.saveScenesKeeping'),
       saveImpact: async () => unconfigured('scenario.saveImpact'),
       validateScenes: async () => unconfigured('scenario.validateScenes'),

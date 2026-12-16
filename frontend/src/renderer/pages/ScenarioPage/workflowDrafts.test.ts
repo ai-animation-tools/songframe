@@ -14,6 +14,7 @@ const scenes = (visual_direction: string, logline = ''): ScenesFile => ({
   scenes: []
 });
 const view = (logline: string, direction: string): ScenarioView => ({
+  previousFolders: [],
   cast: null,
   scenes: scenes(direction, logline),
   timing: null,

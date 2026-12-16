@@ -1,5 +1,5 @@
 import { scenarioTexts } from '@shared/texts/scenario';
-import type { BriefResult, ScenesFile } from '@shared/types';
+import type { BriefResult, PreviousFolder, ScenesFile } from '@shared/types';
 import type { ShotsSaveRequest } from '../../components/ScenesSaveDialog';
 
 export interface EntityOption {
@@ -25,9 +25,13 @@ export type OpenShotState = (shot: string, entity?: string, phase?: 'before' | '
 export const SCENE_PROBLEMS_ID = 'scenario-scene-problems';
 
 /** Сохранение сценария, ждущее подтверждения: черновик и затронутые планы на момент расчёта. */
-export interface ScenesSaveRequest extends ShotsSaveRequest {
-  scenes: ScenesFile;
-}
+export type ScenesSaveRequest = ShotsSaveRequest & ScenarioDraft;
+
+/** Список и постановка фиксируются вместе до расчёта последствий.
+ * Без документа доступна только адресная запись списка. */
+export type ScenarioDraft =
+  | { scenes: ScenesFile; folders: PreviousFolder[]; foldersChanged: boolean; foldersOnly: false }
+  | { scenes: ScenesFile | null; folders: PreviousFolder[]; foldersChanged: true; foldersOnly: true };
 
 /** Причина недоступности «Сохранить без производства»: черновик не затрагивает планы с материалами. */
 export const KEEP_NOTHING_REASON = scenarioTexts.save.keepNothingReason;

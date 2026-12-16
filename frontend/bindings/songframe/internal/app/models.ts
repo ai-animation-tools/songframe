@@ -3,6 +3,9 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as json$0 from "../../../encoding/json/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as effects$0 from "../effects/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -18,7 +21,13 @@ import * as project$0 from "../project/models.js";
 import * as savedlooks$0 from "../savedlooks/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as scenarioworkflow$0 from "../scenarioworkflow/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as shoteffects$0 from "../shoteffects/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as timing$0 from "../timing/models.js";
 
 /**
  * AppState — снимок состояния приложения для window.api.app.state. Nullable-поля
@@ -255,6 +264,63 @@ export interface SavedLooksView {
      * (причина в Error).
      */
     "previous": boolean;
+}
+
+/**
+ * ScenarioView дополняет документы проекта локальными путями редактора.
+ * Ошибка привязок не должна закрывать доступ к планам.
+ */
+export interface ScenarioView {
+    /**
+     * Scenes — plan/scenes.json или null (нет файла, повреждён, ложное значение JSON): логлайн,
+     * части песни и планы одним документом.
+     */
+    "scenes": json$0.RawMessage;
+
+    /**
+     * Cast — кастинг с проекцией описаний (без дополнения словаря) или null.
+     */
+    "cast": json$0.RawMessage;
+
+    /**
+     * Timing — plan/audio/timing.json или null.
+     */
+    "timing": json$0.RawMessage;
+
+    /**
+     * Lyrics — строки source/text.md; пусто без текста.
+     */
+    "lyrics": timing$0.LyricsLine[];
+
+    /**
+     * Duration — длительность трека в секундах: duration_decoded разметки, затем опись, затем
+     * duration_container; значение берётся как есть (null, если ничего нет).
+     */
+    "duration": json$0.RawMessage;
+
+    /**
+     * TrackPath — абсолютный путь source/track.mp3 или null.
+     */
+    "trackPath": string | null;
+
+    /**
+     * Problems — сообщения чтения и проверки без предупреждения о расхождении карты.
+     */
+    "problems": string[];
+
+    /**
+     * ReferencesStale — карта references расходится с кастингом. Страница показывает
+     * предупреждение по этому признаку и разрешает сохранить планы без правок, если проверка пройдена.
+     */
+    "referencesStale": boolean;
+
+    /**
+     * VideoProvider — generation.video.provider проекта как есть; нет в ответе, если провайдер не
+     * выбран или настройки не читаются. По нему редактор планов берёт из реестра провайдеров предел
+     * длины одного запроса видео и предупреждает об объединении длиннее него.
+     */
+    "videoProvider"?: json$0.RawMessage;
+    "previousFolders": scenarioworkflow$0.PreviousFolder[];
 }
 
 /**

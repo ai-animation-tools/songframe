@@ -1,12 +1,12 @@
 import { scenarioTexts } from '@shared/texts/scenario';
 import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import type { CastProperty, ScenarioSaveImpact, ScenarioView, ScenesFile, ScenesSaveMode, TreatmentSequence } from '@shared/types';
+import type { CastProperty, PreviousFolder, ScenarioSaveImpact, ScenarioView, ScenesFile, ScenesSaveMode, TreatmentSequence } from '@shared/types';
 import { DEFAULT_FPS, FRAME_RATES } from '@shared/video';
 import type { ScenarioPass } from '@shared/scenario-workflow';
 import { useApp } from '../../state';
-import { KEEP_NOTHING_REASON, type ScenarioBrief, type ScenesSaveRequest, type ShotReveal, type OpenShotState } from './types';
-import { scenesSavedView } from './workflowDrafts';
+import { KEEP_NOTHING_REASON, type ScenarioBrief, type ScenarioDraft, type ScenesSaveRequest, type ShotReveal, type OpenShotState } from './types';
+import { publishDraft, scenarioBackup, scenesSavedView, type ScenarioBackup } from './workflowDrafts';
 import { requestedShot } from './shotNavigation';
 import { partsFromSections, patchTreatmentPart } from './treatmentParts';
 import { SHOT_PARAM } from '../../components/shotRoutes';
@@ -20,6 +20,7 @@ export function useScenario() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [view, setView] = useState<ScenarioView | null>(null);
   const [scenes, setScenes] = useState<ScenesFile | null>(null);
+  const [folders, setFolders] = useState<PreviousFolder[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   // Проблемы текущего черновика: части (стык, длительность, коды) и, если они есть, планы. Сценарий из одних
   // частей сохраняется и с проблемами частей, сценарий с планами — только без проблем.
@@ -53,6 +54,7 @@ export function useScenario() {
     const next = await window.api.scenario.view(project);
     if (activeProject.current !== project) return;
     setView(next);
+    setFolders(next.previousFolders);
     setScenes(next.scenes ? JSON.parse(JSON.stringify(next.scenes)) : null);
     setSelected((current) => current ?? next.scenes?.scenes[0]?.id ?? null);
   }, [project]);
@@ -77,7 +79,13 @@ export function useScenario() {
       return next;
     });
   }, []);
-  const scenesDirty = !numberInputsValid || JSON.stringify(scenes) !== JSON.stringify(view?.scenes ?? null);
+  const documentChanged = JSON.stringify(scenes) !== JSON.stringify(view?.scenes ?? null);
+  const foldersChanged = JSON.stringify(folders) !== JSON.stringify(view?.previousFolders ?? []);
+  const foldersOnly = foldersChanged && !documentChanged;
+  const scenesDirty = !numberInputsValid || documentChanged || foldersChanged;
+  const changedFolders = foldersChanged ? folders : undefined;
+  const foldersRef = useRef(folders);
+  foldersRef.current = folders;
 
   // Выбор в списке, шкале, отчёте и ссылке использует одну защиту. Ошибочная граница живёт в поле
   // текущего плана: переход не должен размонтировать её и тем самым разрешить запись прежнего числа.
@@ -95,14 +103,22 @@ export function useScenario() {
   }, []);
 
   // Несохранённые правки сценария (и расстановка точки съёмки в нём) страхуются временным файлом вне клипа.
-  const draftBackup = useDraftBackup<ScenesFile | null>({
+  const savedBackup = useMemo(() => scenarioBackup(view?.scenes ?? null, view?.previousFolders ?? [], !!view?.previousFolders.length), [view]);
+  const backup = useMemo(
+    () => scenarioBackup(foldersOnly ? null : scenes, folders, foldersChanged || folders.length > 0),
+    [scenes, folders, foldersOnly, foldersChanged]
+  );
+  const draftBackup = useDraftBackup<ScenarioBackup>({
     project,
     kind: 'scenes',
     ready: view !== null,
-    saved: view?.scenes ?? null,
-    draft: scenes,
+    saved: savedBackup,
+    draft: backup,
     dirty: scenesDirty,
-    onRestore: (document) => {
+    onRestore: (snapshot) => {
+      const combined = snapshot && !('scenes' in snapshot);
+      const document = combined ? (snapshot.document ?? view?.scenes ?? null) : snapshot;
+      setFolders(combined ? snapshot.folders : (view?.previousFolders ?? []));
       setScenes(document);
       setSelected((current) => (document?.scenes.some((shot) => shot.id === current) ? current : (document?.scenes[0]?.id ?? null)));
     },
@@ -155,9 +171,9 @@ export function useScenario() {
           if (!cancelled) setProblems([describeError(error)]);
         });
       // Без правок сохранять нечего; ошибка расчёта не блокирует кнопку: перед диалогом расчёт повторяется.
-      if (scenesDirty)
+      if (documentChanged)
         window.api.scenario
-          .saveImpact(project, scenes)
+          .saveImpact(project, scenes, changedFolders)
           .then((value) => {
             if (!cancelled) setImpact(value);
           })
@@ -178,7 +194,7 @@ export function useScenario() {
       cancelled = true;
       clearTimeout(handle);
     };
-  }, [scenes, selected, project, scenesDirty, describeError]);
+  }, [scenes, selected, project, documentChanged, changedFolders, describeError]);
 
   const cast = view?.cast ?? null;
   const entityOptions = useMemo(() => (cast?.entities ?? []).map((e) => ({ id: e.id, label: e.name, images: e.images.length > 0, kind: e.kind })), [cast]);
@@ -203,6 +219,7 @@ export function useScenario() {
     const next = await window.api.scenario.view(project);
     if (activeProject.current !== project) return;
     setView(next);
+    setFolders(next.previousFolders);
     setScenes(structuredClone(next.scenes));
     setSelected((current) => (next.scenes?.scenes.some((shot) => shot.id === current) ? current : (next.scenes?.scenes[0]?.id ?? null)));
     await refresh();
@@ -214,13 +231,14 @@ export function useScenario() {
       setInvalidNumbers(new Set());
       setDiscardRevision((current) => current + 1);
       setScenes(structuredClone(view?.scenes ?? null));
+      setFolders(view?.previousFolders ?? []);
       return true;
     }
     if (!numberInputsValid) {
       notify(scenarioTexts.toolbar.fixNumberInput, 'warning');
       return false;
     }
-    if (scenesDirty && scenes) return requestScenesSave('production', true);
+    if (scenesDirty) return requestScenesSave('production', true);
     return activeProject.current === project;
   };
 
@@ -244,17 +262,23 @@ export function useScenario() {
 
   // Записывает черновик и версию производства, по которым показан список затронутых планов. keep — принятые планы, которые
   // остаются принятыми при обычном сохранении (выбор «Оставить принятым» в окне подтверждения).
-  const writeScenes = async (draft: ScenesFile, mode: ScenesSaveMode, keep: string[], productionVersion: string): Promise<boolean> => {
-    const saved =
-      mode === 'production' && keep.length
-        ? await window.api.scenario.saveScenesKeeping(project, draft, keep, productionVersion)
-        : await window.api.scenario.saveScenes(project, draft, mode, productionVersion);
+  const writeScenes = async (draft: ScenarioDraft, mode: ScenesSaveMode, keep: string[], productionVersion: string): Promise<boolean> => {
+    const saved = await publishDraft(project, draft, mode, keep, productionVersion);
+    const savedFolders = draft.foldersChanged ? draft.folders.map(({ path }, index) => ({ part: saved.story!.previousParts![index], path })) : draft.folders;
     // Проблемы записанного сценария нужны сразу: фоновая проверка черновика могла ещё не закончиться.
-    const found = saved.scenes.length ? [] : await window.api.scenario.validateScenes(project, saved).catch((error: unknown) => [describeError(error)]);
+    const found =
+      draft.foldersOnly || saved.scenes.length
+        ? []
+        : await window.api.scenario.validateScenes(project, saved).catch((error: unknown) => [describeError(error)]);
     if (activeProject.current !== project) return false;
     // Обновляем основу страховки, но не стираем правки, поступившие после снимка для Save/диалога.
-    setScenes((current) => (current === draft ? saved : current));
-    setView((current) => scenesSavedView(current, saved));
+    setFolders((current) => (current === draft.folders ? savedFolders : current));
+    setScenes((current) => {
+      if (current === draft.scenes) return saved;
+      // Поздняя правка камеры не должна вернуть прежний список при следующей записи.
+      return current && draft.foldersChanged ? { ...current, story: saved.story } : current;
+    });
+    setView((current) => scenesSavedView(current, saved, savedFolders, draft.foldersOnly));
     setImpact(null);
     await refresh();
     // Черновик частей с проблемами записан: это не ошибка, список остаётся над частями.
@@ -262,22 +286,27 @@ export function useScenario() {
     else notify(mode === 'keep' ? scenarioTexts.notice.scenesSavedKeep : scenarioTexts.notice.scenesSaved, 'success');
     // После refresh редактор уже мог принять нормализованный ответ saved. Только третий снимок означает
     // позднюю правку: она остаётся в страховке и требует отдельного решения перед продолжением.
-    return activeProject.current === project && (scenesRef.current === draft || scenesRef.current === saved);
+    return (
+      activeProject.current === project &&
+      (scenesRef.current === draft.scenes || scenesRef.current === saved) &&
+      (foldersRef.current === draft.folders || foldersRef.current === savedFolders)
+    );
   };
 
   // Перед записью расчёт повторяется. Обычная кнопка заканчивает обработку открытием окна;
   // проверка, утверждение и проход ждут подтверждённой записи того же снимка и версии производства.
   const requestScenesSave = async (mode: ScenesSaveMode, waitForConfirmation = false): Promise<boolean> => {
-    if (!scenes) return false;
     // Любой вход сохранения, включая продолжение агентного действия, проверяет видимый числовой ввод.
     if (!numberInputsValid) {
       notify(scenarioTexts.toolbar.fixNumberInput, 'warning');
       return false;
     }
-    const draft = scenes;
     setBusy(true);
     try {
-      const value = await window.api.scenario.saveImpact(project, draft);
+      if (foldersOnly) return mode === 'production' && (await writeScenes({ scenes, folders, foldersChanged: true, foldersOnly }, mode, [], ''));
+      if (!scenes) return false;
+      const draft: ScenarioDraft = { scenes, folders, foldersChanged, foldersOnly };
+      const value = await window.api.scenario.saveImpact(project, scenes, changedFolders);
       if (activeProject.current !== project) return false;
       setImpact(value);
       // Окно и «Без производства» имеют смысл, только если перенос сохранит пригодные материалы:
@@ -286,7 +315,7 @@ export function useScenario() {
       if (!keepable && mode === 'production') return await writeScenes(draft, mode, [], value.productionVersion);
       else if (mode === 'keep' && !keepable) notify(KEEP_NOTHING_REASON, 'info');
       else {
-        const request = { mode, scenes: draft, shots: value.shots, productionVersion: value.productionVersion };
+        const request = { mode, ...draft, shots: value.shots, productionVersion: value.productionVersion };
         if (waitForConfirmation)
           return new Promise<boolean>((resolve) => {
             workflowSave.current = resolve;
@@ -310,7 +339,7 @@ export function useScenario() {
     if (!saveRequest) return;
     setBusy(true);
     try {
-      const saved = await writeScenes(saveRequest.scenes, saveRequest.mode, keep, saveRequest.productionVersion);
+      const saved = await writeScenes(saveRequest, saveRequest.mode, keep, saveRequest.productionVersion);
       if (activeProject.current !== project) return;
       setSaveRequest(null);
       workflowSave.current?.(saved);
@@ -327,7 +356,7 @@ export function useScenario() {
     workflowSave.current = null;
   };
   // Последний известный расчёт; без него кнопка доступна, а нажатие пересчитывает затронутые планы.
-  const keepUseless = !!impact && !impact.shots.some((shot) => shot.produced && !shot.nothingToKeep);
+  const keepUseless = foldersOnly || (!!impact && !impact.shots.some((shot) => shot.produced && !shot.nothingToKeep));
 
   const retry = (): void => {
     load().catch((error) => setLoadError(describeError(error)));
@@ -355,6 +384,9 @@ export function useScenario() {
     propertiesOf,
     duration,
     scenesDirty,
+    foldersOnly,
+    folders,
+    setFolders,
     editorResetKey,
     numberInputsValid,
     setNumberValidity,

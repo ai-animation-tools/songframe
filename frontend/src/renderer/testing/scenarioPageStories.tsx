@@ -90,6 +90,8 @@ export interface ScenarioPageOptions {
   videoProvider?: boolean;
   /** Остался черновик прошлого запуска: у M03 расставлены камера и герой. */
   leftDraft?: boolean;
+  /** Страховка после выбора папок до первой записи списка. */
+  folderDraft?: boolean;
   /** Герой кастинга — машина (вид «Транспорт»): на карте у стоящей машины поле «куда смотрит передом». */
   vehicleHero?: boolean;
   /** Конфликт объединения с M02: источник удаляется прямо, через M04 или нарушается повтор same. */
@@ -443,6 +445,7 @@ function pageView(variant: ScenarioPageVariant, gapped: boolean): ScenarioView {
   const partsOnly: ScenesFile = { schema_version: 1, fps: DEFAULT_FPS, logline: plain.logline, sequences, scenes: [] };
   const duration = full.scenes.at(-1)!.end_frame_exclusive / DEFAULT_FPS;
   return {
+    previousFolders: [],
     scenes: variant === 'noScenario' ? null : variant === 'noShots' ? partsOnly : scenes,
     cast: pageCast(long),
     timing: pageTiming(duration, variant === 'noShots' || variant === 'noScenario' ? null : full, { schema_version: 1, logline: plain.logline, sequences }),
@@ -587,6 +590,7 @@ export function scenarioPageOptions({
   check = 'none',
   videoProvider = false,
   leftDraft = false,
+  folderDraft = false,
   vehicleHero = false,
   mergeStateConflict,
   constructorField = false
@@ -714,10 +718,18 @@ export function scenarioPageOptions({
       let failedSceneSave = false;
       let failedStart = false;
       // Запись сценария: части в нём — тоже входы утверждения пары, их изменение снимает утверждение.
-      const productionVersion = () => `scenario-production-${model.productionRevision}`;
-      const write = (scenes: ScenesFile, mode: ScenesSaveMode, keep: string[], expectedProduction: string): ScenesFile => {
+      const productionVersion = (folders?: ScenarioView['previousFolders']) =>
+        `scenario-production-${model.productionRevision}${folders ? JSON.stringify(folders) : ''}`;
+      const write = (
+        scenes: ScenesFile,
+        mode: ScenesSaveMode,
+        keep: string[],
+        expectedProduction: string,
+        folders?: ScenarioView['previousFolders'],
+        foldersOnly = false
+      ): ScenesFile => {
         // Проверка после задержки записи ловит смену материалов даже во время незавершённого сохранения.
-        if (!expectedProduction || expectedProduction !== productionVersion()) throw new Error(SCENARIO_PAGE_PRODUCTION_CHANGED);
+        if (!foldersOnly && expectedProduction !== productionVersion(folders)) throw new Error(SCENARIO_PAGE_PRODUCTION_CHANGED);
         if (failScenesSaveOnce && !failedSceneSave) {
           failedSceneSave = true;
           throw new Error('Не удалось сохранить сценарий. Изменения состояния остались в форме.');
@@ -726,9 +738,10 @@ export function scenarioPageOptions({
         model.scenesSaves.push(mode);
         model.kept.push(...keep);
         model.saved.scenes = structuredClone(scenes);
+        if (folders) model.saved.previousFolders = folders.map(({ path }, index) => ({ path, part: structuredClone(scenes.story!.previousParts![index]) }));
         model.productionRevision++;
         // Возвращаем путь из кастинга в записанном документе. Сообщения чтения остаются на месте.
-        if (model.saved.referencesStale && model.saved.scenes.references && model.saved.cast) {
+        if (!foldersOnly && model.saved.referencesStale && model.saved.scenes.references && model.saved.cast) {
           model.saved.scenes.references.hero.path = `source/${model.saved.cast.entities[0].images[0]}`;
           model.saved.referencesStale = false;
         }
@@ -800,6 +813,9 @@ export function scenarioPageOptions({
         if (shot)
           shot.viewpoint = { location: 'gate', side: 'south', size: 'medium', camera: { start: [0, -8] }, subjects: [{ entity: 'hero', start: [0, 3] }] };
         model.draft = draftEnvelope(document, model.saved.scenes, new Date('2026-11-20T09:15:00Z'));
+      }
+      if (folderDraft) {
+        model.draft = draftEnvelope({ document: null, folders: [{ part: { id: 'part-a', title: '' }, path: '/mock/Часть 1' }] }, model.saved.scenes);
       }
       const session: StoryApiSession = createStoryApi({
         // Отдельное окно вида из камеры: как Go, открытое окно сообщает о готовности, закрытие доходит до владельца.
@@ -891,7 +907,7 @@ export function scenarioPageOptions({
             ];
           },
           // Модель оценки показывает вместе постановку, кадры и общие правила из показанного черновика.
-          saveImpact: async (project, scenes) => {
+          saveImpact: async (project, scenes, folders) => {
             validate(project);
             const before = new Map((model.saved.scenes?.scenes ?? []).map((shot) => [shot.id, shot]));
             const directions = new Map((model.saved.scenes?.sequences ?? []).map((part) => [part.id, part.direction]));
@@ -918,7 +934,7 @@ export function scenarioPageOptions({
               return reasons.length === 1 && reasons[0] === texts.impactViewpoint ? texts.impactViewpointOnly : reasons.join(', ');
             };
             return {
-              productionVersion: productionVersion(),
+              productionVersion: productionVersion(folders),
               shots: scenes.scenes.flatMap((shot) => {
                 const reason = reasonFor(shot);
                 return reason
@@ -936,6 +952,13 @@ export function scenarioPageOptions({
                   : [];
               })
             };
+          },
+          saveWithPrevious: async (project, scenes, folders, mode, keep, version) => {
+            validate(project);
+            const base = scenes ?? model.saved.scenes ?? { schema_version: 1, fps: DEFAULT_FPS, logline: '', sequences: [], scenes: [] };
+            const rows = folders.map(({ part, path }) => ({ path, part: { ...part, title: part.title || 'Первый клип', snapshot: 'sample' } }));
+            const next = { ...base, story: { ...base.story, previousParts: rows.map((row) => row.part) } };
+            return write(next, mode, keep, version, folders, scenes === null);
           },
           saveScenes: async (project, scenes, mode, version) => {
             validate(project);

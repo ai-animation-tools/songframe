@@ -3,5 +3,5 @@
 
 export type {
     Brief,
-    View
+    PreviousPart
 } from "./models.js";

@@ -20,13 +20,14 @@ export interface ScenarioSaveState {
   /** В сценарии есть планы: без них проблемы частей не мешают сохранению, а пересчитывать нечего. */
   hasShots: boolean;
   scenesDirty: boolean;
+  foldersOnly?: boolean;
   /** Карта references сценария устарела после изменения кастинга: сохранение доступно без правок и обновит её. */
   referencesStale: boolean;
   problems: string[];
 }
 
 /** Доступность сохранения и её причина для подсказки; blocking — проблемы, которые надо исправить до записи. */
-function saveAvailability({ scenes, busy, hasShots, scenesDirty, referencesStale, problems, numberInputsValid = true }: ScenarioSaveState): {
+function saveAvailability({ scenes, busy, hasShots, scenesDirty, foldersOnly, referencesStale, problems, numberInputsValid = true }: ScenarioSaveState): {
   disabled: boolean;
   reason: string | null;
   shownProblems: number;
@@ -35,8 +36,8 @@ function saveAvailability({ scenes, busy, hasShots, scenesDirty, referencesStale
   const savable = scenesDirty || (hasShots && referencesStale);
   const shownProblems = scenes ? problems.length : 0;
   // Сценарий из одних частей сохраняется черновиком и с проблемами; с планами проблемы надо исправить.
-  const blocking = hasShots ? shownProblems : 0;
-  const disabled = busy || !scenes || !savable || blocking > 0 || !numberInputsValid;
+  const blocking = hasShots && !foldersOnly ? shownProblems : 0;
+  const disabled = busy || (!scenes && !foldersOnly) || !savable || blocking > 0 || !numberInputsValid;
   // Причина недоступности сохранения видна в подсказке, даже если список проблем прокручен из вида.
   const reason = busy
     ? BUSY_REASON
@@ -67,6 +68,7 @@ export function ScenarioToolbar({
   busy,
   hasShots,
   scenesDirty,
+  foldersOnly,
   referencesStale,
   problems,
   saveScenes,
@@ -79,6 +81,7 @@ export function ScenarioToolbar({
   /** В сценарии есть планы: без них проблемы частей не мешают сохранению, а пересчитывать нечего. */
   hasShots: boolean;
   scenesDirty: boolean;
+  foldersOnly?: boolean;
   /** Карта references сценария устарела после изменения кастинга: сохранение доступно без правок и обновит её. */
   referencesStale: boolean;
   problems: string[];
@@ -87,7 +90,7 @@ export function ScenarioToolbar({
   /** По последнему расчёту черновик не затрагивает планы с принятым комплектом или пакетом. */
   keepUseless: boolean;
 }): ReactElement {
-  const state: ScenarioSaveState = { scenes, busy, hasShots, scenesDirty, referencesStale, problems, numberInputsValid };
+  const state: ScenarioSaveState = { scenes, busy, hasShots, scenesDirty, foldersOnly, referencesStale, problems, numberInputsValid };
   const { disabled: saveDisabled, reason: saveReason, shownProblems } = saveAvailability(state);
   // «Без производства» имеет смысл, только когда сохранение затрагивает планы с материалами.
   const keepDisabled = saveDisabled || keepUseless;

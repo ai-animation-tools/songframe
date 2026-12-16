@@ -94,6 +94,7 @@ export type {
     ProviderBalance,
     SavedLookInput,
     SavedLooksView,
+    ScenarioView,
     ShotLook,
     ShotLooksView
 } from "./models.js";

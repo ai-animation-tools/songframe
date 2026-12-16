@@ -20,13 +20,27 @@ import * as json$0 from "../../../encoding/json/models.js";
 import * as scenario$0 from "../scenario/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as scenarioworkflow$0 from "../scenarioworkflow/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as scenesave$0 from "../scenesave/models.js";
+
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
 
 /**
  * Brief — scenario.brief: врезка непрерывности плана в фазе before или after.
  */
 export function Brief(project: string, input: json$0.RawMessage, shot: string, phase: string): $CancellablePromise<scenario$0.Brief> {
     return $Call.ByID(798809886, project, input, shot, phase);
+}
+
+/**
+ * PreviousImpact — оценка постановки при одновременной правке списка.
+ */
+export function PreviousImpact(project: string, input: json$0.RawMessage, folders: scenarioworkflow$0.PreviousFolder[]): $CancellablePromise<scenesave$0.VersionedImpact> {
+    return $Call.ByID(2345190057, project, input, folders);
 }
 
 /**
@@ -57,6 +71,13 @@ export function SaveScenesKeeping(project: string, input: json$0.RawMessage, kee
 }
 
 /**
+ * SaveWithPrevious — запись изменённого списка с постановкой или отдельно (input = null).
+ */
+export function SaveWithPrevious(project: string, input: json$0.RawMessage, folders: scenarioworkflow$0.PreviousFolder[], mode: string, keep: string[], version: string): $CancellablePromise<json$0.RawMessage> {
+    return $Call.ByID(2780480038, project, input, folders, mode, keep, version);
+}
+
+/**
  * Status — scenario.status: missing, empty, invalid или ready.
  */
 export function Status(project: string): $CancellablePromise<string> {
@@ -71,8 +92,8 @@ export function ValidateScenes(project: string, input: json$0.RawMessage): $Canc
 }
 
 /**
- * View — scenario.view: документы сценария, разметка, строки текста и проблемы без записи.
+ * View — scenario.view: пути подбираются по той же версии списка, что видит автор.
  */
-export function View(project: string): $CancellablePromise<scenario$0.View> {
+export function View(project: string): $CancellablePromise<$models.ScenarioView> {
     return $Call.ByID(754021663, project);
 }

@@ -697,7 +697,13 @@ export function createApi(b: Bindings): Api {
     call('scenario.saveScenes', async () => (await b.scenario()).SaveScenes(project, scenes, mode, productionVersion));
   api.scenario.saveScenesKeeping = (project, scenes, keep, productionVersion) =>
     call('scenario.saveScenesKeeping', async () => (await b.scenario()).SaveScenesKeeping(project, scenes, keep, productionVersion));
-  api.scenario.saveImpact = (project, scenes) => call('scenario.saveImpact', async () => impactOf(await (await b.scenario()).SaveImpact(project, scenes)));
+  api.scenario.saveWithPrevious = (project, scenes, folders, mode, keep, version) =>
+    call('scenario.saveWithPrevious', async () => (await b.scenario()).SaveWithPrevious(project, scenes, folders, mode, keep, version));
+  api.scenario.saveImpact = (project, scenes, folders) =>
+    call('scenario.saveImpact', async () => {
+      const service = await b.scenario();
+      return impactOf(folders ? await service.PreviousImpact(project, scenes, folders) : await service.SaveImpact(project, scenes));
+    });
   api.scenario.validateScenes = (project, scenes) => call('scenario.validateScenes', async () => (await b.scenario()).ValidateScenes(project, scenes));
   api.scenario.brief = (project, scenes, shot, phase) =>
     call('scenario.brief', async () => {

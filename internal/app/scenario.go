@@ -7,6 +7,7 @@ import (
 	"songframe/internal/dynvalue"
 	"songframe/internal/scenario"
 	"songframe/internal/scenarioapply"
+	"songframe/internal/scenarioworkflow"
 	"songframe/internal/scenesave"
 	"songframe/internal/wire"
 )
@@ -87,11 +88,14 @@ func (s *CastService) SaveImpact(project string, input json.RawMessage) (scenesa
 // ScenarioService реализует группу window.api.scenario: просмотр и готовность реестра,
 // сохранение сценария (с режимом production/keep и оценкой затронутых планов),
 // проверку черновика и врезку непрерывности. Без состояния; запись — через шлюз projectfs.
-type ScenarioService struct{ saver scenesave.Saver }
+type ScenarioService struct {
+	saver    scenesave.Saver
+	workflow *scenarioworkflow.Workflow
+}
 
 // NewScenarioService подключает сценарий к журналу каталога состояния приложения.
-func NewScenarioService(localDir string) *ScenarioService {
-	return &ScenarioService{saver: scenesave.Saver{Journal: scenarioapply.NewStore(localDir)}}
+func NewScenarioService(localDir string, workflow *scenarioworkflow.Workflow) *ScenarioService {
+	return &ScenarioService{workflow: workflow, saver: scenesave.Saver{Journal: scenarioapply.NewStore(localDir)}}
 }
 
 // Status — scenario.status: missing, empty, invalid или ready.
@@ -99,9 +103,46 @@ func (s *ScenarioService) Status(project string) string {
 	return string(scenario.RegistryStatus(project))
 }
 
-// View — scenario.view: документы сценария, разметка, строки текста и проблемы без записи.
-func (s *ScenarioService) View(project string) (scenario.View, error) {
-	return wire.Done(scenario.ViewProject(project))
+// ScenarioView дополняет документы проекта локальными путями редактора.
+// Ошибка привязок не должна закрывать доступ к планам.
+type ScenarioView struct {
+	scenario.View
+	PreviousFolders []scenarioworkflow.PreviousFolder `json:"previousFolders"`
+}
+
+// View — scenario.view: пути подбираются по той же версии списка, что видит автор.
+func (s *ScenarioService) View(project string) (ScenarioView, error) {
+	base, err := scenario.ViewProject(project)
+	view := ScenarioView{View: base}
+	if err != nil {
+		return wire.Fill(view), err
+	}
+	scenes, err := parseDocument(base.Scenes)
+	if err == nil {
+		view.PreviousFolders, err = s.workflow.PreviousFolders(project, scenes)
+	}
+	if err != nil {
+		view.Problems = append(view.Problems, err.Error())
+	}
+	return wire.Fill(view), nil
+}
+
+// PreviousImpact — оценка постановки при одновременной правке списка.
+func (s *ScenarioService) PreviousImpact(project string, input json.RawMessage, folders []scenarioworkflow.PreviousFolder) (scenesave.VersionedImpact, error) {
+	value, err := parseDocument(input)
+	if err != nil {
+		return wire.Fill(scenesave.VersionedImpact{}), err
+	}
+	return wire.Done(s.workflow.PreviousImpact(project, value, folders))
+}
+
+// SaveWithPrevious — запись изменённого списка с постановкой или отдельно (input = null).
+func (s *ScenarioService) SaveWithPrevious(project string, input json.RawMessage, folders []scenarioworkflow.PreviousFolder, mode string, keep []string, version string) (json.RawMessage, error) {
+	value, err := parseDocument(input)
+	if err != nil {
+		return json.RawMessage("null"), err
+	}
+	return wire.Done(document(s.workflow.SaveWithPrevious(project, value, folders, mode, keep, version)))
 }
 
 // SaveScenes — scenario.saveScenes: запись реестра; mode=keep переносит новые отпечатки в

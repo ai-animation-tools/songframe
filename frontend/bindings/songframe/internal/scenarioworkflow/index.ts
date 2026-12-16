@@ -18,6 +18,7 @@ export type {
     EntityImage,
     EntityShotsRow,
     EntityShotsView,
+    PreviousFolder,
     Proposal,
     SideCount,
     StartInput,

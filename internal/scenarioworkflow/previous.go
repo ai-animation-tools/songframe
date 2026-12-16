@@ -19,21 +19,21 @@ import (
 	"songframe/internal/store"
 )
 
-// previousFolder — строка локального черновика. Повторный выбор меняет
+// PreviousFolder — строка локального черновика. Повторный выбор меняет
 // только Path. Для новой строки ключ создаётся один раз до перестановок.
-type previousFolder struct {
-	Part scenario.PreviousPart
-	Path string
+type PreviousFolder struct {
+	Part scenario.PreviousPart `json:"part"`
+	Path string                `json:"path"`
 }
 
 // newPreviousFolder назначает ключ до первого чтения выбранной папки.
-func newPreviousFolder(path string) previousFolder {
-	return previousFolder{Part: scenario.PreviousPart{ID: randomUUID()}, Path: path}
+func newPreviousFolder(path string) PreviousFolder {
+	return PreviousFolder{Part: scenario.PreviousPart{ID: randomUUID()}, Path: path}
 }
 
-// previousFolders восстанавливает список даже без привязок на этой машине.
+// PreviousFolders восстанавливает список даже без привязок на этой машине.
 // Отсутствие списка не требует доступа к профилю или другим проектам.
-func (w *Workflow) previousFolders(project string, scenes any) ([]previousFolder, error) {
+func (w *Workflow) PreviousFolders(project string, scenes any) ([]PreviousFolder, error) {
 	story, err := scenario.StoryOf(scenes)
 	if err != nil {
 		return nil, err
@@ -42,7 +42,7 @@ func (w *Workflow) previousFolders(project string, scenes any) ([]previousFolder
 	if story != nil {
 		items = arrayItems(story.Value("previousParts"))
 	}
-	result := make([]previousFolder, len(items))
+	result := make([]PreviousFolder, len(items))
 	if len(items) == 0 {
 		return result, nil
 	}
@@ -56,7 +56,7 @@ func (w *Workflow) previousFolders(project string, scenes any) ([]previousFolder
 			Title:    optionalString(dynvalue.Get(item, "title")),
 			Snapshot: optionalString(dynvalue.Get(item, "snapshot")),
 		}
-		result[i] = previousFolder{Part: part, Path: paths[part.ID]}
+		result[i] = PreviousFolder{Part: part, Path: paths[part.ID]}
 	}
 	return result, nil
 }
@@ -74,7 +74,7 @@ type previousSource struct {
 
 // readPreviousParts сохраняет порядок автора и область имён каждого клипа.
 // Вызывать без блокировки текущего проекта. Каждая часть читается отдельно.
-func readPreviousParts(project string, folders []previousFolder) ([]previousSource, error) {
+func readPreviousParts(project string, folders []PreviousFolder) ([]previousSource, error) {
 	result := make([]previousSource, 0, len(folders))
 	if len(folders) == 0 {
 		return result, nil
@@ -101,7 +101,7 @@ func readPreviousParts(project string, folders []previousFolder) ([]previousSour
 
 // readPreviousSource сверяет сами папки, включая ссылки и разное написание
 // одного пути. Обычное открытие проекта запустило бы восстановление журналов.
-func readPreviousSource(folder previousFolder, current os.FileInfo, seen []os.FileInfo) (previousSource, os.FileInfo, error) {
+func readPreviousSource(folder PreviousFolder, current os.FileInfo, seen []os.FileInfo) (previousSource, os.FileInfo, error) {
 	if !filepath.IsAbs(folder.Path) {
 		return previousSource{}, nil, errors.New("Выберите папку этого клипа заново.")
 	}
@@ -141,7 +141,7 @@ func readPreviousSource(folder previousFolder, current os.FileInfo, seen []os.Fi
 // capturePreviousSource читает документы и оригиналы выбранных видов. Журналы
 // в профиле адресуются абсолютным путём, поэтому при выборе через ссылку
 // проверяем и выбранный путь, и фактическую папку под общей блокировкой.
-func capturePreviousSource(root string, folder previousFolder) (previousSource, error) {
+func capturePreviousSource(root string, folder PreviousFolder) (previousSource, error) {
 	lock := projectfs.LockProject(root)
 	defer lock.Unlock()
 	paths := []string{root}

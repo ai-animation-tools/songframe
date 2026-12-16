@@ -23,7 +23,7 @@ import { unsavedDraftsReason } from './shotNavigation';
 import { maxVideoSeconds } from '@shared/media-providers';
 
 /**
- * Страница сценария: один черновик plan/scenes.json (блок «Общие правила и части» над планами), проходы агента по
+ * Страница сценария: общий черновик сценария и списка предыдущих клипов, проходы агента по
  * сценарию, проверка сценария агентом и сохранение с учётом производства. Пока планов нет, блок частей раскрыт, а на
  * месте планов — подсказка о втором проходе агента.
  */
@@ -115,6 +115,7 @@ export function ScenarioPage(): ReactElement {
           busy={busy || workflow.busy}
           hasShots={hasShots}
           scenesDirty={scenesDirty}
+          foldersOnly={scenario.foldersOnly}
           referencesStale={view.referencesStale}
           problems={problems}
           saveScenes={saveScenes}
@@ -230,6 +231,7 @@ export function ScenarioPage(): ReactElement {
                   busy: busy || workflow.busy,
                   hasShots,
                   scenesDirty,
+                  foldersOnly: scenario.foldersOnly,
                   referencesStale: view.referencesStale,
                   problems
                 }}

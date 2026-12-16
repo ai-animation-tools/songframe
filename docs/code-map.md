@@ -163,7 +163,7 @@
 
 | Страница | Назначение |
 | --- | --- |
-| [`ScenarioPage`](../frontend/src/renderer/pages/ScenarioPage/ScenarioPage.tsx) | Страница сценария: один черновик plan/scenes.json (блок «Общие правила и части» над планами), проходы агента по сценарию, проверка сценария агентом и сохранение с учётом производства. |
+| [`ScenarioPage`](../frontend/src/renderer/pages/ScenarioPage/ScenarioPage.tsx) | Страница сценария: общий черновик сценария и списка предыдущих клипов, проходы агента по сценарию, проверка сценария агентом и сохранение с учётом производства. |
 
 Сервисы и окна в `internal/app`: [`internal/app/scenario.go`](../internal/app/scenario.go), [`internal/app/scenario_workflow.go`](../internal/app/scenario_workflow.go).
 

@@ -16,7 +16,15 @@ import (
 // Saver публикует обычное сохранение страницы тем же журналом, что сценарные предложения.
 // Каталог состояния передаёт оболочка: после аварии резерв найдёт уже существующий Recover.
 // Функции пакета без Saver предназначены для подготовки результата в отдельной копии.
-type Saver struct{ Journal scenarioapply.Store }
+type Saver struct {
+	Journal scenarioapply.Store
+	// PreviousDraft связывает выбор по планам с порядком и путями черновика.
+	// Эти данные участвуют только в версии, в документ проекта не попадают.
+	PreviousDraft string
+	// PublishPrevious под блокировкой проекта оборачивает запись журнала
+	// заменой привязок профиля с откатом при отказе.
+	PublishPrevious func(publish func() error) error
+}
 
 // beforeSavePublish позволяет проверить поздний отказ и изменение проекта после подготовки.
 var beforeSavePublish = func(string) error { return nil }
@@ -52,7 +60,7 @@ func (s Saver) publish(project string, input any, kind, expectedVersion string, 
 		if err != nil {
 			return err
 		}
-		if expectedVersion != saveVersion(snapshot, paths, kind, input) {
+		if expectedVersion != saveVersion(snapshot, paths, kind, s.versionInput(input)) {
 			return errSaveVersionChanged
 		}
 		return snapshot.CopyTo(project, stage)
@@ -83,7 +91,13 @@ func (s Saver) publish(project string, input any, kind, expectedVersion string, 
 	if len(changes) > 0 {
 		defer lock.Changed()
 	}
-	if err := s.Journal.PublishLocked(project, changes); err != nil {
+	publish := func() error { return s.Journal.PublishLocked(project, changes) }
+	if s.PublishPrevious != nil {
+		err = s.PublishPrevious(publish)
+	} else {
+		err = publish()
+	}
+	if err != nil {
 		return nil, err
 	}
 	return result, nil
@@ -141,27 +155,42 @@ func (s Saver) SaveCastKeeping(project string, input any, keep []string, expecte
 	return s.publish(project, input, "cast", expectedVersion, func(stage string) (*dynvalue.Object, error) { return SaveCastKeeping(stage, input, keep) })
 }
 
+// SaveWithPrevious проверяет версию исходного черновика. Подписи и снимки
+// добавляются в копию только для записи и не влияют на отпечатки постановки.
+func (s Saver) SaveWithPrevious(project string, input any, parts []scenario.PreviousPart, mode string, keep []string, expectedVersion string) (*dynvalue.Object, error) {
+	return s.publish(project, input, "scenario", expectedVersion, func(stage string) (*dynvalue.Object, error) {
+		next, err := scenario.WithPreviousParts(input, parts, 0)
+		if err != nil {
+			return nil, err
+		}
+		if mode == ModeProduction {
+			return SaveScenesKeeping(stage, next, keep)
+		}
+		return SaveScenesWithMode(stage, next, mode)
+	})
+}
+
 // PreviousPartsChange готовит единственную возможную замену по списку клипов.
 // Вызывающий читает current и публикует результат под одной блокировкой.
 // Полный PrepareScenes здесь изменил бы даже нетронутые направления и секунды.
-func PreviousPartsChange(project string, current any, parts []scenario.PreviousPart) ([]scenarioapply.Change, error) {
+func PreviousPartsChange(project string, current any, parts []scenario.PreviousPart) (*dynvalue.Object, []scenarioapply.Change, error) {
 	var fps int
 	if current == nil {
 		var err error
 		fps, err = projectfile.FrameRate(project)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	next, err := scenario.WithPreviousParts(current, parts, float64(fps))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	// Повторная привязка перенесённой папки может изменить только профиль.
 	// В этом случае сохраняем даже исходное форматирование документа.
 	if dynvalue.DeepStrictEqual(dynvalue.GetPath(current, "story", "previousParts"),
 		dynvalue.GetPath(next, "story", "previousParts")) {
-		return nil, nil
+		return next, nil, nil
 	}
-	return []scenarioapply.Change{{Path: "plan/scenes.json", Next: scenario.Encode(next)}}, nil
+	return next, []scenarioapply.Change{{Path: "plan/scenes.json", Next: scenario.Encode(next)}}, nil
 }

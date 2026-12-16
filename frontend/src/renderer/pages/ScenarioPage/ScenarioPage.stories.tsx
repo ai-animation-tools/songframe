@@ -1906,6 +1906,55 @@ export const NeutralAgentTreatment: Story = {
   }
 };
 
+/** Проверяем границу восстановления, пока выбор папок не участвует в запусках агента. */
+export const PreviousDraft: Story = {
+  name: 'Предыдущие клипы · восстановление списка без сценария, отказ и повтор',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ variant: 'noScenario', folderDraft: true, failScenesSaveOnce: true }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    await expect(saveButton(screen)).toBeDisabled();
+    await userEvent.click(await screen.findByRole('button', { name: commonTexts.draft.restore }));
+    await expect(unsavedChip(screen)).toBeInTheDocument();
+    await userEvent.click(saveButton(screen));
+    await screen.findByText('Не удалось сохранить сценарий. Изменения состояния остались в форме.');
+    await expect(scenarioStateInspection().saved.scenes).toBeNull();
+    await expect(unsavedChip(screen)).toBeInTheDocument();
+    await userEvent.click(saveButton(screen));
+    await waitFor(() => expect(unsavedChip(screen)).not.toBeInTheDocument());
+    await expect(scenarioStateInspection().saved.scenes).toMatchObject({
+      scenes: [],
+      sequences: [],
+      story: { previousParts: [{ id: 'part-a', title: 'Первый клип' }] }
+    });
+    await expect(scenarioStateInspection().draft).toBeNull();
+  }
+};
+
+export const PreviousWithDirection: Story = {
+  name: 'Предыдущие клипы · совместная правка части, отмена и выбор по планам',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ variant: 'produced', folderDraft: true }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    await userEvent.click(await screen.findByRole('button', { name: commonTexts.draft.restore }));
+    await expect(screen.getByRole('button', { name: scenarioTexts.toolbar.saveWithoutProduction })).toBeDisabled();
+    await changeProducedPart(screen);
+    await userEvent.click(saveButton(screen));
+    const dialog = within(await screen.findByRole('dialog', { name: scenarioTexts.save.productionTitle }));
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(scenarioStateInspection().saves).toHaveLength(0);
+    await expect(unsavedChip(screen)).toBeInTheDocument();
+    await userEvent.click(saveButton(screen));
+    await keepSecondShot(within(await screen.findByRole('dialog', { name: scenarioTexts.save.productionTitle })));
+    await waitFor(() => expect(screen.getByTestId('page-model-saves')).toHaveTextContent('Оставлены принятыми: M02.'));
+    await expect(scenarioStateInspection().saved.previousFolders[0].path).toBe('/mock/Часть 1');
+    await expect(scenarioStateInspection().saved.scenes?.story?.previousParts?.[0].id).toBe('part-a');
+    await expect(unsavedChip(screen)).not.toBeInTheDocument();
+  }
+};
+
 export const ViewpointDraftRestore: Story = {
   name: 'Точка съёмки · черновик прошлого запуска восстанавливает расстановку',
   tags: ['!autodocs', 'ci'],

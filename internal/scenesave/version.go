@@ -59,7 +59,15 @@ func (s Saver) evaluate(project string, input any, kind string, impact func(stri
 	if err != nil {
 		return VersionedImpact{}, err
 	}
-	return VersionedImpact{Shots: value.Shots, ProductionVersion: saveVersion(snapshot, paths, kind, input)}, nil
+	return VersionedImpact{Shots: value.Shots, ProductionVersion: saveVersion(snapshot, paths, kind, s.versionInput(input))}, nil
+}
+
+// versionInput включает в подтверждение также удаление всех строк списка.
+func (s Saver) versionInput(input any) any {
+	if s.PreviousDraft == "" {
+		return input
+	}
+	return &dynvalue.Array{Items: []any{input, s.PreviousDraft}}
 }
 
 // saveVersion связывает выбранные производственные входы, вид редактора и канонический

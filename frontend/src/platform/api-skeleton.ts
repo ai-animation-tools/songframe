@@ -218,6 +218,7 @@ export function apiSkeleton(): Api {
       status: stub('scenario.status'),
       view: stub('scenario.view'),
       saveScenes: stub('scenario.saveScenes'),
+      saveWithPrevious: stub('scenario.saveWithPrevious'),
       saveScenesKeeping: stub('scenario.saveScenesKeeping'),
       saveImpact: stub('scenario.saveImpact'),
       validateScenes: stub('scenario.validateScenes'),

@@ -294,7 +294,7 @@ func run() error {
 		application.NewService(shell.NewSourcesService(ffprobePath(componentManager), profilePath)),
 		application.NewService(shell.NewSavedLooksService(productionWorkflow)),
 		application.NewService(shell.NewCastService(profilePath)), application.NewService(shell.NewSchemesService()),
-		application.NewService(shell.NewScenarioService(profilePath)),
+		application.NewService(shell.NewScenarioService(profilePath, scenarioWorkflow)),
 		application.NewService(shell.NewToolsService()), application.NewService(shell.NewChecksService(jobManager)),
 		application.NewService(shell.NewAgentsService(agentSettings, agentManager, aiAccess)), application.NewService(shell.NewAIService(aiAccess)),
 		application.NewService(spendService),

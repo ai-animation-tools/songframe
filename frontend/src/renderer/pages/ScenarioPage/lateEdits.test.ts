@@ -39,7 +39,15 @@ const shot: SceneShot = {
   state_changes: {},
   viewpoint: { location: 'room', side: 'south', size: 'medium', fov: 40, camera: { start: [0, -4] } }
 };
-const api = { view: vi.fn(), validateScenes: vi.fn(), saveImpact: vi.fn(), saveScenes: vi.fn(), saveScenesKeeping: vi.fn(), brief: vi.fn(async () => null) };
+const api = {
+  view: vi.fn(),
+  validateScenes: vi.fn(),
+  saveImpact: vi.fn(),
+  saveWithPrevious: vi.fn(),
+  saveScenes: vi.fn(),
+  saveScenesKeeping: vi.fn(),
+  brief: vi.fn(async () => null)
+};
 const projects = { readDraft: vi.fn(), writeDraft: vi.fn(), removeDraft: vi.fn() };
 let harness: HookHarness;
 let disk: string;
@@ -52,6 +60,7 @@ async function loaded() {
   return render();
 }
 const initialView: ScenarioView = {
+  previousFolders: [],
   scenes: base,
   cast: null,
   duration: 10,
@@ -495,5 +504,124 @@ describe('отдельная камера', () => {
     camera(null);
     listener({ session, message: { type: 'fov', fov: 70 } });
     expect(onFov).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('общий черновик предыдущих клипов и сценария', () => {
+  const first = { part: { id: 'a', title: 'Маяк' }, path: '/clips/Вечер' };
+  const second = { part: { id: 'b', title: 'Порт' }, path: '/clips/Утро' };
+  const folders = [first, second];
+  const saved = { ...base, story: { previousParts: folders.map((row) => row.part) } };
+  const existing = { ...initialView, scenes: saved, previousFolders: folders, referencesStale: true };
+
+  it('сохраняет только путь без нормализации, оценки и сброса предупреждения о карте', async () => {
+    api.view.mockResolvedValueOnce(existing);
+    const state = await loaded();
+    const moved = [{ ...first, path: '/clips/Перенос' }, second];
+    state.setFolders(moved);
+    expect(render().foldersOnly).toBe(true);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(parseDraft(disk)?.document).toEqual({ document: null, folders: moved });
+    api.saveWithPrevious.mockResolvedValueOnce(saved);
+    expect(await render().resolveWorkflowDrafts('save')).toBe(true);
+    expect(api.saveImpact).not.toHaveBeenCalled();
+    expect(api.saveWithPrevious).toHaveBeenCalledWith(app.state.current, null, moved, 'production', [], '');
+    expect(render().view).toEqual({ ...existing, previousFolders: moved });
+    expect(render().scenesDirty).toBe(false);
+  });
+
+  it('восстанавливает список без сценария, не запускает проход после отказа и повторяет тот же ввод', async () => {
+    api.view.mockResolvedValue({ ...initialView, scenes: null });
+    (await loaded()).setFolders(folders);
+    render();
+    harness.unmount();
+    await settle();
+    harness = new HookHarness();
+    projects.readDraft.mockResolvedValueOnce(disk);
+    (await loaded()).draftBackup.restore();
+    expect(render().folders).toEqual(folders);
+    api.saveWithPrevious.mockRejectedValueOnce(new Error('Нет доступа')).mockResolvedValueOnce(saved);
+    expect(await render().resolveWorkflowDrafts('save')).toBe(false);
+    expect(render().view?.scenes).toBeNull();
+    expect(render().scenesDirty).toBe(true);
+    expect(await render().resolveWorkflowDrafts('save')).toBe(true);
+    expect(api.saveWithPrevious.mock.calls).toEqual(Array(2).fill([app.state.current, null, folders, 'production', [], '']));
+    expect(render().scenes).toEqual(saved);
+    await settle();
+    expect(disk).toBe('');
+  });
+
+  it('после перестановки и правки текста явная отмена возвращает обе основы и снимает страховку', async () => {
+    api.view.mockResolvedValueOnce(existing);
+    const state = await loaded();
+    const reversed = [second, first];
+    const draft = { ...saved, logline: 'Поворот' };
+    state.setFolders(reversed);
+    state.setScenes(draft);
+    render();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(parseDraft(disk)?.document).toEqual({ document: draft, folders: reversed });
+    expect(await render().resolveWorkflowDrafts('discard')).toBe(true);
+    expect(render()).toMatchObject({ scenes: saved, folders, scenesDirty: false });
+    await settle();
+    expect(disk).toBe('');
+    expect(api.saveWithPrevious).not.toHaveBeenCalled();
+  });
+
+  it('запоминает удаление всех строк на время выбора, после отказа повторяет запись вместе с keep', async () => {
+    api.view.mockResolvedValueOnce(existing);
+    const state = await loaded();
+    const draft = { ...saved, scenes: [shot] };
+    state.setFolders([]);
+    state.setScenes(draft);
+    api.saveImpact.mockResolvedValue({ productionVersion: 'shown', shots: [{ id: 'S01', produced: true, accepted: true }] });
+    const waiting = render().resolveWorkflowDrafts('save');
+    await settle();
+    expect(api.saveImpact).toHaveBeenCalledWith(app.state.current, draft, []);
+    const written = { ...draft, story: { previousParts: [] } };
+    api.saveWithPrevious.mockRejectedValueOnce(new Error('Отказ записи')).mockResolvedValueOnce(written);
+    await render().confirmSaveScenes(['S01']);
+    expect(render().saveRequest).toMatchObject({ scenes: draft, folders: [], productionVersion: 'shown' });
+    await render().confirmSaveScenes(['S01']);
+    expect(await waiting).toBe(true);
+    expect(api.saveWithPrevious.mock.calls).toEqual(Array(2).fill([app.state.current, draft, [], 'production', ['S01'], 'shown']));
+    expect(render()).toMatchObject({ scenes: written, folders: [], scenesDirty: false });
+  });
+
+  it('при восстановлении одной перестановки использует актуальную постановку проекта', async () => {
+    api.view.mockResolvedValueOnce(existing);
+    (await loaded()).setFolders([second, first]);
+    render();
+    harness.unmount();
+    await settle();
+    harness = new HookHarness();
+    const updated = { ...saved, logline: 'Постановка после возврата к точке истории' };
+    api.view.mockResolvedValueOnce({ ...existing, scenes: updated });
+    projects.readDraft.mockResolvedValueOnce(disk);
+    const reopened = await loaded();
+    expect(reopened.draftBackup.offer?.baseChanged).toBe(true);
+    reopened.draftBackup.restore();
+    expect(render()).toMatchObject({ scenes: updated, folders: [second, first], foldersOnly: true });
+  });
+
+  it('ответ записи не теряет позднюю правку камеры и не позволяет ей вернуть старый список', async () => {
+    const initial = { ...base, scenes: [shot] };
+    api.view.mockResolvedValueOnce({ ...initialView, scenes: initial });
+    const state = await loaded();
+    state.setFolders(folders);
+    const reply = deferred<ScenesFile>();
+    api.saveWithPrevious.mockReturnValueOnce(reply.promise);
+    const waiting = render().resolveWorkflowDrafts('save');
+    const late = { ...initial, scenes: [{ ...shot, viewpoint: { ...shot.viewpoint!, fov: 55 } }] };
+    render().setScenes(late);
+    render();
+    reply.resolve({ ...initial, story: saved.story });
+    expect(await waiting).toBe(false);
+    const merged = { ...late, story: saved.story };
+    expect(render().scenes).toEqual(merged);
+    api.saveScenes.mockResolvedValueOnce(merged);
+    await render().saveScenes('production');
+    expect(api.saveScenes).toHaveBeenCalledWith(app.state.current, merged, 'production', 'shown-version');
+    expect(api.saveWithPrevious).toHaveBeenCalledTimes(1);
   });
 });

@@ -342,6 +342,7 @@ export function createStoryApi(overrides: ApiOverrides = {}): StoryApiSession {
       status: guardedAsync(merged.scenario.status),
       view: guardedAsync(merged.scenario.view),
       saveScenes: guardedAsync(merged.scenario.saveScenes),
+      saveWithPrevious: guardedAsync(merged.scenario.saveWithPrevious),
       saveScenesKeeping: guardedAsync(merged.scenario.saveScenesKeeping),
       saveImpact: guardedAsync(merged.scenario.saveImpact),
       validateScenes: guardedAsync(merged.scenario.validateScenes),

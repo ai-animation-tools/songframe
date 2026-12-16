@@ -4,9 +4,6 @@
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as json$0 from "../../../encoding/json/models.js";
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
-import * as timing$0 from "../timing/models.js";
 
 /**
  * Brief — BriefResult контракта, ответ scenario.brief: вычисленное состояние плана на первом или
@@ -34,57 +31,11 @@ export interface Brief {
 }
 
 /**
- * View — ScenarioView контракта frontend/src/shared/types.ts, ответ scenario.view. Документы
- * проекта передаются как есть: их порядок ключей и неизвестные поля сохраняет редактор.
+ * PreviousPart хранит локальный для истории ключ источника и происхождение
+ * прочитанных материалов. До первого чтения снимка ещё нет.
  */
-export interface View {
-    /**
-     * Scenes — plan/scenes.json или null (нет файла, повреждён, ложное значение JSON): логлайн,
-     * части песни и планы одним документом.
-     */
-    "scenes": json$0.RawMessage;
-
-    /**
-     * Cast — кастинг с проекцией описаний (без дополнения словаря) или null.
-     */
-    "cast": json$0.RawMessage;
-
-    /**
-     * Timing — plan/audio/timing.json или null.
-     */
-    "timing": json$0.RawMessage;
-
-    /**
-     * Lyrics — строки source/text.md; пусто без текста.
-     */
-    "lyrics": timing$0.LyricsLine[];
-
-    /**
-     * Duration — длительность трека в секундах: duration_decoded разметки, затем опись, затем
-     * duration_container; значение берётся как есть (null, если ничего нет).
-     */
-    "duration": json$0.RawMessage;
-
-    /**
-     * TrackPath — абсолютный путь source/track.mp3 или null.
-     */
-    "trackPath": string | null;
-
-    /**
-     * Problems — сообщения чтения и проверки без предупреждения о расхождении карты.
-     */
-    "problems": string[];
-
-    /**
-     * ReferencesStale — карта references расходится с кастингом. Страница показывает
-     * предупреждение по этому признаку и разрешает сохранить планы без правок, если проверка пройдена.
-     */
-    "referencesStale": boolean;
-
-    /**
-     * VideoProvider — generation.video.provider проекта как есть; нет в ответе, если провайдер не
-     * выбран или настройки не читаются. По нему редактор планов берёт из реестра провайдеров предел
-     * длины одного запроса видео и предупреждает об объединении длиннее него.
-     */
-    "videoProvider"?: json$0.RawMessage;
+export interface PreviousPart {
+    "id": string;
+    "title": string;
+    "snapshot"?: string;
 }

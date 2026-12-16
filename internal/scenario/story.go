@@ -119,7 +119,9 @@ func WithPreviousParts(scenes any, parts []PreviousPart, fps float64) (*dynvalue
 // PreviousPart хранит локальный для истории ключ источника и происхождение
 // прочитанных материалов. До первого чтения снимка ещё нет.
 type PreviousPart struct {
-	ID, Title, Snapshot string
+	ID       string `json:"id"`
+	Title    string `json:"title"`
+	Snapshot string `json:"snapshot,omitempty"`
 }
 
 // WithOutline меняет только сюжет и единственный логлайн. Старый кастинг

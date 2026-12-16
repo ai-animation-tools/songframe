@@ -145,3 +145,21 @@ describe('window.api.cast и window.api.scenario', () => {
     });
   });
 });
+
+it('передаёт привязки отдельно от документа, включая удаление списка, версию и выбор по планам', async () => {
+  const folders = [{ part: { id: 'a', title: 'Маяк', snapshot: 'sample' }, path: '/часть' }];
+  const scenes = { logline: 'Порт', scenes: [] } as unknown as ScenesFile;
+  const View = vi.fn(async () => ({ scenes, previousFolders: folders }));
+  const PreviousImpact = vi.fn(async () => ({ productionVersion: 'review', shots: [] }));
+  const SaveWithPrevious = vi.fn(async () => scenes);
+  const api = createApi(bindings({ View, PreviousImpact, SaveWithPrevious })).scenario;
+  expect((await api.view('/клип')).previousFolders).toEqual(folders);
+  await api.saveWithPrevious('/клип', null, folders, 'production', [], '');
+  const impact = await api.saveImpact('/клип', scenes, []);
+  expect(PreviousImpact).toHaveBeenCalledWith('/клип', scenes, []);
+  await api.saveWithPrevious('/клип', scenes, [], 'production', ['M01'], impact.productionVersion);
+  expect(SaveWithPrevious.mock.calls).toEqual([
+    ['/клип', null, folders, 'production', [], ''],
+    ['/клип', scenes, [], 'production', ['M01'], 'review']
+  ]);
+});

@@ -357,7 +357,7 @@ func TestPreviousPartsChangePreservesStaging(t *testing.T) {
 	}
 	doc.Set("story", existing)
 	before := dynvalue.Stringify(doc)
-	changes, err := PreviousPartsChange(project, doc, []scenario.PreviousPart{{ID: "a", Title: "Маяк"}})
+	_, changes, err := PreviousPartsChange(project, doc, []scenario.PreviousPart{{ID: "a", Title: "Маяк"}})
 	if err != nil || len(changes) != 1 {
 		t.Fatal(err)
 	}

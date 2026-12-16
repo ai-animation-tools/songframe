@@ -425,7 +425,14 @@ export interface ResolvedState {
   after: EntityState;
 }
 
+/** Локальная строка редактора. В сценарий входит только part. */
+export interface PreviousFolder {
+  part: PreviousPart;
+  path: string;
+}
+
 export interface ScenarioView {
+  previousFolders: PreviousFolder[];
   scenes: ScenesFile | null;
   cast: CastFile | null;
   timing: TimingFile | null;

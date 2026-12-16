@@ -7,6 +7,9 @@ import * as json$0 from "../../../encoding/json/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as agents$0 from "../agents/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as scenario$0 from "../scenario/models.js";
 
 /**
  * AdviceItem — пункт рекомендаций по одной сущности: Entity — ID кастинга или "" для того, чего в
@@ -218,6 +221,15 @@ export interface EntityShotsRow {
 export interface EntityShotsView {
     "hasScenes": boolean;
     "rows": EntityShotsRow[];
+}
+
+/**
+ * PreviousFolder — строка локального черновика. Повторный выбор меняет
+ * только Path. Для новой строки ключ создаётся один раз до перестановок.
+ */
+export interface PreviousFolder {
+    "part": scenario$0.PreviousPart;
+    "path": string;
 }
 
 /**

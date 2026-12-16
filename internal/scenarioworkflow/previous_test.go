@@ -34,12 +34,12 @@ func previousProject(t *testing.T, name, appearance string) string {
 func TestStoryPreviousPartsReadOnly(t *testing.T) {
 	current := t.TempDir()
 	w := New(Options{LocalDir: filepath.Join(t.TempDir(), "Профиль"), Agents: &fakeAgents{}})
-	if folders, err := w.previousFolders(current, nil); err != nil || len(folders) != 0 {
+	if folders, err := w.PreviousFolders(current, nil); err != nil || len(folders) != 0 {
 		t.Fatal(folders, err)
 	}
 	a, b := previousProject(t, "Январь", "Плащ"), previousProject(t, "Август", "Китель")
 	writeFreshnessScheme(t, a, freshnessScheme)
-	folders := []previousFolder{newPreviousFolder(a), newPreviousFolder(b)}
+	folders := []PreviousFolder{newPreviousFolder(a), newPreviousFolder(b)}
 	before := workflowFiles(t, current)
 	first, second := workflowFiles(t, a), workflowFiles(t, b)
 	check := func(want ...string) []previousSource {
@@ -88,7 +88,7 @@ func TestStoryPreviousPartsPending(t *testing.T) {
 		t.Fatal("нет готового предложения", err)
 	}
 	current := t.TempDir()
-	folders := []previousFolder{newPreviousFolder(p.project)}
+	folders := []PreviousFolder{newPreviousFolder(p.project)}
 	before := workflowFiles(t, p.project)
 	source, err := readPreviousParts(current, folders)
 	if err != nil {
@@ -116,18 +116,18 @@ func TestStoryPreviousPartsRoundTrip(t *testing.T) {
 	old := previousProject(t, "Исходная", "Плащ")
 	w := New(Options{LocalDir: t.TempDir(), Agents: &fakeAgents{}})
 	folder := newPreviousFolder(old)
-	if err := w.savePreviousFolders(current, []previousFolder{folder}); err != nil {
+	if err := w.savePreviousFolders(current, []PreviousFolder{folder}); err != nil {
 		t.Fatal(err)
 	}
 	scenes := revisionScenes(t, current)
-	rows, err := w.previousFolders(current, scenes)
+	rows, err := w.PreviousFolders(current, scenes)
 	if err != nil || len(rows) != 1 || rows[0].Part.Snapshot == "" || rows[0].Part.ID != folder.Part.ID {
 		t.Fatal(rows, err)
 	}
 	part := rows[0].Part
-	reopen := func(path string) []previousFolder {
+	reopen := func(path string) []PreviousFolder {
 		t.Helper()
-		rows, err := w.previousFolders(current, revisionScenes(t, current))
+		rows, err := w.PreviousFolders(current, revisionScenes(t, current))
 		if err != nil || len(rows) != 1 || rows[0].Part != part || rows[0].Path != path {
 			t.Fatal(rows, err)
 		}
@@ -176,7 +176,7 @@ func TestStoryPreviousPartsRefusal(t *testing.T) {
 	first := previousProject(t, "Начало", "Китель")
 	check := func(t *testing.T, path, reason string) {
 		t.Helper()
-		folders := []previousFolder{newPreviousFolder(first), newPreviousFolder(path)}
+		folders := []PreviousFolder{newPreviousFolder(first), newPreviousFolder(path)}
 		got, err := readPreviousParts(current, folders)
 		if err == nil || len(got) != 0 || !strings.Contains(err.Error(), "№2") || !strings.Contains(err.Error(), reason) {
 			t.Fatalf("ожидался отказ %q для второй папки, получено %v", reason, err)
@@ -230,7 +230,7 @@ func TestStoryPreviousPartsProfileGate(t *testing.T) {
 			}
 			return nil
 		})
-		if _, err := readPreviousParts(current, []previousFolder{newPreviousFolder(link)}); err == nil ||
+		if _, err := readPreviousParts(current, []PreviousFolder{newPreviousFolder(link)}); err == nil ||
 			!strings.Contains(err.Error(), "Не завершена публикация сценария.") {
 			t.Fatal("пропущен журнал по пути", blocked, err)
 		}

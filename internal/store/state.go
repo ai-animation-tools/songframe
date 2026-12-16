@@ -56,7 +56,7 @@ type historyDocument struct {
 	Projects      []historyRecord `json:"projects"`
 }
 
-// LocalState владеет current-project.json и projects.json в каталоге состояния.
+// LocalState хранит выбор проекта, историю и привязки предыдущих клипов в профиле.
 // Повреждённый файл не перезаписывается молча: чтение и запись возвращают ошибку
 // с путём. Параллельного доступа нет (одно окно управления проектами).
 type LocalState struct {

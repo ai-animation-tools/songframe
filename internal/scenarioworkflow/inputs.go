@@ -644,6 +644,16 @@ func validTiming(document *dynvalue.Object) bool {
 	return true
 }
 
+// scenarioCast проверяет структуру карточек и берёт канонические описания
+// референсов из описи того же клипа, включая предыдущую часть истории.
+func scenarioCast(raw, manifest any) (any, error) {
+	normalized, err := cast.Normalize(raw, cast.LoadDefaults())
+	if err != nil {
+		return nil, err
+	}
+	return cast.ProjectDescriptions(normalized, manifest)
+}
+
 // readDocuments — разбор plan/cast.json и plan/scenes.json. Проблема документа — «<имя>.json:
 // <текст>», документ тогда считается отсутствующим.
 //
@@ -657,15 +667,11 @@ func readDocuments(result *inputs) {
 		if err == nil && raw != nil {
 			switch key {
 			case "cast":
-				var normalized *dynvalue.Object
-				normalized, err = cast.Normalize(raw, cast.LoadDefaults())
-				if err == nil {
-					var manifest any
-					if result.manifest != nil {
-						manifest = result.manifest
-					}
-					result.documents.Cast, err = cast.ProjectDescriptions(normalized, manifest)
+				var manifest any
+				if result.manifest != nil {
+					manifest = result.manifest
 				}
+				result.documents.Cast, err = scenarioCast(raw, manifest)
 			case "scenes":
 				var draft *dynvalue.Object
 				draft, err = scenario.NormalizeTreatmentDraft(scenario.TreatmentOf(raw))

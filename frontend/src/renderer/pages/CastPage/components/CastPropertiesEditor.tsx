@@ -4,7 +4,8 @@ import { Accordion, AccordionDetails, AccordionSummary, Alert, Box, Chip, Stack,
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import type { CastEntity, CastProperty, SourceKind } from '@shared/types';
 import { LinkedText } from '../../../components/LinkedText';
-import { dictionaryKinds, moveItem, patchProperty, propertyKeyProblem, propertyUsage } from '../properties';
+import { moveItem } from '../../../moveItem';
+import { dictionaryKinds, patchProperty, propertyKeyProblem, propertyUsage } from '../properties';
 import { CastPropertyAddForm } from './CastPropertyAddForm';
 import { CastPropertyRow } from './CastPropertyRow';
 

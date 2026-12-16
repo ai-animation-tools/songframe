@@ -49,7 +49,7 @@ describe('Параметры, ветвления и полные фразы сц
   });
 
   it('называет единый черновик сценария', () => {
-    expect(scenarioTexts.drafts.changed).toBe('Изменён сценарий: части или планы.');
+    expect(scenarioTexts.drafts.changed).toBe('Изменены список предыдущих клипов, части или планы сценария.');
   });
 
   it.each([

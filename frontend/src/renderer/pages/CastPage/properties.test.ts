@@ -11,7 +11,8 @@ import { ActionButton } from '../../components/ActionButton';
 import { CastPage } from './CastPage';
 import { CastEmptyState, CastPropertiesEditor, CastToolbar } from './components';
 import { CastPropertyAddForm } from './components/CastPropertyAddForm';
-import { cleanProperties, dictionaryKinds, dictionaryProblem, moveItem, patchProperty, propertyKeyProblem, propertyUsage, propertyValues } from './properties';
+import { moveItem } from '../../moveItem';
+import { cleanProperties, dictionaryKinds, dictionaryProblem, patchProperty, propertyKeyProblem, propertyUsage, propertyValues } from './properties';
 
 const entity = (id: string, kind: string, initial_state: Record<string, string> = {}): CastEntity => ({
   id,

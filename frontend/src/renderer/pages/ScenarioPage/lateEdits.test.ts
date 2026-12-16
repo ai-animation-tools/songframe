@@ -48,6 +48,7 @@ const api = {
   saveScenesKeeping: vi.fn(),
   brief: vi.fn(async () => null)
 };
+const pickFolder = vi.fn();
 const projects = { readDraft: vi.fn(), writeDraft: vi.fn(), removeDraft: vi.fn() };
 let harness: HookHarness;
 let disk: string;
@@ -86,7 +87,7 @@ beforeEach(() => {
   projects.removeDraft.mockImplementation(async () => {
     disk = '';
   });
-  vi.stubGlobal('window', { api: { scenario: api, projects } });
+  vi.stubGlobal('window', { api: { scenario: api, projects, dialog: { pickFolder } } });
 });
 afterEach(async () => {
   harness.unmount();
@@ -514,11 +515,27 @@ describe('общий черновик предыдущих клипов и сц�
   const saved = { ...base, story: { previousParts: folders.map((row) => row.part) } };
   const existing = { ...initialView, scenes: saved, previousFolders: folders, referencesStale: true };
 
+  it('отмена и ошибка выбора не меняют список, повтор добавляет новую строку до записи', async () => {
+    api.view.mockResolvedValueOnce(existing);
+    pickFolder.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('Диалог недоступен')).mockResolvedValueOnce('/clips/Ночь');
+    await (await loaded()).pickPreviousFolder(first.part.id);
+    expect(render().scenesDirty).toBe(false);
+    await render().pickPreviousFolder();
+    expect(app.notify).toHaveBeenCalledWith(expect.stringContaining('Диалог недоступен'), 'error');
+    expect(render().folders).toEqual(folders);
+    expect(render().busy).toBe(false);
+    await render().pickPreviousFolder();
+    expect(render().folders).toEqual([...folders, { part: { id: expect.any(String), title: '' }, path: '/clips/Ночь' }]);
+    expect(render().foldersOnly).toBe(true);
+    expect(api.saveWithPrevious).not.toHaveBeenCalled();
+  });
+
   it('сохраняет только путь без нормализации, оценки и сброса предупреждения о карте', async () => {
     api.view.mockResolvedValueOnce(existing);
     const state = await loaded();
     const moved = [{ ...first, path: '/clips/Перенос' }, second];
-    state.setFolders(moved);
+    pickFolder.mockResolvedValueOnce(moved[0].path);
+    await state.pickPreviousFolder(first.part.id);
     expect(render().foldersOnly).toBe(true);
     await vi.advanceTimersByTimeAsync(500);
     expect(parseDraft(disk)?.document).toEqual({ document: null, folders: moved });

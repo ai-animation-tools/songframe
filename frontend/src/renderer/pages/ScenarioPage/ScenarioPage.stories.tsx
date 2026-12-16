@@ -7,6 +7,7 @@ import { navigationTexts } from '@shared/texts/navigation';
 import { scenarioTexts } from '@shared/texts/scenario';
 import { schemesTexts } from '@shared/texts/schemes';
 import {
+  SCENARIO_PAGE_PROJECT,
   SCENARIO_PAGE_READ_ERROR,
   SCENARIO_PAGE_PRODUCTION_CHANGED,
   SCENARIO_SCHEME_GEOMETRY_PROBLEM,
@@ -1906,7 +1907,112 @@ export const NeutralAgentTreatment: Story = {
   }
 };
 
-/** Проверяем границу восстановления, пока выбор папок не участвует в запусках агента. */
+const previous = scenarioTexts.previous;
+const movedPath = `/mock/Архив/${'ДлинноеИмя'.repeat(14)}/Вечер`;
+
+export const PreviousOrder: Story = {
+  name: 'Предыдущие клипы · выбор, порядок и удаление последней строки',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ variant: 'noScenario', folderPicks: [null, '/mock/Часть 1', '/mock/Часть 2'] }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    const button = (name: string) => screen.getByRole('button', { name });
+    const rows = () => within(screen.getByRole('list', { name: previous.title })).getAllByRole('listitem');
+    await expect(screen.getByRole('link', { name: '«Исходники»' })).toHaveAttribute('href', '/project/sources');
+    await userEvent.click(button(previous.add));
+    await expect(saveButton(screen)).toBeDisabled();
+    await userEvent.click(button(previous.add));
+    await expect(screen.getByRole('link', { name: '«Исходники»' })).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(button(previous.add));
+    await expect(button(previous.up(1))).toBeDisabled();
+    await expect(button(previous.down(2))).toBeDisabled();
+    button(previous.down(1)).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(rows()[0]).toHaveTextContent('/mock/Часть 2');
+    await expect(scenarioStateInspection().saved.scenes).toBeNull();
+    await userEvent.click(saveButton(screen));
+    await waitFor(() => expect(unsavedChip(screen)).not.toBeInTheDocument());
+    const saved = scenarioStateInspection().saved.previousFolders;
+    await expect(saved.map((row) => row.path)).toEqual(['/mock/Часть 2', '/mock/Часть 1']);
+    await expect(saved[0].part.id).not.toBe(saved[1].part.id);
+    await expect(rows()[0]).toHaveTextContent('Второй клип');
+    await userEvent.click(button(previous.up(2)));
+    await expect(rows()[0]).toHaveTextContent('Первый клип');
+    await userEvent.click(button(previous.remove(1)));
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(rows()).toHaveLength(2);
+    for (const n of [2, 1]) {
+      await userEvent.click(button(previous.remove(n)));
+      const dialog = within(await screen.findByRole('dialog'));
+      await userEvent.click(dialog.getByRole('button', { name: previous.removeConfirm }));
+    }
+    await expect(screen.queryByRole('list', { name: previous.title })).not.toBeInTheDocument();
+    await userEvent.click(saveButton(screen));
+    await waitFor(() => expect(unsavedChip(screen)).not.toBeInTheDocument());
+    await expect(scenarioStateInspection().saved.scenes?.story?.previousParts).toEqual([]);
+  }
+};
+
+export const PreviousRebind: Story = {
+  name: 'Предыдущие клипы · перенос, повтор папки и текущий проект',
+  tags: ['!autodocs', 'ci'],
+  parameters: {
+    songframe: scenarioPageOptions({
+      previousFolders: [
+        { part: { id: 'a', title: 'Утро' }, path: '/mock/Утро' },
+        { part: { id: 'b', title: 'Вечер' }, path: '' }
+      ],
+      folderPicks: [null, '/mock/Утро', SCENARIO_PAGE_PROJECT, movedPath]
+    })
+  },
+  play: async (context) => {
+    const screen = await ready(context);
+    const choose = () => userEvent.click(screen.getByRole('button', { name: previous.choose(2) }));
+    await choose();
+    await expect(screen.getByText(previous.missing)).toBeVisible();
+    await expect(saveButton(screen)).toBeDisabled();
+    for (const reason of ['Эта папка уже выбрана для клипа №1.', 'Выбрана папка текущего проекта.']) {
+      await choose();
+      await userEvent.click(saveButton(screen));
+      await screen.findByText(`Предыдущий клип №2 «Вечер»: ${reason}`);
+      await expect(scenarioStateInspection().saved.previousFolders[1].path).toBe('');
+      await expect(unsavedChip(screen)).toBeInTheDocument();
+    }
+    await choose();
+    await userEvent.click(saveButton(screen));
+    await waitFor(() => expect(unsavedChip(screen)).not.toBeInTheDocument());
+    await expect(screen.getByText(movedPath)).toBeVisible();
+    await expect(scenarioStateInspection().saved.previousFolders).toMatchObject([
+      { part: { id: 'a', title: 'Утро' }, path: '/mock/Утро' },
+      { part: { id: 'b', title: 'Вечер' }, path: movedPath }
+    ]);
+  }
+};
+
+export const PreviousDiscard: Story = {
+  name: 'Предыдущие клипы · возврат к списку и отмена правок перед проверкой',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ previousFolders: [{ part: { id: 'a', title: 'Утро' }, path: '/mock/Утро' }] }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    await userEvent.click(screen.getByRole('button', { name: previous.add }));
+    for (const action of [scenarioTexts.drafts.returnToEditor, scenarioTexts.drafts.discardAndContinue]) {
+      await expect(screen.getByText('/mock/Часть 1')).toBeVisible();
+      await userEvent.click(screen.getByRole('button', { name: scenarioTexts.check.start }));
+      const dialog = within(await screen.findByRole('dialog', { name: commonTexts.unsavedChanges }));
+      await expect(dialog.getByText(/список предыдущих клипов/)).toBeVisible();
+      await userEvent.click(dialog.getByRole('button', { name: action }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    }
+    await expect(screen.queryByText('/mock/Часть 1')).not.toBeInTheDocument();
+    await expect(screen.getByText('/mock/Утро')).toBeVisible();
+    await expect(unsavedChip(screen)).not.toBeInTheDocument();
+    await expect(scenarioStateInspection().saves).toHaveLength(0);
+    await waitFor(() => expect(screen.getByTestId('page-model-agent')).toHaveTextContent('Проверок сценария: 1.'));
+  }
+};
+
 export const PreviousDraft: Story = {
   name: 'Предыдущие клипы · восстановление списка без сценария, отказ и повтор',
   tags: ['!autodocs', 'ci'],
@@ -1919,6 +2025,7 @@ export const PreviousDraft: Story = {
     await userEvent.click(saveButton(screen));
     await screen.findByText('Не удалось сохранить сценарий. Изменения состояния остались в форме.');
     await expect(scenarioStateInspection().saved.scenes).toBeNull();
+    await expect(screen.getByText('/mock/Часть 1')).toBeVisible();
     await expect(unsavedChip(screen)).toBeInTheDocument();
     await userEvent.click(saveButton(screen));
     await waitFor(() => expect(unsavedChip(screen)).not.toBeInTheDocument());

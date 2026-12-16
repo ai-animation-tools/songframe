@@ -242,6 +242,26 @@ export function useScenario() {
     return activeProject.current === project;
   };
 
+  // У новой строки ключ появляется до первого сохранения. После переноса
+  // проекта меняется лишь локальная привязка той же части истории.
+  const pickPreviousFolder = async (id?: string): Promise<void> => {
+    setBusy(true);
+    try {
+      const path = await window.api.dialog.pickFolder({ title: scenarioTexts.previous.pick });
+      if (!path || activeProject.current !== project) return;
+      if (id) {
+        setFolders((current) => current.map((row) => (row.part.id === id ? { ...row, path } : row)));
+      } else {
+        const part = { id: crypto.randomUUID(), title: '' };
+        setFolders((current) => [...current, { part, path }]);
+      }
+    } catch (error) {
+      notify(describeError(error), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   // Пустой сценарий для ручного заполнения: только части, планы появятся вторым проходом агента.
   const emptyScenario = (): ScenesFile => ({
     schema_version: 1,
@@ -387,6 +407,7 @@ export function useScenario() {
     foldersOnly,
     folders,
     setFolders,
+    pickPreviousFolder,
     editorResetKey,
     numberInputsValid,
     setNumberValidity,

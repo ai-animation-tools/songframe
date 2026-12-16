@@ -92,6 +92,9 @@ export interface ScenarioPageOptions {
   leftDraft?: boolean;
   /** Страховка после выбора папок до первой записи списка. */
   folderDraft?: boolean;
+  /** Привязки при открытии и ответы системного диалога в порядке вызовов. */
+  previousFolders?: ScenarioView['previousFolders'];
+  folderPicks?: (string | null)[];
   /** Герой кастинга — машина (вид «Транспорт»): на карте у стоящей машины поле «куда смотрит передом». */
   vehicleHero?: boolean;
   /** Конфликт объединения с M02: источник удаляется прямо, через M04 или нарушается повтор same. */
@@ -591,6 +594,8 @@ export function scenarioPageOptions({
   videoProvider = false,
   leftDraft = false,
   folderDraft = false,
+  previousFolders = [],
+  folderPicks = ['/mock/Часть 1', '/mock/Часть 2'],
   vehicleHero = false,
   mergeStateConflict,
   constructorField = false
@@ -618,6 +623,10 @@ export function scenarioPageOptions({
       // сохранения ей переносить нечего), у M04 пакет повреждён. Сохранение их не трогает: модель меняет только бейджи.
       const attempts: Record<string, ShotProductionState> = variant === 'produced' ? { M03: 'outdated', M04: 'unknown' } : {};
       const saved = pageView(variant, gappedTiming);
+      if (previousFolders.length && saved.scenes) {
+        saved.previousFolders = structuredClone(previousFolders);
+        saved.scenes.story = { previousParts: saved.previousFolders.map(({ part }) => part) };
+      }
       saved.problems = [...viewProblems];
       if (referencesStale && saved.scenes?.references) {
         saved.scenes.references.hero.path = 'source/heroes/old.png';
@@ -817,7 +826,9 @@ export function scenarioPageOptions({
       if (folderDraft) {
         model.draft = draftEnvelope({ document: null, folders: [{ part: { id: 'part-a', title: '' }, path: '/mock/Часть 1' }] }, model.saved.scenes);
       }
+      const picks = [...folderPicks];
       const session: StoryApiSession = createStoryApi({
+        dialog: { pickFolder: async () => picks.shift() ?? null },
         // Отдельное окно вида из камеры: как Go, открытое окно сообщает о готовности, закрытие доходит до владельца.
         cameraWindow: {
           open: async (id) => {
@@ -956,8 +967,15 @@ export function scenarioPageOptions({
           saveWithPrevious: async (project, scenes, folders, mode, keep, version) => {
             validate(project);
             const base = scenes ?? model.saved.scenes ?? { schema_version: 1, fps: DEFAULT_FPS, logline: '', sequences: [], scenes: [] };
-            const rows = folders.map(({ part, path }) => ({ path, part: { ...part, title: part.title || 'Первый клип', snapshot: 'sample' } }));
-            const next = { ...base, story: { ...base.story, previousParts: rows.map((row) => row.part) } };
+            const previousParts = folders.map(({ part, path }, index) => {
+              const label = `Предыдущий клип №${index + 1} «${part.title || path}»`;
+              if (!path) throw new Error(`${label}: Выберите папку этого клипа заново.`);
+              if (path === project) throw new Error(`${label}: Выбрана папка текущего проекта.`);
+              const first = folders.findIndex((row) => row.path === path);
+              if (first < index) throw new Error(`${label}: Эта папка уже выбрана для клипа №${first + 1}.`);
+              return { ...part, title: part.title || (path === '/mock/Часть 1' ? 'Первый клип' : 'Второй клип'), snapshot: 'sample' };
+            });
+            const next = { ...base, story: { ...base.story, previousParts } };
             return write(next, mode, keep, version, folders, scenes === null);
           },
           saveScenes: async (project, scenes, mode, version) => {

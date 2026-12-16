@@ -11,6 +11,7 @@ import { useScenarioCheck } from './useScenarioCheck';
 import { ScenarioCheckPanel, type CheckIssueFocus } from './components/ScenarioCheckPanel';
 import { ActionButton } from '../../components/ActionButton';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
+import { PreviousClipsEditor } from './components/PreviousClipsEditor';
 import { ScenarioWorkflowPanel } from './components/ScenarioWorkflowPanel';
 import { PageActionBar } from '../../components/PageActionBar';
 import { useStickyTop } from '../../hooks/useStickyTop';
@@ -132,6 +133,15 @@ export function ScenarioPage(): ReactElement {
         </Alert>
       ) : null}
       {!cast ? <Alert severity="info">{scenarioTexts.page.castMissing}</Alert> : null}
+      <PreviousClipsEditor
+        key={`previous-${scenario.project}`}
+        folders={scenario.folders}
+        onChange={scenario.setFolders}
+        onPick={scenario.pickPreviousFolder}
+        leaveReason={unsavedDraftsReason(scenesDirty)}
+        locked={workflow.busy}
+        defaultExpanded={!hasShots || scenario.folders.length > 0}
+      />
       <ScenarioWorkflowPanel
         key={scenario.project}
         project={scenario.project}

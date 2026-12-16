@@ -7,7 +7,6 @@ import (
 	"songframe/internal/dynvalue"
 	"songframe/internal/referenceimage"
 	"songframe/internal/scenarioapply"
-	"songframe/internal/scenesave"
 	"songframe/internal/sourceedit"
 )
 
@@ -92,14 +91,7 @@ func TestStorySnapshotScenes(t *testing.T) {
 		t.Helper()
 		doc := revisionScenes(t, path)
 		revisionShot(doc, "M01").Set("action", "Пассажир закрывает окно.")
-		saver := scenesave.Saver{Journal: scenarioapply.NewStore(w.options.LocalDir)}
-		impact, err := saver.SaveImpact(path, doc)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := saver.SaveScenesKeeping(path, doc, nil, impact.ProductionVersion); err != nil {
-			t.Fatal(err)
-		}
+		saveStoryDraft(t, w, path, doc)
 	}
 	before := captureStory(t, w, root, part)
 	edit(root)

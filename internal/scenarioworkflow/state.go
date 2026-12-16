@@ -15,9 +15,10 @@ import (
 	"songframe/internal/scenarioapply"
 )
 
-// Запись сценарного прохода — файл проекта StatePath. В ней утверждение пары (approval),
-// утверждение сцен (scenesApproval) и признак needsScenesReview с видами изменившихся входов
-// reviewInputs. Пути в отпечатках отсчитываются от проекта, поэтому запись переезжает вместе с
+// Запись сценарного прохода — файл проекта StatePath. В ней утверждения
+// сюжета (storyApproval), пары (approval) и сцен (scenesApproval), а также
+// признак needsScenesReview с видами изменившихся входов reviewInputs.
+// Пути в отпечатках отсчитываются от проекта, поэтому запись переезжает вместе с
 // клипом: копия папки, `git pull` на другом компьютере и откат через Git видят те же утверждения,
 // что и файлы. Сама запись в отпечатки и снимки предложений не входит.
 //
@@ -66,18 +67,25 @@ func emptyState() *dynvalue.Object {
 	return state
 }
 
+// readApprovals читает только решения автора. Отдельное утверждение сюжета
+// не требует чтения и повторной записи ожидающего предложения.
+func readApprovals(project string) *dynvalue.Object {
+	value, _ := readJSONFile(statePath(project))
+	record, ok := dynvalue.AsObject(value)
+	if !ok {
+		return emptyState()
+	}
+	record.Delete("pending")
+	if checkStoredState(record) != nil {
+		return emptyState()
+	}
+	return record
+}
+
 // readState — проверенная запись с ожидающим предложением под ключом pending. Ошибка чтения или
 // формы записи даёт пустую запись, ошибка предложения — запись без него.
 func readState(project string) *dynvalue.Object {
-	state := emptyState()
-	if value, ok := readJSONFile(statePath(project)); ok {
-		if record, isRecord := dynvalue.AsObject(value); isRecord {
-			record.Delete("pending")
-			if checkStoredState(record) == nil {
-				state = record
-			}
-		}
-	}
+	state := readApprovals(project)
 	if pending, ok := readJSONFile(pendingPath(project)); ok {
 		state.Set("pending", pending)
 		if checkStoredState(state) != nil {
@@ -106,7 +114,7 @@ func writeState(project string, state *dynvalue.Object) error {
 
 // writePending сохраняет только временное предложение, не трогая утверждения проекта.
 func writePending(project string, state *dynvalue.Object) error {
-	return writeStateChanges(project, stateChanges(state)[:1])
+	return writeStateChanges(project, []scenarioapply.Change{pendingChange(state)})
 }
 
 // writeStateChanges проводит выбранные записи через общую короткую границу проекта.
@@ -134,17 +142,23 @@ func writeStateChanges(project string, changes []scenarioapply.Change) error {
 // stateChanges сериализует предложение и утверждения без записи. Публикация включает оба
 // файла в один журнал; одиночные действия по-прежнему используют writeState.
 func stateChanges(state *dynvalue.Object) []scenarioapply.Change {
-	record := dynvalue.NewObject()
-	for _, key := range state.Keys() {
-		if key != "pending" {
-			record.Set(key, state.Value(key))
-		}
-	}
-	changes := []scenarioapply.Change{{Path: PendingPath}}
+	return []scenarioapply.Change{pendingChange(state), approvalChange(state)}
+}
+
+// pendingChange готовит запись предложения или удаление после отклонения.
+func pendingChange(state *dynvalue.Object) scenarioapply.Change {
+	change := scenarioapply.Change{Path: PendingPath}
 	if pending := state.Value("pending"); pending != dynvalue.Undefined {
-		changes[0].Next = []byte(dynvalue.StringifyIndent(pending, "  ") + "\n")
+		change.Next = scenario.Encode(pending)
 	}
-	return append(changes, scenarioapply.Change{Path: StatePath, Next: []byte(dynvalue.StringifyIndent(record, "  ") + "\n")})
+	return change
+}
+
+// approvalChange отделяет решения автора от временного предложения.
+func approvalChange(state *dynvalue.Object) scenarioapply.Change {
+	record := state.Clone()
+	record.Delete("pending")
+	return scenarioapply.Change{Path: StatePath, Next: scenario.Encode(record)}
 }
 
 // validHashes — hashes() из checkStoredState: объект путь → SHA-256 или null; путь непустой,
@@ -196,8 +210,10 @@ func checkStoredState(value any) error {
 	state, ok := dynvalue.AsObject(value)
 	invalid := !ok || !dynvalue.StrictEqual(state.Value("schemaVersion"), 1.0)
 	if !invalid {
-		if approval := state.Value("approval"); approval != dynvalue.Undefined && !validHashes(approval) {
-			invalid = true
+		for _, key := range []string{"approval", "storyApproval"} {
+			if approval := state.Value(key); approval != dynvalue.Undefined && !validHashes(approval) {
+				invalid = true
+			}
 		}
 		if scenes := state.Value("scenesApproval"); scenes != dynvalue.Undefined {
 			record, isRecord := dynvalue.AsObject(scenes)

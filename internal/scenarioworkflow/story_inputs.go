@@ -1,11 +1,12 @@
 package scenarioworkflow
 
 import (
+	"encoding/json"
 	"errors"
-	"slices"
 
 	"songframe/internal/dynvalue"
 	"songframe/internal/projectfs"
+	"songframe/internal/scenario"
 	"songframe/internal/scenarioapply"
 	"songframe/internal/status"
 )
@@ -98,14 +99,46 @@ func (w *Workflow) readStorySnapshot(path string) (*storySnapshot, error) {
 	return &storySnapshot{current: current, previous: previous}, nil
 }
 
-// sameSources сравнивает тексты и упорядоченные материалы по ключам частей.
-// Путь может измениться при переносе. Сохранённый Part.Snapshot отражает
-// момент выбора папки, поэтому сравниваем заново прочитанные материалы.
+// sourceHashes задаёт общие зависимости задания и утверждения. Путь может
+// измениться при переносе, а Part.Snapshot отражает момент выбора папки.
+// Поэтому берём ключ каждой части и отпечаток заново прочитанных материалов.
+func (s *storySnapshot) sourceHashes() *hashes {
+	parts := make([][2]string, len(s.previous))
+	for i, source := range s.previous {
+		parts[i] = [2]string{source.Part.ID, source.Digest}
+	}
+	data, _ := json.Marshal(parts) // Только пары строк, порядок частей значим.
+	result := newHashes()
+	result.set("idea", new(digestText([]byte(s.current.idea))))
+	result.set("lyrics", new(digestText([]byte(s.current.lyrics))))
+	result.set("previousParts", new(digestText(data)))
+	return result
+}
+
+// sameSources сравнивает основу сюжета независимо от правок текущего сценария.
 func (s *storySnapshot) sameSources(other *storySnapshot) bool {
-	return s.current.idea == other.current.idea && s.current.lyrics == other.current.lyrics &&
-		slices.EqualFunc(s.previous, other.previous, func(a, b previousSource) bool {
-			return a.Part.ID == b.Part.ID && a.Digest == b.Digest
-		})
+	return s.sourceHashes().matches(other.sourceHashes())
+}
+
+// approval добавляет к источникам только сохранённый результат работы над
+// сюжетом. Список папок может появиться раньше самого сюжета. Структуру
+// outline при чтении уже проверил scenario.StoryOf.
+func (s *storySnapshot) approval() *hashes {
+	logline := optionalString(dynvalue.Get(s.current.scenes, "logline"))
+	outline := dynvalue.GetPath(s.current.scenes, "story", "outline")
+	if dynvalue.Trim(logline) == "" || outline == dynvalue.Undefined {
+		return nil
+	}
+	result := s.sourceHashes()
+	result.set("logline", new(digestText([]byte(logline))))
+	result.set("outline", new(digestText([]byte(scenario.CanonicalJSON(outline)))))
+	return result
+}
+
+// approved проверяет содержимое, поэтому возврат к утверждённой редакции
+// восстанавливает актуальность без перезаписи решения автора.
+func (s *storySnapshot) approved(state *dynvalue.Object) bool {
+	return hashesFrom(state.Value("storyApproval")).matches(s.approval())
 }
 
 // matches проверяет основу для записи предложения. Даже если источники

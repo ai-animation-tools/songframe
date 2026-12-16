@@ -1,4 +1,4 @@
-// Package scenarioworkflow собирает и сверяет снимок источников сюжета (story_inputs.go),
+// Package scenarioworkflow сверяет источники и отдельное утверждение сюжета (story_inputs.go),
 // читает документы и выбранные изображения предыдущих клипов без записи (previous.go),
 // сохраняет их список в текущем проекте (previous_save.go) и ведёт задания агента
 // по сценарию: сценарный проход (предложение
@@ -846,6 +846,29 @@ func scenesApproval(input *inputs) *dynvalue.Object {
 		approval.Set("sceneHash", nil)
 	}
 	return approval
+}
+
+// approveStory утверждает уже сохранённый сюжет без запуска агента.
+// Чтение других клипов заканчивается до блокировки записи прохода.
+// Публикуется только файл утверждений, даже при готовом предложении частей.
+func (w *Workflow) approveStory(project string) error {
+	snapshot, err := w.readStorySnapshot(project)
+	if err != nil {
+		return err
+	}
+	approval := snapshot.approval()
+	if approval == nil {
+		return errors.New("Для утверждения сохраните логлайн и сюжет.")
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	root := snapshot.current.project
+	if w.busy(root) {
+		return errors.New(textCheckBusy)
+	}
+	state := readApprovals(root)
+	state.Set("storyApproval", approval.object())
+	return scenarioapply.NewStore(w.options.LocalDir).Publish(root, []scenarioapply.Change{approvalChange(state)})
 }
 
 // ApproveCurrent — scenarioWorkflow.approveCurrent: утверждение сохранённой пары без агента.

@@ -10,7 +10,6 @@ import type { PreviousFolder } from '@shared/types';
 import { scenarioTexts } from '@shared/texts/scenario';
 import { ActionIconButton } from '../../../components/ActionIconButton';
 import { DestructiveButton } from '../../../components/DestructiveButton';
-import { LinkedText } from '../../../components/LinkedText';
 import { moveItem } from '../../../moveItem';
 
 const texts = scenarioTexts.previous;
@@ -21,14 +20,12 @@ export function PreviousClipsEditor({
   folders,
   onChange,
   onPick,
-  leaveReason,
   locked,
   defaultExpanded
 }: {
   folders: PreviousFolder[];
   onChange(folders: PreviousFolder[]): void;
   onPick(id?: string): Promise<void>;
-  leaveReason: string | null;
   locked: boolean;
   defaultExpanded: boolean;
 }): ReactElement {
@@ -42,7 +39,7 @@ export function PreviousClipsEditor({
       <AccordionDetails>
         <Stack spacing={1} inert={locked || undefined} sx={{ alignItems: 'flex-start' }}>
           <Typography variant="body2" color="text.secondary">
-            <LinkedText text={texts.hint} disabledReason={leaveReason} />
+            {texts.hint}
           </Typography>
           {folders.length > 0 && (
             <List component="ol" disablePadding aria-label={texts.title} sx={{ width: '100%' }}>

@@ -87,7 +87,7 @@ describe('Действия страницы после ответа агента
     read();
     expect(app.notify.mock.calls).toEqual([[message, 'error']]);
     const panel = new HookHarness();
-    const tree = panel.render(() => ScenarioWorkflowPanel({ ...editor, project, workflow, selected: null, hasShots: true }));
+    const tree = panel.render(() => ScenarioWorkflowPanel({ ...editor, project, saved: proposal.before.scenes, workflow, selected: null, hasShots: true }));
     expect(controls(tree, ActionButton).some((button) => button.children === scenarioTexts.workflow.reviewProposal)).toBe(false);
     expect(controls(tree, AgentButton)).toContainEqual(expect.objectContaining({ children: scenarioTexts.workflow.newProposal, disabled: false }));
     const buttons = controls(tree, DestructiveButton);

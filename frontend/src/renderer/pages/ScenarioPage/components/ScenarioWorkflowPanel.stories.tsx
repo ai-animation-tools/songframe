@@ -19,7 +19,10 @@ type Context = Parameters<NonNullable<Story['play']>>[0];
 const screenOf = (context: Context) => within(context.canvasElement.ownerDocument.body);
 async function ready(context: Context) {
   const screen = screenOf(context);
-  await waitFor(() => expect(screen.getByRole('button', { name: scenarioTexts.workflow.createTreatment })).toBeEnabled());
+  await waitFor(
+    () => expect(screen.queryByText(scenarioTexts.workflow.treatmentApproved) ?? screen.queryByText(scenarioTexts.workflow.treatmentUnapproved)).toBeVisible(),
+    { timeout: 4000 }
+  );
   return screen;
 }
 /** Кнопка части или сценария открывает подтверждение; согласие в окне запускает агента. */
@@ -68,16 +71,16 @@ export const Preparation: Story = {
   play: async (context) => {
     const screen = await ready(context);
     // Отказ от подтверждения ничего не запускает.
-    await userEvent.click(screen.getByRole('button', { name: scenarioTexts.workflow.createTreatment }));
-    const confirmation = within(await screen.findByRole('dialog', { name: scenarioTexts.workflow.confirmTitle.treatment }));
+    await userEvent.click(screen.getByRole('button', { name: scenarioTexts.workflow.createScenes }));
+    const confirmation = within(await screen.findByRole('dialog', { name: scenarioTexts.workflow.confirmTitle.scenes }));
     await userEvent.click(confirmation.getByRole('button', { name: commonTexts.cancel }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await expect(screen.getByTestId('scenario-counts')).toHaveTextContent('Запусков: 0.');
-    await startPass(context, 'treatment');
+    await startPass(context, 'scenes');
     await userEvent.click(await screen.findByRole('button', { name: commonTexts.stop }));
     await waitFor(() => expect(screen.getByTestId('scenario-counts')).toHaveTextContent('Запусков: 1. Применений: 0.'));
     await expect(screen.getByTestId('scenario-saved')).toHaveTextContent('Герой возвращается к старым воротам.');
-    await startPass(context, 'treatment', scenarioTexts.workflow.newProposal);
+    await startPass(context, 'scenes', scenarioTexts.workflow.newProposal);
     await userEvent.click(await screen.findByRole('button', { name: 'Завершить демонстрационное задание' }));
     await screen.findByRole('button', { name: scenarioTexts.workflow.reviewProposal }, { timeout: 4000 });
     await expect(screen.getByTestId('scenario-counts')).toHaveTextContent('Запусков: 2. Применений: 0.');
@@ -90,7 +93,7 @@ export const InconsistentInputs: Story = {
   play: async (context) => {
     const screen = screenOf(context);
     await screen.findByText('Нет утверждённой разметки песни.');
-    await expect(screen.getByRole('button', { name: scenarioTexts.workflow.createTreatment })).toBeDisabled();
+    await expect(screen.queryByRole('button', { name: scenarioTexts.workflow.createTreatment })).toBeNull();
     await expect(screen.getByRole('button', { name: scenarioTexts.workflow.createScenes })).toBeDisabled();
     await expect(screen.getByRole('button', { name: scenarioTexts.revise.title })).toBeDisabled();
     await expect(screen.queryByRole('button', { name: scenarioTexts.workflow.approveTreatment })).not.toBeInTheDocument();
@@ -282,9 +285,9 @@ export const AcceptedShots: Story = {
   play: async (context) => {
     const screen = await ready(context);
     // Отказ от подтверждения ничего не запускает.
-    await userEvent.click(screen.getByRole('button', { name: scenarioTexts.workflow.createTreatment }));
-    let confirmation = within(await screen.findByRole('dialog', { name: scenarioTexts.workflow.confirmTitle.treatment }));
-    await expect(confirmation.getByRole('alert')).toHaveTextContent(`${scenarioTexts.accepted.treatment({ shots: ['M01'] })} ${scenarioTexts.accepted.kept}`);
+    await userEvent.click(screen.getByRole('button', { name: scenarioTexts.workflow.createScenes }));
+    let confirmation = within(await screen.findByRole('dialog', { name: scenarioTexts.workflow.confirmTitle.scenes }));
+    await expect(confirmation.getByRole('alert')).toHaveTextContent(`${scenarioTexts.accepted.scenes({ shots: ['M01'] })} ${scenarioTexts.accepted.kept}`);
     await userEvent.click(confirmation.getByRole('button', { name: commonTexts.cancel }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await expect(screen.getByTestId('scenario-counts')).toHaveTextContent('Запусков: 0.');

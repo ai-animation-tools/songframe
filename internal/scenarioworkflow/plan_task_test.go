@@ -246,3 +246,24 @@ func TestPlanWindows(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestPlanWindowBeforeStart сохраняет ручную разметку с короткой паузой
+// перед первой частью. Редактор допускает её, а для постановки нужен кадр 0.
+func TestPlanWindowBeforeStart(t *testing.T) {
+	w, root, _, _ := planProject(t)
+	doc, err := readJSON(root, timing.TimingPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := dynvalue.GetPath(doc, "sections", "0").(*dynvalue.Object)
+	for _, start := range []float64{1, 0} {
+		first.Set("start", start)
+		if _, err := timing.SaveProject(root, doc); err != nil {
+			t.Fatal(err)
+		}
+		view, err := w.View(root)
+		if err != nil || view.CanStartScenes != (start == 0) || strings.Contains(view.TimingProblem, "Начало, с") != (start != 0) {
+			t.Fatal(view.TimingProblem, view.Problems, err)
+		}
+	}
+}

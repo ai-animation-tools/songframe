@@ -2,6 +2,7 @@
 import { useSyncExternalStore, type ReactElement } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { Link, Paper, Stack, Typography } from '@mui/material';
+import { hasCastImage } from '../scenarioSteps';
 import type { SchemesFile } from '@shared/schemes';
 import type { ViewFrame } from '@shared/viewframe';
 import { cameraHeight, distance, inFrame, pathPoint, subjectPose, viewpointFov, type SceneViewpoint } from '@shared/viewpoint';
@@ -53,7 +54,7 @@ export interface ScenarioPageOptions {
   variant?: ScenarioPageVariant;
   failScenesSaveOnce?: boolean;
   failStoryOnce?: boolean;
-  casting?: 'agent' | 'manual';
+  casting?: 'agent' | 'manual' | 'review' | 'materials';
   /** Первый запрос схем для точки съёмки завершается разовым отказом. */
   failSchemesOnce?: boolean;
   /** Схема выбранной локации читается, но у фигуры отсутствует размер. */
@@ -666,6 +667,18 @@ export function scenarioPageOptions({
         }
       }
       const approved = variant !== 'noShots' && variant !== 'noScenario' && !needsApproval;
+      const castStage = (approved: boolean) => ({
+        storyApproved: true,
+        review: '',
+        problem: '',
+        approved,
+        current: saved.cast,
+        versions: [],
+        references: ['hero'],
+        locations: [],
+        draft: '',
+        message: ''
+      });
       const workflow: ScenarioWorkflowView = {
         project: SCENARIO_PAGE_PROJECT,
         busy: false,
@@ -673,7 +686,7 @@ export function scenarioPageOptions({
         canStartScenes: approved,
         canStartBounds: approved,
         canRevise: approved && !!saved.scenes?.scenes.length,
-        canApproveCurrent: !approved,
+        canApproveCurrent: !approved && !!saved.scenes?.sequences.length,
         canApproveScenes: false,
         treatmentApproved: approved,
         scenesNeedReview: needsApproval,
@@ -694,14 +707,26 @@ export function scenarioPageOptions({
             ]
           }
         };
-        workflow.castStage = { problem: '', approved: false, current: saved.cast, versions: [], references: ['hero'], locations: [], draft: '', message: '' };
+        workflow.castStage = castStage(false);
+        workflow.canStartScenes = false;
+        if (casting === 'review') {
+          workflow.castStage.storyApproved = false;
+          workflow.castStage.problem = 'Изменилась идея клипа.';
+          workflow.castStage.current = null;
+        } else if (casting === 'materials') {
+          saved.cast.entities.forEach((entity) => {
+            entity.images = [];
+          });
+          saved.scenes.story.bindings = { Смотритель: 'hero', Причал: 'gate' };
+          workflow.castStage.approved = true;
+        }
       }
       if (variant === 'plans' && saved.scenes) {
         saved.scenes.story = {
           outline: { summary: 'Возвращение', episodes: [{ id: 'home', music: 'Припев', action: 'Зажигается свет в окне.', needs: ['Герой'] }], questions: [] },
           bindings: { Герой: 'hero' }
         };
-        workflow.castStage = { problem: '', approved: true, current: saved.cast, versions: [], references: ['hero'], locations: [], draft: '', message: '' };
+        workflow.castStage = castStage(true);
         workflow.treatmentApproved = false;
         workflow.canStartBounds = false;
         workflow.canRevise = false;
@@ -770,6 +795,16 @@ export function scenarioPageOptions({
           failedSceneSave = true;
           throw new Error('Не удалось сохранить сценарий. Изменения состояния остались в форме.');
         }
+        const stage = model.workflow.castStage;
+        if (stage && JSON.stringify(model.saved.scenes?.story?.previousParts ?? []) !== JSON.stringify(scenes.story?.previousParts ?? [])) {
+          Object.assign(stage, {
+            storyApproved: false,
+            approved: false,
+            problem: 'Изменились список, порядок или материалы предыдущих клипов.',
+            current: null
+          });
+          capabilities();
+        }
         const partsChanged = JSON.stringify(partsOf(model.saved.scenes)) !== JSON.stringify(partsOf(scenes));
         model.scenesSaves.push(mode);
         model.kept.push(...keep);
@@ -814,7 +849,8 @@ export function scenarioPageOptions({
         Object.assign(model.check, { canStart: !view.busy, reason: view.busy ? 'Дождитесь окончания задания агента в этом проекте.' : null });
         Object.assign(view, {
           canStartTreatment: !view.busy,
-          canStartScenes: !view.busy && (view.treatmentApproved || !!view.castStage?.approved),
+          canStartScenes:
+            !view.busy && (view.castStage ? view.castStage.approved && hasCastImage(view.castStage) && !view.timingProblem : view.treatmentApproved),
           canStartBounds: !view.busy && view.treatmentApproved,
           canRevise: !view.busy && view.treatmentApproved && !!model.saved.scenes?.scenes.length
         });
@@ -950,7 +986,7 @@ export function scenarioPageOptions({
           validateScenes: async (project, scenes) => {
             validate(project);
             return [
-              ...storyTreatmentProblems(partsOf(scenes)!, model.saved.duration),
+              ...(scenes.story && !scenes.sequences.length && !scenes.scenes.length ? [] : storyTreatmentProblems(partsOf(scenes)!, model.saved.duration)),
               ...scenes.scenes.filter((shot) => !shot.action.trim()).map((shot) => scenarioPageActionProblem(shot.id))
             ];
           },
@@ -1071,6 +1107,8 @@ export function scenarioPageOptions({
             model.saved.scenes!.story!.bindings = structuredClone(bindings);
             stage.current = model.saved.cast;
             stage.approved = true;
+            stage.review = '';
+            capabilities();
             stage.versions = [];
             stage.draft = '';
             if (p) p.status = 'applied';
@@ -1123,6 +1161,8 @@ export function scenarioPageOptions({
             if (id && p?.id !== id) throw new Error(scenarioTexts.main.proposalNotApplicable);
             const base = model.saved.scenes ?? { schema_version: 1, fps: DEFAULT_FPS, logline: '', sequences: [], scenes: [] };
             model.saved.scenes = { ...base, logline, story: { ...base.story, outline } };
+            model.workflow.castStage = castStage(false);
+            capabilities();
             if (p) p.status = 'applied';
             model.applies++;
             model.publish();

@@ -21,6 +21,8 @@ import { productionTexts } from '@shared/texts/production';
 import { spendTexts } from '@shared/texts/spend';
 import { ANCHORS } from '../../components/linkTargets';
 import { historyApi } from '../../testing/projectHistoryStories';
+import { AppValueProvider, useApp } from '../../state';
+import { scenarioWorkflowView, scenarioDocuments, scenarioProposal } from '../../testing/scenarioWorkflowStories';
 import { ProjectPage } from './ProjectPage';
 const meta = { title: 'Страницы/Проект', component: ProjectPage, tags: ['!autodocs'], parameters: { songframe: draftDialogOptions(true) } } satisfies Meta<
   typeof ProjectPage
@@ -561,5 +563,85 @@ export const RestoreProjectBundle: Story = {
     await userEvent.click(open);
     await expect(openBundlePath).toHaveBeenCalledTimes(1);
     await expect(openBundlePath).toHaveBeenCalledWith(EXTERNAL_EDIT_BUNDLE);
+  }
+};
+
+/** При возврате точки со страницы проекта новый статус приходит через refresh. */
+function ProjectWithHistory() {
+  const app = useApp();
+  const [status, setStatus] = useState(app.status);
+  return (
+    <AppValueProvider value={{ ...app, status, refresh: async () => setStatus((current) => current && { ...current }) }}>
+      <ProjectPage />
+    </AppValueProvider>
+  );
+}
+
+function preparationOptions(pending = false): StoryOptions {
+  const base = draftDialogOptions(true);
+  const status = base.app!.status!;
+  return {
+    ...base,
+    app: { ...base.app, status: { ...status, state: 'sourced', checks: { ...status.checks, sources: true } } },
+    createApi: () => {
+      const view = scenarioWorkflowView(status.path);
+      view.canApproveCurrent = false;
+      view.castStage = {
+        storyApproved: true,
+        approved: false,
+        problem: '',
+        review: '',
+        references: [],
+        locations: [],
+        versions: [],
+        draft: '',
+        message: '',
+        current: scenarioDocuments().cast
+      };
+      if (pending) view.proposal = scenarioProposal('story');
+      return {
+        ...base.createApi!(),
+        scenarioWorkflow: { view: async () => structuredClone(view) },
+        projectHistory: historyApi({
+          onRestore: (section) => {
+            if (section === 'scenario') view.castStage = null;
+          }
+        })
+      };
+    }
+  };
+}
+
+export const RestoreScenarioStep: Story = {
+  name: 'Следующий шаг · возврат к точке до сюжета',
+  tags: ['ci'],
+  parameters: { songframe: preparationOptions() },
+  render: () => <ProjectWithHistory />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const t = projectTexts.nextStep;
+    await expect(await page.findByText(t.castingTitle)).toBeVisible();
+    const [first] = await page.findAllByTestId('project-point');
+    const history = projectTexts.history;
+    await userEvent.click(within(first).getByRole('button', { name: history.restore }));
+    const name = history.restoreSection({ section: navigationTexts.pages.scenario });
+    await userEvent.click(await page.findByRole('menuitem', { name }));
+    const dialog = within(await page.findByRole('dialog', { name }));
+    await userEvent.click(dialog.getByRole('button', { name: history.restore }));
+    await expect(await page.findByText(t.storyTitle)).toBeVisible();
+    await userEvent.click(await page.findByRole('button', { name: t.toScenario }));
+    await waitFor(() => expect(page.getByTestId('story-route')).toHaveTextContent('/project/scenario'));
+  }
+};
+
+export const PendingScenarioStep: Story = {
+  name: 'Следующий шаг · предложение сюжета до разметки',
+  tags: ['ci'],
+  parameters: { songframe: preparationOptions(true) },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await expect(await page.findByText(projectTexts.nextStep.responseTitle)).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: projectTexts.nextStep.toScenario }));
+    await waitFor(() => expect(page.getByTestId('story-route')).toHaveTextContent('/project/scenario?anchor=scenario-story'));
   }
 };

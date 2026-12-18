@@ -168,3 +168,17 @@ func TestReviewInputsFailures(t *testing.T) {
 		t.Fatalf("файл M01 в assets/shots: %q", problem)
 	}
 }
+
+// TestDamagedEarlyStory проверяет границу формата при открытии проекта с диска.
+// Пустые массивы до разметки допустимы только при корректном разделе story.
+func TestDamagedEarlyStory(t *testing.T) {
+	root := t.TempDir()
+	writeStatusInput(t, root, "plan/project.json", `{"name":"Черновик","fps":25}`)
+	for _, story := range []string{`{}`, `{"previousParts":null}`, `{"outline":{}}`, `{"previousParts":[],"outline":null}`} {
+		writeStatusInput(t, root, "plan/scenes.json", `{"schema_version":1,"fps":25,"logline":"","sequences":[],"scenes":[],"story":`+story+`}`)
+		got, err := ComputeBase(root)
+		if err != nil || !strings.Contains(strings.Join(got.Problems, " "), damagedScenes) {
+			t.Fatal(story, got, err)
+		}
+	}
+}

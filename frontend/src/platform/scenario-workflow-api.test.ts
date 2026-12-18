@@ -261,6 +261,8 @@ it('передаёт карточки, связи, редакции и выбо�
   const cast = { schema_version: 1 as const, properties: {}, entities: [] };
   const edit = { project: '/клип', id: 'v2', cast, bindings: { порт: 'pier' }, keep: ['M01'], productionVersion: 'current' };
   const castStage = {
+    storyApproved: true,
+    review: 'Изменился выбор изображений.',
     current: cast,
     approved: false,
     problem: '',
@@ -270,8 +272,10 @@ it('передаёт карточки, связи, редакции и выбо�
     references: ['hero'],
     versions: [{ ...edit, parentId: 'v1', note: 'Место' }]
   };
-  const methods = { ApproveCast: vi.fn(async () => ({ ...view(), castStage })) };
+  const response = { ...view(), castStage, timingProblem: 'Подтвердите строки песни.' };
+  const methods = { View: vi.fn(async () => response), ApproveCast: vi.fn(async () => response) };
   const api = createApi(bindings(methods)).scenarioWorkflow;
+  expect(await api.view(edit.project)).toMatchObject({ castStage, timingProblem: response.timingProblem });
   expect((await api.approveCast(edit)).castStage).toEqual(castStage);
   expect(methods.ApproveCast).toHaveBeenCalledWith(edit);
 });

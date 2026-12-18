@@ -58,6 +58,7 @@ func TestStoryPreviousPartsSave(t *testing.T) {
 		if err := w.savePreviousFolders(root, rows); err != nil {
 			t.Fatal(err)
 		}
+		checkEarlyStatus(t, root)
 		doc := revisionScenes(t, root)
 		got, err := w.PreviousFolders(root, doc)
 		if err != nil || !slices.Equal(got, want) || strings.Contains(dynvalue.Stringify(doc), a) || strings.Contains(dynvalue.Stringify(doc), b) {

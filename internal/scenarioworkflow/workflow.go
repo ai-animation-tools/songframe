@@ -77,6 +77,7 @@ type Proposal struct {
 
 // View — ScenarioWorkflowView: состояние прохода и доступность действий страницы «Сценарий».
 type View struct {
+	TimingProblem     string     `json:"timingProblem,omitempty"`
 	CastStage         *CastStage `json:"castStage,omitempty"`
 	Project           string     `json:"project"`
 	Busy              bool       `json:"busy"`
@@ -455,6 +456,7 @@ func (w *Workflow) view(project string) (View, *inputs, error) {
 	}
 	noProblems := len(input.problems) == 0
 	view := View{
+		TimingProblem:     input.timingProblem,
 		Project:           input.project,
 		Busy:              busy,
 		CanStartTreatment: !busy && noProblems,
@@ -483,6 +485,21 @@ func (w *Workflow) view(project string) (View, *inputs, error) {
 		view.CastStage = castStage(input.project, state, basis, basisErr)
 		if dynvalue.GetPath(input.documents.Scenes, "story", "outline") != dynvalue.Undefined {
 			view.CanStartScenes = !busy && noProblems && input.hasCastImage && view.CastStage.Approved
+			// До первого запуска сверяем те же кадровые окна, что и при подготовке задания.
+			if view.CanStartScenes {
+				fps, err := projectfile.FrameRate(input.project)
+				if err == nil {
+					plans := scenesInputs{inputs: input, fps: fps}
+					_, err = plans.planParts(basis.story.current.lyrics)
+					if err != nil {
+						view.TimingProblem = err.Error()
+					}
+				}
+				if err != nil {
+					view.CanStartScenes = false
+					view.Problems = append(view.Problems, err.Error())
+				}
+			}
 		}
 	}
 	return view, input, nil

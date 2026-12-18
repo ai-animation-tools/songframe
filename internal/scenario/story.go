@@ -199,10 +199,20 @@ func withStoryField(scenes any, key string, value any, fps float64) (*dynvalue.O
 	return result, nil
 }
 
-// AwaitingDistribution отличает сюжет до первого предложения планов от
+// AwaitingDistribution отличает список предыдущих клипов и сюжет до первого предложения планов от
 // неполного реестра. В этом состоянии числовые части ещё не требуются.
 func AwaitingDistribution(scenes any) bool {
 	parts, ok := dynvalue.AsArray(dynvalue.Get(scenes, "sequences"))
 	shots, valid := dynvalue.AsArray(dynvalue.Get(scenes, "scenes"))
-	return ok && valid && len(parts) == 0 && len(shots) == 0 && dynvalue.IsRecord(dynvalue.GetPath(scenes, "story", "outline"))
+	if !ok || !valid || len(parts) != 0 || len(shots) != 0 {
+		return false
+	}
+	fps, number := dynvalue.Get(scenes, "fps").(float64)
+	_, line := dynvalue.Get(scenes, "logline").(string)
+	if !line || !dynvalue.StrictEqual(dynvalue.Get(scenes, "schema_version"), 1.0) ||
+		!number || !dynvalue.IsInteger(fps) || !projectfile.ValidFrameRate(int(fps)) {
+		return false
+	}
+	story, err := StoryOf(scenes)
+	return err == nil && story != nil && (story.Has("outline") || story.Has("previousParts"))
 }

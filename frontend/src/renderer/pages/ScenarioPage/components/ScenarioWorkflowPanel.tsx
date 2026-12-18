@@ -1,3 +1,5 @@
+import { ANCHORS } from '../../../components/linkTargets';
+import { unsavedDraftsReason } from '../shotNavigation';
 import { StoryPanel } from './StoryPanel';
 import type { ScenesFile } from '@shared/types';
 import { scenarioTexts } from '@shared/texts/scenario';
@@ -35,7 +37,7 @@ export function ScenarioWorkflowPanel({
   onResolveDrafts
 }: {
   project: string;
-  saved?: ScenesFile | null;
+  saved: ScenesFile | null;
   workflow: ReturnType<typeof useScenarioWorkflow>;
   selected: string | null;
   /** В сценарии есть планы: только тогда выбирается план, который дорабатывает агент. */
@@ -133,20 +135,27 @@ export function ScenarioWorkflowPanel({
   const early = view?.proposal?.pass === 'story' || view?.proposal?.pass === 'cast';
   const proposal = early ? null : view?.proposal;
   const proposalPending = (early || !!proposal?.plans) && view?.proposal?.status === 'ready';
+  const leaveReason = unsavedDraftsReason(scenesDirty);
   const byStory = !!saved?.story?.outline;
+  const legacy = !byStory && !!saved?.sequences.length;
   const planProblem =
     busyReason ??
     (byStory
-      ? view?.castStage?.problem || scenesInputProblem || (!view?.canStartScenes ? view?.problems[0] || scenarioTexts.proposal.planHint : null)
+      ? view?.castStage?.problem ||
+        (!view?.castStage?.approved ? scenarioTexts.proposal.planHint : scenesInputProblem || (!view.canStartScenes ? view.problems[0] : null))
       : view?.canStartScenes
         ? scenesInputProblem
-        : scenarioTexts.workflow.approveTreatmentHint);
+        : legacy
+          ? scenarioTexts.workflow.approveTreatmentHint
+          : scenarioTexts.proposal.planHint);
   const panel = (
-    <Paper variant="outlined" sx={{ p: 2 }}>
+    <Paper variant="outlined" data-anchor={ANCHORS.plans} tabIndex={-1} sx={{ p: 2 }}>
       <Stack spacing={2}>
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-          <Typography variant="h6">{scenarioTexts.workflow.title}</Typography>
-          {view && !byStory && (
+          <Typography variant="h6" component="h2">
+            {scenarioTexts.workflow.title}
+          </Typography>
+          {view && legacy && (
             <Chip
               size="small"
               color={view.treatmentApproved ? 'success' : 'default'}
@@ -158,10 +167,16 @@ export function ScenarioWorkflowPanel({
           {byStory ? scenarioTexts.proposal.planStart : scenarioTexts.workflow.description}
         </Typography>
         <AiProblemAlert kinds={['agent']} />
-        {view?.problems.length ? <ProblemList problems={view.problems} /> : null}
+        {view?.problems.length ? <ProblemList problems={view.problems} leaveReason={leaveReason} /> : null}
+        {view && planProblem && !busyReason && !view.problems.includes(planProblem) && !view.castStage?.problem && (
+          <Typography variant="body2">
+            <LinkedText text={planProblem} disabledReason={leaveReason} />
+          </Typography>
+        )}
         {view?.scenesNeedReview && (
           <Alert severity="warning">
             <LinkedText
+              disabledReason={leaveReason}
               text={scenarioTexts.workflow.scenesNeedReview(view.changedInputs, view.canApproveScenes ? 'scenes' : view.canApproveCurrent ? 'pair' : null)}
             />
           </Alert>
@@ -227,21 +242,11 @@ export function ScenarioWorkflowPanel({
         {/* Ошибка запуска, утверждения или обновления показывается прямо над кнопками, которые её вызвали. */}
         {error && !early && (
           <Alert severity="error">
-            <LinkedText text={error} />
+            <LinkedText text={error} disabledReason={leaveReason} />
           </Alert>
         )}
         <Stack spacing={1}>
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-            {!byStory && (
-              <AgentButton
-                variant="outlined"
-                disabled={disabled || proposalPending || !view?.canStartTreatment}
-                disabledReason={busyReason ?? view?.problems[0] ?? null}
-                onClick={() => begin('treatment')}
-              >
-                {scenarioTexts.workflow.createTreatment}
-              </AgentButton>
-            )}
             <AgentButton
               variant="outlined"
               disabled={disabled || proposalPending || !view?.canStartScenes || !!scenesInputProblem}
@@ -392,17 +397,15 @@ export function ScenarioWorkflowPanel({
   );
   return (
     <>
-      {saved !== undefined && <StoryPanel project={project} saved={saved} workflow={workflow} disabled={disabled} guard={guard} />}
-      {saved !== undefined && (saved?.story?.outline || view?.proposal?.pass === 'cast') && (
-        <StoryPanel casting project={project} saved={saved} workflow={workflow} disabled={disabled} guard={guard} />
-      )}
+      <StoryPanel project={project} saved={saved} workflow={workflow} disabled={disabled} guard={guard} />
+      <StoryPanel casting leaveReason={leaveReason} project={project} saved={saved} workflow={workflow} disabled={disabled} guard={guard} />
       {panel}
     </>
   );
 }
 
 /** Длинный перечень (например, по каждому из 59 планов) не должен занимать весь экран: показываем начало и раскрываем по запросу. */
-function ProblemList({ problems }: { problems: string[] }): ReactElement {
+function ProblemList({ problems, leaveReason }: { problems: string[]; leaveReason: string | null }): ReactElement {
   const [expanded, setExpanded] = useState(false);
   const shown = expanded ? problems : problems.slice(0, 3);
   return (
@@ -419,7 +422,7 @@ function ProblemList({ problems }: { problems: string[] }): ReactElement {
       <Stack component="ul" spacing={0.25} sx={{ m: 0, pl: 2 }}>
         {shown.map((problem) => (
           <li key={problem}>
-            <LinkedText text={problem} />
+            <LinkedText text={problem} disabledReason={leaveReason} />
           </li>
         ))}
       </Stack>

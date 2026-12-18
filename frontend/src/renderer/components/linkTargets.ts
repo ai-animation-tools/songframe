@@ -21,6 +21,10 @@ export interface LinkedSegment {
 
 /** Якоря блоков: значение ставится в `data-anchor` целевого элемента. */
 export const ANCHORS = {
+  idea: 'clip-idea',
+  story: 'scenario-story',
+  cast: 'scenario-cast',
+  plans: 'scenario-plans',
   productionWorkflow: 'production-workflow',
   productionSpeech: 'production-speech',
   productionFilter: 'production-filter',

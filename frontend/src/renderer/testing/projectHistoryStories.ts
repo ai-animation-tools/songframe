@@ -22,6 +22,7 @@ export const HISTORY_COMPARISON: ProjectScenarioComparison = {
 };
 
 export interface HistoryModelOptions {
+  onRestore?(section: ProjectSection): void;
   available?: boolean;
   sections?: ProjectSection[];
   changedFiles?: number;
@@ -57,6 +58,7 @@ export function historyApi(options: HistoryModelOptions = {}): ApiOverrides['pro
     restore: async (_project, _point, section): Promise<ProjectRestoreResult> => {
       // Кастинг возвращает также общее описание и карту сценария; модель не запускает Git или LFS.
       sections = section === 'cast' ? ['sources', 'cast', 'scenario', 'views'] : [section, 'views'];
+      options.onRestore?.(section);
       changedFiles = section === 'cast' ? 5 : 2;
       return { status: status(), viewsError: '' };
     },

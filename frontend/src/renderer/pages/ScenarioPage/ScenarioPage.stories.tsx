@@ -1,6 +1,7 @@
 /** Целая страница «Сценарий» на локальной модели: переходы к планам, блок частей, закреплённые панели и сохранность черновика. */
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
+import { sourcesTexts } from '@shared/texts/sources';
 import { componentsTexts } from '@shared/texts/components';
 import { commonTexts } from '@shared/texts/common';
 import { navigationTexts } from '@shared/texts/navigation';
@@ -1086,7 +1087,7 @@ export const WorkflowWithManualEditing: Story = {
     const screen = await ready(context);
     await editorHeading(screen, 'M01');
     // Сценарный проход агента ведёт рабочая панель страницы.
-    await expect(screen.getByText(scenarioTexts.workflow.title)).toBeVisible();
+    await expect(screen.getByRole('heading', { name: scenarioTexts.workflow.title })).toBeVisible();
     await expect(await screen.findByRole('button', { name: scenarioTexts.workflow.createScenes })).toBeVisible();
     await userEvent.type(field(screen, scenarioTexts.fields.action), ' Ручная правка.');
     await userEvent.click(saveButton(screen));
@@ -1151,7 +1152,8 @@ export const ReferencesStaleWithProblems: Story = {
     const screen = await ready(context);
     await editorHeading(screen, 'M01');
     const checkWarnings = async (stale: boolean) => {
-      const link = screen.getByRole('link', { name: `«${navigationTexts.pages.cast}»` });
+      const warning = screen.getAllByRole('alert').find((item: HTMLElement) => item.textContent?.includes(otherWarnings[0]))!;
+      const link = within(warning).getByRole('link', { name: `«${navigationTexts.pages.cast}»` });
       await expect(link).toBeVisible();
       await expect(link).toHaveAttribute('href', expect.stringContaining('/project/cast'));
       const expected = stale ? [...otherWarnings, scenarioTexts.main.referencesRefresh] : otherWarnings;
@@ -1898,7 +1900,9 @@ export const NeutralAgentTreatment: Story = {
     const screen = await ready(context);
     const hint = await screen.findByText(scenarioTexts.treatment.emptyHint);
     await expect(hint).toBeVisible();
-    await expect(hint).toHaveTextContent('поручите первый проход агенту кнопкой «Создать части»');
+    await expect(hint).toHaveTextContent('Начните с сюжета');
+    await expect(screen.queryByRole('button', { name: scenarioTexts.workflow.createTreatment })).toBeNull();
+    await expect(screen.getByRole('button', { name: scenarioTexts.story.start })).toBeEnabled();
     await expect(hint).not.toHaveTextContent(/Claude|Codex/);
     await userEvent.click(screen.getByRole('button', { name: scenarioTexts.treatment.createManually }));
     await expect(await screen.findByRole('textbox', { name: scenarioTexts.fields.logline })).toBeVisible();
@@ -1918,11 +1922,11 @@ export const PreviousOrder: Story = {
     const screen = await ready(context);
     const button = (name: string) => screen.getByRole('button', { name });
     const rows = () => within(screen.getByRole('list', { name: previous.title })).getAllByRole('listitem');
-    await expect(screen.getByRole('link', { name: '«Исходники»' })).toHaveAttribute('href', '/project/sources');
+    await expect(button(sourcesTexts.idea)).toBeEnabled();
     await userEvent.click(button(previous.add));
     await expect(saveButton(screen)).toBeDisabled();
     await userEvent.click(button(previous.add));
-    await expect(screen.getByRole('link', { name: '«Исходники»' })).toHaveAttribute('aria-disabled', 'true');
+    await expect(button(sourcesTexts.idea)).toBeDisabled();
     await userEvent.click(button(previous.add));
     await expect(button(previous.up(1))).toBeDisabled();
     await expect(button(previous.down(2))).toBeDisabled();
@@ -1951,6 +1955,8 @@ export const PreviousOrder: Story = {
     await userEvent.click(saveButton(screen));
     await waitFor(() => expect(unsavedChip(screen)).not.toBeInTheDocument());
     await expect(scenarioStateInspection().saved.scenes?.story?.previousParts).toEqual([]);
+    await userEvent.click(button(sourcesTexts.idea));
+    await waitFor(() => expect(screen.getByTestId('story-route')).toHaveTextContent('/project/sources?anchor=clip-idea'));
   }
 };
 
@@ -2246,9 +2252,7 @@ export const InvalidPartNumbers: Story = {
     await userEvent.clear(emptyEnd);
     await expect(saveButton(screen)).toBeDisabled();
     // Альтернативный вход предлагает исправить ввод или явно отказаться от него.
-    await userEvent.click(screen.getByRole('button', { name: scenarioTexts.workflow.createTreatment }));
-    const confirmation = within(await screen.findByRole('dialog', { name: scenarioTexts.workflow.confirmTitle.treatment }));
-    await userEvent.click(confirmation.getByRole('button', { name: scenarioTexts.workflow.createTreatment }));
+    await userEvent.click(screen.getByRole('button', { name: scenarioTexts.story.manual }));
     const conflict = within(await screen.findByRole('dialog', { name: commonTexts.unsavedChanges }));
     await expect(conflict.getByRole('button', { name: scenarioTexts.drafts.saveAndContinue })).toBeDisabled();
     await userEvent.click(conflict.getByRole('button', { name: scenarioTexts.drafts.returnToEditor }));
@@ -2314,9 +2318,9 @@ export const ViewpointRelockAfterDiscard: Story = {
     await waitFor(() => expect(scenarioCameraWindowInspection().states.at(-1)?.viewpoint.fov).toBe(16));
     await userEvent.click(map.getByRole('button', { name: commonTexts.close }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await userEvent.click(screen.getByRole('button', { name: scenarioTexts.workflow.createTreatment }));
-    const confirmation = within(await screen.findByRole('dialog', { name: scenarioTexts.workflow.confirmTitle.treatment }));
-    await userEvent.click(confirmation.getByRole('button', { name: scenarioTexts.workflow.createTreatment }));
+    await userEvent.click(screen.getByRole('button', { name: scenarioTexts.workflow.createScenes }));
+    const confirmation = within(await screen.findByRole('dialog', { name: scenarioTexts.workflow.confirmTitle.scenes }));
+    await userEvent.click(confirmation.getByRole('button', { name: scenarioTexts.workflow.createScenes }));
     const conflict = within(await screen.findByRole('dialog', { name: commonTexts.unsavedChanges }));
     await userEvent.click(conflict.getByRole('button', { name: scenarioTexts.drafts.discardAndContinue }));
     await waitFor(() => expect(screen.getByTestId('page-model-agent')).toHaveTextContent('Запусков агента: 1.'));
@@ -2626,5 +2630,62 @@ export const PlanRevisions: Story = {
     await button(t.applyPlans);
     await confirm(t.applyPlans + '?', commonTexts.apply);
     await waitFor(() => expect(scenarioStateInspection().saved.scenes?.scenes[0].action).toBe('Первый снег.'));
+  }
+};
+
+export const ScenarioSteps: Story = {
+  name: 'Шаги сценария · переходы с несохранённым списком и исправление после отказа',
+  tags: ['ci', '!autodocs'],
+  parameters: { songframe: scenarioPageOptions({ variant: 'plans', failScenesSaveOnce: true, route: '/project/scenario?shot=M02' }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    const nav = within(await screen.findByRole('navigation', { name: scenarioTexts.steps.title }));
+    await expect(await nav.findByText(scenarioTexts.steps.castApproved)).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: /Предыдущие клипы/ }));
+    await userEvent.click(screen.getByRole('button', { name: previous.add }));
+    const links = nav.getAllByRole('link');
+    for (const [index, step] of ['story', 'cast', 'plans'].entries()) {
+      links[index].focus();
+      await userEvent.keyboard('{Enter}');
+      const panel = documentOf(context).querySelector('[data-anchor="scenario-' + step + '"]');
+      await waitFor(() => expect(panel).toHaveFocus());
+      await waitFor(() => expect(screen.getByTestId('story-route')).toHaveTextContent('/project/scenario?shot=M02'));
+      await expect(screen.getByRole('button', { name: sourcesTexts.idea })).toBeDisabled();
+    }
+    await userEvent.click(saveButton(screen));
+    await screen.findByText('Не удалось сохранить сценарий. Изменения состояния остались в форме.');
+    await expect(screen.getByText('/mock/Часть 1')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: previous.choose(1) }));
+    await userEvent.click(saveButton(screen));
+    await waitFor(() => expect(unsavedChip(screen)).not.toBeInTheDocument());
+    await expect(scenarioStateInspection().saved.previousFolders[0].path).toBe('/mock/Часть 2');
+    await expect(await screen.findByText(/Изменились список, порядок или материалы предыдущих клипов/, {}, { timeout: 3000 })).toBeVisible();
+    await expect(screen.getByRole('button', { name: scenarioTexts.workflow.createScenes })).toBeDisabled();
+    await expect(screen.getByRole('button', { name: sourcesTexts.idea })).toBeEnabled();
+  }
+};
+export const StoryNeedsReview: Story = {
+  name: 'Шаги сценария · пересмотр после правки идеи',
+  tags: ['ci', '!autodocs'],
+  parameters: { songframe: scenarioPageOptions({ casting: 'review', route: '/project/scenario?anchor=scenario-story' }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    await expect(await screen.findByText(/Изменилась идея клипа/)).toBeVisible();
+    await expect(screen.getByRole('button', { name: scenarioTexts.casting.start })).toBeDisabled();
+    await expect(screen.getByRole('button', { name: scenarioTexts.workflow.createScenes })).toBeDisabled();
+    await expect(screen.getByRole('button', { name: scenarioTexts.story.edit })).toBeEnabled();
+  }
+};
+export const CastNeedsImages: Story = {
+  name: 'Шаги сценария · состав утверждён без изображений',
+  tags: ['ci', '!autodocs'],
+  parameters: { songframe: scenarioPageOptions({ casting: 'materials', variant: 'noShots' }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    await expect(await screen.findByText(scenarioTexts.steps.castApproved)).toBeVisible();
+    await expect(screen.getByText(scenarioTexts.steps.materials)).toBeVisible();
+    await expect(screen.getByRole('button', { name: scenarioTexts.workflow.createScenes })).toBeDisabled();
+    await expect(screen.getByText('Старые ворота · изображение, схема локации')).toBeVisible();
+    await expect(screen.getAllByRole('link', { name: '«Кастинг»' })[0]).toHaveAttribute('href', '/project/cast');
   }
 };

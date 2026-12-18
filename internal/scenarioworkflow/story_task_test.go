@@ -8,6 +8,7 @@ import (
 
 	"songframe/internal/dynvalue"
 	"songframe/internal/scenario"
+	"songframe/internal/status"
 )
 
 const nightStory = `{"schemaVersion":1,"pass":"story","logline":"Последний рейс","outline":{"summary":"Поезд уходит.","episodes":[{"id":"departure","music":"Куплет","action":"Гаснет свет.","needs":["Вокзал"]}],"questions":["В какой части вернулся смотритель?"]}}`
@@ -127,6 +128,7 @@ func TestManualStory(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkStoryApproval(t, w, root, true)
+	checkEarlyStatus(t, root)
 	if agents.starts != 0 || revisionScenes(t, root).Value("logline") != "  Утро " {
 		t.Fatal("подмена ручного ввода")
 	}
@@ -189,5 +191,18 @@ func TestStoryRetryBranch(t *testing.T) {
 	}
 	if revisionScenes(t, root).Value("logline") != "Полдень" {
 		t.Fatal("применена другая редакция")
+	}
+}
+
+// checkEarlyStatus проверяет страницу проекта после обычного сохранения до разметки.
+func checkEarlyStatus(t *testing.T, root string) {
+	t.Helper()
+	doc := revisionScenes(t, root)
+	if problems, err := scenario.ValidateProjectScenes(root, doc); err != nil || len(problems) != 0 {
+		t.Fatal("повторная проверка в редакторе", problems, err)
+	}
+	got, err := status.ComputeBase(root)
+	if err != nil || got.Checks.Treatment || got.Checks.Scenes || strings.Contains(strings.Join(got.Problems, " "), "scenes.json") {
+		t.Fatal(got, err)
 	}
 }

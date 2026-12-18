@@ -10,11 +10,12 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"songframe/internal/projectfile"
 	"strings"
 
 	"songframe/internal/acceptance"
 	"songframe/internal/dynvalue"
+	"songframe/internal/projectfile"
+	"songframe/internal/scenario"
 )
 
 // Состояния проекта (ProjectState контракта).
@@ -214,7 +215,7 @@ func ComputeBase(path string) (ProjectStatus, error) {
 			}
 			registry = scenes
 			checks.Scenes = true
-		} else if !checks.Treatment {
+		} else if !checks.Treatment && !scenario.AwaitingDistribution(scenes) {
 			*problems = append(*problems, damagedScenes)
 		}
 	}

@@ -209,6 +209,27 @@ interface ScenarioModel {
 }
 const models = new WeakMap<Api, ScenarioModel>();
 
+/** Снимок для переходов с проекта и для изолированной панели. */
+export function scenarioWorkflowView(project: string): ScenarioWorkflowView {
+  return {
+    project,
+    busy: false,
+    canStartTreatment: true,
+    canStartScenes: false,
+    canStartBounds: false,
+    canRevise: false,
+    canApproveCurrent: true,
+    canApproveScenes: false,
+    treatmentApproved: false,
+    scenesNeedReview: false,
+    changedInputs: [],
+    acceptedShots: [],
+    problems: [],
+    proposal: null,
+    job: null
+  };
+}
+
 export function scenarioWorkflowOptions(mode: ScenarioStoryMode = 'prepare'): StoryOptions {
   return {
     app: { online: true, agentProvider: 'codex', aiAccess: storyAccess },
@@ -216,23 +237,7 @@ export function scenarioWorkflowOptions(mode: ScenarioStoryMode = 'prepare'): St
       const listeners = new Set<() => void>();
       let version = 0;
       let failedApply = false;
-      const base = (): ScenarioWorkflowView => ({
-        project: SCENARIO_STORY_PROJECT,
-        busy: false,
-        canStartTreatment: true,
-        canStartScenes: false,
-        canStartBounds: false,
-        canRevise: false,
-        canApproveCurrent: true,
-        canApproveScenes: false,
-        treatmentApproved: false,
-        scenesNeedReview: false,
-        changedInputs: [],
-        acceptedShots: [],
-        problems: [],
-        proposal: null,
-        job: null
-      });
+      const base = () => scenarioWorkflowView(SCENARIO_STORY_PROJECT);
       const model: ScenarioModel = {
         view: base(),
         documents: scenarioDocuments(),
@@ -275,7 +280,7 @@ export function scenarioWorkflowOptions(mode: ScenarioStoryMode = 'prepare'): St
           model.noteIds = [];
           model.savedDraft = '';
           failedApply = false;
-          if (['scenes', 'revise', 'drafts', 'accepted', 'bounds'].includes(mode))
+          if (['prepare', 'scenes', 'revise', 'drafts', 'accepted', 'bounds'].includes(mode))
             Object.assign(model.view, { treatmentApproved: true, canApproveCurrent: false, canStartScenes: true, canStartBounds: true, canRevise: true });
           // Видео M01 принято в производстве: новые проходы сначала спрашивают подтверждение.
           if (mode === 'accepted') model.view.acceptedShots = ['M01'];
@@ -523,6 +528,7 @@ function ScenarioPanelContent({ model, hasShots }: { model: ScenarioModel; hasSh
     <ScenarioWorkflowPanel
       project={SCENARIO_STORY_PROJECT}
       workflow={workflow}
+      saved={model.documents.scenes}
       selected="M01"
       hasShots={hasShots}
       shots={SCENARIO_STORY_SHOTS}

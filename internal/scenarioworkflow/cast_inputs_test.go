@@ -112,6 +112,9 @@ func TestStoryCastPassWithoutDuration(t *testing.T) {
 	path := dynvalue.GetPath(selected.images, "0", "path").(string)
 	ref.Files[0] = sourceedit.FileInput{ExistingPath: &path, Note: "Пальто застёгнуто"}
 	saveReference()
+	if v, err := w.View(root); err != nil || v.CastStage == nil || !v.CastStage.StoryApproved || v.CastStage.Approved || !strings.Contains(v.CastStage.Review, "изображений") {
+		t.Fatal("ожидалась сверка выбранных видов", v.CastStage, err)
+	}
 	if !dynvalue.DeepStrictEqual(selected.cards, reopenCast(t, w, root, false).cards) {
 		t.Fatal("правка заметки изменила сами карточки")
 	}

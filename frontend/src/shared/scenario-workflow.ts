@@ -34,6 +34,8 @@ export interface CastEdit extends CastText {
   productionVersion: string;
 }
 export interface CastStage {
+  storyApproved: boolean;
+  review: string;
   problem: string;
   approved: boolean;
   current: CastFile | null;
@@ -86,6 +88,7 @@ export interface ScenarioProposal {
 export type ScenarioInput = 'sources' | 'timing' | 'cast' | 'treatment';
 
 export interface ScenarioWorkflowView {
+  timingProblem?: string;
   castStage?: CastStage | null;
   project: string;
   busy: boolean;

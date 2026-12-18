@@ -34,14 +34,17 @@ type CastVersion struct {
 
 // CastStage разделяет текущий состав, готовность и редакции предложения.
 type CastStage struct {
-	Problem    string          `json:"problem"`
-	Approved   bool            `json:"approved"`
-	Current    json.RawMessage `json:"current"`
-	References []string        `json:"references"`
-	Locations  []string        `json:"locations"`
-	Versions   []CastVersion   `json:"versions"`
-	Draft      string          `json:"draft"`
-	Message    string          `json:"message"`
+	// Problem объясняет недоступность кастинга, Review — почему нужно заново сверить доступный состав.
+	StoryApproved bool            `json:"storyApproved"`
+	Review        string          `json:"review"`
+	Problem       string          `json:"problem"`
+	Approved      bool            `json:"approved"`
+	Current       json.RawMessage `json:"current"`
+	References    []string        `json:"references"`
+	Locations     []string        `json:"locations"`
+	Versions      []CastVersion   `json:"versions"`
+	Draft         string          `json:"draft"`
+	Message       string          `json:"message"`
 }
 
 // castStage оставляет сравнение доступным при пропаже прошлого клипа.
@@ -62,16 +65,29 @@ func castStage(root string, state *dynvalue.Object, b *proposalBasis, err error)
 			}
 		}
 	}
-	if err == nil {
-		err = b.ready()
-	}
 	if err != nil {
 		stage.Problem = err.Error()
 		return stage
 	}
 	c := b.cast
+	if err := c.requireStory(state); err != nil {
+		stage.Problem = approvalReason(state.Value("storyApproval"), c.story.approval())
+		if stage.Problem == "" {
+			stage.Problem = err.Error()
+		}
+		return stage
+	}
+	stage.StoryApproved = true
 	stage.Current = dynvalue.Raw(c.seed)
-	stage.Approved = c.approved(state)
+	if approval, err := c.approval(); err == nil {
+		previous := state.Value("castApproval")
+		stage.Approved = hashesFrom(previous).matches(approval)
+		if !stage.Approved {
+			stage.Review = approvalReason(previous, approval)
+		}
+	} else if state.Has("castApproval") {
+		stage.Review = err.Error()
+	}
 	for _, ref := range arrayItems(c.references) {
 		stage.References = append(stage.References, optionalString(dynvalue.Get(ref, "id")))
 	}

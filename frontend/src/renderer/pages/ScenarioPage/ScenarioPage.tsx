@@ -12,6 +12,7 @@ import { ScenarioCheckPanel, type CheckIssueFocus } from './components/ScenarioC
 import { ActionButton } from '../../components/ActionButton';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import { PreviousClipsEditor } from './components/PreviousClipsEditor';
+import { ScenarioSteps } from './components/ScenarioSteps';
 import { ScenarioWorkflowPanel } from './components/ScenarioWorkflowPanel';
 import { PageActionBar } from '../../components/PageActionBar';
 import { useStickyTop } from '../../hooks/useStickyTop';
@@ -26,7 +27,7 @@ import { maxVideoSeconds } from '@shared/media-providers';
 /**
  * Страница сценария: общий черновик сценария и списка предыдущих клипов, проходы агента по
  * сценарию, проверка сценария агентом и сохранение с учётом производства. Пока планов нет, блок частей раскрыт, а на
- * месте планов — подсказка о втором проходе агента.
+ * месте планов — подсказка о подготовке постановки.
  */
 export function ScenarioPage(): ReactElement {
   const scenario = useScenario();
@@ -129,16 +130,15 @@ export function ScenarioPage(): ReactElement {
       <ScenesSaveDialog request={saveRequest} busy={busy} onConfirm={(keep) => void confirmSaveScenes(keep)} onClose={cancelSaveScenes} />
       {warnings.length ? (
         <Alert severity="warning">
-          <LinkedText text={warnings.join(' ')} />
+          <LinkedText text={warnings.join(' ')} disabledReason={unsavedDraftsReason(scenesDirty)} />
         </Alert>
       ) : null}
-      {!cast ? <Alert severity="info">{scenarioTexts.page.castMissing}</Alert> : null}
+      <ScenarioSteps saved={view.scenes} workflow={workflow.view} dirty={scenesDirty} inputProblem={scenario.scenesInputProblem} />
       <PreviousClipsEditor
         key={`previous-${scenario.project}`}
         folders={scenario.folders}
         onChange={scenario.setFolders}
         onPick={scenario.pickPreviousFolder}
-        leaveReason={unsavedDraftsReason(scenesDirty)}
         locked={workflow.busy}
         defaultExpanded={!hasShots || scenario.folders.length > 0}
       />

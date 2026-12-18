@@ -94,6 +94,9 @@ func TestScenesInputsBeforeParts(t *testing.T) {
 	first.Set("verified", false)
 	save()
 	reopenScenes(t, w, root, textTimingUnverified)
+	if view, err := w.View(root); err != nil || !strings.Contains(view.TimingProblem, textTimingUnverified) || view.CanStartScenes {
+		t.Fatal("не показана причина возврата к разметке", view, err)
+	}
 	first.Set("verified", true)
 	save()
 	input := reopenScenes(t, w, root, "")
@@ -114,6 +117,9 @@ func TestScenesInputsBeforeParts(t *testing.T) {
 		t.Fatal(err)
 	}
 	reopenScenes(t, w, root, "добавьте изображение")
+	if view, err := w.View(root); err != nil || view.CastStage == nil || !view.CastStage.Approved || !view.CastStage.StoryApproved || view.CanStartScenes {
+		t.Fatal("утверждение состава и готовность материалов должны различаться", view, err)
+	}
 	castEntities(cards)["lev"].Set("images", stringArray([]string{"heroes/lev.png"}))
 	saveCastDraft(t, w, root, cards)
 	if err := w.approveCast(root); err != nil {
@@ -143,8 +149,12 @@ func TestScenesInputsApprovals(t *testing.T) {
 	line := revisionScenes(t, root).Value("logline").(string)
 	saveOutline(t, w, root, line, "Друг зажигает фонарь.")
 	bindFriend(t, w, root, "lev")
-	approve := func() {
+	approve := func(reason string) {
 		t.Helper()
+		view, err := New(w.options).View(root)
+		if err != nil || view.CastStage == nil || view.CastStage.StoryApproved || view.CanStartScenes || !strings.Contains(view.CastStage.Problem, reason) {
+			t.Fatal(reason, view.CastStage, err)
+		}
 		reopenScenes(t, w, root, "утвердите актуальный сюжет")
 		if err := w.approveStory(root); err != nil {
 			t.Fatal(err)
@@ -160,16 +170,16 @@ func TestScenesInputsApprovals(t *testing.T) {
 		}
 		checkChanges(t, "предыдущий клип", before, previous)
 	}
-	approve()
+	approve("утвердите актуальный сюжет")
 	saveOutline(t, w, root, line, "Друг гасит фонарь.")
 	if view, err := w.View(root); err != nil || !view.TreatmentApproved {
 		t.Fatal("для проверки требуется действующая пара", err)
 	}
-	approve()
+	approve("эпизоды")
 	doc := revisionScenes(t, previous)
 	revisionShot(doc, "M01").Set("action", "Лодка отходит от берега.")
 	saveStoryDraft(t, w, previous, doc)
-	approve()
+	approve("предыдущих клипов")
 	// Форма отправляет весь список референсов даже при изменении одной идеи.
 	form := sourceedit.Input{Idea: &sourceedit.TextInput{Text: new("Утро у реки")}}
 	for _, item := range arrayItems(reopenScenes(t, w, root, "").cast.references) {
@@ -185,7 +195,7 @@ func TestScenesInputsApprovals(t *testing.T) {
 	if _, err := saver.SaveSources(t.Context(), root, form, ""); err != nil {
 		t.Fatal(err)
 	}
-	approve()
+	approve("идея клипа")
 }
 
 // TestScenesInputsFirstTreatment проверяет переход к планам после применения

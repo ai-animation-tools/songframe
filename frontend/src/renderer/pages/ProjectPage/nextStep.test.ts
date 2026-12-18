@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { projectTexts } from '@shared/texts/project';
 import { timingEditorTexts } from '@shared/texts/timing-editor';
 import type { ProjectState, ProjectStatus } from '@shared/types';
+import { scenarioWorkflowView, scenarioDocuments, scenarioProposal } from '../../testing/scenarioWorkflowStories';
 import { nextStep } from './nextStep';
 
 const status = (state: ProjectState, checks: Partial<ProjectStatus['checks']> = {}): ProjectStatus => ({
@@ -29,21 +30,52 @@ const texts = projectTexts.nextStep;
 const planned = { cast: true, treatment: true, scenes: true, shotsTotal: 3 };
 
 describe('Следующий шаг проекта', () => {
-  it('после загрузки исходников ведёт к таймингам', () => {
-    expect(nextStep(status('sourced'))).toEqual({
-      title: texts.timingTitle,
-      text: texts.timingText,
-      action: { label: texts.toTiming, to: '/project/timing' }
+  it.each(['sourced', 'timed'] as const)('без частей начинает с сюжета даже при наличии карточек (%s)', (state) => {
+    expect(nextStep(status(state, { cast: true }))).toEqual({
+      title: texts.storyTitle,
+      text: texts.storyText,
+      action: { label: texts.toScenario, to: '/project/scenario' }
     });
   });
 
-  // Два шага открывают одну страницу сценария. Заголовок и пояснение должны соответствовать уже готовым материалам.
-  it.each([
-    { checks: {}, title: texts.castTitle, text: texts.castText, label: texts.toCast, to: '/project/cast' },
-    { checks: { cast: true }, title: texts.treatmentTitle, text: texts.treatmentText, label: texts.toScenario, to: '/project/scenario' },
-    { checks: { cast: true, treatment: true }, title: texts.scenesTitle, text: texts.scenesText, label: texts.toScenario, to: '/project/scenario' }
-  ])('после разметки при $checks выбирает нужный раздел и задание', ({ checks, title, text, label, to }) => {
-    expect(nextStep(status('timed', checks))).toEqual({ title, text, action: { label, to } });
+  it('без отдельного сюжета сохраняет переход по готовым частям', () => {
+    expect(nextStep(status('timed', { cast: true, treatment: true })).action?.to).toBe('/project/scenario?anchor=scenario-plans');
+    expect(nextStep(status('timed', { treatment: true })).action?.to).toBe('/project/cast');
+  });
+
+  it('переходит от сюжета к составу, изображениям, разметке и планам по фактической готовности', () => {
+    const project = status('timed', { cast: true });
+    const view = scenarioWorkflowView(project.path);
+    const current = scenarioDocuments().cast!;
+    const stage = {
+      problem: 'Изменилась идея клипа.',
+      storyApproved: false,
+      review: '',
+      approved: false,
+      current,
+      references: [],
+      locations: [],
+      versions: [],
+      message: '',
+      draft: ''
+    };
+    view.castStage = stage;
+    expect(nextStep(project, view)).toMatchObject({ title: texts.reviewStory, text: stage.problem });
+    stage.problem = '';
+    stage.storyApproved = true;
+    expect(nextStep(project, view).action?.to).toBe('/project/scenario?anchor=scenario-cast');
+    stage.approved = true;
+    const images = current.entities[0].images;
+    current.entities[0].images = [];
+    expect(nextStep(project, view).title).toBe(texts.materialsTitle);
+    current.entities[0].images = images;
+    view.timingProblem = 'Не все строки проверены на слух.';
+    expect(nextStep(project, view)).toMatchObject({ title: texts.timingTitle, text: view.timingProblem });
+    delete view.timingProblem;
+    view.canStartScenes = true;
+    expect(nextStep(project, view).title).toBe(texts.plansTitle);
+    view.proposal = scenarioProposal('cast');
+    expect(nextStep(project, view).action?.to).toBe('/project/scenario?anchor=scenario-cast');
   });
 
   const production = { label: texts.toProduction, to: '/project/production' };
@@ -88,7 +120,7 @@ describe('Инструкции следующего шага', () => {
   });
 
   it('не предлагает вызывать скиллы агента вручную', () => {
-    for (const text of [texts.castText, texts.treatmentText, texts.scenesText, texts.productionText])
+    for (const text of [texts.castText, texts.storyText, texts.castingText, texts.plansText, texts.scenesText, texts.productionText])
       expect(text).not.toMatch(/\$ai-clip|\/ai-clip|скилл|вручную/i);
   });
 

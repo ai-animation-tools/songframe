@@ -45,6 +45,20 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+export const ScenarioIdea: Story = {
+  name: 'Идея клипа · переход из сценария',
+  tags: ['ci'],
+  parameters: { songframe: { ...referencePageOptions('sources'), route: '/project/sources?anchor=clip-idea' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const field = await canvas.findByRole('textbox', { name: sourcesTexts.idea });
+    const card = field.closest('[data-anchor="clip-idea"]');
+    await waitFor(() => expect(card).toHaveFocus());
+    await expect(card).toHaveAttribute(ANCHOR_HIGHLIGHT_ATTR);
+    await userEvent.click(field);
+    await expect(field).toHaveFocus();
+  }
+};
 export const ReferenceAdviceUnderReferences: Story = {
   name: 'Рекомендации по референсам — сразу под блоком «Референсы», в его колонке',
   tags: ['ci'],

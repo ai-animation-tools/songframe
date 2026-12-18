@@ -173,13 +173,8 @@ func (b *proposalBasis) matchesPending(stored *dynvalue.Object) error {
 	}
 	expected := hashesFrom(stored.Value("sources"))
 	current := b.sourceHashes()
-	for _, field := range []struct{ key, reason string }{
-		{"idea", "Изменилась идея клипа."}, {"lyrics", "Изменился текст песни."},
-		{"cast", "Изменился кастинг."}, {"references", "Изменились референсы."}, {"castImages", "Изменился выбор изображений."},
-	} {
-		if !sameDigest(current.values[field.key], expected.values[field.key]) {
-			return errors.New(field.reason)
-		}
+	if reason := changedSource(expected, current); reason != "" {
+		return errors.New(reason)
 	}
 	if !expected.matches(current) {
 		previous := arrayItems(dynvalue.GetPath(stored, "proposal", "before", "scenes", "story", "previousParts"))
@@ -203,4 +198,34 @@ func (b *proposalBasis) matchesPending(stored *dynvalue.Object) error {
 		return errors.New(textStaleProjectFiles)
 	}
 	return nil
+}
+
+// changedSource показывает первое отличие тех материалов, которые входят в оба вида снимков.
+func changedSource(expected, current *hashes) string {
+	for _, field := range []struct{ key, reason string }{
+		{"idea", "Изменилась идея клипа."}, {"lyrics", "Изменился текст песни."},
+		{"cast", "Изменился кастинг."}, {"references", "Изменились референсы."}, {"castImages", "Изменился выбор изображений."},
+		{"logline", "Изменился логлайн."}, {"outline", "Изменились эпизоды или изложение сюжета."}, {"bindings", "Изменились связи эпизодов с карточками."},
+	} {
+		if !sameDigest(current.values[field.key], expected.values[field.key]) {
+			return field.reason
+		}
+	}
+	return ""
+}
+
+// approvalReason не приписывает первое утверждение правке автора. В решении хранится
+// общий снимок прошлых клипов, поэтому указать номер изменившегося клипа здесь нельзя.
+func approvalReason(previous any, current *hashes) string {
+	if previous == dynvalue.Undefined || current == nil {
+		return ""
+	}
+	expected := hashesFrom(previous)
+	if reason := changedSource(expected, current); reason != "" {
+		return reason
+	}
+	if !sameDigest(current.values["previousParts"], expected.values["previousParts"]) {
+		return "Изменились список, порядок или материалы предыдущих клипов."
+	}
+	return ""
 }

@@ -20,6 +20,9 @@ import { DraftRestoreAlert } from '../../../components/DraftRestoreAlert';
 import { useDraftBackup } from '../../../hooks/useDraftBackup';
 import { useProposalNote } from '../useProposalNote';
 import { ProposalVersions } from './ProposalVersions';
+import { hasCastImage } from '../../../scenarioSteps';
+import { ANCHORS } from '../../../components/linkTargets';
+import { LinkedText } from '../../../components/LinkedText';
 import { useApp } from '../../../state';
 import type { useScenarioWorkflow } from '../useScenarioWorkflow';
 import { StoryEditor, StoryComparison, storyText } from './StoryEditor';
@@ -27,6 +30,7 @@ import { StoryEditor, StoryComparison, storyText } from './StoryEditor';
 const labels = (casting: boolean) => (casting ? { ...scenarioTexts.story, ...scenarioTexts.casting } : scenarioTexts.story);
 interface Props {
   casting?: boolean;
+  leaveReason?: string | null;
   project: string;
   saved: ScenesFile | null;
   workflow: ReturnType<typeof useScenarioWorkflow>;
@@ -36,7 +40,7 @@ interface Props {
 
 /** Сюжет и кастинг доступны до разметки. Открытие ручного редактора и запуск агента
  * проходят через тот же выбор несохранённых правок, что и остальные проходы. */
-export function StoryPanel({ casting = false, project, saved, workflow, disabled, guard }: Props): ReactElement {
+export function StoryPanel({ casting = false, project, saved, workflow, disabled, guard, leaveReason }: Props): ReactElement {
   const { view, error } = workflow;
   const t = labels(casting);
   const stage = casting ? view?.castStage : null;
@@ -54,8 +58,19 @@ export function StoryPanel({ casting = false, project, saved, workflow, disabled
         : casting
           ? stage?.problem || (!stage?.current ? commonTexts.operationPending : null)
           : null;
+  if (casting && !saved?.story?.outline && !proposal)
+    return (
+      <Paper variant="outlined" data-anchor={ANCHORS.cast} tabIndex={-1} sx={{ p: 2 }}>
+        <Typography variant="h6" component="h2">
+          {t.title}
+        </Typography>
+        <Typography color="text.secondary">
+          <LinkedText disabledReason={leaveReason} text={saved?.sequences.length ? scenarioTexts.steps.legacyCast : scenarioTexts.steps.castHelp} />
+        </Typography>
+      </Paper>
+    );
   return (
-    <Paper variant="outlined" sx={{ p: 2 }}>
+    <Paper variant="outlined" data-anchor={casting ? ANCHORS.cast : ANCHORS.story} tabIndex={-1} sx={{ p: 2 }}>
       <Stack spacing={1.5}>
         <Typography variant="h6" component="h2">
           {t.title}
@@ -72,8 +87,24 @@ export function StoryPanel({ casting = false, project, saved, workflow, disabled
               ? saved.logline
               : t.noStory}
         </Typography>
-        {stage?.approved && stage.current && !ready && <CastMaterials stage={stage} value={{ cast: stage.current, bindings: saved?.story?.bindings ?? {} }} />}
-        {stage?.problem && !ready && <Alert severity="warning">{stage.problem}</Alert>}
+        {stage?.approved && stage.current && !ready && (
+          <CastMaterials stage={stage} value={{ cast: stage.current, bindings: saved?.story?.bindings ?? {} }} leaveReason={leaveReason} />
+        )}
+        {casting && stage?.approved && stage.current && (
+          <Typography variant="body2">
+            <LinkedText disabledReason={leaveReason} text={hasCastImage(stage) ? scenarioTexts.steps.materialsReady : scenarioTexts.steps.materialsHelp} />
+          </Typography>
+        )}
+        {stage?.review && (
+          <Alert severity="warning">
+            {stage.review} {scenarioTexts.steps.castReview}
+          </Alert>
+        )}
+        {!casting && view?.castStage?.problem && (
+          <Alert severity="warning">
+            {view.castStage.problem} {scenarioTexts.steps.storyReview}
+          </Alert>
+        )}
         {stage?.message && <Alert severity="warning">{stage.message}</Alert>}
         {proposal && view?.job?.status === 'running' && <AgentJobCard compact job={view.job} onCancel={workflow.cancel} onRetry={() => setConfirm('new')} />}
         {proposal?.message && <Alert severity="warning">{proposal.message}</Alert>}

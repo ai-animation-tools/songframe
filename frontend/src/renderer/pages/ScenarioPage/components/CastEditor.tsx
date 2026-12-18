@@ -1,5 +1,6 @@
 import { Accordion, AccordionSummary, AccordionDetails, Alert, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import { LinkedText } from '../../../components/LinkedText';
 import type { ReactElement } from 'react';
 import { castTexts } from '@shared/texts/cast';
 import { scenarioTexts } from '@shared/texts/scenario';
@@ -129,7 +130,7 @@ export function CastEditor({
 }
 
 /** Список остаётся на странице после утверждения состава. */
-export function CastMaterials({ value, stage }: { value: CastText; stage: CastStage }): ReactElement | null {
+export function CastMaterials({ value, stage, leaveReason }: { value: CastText; stage: CastStage; leaveReason?: string | null }): ReactElement | null {
   const { cast, bindings } = value;
   const used = new Set(Object.values(bindings));
   const materials = cast.entities
@@ -144,6 +145,7 @@ export function CastMaterials({ value, stage }: { value: CastText; stage: CastSt
       {materials.map((item, index) => (
         <div key={index}>{item}</div>
       ))}
+      {leaveReason !== undefined && <LinkedText text={scenarioTexts.steps.optional} disabledReason={leaveReason} />}
     </Alert>
   ) : null;
 }

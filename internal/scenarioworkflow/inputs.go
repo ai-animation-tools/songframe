@@ -354,6 +354,7 @@ type inputs struct {
 	// проблемы документов сценария.
 	problems, documentProblems []string
 	pairValid, scenesValid     bool
+	timingProblem              string
 	hasCastImage               bool
 	// scenesRevisable — общие входы пригодны; пометки выбранных планов исправляет агент.
 	scenesRevisable bool
@@ -578,6 +579,16 @@ func readSources(result *inputs, paths *orderedSet) error {
 			}
 		}
 	}
+	err = readPlanTiming(result, manifest)
+	if err != nil {
+		result.timingProblem = err.Error()
+	}
+	return err
+}
+
+// readPlanTiming отделяет ошибки разметки от ошибок исходников для перехода к нужному редактору.
+func readPlanTiming(result *inputs, manifest *dynvalue.Object) error {
+	project := result.project
 	rawTiming, err := readJSON(project, "plan/audio/timing.json")
 	if err != nil {
 		return err

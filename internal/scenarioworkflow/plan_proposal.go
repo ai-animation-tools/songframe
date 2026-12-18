@@ -21,7 +21,19 @@ func (p *scenesInputs) planScaffold(lyrics string) (*dynvalue.Object, error) {
 	if err != nil {
 		return nil, err
 	}
+	parts, err := p.planParts(lyrics)
+	if err != nil {
+		return nil, err
+	}
 	base.Set("logline", dynvalue.Get(p.documents.Scenes, "logline"))
+	base.Set("sequences", parts)
+	return base, nil
+}
+
+// planParts проверяет окна одинаково для кнопки и задания. При опросе страницы
+// не копируем весь сценарий и не собираем референсы ради проверки разметки.
+func (p *scenesInputs) planParts(lyrics string) (*dynvalue.Array, error) {
+	duration, fps := *p.duration, float64(p.fps)
 	sections := slices.Clone(arrayItems(dynvalue.Get(p.timing, "sections")))
 	if len(sections) == 0 {
 		sections = timing.VerifiedSections(lyrics, arrayItems(dynvalue.Get(p.timing, "lines")), duration)
@@ -80,8 +92,7 @@ func (p *scenesInputs) planScaffold(lyrics string) (*dynvalue.Object, error) {
 	if problems := scenario.PartFrameProblems(windows, duration, fps); len(problems) > 0 {
 		return nil, errors.New(strings.Join(problems, " "))
 	}
-	base.Set("sequences", parts)
-	return base, nil
+	return parts, nil
 }
 
 // mergePlanRows оставляет расширения автора у строк с тем же адресом.

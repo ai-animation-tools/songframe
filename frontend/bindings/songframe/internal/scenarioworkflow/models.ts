@@ -74,6 +74,11 @@ export interface CastEdit {
  * CastStage разделяет текущий состав, готовность и редакции предложения.
  */
 export interface CastStage {
+    /**
+     * Problem объясняет недоступность кастинга, Review — почему нужно заново сверить доступный состав.
+     */
+    "storyApproved": boolean;
+    "review": string;
     "problem": string;
     "approved": boolean;
     "current": json$0.RawMessage;
@@ -377,6 +382,7 @@ export interface StoryVersion {
  * View — ScenarioWorkflowView: состояние прохода и доступность действий страницы «Сценарий».
  */
 export interface View {
+    "timingProblem"?: string;
     "castStage"?: CastStage | null;
     "project": string;
     "busy": boolean;

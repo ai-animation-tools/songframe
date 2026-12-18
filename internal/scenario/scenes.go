@@ -78,7 +78,8 @@ func readCastValue(project string) any {
 // ValidateProjectScenes — scenario.validateScenes: проверка черновика сценария с кастингом и
 // длительностью трека проекта без записи.
 func ValidateProjectScenes(project string, data any) ([]string, error) {
-	return ValidateScenes(data, readCastValue(project), ExpectedFPS(project, data), ProjectDuration(project))
+	// Опрос черновика после открытия должен принимать те же ранние документы, что и ViewProject.
+	return validateScenes(data, readCastValue(project), ExpectedFPS(project, data), ProjectDuration(project), AwaitingDistribution(data))
 }
 
 // SaveScenes — сохранение сценария: части нормализуются (NormalizeTreatmentDraft: порядок,

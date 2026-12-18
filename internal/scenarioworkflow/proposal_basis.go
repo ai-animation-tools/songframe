@@ -11,6 +11,7 @@ import (
 // proposalBasis связывает предложение с теми материалами, из которых
 // будет составлено задание. В публикацию планов идут только файловые ключи.
 type proposalBasis struct {
+	scaffold     *dynvalue.Object
 	fromScenario bool
 	pass         string
 	story        *storySnapshot
@@ -39,9 +40,9 @@ func (w *Workflow) proposalSnapshot(root, pass string, previews bool) (*proposal
 			}
 		}
 		current, err = w.readEarlyInputs(root, b.cast)
-	case "scenes":
+	case "scenes", "revise", "bounds", "check":
 		b.plans = &scenesInputs{}
-		current, err = w.readScenesCurrent(root, b.plans)
+		current, err = w.readScenesCurrent(root, b.plans, previews)
 		b.cast = b.plans.cast
 	default:
 		return nil, errors.New(textWorkflowInvalidStart)
@@ -64,6 +65,9 @@ func (w *Workflow) proposalSnapshot(root, pass string, previews bool) (*proposal
 // ready проверяет решения автора по уже прочитанному снимку.
 func (b *proposalBasis) ready() error {
 	if b.plans != nil {
+		if b.pass != "scenes" {
+			return nil
+		}
 		return b.plans.ready(readApprovals(b.plans.project))
 	}
 	if b.cast != nil {
@@ -102,6 +106,9 @@ func (b *proposalBasis) pending(jobID string) *dynvalue.Object {
 		files := newHashes()
 		files.set("plan/scenes.json", current.scenesDigest)
 		stored = newPending(jobID, b.pass, nil, before, files, nil, nil)
+	}
+	if b.scaffold != nil {
+		stored.Set("scaffold", b.scaffold)
 	}
 	if b.pass == "cast" {
 		stored.Set("castReferences", b.cast.references)

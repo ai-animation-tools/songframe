@@ -21,6 +21,8 @@ export type {
     EntityImage,
     EntityShotsRow,
     EntityShotsView,
+    PlanHistory,
+    PlanVersion,
     PreviousFolder,
     Proposal,
     SideCount,

@@ -393,11 +393,23 @@ func TestScenarioStoryField(t *testing.T) {
 	doc["story"] = map[string]any{"previousParts": []any{}}
 	diagnosticWrite(t, root, path, doc)
 	diagnosticRun(t, root, 0, "--scenario-only")
-	doc["story"] = nil
 	doc["other"] = true
+	doc["audio"].(map[string]any)["marker"] = nil
+	doc["sequences"].([]any)[0].(map[string]any)["author"] = "Автор"
+	shot := doc["scenes"].([]any)[0].(map[string]any)
+	shot["extension"] = []any{}
+	diagnosticWrite(t, root, path, doc)
+	warnings := diagnosticRun(t, root, 0, "--scenario-only").Warnings
+	for key, where := range map[string]string{"other": "$", "marker": "$.audio", "author": "$.sequences[0]", "extension": "$.scenes[0]"} {
+		if !diagnosticHas(warnings, path, where, "неизвестное поле "+key) {
+			t.Fatal(warnings)
+		}
+	}
+	doc["story"] = nil
+	shot["card"].(map[string]any)["typo"] = true
 	diagnosticWrite(t, root, path, doc)
 	report := diagnosticRun(t, root, 1, "--scenario-only")
-	if !diagnosticHas(report.Errors, path, "$.story", "") || !diagnosticHas(report.Errors, path, "$", "неизвестное поле other") {
+	if !diagnosticHas(report.Errors, path, "$.story", "") || !diagnosticHas(report.Errors, path, "$.scenes[0].card", "неизвестное поле typo") {
 		t.Fatal(report.Errors)
 	}
 }

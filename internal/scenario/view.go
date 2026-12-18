@@ -100,7 +100,7 @@ func ViewProject(project string) (View, error) {
 		dynvalue.Coalesce(dynvalue.GetPath(manifest, "track", "duration_seconds"),
 			dynvalue.Coalesce(dynvalue.Get(timingDocument, "duration_container"), nil)))
 	if scenes != nil {
-		found, err := ValidateScenes(scenes, castValue, ExpectedFPS(project, scenes), duration)
+		found, err := validateScenes(scenes, castValue, ExpectedFPS(project, scenes), duration, AwaitingDistribution(scenes))
 		if err != nil {
 			return View{}, err
 		}
@@ -152,8 +152,8 @@ func ValidateScenes(data, castValue any, fps float64, duration any) ([]string, e
 	return validateScenes(data, castValue, fps, duration, false)
 }
 
-// validateScenes разделяет проверку для редактора и запись черновика. Только PrepareScenes
-// разрешает сохранить части с замечаниями к содержанию, когда планов ещё нет.
+// validateScenes разделяет проверку для редактора и запись черновика. Для раннего сюжета и записи черновика
+// разрешены части с замечаниями к содержанию, когда планов ещё нет.
 func validateScenes(data, castValue any, fps float64, duration any, allowDraft bool) ([]string, error) {
 	scenes, isArray := dynvalue.AsArray(dynvalue.Get(data, "scenes"))
 	if !dynvalue.StrictEqual(dynvalue.Get(data, "schema_version"), 1.0) || !dynvalue.StrictEqual(dynvalue.Get(data, "fps"), fps) || !isArray {

@@ -16,6 +16,7 @@ export const SCENARIO_STORY_PROJECT = '/mock/Сценарий у старых в
 export const SCENARIO_APPLY_FAILURE = 'Не удалось записать сценарий. Исходные документы и предложение сохранены; повторите применение.';
 export const SCENARIO_APPLY_CONFLICT = 'Изменился plan/treatment.json во время применения. Подготовьте новое предложение.';
 export type ScenarioStoryMode =
+  | 'needsCast'
   | 'prepare'
   | 'inputs'
   | 'ready'
@@ -290,6 +291,18 @@ export function scenarioWorkflowOptions(mode: ScenarioStoryMode = 'prepare'): St
           }
           // Как в «Огороде»: после утверждения изменилась только разметка песни.
           if (mode === 'manual') Object.assign(model.view, { canApproveCurrent: true, scenesNeedReview: true, changedInputs: ['timing', 'cast'] });
+          if (mode === 'needsCast') {
+            const p = scenarioProposal('scenes');
+            const scenes = p.after.scenes!;
+            scenes.sequences[0].occurrence = 1;
+            scenes.sequences[0].episodeIds = ['entry'];
+            scenes.story = {
+              outline: { summary: 'Начало', episodes: [{ id: 'entry', music: 'Вступление', action: 'Открываются ворота.', needs: [] }], questions: [] }
+            };
+            p.changedIds = [];
+            p.plans = { versions: [{ id: p.id, parentId: '', note: '', scenes }], draft: '', message: '', castRequired: 'Нужен сторож у ворот.' };
+            model.view.proposal = p;
+          }
           if (['ready', 'stale', 'applyConflict', 'applyFailure', 'scenes', 'revise', 'bounds'].includes(mode))
             Object.assign(model.view, {
               proposal: scenarioProposal(mode === 'bounds' ? 'bounds' : mode === 'scenes' ? 'scenes' : mode === 'revise' ? 'revise' : 'treatment', {
@@ -627,6 +640,8 @@ export function ScenarioComparisonStory() {
       {workflow.view?.proposal && (
         <ScenarioProposalDialog
           project={SCENARIO_STORY_PROJECT}
+          workflow={workflow}
+          onRevise={() => void workflow.revisePlans(workflow.view!.proposal!.id)}
           proposal={workflow.view.proposal}
           provider="codex"
           open={open}

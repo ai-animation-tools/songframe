@@ -9,12 +9,16 @@ export function ScenarioScenesComparison({
   before,
   after,
   selectedIds,
-  changedIds
+  changedIds,
+  left,
+  right
 }: {
   before: ScenesFile | null;
   after: ScenesFile | null;
   selectedIds: string[];
   changedIds: string[];
+  left?: string;
+  right?: string;
 }): ReactElement {
   const ids = [...new Set([...(before?.scenes ?? []).map((shot) => shot.id), ...(after?.scenes ?? []).map((shot) => shot.id)])];
   const displayed = selectedIds.length ? ids.filter((id) => selectedIds.includes(id) || changedIds.includes(id)) : ids;
@@ -41,6 +45,8 @@ export function ScenarioScenesComparison({
       <Typography variant="h6">{scenarioTexts.fields.registry}</Typography>
       {selectedIds.length > 0 && <Alert severity="info">{scenarioTexts.comparison.allowedTargets({ ids: selectedIds })}</Alert>}
       <ScenarioComparison
+        left={left}
+        right={right}
         title={scenarioTexts.comparison.globalRules}
         defaultExpanded={false}
         fields={[
@@ -57,6 +63,8 @@ export function ScenarioScenesComparison({
         return (
           <ScenarioComparison
             key={id}
+            left={left}
+            right={right}
             title={scenarioTexts.comparison.shotTitle({ id, changed: changedIds.includes(id) })}
             fields={[
               {

@@ -47,7 +47,7 @@ func loadSchema(name string) *toolrt.Dict {
 // validateSchema — проблемы значения по встроенной схеме name от корня «$».
 func validateSchema(value any, name string) []string {
 	schema := loadSchema(name)
-	return validate(value, schema, schema, "$")
+	return validate(value, schema, schema, "$", nil)
 }
 
 // compiled — регулярное выражение pattern схемы (toolregex) с кэшем скомпилированных шаблонов.
@@ -139,13 +139,13 @@ func typeNames(expected any) string {
 }
 
 // validate — рекурсивная проверка значения по схеме; path — JSONPath-подобный путь «$.a[0]».
-func validate(value any, schemaValue *toolrt.Dict, root *toolrt.Dict, path string) []string {
+func validate(value any, schemaValue *toolrt.Dict, root *toolrt.Dict, path string, warn func(string, string)) []string {
 	schema := resolveRef(schemaValue, root)
 	errors := []string{}
 	if options, ok := schema.Get("anyOf"); ok {
 		all := true
 		for _, option := range options.([]any) {
-			if len(validate(value, option.(*toolrt.Dict), root, path)) == 0 {
+			if len(validate(value, option.(*toolrt.Dict), root, path, warn)) == 0 {
 				all = false
 			}
 		}
@@ -197,9 +197,13 @@ func validate(value any, schemaValue *toolrt.Dict, root *toolrt.Dict, path strin
 		for _, key := range document.Keys() {
 			item := document.Value(key)
 			if properties != nil && properties.Has(key) {
-				errors = append(errors, validate(item, properties.Value(key).(*toolrt.Dict), root, path+"."+key)...)
+				errors = append(errors, validate(item, properties.Value(key).(*toolrt.Dict), root, path+"."+key, warn)...)
 			} else if nested, ok := additional.(*toolrt.Dict); ok {
-				errors = append(errors, validate(item, nested, root, path+"."+key)...)
+				errors = append(errors, validate(item, nested, root, path+"."+key, warn)...)
+			} else if hasAdditional && additional == true && warn != nil {
+				// Явно открытые объекты сценария сохраняют расширения автора.
+				// Сообщаем о возможной опечатке, не прерывая публикацию.
+				warn(path, "неизвестное поле "+key)
 			} else if hasAdditional && additional == false {
 				errors = append(errors, path+": неизвестное поле "+key)
 			}
@@ -213,7 +217,7 @@ func validate(value any, schemaValue *toolrt.Dict, root *toolrt.Dict, path strin
 		}
 		if items, ok := schema.Value("items").(*toolrt.Dict); ok {
 			for index, element := range list {
-				errors = append(errors, validate(element, items, root, path+"["+itoa(index)+"]")...)
+				errors = append(errors, validate(element, items, root, path+"["+itoa(index)+"]", warn)...)
 			}
 		}
 	}

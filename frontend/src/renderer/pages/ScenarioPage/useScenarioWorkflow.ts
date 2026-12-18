@@ -98,6 +98,7 @@ export function useScenarioWorkflow(project: string, onApplied: (pass: ScenarioP
       execute(() => window.api.scenarioWorkflow.start({ project, pass, note, selectedIds, ...(checkIssue === undefined ? {} : { checkIssue }) })),
     startStory: (fromScenario = false, revisionId?: string) =>
       execute(() => window.api.scenarioWorkflow.start({ project, pass: 'story', fromScenario, revisionId })),
+    revisePlans: (revisionId: string) => execute(() => window.api.scenarioWorkflow.start({ project, pass: 'scenes', revisionId })),
     startCast: (revisionId?: string) => execute(() => window.api.scenarioWorkflow.start({ project, pass: 'cast', revisionId })),
     approveCast: (edit: Omit<CastEdit, 'project'>) =>
       execute(() => window.api.scenarioWorkflow.approveCast({ project, ...edit }), 'cast', scenarioTexts.casting.approved),

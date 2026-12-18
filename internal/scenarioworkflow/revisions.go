@@ -138,6 +138,12 @@ func (w *Workflow) startRevision(root, id string, build func(revisionInput) (Age
 	if err != nil {
 		return err
 	}
+	if pass == "scenes" {
+		row := selectedProposal(stored)
+		revision.Previous.Set("questions", row.Value("questions"))
+		revision.Previous.Set("explanation", optionalString(row.Value("explanation")))
+		revision.Previous.Set("castRequired", optionalString(row.Value("castRequired")))
+	}
 	if pass == "cast" {
 		// В замечании автор может сослаться на вопрос агента или его обоснование.
 		row := selectedProposal(stored)

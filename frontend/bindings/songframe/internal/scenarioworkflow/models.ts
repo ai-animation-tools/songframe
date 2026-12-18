@@ -262,6 +262,26 @@ export interface EntityShotsView {
 }
 
 /**
+ * PlanHistory восстанавливает выбор, замечание и причину возврата к кастингу.
+ */
+export interface PlanHistory {
+    "versions": PlanVersion[];
+    "draft": string;
+    "message": string;
+    "castRequired": string;
+}
+
+/**
+ * PlanVersion хранит различия ветки отдельно от последствий для производства.
+ */
+export interface PlanVersion {
+    "id": string;
+    "parentId": string;
+    "note": string;
+    "scenes": json$0.RawMessage;
+}
+
+/**
  * PreviousFolder — строка локального черновика. Повторный выбор меняет
  * только Path. Для новой строки ключ создаётся один раз до перестановок.
  */
@@ -291,6 +311,7 @@ export interface Proposal {
     "after": json$0.RawMessage;
     "changedIds": string[];
     "explanation"?: string;
+    "plans"?: PlanHistory | null;
     "history"?: StoryHistory | null;
 }
 

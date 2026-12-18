@@ -67,6 +67,7 @@ export interface ScenarioProposal {
   id: string;
   jobId: string;
   history?: StoryHistory | null;
+  plans?: { versions: { id: string; parentId: string; note: string; scenes: ScenesFile }[]; draft: string; message: string; castRequired: string } | null;
   pass: ScenarioPass;
   selectedIds: string[];
   /** cancelled: пользователь остановил задание агента; interrupted: задание оборвалось без его решения. */

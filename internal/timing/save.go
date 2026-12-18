@@ -542,3 +542,13 @@ func SaveProject(project string, input any) (*dynvalue.Object, error) {
 	}
 	return result, nil
 }
+
+// VerifiedSections восстанавливает части по заголовкам песни и проверенным
+// строкам, если в сохранённой разметке нет именованных частей. Файл не меняется.
+func VerifiedSections(text string, lines []any, duration float64) []any {
+	var result []any
+	for _, part := range buildSections(ParseLyricsLines(text), lines, duration, nil) {
+		result = append(result, part)
+	}
+	return result
+}

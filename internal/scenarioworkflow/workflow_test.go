@@ -566,11 +566,11 @@ func TestContextCarriesSchemes(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		context, err := agentContext(initial, pass, nil, "", nil)
+		context, err := proposalContext(initial, pass, nil, "", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return context
+		return dynvalue.Stringify(context)
 	}
 	if strings.Contains(contextFor("scenes"), `"schemes":`) {
 		t.Fatal("проект без схем получил ключ schemes")

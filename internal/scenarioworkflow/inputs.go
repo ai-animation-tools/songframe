@@ -702,6 +702,10 @@ func readDocuments(result *inputs) {
 						err = errors.New(strings.Join(problems, " "))
 					}
 					result.treatmentDraft = err != nil
+					if scenario.AwaitingDistribution(raw) {
+						// Оставляем пару неутверждаемой, но не требуем создать части до задания.
+						err = nil
+					}
 				}
 			}
 		}

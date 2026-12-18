@@ -5,7 +5,7 @@
 // предложения (proposal_basis.go), хранит редакции и попытки доработки
 // (revisions.go), публикует сюжет и кастинг отдельно от постановки
 // (story_editor.go, cast_proposal.go, cast_editor.go) и ведёт задания агента
-// по сценарию: сценарный проход (предложение
+// по сценарию (plan_task.go, plan_proposal.go): сценарный проход (предложение
 // кастинга и частей, планов или доработки выбранных планов, его разбор и проверка, утверждения
 // пары и сцен и применение одной транзакцией), проверку сценария с отчётом в
 // plan/scenario-check.json и исправлением её проблем (check.go, check_fixes.go), рекомендации по
@@ -71,6 +71,7 @@ type Proposal struct {
 	After       json.RawMessage `json:"after"`
 	ChangedIDs  []string        `json:"changedIds"`
 	Explanation string          `json:"explanation,omitempty"`
+	Plans       *PlanHistory    `json:"plans,omitempty"`
 	History     *StoryHistory   `json:"history,omitempty"`
 }
 
@@ -254,6 +255,7 @@ func (w *Workflow) refresh(input *inputs, state *dynvalue.Object, basis *proposa
 			target = proposal.Clone()
 			target.Set("id", randomUUID())
 			target.Set("jobId", jobID)
+			target.Delete("castRequired")
 			target.Delete("explanation")
 			target.Delete("message")
 		}
@@ -354,6 +356,16 @@ func (w *Workflow) acceptResult(input *inputs, stored, proposal *dynvalue.Object
 	if explanation, ok := dynvalue.Get(parsed, "explanation").(string); ok {
 		proposal.Set("explanation", dynvalue.Trim(explanation))
 	}
+	if pass == "scenes" && stored.Has("sources") {
+		proposal.Set("questions", stringArray(stringItems(dynvalue.Get(parsed, "questions"))))
+		if reason := dynvalue.Trim(optionalString(dynvalue.Get(parsed, "castRequired"))); reason != "" {
+			proposal.Set("status", "ready")
+			proposal.Set("warnings", proposal.Value("questions"))
+			proposal.Set("castRequired", reason)
+			proposal.Set("changedIds", stringArray(nil))
+			return nil
+		}
+	}
 	changed := []string{}
 	if pass != "treatment" {
 		if changed, err = changedSceneIds(before, after); err != nil {
@@ -368,7 +380,7 @@ func (w *Workflow) acceptResult(input *inputs, stored, proposal *dynvalue.Object
 			without = append(without, dynvalue.ToString(dynvalue.Get(entity, "name")))
 		}
 	}
-	warnings := []string{}
+	warnings := stringItems(proposal.Value("questions"))
 	if len(without) > 0 {
 		warnings = append(warnings, textCastWithoutReferences(strings.Join(without, ", ")))
 	}
@@ -460,12 +472,18 @@ func (w *Workflow) view(project string) (View, *inputs, error) {
 	}
 	if stored, proposal := pendingProposal(state); proposal != nil {
 		view.Proposal = proposalView(stored, proposal)
+		if view.Proposal.Pass == "scenes" && stored.Has("sources") && view.Proposal.Status == "ready" {
+			view.Proposal.Plans = planHistory(stored, proposal)
+		}
 		if view.Proposal.Pass == "story" && view.Proposal.Status == "ready" {
 			view.Proposal.History = storyHistory(stored)
 		}
 	}
 	if showCast {
 		view.CastStage = castStage(input.project, state, basis, basisErr)
+		if dynvalue.GetPath(input.documents.Scenes, "story", "outline") != dynvalue.Undefined {
+			view.CanStartScenes = !busy && noProblems && input.hasCastImage && view.CastStage.Approved
+		}
 	}
 	return view, input, nil
 }
@@ -538,8 +556,8 @@ func (w *Workflow) Start(input StartInput) (View, error) {
 			return View{}, err
 		}
 	}
-	if input.Pass == "story" || input.Pass == "cast" {
-		return w.startEarly(input)
+	if input.Pass == "story" || input.Pass == "cast" || input.Pass == "scenes" && input.RevisionID != "" {
+		return w.startWithStory(input)
 	}
 	if !slices.Contains(timedPasses, input.Pass) {
 		return View{}, errors.New(textWorkflowInvalidStart)
@@ -559,6 +577,11 @@ func (w *Workflow) start(input StartInput) (string, error) {
 	if err != nil {
 		w.mu.Unlock()
 		return "", err
+	}
+	// Для оформленного сюжета готовность сверяется по снимку шага.
+	if input.Pass == "scenes" && dynvalue.GetPath(initial.documents.Scenes, "story", "outline") != dynvalue.Undefined {
+		w.mu.Unlock()
+		return initial.project, w.firstWithStory(initial.project, "scenes", false)
 	}
 	allowed := map[string]bool{"treatment": view.CanStartTreatment, "scenes": view.CanStartScenes, "revise": view.CanRevise, "bounds": view.CanStartBounds}[input.Pass]
 	if !allowed {
@@ -616,7 +639,7 @@ func (w *Workflow) start(input StartInput) (string, error) {
 	if !initial.hashes.matches(current.hashes) {
 		return "", errors.New(textInputsChanged)
 	}
-	context, err := agentContext(initial, input.Pass, selected, note, scaffold)
+	context, err := proposalContext(initial, input.Pass, selected, note, scaffold)
 	if err != nil {
 		return "", err
 	}
@@ -624,9 +647,22 @@ func (w *Workflow) start(input StartInput) (string, error) {
 		Project: initial.project,
 		Task:    "ai-clip-scenario:" + input.Pass,
 		Prompt:  agentPrompt(skill, input.Pass),
-		Context: context,
-		Place:   &AgentPlace{Page: "scenario"},
+
+		Place: &AgentPlace{Page: "scenario"},
 	}
+	var late *proposalBasis
+	if input.Pass == "revise" || input.Pass == "bounds" {
+		late, err = w.lateStory(initial, input.Pass)
+		if err != nil {
+			return "", err
+		}
+		if late != nil {
+			late.storyContext(context)
+
+			task.Prompt += storyConstraints
+		}
+	}
+	task.Context = dynvalue.Stringify(context)
 	var link *dynvalue.Object
 	if input.Pass == "revise" {
 		link = checkIssueLink(initial.project, input.CheckIssue)
@@ -638,6 +674,12 @@ func (w *Workflow) start(input StartInput) (string, error) {
 	}
 	task.BeforeStart = func(jobID string) error {
 		stored := newPending(jobID, input.Pass, selected, initial.documents, initial.hashes, scaffold, initial.duration)
+		if late != nil {
+			stored.Set("sources", late.sourceHashes().object())
+			if err := w.checkBasis(initial.project, stored); err != nil {
+				return err
+			}
+		}
 		if link != nil {
 			stored.Set("checkIssue", link)
 		}
@@ -648,27 +690,24 @@ func (w *Workflow) start(input StartInput) (string, error) {
 	return initial.project, err
 }
 
-// agentContext — контекст задания: JSON без отступов; байты входят в хеш задания и эталоны.
-// Поле fps — частота кадров проекта из plan/project.json: на ней построены кадровые окна планов,
-// и промпт ссылается на неё вместо фиксированной частоты. Без допустимой частоты задание не
-// запускается.
-func agentContext(initial *inputs, pass string, selected []string, note string, scaffold any) (string, error) {
+// proposalContext собирает общие входы сценарного задания до добавления материалов истории.
+func proposalContext(initial *inputs, pass string, selected []string, note string, scaffold any) (*dynvalue.Object, error) {
 	fps, err := projectfile.FrameRate(initial.project)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	idea, err := readText(initial.project, "source", dynvalue.ToString(dynvalue.GetPath(initial.manifest, "idea", "path")))
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	lyrics, err := readText(initial.project, "source/text.md")
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	var seed any
-	if initial.manifest != nil {
+	if pass == "treatment" && initial.manifest != nil {
 		if seed, err = cast.FromSources(initial.manifest, initial.documents.Cast, cast.LoadDefaults()); err != nil {
-			return "", err
+			return nil, err
 		}
 	}
 	// Обложка оформляет проект и не передаётся агенту как возможный референс сцены.
@@ -711,7 +750,7 @@ func agentContext(initial *inputs, pass string, selected []string, note string, 
 		}
 	}
 	context.Set("note", note)
-	return dynvalue.Stringify(context), nil
+	return context, nil
 }
 
 // readText — содержимое файла проекта как текст UTF-8.
@@ -761,6 +800,12 @@ func (w *Workflow) selectedResult(root string, stored, proposal *dynvalue.Object
 	after, err := proposalDocuments(job.Result, pass, before, proposalScaffold(stored, pass), stringItems(proposal.Value("selectedIds")), duration, scenario.ExpectedFPS(root, before.Scenes))
 	if err != nil {
 		return Documents{}, err
+	}
+	if pass == "scenes" && stored.Has("sources") {
+		raw, _ := dynvalue.Parse([]byte(agents.AnswerJSON(job.Result)))
+		if proposal.Has("castRequired") || dynvalue.Trim(optionalString(dynvalue.Get(raw, "castRequired"))) != "" {
+			return Documents{}, errors.New("Вернитесь к кастингу и заново предложите планы.")
+		}
 	}
 	if pass == "bounds" || stored.Has("sources") || stored.Has("revisions") {
 		if !deepEqual(after.object(), proposal.Value("after")) {
@@ -818,7 +863,7 @@ func (w *Workflow) apply(project, id string, edit *StoryEdit, castEdit *CastEdit
 		w.mu.Unlock()
 		return "", errProposalNotApplicable
 	}
-	if pass != "treatment" && !early && !stored.Has("sources") && !view.TreatmentApproved {
+	if pass != "treatment" && !early && !(pass == "scenes" && stored.Has("sources")) && !view.TreatmentApproved {
 		w.mu.Unlock()
 		return "", errors.New(textPairApprovalStale)
 	}
@@ -881,6 +926,12 @@ func (w *Workflow) apply(project, id string, edit *StoryEdit, castEdit *CastEdit
 				state.Set("needsScenesReview", false)
 			}
 		} else if published.scenesReady {
+			if pass == "scenes" && stored.Has("sources") {
+				if !published.pairValid {
+					return nil, errors.New(textPairApprovalStale)
+				}
+				state.Set("approval", published.approval.object())
+			}
 			state.Set("scenesApproval", scenesApproval(published))
 			clearScenesReview(state)
 		} else {

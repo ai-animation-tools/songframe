@@ -2590,3 +2590,41 @@ export const ManualCast: Story = {
     await expect(await screen.findByText('Старые ворота · изображение, схема локации')).toBeVisible();
   }
 };
+
+/** Первый запуск по сюжету без утверждённых числовых частей и выбор ранней редакции. */
+export const PlanRevisions: Story = {
+  name: 'Планы · распределение эпизодов и доработка',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ variant: 'plans' }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    const t = scenarioTexts.proposal;
+    const button = async (name: string) => userEvent.click(await screen.findByRole('button', { name }));
+    const confirm = async (title: string, label: string) => {
+      const dialog = within(await screen.findByRole('dialog', { name: title }));
+      await userEvent.click(dialog.getByRole('button', { name: label }));
+    };
+    await button(scenarioTexts.workflow.createScenes);
+    await confirm(scenarioTexts.workflow.confirmTitle.scenes, scenarioTexts.workflow.createScenes);
+    await button(scenarioTexts.workflow.reviewProposal);
+    await expect(await screen.findByText('Оставить снег в финале?')).toBeVisible();
+    await expect(screen.getByText(/Припев №2/)).toBeVisible();
+    await button(storyLabels.revise);
+    const note = 'Сохрани финал.\nМеньше снега.';
+    await fireEvent.change(screen.getByLabelText(storyLabels.note), { target: { value: note } });
+    await button(t.close);
+    await button(scenarioTexts.workflow.reviewProposal);
+    await expect(await screen.findByLabelText(storyLabels.note)).toHaveValue(note);
+    await button(storyLabels.send);
+    await confirm(storyLabels.send, storyLabels.send);
+    await button(scenarioTexts.workflow.reviewProposal);
+    await expect(await screen.findByText('Лёгкий снег.')).toBeVisible();
+    await expect(screen.getByRole('combobox', { name: storyLabels.compareWith })).toHaveTextContent(storyLabels.version(1));
+    await userEvent.click(screen.getByRole('combobox', { name: storyLabels.choice }));
+    await userEvent.click(await screen.findByRole('option', { name: storyLabels.version(1) }));
+    await waitFor(() => expect(screen.getByRole('combobox', { name: storyLabels.choice })).toHaveTextContent(storyLabels.version(1)));
+    await button(t.applyPlans);
+    await confirm(t.applyPlans + '?', commonTexts.apply);
+    await waitFor(() => expect(scenarioStateInspection().saved.scenes?.scenes[0].action).toBe('Первый снег.'));
+  }
+};

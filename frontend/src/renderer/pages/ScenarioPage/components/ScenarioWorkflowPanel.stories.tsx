@@ -375,3 +375,17 @@ export const ReviseNoteReset: Story = {
     await expect(screen.getByTestId('scenario-counts')).toHaveTextContent('Запусков: 1.');
   }
 };
+
+/** Недостающий участник оставляет доступ к сравнению без частичной записи. */
+export const PlansNeedCast: Story = {
+  name: 'Планы · нужен новый участник',
+  tags: ['ci'],
+  parameters: { songframe: scenarioWorkflowOptions('needsCast') },
+  play: async (context) => {
+    const dialog = await preview(context, 'scenes');
+    await expect(dialog.getByText(/Нужен сторож у ворот/)).toBeVisible();
+    await expect(dialog.getByText('Открываются ворота.')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: scenarioTexts.proposal.applyPlans })).toBeDisabled();
+    await userEvent.click(dialog.getByRole('button', { name: scenarioTexts.proposal.close }));
+  }
+};

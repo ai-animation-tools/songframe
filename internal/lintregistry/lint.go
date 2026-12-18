@@ -264,7 +264,9 @@ func lintScenes(root string, r *Report) (any, error) {
 		}
 		return nil, nil
 	}
-	for _, message := range validateSchema(data, "scenes") {
+	schema := loadSchema("scenes")
+	warn := func(where, message string) { r.warning(sceneregistry.ScenesPath, where, message) }
+	for _, message := range validate(data, schema, schema, "$", warn) {
 		r.schemaError(sceneregistry.ScenesPath, message)
 	}
 	document, ok := data.(*toolrt.Dict)

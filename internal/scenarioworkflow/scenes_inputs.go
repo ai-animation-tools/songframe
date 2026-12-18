@@ -65,7 +65,7 @@ func (result *scenesInputs) ready(state *dynvalue.Object) error {
 
 // readScenesCurrent собирает данные одной версии проекта. Папки других
 // клипов открывает вызывающий после освобождения блокировки.
-func (w *Workflow) readScenesCurrent(path string, result *scenesInputs) (*storyInputs, error) {
+func (w *Workflow) readScenesCurrent(path string, result *scenesInputs, previews bool) (*storyInputs, error) {
 	lock := projectfs.LockProject(path)
 	defer lock.Unlock()
 	if err := projectfs.CheckWrite(path); err != nil {
@@ -97,5 +97,8 @@ func (w *Workflow) readScenesCurrent(path string, result *scenesInputs) (*storyI
 		return nil, err
 	}
 	result.cast = &castInputs{cards: result.documents.Cast}
+	if previews {
+		result.cast.originals = make(map[string][]byte)
+	}
 	return current, result.cast.readImages(result.project, result.manifest)
 }

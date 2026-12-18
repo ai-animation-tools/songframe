@@ -55,7 +55,7 @@ func TestCheckContextWorldKind(t *testing.T) {
 		timing:    parse(`{"version":2,"duration_decoded":1,"lines":[{"id":1,"source_line":1,"start":0,"end":1,"verified":true}]}`).(*dynvalue.Object),
 		documents: Documents{Cast: parse(castJSON), Scenes: parse(scenesJSON)},
 	}
-	context, _, err := checkContext(input, nil, "", nil)
+	context, _, err := checkContext(input, nil, "", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

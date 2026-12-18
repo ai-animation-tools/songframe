@@ -192,7 +192,7 @@ func TestStoryApprovalTreatment(t *testing.T) {
 		t.Fatal(view, err)
 	}
 	view, err = New(w.options).Apply(root, id)
-	if err != nil || !view.CanStartScenes || view.Proposal == nil || view.Proposal.Status != "applied" {
+	if err != nil || view.CanStartScenes || view.Proposal == nil || view.Proposal.Status != "applied" {
 		t.Fatal(view, err)
 	}
 	if dynvalue.Stringify(revisionScenes(t, root).Value("story")) != story {

@@ -265,6 +265,10 @@ func (w *Workflow) checkView(project string) (CheckView, *inputs, error) {
 			view.Message = &text
 		}
 		view.Stale = !hashesFrom(record.doc.Value("hashes")).matches(checkHashes(input))
+		if !view.Stale && record.doc.Has("sources") {
+			b, err := w.lateStory(input, "check")
+			view.Stale = err != nil || b == nil || !hashesFrom(record.doc.Value("sources")).matches(b.sourceHashes())
+		}
 	}
 	reason := ""
 	switch {
@@ -415,7 +419,11 @@ func (w *Workflow) startCheck(project string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	context, known, err := checkContext(initial, images, imagesProblem, acceptedShots(initial.project, initial.documents.Scenes))
+	basis, err := w.lateStory(initial, "check")
+	if err != nil {
+		return "", err
+	}
+	context, known, err := checkContext(initial, images, imagesProblem, acceptedShots(initial.project, initial.documents.Scenes), basis)
 	if err != nil {
 		return "", err
 	}
@@ -458,11 +466,24 @@ func (w *Workflow) startCheck(project string) (string, error) {
 	}
 	doc.Set("properties", properties)
 	doc.Set("hashes", checkHashes(initial).object())
+	if basis != nil {
+		doc.Set("sources", basis.sourceHashes().object())
+		task.Prompt += storyConstraints
+	}
 	doc.Set("report", nil)
 	doc.Set("message", nil)
 	doc.Set("fixed", &dynvalue.Array{Items: []any{}})
 	doc.Set("resolved", &dynvalue.Array{Items: []any{}})
 	task.BeforeStart = func(jobID string) error {
+		if basis != nil {
+			current, err := w.lateStory(initial, "check")
+			if err != nil {
+				return err
+			}
+			if current == nil || !basis.story.sameSources(current.story) {
+				return errors.New(textInputsChanged)
+			}
+		}
 		doc.Set("jobId", jobID)
 		return writeCheck(initial.project, &checkRecord{doc: doc})
 	}
@@ -489,7 +510,7 @@ func checkPrompt(skill string) string {
 // предел текста задания. Цепочка к тому же сразу показывает агенту, через какие планы тянется
 // значение, — ровно то, что нужно для поиска застрявшего состояния. Логлайн и части
 // агент видит в самом сценарии: scenes.logline и scenes.sequences.
-func checkContext(initial *inputs, images []checkImage, imagesProblem string, accepted []string) (string, checkKnown, error) {
+func checkContext(initial *inputs, images []checkImage, imagesProblem string, accepted []string, basis *proposalBasis) (string, checkKnown, error) {
 	fps, err := projectfile.FrameRate(initial.project)
 	if err != nil {
 		return "", checkKnown{}, err
@@ -561,6 +582,9 @@ func checkContext(initial *inputs, images []checkImage, imagesProblem string, ac
 	}
 	context := dynvalue.NewObject()
 	context.Set("mode", "report")
+	if basis != nil {
+		basis.storyContext(context)
+	}
 	context.Set("idea", idea)
 	context.Set("lyrics", lyrics)
 	context.Set("fps", float64(fps))

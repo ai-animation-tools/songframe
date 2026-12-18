@@ -132,13 +132,21 @@ export function ScenarioWorkflowPanel({
   }, [reviseRequest]);
   const early = view?.proposal?.pass === 'story' || view?.proposal?.pass === 'cast';
   const proposal = early ? null : view?.proposal;
-  const earlyPending = early && view?.proposal?.status === 'ready';
+  const proposalPending = (early || !!proposal?.plans) && view?.proposal?.status === 'ready';
+  const byStory = !!saved?.story?.outline;
+  const planProblem =
+    busyReason ??
+    (byStory
+      ? view?.castStage?.problem || scenesInputProblem || (!view?.canStartScenes ? view?.problems[0] || scenarioTexts.proposal.planHint : null)
+      : view?.canStartScenes
+        ? scenesInputProblem
+        : scenarioTexts.workflow.approveTreatmentHint);
   const panel = (
     <Paper variant="outlined" sx={{ p: 2 }}>
       <Stack spacing={2}>
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
           <Typography variant="h6">{scenarioTexts.workflow.title}</Typography>
-          {view && (
+          {view && !byStory && (
             <Chip
               size="small"
               color={view.treatmentApproved ? 'success' : 'default'}
@@ -147,7 +155,7 @@ export function ScenarioWorkflowPanel({
           )}
         </Stack>
         <Typography variant="body2" color="text.secondary">
-          {scenarioTexts.workflow.description}
+          {byStory ? scenarioTexts.proposal.planStart : scenarioTexts.workflow.description}
         </Typography>
         <AiProblemAlert kinds={['agent']} />
         {view?.problems.length ? <ProblemList problems={view.problems} /> : null}
@@ -183,14 +191,14 @@ export function ScenarioWorkflowPanel({
                   <ActionButton
                     variant="outlined"
                     startIcon={<CompareArrowsIcon />}
-                    disabled={disabled}
-                    disabledReason={operationReason}
+                    disabled={disabled || (!!proposal.plans && !!view?.busy)}
+                    disabledReason={operationReason ?? scenarioTexts.workflow.agentBusy}
                     onClick={() => setPreview(true)}
                   >
                     {scenarioTexts.workflow.reviewProposal}
                   </ActionButton>
                 )}
-                {(proposal.stale || proposal.status !== 'ready') && (
+                {!proposal.plans && (proposal.stale || proposal.status !== 'ready') && (
                   <AgentButton
                     variant="outlined"
                     disabled={disabled}
@@ -224,18 +232,20 @@ export function ScenarioWorkflowPanel({
         )}
         <Stack spacing={1}>
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+            {!byStory && (
+              <AgentButton
+                variant="outlined"
+                disabled={disabled || proposalPending || !view?.canStartTreatment}
+                disabledReason={busyReason ?? view?.problems[0] ?? null}
+                onClick={() => begin('treatment')}
+              >
+                {scenarioTexts.workflow.createTreatment}
+              </AgentButton>
+            )}
             <AgentButton
               variant="outlined"
-              disabled={disabled || earlyPending || !view?.canStartTreatment}
-              disabledReason={busyReason ?? view?.problems[0] ?? null}
-              onClick={() => begin('treatment')}
-            >
-              {scenarioTexts.workflow.createTreatment}
-            </AgentButton>
-            <AgentButton
-              variant="outlined"
-              disabled={disabled || earlyPending || !view?.canStartScenes || !!scenesInputProblem}
-              disabledReason={busyReason ?? (view?.canStartScenes ? scenesInputProblem : scenarioTexts.workflow.approveTreatmentHint)}
+              disabled={disabled || proposalPending || !view?.canStartScenes || !!scenesInputProblem}
+              disabledReason={planProblem}
               onClick={() => begin('scenes')}
             >
               {scenarioTexts.workflow.createScenes}
@@ -244,7 +254,7 @@ export function ScenarioWorkflowPanel({
               <AgentButton
                 variant="outlined"
                 title={scenarioTexts.workflow.proposeBoundsHint}
-                disabled={disabled || earlyPending || !view?.canStartBounds}
+                disabled={disabled || proposalPending || !view?.canStartBounds}
                 disabledReason={busyReason ?? (!view?.treatmentApproved ? scenarioTexts.workflow.approveTreatmentReason : scenarioTexts.workflow.fixRegistry)}
                 onClick={() => begin('bounds')}
               >
@@ -254,7 +264,7 @@ export function ScenarioWorkflowPanel({
             {hasShots && (
               <AgentButton
                 variant="outlined"
-                disabled={disabled || earlyPending || !view?.canRevise || !selected}
+                disabled={disabled || proposalPending || !view?.canRevise || !selected}
                 disabledReason={
                   busyReason ??
                   (!view?.treatmentApproved
@@ -292,7 +302,13 @@ export function ScenarioWorkflowPanel({
         <ConfirmationDialog
           open={!!confirmPass}
           title={confirmPass ? scenarioTexts.workflow.confirmTitle[confirmPass] : ''}
-          description={confirmPass ? scenarioTexts.workflow.confirmDescription[confirmPass] : undefined}
+          description={
+            byStory && confirmPass === 'scenes'
+              ? scenarioTexts.proposal.planStart
+              : confirmPass
+                ? scenarioTexts.workflow.confirmDescription[confirmPass]
+                : undefined
+          }
           confirmLabel={
             confirmPass === 'bounds'
               ? scenarioTexts.workflow.proposeBounds
@@ -345,6 +361,13 @@ export function ScenarioWorkflowPanel({
         {proposal && preview && (
           <ScenarioProposalDialog
             project={project}
+            key={proposal.id}
+            workflow={workflow}
+            onRevise={() =>
+              guard(async () => {
+                if (await workflow.revisePlans(proposal.id)) setPreview(false);
+              }, true)
+            }
             proposal={proposal}
             provider={view?.job?.provider ?? null}
             acceptedIds={acceptedShots}

@@ -366,8 +366,7 @@ func checkScenesReadiness(scenes, castValue any, duration, fps float64, selected
 }
 
 // proposalDocuments — разбор и проверка ответа агента для прохода
-// pass. treatment заменяет кастинг и части сценария; scenes принимает заполненный каркас без
-// изменения окон; revise применяет патчи постановки выбранных планов. Результат — новые документы;
+// pass. treatment заменяет кастинг и части сценария; scenes собирает постановку на серверной основе; revise применяет патчи постановки выбранных планов. Результат — новые документы;
 // before не изменяется.
 //
 // Ответ, который не разбирается как JSON, отклоняется понятным пользователю текстом
@@ -389,6 +388,9 @@ func proposalDocuments(raw, pass string, before Documents, scaffold any, selecte
 		return storyDocuments(value, before, fps)
 	}
 	expected := map[string][]string{"treatment": {"cast", "treatment"}, "scenes": {"scenes", "explanation"}, "revise": {"patches"}, "bounds": {"boundaries", "explanation"}}[pass]
+	if pass == "scenes" && dynvalue.GetPath(scaffold, "story", "outline") != dynvalue.Undefined {
+		expected = append(expected, "questions", "castRequired")
+	}
 	for _, key := range value.Keys() {
 		if key != "schemaVersion" && key != "pass" && !slices.Contains(expected, key) {
 			return Documents{}, errors.New(textProposalUnknownFields)
@@ -418,30 +420,13 @@ func proposalDocuments(raw, pass string, before Documents, scaffold any, selecte
 	}
 	var scenes any
 	if pass == "scenes" {
-		scenes = value.Value("scenes")
-		if err := checkScenesShape(scenes); err != nil {
-			return Documents{}, err
-		}
-		// В основе нарезки нет story. Полный ответ не должен удалить
-		// список источников или заменить его своим при публикации.
-		story := dynvalue.Get(before.Scenes, "story")
-		if sent := dynvalue.Get(scenes, "story"); sent != dynvalue.Undefined && !deepEqual(sent, story) {
-			return Documents{}, errors.New("Предложение планов изменяет сюжет или предыдущие клипы.")
-		}
-		if story != dynvalue.Undefined {
-			scenes.(*dynvalue.Object).Set("story", story)
-		}
-		basis, err := sceneBasis(before, duration, fps)
+		scenes, err = planDocument(value, before, scaffold, duration, fps)
 		if err != nil {
 			return Documents{}, err
 		}
-		for _, key := range []string{"schema_version", "fps", "audio", "logline", "sequences", "references"} {
-			if !deepEqual(dynvalue.Get(scenes, key), basis.Value(key)) {
-				return Documents{}, errors.New("Предложение изменяет утверждённые части, частоту, звук или референсы. Создайте новое предложение по текущей основе.")
-			}
-		}
-		if err := checkPartWindows(scenes, duration, fps); err != nil {
-			return Documents{}, err
+		before.Treatment = scenario.TreatmentOf(scenes)
+		if dynvalue.Trim(optionalString(value.Value("castRequired"))) != "" {
+			return Documents{Cast: before.Cast, Treatment: before.Treatment, Scenes: scenes}, nil
 		}
 	} else if pass == "bounds" {
 		candidate, err := boundaryScenes(value, before, duration, fps)

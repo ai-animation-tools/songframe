@@ -47,7 +47,7 @@ export const scenarioPageActionProblem = (shot: string): string => `${shot}: о�
  * принятые материалы, у M03 устаревшая попытка, у M04 повреждённый пакет; proposal — готовое предложение прохода сценария; noShots — сценарий из одних частей;
  * noScenario — сценария ещё нет; loading и loadError — отложенное и ошибочное первое чтение.
  */
-export type ScenarioPageVariant = 'regular' | 'long' | 'produced' | 'proposal' | 'noShots' | 'noScenario' | 'loading' | 'loadError';
+export type ScenarioPageVariant = 'regular' | 'long' | 'produced' | 'plans' | 'proposal' | 'noShots' | 'noScenario' | 'loading' | 'loadError';
 
 export interface ScenarioPageOptions {
   variant?: ScenarioPageVariant;
@@ -696,6 +696,16 @@ export function scenarioPageOptions({
         };
         workflow.castStage = { problem: '', approved: false, current: saved.cast, versions: [], references: ['hero'], locations: [], draft: '', message: '' };
       }
+      if (variant === 'plans' && saved.scenes) {
+        saved.scenes.story = {
+          outline: { summary: 'Возвращение', episodes: [{ id: 'home', music: 'Припев', action: 'Зажигается свет в окне.', needs: ['Герой'] }], questions: [] },
+          bindings: { Герой: 'hero' }
+        };
+        workflow.castStage = { problem: '', approved: true, current: saved.cast, versions: [], references: ['hero'], locations: [], draft: '', message: '' };
+        workflow.treatmentApproved = false;
+        workflow.canStartBounds = false;
+        workflow.canRevise = false;
+      }
       if (variant === 'proposal') {
         workflow.proposal = scenarioProposal('scenes', { before: { cast: saved.cast, treatment: partsOf(saved.scenes), scenes: saved.scenes } });
         workflow.job = scenarioJob('completed');
@@ -804,7 +814,7 @@ export function scenarioPageOptions({
         Object.assign(model.check, { canStart: !view.busy, reason: view.busy ? 'Дождитесь окончания задания агента в этом проекте.' : null });
         Object.assign(view, {
           canStartTreatment: !view.busy,
-          canStartScenes: !view.busy && view.treatmentApproved,
+          canStartScenes: !view.busy && (view.treatmentApproved || !!view.castStage?.approved),
           canStartBounds: !view.busy && view.treatmentApproved,
           canRevise: !view.busy && view.treatmentApproved && !!model.saved.scenes?.scenes.length
         });
@@ -1075,6 +1085,14 @@ export function scenarioPageOptions({
           saveRevisionDraft: async (project, id, selected, note) => {
             validate(project);
             const p = model.workflow.proposal;
+            if (p?.plans) {
+              const v = p.plans.versions.find((v) => v.id === selected);
+              if (!v || p.id !== id) throw new Error(scenarioTexts.main.proposalNotApplicable);
+              p.plans.draft = note;
+              p.id = v.id;
+              p.after.scenes = v.scenes;
+              return snapshot();
+            }
             if (p?.pass === 'cast') {
               const stage = model.workflow.castStage!;
               const edition = stage.versions.find((v) => v.id === selected);
@@ -1117,6 +1135,23 @@ export function scenarioPageOptions({
               throw new Error('Не удалось запустить доработку. Повторите запуск.');
             }
             const view = model.workflow;
+            if (pass === 'scenes' && variant === 'plans') {
+              const parent = view.proposal;
+              const scenes = structuredClone(model.saved.scenes!);
+              scenes.sequences.forEach((s, i) => Object.assign(s, { occurrence: i + 1, title: 'Припев', episodeIds: ['home'] }));
+              scenes.scenes[0].action = revisionId ? 'Лёгкий снег.' : 'Первый снег.';
+              const v = { id: 'plans-' + ++model.starts, parentId: revisionId ?? '', scenes, note: parent?.plans?.draft ?? '' };
+              view.proposal = scenarioProposal(pass, {
+                id: v.id,
+                before: { cast: model.saved.cast, scenes: model.saved.scenes, treatment: partsOf(model.saved.scenes) },
+                after: { cast: model.saved.cast, scenes, treatment: partsOf(scenes) },
+                plans: { draft: '', castRequired: '', message: '', versions: [...(parent?.plans?.versions ?? []), v] },
+                explanation: 'Второй припев продолжает первый.',
+                warnings: ['Оставить снег в финале?']
+              });
+              model.publish();
+              return snapshot();
+            }
             if (pass === 'cast') {
               const stage = view.castStage!;
               const cast = structuredClone(model.saved.cast!);
@@ -1229,6 +1264,7 @@ export function scenarioPageOptions({
             const proposal = model.workflow.proposal;
             if (model.workflow.busy || proposal?.id !== proposalId || proposal.status !== 'ready' || proposal.stale)
               throw new Error(scenarioTexts.main.proposalNotApplicable);
+            if (proposal.plans) model.workflow.treatmentApproved = true;
             if (proposal.pass !== 'story' && proposal.pass !== 'treatment' && !model.workflow.treatmentApproved)
               throw new Error(scenarioTexts.main.pairApprovalStale);
             model.applies++;

@@ -25,7 +25,7 @@ type castInputs struct {
 func (c *castInputs) readImages(project string, manifest *dynvalue.Object) error {
 	c.references = manifest.Value("references")
 	var err error
-	c.images, err = readCastImages(project, c.cards, manifest, nil)
+	c.images, err = readCastImages(project, c.cards, manifest, c.originals)
 	return err
 }
 

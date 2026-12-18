@@ -11,9 +11,12 @@ import (
 	"songframe/resources"
 )
 
-// earlyTask использует один и тот же порядок материалов при первом
+// proposalTask использует один и тот же порядок материалов при первом
 // предложении и на каждой ветке доработки. Пути профиля остаются у менеджера.
-func (w *Workflow) earlyTask(b *proposalBasis, revision *revisionInput) (AgentStartInput, error) {
+func (w *Workflow) proposalTask(b *proposalBasis, revision *revisionInput) (AgentStartInput, error) {
+	if b.pass == "scenes" {
+		return w.planTask(b, revision)
+	}
 	prompt, err := resources.SkillFile(resources.SkillScenario, b.pass+".md")
 	if err != nil {
 		return AgentStartInput{}, err
@@ -49,6 +52,15 @@ func (w *Workflow) earlyTask(b *proposalBasis, revision *revisionInput) (AgentSt
 	return task, err
 }
 
+// contextPart сохраняет происхождение карточек и отделяет вложения
+// запроса от неизменяемого снимка предыдущего клипа.
+func (source previousSource) contextPart() *dynvalue.Object {
+	part := dynvalue.DeepClone(source.Materials).(*dynvalue.Object)
+	part.Set("id", source.Part.ID)
+	part.Set("title", source.Part.Title)
+	return part
+}
+
 // storyMaterials нумерует вложения по всему запросу, сначала прошлые
 // части, затем выбранные и доступные виды текущего клипа. Каталог живёт
 // до следующего задания того же прохода: CLI открывает файлы после Start.
@@ -66,7 +78,9 @@ func (w *Workflow) storyMaterials(b *proposalBasis) ([]*dynvalue.Object, any, []
 				data := previews[path]
 				if len(files) >= checkImagesMax || len(data) > budget || len(data) > checkImageFileMax {
 					hint := "Можно написать сюжет вручную."
-					if b.cast != nil {
+					if b.plans != nil {
+						hint = "Можно составить планы вручную."
+					} else if b.cast != nil {
 						hint = "Можно оформить кастинг вручную."
 					}
 					return fmt.Errorf("Не все изображения помещаются в запрос, начиная с клипа «%s». %s", title, hint)
@@ -92,9 +106,7 @@ func (w *Workflow) storyMaterials(b *proposalBasis) ([]*dynvalue.Object, any, []
 	}
 	parts := make([]*dynvalue.Object, 0, len(b.story.previous))
 	for _, source := range b.story.previous {
-		part := source.Materials.Clone()
-		part.Set("id", source.Part.ID)
-		part.Set("title", source.Part.Title)
+		part := source.contextPart()
 		if err := attach(source.Part.Title, part.Value("castImages"), source.Images); err != nil {
 			return nil, nil, nil, err
 		}
@@ -105,7 +117,11 @@ func (w *Workflow) storyMaterials(b *proposalBasis) ([]*dynvalue.Object, any, []
 		if err := shrinkMaterials(c.originals); err != nil {
 			return nil, nil, nil, err
 		}
-		current = dynvalue.DeepClone(c.available)
+		if b.plans != nil {
+			current = dynvalue.DeepClone(c.images)
+		} else {
+			current = dynvalue.DeepClone(c.available)
+		}
 		if err := attach("Текущий клип", current, c.originals); err != nil {
 			return nil, nil, nil, err
 		}
@@ -113,22 +129,22 @@ func (w *Workflow) storyMaterials(b *proposalBasis) ([]*dynvalue.Object, any, []
 	return parts, current, files, nil
 }
 
-// startEarly не требует кадровой шкалы. Готовый ответ нельзя заменить
+// startWithStory запускает проход по снимку истории. Готовый ответ нельзя заменить
 // новым первым запросом, даже когда его основа уже устарела.
-func (w *Workflow) startEarly(input StartInput) (View, error) {
+func (w *Workflow) startWithStory(input StartInput) (View, error) {
 	root, err := dynvalue.Realpath(input.Project)
 	if err != nil {
 		return View{}, err
 	}
 	if input.RevisionID != "" {
 		err = w.startRevision(root, input.RevisionID, func(r revisionInput) (AgentStartInput, error) {
-			if r.Previous.Value("pass") != input.Pass {
+			if r.basis == nil || r.Previous.Value("pass") != input.Pass {
 				return AgentStartInput{}, errProposalNotApplicable
 			}
-			return w.earlyTask(r.basis, &r)
+			return w.proposalTask(r.basis, &r)
 		})
 	} else {
-		err = w.firstEarly(root, input.Pass, input.FromScenario)
+		err = w.firstWithStory(root, input.Pass, input.FromScenario)
 	}
 	if err != nil {
 		return View{}, err
@@ -136,9 +152,9 @@ func (w *Workflow) startEarly(input StartInput) (View, error) {
 	return w.View(root)
 }
 
-// firstEarly готовит JPEG без блокировки проекта и повторно сверяет
+// firstWithStory готовит JPEG без блокировки проекта и повторно сверяет
 // источники при регистрации задания менеджером.
-func (w *Workflow) firstEarly(root, pass string, fromScenario bool) error {
+func (w *Workflow) firstWithStory(root, pass string, fromScenario bool) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.busy(root) {
@@ -154,8 +170,11 @@ func (w *Workflow) firstEarly(root, pass string, fromScenario bool) error {
 	if err := b.ready(); err != nil {
 		return err
 	}
+	if b.story == nil {
+		return errProposalNotApplicable
+	}
 	b.fromScenario = pass == "story" && fromScenario
-	task, err := w.earlyTask(b, nil)
+	task, err := w.proposalTask(b, nil)
 	if err != nil {
 		return err
 	}

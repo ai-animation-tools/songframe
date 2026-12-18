@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactElement } from 'react';
-import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
+import { useState, type ReactElement } from 'react';
+import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Stack, TextField, Typography } from '@mui/material';
 import CompareArrowsIcon from '@mui/icons-material/CompareArrows';
 import EditIcon from '@mui/icons-material/Edit';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
@@ -18,6 +18,8 @@ import { DestructiveButton } from '../../../components/DestructiveButton';
 import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
 import { DraftRestoreAlert } from '../../../components/DraftRestoreAlert';
 import { useDraftBackup } from '../../../hooks/useDraftBackup';
+import { useProposalNote } from '../useProposalNote';
+import { ProposalVersions } from './ProposalVersions';
 import { useApp } from '../../../state';
 import type { useScenarioWorkflow } from '../useScenarioWorkflow';
 import { StoryEditor, StoryComparison, storyText } from './StoryEditor';
@@ -174,7 +176,7 @@ function StoryDialog({
   const [manual, setManual] = useState<StoryText | CastText | null>(null);
   const [editing, setEditing] = useState(!p);
   const [comparison, setComparison] = useState(selected?.parentId || 'current');
-  const [note, setNote] = useState(history?.draft ?? '');
+  const { note, setNote, saveNote } = useProposalNote(project, p?.id, history?.draft, pending, workflow.saveRevision);
   const [revise, setRevise] = useState(!!note);
   const [confirm, setConfirm] = useState(false);
   const text = manual ?? initial;
@@ -201,16 +203,6 @@ function StoryDialog({
         !text.outline.episodes.length ||
         text.outline.episodes.some((ep) => !ep.music.trim() || !ep.action.trim());
   const blocked = pending ? commonTexts.operationPending : p?.stale ? p.message || scenarioTexts.workflow.proposalStale : stage?.problem || null;
-  const saveNote = async (id = p?.id) => !p || !id || (id === p.id && note === history?.draft) || workflow.saveRevision(p.id, id, note);
-  // При закрытии приложения диалог может не получить onClose. Запись после
-  // паузы не переводит форму в режим ожидания и не прерывает ввод.
-  useEffect(() => {
-    if (!p || pending || note === history?.draft) return;
-    const timer = setTimeout(() => {
-      void window.api.scenarioWorkflow.saveRevisionDraft(project, p.id, p.id, note).catch((reason) => notify(String(reason), 'warning'));
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [project, p, history?.draft, note, pending, notify]);
   const leave = async () => {
     if (!pending && (await saveNote())) close();
   };
@@ -251,32 +243,18 @@ function StoryDialog({
             </Typography>
           )}
           {p && (
-            <Stack direction="row" spacing={2}>
-              <TextField fullWidth select label={t.choice} value={p.id} disabled={!!manual} onChange={(e) => void saveNote(e.target.value)}>
-                {versions.map((v) => (
-                  <MenuItem key={v.id} value={v.id}>
-                    {versionName(v.id)}
-                  </MenuItem>
-                ))}
-              </TextField>
-              <TextField
-                fullWidth
-                select
-                label={t.compareWith}
-                value={comparison}
-                onChange={(e) => {
-                  setComparison(e.target.value);
-                  setEditing(false);
-                }}
-              >
-                <MenuItem value="current">{t.current}</MenuItem>
-                {versions.map((v) => (
-                  <MenuItem key={v.id} value={v.id}>
-                    {versionName(v.id)}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Stack>
+            <ProposalVersions
+              versions={versions}
+              selected={p.id}
+              comparison={comparison}
+              current={t.current}
+              disabled={!!manual || pending}
+              onSelect={(id) => void saveNote(id)}
+              onCompare={(id) => {
+                setComparison(id);
+                setEditing(false);
+              }}
+            />
           )}
           {selected?.note && <Typography sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{selected.note}</Typography>}
           {casting && p?.explanation && <Alert severity="info">{p.explanation}</Alert>}

@@ -331,6 +331,9 @@ export interface CastView {
 
 /** Часть песни сценария: время, направление, кто в кадре, липсинк и наибольшая длина плана. */
 export interface TreatmentSequence {
+  /** Вхождение музыкальной части и распределение эпизодов при постановке по сюжету. */
+  occurrence?: number;
+  episodeIds?: string[];
   id: string;
   title: string;
   direction: string;

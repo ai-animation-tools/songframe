@@ -267,3 +267,69 @@ func TestPlanWindowBeforeStart(t *testing.T) {
 		}
 	}
 }
+
+// TestPlanRevisionBranch проходит остановку после возврата к раннему ответу.
+// Новый экземпляр читает сохранённое предложение и историю заданий менеджера.
+func TestPlanRevisionBranch(t *testing.T) {
+	w, root, _, template := planProject(t)
+	files := workflowFiles(t, root)
+	agents := w.options.Agents.(*fakeAgents)
+	start := func(id string) {
+		t.Helper()
+		view, err := New(w.options).Start(StartInput{Project: root, Pass: "scenes", RevisionID: id})
+		if err != nil || !view.Busy || view.Job == nil || view.Job.Status != "running" {
+			t.Fatal("запуск планов", err, view.Job)
+		}
+	}
+	start("")
+	answer := planAnswer(t, agents.inputs[0], template)
+	finish := func(action string) *Proposal {
+		t.Helper()
+		dynvalue.GetPath(answer, "scenes", "scenes", "0").(*dynvalue.Object).Set("action", action)
+		return completeProposal(t, w, root, dynvalue.Stringify(answer))
+	}
+	selectVersion := func(from, to *Proposal, note string) {
+		t.Helper()
+		if _, err := w.SaveRevisionDraft(root, from.ID, to.ID, note); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first := finish("Горит фонарь.")
+	const note = "Оставь фонарь.\nДобавь дождь."
+	selectVersion(first, first, note)
+	start(first.ID)
+	second := finish("У фонаря идёт дождь.")
+	selectVersion(second, second, "Замени дождь снегом.")
+	start(second.ID)
+	third := finish("Падает снег.")
+	const branch = "  Сохрани дождь.\nДобавь ветер."
+	selectVersion(third, second, branch)
+	start(second.ID)
+	agents.update(func(job *AgentJob) { job.Status = "cancelled" })
+	view, err := New(w.options).View(root)
+	if err != nil || view.Busy || view.Job == nil || view.Job.Status != "cancelled" || view.Proposal == nil || view.Proposal.Status != "ready" {
+		t.Fatal("остановка", err, view.Job)
+	}
+	stopped := pollProposal(t, w, root, "ready")
+	if stopped.ID != second.ID || stopped.Plans.Draft != branch || stopped.Plans.Message != textRevisionCancelled || len(stopped.Plans.Versions) != 3 {
+		t.Fatal("после остановки потеряна редакция или замечание")
+	}
+	checkChanges(t, "остановка", files, root, PendingPath)
+	start(second.ID)
+	ctx := agents.inputs[len(agents.inputs)-1].Context
+	data, err := dynvalue.Parse([]byte(ctx))
+	if err != nil || dynvalue.Get(data, "note") != branch || !deepEqual(dynvalue.Get(data, "previousNotes"), stringArray([]string{note})) ||
+		dynvalue.GetPath(data, "previous", "scenes", "0", "action") != "У фонаря идёт дождь." || strings.Contains(ctx, "Падает снег.") {
+		t.Fatal("повтор получил чужую ветку", err)
+	}
+	fourth := finish("Дождь и ветер.")
+	versions := fourth.Plans.Versions
+	if len(versions) != 4 || versions[3].ParentID != second.ID || versions[2].ID != third.ID || versions[2].Note != "Замени дождь снегом." {
+		t.Fatal("потеряна история")
+	}
+	selectVersion(fourth, third, "")
+	checkChanges(t, "до применения", files, root, PendingPath)
+	if _, err := New(w.options).Apply(root, third.ID); err != nil || dynvalue.GetPath(revisionScenes(t, root), "scenes", "0", "action") != "Падает снег." {
+		t.Fatal("не применена третья редакция", err)
+	}
+}

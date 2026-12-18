@@ -179,7 +179,11 @@ func recordRevision(stored, parent, result *dynvalue.Object) {
 	if result.Value("status") != "ready" {
 		req, _ := dynvalue.AsObject(stored.Value("request"))
 		req.Set("status", result.Value("status"))
-		req.Set("message", result.Value("message"))
+		if result.Value("status") == "cancelled" {
+			req.Set("message", textRevisionCancelled)
+		} else {
+			req.Set("message", result.Value("message"))
+		}
 		return
 	}
 	result.Set("parentId", parent.Value("id"))

@@ -4,6 +4,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { commonTexts } from '@shared/texts/common';
 import { navigationTexts } from '@shared/texts/navigation';
 import { scenarioTexts } from '@shared/texts/scenario';
+import { scenarioPageOptions, ScenarioRevisionPanelStory } from '../../../testing/scenarioPageStories';
 import { ScenarioWorkflowStory, scenarioWorkflowOptions, SCENARIO_APPLY_CONFLICT, SCENARIO_APPLY_FAILURE } from '../../../testing/scenarioWorkflowStories';
 
 const meta = {
@@ -80,6 +81,7 @@ export const Preparation: Story = {
     await userEvent.click(await screen.findByRole('button', { name: commonTexts.stop }));
     await waitFor(() => expect(screen.getByTestId('scenario-counts')).toHaveTextContent('Запусков: 1. Применений: 0.'));
     await expect(screen.getByTestId('scenario-saved')).toHaveTextContent('Герой возвращается к старым воротам.');
+    await expect(screen.getByRole('button', { name: commonTexts.retry })).toBeEnabled();
     await startPass(context, 'scenes', scenarioTexts.workflow.newProposal);
     await userEvent.click(await screen.findByRole('button', { name: 'Завершить демонстрационное задание' }));
     await screen.findByRole('button', { name: scenarioTexts.workflow.reviewProposal }, { timeout: 4000 });
@@ -390,5 +392,30 @@ export const PlansNeedCast: Story = {
     await expect(dialog.getByText('Открываются ворота.')).toBeVisible();
     await expect(dialog.getByRole('button', { name: scenarioTexts.proposal.applyPlans })).toBeDisabled();
     await userEvent.click(dialog.getByRole('button', { name: scenarioTexts.proposal.close }));
+  }
+};
+
+/** Пока опрос ещё возвращает остановленное задание, повтор доступен в сравнении. */
+export const StoppedPlans: Story = {
+  name: 'Планы · остановлена доработка предложения',
+  tags: ['ci'],
+  parameters: { songframe: scenarioPageOptions({ variant: 'plans', accepted: ['M01'], stoppedPlans: true }) },
+  render: () => <ScenarioRevisionPanelStory />,
+  play: async (context) => {
+    const screen = screenOf(context);
+    await screen.findByRole('button', { name: scenarioTexts.workflow.reviewProposal });
+    await expect(screen.queryByRole('button', { name: commonTexts.retry })).toBeNull();
+    const dialog = await preview(context, 'scenes');
+    await expect(dialog.getByLabelText(scenarioTexts.story.note)).toHaveValue('Сохрани ворота.\nДобавь свет.');
+    await expect(dialog.getByRole('button', { name: scenarioTexts.story.send })).toBeEnabled();
+    await expect(dialog.getByText(scenarioTexts.proposal.planImpact(['M01']))).toBeVisible();
+    const send = scenarioTexts.story.send;
+    await userEvent.click(dialog.getByRole('button', { name: send }));
+    const confirmation = within(await screen.findByRole('dialog', { name: send }));
+    await userEvent.click(confirmation.getByRole('button', { name: send }));
+    const next = await preview(context, 'scenes');
+    await expect(next.getByText('Первый снег.')).toBeVisible();
+    await expect(next.getByText('Лёгкий снег.')).toBeVisible();
+    await expect(next.getByText(scenarioTexts.proposal.planImpact(['M01']))).toBeVisible();
   }
 };

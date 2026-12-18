@@ -4,7 +4,7 @@ import { scenarioTexts } from '@shared/texts/scenario';
 import { ActionButton } from '../../components/ActionButton';
 import { AgentButton } from '../../components/AgentButton';
 import { DestructiveButton } from '../../components/DestructiveButton';
-import { HookHarness, settle } from '../../testing/hookHarness';
+import { deferred, HookHarness, settle } from '../../testing/hookHarness';
 import { scenarioProposal } from '../../testing/scenarioWorkflowStories';
 import { ScenarioWorkflowPanel } from './components/ScenarioWorkflowPanel';
 import { ScenarioCheckPanel } from './components/ScenarioCheckPanel';
@@ -59,6 +59,33 @@ describe('Действия страницы после ответа агента
     vi.unstubAllGlobals();
     vi.useRealTimers();
     vi.clearAllMocks();
+  });
+
+  it.each([false, true])('ответ запуска после сохранения замечания, смена проекта: %s', async (switchProject) => {
+    vi.useFakeTimers();
+    const hooks = new HookHarness();
+    const pending = deferred<{ project: string; busy: boolean }>();
+    const view = vi.fn(async (project: string) => ({ project, busy: false }));
+    const start = vi.fn(() => pending.promise);
+    vi.stubGlobal('window', { api: { scenarioWorkflow: { view, start, saveRevisionDraft: view } } });
+    const applied = vi.fn();
+    const render = (root: string) => hooks.render(() => useScenarioWorkflow(root, applied));
+    const workflow = render(project);
+    await settle();
+    // Отправка из окна сначала записывает текст, затем запускает задание.
+    // Эффект опроса после записи срабатывает до ответа на второй вызов Wails.
+    await workflow.saveRevision('v2', 'v2', 'Добавь свет.');
+    const started = workflow.revisePlans('v2');
+    const current = switchProject ? '/other' : project;
+    render(current);
+    pending.resolve({ project, busy: true });
+    expect(await started).toBe(!switchProject);
+    const response = render(current).view;
+    if (switchProject) expect(response?.project).not.toBe(project);
+    else expect(response?.busy).toBe(true);
+    await settle();
+    expect(render(current).view?.project).toBe(current);
+    hooks.unmount();
   });
 
   it('при ошибке предлагает повтор и отклонение без применения или запуска', async () => {

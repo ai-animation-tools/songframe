@@ -28,6 +28,8 @@ import { DEFAULT_FPS } from '@shared/video';
 import { registerMediaProviderForTests } from '@shared/media-providers';
 import { TEST_PROVIDER, testProviderInfo } from '@shared/testing/media-provider';
 import { scenarioTexts } from '@shared/texts/scenario';
+import { useScenarioWorkflow } from '../pages/ScenarioPage/useScenarioWorkflow';
+import { ScenarioWorkflowPanel } from '../pages/ScenarioPage/components/ScenarioWorkflowPanel';
 import { ScenarioPage } from '../pages/ScenarioPage/ScenarioPage';
 import { shotPageRoute } from '../components/shotRoutes';
 import { draftEnvelope } from '@shared/drafts';
@@ -36,6 +38,7 @@ import { storyAccess } from './commonStories';
 import { scenarioDocuments, scenarioJob, scenarioProposal, SCENARIO_STORY_PROJECT } from './scenarioWorkflowStories';
 import { productionShot } from './productionQueueStories';
 
+const SCENARIO_REVISION_CANCELLED = 'Доработка остановлена. Выбранная редакция и замечание сохранены. Повторить отправку можно в окне сравнения.';
 export const SCENARIO_PAGE_PROJECT = SCENARIO_STORY_PROJECT;
 export const SCENARIO_PAGE_READ_ERROR = 'Не удалось прочитать plan/scenes.json: файл занят другой программой. Закройте её и повторите чтение.';
 export const SCENARIO_PAGE_PRODUCTION_CHANGED = 'Производство изменилось. Повторите сохранение и заново выберите, какие материалы оставить.';
@@ -54,13 +57,18 @@ export interface ScenarioPageOptions {
   variant?: ScenarioPageVariant;
   failScenesSaveOnce?: boolean;
   failStoryOnce?: boolean;
+  failCastOnce?: boolean;
+  /** Запрос на четвёртую редакцию остаётся в работе до остановки автором. */
+  holdBranchOnce?: boolean;
+  /** Первый опрос после отмены. Готовое предложение и задание доработки имеют разные ID. */
+  stoppedPlans?: boolean;
   casting?: 'agent' | 'manual' | 'review' | 'materials';
   /** Первый запрос схем для точки съёмки завершается разовым отказом. */
   failSchemesOnce?: boolean;
   /** Схема выбранной локации читается, но у фигуры отсутствует размер. */
   unusableScheme?: boolean;
   /** Первый старт доработки отклонён до создания задания; введённое замечание должно сохраниться. */
-  failStartOnce?: boolean;
+  failStartOnce?: boolean | 'revision';
   /** Существующие планы ждут повторного утверждения кастинга и частей, без повторного запуска агента. */
   needsApproval?: boolean;
   /** Ответ предложения границ: пригодные окна, отсутствие изменений или несовместимый состав. */
@@ -583,6 +591,9 @@ export function scenarioPageOptions({
   links = ['M02', 'M05'],
   failScenesSaveOnce = false,
   failStoryOnce = false,
+  failCastOnce = false,
+  holdBranchOnce = false,
+  stoppedPlans = false,
   casting,
   failSchemesOnce = false,
   unusableScheme = false,
@@ -859,7 +870,10 @@ export function scenarioPageOptions({
       // а утверждение пары включает части сценария и снимается записью, которая их меняет.
       const documentsWritten = (treatment: boolean): void => {
         const view = model.workflow;
-        if (view.proposal && view.proposal.status !== 'applied') view.proposal.stale = true;
+        if (view.proposal && view.proposal.status !== 'applied') {
+          view.proposal.stale = true;
+          if (revisionHistory()) view.proposal.message = 'Изменился сценарий текущего клипа.';
+        }
         // Отчёт проверки хранит отпечатки сценария: любая запись делает его устаревшим.
         if (model.check.report) model.check.stale = true;
         if (treatment && view.treatmentApproved) {
@@ -891,7 +905,33 @@ export function scenarioPageOptions({
       }
       const picks = [...folderPicks];
       const earlyDraft = { story: '', cast: '' };
-      let failCast = casting === 'agent';
+      // Одинаковая основа и ветвление для отдельной панели и целой страницы.
+      const proposePlans = (revisionId?: string) => {
+        const view = model.workflow;
+        const parent = revisionId ? view.proposal : null;
+        const index = parent?.plans?.versions.length ?? 0;
+        const scenes = structuredClone(model.saved.scenes!);
+        scenes.sequences.forEach((s, i) => Object.assign(s, { occurrence: i + 1, title: 'Припев', episodeIds: ['home'] }));
+        scenes.scenes[0].action = ['Первый снег.', 'Лёгкий снег.', 'Метель у ворот.', 'Снег на ветках.'][index] ?? 'Снег тает.';
+        const v = { id: 'plans-' + ++model.starts, parentId: revisionId ?? '', scenes, note: parent?.plans?.draft ?? '' };
+        view.proposal = scenarioProposal('scenes', {
+          id: v.id,
+          before: { cast: model.saved.cast, scenes: model.saved.scenes, treatment: partsOf(model.saved.scenes) },
+          after: { cast: model.saved.cast, scenes, treatment: partsOf(scenes) },
+          plans: { draft: '', castRequired: '', message: '', versions: [...(parent?.plans?.versions ?? []), v] },
+          explanation: 'Второй припев продолжает первый.',
+          warnings: ['Оставить снег в финале?']
+        });
+      };
+      if (stoppedPlans) {
+        proposePlans();
+        model.workflow.job = { ...scenarioJob('cancelled'), id: 'revision-job' };
+        Object.assign(model.workflow.proposal!.plans!, { draft: 'Сохрани ворота.\nДобавь свет.', message: SCENARIO_REVISION_CANCELLED });
+      }
+      const revisionHistory = () => {
+        const { proposal, castStage } = model.workflow;
+        return proposal?.pass === 'cast' ? castStage : (proposal?.history ?? proposal?.plans);
+      };
       const session: StoryApiSession = createStoryApi({
         dialog: { pickFolder: async () => picks.shift() ?? null },
         // Отдельное окно вида из камеры: как Go, открытое окно сообщает о готовности, закрытие доходит до владельца.
@@ -1098,9 +1138,9 @@ export function scenarioPageOptions({
             validate(project);
             const stage = model.workflow.castStage!;
             const p = model.workflow.proposal;
-            if (id && p?.id !== id) throw new Error(scenarioTexts.main.proposalNotApplicable);
-            if (failCast) {
-              failCast = false;
+            if (id && (p?.id !== id || p.stale || model.workflow.busy)) throw new Error(scenarioTexts.main.proposalNotApplicable);
+            if (failCastOnce) {
+              failCastOnce = false;
               throw new Error('Не удалось записать состав.');
             }
             model.saved.cast = structuredClone(cast);
@@ -1118,23 +1158,30 @@ export function scenarioPageOptions({
           },
           view: async (project) => {
             validate(project);
-            return snapshot();
+            // Первый опрос завершает попытку, следующий снова видит задание выбранной версии.
+            const current = snapshot();
+            if (revisionHistory() && model.workflow.job?.status === 'cancelled') model.workflow.job = scenarioJob();
+            return current;
           },
           saveRevisionDraft: async (project, id, selected, note) => {
             validate(project);
             const p = model.workflow.proposal;
-            if (p?.plans) {
+            const history = revisionHistory();
+            if (!history || model.workflow.busy || p?.status !== 'ready' || p.id !== id) throw new Error(scenarioTexts.main.proposalNotApplicable);
+            if (p.plans) {
               const v = p.plans.versions.find((v) => v.id === selected);
-              if (!v || p.id !== id) throw new Error(scenarioTexts.main.proposalNotApplicable);
+              if (!v) throw new Error(scenarioTexts.main.proposalNotApplicable);
+              p.plans.message = '';
               p.plans.draft = note;
               p.id = v.id;
               p.after.scenes = v.scenes;
               return snapshot();
             }
-            if (p?.pass === 'cast') {
+            if (p.pass === 'cast') {
               const stage = model.workflow.castStage!;
               const edition = stage.versions.find((v) => v.id === selected);
-              if (p.id !== id || !edition) throw new Error(scenarioTexts.main.proposalNotApplicable);
+              if (!edition) throw new Error(scenarioTexts.main.proposalNotApplicable);
+              stage.message = '';
               stage.draft = note;
               p.id = edition.id;
               p.after.cast = edition.cast;
@@ -1142,8 +1189,9 @@ export function scenarioPageOptions({
               p.warnings = edition.parentId ? [] : ['Проверьте участие смотрителя в плане M01.'];
               return snapshot();
             }
-            const v = p?.history?.versions.find((v) => v.id === selected);
-            if (!p?.history || p.id !== id || !v) throw new Error(scenarioTexts.main.proposalNotApplicable);
+            const v = p.history?.versions.find((v) => v.id === selected);
+            if (!p.history || !v) throw new Error(scenarioTexts.main.proposalNotApplicable);
+            p.history.message = '';
             p.history.draft = note;
             p.id = v.id;
             const scenes = p.after.scenes!;
@@ -1158,7 +1206,7 @@ export function scenarioPageOptions({
               failStoryOnce = false;
               throw new Error('Не удалось записать сюжет.');
             }
-            if (id && p?.id !== id) throw new Error(scenarioTexts.main.proposalNotApplicable);
+            if (id && (p?.id !== id || p.stale || model.workflow.busy)) throw new Error(scenarioTexts.main.proposalNotApplicable);
             const base = model.saved.scenes ?? { schema_version: 1, fps: DEFAULT_FPS, logline: '', sequences: [], scenes: [] };
             model.saved.scenes = { ...base, logline, story: { ...base.story, outline } };
             model.workflow.castStage = castStage(false);
@@ -1170,32 +1218,38 @@ export function scenarioPageOptions({
           },
           start: async ({ project, pass, note, selectedIds, checkIssue, revisionId }) => {
             validate(project);
-            if (failStartOnce && !failedStart) {
+            if (!failedStart && (failStartOnce === true || (failStartOnce === 'revision' && revisionId))) {
               failedStart = true;
               throw new Error('Не удалось запустить доработку. Повторите запуск.');
             }
             const view = model.workflow;
+            const history = revisionHistory();
+            let index = 0;
+            if (revisionId) {
+              if (view.busy || view.proposal?.id !== revisionId || view.proposal.pass !== pass || view.proposal.stale || !history?.draft.trim())
+                throw new Error(scenarioTexts.main.proposalNotApplicable);
+              index = history.versions.length;
+              // Ответ на Start приходит из Wails отдельным событием после сохранения замечания.
+              await delay(0);
+              if (holdBranchOnce && index === 3) {
+                holdBranchOnce = false;
+                view.job = { ...scenarioJob('running'), id: 'revision-' + ++model.starts, task: 'ai-clip-scenario:' + pass };
+                view.busy = true;
+                capabilities();
+                model.publish();
+                return snapshot();
+              }
+              history.message = '';
+            } else if (history && view.proposal?.status === 'ready') throw new Error(scenarioTexts.main.proposalNotApplicable);
             if (pass === 'scenes' && variant === 'plans') {
-              const parent = view.proposal;
-              const scenes = structuredClone(model.saved.scenes!);
-              scenes.sequences.forEach((s, i) => Object.assign(s, { occurrence: i + 1, title: 'Припев', episodeIds: ['home'] }));
-              scenes.scenes[0].action = revisionId ? 'Лёгкий снег.' : 'Первый снег.';
-              const v = { id: 'plans-' + ++model.starts, parentId: revisionId ?? '', scenes, note: parent?.plans?.draft ?? '' };
-              view.proposal = scenarioProposal(pass, {
-                id: v.id,
-                before: { cast: model.saved.cast, scenes: model.saved.scenes, treatment: partsOf(model.saved.scenes) },
-                after: { cast: model.saved.cast, scenes, treatment: partsOf(scenes) },
-                plans: { draft: '', castRequired: '', message: '', versions: [...(parent?.plans?.versions ?? []), v] },
-                explanation: 'Второй припев продолжает первый.',
-                warnings: ['Оставить снег в финале?']
-              });
+              proposePlans(revisionId);
               model.publish();
               return snapshot();
             }
             if (pass === 'cast') {
               const stage = view.castStage!;
               const cast = structuredClone(model.saved.cast!);
-              cast.entities[0].role = revisionId ? 'Смотритель маяка' : 'Хранитель ключей';
+              cast.entities[0].role = ['Хранитель ключей', 'Смотритель маяка', 'Капитан', 'Механик'][index] ?? 'Матрос';
               cast.entities.push({
                 id: 'pier',
                 name: 'Причал',
@@ -1225,7 +1279,7 @@ export function scenarioPageOptions({
             }
             if (pass === 'story') {
               const parent = revisionId ? view.proposal : null;
-              const logline = parent ? 'Поезд приходит на рассвете' : 'Пустой перрон';
+              const logline = ['Пустой перрон', 'Поезд приходит на рассвете', 'Ночной поезд', 'Поезд у моря'][index] ?? 'Путь домой';
               const outline = {
                 summary: 'Путник возвращается домой.',
                 episodes: [{ id: 'home', music: 'Куплет', action: 'Зажигается фонарь.', needs: ['Фонарь'] }],
@@ -1427,8 +1481,10 @@ export function scenarioPageOptions({
             const view = model.workflow;
             if (view.job?.id !== jobId || !view.busy) throw new Error('Задание уже завершено.');
             model.cancels++;
-            view.job = scenarioJob('cancelled');
-            if (view.proposal) Object.assign(view.proposal, { status: 'cancelled', message: scenarioTexts.main.proposalCancelled });
+            view.job = { ...scenarioJob('cancelled'), id: jobId, task: view.job.task };
+            const history = revisionHistory();
+            if (history) history.message = SCENARIO_REVISION_CANCELLED;
+            else if (view.proposal) Object.assign(view.proposal, { status: 'cancelled', message: scenarioTexts.main.proposalCancelled });
             view.busy = false;
             capabilities();
             model.publish();
@@ -1575,6 +1631,26 @@ function ScenarioPageModelPanel(): ReactElement {
         </Stack>
       </Stack>
     </Paper>
+  );
+}
+
+/** Отдельная панель с теми же действиями над редакциями, что и у страницы. */
+export function ScenarioRevisionPanelStory(): ReactElement {
+  const model = useModel();
+  const workflow = useScenarioWorkflow(SCENARIO_PAGE_PROJECT, async () => model.publish());
+  const scenes = model.saved.scenes;
+  return (
+    <ScenarioWorkflowPanel
+      project={SCENARIO_PAGE_PROJECT}
+      workflow={workflow}
+      saved={scenes}
+      selected={scenes?.scenes[0]?.id ?? null}
+      hasShots={!!scenes?.scenes.length}
+      shots={scenes?.scenes}
+      scenesDirty={false}
+      editorBusy={false}
+      onResolveDrafts={async () => true}
+    />
   );
 }
 

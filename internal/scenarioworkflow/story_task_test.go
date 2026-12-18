@@ -176,6 +176,7 @@ func TestStoryRetryBranch(t *testing.T) {
 	second := revise(first, first, "Уточни", "Вечер")
 	third := revise(second, second, "Другой день", "Полдень")
 	fourth := revise(third, second, "Верни свет", "Утро")
+	checkChanges(t, "до утверждения сюжета", files, root, PendingPath)
 	context := agents.inputs[len(agents.inputs)-1].Context
 	if strings.Contains(context, "Полдень") || strings.Contains(context, "Другой день") || !strings.Contains(context, `"previousNotes":["Уточни"]`) || !strings.Contains(context, `"logline":"Вечер"`) {
 		t.Fatal("нарушена ветка")

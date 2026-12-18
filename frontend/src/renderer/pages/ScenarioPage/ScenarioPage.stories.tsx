@@ -2524,7 +2524,7 @@ export const ManualStory: Story = {
 export const CastRevisions: Story = {
   name: 'Кастинг по сюжету · сравнение, доработка и ручная правка',
   tags: ['!autodocs', 'ci'],
-  parameters: { songframe: scenarioPageOptions({ variant: 'regular', casting: 'agent' }) },
+  parameters: { songframe: scenarioPageOptions({ variant: 'regular', casting: 'agent', failCastOnce: true }) },
   play: async (context) => {
     const screen = await ready(context);
     const t = scenarioTexts.casting;
@@ -2689,3 +2689,144 @@ export const CastNeedsImages: Story = {
     await expect(screen.getAllByRole('link', { name: '«Кастинг»' })[0]).toHaveAttribute('href', '/project/cast');
   }
 };
+
+/** Проверяем один маршрут через три разных обработчика публикации. Левая колонка
+ * меняет только сравнение, правая задаёт родителя запроса и результат применения. */
+function revisionRoute(pass: 'story' | 'cast' | 'scenes', stale = false): Story {
+  const plans = pass === 'scenes';
+  const cast = pass === 'cast';
+  const t = storyLabels;
+  const w = scenarioTexts.workflow;
+  const p = scenarioTexts.proposal;
+  const c = scenarioTexts.casting;
+  const review = plans ? w.reviewProposal : cast ? c.review : t.review;
+  const apply = plans ? p.applyPlans : cast ? c.apply : t.apply;
+  const start = plans ? w.createScenes : cast ? c.start : t.replace;
+  const current = plans ? p.currentPlans : cast ? c.current : t.current;
+  const effect = plans ? p.planChanges(['M01', 'M02']) : cast ? c.effect : t.effect;
+  const [second, third, fourth] = plans
+    ? ['Лёгкий снег.', 'Метель у ворот.', 'Снег на ветках.']
+    : cast
+      ? ['Смотритель маяка', 'Капитан', 'Механик']
+      : ['Поезд приходит на рассвете', 'Ночной поезд', 'Поезд у моря'];
+  return {
+    parameters: {
+      songframe: scenarioPageOptions({
+        variant: plans ? 'plans' : 'regular',
+        casting: cast ? 'agent' : undefined,
+        holdBranchOnce: !stale,
+        failStartOnce: stale ? 'revision' : false
+      })
+    },
+    play: async (context) => {
+      const screen = await ready(context);
+      const saved = () => scenarioStateInspection().saved;
+      const original = saved();
+      const click = async (label: string) => userEvent.click(await screen.findByRole('button', { name: label }));
+      const confirm = async (label: string, title = label, action = label) => {
+        await click(label);
+        const dialog = within(await screen.findByRole('dialog', { name: title }));
+        await userEvent.click(dialog.getByRole('button', { name: action }));
+        await waitFor(() => expect(screen.queryByRole('dialog', { name: title })).toBeNull());
+      };
+      const choice = (label: string) => screen.getByRole('combobox', { name: label });
+      const choose = async (label: string, value: string) => {
+        await userEvent.click(choice(label));
+        await userEvent.click(await screen.findByRole('option', { name: value }));
+        await waitFor(() => expect(choice(label)).toHaveTextContent(value));
+      };
+      const edit = async (note: string) => {
+        await click(cast ? c.revise : t.revise);
+        await fireEvent.change(screen.getByLabelText(t.note), { target: { value: note } });
+      };
+      const open = async (version: number) => {
+        await click(review);
+        await expect(await screen.findByRole('combobox', { name: t.choice })).toHaveTextContent(t.version(version));
+      };
+      const close = async () => {
+        await click(plans ? p.close : commonTexts.close);
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      };
+      await confirm(start, plans ? w.confirmTitle.scenes : start);
+      await open(1);
+      await edit('Добавь деталей.\nСохрани финал.');
+      if (stale) {
+        await confirm(t.send);
+        await expect(await within(screen.getByRole('dialog')).findByText('Не удалось запустить доработку. Повторите запуск.')).toBeVisible();
+        await expect(screen.getByLabelText(t.note)).toHaveValue('Добавь деталей.\nСохрани финал.');
+        await expect(saved()).toEqual(original);
+      }
+      await confirm(t.send);
+      await open(2);
+      await expect(await screen.findByText(second)).toBeVisible();
+      if (stale) {
+        await close();
+        await userEvent.type(field(screen, scenarioTexts.fields.action), ' Правка автора.');
+        await userEvent.click(saveButton(screen));
+        await waitFor(() => expect(saved().scenes?.scenes[0].action).toContain('Правка автора.'));
+        const changed = saved();
+        await waitFor(() => expect(screen.getAllByText('Изменился сценарий текущего клипа.')[0]).toBeVisible(), { timeout: 3000 });
+        await open(2);
+        await choose(t.choice, t.version(1));
+        await choose(t.compareWith, t.version(2));
+        await expect(screen.getByText(second)).toBeVisible();
+        await expect(screen.getByRole('button', { name: apply })).toBeDisabled();
+        await expect(saved()).toEqual(changed);
+        return;
+      }
+      await edit('Измени начало.');
+      await confirm(t.send);
+      await open(3);
+      await expect(screen.getByText(third)).toBeVisible();
+      await choose(t.choice, t.version(2));
+      const note = 'Вернись к началу.\nСохрани финал.';
+      await edit(note);
+      await close();
+      await open(2);
+      await expect(await screen.findByLabelText(t.note)).toHaveValue(note);
+      const revisedNote = note + '\nУточни детали.';
+      await fireEvent.change(screen.getByLabelText(t.note), { target: { value: revisedNote } });
+      await confirm(t.send);
+      await click(commonTexts.stop);
+      await waitFor(() => expect(screen.getByRole('button', { name: review })).toBeEnabled());
+      await expect(screen.queryByRole('button', { name: commonTexts.retry })).toBeNull();
+      if (!plans) await expect(screen.getByText(/^Доработка остановлена/)).toBeVisible();
+      await open(2);
+      if (plans) await expect(screen.getByText(/^Доработка остановлена/)).toBeVisible();
+      await expect(await screen.findByLabelText(t.note)).toHaveValue(revisedNote);
+      await expect(screen.getByText(second)).toBeVisible();
+      await expect(saved()).toEqual(original);
+      await confirm(t.send);
+      await open(4);
+      await expect(choice(t.compareWith)).toHaveTextContent(t.version(2));
+      await expect(screen.getByText(second)).toBeVisible();
+      await expect(screen.getByText(fourth)).toBeVisible();
+      await expect(screen.getByText(effect)).toBeVisible();
+      await choose(t.compareWith, t.version(3));
+      await expect(screen.getByText(third)).toBeVisible();
+      await expect(screen.getByText(fourth)).toBeVisible();
+      await choose(t.compareWith, current);
+      await expect(choice(t.choice)).toHaveTextContent(t.version(4));
+      await expect(screen.getByText(effect)).toBeVisible();
+      await choose(t.choice, t.version(3));
+      await expect(screen.getByText('Измени начало.')).toBeVisible();
+      await expect(screen.getByText(third)).toBeVisible();
+      await expect(saved()).toEqual(original);
+      if (plans) await confirm(apply, apply + '?', commonTexts.apply);
+      else await click(apply);
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      const result = saved();
+      await expect(plans ? result.scenes?.scenes[0].action : cast ? result.cast?.entities[0].role : result.scenes?.logline).toBe(third);
+      if (!cast) await expect(result.cast).toEqual(original.cast);
+      if (!plans) await expect(result.scenes?.scenes).toEqual(original.scenes?.scenes);
+      if (pass !== 'story') await expect(result.scenes?.story?.outline).toEqual(original.scenes?.story?.outline);
+    }
+  };
+}
+
+export const StoryBranch: Story = { name: 'Редакции · сюжет · остановка, ветвление и выбор третьей', tags: ['!autodocs', 'ci'], ...revisionRoute('story') };
+export const CastBranch: Story = { name: 'Редакции · кастинг · остановка, ветвление и выбор третьей', tags: ['!autodocs', 'ci'], ...revisionRoute('cast') };
+export const PlanBranch: Story = { name: 'Редакции · планы · остановка, ветвление и выбор третьей', tags: ['!autodocs', 'ci'], ...revisionRoute('scenes') };
+export const StaleStory: Story = { name: 'Редакции · сюжет · сравнение после изменения основы', tags: ['!autodocs', 'ci'], ...revisionRoute('story', true) };
+export const StaleCast: Story = { name: 'Редакции · кастинг · сравнение после изменения основы', tags: ['!autodocs', 'ci'], ...revisionRoute('cast', true) };
+export const StalePlans: Story = { name: 'Редакции · планы · сравнение после изменения основы', tags: ['!autodocs', 'ci'], ...revisionRoute('scenes', true) };

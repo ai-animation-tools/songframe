@@ -1,5 +1,5 @@
 /**
- * Адаптер группы scenarioWorkflow: восемь методов вызывают Go. Документы предложения проходят
+ * Адаптер группы scenarioWorkflow вызывает Go. Документы предложения проходят
  * через json.RawMessage без изменений, необязательное message появляется только при наличии,
  * отказ Go-сервиса показывается своим текстом. Bindings подменяются целиком: Wails runtime и Go не запускаются.
  */
@@ -278,4 +278,29 @@ it('передаёт карточки, связи, редакции и выбо�
   expect(await api.view(edit.project)).toMatchObject({ castStage, timingProblem: response.timingProblem });
   expect((await api.approveCast(edit)).castStage).toEqual(castStage);
   expect(methods.ApproveCast).toHaveBeenCalledWith(edit);
+});
+
+it('сохраняет выбор планов и многострочное замечание при остановке, повторяет от выбранной версии', async () => {
+  const project = '/клип';
+  const plans = {
+    draft: 'Сохрани начало.\nИзмени финал.',
+    castRequired: '',
+    message: 'Остановлено',
+    versions: ['v1', 'v2', 'v3'].map((id, i) => ({ id, parentId: i ? 'v' + i : '', note: i ? 'Правка ' + i : '', scenes: { logline: id } }))
+  };
+  const proposal = { id: 'v2', jobId: 'original', pass: 'scenes', status: 'ready', plans, changedIds: ['M01'] };
+  const stopped = view(proposal, { id: 'revision', status: 'cancelled' });
+  const methods = {
+    View: vi.fn(async () => stopped),
+    SaveRevisionDraft: vi.fn(async () => view(proposal)),
+    Start: vi.fn(async () => view(proposal)),
+    Apply: vi.fn(async () => view())
+  };
+  const api = createApi(bindings(methods)).scenarioWorkflow;
+  await api.saveRevisionDraft(project, 'v3', 'v2', plans.draft);
+  expect(methods.SaveRevisionDraft).toHaveBeenCalledWith(project, 'v3', 'v2', plans.draft);
+  expect(await api.view(project)).toEqual(stopped);
+  await api.start({ project, pass: 'scenes', revisionId: 'v2' });
+  expect(methods.Start).toHaveBeenCalledWith({ project, pass: 'scenes', revisionId: 'v2' });
+  expect(methods.Apply).not.toHaveBeenCalled();
 });

@@ -20,6 +20,7 @@ export function useScenarioWorkflow(project: string, onApplied: (pass: ScenarioP
   const lastProposal = useRef<ScenarioWorkflowView['proposal']>(null);
 
   useEffect(() => {
+    generation.current++;
     setView(null);
     setError(null);
     setPollError(null);
@@ -36,7 +37,9 @@ export function useScenarioWorkflow(project: string, onApplied: (pass: ScenarioP
   useEffect(() => {
     let active = true;
     let reading = false;
-    const revision = ++generation.current;
+    // Опрос после сохранения замечания может начаться уже во время следующего Start.
+    // Только смена проекта или новая операция отменяет прежние ответы.
+    const revision = generation.current;
     const read = async (): Promise<void> => {
       if (reading || applying.current) return;
       reading = true;

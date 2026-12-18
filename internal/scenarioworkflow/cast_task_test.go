@@ -87,7 +87,7 @@ func TestCastTaskBeforeTiming(t *testing.T) {
 			t.Fatal(err)
 		}
 		request := run(two.ID)
-		if dynvalue.GetPath(request, "previous", "cast", "entities", "1", "role") != "Путник" || dynvalue.GetPath(request, "previousNotes", "0") != note || dynvalue.Get(request, "note") != comment || strings.Contains(dynvalue.Stringify(request), "Третья версия") {
+		if dynvalue.GetPath(request, "previous", "cast", "entities", "1", "role") != "Путник" || !deepEqual(dynvalue.Get(request, "previousNotes"), stringArray([]string{note})) || dynvalue.Get(request, "note") != comment || strings.Contains(dynvalue.Stringify(request), "Третья версия") {
 			t.Fatal("чужая ветка")
 		}
 		return completeProposal(t, w, root, strings.Replace(castAnswer, "Встречающий", role, 1))

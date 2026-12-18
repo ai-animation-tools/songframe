@@ -181,7 +181,9 @@ export function ScenarioWorkflowPanel({
             />
           </Alert>
         )}
-        {view?.job && !early && (
+        {/* При остановке доработки один опрос ещё показывает отменённое задание.
+            Повтор из его карточки запустил бы первый проход без выбранной редакции. */}
+        {view?.job && !early && (!proposal?.plans || view.job.status === 'running' || view.job.id === proposal.jobId) && (
           <AgentJobCard
             compact
             job={view.job}

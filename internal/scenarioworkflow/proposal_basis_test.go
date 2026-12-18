@@ -151,26 +151,22 @@ func TestCastRevisionBeforeTiming(t *testing.T) {
 	if _, err := saver.SaveSources(t.Context(), root, sourceedit.Input{References: []sourceedit.ReferenceInput{guestReference(t)}}, ""); err != nil {
 		t.Fatal(err)
 	}
-	input := reopenCast(t, w, root, false)
-	cards, err := cast.FromSources(agentCutObject("references", input.references), nil, cast.LoadDefaults())
-	if err != nil {
-		t.Fatal(err)
-	}
+	card := agentCutObject("id", "guest", "role", "Друг")
 	answer := func() string {
-		return dynvalue.Stringify(agentCutObject("schemaVersion", 1.0, "pass", "cast", "cast", cards, "bindings", agentCutObject("друг", "guest")))
+		return dynvalue.Stringify(agentCutObject("schemaVersion", 1.0, "pass", "cast", "cards", &dynvalue.Array{Items: []any{card}}, "bindings", agentCutObject("друг", "guest"), "problems", stringArray(nil), "explanation", "Из описи"))
 	}
 	files := workflowFiles(t, root)
 	registerAttempt(t, w, root, "cast")
 	first := completeProposal(t, w, root, answer())
-	if err := w.saveRevisionDraft(root, first.ID, first.ID, "Уточни одежду"); err != nil {
+	if err := w.saveRevisionDraft(root, first.ID, first.ID, "Уточни роль"); err != nil {
 		t.Fatal(err)
 	}
 	if err := w.startRevision(root, first.ID, revisionTask); err != nil {
 		t.Fatal(err)
 	}
-	dynvalue.GetPath(cards, "entities", "1").(*dynvalue.Object).Set("appearance", "В светлом пальто")
+	card.Set("role", "Встречает друга")
 	second := completeProposal(t, w, root, answer())
-	if second.Stale || second.ID == first.ID || !strings.Contains(string(second.After), "светлом пальто") {
+	if second.Stale || second.ID == first.ID || !strings.Contains(string(second.After), "Встречает друга") {
 		t.Fatal("не получен новый состав", second.Message)
 	}
 	checkChanges(t, "ожидание кастинга", files, root, PendingPath)

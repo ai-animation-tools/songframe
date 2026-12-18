@@ -58,6 +58,44 @@ export interface AdviceView {
 export type AgentJob = agents$0.Job;
 
 /**
+ * CastEdit связывает показанный состав с выбором по затронутым планам.
+ * Пустой ID означает самостоятельную работу с текущими карточками.
+ */
+export interface CastEdit {
+    "project": string;
+    "id": string;
+    "cast": json$0.RawMessage;
+    "bindings": json$0.RawMessage;
+    "keep": string[];
+    "productionVersion": string;
+}
+
+/**
+ * CastStage разделяет текущий состав, готовность и редакции предложения.
+ */
+export interface CastStage {
+    "problem": string;
+    "approved": boolean;
+    "current": json$0.RawMessage;
+    "references": string[];
+    "locations": string[];
+    "versions": CastVersion[];
+    "draft": string;
+    "message": string;
+}
+
+/**
+ * CastVersion содержит только сравниваемые поля, без копий постановки.
+ */
+export interface CastVersion {
+    "id": string;
+    "parentId": string;
+    "note": string;
+    "cast": json$0.RawMessage;
+    "bindings": json$0.RawMessage;
+}
+
+/**
  * CheckChange — одна правка состояния: в плане Shot на кадре Phase (before — первый, after —
  * последний) свойству Property сущности Entity задаётся Value; nil убирает значение, как null в
  * state_changes. Правка записывается в state_changes этого плана, следующие планы наследуют её.
@@ -318,6 +356,7 @@ export interface StoryVersion {
  * View — ScenarioWorkflowView: состояние прохода и доступность действий страницы «Сценарий».
  */
 export interface View {
+    "castStage"?: CastStage | null;
     "project": string;
     "busy": boolean;
     "canStartTreatment": boolean;

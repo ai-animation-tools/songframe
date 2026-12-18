@@ -8,7 +8,17 @@ import type { CastEntity, CastFile } from '@shared/types';
 import { ScenarioComparison } from './ScenarioComparison';
 
 /** Изображения перечисляются как реальные пути, отсутствие референса явно обозначается. */
-export function ScenarioCastComparison({ before, after }: { before: CastFile | null; after: CastFile | null }): ReactElement {
+export function ScenarioCastComparison({
+  before,
+  after,
+  left,
+  right
+}: {
+  left?: string;
+  right?: string;
+  before: CastFile | null;
+  after: CastFile | null;
+}): ReactElement {
   const ids = [...new Set([...(before?.entities ?? []).map((entity) => entity.id), ...(after?.entities ?? []).map((entity) => entity.id)])];
   const fields: { key: keyof CastEntity; label: string }[] = [
     { key: 'kind', label: scenarioTexts.fields.kind },
@@ -28,8 +38,10 @@ export function ScenarioCastComparison({ before, after }: { before: CastFile | n
         const next = after?.entities.find((entity) => entity.id === id);
         return (
           <Stack spacing={1} key={id}>
-            {next && !next.images.length && <Alert severity="warning">{scenarioTexts.comparison.imagesMissing({ name: next.name || id })}</Alert>}
+            {!right && next && !next.images.length && <Alert severity="warning">{scenarioTexts.comparison.imagesMissing({ name: next.name || id })}</Alert>}
             <ScenarioComparison
+              left={left}
+              right={right}
               title={scenarioTexts.comparison.entityTitle({ id, added: !previous, removed: !next })}
               fields={fields.map(({ key, label }) => ({ label, before: previous?.[key], after: next?.[key] }))}
             />
@@ -37,6 +49,8 @@ export function ScenarioCastComparison({ before, after }: { before: CastFile | n
         );
       })}
       <ScenarioComparison
+        left={left}
+        right={right}
         title={scenarioTexts.comparison.propertiesTitle}
         fields={[{ label: scenarioTexts.comparison.propertiesByKind, before: before?.properties, after: after?.properties }]}
       />

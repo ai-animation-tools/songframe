@@ -259,6 +259,7 @@ export function createStoryApi(overrides: ApiOverrides = {}): StoryApiSession {
       approveCurrent: guardedAsync(merged.scenarioWorkflow.approveCurrent),
       saveRevisionDraft: guardedAsync(merged.scenarioWorkflow.saveRevisionDraft),
       approveStory: guardedAsync(merged.scenarioWorkflow.approveStory),
+      approveCast: guardedAsync(merged.scenarioWorkflow.approveCast),
       approveScenes: guardedAsync(merged.scenarioWorkflow.approveScenes),
       discard: guardedAsync(merged.scenarioWorkflow.discard),
       checkView: guardedAsync(merged.scenarioWorkflow.checkView),

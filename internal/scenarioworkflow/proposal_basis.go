@@ -34,6 +34,9 @@ func (w *Workflow) proposalSnapshot(root, pass string, previews bool) (*proposal
 	case "story", "cast":
 		if pass == "cast" {
 			b.cast = &castInputs{}
+			if previews {
+				b.cast.originals = make(map[string][]byte)
+			}
 		}
 		current, err = w.readEarlyInputs(root, b.cast)
 	case "scenes":
@@ -79,7 +82,7 @@ func (b *proposalBasis) sourceHashes() *hashes {
 	if b.pass == "cast" {
 		result.set("cast", documentDigest(b.cast.cards))
 		result.set("references", documentDigest(b.cast.references))
-		result.set("castImages", documentDigest(b.cast.images))
+		result.set("castImages", documentDigest(b.cast.available))
 	}
 	return result
 }
@@ -99,6 +102,9 @@ func (b *proposalBasis) pending(jobID string) *dynvalue.Object {
 		files := newHashes()
 		files.set("plan/scenes.json", current.scenesDigest)
 		stored = newPending(jobID, b.pass, nil, before, files, nil, nil)
+	}
+	if b.pass == "cast" {
+		stored.Set("castReferences", b.cast.references)
 	}
 	if b.story != nil {
 		stored.Set("sources", b.sourceHashes().object())

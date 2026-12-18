@@ -39,6 +39,13 @@ export function ApplyCheckFixes(input: scenarioworkflow$0.CheckFixInput): $Cance
 }
 
 /**
+ * ApproveCast сохраняет состав с привязками к эпизодам и выбором по планам.
+ */
+export function ApproveCast(edit: scenarioworkflow$0.CastEdit): $CancellablePromise<scenarioworkflow$0.View> {
+    return $Call.ByID(3319883755, edit);
+}
+
+/**
  * ApproveCurrent — scenarioWorkflow.approveCurrent: утверждение сохранённых кастинга и частей сценария.
  */
 export function ApproveCurrent(project: string): $CancellablePromise<scenarioworkflow$0.View> {

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 
-	"songframe/internal/cast"
 	"songframe/internal/dynvalue"
 	"songframe/internal/scenario"
 )
@@ -115,30 +114,22 @@ func (v proposalEdition) proposal() (*dynvalue.Object, error) {
 	return result, nil
 }
 
-// earlyDocuments восстанавливает предпросмотр из ответа и сохранённой
+// storyDocuments восстанавливает предпросмотр из ответа и сохранённой
 // основы. Временная шкала и утверждение результата здесь не требуются.
-func earlyDocuments(value *dynvalue.Object, pass string, before Documents, fps float64) (Documents, error) {
-	if err := checkEdition(pass, value); err != nil {
+func storyDocuments(value *dynvalue.Object, before Documents, fps float64) (Documents, error) {
+	if err := checkEdition("story", value); err != nil {
 		return Documents{}, err
 	}
 	after := before
 	var err error
-	if pass == "story" {
-		line, ok := value.Value("logline").(string)
-		if !ok {
-			return Documents{}, errors.New(textProposalInvalidDocument)
-		}
-		if err := checkStoryEdit(line, value.Value("outline")); err != nil {
-			return Documents{}, err
-		}
-		after.Scenes, err = scenario.WithOutline(before.Scenes, line, value.Value("outline"), fps)
-	} else {
-		after.Cast, err = cast.Normalize(value.Value("cast"), cast.LoadDefaults())
-		if err != nil {
-			return Documents{}, err
-		}
-		after.Scenes, err = scenario.WithBindings(before.Scenes, value.Value("bindings"))
+	line, ok := value.Value("logline").(string)
+	if !ok {
+		return Documents{}, errors.New(textProposalInvalidDocument)
 	}
+	if err := checkStoryEdit(line, value.Value("outline")); err != nil {
+		return Documents{}, err
+	}
+	after.Scenes, err = scenario.WithOutline(before.Scenes, line, value.Value("outline"), fps)
 	if err != nil {
 		return Documents{}, err
 	}

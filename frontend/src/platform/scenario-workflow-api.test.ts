@@ -256,3 +256,22 @@ it('передаёт выбор сюжета, историю, замечание
   await api.approveStory(edit);
   expect(methods.ApproveStory).toHaveBeenCalledWith(edit);
 });
+
+it('передаёт карточки, связи, редакции и выбор по планам без потерь', async () => {
+  const cast = { schema_version: 1 as const, properties: {}, entities: [] };
+  const edit = { project: '/клип', id: 'v2', cast, bindings: { порт: 'pier' }, keep: ['M01'], productionVersion: 'current' };
+  const castStage = {
+    current: cast,
+    approved: false,
+    problem: '',
+    draft: 'Роль',
+    message: '',
+    locations: ['pier'],
+    references: ['hero'],
+    versions: [{ ...edit, parentId: 'v1', note: 'Место' }]
+  };
+  const methods = { ApproveCast: vi.fn(async () => ({ ...view(), castStage })) };
+  const api = createApi(bindings(methods)).scenarioWorkflow;
+  expect((await api.approveCast(edit)).castStage).toEqual(castStage);
+  expect(methods.ApproveCast).toHaveBeenCalledWith(edit);
+});

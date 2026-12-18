@@ -7,7 +7,10 @@ import CancelOutlinedIcon from '@mui/icons-material/CancelOutlined';
 import { commonTexts } from '@shared/texts/common';
 import { scenarioTexts } from '@shared/texts/scenario';
 import type { ScenesFile } from '@shared/types';
-import type { StoryText } from '@shared/scenario-workflow';
+import { CastEditor, CastMaterials } from './CastEditor';
+import { ScenesSaveDialog, type ShotsSaveRequest } from '../../../components/ScenesSaveDialog';
+import { castTexts } from '@shared/texts/cast';
+import type { CastText, StoryText } from '@shared/scenario-workflow';
 import { ActionButton } from '../../../components/ActionButton';
 import { AgentButton } from '../../../components/AgentButton';
 import { AgentJobCard } from '../../../components/AgentJobCard';
@@ -19,8 +22,9 @@ import { useApp } from '../../../state';
 import type { useScenarioWorkflow } from '../useScenarioWorkflow';
 import { StoryEditor, StoryComparison, storyText } from './StoryEditor';
 
-const t = scenarioTexts.story;
+const labels = (casting: boolean) => (casting ? { ...scenarioTexts.story, ...scenarioTexts.casting } : scenarioTexts.story);
 interface Props {
+  casting?: boolean;
   project: string;
   saved: ScenesFile | null;
   workflow: ReturnType<typeof useScenarioWorkflow>;
@@ -28,17 +32,26 @@ interface Props {
   guard(action: () => Promise<unknown>, blockSave?: boolean): void;
 }
 
-/** Сюжет доступен до разметки. Открытие ручного редактора и запуск агента
+/** Сюжет и кастинг доступны до разметки. Открытие ручного редактора и запуск агента
  * проходят через тот же выбор несохранённых правок, что и остальные проходы. */
-export function StoryPanel({ project, saved, workflow, disabled, guard }: Props): ReactElement {
+export function StoryPanel({ casting = false, project, saved, workflow, disabled, guard }: Props): ReactElement {
   const { view, error } = workflow;
-  const proposal = view?.proposal?.pass === 'story' ? view.proposal : null;
+  const t = labels(casting);
+  const stage = casting ? view?.castStage : null;
+  const proposal = view?.proposal?.pass === (casting ? 'cast' : 'story') ? view.proposal : null;
   const ready = proposal?.status === 'ready';
   const [confirm, setConfirm] = useState<'new' | 'extract' | null>(null);
   const [open, setOpen] = useState(false);
-  const start = saved?.sequences.length || saved?.story?.outline ? t.replace : t.start;
+  const start = !casting && (saved?.sequences.length || saved?.story?.outline) ? t.replace : t.start;
   const label = confirm === 'extract' ? t.extract : start;
-  const blocked = disabled || !view ? commonTexts.operationPending : view.proposal?.status === 'ready' ? scenarioTexts.workflow.resolveProposal : null;
+  const blocked =
+    disabled || !view
+      ? commonTexts.operationPending
+      : view.proposal?.status === 'ready'
+        ? scenarioTexts.workflow.resolveProposal
+        : casting
+          ? stage?.problem || (!stage?.current ? commonTexts.operationPending : null)
+          : null;
   return (
     <Paper variant="outlined" sx={{ p: 2 }}>
       <Stack spacing={1.5}>
@@ -46,8 +59,20 @@ export function StoryPanel({ project, saved, workflow, disabled, guard }: Props)
           {t.title}
         </Typography>
         <Typography sx={{ overflowWrap: 'anywhere' }} color="text.secondary">
-          {saved?.story?.outline ? saved.logline : t.noStory}
+          {casting
+            ? stage?.approved
+              ? t.approved
+              : saved?.story?.outline?.episodes
+                  .map((ep) => ep.needs.join(', '))
+                  .filter(Boolean)
+                  .join(' · ')
+            : saved?.story?.outline
+              ? saved.logline
+              : t.noStory}
         </Typography>
+        {stage?.approved && stage.current && !ready && <CastMaterials stage={stage} value={{ cast: stage.current, bindings: saved?.story?.bindings ?? {} }} />}
+        {stage?.problem && !ready && <Alert severity="warning">{stage.problem}</Alert>}
+        {stage?.message && <Alert severity="warning">{stage.message}</Alert>}
         {proposal && view?.job?.status === 'running' && <AgentJobCard compact job={view.job} onCancel={workflow.cancel} onRetry={() => setConfirm('new')} />}
         {proposal?.message && <Alert severity="warning">{proposal.message}</Alert>}
         {proposal?.history?.message && <Alert severity="warning">{proposal.history.message}</Alert>}
@@ -68,13 +93,13 @@ export function StoryPanel({ project, saved, workflow, disabled, guard }: Props)
               <AgentButton variant="outlined" disabled={!!blocked} disabledReason={blocked} onClick={() => setConfirm('new')}>
                 {start}
               </AgentButton>
-              {!!saved?.sequences.length && (
+              {!casting && !!saved?.sequences.length && (
                 <AgentButton disabled={!!blocked} disabledReason={blocked} onClick={() => setConfirm('extract')}>
                   {t.extract}
                 </AgentButton>
               )}
               <ActionButton startIcon={<EditIcon />} disabled={!!blocked} disabledReason={blocked} onClick={() => guard(async () => setOpen(true))}>
-                {saved?.story?.outline ? t.edit : t.manual}
+                {!casting && saved?.story?.outline ? t.edit : t.manual}
               </ActionButton>
             </>
           )}
@@ -97,36 +122,65 @@ export function StoryPanel({ project, saved, workflow, disabled, guard }: Props)
           onClose={() => setConfirm(null)}
           onConfirm={() => {
             setConfirm(null);
-            guard(() => workflow.startStory(confirm === 'extract'));
+            guard(() => (casting ? workflow.startCast() : workflow.startStory(confirm === 'extract')));
           }}
         />
-        {open && <StoryDialog key={ready ? proposal.id : project} project={project} saved={saved} workflow={workflow} close={() => setOpen(false)} />}
+        {open && (
+          <StoryDialog casting={casting} key={ready ? proposal.id : project} project={project} saved={saved} workflow={workflow} close={() => setOpen(false)} />
+        )}
       </Stack>
     </Paper>
   );
 }
 
 /** Редакции агента неизменяемы. Ручная правка хранится отдельно от
- * замечания и публикуется только при явном утверждении показанного текста. */
-function StoryDialog({ project, saved, workflow, close }: Pick<Props, 'project' | 'saved' | 'workflow'> & { close(): void }): ReactElement {
-  const { notify } = useApp();
-  const { view, error, pending } = workflow;
-  const p = view?.proposal?.pass === 'story' && view.proposal.status === 'ready' ? view.proposal : null;
-  const versions = p?.history?.versions ?? [];
+ * замечания и публикуется только при явном утверждении показанной редакции. */
+function StoryDialog({
+  casting = false,
+  project,
+  saved,
+  workflow,
+  close
+}: Pick<Props, 'casting' | 'project' | 'saved' | 'workflow'> & { close(): void }): ReactElement {
+  const { notify, describeError } = useApp();
+  const t = labels(casting);
+  const { view, error } = workflow;
+  const [impact, setImpact] = useState<ShotsSaveRequest | null>(null);
+  const [evaluating, setEvaluating] = useState(false);
+  const [impactError, setImpactError] = useState('');
+  const pending = evaluating || workflow.pending;
+  const stage = casting ? view?.castStage : null;
+  const p = view?.proposal?.pass === (casting ? 'cast' : 'story') && view.proposal.status === 'ready' ? view.proposal : null;
+  const history = stage ?? p?.history;
+  const versions = history?.versions ?? [];
   const selected = versions.find((v) => v.id === p?.id);
   const base = p ? p.before.scenes : saved;
-  const current = storyText(base?.logline, base?.story?.outline);
-  const initial = selected ? storyText(selected.logline, selected.outline) : current;
-  const [manual, setManual] = useState<StoryText | null>(null);
+  const current = casting
+    ? {
+        cast: (p ? p.before.cast : stage?.current) ?? { schema_version: 1 as const, entities: [], properties: {} },
+        bindings: Object.fromEntries(
+          [...new Set(base?.story?.outline?.episodes.flatMap((ep) => ep.needs))].flatMap((need) => {
+            const id = base?.story?.bindings?.[need];
+            return typeof id === 'string' ? [[need, id]] : [];
+          })
+        )
+      }
+    : storyText(base?.logline, base?.story?.outline);
+  const initial = selected
+    ? 'cast' in selected
+      ? { cast: selected.cast, bindings: selected.bindings }
+      : storyText(selected.logline, selected.outline)
+    : current;
+  const [manual, setManual] = useState<StoryText | CastText | null>(null);
   const [editing, setEditing] = useState(!p);
   const [comparison, setComparison] = useState(selected?.parentId || 'current');
-  const [note, setNote] = useState(p?.history?.draft ?? '');
+  const [note, setNote] = useState(history?.draft ?? '');
   const [revise, setRevise] = useState(!!note);
   const [confirm, setConfirm] = useState(false);
   const text = manual ?? initial;
-  const backup = useDraftBackup({
+  const backup = useDraftBackup<CastText | StoryText>({
     project,
-    kind: 'story',
+    kind: casting ? 'cast' : 'story',
     ready: true,
     saved: initial,
     draft: text,
@@ -139,24 +193,47 @@ function StoryDialog({ project, saved, workflow, close }: Pick<Props, 'project' 
   });
   const versionName = (id: string) => (id && id !== 'current' ? t.version(versions.findIndex((v) => v.id === id) + 1) : t.current);
   const before = versions.find((v) => v.id === comparison) ?? current;
-  const { summary, episodes } = text.outline;
-  const incomplete = !text.logline.trim() || !summary.trim() || !episodes.length || episodes.some((ep) => !ep.music.trim() || !ep.action.trim());
-  const blocked = pending ? commonTexts.operationPending : p?.stale ? p.message || scenarioTexts.workflow.proposalStale : null;
-  const saveNote = async (id = p?.id) => !p || !id || (id === p.id && note === p.history?.draft) || workflow.saveRevision(p.id, id, note);
+  const incomplete =
+    'cast' in text
+      ? base?.story?.outline?.episodes.some((ep) => ep.needs.some((need) => !text.cast.entities.some((e) => e.id === text.bindings[need])))
+      : !text.logline.trim() ||
+        !text.outline.summary.trim() ||
+        !text.outline.episodes.length ||
+        text.outline.episodes.some((ep) => !ep.music.trim() || !ep.action.trim());
+  const blocked = pending ? commonTexts.operationPending : p?.stale ? p.message || scenarioTexts.workflow.proposalStale : stage?.problem || null;
+  const saveNote = async (id = p?.id) => !p || !id || (id === p.id && note === history?.draft) || workflow.saveRevision(p.id, id, note);
   // При закрытии приложения диалог может не получить onClose. Запись после
   // паузы не переводит форму в режим ожидания и не прерывает ввод.
   useEffect(() => {
-    if (!p || pending || note === p.history?.draft) return;
+    if (!p || pending || note === history?.draft) return;
     const timer = setTimeout(() => {
       void window.api.scenarioWorkflow.saveRevisionDraft(project, p.id, p.id, note).catch((reason) => notify(String(reason), 'warning'));
     }, 500);
     return () => clearTimeout(timer);
-  }, [project, p, note, pending, notify]);
+  }, [project, p, history?.draft, note, pending, notify]);
   const leave = async () => {
     if (!pending && (await saveNote())) close();
   };
-  const apply = async () => {
-    if (await (manual || !p ? workflow.approveStory(p?.id ?? '', text) : workflow.apply())) {
+  const apply = async (keep: string[] = []) => {
+    let ok = false;
+    if ('cast' in text) {
+      setImpactError('');
+      setEvaluating(true);
+      try {
+        const result = impact ?? (await window.api.cast.saveImpact(project, text.cast));
+        if (!impact && result.shots.some((s) => s.produced && !s.nothingToKeep)) {
+          setImpact({ ...result, mode: 'production' });
+          return;
+        }
+        setImpact(null);
+        ok = await workflow.approveCast({ id: p?.id ?? '', ...text, keep, productionVersion: result.productionVersion });
+      } catch (reason) {
+        setImpactError(describeError(reason));
+      } finally {
+        setEvaluating(false);
+      }
+    } else ok = await (manual || !p ? workflow.approveStory(p?.id ?? '', text) : workflow.apply());
+    if (ok) {
       backup.discard();
       close();
     }
@@ -202,12 +279,37 @@ function StoryDialog({ project, saved, workflow, close }: Pick<Props, 'project' 
             </Stack>
           )}
           {selected?.note && <Typography sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{selected.note}</Typography>}
-          {editing ? (
+          {casting && p?.explanation && <Alert severity="info">{p.explanation}</Alert>}
+          {casting && !!p?.warnings.length && (
+            <Alert severity="warning">
+              {scenarioTexts.casting.conflicts}
+              {p.warnings.map((w, i) => (
+                <div key={i}>{w}</div>
+              ))}
+            </Alert>
+          )}
+          {'cast' in text ? (
+            stage &&
+            base?.story?.outline &&
+            'cast' in before && (
+              <CastEditor
+                key={comparison}
+                stage={stage}
+                outline={base.story.outline}
+                editing={editing}
+                value={text}
+                before={before}
+                left={versionName(comparison)}
+                right={manual ? t.manualText : versionName(p?.id ?? '')}
+                onChange={setManual}
+              />
+            )
+          ) : editing ? (
             <StoryEditor value={text} onChange={setManual} />
           ) : (
             <StoryComparison
               key={comparison}
-              before={before}
+              before={'outline' in before ? before : storyText()}
               after={text}
               left={versionName(comparison)}
               right={manual ? t.manualText : versionName(p?.id ?? '')}
@@ -254,14 +356,21 @@ function StoryDialog({ project, saved, workflow, close }: Pick<Props, 'project' 
                 onClose={() => setConfirm(false)}
                 onConfirm={async () => {
                   setConfirm(false);
-                  if ((await saveNote()) && (await workflow.startStory(false, p.id))) close();
+                  if ((await saveNote()) && (await (casting ? workflow.startCast(p.id) : workflow.startStory(false, p.id)))) close();
                 }}
               />
             </Stack>
           )}
         </Stack>
       </DialogContent>
-      {error && <Alert severity="error">{error}</Alert>}
+      <ScenesSaveDialog
+        request={impact}
+        busy={pending}
+        description={castTexts.saveDescription}
+        onConfirm={(keep) => void apply(keep)}
+        onClose={() => setImpact(null)}
+      />
+      {(impactError || error) && <Alert severity="error">{impactError || error}</Alert>}
       <Alert severity={p?.stale ? 'warning' : 'info'}>{p?.stale ? p.message : t.effect}</Alert>
       <DialogActions>
         <ActionButton startIcon={<CancelOutlinedIcon />} disabled={pending} disabledReason={commonTexts.operationPending} onClick={() => void leave()}>

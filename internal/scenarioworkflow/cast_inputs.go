@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"songframe/internal/cast"
 	"songframe/internal/dynvalue"
 )
 
@@ -14,6 +15,9 @@ type castInputs struct {
 	cards      any
 	references any
 	images     *dynvalue.Array
+	available  *dynvalue.Array
+	originals  map[string][]byte
+	seed       *dynvalue.Object
 }
 
 // readImages вызывается под блокировкой текущего проекта с описью,
@@ -74,4 +78,40 @@ func (c *castInputs) approval() (*hashes, error) {
 func (c *castInputs) approved(state *dynvalue.Object) bool {
 	approval, err := c.approval()
 	return err == nil && hashesFrom(state.Value("castApproval")).matches(approval)
+}
+
+// castSeed добавляет мир и словари. Референс без карточки включаем в
+// предложение только при явной связи с требованием эпизода.
+func castSeed(cards, refs any) (*dynvalue.Object, error) {
+	manifest := dynvalue.NewObject()
+	manifest.Set("references", refs)
+	return cast.FromSources(manifest, cards, cast.LoadDefaults())
+}
+
+// readMaterials учитывает выбранные виды существующих карточек и доступные
+// виды ещё не распределённых референсов. Это разные множества при утверждении.
+func (c *castInputs) readMaterials(project string, manifest *dynvalue.Object) error {
+	c.references = manifest.Value("references")
+	if dynvalue.IsNullish(c.references) {
+		c.references = stringArray(nil)
+	}
+	var err error
+	c.seed, err = castSeed(c.cards, stringArray(nil))
+	if err != nil {
+		return err
+	}
+	pool, err := castSeed(c.cards, c.references)
+	if err != nil {
+		return err
+	}
+	c.available, err = readCastImages(project, pool, manifest, c.originals)
+	if err != nil {
+		return err
+	}
+	if len(castEntities(pool)) == len(castEntities(c.seed)) {
+		c.images = c.available
+		return nil
+	}
+	c.images, err = readCastImages(project, c.cards, manifest, c.originals)
+	return err
 }

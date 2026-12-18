@@ -27,6 +27,7 @@ import type {
   ReferenceAdviceView,
   EntityShotsView,
   StoryEdit,
+  CastEdit,
   ScenarioWorkflowStart,
   ScenarioWorkflowView
 } from './scenario-workflow';
@@ -206,6 +207,7 @@ export interface Api {
     apply(project: string, id: string): Promise<ScenarioWorkflowView>;
     saveRevisionDraft(project: string, id: string, selected: string, note: string): Promise<ScenarioWorkflowView>;
     approveStory(edit: StoryEdit): Promise<ScenarioWorkflowView>;
+    approveCast(edit: CastEdit): Promise<ScenarioWorkflowView>;
     approveCurrent(project: string): Promise<ScenarioWorkflowView>;
     approveScenes(project: string): Promise<ScenarioWorkflowView>;
     discard(project: string, id: string): Promise<ScenarioWorkflowView>;

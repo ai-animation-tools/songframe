@@ -67,7 +67,7 @@ func (w *Workflow) readEarlyInputs(path string, cast *castInputs) (*storyInputs,
 		if err != nil {
 			return nil, err
 		}
-		if err := cast.readImages(project, manifest); err != nil {
+		if err := cast.readMaterials(project, manifest); err != nil {
 			return nil, err
 		}
 	}

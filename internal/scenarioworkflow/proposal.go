@@ -383,7 +383,10 @@ func proposalDocuments(raw, pass string, before Documents, scaffold any, selecte
 	}
 	if pass == "story" || pass == "cast" {
 		value.Delete("schemaVersion")
-		return earlyDocuments(value, pass, before, fps)
+		if pass == "cast" {
+			return castProposal(value, before, scaffold)
+		}
+		return storyDocuments(value, before, fps)
 	}
 	expected := map[string][]string{"treatment": {"cast", "treatment"}, "scenes": {"scenes", "explanation"}, "revise": {"patches"}, "bounds": {"boundaries", "explanation"}}[pass]
 	for _, key := range value.Keys() {

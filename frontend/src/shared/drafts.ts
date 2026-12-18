@@ -5,7 +5,7 @@
  */
 
 /** Страница черновика: «Схемы» (plan/schemes.json) или «Сценарий» (plan/scenes.json). */
-export type DraftKind = 'schemes' | 'scenes' | 'story';
+export type DraftKind = 'schemes' | 'scenes' | 'story' | 'cast';
 
 /** Конверт черновика: когда записан, с какого сохранённого файла начаты правки и сам документ. */
 export interface DraftEnvelope<T> {

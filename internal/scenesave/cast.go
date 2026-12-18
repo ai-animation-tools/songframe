@@ -230,14 +230,23 @@ func SaveCastKeeping(project string, input any, keep []string) (*dynvalue.Object
 	if err != nil {
 		return nil, err
 	}
-	shots, previous, next, err := castShots(before, previousCast, prepared.Cast())
-	if err != nil {
+	if err := keepCast(project, before, previousCast, prepared.Cast(), keep); err != nil {
 		return nil, err
+	}
+	return prepared.Publish()
+}
+
+// keepCast переносит решения по незатронутым планам и выбор автора
+// независимо от того, какая страница записывает карточки.
+func keepCast(project string, before, previousCast, nextCast any, keep []string) error {
+	shots, previous, next, err := castShots(before, previousCast, nextCast)
+	if err != nil {
+		return err
 	}
 	kept := func(shot affected) bool { return shot.reason == "" || slices.Contains(keep, shot.id) }
 	if slices.ContainsFunc(shots, kept) {
 		if _, err := writableStatus(project); err != nil {
-			return nil, err
+			return err
 		}
 		reasons := map[string]string{}
 		for _, shot := range shots {
@@ -246,8 +255,8 @@ func SaveCastKeeping(project string, input any, keep []string) (*dynvalue.Object
 		if err := keepFingerprints(project, before, shots, previous, next, func(id string) bool {
 			return kept(affected{id: id, reason: reasons[id]})
 		}); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	return prepared.Publish()
+	return nil
 }

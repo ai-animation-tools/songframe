@@ -24,6 +24,9 @@ type Saver struct {
 	// PublishPrevious под блокировкой проекта оборачивает запись журнала
 	// заменой привязок профиля с откатом при отказе.
 	PublishPrevious func(publish func() error) error
+	// castDecision сверяет источники вне блокировки текущего проекта и
+	// добавляет решения к одной публикации карточек и переноса по планам.
+	castDecision func() ([]scenarioapply.Change, error)
 }
 
 // beforeSavePublish позволяет проверить поздний отказ и изменение проекта после подготовки.
@@ -75,6 +78,13 @@ func (s Saver) publish(project string, input any, kind, expectedVersion string, 
 	candidates, err := saveChanges(stage)
 	if err != nil {
 		return nil, err
+	}
+	if s.castDecision != nil {
+		extra, err := s.castDecision()
+		if err != nil {
+			return nil, err
+		}
+		candidates = append(candidates, extra...)
 	}
 	if err := beforeSavePublish(project); err != nil {
 		return nil, err
@@ -193,4 +203,22 @@ func PreviousPartsChange(project string, current any, parts []scenario.PreviousP
 		return next, nil, nil
 	}
 	return next, []scenarioapply.Change{{Path: "plan/scenes.json", Next: scenario.Encode(next)}}, nil
+}
+
+// SaveStoryCast сохраняет проверенные карточки и связи. Карта постановки
+// и общие описания исходников в этом редакторе не меняются.
+func (s Saver) SaveStoryCast(project string, input any, cards *dynvalue.Object, scenes any, keep []string, version string, decision func() ([]scenarioapply.Change, error)) error {
+	s.castDecision = decision
+	_, err := s.publish(project, input, "cast", version, func(stage string) (*dynvalue.Object, error) {
+		if err := keepCast(stage, readRegistry(stage), projectCast(stage), cards, keep); err != nil {
+			return nil, err
+		}
+		for path, value := range map[string]any{"plan/cast.json": cards, "plan/scenes.json": scenes} {
+			if err := projectfs.WriteFile(filepath.Join(stage, path), scenario.Encode(value), 0600); err != nil {
+				return nil, err
+			}
+		}
+		return cards, nil
+	})
+	return err
 }

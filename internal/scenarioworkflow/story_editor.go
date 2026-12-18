@@ -110,7 +110,7 @@ func (w *Workflow) ApproveStory(edit StoryEdit) (View, error) {
 		return View{}, err
 	}
 	if edit.ID != "" {
-		_, err = w.apply(root, edit.ID, &edit)
+		_, err = w.apply(root, edit.ID, &edit, nil)
 	} else {
 		err = w.writeManualStory(root, edit)
 	}

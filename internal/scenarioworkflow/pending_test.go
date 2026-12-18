@@ -105,12 +105,12 @@ func TestTimedPendingDuration(t *testing.T) {
 	}
 }
 
-// TestCastPassNotStarted хранение состава ещё не открывает его запуск.
-func TestCastPassNotStarted(t *testing.T) {
+// TestCastPassRequiresStory не запускает подбор без утверждённого сюжета.
+func TestCastPassRequiresStory(t *testing.T) {
 	root := sampleProject(t)
 	w, agents := revisionRunner(t, root)
 	before := workflowFiles(t, root)
-	if _, err := w.Start(StartInput{Project: root, Pass: "cast"}); err == nil || err.Error() != textWorkflowInvalidStart {
+	if _, err := w.Start(StartInput{Project: root, Pass: "cast"}); err == nil || err.Error() != "Сначала утвердите актуальный сюжет." {
 		t.Fatal(err)
 	}
 	if agents.starts != 0 {

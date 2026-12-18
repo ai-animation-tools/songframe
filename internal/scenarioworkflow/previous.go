@@ -133,15 +133,23 @@ func readPreviousSource(folder PreviousFolder, current os.FileInfo, seen []os.Fi
 	}
 	// Оригиналы уже отделены от файлов проекта. Декодируем по одному за
 	// пределами блокировки и оставляем только уменьшенные копии.
-	for path, data := range source.Images {
-		preview, err := mediafile.ShrinkJPEGFrom(bytes.NewReader(data), checkImageSide, checkImageQuality)
-		if err != nil {
-			return previousSource{}, nil, fmt.Errorf("source/%s: %w", path, err)
-		}
-		source.Images[path] = preview
+	if err := shrinkMaterials(source.Images); err != nil {
+		return previousSource{}, nil, err
 	}
 	source.Digest = digestText(scenario.Encode(source.Materials))
 	return source, info, nil
+}
+
+// shrinkMaterials готовит одинаковые вложения текущего и предыдущих проектов.
+func shrinkMaterials(images map[string][]byte) error {
+	for path, data := range images {
+		preview, err := mediafile.ShrinkJPEGFrom(bytes.NewReader(data), checkImageSide, checkImageQuality)
+		if err != nil {
+			return fmt.Errorf("source/%s: %w", path, err)
+		}
+		images[path] = preview
+	}
+	return nil
 }
 
 // capturePreviousSource читает документы и оригиналы выбранных видов. Журналы

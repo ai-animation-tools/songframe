@@ -23,7 +23,28 @@ export interface StoryHistory {
   message: string;
 }
 
-export type ScenarioPass = 'story' | 'treatment' | 'scenes' | 'revise' | 'bounds';
+export interface CastText {
+  cast: CastFile;
+  bindings: Record<string, string>;
+}
+export interface CastEdit extends CastText {
+  project: string;
+  id: string;
+  keep: string[];
+  productionVersion: string;
+}
+export interface CastStage {
+  problem: string;
+  approved: boolean;
+  current: CastFile | null;
+  references: string[];
+  locations: string[];
+  versions: (CastText & { id: string; parentId: string; note: string })[];
+  draft: string;
+  message: string;
+}
+
+export type ScenarioPass = 'cast' | 'story' | 'treatment' | 'scenes' | 'revise' | 'bounds';
 
 export interface ScenarioDocuments {
   cast: CastFile | null;
@@ -64,6 +85,7 @@ export interface ScenarioProposal {
 export type ScenarioInput = 'sources' | 'timing' | 'cast' | 'treatment';
 
 export interface ScenarioWorkflowView {
+  castStage?: CastStage | null;
   project: string;
   busy: boolean;
   canStartTreatment: boolean;

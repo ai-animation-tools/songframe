@@ -2515,3 +2515,78 @@ export const ManualStory: Story = {
     await waitFor(() => expect(scenarioStateInspection().saved.scenes?.story?.outline?.episodes[0].music).toBe('Припев'));
   }
 };
+
+/** Агент меняет предложение. Проект получает только вручную уточнённую первую версию. */
+export const CastRevisions: Story = {
+  name: 'Кастинг по сюжету · сравнение, доработка и ручная правка',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ variant: 'regular', casting: 'agent' }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    const t = scenarioTexts.casting;
+    const button = async (name: string) => userEvent.click(await screen.findByRole('button', { name }));
+    const confirm = async (name: string) => {
+      await button(name);
+      const dialog = within(await screen.findByRole('dialog', { name }));
+      await userEvent.click(dialog.getByRole('button', { name }));
+    };
+    const original = structuredClone(scenarioStateInspection().saved);
+    await confirm(t.start);
+    await button(t.review);
+    await expect(await screen.findByText('Проверьте участие смотрителя в плане M01.')).toBeVisible();
+    await expect(screen.getByText('Причал · изображение, схема локации')).toBeVisible();
+    await button(t.revise);
+    const note = 'Уточни роль.\nСохрани место.';
+    await fireEvent.change(screen.getByLabelText(storyLabels.note), { target: { value: note } });
+    await button(commonTexts.close);
+    await button(t.review);
+    await expect(await screen.findByLabelText(storyLabels.note)).toHaveValue(note);
+    await confirm(storyLabels.send);
+    await button(t.review);
+    await expect(await screen.findByText('Смотритель маяка')).toBeVisible();
+    await userEvent.click(screen.getByRole('combobox', { name: storyLabels.choice }));
+    await userEvent.click(await screen.findByRole('option', { name: storyLabels.version(1) }));
+    await waitFor(() => expect(screen.getByRole('combobox', { name: storyLabels.choice })).toHaveTextContent(storyLabels.version(1)));
+    await button(t.edit);
+    const field = await screen.findByDisplayValue('Хранитель ключей');
+    await fireEvent.change(field, { target: { value: 'Охраняет маяк' } });
+    await button(t.apply);
+    await expect(await screen.findByText('Не удалось записать состав.')).toBeVisible();
+    await expect(field).toHaveValue('Охраняет маяк');
+    await expect(scenarioStateInspection().saved.cast).toEqual(original.cast);
+    await button(t.apply);
+    await waitFor(() => expect(scenarioStateInspection().saved.cast?.entities[0].role).toBe('Охраняет маяк'));
+    await expect(scenarioStateInspection().saved.scenes).toEqual({
+      ...original.scenes,
+      story: { ...original.scenes?.story, bindings: { Смотритель: 'hero', Причал: 'pier' } }
+    });
+  }
+};
+
+export const ManualCast: Story = {
+  name: 'Кастинг по сюжету · связи вручную и восстановление черновика',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ variant: 'regular', casting: 'manual' }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    const t = scenarioTexts.casting;
+    const button = async (name: string) => userEvent.click(await screen.findByRole('button', { name }));
+    await button(t.manual);
+    const choose = async (name: string, id: string) => {
+      await userEvent.click(await screen.findByRole('combobox', { name }));
+      await userEvent.click(await screen.findByRole('option', { name: new RegExp(id) }));
+    };
+    await expect(await screen.findByRole('button', { name: t.apply })).toBeDisabled();
+    await choose('Смотритель', 'neighbor');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await button(t.manual);
+    await button(commonTexts.draft.restore);
+    await expect(await screen.findByRole('combobox', { name: 'Смотритель' })).toHaveTextContent('Сосед Паша');
+    await choose('Ворота', 'gate');
+    await button(t.apply);
+    await waitFor(() => expect(scenarioStateInspection().saved.scenes?.story?.bindings).toEqual({ Смотритель: 'neighbor', Ворота: 'gate' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await expect(await screen.findByText('Старые ворота · изображение, схема локации')).toBeVisible();
+  }
+};

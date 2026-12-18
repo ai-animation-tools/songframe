@@ -122,6 +122,7 @@ export function unconfiguredStoryApi(): Api {
       approveCurrent: async () => unconfigured('scenarioWorkflow.approveCurrent'),
       saveRevisionDraft: async () => unconfigured('scenarioWorkflow.saveRevisionDraft'),
       approveStory: async () => unconfigured('scenarioWorkflow.approveStory'),
+      approveCast: async () => unconfigured('scenarioWorkflow.approveCast'),
       approveScenes: async () => unconfigured('scenarioWorkflow.approveScenes'),
       discard: async () => unconfigured('scenarioWorkflow.discard'),
       checkView: async () => unconfigured('scenarioWorkflow.checkView'),

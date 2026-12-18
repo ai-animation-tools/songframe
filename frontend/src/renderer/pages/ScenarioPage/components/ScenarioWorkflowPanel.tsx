@@ -61,7 +61,7 @@ export function ScenarioWorkflowPanel({
   const [pendingAction, setPendingAction] = useState<(() => Promise<unknown>) | null>(null);
   // Части и сценарий запускаются только после подтверждения: окно называет, что сделает агент, а при принятых
   // планах — и последствия для них.
-  const [confirmPass, setConfirmPass] = useState<Exclude<ScenarioPass, 'revise' | 'story'> | null>(null);
+  const [confirmPass, setConfirmPass] = useState<Exclude<ScenarioPass, 'revise' | 'story' | 'cast'> | null>(null);
   // Предложение сверяется с хешами сохранённых документов: запись правок перед применением сделала бы его устаревшим.
   const [saveBlocked, setSaveBlocked] = useState(false);
   const [resolving, setResolving] = useState(false);
@@ -98,7 +98,7 @@ export function ScenarioWorkflowPanel({
    * сбоя (confirm = false) — только при принятых планах, ради предупреждения о них.
    */
   const begin = (pass: ScenarioPass, ids?: string[], confirm = true): void => {
-    if (pass === 'story') return;
+    if (pass === 'story' || pass === 'cast') return;
     if (pass === 'revise') {
       // Неотправленное замечание из отчёта остаётся связано с исходной проблемой и её планами.
       if (reviseIssue === undefined || !note.trim()) {
@@ -130,8 +130,9 @@ export function ScenarioWorkflowPanel({
     setReviseIssue(reviseRequest.issue);
     setRevise(true);
   }, [reviseRequest]);
-  const proposal = view?.proposal?.pass === 'story' ? null : view?.proposal;
-  const storyPending = view?.proposal?.pass === 'story' && view.proposal.status === 'ready';
+  const early = view?.proposal?.pass === 'story' || view?.proposal?.pass === 'cast';
+  const proposal = early ? null : view?.proposal;
+  const earlyPending = early && view?.proposal?.status === 'ready';
   const panel = (
     <Paper variant="outlined" sx={{ p: 2 }}>
       <Stack spacing={2}>
@@ -157,7 +158,7 @@ export function ScenarioWorkflowPanel({
             />
           </Alert>
         )}
-        {view?.job && view.proposal?.pass !== 'story' && (
+        {view?.job && !early && (
           <AgentJobCard
             compact
             job={view.job}
@@ -216,7 +217,7 @@ export function ScenarioWorkflowPanel({
           </Stack>
         )}
         {/* Ошибка запуска, утверждения или обновления показывается прямо над кнопками, которые её вызвали. */}
-        {error && view?.proposal?.pass !== 'story' && (
+        {error && !early && (
           <Alert severity="error">
             <LinkedText text={error} />
           </Alert>
@@ -225,7 +226,7 @@ export function ScenarioWorkflowPanel({
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
             <AgentButton
               variant="outlined"
-              disabled={disabled || storyPending || !view?.canStartTreatment}
+              disabled={disabled || earlyPending || !view?.canStartTreatment}
               disabledReason={busyReason ?? view?.problems[0] ?? null}
               onClick={() => begin('treatment')}
             >
@@ -233,7 +234,7 @@ export function ScenarioWorkflowPanel({
             </AgentButton>
             <AgentButton
               variant="outlined"
-              disabled={disabled || storyPending || !view?.canStartScenes || !!scenesInputProblem}
+              disabled={disabled || earlyPending || !view?.canStartScenes || !!scenesInputProblem}
               disabledReason={busyReason ?? (view?.canStartScenes ? scenesInputProblem : scenarioTexts.workflow.approveTreatmentHint)}
               onClick={() => begin('scenes')}
             >
@@ -243,7 +244,7 @@ export function ScenarioWorkflowPanel({
               <AgentButton
                 variant="outlined"
                 title={scenarioTexts.workflow.proposeBoundsHint}
-                disabled={disabled || storyPending || !view?.canStartBounds}
+                disabled={disabled || earlyPending || !view?.canStartBounds}
                 disabledReason={busyReason ?? (!view?.treatmentApproved ? scenarioTexts.workflow.approveTreatmentReason : scenarioTexts.workflow.fixRegistry)}
                 onClick={() => begin('bounds')}
               >
@@ -253,7 +254,7 @@ export function ScenarioWorkflowPanel({
             {hasShots && (
               <AgentButton
                 variant="outlined"
-                disabled={disabled || storyPending || !view?.canRevise || !selected}
+                disabled={disabled || earlyPending || !view?.canRevise || !selected}
                 disabledReason={
                   busyReason ??
                   (!view?.treatmentApproved
@@ -369,6 +370,9 @@ export function ScenarioWorkflowPanel({
   return (
     <>
       {saved !== undefined && <StoryPanel project={project} saved={saved} workflow={workflow} disabled={disabled} guard={guard} />}
+      {saved !== undefined && (saved?.story?.outline || view?.proposal?.pass === 'cast') && (
+        <StoryPanel casting project={project} saved={saved} workflow={workflow} disabled={disabled} guard={guard} />
+      )}
       {panel}
     </>
   );

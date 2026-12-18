@@ -819,6 +819,7 @@ export function createApi(b: Bindings): Api {
     saveRevisionDraft: (project, id, selected, note) =>
       call('scenarioWorkflow.saveRevisionDraft', async () => workflow((await b.scenarioWorkflow()).SaveRevisionDraft(project, id, selected, note)), false),
     approveStory: (edit) => call('scenarioWorkflow.approveStory', async () => workflow((await b.scenarioWorkflow()).ApproveStory(edit)), false),
+    approveCast: (edit) => call('scenarioWorkflow.approveCast', async () => workflow((await b.scenarioWorkflow()).ApproveCast(edit)), false),
     approveCurrent: (project) => call('scenarioWorkflow.approveCurrent', async () => workflow((await b.scenarioWorkflow()).ApproveCurrent(project)), false),
     approveScenes: (project) => call('scenarioWorkflow.approveScenes', async () => workflow((await b.scenarioWorkflow()).ApproveScenes(project)), false),
     discard: (project, id) => call('scenarioWorkflow.discard', async () => workflow((await b.scenarioWorkflow()).Discard(project, id)), false),

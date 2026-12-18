@@ -53,6 +53,7 @@ export interface ScenarioPageOptions {
   variant?: ScenarioPageVariant;
   failScenesSaveOnce?: boolean;
   failStoryOnce?: boolean;
+  casting?: 'agent' | 'manual';
   /** Первый запрос схем для точки съёмки завершается разовым отказом. */
   failSchemesOnce?: boolean;
   /** Схема выбранной локации читается, но у фигуры отсутствует размер. */
@@ -581,6 +582,7 @@ export function scenarioPageOptions({
   links = ['M02', 'M05'],
   failScenesSaveOnce = false,
   failStoryOnce = false,
+  casting,
   failSchemesOnce = false,
   unusableScheme = false,
   failStartOnce = false,
@@ -681,6 +683,19 @@ export function scenarioPageOptions({
         proposal: null,
         job: null
       };
+      if (casting && saved.scenes && saved.cast) {
+        saved.cast.entities[0].role = '';
+        saved.scenes.story = {
+          outline: {
+            summary: 'У причала',
+            questions: [],
+            episodes: [
+              { id: 'pier', music: 'Куплет', action: 'Зажигается маяк.', needs: casting === 'manual' ? ['Смотритель', 'Ворота'] : ['Смотритель', 'Причал'] }
+            ]
+          }
+        };
+        workflow.castStage = { problem: '', approved: false, current: saved.cast, versions: [], references: ['hero'], locations: [], draft: '', message: '' };
+      }
       if (variant === 'proposal') {
         workflow.proposal = scenarioProposal('scenes', { before: { cast: saved.cast, treatment: partsOf(saved.scenes), scenes: saved.scenes } });
         workflow.job = scenarioJob('completed');
@@ -829,7 +844,8 @@ export function scenarioPageOptions({
         model.draft = draftEnvelope({ document: null, folders: [{ part: { id: 'part-a', title: '' }, path: '/mock/Часть 1' }] }, model.saved.scenes);
       }
       const picks = [...folderPicks];
-      let storyDraft = '';
+      const earlyDraft = { story: '', cast: '' };
+      let failCast = casting === 'agent';
       const session: StoryApiSession = createStoryApi({
         dialog: { pickFolder: async () => picks.shift() ?? null },
         // Отдельное окно вида из камеры: как Go, открытое окно сообщает о готовности, закрытие доходит до владельца.
@@ -853,18 +869,18 @@ export function scenarioPageOptions({
           }
         },
         projects: {
-          readDraft: async (_project, kind) => (kind === 'story' ? storyDraft : (model.draft ?? '')),
+          readDraft: async (_project, kind) => (kind === 'story' || kind === 'cast' ? earlyDraft[kind] : (model.draft ?? '')),
           writeDraft: async (_project, _kind, content) => {
-            if (_kind === 'story') {
-              storyDraft = content;
+            if (_kind === 'story' || _kind === 'cast') {
+              earlyDraft[_kind] = content;
               return;
             }
             model.draft = content;
             model.publish();
           },
           removeDraft: async (_project, kind) => {
-            if (kind === 'story') {
-              storyDraft = '';
+            if (kind === 'story' || kind === 'cast') {
+              earlyDraft[kind] = '';
               return;
             }
             model.draft = null;
@@ -1030,7 +1046,28 @@ export function scenarioPageOptions({
             };
           }
         },
+        cast: { saveImpact: async () => ({ shots: [], productionVersion: 'current' }) },
         scenarioWorkflow: {
+          approveCast: async ({ id, cast, bindings, project }) => {
+            validate(project);
+            const stage = model.workflow.castStage!;
+            const p = model.workflow.proposal;
+            if (id && p?.id !== id) throw new Error(scenarioTexts.main.proposalNotApplicable);
+            if (failCast) {
+              failCast = false;
+              throw new Error('Не удалось записать состав.');
+            }
+            model.saved.cast = structuredClone(cast);
+            model.saved.scenes!.story!.bindings = structuredClone(bindings);
+            stage.current = model.saved.cast;
+            stage.approved = true;
+            stage.versions = [];
+            stage.draft = '';
+            if (p) p.status = 'applied';
+            model.applies++;
+            model.publish();
+            return snapshot();
+          },
           view: async (project) => {
             validate(project);
             return snapshot();
@@ -1038,6 +1075,17 @@ export function scenarioPageOptions({
           saveRevisionDraft: async (project, id, selected, note) => {
             validate(project);
             const p = model.workflow.proposal;
+            if (p?.pass === 'cast') {
+              const stage = model.workflow.castStage!;
+              const edition = stage.versions.find((v) => v.id === selected);
+              if (p.id !== id || !edition) throw new Error(scenarioTexts.main.proposalNotApplicable);
+              stage.draft = note;
+              p.id = edition.id;
+              p.after.cast = edition.cast;
+              p.after.scenes!.story!.bindings = edition.bindings;
+              p.warnings = edition.parentId ? [] : ['Проверьте участие смотрителя в плане M01.'];
+              return snapshot();
+            }
             const v = p?.history?.versions.find((v) => v.id === selected);
             if (!p?.history || p.id !== id || !v) throw new Error(scenarioTexts.main.proposalNotApplicable);
             p.history.draft = note;
@@ -1069,6 +1117,37 @@ export function scenarioPageOptions({
               throw new Error('Не удалось запустить доработку. Повторите запуск.');
             }
             const view = model.workflow;
+            if (pass === 'cast') {
+              const stage = view.castStage!;
+              const cast = structuredClone(model.saved.cast!);
+              cast.entities[0].role = revisionId ? 'Смотритель маяка' : 'Хранитель ключей';
+              cast.entities.push({
+                id: 'pier',
+                name: 'Причал',
+                kind: 'location',
+                short_name: 'Причал',
+                role: 'Встреча',
+                initial_state: {},
+                appearance: '',
+                images: []
+              });
+              const bindings = { Смотритель: 'hero', Причал: 'pier' };
+              const version = { id: 'cast-' + ++model.starts, parentId: revisionId ?? '', note: stage.draft, cast, bindings };
+              stage.versions.push(version);
+              stage.draft = '';
+              const scenes = structuredClone(model.saved.scenes!);
+              scenes.story!.bindings = bindings;
+              view.proposal = scenarioProposal(pass, {
+                id: version.id,
+                status: 'ready',
+                before: { cast: model.saved.cast, scenes: model.saved.scenes, treatment: null },
+                after: { cast, scenes, treatment: null },
+                warnings: revisionId ? [] : ['Проверьте участие смотрителя в плане M01.'],
+                explanation: 'Смотритель из первой части.'
+              });
+              model.publish();
+              return snapshot();
+            }
             if (pass === 'story') {
               const parent = revisionId ? view.proposal : null;
               const logline = parent ? 'Поезд приходит на рассвете' : 'Пустой перрон';

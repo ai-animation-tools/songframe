@@ -149,3 +149,9 @@ func (s *ScenarioWorkflowService) ApproveStory(edit scenarioworkflow.StoryEdit) 
 	projectgit.Before(context.Background(), edit.Project, projectgit.OperationScenarioApply)
 	return wire.Done(s.workflow.ApproveStory(edit))
 }
+
+// ApproveCast сохраняет состав с привязками к эпизодам и выбором по планам.
+func (s *ScenarioWorkflowService) ApproveCast(edit scenarioworkflow.CastEdit) (scenarioworkflow.View, error) {
+	projectgit.Before(context.Background(), edit.Project, projectgit.OperationScenarioApply)
+	return wire.Done(s.workflow.ApproveCast(edit))
+}

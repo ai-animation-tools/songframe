@@ -1,6 +1,6 @@
 import { scenarioTexts } from '@shared/texts/scenario';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ScenarioPass, ScenarioWorkflowView, StoryText } from '@shared/scenario-workflow';
+import type { ScenarioPass, ScenarioWorkflowView, StoryText, CastEdit } from '@shared/scenario-workflow';
 import { useApp } from '../../state';
 import { useJobResultOwner } from '../../hooks/backgroundJobs';
 import { proposalNotice } from './workflowNotice';
@@ -98,6 +98,9 @@ export function useScenarioWorkflow(project: string, onApplied: (pass: ScenarioP
       execute(() => window.api.scenarioWorkflow.start({ project, pass, note, selectedIds, ...(checkIssue === undefined ? {} : { checkIssue }) })),
     startStory: (fromScenario = false, revisionId?: string) =>
       execute(() => window.api.scenarioWorkflow.start({ project, pass: 'story', fromScenario, revisionId })),
+    startCast: (revisionId?: string) => execute(() => window.api.scenarioWorkflow.start({ project, pass: 'cast', revisionId })),
+    approveCast: (edit: Omit<CastEdit, 'project'>) =>
+      execute(() => window.api.scenarioWorkflow.approveCast({ project, ...edit }), 'cast', scenarioTexts.casting.approved),
     saveRevision: (id: string, selected: string, note: string) => execute(() => window.api.scenarioWorkflow.saveRevisionDraft(project, id, selected, note)),
     approveStory: (id: string, text: StoryText) =>
       execute(() => window.api.scenarioWorkflow.approveStory({ project, id, ...text }), 'story', scenarioTexts.story.approved),

@@ -3,7 +3,8 @@
 // читает документы и выбранные изображения предыдущих клипов без записи (previous.go),
 // сохраняет их список в текущем проекте (previous_save.go), сверяет основу
 // предложения (proposal_basis.go), хранит редакции и попытки доработки
-// (revisions.go), публикует сюжет отдельно от постановки (story_editor.go) и ведёт задания агента
+// (revisions.go), публикует сюжет и кастинг отдельно от постановки
+// (story_editor.go, cast_proposal.go, cast_editor.go) и ведёт задания агента
 // по сценарию: сценарный проход (предложение
 // кастинга и частей, планов или доработки выбранных планов, его разбор и проверка, утверждения
 // пары и сцен и применение одной транзакцией), проверку сценария с отчётом в
@@ -75,16 +76,17 @@ type Proposal struct {
 
 // View — ScenarioWorkflowView: состояние прохода и доступность действий страницы «Сценарий».
 type View struct {
-	Project           string `json:"project"`
-	Busy              bool   `json:"busy"`
-	CanStartTreatment bool   `json:"canStartTreatment"`
-	CanStartScenes    bool   `json:"canStartScenes"`
-	CanRevise         bool   `json:"canRevise"`
-	CanStartBounds    bool   `json:"canStartBounds"`
-	CanApproveCurrent bool   `json:"canApproveCurrent"`
-	CanApproveScenes  bool   `json:"canApproveScenes"`
-	TreatmentApproved bool   `json:"treatmentApproved"`
-	ScenesNeedReview  bool   `json:"scenesNeedReview"`
+	CastStage         *CastStage `json:"castStage,omitempty"`
+	Project           string     `json:"project"`
+	Busy              bool       `json:"busy"`
+	CanStartTreatment bool       `json:"canStartTreatment"`
+	CanStartScenes    bool       `json:"canStartScenes"`
+	CanRevise         bool       `json:"canRevise"`
+	CanStartBounds    bool       `json:"canStartBounds"`
+	CanApproveCurrent bool       `json:"canApproveCurrent"`
+	CanApproveScenes  bool       `json:"canApproveScenes"`
+	TreatmentApproved bool       `json:"treatmentApproved"`
+	ScenesNeedReview  bool       `json:"scenesNeedReview"`
 	// ChangedInputs — что изменилось после утверждения, из-за чего сценарий требует пересмотра:
 	// "sources", "timing", "cast", "treatment" в этом порядке. Пусто, если сравнить не с чем:
 	// пара до появления сценария не утверждалась.
@@ -214,7 +216,7 @@ func stringArray(items []string) *dynvalue.Array {
 
 // refresh — устаревание предложения и итог задания агента. Запись обновляется,
 // только когда работавшее задание завершилось (ready, invalid, failed, cancelled, interrupted).
-func (w *Workflow) refresh(input *inputs, state *dynvalue.Object) (*AgentJob, error) {
+func (w *Workflow) refresh(input *inputs, state *dynvalue.Object, basis *proposalBasis, basisErr error) (*AgentJob, error) {
 	stored, proposal := pendingProposal(state)
 	if proposal == nil {
 		return nil, nil
@@ -233,7 +235,15 @@ func (w *Workflow) refresh(input *inputs, state *dynvalue.Object) (*AgentJob, er
 		proposal.Set("stale", false)
 		return job, nil
 	}
-	stale := w.checkBasis(input.project, stored)
+	var stale error
+	if proposal.Value("pass") == "cast" {
+		stale = basisErr
+		if stale == nil {
+			stale = basis.matchesPending(stored)
+		}
+	} else {
+		stale = w.checkBasis(input.project, stored)
+	}
 	if stale != nil && !stored.Has("sources") && !errors.Is(stale, errProposalNotApplicable) {
 		return nil, stale
 	}
@@ -299,11 +309,16 @@ func (w *Workflow) acceptResult(input *inputs, stored, proposal *dynvalue.Object
 	pass := dynvalue.ToString(proposal.Value("pass"))
 	before := documentsFrom(dynvalue.GetPath(stored, "proposal", "before"))
 	duration, _ := stored.Value("duration").(float64)
-	after, err := proposalDocuments(result, pass, before, nullable(stored.Value("scaffold")), stringItems(proposal.Value("selectedIds")), duration, scenario.ExpectedFPS(input.project, before.Scenes))
+	after, err := proposalDocuments(result, pass, before, proposalScaffold(stored, pass), stringItems(proposal.Value("selectedIds")), duration, scenario.ExpectedFPS(input.project, before.Scenes))
 	if err != nil {
 		return err
 	}
 	if pass == "story" || pass == "cast" {
+		if pass == "cast" {
+			parsed, _ := dynvalue.Parse([]byte(agents.AnswerJSON(result)))
+			proposal.Set("warnings", dynvalue.Get(parsed, "problems"))
+			proposal.Set("explanation", dynvalue.Get(parsed, "explanation"))
+		}
 		proposal.Set("after", after.object())
 		proposal.Set("status", "ready")
 		return nil
@@ -386,9 +401,18 @@ func (w *Workflow) view(project string) (View, *inputs, error) {
 	}
 	state := readState(input.project)
 	gateErr := projectfs.CheckWrite(input.project)
+	// Доступность редактора и актуальность предложения используют один
+	// снимок. В опросе не читаем изображения прошлых клипов дважды.
+	var basis *proposalBasis
+	var basisErr error
+	_, pending := pendingProposal(state)
+	showCast := dynvalue.GetPath(input.documents.Scenes, "story", "outline") != dynvalue.Undefined || pending != nil && pending.Value("pass") == "cast"
+	if showCast {
+		basis, basisErr = w.proposalSnapshot(input.project, "cast", false)
+	}
 	var job *AgentJob
 	if gateErr == nil {
-		job, err = w.refresh(input, state)
+		job, err = w.refresh(input, state, basis, basisErr)
 	} else {
 		input.problems = append(input.problems, gateErr.Error())
 	}
@@ -439,6 +463,9 @@ func (w *Workflow) view(project string) (View, *inputs, error) {
 		if view.Proposal.Pass == "story" && view.Proposal.Status == "ready" {
 			view.Proposal.History = storyHistory(stored)
 		}
+	}
+	if showCast {
+		view.CastStage = castStage(input.project, state, basis, basisErr)
 	}
 	return view, input, nil
 }
@@ -511,8 +538,8 @@ func (w *Workflow) Start(input StartInput) (View, error) {
 			return View{}, err
 		}
 	}
-	if input.Pass == "story" {
-		return w.startStory(input)
+	if input.Pass == "story" || input.Pass == "cast" {
+		return w.startEarly(input)
 	}
 	if !slices.Contains(timedPasses, input.Pass) {
 		return View{}, errors.New(textWorkflowInvalidStart)
@@ -731,7 +758,7 @@ func (w *Workflow) selectedResult(root string, stored, proposal *dynvalue.Object
 	}
 	pass := optionalString(proposal.Value("pass"))
 	duration, _ := stored.Value("duration").(float64)
-	after, err := proposalDocuments(job.Result, pass, before, nullable(stored.Value("scaffold")), stringItems(proposal.Value("selectedIds")), duration, scenario.ExpectedFPS(root, before.Scenes))
+	after, err := proposalDocuments(job.Result, pass, before, proposalScaffold(stored, pass), stringItems(proposal.Value("selectedIds")), duration, scenario.ExpectedFPS(root, before.Scenes))
 	if err != nil {
 		return Documents{}, err
 	}
@@ -743,9 +770,9 @@ func (w *Workflow) selectedResult(root string, stored, proposal *dynvalue.Object
 			return Documents{}, errProposalNotApplicable
 		}
 	}
-	// Для сюжета снимок сверяется при публикации и сразу становится
+	// Для сюжета и состава снимок сверяется при публикации и сразу становится
 	// основой утверждения. Повторно читать все изображения здесь не нужно.
-	if pass == "story" {
+	if pass == "story" || pass == "cast" {
 		return after, nil
 	}
 	if err := w.checkBasis(root, stored); err != nil {
@@ -760,14 +787,14 @@ func (w *Workflow) selectedResult(root string, stored, proposal *dynvalue.Object
 // Apply — scenarioWorkflow.apply: повторный разбор успешного ответа агента, проверка снимка и
 // публикация; после неё — утверждение опубликованного и статус applied.
 func (w *Workflow) Apply(project, id string) (View, error) {
-	resolved, err := w.apply(project, id, nil)
+	resolved, err := w.apply(project, id, nil, nil)
 	if err != nil {
 		return View{}, err
 	}
 	return w.View(resolved)
 }
 
-func (w *Workflow) apply(project, id string, edit *StoryEdit) (string, error) {
+func (w *Workflow) apply(project, id string, edit *StoryEdit, castEdit *CastEdit) (string, error) {
 	w.mu.Lock()
 	view, initial, err := w.view(project)
 	if err != nil {
@@ -787,7 +814,7 @@ func (w *Workflow) apply(project, id string, edit *StoryEdit) (string, error) {
 	}
 	pass := dynvalue.ToString(proposal.Value("pass"))
 	early := pass == "story" || pass == "cast"
-	if edit != nil && pass != "story" {
+	if edit != nil && pass != "story" || castEdit != nil && pass != "cast" {
 		w.mu.Unlock()
 		return "", errProposalNotApplicable
 	}
@@ -812,18 +839,18 @@ func (w *Workflow) apply(project, id string, edit *StoryEdit) (string, error) {
 		}
 	}
 	expected := hashesFrom(stored.Value("expectedHashes"))
-	if pass == "story" {
+	if early {
 		defer w.mu.Unlock()
 		b, err := w.checkedBasis(view.Project, stored, false)
 		if err != nil {
 			return "", err
 		}
+		if pass == "cast" {
+			return view.Project, w.publishCast(view.Project, state, proposal, b, after, castEdit)
+		}
 		return view.Project, w.publishStory(view.Project, state, proposal, after.Scenes, edit, b.story)
 	}
-	if pass == "cast" {
-		w.mu.Unlock()
-		return "", errProposalNotApplicable
-	}
+
 	w.preparing[view.Project] = true
 	w.mu.Unlock()
 	defer func() {
@@ -1030,7 +1057,7 @@ func (w *Workflow) Discard(project, id string) (View, error) {
 	}
 	state.Delete("pending")
 	changes := stateChanges(state)
-	if proposal.Value("pass") == "story" {
+	if proposal.Value("pass") == "story" || proposal.Value("pass") == "cast" {
 		// До разметки файла утверждений может ещё не быть.
 		changes = []scenarioapply.Change{pendingChange(state)}
 	}

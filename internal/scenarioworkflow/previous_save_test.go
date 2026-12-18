@@ -103,6 +103,22 @@ func TestStoryPreviousPartsProduction(t *testing.T) {
 			if root == "" {
 				t.Fatal("нет проекта", test.name)
 			}
+			// В производственных примерах нет идеи и текста. Добавляем их
+			// до снимка, чтобы пройти и ручное утверждение сюжета.
+			manifest, err := readManifest(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for key, path := range map[string]string{"idea": "description.md", "lyrics": "text.md"} {
+				data := []byte("Вечер на вокзале.\n")
+				if err := projectfs.WriteFile(filepath.Join(root, "source", path), data, 0600); err != nil {
+					t.Fatal(err)
+				}
+				manifest.Set(key, agentCutObject("path", path, "sha256", digestText(data)))
+			}
+			if err := projectfs.WriteFile(filepath.Join(root, "source/manifest.json"), jsonBytes(manifest), 0600); err != nil {
+				t.Fatal(err)
+			}
 			states, err := production.ShotStates(root)
 			if err != nil || states["M01"].State != production.StateCompleted || states["M03"].State != test.third {
 				t.Fatal(states, err)
@@ -134,13 +150,29 @@ func TestStoryPreviousPartsProduction(t *testing.T) {
 			if dynvalue.GetPath(saved, "story", "previousParts", "0", "id") != folder.Part.ID {
 				t.Fatal("список не записан")
 			}
-			after, err := acceptance.Compute(root, saved)
-			if err != nil || !reflect.DeepEqual(accepted, after) {
-				t.Fatal(after, err)
+			checkProduction := func() {
+				t.Helper()
+				doc := revisionScenes(t, root)
+				after, err := acceptance.Compute(root, doc)
+				if err != nil || !reflect.DeepEqual(accepted, after) {
+					t.Fatal(after, err)
+				}
+				if got, err := production.ShotStates(root); err != nil || !reflect.DeepEqual(states, got) {
+					t.Fatal(got, err)
+				}
 			}
-			if got, err := production.ShotStates(root); err != nil || !reflect.DeepEqual(states, got) {
-				t.Fatal(got, err)
+			checkProduction()
+			reply, err := dynvalue.Parse([]byte(nightStory))
+			if err != nil {
+				t.Fatal(err)
 			}
+			edit := StoryEdit{Project: root, Logline: "Последний рейс", Outline: dynvalue.Raw(dynvalue.Get(reply, "outline"))}
+			if _, err := w.ApproveStory(edit); err != nil {
+				t.Fatal(err)
+			}
+			checkChanges(t, "утверждение сюжета", before, root, "plan/scenes.json", StatePath)
+			checkStoryApproval(t, w, root, true, folder.Path)
+			checkProduction()
 		})
 	}
 }

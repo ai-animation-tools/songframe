@@ -96,6 +96,17 @@ func TestReopenTreatment(t *testing.T) {
 		t.Fatalf("ответ: %+v, %v", view.Proposal, err)
 	}
 	checkChanges(t, "получение ответа", before, root, PendingPath)
+	// Второй экземпляр того же проекта позволяет проверить оба решения
+	// по предложению, которое было начато до появления сюжета.
+	copyRoot := t.TempDir()
+	if err := os.CopyFS(copyRoot, os.DirFS(root)); err != nil {
+		t.Fatal(err)
+	}
+	discarded, err := New(options).Discard(copyRoot, id)
+	if err != nil || discarded.Proposal != nil || !discarded.CanStartScenes || !discarded.TreatmentApproved {
+		t.Fatal("отклонение", err, discarded.Problems)
+	}
+	checkChanges(t, "отклонение", before, copyRoot, PendingPath)
 	view, err = New(options).Apply(root, id)
 	if err != nil || view.Proposal == nil || view.Proposal.Status != "applied" || !view.CanStartScenes {
 		t.Fatalf("применение: %+v, %v", view.Proposal, err)

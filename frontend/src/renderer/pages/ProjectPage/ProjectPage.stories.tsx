@@ -20,7 +20,7 @@ import { TEST_PROVIDER, testProviderInfo } from '@shared/testing/media-provider'
 import { productionTexts } from '@shared/texts/production';
 import { spendTexts } from '@shared/texts/spend';
 import { ANCHORS } from '../../components/linkTargets';
-import { historyApi } from '../../testing/projectHistoryStories';
+import { historyApi, type HistoryModelOptions } from '../../testing/projectHistoryStories';
 import { AppValueProvider, useApp } from '../../state';
 import { scenarioWorkflowView, scenarioDocuments, scenarioProposal } from '../../testing/scenarioWorkflowStories';
 import { ProjectPage } from './ProjectPage';
@@ -373,13 +373,13 @@ export const ClipSpend: Story = {
 };
 
 /** Проект-репозиторий Git: блок истории на странице с несохранённым сценарием. */
-const historyOptions = (): StoryOptions => {
+const historyOptions = (options: HistoryModelOptions = {}): StoryOptions => {
   const base = draftDialogOptions(true);
   return {
     ...base,
     createApi: () => {
       const overrides = base.createApi!() as ApiOverrides;
-      return { ...overrides, projectHistory: historyApi({ sections: ['scenario'], changedFiles: 1 }) };
+      return { ...overrides, projectHistory: historyApi({ sections: ['scenario'], changedFiles: 1, ...options }) };
     }
   };
 };
@@ -394,6 +394,30 @@ export const ProjectHistory: Story = {
     await expect(await card.findByText(history.unsaved({ sections: navigationTexts.pages.scenario, files: 1 }))).toBeVisible();
     await expect(card.getByRole('button', { name: history.save })).toBeEnabled();
     await expect(card.getAllByTestId('project-point')).toHaveLength(3);
+  }
+};
+
+/** При правке только сюжета постановка совпадает. Сам раздел можно вернуть через меню точки. */
+export const StoryRestore: Story = {
+  name: 'История проекта · возврат сюжета без изменения планов',
+  tags: ['ci'],
+  parameters: { songframe: historyOptions({ comparison: { missing: false, shots: [], removed: [] } }) },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const card = within(await within(canvasElement).findByTestId('project-history'));
+    const history = projectTexts.history;
+    const [first] = await card.findAllByTestId('project-point');
+    await userEvent.click(within(first).getByRole('button', { name: history.compare }));
+    const dialog = within(await page.findByRole('dialog'));
+    await expect(await dialog.findByText(history.compareSame)).toBeVisible();
+    await expect(dialog.queryByText(history.compareProduced)).toBeNull();
+    await userEvent.click(dialog.getByRole('button', { name: history.compareCloseLabel }));
+    await userEvent.click(within(first).getByRole('button', { name: history.restore }));
+    const title = history.restoreSection({ section: navigationTexts.pages.scenario });
+    await userEvent.click(await page.findByRole('menuitem', { name: title }));
+    const confirm = within(await page.findByRole('dialog', { name: title }));
+    await userEvent.click(confirm.getByRole('button', { name: history.restore }));
+    await expect(await card.findByText(history.unsaved({ sections: `${navigationTexts.pages.scenario}, ${history.sections.views}`, files: 2 }))).toBeVisible();
   }
 };
 

@@ -134,10 +134,9 @@ type ScenarioComparison struct {
 	Removed []string               `json:"removed"`
 }
 
-// CompareScenario сравнивает plan/scenes.json точки с текущим файлом. Логика причин — та же, что
-// у предупреждения о сохранении сценария (scenesave.SaveImpact): версия точки рассматривается как
-// черновик, который заменил бы текущий реестр. Начальные состояния героев берутся из текущего
-// кастинга, поэтому сравнение показывает последствия возврата одного сценария. Ничего не пишет.
+// CompareScenario показывает последствия возврата сохранённой постановки без
+// нормализации черновика. Кастинг берётся из текущего проекта, как при возврате
+// одного сценария. Ничего не пишет.
 func CompareScenario(ctx context.Context, project, point string) (ScenarioComparison, error) {
 	mu.Lock()
 	defer mu.Unlock()
@@ -157,17 +156,17 @@ func CompareScenario(ctx context.Context, project, point string) (ScenarioCompar
 	if err != nil {
 		return result, err
 	}
-	draft, err := dynvalue.Parse([]byte(dynvalue.DecodeUTF8(raw)))
+	registry, err := dynvalue.Parse([]byte(dynvalue.DecodeUTF8(raw)))
 	if err != nil {
 		return result, fmt.Errorf(textPointScenesInvalid, err.Error())
 	}
-	impact, err := scenesave.SaveImpact(project, draft)
+	impact, err := scenesave.RestoreImpact(project, registry)
 	if err != nil {
 		return result, err
 	}
 	result.Shots = impact.Shots
 	inPoint := map[string]bool{}
-	for _, id := range sceneIDs(draft) {
+	for _, id := range sceneIDs(registry) {
 		inPoint[id] = true
 	}
 	current, _ := dynvalue.ReadJSONFile(filepath.Join(project, "plan", "scenes.json"))

@@ -298,3 +298,55 @@ func TestLinkedCheckReportIsPartOfProposalPublication(t *testing.T) {
 		t.Fatal("отметка исправления не опубликована")
 	}
 }
+
+// TestStoryPublicationFaults запрещает замену ожидающего ответа в конце
+// публикации. При отказе записи в папку предложений уже записанные документы
+// и утверждения должны откатиться, а замечание остаться для повтора.
+func TestStoryPublicationFaults(t *testing.T) {
+	// Восстановление и повтор должны работать и без установленного Git.
+	t.Setenv("PATH", t.TempDir())
+	for _, pass := range []string{"story", "cast", "scenes"} {
+		t.Run(pass, func(t *testing.T) {
+			w, root, _, template := planProject(t)
+			if _, err := w.Start(StartInput{Project: root, Pass: pass}); err != nil {
+				t.Fatal(err)
+			}
+			answer := nightStory
+			switch pass {
+			case "cast":
+				answer = `{"schemaVersion":1,"pass":"cast","cards":[],"bindings":{"друг":"mira"},"problems":[],"explanation":"Встреча"}`
+			case "scenes":
+				answer = dynvalue.Stringify(planAnswer(t, w.options.Agents.(*fakeAgents).inputs[0], template))
+			}
+			p := completeProposal(t, w, root, answer)
+			if _, err := w.SaveRevisionDraft(root, p.ID, p.ID, " Сверить\nфинал "); err != nil {
+				t.Fatal(err)
+			}
+			before := workflowFiles(t, root)
+			dir := filepath.Dir(pendingPath(root))
+			if err := os.Chmod(dir, 0500); err != nil {
+				t.Fatal(err)
+			}
+			defer os.Chmod(dir, 0700)
+			if f, err := os.CreateTemp(dir, "probe"); err == nil {
+				f.Close()
+				t.Skip("среда разрешает запись без права записи в каталог")
+			}
+			_, err := w.Apply(root, p.ID)
+			if !errors.Is(err, os.ErrPermission) || scenarioapply.NewStore(w.options.LocalDir).Pending(root) {
+				t.Fatal("ожидался полный откат после отказа записи", err)
+			}
+			checkChanges(t, "откат", before, root)
+			if err := os.Chmod(dir, 0700); err != nil {
+				t.Fatal(err)
+			}
+			v, err := New(w.options).Apply(root, p.ID)
+			if err != nil || v.Proposal == nil || v.Proposal.Status != "applied" || v.CastStage == nil || !v.CastStage.StoryApproved {
+				t.Fatal("повтор", err, v.Problems)
+			}
+			if pass != "story" && !v.CastStage.Approved || pass == "scenes" && (!v.TreatmentApproved || v.ScenesNeedReview) {
+				t.Fatal("при повторе потеряны утверждения", pass)
+			}
+		})
+	}
+}

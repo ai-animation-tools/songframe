@@ -1,6 +1,6 @@
 // Package scenesave сохраняет сценарий с учётом производства: определяет,
-// какие планы меняют отпечаток постановки при сохранении черновика, с какой формальной причиной
-// и что с ними станет. Для списка предыдущих клипов готовит адресную замену без нормализации постановки.
+// какие планы меняют отпечаток постановки при сохранении черновика или возврате
+// сценария к точке Git, почему и как это повлияет на приёмку. Для списка предыдущих клипов готовит адресную замену без нормализации постановки.
 // Обычное сохранение (production) делает принятые комплекты затронутых планов
 // устаревшими само — по несовпадению отпечатков. Режим keep («правка не меняет результат»)
 // переносит новый отпечаток в plan/production-status.json и в workflow.json пакетов, подготовленных
@@ -341,13 +341,19 @@ func impactDraft(project string, draft any) any {
 // Состояние и наличие производства берутся из производственного вида сохранённого реестра — того
 // же, что на страницах планов; план вне сохранённого реестра — planned без производства. Ничего не пишет.
 func SaveImpact(project string, draft any) (Impact, error) {
-	draft = impactDraft(project, draft)
+	return RestoreImpact(project, impactDraft(project, draft))
+}
+
+// RestoreImpact сравнивает с постановкой, которая попадёт на диск без дальнейшей
+// обработки. Возврат точки Git сохраняет даже пробелы в направлении части,
+// поэтому нормализация только одной стороны исказила бы отпечатки планов.
+func RestoreImpact(project string, registry any) (Impact, error) {
 	saved := readRegistry(project)
-	shots, previous, next, err := affectedShots(project, saved, draft)
+	shots, previous, next, err := affectedShots(project, saved, registry)
 	if err != nil {
 		return Impact{}, err
 	}
-	return impactOf(project, shots, draft, previous, next)
+	return impactOf(project, shots, registry, previous, next)
 }
 
 // writableStatus — текущий plan/production-status.json для записи, nil без файла;

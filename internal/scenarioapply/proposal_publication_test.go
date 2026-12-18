@@ -147,3 +147,40 @@ func TestProposalPublicationStickyFailureRecoversAllMetadata(t *testing.T) {
 		t.Fatalf("шлюз не разрешил запись после восстановления: %v", err)
 	}
 }
+
+// TestStoryPublicationRecovery прерывает первое утверждение сюжета до
+// первой замены и после каждой следующей. До применения существует только
+// ответ с замечанием. Восстановление должно убрать оба новых документа.
+func TestStoryPublicationRecovery(t *testing.T) {
+	changes := []Change{
+		{Path: "plan/scenes.json", Next: []byte(`{"logline":"Рассвет","story":{"outline":{"summary":"Светает"}}}`)},
+		{Path: "plan/scenario-workflow.json", Next: []byte(`{"storyApproval":{}}`)},
+		{Path: "plan/batches/proposals/scenario.json", Next: []byte(`{"pass":"story","status":"applied"}`)},
+	}
+	for k := 0; k <= len(changes); k++ {
+		project, store := t.TempDir(), newStore(t)
+		for name, body := range map[string]string{
+			"plan/project.json": `{"name":"Новая часть"}`,
+			changes[2].Path:     `{"pass":"story","status":"ready","draft":" Уточнить финал "}`,
+		} {
+			path := filepath.Join(project, name)
+			if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		before := tree(t, project)
+		crash(t, store, project, changes, k)
+		writeBlocked(t, project)
+		restarted := NewStore(store.localDir)
+		if err := restarted.RecoverAll(); err != nil {
+			t.Fatalf("после %d замен: %v", k, err)
+		}
+		assertTree(t, before, tree(t, project))
+		if restarted.Pending(project) || projectfs.CheckWrite(project) != nil {
+			t.Fatal("не снят запрет после восстановления")
+		}
+	}
+}

@@ -10,12 +10,14 @@ import (
 	"testing"
 	"time"
 
+	"songframe/internal/agents"
 	"songframe/internal/covergen"
 	"songframe/internal/mediaadapters"
 	"songframe/internal/mediafile"
 	"songframe/internal/mediaproviders"
 	"songframe/internal/mediarequest"
 	"songframe/internal/mediatest"
+	"songframe/internal/promptlog"
 	"songframe/internal/providers"
 	"songframe/internal/referenceimage"
 	"songframe/internal/spend"
@@ -102,7 +104,7 @@ func submittedReference(t *testing.T, root string, generator *covergen.Generator
 	if err != nil {
 		t.Fatal(err)
 	}
-	prepared, err := generator.Prepare(session.ID)
+	prepared, err := generator.Prepare(session.ID, &agents.Place{Page: "production", Shot: "M04"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,6 +130,10 @@ func TestReferenceResumeAfterCloseAndRestart(t *testing.T) {
 			root, factory, submits, watches, waiting := resumeFixture(t)
 			generator := factory()
 			id := submittedReference(t, root, generator, waiting)
+			records, err := promptlog.List(root, "")
+			if err != nil || len(records) != 1 || records[0].Place == nil || *records[0].Place != (promptlog.Place{Page: "production", Shot: "M04"}) {
+				t.Fatalf("нет места отправки: %+v, %v", records, err)
+			}
 			if mode == "перезапуск и перенос" {
 				destination := filepath.Join(t.TempDir(), "Перенесённый проект")
 				if err := os.Rename(root, destination); err != nil {
@@ -335,7 +341,7 @@ func TestReferenceResumeChoosesEarlierAttempt(t *testing.T) {
 		t.Fatal(ready)
 	}
 	// Следующая попытка той же сессии тоже оплачивается отдельно только здесь, явным согласием теста.
-	prepared, err := generator.Prepare(id)
+	prepared, err := generator.Prepare(id, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

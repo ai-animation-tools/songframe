@@ -11,6 +11,7 @@ export type {
     Job,
     Model,
     ModelsResult,
+    Place,
     ProviderAuth,
     Settings,
     StartInput

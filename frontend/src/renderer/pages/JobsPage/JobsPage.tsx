@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { ActionButton } from '../../components/ActionButton';
 import { usePageLoading } from '../../components/PageLoader';
 import { useSearchParams } from 'react-router-dom';
-import { Alert, AlertTitle, Box, Chip, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
+import { Alert, AlertTitle, Box, Button, InputAdornment, MenuItem, Paper, Stack, TextField, ToggleButtonGroup, ToggleButton, Typography } from '@mui/material';
 import BugReportOutlinedIcon from '@mui/icons-material/BugReportOutlined';
 import ReplayIcon from '@mui/icons-material/Replay';
 import { PageActionBar } from '../../components/PageActionBar';
@@ -16,8 +16,15 @@ import { formatDateTime } from '../../format';
 import { AgentJobCard } from '../../components/AgentJobCard';
 import { AgentRetryDialog } from '../../components/AgentRetryDialog';
 import { useApp } from '../../state';
-import { ToolJobEntry } from './components';
+import { JournalEntry, PromptLogEntry, ToolJobEntry } from './components';
+import SearchIcon from '@mui/icons-material/Search';
+import FilterAltOffIcon from '@mui/icons-material/FilterAltOff';
+import { promptLogTexts } from '@shared/texts/prompt-log';
+import { usePromptLog } from './usePromptLog';
+import { journalJobs, journalRows, matchesRow, type JournalFilter } from './journal';
 import { useJobsJournal } from './useJobsJournal';
+
+const filters = Object.keys(jobsTexts.filters) as JournalFilter[];
 
 /**
  * Журнал заданий: общая хронология заданий агентов и инструментов по проектам — состояние, журнал, отмена и повтор
@@ -27,8 +34,6 @@ export function JobsPage(): ReactElement {
   const { state, notify, describeError } = useApp();
   const journal = useJobsJournal();
   const readFailed = journal.toolsError !== null || journal.agentsError !== null;
-  // Общий прелоадер нужен до первого результата. Повтор оставляет видимыми причину и независимые действия.
-  usePageLoading(journal.loading && !readFailed && !journal.tools.length && !journal.agents.length);
   const [saving, setSaving] = useState(false);
   // Сбой прошлого сеанса виден весь текущий сеанс; недоступность сведений не мешает странице.
   const [previousCrash, setPreviousCrash] = useState<PreviousSessionInfo | null>(null);
@@ -48,19 +53,31 @@ export function JobsPage(): ReactElement {
   const selectedId = params.get('job');
   const [scope, setScope] = useState('current');
   const [retry, setRetry] = useState<AgentJob | null>(null);
-  const entries = [...journal.tools.map((job) => ({ type: 'tool' as const, job })), ...journal.agents.map((job) => ({ type: 'agent' as const, job }))].sort(
-    (a, b) => b.job.startedAt.localeCompare(a.job.startedAt)
-  );
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<JournalFilter>('all');
+  const query = search.trim().toLowerCase();
+  const jobs = journalJobs(journal.agents, journal.tools);
   const projects = [
-    ...new Set([...(state?.history.map((project) => project.path) ?? []), ...entries.flatMap(({ job }) => (job.project ? [job.project] : []))])
+    ...new Set([
+      ...(state?.current ? [state.current] : []),
+      ...(state?.history.map((project) => project.path) ?? []),
+      ...jobs.flatMap(({ job }) => (job.project ? [job.project] : []))
+    ])
   ];
   const projectName = (path: string): string => state?.history.find((project) => project.path === path)?.name ?? path;
-  const selectedEntry = entries.find(({ job }) => job.id === selectedId);
+  const selectedEntry = jobs.find(({ job }) => job.id === selectedId);
   // Прямая ссылка выбирает проект записи; ручной выбор фильтра снимает привязку к ней.
-  const selectedScope = selectedEntry ? (selectedEntry.job.project === state?.current ? 'current' : (selectedEntry.job.project ?? 'global')) : scope;
+  const selectedProject = selectedEntry?.job.project ?? null;
+  const selectedScope = selectedEntry ? (selectedProject === (state?.current ?? null) ? 'current' : (selectedProject ?? 'global')) : scope;
   const project = selectedScope === 'current' ? state?.current : selectedScope;
-  const visible = entries.filter(({ job }) => selectedScope === 'all' || (selectedScope === 'global' ? !job.project : !job.project || job.project === project));
-  const selectedVisible = visible.some(({ job }) => job.id === selectedId);
+  const paths = selectedScope === 'all' ? projects : project && project !== 'global' ? [project] : [];
+  const { logs, loading } = usePromptLog(paths, query);
+  const included = jobs.filter(({ job }) => !job.project || paths.includes(job.project));
+  const entries = journalRows(included, logs);
+  // Уже прочитанные отправки доступны, пока загружаются задания.
+  usePageLoading(journal.loading && !readFailed && !entries.length && !logs.some((log) => log.error));
+  const visible = entries.filter((entry) => matchesRow(entry, filter, query));
+  const selectedVisible = visible.some((entry) => entry.type !== 'send' && entry.job.id === selectedId);
 
   const copyJob = async (job: JobInfo): Promise<void> => {
     try {
@@ -102,11 +119,11 @@ export function JobsPage(): ReactElement {
             setScope(event.target.value);
             setParams({}, { replace: true });
           }}
-          sx={{ minWidth: 240, maxWidth: '100%' }}
+          sx={{ minWidth: 240, maxWidth: '40%' }}
         >
           <MenuItem value="current">{state?.current ? jobsTexts.currentProject({ name: projectName(state.current) }) : jobsTexts.globalJobs}</MenuItem>
           <MenuItem value="all">{jobsTexts.allProjects}</MenuItem>
-          <MenuItem value="global">{jobsTexts.onlyGlobalJobs}</MenuItem>
+          {state?.current && <MenuItem value="global">{jobsTexts.onlyGlobalJobs}</MenuItem>}
           {projects
             .filter((path) => path !== state?.current)
             .map((path) => (
@@ -125,7 +142,43 @@ export function JobsPage(): ReactElement {
           {jobsTexts.saveReport}
         </ActionButton>
       </PageActionBar>
+
+      <Stack direction="row" spacing={1.5} useFlexGap sx={{ flexWrap: 'wrap' }}>
+        <TextField
+          type="search"
+          placeholder={jobsTexts.search}
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          sx={{ flex: '1 1 320px' }}
+          slotProps={{
+            htmlInput: { 'aria-label': jobsTexts.search },
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon fontSize="small" />
+                </InputAdornment>
+              )
+            }
+          }}
+        />
+        <ToggleButtonGroup
+          exclusive
+          size="small"
+          value={filter}
+          onChange={(_, value: JournalFilter | null) => {
+            if (value) setFilter(value);
+          }}
+          aria-label={jobsTexts.filter}
+        >
+          {filters.map((value) => (
+            <ToggleButton key={value} value={value}>
+              {jobsTexts.filters[value]}
+            </ToggleButton>
+          ))}
+        </ToggleButtonGroup>
+      </Stack>
       <Typography variant="body2" color="text.secondary">
+        {entries.length > 0 && <>{promptLogTexts.count({ shown: visible.length, total: entries.length })} · </>}
         {jobsTexts.description}
       </Typography>
       {previousCrash && (
@@ -163,29 +216,50 @@ export function JobsPage(): ReactElement {
           {jobsTexts.agentListReadFailed({ reason: journal.agentsError })}
         </Alert>
       )}
-      {!visible.length && !readFailed && <Typography color="text.secondary">{journal.loading ? jobsTexts.loading : jobsTexts.empty}</Typography>}
-      {visible.map((entry) => (
-        <Paper
-          key={`${entry.type}-${entry.job.id}`}
-          id={`job-${entry.job.id}`}
-          variant="outlined"
-          sx={{ p: 2, scrollMarginTop: 70, borderColor: entry.job.id === selectedId ? 'primary.main' : 'divider' }}
-        >
-          <Stack spacing={1} sx={{ minWidth: 0 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-              <Chip size="small" variant="outlined" label={entry.type === 'agent' ? jobsTexts.agent : jobsTexts.tool} />
-              <Typography variant="caption" color="text.secondary" title={entry.job.project ?? undefined} sx={{ overflowWrap: 'anywhere' }}>
-                {entry.job.project ? projectName(entry.job.project) : jobsTexts.globalJob}
-              </Typography>
-            </Box>
-            {entry.type === 'agent' ? (
-              <AgentJobCard job={entry.job} onCancel={journal.cancel} onRetry={setRetry} />
-            ) : (
-              <ToolJobEntry job={entry.job} onCopy={(job) => void copyJob(job)} />
-            )}
-          </Stack>
+      {logs.map(
+        (log) =>
+          log.error && (
+            <Alert severity="error" key={log.project}>
+              {projectName(log.project)} · {promptLogTexts.loadFailed({ reason: log.error })}
+            </Alert>
+          )
+      )}
+      {!visible.length && !readFailed && !logs.some((log) => log.error) && (
+        <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
+          <Typography color="text.secondary">
+            {journal.loading || loading ? jobsTexts.loading : entries.length ? jobsTexts.emptyFiltered : jobsTexts.empty}
+          </Typography>
+          {entries.length > 0 && !loading && (
+            <Button
+              startIcon={<FilterAltOffIcon />}
+              onClick={() => {
+                setFilter('all');
+                setSearch('');
+              }}
+            >
+              {jobsTexts.resetFilters}
+            </Button>
+          )}
+        </Stack>
+      )}
+      {visible.length > 0 && (
+        <Paper variant="outlined">
+          {visible.map((entry) => {
+            const selected = entry.type !== 'send' && entry.job.id === selectedId;
+            return (
+              <JournalEntry key={entry.key} entry={entry} selected={selected} projectLabel={entry.project ? projectName(entry.project) : jobsTexts.globalJob}>
+                <Stack spacing={2} sx={{ minWidth: 0 }}>
+                  {entry.type === 'agent' && <AgentJobCard job={entry.job} onCancel={journal.cancel} onRetry={setRetry} />}
+                  {entry.type === 'tool' && <ToolJobEntry job={entry.job} onCopy={(job) => void copyJob(job)} />}
+                  {entry.sends.map((send) => (
+                    <PromptLogEntry key={send.id} project={entry.project} entry={send} />
+                  ))}
+                </Stack>
+              </JournalEntry>
+            );
+          })}
         </Paper>
-      ))}
+      )}
       {retry && <AgentRetryDialog key={retry.id} job={retry} onClose={() => setRetry(null)} />}
     </Stack>
   );

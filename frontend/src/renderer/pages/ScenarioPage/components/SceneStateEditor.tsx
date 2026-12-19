@@ -1,3 +1,4 @@
+import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
 import { scenarioTexts } from '@shared/texts/scenario';
 import type { ReactElement } from 'react';
 import { alpha, Box, MenuItem, Paper, TextField, Typography } from '@mui/material';
@@ -39,9 +40,10 @@ export function SceneStateEditor({
   };
 
   return (
-    <Paper variant="outlined" sx={{ p: 2, minWidth: 0 }}>
+    <Paper variant="outlined" sx={{ p: 2, minWidth: 0, containerType: 'inline-size' }}>
       <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap', mb: 1.5 }}>
-        <Typography variant="subtitle1" fontWeight={600}>
+        <Typography component="h3" sx={{ display: 'flex', alignItems: 'center', gap: 1, fontSize: 18, fontWeight: 600 }}>
+          <LayersOutlinedIcon color="primary" fontSize="small" />
           {scenarioTexts.state.title}
         </Typography>
         <TextField
@@ -69,7 +71,14 @@ export function SceneStateEditor({
             ])}
         </TextField>
       </Box>
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', xl: 'repeat(2, minmax(0, 1fr))' }, gap: 2 }}>
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: 'minmax(0,1fr)',
+          '@container (min-width: 580px)': { gridTemplateColumns: 'repeat(2,minmax(0,1fr))' },
+          gap: 2
+        }}
+      >
         {(['before', 'after'] as const).map((phase) => {
           // Колонки различаются цветом полосы и заголовка из палитры темы: primary — начало плана, secondary — его конец.
           // В светлой теме заголовок берёт тёмный оттенок: основной оранжевый на светлом фоне не даёт контраста текста AA.

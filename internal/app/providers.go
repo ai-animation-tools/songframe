@@ -30,7 +30,7 @@ type EnvironmentProgress struct {
 	Check     mediaapi.EnvironmentCheck `json:"check"`
 }
 
-// EnvironmentService реализует группу window.api.environment: строки страницы «Среда», проверку
+// EnvironmentService реализует группу window.api.environment: строки страницы «Инструменты», проверку
 // входа к платному провайдеру и вход через браузер. Состояние текущих запросов принадлежит слою
 // провайдеров (internal/providers).
 type EnvironmentService struct {

@@ -775,13 +775,13 @@ export const SavedLookOtherHero: Story = {
 
 export const SavedLookListError: Story = {
   name: 'Сохранённый образ — статусы неизвестны без входа, страница работает',
-  parameters: { songframe: referencePageOptions('sources', { savedLooks: { listError: 'Войдите в сервис на странице «Среда».' } }) },
+  parameters: { songframe: referencePageOptions('sources', { savedLooks: { listError: 'Войдите в сервис на странице «Инструменты».' } }) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText(savedLooksTexts.bannerTitle)).toBeVisible();
-    const environment = canvas.getByRole('link', { name: '«Среда»' });
+    const environment = canvas.getByRole('link', { name: '«Инструменты»' });
     await expect(environment).toBeVisible();
-    await expect(environment).toHaveAttribute('href', '/environment');
+    await expect(environment).toHaveAttribute('href', '/tools');
     await expect(savedLooksStoryCalls()).toEqual([]);
     await userEvent.click(canvas.getByRole('button', { name: new RegExp(REFERENCE_PAGE_NAME) }));
     await expect(canvas.queryByRole('button', { name: savedLooksTexts.openDialog })).not.toBeInTheDocument();

@@ -96,7 +96,7 @@ func TestAgentRecord(t *testing.T) {
 		{Path: inside, SHA256: insideDigest},
 		{Path: outside, SHA256: outsideDigest},
 	}, &agents.Place{Page: place.Page, Shot: place.Shot})
-	list, err := List(project)
+	list, err := List(project, "")
 	if err != nil || len(list) != 1 || list[0].ID != job.ID || list[0].Status != StatusRunning ||
 		list[0].Place == nil || *list[0].Place != place || list[0].FinishedAt != nil || list[0].Error != "" {
 		t.Fatalf("после запуска %+v %v", list, err)
@@ -128,7 +128,7 @@ func TestAgentRecord(t *testing.T) {
 		record.Attachments[1] != (Attachment{Path: "copy.png", SHA256: outsideDigest}) {
 		t.Fatal("пути или отпечатки вложений не сохранены")
 	}
-	list, err = List(project)
+	list, err = List(project, "")
 	if err != nil || len(list) != 1 || list[0].ID != job.ID || list[0].Status != StatusFailed || list[0].Error != failure ||
 		list[0].FinishedAt == nil || *list[0].FinishedAt != *record.FinishedAt || list[0].Place == nil || *list[0].Place != place {
 		t.Fatalf("список потерял итог отправки %s: %v", job.ID, err)
@@ -151,7 +151,7 @@ func TestAgentRecord(t *testing.T) {
 	if shown.Status != StatusInterrupted || !shown.Truncated || len(shown.Prompt) > TextLimit+64 {
 		t.Fatalf("прерванная запись: %s, обрезана %v, %d байт", shown.Status, shown.Truncated, len(shown.Prompt))
 	}
-	if list, _ := List(project); len(list) != 2 || list[0].ID != job.ID {
+	if list, _ := List(project, ""); len(list) != 2 || list[0].ID != job.ID {
 		t.Fatalf("порядок %+v", list)
 	}
 }
@@ -178,7 +178,7 @@ func TestPaidSubmit(t *testing.T) {
 	project := t.TempDir()
 	dir := paidRequest(t, project)
 	place := &Place{Page: "production", Shot: "M03"}
-	err := PaidSubmit(context.Background(), project, dir, place, func() error {
+	err := PaidSubmit(context.Background(), project, dir, place, "", func() error {
 		writeJSON(t, filepath.Join(dir, "attempt.json"), map[string]any{"status": "submitted", "request_sha256": "abc", "generation_id": "gen-1", "credits_consumed": 13})
 		return nil
 	})
@@ -186,13 +186,13 @@ func TestPaidSubmit(t *testing.T) {
 		t.Fatal(err)
 	}
 	rejected := errors.New("Сервис отклонил запрос до оплаты")
-	if err := PaidSubmit(context.Background(), project, dir, place, func() error { return rejected }); !errors.Is(err, rejected) {
+	if err := PaidSubmit(context.Background(), project, dir, place, "", func() error { return rejected }); !errors.Is(err, rejected) {
 		t.Fatalf("отказ: %v", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	_ = PaidSubmit(ctx, project, dir, place, func() error { return ctx.Err() })
-	list, err := List(project)
+	_ = PaidSubmit(ctx, project, dir, place, "", func() error { return ctx.Err() })
+	list, err := List(project, "")
 	if err != nil || len(list) != 3 {
 		t.Fatalf("записи %+v %v", list, err)
 	}
@@ -234,4 +234,27 @@ func compact(raw json.RawMessage) string {
 	data, _ := json.Marshal(value)
 	buffer.Write(data)
 	return buffer.String()
+}
+
+// Поиск отмечает совпадения только в сохранённом промпте, не отбрасывая остальные строки:
+// у них может совпасть название задания в интерфейсе.
+func TestPromptMatch(t *testing.T) {
+	project := t.TempDir()
+	for _, record := range []Record{
+		{ID: "one", Prompt: "Вечернее небо", Context: "Лес", StartedAt: "2026-12-01T10:00:00Z"},
+		{ID: "two", Prompt: "Лес", Context: "Вечернее небо", StartedAt: "2026-12-01T11:00:00Z"},
+	} {
+		if err := Begin(project, record); err != nil {
+			t.Fatal(err)
+		}
+		if err := End(project, record.ID, StatusCompleted, "", "", nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, query := range []string{"", "  НЕБО "} {
+		rows, err := List(project, query)
+		if err != nil || len(rows) != 2 || rows[0].PromptMatch || rows[1].PromptMatch != (query != "") {
+			t.Fatalf("поиск %q: %+v, %v", query, rows, err)
+		}
+	}
 }

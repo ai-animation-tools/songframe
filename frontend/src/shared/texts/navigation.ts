@@ -1,5 +1,7 @@
 /** Названия страниц и целей текстовых ссылок; маршруты и якоря остаются в навигации renderer. */
 export const navigationTexts = {
+  menu: 'Главное меню',
+  groups: { project: 'Проект', preparation: 'Подготовка', production: 'Производство', accounting: 'Учёт', app: 'Приложение' },
   pages: {
     projects: 'Проекты',
     project: 'Проект',
@@ -11,14 +13,12 @@ export const navigationTexts = {
     scenario: 'Сценарий',
     production: 'Производство',
     spend: 'Расход',
-    scenes: 'Планы',
     montage: 'Монтаж пробы',
     effects: 'Эффекты',
     checks: 'Проверки',
     animatic: 'Аниматик',
-    prompts: 'Отправки',
     jobs: 'Журнал заданий',
-    environment: 'Среда',
+    tools: 'Инструменты',
     settings: 'Настройки',
     components: 'Компоненты',
     help: 'Справка'
@@ -46,7 +46,7 @@ export const navigationTexts = {
     checksPrepositional: 'Проверках',
     animaticPrepositional: 'Аниматике',
     jobsPrepositional: 'Журнале заданий',
-    environmentPrepositional: 'Среде',
+    toolsPrepositional: 'Инструментах',
     settingsPrepositional: 'Настройках',
     helpPrepositional: 'Справке'
   }

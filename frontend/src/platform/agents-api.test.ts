@@ -33,7 +33,6 @@ function bindings(services: { agents?: Record<string, unknown>; ai?: Record<stri
     environment: missing,
     media: missing,
     production: missing,
-    dashboard: missing,
     spend: missing,
     animatic: missing,
     promptLog: missing,

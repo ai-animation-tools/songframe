@@ -22,7 +22,7 @@ const (
 
 	// textScenarioRequired — commonTexts.scenario.requiredForWork.
 	textScenarioRequired = "Сначала нужен сценарий. Создайте его на странице «Сценарий»."
-	// textOriginal и textAccepted — scenesTexts.mediaEdit.original/accepted.
+	// Подписи версий материала в монтажной пробе.
 	textOriginal = "Оригинал генерации"
 	textAccepted = "Принятый монтаж"
 	// ObjectExpected — причина ошибки ReadJournal, если в журнале восстановления не объект.

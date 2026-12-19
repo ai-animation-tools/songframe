@@ -32,7 +32,7 @@ func TestReferenceAttemptView(t *testing.T) {
 		t.Fatal(err)
 	}
 	input.View = "side"
-	prepared, err := generator.Prepare(session.ID)
+	prepared, err := generator.Prepare(session.ID, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

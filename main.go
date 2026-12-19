@@ -166,7 +166,7 @@ func run() error {
 	// Задания агента: история в каталоге состояния, при закрытии CLI останавливаются вместе с потомками.
 	agentSettings := agents.NewSettingsStore(profilePath)
 	spendService := shell.NewSpendService(profilePath)
-	// Каждое задание агента попадает в журнал отправок своего проекта (страница «Отправки»).
+	// Каждое задание агента попадает в журнал отправок своего проекта (страница «Журнал заданий»).
 	agentManager := agents.NewManager(agentSettings, agents.Options{Journal: promptlog.AgentJournal{}})
 	defer func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -315,7 +315,6 @@ func run() error {
 		// производства.
 		application.NewService(shell.NewProductionService(productionService, aiAccess, scenarioWorkflow, shell.NewProductionFlow(productionWorkflow))),
 		application.NewService(shell.NewProductionWorkflowService(productionWorkflow, aiAccess)),
-		application.NewService(shell.NewDashboardService(scenarioWorkflow)),
 		application.NewService(shell.NewAnimaticService(jobManager)),
 		application.NewService(shell.NewPromptLogService()),
 		application.NewService(shell.NewProjectHistoryService(profilePath)),

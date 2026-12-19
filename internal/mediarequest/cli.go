@@ -77,7 +77,7 @@ var Parser = toolsubcmd.Parser{
 }
 
 // ProjectFreeActions — действия без проекта: вход к провайдеру
-// выполняется со страницы «Среда» без выбранного клипа.
+// выполняется со страницы «Инструменты» без выбранного клипа.
 var ProjectFreeActions = map[string]bool{"login": true, "auth-status": true}
 
 // textHidden — общий отказ: пути, ответы сервиса и сетевые ошибки могут содержать секреты.

@@ -284,9 +284,6 @@ export function apiSkeleton(): Api {
       purchases: stub('spend.purchases'),
       savePurchases: stub('spend.savePurchases')
     },
-    dashboard: {
-      view: stub('dashboard.view')
-    },
     projectHistory: {
       status: stub('projectHistory.status'),
       save: stub('projectHistory.save'),

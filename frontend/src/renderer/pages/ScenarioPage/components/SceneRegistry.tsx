@@ -92,12 +92,17 @@ export function SceneRegistry({
   // Граница и слияние меняют и следующий план, поэтому его принятие тоже закрывает эти правки.
   const nextId = shotIndex >= 0 ? scenes.scenes[shotIndex + 1]?.id : undefined;
   const nextLocked = nextId && isLocked(nextId) ? nextId : null;
+  const [reading, setReading] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
   const stateRef = useRef<HTMLDivElement>(null);
   // Строка списка прокручивается внутри своей области, затем окно — к нужному редактору с учётом закреплённых шапки и панели.
   useEffect(() => {
     if (!revealShot || shot?.id !== revealShot.shot) return;
+    if (reading && revealShot.target === 'state') {
+      setReading(false);
+      return;
+    }
     listRef.current?.querySelector<HTMLElement>(`[data-shot-id="${CSS.escape(revealShot.shot)}"]`)?.scrollIntoView({ block: 'nearest' });
     // Переход из врезки ведёт к самой сущности в нужном блоке состояния, если она там задана.
     const entity =
@@ -107,7 +112,7 @@ export function SceneRegistry({
     const target = entity ?? (revealShot.target === 'state' ? stateRef.current : editorRef.current);
     if (target) revealAnchor(target, coveredArea(document), window.innerHeight);
     onRevealed();
-  }, [revealShot, shot?.id, onRevealed]);
+  }, [revealShot, shot?.id, onRevealed, reading]);
   return (
     <>
       {problems.length ? (
@@ -121,7 +126,7 @@ export function SceneRegistry({
         </Alert>
       ) : null}
       <SceneTimeline scenes={scenes} duration={duration} selected={selected} onSelect={setSelected} states={states} />
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '300px minmax(0, 1fr)' }, gap: 2, alignItems: 'start' }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: 'clamp(230px,18vw,300px) minmax(0, 1fr)' }, gap: 2, alignItems: 'start' }}>
         {/* В двух колонках список закреплён под панелью страницы и прокручивается сам, пока редактор плана листается. */}
         <Box ref={listRef} sx={{ minWidth: 0, position: { lg: 'sticky' }, top: { lg: stickyTop } }}>
           <SceneList
@@ -159,25 +164,29 @@ export function SceneRegistry({
                 onUnlock={() => shot && setUnlocked({ key: resetKey, shots: [...opened, shot.id] })}
                 cast={cast}
                 schemes={schemes}
-              />
-            </Box>
-            <Box ref={stateRef} sx={{ minWidth: 0 }}>
-              <SceneStateEditor
-                resetKey={resetKey}
-                reveal={
-                  revealShot?.target === 'state' && revealShot.shot === shot.id && revealShot.entity && revealShot.phase
-                    ? { entity: revealShot.entity, phase: revealShot.phase }
-                    : null
-                }
-                shot={shot}
-                scenes={scenes}
+                reading={reading}
+                setReading={setReading}
                 brief={brief}
-                entityOptions={entityOptions}
-                propertiesOf={propertiesOf}
-                updateShot={updateShot}
-                setDelta={setDelta}
-                locked={locked}
-              />
+              >
+                <Box ref={stateRef} sx={{ minWidth: 0 }}>
+                  <SceneStateEditor
+                    resetKey={resetKey}
+                    reveal={
+                      revealShot?.target === 'state' && revealShot.shot === shot.id && revealShot.entity && revealShot.phase
+                        ? { entity: revealShot.entity, phase: revealShot.phase }
+                        : null
+                    }
+                    shot={shot}
+                    scenes={scenes}
+                    brief={brief}
+                    entityOptions={entityOptions}
+                    propertiesOf={propertiesOf}
+                    updateShot={updateShot}
+                    setDelta={setDelta}
+                    locked={locked}
+                  />
+                </Box>
+              </SceneShotEditor>
             </Box>
             <ContinuityBrief brief={brief} cast={cast} leaveReason={leaveReason} onOpenShotState={onOpenShotState} />
           </Stack>

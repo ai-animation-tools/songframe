@@ -41,6 +41,7 @@ function isPlace(reference: PackageReference): boolean {
 }
 
 export function PackageReferences({
+  shot,
   project,
   pkg,
   entityNames,
@@ -54,6 +55,7 @@ export function PackageReferences({
 }: {
   /** Папка проекта: окно генерации изображения работает в ней. */
   project: string;
+  shot: string;
   pkg: PackageView;
   /** Имена сущностей кастинга по их кодам; без имени показывается код. */
   entityNames: Record<string, string>;
@@ -198,6 +200,7 @@ export function PackageReferences({
       ) : null}
       {generating?.imagePath ? (
         <ImageGenerateDialog
+          place={{ page: 'production', shot }}
           project={project}
           target={texts.title({ id: generating.id, name: referenceName(generating, entityNames) })}
           referenceKind={isPlace(generating) ? 'location' : undefined}

@@ -26,6 +26,7 @@ function bindings(
     timing?: Record<string, unknown>;
     savedLooks?: Record<string, unknown>;
     animatic?: Record<string, unknown>;
+    promptLog?: Record<string, unknown>;
     montage?: Record<string, unknown>;
     checks?: Record<string, unknown>;
     schemes?: Record<string, unknown>;
@@ -61,10 +62,9 @@ function bindings(
     environment: missing,
     media: missing,
     production: overrides.production ? service(overrides.production) : missing,
-    dashboard: missing,
     spend: missing,
     animatic: overrides.animatic ? service(overrides.animatic) : missing,
-    promptLog: missing,
+    promptLog: overrides.promptLog ? service(overrides.promptLog) : missing,
     projectHistory: missing,
     montage: overrides.montage ? service(overrides.montage) : missing,
     montageWindow: missing,
@@ -591,4 +591,17 @@ it.each(['readDraft', 'writeDraft', 'removeDraft'] as const)('ждёт факт�
   } finally {
     vi.useRealTimers();
   }
+});
+
+it('передаёт поиск по промпту, совпадение и номер задания без чтения подробностей', async () => {
+  const summary = { id: 'paid-1', jobId: 'tool-1', promptMatch: true };
+  const record = { id: summary.id, jobId: summary.jobId, prompt: 'Туман над рекой' };
+  const List = vi.fn(async () => [summary]);
+  const Get = vi.fn(async () => record);
+  const api = createApi(bindings({ promptLog: { List, Get } }));
+  await expect(api.promptLog.list('/клип', 'туман')).resolves.toEqual([summary]);
+  expect(List).toHaveBeenCalledWith('/клип', 'туман');
+  expect(Get).not.toHaveBeenCalled();
+  await expect(api.promptLog.get('/клип', summary.id)).resolves.toEqual(record);
+  expect(Get).toHaveBeenCalledWith('/клип', summary.id);
 });

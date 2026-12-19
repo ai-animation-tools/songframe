@@ -99,15 +99,18 @@ export function SceneList({
                   {s.id}
                 </Typography>
                 {status ? <Chip size="small" color={status.color} label={status.label} sx={{ height: 18 }} data-testid="shot-status" /> : null}
-                <Typography variant="caption" color="text.secondary">
-                  {scenarioTexts.timeline.range({ start: formatClock(s.start_frame / scenes.fps), end: formatClock(s.end_frame_exclusive / scenes.fps) })}
-                </Typography>
                 {/* Заливка: контурный warning на фоне выбранной строки (action.selected) не держит 4.5:1. */}
                 {!filled ? <Chip size="small" label={scenarioTexts.shot.unfilled} color="warning" sx={{ height: 18 }} /> : null}
                 {s.lipsync ? <Chip size="small" label={scenarioTexts.list.speech} sx={{ height: 18 }} /> : null}
               </Box>
-              <Typography variant="caption" noWrap display="block" color="text.secondary">
-                {s.original}
+              <Typography
+                variant="body2"
+                sx={{ mt: 0.5, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}
+              >
+                {s.action.trim() || s.original}
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                {scenarioTexts.timeline.range({ start: formatClock(s.start_frame / scenes.fps), end: formatClock(s.end_frame_exclusive / scenes.fps) })}
               </Typography>
             </ButtonBase>
           );

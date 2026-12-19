@@ -1,5 +1,5 @@
 /**
- * Цели ссылок в текстах сообщений: «Страница» из навигации, известные блоки страниц и строки страницы «Среда».
+ * Цели ссылок в текстах сообщений: «Страница» из навигации, известные блоки страниц и строки страницы «Инструменты».
  * Новый блок, на который ссылается текст, получает здесь якорь и `data-anchor` у своего элемента.
  */
 import { MEDIA_PROVIDERS } from '@shared/media-providers';
@@ -44,11 +44,12 @@ export function referenceAnchor(id: string): string {
 
 const PRODUCTION = '/project/production';
 const CHECKS = '/project/checks';
-const ENVIRONMENT = '/environment';
+const TOOLS = '/tools';
 const PROJECT = '/project';
 
 /** Блоки, поля и строки страниц по их названию в кавычках. */
 export const BLOCK_TARGETS: Readonly<Record<string, LinkTarget>> = {
+  [navigationTexts.pages.components]: { path: '/tools/components' },
   [navigationTexts.blocks.productionFrames]: { path: PRODUCTION, anchor: ANCHORS.productionWorkflow },
   [navigationTexts.blocks.productionSpeech]: { path: PRODUCTION, anchor: ANCHORS.productionSpeech },
   [navigationTexts.blocks.productionLipSync]: { path: PRODUCTION, anchor: ANCHORS.productionSpeech },
@@ -73,13 +74,13 @@ export const PAGE_ALIASES: Readonly<Record<string, string>> = {
   [navigationTexts.pageForms.checksPrepositional]: navigationTexts.pages.checks,
   [navigationTexts.pageForms.animaticPrepositional]: navigationTexts.pages.animatic,
   [navigationTexts.pageForms.jobsPrepositional]: navigationTexts.pages.jobs,
-  [navigationTexts.pageForms.environmentPrepositional]: navigationTexts.pages.environment,
+  [navigationTexts.pageForms.toolsPrepositional]: navigationTexts.pages.tools,
   [navigationTexts.pageForms.settingsPrepositional]: navigationTexts.pages.settings,
   [navigationTexts.pageForms.helpPrepositional]: navigationTexts.pages.help
 };
 
 /**
- * Строки страницы «Среда» по названию в том же предложении: id строки равен id провайдера из реестра,
+ * Строки страницы «Инструменты» по названию в том же предложении: id строки равен id провайдера из реестра,
  * а для зависимостей поставки — id проверки среды.
  */
 function environmentRows(): Array<{ title: string; id: string }> {
@@ -131,7 +132,8 @@ export function resolveLinkTarget(name: string, sentence = ''): LinkTarget | und
   const label = Object.hasOwn(PAGE_ALIASES, name) ? PAGE_ALIASES[name] : name;
   const page = NAV_PAGES.find((item) => item.label === label);
   if (!page) return undefined;
-  const anchor = page.to === ENVIRONMENT ? environmentAnchor(sentence) : undefined;
+  const anchor = page.to === TOOLS ? environmentAnchor(sentence) : undefined;
+  if (anchor === 'ffmpeg' || anchor === 'ffprobe') return { path: '/tools/components', anchor: 'ffmpeg' };
   return anchor ? { path: page.to, anchor } : { path: page.to };
 }
 

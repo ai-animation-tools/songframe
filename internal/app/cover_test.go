@@ -87,7 +87,7 @@ func checkReferenceWindowCleanup(t *testing.T, event events.WindowEventType) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	prepared, err := generator.Prepare(id)
+	prepared, err := generator.Prepare(id, nil)
 	if err != nil || prepared.ApprovalToken == nil {
 		t.Fatalf("подготовка: %+v, %v", prepared, err)
 	}
@@ -138,7 +138,7 @@ func checkReferenceWindowCleanup(t *testing.T, event events.WindowEventType) {
 		if result, err := service.View(closedID); !errors.As(err, &closed) || !closed.Reference || !reflect.DeepEqual(result, wire.Fill(covergen.Session{})) {
 			t.Fatalf("просмотр закрытой сессии: %+v, %v", result, err)
 		}
-		if result, err := generator.Prepare(closedID); !errors.As(err, &closed) || !closed.Reference || !reflect.DeepEqual(result, covergen.Session{}) {
+		if result, err := generator.Prepare(closedID, nil); !errors.As(err, &closed) || !closed.Reference || !reflect.DeepEqual(result, covergen.Session{}) {
 			t.Fatalf("повторная подготовка закрытой сессии: %+v, %v", result, err)
 		}
 	}

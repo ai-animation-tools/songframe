@@ -6,7 +6,6 @@ import { scenarioTexts } from '@shared/texts/scenario';
 import { commonTexts } from '@shared/texts/common';
 import * as confirmation from '../../components/ConfirmationDialog';
 import { scenarioSaveShots } from '../../testing/scenarioSaveStories';
-import { buttonHint } from '../../components/buttonHint';
 import { linkSegments } from '../../components/linkTargets';
 import { LinkedText } from '../../components/LinkedText';
 import { BriefChecklist } from './components/BriefChecklist';
@@ -208,10 +207,14 @@ describe('Видимые тексты и границы JSX сценария', (
     expect(html).not.toContain('<&>');
   });
 
-  it.each([0, 1])('разрешает объединение только при наличии следующего плана, индекс %i', (shotIndex) => {
+  it.each([0, 1])('показывает время и меню плана, индекс %i', (shotIndex) => {
     const list = shotIndex === 1 ? [{ ...shot, id: 'M00' }, shot] : [shot, { ...shot, id: 'M02', start_frame: 30, end_frame_exclusive: 60 }];
     const html = render(
       createElement(SceneShotEditor, {
+        reading: false,
+        setReading: noop,
+        children: null,
+        brief: null,
         shot,
         shotIndex,
         scenes: { ...scenes, scenes: list },
@@ -223,21 +226,8 @@ describe('Видимые тексты и границы JSX сценария', (
         merge: noop
       })
     );
-    // У границы и объединения разные подсказки. Ищем состояние именно у кнопки с нужной подписью.
-    const buttons = html.match(/<button\b[^>]*>[\s\S]*?<\/button>/g) ?? [];
-    const split = buttons.find((button) => text(button) === scenarioTexts.shot.split);
-    const merge = buttons.find((button) => text(button) === scenarioTexts.shot.mergeNext);
-    expect(split).toBeDefined();
-    expect(split).not.toMatch(/<button[^>]* disabled=/);
-    expect(merge).toBeDefined();
-    if (shotIndex === 1) {
-      expect(text(html)).toContain('M010:00.00–0:01.00 · 1.00 с · 30 кадров');
-      expect(merge).toMatch(/<button[^>]* disabled=/);
-      const hint = buttonHint(undefined, scenarioTexts.shot.mergeLastReason);
-      expect(merge).toContain(`title="${renderToStaticMarkup(hint)}"`);
-    } else {
-      expect(merge).not.toMatch(/<button[^>]* disabled=/);
-    }
+    expect(text(html)).toContain('M010:00.00–0:01.00 · 1.00 с · 30 кадров');
+    expect(html).toContain(`aria-label="${scenarioTexts.shot.actions}"`);
   });
 
   it('закрытый диалог не читает null request', () => {

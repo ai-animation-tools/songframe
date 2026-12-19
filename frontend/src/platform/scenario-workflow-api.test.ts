@@ -33,7 +33,6 @@ function bindings(scenarioWorkflow: Record<string, unknown>): Bindings {
     environment: missing,
     media: missing,
     production: missing,
-    dashboard: missing,
     spend: missing,
     animatic: missing,
     promptLog: missing,

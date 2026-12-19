@@ -29,6 +29,7 @@ import (
 	"sync"
 	"syscall"
 
+	"songframe/internal/agents"
 	"songframe/internal/dynvalue"
 	"songframe/internal/mediaapi"
 	"songframe/internal/mediafile"
@@ -414,7 +415,7 @@ func (g *Generator) record(id string) (*record, error) {
 // собственными копиями опор. Успех выдаёт SHA запроса, цену и новый одноразовый approvalToken;
 // ошибка остаётся в сессии (status failed, а при уже полученном изображении — ready). Метод
 // ждёт окончания подготовки и возвращает состояние сессии.
-func (g *Generator) Prepare(id string) (Session, error) {
+func (g *Generator) Prepare(id string, place *agents.Place) (Session, error) {
 	g.mu.Lock()
 	item, err := g.record(id)
 	if err != nil {
@@ -454,7 +455,7 @@ func (g *Generator) Prepare(id string) (Session, error) {
 	prompt := item.session.Prompt
 	g.mu.Unlock()
 
-	g.runPrepare(ctx, item, workDir, prompt, sessionReferences)
+	g.runPrepare(ctx, item, workDir, prompt, sessionReferences, place)
 	cancel()
 	close(done)
 	g.mu.Lock()
@@ -467,7 +468,7 @@ func (g *Generator) Prepare(id string) (Session, error) {
 
 // runPrepare — тело подготовки: копии опор, запрос провайдера и запись результата в сессию.
 // Закрытая во время подготовки сессия ничего не записывает.
-func (g *Generator) runPrepare(ctx context.Context, item *record, workDir, prompt string, references []mediaapi.ReferenceImage) {
+func (g *Generator) runPrepare(ctx context.Context, item *record, workDir, prompt string, references []mediaapi.ReferenceImage, place *agents.Place) {
 	candidate, copies, err := func() (*Candidate, []mediaapi.ReferenceImage, error) {
 		if err := os.MkdirAll(workDir, 0o777); err != nil {
 			return nil, nil, dynvalue.FsError("mkdir", workDir, err)
@@ -479,6 +480,7 @@ func (g *Generator) runPrepare(ctx context.Context, item *record, workDir, promp
 		input := CandidateInput{WorkDir: workDir, Project: item.project, Prompt: prompt, References: copies}
 		if g.options.Reference {
 			input.Purpose = agentexec.PurposeReference
+			input.Place = place
 		}
 		candidate, err := g.options.Prepare(ctx, input)
 		return candidate, copies, err

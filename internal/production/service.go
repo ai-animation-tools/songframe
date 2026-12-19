@@ -1043,7 +1043,7 @@ func orderFailure(action, requestDir string, result tools.Result, message string
 func paidStep(project, requestDir string, place *promptlog.Place, step jobs.Step) jobs.Step {
 	run := step.Run
 	step.Run = func(ctx context.Context, stepContext *jobs.StepContext) error {
-		return promptlog.PaidSubmit(ctx, project, requestDir, place, func() error { return run(ctx, stepContext) })
+		return promptlog.PaidSubmit(ctx, project, requestDir, place, stepContext.JobID(), func() error { return run(ctx, stepContext) })
 	}
 	return step
 }

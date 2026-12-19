@@ -36,7 +36,6 @@ function bindings(services: { environment?: Record<string, unknown>; media?: Rec
     environment: services.environment ? async () => services.environment as never : missing,
     media: services.media ? async () => services.media as never : missing,
     production: missing,
-    dashboard: missing,
     spend: missing,
     animatic: missing,
     promptLog: missing,

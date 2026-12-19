@@ -27,22 +27,20 @@ beforeEach(() => {
     loadError: null,
     profileError: null,
     saving: false,
-    checking: false,
-    result: null,
     change: vi.fn(),
-    save: vi.fn(),
-    check: vi.fn()
+    save: vi.fn()
   });
 });
 
-// У кнопки проверки есть одноимённые соседи вне формы. Ищем подпись целиком в пределах блока агента.
+// Во время автоматического чтения разрешены сохранение и правка, но не повторная проверка.
 function expectProfileActions(html: string, reason: string | null) {
   const buttons = [...html.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)].map(([button]) => button);
-  for (const label of [settingsTexts.saveAgent, commonTexts.check]) {
+  for (const label of [settingsTexts.saveAgent, reason ? settingsTexts.checkAgentAndLimits : commonTexts.checking]) {
     const button = buttons.find((markup) => markup.endsWith(renderToStaticMarkup(label) + '</button>'));
     expect(button, label).toBeDefined();
-    expect(button!.includes('disabled=""')).toBe(!!reason);
+    expect(button!.includes('disabled=""')).toBe(!!reason || label === commonTexts.checking);
     if (reason) expect(button).toContain(reason);
+    else if (label === commonTexts.checking) expect(button).toContain(commonTexts.waitForCheck);
   }
   const input = html.match(/<input[^>]*role="combobox"[^>]*>/)?.[0];
   expect(input?.includes('disabled=""')).toBe(!!reason);
@@ -68,7 +66,7 @@ describe('сохранение профиля до загрузки', () => {
     expectProfileActions(html, settingsTexts.profileFailed);
   });
 
-  it('после загрузки разрешает правку, сохранение и проверку', () => {
+  it('во время автоматической проверки разрешает правку и сохранение', () => {
     expectProfileActions(render(), null);
   });
 });

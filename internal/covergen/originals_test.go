@@ -82,7 +82,7 @@ func originalPNG(target string) error {
 // originalGenerate проходит согласование подготовленного запроса и ждёт только подставной работы.
 func originalGenerate(t *testing.T, generator *covergen.Generator, id string) covergen.Session {
 	t.Helper()
-	prepared, err := generator.Prepare(id)
+	prepared, err := generator.Prepare(id, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

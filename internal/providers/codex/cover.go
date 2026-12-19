@@ -171,7 +171,7 @@ func (r CoverRunner) Run(ctx context.Context, input CoverInput) (string, error) 
 	// Каталог состояния агента — временный и вне проекта: история заданий (jobs/) и настройки
 	// менеджера не попадают в архив референса plan/reference-images/<ID>, который входит в Git
 	// клипа. Задание ведётся от имени самого проекта, поэтому отправка попадает в его журнал
-	// (страница «Отправки»). Агент работает в копии папки попытки; в архив возвращается только
+	// (страница «Журнал заданий»). Агент работает в копии папки попытки; в архив возвращается только
 	// результат.
 	state, err := os.MkdirTemp("", "songframe-image-agent-")
 	if err != nil {
@@ -216,12 +216,9 @@ func (r CoverRunner) Run(ctx context.Context, input CoverInput) (string, error) 
 	}
 	unsubscribe := manager.OnEvent(func(agents.Event) { check() })
 	defer unsubscribe()
-	place := &agents.Place{Page: "project"}
-	if input.Purpose == PurposeReference {
-		place = &agents.Place{Page: "cast"}
-	}
+	place := input.JournalPlace()
 	job, err := manager.StartImages(agents.StartInput{
-		Project: input.Project, Task: texts.title, Prompt: Prompt(input.Purpose, len(images) > 0), Context: encoded, Place: place,
+		Project: input.Project, Task: texts.title, Prompt: Prompt(input.Purpose, len(images) > 0), Context: encoded, Place: &place,
 	}, agentDir, r.Config)
 	if err != nil {
 		return "", err

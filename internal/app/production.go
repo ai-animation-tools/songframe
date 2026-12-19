@@ -6,7 +6,6 @@ import (
 	"songframe/internal/projectgit"
 
 	"songframe/internal/agents"
-	"songframe/internal/dashboard"
 	"songframe/internal/desktop"
 	"songframe/internal/jobs"
 	"songframe/internal/production"
@@ -512,28 +511,6 @@ func (s *ProductionService) ListBundles(project string) ([]production.Bundle, er
 // RemoveBundle — удаление собранного пакета для монтажёра.
 func (s *ProductionService) RemoveBundle(project, path string) error {
 	return s.production.RemoveBundle(project, path)
-}
-
-// DashboardService реализует window.api.dashboard: карточки планов на странице «Сцены».
-type DashboardService struct {
-	workflow *scenarioworkflow.Workflow
-}
-
-// NewDashboardService — дашборд с проблемой актуальности сценария из сценарного прохода.
-func NewDashboardService(workflow *scenarioworkflow.Workflow) *DashboardService {
-	return &DashboardService{workflow: workflow}
-}
-
-// View — dashboard.view: только чтение файлов проекта.
-func (s *DashboardService) View(project string) (dashboard.View, error) {
-	view, err := dashboard.ViewDashboard(project)
-	if err != nil {
-		return wire.Done(view, err)
-	}
-	if problem := reviewProblem(s.workflow, project); problem != "" {
-		view.Problems = append(view.Problems, problem)
-	}
-	return wire.Done(view, nil)
 }
 
 // StaticShot — шаг «Сборка» попытки плана из опор: опоры-состояния, моменты смены, параметры и

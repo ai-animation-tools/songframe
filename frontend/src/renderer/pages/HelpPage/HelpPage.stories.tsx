@@ -28,7 +28,9 @@ export const NeutralInstructions: Story = {
     const settings = within(setup).getByRole('link', { name: '«Настройках»' });
     await expect(settings).toBeVisible();
     await expect(settings).toHaveAttribute('href', '/settings');
-    await expect(setup).toHaveTextContent('Установите и авторизуйте внешнего агента, затем выберите его в «Настройках» и проверьте доступность.');
+    await expect(setup).toHaveTextContent('Установите внешнего агента, выполните вход и выберите его в «Настройках».');
+    await expect(setup).toHaveTextContent('Нажмите «Сохранить настройки агента».');
+    await expect(setup).toHaveTextContent('После входа в другой аккаунт нажмите «Проверить агента и лимиты».');
     await userEvent.clear(search);
     await userEvent.type(search, 'Подготовка приложения и вход');
     const environment = canvasElement.querySelector('#environment-check');

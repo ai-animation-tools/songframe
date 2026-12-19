@@ -59,7 +59,7 @@
 | Страница | Назначение |
 | --- | --- |
 | [`JobsPage`](../frontend/src/renderer/pages/JobsPage/JobsPage.tsx) | Журнал заданий: общая хронология заданий агентов и инструментов по проектам — состояние, журнал, отмена и повтор задания агента, предупреждение о сбое прошлого сеанса и сохранение отчёта диагностики. |
-| [`ComponentsPage`](../frontend/src/renderer/pages/ComponentsPage/ComponentsPage.tsx) | Компоненты: состояние FFmpeg/ffprobe, ONNX Runtime и моделей, их установка кнопкой или выбор уже имеющихся. |
+| [`ToolsPage`](../frontend/src/renderer/pages/ToolsPage/ToolsPage.tsx) | Инструменты объединяют состояние аккаунтов, установку компонентов и диагностику. |
 
 Сервисы и окна в `internal/app`: [`internal/app/shell.go`](../internal/app/shell.go), [`internal/app/jobs.go`](../internal/app/jobs.go), [`internal/app/components.go`](../internal/app/components.go), [`internal/app/component_connect.go`](../internal/app/component_connect.go), [`internal/app/component_picker.go`](../internal/app/component_picker.go), [`internal/app/updates.go`](../internal/app/updates.go).
 
@@ -195,7 +195,6 @@
 | [`internal/verifyassetreplay`](../internal/verifyassetreplay) | Проверяет воспроизведение всех принятых комплектов планов из индекса assets/shots/manifest.json (инструмент verify_asset_replay). |
 | [`internal/videoreview`](../internal/videoreview) | Проверяет полученное видео агентом: кадры по PTS, сверка с утверждёнными опорами и отчёт с наблюдениями (videoReview.view/start/cancel). |
 | [`internal/contactsheet`](../internal/contactsheet) | Собирает техническую сводку полученного видео для быстрого просмотра (инструмент contact_sheet). |
-| [`internal/dashboard`](../internal/dashboard) | Собирает дашборд сцен: по каждому плану сценария собирается всё, что о нём известно в проекте, в одну карточку: постановка и строка песни, положение на шкале, комплект в assets (оригинал против принятого монтажа, рецепт, промпт, входы), пакеты с опорами (production.ViewProduction), карточка аниматика, состояние героев до и после (scenario.ProjectBrief). |
 | [`internal/checks`](../internal/checks) | Запускает проверки проекта (checks.list/run/runAll) заданиями общего менеджера с журналом и кодом завершения. |
 | [`internal/checkassets`](../internal/checkassets) | Проверяет все выбранные комплекты assets/shots/M*/manifest.json проекта (assetpackage.ValidatePackage) и печатает сводку по их числу. |
 | [`internal/checkworkspace`](../internal/checkworkspace) | Проверяет согласованность рабочего дерева проекта после приёмки: карточки и квитанция карточек, лишние пакеты plan/batches и plan/awaiting, пустые папки; готовые экспорты, пробы и материалы ручного монтажа не считаются остатками. |
@@ -203,7 +202,6 @@
 | Страница | Назначение |
 | --- | --- |
 | [`ProductionPage`](../frontend/src/renderer/pages/ProductionPage/ProductionPage.tsx) | Производство: список планов и путь выбранного плана с решениями, просмотром материалов запроса и подтверждением платной отправки. |
-| [`ScenesPage`](../frontend/src/renderer/pages/ScenesPage/ScenesPage.tsx) | Дашборд сцен: сводка, шкала, сетка карточек, подробности плана (постановка и состояние до и после) и отбор сцен для ручного монтажа. |
 | [`SpendPage`](../frontend/src/renderer/pages/SpendPage/SpendPage.tsx) | «Расход»: деньги клипа по журналу расходов. |
 | [`ChecksPage`](../frontend/src/renderer/pages/ChecksPage/ChecksPage.tsx) | Панель проверок: инструменты комплекса, проба стыков и текущие результаты. |
 
@@ -257,10 +255,10 @@
 | --- | --- |
 | [`internal/agents`](../internal/agents) | Ведёт внешних текстовых агентов SongFrame (Codex и Claude Code): реестр исполнителей, глобальный выбор агента в settings.json, диагностику программы (поиск, версия, вход), сведения аккаунта и каталог моделей, аргументы и потоковые протоколы обоих CLI, задания с историей, отменой дерева процессов и вложениями изображений, а также явный выбор исполнителей ИИ (ai.access). |
 | [`internal/promptlog`](../internal/promptlog) | Ведёт журнал отправок проекта plan/prompt-log: что приложение отправило агенту или платному сервису генерации и что получило в ответ, включая ошибки, отмену и прерывание. |
-| [`internal/providers`](../internal/providers) | Слой провайдеров медиа приложения: адаптеры, каталог моделей, вход и строки страницы «Среда». |
+| [`internal/providers`](../internal/providers) | Слой провайдеров медиа приложения: адаптеры, каталог моделей, вход и строки страницы «Инструменты». |
 | [`internal/providers/agentexec`](../internal/providers/agentexec) | Задаёт контракты исполнителей провайдера-агента — опор (Executor, Images) и изображений референса проекта (CoverRunner); провайдер-агент — тот, чью генерацию исполняет программа-агент из реестра (MediaProviderInfo.executor). |
 | [`internal/providers/codex`](../internal/providers/codex) | Адаптер провайдера изображений Codex: опоры и референсы проекта рисует программа-агент из реестра (internal/agents), отдельной программы провайдера нет. |
-| [`internal/providers/kling`](../internal/providers/kling) | Адаптер провайдера генерации изображений и видео Kling: правила и проверка запроса (включая правку готового видео), каталог возможностей моделей, оценка цены, остаток кредитов и вход, строка страницы «Среда», сохранённые образы (элементы библиотеки аккаунта), отправка, опрос задания и скачивание оригинала через MCP-клиент internal/providers/kling/mcp. |
+| [`internal/providers/kling`](../internal/providers/kling) | Адаптер провайдера генерации изображений и видео Kling: правила и проверка запроса (включая правку готового видео), каталог возможностей моделей, оценка цены, остаток кредитов и вход, строка страницы «Инструменты», сохранённые образы (элементы библиотеки аккаунта), отправка, опрос задания и скачивание оригинала через MCP-клиент internal/providers/kling/mcp. |
 | [`internal/providers/kling/mcp`](../internal/providers/kling/mcp) | Клиент MCP-сервера Kling на стандартной библиотеке Go: вход OAuth, хранение и обновление токенов, вызовы инструментов и загрузка файлов. |
 | [`internal/providers/kling/cmd/klingprobe`](../internal/providers/kling/cmd/klingprobe) | Klingprobe — инструмент разработчика для проб сервиса генерации вне производства приложения: объявления моделей, остаток кредитов, загрузка файлов, отправка одного запроса по файлу пробы (видео или изображение), ожидание результата со скачиванием и лист сравнения картинок. |
 | [`internal/mediaproviders`](../internal/mediaproviders) | Go-часть реестра провайдеров медиа (frontend/src/shared/media-providers.ts). |
@@ -275,8 +273,6 @@
 | Страница | Назначение |
 | --- | --- |
 | [`SettingsPage`](../frontend/src/renderer/pages/SettingsPage/SettingsPage.tsx) | Настройки приложения: агент (выбор, модель, проверка программы и аккаунт), покупки у сервисов генерации для пересчёта расхода, переход к компонентам и обновление приложения. |
-| [`EnvironmentPage`](../frontend/src/renderer/pages/EnvironmentPage/EnvironmentPage.tsx) | Проверка среды: что найдено, чего не хватает и для чего это нужно, вход к платным провайдерам медиа и остаток их кредитов; встроенные ресурсы приложения. |
-| [`PromptLogPage`](../frontend/src/renderer/pages/PromptLogPage/PromptLogPage.tsx) | «Отправки»: что приложение отправило агенту и сервисам генерации в этом проекте и что получило в ответ, включая ошибки, остановленные и прерванные отправки. |
 
 Сервисы и окна в `internal/app`: [`internal/app/agents.go`](../internal/app/agents.go), [`internal/app/providers.go`](../internal/app/providers.go), [`internal/app/promptlog.go`](../internal/app/promptlog.go), [`internal/app/saved_looks.go`](../internal/app/saved_looks.go).
 

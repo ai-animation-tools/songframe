@@ -38,6 +38,7 @@ export interface Place {
 export interface Record {
     "schema_version": number;
     "id": string;
+    "jobId"?: string;
     "kind": string;
     "title": string;
     "executor": string;
@@ -56,10 +57,13 @@ export interface Record {
 }
 
 /**
- * Summary — строка списка страницы: без полных текстов, с их длиной.
+ * Summary — строка журнала заданий без полных текстов. JobID связывает платную отправку
+ * с заданием производства. У агента номер записи уже совпадает с номером задания.
  */
 export interface Summary {
     "id": string;
+    "jobId"?: string;
+    "promptMatch"?: boolean;
     "kind": string;
     "title": string;
     "executor": string;

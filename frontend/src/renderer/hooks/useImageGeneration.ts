@@ -3,7 +3,7 @@ import { sourcesTexts } from '@shared/texts/sources';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReferenceImageGenerationInput } from '@shared/reference-image-generation';
 import type { CoverGenerationApproval, CoverGenerationSession, ImageGenerationArchiveAttempt } from '@shared/cover-generation';
-import type { ReferenceView } from '@shared/types';
+import type { PromptLogPlace, ReferenceView } from '@shared/types';
 import { MEDIA_PROVIDERS } from '@shared/media-providers';
 import { priceAllowsGeneration } from '@shared/generation-consent';
 import { aiActionProblem } from '@shared/ai-access';
@@ -24,7 +24,7 @@ export interface ImageGenerationResult {
   view?: ReferenceView | null;
 }
 
-export function useImageGeneration(project: string, referenceInput?: ReferenceImageGenerationInput) {
+export function useImageGeneration(project: string, referenceInput?: ReferenceImageGenerationInput, place: PromptLogPlace = { page: 'cast' }) {
   const api = window.api.referenceImages;
   const { describeError, notify, aiAccess } = useApp();
   // Референс готовит провайдер изображений проекта; выбранный агент на неё не влияет.
@@ -122,12 +122,12 @@ export function useImageGeneration(project: string, referenceInput?: ReferenceIm
     async (sessionId: string): Promise<CoverGenerationSession | null> => {
       if (currentBlock.current) throw new Error(currentBlock.current);
       setPreparedSha(null);
-      const next = await api.prepare(sessionId);
+      const next = await api.prepare(sessionId, place);
       if (!update(next)) return null;
       setPreparedSha(next.requestSha);
       return next;
     },
-    [api, update]
+    [api, update, place]
   );
 
   /** Референс сохраняет точный текст редактора, включая краевые пробелы. */

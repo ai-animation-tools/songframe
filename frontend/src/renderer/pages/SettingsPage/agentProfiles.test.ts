@@ -8,7 +8,14 @@ import { useAgentSettings } from './useAgentSettings';
 import { useAgentAccount } from './useAgentAccount';
 
 vi.mock('react', async (original) => ({ ...(await original<typeof React>()), ...(await import('../../testing/hookHarness')).hookMocks }));
-const app = { notify: vi.fn(), describeError: String, setAgentProvider: vi.fn(), invalidateAiAccess: vi.fn(), refreshAiAccess: vi.fn(async () => undefined) };
+const app = {
+  online: true,
+  notify: vi.fn(),
+  describeError: String,
+  setAgentProvider: vi.fn(),
+  invalidateAiAccess: vi.fn(),
+  refreshAiAccess: vi.fn(async () => undefined)
+};
 vi.mock('../../state', () => ({ useApp: () => app }));
 
 const codex = { provider: 'codex', model: 'model-a' } as const;
@@ -22,6 +29,7 @@ function localAgents() {
     getProviderSettings: vi.fn(agents.getProviderSettings!),
     saveSettings: vi.fn(agents.saveSettings!),
     check: vi.fn(agents.check!),
+    models: vi.fn(agents.models!),
     account: vi.fn(agents.account!)
   };
 }
@@ -29,6 +37,7 @@ let agents: ReturnType<typeof localAgents>;
 let harness: HookHarness;
 beforeEach(() => {
   vi.clearAllMocks();
+  app.online = true;
   agents = localAgents();
   harness = new HookHarness();
   vi.stubGlobal('window', { api: { agents } });
@@ -39,7 +48,12 @@ afterEach(() => {
 });
 
 describe('защита профиля при смене агента', () => {
-  const form = () => harness.render(useAgentSettings);
+  const form = () =>
+    harness.render(() => {
+      const state = useAgentSettings();
+      const account = useAgentAccount(state.settings, !state.loading && !state.profileLoading && !state.profileError && !state.loadError);
+      return { ...state, check: account.refresh };
+    });
 
   it('до чтения и после отказа не проверяет и не записывает пустой профиль', async () => {
     const read = deferred<AgentSettings | null>();
@@ -47,17 +61,21 @@ describe('защита профиля при смене агента', () => {
     form();
     await settle();
     form().change({ provider: 'claude' });
+    agents.account.mockClear();
+    agents.models.mockClear();
     expect(agents.getProviderSettings).toHaveBeenCalledExactlyOnceWith('claude');
     expect(form().profileLoading).toBe(true);
     await form().save();
-    await form().check();
+    form().check();
     const reason = new Error('Чтение прервано');
     read.reject(reason);
     await settle();
     expect(form()).toMatchObject({ profileLoading: false, profileError: String(reason) });
     await form().save();
-    await form().check();
+    form().check();
     expect(agents.check).not.toHaveBeenCalled();
+    expect(agents.account).not.toHaveBeenCalled();
+    expect(agents.models).not.toHaveBeenCalled();
     expect(agents.saveSettings).not.toHaveBeenCalled();
     expect(app.invalidateAiAccess).not.toHaveBeenCalled();
     expect(await agents.getSettings!()).toEqual(codex);
@@ -110,6 +128,46 @@ describe('сведения аккаунта принадлежат текуще�
     expect(show({ ...claude, model: 'changed' })).toMatchObject({ result: { provider: 'claude' }, loading: false, failed: false });
     expect(agents.account.mock.calls).toEqual([[{ provider: 'codex' }], [{ provider: 'claude' }]]);
     expect(agents.saveSettings).not.toHaveBeenCalled();
+  });
+
+  it('проверяет через аккаунт один раз, обновляет каталог и доступ, не записывает модель черновика', async () => {
+    show(codex);
+    await settle();
+    const draft = { ...codex, model: 'draft' };
+    const manual = show(draft);
+    expect(agents.account).toHaveBeenCalledOnce();
+    expect(agents.models).toHaveBeenCalledOnce();
+    agents.account.mockClear();
+    agents.models.mockClear();
+    manual.refresh();
+    show(draft).refresh();
+    await settle();
+    expect(show(draft).result?.diagnostic.authorization).toBe('authenticated');
+    expect(agents.account).toHaveBeenCalledExactlyOnceWith({ provider: 'codex' });
+    expect(agents.check).not.toHaveBeenCalled();
+    expect(agents.models).toHaveBeenCalledExactlyOnceWith({ provider: 'codex' });
+    expect(app.refreshAiAccess).toHaveBeenCalledOnce();
+    expect(agents.saveSettings).not.toHaveBeenCalled();
+    expect(await agents.getSettings!()).toEqual(codex);
+  });
+
+  it('без сети проверяет только программу, после подключения автоматически запрашивает аккаунт и каталог', async () => {
+    app.online = false;
+    show(codex).refresh();
+    await settle();
+    expect(show(codex)).toMatchObject({ result: null, local: { authorization: 'authenticated' }, loading: false });
+    expect(agents.check).toHaveBeenCalledExactlyOnceWith({ provider: 'codex' });
+    expect(agents.account).not.toHaveBeenCalled();
+    expect(agents.models).not.toHaveBeenCalled();
+    expect(app.refreshAiAccess).not.toHaveBeenCalled();
+    app.online = true;
+    expect(show(codex)).toMatchObject({ result: null, local: null, loading: true });
+    await settle();
+    expect(show(codex).result?.provider).toBe('codex');
+    expect(agents.account).toHaveBeenCalledOnce();
+    expect(agents.models).toHaveBeenCalledOnce();
+    app.online = false;
+    expect(show(codex)).toMatchObject({ result: null, local: null, loading: false });
   });
 
   it('при обновлении сразу скрывает прежние данные и позволяет повторить чтение после ошибки', async () => {

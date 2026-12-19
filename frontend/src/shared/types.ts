@@ -946,8 +946,12 @@ export interface PromptLogPlace {
   shot?: string;
 }
 
-/** Строка списка страницы «Отправки»: без полных текстов. */
+/** Отправка в журнале заданий: без полных текстов. */
 export interface PromptLogSummary {
+  /** Номер задания производства, если он сохранён при отправке. */
+  jobId?: string;
+  /** Запрос найден в промпте. Сам текст читается только при раскрытии. */
+  promptMatch?: boolean;
   id: string;
   kind: PromptLogKind;
   title: string;
@@ -964,6 +968,7 @@ export interface PromptLogSummary {
 
 /** Полная запись отправки: тексты очищены от секретов и ограничены по длине (truncated). */
 export interface PromptLogRecord {
+  jobId?: string;
   id: string;
   kind: PromptLogKind;
   title: string;
@@ -1463,66 +1468,6 @@ export interface AnimaticView {
   shots: AnimaticShot[];
   /** Карточки plan/animatic/cards нарисованы по текущему реестру. */
   cardsFresh: boolean;
-  problems: string[];
-}
-
-/** Дашборд сцен: всё известное о плане в одной карточке; только чтение. */
-export interface DashboardShot {
-  /** Источник материала по актуальному сценарию; история принятого комплекта не меняет выбор. */
-  derivedFrom: string | null;
-  id: string;
-  title: string;
-  sequenceTitle: string;
-  original: string;
-  start: number;
-  end: number;
-  frames: number;
-  camera: string;
-  action: string;
-  continuity: string;
-  notes: string;
-  lipsync: boolean;
-  references: { id: string; name: string; imagePath: string | null }[];
-  state: ShotProductionState;
-  stageLabel: string;
-  /** Комплект в assets/shots: оригинал против принятого монтажа, рецепт, промпт, входы. */
-  asset: {
-    dir: string;
-    video: string | null;
-    original: string | null;
-    originalMedia: string | null;
-    edit: AssetEdit;
-    prompt: string | null;
-    request: { provider: string; model: string; parameters: Record<string, unknown> } | null;
-    inputs: { path: string; role: string }[];
-    lipsync: boolean;
-    audio: string | null;
-  } | null;
-  /** Последний пакет плана, если комплекта ещё нет. */
-  package: {
-    dir: string;
-    stageLabel: string;
-    prompt: string | null;
-    request: { model: string; parameters: Record<string, unknown>; downloads: string[] } | null;
-    preview: string[];
-  } | null;
-  packagesCount: number;
-  /** Картинка карточки: опора или кадр видео принятого комплекта, без комплекта — опора попытки или карточка аниматика. */
-  thumbnail: string | null;
-  /** Метка версии картинки комплекта для адреса; null у опоры попытки и карточки аниматика. */
-  thumbnailVersion?: string | null;
-  /** Опоры: входы принятого запроса или кандидаты и принятые опоры последнего пакета. */
-  keyframes: { imagePath: string; label: string; approved: boolean }[];
-  cardPath: string | null;
-  animaticMedia: 'video' | 'card' | 'keyframes' | null;
-  /** Состояние и его строки с подписями из словаря свойств (как во врезке непрерывности). */
-  before: { state: EntityState; lines: string[]; checklist: string[] } | null;
-  after: { state: EntityState; lines: string[]; checklist: string[] } | null;
-}
-
-export interface DashboardView {
-  shots: DashboardShot[];
-  summary: { total: number; completed: number; stale: number; progress: number; planned: number; duration: number; completedSeconds: number };
   problems: string[];
 }
 

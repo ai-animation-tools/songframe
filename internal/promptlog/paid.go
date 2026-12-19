@@ -15,11 +15,11 @@ import (
 // (номер генерации, списание, отказ) или причину сбоя. Ошибка при отмене — cancelled;
 // успешный возврат отправки остаётся completed. Сбой записи журнала не мешает отправке:
 // он пишется в лог процесса.
-func PaidSubmit(ctx context.Context, project, requestDir string, place *Place, submit func() error) error {
+func PaidSubmit(ctx context.Context, project, requestDir string, place *Place, jobID string, submit func() error) error {
 	id := NewID("paid")
 	record, ok := paidRecord(project, requestDir)
 	if ok {
-		record.ID, record.Place = id, place
+		record.ID, record.Place, record.JobID = id, place, jobID
 		if err := Begin(project, record); err != nil {
 			log.Printf("Не удалось записать платную отправку в журнал проекта: %v", err)
 			ok = false

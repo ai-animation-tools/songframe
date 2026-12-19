@@ -158,11 +158,11 @@ func (r *coverRoutes) sessionProject(id string) *string {
 }
 
 // prepare — маршрут prepare: доступ, затем подготовка следующей попытки и цены без отправки.
-func (r *coverRoutes) prepare(ctx context.Context, id string) (covergen.Session, error) {
+func (r *coverRoutes) prepare(ctx context.Context, id string, place agents.Place) (covergen.Session, error) {
 	if err := r.access.RequireAccess(ctx, r.sessionProject(id), agents.KindImage); err != nil {
 		return covergen.Session{}, err
 	}
-	return wire.Done(r.generator.Prepare(id))
+	return wire.Done(r.generator.Prepare(id, &place))
 }
 
 // generate — маршрут generate: доступ, затем запуск по согласию на показанный запрос.

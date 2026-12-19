@@ -192,7 +192,7 @@ export const Invalid: Story = {
   parameters: { songframe: workflowPanelOptions('invalid') },
   play: async (context) => {
     const dialog = await openProposal(context);
-    await expect(dialog.getByText('В ответе нет плана опор.')).toBeInTheDocument();
+    await expect(dialog.getByRole('alert')).toHaveTextContent('В ответе нет плана опор.');
     await expect(dialog.getByRole('button', { name: proposalLabels.apply })).toBeDisabled();
     await confirm(context, 'discard');
     await closed(context);

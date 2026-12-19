@@ -63,30 +63,42 @@ export const Configured: Story = {
     const screen = within(canvasElement.ownerDocument.body);
     await waitFor(() => expect(canvas.getByRole('radio', { name: new RegExp(codex) })).toBeChecked());
     await expect(canvas.getByRole('combobox', { name: commonTexts.model })).toHaveValue('gpt-5.5');
-    // Аккаунт читается сразу после загрузки профиля: email и предупреждение о почти исчерпанном лимите.
-    await expect(await canvas.findByText(SETTINGS_STORY_EMAIL)).toBeVisible();
-    await expect(canvas.getByText(settingsTexts.limitAlmostExhausted(technicalTexts.percent('9')))).toBeVisible();
-    // Блок обновления показывает установленную версию.
+    // На первом чтении видны оба остатка, а личные данные и версия скрыты.
+    await expect(await canvas.findByText(settingsTexts.remaining(settingsTexts.limitAlmostExhausted(technicalTexts.percent('9'))))).toBeVisible();
+    await expect(canvas.getByRole('progressbar', { name: '5 ч' })).toHaveAttribute('aria-valuenow', '58');
+    await expect(canvas.getByText(settingsTexts.authenticated)).toBeVisible();
+    await expect(canvas.getByRole('button', { name: settingsTexts.accountDetails })).toHaveAttribute('aria-expanded', 'false');
+    await expect(canvas.getByText(SETTINGS_STORY_EMAIL)).not.toBeVisible();
     await expect(await canvas.findByText(updatesTexts.currentVersion({ version: '1.0.0' }))).toBeVisible();
 
-    await userEvent.click(canvas.getByRole('button', { name: new RegExp(`^${commonTexts.check}$`) }));
-    await expect(await canvas.findByText(settingsTexts.diagnosticsTitle)).toBeVisible();
+    // Проверка не сохраняет и не заменяет вручную введённую модель.
+    const model = canvas.getByRole('combobox', { name: commonTexts.model });
+    await userEvent.clear(model);
+    await userEvent.type(model, 'draft-model');
+    await userEvent.click(canvas.getByRole('button', { name: settingsTexts.checkAgentAndLimits }));
+    await expect(await canvas.findByText(settingsTexts.authenticated)).toBeVisible();
+    await expect(model).toHaveValue('draft-model');
+    await expect(await window.api.agents.getSettings()).toMatchObject(CONFIGURED.agent);
+    await userEvent.click(canvas.getByRole('button', { name: settingsTexts.accountDetails }));
+    await waitFor(() => expect(canvas.getByText(SETTINGS_STORY_EMAIL)).toBeVisible());
     await expect(canvas.getByText(settingsTexts.version('codex-cli 0.160.0'))).toBeVisible();
-    await expect(canvas.getByText(settingsTexts.authorization(settingsTexts.authenticated))).toBeVisible();
+    await expect(canvas.getByText(settingsTexts.executable('/mock/bin/codex'))).toBeVisible();
+    await expect(canvas.getByText('Plus')).toBeVisible();
 
-    // Смена агента читает его собственный профиль, итог прежней проверки сбрасывается.
+    // Смена агента читает его собственный профиль и скрывает сведения предыдущего.
     await userEvent.click(await agentRadio(canvasElement, claude));
     await waitFor(() => expect(canvas.getByRole('combobox', { name: commonTexts.model })).toHaveValue('opus'));
-    await expect(canvas.queryByText(settingsTexts.diagnosticsTitle)).not.toBeInTheDocument();
+    await expect(canvas.queryByText(settingsTexts.version('codex-cli 0.160.0'))).not.toBeInTheDocument();
+    await expect(await canvas.findByRole('button', { name: settingsTexts.accountDetails })).toHaveAttribute('aria-expanded', 'false');
 
     await expect(await window.api.agents.getSettings()).toMatchObject(CONFIGURED.agent);
     await userEvent.click(canvas.getByRole('button', { name: settingsTexts.saveAgent }));
-    await expect(await screen.findByText(settingsTexts.saved)).toBeVisible();
+    await waitFor(() => expect(screen.getByText(settingsTexts.saved)).toBeVisible());
     await expect(await window.api.agents.getSettings()).toMatchObject({ provider: 'claude', model: 'opus' });
     await expect(canvas.getByRole('radio', { name: new RegExp(claude) })).toBeChecked();
 
     await userEvent.click(canvas.getByRole('link', { name: componentTexts.open }));
-    await expect(canvas.getByTestId('story-route')).toHaveTextContent('/components');
+    await expect(canvas.getByTestId('story-route')).toHaveTextContent('/tools/components');
   }
 };
 
@@ -105,13 +117,60 @@ export const WithoutAgent: Story = {
     await waitFor(async () => expect(await agentRadio(canvasElement, claude)).toBeDisabled());
     await expect(canvas.getByText(settingsTexts.missingAgent)).toBeVisible();
     // Без выбранного агента проверку запустить нельзя, а модель не показывается.
-    await expect(canvas.getByRole('button', { name: new RegExp(`^${commonTexts.check}$`) })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: settingsTexts.checkAgentAndLimits })).toBeDisabled();
     await expect(canvas.queryByRole('combobox', { name: commonTexts.model })).not.toBeInTheDocument();
 
     // Найденный агент без входа: проверка и панель аккаунта показывают отсутствие входа.
     await userEvent.click(await agentRadio(canvasElement, codex));
-    await userEvent.click(canvas.getByRole('button', { name: new RegExp(`^${commonTexts.check}$`) }));
-    await expect(await canvas.findByText(settingsTexts.authorization(settingsTexts.unauthenticated))).toBeVisible();
+    await expect(await canvas.findByText(settingsTexts.unauthenticated)).toBeVisible();
+    await expect(canvas.getByText(AGENT_PROVIDERS.codex.loginCommand)).toBeVisible();
+    await expect(canvas.getByText(settingsTexts.limitsUnknown)).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: settingsTexts.checkAgentAndLimits }));
+    await expect(await canvas.findByText(settingsTexts.unauthenticated)).toBeVisible();
+  }
+};
+
+export const AgentOffline: Story = {
+  name: 'Агент · локальная проверка без сети',
+  parameters: { songframe: { shell: 'page', route: '/settings', app: { online: false }, createApi: withUpdates(CONFIGURED) } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(settingsTexts.offline)).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: settingsTexts.checkAgent }));
+    await expect(await canvas.findByText(settingsTexts.authenticated)).toBeVisible();
+    await expect(canvas.queryByRole('progressbar', { name: '5 ч' })).not.toBeInTheDocument();
+    await expect(canvas.queryByText(SETTINGS_STORY_EMAIL)).not.toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: settingsTexts.saveAgent })).toBeEnabled();
+  }
+};
+
+export const AgentRetry: Story = {
+  name: 'Агент · ошибка чтения и повторная проверка',
+  parameters: {
+    songframe: {
+      shell: 'page',
+      route: '/settings',
+      createApi: () => {
+        const api = withUpdates(CONFIGURED)();
+        const account = api.agents!.account!;
+        let first = true;
+        api.agents!.account = async (settings) => {
+          if (!first) return account(settings);
+          first = false;
+          throw new Error('Служебное сообщение');
+        };
+        return api;
+      }
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(settingsTexts.checkFailed)).toBeVisible();
+    await expect(canvas.queryByText('Служебное сообщение')).not.toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: settingsTexts.checkAgentAndLimits }));
+    await expect(await canvas.findByRole('progressbar', { name: '5 ч' })).toHaveAttribute('aria-valuenow', '58');
+    await expect(canvas.getByText(settingsTexts.authenticated)).toBeVisible();
+    await expect(canvas.queryByText(settingsTexts.checkFailed)).not.toBeInTheDocument();
   }
 };
 

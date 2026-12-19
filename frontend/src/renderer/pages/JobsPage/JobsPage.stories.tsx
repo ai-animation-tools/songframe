@@ -9,8 +9,8 @@ import { draftDialogOptions, retryJob } from '../../testing/dialogDraftStories';
 import { checkDraftDialog } from '../../testing/dialogDraftPlay';
 import { formatDateTime } from '../../format';
 import { JobsPage } from './JobsPage';
-import { createAgentListStory, createJobHistoryStory, createToolLogStory } from '../../testing/jobHistoryStories';
-const meta = { title: 'Страницы/Задания', component: JobsPage, tags: ['!autodocs'], parameters: { songframe: draftDialogOptions(true) } } satisfies Meta<
+import { createAgentListStory, createJobHistoryStory, createToolLogStory, historyStoryJob } from '../../testing/jobHistoryStories';
+const meta = { title: 'Страницы/Журнал заданий', component: JobsPage, tags: ['!autodocs'], parameters: { songframe: draftDialogOptions(true) } } satisfies Meta<
   typeof JobsPage
 >;
 export default meta;
@@ -18,7 +18,10 @@ type Story = StoryObj<typeof meta>;
 export const PreserveDialogDraft: Story = {
   name: 'Черновик окна · случайное закрытие и явная отмена',
   tags: ['ci'],
-  play: ({ canvasElement }) => checkDraftDialog(canvasElement, 'retry', commonTexts.retry)
+  play: async ({ canvasElement }) => {
+    await userEvent.click(await within(canvasElement).findByText(retryJob.task));
+    await checkDraftDialog(canvasElement, 'retry', commonTexts.retry);
+  }
 };
 
 /** Страница журнала с локальной моделью диагностики: сбой прошлого сеанса задаётся параметром, сохранения считаются. */
@@ -91,6 +94,7 @@ export const SaveToolHistory: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByText(historyStoryJob.title));
     await userEvent.click(await canvas.findByRole('button', { name: componentsTexts.job.saveHistory }));
     await expect(canvas.getByRole('button', { name: componentsTexts.job.savingHistory })).toBeDisabled();
     historyModel.finish();
@@ -116,6 +120,7 @@ export const RetryToolLogRead: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByText(historyStoryJob.title));
     await expect(await canvas.findByText(jobsTexts.toolLogReadFailed({ reason: 'Временный отказ чтения.' }))).toBeVisible();
     await expect(canvas.queryByText(componentsTexts.job.emptyLog)).not.toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: commonTexts.retry }));
@@ -137,6 +142,7 @@ export const RetryAgentListRead: Story = {
     const canvas = within(canvasElement);
     const failure = jobsTexts.agentListReadFailed({ reason: 'Временный отказ списка.' });
     await expect(await canvas.findByText(failure)).toBeVisible();
+    await userEvent.click(await canvas.findByText(retryJob.task));
     await expect(canvas.getByText('Ответ уже получен.')).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: commonTexts.retry }));
     await expect(await canvas.findByText('Предыдущее предложение')).toBeVisible();

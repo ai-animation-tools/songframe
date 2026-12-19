@@ -1,4 +1,4 @@
-/** Тексты страницы «Отправки»: журнал промптов проекта агенту и сервисам генерации. */
+/** Отправки в журнале заданий: журнал промптов проекта агенту и сервисам генерации. */
 import type { PromptLogKind, PromptLogStatus } from '../types';
 import { navigationTexts } from './navigation';
 import { productionTexts } from './production';
@@ -8,7 +8,6 @@ const SCENARIO_PASSES: Record<string, string> = { treatment: 'части', scene
 const STAGE_TITLES: Record<string, string> = productionTexts.planPath.titles;
 
 export const promptLogTexts = {
-  heading: navigationTexts.pages.prompts,
   /** Заголовок отправки: служебные имена заданий агента — словами страницы. */
   title: (title: string): string => {
     const scene = /^ai-clip-scene:(M\d{2}(?:\.\d+)?):(\w+)$/.exec(title);
@@ -19,9 +18,6 @@ export const promptLogTexts = {
     return title;
   },
   count: ({ shown, total }: { shown: number; total: number }) => (shown === total ? `записей: ${total}` : `показано ${shown} из ${total}`),
-  kindFilter: 'Вид',
-  statusFilter: 'Итог',
-  all: 'Все',
   kinds: {
     agent: 'Агент',
     agent_images: 'Изображения агентом',
@@ -36,10 +32,8 @@ export const promptLogTexts = {
     interrupted: 'Прервано'
   } satisfies Record<PromptLogStatus, string>,
   paid: 'Платная',
-  empty:
-    'Отправок пока нет. Журнал пополняется сам, когда приложение отправляет промпт агенту или запрос сервису генерации, включая ошибки и остановленные задания.',
-  emptyFiltered: 'Под выбранные условия отправок нет.',
-  resetFilters: 'Сбросить фильтры',
+  openProject: ({ project, action }: { project: string; action: string }) => `Открыть проект «${project}» · ${action}`,
+  opening: 'Проект открывается.',
   loading: 'Загрузка записи',
   loadFailed: ({ reason }: { reason: string }) => `Не удалось прочитать журнал отправок: ${reason}`,
   missing: 'Запись не найдена: возможно, её удалили из папки проекта.',
@@ -59,5 +53,5 @@ export const promptLogTexts = {
   truncated: 'Часть текста обрезана: журнал хранит не больше 256 КиБ на поле.',
   generation: ({ id }: { id: string }) => `Генерация ${id}`,
   amount: ({ text }: { text: string }) => `Списано: ${text}`,
-  noRead: 'Сведения ниже только для чтения: повторной отправки отсюда нет.'
+  sendStatus: ({ status }: { status: string }) => `Отправка · ${status}`
 } as const;

@@ -20,7 +20,7 @@ describe('Обвязка статьи справки', () => {
     category: 'Тест',
     aliases: ['секрет <b>'],
     description: 'Проверьте на странице «Проекты».',
-    example: 'Откройте страницу «Среда».'
+    example: 'Откройте страницу «Инструменты».'
   };
   const render = (words: string[], article: GlossaryEntry = entry): string =>
     renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/help'] }, createElement(GlossaryItem, { entry: article, words })));
@@ -28,10 +28,10 @@ describe('Обвязка статьи справки', () => {
   it('сохраняет пробелы целых фраз, ссылки и безопасную подсветку синонима', () => {
     const html = render(['секрет']);
     const plain = html.replace(/<style[^>]*>[\s\S]*?<\/style>/g, '').replace(/<[^>]*>/g, '');
-    expect(plain).toBe('Название &lt;&amp;&gt;Также называется: секрет &lt;b&gt;Проверьте на странице «Проекты».Например: Откройте страницу «Среда».');
+    expect(plain).toBe('Название &lt;&amp;&gt;Также называется: секрет &lt;b&gt;Проверьте на странице «Проекты».Например: Откройте страницу «Инструменты».');
     expect([...html.matchAll(/<a [^>]*href="([^"]*)"[^>]*>(.*?)<\/a>/g)].map((match) => [match[1], match[2]])).toEqual([
       ['/projects', '«Проекты»'],
-      ['/environment', '«Среда»']
+      ['/tools', '«Инструменты»']
     ]);
     expect(html).not.toContain('<b>');
   });

@@ -170,7 +170,7 @@ export function workflowPanelOptions(mode: WorkflowPanelMode = 'empty', generate
       agentProvider: mode === 'missing' ? null : 'codex',
       aiAccess:
         mode === 'missing'
-          ? { ...storyAccess, agent: { ...storyAccess.agent, selected: false, available: false, message: 'Выберите агента на странице «Среда».' } }
+          ? { ...storyAccess, agent: { ...storyAccess.agent, selected: false, available: false, message: 'Выберите агента на странице «Настройки».' } }
           : { ...storyAccess, image: { ...storyAccess.image, provider: TEST_AGENT_PROVIDER } }
     },
     createApi: () => {
@@ -445,7 +445,8 @@ export function workflowPanelOptions(mode: WorkflowPanelMode = 'empty', generate
                 : after.stage === 'prompt'
                   ? after.prompt
                   : after.stage === 'frames'
-                    ? `Кандидат ${after.images[0]?.id}; K01 сохранена`
+                    ? `Кандидат ${after.images[0]?.id}; K01 сохранена` +
+                      (after.images.some(({ id }) => !model.view.approvedFrameIds.includes(id)) ? '. Согласование требуется отдельно' : '')
                     : 'Материалы сохранены';
             model.view = {
               ...model.view,

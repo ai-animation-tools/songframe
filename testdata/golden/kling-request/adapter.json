@@ -158,14 +158,14 @@
       "request": "{\"kind\": \"video\", \"command\": \"image_to_video\", \"model\": \"test-model\", \"outputs\": 1, \"parameters\": {\"duration\": 6, \"resolution\": \"1080p\", \"imageCount\": 1, \"enable_audio\": false}, \"prompt\": {\"path\": \"prompt.txt\", \"sha256\": \"x\"}, \"inputs\": [{\"flag\": \"input\", \"slot\": \"image_1\", \"path\": \"inputs/01.png\", \"role\": \"first\", \"sha256\": \"y\"}]}",
       "state": "{\"status\": \"submitting\", \"task_trace_id\": \"0190-trace\"}",
       "timeout": "60",
-      "script": "{\"upload\": {\"01.png\": {\"return\": \"https://cdn.test/01.png\"}}, \"call\": {\"image_to_video\": {\"raise\": \"AuthRequired\", \"message\": \"Войдите в Kling на странице «Среда».\"}}}",
+      "script": "{\"upload\": {\"01.png\": {\"return\": \"https://cdn.test/01.png\"}}, \"call\": {\"image_to_video\": {\"raise\": \"AuthRequired\", \"message\": \"Войдите в Kling на странице «Инструменты».\"}}}",
       "files": "{\"prompt.txt\": \"LS1tb2RlbCBBIHNpbmdsZSB0YWtlLiAkKHRvdWNoIFgpIGBjbWRgDQrQktGC0L7RgNCw0Y8g0YHRgtGA0L7QutCwLg==\", \"inputs/01.png\": \"iVBORyBleGFjdCBpbnB1dCBieXRlcw==\"}",
       "credentials": true
     },
     "expected": {
       "error": {
         "type": "отправка не начиналась",
-        "message": {"key": "notSubmitted", "reason": "Войдите в Kling на странице «Среда»."}
+        "message": {"key": "notSubmitted", "reason": "Войдите в Kling на странице «Инструменты»."}
       },
       "log": "[[\"session\", 60, \"0190-trace\"], [\"initialize\"], [\"upload\", \"01.png\"], [\"call\", \"image_to_video\", {\"model\": \"test-model\", \"arguments\": [{\"name\": \"prompt\", \"value\": \"--model A single take. $(touch X) `cmd`\\r\\nВторая строка.\"}, {\"name\": \"duration\", \"value\": \"6\"}, {\"name\": \"enable_audio\", \"value\": \"false\"}, {\"name\": \"imageCount\", \"value\": \"1\"}, {\"name\": \"resolution\", \"value\": \"1080p\"}], \"rationale\": \"\", \"inputs\": [{\"name\": \"image_1\", \"inputType\": \"URL\", \"url\": \"https://cdn.test/01.png\"}]}, 300]]"
     }
@@ -261,14 +261,14 @@
       "request": "{\"kind\": \"video\", \"command\": \"image_to_video\", \"model\": \"test-model\", \"outputs\": 1, \"parameters\": {\"duration\": 6, \"resolution\": \"1080p\", \"imageCount\": 1, \"enable_audio\": false}, \"prompt\": {\"path\": \"prompt.txt\", \"sha256\": \"x\"}, \"inputs\": [{\"flag\": \"input\", \"slot\": \"image_1\", \"path\": \"inputs/01.png\", \"role\": \"first\", \"sha256\": \"y\"}]}",
       "state": "{\"status\": \"submitting\", \"task_trace_id\": \"0190-trace\"}",
       "timeout": "60",
-      "script": "{\"initialize\": {\"raise\": \"AuthRequired\", \"message\": \"Войдите в Kling на странице «Среда».\"}}",
+      "script": "{\"initialize\": {\"raise\": \"AuthRequired\", \"message\": \"Войдите в Kling на странице «Инструменты».\"}}",
       "files": "{\"prompt.txt\": \"LS1tb2RlbCBBIHNpbmdsZSB0YWtlLiAkKHRvdWNoIFgpIGBjbWRgDQrQktGC0L7RgNCw0Y8g0YHRgtGA0L7QutCwLg==\", \"inputs/01.png\": \"iVBORyBleGFjdCBpbnB1dCBieXRlcw==\"}",
       "credentials": true
     },
     "expected": {
       "error": {
         "type": "отправка не начиналась",
-        "message": {"key": "uploadFailed", "reason": "Войдите в Kling на странице «Среда»."}
+        "message": {"key": "uploadFailed", "reason": "Войдите в Kling на странице «Инструменты»."}
       },
       "log": "[[\"session\", 60, \"0190-trace\"], [\"initialize\"]]"
     }
@@ -1205,12 +1205,12 @@
     "description": "",
     "args": {
       "timeout": "60",
-      "script": "{\"call\": {\"query_membership_and_credits\": {\"raise\": \"AuthRequired\", \"message\": \"Войдите в Kling на странице «Среда».\"}}}",
+      "script": "{\"call\": {\"query_membership_and_credits\": {\"raise\": \"AuthRequired\", \"message\": \"Войдите в Kling на странице «Инструменты».\"}}}",
       "files": "{}",
       "credentials": true
     },
     "expected": {
-      "result": "{\"balance\": null, \"source\": \"Войдите в Kling на странице «Среда».\"}",
+      "result": "{\"balance\": null, \"source\": \"Войдите в Kling на странице «Инструменты».\"}",
       "log": "[[\"session\", 60, null], [\"call\", \"query_membership_and_credits\", null, null]]"
     }
   },
@@ -1280,12 +1280,12 @@
     "description": "",
     "args": {
       "timeout": "30",
-      "script": "{\"call\": {\"who_am_i\": {\"raise\": \"AuthRequired\", \"message\": \"Войдите в Kling на странице «Среда».\"}}}",
+      "script": "{\"call\": {\"who_am_i\": {\"raise\": \"AuthRequired\", \"message\": \"Войдите в Kling на странице «Инструменты».\"}}}",
       "files": "{}",
       "credentials": true
     },
     "expected": {
-      "result": "{\"status\": \"unauthenticated\", \"message\": \"Войдите в Kling на странице «Среда».\"}",
+      "result": "{\"status\": \"unauthenticated\", \"message\": \"Войдите в Kling на странице «Инструменты».\"}",
       "log": "[[\"session\", 30, null], [\"call\", \"who_am_i\", null, null]]"
     }
   },
@@ -1464,14 +1464,14 @@
     "args": {
       "kind": "\"video\"",
       "timeout": "60",
-      "script": "{\"tools\": {\"raise\": \"AuthRequired\", \"message\": \"Войдите в Kling на странице «Среда».\"}}",
+      "script": "{\"tools\": {\"raise\": \"AuthRequired\", \"message\": \"Войдите в Kling на странице «Инструменты».\"}}",
       "files": "{}",
       "credentials": true
     },
     "expected": {
       "error": {
         "type": "неверное значение",
-        "message": {"key": "catalogUnavailable", "reason": "Войдите в Kling на странице «Среда»."}
+        "message": {"key": "catalogUnavailable", "reason": "Войдите в Kling на странице «Инструменты»."}
       },
       "log": "[[\"session\", 60, null], [\"tools\"]]"
     }

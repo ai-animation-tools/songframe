@@ -36,12 +36,12 @@ describe('LinkedText', () => {
     ['Кастинг', '/project/cast'],
     ['Сценарий', '/project/scenario'],
     ['Производство', '/project/production'],
-    ['Планы', '/project/scenes'],
+    ['Компоненты', '/tools/components'],
     ['Монтаж пробы', '/project/montage'],
     ['Проверки', '/project/checks'],
     ['Аниматик', '/project/animatic'],
     ['Журнал заданий', '/jobs'],
-    ['Среда', '/environment'],
+    ['Инструменты', '/tools'],
     ['Настройки', '/settings'],
     ['Справка', '/help']
   ])('сохраняет название страницы «%s» и маршрут %s', (name, href) => {
@@ -58,7 +58,7 @@ describe('LinkedText', () => {
     ['Проверках', '/project/checks'],
     ['Аниматике', '/project/animatic'],
     ['Журнале заданий', '/jobs'],
-    ['Среде', '/environment'],
+    ['Инструментах', '/tools'],
     ['Настройках', '/settings'],
     ['Справке', '/help']
   ])('понимает падежную форму «%s» и ведёт на %s', (name, href) => {
@@ -90,26 +90,26 @@ describe('LinkedText', () => {
     expect(render('Обычный текст без отсылок.')).toBe('Обычный текст без отсылок.');
   });
 
-  it('ведёт к строке провайдера на странице «Среда», если он назван в том же предложении', () => {
-    expect(links(render('Войдите в Тестовый сервис на странице «Среда».'))).toEqual([{ href: '/environment?anchor=test', text: '«Среда»' }]);
+  it('ведёт к строке провайдера на странице «Инструменты», если он назван в том же предложении', () => {
+    expect(links(render('Войдите в Тестовый сервис на странице «Инструменты».'))).toEqual([{ href: '/tools?anchor=test', text: '«Инструменты»' }]);
     // Провайдер из соседнего предложения не определяет строку.
-    expect(links(render('Тестовый сервис доступен. Укажите папку на странице «Среда».'))[0].href).toBe('/environment');
+    expect(links(render('Тестовый сервис доступен. Укажите папку на странице «Инструменты».'))[0].href).toBe('/tools');
     // Сокращение «См.» не разрывает предложение.
-    expect(links(render('FFmpeg не найден: проверки недоступны. См. страницу «Среда».'))[0].href).toBe('/environment?anchor=ffmpeg');
+    expect(links(render('FFmpeg не найден: проверки недоступны. См. страницу «Инструменты».'))[0].href).toBe('/tools/components?anchor=ffmpeg');
   });
 
   it.each([
-    ['FFmpeg', '/environment?anchor=ffmpeg'],
-    ['ffprobe', '/environment?anchor=ffprobe']
+    ['FFmpeg', '/tools/components?anchor=ffmpeg'],
+    ['ffprobe', '/tools/components?anchor=ffmpeg']
   ])('находит строку зависимости %s на странице среды', (title, href) => {
-    expect(links(render(`Проверьте ${title} на странице «Среда».`))).toEqual([{ href, text: '«Среда»' }]);
+    expect(links(render(`Проверьте ${title} на странице «Инструменты».`))).toEqual([{ href, text: '«Инструменты»' }]);
   });
 
   it('учитывает порядок упоминаний, отдельные слова и границу строки в ссылке на среду', () => {
-    expect(links(render('Проверьте ffprobe и FFmpeg на странице «Среда».'))[0].href).toBe('/environment?anchor=ffprobe');
-    expect(links(render('Проверьте FFmpegX на странице «Среда».'))[0].href).toBe('/environment');
-    expect(links(render('Тестовый сервис доступен\nУкажите папку на странице «Среда».'))[0].href).toBe('/environment');
-    expect(links(render('Войдите в Тестовый сервис в «Среде».'))).toEqual([{ href: '/environment?anchor=test', text: '«Среде»' }]);
+    expect(links(render('Проверьте ffprobe и FFmpeg на странице «Инструменты».'))[0].href).toBe('/tools/components?anchor=ffmpeg');
+    expect(links(render('Проверьте FFmpegX на странице «Инструменты».'))[0].href).toBe('/tools');
+    expect(links(render('Тестовый сервис доступен\nУкажите папку на странице «Инструменты».'))[0].href).toBe('/tools');
+    expect(links(render('Войдите в Тестовый сервис в «Инструментах».'))).toEqual([{ href: '/tools?anchor=test', text: '«Инструментах»' }]);
   });
 
   it('без маршрутизатора сохраняет исходный текст и переданное оформление', () => {
@@ -119,8 +119,8 @@ describe('LinkedText', () => {
   });
 
   it('оформляет части текста и ссылки переданной функцией', () => {
-    const html = render('Откройте «Планы» сейчас', '/project', (value) => value.toUpperCase());
-    expect(links(html)).toEqual([{ href: '/project/scenes', text: '«ПЛАНЫ»' }]);
+    const html = render('Откройте «Сценарий» сейчас', '/project', (value) => value.toUpperCase());
+    expect(links(html)).toEqual([{ href: '/project/scenario', text: '«СЦЕНАРИЙ»' }]);
     expect(html).toContain('ОТКРОЙТЕ ');
   });
 });
@@ -149,6 +149,6 @@ describe('linkSegments и linkLocation', () => {
       pathname: '/project/production',
       search: '?shot=M01&anchor=a'
     });
-    expect(linkLocation({ path: '/environment' }, { pathname: '/project/scenes', search: '?shot=M01' })).toEqual({ pathname: '/environment', search: '' });
+    expect(linkLocation({ path: '/tools' }, { pathname: '/project/scenario', search: '?shot=M01' })).toEqual({ pathname: '/tools', search: '' });
   });
 });

@@ -1,7 +1,7 @@
 import { settingsTexts } from '@shared/texts/settings';
 /** Поля профиля доступны только после его загрузки; старые ответы не меняют новую форму. */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { AgentCheckResult, AgentSettings } from '@shared/agents';
+import type { AgentSettings } from '@shared/agents';
 import { useApp } from '../../state';
 import { completeInScope, RequestScope } from '../../hooks/requestScope';
 
@@ -13,8 +13,6 @@ export function useAgentSettings() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [checking, setChecking] = useState(false);
-  const [result, setResult] = useState<AgentCheckResult | null>(null);
   const scope = useRef(new RequestScope()).current;
   const ready = useRef(false);
   const savingNow = useRef(false);
@@ -50,8 +48,6 @@ export function useAgentSettings() {
       scope.invalidate();
       const current = scope.capture();
       setSettings(value);
-      setResult(null);
-      setChecking(false);
       setProfileError(null);
       if (!switching) {
         if (!value) ready.current = true;
@@ -82,8 +78,6 @@ export function useAgentSettings() {
     const current = scope.capture();
     invalidateAiAccess();
     setSaving(true);
-    setChecking(false);
-    setResult(null);
     try {
       await completeInScope(window.api.agents.saveSettings(settings), current, (saved) => {
         setSettings(saved);
@@ -99,20 +93,5 @@ export function useAgentSettings() {
     }
   };
 
-  const check = async (): Promise<void> => {
-    if (!settings || !ready.current || savingNow.current) return;
-    const current = scope.capture();
-    setChecking(true);
-    setResult(null);
-    try {
-      await completeInScope(window.api.agents.check(settings), current, setResult);
-      await refreshAiAccess();
-    } catch (error) {
-      if (current()) notify(describeError(error), 'error');
-    } finally {
-      if (current()) setChecking(false);
-    }
-  };
-
-  return { settings, change, loading, profileLoading, loadError, profileError, saving, checking, result, save, check };
+  return { settings, change, loading, profileLoading, loadError, profileError, saving, save };
 }

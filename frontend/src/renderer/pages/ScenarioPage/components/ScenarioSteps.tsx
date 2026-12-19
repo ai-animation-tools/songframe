@@ -14,7 +14,7 @@ import { hasCastImage, pendingStep, type ScenarioStep } from '../../../scenarioS
 import { unsavedDraftsReason } from '../shotNavigation';
 
 const t = scenarioTexts.steps;
-const names = { story: scenarioTexts.story.title, cast: navigationTexts.pages.cast, plans: navigationTexts.pages.scenes };
+const names = { story: scenarioTexts.story.title, cast: navigationTexts.pages.cast, plans: scenarioTexts.workflow.title };
 
 /** Ссылки меняют только якорь. Редакторы остаются открытыми, статус относится к сохранённым данным. */
 export function ScenarioSteps({

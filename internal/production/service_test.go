@@ -733,8 +733,8 @@ func TestDiscardAndPark(t *testing.T) {
 		t.Fatalf("отправок %d", e.paid())
 	}
 	// Платная отправка — ровно одна запись журнала отправок с промптом и номером генерации.
-	logged, err := promptlog.List(e.project)
-	if err != nil || len(logged) != 1 || !logged[0].Paid || logged[0].Status != promptlog.StatusCompleted || logged[0].Place == nil || logged[0].Place.Shot != "M03" {
+	logged, err := promptlog.List(e.project, "")
+	if err != nil || len(logged) != 1 || logged[0].JobID != info.ID || !logged[0].Paid || logged[0].Status != promptlog.StatusCompleted || logged[0].Place == nil || logged[0].Place.Shot != "M03" {
 		t.Fatalf("журнал отправок %+v %v", logged, err)
 	}
 	if record, _ := promptlog.Get(e.project, logged[0].ID); record == nil || record.Prompt == "" || record.Paid == nil || record.Paid.GenerationID == nil {

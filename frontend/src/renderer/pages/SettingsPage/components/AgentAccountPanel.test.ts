@@ -1,12 +1,10 @@
 /** SSR проверяет контракт отображения без обращения к CLI или настоящим персональным данным. */
 import { createElement, type ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { AgentAccountResult } from '@shared/agents';
 import { agentTitle } from '@shared/agent-providers';
 import { settingsTexts as labels } from '@shared/texts/settings';
-import { commonTexts } from '@shared/texts/common';
-import * as actions from '../../../components/ActionButton';
 import { AgentAccountPanel } from './AgentAccountPanel';
 
 function account(overrides: Partial<AgentAccountResult> = {}): AgentAccountResult {
@@ -26,17 +24,10 @@ function account(overrides: Partial<AgentAccountResult> = {}): AgentAccountResul
   };
 }
 
-type PanelState = Partial<Pick<ComponentProps<typeof AgentAccountPanel>, 'loading' | 'failed' | 'disabled' | 'onRefresh'>>;
+type PanelState = Partial<Pick<ComponentProps<typeof AgentAccountPanel>, 'loading' | 'failed'>>;
 
-function render(result: AgentAccountResult | null, { loading = false, failed = false, disabled = false, onRefresh = vi.fn() }: PanelState = {}): string {
-  return renderToStaticMarkup(createElement(AgentAccountPanel, { provider: result?.provider ?? 'codex', result, loading, failed, disabled, onRefresh }));
-}
-
-// В панели одно действие. Проверяем его доступность отдельно от присутствия подписи.
-function expectRefresh(html: string, disabled: boolean) {
-  const button = html.match(/<button\b[^>]*>[\s\S]*?<\/button>/)?.[0];
-  expect(button).toContain(commonTexts.refresh);
-  expect(button?.includes('disabled=""')).toBe(disabled);
+function render(result: AgentAccountResult | null, { loading = false, failed = false }: PanelState = {}): string {
+  return renderToStaticMarkup(createElement(AgentAccountPanel, { provider: result?.provider ?? 'codex', result, loading, failed, online: true, local: null }));
 }
 
 function fieldValue(html: string, label: string): string | undefined {
@@ -54,7 +45,7 @@ describe('сведения об аккаунте CLI', () => {
     const html = render(account({ provider }), { loading: true });
     expect(html).toContain(`href="${url}"`);
     expect(html).toContain(label);
-    expect(html.indexOf(label)).toBeLessThan(html.indexOf(`aria-label="${labels.readingAccount}"`));
+    expect(html.indexOf(label)).toBeLessThan(html.indexOf(`aria-label="${labels.checkingAgent}"`));
   });
 
   it('подписывает каждое неизвестное поле и не угадывает аккаунт или тариф', () => {
@@ -63,7 +54,6 @@ describe('сведения об аккаунте CLI', () => {
     expect(labels.unknownAccount.trim()).not.toBe('');
     expect(html).not.toContain(result.diagnostic.message);
     for (const label of [
-      labels.login,
       labels.email,
       labels.organization,
       labels.authenticationMethod,
@@ -74,7 +64,9 @@ describe('сведения об аккаунте CLI', () => {
     ]) {
       expect(fieldValue(html, label), label).toBe(labels.unknownAccount);
     }
-    expect(fieldValue(html, labels.limit)).toBe(labels.unknownAccount);
+    expect(html).toContain(labels.limitsUnknown);
+    expect(html).toContain(labels.authorizationUnknown);
+    expect(html).not.toContain('role="progressbar"');
 
     expect(html).not.toContain('личный');
     expect(html).not.toContain('корпоративный');
@@ -98,17 +90,17 @@ describe('сведения об аккаунте CLI', () => {
       expect(html).toContain(text);
     }
     for (const [label, value] of [
-      [labels.login, labels.authenticated],
       [labels.authenticationMethod, 'chatgpt'],
       [labels.plan, 'plus'],
       [labels.subscriptionStatus, 'active'],
       [labels.credits, '0'],
       [labels.limit, 'Основной'],
-      [labels.used, '0%'],
-      [labels.remaining, '100%']
+      [labels.used, '0%']
     ]) {
       expect(fieldValue(html, label), label).toBe(value);
     }
+    expect(html).toContain(labels.remaining('100%'));
+    expect(html).toContain('aria-valuenow="100"');
     expect(html).toContain('font-weight:600');
     expect(fieldValue(html, labels.window)).toBe(labels.minutes(0));
     expect(html).not.toContain('color:#d32f2f');
@@ -119,10 +111,11 @@ describe('сведения об аккаунте CLI', () => {
     const html = render(account({ limits: [{ label, usedPercent: 100, windowMinutes: null, resetsAt: null }] }));
     expect(fieldValue(html, labels.limit)).toBe(label);
     expect(fieldValue(html, labels.used)).toBe('100%');
-    expect(fieldValue(html, labels.remaining)).toBe(labels.limitExhausted('0%'));
+    expect(html).toContain(labels.remaining(labels.limitExhausted('0%')));
+    expect(html).toContain('aria-valuenow="0"');
     expect(html).toContain('color:#d32f2f');
     expect(fieldValue(html, labels.window)).toBe(labels.unknownAccount);
-    expect(fieldValue(html, labels.resets)).toBe(labels.unknownAccount);
+    expect(html).toContain(labels.resets(labels.unknownAccount));
   });
 
   it('выравнивает все строки лимитов по той же сетке, что и поля аккаунта', () => {
@@ -131,13 +124,14 @@ describe('сведения об аккаунте CLI', () => {
       ''
     );
     const rowClass = (label: string): string | undefined => new RegExp(`<div class="([^"]+)"><dt\\b[^>]*>${label}</dt>`).exec(html)?.[1];
-    const accountClass = rowClass(labels.login);
+    const accountClass = rowClass(labels.organization);
     expect(accountClass).toBeDefined();
-    for (const label of [labels.limit, labels.used, labels.remaining, labels.window, labels.resets]) {
+    for (const label of [labels.limit, labels.used, labels.window]) {
       expect(rowClass(label), label).toBe(accountClass);
     }
     expect(fieldValue(html, labels.used)).toBe('22%');
-    expect(fieldValue(html, labels.remaining)).toBe('78%');
+    expect(html).toContain(labels.remaining('78%'));
+    expect(html).toContain('aria-valuenow="78"');
   });
 
   it.each([
@@ -150,46 +144,34 @@ describe('сведения об аккаунте CLI', () => {
     const html = render(account({ limits: [{ label: 'Основной', usedPercent, windowMinutes: 300, resetsAt: null }] }));
     expect(html.includes('color:#e65100')).toBe(color === '#e65100');
     expect(html.includes('color:#d32f2f')).toBe(color === '#d32f2f');
-    expect(fieldValue(html, labels.remaining)).toBe(value);
+    expect(html).toContain(labels.remaining(value));
   });
 
-  it.each(['not_found', 'error'] as const)('при недоступности CLI (%s) оставляет статус и повтор чтения', (availability) => {
+  it.each(['not_found', 'error'] as const)('при недоступности CLI (%s) показывает статус без сведений аккаунта', (availability) => {
     const result = account({ diagnostic: { availability, authorization: 'unknown', message: 'Служебный вывод' } });
     const html = render(result);
     expect(html).toContain('role="status"');
-    expect(html).toContain(labels.accountUnavailable({ name: agentTitle(result.provider), missing: availability === 'not_found' }));
-    expectRefresh(html, false);
+    expect(html).toContain(labels.agentStatus(availability === 'not_found' ? labels.notFound : labels.notRunning));
     expect(html).not.toContain('<dl');
     expect(html).not.toContain(result.diagnostic.message);
   });
 
-  it('при чтении скрывает прежние данные и блокирует повторное чтение', () => {
+  it('при чтении скрывает прежние данные', () => {
     const email = 'old@example.test';
     const message = 'Предупреждение прежнего аккаунта';
     const html = render(account({ email, message }), { loading: true });
-    expect(html).toContain(`aria-label="${labels.readingAccount}"`);
-    expectRefresh(html, true);
+    expect(html).toContain(`aria-label="${labels.checkingAgent}"`);
     expect(html).not.toContain(email);
     expect(html).not.toContain(message);
     expect(html).not.toContain('<dl');
   });
 
-  it('после ошибки предлагает повторить чтение, внешний запрет отключает кнопку', () => {
-    const onRefresh = vi.fn();
-    const refresh = vi.spyOn(actions, 'ActionButton');
-    try {
-      expectRefresh(render(null, { failed: true, disabled: true, onRefresh }), true);
-      const html = render(null, { failed: true, onRefresh });
-      expect(html).toContain('MuiAlert-standardWarning');
-      expect(html).toContain(labels.unknownAccount);
-      expect(html).not.toContain('<dl');
-      expectRefresh(html, false);
-      expect(onRefresh).not.toHaveBeenCalled();
-      refresh.mock.lastCall![0].onClick!({} as never);
-      expect(onRefresh).toHaveBeenCalledOnce();
-    } finally {
-      refresh.mockRestore();
-    }
+  it('после ошибки сообщает о возможности повторной проверки без отдельной кнопки обновления', () => {
+    const html = render(null, { failed: true });
+    expect(html).toContain('MuiAlert-standardWarning');
+    expect(html).toContain(labels.checkFailed);
+    expect(html).not.toContain('<dl');
+    expect(html).not.toContain('<button');
   });
 
   it('выводит предупреждение приложения без служебной диагностики CLI', () => {
@@ -204,7 +186,7 @@ describe('сведения об аккаунте CLI', () => {
 
   it('красным выделяет подтверждённое отсутствие входа', () => {
     const html = render(account({ diagnostic: { availability: 'available', authorization: 'unauthenticated', message: 'Служебный вывод' } }));
-    expect(fieldValue(html, labels.login)).toBe(labels.unauthenticated);
+    expect(html).toContain(labels.unauthenticated);
     expect(html).toContain('color:#d32f2f');
   });
 

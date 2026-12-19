@@ -88,9 +88,9 @@ const api = {
   attach: vi.fn(),
   close: vi.fn()
 };
-function RenderHook(input?: ReferenceImageGenerationInput) {
+function RenderHook(input?: ReferenceImageGenerationInput, place?: { page: string; shot?: string }) {
   fixture.stateIndex = fixture.refIndex = fixture.callbackIndex = fixture.effectIndex = 0;
-  const value = useImageGeneration('/project', input);
+  const value = useImageGeneration('/project', input, place);
   for (const effect of fixture.pending.splice(0)) effect();
   return value;
 }
@@ -182,7 +182,10 @@ describe('жизненный цикл генерации референса', ()
     expect(api.create).toHaveBeenCalledExactlyOnceWith('/project', '  Герой  ', input);
     await RenderHook({ images: [] }).next();
     expect(api.create).toHaveBeenCalledTimes(1);
-    expect(api.prepare.mock.calls).toEqual([['reference-session'], ['reference-session']]);
+    expect(api.prepare.mock.calls).toEqual([
+      ['reference-session', { page: 'cast' }],
+      ['reference-session', { page: 'cast' }]
+    ]);
     expect(RenderHook().session).toEqual(snapshot);
     expect(api.generate).not.toHaveBeenCalled();
   });
@@ -254,7 +257,7 @@ describe('жизненный цикл генерации референса', ()
     expect(api.accept).toHaveBeenCalledExactlyOnceWith(prepared.id);
     expect(attach.mock.calls).toStrictEqual([[result], [result]]);
     expect(api.create).toHaveBeenCalledTimes(1);
-    expect(api.prepare).toHaveBeenCalledExactlyOnceWith(prepared.id);
+    expect(api.prepare).toHaveBeenCalledExactlyOnceWith(prepared.id, { page: 'cast' });
     expect(api.generate).toHaveBeenCalledTimes(1);
     expect(api.close).not.toHaveBeenCalled();
     expect(RenderHook().error).toBeNull();
@@ -296,6 +299,18 @@ describe('жизненный цикл генерации референса', ()
 // Архивный запрос принадлежит прежней попытке, поэтому новые поля конструктора не участвуют в получении.
 describe('восстановление архивной попытки референса', () => {
   const attempt = { sessionId: 'reference-session', attemptId: 'attempt-2', number: 2, provider: 'test', prompt: '  Исходный портрет\n', status: 'submitted' };
+  it.each([{ page: 'sources' }, { page: 'production', shot: 'M04' }])(
+    'после получения из архива «Ещё» использует место открытого окна — $page',
+    async (place) => {
+      api.resume.mockResolvedValue({ ...ready, prompt: attempt.prompt });
+      await RenderHook(undefined, place).resume(attempt);
+      expect(api.prepare).not.toHaveBeenCalled();
+      await RenderHook(undefined, place).next(attempt.prompt);
+      expect(api.prepare).toHaveBeenCalledExactlyOnceWith(attempt.sessionId, place);
+      expect(api.create).not.toHaveBeenCalled();
+      expect(api.generate).not.toHaveBeenCalled();
+    }
+  );
   it('читает архив проекта и принимает сохранённый промпт и ракурс без create, prepare и generate', async () => {
     api.list.mockResolvedValue([attempt]);
     api.resume.mockResolvedValue({ ...ready, prompt: attempt.prompt, view: 'side' });

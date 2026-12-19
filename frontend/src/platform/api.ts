@@ -25,7 +25,6 @@ import type {
   AppState,
   BriefResult,
   CheckId,
-  DashboardView,
   SpendPage,
   SpendPurchase,
   EnvironmentCheck,
@@ -193,7 +192,6 @@ export interface Bindings {
   environment: () => Promise<typeof import('../../bindings/songframe/internal/app/environmentservice')>;
   media: () => Promise<typeof import('../../bindings/songframe/internal/app/mediaservice')>;
   production: () => Promise<typeof import('../../bindings/songframe/internal/app/productionservice')>;
-  dashboard: () => Promise<typeof import('../../bindings/songframe/internal/app/dashboardservice')>;
   spend: () => Promise<typeof import('../../bindings/songframe/internal/app/spendservice')>;
   animatic: () => Promise<typeof import('../../bindings/songframe/internal/app/animaticservice')>;
   promptLog: () => Promise<typeof import('../../bindings/songframe/internal/app/promptlogservice')>;
@@ -231,7 +229,6 @@ export const nativeBindings: Bindings = {
   environment: () => import('../../bindings/songframe/internal/app/environmentservice'),
   media: () => import('../../bindings/songframe/internal/app/mediaservice'),
   production: () => import('../../bindings/songframe/internal/app/productionservice'),
-  dashboard: () => import('../../bindings/songframe/internal/app/dashboardservice'),
   spend: () => import('../../bindings/songframe/internal/app/spendservice'),
   animatic: () => import('../../bindings/songframe/internal/app/animaticservice'),
   promptLog: () => import('../../bindings/songframe/internal/app/promptlogservice'),
@@ -762,7 +759,7 @@ export function createApi(b: Bindings): Api {
   // Аниматик: сборка — задание update_scene_views + build_animatic; статус и вид медиа плана Go
   // отдаёт строками контракта, адаптер только сужает тип.
   // Журнал отправок: только чтение plan/prompt-log; Go отдаёт [] вместо null.
-  api.promptLog.list = (project) => call('promptLog.list', async () => (await (await b.promptLog()).List(project)) as PromptLogSummary[]);
+  api.promptLog.list = (project, query) => call('promptLog.list', async () => (await (await b.promptLog()).List(project, query)) as PromptLogSummary[]);
   api.promptLog.get = (project, id) => call('promptLog.get', async () => ((await (await b.promptLog()).Get(project, id)) ?? null) as PromptLogRecord | null);
   // История проекта в Git: сохранение и возврат могут идти долго (медиа через Git LFS), поэтому без срока.
   api.projectHistory.status = (project) =>
@@ -945,7 +942,8 @@ export function createApi(b: Bindings): Api {
       async () => toCoverSession(await (await b.referenceImages()).Create(project, prompt, input ? toGenerationInput(input) : null)),
       false
     );
-  api.referenceImages.prepare = (id) => call('referenceImages.prepare', async () => toCoverSession(await (await b.referenceImages()).Prepare(id)), false);
+  api.referenceImages.prepare = (id, place = { page: 'cast' }) =>
+    call('referenceImages.prepare', async () => toCoverSession(await (await b.referenceImages()).Prepare(id, place)), false);
   api.referenceImages.generate = (id, requestSha, approval) =>
     call('referenceImages.generate', async () => toCoverSession(await (await b.referenceImages()).Generate(id, requestSha, approval)), false);
   api.referenceImages.view = (id) => call('referenceImages.view', async () => toCoverSession(await (await b.referenceImages()).View(id)));
@@ -1194,7 +1192,6 @@ export function createApi(b: Bindings): Api {
     call('productionWorkflow.saveOwn', async () => productionWorkflow((await b.productionWorkflow()).SaveOwn(input)), false);
   api.productionWorkflow.referenceImages = (project, shot) =>
     call('productionWorkflow.referenceImages', async () => (await b.productionWorkflow()).ReferenceImages(project, shot));
-  api.dashboard.view = (project) => call('dashboard.view', async () => (await (await b.dashboard()).View(project)) as unknown as DashboardView);
   api.spend.page = (project) => call('spend.page', async () => (await (await b.spend()).Page(project)) as unknown as SpendPage);
   api.spend.setDate = (project, ref, date) => call('spend.setDate', async () => (await b.spend()).SetDate(project, ref, date), true);
   api.spend.addOutside = (project, value) => call('spend.addOutside', async () => (await b.spend()).AddOutside(project, value), true);

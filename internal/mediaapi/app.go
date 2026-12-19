@@ -8,7 +8,7 @@ import (
 )
 
 // Здесь — часть контракта адаптера, которую использует слой провайдеров приложения
-// (internal/providers): правила нормализации зафиксированного запроса, строки страницы «Среда»
+// (internal/providers): правила нормализации зафиксированного запроса, строки страницы «Инструменты»
 // и DTO возможностей. Конкретный провайдер объявляет их методами своей строки таблицы
 // internal/mediaadapters (RulesProvider, EnvironmentProvider), поэтому добавление провайдера —
 // одна строка таблицы и папка его пакета, без второй таблицы адаптеров.
@@ -165,7 +165,7 @@ type RulesProvider interface {
 }
 
 // EnvironmentCheck — EnvironmentCheck контракта (frontend/src/shared/types.ts): строка страницы
-// «Среда». Необязательные поля опускаются из JSON.
+// «Инструменты». Необязательные поля опускаются из JSON.
 type EnvironmentCheck struct {
 	ID             string `json:"id"`
 	Label          string `json:"label"`
@@ -191,14 +191,14 @@ type EnvironmentUpdate struct {
 	ElapsedMs *int
 }
 
-// Environment — начальные строки страницы «Среда» в порядке
+// Environment — начальные строки страницы «Инструменты» в порядке
 // показа и проверка, которая сообщает результаты через update.
 type Environment struct {
 	Checks []EnvironmentCheck
 	Run    func(ctx context.Context, update func(id string, patch EnvironmentUpdate))
 }
 
-// EnvironmentProvider — платный провайдер со строками страницы «Среда».
+// EnvironmentProvider — платный провайдер со строками страницы «Инструменты».
 type EnvironmentProvider interface {
 	Environment() Environment
 }
@@ -253,7 +253,7 @@ type Capabilities struct {
 	GenerationVerified bool     `json:"generationVerified"`
 }
 
-// Общие тексты строк провайдеров на странице «Среда»: их подставляют адаптеры разных
+// Общие тексты строк провайдеров на странице «Инструменты»: их подставляют адаптеры разных
 // провайдеров.
 const (
 	TextEnvironmentWaiting = "Ожидание проверки"

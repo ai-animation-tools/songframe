@@ -617,6 +617,6 @@ export const ApplyFailureKeepsDraft: Story = {
     await userEvent.tab({ shift: true });
     await expect(journal).toHaveFocus();
     await userEvent.keyboard('{Enter}');
-    await expect(screen.getByTestId('story-route')).toHaveTextContent(/^\/jobs$/);
+    await waitFor(() => expect(screen.getByTestId('story-route')).toHaveTextContent(/^\/jobs$/));
   }
 };

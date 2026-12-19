@@ -47,8 +47,8 @@ func (s *ReferenceImagesService) Create(ctx context.Context, project, prompt str
 }
 
 // Prepare готовит следующую попытку и цену; запрос генерации не отправляется.
-func (s *ReferenceImagesService) Prepare(ctx context.Context, id string) (covergen.Session, error) {
-	return wire.Done(s.routes.prepare(ctx, id))
+func (s *ReferenceImagesService) Prepare(ctx context.Context, id string, place agents.Place) (covergen.Session, error) {
+	return wire.Done(s.routes.prepare(ctx, id, place))
 }
 
 // Generate запускает подготовленную попытку по согласию на показанный SHA и промпт.

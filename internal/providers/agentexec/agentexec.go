@@ -110,8 +110,22 @@ type CoverInput struct {
 	Prompt string
 	// Purpose — "" (обложка) или PurposeReference.
 	Purpose string
+	// Place — место открытия диалога при подготовке этой попытки, только для журнала.
+	Place *agents.Place
 	// References — закреплённые копии опор; исполнитель передаёт агенту их приватные копии.
 	References []mediaapi.ReferenceImage
+}
+
+// JournalPlace связывает отправку с местом запуска. Прежние вызовы без места
+// сохраняют переход в кастинг для референса и на страницу проекта для обложки.
+func (input CoverInput) JournalPlace() agents.Place {
+	if input.Purpose != PurposeReference {
+		return agents.Place{Page: "project"}
+	}
+	if input.Place != nil && input.Place.Page != "" {
+		return *input.Place
+	}
+	return agents.Place{Page: "cast"}
 }
 
 // CoverRunner — исполнитель обложки и референса проекта.

@@ -32,7 +32,7 @@ const SECTION_INFO: Record<ProjectSection, { label: string; to?: string }> = {
   cast: { label: navigationTexts.pages.cast, to: '/project/cast' },
   scenario: { label: navigationTexts.pages.scenario, to: '/project/scenario' },
   production: { label: navigationTexts.pages.production, to: '/project/production' },
-  scenes: { label: navigationTexts.pages.scenes, to: '/project/scenes' },
+  scenes: { label: navigationTexts.pages.scenario, to: '/project/scenario?anchor=scenario-plans' },
   montage: { label: navigationTexts.pages.montage, to: '/project/montage' },
   animatic: { label: navigationTexts.pages.animatic, to: '/project/animatic' },
   views: { label: texts.sections.views, to: '/project/checks' },

@@ -24,8 +24,8 @@ const meta: Meta<typeof LinkedText> = {
   title: 'Общие/Ссылки в сообщениях',
   component: LinkedText,
   render: (args) => <LinkPreview {...args} />,
-  args: { text: 'Источник недоступен. Проверьте его на странице «Производство» или перейдите на страницу «Среда».' },
-  parameters: { songframe: { route: '/project/scenes?shot=M01' } satisfies StoryOptions }
+  args: { text: 'Источник недоступен. Проверьте его на странице «Производство» или перейдите на страницу «Инструменты».' },
+  parameters: { songframe: { route: '/project/scenario?shot=M01' } satisfies StoryOptions }
 };
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -46,6 +46,6 @@ export const DisabledNavigation: Story = {
     await userEvent.keyboard('{Enter}');
     await expect(link).toHaveFocus();
     await expect(await within(canvasElement.ownerDocument.body).findByRole('tooltip')).toHaveTextContent(castTexts.saveFirst);
-    await expect(canvas.getByText('Маршрут: /project/scenes?shot=M01')).toBeVisible();
+    await expect(canvas.getByText('Маршрут: /project/scenario?shot=M01')).toBeVisible();
   }
 };

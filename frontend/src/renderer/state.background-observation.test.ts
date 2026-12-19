@@ -277,7 +277,7 @@ describe('уведомления о завершении на странице �
     api.projects.status.mockClear();
     await poll(derived, old);
     expect(notice().open).toBe(false);
-    window.location.hash = '#/project/scenes';
+    window.location.hash = '#/project/scenario';
     await poll(derived, old);
     expect(notice().open).toBe(false);
 
@@ -298,7 +298,7 @@ describe('уведомления о завершении на странице �
     expect(render().status).toEqual(updated);
     notice().close();
 
-    window.location.hash = '#/project/scenes';
+    window.location.hash = '#/project/scenario';
     await poll(finished, old);
     expect(notice().open).toBe(false);
     window.location.hash = `#${productionRoute}`;
@@ -335,7 +335,7 @@ describe('уведомления о завершении на странице �
       expect(notice().open).toBe(false);
       expect(api.projects.status).toHaveBeenCalledExactlyOnceWith(project);
 
-      window.location.hash = '#/project/scenes';
+      window.location.hash = '#/project/scenario';
       page.unmount();
       const failed = { ...other, status: 'failed' as const, error: 'Нет связи.' };
       await poll(done, failed);

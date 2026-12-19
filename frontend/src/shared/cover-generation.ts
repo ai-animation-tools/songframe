@@ -1,5 +1,5 @@
 import type { ReferenceImageGenerationInput } from './reference-image-generation';
-import type { ReferenceView } from './types';
+import type { PromptLogPlace, ReferenceView } from './types';
 import type { MediaProviderId } from './media-providers';
 
 /** Копия опоры, зафиксированная для согласованного запроса изображения. */
@@ -59,7 +59,7 @@ export interface ImageGenerationApi {
   inspect(input: ReferenceImageGenerationInput): Promise<GenerationReferenceImage[]>;
   create(project: string, prompt: string, input?: ReferenceImageGenerationInput): Promise<CoverGenerationSession>;
   /** Подготовка следующей попытки и цены не отправляет запрос генерации. */
-  prepare(id: string): Promise<CoverGenerationSession>;
+  prepare(id: string, place?: PromptLogPlace): Promise<CoverGenerationSession>;
   generate(id: string, requestSha: string, approval: CoverGenerationApproval): Promise<CoverGenerationSession>;
   view(id: string): Promise<CoverGenerationSession>;
   close(id: string): Promise<void>;

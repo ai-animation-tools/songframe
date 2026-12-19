@@ -1,7 +1,7 @@
 // Package promptlog ведёт журнал отправок проекта plan/prompt-log: что приложение отправило
 // агенту или платному сервису генерации и что получило в ответ, включая ошибки, отмену и
 // прерывание. Журнал лежит в папке проекта, но вне Git (.gitignore шаблона): это служебная запись
-// каждого задания, а не данные клипа. Его только читает страница «Отправки»; повторной отправки
+// каждого задания, а не данные клипа. Его читает «Журнал заданий»; повторной отправки
 // из него нет.
 //
 // Одна отправка — один файл <id>.json, записанный атомарно: Begin создаёт запись running с
@@ -84,6 +84,7 @@ type Paid struct {
 type Record struct {
 	SchemaVersion int          `json:"schema_version"`
 	ID            string       `json:"id"`
+	JobID         string       `json:"jobId,omitempty"`
 	Kind          string       `json:"kind"`
 	Title         string       `json:"title"`
 	Executor      string       `json:"executor"`
@@ -238,24 +239,29 @@ func shown(record *Record) {
 	}
 }
 
-// Summary — строка списка страницы: без полных текстов, с их длиной.
+// Summary — строка журнала заданий без полных текстов. JobID связывает платную отправку
+// с заданием производства. У агента номер записи уже совпадает с номером задания.
 type Summary struct {
-	ID         string  `json:"id"`
-	Kind       string  `json:"kind"`
-	Title      string  `json:"title"`
-	Executor   string  `json:"executor"`
-	Model      string  `json:"model"`
-	Place      *Place  `json:"place"`
-	StartedAt  string  `json:"startedAt"`
-	FinishedAt *string `json:"finishedAt"`
-	Status     string  `json:"status"`
-	Error      string  `json:"error"`
-	Paid       bool    `json:"paid"`
+	ID          string  `json:"id"`
+	JobID       string  `json:"jobId,omitempty"`
+	PromptMatch bool    `json:"promptMatch,omitempty"`
+	Kind        string  `json:"kind"`
+	Title       string  `json:"title"`
+	Executor    string  `json:"executor"`
+	Model       string  `json:"model"`
+	Place       *Place  `json:"place"`
+	StartedAt   string  `json:"startedAt"`
+	FinishedAt  *string `json:"finishedAt"`
+	Status      string  `json:"status"`
+	Error       string  `json:"error"`
+	Paid        bool    `json:"paid"`
 }
 
 // List — отправки проекта от новых к старым. Повреждённая запись показывается отдельной строкой
 // со статусом failed и причиной, чтобы не скрывать остальные.
-func List(project string) ([]Summary, error) {
+// Совпадение в промпте отмечается при чтении, без передачи всех текстов в интерфейс.
+func List(project, query string) ([]Summary, error) {
+	query = strings.ToLower(strings.TrimSpace(query))
 	entries, err := os.ReadDir(filepath.Join(project, filepath.FromSlash(Dir)))
 	if errors.Is(err, os.ErrNotExist) {
 		return []Summary{}, nil
@@ -279,6 +285,7 @@ func List(project string) ([]Summary, error) {
 			continue
 		}
 		result = append(result, Summary{
+			JobID: record.JobID, PromptMatch: query != "" && strings.Contains(strings.ToLower(record.Prompt), query),
 			ID: record.ID, Kind: record.Kind, Title: record.Title, Executor: record.Executor, Model: record.Model, Place: record.Place,
 			StartedAt: record.StartedAt, FinishedAt: record.FinishedAt, Status: record.Status, Error: record.Error, Paid: record.Paid != nil,
 		})

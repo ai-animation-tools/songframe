@@ -198,7 +198,7 @@ export function SourcesPage(): ReactElement {
         );
       })()}
       {form.referenceGenerationProps ? (
-        <ImageGenerateDialog key={`${form.referenceGenerationProps.project}:reference`} {...form.referenceGenerationProps} />
+        <ImageGenerateDialog place={{ page: 'sources' }} key={`${form.referenceGenerationProps.project}:reference`} {...form.referenceGenerationProps} />
       ) : null}
     </Stack>
   );

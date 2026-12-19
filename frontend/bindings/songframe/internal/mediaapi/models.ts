@@ -60,7 +60,7 @@ export interface Choice {
 
 /**
  * EnvironmentCheck — EnvironmentCheck контракта (frontend/src/shared/types.ts): строка страницы
- * «Среда». Необязательные поля опускаются из JSON.
+ * «Инструменты». Необязательные поля опускаются из JSON.
  */
 export interface EnvironmentCheck {
     "id": string;

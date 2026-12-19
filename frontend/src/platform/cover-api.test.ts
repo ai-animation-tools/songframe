@@ -34,7 +34,6 @@ function bindings(referenceImages: Record<string, unknown>): Bindings {
     scenarioWorkflow: missing,
     productionWorkflow: missing,
     production: missing,
-    dashboard: missing,
     spend: missing,
     animatic: missing,
     promptLog: missing,
@@ -114,7 +113,10 @@ describe('window.api.referenceImages', () => {
     expect(Object.keys(service.Create.mock.calls[0]?.[2]?.images[0] ?? {})).toEqual(['path', 'label']);
     await api.referenceImages.create('/клип', 'Без опор.');
     expect(service.Create).toHaveBeenLastCalledWith('/клип', 'Без опор.', null);
-    await expect(api.referenceImages.prepare('session-1')).resolves.toMatchObject({ quote: { verdict: 'ok', fromObservedCharge: true } });
+    await expect(api.referenceImages.prepare('session-1', { page: 'production', shot: 'M04' })).resolves.toMatchObject({
+      quote: { verdict: 'ok', fromObservedCharge: true }
+    });
+    expect(service.Prepare).toHaveBeenCalledExactlyOnceWith('session-1', { page: 'production', shot: 'M04' });
     const approval = { approvalToken: 'token-1', promptConfirmed: true as const, allowUnknownCost: true };
     await expect(api.referenceImages.generate('session-1', 'b'.repeat(64), approval)).resolves.toMatchObject({ status: 'generating' });
     expect(service.Generate).toHaveBeenCalledWith('session-1', 'b'.repeat(64), approval);

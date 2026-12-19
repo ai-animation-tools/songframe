@@ -13,6 +13,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as agents$0 from "../agents/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as covergen$0 from "../covergen/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -82,8 +85,8 @@ export function List(project: string): $CancellablePromise<covergen$0.ArchiveAtt
 /**
  * Prepare готовит следующую попытку и цену; запрос генерации не отправляется.
  */
-export function Prepare(id: string): $CancellablePromise<covergen$0.Session> {
-    return $Call.ByID(2364802264, id);
+export function Prepare(id: string, place: agents$0.Place): $CancellablePromise<covergen$0.Session> {
+    return $Call.ByID(2364802264, id, place);
 }
 
 /**

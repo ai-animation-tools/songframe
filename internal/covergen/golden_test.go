@@ -736,7 +736,7 @@ func runScenario(t *testing.T, scenario goldenScenario) []byte {
 				result = session
 			}
 		case "prepare":
-			session, err := generator.Prepare(id)
+			session, err := generator.Prepare(id, nil)
 			if stepErr = err; err == nil {
 				remember(&session)
 				result = session

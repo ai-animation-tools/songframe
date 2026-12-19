@@ -34,7 +34,6 @@ function bindings(productionWorkflow: Record<string, unknown>, production: Recor
     environment: missing,
     media: missing,
     production: async () => production as never,
-    dashboard: missing,
     spend: missing,
     animatic: missing,
     promptLog: missing,

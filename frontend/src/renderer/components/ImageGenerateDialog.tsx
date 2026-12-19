@@ -46,7 +46,9 @@ import { ImageGallery } from './ImageGallery';
 import { FileDropZone } from './FileDropZone';
 import { IMAGE_FILTER } from '../file-filters';
 
+import type { PromptLogPlace } from '@shared/types';
 interface Props {
+  place?: PromptLogPlace;
   project: string;
   target?: string;
   initialPrompt?: string;
@@ -61,6 +63,7 @@ interface Props {
 }
 
 export function ImageGenerateDialog({
+  place,
   project,
   target,
   initialPrompt,
@@ -110,7 +113,7 @@ export function ImageGenerateDialog({
     invalidate,
     editPrompt,
     promptChanged
-  } = useImageGeneration(project, { ...selectedInput, ...(composer.options.view ? { view: composer.options.view } : {}) });
+  } = useImageGeneration(project, { ...selectedInput, ...(composer.options.view ? { view: composer.options.view } : {}) }, place);
   const [archiveChoice, setArchiveChoice] = useState('');
   const archiveAttempt = archive.find((attempt) => JSON.stringify([attempt.sessionId, attempt.attemptId]) === archiveChoice);
   const [gallery, setGallery] = useState<{ key: string; index: number; images: { imagePath: string; label: string }[] } | null>(null);

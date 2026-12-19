@@ -52,8 +52,8 @@ func TestProviderDocs(t *testing.T) {
 	want := map[[2]string]string{
 		{"image", "kling"}:  "c482af3c4feeb6c5c2cfce24b3999506300f789bd94faca670df903bdd68e855",
 		{"image", "codex"}:  "137ab92cc4b6e3cc9bf1192fa724c1ad571d620167f3858b6c6ee7aaa7b7eed2",
-		{"video", "kling"}:  "8e036b7698ba7eeae3751b6be52ec20818fc761f93e0bb5854c9d0bcac133efc",
-		{"video", "manual"}: "ec126d8501003cf8f911b35851f4df2c5130c1497a7207376f259f042b2f3f31",
+		{"video", "kling"}:  "3d2024cdc16569ffd700337f8084e0026058d9710f60478f5c5d0421bde7cfd7",
+		{"video", "manual"}: "6368a119640865dd1b9c09062bd5efd7f5fe7434650cf5d916e023fe6b05ab1f",
 	}
 	for key, digest := range want {
 		data, err := ProviderDoc(key[0], key[1])

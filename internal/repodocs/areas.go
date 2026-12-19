@@ -81,7 +81,7 @@ var Areas = []Area{
 			"internal/trash", "internal/components", "internal/mediacmd", "internal/appversion",
 			"internal/updates", "internal/plural", "internal/drafts",
 		},
-		Pages: []string{"JobsPage", "ComponentsPage"},
+		Pages: []string{"JobsPage", "ToolsPage"},
 		Paths: []string{
 			"internal/app/shell.go", "internal/app/jobs.go", "internal/app/components.go",
 			"internal/app/component_connect.go", "internal/app/component_picker.go", "internal/app/updates.go",
@@ -190,10 +190,10 @@ var Areas = []Area{
 			"internal/shotstatus", "internal/regenerateshot", "internal/requestsnapshot",
 			"internal/costcheck", "internal/spend", "internal/purchases", "internal/acceptance", "internal/acceptshot", "internal/staticshot",
 			"internal/assetpackage", "internal/verifyassetreplay", "internal/videoreview",
-			"internal/contactsheet", "internal/dashboard", "internal/checks", "internal/checkassets",
+			"internal/contactsheet", "internal/checks", "internal/checkassets",
 			"internal/checkworkspace",
 		},
-		Pages: []string{"ProductionPage", "ScenesPage", "SpendPage", "ChecksPage"},
+		Pages: []string{"ProductionPage", "SpendPage", "ChecksPage"},
 		Paths: []string{
 			"internal/app/production.go", "internal/app/production_workflow.go", "internal/app/videoreview.go",
 			"internal/app/spend.go", "internal/app/checks.go",
@@ -246,7 +246,7 @@ var Areas = []Area{
 			"internal/mediarequest", "internal/mediatest", "internal/mediatest/scenario",
 			"internal/mediafile", "internal/savedlooks",
 		},
-		Pages: []string{"SettingsPage", "EnvironmentPage", "PromptLogPage"},
+		Pages: []string{"SettingsPage"},
 		Paths: []string{
 			"internal/app/agents.go", "internal/app/providers.go", "internal/app/promptlog.go",
 			"internal/app/saved_looks.go",

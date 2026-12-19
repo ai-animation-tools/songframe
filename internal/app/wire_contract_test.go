@@ -19,7 +19,7 @@ var boundServices = []any{
 	&ScenarioService{}, &ToolsService{}, &ChecksService{},
 	&AgentsService{}, &AIService{}, &VideoReviewService{}, &SpendService{},
 	&ScenarioWorkflowService{}, &EnvironmentService{}, &MediaService{}, &ReferenceImagesService{},
-	&ProductionService{}, &ProductionWorkflowService{}, &DashboardService{}, &AnimaticService{},
+	&ProductionService{}, &ProductionWorkflowService{}, &AnimaticService{},
 	&PromptLogService{}, &ProjectHistoryService{}, &DerivedShotService{}, &EffectsService{},
 	&MontageWindowService{}, &CameraWindowService{}, &MontageService{}, &NativeCheckService{},
 }

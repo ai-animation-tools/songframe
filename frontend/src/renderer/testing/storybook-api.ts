@@ -303,9 +303,6 @@ export function unconfiguredStoryApi(): Api {
       listBundles: async () => unconfigured('production.listBundles'),
       removeBundle: async () => unconfigured('production.removeBundle')
     },
-    dashboard: {
-      view: async () => unconfigured('dashboard.view')
-    },
     spend: {
       page: async () => ({ rows: [], parts: [], hasPurchases: false }),
       setDate: async () => unconfigured('spend.setDate'),

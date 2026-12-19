@@ -9,7 +9,7 @@ import type { AppState } from '@shared/types';
 import type { StoryOptions } from './storybook';
 
 /**
- * Модель группы window.api.components для историй ComponentsPage: синтетические размеры и пути,
+ * Модель группы window.api.components для историй вкладки «Компоненты»: синтетические размеры и пути,
  * без настоящего профиля, manifest и Wails. Подключается к витрине через componentsStoryOptions.
  */
 const ids = ['ffmpeg', 'ort-cpu', 'voc-ft', 'ctc-ru', 'ctc-vocab'];
@@ -309,7 +309,7 @@ const storyAppState: AppState = {
  * Параметры songframe для истории страницы компонентов. Модель создаётся до mount страницы, как
  * сервис при запуске приложения; переданная готовая модель переживает remount истории.
  */
-export function componentsStoryOptions(source: ComponentsModel | Parameters<typeof createComponentsModel>[0] = {}, route = '/components'): StoryOptions {
+export function componentsStoryOptions(source: ComponentsModel | Parameters<typeof createComponentsModel>[0] = {}, route = '/tools/components'): StoryOptions {
   return {
     shell: 'page',
     route,

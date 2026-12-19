@@ -143,6 +143,26 @@ func (m *fakeManager) Get(string) (agents.Job, bool)         { return m.job, tru
 func (m *fakeManager) OnEvent(func(agents.Event)) func()     { return func() {} }
 func (m *fakeManager) ShutdownAndWait(context.Context) error { return nil }
 
+// TestReferenceOrigin проверяет данные задания, которые менеджер передаст журналу.
+// Открытие окна из опор плана и из исходников не должно давать ссылку на кастинг.
+func TestReferenceOrigin(t *testing.T) {
+	for _, place := range []agents.Place{{Page: "sources"}, {Page: "production", Shot: "M04"}, {Page: "cast"}} {
+		t.Run(place.Page, func(t *testing.T) {
+			exit := 0
+			manager := &fakeManager{job: agents.Job{ID: "reference", Status: agents.StatusCompleted, ExitCode: &exit, Result: `{"path":"image.png"}`}}
+			runner := CoverRunner{Config: agents.Settings{Provider: "codex"}, NewManager: func(*agents.SettingsStore) CoverManager { return manager }}
+			project := t.TempDir()
+			_, err := runner.Run(context.Background(), CoverInput{Project: project, WorkDir: t.TempDir(), Purpose: PurposeReference, Place: &place, Prompt: "Лодка"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(manager.starts) != 1 || manager.starts[0].Project != project || manager.starts[0].Place == nil || *manager.starts[0].Place != place {
+				t.Fatalf("нет места запуска %v в задании: %+v", place, manager.starts)
+			}
+		})
+	}
+}
+
 // TestCoverRunnerGolden сверяет промпт, контекст, копии опор и разбор ответа с эталоном.
 func TestCoverRunnerGolden(t *testing.T) {
 	for _, item := range load(t).CodexCover {

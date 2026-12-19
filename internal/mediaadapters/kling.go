@@ -55,7 +55,7 @@ var (
 // RequestRules — правила платного запроса Kling для слоя провайдеров приложения.
 func (klingAdapter) RequestRules() mediaapi.RequestRules { return kling.RequestRules() }
 
-// Environment — строка страницы «Среда»; название — из реестра провайдеров медиа.
+// Environment — строка страницы «Инструменты»; название — из реестра провайдеров медиа.
 func (klingAdapter) Environment() mediaapi.Environment {
 	info, _ := mediaproviders.Lookup(kling.ID)
 	return kling.Environment(info.Title)

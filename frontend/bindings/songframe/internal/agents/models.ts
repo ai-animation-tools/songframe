@@ -126,6 +126,14 @@ export interface ModelsResult {
 }
 
 /**
+ * Place — страница проекта и план, к которым относится задание.
+ */
+export interface Place {
+    "page": string;
+    "shot"?: string;
+}
+
+/**
  * ProviderAuth — вход в платного провайдера, проверенный его программой.
  */
 export interface ProviderAuth {

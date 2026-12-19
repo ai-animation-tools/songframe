@@ -177,7 +177,7 @@ type InputNormalizer interface {
 
 // Loginer — вход к провайдеру. Строки адреса авторизации адаптер
 // сообщает через options.Report: так слой провайдеров приложения открывает браузер сам и
-// показывает адрес на странице «Среда», а CLI media_request — нет. Отмена ctx прекращает ожидание.
+// показывает адрес на странице «Инструменты», а CLI media_request — нет. Отмена ctx прекращает ожидание.
 type Loginer interface {
 	Login(ctx context.Context, options LoginOptions) LoginResult
 }

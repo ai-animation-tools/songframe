@@ -81,7 +81,6 @@ import type {
   CastFile,
   CastView,
   CreateProjectInput,
-  DashboardView,
   SpendOutside,
   SpendPage,
   SpendPurchase,
@@ -465,9 +464,6 @@ export interface Api {
     /** Удаляет собранную папку BundleInfo.dir вместе с экспортом и копиями медиа. */
     removeBundle(project: string, path: string): Promise<void>;
   };
-  dashboard: {
-    view(project: string): Promise<DashboardView>;
-  };
   /** Страница «Расход» клипа и покупки по месяцам для курса в долларах (каталог состояния, общий для проектов). */
   spend: {
     /** Записи журнала расходов со статусом, частью сценария и суммой в $ по курсу месяца записи. Только чтение. */
@@ -501,7 +497,7 @@ export interface Api {
   };
   promptLog: {
     /** Отправки проекта агенту и сервисам генерации, от новых к старым (plan/prompt-log). */
-    list(project: string): Promise<PromptLogSummary[]>;
+    list(project: string, query: string): Promise<PromptLogSummary[]>;
     /** Полная запись отправки: промпт, контекст, вложения, ответ; null — записи нет. */
     get(project: string, id: string): Promise<PromptLogRecord | null>;
   };

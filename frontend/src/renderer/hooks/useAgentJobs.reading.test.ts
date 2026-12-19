@@ -9,7 +9,7 @@ import { useAgentJobs } from './useAgentJobs';
 
 vi.mock('react', async (original) => ({ ...(await original<typeof import('react')>()), ...(await import('../testing/hookHarness')).hookMocks }));
 const app = vi.hoisted(() => ({
-  state: { current: '/synthetic/a', history: [] },
+  state: { current: '/synthetic/a' as string | null, history: [] },
   describeError: (reason: Error) => reason.message,
   notify: vi.fn()
 }));
@@ -57,13 +57,15 @@ function mount<T>(view: () => T) {
   });
   const list = vi.fn<(project?: string) => Promise<AgentJob[]>>();
   const tools = vi.fn().mockResolvedValue([]);
+  const sends = vi.fn().mockResolvedValue([]);
   const cancel = vi.fn();
   vi.stubGlobal('window', {
-    api: { agents: { list, onEvent, cancel }, jobs: { list: tools }, diagnostics: { previousSession: async () => null } }
+    api: { agents: { list, onEvent, cancel }, jobs: { list: tools }, promptLog: { list: sends }, diagnostics: { previousSession: async () => null } }
   });
   return {
     list,
     tools,
+    sends,
     cancel,
     onEvent,
     render: () => harness.render(view),
@@ -80,8 +82,36 @@ function nodes(node: ReactNode): { children?: ReactNode; job?: AgentJob; action?
 }
 
 afterEach(() => {
+  app.state.current = job.project;
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+describe('Журнал без открытого проекта', () => {
+  it('показывает общие задания и не опрашивает отправки чужого клипа', async () => {
+    vi.useFakeTimers();
+    app.state.current = null;
+    const view = mount(JobsPage);
+    view.list.mockResolvedValue([terminal]);
+    view.tools.mockResolvedValue([
+      {
+        id: 'global',
+        title: 'Установка модели',
+        kind: 'model_download',
+        status: 'running',
+        startedAt: job.startedAt,
+        steps: [],
+        log: '',
+        finishedAt: null,
+        code: null
+      }
+    ]);
+    view.render();
+    await settle();
+    expect(nodes(view.render()).flatMap((node) => (node.job ? [node.job.id] : []))).toEqual(['global']);
+    expect(view.sends).not.toHaveBeenCalled();
+    view.unmount();
+  });
 });
 
 describe('Восстановление списка заданий агентов', () => {

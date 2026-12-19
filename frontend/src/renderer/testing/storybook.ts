@@ -144,7 +144,6 @@ export function createStoryApi(overrides: ApiOverrides = {}): StoryApiSession {
     schemes: { ...defaults.schemes, ...overrides.schemes },
     scenario: { ...defaults.scenario, ...overrides.scenario },
     production: { ...defaults.production, ...overrides.production },
-    dashboard: { ...defaults.dashboard, ...overrides.dashboard },
     spend: { ...defaults.spend, ...overrides.spend },
     animatic: { ...defaults.animatic, ...overrides.animatic },
     promptLog: { ...defaults.promptLog, ...overrides.promptLog },
@@ -397,9 +396,6 @@ export function createStoryApi(overrides: ApiOverrides = {}): StoryApiSession {
       exportBundle: guardedAsync(merged.production.exportBundle),
       listBundles: guardedAsync(merged.production.listBundles),
       removeBundle: guardedAsync(merged.production.removeBundle)
-    },
-    dashboard: {
-      view: guardedAsync(merged.dashboard.view)
     },
     spend: {
       page: guardedAsync(merged.spend.page),

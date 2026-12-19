@@ -1,6 +1,6 @@
 /**
  * Маршруты приложения:
- * - /components — менеджер компонентов; служебные /native-check и /preview (второе окно) — для
+ * - /tools — обзор, компоненты и диагностика; служебные /native-check и /preview (второе окно) — для
  *   нативной проверки Wails (флаг --native-check);
  * - отдельные окна /montage-player и /camera-view рисуются без общей оболочки (AppProvider, Layout);
  * - страницы проекта стоят за RequireProject, зависящие от сценария — ещё и за RequireScenario;
@@ -12,15 +12,13 @@ import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { HomeRedirect, Layout, RequireProject, RequireScenario } from './components';
 import { StartupProgress } from './components/StartupProgress';
 import { TextContextMenu } from './components/TextContextMenu';
-import { ComponentsPage } from './pages/ComponentsPage';
 import {
   AnimaticPage,
   CastPage,
   ChecksPage,
-  EnvironmentPage,
+  ToolsPage,
   HelpPage,
   JobsPage,
-  PromptLogPage,
   NewProjectPage,
   MontagePage,
   EffectsPage,
@@ -31,7 +29,6 @@ import {
   ProjectsPage,
   ScenarioPage,
   SchemesPage,
-  ScenesPage,
   SettingsPage,
   SourcesPage,
   SpendPage,
@@ -146,16 +143,6 @@ export function App({ onReady }: { onReady?: () => Promise<void> }): ReactElemen
               }
             />
             <Route
-              path="project/scenes"
-              element={
-                <RequireProject>
-                  <RequireScenario title={navigationTexts.pages.scenes}>
-                    <ScenesPage />
-                  </RequireScenario>
-                </RequireProject>
-              }
-            />
-            <Route
               path="project/montage"
               element={
                 <RequireProject>
@@ -195,16 +182,7 @@ export function App({ onReady }: { onReady?: () => Promise<void> }): ReactElemen
                 </RequireProject>
               }
             />
-            <Route
-              path="project/prompts"
-              element={
-                <RequireProject>
-                  <PromptLogPage />
-                </RequireProject>
-              }
-            />
-            <Route path="environment" element={<EnvironmentPage />} />
-            <Route path="components" element={<ComponentsPage />} />
+            <Route path="tools/*" element={<ToolsPage />} />
             <Route path="jobs" element={<JobsPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="help" element={<HelpPage />} />

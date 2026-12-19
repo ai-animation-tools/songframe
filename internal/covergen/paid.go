@@ -196,9 +196,9 @@ func PreparePaid(ctx context.Context, input CandidateInput, options PaidOptions)
 	reference := input.Purpose == agentexec.PurposeReference
 	paid := options.Media.Paid
 	info, _ := mediaproviders.Lookup(paid.ID)
-	attempt := &paidAttempt{options: options, texts: textsFor(reference), title: info.Title, project: input.Project, place: &promptlog.Place{Page: "project"}}
+	place := promptlog.Place(input.JournalPlace())
+	attempt := &paidAttempt{options: options, texts: textsFor(reference), title: info.Title, project: input.Project, place: &place}
 	if reference {
-		attempt.place = &promptlog.Place{Page: "cast"}
 		// Пустого описания нет: его отклоняет создание сессии.
 		attempt.spendNote = input.Prompt
 	}
@@ -435,7 +435,7 @@ func (p *paidAttempt) generate(ctx context.Context, allowUnknownCost bool) (outp
 			// После старта submit исход может быть неизвестен: отмена не разрешает повторный платный запрос.
 			submitted = true
 			var result tools.Result
-			err := promptlog.PaidSubmit(ctx, p.project, reference.RequestDir, p.place, func() error {
+			err := promptlog.PaidSubmit(ctx, p.project, reference.RequestDir, p.place, "", func() error {
 				var runErr error
 				args := []string{"submit", "--work-dir", reference.RequestDir, "--confirm", reference.RequestSha}
 				if p.spendNote != "" && p.quote.Credits != nil {

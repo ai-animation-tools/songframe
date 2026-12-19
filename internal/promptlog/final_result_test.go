@@ -19,7 +19,7 @@ func TestPaidSubmitSuccessAfterCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	calls := 0
-	err := PaidSubmit(ctx, project, requestDir, nil, func() error {
+	err := PaidSubmit(ctx, project, requestDir, nil, "", func() error {
 		calls++
 		writeJSON(t, filepath.Join(requestDir, "attempt.json"), map[string]any{
 			"status": "submitted", "request_sha256": "synthetic-request",
@@ -34,7 +34,7 @@ func TestPaidSubmitSuccessAfterCancellation(t *testing.T) {
 	if calls != 1 {
 		t.Errorf("callback вызван %d раз, ожидался один вызов", calls)
 	}
-	list, err := List(project)
+	list, err := List(project, "")
 	if err != nil || len(list) != 1 {
 		t.Fatalf("ожидалась одна запись отправки: записей %d, ошибка %v", len(list), err)
 	}

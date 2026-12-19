@@ -135,7 +135,7 @@ func withLocalDir(run func(ctx context.Context, root string, args []string, loca
 }
 
 // projectFree — действия инструментов без проекта: вход к
-// провайдеру со страницы «Среда» выполняется без выбранного клипа.
+// провайдеру со страницы «Инструменты» выполняется без выбранного клипа.
 var projectFree = map[string]map[string]bool{"media_request": mediarequest.ProjectFreeActions}
 
 // Available — есть ли инструмент с таким именем в реестре приложения.

@@ -1,7 +1,7 @@
 import { scenarioTexts } from '@shared/texts/scenario';
 import type { OpenShotState } from '../types';
 import { type ReactElement, useMemo, useState } from 'react';
-import { Accordion, AccordionDetails, AccordionSummary, Box, Chip, FormControlLabel, Paper, Stack, Switch, Typography } from '@mui/material';
+import { Accordion, AccordionDetails, AccordionSummary, Box, Chip, FormControlLabel, Stack, Switch, Typography } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import type { CastFile } from '@shared/types';
 import type { ScenarioBrief } from '../types';
@@ -34,20 +34,23 @@ export function ContinuityBrief({
   const changes = totalChanges(entities);
 
   return (
-    <Paper variant="outlined" sx={{ p: 2, minWidth: 0 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', mb: 0.5 }}>
-        <Typography variant="subtitle1" fontWeight={600}>
-          {scenarioTexts.brief.title}
-        </Typography>
-        {brief && entities.length ? (
-          <Chip
-            size="small"
-            variant="outlined"
-            color={changes ? 'warning' : 'default'}
-            label={changes ? scenarioTexts.brief.changes({ count: changes }) : scenarioTexts.brief.noChanges}
-          />
-        ) : null}
-        <Box sx={{ flex: 1 }} />
+    <Accordion disableGutters variant="outlined" sx={{ minWidth: 0 }}>
+      <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', mb: 0.5 }}>
+          <Typography variant="subtitle1" fontWeight={600}>
+            {scenarioTexts.brief.title}
+          </Typography>
+          {brief && entities.length ? (
+            <Chip
+              size="small"
+              variant="outlined"
+              color={changes ? 'warning' : 'default'}
+              label={changes ? scenarioTexts.brief.changes({ count: changes }) : scenarioTexts.brief.noChanges}
+            />
+          ) : null}
+        </Box>
+      </AccordionSummary>
+      <AccordionDetails>
         {brief && all.length ? (
           <FormControlLabel
             control={<Switch size="small" checked={onlyChanges} onChange={(event) => setOnlyChanges(event.target.checked)} />}
@@ -56,54 +59,54 @@ export function ContinuityBrief({
             sx={{ mr: 0 }}
           />
         ) : null}
-      </Box>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-        {scenarioTexts.brief.description}
-      </Typography>
-      {brief ? (
-        <Stack spacing={1.5} sx={{ minWidth: 0 }}>
-          {entities.length ? (
-            <BriefComparisonTable
-              entities={entities}
-              shot={brief.before.shot}
-              onlyChanges={onlyChanges}
-              leaveReason={leaveReason}
-              onOpenShotState={onOpenShotState}
-            />
-          ) : (
-            <Typography variant="body2" color="text.secondary">
-              {scenarioTexts.brief.stateMissing}
-            </Typography>
-          )}
-          {outside.length ? (
-            <Accordion disableGutters variant="outlined" sx={{ '&::before': { display: 'none' } }}>
-              <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                <Box sx={{ minWidth: 0 }}>
-                  <Typography variant="subtitle2">{scenarioTexts.brief.outsidePlan({ count: outside.length })}</Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    {scenarioTexts.brief.outsidePlanHint}
-                  </Typography>
-                </Box>
-              </AccordionSummary>
-              <AccordionDetails sx={{ pt: 0 }}>
-                <BriefComparisonTable
-                  entities={outside}
-                  shot={brief.before.shot}
-                  onlyChanges={onlyChanges}
-                  leaveReason={leaveReason}
-                  onOpenShotState={onOpenShotState}
-                />
-              </AccordionDetails>
-            </Accordion>
-          ) : null}
-          <BriefChecklist before={brief.before.checklist} after={brief.after.checklist} />
-          {entities.length ? <BriefAgentText before={brief.before.paragraph} after={brief.after.paragraph} /> : null}
-        </Stack>
-      ) : (
-        <Typography variant="body2" color="text.secondary">
-          {scenarioTexts.brief.availableAfterValidation}
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+          {scenarioTexts.brief.description}
         </Typography>
-      )}
-    </Paper>
+        {brief ? (
+          <Stack spacing={1.5} sx={{ minWidth: 0 }}>
+            {entities.length ? (
+              <BriefComparisonTable
+                entities={entities}
+                shot={brief.before.shot}
+                onlyChanges={onlyChanges}
+                leaveReason={leaveReason}
+                onOpenShotState={onOpenShotState}
+              />
+            ) : (
+              <Typography variant="body2" color="text.secondary">
+                {scenarioTexts.brief.stateMissing}
+              </Typography>
+            )}
+            {outside.length ? (
+              <Accordion disableGutters variant="outlined" sx={{ '&::before': { display: 'none' } }}>
+                <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography variant="subtitle2">{scenarioTexts.brief.outsidePlan({ count: outside.length })}</Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      {scenarioTexts.brief.outsidePlanHint}
+                    </Typography>
+                  </Box>
+                </AccordionSummary>
+                <AccordionDetails sx={{ pt: 0 }}>
+                  <BriefComparisonTable
+                    entities={outside}
+                    shot={brief.before.shot}
+                    onlyChanges={onlyChanges}
+                    leaveReason={leaveReason}
+                    onOpenShotState={onOpenShotState}
+                  />
+                </AccordionDetails>
+              </Accordion>
+            ) : null}
+            <BriefChecklist before={brief.before.checklist} after={brief.after.checklist} />
+            {entities.length ? <BriefAgentText before={brief.before.paragraph} after={brief.after.paragraph} /> : null}
+          </Stack>
+        ) : (
+          <Typography variant="body2" color="text.secondary">
+            {scenarioTexts.brief.availableAfterValidation}
+          </Typography>
+        )}
+      </AccordionDetails>
+    </Accordion>
   );
 }

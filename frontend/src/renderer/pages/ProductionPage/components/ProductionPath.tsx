@@ -646,6 +646,7 @@ export function ProductionPath({
           <>
             {pkg ? (
               <PackageReferences
+                shot={shot.id}
                 project={project}
                 pkg={pkg}
                 entityNames={entityNames}

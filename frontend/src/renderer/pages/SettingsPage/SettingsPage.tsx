@@ -26,7 +26,7 @@ export function SettingsPage(): ReactElement {
           <Typography variant="body2" color="text.secondary">
             {componentTexts.settingsPageHint}
           </Typography>
-          <Button component={RouterLink} to="/components" variant="outlined" startIcon={<ExtensionIcon />}>
+          <Button component={RouterLink} to="/tools/components" variant="outlined" startIcon={<ExtensionIcon />}>
             {componentTexts.open}
           </Button>
         </Stack>

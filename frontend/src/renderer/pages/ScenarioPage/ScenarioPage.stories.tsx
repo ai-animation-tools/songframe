@@ -2,6 +2,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { deferred } from '../../testing/hookHarness';
 import { expect, fireEvent, spyOn, userEvent, waitFor, within } from 'storybook/test';
+import { parseDraft } from '@shared/drafts';
 import { sourcesTexts } from '@shared/texts/sources';
 import { componentsTexts } from '@shared/texts/components';
 import { commonTexts } from '@shared/texts/common';
@@ -156,6 +157,50 @@ export const OpenShotFromRoute: Story = {
   }
 };
 
+export const ReadingDraft: Story = {
+  name: 'Чтение · черновик и выбор плана сохраняются',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ route: '/project/scenario?shot=M02' }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    await editorHeading(screen, 'M02');
+    const action = field(screen, scenarioTexts.fields.action);
+    await userEvent.type(action, ' Правка M02.');
+    const draft = action.value;
+    await userEvent.click(screen.getByRole('button', { name: scenarioTexts.shot.read }));
+    await expect(screen.queryByRole('textbox', { name: scenarioTexts.fields.action })).not.toBeInTheDocument();
+    await expect(screen.getByText(draft, { selector: 'p:not([data-shot-id] p)' })).toBeVisible();
+    await selectByKeyboard(context, 'M03');
+    await userEvent.click(screen.getByRole('button', { name: scenarioTexts.shot.edit }));
+    await expect(row(context, 'M03')).toHaveAttribute('aria-current', 'true');
+    await selectByKeyboard(context, 'M02');
+    await expect(field(screen, scenarioTexts.fields.action)).toHaveValue(draft);
+    await expect(unsavedChip(screen)).toBeInTheDocument();
+  }
+};
+async function shotAction(screen: Screen, name: string): Promise<HTMLElement> {
+  await userEvent.click(screen.getByRole('button', { name: scenarioTexts.shot.actions }));
+  return screen.findByRole('menuitem', { name });
+}
+async function closeActions(screen: Screen): Promise<void> {
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+}
+
+export const LastShotActions: Story = {
+  name: 'Меню последнего плана · можно разделить, объединять не с чем',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ route: '/project/scenario?shot=M06' }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    await editorHeading(screen, 'M06');
+    await expect(await shotAction(screen, scenarioTexts.shot.mergeNext)).toHaveAttribute('aria-disabled', 'true');
+    await expect(screen.getByText(scenarioTexts.shot.mergeLastReason)).toBeVisible();
+    await expect(screen.getByRole('menuitem', { name: scenarioTexts.shot.split })).not.toHaveAttribute('aria-disabled', 'true');
+    await closeActions(screen);
+  }
+};
+
 export const OpenShotState: Story = {
   name: 'Источник значения врезки · переход к блоку состояния другого плана',
   tags: CANVAS_ONLY,
@@ -165,6 +210,7 @@ export const OpenShotState: Story = {
     await editorHeading(screen, 'M02');
     await userEvent.type(field(screen, scenarioTexts.fields.camera), ' Правка M02.');
     // Унаследованное без изменений значение видно только при показе полного состояния.
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(scenarioTexts.brief.title) }));
     const onlyChanges = await screen.findByLabelText(scenarioTexts.brief.onlyChanges, undefined, { timeout: 3000 });
     await expect(onlyChanges).toBeChecked();
     await userEvent.click(onlyChanges);
@@ -195,7 +241,8 @@ export const StaticShotToggle: Story = {
   play: async (context) => {
     const screen = await ready(context);
     await editorHeading(screen, 'M02');
-    const still = screen.getByRole('checkbox', { name: scenarioTexts.fields.staticShot });
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(scenarioTexts.shot.method) }));
+    const still = await screen.findByRole('checkbox', { name: scenarioTexts.fields.staticShot });
     const lipsync = screen.getByRole('checkbox', { name: scenarioTexts.fields.lipsync });
     await expect(still).not.toBeChecked();
     await userEvent.click(still);
@@ -227,16 +274,16 @@ export const AcceptedShotLocked: Story = {
     await expect(field(screen, scenarioTexts.fields.camera)).toBeDisabled();
     await expect(screen.getByRole('combobox', { name: scenarioTexts.state.inherit })).toHaveAttribute('aria-disabled', 'true');
     await expect(screen.queryByRole('button', { name: scenarioTexts.delta.addEntity })).not.toBeInTheDocument();
-    await expect(screen.getByRole('button', { name: scenarioTexts.shot.split })).toBeDisabled();
+    await expect(await shotAction(screen, scenarioTexts.shot.split)).toHaveAttribute('aria-disabled', 'true');
+    await closeActions(screen);
     // У M01 граница — начало принятого M02: она и объединение закрыты с причиной, остальная постановка открыта.
     await selectByKeyboard(context, 'M01');
     await expect(screen.queryByText(scenarioTexts.accepted.lockedTitle({ shot: 'M01' }))).not.toBeInTheDocument();
     await expect(field(screen, scenarioTexts.fields.action)).toBeEnabled();
     await expect(screen.getByText(scenarioTexts.accepted.boundaryReason({ shot: 'M02' }))).toBeVisible();
-    await expect(screen.getByRole('button', { name: scenarioTexts.shot.mergeNext })).toHaveAttribute(
-      'title',
-      expect.stringContaining(scenarioTexts.accepted.mergeReason({ shot: 'M02' }))
-    );
+    await expect(await shotAction(screen, scenarioTexts.shot.mergeNext)).toHaveAttribute('aria-disabled', 'true');
+    await expect(screen.getByText(scenarioTexts.accepted.mergeReason({ shot: 'M02' }))).toBeVisible();
+    await closeActions(screen);
     await expect(unsavedChip(screen)).not.toBeInTheDocument();
   }
 };
@@ -264,7 +311,8 @@ export const AcceptedShotUnlock: Story = {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await waitFor(() => expect(screen.queryByText(scenarioTexts.accepted.lockedHint)).not.toBeInTheDocument());
     await expect(field(screen, scenarioTexts.fields.action)).toBeEnabled();
-    await expect(screen.getByRole('button', { name: scenarioTexts.shot.split })).toBeEnabled();
+    await expect(await shotAction(screen, scenarioTexts.shot.split)).not.toHaveAttribute('aria-disabled', 'true');
+    await closeActions(screen);
     // Само открытие черновик не меняет: правок ещё нет.
     await expect(unsavedChip(screen)).not.toBeInTheDocument();
     // Граница M01 больше не закрыта открытым M02.
@@ -863,7 +911,7 @@ export const MergeAndSplit: Story = {
     const screen = await ready(context);
     await editorHeading(screen, 'M01');
     // Объединение M01 по M03: окно предупреждает о длине больше предела запроса видео и называет исчезающие коды.
-    await userEvent.click(screen.getByRole('button', { name: scenarioTexts.shot.mergeNext }));
+    await userEvent.click(await shotAction(screen, scenarioTexts.shot.mergeNext));
     const merge = await screen.findByRole('dialog', { name: scenarioTexts.shot.mergeTitle({ shot: 'M01' }) });
     await userEvent.click(within(merge).getByRole('combobox', { name: scenarioTexts.shot.mergeUntil }));
     await userEvent.click(await screen.findByRole('option', { name: scenarioTexts.shot.mergeOption({ id: 'M03', seconds: '12.0' }) }));
@@ -881,7 +929,7 @@ export const MergeAndSplit: Story = {
     await expect(screen.getAllByText(scenarioTexts.shot.fillMarker).length).toBeGreaterThan(0);
     await expect(within(row(context, 'M01')).getByText(scenarioTexts.shot.unfilled)).toBeVisible();
     // Деление объединённого плана идёт по началу строки песни; новая половина получает свободный код M01.1.
-    await userEvent.click(screen.getByRole('button', { name: scenarioTexts.shot.split }));
+    await userEvent.click(await shotAction(screen, scenarioTexts.shot.split));
     const split = await screen.findByRole('dialog', { name: scenarioTexts.shot.splitTitle({ shot: 'M01' }) });
     await expect(
       within(split).getByText(
@@ -911,6 +959,7 @@ export const BriefOutsidePlan: Story = {
     const screen = await ready(context);
     await editorHeading(screen, 'M02');
     // В M02 в кадре только герой: сосед, дом и ворота вычислены, но во врезку агенту не входят.
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(scenarioTexts.brief.title) }));
     const summary = await screen.findByRole('button', { name: new RegExp(scenarioTexts.brief.outsidePlan({ count: 3 })) }, { timeout: 3000 });
     await expect(summary).toHaveAttribute('aria-expanded', 'false');
     await expect(screen.getByText(scenarioTexts.brief.outsidePlanHint)).toBeVisible();
@@ -1862,7 +1911,13 @@ export const StateFieldInheritance: Story = {
     await userEvent.click(within(dialog).getByRole('button', { name: texts.undo }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await waitFor(() => expect(scope.getByRole('combobox', { name: 'Куртка' })).toHaveAttribute('placeholder', 'сухая'));
-    await expect(scenarioStateInspection()).toEqual(before);
+    // Временная копия правки пишется отдельно от сценария. Ждём её, чтобы проверка не зависела от скорости ввода.
+    const backup = () => parseDraft(scenarioStateInspection().draft ?? '')?.document;
+    const original = before.saved.scenes!;
+    const inherited = structuredClone(original);
+    inherited.scenes[0].state_changes = {};
+    await waitFor(() => expect(backup()).toEqual(inherited), { timeout: 3000 });
+    await expect(scenarioStateInspection()).toEqual({ ...before, draft: expect.any(String) });
     await userEvent.click(scope.getByRole('button', { name: texts.removeProperty({ label: 'Куртка' }) }));
     dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: texts.remove }));
@@ -1870,7 +1925,10 @@ export const StateFieldInheritance: Story = {
     await expect(scope.getByRole('combobox', { name: 'Куртка' })).toBeDisabled();
     await userEvent.click(saveButton(screen));
     await screen.findByText('Не удалось сохранить сценарий. Изменения состояния остались в форме.');
-    await expect(scenarioStateInspection()).toEqual(before);
+    const removed = structuredClone(original);
+    removed.scenes[0].state_changes = { after: { hero: { coat: null } } };
+    await waitFor(() => expect(backup()).toEqual(removed), { timeout: 3000 });
+    await expect(scenarioStateInspection()).toEqual({ ...before, draft: expect.any(String) });
     await expect(scope.getByRole('combobox', { name: 'Куртка' })).toBeDisabled();
     await userEvent.click(saveButton(screen));
     await waitFor(() => expect(scenarioStateInspection().saves).toEqual(['production']));
@@ -2398,7 +2456,7 @@ async function rejectMergeAndRetry(context: Context, conflict: 'direct' | 'indir
   const ids = list();
   const source = screen.getByRole('combobox', { name: scenarioTexts.state.inherit }).textContent;
   const merge = async (): Promise<void> => {
-    await userEvent.click(screen.getByRole('button', { name: scenarioTexts.shot.mergeNext }));
+    await userEvent.click(await shotAction(screen, scenarioTexts.shot.mergeNext));
     const dialog = within(await screen.findByRole('dialog', { name: scenarioTexts.shot.mergeTitle({ shot: 'M01' }) }));
     await userEvent.click(dialog.getByRole('button', { name: scenarioTexts.shot.mergeConfirm }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -2413,8 +2471,10 @@ async function rejectMergeAndRetry(context: Context, conflict: 'direct' | 'indir
   await expect(row(context, 'M01')).toHaveAttribute('aria-current', 'true');
   await expect(fields.map((name) => field(screen, name).value)).toEqual(values);
   await expect(screen.getByRole('combobox', { name: scenarioTexts.state.inherit }).textContent).toBe(source);
-  await expect(screen.getByRole('button', { name: scenarioTexts.shot.mergeNext })).toBeEnabled();
-  await expect(screen.getByRole('button', { name: scenarioTexts.shot.split })).toBeEnabled();
+  await expect(await shotAction(screen, scenarioTexts.shot.mergeNext)).not.toHaveAttribute('aria-disabled', 'true');
+  await closeActions(screen);
+  await expect(await shotAction(screen, scenarioTexts.shot.split)).not.toHaveAttribute('aria-disabled', 'true');
+  await closeActions(screen);
   await userEvent.click(screen.getByRole('combobox', { name: scenarioTexts.state.inherit }));
   await userEvent.click(await screen.findByRole('option', { name: scenarioTexts.state.start }));
   await merge();

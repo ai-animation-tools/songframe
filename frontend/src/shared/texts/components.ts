@@ -213,7 +213,7 @@ export const componentsTexts = {
 } as const;
 
 /**
- * Подписи менеджера компонентов (ComponentsPage) живут в component-manager.ts. Повторный экспорт
+ * Подписи менеджера компонентов (ToolsPage) живут в component-manager.ts. Повторный экспорт
  * оставляет platform/api.ts этот путь импорта (заголовки системных диалогов компонентов).
  */
 export { componentTexts } from './component-manager';

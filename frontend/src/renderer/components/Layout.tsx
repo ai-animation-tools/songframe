@@ -1,5 +1,6 @@
 /** Оболочка: шапка с проектом и темой, боковая навигация по этапам, область страницы. */
 
+import { navigationTexts } from '@shared/texts/navigation';
 import { commonTexts } from '@shared/texts/common';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { PageLoaderArea } from './PageLoader';
@@ -8,7 +9,6 @@ import {
   Box,
   Button,
   Chip,
-  Divider,
   Drawer,
   GlobalStyles,
   List,
@@ -23,14 +23,11 @@ import {
 import AudiotrackIcon from '@mui/icons-material/Audiotrack';
 import BuildIcon from '@mui/icons-material/Build';
 import DarkModeIcon from '@mui/icons-material/DarkMode';
-import ExtensionIcon from '@mui/icons-material/Extension';
 import FactCheckIcon from '@mui/icons-material/FactCheck';
 import FolderOpenIcon from '@mui/icons-material/FolderOpen';
-import GridViewIcon from '@mui/icons-material/GridView';
 import GroupsIcon from '@mui/icons-material/Groups';
 import MapIcon from '@mui/icons-material/Map';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
-import ForumOutlinedIcon from '@mui/icons-material/ForumOutlined';
 import HistoryIcon from '@mui/icons-material/History';
 import LibraryMusicIcon from '@mui/icons-material/LibraryMusic';
 import LightModeIcon from '@mui/icons-material/LightMode';
@@ -68,15 +65,12 @@ const ICONS: Record<string, ReactElement> = {
   '/project/scenario': <TheatersIcon />,
   '/project/production': <BuildIcon />,
   '/project/spend': <ReceiptLongIcon />,
-  '/project/scenes': <GridViewIcon />,
   '/project/montage': <MovieIcon />,
   '/project/effects': <AutoAwesomeIcon />,
   '/project/checks': <FactCheckIcon />,
   '/project/animatic': <MovieIcon />,
-  '/project/prompts': <ForumOutlinedIcon />,
   '/jobs': <HistoryIcon />,
-  '/environment': <SettingsSuggestIcon />,
-  '/components': <ExtensionIcon />,
+  '/tools': <SettingsSuggestIcon />,
   '/settings': <SettingsIcon />,
   '/help': <HelpOutlineIcon />
 };
@@ -180,9 +174,9 @@ export function Layout(): ReactElement {
       <Drawer variant="permanent" sx={{ width: WIDTH, flexShrink: 0, '& .MuiDrawer-paper': { width: WIDTH, boxSizing: 'border-box' } }}>
         {/* Меню начинается под шапкой и сдвигается вместе с ней, когда показано сообщение о сети. */}
         <Box sx={{ height: headerHeight - 1, flexShrink: 0 }} />
-        <Box component="nav">
-          <List dense sx={{ pt: 1 }}>
-            {ITEMS.map((item, index) => {
+        <Box component="nav" aria-label={navigationTexts.menu}>
+          <List dense sx={{ pt: 0, '& .MuiListItemButton-root': { py: 0.25, minHeight: 35 } }}>
+            {ITEMS.map((item) => {
               const disabledReason =
                 item.stage !== undefined
                   ? commonTexts.shell.availableAtStage({ stage: item.stage })
@@ -197,7 +191,15 @@ export function Layout(): ReactElement {
               );
               return (
                 <ListItem key={item.to} disablePadding sx={{ display: 'block' }}>
-                  {index === 1 || item.to === '/settings' ? <Divider component="div" aria-hidden="true" sx={{ my: 1 }} /> : null}
+                  {item.group && (
+                    <Typography
+                      component="h2"
+                      variant="caption"
+                      sx={{ px: 2, pt: 1.25, pb: 0.25, fontWeight: 700, color: 'text.secondary', letterSpacing: 0.7, textTransform: 'uppercase' }}
+                    >
+                      {item.group}
+                    </Typography>
+                  )}
                   {disabledReason ? (
                     <Tooltip title={disabledReason} placement="right" describeChild>
                       <span>
@@ -231,7 +233,8 @@ export function Layout(): ReactElement {
         <Box sx={{ height: headerHeight - 1 }} />
         <HeaderHeightContext.Provider value={headerHeight}>
           {/* Пока страница загружает данные, поверх неё виден общий индикатор (страница сообщает через usePageLoading). */}
-          <PageLoaderArea key={location.pathname}>
+          {/* Вкладки инструментов разделяют результаты проверок и состояние входа. */}
+          <PageLoaderArea key={location.pathname.startsWith('/tools/') ? '/tools' : location.pathname}>
             <Outlet />
           </PageLoaderArea>
         </HeaderHeightContext.Provider>

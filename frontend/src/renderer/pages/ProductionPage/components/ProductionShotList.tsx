@@ -1,5 +1,5 @@
 import { productionTexts } from '@shared/texts/production';
-/** Сетка карточек планов, как на странице «Сцены»: состояние, предпросмотр, этап или ожидающее действие. */
+/** Сетка карточек планов: состояние, предпросмотр, этап или ожидающее действие. */
 import type { ReactElement } from 'react';
 import { Alert, Box, Button, Chip, Paper, Stack, Typography } from '@mui/material';
 import { proposalAttention } from '@shared/production-workflow';

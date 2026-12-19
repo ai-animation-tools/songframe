@@ -11,6 +11,7 @@ import (
 	"songframe/internal/assetpackage"
 	"songframe/internal/golden"
 	"songframe/internal/mediaadapters"
+	"songframe/internal/mediacmd"
 	"songframe/internal/mediarequest"
 	"songframe/internal/projectfs"
 	"songframe/internal/requestsnapshot"
@@ -139,11 +140,42 @@ func TestAcceptedPublicationRejectsBeforeReplacement(t *testing.T) {
 	}
 }
 
-// fakeAcceptedMedia не запускает процессы: исходник и результат различимы обычными байтами.
+// Оригинал M01 в checks-base занимает 8,5 секунды, то есть 255 кадров на шкале 30 к/с.
+const acceptedOriginalProbe = `{"streams":[{"codec_type":"video","width":1920,"height":1080,"r_frame_rate":"24/1","nb_frames":"204","duration":"8.5"}]}`
+
+// TestMain подменяет отдельные процессы buildreview.Prepare, которые обходят
+// локальные mediaRun и mediaProbe при проверке длины оригинала и песни.
+func TestMain(m *testing.M) {
+	if os.Getenv("SONGFRAME_TEST_ACCEPT_MEDIA") != "1" {
+		os.Exit(m.Run())
+	}
+	switch filepath.Base(os.Args[len(os.Args)-1]) {
+	case "original.mp4":
+		os.Stdout.WriteString(acceptedOriginalProbe)
+	case "track.mp3":
+		os.Stdout.WriteString(`{"streams":[{"codec_type":"audio"}]}`)
+	case "-":
+		// В образце 30 секунд звука. FFmpeg отдаёт моно 16 кГц, 16 бит на отсчёт.
+		os.Stdout.Write(make([]byte, 30*16000*2))
+	default:
+		os.Exit(1)
+	}
+}
+
+// fakeAcceptedMedia задаёт одинаковые сведения об оригинале при приёмке и расчёте
+// участка. Рендер остаётся локальным, чтобы воспроизвести правку или отмену до публикации.
 func fakeAcceptedMedia(t *testing.T, afterRender func()) {
 	t.Helper()
-	oldRun, oldProbe := mediaRun, mediaProbe
-	t.Cleanup(func() { mediaRun, mediaProbe = oldRun, oldProbe })
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SONGFRAME_TEST_ACCEPT_MEDIA", "1")
+	// Детектор гонок остаётся включённым без секундной паузы на выходе каждого помощника.
+	t.Setenv("GORACE", os.Getenv("GORACE")+" atexit_sleep_ms=0")
+	oldRun, oldProbe, programs := mediaRun, mediaProbe, mediacmd.Programs
+	t.Cleanup(func() { mediaRun, mediaProbe, mediacmd.Programs = oldRun, oldProbe, programs })
+	mediacmd.Programs = func() (string, string) { return self, self }
 	mediaRun = func(ctx context.Context, program string, args ...string) ([]byte, error) {
 		if len(args) == 1 && args[0] == "-version" {
 			return []byte("подставной кодировщик\n"), nil
@@ -158,15 +190,11 @@ func fakeAcceptedMedia(t *testing.T, afterRender func()) {
 		return nil, nil
 	}
 	mediaProbe = func(ctx context.Context, name string) (*toolrt.Dict, error) {
-		frames := int64(900)
+		data := acceptedOriginalProbe
 		if filepath.Base(name) == "video.mp4" {
-			frames = 240
+			data = `{"streams":[{"codec_type":"video","width":1920,"height":1080,"r_frame_rate":"30/1","nb_frames":"240"}]}`
 		}
-		value, err := toolrt.LoadsJSON(`{"streams":[{"codec_type":"video","width":1920,"height":1080,"r_frame_rate":"30/1","nb_frames":"` + toolrt.NewInt(frames).String() + `","duration":"30"}],"format":{"duration":"30"}}`)
-		if err != nil {
-			return nil, err
-		}
-		return value.(*toolrt.Dict), nil
+		return mediacmd.LoadProbe([]byte(data))
 	}
 }
 
@@ -232,16 +260,20 @@ func TestRecutRejectsLateWriteAndCancel(t *testing.T) {
 			fakeAcceptedMedia(t, func() {
 				if cancelled {
 					cancel()
-				} else {
-					os.WriteFile(filepath.Join(root, "ROADMAP.md"), []byte("новый вид"), 0644)
+				} else if err := os.WriteFile(filepath.Join(root, "ROADMAP.md"), []byte("новый вид"), 0644); err != nil {
+					t.Fatal(err)
 				}
 			})
 			before, err := golden.TreeDigest(filepath.Join(root, "assets/shots"))
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := Recut(ctx, root, "M01", CutPreview{Start: 10, End: 250}); err == nil {
-				t.Fatal("публикация не отклонена")
+			want := projectfs.ErrSnapshotChanged
+			if cancelled {
+				want = context.Canceled
+			}
+			if _, err := Recut(ctx, root, "M01", CutPreview{Start: 10, End: 250}); !errors.Is(err, want) {
+				t.Fatalf("ожидался отказ %v, получено %v", want, err)
 			}
 			after, err := golden.TreeDigest(filepath.Join(root, "assets/shots"))
 			if err != nil || before != after {
@@ -350,8 +382,8 @@ func TestAcceptReplaceRejectsChangedRequest(t *testing.T) {
 		t.Fatal(err)
 	}
 	bounds := [2]toolrt.Int{toolrt.NewInt(0), toolrt.NewInt(240)}
-	if _, err := Accept(context.Background(), root, "M01", Options{WorkDir: work, Replace: true, Cut: &bounds, Speed: "1", HoldFirst: toolrt.NewInt(0), HoldLast: toolrt.NewInt(0)}); err == nil {
-		t.Fatal("поздняя правка запроса не замечена")
+	if _, err := Accept(context.Background(), root, "M01", Options{WorkDir: work, Replace: true, Cut: &bounds, Speed: "1", HoldFirst: toolrt.NewInt(0), HoldLast: toolrt.NewInt(0)}); !errors.Is(err, projectfs.ErrSnapshotChanged) {
+		t.Fatalf("ожидался отказ из-за поздней правки запроса, получено %v", err)
 	}
 	after, err := golden.TreeDigest(filepath.Join(root, "assets"))
 	if err != nil || before != after {

@@ -298,7 +298,7 @@ export function AcceptResultDialog({
       ? texts.previewMismatch
       : null;
   // Go требует точной длины окна для участка. При неизвестной длине окончательное решение остаётся у Go.
-  const cutProblem = beyond ? texts.beyondReason : !recut && (cutResult?.severity === 'error' || cutResult?.severity === 'warning') ? cutResult.text : null;
+  const cutProblem = beyond ? texts.beyondReason : cutResult?.severity === 'error' || cutResult?.severity === 'warning' ? cutResult.text : null;
   const confirmReason =
     (busy && texts.pending) ||
     (invalidInput && texts.cutInputsInvalid) ||

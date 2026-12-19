@@ -513,12 +513,14 @@ func viewLyrics(project string, view *View) error {
 		return err
 	}
 	problem := func(text string) { view.LyricProblem = &text }
-	sha, track := dynvalue.Get(saved, "sha256"), timingView.TrackSha256
+	sha, track := dynvalue.Get(saved, "sha256"), view.TrackSha256
 	switch {
 	case !dynvalue.Truthy(saved):
 		problem(textLyricTimingMissing)
 	case dynvalue.Truthy(sha) && track != nil && *track != "" && !dynvalue.StrictEqual(sha, *track):
 		problem(textLyricTrackChanged)
+	case timingView.LyricsSha256 != nil && timing.LyricsSourceChanged(saved, *timingView.LyricsSha256):
+		problem(textLyricTimingInvalid)
 	default:
 		numbers := map[float64]bool{}
 		texts := map[float64]string{}

@@ -91,7 +91,12 @@ describe('переобрезка принятого плана', () => {
     const pending = deferred<JobInfo>();
     api.recut.mockReturnValue(pending.promise);
     Draw().openRecut(shot());
-    const running = Draw().confirmRecut();
+    const page = Draw();
+    const running = page.confirmAccept();
+    await page.confirmAccept();
+    Draw().closeAccept();
+    expect(Draw().acceptBusy).toBe(true);
+    expect(api.recut).toHaveBeenCalledTimes(1);
     expect(Draw().busyFor('')).toBe(true);
     expect(Draw().operationFor().running).toBe(true);
     expect(Draw().operationFor('/project/assets/shots/M01').running).toBeUndefined();
@@ -106,13 +111,14 @@ describe('переобрезка принятого плана', () => {
     expect(Draw().shot?.asset?.version).toBe('after');
   });
 
-  it('сохраняет отказ запуска у плана после закрытия диалога', async () => {
+  it('сохраняет отказ запуска у плана и введённый участок в открытом диалоге', async () => {
     const failure = new Error('Не удалось собрать новый участок.');
     api.recut.mockRejectedValue(failure);
     Draw().openRecut(shot());
-    const options = structuredClone(Draw().recutOptions);
-    await Draw().confirmRecut();
-    expect(Draw().recutDialog).toBeNull();
+    Draw().updateAcceptOptions({ mode: 'cut', cutStart: 1, cutEnd: 4 });
+    const options = structuredClone(Draw().acceptance!.options);
+    await Draw().confirmAccept();
+    expect(Draw().acceptance).toMatchObject({ options, recut: true, error: failure.message });
     expect(Draw().operationFor().error).toBe(failure.message);
     expect(Draw().operationFor().job).toBeUndefined();
     expect(fixture.notify).toHaveBeenCalledExactlyOnceWith(failure.message, 'error');
@@ -128,8 +134,8 @@ describe('переобрезка принятого плана', () => {
     const failed = { ...job, status: 'failed', error: 'Ошибка публикации участка.' };
     api.jobs.mockResolvedValue([{ ...failed, id: 'other', error: 'Другой план' }, failed]);
     Draw().openRecut(shot());
-    const options = structuredClone(Draw().recutOptions);
-    await Draw().confirmRecut();
+    const options = structuredClone(Draw().acceptance!.options);
+    await Draw().confirmAccept();
     expect(Draw().operationFor().job).toStrictEqual(failed);
     expect(Draw().operationFor().error).toBeUndefined();
     expect(api.recut).toHaveBeenCalledExactlyOnceWith('/project', 'M01', options);

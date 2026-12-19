@@ -75,7 +75,7 @@ export const ReplaceWithConfirmation: Story = {
       within(canvas.getByTestId('clip-state-M01'))
         .getAllByRole('cell')
         .map((cell) => cell.textContent)
-    ).toEqual(['M01', '0', '45', '45']);
+    ).toEqual(['M01', '15', '60', '45']);
     await expect(
       within(canvas.getByTestId('clip-state-M02'))
         .getAllByRole('cell')

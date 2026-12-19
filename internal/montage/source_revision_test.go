@@ -12,6 +12,8 @@ import (
 	"songframe/internal/dynvalue"
 	"songframe/internal/jobs"
 	"songframe/internal/projectfs"
+	"songframe/internal/sourceedit"
+	"songframe/internal/timing"
 	"songframe/internal/tools"
 )
 
@@ -508,5 +510,84 @@ func TestMontageDraftReadIgnoresWriteGate(t *testing.T) {
 	}
 	if !reflect.DeepEqual(before, treeText(t, root)) {
 		t.Fatal("отказ изменил черновик")
+	}
+}
+
+// Новые слова с тем же номером и подмена аудио отключают только привязку.
+func TestLyricBindingRequiresCurrentSources(t *testing.T) {
+	for _, mode := range []string{"слова", "трек"} {
+		t.Run(mode, func(t *testing.T) {
+			root, _ := revisionProject(t)
+			sha, err := fileHash(filepath.Join(root, "source/track.mp3"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			revisionWrite(t, root, "source/description.md", "История")
+			revisionWrite(t, root, "source/manifest.json", `{"schema_version":1,"track":{"path":"track.mp3","sha256":"`+sha+`","duration_seconds":1},"lyrics":{"path":"text.md"},"idea":{"path":"description.md"},"references":[]}`)
+			revisionWrite(t, root, "plan/audio/timing.json", `{"version":2,"duration_decoded":1,"sha256":"`+sha+`","lyrics_sha256":"`+timing.LyricsFingerprint("Свет загорается.")+`","lines":[{"id":1,"source_line":1,"start":0.1,"end":0.8,"verified":true}],"sections":[]}`)
+			v, err := ViewProject(root)
+			if err != nil || len(v.LyricLines) != 1 {
+				t.Fatal("нет исходной привязки", err)
+			}
+			if mode == "слова" {
+				next := "Гаснет свет."
+				if _, err = sourceedit.Save(t.Context(), root, sourceedit.Input{Lyrics: &sourceedit.TextInput{Text: &next}}, ""); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				revisionWrite(t, root, "source/track.mp3", "другой трек")
+			}
+			v, err = ViewProject(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(v.LyricLines) > 0 || v.LyricProblem == nil || len(v.Sources) != 1 {
+				t.Errorf("действует прежняя привязка: %v, проблемы: %v", v.LyricLines, v.Problems)
+			}
+		})
+	}
+}
+
+// Завершение переобрезки оставляет прежний файл на диске после открытия.
+func TestExportAfterRecutRequiresReselection(t *testing.T) {
+	root, draft := revisionProject(t)
+	saved, err := Save(root, draft, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := Load(root, saved.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const rel = "revisions/cut/video.mp4"
+	const dir = "assets/shots/M01/"
+	revisionWrite(t, root, dir+rel, "другой участок")
+	sha, err := fileHash(filepath.Join(root, dir+rel))
+	if err != nil {
+		t.Fatal(err)
+	}
+	revisionWrite(t, root, dir+"manifest.json", revisionJSON(t, map[string]any{"shot": "M01", "accepted_edit": map[string]any{"frames": 30, "fps": 30, "video": map[string]any{"path": rel, "sha256": sha}}}))
+	current, err := ViewProject(root)
+	if err != nil || len(current.Sources) != 1 || current.Sources[0].Path != dir+rel {
+		t.Fatalf("каталог %+v %v", current, err)
+	}
+	manager := jobs.New(t.TempDir(), jobs.Options{SkipRestore: true})
+	service := NewWithRunner(manager, revisionRunner(t, root, nil))
+	if _, err := service.Export(root, loaded); err == nil || !strings.Contains(err.Error(), "Выберите его заново") {
+		t.Fatalf("нет отказа для предыдущего участка: %v", err)
+	}
+	if _, err := Save(root, loaded, &saved.ID); err != nil {
+		t.Fatal(err)
+	}
+	clip := revisionClip(loaded.(*dynvalue.Object))
+	clip.Set("path", dir+rel)
+	clip.Set("source_sha256", sha)
+	result, err := service.Export(root, loaded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	final, err := manager.Wait(t.Context(), result.Job.ID)
+	if err != nil || final.Status != jobs.StatusDone {
+		t.Fatalf("повторный выбор: %v %v", final, err)
 	}
 }

@@ -1858,12 +1858,12 @@ export const AcceptedPlanRecut: Story = {
     await userEvent.click(preview());
     await expect(await dialog.findByTestId('cut-preview')).toBeInTheDocument();
     await userEvent.click(confirm());
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(confirm()).toBeDisabled();
+    await expect(dialog.getByRole('progressbar')).toBeInTheDocument();
+    await expect(within(accepted).getByRole('button', { name: texts.acceptedKit.recut, hidden: true })).toBeDisabled();
+    await expect(within(accepted).getByRole('button', { name: texts.acceptedKit.takeFrame, hidden: true })).toBeDisabled();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), POLL_TIMEOUT);
     await expect(await screen.findByText(/Новых участков: 1\b/, {}, POLL_TIMEOUT)).toHaveTextContent('"holdFirst":30');
-    // Пока пересобирается видео, номер кадра из прежнего плеера брать нельзя.
-    await expect(screen.getByRole('button', { name: texts.acceptedKit.takeFrame })).toBeDisabled();
-    await expect(screen.getByRole('button', { name: texts.acceptedKit.recut })).toBeDisabled();
-    await expect(context.canvasElement.querySelector('[role="progressbar"]')).toBeInTheDocument();
     // После задания новый рецепт, адрес и узел: прежнее currentTime не переезжает в новую версию.
     await expect(await screen.findByText(/участок оригинала 0\.00–5\.00 с/, {}, POLL_TIMEOUT)).toBeInTheDocument();
     const newVideo = screen.getByText(texts.productionShotCard.acceptedVideo).closest('.MuiChip-root')!.parentElement!.querySelector('video')!;
@@ -1915,7 +1915,7 @@ export const AcceptedPlanRecutOriginalEdges: Story = {
     await expect(start).toHaveValue(6);
     await expect(end).toHaveValue(156);
     await userEvent.click(dialog.getByRole('button', { name: dialogTexts.recutConfirm }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), POLL_TIMEOUT);
     await expect(await screen.findByText(/Новых участков: 1\b/, {}, POLL_TIMEOUT)).toHaveTextContent('"cutEnd":5.2');
   }
 };
@@ -3446,7 +3446,18 @@ export const AcceptedPlanRecutFailure: Story = {
     const screen = screenOf(context);
     await userEvent.click(await screen.findByRole('button', { name: texts.acceptedKit.recut }, POLL_TIMEOUT));
     const dialog = within(await screen.findByRole('dialog'));
-    await userEvent.click(dialog.getByRole('button', { name: texts.acceptResultDialog.recutConfirm }));
+    const end = dialog.getByRole('spinbutton', { name: texts.acceptResultDialog.cutEnd });
+    await userEvent.clear(end);
+    await userEvent.type(end, '179');
+    const confirm = () => dialog.getByRole('button', { name: texts.acceptResultDialog.recutConfirm });
+    await expect(confirm()).toBeDisabled();
+    await expect(counts(context)).toHaveTextContent('Новых участков: 0');
+    await userEvent.click(dialog.getByRole('button', { name: texts.acceptResultDialog.fitEnd }));
+    await userEvent.click(confirm());
+    await dialog.findByText(/Не удалось опубликовать новый участок/, {}, POLL_TIMEOUT);
+    await expect(dialog.getByRole('spinbutton', { name: texts.acceptResultDialog.cutEnd })).toHaveValue(180);
+    await expect(confirm()).toBeEnabled();
+    await userEvent.click(dialog.getByRole('button', { name: commonTexts.cancel }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     const failed = await waitFor(() => {
       const alert = screen.getByText('Участок M01').closest('[role="alert"]') as HTMLElement;

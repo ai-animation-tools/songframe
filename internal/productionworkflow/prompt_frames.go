@@ -31,7 +31,7 @@ const (
 // attachedReferences (иначе nil). Сбой подготовки вложения не
 // останавливает задание: в attachedFrames такой кадр отмечен attached=false, а агент получает
 // problem и смотрит файл по пути сам.
-func (w *Workflow) promptAttachments(ctx context.Context, c *Context, shot string) (images []string, attached *dynvalue.Array, materials *dynvalue.Object, references *dynvalue.Array) {
+func (w *Workflow) promptAttachments(ctx context.Context, c *Context, shot string, set shotFrameSet) (images []string, attached *dynvalue.Array, materials *dynvalue.Object, references *dynvalue.Array) {
 	images = []string{}
 	attached = &dynvalue.Array{Items: []any{}}
 	directory, dirErr := w.attachmentsDir(c.Project, shot)
@@ -79,10 +79,6 @@ func (w *Workflow) promptAttachments(ctx context.Context, c *Context, shot strin
 		entry.Set("attached", ok)
 		attached.Items = append(attached.Items, entry)
 	}
-	set, err := shotFrames(c.Project, shot)
-	if err != nil {
-		fail(err)
-	}
 	frames := set.Frames
 	// Стык с предшественником: его последний кадр — то, после чего идёт склейка.
 	if index := slices.IndexFunc(frames, func(frame ShotFrame) bool { return frame.Reason == "state_from" && frame.Position == "last" }); index >= 0 {
@@ -93,7 +89,7 @@ func (w *Workflow) promptAttachments(ctx context.Context, c *Context, shot strin
 		ok := false
 		if dirErr == nil {
 			target := filepath.Join(directory, frame.Shot+"-"+frame.Position+".jpg")
-			if err := w.options.ExtractFrame(ctx, acceptedVideo(c.Project, frame.Shot), frame.Position, target, promptFrameSide); err != nil {
+			if err := w.options.ExtractFrame(ctx, set.videos[frame.Shot], frame.Position, target, promptFrameSide); err != nil {
 				fail(err)
 			} else {
 				images = append(images, target)
@@ -118,7 +114,7 @@ func (w *Workflow) promptAttachments(ctx context.Context, c *Context, shot strin
 			continue
 		}
 		seen[frame.Shot] = true
-		shots = append(shots, acceptedShotMaterials(c.Project, frame.Shot))
+		shots = append(shots, acceptedShotMaterials(c.Project, frame.Shot, set.videos[frame.Shot]))
 	}
 	materials.Set("acceptedShots", &dynvalue.Array{Items: shots})
 	materials.Set("problem", problem)
@@ -127,7 +123,7 @@ func (w *Workflow) promptAttachments(ctx context.Context, c *Context, shot strin
 
 // acceptedShotMaterials — файлы принятого плана для просмотра агентом: опоры запроса
 // (generation-input-N.*, по порядку входов) и монтаж видео.
-func acceptedShotMaterials(project, shot string) *dynvalue.Object {
+func acceptedShotMaterials(project, shot, video string) *dynvalue.Object {
 	folder := filepath.Join(project, "assets", "shots", shot)
 	inputs := []any{}
 	if matches, err := filepath.Glob(filepath.Join(folder, "generation-input-*")); err == nil {
@@ -141,10 +137,6 @@ func acceptedShotMaterials(project, shot string) *dynvalue.Object {
 	value := dynvalue.NewObject()
 	value.Set("shot", shot)
 	value.Set("frames", &dynvalue.Array{Items: inputs})
-	if video := acceptedVideo(project, shot); video != "" {
-		value.Set("video", rel(project, video))
-	} else {
-		value.Set("video", nil)
-	}
+	value.Set("video", rel(project, video))
 	return value
 }

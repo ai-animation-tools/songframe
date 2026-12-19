@@ -11,7 +11,7 @@ import { MontagePreview } from '../pages/MontagePage/components/MontagePreview';
 import { MontageSources } from '../pages/MontagePage/components/MontageSources';
 import { MontageMaterialDialog } from '../pages/MontagePage/components/MontageMaterialDialog';
 import { SourceMetadata } from '../pages/MontagePage/components/SourceMetadata';
-import { clipLength, montageLength, projectMediaUrl, sourceClip } from '../pages/MontagePage/model';
+import { clipLength, montageLength, projectMediaUrl, reselectDraftSource, sourceClip } from '../pages/MontagePage/model';
 import { STORY_IMAGE_PATH, STORY_TRACK_PATH } from './storybook';
 
 export const MONTAGE_PROJECT = '/mock/Музыкальный клип/Материалы режиссёрской версии с очень длинным названием';
@@ -343,7 +343,8 @@ export function MontageSourcesStory({ unknownMetadata = false, missing = false, 
     setDraft((current) => {
       const existing = current.clips.find((clip) => clip.scene === item.scene);
       const canonical = MONTAGE_SCENES.find((scene) => scene.id === item.scene);
-      const clip: MontageClip = sourceClip(item, existing ? clipLength(existing) : canonical ? canonical.endFrame - canonical.startFrame : 1);
+      if (existing) return reselectDraftSource(current, item, undefined);
+      const clip: MontageClip = sourceClip(item, canonical ? canonical.endFrame - canonical.startFrame : 1);
       // Как в useMontage.addSource, первый материал выбирает музыкальный участок своей сцены.
       // Следующие добавления и замены сохраняют выбранную музыку и id существующего фрагмента.
       const audio = current.clips.length
@@ -352,9 +353,7 @@ export function MontageSourcesStory({ unknownMetadata = false, missing = false, 
       return {
         ...current,
         audio,
-        clips: existing
-          ? current.clips.map((currentClip) => (currentClip.id === existing.id ? { ...clip, id: existing.id } : currentClip))
-          : [...current.clips, clip]
+        clips: [...current.clips, clip]
       };
     });
     setSelected(item.scene);

@@ -29,10 +29,13 @@ func shotFramesProject(t *testing.T, scenes string, accepted ...string) string {
 		if err := os.MkdirAll(folder, 0o777); err != nil {
 			t.Fatal(err)
 		}
-		for _, name := range []string{"video.mp4", "manifest.json"} {
-			if err := os.WriteFile(filepath.Join(folder, name), []byte("{}"), 0o644); err != nil {
-				t.Fatal(err)
-			}
+		data := []byte("монтаж " + shot)
+		if err := os.WriteFile(filepath.Join(folder, "video.mp4"), data, 0600); err != nil {
+			t.Fatal(err)
+		}
+		manifest := `{"schema_version":1,"shot":"` + shot + `","accepted_edit":{"video":{"path":"video.mp4","sha256":"` + digestHex(data) + `"}}}`
+		if err := os.WriteFile(filepath.Join(folder, "manifest.json"), []byte(manifest), 0600); err != nil {
+			t.Fatal(err)
 		}
 	}
 	return project

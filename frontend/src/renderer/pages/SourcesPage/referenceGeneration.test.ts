@@ -116,14 +116,14 @@ describe('принятие изображения в форме исходник
     expect(api.save).not.toHaveBeenCalled();
   });
 
-  it('добавляет несколько кандидатов с их промптами, сохраняет вместе с формой и закрывает все сессии после Save', async () => {
+  it('освобождает сессию перед повторным выбором и сохраняет оба оригинала вместе с формой', async () => {
     let form = await loaded();
-    openGeneration(form).onAccepted({ id: 'first', path: '/tmp/first.png', prompt: 'Красная куртка' });
+    await openGeneration(form).onAccepted({ id: 'first', path: '/tmp/first.png', prompt: 'Красная куртка' });
     form = RenderHook();
-    openGeneration(form).onAccepted({ id: 'second', path: '/tmp/second.png', prompt: 'Вид сбоку' });
+    await openGeneration(form).onAccepted({ id: 'first', path: '/tmp/second.png', prompt: 'Вид сбоку' });
     form = RenderHook();
     expect(api.save).not.toHaveBeenCalled();
-    expect(api.close).not.toHaveBeenCalled();
+    expect(api.close.mock.calls).toEqual([['first'], ['first']]);
     expect(fixture.notify.mock.calls).toEqual([
       [sourcesTexts.referenceImageSelected, 'info'],
       [sourcesTexts.referenceImageSelected, 'info']
@@ -139,9 +139,23 @@ describe('принятие изображения в форме исходник
       { sourcePath: '/tmp/first.png', existingPath: undefined, view: 'full', note: '', prompt: 'Красная куртка' },
       { sourcePath: '/tmp/second.png', existingPath: undefined, view: 'other', note: '', prompt: 'Вид сбоку' }
     ]);
-    expect(api.close.mock.calls).toEqual([['first'], ['second']]);
+    expect(api.close.mock.calls).toEqual([['first'], ['first']]);
     expect(fixture.notify).toHaveBeenCalledTimes(3);
     expect(fixture.notify).toHaveBeenLastCalledWith(sourcesTexts.saved, 'success');
+  });
+
+  it('ждёт закрытия архива и позволяет повторить после отказа без дублирования файла', async () => {
+    const form = openGeneration(await loaded());
+    const candidate = { id: 'archive', path: '/tmp/side.png' };
+    const closing = deferred<void>();
+    api.close.mockReturnValueOnce(closing.promise);
+    const accepting = form.onAccepted(candidate);
+    expect(RenderHook().referencesProps.refs[0].files).toEqual([]);
+    closing.reject(new Error('Ошибка архива'));
+    await expect(accepting).rejects.toThrow('Ошибка архива');
+    await form.onAccepted(candidate);
+    expect(RenderHook().referencesProps.refs[0].files).toMatchObject([{ sourcePath: candidate.path }]);
+    expect(api.save).not.toHaveBeenCalled();
   });
 
   it('сохраняет выбранный вид и черновик до успешного повтора записи', async () => {
@@ -151,7 +165,7 @@ describe('принятие изображения в форме исходник
     const idea = 'Идея перед записью';
     form.ideaProps.onChange(idea);
     const candidate = { id: 'side', path: '/tmp/side.png', view: 'side' as const, prompt: '  Профиль\n' };
-    openGeneration(RenderHook()).onAccepted(candidate);
+    await openGeneration(RenderHook()).onAccepted(candidate);
     const before = structuredClone(RenderHook().referencesProps.refs);
     expect(before[0].files).toMatchObject([{ sourcePath: candidate.path, view: candidate.view, prompt: candidate.prompt }]);
     expect(before[1].files).toEqual([]);
@@ -161,7 +175,7 @@ describe('принятие изображения в форме исходник
     expect(RenderHook().referencesProps.refs).toStrictEqual(before);
     expect(RenderHook().ideaProps.idea).toBe(idea);
     expect(RenderHook().dirty).toBe(true);
-    expect(api.close).not.toHaveBeenCalled();
+    expect(api.close).toHaveBeenCalledExactlyOnceWith(candidate.id);
     expect(api.view).toHaveBeenCalledTimes(1);
     expect(fixture.refresh).not.toHaveBeenCalled();
     expect(fixture.notify).toHaveBeenLastCalledWith(failure.message, 'error');
@@ -187,8 +201,8 @@ describe('принятие изображения в форме исходник
       if (project === '/project-b') expect(form.referenceGenerationProps).toBeNull();
       form.ideaProps.onChange(project);
       const accept = vi.fn(old.onAccepted);
-      expect(() => accept(result)).toThrow(ReferenceTargetChangedError);
-      expect(accept.mock.results[0].value).toHaveProperty('message', sourcesTexts.referenceTargetChanged);
+      await expect(accept(result)).rejects.toThrow(ReferenceTargetChangedError);
+      await expect(accept.mock.results[0].value).rejects.toHaveProperty('message', sourcesTexts.referenceTargetChanged);
       expect(result).toStrictEqual(before);
       expect(RenderHook().referencesProps.refs).toStrictEqual(refs);
       expect(RenderHook().ideaProps.idea).toBe(project);
@@ -201,7 +215,7 @@ describe('принятие изображения в форме исходник
     // Утечка чужого идентификатора проявится лишь при закрытии сессий после следующего сохранения.
     const fresh = await loaded();
     expect(fresh.referenceGenerationProps).toBeNull();
-    openGeneration(fresh).onAccepted({ id: 'new', path: '/tmp/new.png', prompt: 'A' });
+    await openGeneration(fresh).onAccepted({ id: 'new', path: '/tmp/new.png', prompt: 'A' });
     await RenderHook().save();
     expect(api.save).toHaveBeenCalledTimes(1);
     expect(api.close).toHaveBeenCalledExactlyOnceWith('new');
@@ -233,10 +247,10 @@ describe('принятие изображения в форме исходник
     );
     const savingA = (await loaded()).save();
     fixture.project = '/project-b';
-    openGeneration(await loaded()).onAccepted({ id: 'session-b', path: '/tmp/b.png', prompt: 'B' });
+    await openGeneration(await loaded()).onAccepted({ id: 'session-b', path: '/tmp/b.png', prompt: 'B' });
     finish();
     await savingA;
-    expect(api.close).not.toHaveBeenCalled();
+    expect(api.close).toHaveBeenCalledExactlyOnceWith('session-b');
     expect(RenderHook().referencesProps.refs[0].files[0].sourcePath).toBe('/tmp/b.png');
   });
 });

@@ -262,8 +262,12 @@ func snapshotShotFrames(project string, hashes *dynvalue.Object, set shotFrameSe
 	}
 	slices.Sort(shots)
 	for _, shot := range shots {
-		for _, name := range []string{"manifest.json", "video.mp4"} {
-			path := filepath.ToSlash(filepath.Join("assets", "shots", shot, name))
+		folder := filepath.Join("assets", "shots", shot)
+		video := filepath.ToSlash(filepath.Join(folder, "video.mp4"))
+		if selected := set.videos[shot]; selected != "" {
+			video = rel(project, selected)
+		}
+		for _, path := range []string{filepath.ToSlash(filepath.Join(folder, "manifest.json")), video} {
 			value, err := snapshotValue(project, path)
 			if err != nil {
 				return err

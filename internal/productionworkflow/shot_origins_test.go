@@ -68,8 +68,17 @@ func continuityReady(t *testing.T) (*goldenRun, *Workflow, OwnInput, string) {
 // файлов: ролик и его дескриптор согласованы, имя остаётся прежним.
 func replaceContinuityVideo(t *testing.T, project string) {
 	t.Helper()
+	publishContinuityVideo(t, project, "video.mp4")
+}
+
+func publishContinuityVideo(t *testing.T, project, name string) string {
+	t.Helper()
+	file := filepath.Join(project, "assets/shots/M01", name)
+	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+		t.Fatal(err)
+	}
 	data := []byte("новая версия с другим последним кадром")
-	if err := os.WriteFile(filepath.Join(project, "assets/shots/M01/video.mp4"), data, 0o600); err != nil {
+	if err := os.WriteFile(file, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(project, "assets/shots/M01/manifest.json")
@@ -78,9 +87,57 @@ func replaceContinuityVideo(t *testing.T, project string) {
 		t.Fatal(err)
 	}
 	video := dynvalue.Get(dynvalue.Get(manifest, "accepted_edit"), "video").(*dynvalue.Object)
+	video.Set("path", name)
 	video.Set("sha256", digestHex(data))
 	if err := writeProjectJSON(path, manifest); err != nil {
 		t.Fatal(err)
+	}
+	return file
+}
+
+// Переобрезка оставляет прежнее видео рядом с новым. Оба задания должны
+// показать именно новый участок и заметить его замену до применения.
+func TestRecutContinuityAttachments(t *testing.T) {
+	r := ownRun(t)
+	p := r.project
+	file := publishContinuityVideo(t, p, "revisions/recut/video.mp4")
+	var seen []string
+	r.workflow.options.ExtractFrame = func(_ context.Context, input, _, out string, _ int) error {
+		seen = append(seen, input)
+		return os.WriteFile(out, mediatest.BuiltinPNG, 0600)
+	}
+	if _, err := r.workflow.Start(t.Context(), StartInput{Project: p, Shot: "M02", Action: "prepare"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(seen) == 0 || slices.ContainsFunc(seen, func(path string) bool { return path != file }) {
+		t.Fatalf("кадры описания: %v", seen)
+	}
+	c, err := ReadContext(p, "M02", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := shotFrames(p, "M02")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen = nil
+	_, _, materials, _ := r.workflow.promptAttachments(t.Context(), c, "M02", set)
+	shots, _ := dynvalue.AsArray(materials.Value("acceptedShots"))
+	if !slices.Equal(seen, []string{file}) || len(shots) != 1 || dynvalue.Get(shots[0], "video") != rel(p, file) {
+		t.Fatalf("кадр промпта: %v, %v", seen, shots)
+	}
+	stored := r.workflow.store.Read(p, "M02")
+	if stored == nil {
+		t.Fatal("нет задания описания")
+	}
+	if ok, err := r.workflow.sameSnapshot(p, "M02", stored); err != nil || !ok {
+		t.Fatalf("выбранный участок уже устарел: %v", err)
+	}
+	if err := os.WriteFile(file, []byte("заменили сам участок"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := r.workflow.sameSnapshot(p, "M02", stored); err != nil || ok {
+		t.Fatalf("замена участка не распознана: %v", err)
 	}
 }
 

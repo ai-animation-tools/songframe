@@ -43,6 +43,7 @@ interface AcceptanceForm {
   id: number;
   project: string;
   target: AcceptTarget;
+  recut?: boolean;
   options: AcceptOptions;
   edited?: boolean;
   starting?: boolean;
@@ -89,13 +90,6 @@ export function useProductionPage() {
   const acceptJob = acceptance?.job ? operationJob(acceptance, jobs) : undefined;
   const acceptBusy = !!acceptance?.starting || acceptJob?.status === 'running';
   // «Изменить участок» принятого плана: то же окно приёмки, заполненное прежним участком комплекта.
-  const [recutDialog, setRecutDialog] = useState<AcceptTarget | null>(null);
-  const [recutOptions, setRecutOptions] = useState<AcceptOptions>({ mode: 'cut' });
-  // План открытого окна «Изменить участок»: поздний ответ ffprobe не трогает закрытое или другое окно.
-  const recutOpened = useRef<string | null>(null);
-  useEffect(() => {
-    if (!recutDialog) recutOpened.current = null;
-  }, [recutDialog]);
   // Длина оригинала комплекта приходит от ffprobe после открытия: по ней окно показывает сводку оригинала,
   // номера кадров границ, ставит участок к краю и не даёт принять конец за оригиналом.
   const openRecut = useCallback(
@@ -103,14 +97,13 @@ export function useProductionPage() {
       const options = recutOptionsFor(shot, fps);
       if (!options) return;
       const target = recutTargetFor(shot, fps);
-      recutOpened.current = shot.id;
-      setRecutOptions(options);
-      setRecutDialog(target);
+      const id = ++acceptSequence.current;
+      setAcceptForm({ id, project, target, options, recut: true });
       window.api.production
         .kitMedia(project, shot.id)
         .then((media) => {
-          if (!media || recutOpened.current !== shot.id) return;
-          setRecutDialog((current) => (current ? withKitMedia(current, media) : current));
+          if (!media) return;
+          setAcceptForm((current) => (current?.id === id ? { ...current, target: withKitMedia(current.target, media) } : current));
         })
         // Без ffprobe окно остаётся без длины оригинала; Go всё равно проверит участок при сборке.
         .catch(() => undefined);
@@ -466,38 +459,31 @@ export function useProductionPage() {
   /** До завершения задания держим отправленный ввод; отказ старта и отказ публикации разрешают повтор в той же форме. */
   const confirmAccept = async (): Promise<void> => {
     if (!acceptance || acceptBusy || acceptSubmitting.current === acceptance.id) return;
-    const { id, target, options } = acceptance;
+    const { id, target, options, recut } = acceptance;
     acceptSubmitting.current = id;
     setAcceptForm((current) => (current?.id === id ? { ...current, starting: true, edited: true, error: undefined } : current));
     const started = await act(
-      productionTexts.productionPage.acceptanceStarted,
+      recut ? productionTexts.productionPage.recutStarted : productionTexts.productionPage.acceptanceStarted,
       async () => {
         try {
-          const job = await acceptShownResult(window.api, project, target, options);
+          const job = recut ? await window.api.production.recut(project, target.shot, options) : await acceptShownResult(window.api, project, target, options);
           setAcceptForm((current) => (current?.id === id ? { ...current, starting: false, job } : current));
           return job;
         } catch (reason) {
           const error = describeError(reason);
-          await readCleanup(id, target);
+          if (!recut) await readCleanup(id, target);
           setAcceptForm((current) => (current?.id === id ? { ...current, starting: false, error } : current));
           throw reason;
         }
       },
-      target.dir,
+      // Занятость переобрезки относится ко всему плану.
+      recut ? '' : target.dir,
       target.shot
     );
     if (!started && acceptSubmitting.current === id) {
       acceptSubmitting.current = null;
       setAcceptForm((current) => (current?.id === id ? { ...current, starting: false } : current));
     }
-  };
-
-  /** Переобрезка принадлежит всему плану: карточка и принятый комплект слушают пустой ключ операции. */
-  const confirmRecut = async (): Promise<void> => {
-    if (!recutDialog) return;
-    const target = recutDialog;
-    setRecutDialog(null);
-    await act(productionTexts.productionPage.recutStarted, () => window.api.production.recut(project, target.shot, recutOptions), '', target.shot);
   };
 
   const noteFor = (pkg: PackageView): string => notes[decisionNoteKey(pkg)] ?? '';
@@ -742,12 +728,7 @@ export function useProductionPage() {
       setAcceptForm((current) => (current?.id === acceptance.id ? { ...current, options, edited: true } : current));
     },
     openAccept,
-    recutDialog,
-    setRecutDialog,
-    recutOptions,
-    setRecutOptions,
     openRecut,
-    confirmRecut,
     acceptAfterUpload,
     captureNavigation: () => navigationScope.capture(),
     confirmSend,

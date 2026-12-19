@@ -487,6 +487,74 @@ const acceptedDraft = () => {
   return draft;
 };
 
+const acceptedView = () => {
+  const view = montageView();
+  const second = view.sources.find((source) => source.id === 'M02-attempt')!;
+  Object.assign(second, { id: 'M02-accepted', label: 'Принятый монтаж сцены', path: acceptedPath, attempt: false });
+  return view;
+};
+
+export const ReselectAfterApply: Story = {
+  tags: ['ci'],
+  name: 'Применение стыка · выбор нового участка без переоткрытия',
+  parameters: {
+    songframe: {
+      route: '/project/montage',
+      shell: 'page',
+      createApi: () => {
+        const view = acceptedView();
+        return {
+          montage: {
+            view: async () => ({ ...structuredClone(view), saved: [SAVED_DRAFT] }),
+            load: async () => acceptedDraft(),
+            apply: async () => {
+              Object.assign(view.sources[1], {
+                path: 'assets/shots/M01/revisions/new/story-derived-preview-62.mp4',
+                sha256: 'new-cut',
+                label: 'Новый принятый участок'
+              });
+              return { ...montageRunningJob, status: 'done' as const };
+            }
+          }
+        };
+      }
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const screen = within(canvasElement.ownerDocument.body);
+    await openSavedDraft(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: montageTexts.cutForward }));
+    await userEvent.click(canvas.getByRole('button', { name: montageTexts.more }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: new RegExp(montageTexts.applyToScenes) }));
+    const dialog = within(await screen.findByRole('dialog', { name: montageTexts.applyTitle }));
+    await userEvent.click(dialog.getByRole('button', { name: montageTexts.applyToScenes }));
+    await screen.findByText(montageTexts.applied);
+    await userEvent.click(await canvas.findByRole('button', { name: montageTexts.sceneMaterials }));
+    const material = (await screen.findByText('Новый принятый участок')).parentElement!;
+    await userEvent.click(within(material).getByRole('button', { name: montageTexts.replaceCurrent }));
+    await userEvent.click(await screen.findByRole('button', { name: montageTexts.replaceOnTrack }));
+    await userEvent.click(await screen.findByRole('button', { name: montageTexts.closeSources }));
+    await expect(await canvas.findByText('assets/shots/M01/revisions/new/story-derived-preview-62.mp4')).toBeVisible();
+    await waitFor(() => expect(canvas.getByRole('button', { name: montageTexts.exportVideo })).toBeEnabled());
+  }
+};
+
+export const StaleLyricLines: Story = {
+  tags: ['ci'],
+  name: 'Устаревшая разметка · монтаж доступен без привязки',
+  parameters: {
+    songframe: { createApi: () => ({ montage: { view: async () => ({ ...montageView(), lyricLines: [], lyricProblem: 'Текст песни изменился.' }) } }) }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText('Текст песни изменился.')).toBeVisible();
+    await expect(canvas.getByRole('group', { name: montageTexts.lyricLines })).toBeEmptyDOMElement();
+    await expect(canvas.getByRole('checkbox', { name: montageTexts.snapLyrics })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: montageTexts.exportVideo })).toBeEnabled();
+  }
+};
+
 export const ApplyFailureKeepsDraft: Story = {
   name: 'Применение стыка · отмена и ошибка задания сохраняют оба фрагмента',
   tags: ['ci'],
@@ -496,9 +564,7 @@ export const ApplyFailureKeepsDraft: Story = {
       shell: 'page',
       createApi: () => {
         const job = { ...montageRunningJob, id: 'apply-cut', title: 'Применение монтажа' };
-        const view = montageView();
-        const second = view.sources.find((source) => source.id === 'M02-attempt')!;
-        Object.assign(second, { id: 'M02-accepted', label: 'Принятый монтаж сцены', path: acceptedPath, attempt: false });
+        const view = acceptedView();
         return {
           montage: {
             view: async () => ({ ...structuredClone(view), saved: [SAVED_DRAFT] }),

@@ -777,7 +777,7 @@ type preparedStart struct {
 	target     string
 	hashes     *dynvalue.Object
 	keyframes  int
-	// shotFrames — кадры других планов этапа description (shot_frames.go): переданные агенту,
+	// shotFrames — кадры других планов для описания и видеопромпта (shot_frames.go): переданные агенту,
 	// связанные планы без принятого видео и кадры сверх предела.
 	shotFrames shotFrameSet
 }
@@ -862,10 +862,13 @@ func (w *Workflow) prepare(input StartInput) (*preparedStart, error) {
 	}
 	// Кадры других планов разрешены только описанию: опора может назвать их референсами, а видео
 	// получает лишь принятые опоры. Пути в пакете target войдут в снимок входов ещё до извлечения.
-	if prepared.stage == "description" {
+	// Видеопромпту тоже показываем стык, но эти материалы не становятся опорами запроса.
+	if prepared.stage == "description" || (prepared.stage == "prompt" && !input.own && !c.EditMethod && c.PackageDir != "") {
 		if prepared.shotFrames, err = shotFrames(c.Project, input.Shot); err != nil {
 			return nil, err
 		}
+	}
+	if prepared.stage == "description" {
 		for _, frame := range prepared.shotFrames.Frames {
 			if path := frame.path(c.Project, prepared.target); !slices.Contains(c.AllowedPaths, path) {
 				c.AllowedPaths = append(c.AllowedPaths, path)
@@ -886,10 +889,8 @@ func (w *Workflow) prepare(input StartInput) (*preparedStart, error) {
 	if prepared.hashes, err = snapshotLocked(c.Project, c.PackageDir, prepared.target, c.AllowedPaths, schemeKey); err != nil {
 		return nil, err
 	}
-	if prepared.stage == "description" {
-		if err := snapshotShotFrames(c.Project, prepared.hashes, prepared.shotFrames); err != nil {
-			return nil, err
-		}
+	if err := snapshotShotFrames(c.Project, prepared.hashes, prepared.shotFrames); err != nil {
+		return nil, err
 	}
 	return prepared, nil
 }
@@ -1138,14 +1139,14 @@ func (w *Workflow) launch(ctx context.Context, input StartInput, prepared *prepa
 	}
 	var images []string
 	if set := prepared.shotFrames; stage == "description" && (len(set.Frames) > 0 || len(set.Missing) > 0) {
-		attachments, attached, problem := w.shotFrameAttachments(ctx, c.Project, input.Shot, set.Frames)
+		attachments, attached, problem := w.shotFrameAttachments(ctx, c.Project, input.Shot, set)
 		images = attachments
 		contextInput.shotFrames = shotFramesTree(c.Project, prepared.target, set, attached, problem)
 	}
 	if stage == "prompt" && c.PackageDir != "" && c.EditMethod {
 		images, contextInput.editVideo, contextInput.attachedReferences = w.editAttachments(ctx, c, input.Shot)
 	} else if stage == "prompt" && c.PackageDir != "" {
-		images, contextInput.attachedFrames, contextInput.materials, contextInput.attachedReferences = w.promptAttachments(ctx, c, input.Shot)
+		images, contextInput.attachedFrames, contextInput.materials, contextInput.attachedReferences = w.promptAttachments(ctx, c, input.Shot, prepared.shotFrames)
 	}
 	task := agents.StartInput{
 		Project: c.Project, Task: "ai-clip-scene:" + input.Shot + ":" + stage, Prompt: prompt, Context: agentContext(c, contextInput),

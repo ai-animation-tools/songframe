@@ -61,6 +61,7 @@ export interface ImageModelOptions {
   /** Сохранённая попытка позволяет проверить восстановление без новой генерации. */
   archive?: 'submitted' | 'downloaded' | 'unknown' | 'prepared';
   archiveWithoutView?: boolean;
+  secondAttempt?: boolean;
 }
 
 export interface ImageModelInspection {
@@ -139,6 +140,13 @@ export function createImageModel(options: ImageModelOptions = {}): {
         quote: null
       }
     });
+  }
+  if (options.secondAttempt) {
+    const second = structuredClone(archived.get('archived-image:attempt-1')!);
+    second.attempt.attemptId = 'attempt-2';
+    second.attempt.number = 2;
+    second.session.image!.path = '/mock/second/story-image.png';
+    archived.set('archived-image:attempt-2', second);
   }
   const accepted = new Set<string>();
   const polls = new Map<string, number>();
@@ -286,6 +294,7 @@ export function createImageModel(options: ImageModelOptions = {}): {
   const referenceImages: ReferenceImageGenerationApi = {
     list: async () => [...archived.values()].map(({ attempt }) => structuredClone(attempt)),
     resume: async (project, sessionId, attemptId) => {
+      if (sessions.has(sessionId)) throw new Error('Сессия ещё открыта.');
       const stored = archived.get(`${sessionId}:${attemptId}`);
       if (!stored || stored.attempt.problem) throw new Error(stored?.attempt.problem ?? 'Попытка не найдена.');
       inspection.resumes.push({ project, sessionId, attemptId });
@@ -332,7 +341,7 @@ export function createImageModel(options: ImageModelOptions = {}): {
       // Повтор записи расхода при приёмке не создаёт второго платного запроса.
       session.error = null;
       accepted.add(id);
-      return { id, path: IMAGE_STORY_PATH, prompt: session.prompt, ...(session.view ? { view: session.view } : {}) };
+      return { id, path: session.image!.path, prompt: session.prompt, ...(session.view ? { view: session.view } : {}) };
     },
     attach: async (id, entityId, view) => {
       ready(id);

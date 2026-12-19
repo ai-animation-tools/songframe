@@ -112,6 +112,7 @@ export interface ReferencePageModelOptions {
   checklistTemplate?: boolean;
   generating?: boolean;
   archive?: ImageModelOptions['archive'];
+  secondAttempt?: boolean;
   multipleImages?: boolean;
   emptySelection?: boolean;
   /** У сущности два изображения одного вида: с заметкой и без — подписи чипов различаются без путей. */
@@ -171,7 +172,7 @@ export function referencePageOptions(page: 'sources' | 'cast', options: Referenc
     route: page === 'cast' ? '/project/cast?entity=hero' : '/project/sources',
     app: { state, online: true, aiAccess: imageStoryAccess(), agentProvider: 'codex' },
     createApi: () => {
-      const images = createImageModel({ generating: options.generating, archive: options.archive });
+      const images = createImageModel({ generating: options.generating, archive: options.archive, secondAttempt: options.secondAttempt });
       inspection = images.inspect;
       let savedManifest = structuredClone(manifest);
       let savedCast = structuredClone(cast);

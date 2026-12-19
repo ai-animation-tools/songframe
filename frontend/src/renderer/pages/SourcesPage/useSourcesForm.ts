@@ -23,7 +23,6 @@ export function useSourcesForm() {
   const [coverNew, setCoverNew] = useState<string | null>(null);
   const [coverRemove, setCoverRemove] = useState(false);
   const [referenceTarget, setReferenceTarget] = useState<{ project: string; key: number } | null>(null);
-  const generatedRefs = useRef(new Set<string>());
   const projectScope = useRef(new RequestScope());
   const imports = useRef({ lyrics: new RequestScope(), idea: new RequestScope() });
   projectScope.current.update(project);
@@ -41,11 +40,6 @@ export function useSourcesForm() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [savedRefs, setSavedRefs] = useState('[]');
 
-  const closeGeneratedRefs = useCallback(() => {
-    const sessions = [...generatedRefs.current];
-    generatedRefs.current.clear();
-    for (const id of sessions) void window.api.referenceImages.close(id).catch(() => undefined);
-  }, []);
   const cancelImports = useCallback(() => {
     imports.current.lyrics.invalidate();
     imports.current.idea.invalidate();
@@ -53,9 +47,8 @@ export function useSourcesForm() {
   useEffect(
     () => () => {
       cancelImports();
-      closeGeneratedRefs();
     },
-    [project, closeGeneratedRefs, cancelImports]
+    [project, cancelImports]
   );
 
   const load = useCallback(async () => {
@@ -387,7 +380,6 @@ export function useSourcesForm() {
     try {
       await window.api.sources.save(project, input);
       if (!projectCurrent()) return;
-      closeGeneratedRefs();
       await load().catch((error) => {
         if (!projectCurrent()) return;
         setView(null);
@@ -457,9 +449,12 @@ export function useSourcesForm() {
           },
           acceptedHint: sourcesTexts.acceptedReferenceHint,
           onClose: () => setReferenceTarget(null),
-          onAccepted: (result: ImageGenerationResult) => {
+          onAccepted: async (result: ImageGenerationResult) => {
             if (!projectCurrent()) throw new ReferenceTargetChangedError();
-            generatedRefs.current.add(result.id);
+            // В черновике нужен только путь оригинала. До закрытия окна освобождаем
+            // сессию для повторного выбора другой попытки из того же архива.
+            await window.api.referenceImages.close(result.id);
+            if (!projectCurrent()) throw new ReferenceTargetChangedError();
             setRefs((current) =>
               current.map((reference) =>
                 reference.key === generationReference.key

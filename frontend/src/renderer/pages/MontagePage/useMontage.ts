@@ -154,22 +154,31 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
     };
   }, [load]);
 
-  /** Ошибка выбранного файла перечитывает каталог, сохраняя черновик, undo, baseline и монтажные окна. */
-  const refreshSources = useCallback(async (): Promise<void> => {
-    if (!alive.current || !context() || refreshingSources.current !== null) return;
-    const request = ++catalogVersion.current;
-    refreshingSources.current = request;
-    try {
-      const next = await api().view(project);
-      if (!alive.current || !context() || request !== catalogVersion.current) return;
-      setView(next);
-      setSources(next.sources);
-    } catch (cause) {
-      if (alive.current && context() && request === catalogVersion.current) notify(describeError(cause), 'error');
-    } finally {
-      if (refreshingSources.current === request) refreshingSources.current = null;
-    }
-  }, [project, context, notify, describeError]);
+  /** После применения нужен новый каталог, даже если чтение по ошибке плеера ещё идёт. */
+  const refreshSources = useCallback(
+    async (applied = false): Promise<void> => {
+      if (!alive.current || !context() || (!applied && refreshingSources.current !== null)) return;
+      const request = ++catalogVersion.current;
+      refreshingSources.current = request;
+      try {
+        const next = await api().view(project);
+        if (!alive.current || !context() || request !== catalogVersion.current) return;
+        setView(next);
+        setSources(
+          next.sources.map((source) => {
+            const frames = metadata.current[`${source.path}\0${source.sha256}`];
+            return frames ? { ...source, frames } : source;
+          })
+        );
+        if (applied) notify(montageTexts.applied, 'success');
+      } catch (cause) {
+        if (alive.current && context() && request === catalogVersion.current) notify(describeError(cause), 'error');
+      } finally {
+        if (refreshingSources.current === request) refreshingSources.current = null;
+      }
+    },
+    [project, context, notify, describeError]
+  );
 
   const onMetadata = useCallback((path: string, frames: number, sha256?: string): void => {
     if (!alive.current || !sha256 || metadata.current[`${path}\0${sha256}`] === frames) return;
@@ -250,12 +259,9 @@ export function useMontage(project: string, shots: string[], preferred: Record<s
         notify(montageTexts.exportReady, 'success');
         return;
       }
-      const refreshed = await api().view(project);
-      if (!alive.current || !context()) return;
-      setView(refreshed);
-      notify(montageTexts.applied, 'success');
+      await refreshSources(true);
     },
-    [project, notify, context]
+    [refreshSources, notify]
   );
   const exportVideo = (): Promise<void> =>
     operate(async () => {

@@ -126,6 +126,36 @@ describe('адресное обновление каталога монтажа'
     expect(notify).not.toHaveBeenCalled();
   });
 
+  it('после применения предлагает новый участок и сохраняет окна до явного выбора', async () => {
+    const draft = structuredClone(render().draft);
+    draft.clips[0].source_start_frame = 7;
+    draft.clips[0].source_end_frame_exclusive = 55;
+    render().commit(draft);
+    const before = render();
+    const pending = deferred<MontageView>();
+    const next = catalogue('current-2');
+    next.sources[0].path = 'assets/shots/M01/revisions/new/video.mp4';
+    api.montage.view.mockReturnValueOnce(pending.promise).mockResolvedValue(next);
+    const old = before.refreshSources();
+    api.montage.apply.mockResolvedValue({ ...runningJob, status: 'done' });
+    await before.apply();
+    pending.resolve(catalogue());
+    await old;
+    const after = render();
+    expect(after.sources).toEqual(next.sources);
+    expect(after.draft).toEqual(draft);
+    expect(after.history).toEqual(before.history);
+    expect(after.exportProblem).toBe(montageTexts.sourceVersionRequired);
+    after.addSource(next.sources[0].id);
+    expect(render().draft.clips[0]).toMatchObject({
+      path: next.sources[0].path,
+      source_sha256: 'current-2',
+      source_start_frame: 7,
+      source_end_frame_exclusive: 55
+    });
+    expect(render().exportProblem).toBeNull();
+  });
+
   it('повторные ошибки медиа объединяются в одно чтение каталога', async () => {
     const pending = deferred<MontageView>();
     api.montage.view.mockClear();

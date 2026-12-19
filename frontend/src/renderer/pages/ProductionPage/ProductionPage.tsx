@@ -71,12 +71,7 @@ export function ProductionPage(): ReactElement {
     markAcceptEdited,
     updateAcceptOptions,
     openAccept,
-    recutDialog,
-    setRecutDialog,
-    recutOptions,
-    setRecutOptions,
     openRecut,
-    confirmRecut,
     acceptAfterUpload,
     captureNavigation,
     confirmSend,
@@ -417,6 +412,7 @@ export function ProductionPage(): ReactElement {
 
       <AcceptResultDialog
         key={acceptance?.id}
+        kind={acceptance?.recut ? 'recut' : 'accept'}
         target={acceptance?.target ?? null}
         options={acceptance?.options ?? { mode: 'full' }}
         busy={acceptBusy}
@@ -424,18 +420,14 @@ export function ProductionPage(): ReactElement {
         onOptions={updateAcceptOptions}
         onDraftEdit={markAcceptEdited}
         onClose={closeAccept}
-        onPreview={acceptance ? (options) => window.api.production.cutPreview(project, acceptance.target.dir, options) : undefined}
+        onPreview={
+          acceptance?.recut
+            ? (options) => window.api.production.recutPreview(project, acceptance.target.shot, options)
+            : acceptance
+              ? (options) => window.api.production.cutPreview(project, acceptance.target.dir, options)
+              : undefined
+        }
         onConfirm={() => void confirmAccept()}
-      />
-      <AcceptResultDialog
-        key={`${project}:${recutDialog?.shot ?? ''}`}
-        kind="recut"
-        target={recutDialog}
-        options={recutOptions}
-        onOptions={setRecutOptions}
-        onClose={() => setRecutDialog(null)}
-        onPreview={(options) => window.api.production.recutPreview(project, recutDialog!.shot, options)}
-        onConfirm={() => void confirmRecut()}
       />
     </Stack>
   );

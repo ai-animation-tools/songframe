@@ -10,7 +10,7 @@ import { castTexts } from '@shared/texts/cast';
 import { expectDescriptionSaved, expectReferenceConfirmation } from '../../testing/referencePagePlay';
 import { OPEN_CAST, OPEN_SOURCES, ReferencePagesJourney } from '../../testing/ReferencePagesJourney';
 import { commonTexts } from '@shared/texts/common';
-import { IMAGE_STORY_PROJECT, IMAGE_STORY_STYLE } from '../../testing/imageStories';
+import { IMAGE_STORY_PATH, IMAGE_STORY_PROJECT, IMAGE_STORY_STYLE } from '../../testing/imageStories';
 import {
   REFERENCE_PAGE_NAME,
   REFERENCE_PAGE_SAVED,
@@ -895,31 +895,39 @@ export const TrackCoverPreview: Story = {
 export const ArchivedReference: Story = {
   tags: ['ci'],
   name: 'Архив изображений — локальный оригинал добавляется в черновик с прежним промптом и ракурсом',
-  parameters: { songframe: referencePageOptions('sources', { archive: 'downloaded' }) },
+  parameters: { songframe: referencePageOptions('sources', { archive: 'downloaded', secondAttempt: true }) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement),
       screen = within(canvasElement.ownerDocument.body);
     await userEvent.click(await canvas.findByRole('button', { name: new RegExp(REFERENCE_PAGE_NAME) }));
     const before = referencePageSnapshot();
-    await userEvent.click(canvas.getByRole('button', { name: sourcesTexts.generateReferenceImage }));
-    const dialog = within(await screen.findByRole('dialog', { name: sourcesTexts.createReferenceImage }));
-    await userEvent.click(dialog.getByRole('button', { name: sourcesTexts.referenceArchive }));
-    await userEvent.click(await dialog.findByRole('radio'));
-    await userEvent.click(dialog.getByRole('button', { name: sourcesTexts.referenceArchiveOpen }));
-    await waitFor(() => expect(dialog.getByRole('button', { name: sourcesTexts.accept })).toBeEnabled());
-    await expect(referencePageSnapshot()).toEqual(before);
-    await userEvent.click(dialog.getByRole('button', { name: sourcesTexts.accept }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await expect(canvas.getAllByRole('textbox', { name: sourcesTexts.imagePrompt }).at(-1)).toHaveValue('  Архивный портрет механика сбоку.\n');
-    await expect(canvas.getAllByRole('combobox', { name: sourcesTexts.view }).at(-1)).toHaveTextContent(REFERENCE_VIEW_LABELS.side);
-    await expect(referencePageSnapshot()).toEqual(before);
+    for (const index of [0, 1]) {
+      await userEvent.click(canvas.getByRole('button', { name: sourcesTexts.generateReferenceImage }));
+      const dialog = within(await screen.findByRole('dialog', { name: sourcesTexts.createReferenceImage }));
+      await userEvent.click(dialog.getByRole('button', { name: sourcesTexts.referenceArchive }));
+      await userEvent.click((await dialog.findAllByRole('radio'))[index]);
+      await userEvent.click(dialog.getByRole('button', { name: sourcesTexts.referenceArchiveOpen }));
+      await waitFor(() => expect(dialog.getByRole('button', { name: sourcesTexts.accept })).toBeEnabled());
+      await expect(referencePageSnapshot()).toEqual(before);
+      await userEvent.click(dialog.getByRole('button', { name: sourcesTexts.accept }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      await expect(canvas.getAllByRole('textbox', { name: sourcesTexts.imagePrompt }).at(-1)).toHaveValue('  Архивный портрет механика сбоку.\n');
+      await expect(canvas.getAllByRole('combobox', { name: sourcesTexts.view }).at(-1)).toHaveTextContent(REFERENCE_VIEW_LABELS.side);
+      await expect(referencePageSnapshot()).toEqual(before);
+      expect(referencePageInspection().closes).toHaveLength(index + 1);
+    }
     await expect(referencePageInspection()).toMatchObject({
       creates: [],
       preparations: 0,
       generations: 0,
       attachments: [],
-      resumes: [{ project: IMAGE_STORY_PROJECT, sessionId: 'archived-image', attemptId: 'attempt-1' }]
+      resumes: ['attempt-1', 'attempt-2'].map((attemptId) => ({ project: IMAGE_STORY_PROJECT, sessionId: 'archived-image', attemptId }))
     });
+    const save = spyOn(window.api.sources, 'save');
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(save.mock.calls[0][1].references[0].files.slice(-2).map((file) => file.sourcePath)).toEqual([IMAGE_STORY_PATH, '/mock/second/story-image.png']);
+    expect(referencePageInspection().closes).toHaveLength(2);
   }
 };
 

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"songframe/internal/acceptance"
 	"songframe/internal/dynvalue"
 	"songframe/internal/mediaapi"
 	"songframe/internal/mediacmd"
@@ -27,7 +28,7 @@ import (
 // continuity бывает и контрастом. Поэтому приложение отбирает кандидатов строгими правилами
 // (shotFrames), а решение, использовать ли кадр, принимает агент по тексту continuity.
 //
-// Кадры берутся из принятого монтажа плана (assets/shots/<план>/video.mp4 — ровно окно на шкале
+// Кадры берутся из принятого монтажа плана (accepted_edit.video — ровно окно на шкале
 // клипа): последний кадр — тот, после которого идёт склейка. Агенту описания уходят уменьшенные
 // JPEG-вложения из каталога состояния; в пакет попытки (<пакет>/continuity/<план>-<first|last>.png)
 // полноразмерный кадр извлекается только при применении описания, если его назвала опора.
@@ -61,20 +62,12 @@ func (f ShotFrame) path(project, target string) string {
 	return rel(project, filepath.Join(target, "continuity", f.Shot+"-"+f.Position+".png"))
 }
 
-// acceptedVideo — принятый монтаж плана shot; "" — план не принят.
-func acceptedVideo(project, shot string) string {
-	folder := filepath.Join(project, "assets", "shots", shot)
-	video := filepath.Join(folder, "video.mp4")
-	if info, err := os.Stat(video); err != nil || !info.Mode().IsRegular() || !dynvalue.Exists(filepath.Join(folder, "manifest.json")) {
-		return ""
-	}
-	return video
-}
-
 // shotFrameSet — отбор кадров других планов для описания: Frames — кадры, которые получит агент,
 // Missing — связанные планы без принятого видео, Dropped — кадры принятых планов, не вошедшие в
 // предел shotFramesLimit (их агент не получит, а пользователь видит на шаге описания).
 type shotFrameSet struct {
+	// Путь фиксируется при отборе. Пока готовятся вложения, монтаж может смениться.
+	videos  map[string]string
 	Frames  []ShotFrame
 	Missing []string
 	Dropped []ShotFrame
@@ -95,7 +88,7 @@ type DroppedShotFrames struct {
 //   - только принятые планы, без повторов, не больше shotFramesLimit, предшественник первым;
 //     кадры сверх предела — в Dropped в том же порядке, чтобы отбор не был молчаливым.
 func shotFrames(project, shot string) (shotFrameSet, error) {
-	set := shotFrameSet{Frames: []ShotFrame{}, Missing: []string{}, Dropped: []ShotFrame{}}
+	set := shotFrameSet{videos: make(map[string]string), Frames: []ShotFrame{}, Missing: []string{}, Dropped: []ShotFrame{}}
 	scenes, err := readJSON(filepath.Join(project, "plan", "scenes.json"))
 	if err != nil {
 		return set, err
@@ -116,12 +109,14 @@ func shotFrames(project, shot string) (shotFrameSet, error) {
 		if _, known := start[source]; !known || source == shot {
 			return
 		}
-		if acceptedVideo(project, source) == "" {
+		video := acceptance.ReadAcceptedVideo(project, source)
+		if video == nil {
 			if !slices.Contains(set.Missing, source) {
 				set.Missing = append(set.Missing, source)
 			}
 			return
 		}
+		set.videos[source] = video.VideoPath
 		for _, position := range positions {
 			frame := ShotFrame{Shot: source, Position: position, Reason: reason}
 			same := func(item ShotFrame) bool { return item.Shot == frame.Shot && item.Position == frame.Position }
@@ -280,7 +275,8 @@ func (w *Workflow) referencePreview(project, shot, path string) string {
 // shotFrameAttachments — вложения задания описания: уменьшенные JPEG кадров по порядку frames.
 // attached[i] — кадр i приложен. Сбой FFmpeg не останавливает задание: агент получает problem и
 // пишет описание по тексту, как без кадров.
-func (w *Workflow) shotFrameAttachments(ctx context.Context, project, shot string, frames []ShotFrame) (images []string, attached []bool, problem string) {
+func (w *Workflow) shotFrameAttachments(ctx context.Context, project, shot string, set shotFrameSet) (images []string, attached []bool, problem string) {
+	frames := set.Frames
 	attached = make([]bool, len(frames))
 	if len(frames) == 0 {
 		return []string{}, attached, ""
@@ -291,7 +287,7 @@ func (w *Workflow) shotFrameAttachments(ctx context.Context, project, shot strin
 	}
 	for index, frame := range frames {
 		target := filepath.Join(directory, frame.Shot+"-"+frame.Position+".jpg")
-		if err := w.options.ExtractFrame(ctx, acceptedVideo(project, frame.Shot), frame.Position, target, attachmentSide); err != nil {
+		if err := w.options.ExtractFrame(ctx, set.videos[frame.Shot], frame.Position, target, attachmentSide); err != nil {
 			return images, attached, textShotFramesFailed(err.Error())
 		}
 		images = append(images, target)

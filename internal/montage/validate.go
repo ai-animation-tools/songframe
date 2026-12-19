@@ -74,7 +74,8 @@ func validate(project string, value any, complete bool, view *View, checkFiles b
 		if _, err := projectPath(project, clip.Value("path"), checkFiles); err != nil {
 			return checkedDraft{}, err
 		}
-		if _, err := sourceVersion(clip, complete); err != nil {
+		expected, err := sourceVersion(clip, complete)
+		if err != nil {
 			return checkedDraft{}, err
 		}
 		first, last := clip.Value("source_start_frame"), clip.Value("source_end_frame_exclusive")
@@ -90,10 +91,14 @@ func validate(project string, value any, complete bool, view *View, checkFiles b
 		}
 		path := clip.Value("path")
 		limit := frames
+		sourceFound := false
 		if view != nil {
+			// После переобрезки прежний файл и его версия остаются на диске,
+			// но этот участок уже не предлагается для выбора.
 			for _, source := range view.Sources {
-				if dynvalue.StrictEqual(path, source.Path) && source.Scene == scene && dynvalue.StrictEqual(kind, source.Kind) {
-					if expected, _ := clip.Value("source_sha256").(string); source.Frames != nil && strings.EqualFold(expected, source.Sha256) {
+				if dynvalue.StrictEqual(path, source.Path) && source.Scene == scene && dynvalue.StrictEqual(kind, source.Kind) && strings.EqualFold(expected, source.Sha256) {
+					sourceFound = true
+					if source.Frames != nil {
 						limit = *source.Frames
 					}
 					break
@@ -112,6 +117,9 @@ func validate(project string, value any, complete bool, view *View, checkFiles b
 			}
 			if !found {
 				return checkedDraft{}, errors.New(textSceneMissing(scene))
+			}
+			if !sourceFound {
+				return checkedDraft{}, sourceChanged(path.(string))
 			}
 		}
 		total += last.(float64) - first.(float64)

@@ -332,7 +332,7 @@ describe('Генерация опор и результаты изображен
     expect(view.onAttach).not.toHaveBeenCalled();
     await upload.onClick!({} as never);
     expect(pickFiles).toHaveBeenCalledTimes(2);
-    expect(view.onAttach).toHaveBeenCalledExactlyOnceWith(['/fixture/found.mp4']);
+    expect(view.onAttach).toHaveBeenCalledExactlyOnceWith(['/fixture/found.mp4'], false);
     view.action(resumeTexts.notCreated);
     expect(view.onNotCreated).not.toHaveBeenCalled();
     expect(view.onResume).not.toHaveBeenCalled();
@@ -355,7 +355,7 @@ describe('Генерация опор и результаты изображен
 });
 
 describe('Прямые действия платного провайдера соблюдают общий выбор', () => {
-  it('запрет изображений блокирует подготовку, отправку и получение, оставляя видео и локальный выбор', () => {
+  it('запрет изображений блокирует новые заказы и получение только у выбранного исполнителя', () => {
     const reason = 'Выберите изображения <&>.';
     context.aiAccess!.image.selected = false;
     context.aiAccess!.image.message = reason;
@@ -367,6 +367,9 @@ describe('Прямые действия платного провайдера с
     requestView(pkg).action(requestTexts.send, reason);
     pkg.request!.attemptStatus = 'submitted';
     pkg.request!.generationId = 'image-id';
+    // Сменившийся исполнитель не участвует в получении уже оплаченного заказа.
+    resumeView(pkg).action(resumeTexts.resume);
+    context.aiAccess!.image.provider = TEST_PROVIDER;
     resumeView(pkg).action(resumeTexts.resume, reason);
     const video = fixture('video');
     video.request!.attemptStatus = 'submitted';

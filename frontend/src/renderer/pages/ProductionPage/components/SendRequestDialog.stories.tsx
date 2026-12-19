@@ -371,7 +371,8 @@ export const ChangedRequest: Story = {
     await userEvent.click(screenOf(context).getByRole('button', { name: 'Открыть изменённый запрос' }));
     dialog = await ready(context);
     await checkFrames(dialog, ['story-frame-b.png', 'story-frame-a.png']);
-    await expect(dialog.getByText('Камера отъезжает от ворот: новая версия запроса.')).toBeInTheDocument();
+    const literal = dialog.getByText('Камера [отъезжает](от ворот). - Оставить вывеску **как есть**.');
+    await expect(literal.textContent).toBe('Камера [отъезжает](от ворот).\n- Оставить вывеску **как есть**.');
     await expect(dialog.getByText(labels.hash({ sha256: 'f'.repeat(64) }))).toBeInTheDocument();
     await expect(dialog.getByRole('button', { name: labels.agree })).toBeEnabled();
     await expect(dialog.getByRole('button', { name: labels.confirm })).toBeDisabled();

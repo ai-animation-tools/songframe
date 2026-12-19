@@ -45,6 +45,7 @@ var Parser = toolsubcmd.Parser{
 			{Name: "--timeout", Float: true},
 		}},
 		{Name: "attach", Options: []toolsubcmd.Option{
+			{Name: "--partial", Flag: true},
 			{Name: "--work-dir", Required: true},
 			{Name: "--file", Required: true, Plus: true},
 		}},
@@ -241,7 +242,7 @@ func run(ctx context.Context, root string, args toolsubcmd.Result, printer *tool
 		}
 		result, err = Submit(ctx, root, value("--work-dir"), value("--confirm"), quoted, args.Float("--timeout", 60))
 	case "attach":
-		result, err = Attach(root, value("--work-dir"), args.Values["--file"])
+		result, err = attach(root, value("--work-dir"), args.Values["--file"], args.Bools["--partial"])
 	case "attach-manual":
 		meta := ManualMeta{Source: value("--source"), CostUnit: value("--cost-unit"), Note: value("--note")}
 		if amount, ok := args.Floats["--cost-amount"]; ok {

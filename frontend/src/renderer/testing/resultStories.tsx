@@ -143,6 +143,7 @@ function createResultSession(options: ResultModelOptions): StoryApiSession {
         ...pkg.request!,
         attemptStatus: 'downloaded',
         manualResult: manual || pkg.request!.manualResult,
+        attachPending: false,
         downloads: [...new Set([...pkg.request!.downloads, path])]
       }
     };
@@ -179,14 +180,15 @@ function createResultSession(options: ResultModelOptions): StoryApiSession {
         publish({ resumeCalls: state.resumeCalls + 1, lastGenerationId: pkg.request?.generationId ?? null });
         return run('submit', (current) => completeResult(current), RECEIVE_ERROR);
       },
-      attachResult: async (project, dir, files) => {
+      attachResult: async (project, dir, files, partial) => {
         const pkg = checked(project, dir);
+        if (files.length < (pkg.request?.outputs ?? 1) && !partial) throw new Error('Не подтверждён частичный набор.');
         if (!files.length || pkg.request?.generationId) throw new Error('Ручное получение требует выбранного файла и неизвестного ID.');
         return run('submit', (current) => completeResult(current, true), RECEIVE_ERROR);
       },
       markNotCreated: async (project, dir) => {
         const pkg = checked(project, dir);
-        if (pkg.request?.generationId) throw new Error('У попытки уже сохранён ID задания.');
+        if (pkg.request?.generationId || pkg.request?.attachPending) throw new Error('У попытки уже сохранён ID задания.');
         const prepared = deliveryPackage(pkg.request?.kind === 'image' ? 'image' : 'video', 'prepared');
         publish({
           pkg: {
@@ -355,7 +357,7 @@ function DeliveryStory({ resume, busy = false, providerAvailable = true, showDec
             busy={locked}
             providerAvailable={providerAvailable}
             onResume={() => act(window.api.production.resume(DELIVERY_PROJECT, pkg.dir))}
-            onAttach={(files) => act(window.api.production.attachResult(DELIVERY_PROJECT, pkg.dir, files))}
+            onAttach={(files, partial) => act(window.api.production.attachResult(DELIVERY_PROJECT, pkg.dir, files, partial))}
             onNotCreated={() => act(window.api.production.markNotCreated(DELIVERY_PROJECT, pkg.dir))}
           />
         )}

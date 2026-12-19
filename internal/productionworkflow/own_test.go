@@ -16,6 +16,7 @@ import (
 
 	"songframe/internal/dynvalue"
 	"songframe/internal/golden"
+	"songframe/internal/jobs"
 	"songframe/internal/mediaadapters"
 	"songframe/internal/mediaproviders"
 	"songframe/internal/mediatest"
@@ -404,6 +405,27 @@ func TestProjectManualVideo(t *testing.T) {
 	inputs, _ := dynvalue.AsArray(dynvalue.Get(request, "inputs"))
 	if dynvalue.Get(request, "provider") != "manual" || dynvalue.Get(request, "mode") != "manual" || len(inputs) != 3 {
 		t.Fatalf("пакет ручной генерации проекта без сервиса: %s", dynvalue.Stringify(request))
+	}
+	// Остановка после attach-manual оставляет проверенный файл до перехода к вопросу.
+	file := filepath.Join(t.TempDir(), "external.mp4")
+	if err := os.WriteFile(file, []byte("\x00\x00\x00\x18ftypisomвидео"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	shot("set-stage", "submitted")
+	runTool(t, run.project, "media_request", "attach-manual", "--work-dir", filepath.Join(dir, "request-01"), "--file", file, "--source=Камера")
+	manager := jobs.New(t.TempDir(), jobs.Options{SkipRestore: true})
+	service := production.New(production.Options{Jobs: manager})
+	job, err := service.Resume(run.project, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done, err := manager.Wait(t.Context(), job.ID)
+	if err != nil || done.Status != jobs.StatusDone {
+		t.Fatal(err, done.Log)
+	}
+	restored, err := production.ReadPackage(run.project, dir)
+	if err != nil || restored == nil || restored.Stage != "downloaded" || restored.Pending() == nil {
+		t.Fatal("нет вопроса о ручном видео", err)
 	}
 }
 

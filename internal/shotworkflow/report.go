@@ -10,6 +10,7 @@ import (
 	"strings"
 	"syscall"
 
+	"songframe/internal/dynvalue"
 	"songframe/internal/mediaadapters"
 	"songframe/internal/scenarioapply"
 	"songframe/internal/shotstatus"
@@ -329,12 +330,27 @@ func (t *workflowTool) park(dirArg, waitReason, localDir string) (string, error)
 			current = pending[0]
 		}
 		data.Set("current_keyframe", current)
+		// Ссылки на собственные кадры переезжают в том же журнале, что и папка попытки.
+		refs, _ := data.Value("references").([]any)
+		for _, raw := range refs {
+			if ref, ok := raw.(*toolrt.Dict); ok {
+				path, _ := ref.Value("source").(string)
+				if name, own := strings.CutPrefix(path, from+"/continuity/"); own && FrameName.MatchString(name) {
+					ref.Set("source", to+"/continuity/"+name)
+				}
+			}
+		}
 		workflow, err := toolrt.EncodeIndented(data)
 		if err != nil {
 			return "", err
 		}
 		mode := uint32(0o600)
 		changes := []scenarioapply.Change{{Path: from + "/workflow.json", Next: []byte(toolrt.TextMode(string(workflow))), NextMode: &mode}}
+		if prompts, ok := dynvalue.ReadJSONFile(filepath.Join(directory, "keyframe-prompts.json")); ok {
+			if next, changed := RelocateFramePrompts(root, directory, target, prompts); changed {
+				changes = append(changes, scenarioapply.Change{Path: from + "/keyframe-prompts.json", Next: []byte(dynvalue.StringifyIndent(next, "  ") + "\n")})
+			}
+		}
 		if spendData != nil {
 			changes = append(changes, scenarioapply.Change{Path: spend.File, Next: spendData})
 		}

@@ -117,6 +117,20 @@ export function useProductionPage() {
     },
     [fps, project]
   );
+  // При отказе старта заново показываем последствия, сохраняя введённые границы участка.
+  const readCleanup = useCallback(
+    async (id: number, target: AcceptTarget) => {
+      try {
+        const cleanup = await window.api.production.acceptCleanup(project, target.shot, target.dir);
+        setAcceptForm((current) => (current?.id === id ? { ...current, target: { ...current.target, cleanup } } : current));
+      } catch (reason) {
+        setAcceptForm((current) =>
+          current?.id === id ? { ...current, error: describeError(reason), target: { ...current.target, cleanup: undefined } } : current
+        );
+      }
+    },
+    [project, describeError]
+  );
   // Затем окно уточняется настоящими длиной, кадром и частотой оригинала: своё видео и ручная генерация
   // запроса к сервису не имеют, и «целиком» для них обычно недоступно.
   const openAccept = useCallback(
@@ -136,16 +150,9 @@ export function useProductionPage() {
         })
         // Без ffprobe окно остаётся при оценке по запросу; Go всё равно проверит оригинал при приёмке.
         .catch(() => undefined);
-      // Оплаченные попытки, которые приёмка удалит вместе с остальными: окно называет их до нажатия.
-      window.api.production
-        .acceptCleanup(project, pkg.shot, pkg.dir)
-        .then((cleanup) => {
-          setAcceptForm((current) => (current?.id === id ? { ...current, target: { ...current.target, cleanup } } : current));
-        })
-        // Без перечня приёмка не меняется: окно лишь не называет удаляемые оплаченные попытки.
-        .catch(() => undefined);
+      void readCleanup(id, target);
     },
-    [fps, project]
+    [fps, project, readCleanup]
   );
   // Готовность определяет собственное задание формы. Поздний итог не закрывает новое окно для того же результата.
   useEffect(() => {
@@ -471,6 +478,7 @@ export function useProductionPage() {
           return job;
         } catch (reason) {
           const error = describeError(reason);
+          await readCleanup(id, target);
           setAcceptForm((current) => (current?.id === id ? { ...current, starting: false, error } : current));
           throw reason;
         }

@@ -158,6 +158,7 @@ const (
 	textSelectFrameFailed            = "Не удалось выбрать опору."
 	textImageAcceptedSeparately      = "Изображение выбирается как кандидат опоры и утверждается отдельно."
 	textPackageShotMismatch          = "Пакет относится к другому плану."
+	textCleanupChanged               = "Список удаляемых попыток изменился. Проверьте его и подтвердите приёмку заново."
 	textAcceptResultChanged          = "Результат изменился. Обновите пакет и просмотрите его перед приёмкой."
 	textCompleteResultRequired       = "Сначала получите полный результат задания."
 	textReplacementConsentRequired   = "У плана уже есть принятый комплект. Подтвердите замену в диалоге приёмки."

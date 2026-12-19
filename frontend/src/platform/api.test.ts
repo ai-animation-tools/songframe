@@ -97,6 +97,23 @@ describe('Граница window.api', () => {
     expect(save).toHaveBeenCalledWith('/project', timing);
   });
 
+  it('передаёт состояние прерванной загрузки и согласие на частичный результат', async () => {
+    const view = { shots: [{ packages: [{ request: { outputs: 3, attachPending: true } }] }] };
+    const attach = vi.fn(async () => ({ kind: 'submit', status: 'running', steps: [] }));
+    const api = createApi(bindings({ production: { View: async () => structuredClone(view), AttachResult: attach } }));
+    await expect(api.production.view('/p')).resolves.toStrictEqual(view);
+    await api.production.attachResult('/p', 'a', ['b'], true);
+    expect(attach).toHaveBeenCalledWith('/p', 'a', ['b'], true);
+  });
+
+  it('передаёт приёмке перечень, показанный перед очисткой', async () => {
+    const accept = vi.fn(async () => ({ kind: 'accept', status: 'running', steps: [] }));
+    const api = createApi(bindings({ production: { Accept: accept } }));
+    const expectedCleanup = [{ dir: '/p/b', relative: 'b', paidVideo: true, uploadedVideo: false, paidImages: 0, unknown: true, totals: [] }];
+    await api.production.accept('/p', 'M01', '/p/a', { mode: 'full', expectedCleanup });
+    expect(accept).toHaveBeenCalledWith('/p', 'M01', '/p/a', { mode: 'full', expectedCleanup });
+  });
+
   it('передаёт причину отказа у результата и различает источники повтора', async () => {
     const dir = '/клип/plan/awaiting/M01';
     const view = { shots: [{ id: 'M01', packages: [{ dir, retryProblem: 'Другой провайдер.' }] }] };

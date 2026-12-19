@@ -25,11 +25,19 @@ func savedRequest(project, packageDir string) (*Request, error) {
 	return request, nil
 }
 
-// RetrievalProvider возвращает сервис, принявший заказ. Выбор проекта относится к новым отправкам.
+// localResult отличает обрыв после записи оригинала от получения по номеру заказа.
+func (r *Request) localResult() bool {
+	return r.ManualResult && (r.GenerationID == nil || *r.GenerationID == "") && r.AttemptStatus != nil && *r.AttemptStatus == "downloaded"
+}
+
+// RetrievalProvider возвращает исходный сервис или пустую строку для уже прикреплённого файла.
 func RetrievalProvider(project, packageDir string) (string, error) {
 	request, err := savedRequest(project, packageDir)
 	if err != nil {
 		return "", err
+	}
+	if request.localResult() {
+		return "", nil
 	}
 	if !isPaid(request.Provider) {
 		return "", errors.New(textRetrieveAdapterMissing(request.Provider))

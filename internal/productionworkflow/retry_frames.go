@@ -10,6 +10,7 @@ import (
 
 	"songframe/internal/agents"
 	"songframe/internal/dynvalue"
+	"songframe/internal/shotworkflow"
 )
 
 // Новая попытка с теми же опорами. После запроса видео опору и промпт попытки на месте уже не
@@ -174,7 +175,7 @@ func (w *Workflow) copyAttempt(ctx context.Context, c *Context, target string, f
 		if err != nil {
 			return err
 		}
-		if moved, changed := relocateShotFramePrompts(c.Project, c.PackageDir, target, raw); changed {
+		if moved, changed := shotworkflow.RelocateFramePrompts(c.Project, c.PackageDir, target, raw); changed {
 			if err := writeProjectJSON(promptsPath, moved); err != nil {
 				return err
 			}

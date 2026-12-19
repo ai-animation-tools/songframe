@@ -25,6 +25,10 @@ import * as spend$0 from "../spend/models.js";
  * cut (участок оригинала в секундах), скорость и удержания кадров.
  */
 export interface AcceptOptions {
+    /**
+     * ExpectedCleanup — показанные в окне последствия очистки для соседних попыток.
+     */
+    "expectedCleanup"?: CleanupAttempt[];
     "expectedResultToken"?: string;
     "replaceExisting"?: boolean;
     "mode": string;
@@ -618,6 +622,12 @@ export interface Request {
     "attemptStatus": string | null;
     "generationId": string | null;
     "manualResult": boolean;
+
+    /**
+     * Outputs — число заказанных вариантов. При обрыве повторяют тот же набор файлов.
+     */
+    "outputs"?: number;
+    "attachPending"?: boolean;
 
     /**
      * NotCreatedRecovery — решение уже записано, но возврат к новому вопросу ещё не завершён.

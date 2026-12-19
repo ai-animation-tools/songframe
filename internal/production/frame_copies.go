@@ -8,10 +8,10 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"songframe/internal/projectfs"
+	"songframe/internal/shotworkflow"
 )
 
 // Копии опор. План опор пакета (keyframe-prompts.json) может отметить опору копией более ранней
@@ -150,14 +150,11 @@ func shotFrameSource(project, directory, source string) (copySource, bool) {
 	return copySource{path: filepath.ToSlash(relative), sha: hex.EncodeToString(sum[:]), approved: true}, true
 }
 
-// shotFrameName — имя кадра другого плана в папке continuity пакета.
-var shotFrameName = regexp.MustCompile(`^(M\d{2}(?:\.\d+)?)-(first|last)\.png$`)
-
 // shotFrameOf — план и положение кадра (first или last), если источник копии — кадр другого плана,
 // а не ID опоры.
 func shotFrameOf(source string) (shot, position string, ok bool) {
 	folder, name := path.Split(source)
-	match := shotFrameName.FindStringSubmatch(name)
+	match := shotworkflow.FrameName.FindStringSubmatch(name)
 	if match == nil || path.Base(path.Clean(folder)) != "continuity" {
 		return "", "", false
 	}

@@ -214,6 +214,7 @@ describe('путь плана', () => {
     const submitted = pkg({ stage: 'submitted', request });
     expectCurrent(planPath(shot(), submitted, view(), false, true), 'generation', texts.waitService, 'wait');
     expectCurrent(planPath(shot(), submitted, view()), 'generation', texts.receiveResult);
+    expectCurrent(planPath(shot(), submitted, view({ manual: true })), 'generation', texts.receiveResult);
     const html = recoveryActions(submitted);
     expect(button(html, productionTexts.packageResume.resume)).not.toMatch(/<button[^>]*\bdisabled=/);
     expect(findButton(html, productionTexts.packageResume.upload)).toBeUndefined();
@@ -227,6 +228,13 @@ describe('путь плана', () => {
     const html = recoveryActions(attempt);
     expect(html).toContain(productionTexts.packageResume.orderFailed);
     expect(html).not.toContain('<button');
+  });
+
+  it.each(['video', 'image'] as const)('предлагает завершить локальное прикрепление %s', (kind) => {
+    const request = { ...deliveryPackage(kind, 'submitted').request!, manualResult: true, generationId: null, attemptStatus: 'downloaded' };
+    const attempt = pkg({ stage: kind === 'image' ? 'image_submitted' : 'submitted', request });
+    expect(planPath(shot(), attempt, view()).now).toContain(productionTexts.packageResume.resume);
+    expect(button(recoveryActions(attempt), productionTexts.packageResume.resume)).not.toMatch(/<button[^>]*\bdisabled=/);
   });
 
   it.each(['submission_unknown', 'submitting'])('без ID после остановки на %s предлагает выяснить исход, исключает повтор с опорами', (attemptStatus) => {

@@ -155,7 +155,7 @@ export function recutOptionsFor(shot: ShotProduction, fps: number): AcceptOption
 export async function acceptShownResult(api: Api, project: string, target: AcceptTarget, options: AcceptOptions): Promise<JobInfo> {
   if (!target.resultToken) throw new DecisionError('resultUnconfirmed');
   if (target.hasAsset && !options.replaceExisting) throw new DecisionError('replacementRequired');
-  return api.production.accept(project, target.shot, target.dir, { ...options, expectedResultToken: target.resultToken });
+  return api.production.accept(project, target.shot, target.dir, { ...options, expectedCleanup: target.cleanup, expectedResultToken: target.resultToken });
 }
 
 /** Проба стыков собирается с соседями по шкале: предыдущий план, сам план и следующий. */

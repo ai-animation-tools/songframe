@@ -12,6 +12,12 @@ beforeAll(() => {
 afterAll(() => restoreProvider());
 
 describe('Подсказки генерации из возможностей CLI', () => {
+  it('при автоматическом выборе без каталога снимает известное качество, сохраняя чужие настройки', () => {
+    const options = { quality: 'xhigh', future: 'saved' };
+    expect(optionsForModel(options, [], undefined, ['quality'])).toStrictEqual({ quality: undefined, future: 'saved' });
+    expect(optionsForModel(options, [])).toBe(options);
+  });
+
   it('ранжирует только обнаруженные модели по порядку реестра провайдера и сохраняет одинаковые ID разных команд', () => {
     const models = [
       model('test-image', 'image_to_image'),

@@ -125,15 +125,29 @@ func pricingTable(value any, localDir string, provider any) (*toolrt.Dict, error
 		}
 		extra, err := LoadObservations(localDir, provider)
 		if err != nil {
-			return nil, err
+			return data, err
 		}
 		data.Set("observed", append(append([]any{}, base...), extra...))
 	}
 	return data, nil
 }
 
-// PricingFor — таблица цен запроса вместе с наблюдениями.
+// PricingFor допускает недоступность местной истории только при наличии
+// самостоятельного тарифа. Цена из неполной истории не заменяет последнюю известную.
 func PricingFor(request *toolrt.Dict, path, localDir string) (*toolrt.Dict, error) {
+	table, err := requestPricing(request, path, localDir)
+	if table != nil && err != nil {
+		estimate, checkErr := EstimateCost(table, request)
+		source, _ := estimate.Source.(string)
+		if checkErr == nil && estimate.Credits != nil && !IsObservedSource(source) {
+			return table, nil
+		}
+	}
+	return table, err
+}
+
+// requestPricing читает объявленный тариф и наблюдения для выбранного сервиса.
+func requestPricing(request *toolrt.Dict, path, localDir string) (*toolrt.Dict, error) {
 	if path == "" {
 		// Таблица, встроенная в адаптер (в поставке нет отдельного файла), читается из памяти.
 		if service, ok := mediaadapters.Get(request.Value("provider")); ok {
@@ -442,8 +456,9 @@ func EstimateCost(pricing, request *toolrt.Dict) (Estimate, error) {
 	if err != nil {
 		return Estimate{}, err
 	}
-	if entry == nil {
-		return Estimate{Missing: []string{"модель " + toolrt.Str(model) + " отсутствует в таблице цен"}}, nil
+	noRate := entry == nil
+	if noRate {
+		entry = toolrt.NewDict()
 	}
 	if !toolrt.Equal(kind, "video") {
 		return Estimate{Missing: []string{"неизвестный вид результата"}}, nil
@@ -499,6 +514,9 @@ func EstimateCost(pricing, request *toolrt.Dict) (Estimate, error) {
 	}
 	if exact != nil {
 		return Estimate{Credits: number(exact), Source: sourceObservedVideo, Missing: []string{}}, nil
+	}
+	if noRate {
+		return Estimate{Missing: []string{"модель " + toolrt.Str(model) + " отсутствует в таблице цен"}}, nil
 	}
 	return Estimate{Missing: []string{"цена " + toolrt.Str(model) + " при " + *resolution + " не задана и не наблюдалась"}}, nil
 }

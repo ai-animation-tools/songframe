@@ -654,10 +654,10 @@ func TestUnknownOutcomeWithoutID(t *testing.T) {
 	if err := os.WriteFile(file, []byte("\x00\x00\x00\x18ftypmp42manual"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.prod.AttachResult(e.project, e.pkg, []string{"relative.mp4"}); err == nil {
+	if _, err := e.prod.AttachResult(e.project, e.pkg, []string{"relative.mp4"}, false); err == nil {
 		t.Fatal("относительный путь файла")
 	}
-	info, err := e.prod.AttachResult(e.project, e.pkg, []string{file})
+	info, err := e.prod.AttachResult(e.project, e.pkg, []string{file}, false)
 	if err != nil {
 		t.Fatal(err)
 	}

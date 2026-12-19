@@ -1005,8 +1005,8 @@ export function createApi(b: Bindings): Api {
       false
     );
   api.production.resume = (project, packageDir) => call('production.resume', async () => toJob(await (await production()).Resume(project, packageDir)), false);
-  api.production.attachResult = (project, packageDir, files) =>
-    call('production.attachResult', async () => toJob(await (await production()).AttachResult(project, packageDir, files)), false);
+  api.production.attachResult = (project, packageDir, files, partial) =>
+    call('production.attachResult', async () => toJob(await (await production()).AttachResult(project, packageDir, files, partial)), false);
   api.production.attachManual = (project, packageDir, result) =>
     call('production.attachManual', async () => toJob(await (await production()).AttachManual(project, packageDir, result)), false);
   api.production.replaceManual = (project, packageDir, result) =>

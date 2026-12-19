@@ -1049,6 +1049,9 @@ export interface PackageView {
     attemptStatus: string | null;
     /** Решение об отсутствии генерации записано; нужно завершить возврат к новому подтверждению. */
     notCreatedRecovery?: boolean;
+    /** Число заказанных опор и признак незавершённого копирования из истории. */
+    outputs?: number;
+    attachPending?: boolean;
     /** Замороженный текст из папки попытки; может отличаться от черновика пакета. */
     promptText?: string | null;
     /** Образы сущностей замороженного запроса: какой образ аккаунта уходит у какого героя; нет — запрос без образов. */
@@ -1376,6 +1379,7 @@ export interface ProjectSettings {
 }
 
 export interface AcceptOptions {
+  expectedCleanup?: CleanupAttempt[];
   expectedResultToken?: string;
   /** Явное согласие заменить уже принятый комплект: прежний переезжает в assets/replaced/Mxx. */
   replaceExisting?: boolean;

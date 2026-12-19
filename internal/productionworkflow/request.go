@@ -75,7 +75,7 @@ const (
 	rolePlaceReference = "Место"
 	// roleEditSource и roleEditImage — входы запроса правки: исходное видео и картинка того, что
 	// добавляется; те же подписи получают входы своего видео (acceptshot roleLabels).
-	roleEditSource = "Исходное видео правки"
+	roleEditSource = mediaapi.EditSourceRole
 	roleEditImage  = "Референс"
 )
 

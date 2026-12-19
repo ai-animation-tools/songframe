@@ -586,16 +586,15 @@ func validatePaid(rules mediaapi.RequestRules, input PaidInput, caps mediaapi.Ca
 		for _, supplied := range input.RequiredParameters.Keys() {
 			expected := input.RequiredParameters.Value(supplied)
 			name := ArgumentName(item.arguments, supplied)
-			// Параметр, который задаёт переданный начальный кадр, можно опустить: тогда с настройкой
-			// сверяется сам кадр.
-			if name != "" && frame != nil && parameters.Value(name) == dynvalue.Undefined && slices.Contains(rules.FrameDefined.Parameters, name) {
-				if err := frameMatchesProject(dynvalue.Resolve(input.Project, frame.Path), name, expected); err != nil {
+			frameDefined := frame != nil && (slices.Contains(rules.FrameDefined.Parameters, supplied) || name != "" && slices.Contains(rules.FrameDefined.Parameters, name))
+			if name != "" && (!frameDefined || parameters.Has(name)) && !dynvalue.StrictEqual(parameters.Value(name), expected) {
+				return nil, nil, errors.New(textProjectParameterMismatch(name, dynvalue.JSONText(parameters.Value(name)), dynvalue.JSONText(expected)))
+			}
+			// Кадр задаёт формат и у моделей, в каталоге которых нет отдельного аргумента.
+			if frameDefined {
+				if err := frameMatchesProject(dynvalue.Resolve(input.Project, frame.Path), supplied, expected); err != nil {
 					return nil, nil, err
 				}
-				continue
-			}
-			if name != "" && !dynvalue.StrictEqual(parameters.Value(name), expected) {
-				return nil, nil, errors.New(textProjectParameterMismatch(name, dynvalue.JSONText(parameters.Value(name)), dynvalue.JSONText(expected)))
 			}
 		}
 	}

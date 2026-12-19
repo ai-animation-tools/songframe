@@ -6,11 +6,13 @@ import DownloadIcon from '@mui/icons-material/Download';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import BlockIcon from '@mui/icons-material/Block';
 import RestoreIcon from '@mui/icons-material/Restore';
-import { AiButton } from '../../../components/AiButton';
+import { useApp } from '../../../state';
+import { OFFLINE_MESSAGE } from '../../../network';
+import { aiActionProblem } from '@shared/ai-access';
 import { ActionButton } from '../../../components/ActionButton';
 import { BUSY_REASON } from '../constants';
 import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
-import { mediaProviderInfo, normalizeMediaProvider } from '@shared/media-providers';
+import { mediaProviderInfo, normalizeMediaProvider, sameMediaProvider } from '@shared/media-providers';
 import type { PackageView } from '@shared/types';
 import { REQUEST_IN_FLIGHT } from '../planPath';
 
@@ -32,11 +34,13 @@ export function PackageResume({
   providerAvailable: boolean;
   onResume(): void;
   /** Файлы результата, найденного пользователем в истории генераций сервиса. */
-  onAttach(files: string[]): void;
+  onAttach(files: string[], partial: boolean): void;
   /** Генерации нет в истории сервиса: попытка снова ждёт подтверждения отправки. */
   onNotCreated(): void;
 }): ReactElement | null {
   const [confirmNotCreated, setConfirmNotCreated] = useState(false);
+  const [partial, setPartial] = useState<string[]>([]);
+  const { online, aiAccess } = useApp();
   const request = pkg.request;
   // Решение уже принято: повторяет только незавершённый возврат, без поиска оригинала и отправки.
   if (request?.notCreatedRecovery)
@@ -66,6 +70,17 @@ export function PackageResume({
   const kind = request.kind === 'image' ? 'image' : 'video';
   const provider = mediaProviderInfo(normalizeMediaProvider(request.provider), kind);
   const title = provider?.title ?? request.provider ?? productionTexts.packageResume.service;
+  // Доступность нового исполнителя не определяет вход в исходный сервис. Его проверит Go при получении.
+  const local = request.manualResult && !request.generationId && request.attemptStatus === 'downloaded';
+  const unavailable = local
+    ? null
+    : online === false
+      ? OFFLINE_MESSAGE
+      : !providerAvailable
+        ? productionTexts.packageResume.providerMissing({ title })
+        : sameMediaProvider(request.provider, aiAccess?.[kind].provider)
+          ? aiActionProblem(aiAccess, kind)
+          : null;
   // Без ID задания продолжить получение нельзя: исход выясняет пользователь в истории генераций сервиса.
   const unknown = !request.generationId && !request.manualResult && ['submission_unknown', 'submitting'].includes(request.attemptStatus ?? '');
   const attach = async (): Promise<void> => {
@@ -78,7 +93,9 @@ export function PackageResume({
       ],
       multiple: true
     });
-    if (files.length) onAttach(files);
+    if (!files.length) return;
+    if (kind === 'image' && request.outputs && files.length < request.outputs) setPartial(files);
+    else onAttach(files, false);
   };
   return (
     <Stack spacing={1} sx={{ mb: 2 }}>
@@ -90,21 +107,43 @@ export function PackageResume({
       {unknown ? (
         <>
           <Alert severity="warning">
-            {productionTexts.packageResume.unknownDescription({
-              title,
-              history: provider?.generationHistory ?? productionTexts.packageResume.history({ title })
-            })}
-            <br />
-            {productionTexts.packageResume.recoveryDescription}
+            {request.attachPending ? (
+              productionTexts.packageResume.interrupted
+            ) : (
+              <>
+                {' '}
+                {productionTexts.packageResume.unknownDescription({
+                  title,
+                  history: provider?.generationHistory ?? productionTexts.packageResume.history({ title })
+                })}
+                <br />
+                {productionTexts.packageResume.recoveryDescription}
+              </>
+            )}
           </Alert>
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
             <ActionButton variant="contained" startIcon={<UploadFileIcon />} disabled={busy} disabledReason={busyReason} onClick={() => void attach()}>
               {productionTexts.packageResume.upload}
             </ActionButton>
-            <ActionButton startIcon={<BlockIcon />} disabled={busy} disabledReason={busyReason} onClick={() => setConfirmNotCreated(true)}>
-              {productionTexts.packageResume.notCreated}
-            </ActionButton>
+            {!request.attachPending && (
+              <ActionButton startIcon={<BlockIcon />} disabled={busy} disabledReason={busyReason} onClick={() => setConfirmNotCreated(true)}>
+                {productionTexts.packageResume.notCreated}
+              </ActionButton>
+            )}
           </Stack>
+          <ConfirmationDialog
+            open={partial.length > 0}
+            title={productionTexts.packageResume.partialTitle}
+            confirmLabel={productionTexts.packageResume.partialConfirm}
+            confirmIcon={<UploadFileIcon />}
+            onClose={() => setPartial([])}
+            onConfirm={() => {
+              onAttach(partial, true);
+              setPartial([]);
+            }}
+          >
+            <Typography>{productionTexts.packageResume.partial({ count: partial.length, ordered: request.outputs ?? 0 })}</Typography>
+          </ConfirmationDialog>
           <ConfirmationDialog
             open={confirmNotCreated}
             title={productionTexts.packageResume.notCreatedTitle}
@@ -126,16 +165,15 @@ export function PackageResume({
       ) : (
         <>
           <Typography variant="body2">{productionTexts.packageResume.saved(request.downloads.length)}</Typography>
-          <AiButton
-            aiKind={kind}
+          <ActionButton
             startIcon={<DownloadIcon />}
             sx={{ alignSelf: 'start' }}
-            disabled={busy || !providerAvailable}
-            disabledReason={busy ? busyReason : productionTexts.packageResume.providerMissing({ title })}
+            disabled={busy || !!unavailable}
+            disabledReason={busy ? busyReason : unavailable}
             onClick={() => onResume()}
           >
             {productionTexts.packageResume.resume}
-          </AiButton>
+          </ActionButton>
         </>
       )}
     </Stack>

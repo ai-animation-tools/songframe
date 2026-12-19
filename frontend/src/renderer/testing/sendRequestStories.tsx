@@ -127,7 +127,7 @@ export function sendRequestOptions(options: SendRequestOptions = {}): StoryOptio
               ...pkg.request!,
               inputs: pkg.request!.inputs.map((input, index) => ({ ...input, ...files[index] })),
               sha256: 'f'.repeat(64),
-              promptText: 'Камера отъезжает от ворот: новая версия запроса.'
+              promptText: 'Камера [отъезжает](от ворот).\n- Оставить вывеску **как есть**.'
             }
           };
           quotes.clear();

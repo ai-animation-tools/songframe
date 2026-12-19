@@ -28,6 +28,7 @@ import (
 	"songframe/internal/buildreview"
 	"songframe/internal/checkworkspace"
 	"songframe/internal/costcheck"
+	"songframe/internal/mediaapi"
 	"songframe/internal/mediacmd"
 	"songframe/internal/plural"
 	"songframe/internal/projectfs"
@@ -59,7 +60,7 @@ func textCutMissing(fps int64) string {
 
 // roleLabels — подписи ролей входов (опорные кадры, референсы, исходное видео правки) в манифесте комплекта.
 var roleLabels = map[string]string{"first": "Первый кадр", "last": "Последний кадр", "middle": "Промежуточный кадр",
-	"reference": "Референс", "edit_source": "Исходное видео правки"}
+	"reference": "Референс", "edit_source": mediaapi.EditSourceRole}
 
 // SupportRoleLabels — подписи ролей входов-опор (первый, промежуточный и последний кадр) в
 // манифесте комплекта. Ими приложение отличает опору от референса и исходного видео правки,
@@ -1287,6 +1288,20 @@ func buildKit(ctx context.Context, root, shot string, frames toolrt.Int, fps int
 	}
 	snapshot.Set("request_sha256", attempt.Value("request_sha256"))
 	snapshot.Set("inputs", snapshotInputs)
+	// Участок входа правки отличается от монтажа полученного результата в accepted_edit.
+	if workflow != nil && workflow.Value("generation_method") == "edit" && len(snapshotInputs) > 0 {
+		input := dict(snapshotInputs[0])
+		if edit := dict(workflow.Value("edit")); edit != nil && input.Value("role") == mediaapi.EditSourceRole && edit.Value("sha256") == input.Value("sha256") {
+			segment := toolrt.NewDict()
+			for _, key := range []string{"from", "video", "start_frame", "end_frame", "frame_rate", "start_seconds", "end_seconds", "seconds", "sha256"} {
+				if value, ok := edit.Get(key); ok {
+					segment.Set(key, value)
+				}
+			}
+			segment.Set("path", input.Value("path"))
+			snapshot.Set("edit", segment)
+		}
+	}
 	snapshot.Set("prompt", "generation-prompt.txt")
 	snapshot.Set("prompt_sha256", promptDesc.Value("sha256"))
 	snapshot.Set("generation_id", attempt.Value("generation_id"))

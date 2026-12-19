@@ -10,15 +10,16 @@ import (
 )
 
 // movePublication — синтетический пакет и журнал расхода: внутри есть медиа и пустая
-// папка с отдельными правами. Публикация меняет только workflow и путь расхода.
+// папка с отдельными правами. Публикация меняет только workflow, план опор и путь расхода.
 func movePublication(t *testing.T) (string, Store, DirectoryMove, []Change) {
 	t.Helper()
 	project, store := newProject(t), newStore(t)
 	move := DirectoryMove{From: "plan/batches/M01-one", To: "plan/awaiting/M01"}
 	files := map[string]string{
-		move.From + "/workflow.json":       "прежний workflow\n",
-		move.From + "/frames/original.png": "неизменяемые синтетические байты оригинала",
-		"plan/spend.json":                  "прежняя сумма и дата\n",
+		move.From + "/keyframe-prompts.json": "прежняя опора\n",
+		move.From + "/workflow.json":         "прежний workflow\n",
+		move.From + "/frames/original.png":   "неизменяемые синтетические байты оригинала",
+		"plan/spend.json":                    "прежняя сумма и дата\n",
 	}
 	for relative, data := range files {
 		name := filepath.Join(project, filepath.FromSlash(relative))
@@ -36,6 +37,7 @@ func movePublication(t *testing.T) (string, Store, DirectoryMove, []Change) {
 	changes := []Change{
 		{Path: move.From + "/workflow.json", Next: []byte("готовый workflow\n"), NextMode: &mode},
 		{Path: "plan/spend.json", Next: []byte("новая папка, прежние сумма и дата\n")},
+		{Path: move.From + "/keyframe-prompts.json", Next: []byte("новая опора\n")},
 	}
 	return project, store, move, changes
 }
@@ -59,9 +61,10 @@ func TestPackageMovePublishesTogether(t *testing.T) {
 		t.Fatalf("прежняя папка осталась: %v", err)
 	}
 	for relative, want := range map[string]string{
-		move.To + "/workflow.json":       string(changes[0].Next),
-		move.To + "/frames/original.png": "неизменяемые синтетические байты оригинала",
-		"plan/spend.json":                string(changes[1].Next),
+		move.To + "/keyframe-prompts.json": string(changes[2].Next),
+		move.To + "/workflow.json":         string(changes[0].Next),
+		move.To + "/frames/original.png":   "неизменяемые синтетические байты оригинала",
+		"plan/spend.json":                  string(changes[1].Next),
 	} {
 		got, err := os.ReadFile(filepath.Join(project, filepath.FromSlash(relative)))
 		if err != nil || string(got) != want {
@@ -163,6 +166,12 @@ func interruptedPackageMove(t *testing.T, point string) (string, Store, Director
 	if point == "workflow" {
 		return project, store, move, before
 	}
+	if err := projectfs.WriteFile(filepath.Join(project, filepath.FromSlash(changes[2].Path)), changes[2].Next, 0); err != nil {
+		t.Fatal(err)
+	}
+	if point == "prompts" {
+		return project, store, move, before
+	}
 	if err := os.Rename(filepath.Join(project, filepath.FromSlash(move.From)), filepath.Join(project, filepath.FromSlash(move.To))); err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +186,7 @@ func interruptedPackageMove(t *testing.T, point string) (string, Store, Director
 // TestPackageMoveRecovery возвращает единое прежнее состояние после обрыва до изменений,
 // во временной записи, после workflow, после rename и после расхода. Повтор безопасен.
 func TestPackageMoveRecovery(t *testing.T) {
-	for _, point := range []string{"before", "temporary", "workflow", "move", "spend"} {
+	for _, point := range []string{"before", "temporary", "workflow", "prompts", "move", "spend"} {
 		t.Run(point, func(t *testing.T) {
 			project, store, _, before := interruptedPackageMove(t, point)
 			if err := store.Recover(project); err != nil {

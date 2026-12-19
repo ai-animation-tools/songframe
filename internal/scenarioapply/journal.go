@@ -95,6 +95,11 @@ var acceptedMaterial = regexp.MustCompile(`^(?:assets/(?:shots/M\d{2}(?:\.\d+)?|
 // не разрешая явное удаление корней assets или чужих рабочих каталогов.
 var acceptedMaterialDirectory = regexp.MustCompile(`^assets/(?:shots/M\d{2}(?:\.\d+)?|replaced/M\d{2}(?:\.\d+)?/\d{8}T\d{6}Z)(?:/.+)?$`)
 
+// Переписывать план опор можно только вместе с переносом его папки.
+func (record journal) allows(name string) bool {
+	return AllowedTarget(name) || record.Move != nil && name == record.Move.From+"/keyframe-prompts.json"
+}
+
 // AllowedTarget — может ли публикация сценария менять этот файл проекта.
 func AllowedTarget(path string) bool {
 	return relativePath(path) && (slices.Contains(canonical, path) || slices.Contains(fixedViews, path) ||
@@ -347,7 +352,7 @@ func (s Store) beginMove(project string, changes []Change, directories []Directo
 	}
 	seen := map[string]bool{}
 	for index, change := range changes {
-		if !AllowedTarget(change.Path) {
+		if !record.allows(change.Path) {
 			return "", journal{}, errors.New(textUnsupportedFile(change.Path))
 		}
 		if seen[change.Path] {
@@ -629,7 +634,7 @@ func (s Store) readJournal(directory string) (journal, error) {
 	temporaries := map[string]bool{}
 	for index, item := range record.Files {
 		validDigest := func(value *string) bool { return value == nil || sha256Hex.MatchString(*value) }
-		if !AllowedTarget(item.Path) || seen[item.Path] || !validDigest(item.Before) || !validDigest(item.Next) ||
+		if !record.allows(item.Path) || seen[item.Path] || !validDigest(item.Before) || !validDigest(item.Next) ||
 			(item.Backup != nil && *item.Backup != fmt.Sprintf("%d.bak", index)) || (item.Backup == nil) != (item.Before == nil) ||
 			(item.Mode != nil && *item.Mode > 0o777) || (item.NextMode != nil && *item.NextMode > 0o777) ||
 			(item.Stream && (!validTemporary(item.Path, item.Temporary) || item.Before != nil && item.Mode == nil || item.Next != nil && item.NextMode == nil)) ||

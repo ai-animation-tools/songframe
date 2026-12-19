@@ -410,3 +410,52 @@ func TestAttachRecoveryMoveAndReadOnly(t *testing.T) {
 	}
 	attachRecoveryCompleted(t, work, files, "image", false)
 }
+
+// TestPartialHistory требует отдельного согласия и сохраняет исходное число заказанных вариантов.
+func TestPartialHistory(t *testing.T) {
+	root, work, files := attachRecoveryPackage(t, "image", 3)
+	if _, err := Attach(root, work, files[:2]); err == nil {
+		t.Fatal("неполный выбор принят без подтверждения")
+	}
+	if _, err := attach(root, work, files[:2], true); err != nil {
+		t.Fatal(err)
+	}
+	attachRecoveryCompleted(t, work, files[:2], "image", false)
+	req, _, err := LoadAttempt(work, false)
+	if err != nil || !toolrt.Equal(req.Value("outputs"), toolrt.NewInt(3)) {
+		t.Fatal("изменён исходный запрос", err)
+	}
+	if _, err := attach(root, work, files, true); err == nil {
+		t.Fatal("подмена результата после завершения")
+	}
+}
+
+// Во время перерыва файл на месте первой ссылки заменён другим такого же размера.
+func TestAttachRecoverySameSize(t *testing.T) {
+	for _, kind := range []string{"image", "video"} {
+		t.Run(kind, func(t *testing.T) {
+			root, work, files := attachRecoveryPackage(t, kind, 2)
+			var first string
+			hooks.link = func(path string) {
+				if first != "" {
+					panic(interrupt{})
+				}
+				first = path
+			}
+			attachRecoveryInterrupt(t, func() { _, _ = Attach(root, work, files) })
+			data, err := os.ReadFile(first)
+			if err != nil {
+				t.Fatal(err)
+			}
+			data[len(data)-1] ^= 1
+			attachRecoveryWrite(t, first, data)
+			if _, err = Attach(root, work, files); !toolrt.Is(err, toolrt.ValueError) {
+				t.Fatalf("подмена осталась незамеченной: %v", err)
+			}
+			actual, err := os.ReadFile(first)
+			if err != nil || !bytes.Equal(actual, data) {
+				t.Fatal("чужой файл перезаписан")
+			}
+		})
+	}
+}

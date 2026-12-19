@@ -397,7 +397,7 @@ export interface Api {
     /** Продолжает получение по сохранённому ID задания; без ID доступны только два действия ниже. */
     resume(project: string, packageDir: string): Promise<JobInfo>;
     /** Неизвестный исход: файл, скачанный пользователем из истории генераций сервиса, становится оригиналом попытки. */
-    attachResult(project: string, packageDir: string, files: string[]): Promise<JobInfo>;
+    attachResult(project: string, packageDir: string, files: string[], partial: boolean): Promise<JobInfo>;
     /** Неизвестный исход: генерации нет в истории сервиса, попытка снова ждёт подтверждения отправки. */
     markNotCreated(project: string, packageDir: string): Promise<void>;
     /** Видео, созданное вне приложения по пакету ручной генерации, становится оригиналом попытки с источником и примечаниями. */

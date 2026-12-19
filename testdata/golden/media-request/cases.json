@@ -11534,7 +11534,7 @@
       },
       {
         "code": 0,
-        "stdout": "использование: media_request attach [-h] --work-dir WORK_DIR --file FILE\n                                    [FILE ...]\n\nпараметры:\n  -h, --help            показать справку и выйти\n  --work-dir WORK_DIR\n  --file FILE [FILE ...]\n",
+        "stdout": "использование: media_request attach [-h] [--partial] --work-dir WORK_DIR\n                                    --file FILE [FILE ...]\n\nпараметры:\n  -h, --help            показать справку и выйти\n  --partial\n  --work-dir WORK_DIR\n  --file FILE [FILE ...]\n",
         "stderr": "",
         "unhandled": false,
         "interrupted": false,

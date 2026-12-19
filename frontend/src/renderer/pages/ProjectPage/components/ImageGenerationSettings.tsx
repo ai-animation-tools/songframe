@@ -68,7 +68,9 @@ export function ImageGenerationSettings({
   const aspectError =
     needsProviderParameters &&
     ((value?.aspect_ratio !== undefined && !value.aspect_ratio.trim()) || (capabilitiesConfirmed && (!selectedAspect || !aspects.includes(selectedAspect))));
-  const outputsError = needsProviderParameters && (!Number.isInteger(selectedOutputs) || selectedOutputs < 1);
+  const maxOutputs = info?.paid ? 9 : undefined;
+  const outputsError =
+    needsProviderParameters && (!Number.isInteger(selectedOutputs) || selectedOutputs < 1 || (maxOutputs !== undefined && selectedOutputs > maxOutputs));
   // Параметры самой модели — только у выбранной модели и только по объявлению провайдера (modelParameterChoices).
   const choices = needsProviderParameters ? modelParameterChoices(models, value?.model) : [];
   const options = value?.options ?? {};
@@ -172,7 +174,7 @@ export function ImageGenerationSettings({
                     // Несохранённый стандарт подставляем только при заявленной поддержке новой модели.
                     const aspect = aspectOptions(models, model).includes(defaultAspect) ? defaultAspect : undefined;
                     // Параметры прежней модели, которых новая не объявляет, снимаются: иначе они отвергли бы выбранную модель.
-                    const nextOptions = requestParameters ? optionsForModel(value.options, models, model) : value.options;
+                    const nextOptions = requestParameters ? optionsForModel(value.options, models, model, info?.imageModelOptions) : value.options;
                     patch({
                       model,
                       ...(requestParameters && value.aspect_ratio === undefined ? { aspect_ratio: aspect } : {}),
@@ -283,8 +285,14 @@ export function ImageGenerationSettings({
                     onChange={(event) => patch({ outputs: event.target.value === '' ? Number.NaN : Number(event.target.value) })}
                     error={outputsError}
                     size="small"
-                    inputProps={{ min: 1, step: 1 }}
-                    helperText={outputsError ? projectTexts.generation.imageCountInvalid : projectTexts.generation.imageCountHelp}
+                    inputProps={{ min: 1, max: maxOutputs, step: 1 }}
+                    helperText={
+                      maxOutputs
+                        ? projectTexts.generation.paidImageCount({ max: maxOutputs })
+                        : outputsError
+                          ? projectTexts.generation.imageCountInvalid
+                          : projectTexts.generation.imageCountHelp
+                    }
                   />
                   {choices.map((choice) => {
                     const saved = options[choice.name];

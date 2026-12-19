@@ -1,14 +1,21 @@
 package production_test
 
 import (
+	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"songframe/internal/acceptshot"
+	"songframe/internal/app"
+	"songframe/internal/jobs"
 	"songframe/internal/production"
+	"songframe/internal/productionworkflow"
+	"songframe/internal/tools"
 )
 
 // TestAcceptCleanupNamesPaidAttempts — окно приёмки получает ровно те попытки плана, которые очистка
@@ -200,5 +207,110 @@ func TestCleanupNeighbourCanResume(t *testing.T) {
 	}
 	if e.paid() != paid {
 		t.Fatal("продолжение выполнило новую отправку")
+	}
+}
+
+// TestCleanupAfterDownload задерживает получение у сервиса до открытия приёмки соседнего видео.
+func TestCleanupAfterDownload(t *testing.T) {
+	ffmpeg, _ := realMedia(t)
+	e := newEnv(t, "test-video")
+	file := filepath.Join(t.TempDir(), "camera.mp4")
+	for path, color := range map[string]string{file: "blue", filepath.Join(e.service.Dir, "video.mp4"): "red"} {
+		cmd := exec.Command(ffmpeg, "-v", "error", "-y", "-f", "lavfi", "-i", "color="+color+":s=1920x1080:r=30:d=4", "-c:v", "libx264", "-preset", "ultrafast", "-threads", "2", path)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%v %s", err, out)
+		}
+	}
+	waiting, release := make(chan struct{}), make(chan struct{})
+	defer func() {
+		select {
+		case <-release:
+		default:
+			close(release)
+		}
+	}()
+	e.prod = production.New(production.Options{Jobs: e.jobs, PricingFile: e.pricing, Run: func(ctx context.Context, root, name string, args []string) (tools.Result, error) {
+		if name == "media_request" && args[0] == "watch" && args[2] == filepath.Join(e.pkg, "request") && len(e.service.Calls("fetch")) == 1 {
+			close(waiting)
+			select {
+			case <-release:
+			case <-ctx.Done():
+				return tools.Result{}, ctx.Err()
+			}
+		}
+		return tools.RunContext(ctx, root, name, args)
+	}})
+	flow := app.NewProductionFlow(productionworkflow.New(productionworkflow.Options{IsScenarioApproved: func(string) bool { return true }, IsPackageBusy: e.prod.IsBusy}))
+	bridge := app.NewProductionService(e.prod, nil, nil, flow)
+	b, err := bridge.AttachOwnVideo(t.Context(), e.project, "M03", production.ManualResult{File: file, Source: "Камера"}, production.OwnVideoGeneration{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if done := e.wait(b.Job); done.Status != jobs.StatusDone {
+		t.Fatal(done.Log)
+	}
+	configure(t, e.service, `{"fetch_errors":[1]}`)
+	first, err := e.submit(e.quote(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.wait(first).Status != jobs.StatusFailed || *e.view().Request.AttemptStatus != "download_pending" {
+		t.Fatal("нет обрыва")
+	}
+	a, err := bridge.Resume(t.Context(), e.project, e.pkg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-waiting:
+	case <-time.After(5 * time.Second):
+		t.Fatal("нет ожидания")
+	}
+	if !e.prod.IsBusy(e.project, e.pkg) || e.prod.IsBusy(e.project, b.PackageDir) {
+		t.Fatal("неверная занятость")
+	}
+	v, err := production.ReadPackage(e.project, b.PackageDir)
+	if err != nil || v.Pending() == nil {
+		t.Fatal("нет вопроса приёмки")
+	}
+	if err = bridge.Decide(e.project, b.PackageDir, "accept", "", v.DecisionToken, ""); err != nil {
+		t.Fatal(err)
+	}
+	shown, err := bridge.AcceptCleanup(e.project, "M03", b.PackageDir)
+	if err != nil || len(shown) != 0 {
+		t.Fatalf("предупреждение %v %v", shown, err)
+	}
+	close(release)
+	if done := e.wait(a); done.Status != jobs.StatusDone {
+		t.Fatal(done.Log)
+	}
+	if e.paid() != 1 {
+		t.Fatal("повторная отправка")
+	}
+	paid := e.view().Request.Downloads[0]
+	if _, err = os.Stat(paid); err != nil {
+		t.Fatal(err)
+	}
+	now, err := bridge.AcceptCleanup(e.project, "M03", b.PackageDir)
+	if err != nil || len(now) != 1 || now[0].Dir != e.pkg || !now[0].PaidVideo {
+		t.Fatalf("перечень %v %v", now, err)
+	}
+	options := production.AcceptOptions{Mode: "full", ExpectedResultToken: v.ResultToken, ExpectedCleanup: shown}
+	if _, err := bridge.Accept(e.project, "M03", b.PackageDir, options); err == nil {
+		t.Fatal("приёмка без предупреждения")
+	}
+	if _, err := os.Stat(paid); err != nil {
+		t.Fatal(err)
+	}
+	options.ExpectedCleanup = now
+	job, err := bridge.Accept(e.project, "M03", b.PackageDir, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if done := e.wait(job); done.Status != jobs.StatusDone {
+		t.Fatal(done.Log)
+	}
+	if _, err := os.Stat(paid); !os.IsNotExist(err) {
+		t.Fatalf("после подтверждения оригинал не удалён: %v", err)
 	}
 }

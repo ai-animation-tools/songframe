@@ -95,8 +95,8 @@ export function AttachOwnVideo(project: string, shot: string, result: production
  * Файлы уже на диске. Принадлежность попытки и отсутствие ID проверяет production,
  * текущий выбор сервиса и вход в него для копирования не нужны.
  */
-export function AttachResult(project: string, packageDir: string, files: string[]): $CancellablePromise<jobs$0.Info> {
-    return $Call.ByID(1357132595, project, packageDir, files);
+export function AttachResult(project: string, packageDir: string, files: string[], partial: boolean): $CancellablePromise<jobs$0.Info> {
+    return $Call.ByID(1357132595, project, packageDir, files, partial);
 }
 
 /**

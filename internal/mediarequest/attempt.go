@@ -466,6 +466,9 @@ func Submit(ctx context.Context, root, directory, confirmation string, quoted *f
 				value = toolrt.NewInt(int64(*quoted))
 			}
 			state.Set("quoted_credits", value)
+		} else {
+			// После отказа у того же запроса может быть новое согласие без известной цены.
+			state.Delete("quoted_credits")
 		}
 		if tracer, ok := service.(mediaapi.TaskTracer); ok && tracer.TaskTraceID() && !state.Has("task_trace_id") {
 			// Один идентификатор на попытку: сервис связывает по нему загрузки, отправку и опрос.
@@ -687,6 +690,16 @@ func verifyDownload(directory string, request *toolrt.Dict, value any) error {
 	}
 	if !toolrt.Equal(actualSize, expected) {
 		return valueError(textResultChanged)
+	}
+	// В намерении публикации и у ручного видео есть также отпечаток содержимого.
+	if entry.Has("sha256") {
+		digest, err := requestsnapshot.FileSHA(target)
+		if err != nil {
+			return err
+		}
+		if !toolrt.Equal(digest, entry.Value("sha256")) {
+			return valueError(textResultChanged)
+		}
 	}
 	return nil
 }
@@ -1259,6 +1272,11 @@ func CompleteNotCreated(root, packageDir, directory string) (*toolrt.Dict, error
 // после проверки всего набора; сохранённое намерение позволяет повторить прерванную загрузку
 // тех же файлов. Существующие оригиналы сверяются и не перезаписываются.
 func Attach(root, directory string, files []string) (*toolrt.Dict, error) {
+	return attach(root, directory, files, false)
+}
+
+// attach принимает меньше опор только при отдельном подтверждении полного итога заказа.
+func attach(root, directory string, files []string, partial bool) (*toolrt.Dict, error) {
 	workDir, err := WorkPath(root, directory)
 	if err != nil {
 		return nil, err
@@ -1269,7 +1287,7 @@ func Attach(root, directory string, files []string) (*toolrt.Dict, error) {
 		if err != nil {
 			return err
 		}
-		downloads, err := publishOriginals(workDir, request, state, files, false)
+		downloads, err := publishOriginals(workDir, request, state, files, false, partial)
 		if err != nil {
 			return err
 		}
@@ -1349,7 +1367,7 @@ func AttachManual(root, directory, file string, meta ManualMeta) (*toolrt.Dict, 
 		if !toolrt.Equal(request.Value("mode"), "manual") || !toolrt.Equal(status, "manual_pending") || toolrt.Truthy(state.Value("downloads")) {
 			return valueError(textNotManual)
 		}
-		downloads, err := publishOriginals(workDir, request, state, []string{file}, true)
+		downloads, err := publishOriginals(workDir, request, state, []string{file}, true, false)
 		if err != nil {
 			return err
 		}
@@ -1418,18 +1436,23 @@ func DetachManual(root, directory string) error {
 }
 
 // publishOriginals проверяет и публикует файлы результата в папке попытки: число файлов равно
-// outputs запроса, видео — сигнатура MP4, изображение — PNG/JPEG/WebP; копии собираются во
+// outputs запроса или подтверждённому частичному итогу опор, видео — сигнатура MP4, изображение — PNG/JPEG/WebP; копии собираются во
 // временной папке. До первой ссылки сохраняется pending_originals всего набора с размерами и SHA,
 // как pending_download при получении изображения. После обрыва признаются только совпадающие
 // оригиналы этого намерения; отличающиеся и чужие файлы не перезаписываются. Финальный владелец
 // удаляет намерение вместе с записью downloaded. Формат downloads сохраняется: SHA для
 // изображений и, с videoSHA, для видео.
-func publishOriginals(workDir string, request, state *toolrt.Dict, files []string, videoSHA bool) ([]any, error) {
+func publishOriginals(workDir string, request, state *toolrt.Dict, files []string, videoSHA, partial bool) ([]any, error) {
 	outputs, err := item(request, "outputs")
 	if err != nil {
 		return nil, err
 	}
-	if !toolrt.Equal(toolrt.NewInt(int64(len(files))), outputs) {
+	count := toolrt.NewInt(int64(len(files)))
+	fewer, err := toolrt.Less(count, outputs)
+	if err != nil {
+		return nil, err
+	}
+	if !toolrt.Equal(count, outputs) && !(partial && request.Value("kind") == "image" && len(files) > 0 && fewer) {
 		return nil, valueError("Нужно файлов результата: " + toolrt.Str(outputs) + ", выбрано: " + toolrt.NewInt(int64(len(files))).String() + ".")
 	}
 	image := toolrt.Equal(request.Value("kind"), "image")
@@ -1512,13 +1535,6 @@ func publishOriginals(workDir string, request, state *toolrt.Dict, files []strin
 		proof := proofs[index].(*toolrt.Dict)
 		if err := verifyDownload(workDir, request, proof); err != nil {
 			return nil, err
-		}
-		digest, err := requestsnapshot.FileSHA(target)
-		if err != nil {
-			return nil, err
-		}
-		if !toolrt.Equal(digest, proof.Value("sha256")) {
-			return nil, valueError(textResultChanged)
 		}
 	}
 	if !resuming {

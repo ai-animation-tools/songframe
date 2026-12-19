@@ -434,7 +434,7 @@ func TestRetryContinuityPaths(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			moved, _ := relocateShotFramePrompts(run.project, source, target, original.FramePrompts)
+			moved, _ := shotworkflow.RelocateFramePrompts(run.project, source, target, original.FramePrompts)
 			planned, _ := dynvalue.AsArray(moved)
 			if reset := descriptionFrameResets(original, target, planned, nil); reset["K01"] || reset["K02"] {
 				t.Fatalf("перенос сбросил опоры: %v", reset)
@@ -465,7 +465,7 @@ func TestRelocateContinuityBoundaries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	moved, changed := relocateShotFramePrompts(run.project, filepath.Join(run.project, "plan/batches/old"), filepath.Join(run.project, "plan/batches/new"), raw)
+	moved, changed := shotworkflow.RelocateFramePrompts(run.project, filepath.Join(run.project, "plan/batches/old"), filepath.Join(run.project, "plan/batches/new"), raw)
 	if changed || !dynvalue.DeepStrictEqual(raw, moved) {
 		t.Fatal("изменены чужие пути или дополнительные поля")
 	}

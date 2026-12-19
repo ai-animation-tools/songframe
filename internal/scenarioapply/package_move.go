@@ -67,14 +67,19 @@ func movedFilePath(record journal, name string, moved bool) string {
 	return name
 }
 
+// Внутри пакета меняются только документы со ссылками на собственные кадры.
+func moveDocument(from, name string) bool {
+	return name == from+"/workflow.json" || name == from+"/keyframe-prompts.json" || name == "plan/spend.json"
+}
+
 // prepareMove фиксирует состав обычного дерева, не копируя оригиналы. Хеши читаются
-// потоком под границей снимка; сама публикация выполняет только rename и два документа.
+// потоком под границей снимка; сама публикация выполняет только rename и запись документов.
 func prepareMove(project string, move DirectoryMove, changes []Change) (*directoryMoveEntry, error) {
 	if !packageDirectory(move.From) || !packageDirectory(move.To) || move.From == move.To {
 		return nil, errors.New("Неверные папки переноса рабочего пакета.")
 	}
 	for _, change := range changes {
-		if change.Path != move.From+"/workflow.json" && change.Path != "plan/spend.json" || change.SourcePath != "" || change.Next == nil ||
+		if !moveDocument(move.From, change.Path) || change.SourcePath != "" || change.Next == nil ||
 			change.Path == "plan/spend.json" && change.NextMode != nil {
 			return nil, errors.New(textUnsupportedFile(change.Path))
 		}
@@ -144,7 +149,7 @@ func validMoveRecord(record journal) error {
 		directories[node.Path] = node.Directory
 	}
 	for _, file := range record.Files {
-		if file.Path != move.From+"/workflow.json" && file.Path != "plan/spend.json" || file.Next == nil ||
+		if !moveDocument(move.From, file.Path) || file.Next == nil ||
 			file.Path == "plan/spend.json" && file.Stream {
 			return invalid
 		}

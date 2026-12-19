@@ -15,6 +15,7 @@ import (
 	"songframe/internal/dynvalue"
 	"songframe/internal/mediaapi"
 	"songframe/internal/mediacmd"
+	"songframe/internal/shotworkflow"
 )
 
 // Кадры других планов для сверки непрерывности описания. Врезка непрерывности передаёт состояние
@@ -45,7 +46,7 @@ const frameTimeout = 2 * time.Minute
 var shotMention = regexp.MustCompile(`M\d{2}(?:\.\d+)?`)
 
 // shotFrameFile — имя кадра в папке continuity пакета.
-var shotFrameFile = regexp.MustCompile(`^(M\d{2}(?:\.\d+)?)-(first|last)\.png$`)
+var shotFrameFile = shotworkflow.FrameName
 
 // ShotFrame — кадр другого плана: Shot — ID плана, Position — first или last, Reason — откуда
 // связь: state_from (сюжетный предшественник) или continuity (план назван в тексте).
@@ -369,48 +370,4 @@ func addShotFrameEntities(c *Context, entities map[string]mediaapi.ReferenceEnti
 		}
 	}
 	return entities
-}
-
-// relocateShotFramePrompts переносит только собственные continuity-пути плана опор.
-// Формат остаётся проектным: source-пути, копии по ID и чужие пакеты не меняются;
-// неизвестные поля строк и различия null/отсутствия сохраняются клонированием.
-func relocateShotFramePrompts(project, from, to string, value any) (any, bool) {
-	if from == "" || from == to {
-		return value, false
-	}
-	result := dynvalue.DeepClone(value)
-	rows, ok := dynvalue.AsArray(result)
-	if !ok {
-		return value, false
-	}
-	old := rel(project, filepath.Join(from, "continuity")) + "/"
-	next := rel(project, filepath.Join(to, "continuity")) + "/"
-	changed := false
-	move := func(value any) any {
-		text, ok := value.(string)
-		if !ok {
-			return value
-		}
-		name, own := strings.CutPrefix(text, old)
-		if !own || !shotFrameFile.MatchString(name) {
-			return value
-		}
-		changed = true
-		return next + name
-	}
-	for _, value := range rows {
-		row, ok := value.(*dynvalue.Object)
-		if !ok {
-			continue
-		}
-		if refs, ok := row.Value("referencePaths").(*dynvalue.Array); ok {
-			for index, value := range refs.Items {
-				refs.Items[index] = move(value)
-			}
-		}
-		if source := row.Value("copyOf"); source != dynvalue.Undefined {
-			row.Set("copyOf", move(source))
-		}
-	}
-	return result, changed
 }

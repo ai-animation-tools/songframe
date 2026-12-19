@@ -48,6 +48,8 @@ export interface MediaProviderInfo {
   generationHistory: string | null;
   /** Разрешение, пропорции и число вариантов задаются в настройках проекта. */
   requestParameters: boolean;
+  /** Выбираемые параметры модели опоры, известные даже без загруженного каталога. */
+  imageModelOptions?: readonly string[];
   /** Подпись пустой модели в настройках проекта. */
   defaultModelLabel: string;
   /** Что подтверждает и чего не подтверждает проверка возможностей. */
@@ -108,6 +110,7 @@ export const MEDIA_PROVIDERS: Record<MediaProviderId, MediaProviderInfo> = {
     // eslint-disable-next-line no-restricted-syntax -- Особенность конкретного провайдера принадлежит его реестру, а не общему словарю интерфейса.
     generationHistory: 'галерею созданных работ на сайте kling.ai (раздел Creations, адрес kling.ai/app/creations)',
     requestParameters: true,
+    imageModelOptions: ['quality'],
     // eslint-disable-next-line no-restricted-syntax -- Особенность конкретного провайдера принадлежит его реестру, а не общему словарю интерфейса.
     defaultModelLabel: 'Автоматически по задаче',
     // eslint-disable-next-line no-restricted-syntax -- Особенность конкретного провайдера принадлежит его реестру, а не общему словарю интерфейса.

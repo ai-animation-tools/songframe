@@ -233,6 +233,7 @@ describe('Сохранность формы приёмки', () => {
     const pkg = received();
     page.openAccept(pkg, true);
     render().updateAcceptOptions(edited);
+    await draw();
     const initial = deferred<JobInfo>();
     const running = { ...job('running', 'tool'), id: 'accept-first' };
     api.accept.mockReturnValueOnce(initial.promise);
@@ -241,11 +242,14 @@ describe('Сохранность формы приёмки', () => {
     await form.confirmAccept();
     form.closeAccept();
     expect(render().acceptBusy).toBe(true);
-    expect(api.accept).toHaveBeenCalledExactlyOnceWith(fixture.project, 'M01', dir, { ...edited, expectedResultToken: 'uploaded' });
+    expect(api.accept).toHaveBeenCalledExactlyOnceWith(fixture.project, 'M01', dir, { ...edited, expectedCleanup: [], expectedResultToken: 'uploaded' });
     expect(render().busyFor(dir)).toBe(true);
     expect(render().busyFor('synthetic-other-attempt')).toBe(false);
-    if (failure === 'startup') initial.reject(new Error('Отказ запуска приёмки'));
-    else initial.resolve(running);
+    const neighbor = { dir: '/synthetic/paid', relative: 'paid', paidVideo: true, paidImages: 0, uploadedVideo: false, totals: [], unknown: true };
+    if (failure === 'startup') {
+      api.cleanup.mockResolvedValueOnce([neighbor]);
+      initial.reject(new Error('Отказ запуска приёмки'));
+    } else initial.resolve(running);
     await first;
     if (failure !== 'startup') {
       expect(render().acceptBusy).toBe(true);
@@ -259,7 +263,9 @@ describe('Сохранность формы приёмки', () => {
     api.accept.mockResolvedValueOnce({ ...running, id: 'accept-second' });
     await after.confirmAccept();
     expect(api.accept).toHaveBeenCalledTimes(2);
-    expect(api.accept.mock.calls[0]).toEqual(api.accept.mock.calls[1]);
+    if (failure === 'startup') {
+      expect(api.accept.mock.calls[1]).toEqual([fixture.project, 'M01', dir, { ...edited, expectedCleanup: [neighbor], expectedResultToken: 'uploaded' }]);
+    } else expect(api.accept.mock.calls[0]).toEqual(api.accept.mock.calls[1]);
     after = await draw();
     expect(after.acceptBusy).toBe(true);
     jobs = [{ ...running, id: 'accept-second', status: 'done' }];

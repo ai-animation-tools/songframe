@@ -225,7 +225,7 @@ func (s *ProductionService) Resume(ctx context.Context, project, packageDir stri
 	if err != nil {
 		return jobs.Info{}, err
 	}
-	if s.access != nil {
+	if provider != "" && s.access != nil {
 		if err := s.access.RequireProviderLogin(ctx, provider); err != nil {
 			return jobs.Info{}, err
 		}
@@ -239,11 +239,11 @@ func (s *ProductionService) Resume(ctx context.Context, project, packageDir stri
 // AttachResult — неизвестный исход: файл из истории генераций сервиса становится оригиналом.
 // Файлы уже на диске. Принадлежность попытки и отсутствие ID проверяет production,
 // текущий выбор сервиса и вход в него для копирования не нужны.
-func (s *ProductionService) AttachResult(project, packageDir string, files []string) (jobs.Info, error) {
+func (s *ProductionService) AttachResult(project, packageDir string, files []string, partial bool) (jobs.Info, error) {
 	if err := s.idle(project, packageDir); err != nil {
 		return jobs.Info{}, err
 	}
-	return wire.Done(s.production.AttachResult(project, packageDir, files))
+	return wire.Done(s.production.AttachResult(project, packageDir, files, partial))
 }
 
 // AttachManual — видео, созданное вне приложения по пакету ручной генерации, становится оригиналом.
@@ -298,8 +298,15 @@ func (s *ProductionService) AttachOwnVideo(ctx context.Context, project, shot st
 
 // MarkNotCreated — неизвестный исход: генерации нет, попытка снова ждёт подтверждения.
 func (s *ProductionService) MarkNotCreated(ctx context.Context, project, packageDir string) error {
-	if err := s.packageAccess(ctx, project, packageDir); err != nil {
+	view, err := production.ReadPackage(project, packageDir)
+	if err != nil {
 		return err
+	}
+	// После записи решения остался только местный переход к новому вопросу.
+	if view == nil || view.Request == nil || !view.Request.NotCreatedRecovery {
+		if err := s.packageAccess(ctx, project, packageDir); err != nil {
+			return err
+		}
 	}
 	if err := s.idle(project, packageDir); err != nil {
 		return err

@@ -126,6 +126,9 @@ type Request struct {
 	AttemptStatus *string         `json:"attemptStatus"`
 	GenerationID  *string         `json:"generationId"`
 	ManualResult  bool            `json:"manualResult"`
+	// Outputs — число заказанных вариантов. При обрыве повторяют тот же набор файлов.
+	Outputs       int  `json:"outputs,omitempty"`
+	AttachPending bool `json:"attachPending,omitempty"`
 	// NotCreatedRecovery — решение уже записано, но возврат к новому вопросу ещё не завершён.
 	NotCreatedRecovery bool     `json:"notCreatedRecovery,omitempty"`
 	CreditsConsumed    *float64 `json:"creditsConsumed"`
@@ -727,6 +730,10 @@ func readRequest(dir string, workflow, active any, imageRequest bool, problems *
 	if mode, ok := dynvalue.Get(frozen, "mode").(string); ok {
 		request.Mode = mode
 	}
+	if outputs, ok := dynvalue.Get(frozen, "outputs").(float64); ok && imageRequest {
+		request.Outputs = int(outputs)
+	}
+	request.AttachPending = dynvalue.Truthy(dynvalue.Get(attempt, "pending_originals"))
 	request.OwnVideo = dynvalue.StrictEqual(dynvalue.Get(frozen, "own_video"), true)
 	if generation := dynvalue.Get(attempt, "manual_generation"); dynvalue.IsRecord(generation) {
 		request.ManualGeneration = dynvalue.Raw(generation)

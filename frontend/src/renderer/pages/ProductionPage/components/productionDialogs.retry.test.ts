@@ -221,7 +221,7 @@ it('возвращает опору к запросу только после о
   const onAttach = vi.fn();
   const onNotCreated = vi.fn();
   const render = () => harness.render(() => PackageResume({ pkg, busy: false, providerAvailable: false, onResume, onAttach, onNotCreated }));
-  const dialog = () => propsOf(render(), ConfirmationDialog);
+  const dialog = () => propsOf(render(), ConfirmationDialog, (p) => p.confirmLabel === productionTexts.packageResume.notCreatedConfirm);
   const open = () => propsOf(render(), ActionButton, (props) => props.children === productionTexts.packageResume.notCreated).onClick!({} as never);
   expect(dialog().open).toBe(false);
   open();

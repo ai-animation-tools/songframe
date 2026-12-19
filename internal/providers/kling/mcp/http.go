@@ -290,7 +290,8 @@ func (c *Client) request(ctx context.Context, method, rawURL string, body []byte
 	}
 	defer answer.Body.Close()
 	data, err := io.ReadAll(answer.Body)
-	if err != nil {
+	// Заголовки 401 уже подтверждают отказ. Диагностическое тело для обновления входа не требуется.
+	if err != nil && answer.StatusCode != http.StatusUnauthorized {
 		return response{}, &TransportError{Text: textInterrupted(SocketFailure(err, true))}
 	}
 	return response{status: answer.StatusCode, contentType: answer.Header.Get("Content-Type"), data: data}, nil

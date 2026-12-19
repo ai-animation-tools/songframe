@@ -159,7 +159,7 @@ export function ProductionPath({
   onRegenerate(): void;
   onContactSheet(): void;
   onResume(): void;
-  onAttachResult(files: string[]): void;
+  onAttachResult(files: string[], partial: boolean): void;
   /** Видео, созданное вне приложения по пакету ручной генерации. */
   onAttachManual(video: ManualVideo): void;
   onNotCreated(): void;
@@ -522,7 +522,7 @@ export function ProductionPath({
   const request = pkg ? <PackageRequest pkg={pkg} busy={blocked} busyReason={busyReason} providerAvailable={providerAvailable} onSubmit={onSubmit} /> : null;
   const resume = pkg ? (
     <PackageResume
-      key={`${pkg.dir}:${pkg.request?.generationId ?? ''}`}
+      key={`${pkg.dir}:${pkg.request?.dir}:${pkg.request?.sha256}:${pkg.request?.generationId ?? ''}`}
       pkg={pkg}
       busy={blocked}
       busyReason={busyReason}
@@ -745,6 +745,7 @@ export function ProductionPath({
                 onAttach={onAttachManual}
               />
             ) : null}
+            {pkg?.stage === 'submitted' && pkg.request?.manualResult ? resume : null}
             {current || (!path.finished && panelSteps.has(key)) ? panel(key, asked) : null}
           </>
         ) : (
@@ -791,7 +792,7 @@ export function ProductionPath({
             {/* Решение о результате — сразу под ним: прежний принятый комплект ниже лишь для сравнения. */}
             {decided}
             {videoDecision ? null : editOpen}
-            {pkg?.request?.manualResult && pkg.stage !== 'accepted' && onReplaceVideo ? (
+            {pkg?.request?.mode === 'manual' && pkg.request.manualResult && pkg.stage !== 'accepted' && onReplaceVideo ? (
               <ActionButton
                 size="small"
                 startIcon={<UploadFileIcon />}

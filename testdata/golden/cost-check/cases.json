@@ -1666,7 +1666,7 @@
   },
   {
     "name": "damaged-observations",
-    "description": "Повреждённый файл наблюдений — код 1 и путь, файл не перезаписывается.",
+    "description": "Повреждённая история не мешает объявленному тарифу. Запись наблюдения отклоняется без перезаписи файла.",
     "covers": [
       "повреждён"
     ],
@@ -1732,12 +1732,14 @@
     ],
     "expected": [
       {
-        "code": 1,
-        "stdout": "",
-        "stderr": "Файл наблюдений цен повреждён: <state>/providers/test/pricing-observations.json. Исправьте или удалите его.\n",
+        "code": 0,
+        "stdout": "| Параметр | Значение |\n| --- | --- |\n| Модель | test-video (video) |\n| Параметры | duration=7, resolution=1080p, результатов 1 |\n| Оценка | 51 кредитов (таблица цен) |\n| Остаток | 1824 кредитов (тестовый сервис) |\n| Вердикт | средств достаточно (`ok`) |\n",
+        "stderr": "",
         "unhandled": false,
         "interrupted": false,
-        "calls": [],
+        "calls": [
+          "{\"action\": \"account\"}"
+        ],
         "tree": {
           "project/plan/batches/M32-attempt-01/request/attempt.json": "{\"status\": \"submitted\", \"credits_consumed\": 49}",
           "project/plan/batches/M32-attempt-01/request/request.json": "{\"schema_version\": 1, \"shot\": \"M32\", \"kind\": \"video\", \"provider\": \"test\", \"command\": \"image_to_video\", \"model\": \"test-video\", \"parameters\": {\"duration\": 7, \"resolution\": \"1080p\"}, \"outputs\": 1}",
@@ -1778,12 +1780,14 @@
         ]
       },
       {
-        "code": 1,
-        "stdout": "",
-        "stderr": "Файл наблюдений цен повреждён: <state>/providers/test/pricing-observations.json. Исправьте или удалите его.\n",
+        "code": 0,
+        "stdout": "| Параметр | Значение |\n| --- | --- |\n| Модель | test-video (video) |\n| Параметры | duration=7, resolution=1080p, результатов 1 |\n| Оценка | 51 кредитов (таблица цен) |\n| Остаток | 1824 кредитов (тестовый сервис) |\n| Вердикт | средств достаточно (`ok`) |\n",
+        "stderr": "",
         "unhandled": false,
         "interrupted": false,
-        "calls": [],
+        "calls": [
+          "{\"action\": \"account\"}"
+        ],
         "tree": {
           "project/plan/batches/M32-attempt-01/request/attempt.json": "{\"status\": \"submitted\", \"credits_consumed\": 49}",
           "project/plan/batches/M32-attempt-01/request/request.json": "{\"schema_version\": 1, \"shot\": \"M32\", \"kind\": \"video\", \"provider\": \"test\", \"command\": \"image_to_video\", \"model\": \"test-video\", \"parameters\": {\"duration\": 7, \"resolution\": \"1080p\"}, \"outputs\": 1}",

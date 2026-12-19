@@ -482,7 +482,7 @@ func (w *Workflow) applyDescription(ctx context.Context, plan *applyPlan) error 
 // descriptionFrameResets учитывает смену постановки, удаление опор и зависимые копии.
 // Сравнение идёт до plan-keyframes, пока записи ещё содержат владельцев прежних файлов.
 func descriptionFrameResets(c *Context, target string, planned []any, origins map[string]production.FrameOrigin) map[string]bool {
-	previous, _ := relocateShotFramePrompts(c.Project, c.PackageDir, target, c.FramePrompts)
+	previous, _ := shotworkflow.RelocateFramePrompts(c.Project, c.PackageDir, target, c.FramePrompts)
 	previousRows, _ := dynvalue.AsArray(previous)
 	reset := map[string]bool{}
 	for _, old := range keyframes(c.Workflow) {

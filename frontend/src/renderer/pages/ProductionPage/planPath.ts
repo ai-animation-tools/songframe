@@ -112,7 +112,8 @@ export function questionStep(stage: string): PlanStepKey | null {
 
 /** Речевой план у провайдера без липсинка: видео создаётся вне приложения, шаг запроса — ручная генерация без отправки. */
 export function manualGeneration(pkg: PackageView | null, workflow: ProductionWorkflowView | null): boolean {
-  return !!workflow?.manual || pkg?.request?.mode === 'manual';
+  // После сборки видео настройки проекта относятся уже к следующей попытке.
+  return pkg?.request && pkg.request.kind !== 'image' ? pkg.request.mode === 'manual' : !!workflow?.manual;
 }
 
 /** Текущий шаг: незавершённая работа агента важнее этапа попытки, открытый вопрос — важнее фактов. */
@@ -230,6 +231,8 @@ function nowState(
   if (proposal && proposal.status !== 'applied') return action(proposal.status === 'ready' && !proposal.stale ? texts.proposalReady : texts.proposalProblem);
   if (pkg?.request?.notCreatedRecovery) return action(productionTexts.packageResume.finishReset);
   const status = pkg?.request?.attemptStatus;
+  if (status === 'downloaded' && pkg?.request?.manualResult && !pkg.request.generationId && ['submitted', 'image_submitted'].includes(pkg.stage))
+    return receiving ? wait(texts.manualUploading) : action(productionTexts.packageResume.resume);
   if (status === 'prepared' && receiving) return wait(texts.checkingRequest);
   // Платная опора проходит те же состояния заказа внутри шага «Опоры».
   if (current === 'generation' || (current === 'frames' && pkg?.request?.kind === 'image')) {

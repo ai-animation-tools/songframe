@@ -326,7 +326,7 @@ describe('Настройки независимых медиапровайдер
     expect(html).toContain('aria-invalid="true"');
   });
 
-  it.each([0, 1.5, Number.NaN])('отклоняет некорректное количество изображений %s', (outputs) => {
+  it.each([0, 1.5, Number.NaN, 10])('отклоняет некорректное количество изображений %s', (outputs) => {
     const html = renderToStaticMarkup(
       createElement(ImageGenerationSettings, {
         project: '/fixture/project',
@@ -335,9 +335,21 @@ describe('Настройки независимых медиапровайдер
         onAdd: unchanged
       })
     );
-    expect(fields.get(texts.imageCount)).toMatchObject({ type: 'number', error: true, helperText: texts.imageCountInvalid });
-    expect(html).toContain(texts.imageCountInvalid);
+    expect(fields.get(texts.imageCount)).toMatchObject({ type: 'number', error: true, helperText: texts.paidImageCount({ max: 9 }) });
+    expect(html).toContain(texts.paidImageCount({ max: 9 }));
     expect(html).toContain('aria-invalid="true"');
+  });
+
+  it.each([1, 9])('принимает граничное количество вариантов %s', (outputs) => {
+    renderToStaticMarkup(
+      createElement(ImageGenerationSettings, {
+        project: '/fixture/project',
+        value: { provider: TEST_PROVIDER, provider_selected: true, outputs },
+        onChange: unchanged,
+        onAdd: unchanged
+      })
+    );
+    expect(fields.get(texts.imageCount)).toMatchObject({ error: false, inputProps: { min: 1, max: 9 } });
   });
 
   it('не считает скрытые параметры платного провайдера ошибками при исполнителе-агенте', () => {

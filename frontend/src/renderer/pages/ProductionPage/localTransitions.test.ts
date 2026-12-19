@@ -11,6 +11,7 @@ import { PackageResume } from './components/PackageResume';
 import { PackageRequest } from './components/PackageRequest';
 import { planPath } from './planPath';
 
+vi.mock('../../state', () => ({ useApp: () => ({ online: false }) }));
 const unchanged = (): void => {};
 const recoveryPackage = (kind: 'image' | 'video', stage: string): PackageView =>
   ({

@@ -11,6 +11,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -329,13 +330,21 @@ func isPaid(provider *string) bool {
 // sha256Text — запрос подтверждается только 64 шестнадцатеричными символами.
 var sha256Text = regexp.MustCompile(`^[a-f0-9]{64}$`)
 
+// requireFrameOrigins проверяет стык также после ожидания фонового шага, до новой оплаты.
+func requireFrameOrigins(project, directory string) error {
+	origins := CheckFrameOrigins(project, directory)
+	if len(origins.Problems) > 0 || len(origins.Missing) > 0 {
+		return errors.New(strings.Join(append(origins.Problems, origins.Missing...), " "))
+	}
+	return nil
+}
+
 // ready — пакет готов к оценке или отправке показанного запроса expectedSha.
 func (s *Service) ready(project, directory, expectedSha, decisionToken string) (*PackageView, error) {
 	// Оценка и отправка нового запроса повторно сверяют заимствованные кадры: источник
 	// мог измениться уже после подготовки запроса, пока пользователь выбирал отправку.
-	origins := CheckFrameOrigins(project, directory)
-	if len(origins.Problems) > 0 || len(origins.Missing) > 0 {
-		return nil, errors.New(strings.Join(append(origins.Problems, origins.Missing...), " "))
+	if err := requireFrameOrigins(project, directory); err != nil {
+		return nil, err
 	}
 	view, err := mustPackage(project, directory)
 	if err != nil {
@@ -1171,7 +1180,7 @@ func (s *Service) Submit(project, packageDir, expectedSha, decisionToken, quoteT
 		steps := []jobs.Step{
 			s.toolStep(project, "shot_workflow", []string{"check", "--dir", directory}, textVerifyMaterialsStep, false, nil),
 			paidStep(project, requestDir, &promptlog.Place{Page: "production", Shot: fresh.Shot},
-				s.toolStep(project, "media_request", submitArgs, textSubmitStep, false, nil)),
+				s.toolStep(project, "media_request", submitArgs, textSubmitStep, false, func(context.Context) error { return requireFrameOrigins(project, directory) })),
 			s.toolStep(project, "cost_check", append([]string{"learn", "--work-dir", requestDir}, s.pricingArgs()...), textRecordChargeStep, true, nil),
 			// Журнал расходов получает отправку сразу: сбой его записи не отменяет оплаченную отправку,
 			// живая попытка всё равно учитывается, а журнал дополнится при следующей синхронизации.
@@ -1278,7 +1287,7 @@ func (s *Service) Regenerate(project, shot, packageDir string) (jobs.Info, error
 		return jobs.Info{}, errors.New(*current.RegenerateProblem)
 	}
 	info, err := s.start(jobs.KindRegenerate, textRetryJob(shot), project, []jobs.Step{
-		s.toolStep(project, "regenerate_shot", append(args, s.pricingArgs()...), textPrepareRetryStep, false, nil),
+		s.toolStep(project, "regenerate_shot", append(args, "--prepare-only"), textPrepareRetryStep, false, nil),
 	})
 	if err != nil {
 		return jobs.Info{}, err
@@ -1333,7 +1342,7 @@ func (s *Service) resumeSteps(project, directory, requestDir string, image bool)
 	return steps
 }
 
-// Resume — возобновляется сохранённый generation ID; новой отправки в шагах нет.
+// Resume получает заказ по ID или завершает запись прикреплённого файла без новой отправки.
 func (s *Service) Resume(project, packageDir string) (jobs.Info, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -1349,7 +1358,11 @@ func (s *Service) Resume(project, packageDir string) (jobs.Info, error) {
 		return jobs.Info{}, errors.New(textAttemptMissing)
 	}
 	request := view.Request
-	if !isPaid(request.Provider) {
+	if request.localResult() {
+		if view.Stage != "submitted" && view.Stage != "image_submitted" {
+			return jobs.Info{}, errors.New(textAttemptMissing)
+		}
+	} else if !isPaid(request.Provider) {
 		return jobs.Info{}, errors.New(textRetrieveAdapterMissing(request.Provider))
 	}
 	if view.attemptStatus() == "prepared" {
@@ -1409,7 +1422,8 @@ func (s *Service) unknownAttemptLocked(project, packageDir string) (string, *Pac
 
 // AttachResult — результат, скачанный пользователем из истории генераций сервиса, становится
 // оригиналом попытки без новой отправки (media_request attach), затем — обычное получение.
-func (s *Service) AttachResult(project, packageDir string, files []string) (jobs.Info, error) {
+// partial означает отдельное подтверждение всех готовых вариантов частичного заказа опоры.
+func (s *Service) AttachResult(project, packageDir string, files []string, partial bool) (jobs.Info, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	directory, view, err := s.unknownAttemptLocked(project, packageDir)
@@ -1427,7 +1441,12 @@ func (s *Service) AttachResult(project, packageDir string, files []string) (jobs
 	}
 	image := view.Request.Kind == "image"
 	steps := s.restoreSubmission(project, directory, view.Stage, image)
-	steps = append(steps, s.toolStep(project, "media_request", append([]string{"attach", "--work-dir", view.Request.Dir, "--file"}, files...), textAttachResultStep, false, nil))
+	args := []string{"attach", "--work-dir", view.Request.Dir}
+	if partial {
+		args = append(args, "--partial")
+	}
+	args = append(args, "--file")
+	steps = append(steps, s.toolStep(project, "media_request", append(args, files...), textAttachResultStep, false, nil))
 	steps = append(steps, s.resumeSteps(project, directory, view.Request.Dir, image)...)
 	info, err := s.start(jobs.KindSubmit, textManualResultJob(view.Shot), project, steps)
 	if err != nil {
@@ -1755,12 +1774,14 @@ func (s *Service) SelectImage(project, packageDir string, index float64, expecte
 // AcceptOptions — AcceptOptions контракта: режим full (оригинал целиком совпадает с окном) или
 // cut (участок оригинала в секундах), скорость и удержания кадров.
 type AcceptOptions struct {
-	ExpectedResultToken string   `json:"expectedResultToken,omitempty"`
-	ReplaceExisting     bool     `json:"replaceExisting,omitempty"`
-	Mode                string   `json:"mode"`
-	CutStart            *float64 `json:"cutStart,omitempty"`
-	CutEnd              *float64 `json:"cutEnd,omitempty"`
-	Speed               string   `json:"speed,omitempty"`
+	// ExpectedCleanup — показанные в окне последствия очистки для соседних попыток.
+	ExpectedCleanup     []CleanupAttempt `json:"expectedCleanup,omitempty"`
+	ExpectedResultToken string           `json:"expectedResultToken,omitempty"`
+	ReplaceExisting     bool             `json:"replaceExisting,omitempty"`
+	Mode                string           `json:"mode"`
+	CutStart            *float64         `json:"cutStart,omitempty"`
+	CutEnd              *float64         `json:"cutEnd,omitempty"`
+	Speed               string           `json:"speed,omitempty"`
 	// SpeedParts — скорость по частям участка вместо Speed: конец каждой части в секундах
 	// оригинала (кадр сетки проекта) и её скорость; последняя часть кончается концом участка.
 	SpeedParts []AcceptSpeedPart `json:"speedParts,omitempty"`
@@ -1858,6 +1879,14 @@ func (s *Service) Accept(project, shot, packageDir string, options AcceptOptions
 	}
 	if view.attemptStatus() != "downloaded" || len(view.Request.Downloads) == 0 {
 		return jobs.Info{}, errors.New(textCompleteResultRequired)
+	}
+	// Пока держим mu, новые задания у соседей не начнутся. После старта их исключит shotJobs.
+	cleanup, err := AcceptCleanupFor(project, shot, directory)
+	if err != nil {
+		return jobs.Info{}, err
+	}
+	if !slices.EqualFunc(cleanup, options.ExpectedCleanup, func(a, b CleanupAttempt) bool { return reflect.DeepEqual(a, b) }) {
+		return jobs.Info{}, errors.New(textCleanupChanged)
 	}
 	accepted := dynvalue.Exists(filepath.Join(project, "assets", "shots", shot, "manifest.json"))
 	if accepted && !options.ReplaceExisting {

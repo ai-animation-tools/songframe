@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"songframe/internal/providers/kling/mcp"
 	"songframe/internal/toolregex"
 	"songframe/internal/toolrt"
 )
@@ -217,6 +218,12 @@ func (a *Adapter) ValidateSpec(spec *toolrt.Dict) error {
 			return valueError(textDuplicateSlot)
 		}
 		slots[slot] = true
+		// Загрузка отправляет исходную копию без перекодирования. Проверяем тем же списком до согласия.
+		if path, ok := item.(*toolrt.Dict).Value("path").(string); ok && path != "" {
+			if _, err := mcp.UploadType(path); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }

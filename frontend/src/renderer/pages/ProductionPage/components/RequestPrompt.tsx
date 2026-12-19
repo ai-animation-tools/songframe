@@ -3,7 +3,6 @@ import { savedLooksTexts } from '@shared/texts/saved-looks';
 import type { SavedLookUse } from '@shared/saved-looks';
 import { useId, type ReactElement } from 'react';
 import { Alert, Box, Paper, Typography } from '@mui/material';
-import { Prose } from '../../../components/Prose';
 
 /**
  * Показываем сохранённый текст без правок: перенос меняет только отображение подтверждаемого запроса. У запроса с
@@ -23,7 +22,9 @@ export function RequestPrompt({ text, looks, lostLooks }: { text: string; looks?
         aria-labelledby={labelId}
         sx={{ maxHeight: 240, overflowY: 'auto', '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 4 } }}
       >
-        <Prose text={text} />
+        <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+          {text}
+        </Typography>
       </Box>
       {looks?.length ? (
         <Box sx={{ mt: 1.5 }}>

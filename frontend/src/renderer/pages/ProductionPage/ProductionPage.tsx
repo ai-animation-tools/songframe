@@ -306,11 +306,11 @@ export function ProductionPage(): ReactElement {
                             selectedPackage.dir
                           )
                         }
-                        onAttachResult={(files) =>
+                        onAttachResult={(files, partial) =>
                           selectedPackage &&
                           act(
                             productionTexts.productionPage.importStarted,
-                            () => window.api.production.attachResult(project, selectedPackage.dir, files),
+                            () => window.api.production.attachResult(project, selectedPackage.dir, files, partial),
                             selectedPackage.dir
                           )
                         }

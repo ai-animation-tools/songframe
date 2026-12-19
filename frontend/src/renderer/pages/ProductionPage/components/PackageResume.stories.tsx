@@ -146,9 +146,41 @@ export const NotCreated: Story = {
   }
 };
 
+export const PartialHistory: Story = {
+  name: 'Частичный заказ опоры · отдельное подтверждение и повтор прерванного копирования',
+  tags: ['ci'],
+  parameters: {
+    songframe: resultStoryOptions(
+      {
+        pkg: (() => {
+          const pkg = receivingPackage('submission_unknown', { unknown: true, kind: 'image' });
+          return { ...pkg, request: { ...pkg.request!, outputs: 3, attachPending: true } };
+        })()
+      },
+      true
+    )
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const screen = within(canvasElement.ownerDocument.body);
+    const labels = productionTexts.packageResume;
+    await expect(canvas.getByText(labels.interrupted)).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: labels.notCreated })).not.toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: labels.upload }));
+    await screen.findByRole('dialog', { name: labels.partialTitle });
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('Статус: submission_unknown');
+    await userEvent.click(canvas.getByRole('button', { name: labels.upload }));
+    await userEvent.click(await screen.findByRole('button', { name: labels.partialConfirm }));
+    await waitFor(() => expect(canvas.getByTestId('delivery-state')).toHaveTextContent('Статус: downloaded'));
+  }
+};
+
 export const ManualInterrupted: Story = {
+  args: { providerAvailable: false },
   name: 'Ручной оригинал уже сохранён · восстановить вопрос после прерывания',
-  parameters: { songframe: resultStoryOptions({ pkg: receivingPackage('downloaded', { manual: true }) }) },
+  parameters: { songframe: resultStoryOptions({ pkg: receivingPackage('downloaded', { manual: true }) }, true) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.queryByRole('button', { name: productionTexts.packageResume.upload })).not.toBeInTheDocument();

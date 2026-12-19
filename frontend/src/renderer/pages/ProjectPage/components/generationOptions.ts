@@ -76,10 +76,12 @@ export function choiceValue(choice: MediaChoice, value: unknown): unknown {
 export function optionsForModel(
   options: Record<string, unknown> | undefined,
   models: readonly MediaModel[],
-  nextModel?: string
+  nextModel?: string,
+  imageModelOptions: readonly string[] = []
 ): Record<string, unknown> | undefined {
   if (!options) return options;
   const known = new Set(models.flatMap((model) => (model.choices ?? []).map((choice) => choice.name)));
+  if (!nextModel) for (const key of imageModelOptions) known.add(key);
   const kept = modelParameterChoices(models, nextModel);
   const dropped = Object.keys(options).filter((key) => {
     if (!known.has(key) || options[key] === undefined) return false;

@@ -217,11 +217,15 @@ flowchart TD
   watch --> downloaded(["Результат скачан"])
   submit -- "обрыв во время отправки" --> unknown["Исход неизвестен<br/>повторная отправка запрещена"]
   unknown -- "нашли генерацию на сайте" --> manualres["Загрузить результат вручную"]
-  manualres --> downloaded
+  manualres -- "все оригиналы" --> downloaded
+  manualres -- "готова часть опор" --> partial["Подтвердить завершение заказа<br/>и выбор всех готовых файлов"]
+  partial --> downloaded
+  manualres -- "запись прервалась" --> local["Повторить выбор тех же файлов<br/>или завершить переход локально"]
+  local --> downloaded
   unknown -- "не нашли" --> notcreated["Задание не создано<br/>попытка снова подготовлена"]
   notcreated --> quote
 
-  class choice,agree,manualres,notcreated user
+  class choice,agree,manualres,partial,local,notcreated user
   class prep,folder,change,queue,recheck app
   class quote,price,send paid
   class submit,watch,resume service
@@ -246,8 +250,10 @@ flowchart TD
   ask -- "Принять" --> window{"Окно приёмки"}
   window -- "длина как у плана,<br/>кадр 1920×1080, частота проекта" --> full["Целиком: побайтная копия"]
   window -- "иначе" --> cut["Участок: начало, конец, скорость,<br/>удержание последнего кадра"]
-  full --> accept["accept_shot: assets/shots/Mxx<br/>отпечаток постановки"]
-  cut --> accept
+  full --> cleanup{"Список удаляемых<br/>попыток тот же?"}
+  cut --> cleanup
+  cleanup -- "изменился" --> window
+  cleanup -- "да" --> accept["accept_shot: assets/shots/Mxx<br/>отпечаток постановки"]
   accept -- "у плана был комплект" --> replaced["Прежний комплект<br/>в assets/replaced/Mxx"]
   ask -- "Сгенерировать заново" --> regen["Новая попытка по запросу открытого результата<br/>снова цена и согласие"]
   result -- "Собрать пробу стыков" --> probe["Монтаж пробы с соседями<br/>вопрос остаётся открытым"]
@@ -258,8 +264,7 @@ flowchart TD
 
   class ask,window,full,cut user
   class review,revise agent
-  class sheet,accept,replaced,probe app
-  class regen paid
+  class sheet,accept,replaced,probe,cleanup,regen app
   class stale bad
   classDef user fill:#FAEEDA,stroke:#BA7517,color:#412402
   classDef agent fill:#EEEDFE,stroke:#534AB7,color:#26215C

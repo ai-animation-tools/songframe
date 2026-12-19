@@ -75,6 +75,7 @@ export function AcceptResultStory({
       if (project !== DELIVERY_PROJECT || shot !== pkg.shot || dir !== pkg.dir) throw new Error('Пакет не относится к показанному плану.');
       if (!incoming.expectedResultToken || incoming.expectedResultToken !== backend.current.token)
         throw new Error('Результат изменился. Обновите пакет и просмотрите его перед приёмкой.');
+      if (JSON.stringify(incoming.expectedCleanup) !== JSON.stringify(cleanup)) throw new Error('Список удаляемых попыток изменился.');
       if (hasAsset && !incoming.replaceExisting) throw new Error('У плана уже есть принятый комплект. Подтвердите замену.');
       if (speechMissing) throw new Error('Речевой план: сначала подготовьте WAV речи.');
       if (backend.current.running) throw new Error('Приёмка этого пакета уже выполняется.');

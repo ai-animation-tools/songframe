@@ -6,17 +6,17 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 
 	"songframe/internal/acceptance"
 	"songframe/internal/dynvalue"
 	"songframe/internal/filedigest"
+	"songframe/internal/shotworkflow"
 )
 
 // FrameOriginsFile хранит происхождение кадров внутри continuity рабочей попытки.
 // Пишет документ владелец применения описания; эта область только сверяет сохранённые входы.
-const FrameOriginsFile = "manifest.json"
+const FrameOriginsFile = shotworkflow.FrameOriginsFile
 
 // FrameOrigin связывает PNG с точными байтами принятого монтажа другого плана.
 // SourceVideoPath отсчитывается от проекта, имя PNG в frames — от continuity попытки.
@@ -61,7 +61,7 @@ func readFrameOrigins(directory string) (frameOriginsDocument, bool, bool) {
 // Неизвестные поля строки допустимы; отсутствие обязательного значения не подменяется текущим.
 func validFrameOrigin(name string, raw json.RawMessage) (FrameOrigin, bool) {
 	var origin FrameOrigin
-	match := shotFrameName.FindStringSubmatch(name)
+	match := shotworkflow.FrameName.FindStringSubmatch(name)
 	if match == nil || json.Unmarshal(raw, &origin) != nil || origin.Shot != match[1] || origin.Position != match[2] ||
 		!frameOriginDigest.MatchString(origin.SourceVideoSHA256) || !frameOriginDigest.MatchString(origin.FrameSHA256) {
 		return origin, false
@@ -86,46 +86,6 @@ func ReadFrameOrigin(directory, name string) (FrameOrigin, bool) {
 		return FrameOrigin{}, false
 	}
 	return validFrameOrigin(name, document.Frames[name])
-}
-
-// usedFrameOrigins собирает только собственные continuity-пути, названные реальными входами.
-// У референсов workflow поле source принадлежит referencesTree; source_path в этом контракте нет.
-func usedFrameOrigins(project, directory string, workflow any) []string {
-	relative, err := filepath.Rel(project, directory)
-	if err != nil || filepath.IsAbs(relative) || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
-		return []string{}
-	}
-	prefix := filepath.ToSlash(filepath.Join(relative, "continuity")) + "/"
-	names := map[string]bool{}
-	add := func(value any) {
-		text, ok := value.(string)
-		if !ok {
-			return
-		}
-		name, own := strings.CutPrefix(text, prefix)
-		if own && shotFrameName.MatchString(name) {
-			names[name] = true
-		}
-	}
-	if prompts, ok := dynvalue.AsArray(readJSON(filepath.Join(directory, "keyframe-prompts.json"))); ok {
-		for _, row := range prompts {
-			refs, _ := dynvalue.AsArray(dynvalue.Get(row, "referencePaths"))
-			for _, reference := range refs {
-				add(reference)
-			}
-			add(dynvalue.Get(row, "copyOf"))
-		}
-	}
-	references, _ := dynvalue.AsArray(dynvalue.Get(workflow, "references"))
-	for _, reference := range references {
-		add(dynvalue.Get(reference, "source"))
-	}
-	result := make([]string, 0, len(names))
-	for name := range names {
-		result = append(result, name)
-	}
-	slices.Sort(result)
-	return result
 }
 
 // Для всех нарушений стыка доступна доработка описания. Отсутствие сведений
@@ -205,13 +165,13 @@ func frameOriginIssues(project, directory string) []frameOriginIssue {
 	if dynvalue.Get(workflow, "stage") == "accepted" {
 		return result
 	}
-	names := usedFrameOrigins(project, directory, workflow)
+	names := shotworkflow.UsedFrameOrigins(project, directory, workflow)
 	if len(names) == 0 {
 		return result
 	}
 	document, missing, valid := readFrameOrigins(directory)
 	for _, name := range names {
-		match := shotFrameName.FindStringSubmatch(name)
+		match := shotworkflow.FrameName.FindStringSubmatch(name)
 		raw, found := document.Frames[name]
 		if missing || (valid && !found) {
 			result = append(result, frameOriginIssue{match[1], match[2], originMissing})

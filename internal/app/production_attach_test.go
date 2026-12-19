@@ -11,9 +11,11 @@ import (
 	"songframe/internal/golden"
 	"songframe/internal/jobs"
 	"songframe/internal/mediaproviders"
+	"songframe/internal/mediarequest"
 	"songframe/internal/mediatest"
 	"songframe/internal/production"
 	"songframe/internal/projectfile"
+	"songframe/internal/requestsnapshot"
 	"songframe/internal/toolrt"
 )
 
@@ -37,7 +39,7 @@ func TestAttachResultOffline(t *testing.T) {
 	if err := os.WriteFile(file, mediatest.BuiltinPNG, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	info, err := service.AttachResult(project, dir, []string{file})
+	info, err := service.AttachResult(project, dir, []string{file}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,5 +139,60 @@ func TestResumeImageAfterProviderChange(t *testing.T) {
 	polls := service.Calls("poll")
 	if err != nil || !bytes.Equal(data, mediatest.BuiltinPNG) || len(polls) != 1 || polls[0].Value("generation_id") != "g-1" || len(service.Calls("submit")) != 0 {
 		t.Fatal("ожидался оригинал прежнего заказа без новой отправки")
+	}
+}
+
+// Сервис завершил только две картинки из трёх. Утерянный ответ моделирует тот же
+// образец, что и у полного заказа, но с исходным количеством вариантов, равным трём.
+func TestPartialImageHistoryOffline(t *testing.T) {
+	project, dir, provider := submittedImage(t, "stage-image-submitted-unknown", toolrt.NewDict())
+	work := filepath.Join(dir, "image-01")
+	request, state, err := mediarequest.LoadAttempt(work, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Set("outputs", toolrt.NewInt(3))
+	digest, err := requestsnapshot.Digest(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state.Set("request_sha256", digest)
+	workflowPath := filepath.Join(dir, "workflow.json")
+	workflow, err := toolrt.LoadJSONFile(workflowPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	workflow.(*toolrt.Dict).Value("image_requests").([]any)[0].(*toolrt.Dict).Set("request_sha256", digest)
+	if err := toolrt.WriteJSONAtomic(workflowPath, workflow); err != nil {
+		t.Fatal(err)
+	}
+	for name, value := range map[string]*toolrt.Dict{"request.json": request, "attempt.json": state} {
+		if err := toolrt.WriteJSONAtomic(filepath.Join(work, name), value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files := []string{filepath.Join(t.TempDir(), "one.png"), filepath.Join(t.TempDir(), "two.png")}
+	for _, file := range files {
+		if err := os.WriteFile(file, mediatest.BuiltinPNG, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	manager := jobs.New(t.TempDir(), jobs.Options{SkipRestore: true})
+	service := NewProductionService(production.New(production.Options{Jobs: manager}), nil, nil, nil)
+	before, err := production.ReadPackage(project, dir)
+	if err != nil || before == nil || before.Request == nil || before.Request.Outputs != 3 {
+		t.Fatalf("нет исходного количества: %v", err)
+	}
+	job, err := service.AttachResult(project, dir, files, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done, err := manager.Wait(t.Context(), job.ID)
+	if err != nil || done.Status != jobs.StatusDone {
+		t.Fatalf("не завершено: %v %s", err, done.Log)
+	}
+	view, err := production.ReadPackage(project, dir)
+	if err != nil || view == nil || view.Stage != "image_downloaded" || view.Request == nil || view.Request.Outputs != 3 || len(view.Request.Downloads) != 2 || len(provider.Calls("")) != 0 {
+		t.Fatalf("ожидались два результата из трёх без обращения в сервис: %v", err)
 	}
 }

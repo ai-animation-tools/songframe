@@ -205,7 +205,7 @@ export const ImageCapabilitiesPending: Story = {
  * попадают в savedImageSettings.
  */
 let savedImageSettings: ProjectSettings | null = null;
-const imageChoicesOptions = (): StoryOptions => {
+const imageChoicesOptions = (withoutCatalog = false): StoryOptions => {
   const base = draftDialogOptions(true);
   const models = [
     { command: 'text_to_image', values: ['standard', 'high', 'max'] },
@@ -264,18 +264,44 @@ const imageChoicesOptions = (): StoryOptions => {
           capabilities: async (_project, kind, provider) => ({
             provider,
             kind,
-            available: true,
+            available: !withoutCatalog,
             checkedAt: '2026-01-01T00:00:00Z',
-            models,
+            models: withoutCatalog ? [] : models,
             problems: [],
             generationVerified: false
           })
         }
       });
-      session.onCleanup(registerMediaProviderForTests(TEST_PROVIDER, testProviderInfo));
+      session.onCleanup(registerMediaProviderForTests(TEST_PROVIDER, { ...testProviderInfo, imageModelOptions: ['detail'] }));
       return session;
     }
   };
+};
+
+export const ImageWithoutCatalog: Story = {
+  name: 'Опора без каталога · автоматический подбор и число вариантов',
+  parameters: { songframe: imageChoicesOptions(true) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    const model = await canvas.findByRole('combobox', { name: projectTexts.generation.preferredImageModel });
+    await userEvent.click(model);
+    await userEvent.click(await page.findByRole('option', { name: testProviderInfo.defaultModelLabel }));
+    const count = canvas.getByRole('spinbutton', { name: projectTexts.generation.imageCount });
+    const save = () => canvas.getByRole('button', { name: commonTexts.save });
+    for (const text of ['0', '10', '9']) {
+      await userEvent.clear(count);
+      await userEvent.type(count, text);
+      if (text !== '9') await waitFor(() => expect(save()).toBeDisabled());
+    }
+    await waitFor(() => expect(save()).toBeEnabled());
+    await userEvent.click(save());
+    await waitFor(() => expect(savedImageSettings?.generation?.image?.outputs).toBe(9));
+    const image = savedImageSettings!.generation!.image!;
+    await expect(image.model).toBeUndefined();
+    await expect(Object.hasOwn(image.options!, 'detail') && image.options!.detail === undefined).toBe(true);
+    await expect(image.options!.seed_note).toBe('ручная настройка');
+  }
 };
 
 export const ImageModelChoices: Story = {

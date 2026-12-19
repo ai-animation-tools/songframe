@@ -10,7 +10,7 @@ import { expectImplicitCloseBlocked } from '../../../testing/dialogStories';
 import { componentsTexts } from '@shared/texts/components';
 import { commonTexts } from '@shared/texts/common';
 import { savedLooksTexts } from '@shared/texts/saved-looks';
-import { SendRequestStory, sendRequestOptions } from '../../../testing/sendRequestStories';
+import { finishQuote, SendRequestStory, sendRequestOptions } from '../../../testing/sendRequestStories';
 
 const labels = productionTexts.sendRequestDialog;
 const meta = {
@@ -193,6 +193,74 @@ export const QuoteLoading: Story = {
     await counts(context, 2, 0);
   }
 };
+/** Ответ первой попытки приходит либо во время новой оценки, либо после согласия на вторую. */
+async function lateQuote(context: PlayContext, first: 'price' | 'error', afterConsent: boolean): Promise<void> {
+  const firstDialog = await dialogOf(context);
+  const original = deliveryPackage('video', 'prepared');
+  await counts(context, 1, 0);
+  await expect(window.api.production.quote).toHaveBeenNthCalledWith(1, DELIVERY_PROJECT, original.dir, original.request!.sha256, original.decisionToken);
+  await userEvent.click(firstDialog.getByRole('button', { name: commonTexts.cancel }));
+  await closed(context);
+  await userEvent.click(screenOf(context).getByRole('button', { name: 'Открыть вторую попытку' }));
+  const dialog = await dialogOf(context);
+  const current = [DELIVERY_PROJECT, `${DELIVERY_PROJECT}/plan/batches/M02-video-attempt-02`, 'f'.repeat(64), 'e'.repeat(64)];
+  await counts(context, 2, 0);
+  await expect(window.api.production.quote).toHaveBeenNthCalledWith(2, ...current);
+  const confirm = () => dialog.getByRole('button', { name: labels.confirm });
+  const checking = labels.checking({ providerTitle: testProviderInfo.title });
+  const failure = 'Ошибка оценки первой попытки.';
+  const finishFirst = async () => {
+    finishQuote(1, first === 'error' ? new Error(failure) : undefined);
+    // Даём React отобразить и результат, и завершение ожидания до отрицательных проверок.
+    await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    await expect(dialog.queryByText(failure)).not.toBeInTheDocument();
+    await expect(dialog.queryByText(generationTexts.priceConfirmed({ cost: 12, balance: 100 }))).not.toBeInTheDocument();
+  };
+  if (!afterConsent) await finishFirst();
+  await expect(dialog.getByText(checking)).toBeVisible();
+  await expect(dialog.getByRole('button', { name: labels.refresh })).toBeDisabled();
+  await expect(confirm()).toBeDisabled();
+  finishQuote(2);
+  await dialog.findByText(generationTexts.priceAndBalanceUnknown);
+  await expect(confirm()).toBeDisabled();
+  await userEvent.click(dialog.getByRole('button', { name: labels.agree }));
+  await expect(dialog.getByText(labels.agreed)).toBeVisible();
+  if (afterConsent) await finishFirst();
+  await expect(dialog.getByText(generationTexts.priceAndBalanceUnknown)).toBeVisible();
+  await expect(dialog.getByText(labels.agreed)).toBeVisible();
+  await expect(confirm()).toBeEnabled();
+  await counts(context, 2, 0);
+  await userEvent.click(confirm());
+  await closed(context);
+  await counts(context, 2, 1);
+  await expect(window.api.production.submit).toHaveBeenCalledWith(...current, 'send-story-quote-2', 'send-story-quote-2');
+}
+
+export const OldPriceWhileLoading: Story = {
+  tags: ['ci'],
+  name: 'Другая попытка · старая цена во время оценки',
+  parameters: { songframe: sendRequestOptions({ switchAttempt: true }) },
+  play: (context) => lateQuote(context, 'price', false)
+};
+export const OldErrorWhileLoading: Story = {
+  tags: ['ci'],
+  name: 'Другая попытка · старая ошибка во время оценки',
+  parameters: { songframe: sendRequestOptions({ switchAttempt: true }) },
+  play: (context) => lateQuote(context, 'error', false)
+};
+export const OldPriceAfterConsent: Story = {
+  tags: ['ci'],
+  name: 'Другая попытка · старая цена после согласия',
+  parameters: { songframe: sendRequestOptions({ switchAttempt: true }) },
+  play: (context) => lateQuote(context, 'price', true)
+};
+export const OldErrorAfterConsent: Story = {
+  tags: ['ci'],
+  name: 'Другая попытка · старая ошибка после согласия',
+  parameters: { songframe: sendRequestOptions({ switchAttempt: true }) },
+  play: (context) => lateQuote(context, 'error', true)
+};
+
 export const QuoteFailure: Story = {
   name: 'Ошибка оценки · повторная проверка восстанавливает отправку',
   parameters: { songframe: sendRequestOptions({ failQuoteOnce: true }) },

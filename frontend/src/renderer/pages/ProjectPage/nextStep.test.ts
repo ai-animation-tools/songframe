@@ -67,13 +67,13 @@ describe('Следующий шаг проекта', () => {
     stage.approved = true;
     const images = current.entities[0].images;
     current.entities[0].images = [];
-    expect(nextStep(project, view).title).toBe(texts.materialsTitle);
+    expect(nextStep(project, view)).toMatchObject({ title: texts.materialsTitle, action: { to: '/project/cast' } });
     current.entities[0].images = images;
     view.timingProblem = 'Не все строки проверены на слух.';
-    expect(nextStep(project, view)).toMatchObject({ title: texts.timingTitle, text: view.timingProblem });
+    expect(nextStep(project, view)).toMatchObject({ title: texts.timingTitle, text: view.timingProblem, action: { to: '/project/timing' } });
     delete view.timingProblem;
     view.canStartScenes = true;
-    expect(nextStep(project, view).title).toBe(texts.plansTitle);
+    expect(nextStep(project, view)).toMatchObject({ title: texts.plansTitle, action: { to: '/project/scenario?anchor=scenario-plans' } });
     view.proposal = scenarioProposal('cast');
     expect(nextStep(project, view).action?.to).toBe('/project/scenario?anchor=scenario-cast');
   });

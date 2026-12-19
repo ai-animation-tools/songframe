@@ -661,6 +661,36 @@ const staticShots = () =>
       })
     ]
   });
+/** Настройка смены появляется после утверждения последней опоры на странице плана. */
+export const StaticShotLastFrame: Story = {
+  tags: ['ci'],
+  name: 'Сборка из опор: от выбора второго файла до настроек перехода',
+  parameters: {
+    songframe: options({
+      shots: () => {
+        const pkg = noCandidates();
+        pkg.keyframes = pkg.keyframes.slice(0, 2);
+        return baseShots({ staticShot: true, attention: null, packages: [pkg] });
+      }
+    })
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await screen.findByText(steps.now({ text: steps.chooseFrame({ frame: 'K02' }) }), {}, POLL_TIMEOUT);
+    await expect(screen.queryByTestId('static-shot-panel')).not.toBeInTheDocument();
+    const own = await within(planStep(context, 'frames')).findAllByRole('button', { name: texts.frameActions.own });
+    await userEvent.click(own[1]);
+    const accept = await screen.findByRole('button', { name: approve('K02') }, POLL_TIMEOUT);
+    await waitFor(() => expect(accept).toBeEnabled());
+    await expect(screen.queryByTestId('static-shot-panel')).not.toBeInTheDocument();
+    await userEvent.click(accept);
+    const panel = within(await screen.findByTestId('static-shot-panel', {}, POLL_TIMEOUT));
+    await expect(screen.getByText(steps.now({ text: steps.assemble }))).toBeInTheDocument();
+    await expect(panel.getAllByRole('spinbutton', { name: texts.staticShot.fromFrame })).toHaveLength(2);
+    await expect(counts(context)).toHaveTextContent('Отправок генерации: 0.');
+  }
+};
+
 export const StaticShotAssembly: Story = {
   tags: ['ci'],
   name: 'Сборка из опор: момент смены, предпросмотр, устаревание и приёмка',

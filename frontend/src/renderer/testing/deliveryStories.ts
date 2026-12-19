@@ -9,9 +9,9 @@ export const DELIVERY_PROJECT = '/mock/Клип у старых ворот';
 export const DELIVERY_DATE = '2026-10-30T09:00:00.000Z';
 export const DELIVERY_RESULT_TOKEN = 'c'.repeat(64);
 
-export function deliveryPackage(kind: 'video' | 'image' = 'video', phase: 'prepared' | 'submitted' | 'downloaded' = 'downloaded'): PackageView {
+export function deliveryPackage(kind: 'video' | 'image' = 'video', phase: 'prepared' | 'submitted' | 'downloaded' = 'downloaded', attempt = '01'): PackageView {
   const source = kind === 'video' ? preparedPackage() : queuedPackage('image');
-  const relative = `plan/batches/M02-${kind}-attempt-01`;
+  const relative = `plan/batches/M02-${kind}-attempt-${attempt}`;
   const dir = `${DELIVERY_PROJECT}/${relative}`;
   const requestDir = `${dir}/requests/${kind}-01`;
   const stage =

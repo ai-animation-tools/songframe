@@ -13,6 +13,7 @@ import { MEDIA_PROVIDERS, registerMediaProviderForTests } from '@shared/media-pr
 import { TEST_PROVIDER, testProviderInfo } from '@shared/testing/media-provider';
 import { SendRequestDialog } from '../pages/ProductionPage/components/SendRequestDialog';
 import { sendConfirmedRequest } from '../pages/ProductionPage/decisions';
+import { deferred } from './hookHarness';
 import { storyAccess } from './commonStories';
 import { DELIVERY_PROJECT, deliveryJob, deliveryPackage, deliveryQuote } from './deliveryStories';
 import { createStoryApi, type StoryOptions } from './storybook';
@@ -20,6 +21,8 @@ import { createStoryApi, type StoryOptions } from './storybook';
 export interface SendRequestOptions {
   quote?: 'known' | 'observed' | 'unknown' | 'unknownBalance' | 'insufficient' | 'mismatch';
   quotePending?: boolean;
+  /** На второй попытке цена неизвестна. Обе оценки возвращает проверка в заданном порядке. */
+  switchAttempt?: boolean;
   failQuoteOnce?: boolean;
   failSubmitOnce?: boolean;
   submitPending?: boolean;
@@ -36,14 +39,24 @@ export interface SendRequestOptions {
 
 interface SendModel {
   package: PackageView;
+  replies: ReturnType<typeof deferred<void>>[];
   revision(): number;
   subscribe(listener: () => void): () => void;
   quotes: number;
   submissions: number;
+  switchAttempt?: boolean;
   changeRequest(): void;
   reset(): void;
 }
 const models = new WeakMap<Api, SendModel>();
+
+/** Отдаём уже рассчитанный ответ в окно, которое за время ожидания могло смениться. */
+export function finishQuote(number: number, error?: Error): void {
+  const reply = models.get(window.api)?.replies[number - 1];
+  if (!reply) throw new Error('Оценка ещё не запрошена.');
+  if (error) reply.reject(error);
+  else reply.resolve();
+}
 
 export function sendRequestOptions(options: SendRequestOptions = {}): StoryOptions {
   return {
@@ -65,8 +78,8 @@ export function sendRequestOptions(options: SendRequestOptions = {}): StoryOptio
         version++;
         listeners.forEach((listener) => listener());
       };
-      const initial = (): PackageView => {
-        const pkg = deliveryPackage(options.inputs === 'references' ? 'image' : 'video', 'prepared');
+      const initial = (attempt = '01'): PackageView => {
+        const pkg = deliveryPackage(options.inputs === 'references' ? 'image' : 'video', 'prepared', attempt);
         const request = pkg.request!;
         if (options.inputs === 'references') {
           request.command = 'image_to_image';
@@ -110,6 +123,8 @@ export function sendRequestOptions(options: SendRequestOptions = {}): StoryOptio
       };
       const model: SendModel = {
         package: initial(),
+        replies: [],
+        switchAttempt: options.switchAttempt,
         quotes: 0,
         submissions: 0,
         revision: () => version,
@@ -118,7 +133,7 @@ export function sendRequestOptions(options: SendRequestOptions = {}): StoryOptio
           return () => listeners.delete(listener);
         },
         changeRequest() {
-          const pkg = model.package;
+          const pkg = options.switchAttempt ? initial('02') : model.package;
           const files = pkg.request!.inputs.map(({ path, imagePath }) => ({ path, imagePath })).reverse();
           model.package = {
             ...pkg,
@@ -161,12 +176,13 @@ export function sendRequestOptions(options: SendRequestOptions = {}): StoryOptio
             validate(project, dir, sha, decisionToken);
             model.quotes++;
             notify();
-            if (options.quotePending) await waitPending();
             if (disposed) throw new Error('История закрыта.');
             if (options.failQuoteOnce && model.quotes === 1) throw new Error('Не удалось получить оценку. Повторите проверку стоимости.');
             const quote = deliveryQuote(model.package, {
               token: `send-story-quote-${++tokenSequence}`,
-              ...(options.quote === 'unknown' ? { credits: null, balance: null, verdict: 'cost_or_balance_unknown' } : {}),
+              ...(options.quote === 'unknown' || (options.switchAttempt && model.quotes === 2)
+                ? { credits: null, balance: null, verdict: 'cost_or_balance_unknown' }
+                : {}),
               ...(options.quote === 'observed' ? { fromObservedCharge: true } : {}),
               ...(options.quote === 'unknownBalance' ? { balance: null, verdict: 'cost_or_balance_unknown' } : {}),
               ...(options.quote === 'insufficient' ? { balance: 2, verdict: 'insufficient_balance' } : {}),
@@ -176,6 +192,11 @@ export function sendRequestOptions(options: SendRequestOptions = {}): StoryOptio
             // Обновление оценки аннулирует прежний токен даже при неизменном SHA.
             quotes.clear();
             quotes.set(quote.token, { quote, dir, decisionToken });
+            if (options.quotePending || options.switchAttempt) {
+              const reply = deferred<void>();
+              model.replies.push(reply);
+              await reply.promise;
+            }
             return quote;
           },
           submit: async (project, dir, sha, decisionToken, token, consent) => {
@@ -219,6 +240,7 @@ export function sendRequestOptions(options: SendRequestOptions = {}): StoryOptio
         disposed = true;
         pending.forEach((resolve) => resolve());
         pending.clear();
+        model.replies.forEach((reply) => reply.resolve());
         listeners.clear();
         quotes.clear();
         models.delete(session.api);
@@ -256,7 +278,7 @@ export function SendRequestStory({ busy = false }: { busy?: boolean }) {
             setOpen(true);
           }}
         >
-          Открыть изменённый запрос
+          {model.switchAttempt ? 'Открыть вторую попытку' : 'Открыть изменённый запрос'}
         </Button>
         <Button
           startIcon={<RefreshIcon />}

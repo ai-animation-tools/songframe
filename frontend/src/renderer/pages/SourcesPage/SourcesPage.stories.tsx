@@ -3,7 +3,8 @@ import { REFERENCE_VIEW_LABELS } from '@shared/types';
 import { componentsTexts } from '@shared/texts/components';
 import { referenceImageTexts } from '@shared/texts/reference-images';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { deferred } from '../../testing/hookHarness';
+import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import { sourcesTexts } from '@shared/texts/sources';
 import { castTexts } from '@shared/texts/cast';
 import { expectDescriptionSaved, expectReferenceConfirmation } from '../../testing/referencePagePlay';
@@ -919,5 +920,32 @@ export const ArchivedReference: Story = {
       attachments: [],
       resumes: [{ project: IMAGE_STORY_PROJECT, sessionId: 'archived-image', attemptId: 'attempt-1' }]
     });
+  }
+};
+
+export const LateIdeaImport: Story = {
+  tags: ['ci'],
+  name: 'Импорт идеи · поздний ответ сохраняет новый ввод',
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const field = await canvas.findByRole('textbox', { name: sourcesTexts.idea });
+    const file = deferred<string>();
+    const choose = spyOn(window.api.dialog, 'pickFiles').mockResolvedValue(['/mock/idea.txt']);
+    const read = spyOn(window.api.shell, 'readText').mockReturnValueOnce(file.promise).mockResolvedValueOnce('Новый файл');
+    try {
+      const pick = canvas.getByRole('button', { name: new RegExp(sourcesTexts.uploadIdea) });
+      await userEvent.click(pick);
+      await waitFor(() => expect(read).toHaveBeenCalledWith('/mock/idea.txt'));
+      await userEvent.clear(field);
+      await userEvent.type(field, 'Моя новая идея');
+      file.resolve('Старая идея');
+      await file.promise;
+      await expect(field).toHaveValue('Моя новая идея');
+      await userEvent.click(pick);
+      await waitFor(() => expect(field).toHaveValue('Новый файл'));
+    } finally {
+      choose.mockRestore();
+      read.mockRestore();
+    }
   }
 };

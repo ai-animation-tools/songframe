@@ -559,10 +559,10 @@ func (s *ProductionService) BuildStatic(project, packageDir string) (jobs.Info, 
 }
 
 // AcceptStatic — приёмка свежего предпросмотра плана из опор в assets/shots/Mxx.
-func (s *ProductionService) AcceptStatic(project, shot, packageDir string, replace bool) (jobs.Info, error) {
+func (s *ProductionService) AcceptStatic(project, shot, packageDir string, replace bool, expected []production.CleanupAttempt) (jobs.Info, error) {
 	if err := s.idle(project, packageDir); err != nil {
 		return jobs.Info{}, err
 	}
 	projectgit.Before(context.Background(), project, projectgit.OperationShotAccept)
-	return wire.Done(s.production.AcceptStatic(project, shot, packageDir, replace))
+	return wire.Done(s.production.AcceptStatic(project, shot, packageDir, replace, expected))
 }

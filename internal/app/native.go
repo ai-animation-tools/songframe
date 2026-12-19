@@ -66,6 +66,8 @@ type previewSession struct {
 type NativeService struct {
 	mu               sync.Mutex
 	mainWindow       *application.WebviewWindow
+	guardClose       bool
+	closePending     bool
 	log              *diagnostics.Log
 	diagnosticMu     sync.Mutex
 	diagnosticClosed bool
@@ -149,11 +151,14 @@ func (s *NativeService) allow(paths ...string) {
 	}
 }
 
-// AttachNativeWindow подключает drop к основному окну. Пути берутся из Wails, не из синтетического File.name.
+// AttachNativeWindow подключает проверку закрытия и drop к основному окну. Пути берутся из Wails, не из синтетического File.name.
 // Возвращённое отключение вызывается владельцем окна; frontend также обязан снимать свою Events.On-подписку.
 func AttachNativeWindow(s *NativeService, window *application.WebviewWindow) func() {
 	s.mainWindow = window
-	return window.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
+	stopClose := window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
+		s.beforeClose(event, func() { window.EmitEvent("native:before-close") })
+	})
+	stopDrop := window.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
 		ctx := event.Context()
 		if ctx == nil {
 			return
@@ -169,6 +174,50 @@ func AttachNativeWindow(s *NativeService, window *application.WebviewWindow) fun
 		}
 		window.EmitEvent("native:files-dropped", payload)
 	})
+	return func() {
+		stopClose()
+		stopDrop()
+	}
+}
+
+// GuardClose подключает проверку только при наличии редактора с подпиской.
+// Загрузку приложения и дополнительные окна ожидание renderer не задерживает.
+func (s *NativeService) GuardClose(active bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.guardClose = active
+}
+
+// beforeClose отменяет исходное событие синхронно, до закрытия дочерних окон.
+// Повторные попытки во время записи не порождают дополнительные запросы.
+func (s *NativeService) beforeClose(event *application.WindowEvent, request func()) {
+	s.mu.Lock()
+	guarded, pending := s.guardClose, s.closePending
+	if guarded {
+		s.closePending = true
+	}
+	s.mu.Unlock()
+	if guarded || pending {
+		event.Cancel()
+		if !pending {
+			request()
+		}
+	}
+}
+
+// FinishClose после успешной записи повторяет закрытие без перехвата.
+// При отказе редактор остаётся открытым для исправления и повтора.
+func (s *NativeService) FinishClose(saved bool) {
+	s.mu.Lock()
+	pending := s.closePending
+	s.closePending = false
+	if pending && saved {
+		s.guardClose = false
+	}
+	s.mu.Unlock()
+	if pending && saved && s.mainWindow != nil {
+		s.mainWindow.Close()
+	}
 }
 
 // dialogOptions переводит только известные поля PickOptions и не смешивает выбор папки с выбором файла.

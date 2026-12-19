@@ -25,6 +25,7 @@ export function useSourcesForm() {
   const [referenceTarget, setReferenceTarget] = useState<{ project: string; key: number } | null>(null);
   const generatedRefs = useRef(new Set<string>());
   const projectScope = useRef(new RequestScope());
+  const imports = useRef({ lyrics: new RequestScope(), idea: new RequestScope() });
   projectScope.current.update(project);
   const projectCurrent = projectScope.current.capture(project);
   const [refs, setRefs] = useState<ReferenceForm[]>([]);
@@ -45,9 +46,20 @@ export function useSourcesForm() {
     generatedRefs.current.clear();
     for (const id of sessions) void window.api.referenceImages.close(id).catch(() => undefined);
   }, []);
-  useEffect(() => () => closeGeneratedRefs(), [project, closeGeneratedRefs]);
+  const cancelImports = useCallback(() => {
+    imports.current.lyrics.invalidate();
+    imports.current.idea.invalidate();
+  }, []);
+  useEffect(
+    () => () => {
+      cancelImports();
+      closeGeneratedRefs();
+    },
+    [project, closeGeneratedRefs, cancelImports]
+  );
 
   const load = useCallback(async () => {
+    cancelImports();
     const current = projectScope.current.capture(project);
     try {
       setLoadError(null);
@@ -111,7 +123,7 @@ export function useSourcesForm() {
       // Ошибка прежнего проекта не должна скрывать уже открытый новый проект.
       if (current()) throw failure;
     }
-  }, [project, describeError]);
+  }, [project, describeError, cancelImports]);
 
   useEffect(() => {
     load().catch((error) => setLoadError(describeError(error)));
@@ -166,19 +178,32 @@ export function useSourcesForm() {
   const pickTrack = async (): Promise<void> => {
     selectTrack(await window.api.dialog.pickFiles({ title: sourcesTexts.pickTrackTitle, filters: AUDIO_FILTER }));
   };
-  // Оба способа импорта используют одно чтение и одинаковую проверку текста песни.
-  const importText = async (setter: (text: string) => void, path: string): Promise<void> => {
-    try {
-      const text = await window.api.shell.readText(path);
-      setter(text);
-      if (setter === setLyrics && analyzeLyrics(text).problems.length) notify(sourcesTexts.lyricsImportedWarning, 'warning');
-    } catch (error) {
-      notify(describeError(error), 'error');
-    }
-  };
-  const pickText = async (setter: (text: string) => void, title: string): Promise<void> => {
-    const [path] = await window.api.dialog.pickFiles({ title, filters: TEXT_FILTER });
-    if (path) await importText(setter, path);
+  // Выбор файла и чтение могут закончиться после ручной правки или другого импорта.
+  // Слова и идея независимы, сохранение формы завершает оба ожидания.
+  const textActions = (field: 'idea' | 'lyrics', setter: (text: string) => void, title: string) => {
+    const scope = imports.current[field];
+    const read = async (paths?: string[]): Promise<void> => {
+      scope.invalidate();
+      const current = scope.capture();
+      try {
+        const [path] = paths ?? (await window.api.dialog.pickFiles({ title, filters: TEXT_FILTER }));
+        if (!path || !current() || !projectCurrent()) return;
+        const text = await window.api.shell.readText(path);
+        if (!current() || !projectCurrent()) return;
+        setter(text);
+        if (field === 'lyrics' && analyzeLyrics(text).problems.length) notify(sourcesTexts.lyricsImportedWarning, 'warning');
+      } catch (error) {
+        if (current() && projectCurrent()) notify(describeError(error), 'error');
+      }
+    };
+    return {
+      onChange: (value: string) => {
+        scope.invalidate();
+        setter(value);
+      },
+      onPick: () => read(),
+      onDrop: (paths: string[]) => read(paths)
+    };
   };
   const selectCover = (paths: string[]): void => {
     const [path] = paths;
@@ -357,6 +382,7 @@ export function useSourcesForm() {
       notify(sourcesTexts.promptReadSaveBlocked, 'warning');
       return;
     }
+    cancelImports();
     setBusy(true);
     try {
       await window.api.sources.save(project, input);
@@ -461,15 +487,11 @@ export function useSourcesForm() {
     lyricsProps: {
       lyrics,
       lyricsCheck,
-      onChange: setLyrics,
-      onPick: () => pickText(setLyrics, sourcesTexts.pickLyricsTitle),
-      onDrop: (paths: string[]) => importText(setLyrics, paths[0])
+      ...textActions('lyrics', setLyrics, sourcesTexts.pickLyricsTitle)
     },
     ideaProps: {
       idea,
-      onChange: setIdea,
-      onPick: () => pickText(setIdea, sourcesTexts.pickIdeaTitle),
-      onDrop: (paths: string[]) => importText(setIdea, paths[0])
+      ...textActions('idea', setIdea, sourcesTexts.pickIdeaTitle)
     },
     referencesProps: {
       refs,

@@ -19,6 +19,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -835,24 +836,20 @@ func CleanupFolders(root, shot, packageDir string) ([]string, error) {
 }
 
 // CleanWork — cleanWork для других видов приёмки: после переноса комплекта удаляет попытки плана.
-func CleanWork(root, shot, packageDir string) ([]any, error) {
+// При заданном списке разрешённых соседей повторный отбор может лишь сузить список.
+func CleanWork(root, shot, packageDir string, allowed []string) ([]any, error) {
 	lock := projectfs.LockProject(root)
 	defer lock.Unlock()
 	if err := projectfs.CheckWrite(root); err != nil {
 		return nil, err
 	}
 	lock.Changed()
-	return CleanWorkLocked(root, shot, packageDir)
-}
-
-// CleanWorkLocked выполняет ту же очистку в границе публикации владельца приёмки.
-func CleanWorkLocked(root, shot, packageDir string) ([]any, error) {
-	return cleanWork(root, shot, packageDir, packageDir, nil)
+	return cleanWork(root, shot, packageDir, packageDir, nil, allowed)
 }
 
 // cleanWork — после проверки комплекта удаляет переданный пакет, все пакеты плана в plan/batches и
 // опустевшие папки проб; assets, очередь других планов и чужие пакеты не трогает.
-func cleanWork(root, shot, packageDir, workDir string, review *string) ([]any, error) {
+func cleanWork(root, shot, packageDir, workDir string, review *string, allowed []string) ([]any, error) {
 	root = toolrt.ResolvePath(root)
 	retained := checkworkspace.RetainedMontageFolders(root)
 	batches := toolrt.ResolvePath(toolrt.JoinPath(root, "plan", "batches"))
@@ -905,6 +902,12 @@ func cleanWork(root, shot, packageDir, workDir string, review *string) ([]any, e
 		return nil, err
 	}
 	for _, folder := range folders {
+		if allowed != nil {
+			relative, _ := toolrt.RelativeTo(toolrt.ResolvePath(folder), root)
+			if !slices.Contains(allowed, filepath.ToSlash(relative)) {
+				continue
+			}
+		}
 		if _, err := removeDir(folder); err != nil {
 			return nil, err
 		}
@@ -1111,7 +1114,7 @@ func Accept(ctx context.Context, root, shot string, options Options) (*toolrt.Di
 				return nil, err
 			}
 			lock.Changed()
-			return cleanWork(root, shot, data.packageDir, data.workDir, options.Review)
+			return cleanWork(root, shot, data.packageDir, data.workDir, options.Review, nil)
 		}()
 		if err != nil {
 			return nil, err

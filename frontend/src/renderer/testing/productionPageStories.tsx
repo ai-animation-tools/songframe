@@ -720,6 +720,20 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
       const derived = createDerivedScenario({ ...options.derived, view: { project: PAGE_PROJECT, ...options.derived?.view } });
       // Фрагмент под музыку: задание tool и видео витрины; список заданий страницы остаётся своим.
       const fragment = fragmentModel();
+      // Как Go: другие попытки плана с оплаченной генерацией или загруженным видео, сумма — списание попытки.
+      const cleanupFor = (shot: string, dir: string) =>
+        (model.view.shots.find((item) => item.id === shot)?.packages ?? [])
+          .filter((item) => item.dir !== dir && (item.request?.generationId || item.request?.creditsConsumed != null || item.request?.manualGeneration))
+          .map((item) => ({
+            dir: item.dir,
+            relative: item.relative,
+            paidVideo: !item.request?.manualGeneration,
+            uploadedVideo: !!item.request?.manualGeneration,
+            paidImages: 0,
+            totals:
+              item.request?.creditsConsumed != null ? [{ provider: item.request.provider ?? null, unit: 'credits', amount: item.request.creditsConsumed }] : [],
+            unknown: item.request?.creditsConsumed == null
+          }));
       const session = createStoryApi({
         animatic: fragment.overrides.animatic,
         // Имена сущностей на карточках референсов берутся из кастинга проекта.
@@ -777,22 +791,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             model.view.shots.flatMap((item) => item.packages).find((item) => item.dir === dir)?.request?.ownVideo
               ? { seconds: 4, width: 1080, height: 1920, frameRate: '30000/1001' }
               : null,
-          // Как Go: другие попытки плана с оплаченной генерацией или загруженным видео, сумма — списание попытки.
-          acceptCleanup: async (_project, shot, dir) =>
-            (model.view.shots.find((item) => item.id === shot)?.packages ?? [])
-              .filter((item) => item.dir !== dir && (item.request?.generationId || item.request?.creditsConsumed != null || item.request?.manualGeneration))
-              .map((item) => ({
-                dir: item.dir,
-                relative: item.relative,
-                paidVideo: !item.request?.manualGeneration,
-                uploadedVideo: !!item.request?.manualGeneration,
-                paidImages: 0,
-                totals:
-                  item.request?.creditsConsumed != null
-                    ? [{ provider: item.request.provider ?? null, unit: 'credits', amount: item.request.creditsConsumed }]
-                    : [],
-                unknown: item.request?.creditsConsumed == null
-              })),
+          acceptCleanup: async (_project, shot, dir) => cleanupFor(shot, dir),
           spend: async (_project, shot) => spends.spend(shot),
           projectSpend: async () => spends.project(),
           setSpendAmount: async (_project, ref, amount, unit) => {
@@ -958,9 +957,10 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             });
             return structuredClone(job);
           },
-          acceptStatic: async (project, shotId, dir, replace) => {
+          acceptStatic: async (project, shotId, dir, replace, expected) => {
             const { shot } = find(project, dir);
             if (shot.id !== shotId) throw new Error('Попытка относится к другому плану.');
+            if (JSON.stringify(expected) !== JSON.stringify(cleanupFor(shotId, dir))) throw new Error('Список удаляемых попыток изменился.');
             if (!model.staticPreviews.get(dir)?.fresh) throw new Error('Сначала соберите предпросмотр по текущим опорам и параметрам.');
             if (shot.asset && !replace) throw new Error('Подтвердите замену принятого видео.');
             model.accepts++;

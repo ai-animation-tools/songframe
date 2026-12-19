@@ -60,7 +60,7 @@ func TestAcceptanceBlocksLiveNeighbour(t *testing.T) {
 	service.packageJobs[neighbour] = info.ID
 	for _, accept := range []func() error{
 		func() error { _, err := service.Accept(root, "M07", accepted, AcceptOptions{}); return err },
-		func() error { _, err := service.AcceptStatic(root, "M07", accepted, false); return err },
+		func() error { _, err := service.AcceptStatic(root, "M07", accepted, false, nil); return err },
 	} {
 		if err := accept(); err == nil || err.Error() != textPackageBusy {
 			t.Fatalf("живой сосед не заблокировал приёмку: %v", err)

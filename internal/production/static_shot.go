@@ -80,7 +80,7 @@ func (s *Service) BuildStatic(project, packageDir string) (jobs.Info, error) {
 // AcceptStatic — задание «Приёмка Mxx» плана из опор: свежий предпросмотр становится комплектом
 // static_video, представления сцены обновляются, попытки плана удаляются (их расход сначала
 // переносится в журнал). Замена принятого комплекта — только с явным согласием replace.
-func (s *Service) AcceptStatic(project, shot, packageDir string, replace bool) (jobs.Info, error) {
+func (s *Service) AcceptStatic(project, shot, packageDir string, replace bool, expected []CleanupAttempt) (jobs.Info, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	directory, err := s.availableLocked(project, packageDir)
@@ -100,6 +100,10 @@ func (s *Service) AcceptStatic(project, shot, packageDir string, replace bool) (
 	if view.Preview == nil || !view.Preview.Fresh {
 		return jobs.Info{}, errors.New(textStaticPreviewRequired)
 	}
+	folders, err := checkedCleanup(project, shot, directory, expected)
+	if err != nil {
+		return jobs.Info{}, err
+	}
 	accepted := dynvalue.Exists(filepath.Join(project, "assets", "shots", shot, "manifest.json"))
 	if accepted && !replace {
 		return jobs.Info{}, errors.New(textReplacementConsentRequired)
@@ -112,7 +116,7 @@ func (s *Service) AcceptStatic(project, shot, packageDir string, replace bool) (
 		Tool: "static_shot", Label: label,
 		Before: func(context.Context) error { return spend.Sync(project) },
 		Run: func(ctx context.Context, step *jobs.StepContext) error {
-			result, err := staticshot.Accept(ctx, project, directory, staticshot.AcceptOptions{Replace: accepted, Clean: true})
+			result, err := staticshot.Accept(ctx, project, directory, staticshot.AcceptOptions{Replace: accepted, Cleanup: folders})
 			if err != nil {
 				return err
 			}

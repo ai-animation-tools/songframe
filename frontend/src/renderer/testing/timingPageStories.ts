@@ -24,6 +24,7 @@ export function timingPageInspection(): TimingPageInspection {
 export function timingPageOptions({
   failSaveOnce = false,
   replacedTrack = false,
+  unreadable = false,
   local,
   withoutLyrics = false,
   editor,
@@ -31,6 +32,7 @@ export function timingPageOptions({
 }: {
   failSaveOnce?: boolean;
   replacedTrack?: boolean;
+  unreadable?: boolean;
   local?: TimingLocalVariant;
   withoutLyrics?: boolean;
   editor?: 'gaps' | 'candidates';
@@ -122,6 +124,8 @@ export function timingPageOptions({
               resultReadFailed = true;
               throw new Error('Не удалось прочитать записанный результат. Повторите чтение.');
             }
+            if (unreadable && !timingLocalInspection().starts.length)
+              return { ...structuredClone(saved), timing: null, unreadable: true, problems: [timingTexts.main.unreadableTiming] };
             const view = structuredClone(saved);
             if (project !== TIMING_PAGE_PROJECT) view.timing!.lines[0] = { ...view.timing!.lines[0], start: 30, end: 34 };
             return view;

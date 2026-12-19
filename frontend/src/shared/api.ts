@@ -421,7 +421,7 @@ export interface Api {
     /** Задание сборки предпросмотра из опор из утверждённых опор; пишет только папку попытки. */
     buildStatic(project: string, packageDir: string): Promise<JobInfo>;
     /** Приёмка свежего предпросмотра сборки из опор в assets; replace — согласие заменить принятый комплект. */
-    acceptStatic(project: string, shot: string, packageDir: string, replace: boolean): Promise<JobInfo>;
+    acceptStatic(project: string, shot: string, packageDir: string, replace: boolean, expectedCleanup: CleanupAttempt[]): Promise<JobInfo>;
     contactSheet(project: string, packageDir: string): Promise<JobInfo>;
     park(project: string, packageDir: string): Promise<void>;
     /** Строки песни в окне речевого плана и предложенные границы среза. */
@@ -586,6 +586,8 @@ export interface Api {
      * событием нативного drop Wails уже после DOM drop; синтетический File пути не даёт.
      */
     onFilesDropped(listener: (drop: FilesDrop) => void): () => void;
+    /** Штатное закрытие главного окна ждёт записи. Отказ оставляет редактор открытым. */
+    onBeforeClose(save: () => Promise<boolean>): () => void;
   };
   components: ComponentsApi;
 }

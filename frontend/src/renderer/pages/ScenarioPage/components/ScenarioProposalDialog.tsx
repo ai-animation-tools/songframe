@@ -38,7 +38,7 @@ export function ScenarioProposalDialog({
   provider,
   acceptedIds = [],
   open,
-  busy,
+  busy: pending,
   error,
   onApply,
   onDiscard,
@@ -66,7 +66,8 @@ export function ScenarioProposalDialog({
   const [comparison, setComparison] = useState(selected?.parentId || 'current');
   const other = plans?.versions.find((v) => v.id === comparison);
   const name = (id: string) => labels.version((plans?.versions.findIndex((v) => v.id === id) ?? -1) + 1);
-  const { note, setNote, saveNote } = useProposalNote(project, plans ? proposal.id : undefined, plans?.draft, busy, workflow.saveRevision);
+  const { note, setNote, saveNote, saving } = useProposalNote(project, plans ? proposal.id : undefined, plans?.draft, pending, workflow.saveRevision);
+  const busy = pending || saving;
   const [revise, setRevise] = useState(!!note);
   const [confirm, setConfirm] = useState(false);
   const leave = async () => {
@@ -128,7 +129,7 @@ export function ScenarioProposalDialog({
               )}
               {revise && (
                 <Stack spacing={1}>
-                  <TextField multiline minRows={3} label={labels.note} value={note} onChange={(e) => setNote(e.target.value)} />
+                  <TextField disabled={busy} multiline minRows={3} label={labels.note} value={note} onChange={(e) => setNote(e.target.value)} />
                   <AgentButton
                     sx={{ alignSelf: 'flex-start' }}
                     disabled={!!blocked || !note.trim()}

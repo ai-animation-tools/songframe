@@ -2,6 +2,9 @@ package production_test
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,8 +16,10 @@ import (
 	"songframe/internal/acceptshot"
 	"songframe/internal/app"
 	"songframe/internal/jobs"
+	"songframe/internal/mediatest"
 	"songframe/internal/production"
 	"songframe/internal/productionworkflow"
+	"songframe/internal/staticshot"
 	"songframe/internal/tools"
 )
 
@@ -76,7 +81,21 @@ func TestAcceptCleanupNamesPaidAttempts(t *testing.T) {
 		t.Fatalf("оплаченные опоры без своей опоры: %+v", images)
 	}
 
-	removed, err := acceptshot.CleanWork(project, "M04", accepted)
+	// Пока готовился комплект, автор убрал удерживающий монтаж. Это не даёт
+	// разрешения удалить ещё одну оплаченную попытку.
+	folders, err := acceptshot.CleanupFolders(project, "M04", accepted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	held := filepath.Join(batches, "M04-attempt-06")
+	writeJSONFile(t, filepath.Join(held, "workflow.json"), map[string]any{"shot": "M04"})
+	if err := os.Remove(filepath.Join(held, "montage.json")); err != nil {
+		t.Fatal(err)
+	}
+	if now, err := production.AcceptCleanupFor(project, "M04", accepted); err != nil || len(now) != len(got)+1 {
+		t.Fatalf("после снятия удержания: %v, %v", now, err)
+	}
+	removed, err := acceptshot.CleanWork(project, "M04", accepted, folders)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +140,7 @@ func TestCleanupRetainsUnfinishedNeighbours(t *testing.T) {
 			if err != nil || len(folders) != 0 {
 				t.Fatalf("предложена очистка активного соседа: %v, %v", folders, err)
 			}
-			if _, err := acceptshot.CleanWork(project, "M07", accepted); err != nil {
+			if _, err := acceptshot.CleanWork(project, "M07", accepted, nil); err != nil {
 				t.Fatal(err)
 			}
 			after, err := os.ReadFile(request)
@@ -158,7 +177,7 @@ func TestCleanupKeepsCompletedExport(t *testing.T) {
 	if err != nil || !slices.Equal(folders, []string{"plan/batches/M07-probe"}) {
 		t.Fatalf("отбор: %v %v", folders, err)
 	}
-	if _, err := acceptshot.CleanWork(project, "M07", accepted); err != nil {
+	if _, err := acceptshot.CleanWork(project, "M07", accepted, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(export, "bundle.json")); err != nil {
@@ -191,7 +210,7 @@ func TestCleanupNeighbourCanResume(t *testing.T) {
 	paid := e.paid()
 	accepted := filepath.Join(e.project, "plan", "batches", "M03-attempt-02")
 	writeJSONFile(t, filepath.Join(accepted, "workflow.json"), map[string]any{"shot": "M03", "stage": "accepted"})
-	if _, err := acceptshot.CleanWork(e.project, "M03", accepted); err != nil {
+	if _, err := acceptshot.CleanWork(e.project, "M03", accepted, nil); err != nil {
 		t.Fatal(err)
 	}
 	resumed, err := e.prod.Resume(e.project, e.pkg)
@@ -312,5 +331,83 @@ func TestCleanupAfterDownload(t *testing.T) {
 	}
 	if _, err := os.Stat(paid); !os.IsNotExist(err) {
 		t.Fatalf("после подтверждения оригинал не удалён: %v", err)
+	}
+}
+
+// Завершённый заказ остаётся при переходе плана на сборку из опор.
+func TestStaticCleanupRequiresShownAttempts(t *testing.T) {
+	realMedia(t)
+	e := newEnv(t, "test-video")
+	job, err := e.submit(e.quote(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j := e.wait(job); j.Status != jobs.StatusDone {
+		t.Fatal(j.Log)
+	}
+	paid := e.view().Request.Downloads[0]
+	if _, err = os.Stat(paid); err != nil {
+		t.Fatal(err)
+	}
+	read := func(p string) map[string]any {
+		var m map[string]any
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = json.Unmarshal(b, &m); err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	file := filepath.Join(e.project, "plan/scenes.json")
+	v := read(file)
+	for _, x := range v["scenes"].([]any) {
+		m := x.(map[string]any)
+		if m["id"] == "M03" {
+			m["static_shot"] = true
+		}
+	}
+	writeJSONFile(t, file, v)
+	dir := filepath.Join(e.project, "plan/batches/M03-attempt-02")
+	if err = os.MkdirAll(filepath.Join(dir, "frames"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	m := read(filepath.Join("../../testdata/golden/checks-base/project/plan/batches/M03-attempt-01/workflow.json"))
+	data := mediatest.BuiltinPNG
+	if err = os.WriteFile(filepath.Join(dir, "frames/K01.png"), data, 0644); err != nil {
+		t.Fatal(err)
+	}
+	m["scene_sha256"] = nil
+	m["keyframes"] = []any{map[string]any{"id": "K01", "role": "first", "time_seconds": 0, "path": "frames/K01.png", "sha256": fmt.Sprintf("%x", sha256.Sum256(data)), "approved": true}}
+	writeJSONFile(t, filepath.Join(dir, "workflow.json"), m)
+	if _, err = staticshot.Build(t.Context(), e.project, dir, nil); err != nil {
+		t.Fatal(err)
+	}
+	list, err := production.AcceptCleanupFor(e.project, "M03", dir)
+	if err != nil || len(list) != 1 || !list[0].PaidVideo {
+		t.Fatal("не достигнута платная попытка", list, err)
+	}
+	// Перечень мог быть пустым до получения видео или измениться после показа.
+	for _, expected := range [][]production.CleanupAttempt{nil, {{Dir: paid, PaidImages: 1}}} {
+		if _, err := e.prod.AcceptStatic(e.project, "M03", dir, false, expected); err == nil {
+			t.Fatal("приёмка без подтверждения текущего списка")
+		}
+		if _, err := os.Stat(paid); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(filepath.Join(e.project, "assets/shots/M03/manifest.json")); !os.IsNotExist(err) {
+			t.Fatal("изменён комплект", err)
+		}
+	}
+	job, err = e.prod.AcceptStatic(e.project, "M03", dir, false, list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j := e.wait(job); j.Status != jobs.StatusDone {
+		t.Fatal(j.Log)
+	}
+	if _, err = os.Stat(paid); !os.IsNotExist(err) {
+		t.Error("после подтверждения попытка осталась", err)
 	}
 }

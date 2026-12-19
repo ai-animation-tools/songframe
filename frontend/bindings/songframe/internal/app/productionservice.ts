@@ -53,8 +53,8 @@ export function AcceptCleanup(project: string, shot: string, packageDir: string)
 /**
  * AcceptStatic — приёмка свежего предпросмотра плана из опор в assets/shots/Mxx.
  */
-export function AcceptStatic(project: string, shot: string, packageDir: string, replace: boolean): $CancellablePromise<jobs$0.Info> {
-    return $Call.ByID(2375962473, project, shot, packageDir, replace);
+export function AcceptStatic(project: string, shot: string, packageDir: string, replace: boolean, expected: production$0.CleanupAttempt[]): $CancellablePromise<jobs$0.Info> {
+    return $Call.ByID(2375962473, project, shot, packageDir, replace, expected);
 }
 
 /**

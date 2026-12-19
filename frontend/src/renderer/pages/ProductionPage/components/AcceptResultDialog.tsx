@@ -28,7 +28,6 @@ import LastPageIcon from '@mui/icons-material/LastPage';
 import { useState, type ReactElement } from 'react';
 import {
   Alert,
-  AlertTitle,
   Box,
   Button,
   Checkbox,
@@ -45,7 +44,8 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import type { AcceptOptions, AcceptSpeedPart, CutPreview } from '@shared/types';
-import { cleanupLines, type AcceptTarget } from '../decisions';
+import { CleanupWarning } from './CleanupWarning';
+import type { AcceptTarget } from '../decisions';
 import { cutResultFrames, cutSeconds, DEFAULT_FPS, fitCutEnd, fitCutSpeed, partsResultFrames, speedOutsideCalm, windowCutAtEdge } from '@shared/video';
 import { ActionButton } from '../../../components/ActionButton';
 import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
@@ -620,19 +620,7 @@ export function AcceptResultDialog({
             onPreview={() => onPreview(previewOptions)}
           />
         ) : null}
-        {!recut && target?.cleanup?.length ? (
-          <Alert severity="warning" data-testid="accept-cleanup">
-            <AlertTitle>{productionTexts.acceptResultDialog.cleanupHeading}</AlertTitle>
-            <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
-              {cleanupLines(target.cleanup).map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </Box>
-            <Typography variant="body2" sx={{ mt: 1 }}>
-              {productionTexts.acceptResultDialog.cleanupFooter}
-            </Typography>
-          </Alert>
-        ) : null}
+        {!recut && target?.cleanup?.length ? <CleanupWarning attempts={target.cleanup} /> : null}
         <Alert severity="info">{recut ? productionTexts.acceptResultDialog.recutConsequences : productionTexts.acceptResultDialog.consequences}</Alert>
       </Stack>
     </ConfirmationDialog>

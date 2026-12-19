@@ -20,6 +20,7 @@ function bindings(
     FileBase?: () => Promise<typeof fileBase>;
     State?: () => Promise<unknown>;
     on?: (name: string, listener: (event: { data: unknown }) => void) => () => void;
+    native?: Record<string, unknown>;
     projects?: Record<string, unknown>;
     sources?: Record<string, unknown>;
     timing?: Record<string, unknown>;
@@ -39,7 +40,7 @@ function bindings(
   const b: Bindings = {
     app: service({ State: overrides.State ?? (async () => state), FrontendReady: async () => undefined }),
     shell: service({ FileBase: overrides.FileBase ?? (async () => fileBase) }),
-    native: missing,
+    native: overrides.native ? service(overrides.native) : missing,
     components: missing,
     jobs: missing,
     projects: overrides.projects ? service(overrides.projects) : missing,
@@ -97,6 +98,12 @@ describe('Граница window.api', () => {
     expect(save).toHaveBeenCalledWith('/project', timing);
   });
 
+  it('отличает повреждённую разметку от отсутствующей', async () => {
+    const view = { timing: null, unreadable: true, problems: ['Ошибка чтения'] };
+    const api = createApi(bindings({ timing: { View: async () => view } }));
+    await expect(api.timing.view('/project')).resolves.toStrictEqual(view);
+  });
+
   it('передаёт состояние прерванной загрузки и согласие на частичный результат', async () => {
     const view = { shots: [{ packages: [{ request: { outputs: 3, attachPending: true } }] }] };
     const attach = vi.fn(async () => ({ kind: 'submit', status: 'running', steps: [] }));
@@ -108,10 +115,13 @@ describe('Граница window.api', () => {
 
   it('передаёт приёмке перечень, показанный перед очисткой', async () => {
     const accept = vi.fn(async () => ({ kind: 'accept', status: 'running', steps: [] }));
-    const api = createApi(bindings({ production: { Accept: accept } }));
+    const acceptStatic = vi.fn(accept.getMockImplementation()!);
+    const api = createApi(bindings({ production: { Accept: accept, AcceptStatic: acceptStatic } }));
     const expectedCleanup = [{ dir: '/p/b', relative: 'b', paidVideo: true, uploadedVideo: false, paidImages: 0, unknown: true, totals: [] }];
     await api.production.accept('/p', 'M01', '/p/a', { mode: 'full', expectedCleanup });
     expect(accept).toHaveBeenCalledWith('/p', 'M01', '/p/a', { mode: 'full', expectedCleanup });
+    await api.production.acceptStatic('/p', 'M01', '/p/a', false, expectedCleanup);
+    expect(acceptStatic).toHaveBeenCalledWith('/p', 'M01', '/p/a', false, expectedCleanup);
   });
 
   it('передаёт причину отказа у результата и различает источники повтора', async () => {
@@ -231,6 +241,32 @@ describe('Граница window.api', () => {
     await assertion;
     expect(read).toHaveBeenCalledOnce();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('подключает перехват после подписки и подтверждает закрытие только по результату записи', async () => {
+    let request!: () => void;
+    const finish = vi.fn();
+    const guard = vi.fn((active: boolean) => {
+      if (active) expect(request).toBeDefined();
+    });
+    const api = createApi(
+      bindings({
+        native: { GuardClose: guard, FinishClose: finish },
+        on: (name, listener) => {
+          expect(name).toBe('native:before-close');
+          request = () => listener({ data: null });
+          return () => undefined;
+        }
+      })
+    );
+    const stop = api.shell.onBeforeClose(vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true));
+    await vi.waitFor(() => expect(guard).toHaveBeenCalledWith(true));
+    request();
+    await vi.waitFor(() => expect(finish).toHaveBeenCalledWith(false));
+    request();
+    await vi.waitFor(() => expect(finish).toHaveBeenCalledWith(true));
+    stop();
+    await vi.waitFor(() => expect(guard).toHaveBeenLastCalledWith(false));
   });
 
   it('переводит событие нативного drop в контракт onFilesDropped и отбрасывает события после отписки', async () => {

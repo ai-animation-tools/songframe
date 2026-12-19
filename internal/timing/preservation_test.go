@@ -13,7 +13,7 @@ import (
 // TestDraftPreservesUnusablePrevious подставляет готовые акустические границы вместо ML.
 // Обычный пересчёт отказывает до записи, полный даёт читаемый документ без битых ручных данных.
 func TestDraftPreservesUnusablePrevious(t *testing.T) {
-	cases := []string{`[]`, `{"lines":`, `null`, "", "\xff", `{} {}`,
+	cases := []string{`false`, `0`, `""`, `[]`, `{"lines":`, `null`, "", "\xff", `{} {}`,
 		`{"lines":[],"sections":[{"name":"Особая часть","origin":"manual","start":"ошибка","end":10}]}`,
 		`{"lines":[],"sections":[{"name":"Особая часть","start":0}]}`,
 		`{"lines":[],"sections":[{"name":"Особая часть","start":false,"end":10}]}`,
@@ -33,6 +33,17 @@ func TestDraftPreservesUnusablePrevious(t *testing.T) {
 				t.Fatal(err)
 			}
 			before := digestIfExists(t, root)
+			view, err := ViewProject(root)
+			if err != nil || !view.Unreadable {
+				t.Fatalf("повреждение не показано: %+v, %v", view, err)
+			}
+			// Ошибка может возникнуть и после открытия редактора, до нажатия «Сохранить».
+			if _, err := SaveProject(root, decodeBinding(t, []byte(`{"lines":[]}`))); err == nil || err.Error() != TextUnreadableTiming {
+				t.Fatalf("ручная запись поверх повреждённого файла: %v", err)
+			}
+			if digestIfExists(t, root) != before {
+				t.Fatal("ручная запись изменила повреждённый файл")
+			}
 			recognition := Recognition{DecodedDuration: 12, Segments: []Segment{{SourceLine: 2, Start: 5, End: 7}}}
 			for range 2 {
 				data, err := os.ReadFile(path)

@@ -338,7 +338,7 @@ func TestBuildAndAccept(t *testing.T) {
 	if first.Preview.Version == "" || first.Preview.Version != second.Preview.Version {
 		t.Fatalf("версии сборок: %q и %q", first.Preview.Version, second.Preview.Version)
 	}
-	result, err := Accept(ctx, root, directory, AcceptOptions{Clean: true})
+	result, err := Accept(ctx, root, directory, AcceptOptions{Cleanup: []string{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -400,7 +400,7 @@ func TestSingleState(t *testing.T) {
 	if view.Problem != "" || len(view.States) != 1 || view.Preview == nil || !view.Preview.Fresh {
 		t.Fatalf("сборка из одной опоры: %+v", view)
 	}
-	if _, err := Accept(ctx, root, directory, AcceptOptions{Clean: true}); err != nil {
+	if _, err := Accept(ctx, root, directory, AcceptOptions{Cleanup: []string{}}); err != nil {
 		t.Fatal(err)
 	}
 	manifest := filepath.Join(root, "assets", "shots", "M03", "manifest.json")

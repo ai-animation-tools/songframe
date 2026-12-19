@@ -1471,6 +1471,39 @@ export const AcceptNamesPaidSibling: Story = {
   }
 };
 
+export const StaticPaidCleanup: Story = {
+  tags: ['ci'],
+  name: 'Сборка из опор · удаление оплаченной попытки при первой приёмке',
+  parameters: {
+    songframe: options({
+      shots: () => {
+        const shots = staticShots();
+        const shot = shots.find((item) => item.id === 'M02')!;
+        shot.asset = null;
+        shot.packages.unshift(paidSiblingShots().find((item) => item.id === 'M02')!.packages[0]);
+        return shots;
+      }
+    })
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    const t = texts.staticShot;
+    const panel = within(await screen.findByTestId('static-shot-panel', {}, POLL_TIMEOUT));
+    await userEvent.click(await panel.findByRole('button', { name: t.build }));
+    await userEvent.click(await panel.findByRole('button', { name: t.accept }, { timeout: 8000 }));
+    const dialog = async () => within(await screen.findByRole('dialog', { name: t.confirmAcceptance({ shot: 'M02' }) }));
+    const ask = await dialog();
+    await expect(ask.getByTestId('accept-cleanup')).toHaveTextContent(/Попытка 2: оригинал генерации — 40 кредитов/);
+    await userEvent.click(ask.getByRole('button', { name: commonTexts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(counts(context)).toHaveTextContent('Приёмок комплекта: 0.');
+    await userEvent.click(panel.getByRole('button', { name: t.accept }));
+    await userEvent.click((await dialog()).getByRole('button', { name: t.accept }));
+    await waitFor(() => expect(counts(context)).toHaveTextContent('Приёмок комплекта: 1.'));
+    await expect(await screen.findByText(texts.acceptedKit.heading, {}, POLL_TIMEOUT)).toBeInTheDocument();
+  }
+};
+
 /** Обычный MP4 без описания генерации. После выбора файла пользователь указывает только источник. */
 async function uploadPhoneVideo(context: Context) {
   const screen = screenOf(context);

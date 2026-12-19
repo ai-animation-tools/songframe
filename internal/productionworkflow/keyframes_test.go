@@ -298,12 +298,12 @@ func TestKeyframeImagesSweepKeepsPendingJobs(t *testing.T) {
 	proposal("M02", "job-ready", "ready", true)
 	proposal("M03", "job-text", "running", false)
 	pending := folder("11111111-1111-4111-8111-111111111111", job("job-pending", project))
-	// Удаляются: запись уже ready, запись не опор, записи нет, нет job.json, проект пропал.
+	// Удаляются: запись уже ready, запись не опор, записи нет, нет job.json.
 	folder("22222222-2222-4222-8222-222222222222", job("job-ready", project))
 	folder("33333333-3333-4333-8333-333333333333", job("job-text", project))
 	folder("44444444-4444-4444-8444-444444444444", job("job-unknown", project))
 	folder("55555555-5555-4555-8555-555555555555", nil)
-	folder("66666666-6666-4666-8666-666666666666", job("job-pending", filepath.Join(work, "нет-проекта")))
+	offline := folder("66666666-6666-4666-8666-666666666666", job("job-pending", filepath.Join(work, "нет-проекта")))
 	foreign := folder("не-задание", nil)
 
 	images := &KeyframeImages{LocalDir: local}
@@ -311,15 +311,15 @@ func TestKeyframeImagesSweepKeepsPendingJobs(t *testing.T) {
 		t.Fatal("RequestSha записи без requestSha")
 	}
 	names := jobFolderNames(t, local)
-	if len(names) != 2 || names[0] != pending || names[1] != foreign {
-		t.Fatalf("после уборки %v, ожидались %s и %s", names, pending, foreign)
+	if !slices.Equal(names, []string{pending, offline, foreign}) {
+		t.Fatalf("после уборки %v", names)
 	}
 	// Второе обращение того же значения папки не трогает: уборка только при первом.
 	later := folder("77777777-7777-4777-8777-777777777777", nil)
 	if _, err := images.Collect(agents.Job{ID: "job-pending"}); err == nil {
 		t.Fatal("незавершённое задание собрано")
 	}
-	if names := jobFolderNames(t, local); len(names) != 3 || names[1] != later {
+	if names := jobFolderNames(t, local); len(names) != 4 || names[2] != later {
 		t.Fatalf("повторная уборка: %v", names)
 	}
 }
@@ -934,6 +934,26 @@ func TestInvalidFrameOriginalSurvivesRefreshAndRestart(t *testing.T) {
 			for pass := 0; pass < 2; pass++ {
 				if pass == 1 {
 					run.workflow = run.create()
+					// Первое обращение после перезапуска может быть в другом проекте,
+					// пока внешний диск недоступен или запись предложения повреждена.
+					for _, path := range []string{run.project, (Store{}).Path(run.project, "M01")} {
+						away := path + ".away"
+						if err := os.Rename(path, away); err != nil {
+							t.Fatal(err)
+						}
+						if path != run.project {
+							if err := os.WriteFile(path, []byte("{"), 0600); err != nil {
+								t.Fatal(err)
+							}
+						}
+						_, _ = (&KeyframeImages{LocalDir: run.local}).RequestSha(agents.Job{ID: "other", Project: t.TempDir()})
+						if err := os.Rename(away, path); err != nil {
+							t.Fatal(err)
+						}
+						if data, err := os.ReadFile(original); err != nil || string(data) != string(tinyPNG) {
+							t.Fatalf("потерян оригинал при недоступности %s: %v", path, err)
+						}
+					}
 					(&KeyframeImages{LocalDir: run.local}).sweepOnce()
 				}
 				if _, err := run.workflow.View(run.project, "M01", filepath.Join(run.project, "plan", "batches", "M01-attempt-01")); err != nil {

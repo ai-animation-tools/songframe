@@ -181,7 +181,7 @@ function StoryDialog({
   const [impact, setImpact] = useState<ShotsSaveRequest | null>(null);
   const [evaluating, setEvaluating] = useState(false);
   const [impactError, setImpactError] = useState('');
-  const pending = evaluating || workflow.pending;
+  const busy = evaluating || workflow.pending;
   const stage = casting ? view?.castStage : null;
   const p = view?.proposal?.pass === (casting ? 'cast' : 'story') && view.proposal.status === 'ready' ? view.proposal : null;
   const history = stage ?? p?.history;
@@ -207,7 +207,8 @@ function StoryDialog({
   const [manual, setManual] = useState<StoryText | CastText | null>(null);
   const [editing, setEditing] = useState(!p);
   const [comparison, setComparison] = useState(selected?.parentId || 'current');
-  const { note, setNote, saveNote } = useProposalNote(project, p?.id, history?.draft, pending, workflow.saveRevision);
+  const { note, setNote, saveNote, saving } = useProposalNote(project, p?.id, history?.draft, busy, workflow.saveRevision);
+  const pending = busy || saving;
   const [revise, setRevise] = useState(!!note);
   const [confirm, setConfirm] = useState(false);
   const text = manual ?? initial;

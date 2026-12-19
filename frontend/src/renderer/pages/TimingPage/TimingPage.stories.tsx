@@ -1290,3 +1290,28 @@ export const VocalFinishedBeforeInitialRead: Story = {
     await expect(timingLocalInspection().starts).toEqual([]);
   }
 };
+
+export const UnreadableTiming: Story = {
+  tags: ['ci'],
+  name: 'Повреждённая разметка · только явный полный пересчёт',
+  parameters: { songframe: timingPageOptions({ local: 'vocal-cached', unreadable: true }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const screen = within(canvasElement.ownerDocument.body);
+    await expect(await canvas.findByText(/Ручная запись отключена/)).toBeVisible();
+    await expect(canvas.getByRole('button', { name: commonTexts.save })).toBeDisabled();
+    await expect(canvas.queryByRole('region', { name: editorTexts.list })).not.toBeInTheDocument();
+    await openAutomatic(canvasElement);
+    const dialog = within(await screen.findByRole('dialog'));
+    const run = () => dialog.getByRole('button', { name: commonTexts.run });
+    await expect(run()).toBeDisabled();
+    await userEvent.click(dialog.getByText(songTimingTexts.recognitionSettings));
+    await userEvent.click(await dialog.findByRole('checkbox', { name: timingTexts.resetAll }));
+    await waitFor(() => expect(run()).toBeEnabled());
+    await userEvent.click(run());
+    await expectTimingReady(canvasElement);
+    await expect(timingLocalInspection().starts).toEqual([{ reset: true, vocals: true }]);
+    await expect(timingPageInspection().requests).toHaveLength(0);
+    await expect(await canvas.findByRole('region', { name: editorTexts.list })).toBeVisible();
+  }
+};

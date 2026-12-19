@@ -637,13 +637,9 @@ func (k *KeyframeImages) sweepOnce() {
 	k.swept.Do(k.sweepStale)
 }
 
-// sweepStale удаляет рабочие папки заданий опор, которые уже не соберут: без читаемого job.json
-// (сбой Start или аварийное завершение) и те, чьё задание не ждёт ни одна запись предложения
-// running/invalid в проекте из job.json (pendingImageJob). Незавершённое задание после перезапуска
-// по-прежнему собирается: его запись остаётся running до первого вида плана, и папка сохраняется.
-// Трогаются только подпапки с именем-UUID (jobFolderName): других владельцев у
-// <LocalDir>/image-jobs нет — обложки и референсы держат свои image-jobs в папке своей сессии
-// (internal/covergen). Ошибки чтения и удаления не мешают работе: папку уберёт следующий запуск.
+// sweepStale убирает незапущенные задания без job.json и завершённые задания опор.
+// Ошибка чтения не доказывает, что потерявший доступ к диску проект отказался от оригинала.
+// При следующем запуске можно будет проверить владельца заново.
 func (k *KeyframeImages) sweepStale() {
 	base, err := k.base(false)
 	if err != nil || base == "" {
@@ -658,21 +654,32 @@ func (k *KeyframeImages) sweepStale() {
 			continue
 		}
 		directory := filepath.Join(base, entry.Name())
-		value, err := readJSON(filepath.Join(directory, "job.json"))
+		path := filepath.Join(directory, "job.json")
+		data, err := os.ReadFile(path)
+		if os.IsNotExist(err) {
+			// Start не дошёл до регистрации задания.
+			_ = os.RemoveAll(directory)
+			continue
+		}
+		if err != nil {
+			continue
+		}
+		value, err := dynvalue.Parse(data)
+		if err != nil {
+			continue
+		}
 		jobID, _ := dynvalue.Get(value, "jobId").(string)
 		project, _ := dynvalue.Get(value, "project").(string)
-		if err == nil && dynvalue.IsRecord(value) && pendingImageJob(project, jobID) {
+		if !canRemoveImageJob(project, jobID) {
 			continue
 		}
 		_ = os.RemoveAll(directory)
 	}
 }
 
-// pendingImageJob — в папке записей проекта project есть предложение опор задания jobID со
-// статусом running или invalid: проход ещё соберёт кандидатов либо сохраняет отвергнутый проверкой исходник. Записи
-// читаются как есть, без проверки формы: достаточно связи по jobId. Нечитаемая папка записей и
-// пустые project или jobID — «не ждёт».
-func pendingImageJob(project, jobID string) bool {
+// canRemoveImageJob требует прочитать все записи, которые могут удерживать папку.
+// Отказ проверки (invalid) сохраняет оригинал до решения пользователя.
+func canRemoveImageJob(project, jobID string) bool {
 	if project == "" || jobID == "" {
 		return false
 	}
@@ -687,16 +694,25 @@ func pendingImageJob(project, jobID string) bool {
 			continue
 		}
 		value, err := readJSON(filepath.Join(folder, name))
-		if err != nil || dynvalue.Get(value, "imageJob") != true {
+		if err != nil || !dynvalue.IsRecord(value) {
+			return false
+		}
+		if dynvalue.Truthy(dynvalue.Get(value, "discarded")) || dynvalue.Get(value, "imageJob") == false {
 			continue
 		}
-		status := dynvalue.GetPath(value, "proposal", "status")
-		if dynvalue.GetPath(value, "proposal", "jobId") == jobID && (status == "running" || status == "invalid") {
-			// Отказ проверки не является отклонением полученного оригинала пользователем.
-			return true
+		owner, _ := dynvalue.GetPath(value, "proposal", "jobId").(string)
+		if owner == "" {
+			return false
+		}
+		if owner != jobID {
+			continue
+		}
+		status, _ := dynvalue.GetPath(value, "proposal", "status").(string)
+		if status == "running" || status == "invalid" || !slices.Contains(Statuses, status) {
+			return false
 		}
 	}
-	return false
+	return true
 }
 
 // releaseImageJob удаляет рабочую папку задания опор jobID в каталоге состояния localDir.

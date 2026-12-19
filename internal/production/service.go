@@ -11,7 +11,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -1881,12 +1880,8 @@ func (s *Service) Accept(project, shot, packageDir string, options AcceptOptions
 		return jobs.Info{}, errors.New(textCompleteResultRequired)
 	}
 	// Пока держим mu, новые задания у соседей не начнутся. После старта их исключит shotJobs.
-	cleanup, err := AcceptCleanupFor(project, shot, directory)
-	if err != nil {
+	if _, err := checkedCleanup(project, shot, directory, options.ExpectedCleanup); err != nil {
 		return jobs.Info{}, err
-	}
-	if !slices.EqualFunc(cleanup, options.ExpectedCleanup, func(a, b CleanupAttempt) bool { return reflect.DeepEqual(a, b) }) {
-		return jobs.Info{}, errors.New(textCleanupChanged)
 	}
 	accepted := dynvalue.Exists(filepath.Join(project, "assets", "shots", shot, "manifest.json"))
 	if accepted && !options.ReplaceExisting {

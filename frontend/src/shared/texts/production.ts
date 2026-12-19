@@ -1129,6 +1129,7 @@ export const productionTexts = {
       `${frame}: кадр смены должен быть позже предыдущего и раньше конца плана (${frames} кадров)`,
     paramRange: ({ title, min, max }: { title: string; min: number; max: number }) => `«${title}»: число от ${min} до ${max}`,
     retry: 'Повторить',
+    confirmAcceptance: ({ shot }: { shot: string }) => `Принять сборку ${shot}`,
     replaceTitle: 'Заменить принятое видео',
     replaceDescription: ({ shot }: { shot: string }) =>
       `У ${shot} уже есть принятое видео. Прежний комплект переедет в assets/replaced, новый займёт его место.`,

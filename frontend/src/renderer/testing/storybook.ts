@@ -155,7 +155,7 @@ export function createStoryApi(overrides: ApiOverrides = {}): StoryApiSession {
     environment: { ...defaults.environment, onLoginUrl: login.subscribe, ...overrides.environment },
     tools: { ...defaults.tools, ...overrides.tools },
     dialog: { ...defaults.dialog, ...overrides.dialog },
-    shell: { ...defaults.shell, fileUrl: storyFileUrl, onFilesDropped: dropped.subscribe, ...overrides.shell },
+    shell: { ...defaults.shell, fileUrl: storyFileUrl, onBeforeClose: () => () => undefined, onFilesDropped: dropped.subscribe, ...overrides.shell },
     components: { ...defaults.components, ...overrides.components }
   };
   const api: Api = {
@@ -472,6 +472,7 @@ export function createStoryApi(overrides: ApiOverrides = {}): StoryApiSession {
       clipboardText: guardedAsync(merged.shell.clipboardText),
       setFullscreen: guardedAsync(merged.shell.setFullscreen),
       fileUrl: guardedSync(merged.shell.fileUrl),
+      onBeforeClose: guardedSync(merged.shell.onBeforeClose),
       onFilesDropped: guardedSync(merged.shell.onFilesDropped)
     },
     components: {

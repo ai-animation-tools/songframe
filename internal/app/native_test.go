@@ -318,3 +318,30 @@ func TestNativeDiagnosticsRecoversAfterUnavailableProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestRevisionClose проверяет синхронный запрет, повтор после отказа и
+// свободный проход повторного закрытия только после подтверждения записи.
+func TestRevisionClose(t *testing.T) {
+	service := &NativeService{}
+	requests := 0
+	closeWindow := func(cancel bool, want int) {
+		t.Helper()
+		event := application.NewWindowEvent()
+		service.beforeClose(event, func() { requests++ })
+		if event.IsCancelled() != cancel || requests != want {
+			t.Fatalf("отмена %v, запросов %d", event.IsCancelled(), requests)
+		}
+	}
+	closeWindow(false, 0)
+	service.GuardClose(true)
+	service.FinishClose(true)
+	closeWindow(true, 1)
+	closeWindow(true, 1)
+	service.FinishClose(false)
+	closeWindow(true, 2)
+	service.FinishClose(true)
+	closeWindow(false, 2)
+	service.GuardClose(true)
+	service.GuardClose(false)
+	closeWindow(false, 2)
+}

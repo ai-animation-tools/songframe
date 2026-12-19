@@ -1,8 +1,11 @@
 package production
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 
 	"songframe/internal/acceptshot"
@@ -39,8 +42,33 @@ func AcceptCleanupFor(project, shot, packageDir string) ([]CleanupAttempt, error
 		return nil, fmt.Errorf("неверный код плана: %q", shot)
 	}
 	folders, err := acceptshot.CleanupFolders(project, shot, packageDir)
-	if err != nil || len(folders) == 0 {
-		return []CleanupAttempt{}, err
+	if err != nil {
+		return nil, err
+	}
+	return cleanupAttempts(project, folders)
+}
+
+// checkedCleanup сверяет показанные расходы до регистрации задания под блокировкой сервиса.
+// Сохраняем именно проверенный набор папок: пока собирается комплект, монтаж может
+// перестать удерживать соседнюю попытку, которой в подтверждении не было.
+func checkedCleanup(project, shot, directory string, expected []CleanupAttempt) ([]string, error) {
+	folders, err := acceptshot.CleanupFolders(project, shot, directory)
+	if err != nil {
+		return nil, err
+	}
+	actual, err := cleanupAttempts(project, folders)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.EqualFunc(actual, expected, func(a, b CleanupAttempt) bool { return reflect.DeepEqual(a, b) }) {
+		return nil, errors.New(textCleanupChanged)
+	}
+	return folders, nil
+}
+
+func cleanupAttempts(project string, folders []string) ([]CleanupAttempt, error) {
+	if len(folders) == 0 {
+		return []CleanupAttempt{}, nil
 	}
 	entries, err := spend.Entries(project)
 	if err != nil {

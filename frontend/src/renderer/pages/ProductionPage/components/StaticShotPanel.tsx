@@ -6,6 +6,7 @@
  * и черновик значений. Принять можно лишь свежий предпросмотр, замена принятого видео — через
  * отдельное подтверждение.
  */
+import { CleanupWarning } from './CleanupWarning';
 import { useState, type ReactElement } from 'react';
 import { Accordion, AccordionDetails, AccordionSummary, Alert, Box, Chip, CircularProgress, Divider, Stack, TextField, Typography } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
@@ -70,7 +71,7 @@ export function StaticShotPanel({
   const stateLabel = (index: number): string => `${view.states[index].frame}: ${index === 0 ? texts.base : texts.state({ index: index + 1 })}`;
   const images = view.states.flatMap((state, index) => (state.path ? [{ imagePath: state.path, label: stateLabel(index) }] : []));
   return (
-    <Stack spacing={2} sx={{ minWidth: 0 }} data-testid="static-shot-panel">
+    <Stack spacing={2} sx={{ minWidth: 0, '& .MuiFormHelperText-root.Mui-disabled': { color: 'text.secondary' } }} data-testid="static-shot-panel">
       <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
         <Typography variant="subtitle1">{texts.heading}</Typography>
         {form.dirty ? <Chip size="small" color="warning" label={texts.dirty} /> : null}
@@ -220,10 +221,10 @@ export function StaticShotPanel({
         />
       ) : null}
       <ConfirmationDialog
-        open={form.replacement}
-        title={texts.replaceTitle}
-        description={texts.replaceDescription({ shot: view.shot })}
-        confirmLabel={texts.replace}
+        open={form.cleanup !== null}
+        title={hasAsset ? texts.replaceTitle : texts.confirmAcceptance({ shot: view.shot })}
+        description={hasAsset ? texts.replaceDescription({ shot: view.shot }) : undefined}
+        confirmLabel={hasAsset ? texts.replace : texts.accept}
         confirmIcon={<CheckIcon />}
         confirmColor="error"
         confirmDisabled={!!reasons.accept}
@@ -231,9 +232,11 @@ export function StaticShotPanel({
         cancelDisabled={form.busy}
         cancelDisabledReason={texts.busy}
         closeDisabled={form.busy}
-        onClose={form.closeReplacement}
-        onConfirm={() => void form.confirmReplacement()}
-      />
+        onClose={form.closeConfirmation}
+        onConfirm={() => void form.confirmAccept()}
+      >
+        {form.cleanup?.length ? <CleanupWarning attempts={form.cleanup} /> : null}
+      </ConfirmationDialog>
     </Stack>
   );
 }

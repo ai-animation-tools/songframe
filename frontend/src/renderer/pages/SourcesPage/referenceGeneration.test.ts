@@ -462,3 +462,42 @@ describe('повторное чтение промпта изображения'
     expect(api.save).not.toHaveBeenCalled();
   });
 });
+
+describe('импорт текста в форме исходников', () => {
+  it('сохраняет правки в своём поле и учитывает последний импорт другого', async () => {
+    const form = await loaded();
+    const first = deferred<string>(),
+      second = deferred<string>();
+    const readText = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise).mockResolvedValueOnce('Второй файл');
+    vi.stubGlobal('window', { api: { ...window.api, shell: { readText } } });
+    const lyrics = form.lyricsProps.onDrop(['слова.txt']);
+    const idea = form.ideaProps.onDrop(['идея.txt']);
+    form.lyricsProps.onChange('Мои слова');
+    await form.ideaProps.onDrop(['другая.txt']);
+    first.resolve('Старые слова');
+    second.resolve('Старая идея');
+    await Promise.all([lyrics, idea]);
+    expect(RenderHook().lyricsProps.lyrics).toBe('Мои слова');
+    expect(RenderHook().ideaProps.idea).toBe('Второй файл');
+  });
+  it('не применяет выбор из прежнего проекта и результат после сохранения', async () => {
+    const form = await loaded();
+    const pick = deferred<string[]>(),
+      file = deferred<string>();
+    const readText = vi.fn().mockReturnValue(file.promise);
+    vi.stubGlobal('window', { api: { ...window.api, shell: { readText }, dialog: { pickFiles: () => pick.promise } } });
+    const picking = form.ideaProps.onPick();
+    fixture.project = '/other';
+    RenderHook();
+    fixture.project = '/project-a';
+    const current = RenderHook();
+    pick.resolve(['первый.txt']);
+    await picking;
+    expect(readText).not.toHaveBeenCalled();
+    const pending = current.ideaProps.onDrop(['второй.txt']);
+    await current.save();
+    file.resolve('Не применять');
+    await pending;
+    expect(RenderHook().ideaProps.idea).toBe(sourceView.ideaText);
+  });
+});

@@ -37,6 +37,11 @@ export interface View {
     "timing": json$0.RawMessage;
 
     /**
+     * Unreadable отличает ошибку чтения от первой разметки без файла.
+     */
+    "unreadable"?: boolean;
+
+    /**
      * Lyrics — строки source/text.md; пусто, если текста нет.
      */
     "lyrics": LyricsLine[];

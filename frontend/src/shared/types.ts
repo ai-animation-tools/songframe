@@ -270,6 +270,8 @@ export interface LyricsLine {
 }
 
 export interface TimingView {
+  /** Существующий файл непригоден для ручного редактирования. */
+  unreadable?: boolean;
   timing: TimingFile | null;
   lyrics: LyricsLine[];
   /** Абсолютный путь трека для плеера и волны или null, если трека нет. */

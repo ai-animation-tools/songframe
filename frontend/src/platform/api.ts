@@ -564,6 +564,40 @@ export function createApi(b: Bindings): Api {
     if (fileBase === null) throw new ApiError('CONNECTION_FAILED', 'shell.fileUrl', platformTexts.connectionFailed);
     return fileUrl(fileBase.url, path, fileBase.windows);
   };
+  // Один слушатель живёт до конца сеанса окна: запрос, уже посланный Go,
+  // требует ответа даже при смене редактора. Включение и снятие идут по порядку.
+  const beforeClose = new Set<() => Promise<boolean>>();
+  let listening = false;
+  let guard = Promise.resolve();
+  const updateGuard = () => {
+    guard = guard
+      .then(async () => {
+        const native = await b.native();
+        if (!listening && beforeClose.size) {
+          const events = await b.events();
+          events.on('native:before-close', () => {
+            void Promise.all(Array.from(beforeClose, (save) => save()))
+              .then(
+                (results) => results.every(Boolean),
+                () => false
+              )
+              .then((saved) => native.FinishClose(saved))
+              .catch(console.error);
+          });
+          listening = true;
+        }
+        await native.GuardClose(beforeClose.size > 0);
+      })
+      .catch(console.error);
+  };
+  api.shell.onBeforeClose = (save) => {
+    beforeClose.add(save);
+    updateGuard();
+    return () => {
+      beforeClose.delete(save);
+      updateGuard();
+    };
+  };
   api.shell.onFilesDropped = (listener) =>
     subscribe<{ targetID: string; paths: string[] }>(b.events, 'native:files-dropped', (drop) => listener({ targetId: drop.targetID, paths: drop.paths }));
 
@@ -1035,8 +1069,8 @@ export function createApi(b: Bindings): Api {
   // Сборка предпросмотра и приёмка плана из опор — задания с рендером FFmpeg: срок оболочки не ставится.
   api.production.buildStatic = (project, packageDir) =>
     call('production.buildStatic', async () => toJob(await (await production()).BuildStatic(project, packageDir)), false);
-  api.production.acceptStatic = (project, shot, packageDir, replace) =>
-    call('production.acceptStatic', async () => toJob(await (await production()).AcceptStatic(project, shot, packageDir, replace)), false);
+  api.production.acceptStatic = (project, shot, packageDir, replace, expectedCleanup) =>
+    call('production.acceptStatic', async () => toJob(await (await production()).AcceptStatic(project, shot, packageDir, replace, expectedCleanup)), false);
   // Сводка пакета — задание contact_sheet; срез речи режет cut_speech (до минуты на длинной песне),
   // поэтому срок ожидания оболочки не ставится.
   api.production.contactSheet = (project, packageDir) =>

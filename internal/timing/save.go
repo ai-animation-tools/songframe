@@ -42,6 +42,9 @@ func Prepare(project string, input any) (*dynvalue.Object, error) {
 	if err != nil {
 		return nil, err
 	}
+	if view.Unreadable {
+		return nil, errors.New(TextUnreadableTiming)
+	}
 	stored, err := dynvalue.Parse(view.Timing)
 	if err != nil {
 		return nil, err

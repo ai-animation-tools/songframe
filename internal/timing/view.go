@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode/utf8"
 
 	"songframe/internal/dynvalue"
 	"songframe/internal/sources"
@@ -15,7 +16,7 @@ import (
 // Эти сообщения timingTexts.main видны и в редакторе разметки, и в каталоге монтажа.
 const (
 	TextLyricsRequired   = "Сначала добавьте текст песни на странице «Исходники»."
-	TextUnreadableTiming = "Не удалось прочитать сохранённую разметку. Восстановите её из копии или выполните автоматическую разметку заново."
+	TextUnreadableTiming = "Не удалось прочитать сохранённую разметку. Ручная запись отключена, чтобы сохранить прежние данные. Восстановите файл из копии или в настройках автоматической разметки выберите «Пересчитать все строки, включая подтверждённые»."
 	TextTrackChanged     = "Разметка сделана для другого трека: трек заменён после разметки."
 	TextLyricsChanged    = "После изменения текста часть строк разметки больше не соответствует словам песни и скрыта в редакторе. Повторите автоматическую разметку, чтобы восстановить соответствие. Сохранённая разметка пока не изменена."
 
@@ -47,6 +48,8 @@ type View struct {
 	// Timing — прочитанный plan/audio/timing.json как есть (неизвестные поля сохраняются) или null,
 	// если файла нет либо его структура непригодна.
 	Timing json.RawMessage `json:"timing"`
+	// Unreadable отличает ошибку чтения от первой разметки без файла.
+	Unreadable bool `json:"unreadable,omitempty"`
 	// Lyrics — строки source/text.md; пусто, если текста нет.
 	Lyrics []LyricsLine `json:"lyrics"`
 	// TrackPath — абсолютный путь source/track.mp3 или null.
@@ -60,16 +63,21 @@ type View struct {
 	Problems []string `json:"problems"`
 }
 
-// readTiming читает timing.json: Undefined для отсутствующего файла, false для битого JSON.
-func readTiming(path string) any {
-	if !dynvalue.Exists(path) {
-		return nil
+// readTiming возвращает признак ошибки отдельно: только отсутствие файла разрешает
+// записать первую разметку без сохранения прежних полей.
+func readTiming(path string) (any, bool) {
+	data, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return nil, false
 	}
-	value, ok := dynvalue.ReadJSONFile(path)
-	if !ok {
-		return false
+	if err != nil || !utf8.Valid(data) {
+		return nil, true
 	}
-	return value
+	value, err := dynvalue.Parse([]byte(dynvalue.DecodeUTF8(data)))
+	if err != nil || !usableTiming(value) {
+		return nil, true
+	}
+	return value, false
 }
 
 // usableTiming повторяет проверки структуры viewTiming: строки — объекты, кандидаты, порядок
@@ -143,11 +151,9 @@ func ViewProject(project string) (View, error) {
 	}
 	trackPath := filepath.Join(project, "source", "track.mp3")
 	manifest := sources.ReadManifest(project)
-	timing := readTiming(filepath.Join(project, "plan", "audio", "timing.json"))
-	if dynvalue.Truthy(timing) && !usableTiming(timing) {
-		timing = false
-	}
-	if timing == false {
+	timing, unreadable := readTiming(filepath.Join(project, filepath.FromSlash(TimingPath)))
+	if unreadable {
+		view.Unreadable = true
 		view.Problems = append(view.Problems, TextUnreadableTiming)
 	}
 	track := dynvalue.Get(manifest, "track")

@@ -566,10 +566,11 @@ func copyFile(source, target string) error {
 }
 
 // AcceptOptions — параметры приёмки: Replace разрешает заменить принятый комплект (прежний уходит в
-// assets/replaced), Clean удаляет попытки плана после приёмки, как у обычного плана.
+// assets/replaced), Cleanup задаёт папки других попыток для удаления после приёмки, как у обычного плана.
 type AcceptOptions struct {
 	Replace bool
-	Clean   bool
+	// Cleanup ограничивает удаление соседей проверенными папками. nil отключает очистку.
+	Cleanup []string
 }
 
 // Accept переносит свежий предпросмотр попытки в комплект assets/shots/<shot> вида static_video:
@@ -672,8 +673,8 @@ func Accept(ctx context.Context, root, packageDir string, options AcceptOptions)
 	video := manifest.Value("accepted_edit").(*toolrt.Dict).Value("video").(*toolrt.Dict)
 	result := toolcli.Record("shot", shot, "target", relative, "frames", toolrt.NewInt(int64(view.Frames)),
 		"video_sha256", video.Value("sha256"), "scene_sha256", sceneDigest, "replaced", replaced, "cleaned", []any{}, "warnings", warnings)
-	if options.Clean {
-		cleaned, err := acceptshot.CleanWork(root, shot, directory)
+	if options.Cleanup != nil {
+		cleaned, err := acceptshot.CleanWork(root, shot, directory, options.Cleanup)
 		if err != nil {
 			return nil, err
 		}

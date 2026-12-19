@@ -348,6 +348,7 @@ export function apiSkeleton(): Api {
       clipboardText: stub('shell.clipboardText'),
       setFullscreen: stub('shell.setFullscreen'),
       fileUrl: stub('shell.fileUrl'),
+      onBeforeClose: stub('shell.onBeforeClose'),
       onFilesDropped: stub('shell.onFilesDropped')
     },
     components: {

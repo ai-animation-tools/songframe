@@ -1,6 +1,7 @@
 /** Целая страница «Сценарий» на локальной модели: переходы к планам, блок частей, закреплённые панели и сохранность черновика. */
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
+import { deferred } from '../../testing/hookHarness';
+import { expect, fireEvent, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import { sourcesTexts } from '@shared/texts/sources';
 import { componentsTexts } from '@shared/texts/components';
 import { commonTexts } from '@shared/texts/common';
@@ -2616,6 +2617,17 @@ export const PlanRevisions: Story = {
     await button(storyLabels.revise);
     const note = 'Сохрани финал.\nМеньше снега.';
     await fireEvent.change(screen.getByLabelText(storyLabels.note), { target: { value: note } });
+    const write = deferred<never>();
+    const save = spyOn(window.api.scenarioWorkflow, 'saveRevisionDraft').mockImplementationOnce(() => write.promise);
+    try {
+      await button(t.close);
+      await waitFor(() => expect(screen.getByLabelText(storyLabels.note)).toBeDisabled());
+      write.reject(new Error('Папка проекта недоступна'));
+      await waitFor(() => expect(screen.getByLabelText(storyLabels.note)).toBeEnabled());
+      await expect(screen.getByLabelText(storyLabels.note)).toHaveValue(note);
+    } finally {
+      save.mockRestore();
+    }
     await button(t.close);
     await button(scenarioTexts.workflow.reviewProposal);
     await expect(await screen.findByLabelText(storyLabels.note)).toHaveValue(note);

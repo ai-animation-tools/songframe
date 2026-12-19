@@ -236,7 +236,8 @@ export function TimingPage(): ReactElement {
   const invalidBindings = selectLyricTimings(view?.timing?.lines ?? [], view?.lyrics ?? []).invalidIds.length > 0;
   const hasLyrics = !!view?.lyrics.some((line) => line.text && !line.header);
   // Для разметки нужны только трек и текст песни.
-  const canGenerate = !!view?.trackPath && hasLyrics;
+  const needsReset = view?.unreadable && !resetAll;
+  const canGenerate = !!view?.trackPath && hasLyrics && !needsReset;
 
   const confirmAll = (): void => {
     if (busy || generating) return;
@@ -263,6 +264,7 @@ export function TimingPage(): ReactElement {
     // Позднее чтение не отменяет ручную правку и не возвращает предыдущий проект после A → B → A.
     if (!current()) return;
     setView(next);
+    setResetAll(false);
     setViewProject(project);
     const loaded = selectLyricTimings(next.timing?.lines ?? [], next.lyrics).lines;
     const normalized = loaded.map((line) => withTimingVerification(line));
@@ -313,6 +315,7 @@ export function TimingPage(): ReactElement {
 
   const save = async (): Promise<void> => {
     // Не удаляем скрытые устаревшие строки из файла побочным эффектом сохранения других правок.
+    if (view?.unreadable) return;
     if (invalidBindings) {
       notify(timingTexts.lyricsChanged, 'warning');
       return;
@@ -542,26 +545,36 @@ export function TimingPage(): ReactElement {
   if (!view || viewProject !== project) return <></>;
 
   // Причина недоступности разметки без учёта правок и операций: общая для панели и диалога.
-  const generateBlockedReason = !view.trackPath ? timingTexts.addTrack : !hasLyrics ? timingTexts.addLyrics : null;
+  const generateBlockedReason = !view.trackPath
+    ? timingTexts.addTrack
+    : !hasLyrics
+      ? timingTexts.addLyrics
+      : needsReset
+        ? timingTexts.main.unreadableTiming
+        : null;
 
   return (
     <Stack spacing={2} inert={busy || generating || generationWorking || undefined} aria-busy={busy || generating || generationWorking} sx={{ pb: 8 }}>
       <PageActionBar barRef={toolbarRef}>
         <TimingToolbar
-          lineCount={sourceLyrics(view.lyrics).length}
+          lineCount={view.unreadable ? 0 : sourceLyrics(view.lyrics).length}
+          unreadable={view.unreadable}
           verifiedCount={verifiedCount}
           dirty={dirty}
           busy={busy || generationWorking}
           generating={generating}
           invalidBindings={invalidBindings}
           canGenerate={!!view.trackPath}
-          manualMode={manualMode}
+          manualMode={!view.unreadable && manualMode}
           onManualModeChange={(manual) => {
             player.stopLine();
             setManualMode(manual);
           }}
           generateBlockedReason={!view.trackPath ? timingTexts.addTrack : null}
-          onGenerate={() => setGenerateOpen(true)}
+          onGenerate={() => {
+            setResetAll(false);
+            setGenerateOpen(true);
+          }}
           onConfirmAll={confirmAll}
           onRecalculateSections={recalculateSections}
           onSave={save}
@@ -586,7 +599,7 @@ export function TimingPage(): ReactElement {
           <LinkedText text={timingTexts.sourceProblems({ trackMissing: !view.trackPath, problems: view.problems })} />
         </Alert>
       ) : null}
-      {manualMode && <Alert severity="info">{timingEditorTexts.instruction}</Alert>}
+      {!view.unreadable && manualMode && <Alert severity="info">{timingEditorTexts.instruction}</Alert>}
       {!!saveProblems.length && (
         <Alert severity="error" aria-label={timingTexts.saveProblemsTitle}>
           <Stack spacing={0.5}>
@@ -619,42 +632,44 @@ export function TimingPage(): ReactElement {
           history={{ canUndo: history.undo.length > 0, canRedo: history.redo.length > 0, onUndo: undo, onRedo: redo }}
         />
       ) : null}
-      <TimingLyricsEditor
-        lyrics={view.lyrics}
-        filter={editorFilter}
-        onFilterChange={setEditorFilter}
-        rows={editorRows}
-        sections={player.sections}
-        candidates={candidates}
-        order={lineOrder}
-        drafts={boundaryDrafts}
-        selected={selected}
-        selectedIds={player.selectionIds}
-        duration={duration}
-        time={time}
-        hasTrack={!!view.trackPath}
-        playingLineId={player.playingLineId}
-        loopingLineId={player.loopingLineId}
-        onStop={player.stopLine}
-        onInput={onBoundaryInput}
-        onUpdate={updateLine}
-        onPlay={playLine}
-        onLoop={player.toggleLoop}
-        onRemove={removeLine}
-        onOrder={(order) => {
-          // Тот же порядок (строка возвращена на своё место) не создаёт несохранённых правок.
-          if (order.length === lineOrder.length && order.every((number, index) => number === lineOrder[index])) return;
-          record();
-          setLineOrder(order);
-          setDirty(true);
-        }}
-        onSelect={(id) => {
-          player.stopLine();
-          player.selectLine(id);
-          const row = editorRows.find((line) => line.id === id);
-          if (row) scrollTo(row.start);
-        }}
-      />
+      {!view.unreadable && (
+        <TimingLyricsEditor
+          lyrics={view.lyrics}
+          filter={editorFilter}
+          onFilterChange={setEditorFilter}
+          rows={editorRows}
+          sections={player.sections}
+          candidates={candidates}
+          order={lineOrder}
+          drafts={boundaryDrafts}
+          selected={selected}
+          selectedIds={player.selectionIds}
+          duration={duration}
+          time={time}
+          hasTrack={!!view.trackPath}
+          playingLineId={player.playingLineId}
+          loopingLineId={player.loopingLineId}
+          onStop={player.stopLine}
+          onInput={onBoundaryInput}
+          onUpdate={updateLine}
+          onPlay={playLine}
+          onLoop={player.toggleLoop}
+          onRemove={removeLine}
+          onOrder={(order) => {
+            // Тот же порядок (строка возвращена на своё место) не создаёт несохранённых правок.
+            if (order.length === lineOrder.length && order.every((number, index) => number === lineOrder[index])) return;
+            record();
+            setLineOrder(order);
+            setDirty(true);
+          }}
+          onSelect={(id) => {
+            player.stopLine();
+            player.selectLine(id);
+            const row = editorRows.find((line) => line.id === id);
+            if (row) scrollTo(row.start);
+          }}
+        />
+      )}
       <TimingGenerateDialog
         key={`local-${project}`}
         project={project}

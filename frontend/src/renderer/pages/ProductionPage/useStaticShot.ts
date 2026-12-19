@@ -5,7 +5,7 @@
  * значениям. Принимается только свежий предпросмотр: это проверяет и Go.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { JobInfo, StaticShotRecipe, StaticShotView } from '@shared/types';
+import type { CleanupAttempt, JobInfo, StaticShotRecipe, StaticShotView } from '@shared/types';
 import { productionTexts } from '@shared/texts/production';
 import { useApp } from '../../state';
 
@@ -86,7 +86,7 @@ export function useStaticShot(project: string, packageDir: string, hasAsset: boo
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [job, setJob] = useState<{ kind: 'build' | 'accept'; info: JobInfo } | null>(null);
-  const [replacement, setReplacement] = useState(false);
+  const [cleanup, setCleanup] = useState<CleanupAttempt[] | null>(null);
   const key = `${project}\0${packageDir}`;
   const current = useRef(key);
   current.current = key;
@@ -120,9 +120,14 @@ export function useStaticShot(project: string, packageDir: string, hasAsset: boo
     setDraft(staticDraft(null));
     setJob(null);
     setError(null);
-    setReplacement(false);
+    setCleanup(null);
+    setPending(false);
+    current.current = key;
     void load(false);
-  }, [load]);
+    return () => {
+      current.current = '';
+    };
+  }, [key, load]);
 
   // Задание сборки или приёмки: по завершении снимок перечитывается, принятый план обновляет страницу.
   const jobId = job?.info.status === 'running' ? job.info.id : null;
@@ -203,13 +208,21 @@ export function useStaticShot(project: string, packageDir: string, hasAsset: boo
           setJob({ kind: 'build', info });
         });
 
-  const accept = (replace: boolean): Promise<void> =>
+  // Подтверждение относится к попытке и показанному перечню. После отказа
+  // следующий клик заново прочитает список, в том числе для первой приёмки.
+  const accept = (shown: CleanupAttempt[] | null): Promise<void> =>
     reasons.accept || !view
       ? Promise.resolve()
       : guarded(async () => {
-          const info = await window.api.production.acceptStatic(project, view.shot, packageDir, replace);
-          setReplacement(false);
-          setJob({ kind: 'accept', info });
+          const attempts = shown ?? (await window.api.production.acceptCleanup(project, view.shot, packageDir));
+          if (current.current !== key) return;
+          if (!shown && (hasAsset || attempts.length)) {
+            setCleanup(attempts);
+            return;
+          }
+          setCleanup(null);
+          const info = await window.api.production.acceptStatic(project, view.shot, packageDir, !!shown && hasAsset, attempts);
+          if (current.current === key) setJob({ kind: 'accept', info });
         });
 
   return {
@@ -229,10 +242,9 @@ export function useStaticShot(project: string, packageDir: string, hasAsset: boo
     retry: () => load(true),
     save,
     build,
-    /** Замена принятого комплекта — отдельное подтверждение; без комплекта приёмка сразу. */
-    requestAccept: () => (hasAsset ? setReplacement(true) : void accept(false)),
-    replacement,
-    closeReplacement: () => setReplacement(false),
-    confirmReplacement: () => accept(true)
+    requestAccept: () => void accept(null),
+    cleanup,
+    closeConfirmation: () => setCleanup(null),
+    confirmAccept: () => cleanup && accept(cleanup)
   };
 }

@@ -16,6 +16,7 @@ import { ActionButton } from '../../../components/ActionButton';
 import { DestructiveButton } from '../../../components/DestructiveButton';
 
 interface TimingToolbarProps {
+  unreadable?: boolean;
   lineCount: number;
   verifiedCount: number;
   dirty: boolean;
@@ -36,6 +37,7 @@ interface TimingToolbarProps {
 
 /** Команды редактора учитывают несохранённые правки и текущую операцию. */
 export function TimingToolbar({
+  unreadable,
   lineCount,
   verifiedCount,
   dirty,
@@ -59,7 +61,15 @@ export function TimingToolbar({
   const waitReason = generating ? timingTexts.recognitionPending : busy ? timingTexts.operationPending : null;
   const generateReason = waitReason ?? (dirty ? timingTexts.saveBeforeGenerate : generateBlockedReason);
   const invalidBindingsReason = timingTexts.invalidBindings;
-  const saveReason = working ? null : invalidBindings ? invalidBindingsReason : !dirty ? timingTexts.noUnsavedChanges : null;
+  const saveReason = working
+    ? null
+    : unreadable
+      ? timingTexts.main.unreadableTiming
+      : invalidBindings
+        ? invalidBindingsReason
+        : !dirty
+          ? timingTexts.noUnsavedChanges
+          : null;
   return (
     <Box sx={{ display: 'flex', width: '100%', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', minWidth: 0 }}>
@@ -104,7 +114,7 @@ export function TimingToolbar({
             {timingEditorTexts.automatic}
           </MenuItem>
           <MenuItem
-            disabled={working || !onManualModeChange}
+            disabled={working || unreadable || !onManualModeChange}
             onClick={() => {
               setRecognizeAnchor(null);
               onManualModeChange?.(true);

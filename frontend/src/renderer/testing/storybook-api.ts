@@ -378,6 +378,7 @@ export function unconfiguredStoryApi(): Api {
       // Режим окна в витрине ни на что не влияет: полноэкранный просмотр видео проверяется без него.
       setFullscreen: async () => undefined,
       fileUrl: () => unconfigured('shell.fileUrl'),
+      onBeforeClose: () => unconfigured('shell.onBeforeClose'),
       onFilesDropped: () => unconfigured('shell.onFilesDropped')
     },
     components: {

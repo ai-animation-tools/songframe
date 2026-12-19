@@ -34,6 +34,22 @@ export function CrashNotice(): $CancellablePromise<diagnostics$0.PreviousSession
 }
 
 /**
+ * FinishClose после успешной записи повторяет закрытие без перехвата.
+ * При отказе редактор остаётся открытым для исправления и повтора.
+ */
+export function FinishClose(saved: boolean): $CancellablePromise<void> {
+    return $Call.ByID(188493128, saved);
+}
+
+/**
+ * GuardClose подключает проверку только при наличии редактора с подпиской.
+ * Загрузку приложения и дополнительные окна ожидание renderer не задерживает.
+ */
+export function GuardClose(active: boolean): $CancellablePromise<void> {
+    return $Call.ByID(1825939836, active);
+}
+
+/**
  * OpenPreview создаёт окно один раз на session; повторное открытие того же медиа только возвращает фокус.
  * Снимок регистрируется до создания окна, чтобы первый вызов Preview из renderer уже видел данные.
  */

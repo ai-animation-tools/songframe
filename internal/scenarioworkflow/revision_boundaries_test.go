@@ -56,7 +56,7 @@ func revisionRunner(t *testing.T, project string) (*Workflow, *fakeAgents) {
 func finishRevision(t *testing.T, w *Workflow, agent *fakeAgents, project, shot, answer string, issue *int) View {
 	t.Helper()
 	note := "Уточнить выбранную постановку"
-	if _, err := w.Start(StartInput{Project: project, Pass: "revise", Note: &note, SelectedIDs: []string{shot}, CheckIssue: issue}); err != nil {
+	if _, err := w.Start(StartInput{Project: project, Pass: "revise", Note: &note, SelectedIDs: []string{shot}, CheckReportID: "check-1", CheckIssue: issue}); err != nil {
 		t.Fatal(err)
 	}
 	agent.update(func(job *AgentJob) { job.Status, job.ExitCode, job.Result = "completed", new(int), answer })

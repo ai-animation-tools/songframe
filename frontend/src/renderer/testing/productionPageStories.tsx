@@ -1091,6 +1091,9 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             // Как Go: сводка прежнего видео удаляется и собирается заново под тем же именем.
             pkg.preview = [];
             model.manualReplacements++;
+            // Как при чтении latest.json после замены оригинала, отчёт остаётся доступен для сравнения.
+            const review = reviews.get(dir);
+            if (review?.view.report) review.view.stale = true;
             return session.api.production.attachManual(project, dir, video);
           },
           // Файл из истории завершает исходную попытку. Решение о приёмке остаётся открытым.

@@ -2171,24 +2171,51 @@ export const ViewpointRelockAfterSave: Story = {
   }
 };
 
+/** Открывает проблему из плана, дополняет замечание и закрывает окно до отправки. */
+async function leaveRevisionDraft(context: Context) {
+  const screen = await ready(context);
+  await editorHeading(screen, 'M04');
+  const notice = (await screen.findByText(scenarioTexts.check.shotNotice({ shot: 'M04' }))).closest('[role="alert"]') as HTMLElement;
+  await userEvent.click(within(notice).getByRole('button', { name: scenarioTexts.check.toReport }));
+  const panel = await checkPanel(screen);
+  await userEvent.click(await panel.findByRole('button', { name: scenarioTexts.check.revise }));
+  const dialog = within(await screen.findByRole('dialog', { name: scenarioTexts.revise.dialogTitle }));
+  const note = dialog.getByRole('textbox', { name: scenarioTexts.revise.note }) as HTMLTextAreaElement;
+  await userEvent.type(note, ' Уточнение автора.');
+  const text = note.value;
+  await userEvent.click(dialog.getByRole('button', { name: commonTexts.cancel }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  return { screen, panel, text };
+}
+
+export const ReviseAfterRecheck: Story = {
+  name: 'Замечание доработки · после повторной проверки прежний текст не закрывает новый пункт',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ check: 'report', route: '/project/scenario?shot=M04' }) },
+  play: async (context) => {
+    const { screen, panel, text } = await leaveRevisionDraft(context);
+    await userEvent.click(panel.getByRole('button', { name: scenarioTexts.check.restart }));
+    await panel.findByText(scenarioTexts.check.statusRunning, undefined, { timeout: 3000 });
+    await panel.findByText(scenarioTexts.check.statusIssues({ count: 3 }), undefined, { timeout: 4000 });
+    await waitFor(() => expect(screen.queryByText(scenarioTexts.page.agentEditingPaused)).not.toBeInTheDocument());
+    await userEvent.click(screen.getByRole('button', { name: scenarioTexts.revise.title }));
+    const resumed = within(await screen.findByRole('dialog', { name: scenarioTexts.revise.dialogTitle }));
+    await expect(resumed.getByRole('textbox', { name: scenarioTexts.revise.note })).toHaveValue(text);
+    await userEvent.click(resumed.getByRole('button', { name: scenarioTexts.revise.prepare }));
+    await applyScenes(context, scenarioTexts.proposal.revision);
+    await waitFor(() => expect(screen.getByTestId('page-model-agent')).toHaveTextContent('Применений: 1.'));
+    await expect(panel.getByText(scenarioTexts.check.statusIssues({ count: 3 }))).toBeInTheDocument();
+    await expect(screen.getByText(scenarioTexts.check.shotNotice({ shot: 'M04' }))).toBeInTheDocument();
+  }
+};
+
 /** Настоящая страница сохраняет замечание из отчёта до успешного старта, включая отказы сохранения и агента. */
 export const ReviseInputSurvivesFailures: Story = {
   name: 'Замечание доработки · возврат, ошибки сохранения и старта сохраняют текст и проблему',
   tags: ['!autodocs', 'ci'],
   parameters: { songframe: scenarioPageOptions({ check: 'report', route: '/project/scenario?shot=M04', failScenesSaveOnce: true, failStartOnce: true }) },
   play: async (context) => {
-    const screen = await ready(context);
-    await editorHeading(screen, 'M04');
-    const notice = (await screen.findByText(scenarioTexts.check.shotNotice({ shot: 'M04' }))).closest('[role="alert"]') as HTMLElement;
-    await userEvent.click(within(notice).getByRole('button', { name: scenarioTexts.check.toReport }));
-    const panel = await checkPanel(screen);
-    await userEvent.click(await panel.findByRole('button', { name: scenarioTexts.check.revise }));
-    const dialog = within(await screen.findByRole('dialog', { name: scenarioTexts.revise.dialogTitle }));
-    const note = dialog.getByRole('textbox', { name: scenarioTexts.revise.note }) as HTMLTextAreaElement;
-    await userEvent.type(note, ' Уточнение автора.');
-    const text = note.value;
-    await userEvent.click(dialog.getByRole('button', { name: commonTexts.cancel }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const { screen, panel, text } = await leaveRevisionDraft(context);
     await userEvent.type(field(screen, scenarioTexts.fields.action), ' Правка перед доработкой.');
     await userEvent.click(screen.getByRole('button', { name: scenarioTexts.revise.title }));
     const resumed = within(await screen.findByRole('dialog', { name: scenarioTexts.revise.dialogTitle }));

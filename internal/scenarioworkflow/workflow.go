@@ -50,9 +50,9 @@ type StartInput struct {
 	FromScenario bool     `json:"fromScenario,omitempty"`
 	Note         *string  `json:"note,omitempty"`
 	SelectedIDs  []string `json:"selectedIds,omitempty"`
-	// CheckIssue — номер проблемы отчёта проверки, из которой запущена доработка: после применения
-	// предложения проблема отмечается исправленной.
-	CheckIssue *int `json:"checkIssue,omitempty"`
+	// Номер проблемы имеет смысл только в отчёте, из которого открыли доработку.
+	CheckReportID string `json:"checkReportId,omitempty"`
+	CheckIssue    *int   `json:"checkIssue,omitempty"`
 }
 
 // Proposal — ScenarioProposal для renderer. Before и After — документы { cast, treatment, scenes }
@@ -682,7 +682,7 @@ func (w *Workflow) start(input StartInput) (string, error) {
 	task.Context = dynvalue.Stringify(context)
 	var link *dynvalue.Object
 	if input.Pass == "revise" {
-		link = checkIssueLink(initial.project, input.CheckIssue)
+		link = checkIssueLink(initial.project, input.CheckReportID, input.CheckIssue)
 	}
 	state := readState(initial.project)
 	// Обычный запуск не является явным отклонением редакций или черновика.

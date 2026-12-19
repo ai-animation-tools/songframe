@@ -84,9 +84,11 @@ export function VideoReviewPanelContent({
             <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
               {report.summary}
             </Typography>
-            <Typography variant="caption" color="text.secondary">
-              {texts.timeHint}
-            </Typography>
+            {!view?.stale && (
+              <Typography variant="caption" color="text.secondary">
+                {texts.timeHint}
+              </Typography>
+            )}
             {!report.findings.length && (
               <Typography variant="body2" color="text.secondary">
                 {texts.noFindings}
@@ -103,6 +105,8 @@ export function VideoReviewPanelContent({
                     <ActionButton
                       size="small"
                       startIcon={<PlayArrowIcon />}
+                      disabled={view?.stale}
+                      disabledReason={texts.main.stale}
                       onClick={() => onSeek(finding.timeSeconds)}
                       aria-label={texts.seek({ time: formatClock(finding.timeSeconds) })}
                       title={texts.seek({ time: formatClock(finding.timeSeconds) })}

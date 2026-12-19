@@ -113,6 +113,36 @@ func (s Saver) publish(project string, input any, kind, expectedVersion string, 
 	return result, nil
 }
 
+// SceneChangesLocked готовит обычную правку постановки с автоматическим переносом
+// приёмки и попыток. Вызывающий держит блокировку от чтения до публикации этих
+// изменений и решения по предложению в одном журнале.
+func (s Saver) SceneChangesLocked(project string, draft any) ([]scenarioapply.Change, error) {
+	stage, err := os.MkdirTemp("", "songframe-save-")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(stage)
+	paths, err := saveVersionPaths(project, "scenario")
+	if err != nil {
+		return nil, err
+	}
+	snapshot, err := projectfs.SnapshotProjectIncluding(project, paths.includes)
+	if err != nil {
+		return nil, err
+	}
+	if err = snapshot.CopyTo(project, stage); err != nil {
+		return nil, err
+	}
+	if _, err = SaveScenesWithMode(stage, draft, ModeProduction); err != nil {
+		return nil, err
+	}
+	candidates, err := saveChanges(stage)
+	if err != nil {
+		return nil, err
+	}
+	return s.Journal.Changes(project, candidates)
+}
+
 // saveChanges перечисляет только документы каноники и переноса keep; медиа остаются входами.
 // Порядок стабилен, workflow читаются без пересериализации, сохраняя форматирование и поля.
 func saveChanges(stage string) ([]scenarioapply.Change, error) {

@@ -7,7 +7,7 @@ import UndoIcon from '@mui/icons-material/Undo';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
-import type { ScenarioCheckIssue, ScenarioCheckSeverity, ScenarioCheckView } from '@shared/scenario-workflow';
+import type { ScenarioIssueSource, ScenarioCheckIssue, ScenarioCheckSeverity, ScenarioCheckView } from '@shared/scenario-workflow';
 import { AgentButton } from '../../../components/AgentButton';
 import { AgentJobCard } from '../../../components/AgentJobCard';
 import { ActionButton } from '../../../components/ActionButton';
@@ -100,8 +100,8 @@ export function ScenarioCheckPanel({
   entityName(id: string): string;
   /** Переход к плану проблемы: проблемы состояния открывают блок состояния первого кадра. */
   onOpenShot(shot: string, issue: ScenarioCheckIssue): void;
-  /** Открыть доработку планов ids с замечанием note; issue — номер проблемы в отчёте. */
-  onRevise(ids: string[], note: string, issue: number): void;
+  /** Открыть доработку и сохранить связь замечания с исходным отчётом и его пунктом. */
+  onRevise(ids: string[], note: string, issue: ScenarioIssueSource): void;
   onResolveDrafts(action: 'save' | 'discard'): Promise<boolean>;
 }): ReactElement {
   const [afterDrafts, setAfterDrafts] = useState<(() => void) | null>(null);
@@ -250,7 +250,10 @@ export function ScenarioCheckPanel({
                       resolveReason={resolveReason}
                       onRevise={() =>
                         withDrafts(() =>
-                          onRevise(issue.shots, scenarioTexts.check.reviseNote({ title: issue.title, problem: issue.problem, fix: issue.fix }), index)
+                          onRevise(issue.shots, scenarioTexts.check.reviseNote({ title: issue.title, problem: issue.problem, fix: issue.fix }), {
+                            checkReportId: view?.reportId ?? '',
+                            checkIssue: index
+                          })
                         )
                       }
                     />

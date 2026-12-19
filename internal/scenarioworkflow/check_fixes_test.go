@@ -2,6 +2,7 @@ package scenarioworkflow
 
 import (
 	"bytes"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -293,8 +294,13 @@ func TestReviseMarksCheckIssue(t *testing.T) {
 			if _, err := workflow.ApproveCurrent(project); err != nil {
 				t.Fatal(err)
 			}
+			// После повторного открытия проекта менеджер уже не знает задание проверки.
+			check, err := workflow.CheckView(project)
+			if err != nil || check.Job != nil || check.ReportID != "check-1" {
+				t.Fatalf("потеряна связь с отчётом: %v", err)
+			}
 			note := "Больше ветра"
-			if _, err := workflow.Start(StartInput{Project: project, Pass: "revise", Note: &note, SelectedIDs: []string{"M03"}, CheckIssue: item.issue}); err != nil {
+			if _, err := workflow.Start(StartInput{Project: project, Pass: "revise", Note: &note, SelectedIDs: []string{"M03"}, CheckReportID: check.ReportID, CheckIssue: item.issue}); err != nil {
 				t.Fatal(err)
 			}
 			agents.update(func(job *AgentJob) { job.Status, job.ExitCode, job.Result = "completed", new(int), revisePatch })
@@ -316,5 +322,46 @@ func TestReviseMarksCheckIssue(t *testing.T) {
 				t.Fatalf("fixed %s, ожидалось %s", got, item.want)
 			}
 		})
+	}
+}
+
+// TestReviseFromEarlierIssue отправляет сохранённый текст после новой проверки того же плана.
+func TestReviseFromEarlierIssue(t *testing.T) {
+	p := sampleProject(t)
+	w, agent := revisionRunner(t, p)
+	var reportID string
+	for _, title := range []string{"Ветер", "Смена ракурса"} {
+		if _, err := w.StartCheck(p); err != nil {
+			t.Fatal(err)
+		}
+		report := fmt.Sprintf(`{"schemaVersion":1,"summary":"Итог.","issues":[{"group":"story","severity":"medium","shots":["M03"],"entities":[],"title":"%s","problem":"Нет","why":"Причина","fix":"Исправить","changes":[]}]}`, title)
+		agent.update(func(j *AgentJob) { j.Status, j.ExitCode, j.Result = "completed", new(int), report })
+		v, e := w.CheckView(p)
+		if e != nil || v.Status != CheckReady || v.Report.Issues[0].Title != title {
+			t.Fatal(e, v)
+		}
+		if title == "Ветер" {
+			reportID = v.ReportID
+			if reportID == "" {
+				t.Fatal("нет номера готового отчёта")
+			}
+		} else if v.ReportID == reportID {
+			t.Fatal("повторная проверка не сменила отчёт")
+		}
+	}
+	note := "Добавить ветер"
+	if _, e := w.Start(StartInput{Project: p, Pass: "revise", SelectedIDs: []string{"M03"}, Note: &note, CheckReportID: reportID, CheckIssue: new(int)}); e != nil {
+		t.Fatal(e)
+	}
+	agent.update(func(j *AgentJob) { j.Status, j.ExitCode, j.Result = "completed", new(int), revisePatch })
+	v, e := w.View(p)
+	if e != nil || v.Proposal == nil {
+		t.Fatal(e)
+	}
+	if _, e = w.Apply(p, v.Proposal.ID); e != nil {
+		t.Fatal(e)
+	}
+	if got := readCheck(p).report().Issues[0]; got.Fixed || got.Title != "Смена ракурса" {
+		t.Fatalf("Чужая проблема закрыта: %s", got.Title)
 	}
 }

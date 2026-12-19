@@ -222,6 +222,11 @@ export interface CheckView {
      * Stale — сценарий, кастинг или исходники изменились после проверки.
      */
     "stale": boolean;
+
+    /**
+     * Идентификатор из сохранённого отчёта доступен и после очистки списка заданий.
+     */
+    "reportId"?: string;
     "report": CheckReport | null;
     "message": string | null;
     "job": AgentJob | null;
@@ -341,9 +346,9 @@ export interface StartInput {
     "selectedIds"?: string[];
 
     /**
-     * CheckIssue — номер проблемы отчёта проверки, из которой запущена доработка: после применения
-     * предложения проблема отмечается исправленной.
+     * Номер проблемы имеет смысл только в отчёте, из которого открыли доработку.
      */
+    "checkReportId"?: string;
     "checkIssue"?: number | null;
 }
 

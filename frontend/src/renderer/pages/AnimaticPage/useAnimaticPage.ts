@@ -49,6 +49,7 @@ export function useAnimaticPage() {
       if (scope.active && sequence === scope.viewSequence) setLoadError(describeError(error));
     }
   }, [project, describeError]);
+  // Первое чтение после запуска, ручное обновление и опрос видят один и тот же переход.
   const loadJobs = useCallback(async () => {
     const scope = lifetime.current;
     if (!scope.active || scope.project !== project) return;
@@ -56,12 +57,22 @@ export function useAnimaticPage() {
     try {
       const next = (await window.api.jobs.list()).filter((job) => job.kind === 'animatic' && job.project === project);
       if (!scope.active || sequence !== scope.jobsSequence) return;
+      const finished = next.filter(
+        (job) => job.status !== 'running' && observedJobs.current.some((previous) => previous.id === job.id && previous.status === 'running')
+      );
       observedJobs.current = next;
       setJobs(next);
+      if (!finished.length) return;
+      await load();
+      if (!scope.active) return;
+      await refresh();
+      if (!scope.active) return;
+      const failed = finished.find((job) => job.status !== 'done');
+      notify(failed ? animaticTexts.jobFailed({ title: failed.title }) : animaticTexts.jobReady({ title: finished[0].title }), failed ? 'error' : 'success');
     } catch (error) {
       if (scope.active && sequence === scope.jobsSequence) notify(describeError(error), 'error');
     }
-  }, [project, describeError, notify]);
+  }, [project, load, refresh, describeError, notify]);
   useEffect(() => {
     // Сначала фиксируем задания, затем читаем результат: завершение до первого списка
     // уже попадёт в view, а замеченное running продолжит наблюдаться до конечного статуса.
@@ -77,44 +88,22 @@ export function useAnimaticPage() {
   const running = jobs.some((job) => job.project === project && job.status === 'running');
   useEffect(() => {
     if (!running) return;
-    const scope = lifetime.current;
-    let cancelled = false;
     let polling = false;
     // Восстановленное задание опрашивается без повторного запуска; чужие проекты не блокируют сборку.
     const update = async (): Promise<void> => {
       if (polling) return;
       polling = true;
-      const sequence = ++scope.jobsSequence;
       try {
-        const before = observedJobs.current.filter((job) => job.status === 'running').map((job) => job.id);
-        const next = (await window.api.jobs.list()).filter((job) => job.kind === 'animatic' && job.project === project);
-        if (cancelled || !scope.active || sequence !== scope.jobsSequence) return;
-        observedJobs.current = next;
-        const finished = next.filter((job) => before.includes(job.id) && job.status !== 'running');
-        if (finished.length) {
-          await load();
-          if (cancelled || !scope.active) return;
-          await refresh();
-          if (cancelled || !scope.active) return;
-          const failed = finished.filter((job) => job.status === 'failed' || job.status === 'interrupted');
-          notify(
-            failed.length ? animaticTexts.jobFailed({ title: failed[0].title }) : animaticTexts.jobReady({ title: finished[0].title }),
-            failed.length ? 'error' : 'success'
-          );
-        }
-        if (!cancelled && scope.active && sequence === scope.jobsSequence) setJobs(next);
-      } catch (error) {
-        if (!cancelled && scope.active && sequence === scope.jobsSequence) notify(describeError(error), 'error');
+        await loadJobs();
       } finally {
         polling = false;
       }
     };
     const handle = setInterval(() => void update(), 2000);
     return () => {
-      cancelled = true;
       clearInterval(handle);
     };
-  }, [running, project, load, refresh, notify, describeError]);
+  }, [running, loadJobs]);
 
   const shots = useMemo(() => view?.shots ?? [], [view]);
   const current = useMemo(
@@ -153,11 +142,17 @@ export function useAnimaticPage() {
   }, [seekRequested]);
 
   const build = async (planOnly: boolean): Promise<void> => {
+    const scope = lifetime.current;
+    if (!scope.active || scope.project !== project) return;
     try {
-      await window.api.animatic.build(project, planOnly);
+      const started = await window.api.animatic.build(project, planOnly);
+      if (!scope.active) return;
+      // При попадании в кэш список уже содержит результат. Сохраняем ID из ответа запуска.
+      observedJobs.current = [started, ...observedJobs.current.filter((job) => job.id !== started.id)];
+      setJobs(observedJobs.current);
       await loadJobs();
     } catch (error) {
-      notify(describeError(error), 'error');
+      if (scope.active) notify(describeError(error), 'error');
     }
   };
 

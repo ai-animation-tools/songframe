@@ -250,7 +250,7 @@ func TestLinkedCheckReportIsPartOfProposalPublication(t *testing.T) {
 		t.Fatal(err)
 	}
 	note := "Уточнить действие по замечанию"
-	view, err := w.Start(StartInput{Project: project, Pass: "revise", Note: &note, SelectedIDs: []string{"M02"}, CheckIssue: new(int)})
+	view, err := w.Start(StartInput{Project: project, Pass: "revise", Note: &note, SelectedIDs: []string{"M02"}, CheckReportID: readCheck(project).doc.Value("jobId").(string), CheckIssue: new(int)})
 	if err != nil {
 		t.Fatal(err)
 	}

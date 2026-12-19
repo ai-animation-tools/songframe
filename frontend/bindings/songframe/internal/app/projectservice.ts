@@ -39,8 +39,8 @@ export function Close(): $CancellablePromise<void> {
 
 /**
  * Create — projects.create: новая папка из встроенного шаблона, git init при наличии git, затем
- * открытие как текущего проекта. Ошибка открытия (например, кавычка в названии ломает JSON
- * маркера) возвращается, созданная папка при этом остаётся.
+ * открытие как текущего проекта. Маркер проверяется до публикации. При последующем
+ * сбое открытия папка уже создана и остаётся на месте.
  */
 export function Create(input: newproject$0.Input): $CancellablePromise<status$0.ProjectStatus> {
     return $Call.ByID(1405582235, input);

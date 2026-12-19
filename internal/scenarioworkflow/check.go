@@ -64,10 +64,12 @@ type CheckView struct {
 	// Reason — почему новую проверку запустить нельзя; nil, если можно.
 	Reason *string `json:"reason"`
 	// Stale — сценарий, кастинг или исходники изменились после проверки.
-	Stale   bool         `json:"stale"`
-	Report  *CheckReport `json:"report"`
-	Message *string      `json:"message"`
-	Job     *AgentJob    `json:"job"`
+	Stale bool `json:"stale"`
+	// Идентификатор из сохранённого отчёта доступен и после очистки списка заданий.
+	ReportID string       `json:"reportId,omitempty"`
+	Report   *CheckReport `json:"report"`
+	Message  *string      `json:"message"`
+	Job      *AgentJob    `json:"job"`
 }
 
 // checkRecord — запись проверки (schemaVersion 1; готовая — CheckPath, остальные — CheckAttemptPath): status, jobId, shots, entities и
@@ -261,6 +263,9 @@ func (w *Workflow) checkView(project string) (CheckView, *inputs, error) {
 		view.Status = record.status()
 		view.Job = job
 		view.Report = record.report()
+		if view.Report != nil {
+			view.ReportID, _ = record.doc.Value("jobId").(string)
+		}
 		if text, ok := record.doc.Value("message").(string); ok && text != "" {
 			view.Message = &text
 		}

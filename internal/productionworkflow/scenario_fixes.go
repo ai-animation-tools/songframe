@@ -381,16 +381,14 @@ func (w *Workflow) publishScenarioFix(project, shot string, stored *Stored, fixe
 	if len(accepted) > 0 {
 		return errors.New(textFixTouchesAccepted(accepted))
 	}
-	prepared, err := scenario.PrepareScenes(project, draft)
+	saver := scenesave.Saver{Journal: scenarioapply.NewStore(w.options.LocalDir)}
+	files, err := saver.SceneChangesLocked(project, draft)
 	if err != nil {
 		return err
 	}
-	files := []scenarioapply.Change{
-		{Path: "plan/scenes.json", Next: scenario.Encode(prepared)},
-		{Path: rel(project, w.store.Path(project, shot)), Next: scenario.Encode(discardedMarker(stored.ID()))},
-	}
+	files = append(files, scenarioapply.Change{Path: rel(project, w.store.Path(project, shot)), Next: scenario.Encode(discardedMarker(stored.ID()))})
 	defer lock.Changed()
-	if err := scenarioapply.NewStore(w.options.LocalDir).PublishLocked(project, files); err != nil {
+	if err := saver.Journal.PublishLocked(project, files); err != nil {
 		return err
 	}
 	w.store.prune(project, shot, nil)

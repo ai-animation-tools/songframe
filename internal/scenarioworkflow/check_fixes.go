@@ -398,12 +398,12 @@ func (w *Workflow) ResolveCheckIssue(input CheckResolveInput) (CheckView, error)
 
 // checkIssueLink — связь доработки с проблемой отчёта, запустившей её: задание проверки и номер
 // проблемы. nil, если проблема не из готового отчёта или уже закрыта.
-func checkIssueLink(project string, issue *int) *dynvalue.Object {
-	if issue == nil {
+func checkIssueLink(project, reportID string, issue *int) *dynvalue.Object {
+	if issue == nil || reportID == "" {
 		return nil
 	}
 	record := readCheck(project)
-	if record == nil || record.status() != CheckReady {
+	if record == nil || record.status() != CheckReady || record.doc.Value("jobId") != reportID {
 		return nil
 	}
 	report := record.report()

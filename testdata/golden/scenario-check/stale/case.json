@@ -83,6 +83,7 @@
           "summary": "Противоречий не найдено."
         },
         "stale": false,
+        "reportId": "job-0",
         "status": "ready"
       }
     },
@@ -120,6 +121,7 @@
           "summary": "Противоречий не найдено."
         },
         "stale": true,
+        "reportId": "job-0",
         "status": "ready"
       }
     }

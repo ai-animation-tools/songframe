@@ -206,3 +206,36 @@ describe('восстановление наблюдения аниматика',
     expect(render().jobs).toEqual([]);
   });
 });
+
+describe('быстрая сборка из открытого аниматика', () => {
+  it.each(['done', 'failed', 'interrupted'] as const)('первый список уже содержит %s, итог показывается один раз', async (status) => {
+    render();
+    await settle();
+    const project = context.state.current;
+    api.animatic.build.mockResolvedValue(job(project));
+    api.jobs.list.mockResolvedValue([{ ...job(project, 'failed'), id: 'old' }, job(project, status)]);
+    const latest = { ...view(), problems: ['Новая сборка'] };
+    api.animatic.view.mockResolvedValue(latest);
+    await render().build(false);
+    await render().loadJobs();
+    expect(render().view).toEqual(latest);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledWith(expect.any(String), status === 'done' ? 'success' : 'error');
+  });
+  it('поздний запуск не меняет другой проект', async () => {
+    render();
+    await settle();
+    const pending = deferred<JobInfo>();
+    api.animatic.build.mockReturnValueOnce(pending.promise);
+    const started = render().build(false);
+    context.state.current = '/synthetic/next';
+    render();
+    await settle();
+    pending.resolve(job('/synthetic/preview'));
+    await started;
+    expect(render().jobs).toEqual([]);
+    expect(api.jobs.list).toHaveBeenCalledTimes(2);
+    expect(notify).not.toHaveBeenCalled();
+  });
+});

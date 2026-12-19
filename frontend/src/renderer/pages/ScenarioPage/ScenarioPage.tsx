@@ -1,3 +1,4 @@
+import type { ScenarioIssueSource } from '@shared/scenario-workflow';
 import { scenarioTexts } from '@shared/texts/scenario';
 import { commonTexts } from '@shared/texts/common';
 import { type ReactElement, useState } from 'react';
@@ -36,7 +37,7 @@ export function ScenarioPage(): ReactElement {
   const check = useScenarioCheck(scenario.project, () => scenario.acceptWorkflowUpdate('scenes'));
   // Раскрытие блока частей: пока пользователь его не переключал, он раскрыт только у сценария без планов.
   const [partsOpen, setPartsOpen] = useState<boolean | null>(null);
-  const [reviseRequest, setReviseRequest] = useState<{ ids: string[]; note: string; issue: number; seq: number } | null>(null);
+  const [reviseRequest, setReviseRequest] = useState<{ ids: string[]; note: string; issue: ScenarioIssueSource; seq: number } | null>(null);
   const [checkFocus, setCheckFocus] = useState<CheckIssueFocus | null>(null);
   const {
     view,

@@ -150,6 +150,12 @@ export const StaleRebuild: Story = {
   }
 };
 
+export const ImmediateRebuild: Story = {
+  ...StaleRebuild,
+  name: 'Быстрая пересборка · первый список уже содержит результат',
+  parameters: { songframe: animaticPageOptions({ state: 'stale', immediate: true }) }
+};
+
 export const ManyProblems: Story = {
   name: 'Устаревшая сборка · сводка длинного списка причин',
   tags: ['ci'],

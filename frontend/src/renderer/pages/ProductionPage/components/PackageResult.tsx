@@ -130,7 +130,7 @@ export function PackageResult({
           pkg.generationMethod !== 'references' &&
           ['downloaded', 'edit_review', 'accepted'].includes(pkg.stage) ? (
             <VideoReviewPanel
-              key={pkg.dir}
+              key={`${pkg.dir}\0${version ?? ''}`}
               packageDir={pkg.dir}
               onSeek={(timeSeconds) => {
                 // Таймкод отчёта относится к оригиналу; монтажный срез и приёмка не меняются.

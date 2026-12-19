@@ -150,10 +150,18 @@ function initialView(state: AnimaticPageState): AnimaticView {
 export function animaticPageOptions({
   state = 'built',
   failing = false,
+  immediate = false,
   loadFailures = 0,
   restoredRunning = false,
   foreignRunning = false
-}: { state?: AnimaticPageState; failing?: boolean; loadFailures?: number; restoredRunning?: boolean; foreignRunning?: boolean } = {}): StoryOptions {
+}: {
+  state?: AnimaticPageState;
+  immediate?: boolean;
+  failing?: boolean;
+  loadFailures?: number;
+  restoredRunning?: boolean;
+  foreignRunning?: boolean;
+} = {}): StoryOptions {
   return {
     shell: 'page',
     route: '/project/animatic',
@@ -243,7 +251,7 @@ export function animaticPageOptions({
           },
           build: async (_project, planOnly) => {
             inspection.builds.push(planOnly);
-            return startJob(planOnly);
+            return startJob(planOnly, ANIMATIC_PAGE_PROJECT, immediate ? 0 : 1);
           }
         },
         jobs: {

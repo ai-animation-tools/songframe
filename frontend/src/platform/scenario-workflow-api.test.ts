@@ -114,7 +114,7 @@ describe('window.api.scenarioWorkflow', () => {
       ApproveScenes: vi.fn(async () => view())
     };
     const api = createApi(bindings(methods));
-    const input: ScenarioWorkflowStart = { project: '/клип', pass: 'revise', note: 'Ветер', selectedIds: ['M03'] };
+    const input: ScenarioWorkflowStart = { project: '/клип', pass: 'revise', note: 'Ветер', selectedIds: ['M03'], checkReportId: 'first', checkIssue: 0 };
     await api.scenarioWorkflow.start(input);
     await api.scenarioWorkflow.apply('/клип', 'p');
     await api.scenarioWorkflow.approveCurrent('/клип');
@@ -189,7 +189,7 @@ describe('window.api.scenarioWorkflow', () => {
         }
       ]
     };
-    const checkView = { status: 'ready', canStart: true, reason: null, stale: false, report, message: null, job: null };
+    const checkView = { status: 'ready', reportId: 'first', canStart: true, reason: null, stale: false, report, message: null, job: null };
     const running = { ...checkView, status: 'running', report: null, canStart: false, reason: 'Занято.' };
     const methods = {
       CheckView: vi.fn(async () => structuredClone(checkView)),

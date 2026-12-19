@@ -121,6 +121,7 @@ export const Stale: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText(videoReviewTexts.main.stale);
+    await expect(canvas.getByRole('button', { name: videoReviewTexts.seek({ time: '0:02.50' }) })).toBeDisabled();
     await expect(canvas.getByRole('button', { name: videoReviewTexts.repeat })).toBeEnabled();
     await expect(canvas.getByRole('button', { name: productionTexts.verdictLabels.accept })).toBeEnabled();
   }

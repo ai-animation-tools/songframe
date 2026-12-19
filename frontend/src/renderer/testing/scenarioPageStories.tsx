@@ -23,7 +23,7 @@ import type {
   TimingFile,
   TreatmentFile
 } from '@shared/types';
-import type { ScenarioCheckFixPreview, ScenarioCheckReport, ScenarioCheckView, ScenarioWorkflowView } from '@shared/scenario-workflow';
+import type { ScenarioIssueSource, ScenarioCheckFixPreview, ScenarioCheckReport, ScenarioCheckView, ScenarioWorkflowView } from '@shared/scenario-workflow';
 import { DEFAULT_FPS } from '@shared/video';
 import { registerMediaProviderForTests } from '@shared/media-providers';
 import { TEST_PROVIDER, testProviderInfo } from '@shared/testing/media-provider';
@@ -559,7 +559,7 @@ interface PageModel {
   /** Внесённые правки проверки: номера проблем и планы, оставленные принятыми. */
   checkFixes: { issues: number[]; keep: string[] }[];
   /** Проблема отчёта, из которой запущена текущая доработка: применение отмечает её исправленной. */
-  checkIssue: number | null;
+  checkIssue: ScenarioIssueSource | null;
   links: string[];
   reads: number;
   scenesSaves: ScenesSaveMode[];
@@ -751,6 +751,7 @@ export function scenarioPageOptions({
         saved,
         workflow,
         check: {
+          reportId: check === 'none' ? undefined : 'initial',
           status: check === 'none' ? 'none' : 'ready',
           canStart: true,
           reason: null,
@@ -1216,7 +1217,7 @@ export function scenarioPageOptions({
             model.publish();
             return snapshot();
           },
-          start: async ({ project, pass, note, selectedIds, checkIssue, revisionId }) => {
+          start: async ({ project, pass, note, selectedIds, checkIssue, checkReportId, revisionId }) => {
             validate(project);
             if (!failedStart && (failStartOnce === true || (failStartOnce === 'revision' && revisionId))) {
               failedStart = true;
@@ -1309,7 +1310,8 @@ export function scenarioPageOptions({
             )
               throw new Error('Сначала согласуйте входы сценария.');
             model.starts++;
-            model.checkIssue = pass === 'revise' ? (checkIssue ?? null) : null;
+            model.checkIssue =
+              pass === 'revise' && checkIssue !== undefined && checkReportId && checkReportId === model.check.reportId ? { checkReportId, checkIssue } : null;
             view.proposal = scenarioProposal(pass, {
               id: `scenario-proposal-${model.starts + 1}`,
               status: 'running',
@@ -1370,7 +1372,8 @@ export function scenarioPageOptions({
               model.saved.scenes = { ...structuredClone(base), logline: parts.logline, sequences: structuredClone(parts.sequences) };
             } else model.saved.scenes = structuredClone(proposal.after.scenes);
             // Как в Go: доработка из проблемы отчёта отмечает её исправленной, если отчёт тот же.
-            const linked = model.checkIssue === null ? undefined : model.check.report?.issues[model.checkIssue];
+            const linked =
+              model.checkIssue && model.checkIssue.checkReportId === model.check.reportId ? model.check.report?.issues[model.checkIssue.checkIssue] : undefined;
             if (proposal.pass === 'revise' && linked) linked.fixed = true;
             model.checkIssue = null;
             proposal.status = 'applied';
@@ -1407,8 +1410,9 @@ export function scenarioPageOptions({
               Object.assign(model.check, {
                 status: 'ready',
                 stale: false,
+                reportId: model.check.job.id,
                 report: structuredClone(STORY_CHECK_REPORT),
-                job: { ...scenarioJob('completed'), id: 'scenario-check-job', task: 'ai-clip-scenario:check' }
+                job: { ...scenarioJob('completed'), id: model.check.job.id, task: 'ai-clip-scenario:check' }
               });
               model.workflow.busy = false;
               capabilities();
@@ -1460,7 +1464,7 @@ export function scenarioPageOptions({
             Object.assign(model.check, {
               status: 'running',
               message: null,
-              job: { ...scenarioJob('running'), id: 'scenario-check-job', task: 'ai-clip-scenario:check' }
+              job: { ...scenarioJob('running'), id: `scenario-check-job-${model.checkStarts}`, task: 'ai-clip-scenario:check' }
             });
             model.workflow.busy = true;
             capabilities();

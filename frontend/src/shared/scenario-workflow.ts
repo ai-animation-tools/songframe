@@ -54,15 +54,19 @@ export interface ScenarioDocuments {
   scenes: ScenesFile | null;
 }
 
-export interface ScenarioWorkflowStart {
+/** Исходная проверка и номер проблемы на момент открытия доработки. */
+export interface ScenarioIssueSource {
+  checkReportId: string;
+  checkIssue: number;
+}
+
+export interface ScenarioWorkflowStart extends Partial<ScenarioIssueSource> {
   project: string;
   pass: ScenarioPass;
   note?: string;
   revisionId?: string;
   fromScenario?: boolean;
   selectedIds?: string[];
-  /** Номер проблемы отчёта проверки, из которой запущена доработка: применённое предложение отметит её исправленной. */
-  checkIssue?: number;
 }
 
 export interface ScenarioProposal {
@@ -187,6 +191,7 @@ export interface ScenarioCheckView {
   reason: string | null;
   /** Сценарий, кастинг или исходники изменились после проверки. */
   stale: boolean;
+  reportId?: string;
   report: ScenarioCheckReport | null;
   message: string | null;
   job: AgentJob | null;

@@ -1549,6 +1549,30 @@ export const OfflinePhoneVideo: Story = {
   }
 };
 
+/** Заменяет файл в той же попытке и откладывает приёмку нового ролика. */
+async function replaceManualResult(context: Context, shot: string) {
+  const screen = screenOf(context);
+  const manual = texts.manualGeneration;
+  const own = texts.ownVideo;
+  const result = within(planStep(context, 'result'));
+  await userEvent.click(result.getByRole('button', { name: own.replace }));
+  const replace = within(await screen.findByRole('dialog', { name: own.replaceTitle({ shot }) }));
+  await expect(replace.getByText(own.replaceIntro)).toBeVisible();
+  // Замена файла входы генерации и промпт попытки не меняет: раздела о них нет.
+  await expect(replace.queryByRole('button', { name: new RegExp(own.generation.heading) })).not.toBeInTheDocument();
+  await userEvent.click(replace.getByRole('button', { name: new RegExp(manual.zone) }));
+  await replace.findByText(manual.chosen({ name: STORY_VIDEO_PATH.split('/').pop()! }));
+  await userEvent.type(replace.getByRole('textbox', { name: new RegExp(manual.source) }), 'Нужный дубль');
+  await waitFor(() => expect(replace.getByRole('button', { name: manual.upload })).toBeEnabled());
+  await userEvent.click(replace.getByRole('button', { name: manual.upload }));
+  await waitFor(() => expect(counts(context)).toHaveTextContent('Замен видео: 1.'), POLL_TIMEOUT);
+  // После замены файла приёмка снова открывается сама; здесь её тоже откладывают.
+  const again = await screen.findByRole('dialog', { name: texts.acceptResultDialog.title({ shot }) }, POLL_TIMEOUT);
+  await userEvent.click(within(again).getByRole('button', { name: commonTexts.cancel }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  await expect(await within(planStep(context, 'result')).findByText(/Источник: Нужный дубль/, {}, POLL_TIMEOUT)).toBeInTheDocument();
+}
+
 export const OwnVideo: Story = {
   tags: ['ci'],
   name: 'Своё видео · новая попытка сразу получает результат, приёмка открывается сама',
@@ -1600,22 +1624,7 @@ export const OwnVideo: Story = {
     const order = result.getByRole('button', { name: texts.verdictLabels.accept }).compareDocumentPosition(result.getByRole('button', { name: own.replace }));
     await expect(order & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // Не то видео: «Загрузить другой файл» до приёмки меняет загруженное, источник берётся из новой формы.
-    await userEvent.click(result.getByRole('button', { name: own.replace }));
-    const replace = within(await screen.findByRole('dialog', { name: own.replaceTitle({ shot: 'M04' }) }));
-    await expect(replace.getByText(own.replaceIntro)).toBeVisible();
-    // Замена файла входы генерации и промпт попытки не меняет: раздела о них нет.
-    await expect(replace.queryByRole('button', { name: new RegExp(own.generation.heading) })).not.toBeInTheDocument();
-    await userEvent.click(replace.getByRole('button', { name: new RegExp(manual.zone) }));
-    await replace.findByText(manual.chosen({ name: STORY_VIDEO_PATH.split('/').pop()! }));
-    await userEvent.type(replace.getByRole('textbox', { name: new RegExp(manual.source) }), 'Нужный дубль');
-    await waitFor(() => expect(replace.getByRole('button', { name: manual.upload })).toBeEnabled());
-    await userEvent.click(replace.getByRole('button', { name: manual.upload }));
-    await waitFor(() => expect(counts(context)).toHaveTextContent('Замен видео: 1.'), POLL_TIMEOUT);
-    // После замены файла приёмка снова открывается сама; здесь её тоже откладывают.
-    const again = await screen.findByRole('dialog', { name: texts.acceptResultDialog.title({ shot: 'M04' }) }, POLL_TIMEOUT);
-    await userEvent.click(within(again).getByRole('button', { name: commonTexts.cancel }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await expect(await within(planStep(context, 'result')).findByText(/Источник: Нужный дубль/, {}, POLL_TIMEOUT)).toBeInTheDocument();
+    await replaceManualResult(context, 'M04');
     // Сводка заменённого видео пересобрана под тем же именем: адрес кадра несёт новый токен результата.
     await waitFor(() => {
       const sources = [...planStep(context, 'result').querySelectorAll('img')].map((image) => image.getAttribute('src') ?? '');
@@ -2228,6 +2237,38 @@ async function chooseReviewPackage(context: Context, second = false) {
 }
 const reviewOptions = (videoReview: ProductionPageModelOptions['videoReview'] = {}, ffmpegMissing = false) =>
   productionPageOptions({ shots: reviewShots, videoReview, ffmpegMissing }, '/project/production?shot=M02');
+
+export const ManualReviewReplacement: Story = {
+  tags: ['ci'],
+  name: 'Проверка видео · замена ручного результата в той же попытке',
+  parameters: {
+    songframe: options(
+      {
+        shots: () => {
+          const pkg = receivedPackage('video', { question: true });
+          pkg.request = { ...pkg.request!, mode: 'manual', manualResult: true, generationId: null, downloads: [STORY_VIDEO_PATH] };
+          return baseShots({ stageLabel: pkg.stageLabel, packages: [pkg] });
+        }
+      },
+      '/project/production?shot=M02'
+    )
+  },
+  play: async (context) => {
+    const panel = await reviewPanel(context);
+    await waitFor(() => expect(panel.getByRole('button', { name: videoReviewTexts.start })).toBeEnabled());
+    await userEvent.click(panel.getByRole('button', { name: videoReviewTexts.start }));
+    await panel.findByText(videoReviewTexts.status.completed, {}, POLL_TIMEOUT);
+    const seek = { name: videoReviewTexts.seek({ time: '0:02.50' }) };
+    await expect(panel.getByRole('button', seek)).toBeEnabled();
+    await replaceManualResult(context, 'M02');
+
+    const updated = await reviewPanel(context);
+    await updated.findByText(videoReviewTexts.main.stale, {}, POLL_TIMEOUT);
+    await expect(updated.getByRole('button', seek)).toBeDisabled();
+    await expect(updated.getByRole('button', { name: videoReviewTexts.repeat })).toBeEnabled();
+    await expect(reviewCounts(context)).toHaveTextContent('Проверок видео: 1.');
+  }
+};
 
 export const VideoReviewPersists: Story = {
   name: 'Проверка видео · отчёт сохраняется при смене попытки и плана',

@@ -65,11 +65,19 @@ func stamp() string {
 	return strings.NewReplacer("-", "", ":", "").Replace(value) + "Z"
 }
 
+// archiveFrame завершает отдельный перенос в историю. При смене кандидата
+// перенос входит в более длинную операцию до записи workflow.json.
+func archiveFrame(directory string, keyframe *toolrt.Dict, next string) (err error) {
+	var change frameChange
+	defer change.finish(&err)
+	return change.archiveFrame(directory, keyframe, next)
+}
+
 // archiveFrame переносит собственный файл опоры в историю, если новый кандидат с другим SHA
 // (next) его заменит. После withdraw запись пути пуста, но собственные файлы ещё принадлежат
 // этой опоре: сохраняем их до замены, как и файл с непустым path. protected временно удерживает
 // возвращаемый вариант вне обрезки, пока он не станет текущим.
-func archiveFrame(directory string, keyframe *toolrt.Dict, next string, protected ...string) error {
+func (change *frameChange) archiveFrame(directory string, keyframe *toolrt.Dict, next string, protected ...string) error {
 	if !toolrt.Truthy(keyframe.Value("path")) {
 		for _, suffix := range imageSuffixes {
 			copy := record("id", keyframe.Value("id"), "path", "frames/"+toolrt.Str(keyframe.Value("id"))+suffix)
@@ -78,7 +86,7 @@ func archiveFrame(directory string, keyframe *toolrt.Dict, next string, protecte
 					copy.Set(field, value)
 				}
 			}
-			if err := archiveFrame(directory, copy, next, protected...); err != nil {
+			if err := change.archiveFrame(directory, copy, next, protected...); err != nil {
 				return err
 			}
 		}
@@ -105,8 +113,8 @@ func archiveFrame(directory string, keyframe *toolrt.Dict, next string, protecte
 		name = id + "-" + stamp() + "-" + strconv.Itoa(index)
 	}
 	image := name + strings.ToLower(filepath.Ext(current))
-	if err := os.Rename(current, filepath.Join(folder, image)); err != nil {
-		return toolrt.OSErrorFrom(err, current)
+	if err := change.move(current, filepath.Join(folder, image)); err != nil {
+		return err
 	}
 	entry := variantRecord{Image: image, SHA256: digest, SavedAt: Now()}
 	if provider, ok := keyframe.Value("provider").(string); ok {
@@ -121,12 +129,10 @@ func archiveFrame(directory string, keyframe *toolrt.Dict, next string, protecte
 	}
 	target := filepath.Join(folder, name+variantSuffix)
 	if err := projectfs.WriteFile(target, append(data, '\n'), 0o666); err != nil {
-		if restoreErr := os.Rename(filepath.Join(folder, image), current); restoreErr != nil {
-			return toolrt.OSErrorFrom(restoreErr, current)
-		}
 		return toolrt.OSErrorFrom(err, target)
 	}
-	return pruneVariants(folder, id, protected...)
+	change.created(target)
+	return change.pruneVariants(folder, id, protected...)
 }
 
 // ArchiveFrames сохраняет файлы изменённых или удалённых из плана опор в прежних вариантах.
@@ -181,7 +187,7 @@ func variantNames(folder, id string) ([]string, error) {
 
 // pruneVariants оставляет historyKeep последних вариантов опоры id и временно защищённые:
 // выбранный для возврата файл покинет историю сразу после архивирования текущего.
-func pruneVariants(folder, id string, protected ...string) error {
+func (change *frameChange) pruneVariants(folder, id string, protected ...string) error {
 	names, err := variantNames(folder, id)
 	names = slices.DeleteFunc(names, func(name string) bool { return slices.Contains(protected, name) })
 	if err != nil || len(names) <= historyKeep {
@@ -190,10 +196,12 @@ func pruneVariants(folder, id string, protected ...string) error {
 	for _, name := range names[:len(names)-historyKeep] {
 		entry, err := readVariant(folder, name)
 		if err == nil {
-			_ = os.Remove(filepath.Join(folder, entry.Image))
+			if err := change.stash(filepath.Join(folder, entry.Image)); err != nil {
+				return err
+			}
 		}
-		if err := os.Remove(filepath.Join(folder, name+variantSuffix)); err != nil && !os.IsNotExist(err) {
-			return toolrt.OSErrorFrom(err, folder)
+		if err := change.stash(filepath.Join(folder, name+variantSuffix)); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -243,7 +251,7 @@ func FrameVariants(directory, id string) ([]FrameVariant, error) {
 // как у возврата утверждённой опоры (reopen), см. replaceableFrame. Опора снимается с утверждения,
 // видеопромпт согласуется заново, этап — keyframes_review без вопроса: вопрос о кандидате задаёт
 // производство.
-func RestoreFrameVariant(directory, id, name string) error {
+func RestoreFrameVariant(directory, id, name string) (err error) {
 	lock := projectfs.LockFileProject(filepath.Join(directory, "workflow.json"))
 	if lock != nil {
 		defer lock.Unlock()
@@ -273,15 +281,20 @@ func RestoreFrameVariant(directory, id, name string) error {
 	if digest != entry.SHA256 {
 		return refuse(variantChanged, id)
 	}
-	if err := archiveFrame(directory, keyframe, digest, name); err != nil {
+	var change frameChange
+	defer change.finish(&err)
+	if err := change.archiveFrame(directory, keyframe, digest, name); err != nil {
 		return err
 	}
 	target := filepath.Join(directory, "frames", id+strings.ToLower(filepath.Ext(entry.Image)))
-	if err := os.Rename(image, target); err != nil {
-		return toolrt.OSErrorFrom(err, image)
+	if err := change.stash(target); err != nil {
+		return err
 	}
-	if err := os.Remove(filepath.Join(folder, name+variantSuffix)); err != nil {
-		return toolrt.OSErrorFrom(err, folder)
+	if err := change.move(image, target); err != nil {
+		return err
+	}
+	if err := change.stash(filepath.Join(folder, name+variantSuffix)); err != nil {
+		return err
 	}
 	return setCandidate(directory, data, keyframe, target, digest, entry.Provider, entry.GeneratorPrompt)
 }
@@ -291,7 +304,7 @@ func RestoreFrameVariant(directory, id, name string) error {
 // копия source ложится на место frames/<id>.<ext> без отметки генератора — учёт расхода считает её
 // своим файлом. Условия — как у возврата варианта (replaceableFrame). Неутверждённой опоре свой
 // файл ставит предложение опор (productionworkflow.ImportFrames); здесь — только утверждённой.
-func ReplaceFrameFile(directory, id, source string) error {
+func ReplaceFrameFile(directory, id, source string) (err error) {
 	lock := projectfs.LockFileProject(filepath.Join(directory, "workflow.json"))
 	if lock != nil {
 		defer lock.Unlock()
@@ -320,10 +333,16 @@ func ReplaceFrameFile(directory, id, source string) error {
 			return refuse(sameFrameFile, id)
 		}
 	}
-	if err := archiveFrame(directory, keyframe, digest); err != nil {
+	var change frameChange
+	defer change.finish(&err)
+	if err := change.archiveFrame(directory, keyframe, digest); err != nil {
 		return err
 	}
 	target := filepath.Join(directory, "frames", id+suffix)
+	if err := change.stash(target); err != nil {
+		return err
+	}
+	change.created(target)
 	if err := copyFile(source, target); err != nil {
 		return err
 	}

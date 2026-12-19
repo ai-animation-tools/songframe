@@ -10,7 +10,7 @@ import { DestructiveButton } from '../../../components/DestructiveButton';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Alert, Button, Chip, Paper, Stack, Typography } from '@mui/material';
 import { ActionButton } from '../../../components/ActionButton';
-import type { ScenarioPass } from '@shared/scenario-workflow';
+import type { ScenarioIssueSource, ScenarioPass } from '@shared/scenario-workflow';
 import { AgentButton } from '../../../components/AgentButton';
 import { AiProblemAlert } from '../../../components/AiProblemAlert';
 import { AgentJobCard } from '../../../components/AgentJobCard';
@@ -48,8 +48,8 @@ export function ScenarioWorkflowPanel({
   draftSaveProblem?: string;
   /** Чего не хватает для подробного сценария: разметки или кастинга с изображениями. */
   scenesInputProblem?: string | null;
-  /** Доработка, открытая из отчёта проверки: планы, замечание и номер проблемы; seq различает повторные запросы. */
-  reviseRequest?: { ids: string[]; note: string; issue: number; seq: number } | null;
+  /** Доработка из отчёта хранит планы, замечание и ссылку на исходную проблему. seq различает повторные запросы. */
+  reviseRequest?: { ids: string[]; note: string; issue: ScenarioIssueSource; seq: number } | null;
   /** Сохранённые планы сценария по порядку: из них в окне доработки отмечают несколько. */
   shots?: ReviseShotOption[];
   onResolveDrafts(action: 'save' | 'discard'): Promise<boolean>;
@@ -59,7 +59,7 @@ export function ScenarioWorkflowPanel({
   const [reviseIds, setReviseIds] = useState<string[]>([]);
   const [note, setNote] = useState('');
   // Проблема отчёта, из которой открыта доработка: применённое предложение отметит её исправленной.
-  const [reviseIssue, setReviseIssue] = useState<number | undefined>(undefined);
+  const [reviseIssue, setReviseIssue] = useState<ScenarioIssueSource>();
   const [pendingAction, setPendingAction] = useState<(() => Promise<unknown>) | null>(null);
   // Части и сценарий запускаются только после подтверждения: окно называет, что сделает агент, а при принятых
   // планах — и последствия для них.

@@ -146,7 +146,8 @@ export const ZeroSectionRetry: Story = {
     await userEvent.click(within(dialog).getByRole('button', { name: productionTexts.acceptResultDialog.accept }));
     await canvas.findByText(/Результат принят в assets\/shots\/M02/);
     await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('приёмка: 1.');
-    await expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    // Результат задания может появиться до завершения перехода MUI при закрытии диалога.
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await expect(accept).toHaveBeenCalledTimes(1);
   }
 };

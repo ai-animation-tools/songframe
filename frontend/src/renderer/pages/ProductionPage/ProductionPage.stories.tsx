@@ -1317,6 +1317,24 @@ async function expectNoAgentIcon(button: HTMLElement): Promise<void> {
   await expect(button.querySelector('img, [data-testid="SmartToyOutlinedIcon"]')).toBeNull();
 }
 
+const videoModelError =
+  'У провайдера «Тестовый сервис» нет подходящей модели для этого плана. test-video-fast, test-video-short — Модель не примет опоры плана (4): у неё нет входа «Промежуточный кадр». test-video-pro — Модель не даёт разрешение проекта 1080p: доступно 720p.';
+
+export const VideoModelRefusal: Story = {
+  tags: ['ci'],
+  name: 'Запрос видео · ни одна модель не принимает опоры и разрешение вместе',
+  parameters: { songframe: options({ shots: requestReadyShots, videoRequestError: videoModelError }) },
+  play: async (context) => {
+    const screen = screenOf(context);
+    const prepare = await screen.findByRole('button', { name: texts.productionWorkflowPanel.prepareRequest }, POLL_TIMEOUT);
+    await userEvent.click(prepare);
+    await expect((await screen.findAllByText(videoModelError))[0]).toBeVisible();
+    await expect(prepare).toBeEnabled();
+    await expect(counts(context)).toHaveTextContent('Утверждено опор: M02:K01, M02:K02, M02:K03, M02:K04.');
+    await expect(counts(context)).toHaveTextContent('Отправок генерации: 0.');
+  }
+};
+
 export const RequestByApp: Story = {
   tags: ['ci'],
   name: 'Запрос без агента · подготовка приложением и «Изменить» модель и параметры',
@@ -1377,7 +1395,7 @@ export const RequestByApp: Story = {
   }
 };
 
-/** Неотправленный запрос видео: в 1080p шаг «Запрос» советует пробу в 720p, в 720p совета нет. */
+/** Неотправленный запрос видео: в 1080p шаг «Запрос» советует пробу в меньшем разрешении, в 720p совета нет. */
 function probeShots(resolution: string): ShotProduction[] {
   const source = preparedPackage();
   const pkg = { ...source, request: { ...source.request!, parameters: { duration: 5, resolution } } };
@@ -1386,12 +1404,13 @@ function probeShots(resolution: string): ShotProduction[] {
 
 export const RequestProbeAdvice: Story = {
   tags: ['ci'],
-  name: 'Запрос · совет пробы в 720p перед финальной генерацией',
+  name: 'Запрос · совет о пробе перед финальной генерацией',
   parameters: { songframe: options({ shots: () => probeShots('1080p') }) },
   play: async (context) => {
     await waitFor(() => expect(planStep(context, 'request')).not.toBeNull(), POLL_TIMEOUT);
     const step = within(planStep(context, 'request'));
-    await expect(await step.findByText(texts.packageRequest.probeTitle({ resolution: '720p' }), {}, POLL_TIMEOUT)).toBeVisible();
+    await expect(await step.findByText(texts.packageRequest.probeTitle, {}, POLL_TIMEOUT)).toBeVisible();
+    await expect(step.getByText(texts.packageRequest.probeTitle).closest('[role="alert"]')).not.toHaveTextContent(/720p|дешевле/);
     // Отсылка к блоку настроек проекта — ссылка с переходом.
     await expect(step.getByRole('link', { name: `«${navigationTexts.blocks.projectVideoGeneration}»` })).toBeInTheDocument();
   }
@@ -1405,7 +1424,7 @@ export const RequestProbeResolution: Story = {
     await waitFor(() => expect(planStep(context, 'request')).not.toBeNull(), POLL_TIMEOUT);
     const step = within(planStep(context, 'request'));
     await expect(await step.findByText('720p', {}, POLL_TIMEOUT)).toBeInTheDocument();
-    await expect(step.queryByText(texts.packageRequest.probeTitle({ resolution: '720p' }))).not.toBeInTheDocument();
+    await expect(step.queryByText(texts.packageRequest.probeTitle)).not.toBeInTheDocument();
   }
 };
 
@@ -3370,10 +3389,10 @@ export const EditPromptStep: Story = {
   }
 };
 
-/** Запрос попытки правки: первый вход — исходное видео, плашки пробы в 720p нет. */
+/** Запрос попытки правки: первый вход — исходное видео, плашки пробы нет. */
 export const EditRequest: Story = {
   tags: ['ci'],
-  name: 'Правка видео · запрос: исходное видео первым входом, без совета о пробе в 720p',
+  name: 'Правка видео · запрос: исходное видео первым входом, без совета о пробе',
   parameters: {
     songframe: editOptions({
       shots: () => {
@@ -3401,7 +3420,7 @@ export const EditRequest: Story = {
     await shotHeading(context, 'M02');
     const step = within(planStep(context, 'request'));
     await expect(await step.findByText(/Исходное видео правки.*: inputs\/01\.mp4/, {}, POLL_TIMEOUT)).toBeInTheDocument();
-    await expect(step.queryByText(texts.packageRequest.probeTitle({ resolution: '720p' }))).not.toBeInTheDocument();
+    await expect(step.queryByText(texts.packageRequest.probeTitle)).not.toBeInTheDocument();
     await expect(step.queryByText(/720p/)).not.toBeInTheDocument();
     const dialog = await paymentDialog(context);
     await expect(dialog.getByText('Участок: 1–7 с (6 с)')).toBeVisible();

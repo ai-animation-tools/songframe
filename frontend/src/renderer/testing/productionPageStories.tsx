@@ -255,6 +255,8 @@ export interface ProductionPageModelOptions {
   frameJob?: boolean;
   /** Отказ при подготовке платной опоры после получения каталога. */
   frameRequestError?: string;
+  /** Каталог получен, но ни одна модель не принимает весь набор опор и настройки видео. */
+  videoRequestError?: string;
   /** Поля вида прохода агента поверх вычисленных моделью: задание, предложение, доступная доработка. */
   workflowView?: (shot: string, packageDir: string | undefined) => Partial<ProductionWorkflowView>;
   /**
@@ -1527,6 +1529,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             if (change && pkg.pendingDecision?.stage !== 'request_choice') throw new Error('Изменить запрос можно, пока он ждёт решения «Отправить».');
             if (!change && (pkg.pendingDecision || pkg.request || !pkg.prompt?.approved || !pkg.keyframes.every((frame) => frame.approved)))
               throw new Error('Сначала утвердите опоры и видеопромпт.');
+            if (options.videoRequestError) throw new Error(options.videoRequestError);
             const number = model.requestBuilds.length + 1;
             const requestDir = `${pkg.dir}/request-0${number}`;
             const chosen = change?.model ?? REQUEST_MODELS[0].id;

@@ -267,6 +267,12 @@ func requestDraft(c *Context, paid providers.Paid, settings *dynvalue.Object, ca
 	if !found {
 		draft, err = providers.SelectPaidRequest(paid, input, ordered, candidate)
 	}
+	// В «Изменить» доступность уже объяснена для каждой модели. При первой сборке
+	// вопроса ещё нет, и все причины автор видит только в сообщении об отказе.
+	var selection *providers.ModelSelectionError
+	if change == nil && errors.As(err, &selection) && len(selection.Failures) > 0 {
+		return providers.PaidInput{}, videoSelectionProblem(paid.ID, selection, input.Inputs)
+	}
 	if err != nil {
 		return providers.PaidInput{}, err
 	}
@@ -581,6 +587,24 @@ func (w *Workflow) RequestOptions(ctx context.Context, project, shot, packageDir
 		}
 	}
 	return result, nil
+}
+
+// videoSelectionProblem объединяет одинаковые причины в порядке выбора моделей.
+// Имена слотов и значения параметров переводятся так же, как в окне «Изменить».
+func videoSelectionProblem(provider string, selection *providers.ModelSelectionError, inputs []providers.PaidInputItem) error {
+	models := make(map[string][]string)
+	var reasons []string
+	for _, failure := range selection.Failures {
+		reason := modelProblem(failure.Cause, inputs)
+		if len(models[reason]) == 0 {
+			reasons = append(reasons, reason)
+		}
+		models[reason] = append(models[reason], failure.Model)
+	}
+	for i, reason := range reasons {
+		reasons[i] = strings.Join(models[reason], ", ") + " — " + reason
+	}
+	return errors.New(textNoVideoModel(providers.Title(provider, provider), strings.Join(reasons, " ")))
 }
 
 // modelProblem — причина отказа модели словами пользователя: вход называется назначением

@@ -28,8 +28,8 @@ export interface MediaProviderInfo {
    */
   maxKeyframes: number | null;
   /**
-   * Наибольшая длительность одного запроса видео у самой длинной модели провайдера, секунды: редактор сценария
-   * предупреждает об объединении планов длиннее неё. null — провайдер предела не объявляет (ручная генерация).
+   * Порог предупреждения при объединении планов, в секундах. Доступную длину запроса определяют
+   * модель, входы и настройки конкретной попытки. null отключает предупреждение.
    */
   maxVideoSeconds: number | null;
   /**
@@ -85,8 +85,7 @@ const klingSettings = {
   modelFamily: 'kling',
   // Звуковой слот audio_1 режима omni_ref_video — референс звука: губы с ним не синхронизируются.
   lipSync: null,
-  // По объявленным возможностям: v4_0 — до 30 с, v4_0_flash — до 20 с, семейство v3_0 — до 15 с, старые — до 10 с;
-  // приложение выбирает модель, сетка которой покрывает длительность плана.
+  // После 30 с выбор моделей сужается. Более длинные варианты могут быть доступны для части входов.
   maxVideoSeconds: 30,
   learnsPriceFromCharges: true,
   requestParameters: true,
@@ -109,7 +108,16 @@ const klingSettings = {
       'kling-image-v3_0',
       'kling-image-v2_1'
     ],
-    video: ['kling-video-v4_0', 'kling-video-v3_0_omni', 'kling-video-v3_0', 'kling-video-v3_0_turbo', 'kling-video-o1', 'kling-video-v2_6', 'kling-video-v2_5']
+    video: [
+      'kling-video-v4_5_preview',
+      'kling-video-v4_0',
+      'kling-video-v3_0_omni',
+      'kling-video-v3_0',
+      'kling-video-v3_0_turbo',
+      'kling-video-o1',
+      'kling-video-v2_6',
+      'kling-video-v2_5'
+    ]
   },
   commandLabels: {
     // eslint-disable-next-line no-restricted-syntax -- Особенность конкретного провайдера принадлежит его реестру, а не общему словарю интерфейса.
@@ -318,7 +326,7 @@ export function keyframeLimit(provider: unknown): number {
   return mediaProviderInfo(provider, 'video')?.maxKeyframes ?? DEFAULT_KEYFRAME_LIMIT;
 }
 
-/** Предел длины одного запроса видео у провайдера видео проекта, секунды; null — неизвестный провайдер или предела нет. */
+/** Порог предупреждения для длинного плана в секундах. Без него редактор не оценивает длину. */
 export function maxVideoSeconds(provider: unknown): number | null {
   return mediaProviderInfo(provider, 'video')?.maxVideoSeconds ?? null;
 }

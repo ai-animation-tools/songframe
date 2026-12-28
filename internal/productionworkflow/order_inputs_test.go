@@ -190,6 +190,40 @@ func TestOrderOriginAfterMoveOrRepeat(t *testing.T) {
 	}
 }
 
+// approvedVideoPlan готовит собственное описание и промпт с утверждёнными PNG
+// высотой 900 пикселей для проверки формата первого кадра реальным адаптером.
+func approvedVideoPlan(t *testing.T, run *goldenRun, w *Workflow, width, frames int, prompt string) string {
+	t.Helper()
+	w.options.Jobs = run.workflow.options.Jobs
+	w.options.Decide = production.New(production.Options{Jobs: w.options.Jobs}).DecideOpen
+	ctx := t.Context()
+	plan := ownFrames(frames, 9)
+	_, err := w.SaveOwn(ctx, OwnInput{Project: run.project, Shot: "M01", Stage: "description", Description: "Плакат на стене.", RequestSeconds: 9, Keyframes: plan, Approve: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(run.project, "plan/batches/M01-attempt-01")
+	for _, frame := range plan {
+		f, err := os.CreateTemp(t.TempDir(), "*.png")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = png.Encode(f, image.NewRGBA(image.Rect(0, 0, width, 900))); err != nil {
+			t.Fatal(err)
+		}
+		if err = f.Close(); err != nil {
+			t.Fatal(err)
+		}
+		runTool(t, run.project, "shot_workflow", "approve", "--dir", dir, frame.ID, f.Name())
+	}
+	_, err = w.SaveOwn(ctx, OwnInput{Project: run.project, Shot: "M01", PackageDir: dir, Stage: "prompt", Prompt: prompt, Approve: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return dir
+}
+
 // Модель без аргумента пропорций по-прежнему получает фактическое изображение.
 func TestOrderFirstFrameRatio(t *testing.T) {
 	for _, width := range []int{1600, 1200} {
@@ -198,33 +232,9 @@ func TestOrderFirstFrameRatio(t *testing.T) {
 			w := requestWorkflow(t, run)
 			paid, _ := w.options.VideoMedia(mediatest.ID)
 			paid.Paid.Rules.FrameDefined = kling.RequestRules().FrameDefined
-			w.options.Jobs = run.workflow.options.Jobs
-			w.options.Decide = production.New(production.Options{Jobs: w.options.Jobs}).DecideOpen
-			ctx := t.Context()
-			_, err := w.SaveOwn(ctx, OwnInput{Project: run.project, Shot: "M01", Stage: "description", Description: "Плакат на стене.", RequestSeconds: 9, Keyframes: ownFrames(2, 9), Approve: true})
-			if err != nil {
-				t.Fatal(err)
-			}
-			dir := filepath.Join(run.project, "plan/batches/M01-attempt-01")
-			for _, id := range []string{"K01", "K02"} {
-				f, err := os.CreateTemp(t.TempDir(), "*.png")
-				if err != nil {
-					t.Fatal(err)
-				}
-				if err = png.Encode(f, image.NewRGBA(image.Rect(0, 0, width, 900))); err != nil {
-					t.Fatal(err)
-				}
-				if err = f.Close(); err != nil {
-					t.Fatal(err)
-				}
-				runTool(t, run.project, "shot_workflow", "approve", "--dir", dir, id, f.Name())
-			}
 			const prompt = "Камера держит [плакат](убрать красный логотип)."
-			_, err = w.SaveOwn(ctx, OwnInput{Project: run.project, Shot: "M01", PackageDir: dir, Stage: "prompt", Prompt: prompt, Approve: true})
-			if err != nil {
-				t.Fatal(err)
-			}
-			_, err = w.PrepareRequest(ctx, run.project, "M01", dir, nil)
+			dir := approvedVideoPlan(t, run, w, width, 2, prompt)
+			_, err := w.PrepareRequest(t.Context(), run.project, "M01", dir, nil)
 			if err != nil {
 				if width == 1600 || !strings.Contains(err.Error(), "Начальный кадр") {
 					t.Fatal(err)

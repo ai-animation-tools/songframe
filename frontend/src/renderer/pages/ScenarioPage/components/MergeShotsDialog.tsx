@@ -8,8 +8,8 @@ import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
 
 /**
  * Подтверждение объединения плана с одним или несколькими следующими. Выбор ограничен подряд идущими непринятыми
- * планами: принятый план менять нельзя. Окно показывает итоговое окно, исчезающие коды и предупреждения о длине
- * больше предела одного запроса видео (maxSeconds) и о смешении частей песни; решение остаётся за пользователем.
+ * планами: принятый план менять нельзя. Окно показывает итоговое окно, исчезающие коды и предупреждения о длинном
+ * плане и смешении частей песни. Решение остаётся за пользователем.
  */
 export function MergeShotsDialog({
   open,
@@ -24,7 +24,7 @@ export function MergeShotsDialog({
   scenes: ScenesFile;
   shotIndex: number;
   acceptedShots: readonly string[];
-  /** Предел одного запроса видео у провайдера проекта, секунды; null — не проверяется. */
+  /** Порог предупреждения в секундах. null отключает проверку длины. */
   maxSeconds: number | null;
   onClose(): void;
   /** count — сколько следующих планов войдёт в объединённый. */
@@ -88,9 +88,7 @@ export function MergeShotsDialog({
         <Typography variant="body2" color="text.secondary">
           {scenarioTexts.shot.mergeTexts}
         </Typography>
-        {maxSeconds !== null && length > maxSeconds + 1e-6 ? (
-          <Alert severity="warning">{scenarioTexts.shot.mergeTooLong({ seconds: length.toFixed(1), max: maxSeconds })}</Alert>
-        ) : null}
+        {maxSeconds !== null && length > maxSeconds + 1e-6 ? <Alert severity="warning">{scenarioTexts.shot.mergeLongPlan(length.toFixed(1))}</Alert> : null}
         {parts.length > 1 ? <Alert severity="warning">{scenarioTexts.shot.mergeParts({ parts: parts.map(partTitle).join(', ') })}</Alert> : null}
       </Stack>
     </ConfirmationDialog>

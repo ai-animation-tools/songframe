@@ -910,12 +910,13 @@ export const MergeAndSplit: Story = {
   play: async (context) => {
     const screen = await ready(context);
     await editorHeading(screen, 'M01');
-    // Объединение M01 по M03: окно предупреждает о длине больше предела запроса видео и называет исчезающие коды.
+    // Объединение M01 по M03: окно предупреждает об ограниченном выборе моделей и называет исчезающие коды.
     await userEvent.click(await shotAction(screen, scenarioTexts.shot.mergeNext));
     const merge = await screen.findByRole('dialog', { name: scenarioTexts.shot.mergeTitle({ shot: 'M01' }) });
+    await expect(within(merge).queryByText(scenarioTexts.shot.mergeLongPlan('8.0'))).not.toBeInTheDocument();
     await userEvent.click(within(merge).getByRole('combobox', { name: scenarioTexts.shot.mergeUntil }));
     await userEvent.click(await screen.findByRole('option', { name: scenarioTexts.shot.mergeOption({ id: 'M03', seconds: '12.0' }) }));
-    await expect(within(merge).getByText(scenarioTexts.shot.mergeTooLong({ seconds: '12.0', max: 10 }))).toBeVisible();
+    await waitFor(() => expect(within(merge).getByText(scenarioTexts.shot.mergeLongPlan('12.0'))).toBeVisible());
     await expect(
       within(merge).getByText(scenarioTexts.shot.mergeSummary({ shot: 'M01', removed: 'M02, M03', start: '0:00.00', end: '0:12.00', seconds: '12.0' }))
     ).toBeVisible();
@@ -931,17 +932,16 @@ export const MergeAndSplit: Story = {
     // Деление объединённого плана идёт по началу строки песни; новая половина получает свободный код M01.1.
     await userEvent.click(await shotAction(screen, scenarioTexts.shot.split));
     const split = await screen.findByRole('dialog', { name: scenarioTexts.shot.splitTitle({ shot: 'M01' }) });
-    await expect(
-      within(split).getByText(
-        scenarioTexts.shot.splitByLine({
-          shot: 'M01',
-          at: '0:04.00',
-          id: 'M01.1',
-          first: 'Я снова у ворот',
-          second: 'В окне горит огонь / Скрипит знакомая калитка'
-        })
-      )
-    ).toBeVisible();
+    const splitSummary = within(split).getByText(
+      scenarioTexts.shot.splitByLine({
+        shot: 'M01',
+        at: '0:04.00',
+        id: 'M01.1',
+        first: 'Я снова у ворот',
+        second: 'В окне горит огонь / Скрипит знакомая калитка'
+      })
+    );
+    await waitFor(() => expect(splitSummary).toBeVisible());
     await userEvent.click(within(split).getByRole('button', { name: scenarioTexts.shot.splitConfirm }));
     await editorHeading(screen, 'M01.1');
     await expect(row(context, 'M01.1')).toHaveAttribute('aria-current', 'true');

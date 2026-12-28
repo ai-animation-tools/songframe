@@ -126,6 +126,29 @@ export const ManualVideo: Story = {
   }
 };
 
+/** Размеры и команды, которые влияют на сохранение настроек двух подключений. */
+function regionalModels(provider: string, kind: string): MediaModel[] {
+  const global = provider === 'kling';
+  const model = (id: string, command: string, allowed: string[]): MediaModel => ({
+    id,
+    command,
+    arguments: { [kind === 'video' ? 'resolution' : 'img_resolution']: { allowed }, aspect_ratio: { allowed: ['16:9'] } },
+    slots: {},
+    limits: {}
+  });
+  if (kind === 'video') {
+    return [
+      model('kling-video-v4_0', 'image_to_video', global ? ['720p', '1080p', '4k'] : ['720p']),
+      model('kling-video-v4_5_preview', 'text_to_video', ['480p', '1080p']),
+      model('kling-video-v4_5_preview', 'image_to_video', ['480p', '1080p'])
+    ];
+  }
+  return [
+    ...(global ? [model('gpt-image-2.5', 'text_to_image', ['2k'])] : []),
+    model('kling-image-v4_0', 'text_to_image', global ? ['2k', '4k', '8k'] : ['2k'])
+  ];
+}
+
 /** Один проект использует два подключения. В каталоге второго нет выбранной модели изображений. */
 const regionalProject = (): StoryOptions => {
   const base = draftDialogOptions(true);
@@ -154,15 +177,7 @@ const regionalProject = (): StoryOptions => {
             kind,
             available: true,
             checkedAt: '2026-01-01T00:00:00Z',
-            models: [
-              {
-                id: kind === 'video' ? 'kling-video-v4_0' : provider === 'kling' ? 'gpt-image-2.5' : 'kling-image-v4_0',
-                command: kind === 'video' ? 'image_to_video' : 'text_to_image',
-                arguments: { resolution: { allowed: [kind === 'video' ? '1080p' : '2k'] }, aspect_ratio: { allowed: ['16:9'] } },
-                slots: {},
-                limits: {}
-              }
-            ],
+            models: regionalModels(provider, kind),
             problems: [],
             generationVerified: false
           })
@@ -188,14 +203,34 @@ export const RegionalProviders: Story = {
     const videoModel = canvas.getByRole('combobox', { name: labels.preferredVideoModel });
     const save = () => canvas.getByRole('button', { name: commonTexts.save });
     await select(labels.videoProvider, 'Kling China Mainland');
+    await waitFor(() => expect(save()).toBeDisabled());
+    await expect(canvas.getByRole('combobox', { name: labels.videoResolution })).toHaveTextContent('1080p');
     await expect(videoModel).toHaveTextContent('kling-video-v4_0');
     await expect(imageModel).toHaveTextContent('gpt-image-2.5');
+    await select(labels.videoResolution, '720p');
     await waitFor(() => expect(save()).toBeEnabled());
     await userEvent.click(save());
     await waitFor(async () =>
       expect((await window.api.projects.settings(DRAFT_PROJECT)).generation).toMatchObject({
         image: { provider: 'kling', model: 'gpt-image-2.5' },
-        video: { provider: 'kling-cn', model: 'kling-video-v4_0' }
+        video: { provider: 'kling-cn', model: 'kling-video-v4_0', resolution: '720p' }
+      })
+    );
+    // Первой после автоматического выбора идёт 4.5, общая для обеих команд.
+    await userEvent.click(videoModel);
+    const entries = within(await page.findByRole('listbox')).getAllByRole('option');
+    await expect(entries).toHaveLength(3);
+    await expect(entries[1]).toHaveTextContent('kling-video-v4_5_preview');
+    await userEvent.click(entries[1]);
+    await expect(save()).toBeDisabled();
+    await select(labels.videoResolution, '1080p');
+    await waitFor(() => expect(save()).toBeEnabled());
+    await userEvent.click(save());
+    await waitFor(async () =>
+      expect((await window.api.projects.settings(DRAFT_PROJECT)).generation?.video).toMatchObject({
+        provider: 'kling-cn',
+        model: 'kling-video-v4_5_preview',
+        resolution: '1080p'
       })
     );
     await select(labels.imageProvider, 'Kling China Mainland');
@@ -207,7 +242,7 @@ export const RegionalProviders: Story = {
     await waitFor(async () =>
       expect((await window.api.projects.settings(DRAFT_PROJECT)).generation?.image).toMatchObject({ provider: 'kling-cn', model: 'kling-image-v4_0' })
     );
-    await expect(videoModel).toHaveTextContent('kling-video-v4_0');
+    await expect(videoModel).toHaveTextContent('kling-video-v4_5_preview');
   }
 };
 

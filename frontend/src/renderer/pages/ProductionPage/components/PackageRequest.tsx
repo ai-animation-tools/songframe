@@ -1,7 +1,7 @@
 import { productionTexts } from '@shared/texts/production';
 /**
  * Сохранённые параметры запроса и переход к общему подтверждению отправки. Неотправленный запрос видео в разрешении
- * выше пробного показывает совет сначала проверить план пробой в 720p: до вопроса о запросе и после «Отложить».
+ * выше порога показывает совет о пробе до решения об отправке и после «Отложить».
  */
 import type { ReactElement } from 'react';
 import { Accordion, AccordionDetails, AccordionSummary, Alert, AlertTitle, Box, Stack, Table, TableBody, TableCell, TableRow, Typography } from '@mui/material';
@@ -11,7 +11,7 @@ import { AiButton } from '../../../components/AiButton';
 import type { PackageView } from '@shared/types';
 import { ATTEMPT_LABELS, productionInputLabel } from '@shared/production-labels';
 import { MEDIA_PROVIDERS, mediaCommandLabel, normalizeMediaProvider } from '@shared/media-providers';
-import { PROBE_VIDEO_RESOLUTION, probeAdvised } from '@shared/resolution';
+import { probeAdvised } from '@shared/resolution';
 import { LinkedText } from '../../../components/LinkedText';
 import { RequestModelSelection } from './RequestModelSelection';
 import { RequestParameterRows } from '../../../components/RequestParameters';
@@ -138,14 +138,14 @@ export function PackageRequest({
           </Accordion>
           {pkg.request.promptText ? <RequestPrompt text={pkg.request.promptText} looks={pkg.request.savedLooks} lostLooks={pkg.request.lostLooks} /> : null}
           {
-            // Правка идёт по готовому видео в параметрах режима правки: проба в 720p к ней не относится.
+            // Правка идёт по готовому видео в параметрах режима правки: проба в меньшем разрешении к ней не относится.
             pkg.generationMethod !== 'edit' &&
             pkg.request.attemptStatus === 'prepared' &&
             pkg.request.kind !== 'image' &&
             probeAdvised(pkg.request.parameters) ? (
               <Alert severity="warning" sx={{ mt: 1.5 }}>
-                <AlertTitle>{productionTexts.packageRequest.probeTitle({ resolution: PROBE_VIDEO_RESOLUTION })}</AlertTitle>
-                <LinkedText text={productionTexts.packageRequest.probeAdvice({ resolution: PROBE_VIDEO_RESOLUTION })} />
+                <AlertTitle>{productionTexts.packageRequest.probeTitle}</AlertTitle>
+                <LinkedText text={productionTexts.packageRequest.probeAdvice} />
               </Alert>
             ) : null
           }

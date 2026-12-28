@@ -12,6 +12,13 @@ beforeAll(() => {
 afterAll(() => restoreProvider());
 
 describe('Подсказки генерации из возможностей CLI', () => {
+  it.each(['kling', 'kling-cn'])('показывает 4.5 первой только при наличии в каталоге %s', (provider) => {
+    const current = model('kling-video-v4_0', 'image_to_video');
+    const preview = 'kling-video-v4_5_preview';
+    expect(modelOptions([current], 'video', provider)).toEqual([current.id]);
+    expect(modelOptions([current, model(preview, 'text_to_video'), model(preview, 'image_to_video')], 'video', provider)).toEqual([preview, current.id]);
+  });
+
   it('при автоматическом выборе без каталога снимает известное качество, сохраняя чужие настройки', () => {
     const options = { quality: 'xhigh', future: 'saved' };
     expect(optionsForModel(options, [], undefined, ['quality'])).toStrictEqual({ quality: undefined, future: 'saved' });

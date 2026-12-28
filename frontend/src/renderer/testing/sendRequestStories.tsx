@@ -20,6 +20,7 @@ import { createStoryApi, type StoryOptions } from './storybook';
 
 export interface SendRequestOptions {
   provider?: string;
+  video?: { model: string; resolution: string };
   quote?: 'known' | 'observed' | 'unknown' | 'unknownBalance' | 'insufficient' | 'mismatch';
   quotePending?: boolean;
   /** На второй попытке цена неизвестна. Обе оценки возвращает проверка в заданном порядке. */
@@ -83,6 +84,10 @@ export function sendRequestOptions(options: SendRequestOptions = {}): StoryOptio
         const pkg = deliveryPackage(options.inputs === 'references' ? 'image' : 'video', 'prepared', attempt);
         const request = pkg.request!;
         if (options.provider) request.provider = options.provider;
+        if (options.video) {
+          request.model = options.video.model;
+          request.parameters.resolution = options.video.resolution;
+        }
         if (options.inputs === 'references') {
           request.command = 'image_to_image';
           request.parameters.imageCount = 3;

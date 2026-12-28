@@ -158,10 +158,20 @@ export const UnknownPrice: Story = {
 export const RegionalConfirmation: Story = {
   tags: ['ci'],
   name: 'Kling · подтверждение запроса China Mainland с неизвестной ценой',
-  parameters: { songframe: sendRequestOptions({ quote: 'unknown', provider: 'kling-cn' }) },
+  parameters: {
+    songframe: sendRequestOptions({
+      quote: 'unknown',
+      provider: 'kling-cn',
+      video: { model: 'kling-video-v4_5_preview', resolution: '1080p' },
+      inputs: 'frames'
+    })
+  },
   play: async (context) => {
     const dialog = await ready(context);
-    await expect(dialog.getByText(/провайдер Kling China Mainland,/)).toBeVisible();
+    await expect(dialog.getByText(/провайдер Kling China Mainland, команда image_to_video, модель kling-video-v4_5_preview/)).toBeVisible();
+    await expect(dialog.getByRole('row', { name: 'Разрешение 1080p' })).toBeVisible();
+    await expect(dialog.getByRole('row', { name: 'Длительность, с 8' })).toBeVisible();
+    await expect(dialog.getByText(generationTexts.priceAndBalanceUnknown)).toBeVisible();
     await expect(dialog.getByText(labels.paymentDescription({ providerTitle: 'Kling China Mainland' }))).toBeVisible();
     await expect(dialog.getByRole('button', { name: labels.confirm })).toBeDisabled();
     await userEvent.click(dialog.getByRole('button', { name: labels.agree }));

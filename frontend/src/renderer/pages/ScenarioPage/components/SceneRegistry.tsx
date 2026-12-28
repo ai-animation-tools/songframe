@@ -77,7 +77,7 @@ export function SceneRegistry({
   /** Разметка и текст песни: деление плана идёт по началу строки. */
   lines?: readonly TimingLine[];
   lyrics?: readonly LyricsLine[];
-  /** Предел одного запроса видео у провайдера проекта: предупреждение при объединении. */
+  /** Порог предупреждения о длине при объединении планов в секундах. */
   maxVideoSeconds?: number | null;
 }): ReactElement {
   const { shot, shotIndex, updateShot, setBoundary, split, merge, setDelta } = useSceneDraft(scenes, selected, setScenes, setSelected, notify);

@@ -69,16 +69,23 @@ const requestCaps = `{"reports":[{"command":"image_to_video","models":{` +
 func requestWorkflow(t *testing.T, run *goldenRun) *Workflow {
 	t.Helper()
 	t.Cleanup(mediaadapters.Register(mediatest.ID, requestRules{Service: &mediatest.Service{Dir: t.TempDir()}}))
+	return requestWorkflowWithCatalog(t, run, mediatest.ID, requestCaps)
+}
+
+// requestWorkflowWithCatalog подменяет только чтение каталога. Запрос до подтверждения
+// записывает штатный адаптер без обращения к сервису.
+func requestWorkflowWithCatalog(t *testing.T, run *goldenRun, id, catalog string) *Workflow {
+	t.Helper()
 	runTool := func(ctx context.Context, project, name string, args []string) (tools.Result, error) {
 		if name == "media_request" && len(args) > 0 && args[0] == "capabilities" {
 			code := 0
-			return tools.Result{Code: &code, Stdout: requestCaps}, nil
+			return tools.Result{Code: &code, Stdout: catalog}, nil
 		}
 		return tools.RunContext(ctx, project, name, args)
 	}
-	paid, ok := providers.PaidAdapter(mediatest.ID)
+	paid, ok := providers.PaidAdapter(id)
 	if !ok {
-		t.Fatal("нет платного адаптера test")
+		t.Fatalf("нет платного адаптера %s", id)
 	}
 	video := providers.NewPaidMedia(paid, "video", providers.PaidOptions{
 		Catalogs: &providers.Catalogs{Run: runTool}, Run: runTool, ValidateImage: func(string) bool { return true },
@@ -86,7 +93,7 @@ func requestWorkflow(t *testing.T, run *goldenRun) *Workflow {
 	return New(Options{
 		LocalDir: run.local, Agents: run.agents, Run: runTool, Catalog: &providers.Catalogs{Run: runTool},
 		IsScenarioApproved: func(string) bool { return true },
-		VideoMedia:         func(provider string) (*providers.PaidMedia, bool) { return video, provider == mediatest.ID },
+		VideoMedia:         func(provider string) (*providers.PaidMedia, bool) { return video, provider == id },
 		ExtractFrame:       fakeExtractFrame,
 	})
 }

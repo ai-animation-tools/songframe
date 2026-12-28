@@ -344,6 +344,11 @@ const (
 	textModelNoSpeech            = "Модель не принимает срез речи."
 )
 
+// textNoVideoModel называет подключение и причины, по которым запрос не собран.
+func textNoVideoModel(provider, reasons string) string {
+	return "У провайдера «" + provider + "» нет подходящей модели для этого плана. " + reasons
+}
+
 // textModelNoFrame — модель без входа для опоры плана с назначением role.
 func textModelNoFrame(role string, frames int) string {
 	return "Модель не примет опоры плана (" + fmt.Sprint(frames) + "): у неё нет входа «" + role + "»."

@@ -30,13 +30,15 @@ func (r *Request) localResult() bool {
 	return r.ManualResult && (r.GenerationID == nil || *r.GenerationID == "") && r.AttemptStatus != nil && *r.AttemptStatus == "downloaded"
 }
 
-// RetrievalProvider возвращает исходный сервис или пустую строку для уже прикреплённого файла.
+// RetrievalProvider возвращает исходный сервис, если для получения ещё нужна сеть.
 func RetrievalProvider(project, packageDir string) (string, error) {
 	request, err := savedRequest(project, packageDir)
 	if err != nil {
 		return "", err
 	}
-	if request.localResult() {
+	// При обрыве между скачиванием и записью этапа watch проверит сохранённые
+	// оригиналы с диска, без опроса сервиса и без нового входа.
+	if request.AttemptStatus != nil && *request.AttemptStatus == "downloaded" {
 		return "", nil
 	}
 	if !isPaid(request.Provider) {

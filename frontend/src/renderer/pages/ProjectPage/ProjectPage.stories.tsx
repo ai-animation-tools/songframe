@@ -126,6 +126,91 @@ export const ManualVideo: Story = {
   }
 };
 
+/** Один проект использует два подключения. В каталоге второго нет выбранной модели изображений. */
+const regionalProject = (): StoryOptions => {
+  const base = draftDialogOptions(true);
+  return {
+    ...base,
+    createApi: () => {
+      const overrides = base.createApi!() as ApiOverrides;
+      let stored: ProjectSettings = {
+        name: 'Проект с двумя подключениями',
+        animaticVideo: 'animatic.mp4',
+        generation: {
+          image: { provider: 'kling', provider_selected: true, model: 'gpt-image-2.5', resolution: '2k', aspect_ratio: '16:9', outputs: 1 },
+          video: { ...DEFAULT_VIDEO_GENERATION, provider: 'kling', provider_selected: true, model: 'kling-video-v4_0' }
+        }
+      };
+      return {
+        ...overrides,
+        projects: {
+          ...overrides.projects,
+          settings: async () => stored,
+          saveSettings: async (_project, settings) => (stored = settings)
+        },
+        media: {
+          capabilities: async (_project, kind, provider) => ({
+            provider,
+            kind,
+            available: true,
+            checkedAt: '2026-01-01T00:00:00Z',
+            models: [
+              {
+                id: kind === 'video' ? 'kling-video-v4_0' : provider === 'kling' ? 'gpt-image-2.5' : 'kling-image-v4_0',
+                command: kind === 'video' ? 'image_to_video' : 'text_to_image',
+                arguments: { resolution: { allowed: [kind === 'video' ? '1080p' : '2k'] }, aspect_ratio: { allowed: ['16:9'] } },
+                slots: {},
+                limits: {}
+              }
+            ],
+            problems: [],
+            generationVerified: false
+          })
+        }
+      } satisfies ApiOverrides;
+    }
+  };
+};
+
+export const RegionalProviders: Story = {
+  name: 'Kling · отдельный выбор подключений для изображения и видео',
+  tags: ['ci'],
+  parameters: { songframe: regionalProject() },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    const labels = projectTexts.generation;
+    const select = async (name: string, option: string | RegExp) => {
+      await userEvent.click(await canvas.findByRole('combobox', { name }));
+      await userEvent.click(await page.findByRole('option', { name: option }));
+    };
+    const imageModel = await canvas.findByRole('combobox', { name: labels.preferredImageModel });
+    const videoModel = canvas.getByRole('combobox', { name: labels.preferredVideoModel });
+    const save = () => canvas.getByRole('button', { name: commonTexts.save });
+    await select(labels.videoProvider, 'Kling China Mainland');
+    await expect(videoModel).toHaveTextContent('kling-video-v4_0');
+    await expect(imageModel).toHaveTextContent('gpt-image-2.5');
+    await waitFor(() => expect(save()).toBeEnabled());
+    await userEvent.click(save());
+    await waitFor(async () =>
+      expect((await window.api.projects.settings(DRAFT_PROJECT)).generation).toMatchObject({
+        image: { provider: 'kling', model: 'gpt-image-2.5' },
+        video: { provider: 'kling-cn', model: 'kling-video-v4_0' }
+      })
+    );
+    await select(labels.imageProvider, 'Kling China Mainland');
+    await waitFor(() => expect(imageModel).toHaveTextContent(labels.modelChoice({ model: 'gpt-image-2.5', available: false })));
+    await expect(save()).toBeDisabled();
+    await select(labels.preferredImageModel, /^kling-image-v4_0/);
+    await waitFor(() => expect(save()).toBeEnabled());
+    await userEvent.click(save());
+    await waitFor(async () =>
+      expect((await window.api.projects.settings(DRAFT_PROJECT)).generation?.image).toMatchObject({ provider: 'kling-cn', model: 'kling-image-v4_0' })
+    );
+    await expect(videoModel).toHaveTextContent('kling-video-v4_0');
+  }
+};
+
 /** Сохранённая модель, которой нет в каталоге: ответ провайдера задерживается, пока история его не отпустит. */
 let releaseImageCapabilities: () => void = () => undefined;
 const pendingImageCapabilitiesOptions = (): StoryOptions => {

@@ -210,6 +210,7 @@ func (s *ProductionService) Quote(ctx context.Context, project, packageDir, expe
 // Submit — платная отправка по показанной оценке; новое согласие на каждую отправку.
 func (s *ProductionService) Submit(ctx context.Context, project, packageDir, expectedSha, decisionToken, quoteToken, unknownCostConsentToken string) (jobs.Info, error) {
 	if err := s.packageAccess(ctx, project, packageDir); err != nil {
+		s.production.DiscardQuote(quoteToken)
 		return jobs.Info{}, err
 	}
 	if err := s.idle(project, packageDir); err != nil {

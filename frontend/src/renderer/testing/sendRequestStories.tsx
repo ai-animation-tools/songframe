@@ -19,6 +19,7 @@ import { DELIVERY_PROJECT, deliveryJob, deliveryPackage, deliveryQuote } from '.
 import { createStoryApi, type StoryOptions } from './storybook';
 
 export interface SendRequestOptions {
+  provider?: string;
   quote?: 'known' | 'observed' | 'unknown' | 'unknownBalance' | 'insufficient' | 'mismatch';
   quotePending?: boolean;
   /** На второй попытке цена неизвестна. Обе оценки возвращает проверка в заданном порядке. */
@@ -81,6 +82,7 @@ export function sendRequestOptions(options: SendRequestOptions = {}): StoryOptio
       const initial = (attempt = '01'): PackageView => {
         const pkg = deliveryPackage(options.inputs === 'references' ? 'image' : 'video', 'prepared', attempt);
         const request = pkg.request!;
+        if (options.provider) request.provider = options.provider;
         if (options.inputs === 'references') {
           request.command = 'image_to_image';
           request.parameters.imageCount = 3;

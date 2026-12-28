@@ -4,7 +4,7 @@ import type { ImageGenerationSettings, VideoGenerationSettings } from './types';
 
 /**
  * Поля, которые задаёт сам проект и которые не зависят от провайдера: требования к клипу и к оригиналам.
- * Перечислены именно они: любое другое поле (модель, параметры запроса, options, будущие поля провайдера) при смене провайдера сбрасывается.
+ * Остальные параметры относятся к сервису, при переходе к другому сервису они сбрасываются.
  */
 export const PROJECT_GENERATION_FIELDS: Readonly<Record<MediaKind, readonly string[]>> = {
   // Разрешение, пропорции и правило длительности — требования к видео клипа; провайдер их только проверяет.
@@ -19,6 +19,9 @@ export function switchGenerationProvider<T extends VideoGenerationSettings | Ima
   // Значения по умолчанию не перекрывают поля проекта: провайдер получает требования проекта как есть.
   const defaults = info?.requestParameters ? (info.defaults[kind] ?? {}) : {};
   const next: Record<string, unknown> = { ...defaults, ...kept, provider, provider_selected: true };
+  // При смене подключения того же сервиса сохраняем и конкретную модель, и явный автоматический выбор.
+  // Недоступный ID останется виден в форме до выбора пользователем другой модели.
+  if (info?.modelFamily && info.modelFamily === mediaProviderInfo(value.provider, kind)?.modelFamily) next.model = value.model;
   // Сохранение сливает форму с файлом и удаляет только поля, явно переданные как undefined
   // (projects.saveSettings): сброшенное поле прежнего провайдера без такой пометки вернулось бы из файла.
   const dropped = Object.fromEntries(

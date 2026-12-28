@@ -9,6 +9,8 @@ import RestoreIcon from '@mui/icons-material/Restore';
 import { useApp } from '../../../state';
 import { OFFLINE_MESSAGE } from '../../../network';
 import { aiActionProblem } from '@shared/ai-access';
+import { ExternalLink } from '../../../components/ExternalLink';
+import { SlottedText } from '../../../components/SlottedText';
 import { ActionButton } from '../../../components/ActionButton';
 import { BUSY_REASON } from '../constants';
 import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
@@ -70,8 +72,10 @@ export function PackageResume({
   const kind = request.kind === 'image' ? 'image' : 'video';
   const provider = mediaProviderInfo(normalizeMediaProvider(request.provider), kind);
   const title = provider?.title ?? request.provider ?? productionTexts.packageResume.service;
+  const history = provider?.generationHistory ?? productionTexts.packageResume.history({ title });
   // Доступность нового исполнителя не определяет вход в исходный сервис. Его проверит Go при получении.
-  const local = request.manualResult && !request.generationId && request.attemptStatus === 'downloaded';
+  // После записи последнего оригинала остаётся локальная проверка и переход к приёмке.
+  const local = request.attemptStatus === 'downloaded' && (request.manualResult || !!request.generationId);
   const unavailable = local
     ? null
     : online === false
@@ -112,10 +116,10 @@ export function PackageResume({
             ) : (
               <>
                 {' '}
-                {productionTexts.packageResume.unknownDescription({
-                  title,
-                  history: provider?.generationHistory ?? productionTexts.packageResume.history({ title })
-                })}
+                <SlottedText
+                  text={productionTexts.packageResume.unknownDescription({ title, history: '{history}' })}
+                  slots={{ history: provider?.generationHistoryUrl ? <ExternalLink href={provider.generationHistoryUrl}>{history}</ExternalLink> : history }}
+                />
                 <br />
                 {productionTexts.packageResume.recoveryDescription}
               </>

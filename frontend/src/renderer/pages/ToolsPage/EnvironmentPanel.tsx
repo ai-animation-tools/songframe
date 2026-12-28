@@ -49,7 +49,9 @@ export function EnvironmentPanel({ tab }: { tab: 'overview' | 'components' | 'di
         return next;
       });
     };
-    if (!authenticated) return apply(null);
+    // После смены аккаунта подтверждённый вход может появиться раньше ответа о новом остатке.
+    apply(null);
+    if (!authenticated) return;
     // Недоступный остаток не ошибка: строка просто не показывается.
     void Promise.resolve()
       .then(() => window.api.environment.providerBalance(provider))

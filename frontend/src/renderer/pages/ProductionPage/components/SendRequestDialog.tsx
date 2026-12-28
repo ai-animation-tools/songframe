@@ -131,7 +131,7 @@ export function SendRequestDialog({
               shot: pkg.shot,
               image: pkg.request.kind === 'image' && pkg.request.frameId,
               frameId: pkg.request.frameId,
-              provider: pkg.request.provider,
+              provider: providerInfo?.title ?? pkg.request.provider,
               command: pkg.request.command,
               model: pkg.request.model
             })}

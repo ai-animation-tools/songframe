@@ -118,6 +118,8 @@ func (c *Client) Listen(state string) (*CallbackServer, error) {
 
 // LoginOptions — параметры входа в браузере.
 type LoginOptions struct {
+	// ReadOnly ограничивает проверку входа чтением каталога и остатка.
+	ReadOnly bool
 	// Timeout — ожидание подтверждения; 0 — LoginTimeout.
 	Timeout time.Duration
 	// Report получает строки «AUTHORIZE_URL <адрес>» и «BROWSER_NOT_OPENED»: приложение
@@ -149,6 +151,9 @@ func (c *Client) Login(ctx context.Context, options LoginOptions) (*toolrt.Dict,
 	endpoints, err := c.Discover(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if options.ReadOnly {
+		endpoints.Scope = "generation.read account.credit.read"
 	}
 	clientID, err := c.register(ctx, endpoints)
 	if err != nil {
@@ -227,15 +232,16 @@ func (c *Client) Login(ctx context.Context, options LoginOptions) (*toolrt.Dict,
 	}
 	var previous *toolrt.Dict
 	if err := c.withCredentialsLock(func() error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		previous = c.ReadCredentials()
 		return c.WriteCredentials(record)
 	}); err != nil {
 		return nil, err
 	}
 	if previous != nil && !toolrt.Equal(previous.Value("refresh_token"), record.Value("refresh_token")) {
-		if err := c.revoke(ctx, previous); err != nil {
-			return nil, err
-		}
+		_ = c.revoke(ctx, previous)
 	}
 	return record, nil
 }

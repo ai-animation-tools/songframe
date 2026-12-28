@@ -126,16 +126,16 @@ func frameSlots(count int) []string {
 // Environment — строка страницы «Инструменты»: клиент входит в поставку (отдельной программы нет),
 // поэтому проверка только отмечает его наличие; состояние входа страница узнаёт отдельным
 // запросом providerAuth. title — название из реестра провайдеров.
-func Environment(title string) mediaapi.Environment {
+func Environment(id, title string) mediaapi.Environment {
 	bundled := true
 	return mediaapi.Environment{
 		Checks: []mediaapi.EnvironmentCheck{{
-			ID: ID, Label: title, Hint: environmentHint, ProductionOnly: true, Detail: mediaapi.TextEnvironmentWaiting,
-			Status: "pending", Bundled: &bundled, LoginProvider: ID,
+			ID: id, Label: title, Hint: environmentHint, ProductionOnly: true, Detail: mediaapi.TextEnvironmentWaiting,
+			Status: "pending", Bundled: &bundled, LoginProvider: id,
 		}},
 		Run: func(_ context.Context, update func(string, mediaapi.EnvironmentUpdate)) {
 			ok, detail, elapsed := true, mediaapi.TextBundledClient, 0
-			update(ID, mediaapi.EnvironmentUpdate{Status: "done", OK: &ok, Detail: &detail, ElapsedMs: &elapsed})
+			update(id, mediaapi.EnvironmentUpdate{Status: "done", OK: &ok, Detail: &detail, ElapsedMs: &elapsed})
 		},
 	}
 }

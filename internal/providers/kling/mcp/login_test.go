@@ -34,6 +34,8 @@ type authServer struct {
 	challenge string
 	issued    int
 	refreshes int
+	resources []string
+	deny      bool
 	revoked   []string
 	requests  []string
 }
@@ -60,6 +62,11 @@ func (s *authServer) serve(writer http.ResponseWriter, request *http.Request) {
 	case "/auth/register":
 		answer(201, `{"client_id": "songframe-test"}`)
 	case "/auth/token":
+		s.resources = append(s.resources, request.PostForm.Get("resource"))
+		if s.deny {
+			answer(400, `{"error":"invalid_grant"}`)
+			return
+		}
 		switch request.PostForm.Get("grant_type") {
 		case "authorization_code":
 			sum := sha256.Sum256([]byte(request.PostForm.Get("code_verifier")))
@@ -90,7 +97,7 @@ func (s *authServer) browser(t *testing.T) func(string) error {
 			return err
 		}
 		query := parsed.Query()
-		if parsed.Path != "/auth/authorize" || query.Get("code_challenge_method") != "S256" || query.Get("resource") != s.URL+"/mcp" {
+		if parsed.Path != "/auth/authorize" || query.Get("code_challenge_method") != "S256" || query.Get("resource") != s.URL+"/mcp/plugin" {
 			t.Errorf("адрес авторизации: %s", authorize)
 		}
 		s.mu.Lock()
@@ -166,7 +173,7 @@ func TestLoginWaitFailures(t *testing.T) {
 			server.mu.Lock()
 			defer server.mu.Unlock()
 			if !slices.Equal(server.requests, []string{
-				"GET /.well-known/oauth-protected-resource",
+				"GET /.well-known/oauth-protected-resource/mcp/plugin",
 				"GET /.well-known/oauth-authorization-server/auth",
 				"GET /auth/.well-known/oauth-authorization-server",
 				"POST /auth/register",
@@ -256,5 +263,106 @@ func TestParallelRefreshOnce(t *testing.T) {
 	}
 	if server.refreshes != 1 {
 		t.Errorf("обновлений токена: %d, ожидалось 1", server.refreshes)
+	}
+}
+
+// Повторный запуск открывает оба входа, обновляет каждый токен на своём ресурсе.
+// Неподтверждённый повторный вход и выход на стороне сервиса не затрагивают соседа.
+func TestRegionalLogin(t *testing.T) {
+	global, cn := newAuthServer(t), newAuthServer(t)
+	dir := t.TempDir()
+	old := &Client{StateDir: dir, BaseURL: global.URL, LoginPorts: []int{0}}
+	if err := old.WriteCredentials(recordFor(old)); err != nil {
+		t.Fatal(err)
+	}
+	mainland := &Client{StateDir: dir, BaseURL: cn.URL, Mainland: true, LoginPorts: []int{0}}
+	login := func(c *Client, s *authServer) error {
+		_, err := c.Login(t.Context(), LoginOptions{Timeout: 3 * time.Second, OpenBrowser: s.browser(t)})
+		return err
+	}
+	if err := login(mainland, cn); err != nil {
+		t.Fatal(err)
+	}
+	old = &Client{StateDir: dir, BaseURL: global.URL, LoginPorts: []int{0}}
+	mainland = &Client{StateDir: dir, BaseURL: cn.URL, Mainland: true}
+	if old.CredentialsPath() == mainland.CredentialsPath() || len(global.revoked)+len(cn.revoked) != 0 {
+		t.Fatal("чужой вход заменён")
+	}
+	for _, c := range []*Client{old, mainland} {
+		if _, err := c.Refresh(t.Context(), c.ReadCredentials().Value("access_token")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !slices.Equal(global.resources, []string{global.URL + "/mcp"}) || !slices.Equal(cn.resources, []string{cn.URL + "/mcp/plugin", cn.URL + "/mcp/plugin"}) {
+		t.Fatal("ошибка ресурса входа или обновления")
+	}
+	before := old.ReadCredentials()
+	global.mu.Lock()
+	global.deny = true
+	global.mu.Unlock()
+	if login(old, global) == nil || !toolrt.Equal(before, old.ReadCredentials()) || len(global.revoked) != 0 {
+		t.Fatal("ошибка обмена уничтожила вход")
+	}
+	if _, err := old.Refresh(t.Context(), before.Value("access_token")); !IsAuthRequired(err) {
+		t.Fatal(err)
+	}
+	if mainland.ReadCredentials().Value("access_token") != "access-2" {
+		t.Fatal("потерян вход CN")
+	}
+	global.mu.Lock()
+	global.deny = false
+	global.mu.Unlock()
+	if err := login(old, global); err != nil {
+		t.Fatal(err)
+	}
+	if old.ReadCredentials().Value("resource") != global.URL+"/mcp/plugin" || len(global.revoked) != 1 || len(cn.revoked) != 0 {
+		t.Fatal("неверная замена авторизации Global")
+	}
+}
+
+// Чужой ресурс или адрес обновления не должен получить секрет при чтении записи другого сервера.
+func TestWrongResource(t *testing.T) {
+	for _, field := range []string{"resource", "token_endpoint", "revocation_endpoint", "discovery"} {
+		t.Run(field, func(t *testing.T) {
+			foreign := newAuthServer(t)
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if field != "discovery" || r.URL.Path != "/.well-known/oauth-protected-resource/mcp/plugin" {
+					t.Errorf("лишний вызов %s", r.URL.Path)
+				}
+				fmt.Fprintf(w, `{"resource":%q,"authorization_servers":[%q]}`, foreign.URL+"/mcp/plugin", foreign.URL+"/auth")
+			}))
+			defer server.Close()
+			c := testClient(t, server.URL)
+			record := recordFor(c)
+			switch field {
+			case "discovery":
+				if _, err := c.Discover(t.Context()); err == nil {
+					t.Fatal("принят чужой ресурс")
+				}
+			case "revocation_endpoint":
+				record.Set(field, foreign.URL+"/auth/revoke")
+				if err := c.revoke(t.Context(), record); err != nil {
+					t.Fatal(err)
+				}
+			default:
+				record.Set(field, foreign.URL+"/mcp/plugin")
+				if err := c.WriteCredentials(record); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := c.Refresh(t.Context(), "access-1"); err == nil {
+					t.Fatal("принят чужой адрес")
+				}
+				if field == "resource" {
+					if _, err := c.NewSession(time.Second, nil).Initialize(t.Context()); !IsAuthRequired(err) {
+						t.Fatal(err)
+					}
+				}
+			}
+			foreign.mu.Lock()
+			defer foreign.mu.Unlock()
+			if len(foreign.requests) != 0 {
+				t.Fatal("запрос к чужому серверу")
+			}
+		})
 	}
 }

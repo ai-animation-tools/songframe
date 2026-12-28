@@ -108,6 +108,6 @@ func GoldenMessages(reference bool) map[string]string {
 	messages := generationMessages(textsFor(reference))
 	messages["referenceNotReady"] = textReferenceNotReady
 	// Состав и порядок провайдеров заданы независимо от обхода реестра.
-	messages["imageProviderRequired"] = textImageProviderRequired([]string{"Kling", "Codex", "Тестовый сервис", "Тестовый агент изображений"})
+	messages["imageProviderRequired"] = textImageProviderRequired([]string{"Kling Global", "Kling China Mainland", "Codex", "Тестовый сервис", "Тестовый агент изображений"})
 	return messages
 }

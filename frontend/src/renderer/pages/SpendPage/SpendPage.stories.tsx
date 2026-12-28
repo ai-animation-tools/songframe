@@ -105,6 +105,41 @@ export const Regular: Story = {
   }
 };
 
+export const RegionalCharges: Story = {
+  name: 'Kling · опора и видео оплачены через разные подключения',
+  tags: ['ci'],
+  parameters: {
+    songframe: options({
+      rows: [
+        spendRow({ id: 'image', kind: 'image', provider: 'kling', amount: 10, usd: null }),
+        spendRow({ id: 'video', kind: 'video', provider: 'kling-cn', amount: 120, usd: null })
+      ],
+      shots: {
+        M01: {
+          ...emptySpend(),
+          attempts: 1,
+          images: 1,
+          videos: 1,
+          entries: [
+            spendEntry('M01', { kind: 'image', provider: 'kling', amount: 10, unit: 'credits', accepted: true }),
+            spendEntry('M01', { kind: 'video', provider: 'kling-cn', amount: 120, unit: 'credits', accepted: true })
+          ]
+        }
+      }
+    })
+  },
+  play: async ({ canvasElement }) => {
+    const screen = body(canvasElement);
+    const row = await screen.findByTestId('spend-group');
+    await expect(row).toHaveTextContent('10 кредитов (Kling Global)');
+    await expect(row).toHaveTextContent('120 кредитов (Kling China Mainland)');
+    await userEvent.click(screen.getByRole('button', { name: texts.table.openSpend({ shot: 'M01' }) }));
+    const dialog = within(await screen.findByRole('dialog', { name: productionTexts.shotSpend.title({ shot: 'M01' }) }));
+    await expect(await dialog.findByText(productionTexts.shotSpend.imageSent({ source: 'Kling Global' }))).toBeVisible();
+    await expect(await dialog.findByText(productionTexts.shotSpend.videoSent({ source: 'Kling China Mainland' }))).toBeVisible();
+  }
+};
+
 export const Sorting: Story = {
   name: 'Таблица · сортировка по колонкам, кастинг и вне приложения в конце',
   tags: ['ci'],

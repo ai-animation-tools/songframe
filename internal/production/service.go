@@ -23,8 +23,10 @@ import (
 	"songframe/internal/dynvalue"
 	"songframe/internal/exportbundle"
 	"songframe/internal/jobs"
+	"songframe/internal/mediaapi"
 	"songframe/internal/mediafile"
 	"songframe/internal/mediaproviders"
+	"songframe/internal/mediarequest"
 	"songframe/internal/projectfile"
 	"songframe/internal/projectfs"
 	"songframe/internal/promptlog"
@@ -65,6 +67,7 @@ type quoteRecord struct {
 	project       string
 	directory     string
 	decisionToken string
+	connection    mediaapi.OrderConnection
 	quote         Quote
 	issued        uint64
 }
@@ -446,6 +449,10 @@ func (s *Service) Quote(project, packageDir, expectedSha, decisionToken string) 
 	if err != nil {
 		return Quote{}, err
 	}
+	connection, err := mediarequest.Connection(context.Background(), *view.Request.Provider)
+	if err != nil {
+		return Quote{}, err
+	}
 	price := s.price(project, view.Request.Dir)
 	current, err := s.ready(project, directory, expectedSha, decisionToken)
 	if err != nil {
@@ -475,7 +482,7 @@ func (s *Service) Quote(project, packageDir, expectedSha, decisionToken string) 
 		delete(s.quotes, token)
 	}
 	if !newer {
-		s.quotes[quote.Token] = &quoteRecord{project: root, directory: directory, decisionToken: current.DecisionToken, quote: quote, issued: issued}
+		s.quotes[quote.Token] = &quoteRecord{project: root, directory: directory, decisionToken: current.DecisionToken, quote: quote, connection: connection, issued: issued}
 	}
 	return quote, nil
 }
@@ -1040,10 +1047,10 @@ func orderFailure(action, requestDir string, result tools.Result, message string
 
 // paidStep — шаг платной отправки, записанный в журнал отправок проекта (internal/promptlog):
 // промпт, параметры и входы запроса до отправки, ответ сервиса или причина сбоя после.
-func paidStep(project, requestDir string, place *promptlog.Place, step jobs.Step) jobs.Step {
+func paidStep(project, requestDir string, connection mediaapi.OrderConnection, place *promptlog.Place, step jobs.Step) jobs.Step {
 	run := step.Run
 	step.Run = func(ctx context.Context, stepContext *jobs.StepContext) error {
-		return promptlog.PaidSubmit(ctx, project, requestDir, place, stepContext.JobID(), func() error { return run(ctx, stepContext) })
+		return promptlog.PaidSubmit(ctx, project, requestDir, place, stepContext.JobID(), func() error { return run(mediarequest.WithConnection(ctx, connection), stepContext) })
 	}
 	return step
 }
@@ -1070,6 +1077,14 @@ func (s *Service) paidMedia(provider *string, kind string) (*providers.PaidMedia
 		return nil, errors.New(textAdapterMissing(provider))
 	}
 	return media, nil
+}
+
+// DiscardQuote отзывает одноразовое согласие, если проверка доступа в приложении
+// отклонила отправку до входа в Submit.
+func (s *Service) DiscardQuote(token string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.quotes, token)
 }
 
 // ErrQuoteRequired возвращается, когда нет подходящего одноразового подтверждения.
@@ -1126,6 +1141,13 @@ func (s *Service) Submit(project, packageDir, expectedSha, decisionToken, quoteT
 	if err := looksBlocked(looks); err != nil {
 		return jobs.Info{}, err
 	}
+	connection, err := mediarequest.Connection(context.Background(), *view.Request.Provider)
+	if err != nil {
+		return jobs.Info{}, err
+	}
+	if connection != record.connection {
+		return jobs.Info{}, mediaapi.ErrConnectionChanged
+	}
 	price := s.price(project, view.Request.Dir)
 	fresh, err := s.ready(project, directory, expectedSha, decisionToken)
 	if err != nil {
@@ -1178,7 +1200,7 @@ func (s *Service) Submit(project, packageDir, expectedSha, decisionToken, quoteT
 		}
 		steps := []jobs.Step{
 			s.toolStep(project, "shot_workflow", []string{"check", "--dir", directory}, textVerifyMaterialsStep, false, nil),
-			paidStep(project, requestDir, &promptlog.Place{Page: "production", Shot: fresh.Shot},
+			paidStep(project, requestDir, connection, &promptlog.Place{Page: "production", Shot: fresh.Shot},
 				s.toolStep(project, "media_request", submitArgs, textSubmitStep, false, func(context.Context) error { return requireFrameOrigins(project, directory) })),
 			s.toolStep(project, "cost_check", append([]string{"learn", "--work-dir", requestDir}, s.pricingArgs()...), textRecordChargeStep, true, nil),
 			// Журнал расходов получает отправку сразу: сбой его записи не отменяет оплаченную отправку,

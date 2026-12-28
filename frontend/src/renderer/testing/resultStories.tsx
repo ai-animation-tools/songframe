@@ -42,7 +42,7 @@ export function receivedPackage(kind: 'video' | 'image' = 'video', options: { qu
 
 export function receivingPackage(
   status = 'running',
-  options: { kind?: 'video' | 'image'; unknown?: boolean; partial?: boolean; manual?: boolean } = {}
+  options: { kind?: 'video' | 'image'; provider?: string; unknown?: boolean; partial?: boolean; manual?: boolean } = {}
 ): PackageView {
   const pkg = deliveryPackage(options.kind ?? 'video', 'submitted');
   return {
@@ -50,10 +50,12 @@ export function receivingPackage(
     stageLabel: status === 'failed' ? productionTexts.attemptLabels.failed : pkg.stageLabel,
     request: {
       ...pkg.request!,
+      provider: options.provider ?? pkg.request!.provider,
       attemptStatus: status,
       generationId: options.unknown || options.manual ? null : pkg.request!.generationId,
       manualResult: !!options.manual,
-      downloads: options.partial || options.manual ? [`${pkg.request!.dir}/original-1/${options.kind === 'image' ? 'story-image.png' : 'story-video.mp4'}`] : []
+      downloads:
+        options.partial || status === 'downloaded' ? [`${pkg.request!.dir}/original-1/${options.kind === 'image' ? 'story-image.png' : 'story-video.mp4'}`] : []
     }
   };
 }

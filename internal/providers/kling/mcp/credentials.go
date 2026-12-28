@@ -3,13 +3,12 @@ package mcp
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"time"
 
 	"songframe/internal/toolrt"
 )
 
-// Записи входа: `<каталог состояния>/providers/kling/credentials.json` с полями client_id,
+// Записи входа: `<каталог состояния>/providers/<id>/credentials.json` с полями client_id,
 // access_token, refresh_token, expires_at (секунды Unix, 0 — срок неизвестен), token_endpoint,
 // revocation_endpoint, resource, scope. Запись хранится словарём toolrt, чтобы порядок ключей
 // и байты файла (JSON с отступом 2) совпадали с эталонами.
@@ -17,7 +16,29 @@ import (
 // CredentialsPath — путь записи входа в каталоге состояния, вне проекта и вне файлов
 // официального CLI.
 func (c *Client) CredentialsPath() string {
-	return filepath.Join(c.StateDir, "providers", ProviderID, "credentials.json")
+	return filepath.Join(c.StateDir, "providers", c.Provider(), "credentials.json")
+}
+
+// Provider — ключ подключения в реестре и каталоге состояния.
+func (c *Client) Provider() string {
+	if c.Mainland {
+		return ChinaID
+	}
+	return ProviderID
+}
+
+// resource проверяет принадлежность записи подключению до передачи любого токена.
+// Global с исходным входом продолжает работать на том же ресурсе.
+func (c *Client) resource(record *toolrt.Dict) (string, error) {
+	base := c.baseURL()
+	target := record.Value("resource")
+	if target == base+pluginPath {
+		return base + pluginPath, nil
+	}
+	if !c.Mainland && (target == nil || target == base+"/mcp") {
+		return base + "/mcp", nil
+	}
+	return "", &AuthRequiredError{LoginRequired}
 }
 
 // ReadCredentials — запись с непустым access_token или nil. Отсутствующий,
@@ -31,20 +52,10 @@ func (c *Client) ReadCredentials() *toolrt.Dict {
 	return record
 }
 
-// WriteCredentials — атомарная замена через временный файл с правами
-// 0600 и явные права 0600 там, где ОС их поддерживает (в Windows права наследуются от каталога
-// профиля пользователя).
+// WriteCredentials заменяет запись атомарно. WriteJSONAtomic задаёт права 0600
+// на временном файле до замены, поэтому ошибка записи сохраняет прежний вход.
 func (c *Client) WriteCredentials(record *toolrt.Dict) error {
-	path := c.CredentialsPath()
-	if err := toolrt.WriteJSONAtomic(path, record); err != nil {
-		return err
-	}
-	if runtime.GOOS != "windows" {
-		if err := os.Chmod(path, 0o600); err != nil {
-			return toolrt.OSErrorFrom(err, path)
-		}
-	}
-	return nil
+	return toolrt.WriteJSONAtomic(c.CredentialsPath(), record)
 }
 
 // lockWait — ожидание блокировки в Windows (в Linux flock ждёт без срока).

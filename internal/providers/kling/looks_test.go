@@ -270,3 +270,5 @@ func TestLookRequest(t *testing.T) {
 		t.Fatalf("аргумент: %s = %v", name, value)
 	}
 }
+
+func (*lookSession) Resource() string { return "https://example.invalid/mcp" }

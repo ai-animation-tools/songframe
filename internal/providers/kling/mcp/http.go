@@ -27,6 +27,9 @@ const (
 	Title = "Kling"
 	// ProviderID — id провайдера и имя папки в каталоге состояния.
 	ProviderID = "kling"
+	// ChinaID отделяет профиль China Mainland от Global.
+	ChinaID    = "kling-cn"
+	pluginPath = "/mcp/plugin"
 	// DefaultBaseURL — адрес сервера.
 	DefaultBaseURL = "https://kling.ai"
 	// BaseURLEnv подменяет адрес сервера только для тестов с локальным поддельным сервером.
@@ -69,6 +72,8 @@ var LoginRequired = "Войдите в " + Title + " на странице «И�
 type Client struct {
 	// StateDir — каталог состояния приложения.
 	StateDir string
+	// Mainland выбирает сервер и отдельную запись входа China Mainland.
+	Mainland bool
 	// BaseURL — адрес сервера; пусто — переменная окружения или DefaultBaseURL.
 	BaseURL string
 	// DebugFile — файл отладки; пусто — переменная окружения DebugEnv.
@@ -90,6 +95,9 @@ func NewClient(stateDir string) *Client { return &Client{StateDir: stateDir} }
 // baseURL — адрес без завершающих «/».
 func (c *Client) baseURL() string {
 	value := c.BaseURL
+	if value == "" && c.Mainland {
+		return "https://klingai.com"
+	}
 	if value == "" {
 		value = os.Getenv(BaseURLEnv)
 	}

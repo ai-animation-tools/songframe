@@ -41,6 +41,7 @@ func New(stateDir string) *Adapter { return &Adapter{Client: mcp.NewClient(state
 
 // session — то, что адаптеру нужно от сеанса MCP (*mcp.Session).
 type session interface {
+	Resource() string
 	Initialize(ctx context.Context) (any, error)
 	Tools(ctx context.Context) ([]any, error)
 	Call(ctx context.Context, name string, arguments *toolrt.Dict, timeout time.Duration, traceID any) (any, error)

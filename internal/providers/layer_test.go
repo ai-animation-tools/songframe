@@ -286,21 +286,21 @@ func TestCheckEnvironmentRowsAndGit(t *testing.T) {
 	for _, check := range checks {
 		ids = append(ids, check.ID)
 	}
-	// Kling и test — строки платных провайдеров в порядке реестра, затем Git и Git LFS.
-	if strings.Join(ids, ",") != "kling,test,git,git-lfs" {
+	// Оба подключения Kling и test — строки платных провайдеров в порядке реестра, затем Git и Git LFS.
+	if strings.Join(ids, ",") != "kling,kling-cn,test,git,git-lfs" {
 		t.Fatalf("строки %v", ids)
 	}
-	gitRow := checks[2]
+	gitRow := checks[3]
 	if !gitRow.OK || gitRow.Detail != "git version 2.43.0" || gitRow.Status != "done" || gitRow.External == nil || !*gitRow.External || gitRow.ElapsedMs == nil {
 		t.Fatalf("git %+v", gitRow)
 	}
 	// Деталь Git LFS — первая непустая строка вывода git lfs version.
-	lfs := checks[3]
+	lfs := checks[4]
 	if !lfs.OK || lfs.Detail != "git-lfs/3.4.1 (GitHub; linux amd64; go 1.22.2)" || lfs.Label != "Git LFS" || lfs.Hint != textGitLfsHint ||
 		!lfs.ProductionOnly || lfs.External == nil || !*lfs.External || lfs.Status != "done" || lfs.ElapsedMs == nil {
 		t.Fatalf("git lfs %+v", lfs)
 	}
-	if len(progress) < 8 || progress[0].Status != "pending" {
+	if len(progress) < 10 || progress[0].Status != "pending" {
 		t.Fatalf("прогресс %+v", progress)
 	}
 	checkCalls(log, true)
@@ -317,10 +317,10 @@ func TestCheckEnvironmentRowsAndGit(t *testing.T) {
 			t.Fatalf("проверка %s: %v, %v", command, rows, err)
 		}
 		for i, detail := range []string{gitDetail, lfsDetail} {
-			row := rows[i+2]
-			if row.ID != ids[i+2] || row.OK || row.Status != "done" || row.ElapsedMs == nil || *row.ElapsedMs < 0 ||
+			row := rows[i+3]
+			if row.ID != ids[i+3] || row.OK || row.Status != "done" || row.ElapsedMs == nil || *row.ElapsedMs < 0 ||
 				row.External == nil || !*row.External || !row.ProductionOnly || row.LoginProvider != "" {
-				t.Fatalf("отказ %s: %+v", ids[i+2], row)
+				t.Fatalf("отказ %s: %+v", ids[i+3], row)
 			}
 			if row.Detail != detail || detail == "" {
 				t.Fatalf("%s: получено %q, ожидалось %q", row.ID, row.Detail, detail)
@@ -386,7 +386,7 @@ func TestCapabilitiesDispatch(t *testing.T) {
 	unchanged := watchFiles(t, project)
 	calls := 0
 	layer := NewLayer(Options{Catalogs: &Catalogs{Run: catalogRun(0, &calls)}})
-	for _, provider := range []string{"kling", "test"} {
+	for _, provider := range []string{"kling", "kling-cn", "test"} {
 		caps, err := layer.Capabilities(t.Context(), project, "audio", provider)
 		if !errors.Is(err, errMediaKindUnknown) || !reflect.DeepEqual(caps, mediaapi.Capabilities{}) || calls != 0 {
 			t.Fatalf("вид медиа: %+v, ошибка %v, вызовов %d", caps, err, calls)

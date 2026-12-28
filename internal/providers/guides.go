@@ -25,6 +25,9 @@ func Guide(kind string, provider any) (string, bool) {
 		return "", false
 	}
 	info, _ := mediaproviders.Lookup(id)
+	if info.GuideID != "" {
+		id, info.Title = info.GuideID, info.GuideTitle
+	}
 	data, err := resources.ProviderDoc(kind, id)
 	if err != nil {
 		return "", false

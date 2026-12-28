@@ -6556,7 +6556,7 @@
         "problems": [],
         "generationVerified": false
       },
-      "error": "Нет совместимой модели Kling для команды image_to_video. vid-a: Модель vid-a не объявлена для команды image_to_video. kv: Начальный кадр 1000×1000 не совпадает с пропорциями проекта  16:9  (aspect_ratio); ролик вышел бы другого формата. Используйте опору с пропорциями  16:9 ."
+      "error": "Нет совместимой модели Kling Global для команды image_to_video. vid-a: Модель vid-a не объявлена для команды image_to_video. kv: Начальный кадр 1000×1000 не совпадает с пропорциями проекта  16:9  (aspect_ratio); ролик вышел бы другого формата. Используйте опору с пропорциями  16:9 ."
     },
     {
       "name": "kling-frame-ratio-other",
@@ -6777,7 +6777,7 @@
         "problems": [],
         "generationVerified": false
       },
-      "error": "Нет совместимой модели Kling для команды image_to_video. vid-a: Модель vid-a не объявлена для команды image_to_video. kv: Параметр aspect_ratio=\"16:9\" должен совпадать с настройкой проекта \"1:1\"."
+      "error": "Нет совместимой модели Kling Global для команды image_to_video. vid-a: Модель vid-a не объявлена для команды image_to_video. kv: Параметр aspect_ratio=\"16:9\" должен совпадать с настройкой проекта \"1:1\"."
     },
     {
       "name": "required-parameter-missing",
@@ -7833,7 +7833,7 @@
     "checks": [
       {
         "id": "kling",
-        "label": "Kling",
+        "label": "Kling Global",
         "hint": "Клиент входит в поставку. Войдите кнопкой входа в браузере; без сети состояние входа не определяется.",
         "productionOnly": true,
         "ok": false,

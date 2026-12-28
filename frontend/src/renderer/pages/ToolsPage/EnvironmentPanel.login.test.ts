@@ -178,6 +178,24 @@ describe('«Инструменты» после возврата к входу',
     expect(cancelLogin).not.toHaveBeenCalled();
   });
 
+  it('после смены аккаунта не показывает прежний остаток, пока сервис отвечает на новый запрос', async () => {
+    const next = deferred<ProviderBalance | null>();
+    const previous = { credits: 50, checkedAt: '2026-10-25T10:00:00Z' };
+    const current = { credits: 7, checkedAt: '2026-10-25T10:01:00Z' };
+    providerAuth.mockResolvedValue({ status: 'authenticated' });
+    providerBalance.mockResolvedValueOnce(previous).mockReturnValueOnce(next.promise);
+    render();
+    await settle();
+    expect(row().balance).toEqual(previous);
+    await row().onLogin();
+    await settle();
+    expect(row().status).toBe('authenticated');
+    expect(row().balance).toBeUndefined();
+    next.resolve(current);
+    await settle();
+    expect(row().balance).toEqual(current);
+  });
+
   it('после ошибки проверки повторяет только диагностику и не возвращает поздний остаток', async () => {
     const old = deferred<ProviderBalance | null>();
     providerAuth.mockResolvedValue({ status: 'authenticated' });

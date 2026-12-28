@@ -22,7 +22,10 @@ const (
 // Info — запись реестра.
 type Info struct {
 	Title string
-	Kinds []string
+	// GuideID и GuideTitle объединяют подключения с одинаковыми указаниями агенту.
+	// Пустые значения оставляют документ и название самого провайдера.
+	GuideID, GuideTitle string
+	Kinds               []string
 	// Executor — программа-агент, которую приложение запускает для генерации; "" — провайдер
 	// вызывается напрямую.
 	Executor string
@@ -70,11 +73,12 @@ type LipSync struct {
 var (
 	mu sync.RWMutex
 	// ids — порядок MEDIA_PROVIDER_IDS; providers — записи по id.
-	ids       = []string{"kling", "codex", "manual"}
+	ids       = []string{"kling", "kling-cn", "codex", "manual"}
 	providers = map[string]Info{
-		"kling":  {Title: "Kling", Kinds: []string{Image, Video}, Paid: true, DefaultImageResolution: "2k", DefaultImageAspectRatio: "16:9", DefaultImageOutputs: 1, MaxKeyframes: 10},
-		"codex":  {Title: "Codex", Kinds: []string{Image}, Executor: "codex"},
-		"manual": {Title: "Вручную вне приложения", Kinds: []string{Video}, Manual: true},
+		"kling":    klingInfo("Kling Global"),
+		"kling-cn": klingInfo("Kling China Mainland"),
+		"codex":    {Title: "Codex", Kinds: []string{Image}, Executor: "codex"},
+		"manual":   {Title: "Вручную вне приложения", Kinds: []string{Video}, Manual: true},
 	}
 )
 
@@ -160,4 +164,9 @@ func ManualID() string {
 		}
 	}
 	return ""
+}
+
+// klingInfo задаёт общие пределы двух подключений. Модели определяет каталог аккаунта.
+func klingInfo(title string) Info {
+	return Info{Title: title, GuideID: "kling", GuideTitle: "Kling", Kinds: []string{Image, Video}, Paid: true, DefaultImageResolution: "2k", DefaultImageAspectRatio: "16:9", DefaultImageOutputs: 1, MaxKeyframes: 10}
 }

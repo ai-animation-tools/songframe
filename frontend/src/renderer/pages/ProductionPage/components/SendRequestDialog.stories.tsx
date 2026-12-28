@@ -155,6 +155,24 @@ export const UnknownPrice: Story = {
     await counts(context, 1, 1);
   }
 };
+export const RegionalConfirmation: Story = {
+  tags: ['ci'],
+  name: 'Kling · подтверждение запроса China Mainland с неизвестной ценой',
+  parameters: { songframe: sendRequestOptions({ quote: 'unknown', provider: 'kling-cn' }) },
+  play: async (context) => {
+    const dialog = await ready(context);
+    await expect(dialog.getByText(/провайдер Kling China Mainland,/)).toBeVisible();
+    await expect(dialog.getByText(labels.paymentDescription({ providerTitle: 'Kling China Mainland' }))).toBeVisible();
+    await expect(dialog.getByRole('button', { name: labels.confirm })).toBeDisabled();
+    await userEvent.click(dialog.getByRole('button', { name: labels.agree }));
+    await expect(dialog.getByRole('button', { name: labels.confirm })).toBeEnabled();
+    await userEvent.click(dialog.getByRole('button', { name: labels.refresh }));
+    await counts(context, 2, 0);
+    await waitFor(() => expect(dialog.getByRole('button', { name: labels.agree })).toBeEnabled());
+    await expect(dialog.getByRole('button', { name: labels.confirm })).toBeDisabled();
+  }
+};
+
 export const InsufficientBalance: Story = {
   name: 'Недостаточно средств · согласие не обходит блокировку',
   parameters: { songframe: sendRequestOptions({ quote: 'insufficient' }) },

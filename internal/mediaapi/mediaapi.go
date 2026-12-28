@@ -199,3 +199,21 @@ func Seconds(value float64) time.Duration {
 	}
 	return time.Duration(value * float64(time.Second))
 }
+
+// OrderConnection связывает согласие с маршрутом и обезличенным владельцем заказа.
+// Токены входа и исходный идентификатор пользователя сюда не входят.
+type OrderConnection struct {
+	Route string
+	Owner string
+}
+
+// ConnectionReader проверяет аккаунт для согласования оплаты и записи попытки.
+type ConnectionReader interface {
+	Connection(ctx context.Context, timeout time.Duration) (OrderConnection, error)
+}
+
+// ErrConnectionChanged требует нового согласия даже при совпадении цены.
+var ErrConnectionChanged = errors.New("Подключение или аккаунт изменились. Проверьте стоимость и подтвердите отправку заново.")
+
+// ErrOrderOwner означает, что повторный опрос из текущего аккаунта не поможет.
+var ErrOrderOwner = errors.New("Заказ сделан в другом аккаунте.")

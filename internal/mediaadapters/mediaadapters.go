@@ -40,7 +40,8 @@ var (
 	mu sync.RWMutex
 	// adapters — строка на провайдера; ключ — нормализованный id.
 	adapters = map[string]Adapter{
-		"kling": klingAdapter{},
+		"kling":    klingAdapter{id: "kling"},
+		"kling-cn": klingAdapter{id: "kling-cn"},
 	}
 )
 

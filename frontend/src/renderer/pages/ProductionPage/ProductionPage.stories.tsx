@@ -2398,6 +2398,24 @@ export const VideoReviewNoFFmpeg: Story = {
   }
 };
 
+export const OfflineDownloadedVideo: Story = {
+  name: 'Без входа · восстановление после скачивания по номеру',
+  tags: ['ci'],
+  parameters: {
+    songframe: options({
+      offlineVideo: true,
+      shots: () => baseShots({ attention: null, packages: [receivingPackage('downloaded', { provider: 'kling' })] })
+    })
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    const resume = await screen.findByRole('button', { name: texts.packageResume.resume }, POLL_TIMEOUT);
+    await expect(resume).toBeEnabled();
+    await expect(screen.queryByRole('button', { name: texts.packageRequest.send })).not.toBeInTheDocument();
+    await expect(counts(context)).toHaveTextContent('Приёмок комплекта: 0. Отправок генерации: 0.');
+  }
+};
+
 export const OfflineHistoryVideo: Story = {
   name: 'Без входа · оригинал из истории заказа без ID ждёт приёмки',
   tags: ['ci'],
@@ -2405,12 +2423,17 @@ export const OfflineHistoryVideo: Story = {
     songframe: options({
       offlineVideo: true,
       shots: () =>
-        baseShots({ stageLabel: 'Исход отправки неизвестен', attention: null, packages: [receivingPackage('submission_unknown', { unknown: true })] })
+        baseShots({
+          stageLabel: 'Исход отправки неизвестен',
+          attention: null,
+          packages: [receivingPackage('submission_unknown', { unknown: true, provider: 'kling' })]
+        })
     })
   },
   play: async (context) => {
     const screen = screenOf(context);
     const upload = await screen.findByRole('button', { name: texts.packageResume.upload }, POLL_TIMEOUT);
+    await expect(screen.getByRole('link', { name: /kling\.ai/ })).toHaveAttribute('href', 'https://kling.ai/app/creations');
     await expect(screen.queryByRole('button', { name: texts.packageResume.resume })).not.toBeInTheDocument();
     await userEvent.click(upload);
     await expect(await screen.findByRole('button', { name: texts.verdictLabels.accept }, POLL_TIMEOUT)).toBeEnabled();
@@ -3253,6 +3276,7 @@ async function paymentDialog(context: Context) {
   await userEvent.click(request.getByRole('button', { name: texts.verdictLabels.send }));
   const dialog = within(await screenOf(context).findByRole('dialog', { name: texts.sendRequestDialog.title }));
   await expect(await dialog.findByText(generationTexts.priceConfirmed({ cost: 12, balance: 100 }))).toBeVisible();
+  await expect(dialog.getByText(texts.sendRequestDialog.paymentDescription({ providerTitle: testProviderInfo.title }))).toBeVisible();
   await expect(dialog.getByRole('button', { name: texts.sendRequestDialog.confirm })).toBeEnabled();
   await expect(counts(context)).toHaveTextContent('Отправок генерации: 0.');
   return dialog;

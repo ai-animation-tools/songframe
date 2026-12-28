@@ -29,6 +29,7 @@ import (
 
 	"songframe/internal/mediaadapters"
 	"songframe/internal/mediaapi"
+	"songframe/internal/mediaproviders"
 	"songframe/internal/projectfs"
 	"songframe/internal/requestsnapshot"
 	"songframe/internal/toolrt"
@@ -455,6 +456,18 @@ func Submit(ctx context.Context, root, directory, confirmation string, quoted *f
 		submitter, ok := service.(mediaapi.Submitter)
 		if !ok {
 			return unsupported(request.Value("provider"))
+		}
+		if reader, ok := service.(mediaapi.ConnectionReader); ok {
+			connection, agreed := ctx.Value(connectionKey{}).(mediaapi.OrderConnection)
+			if !agreed {
+				// Отдельный вызов инструмента не имеет оценки окна.
+				connection, err = reader.Connection(ctx, mediaapi.Seconds(timeout))
+			}
+			if err != nil || connection.Owner == "" || connection.Route == "" {
+				return valueError("Не удалось подтвердить аккаунт отправки. Проверьте вход и заново подтвердите стоимость.")
+			}
+			state.Set("order_route", connection.Route)
+			state.Set("order_owner", connection.Owner)
 		}
 		state.Set("status", "submitting")
 		if quoted != nil {
@@ -1034,6 +1047,11 @@ func resume(ctx context.Context, workDir, generationID string, waitSeconds, inte
 	return result, err
 }
 
+// ownerError останавливает ожидание до смены входа и сохраняет причину для окна.
+type ownerError struct{ error }
+
+func (e *ownerError) Unwrap() error { return e.error }
+
 // poll — вызов Poll адаптера; любая ошибка или неизвестный статус — «ID сохранён, повторите
 // resume» без подробностей сервиса. Отмена задания возвращается как есть.
 func poll(ctx context.Context, service mediaadapters.Adapter, directory string, request, state *toolrt.Dict, timeout float64) (mediaapi.PollResult, error) {
@@ -1044,6 +1062,11 @@ func poll(ctx context.Context, service mediaadapters.Adapter, directory string, 
 	answer, err := poller.Poll(ctx, directory, request, state.Clone(), mediaapi.Seconds(timeout))
 	if err != nil && ctx.Err() != nil {
 		return mediaapi.PollResult{}, ctx.Err()
+	}
+	if errors.Is(err, mediaapi.ErrOrderOwner) {
+		id, _ := mediaproviders.Normalize(request.Value("provider"))
+		info, _ := mediaproviders.Lookup(id)
+		return mediaapi.PollResult{}, &ownerError{valueError("Войдите в исходный аккаунт " + info.Title + " на странице «Инструменты» и продолжите получение. Номер заказа сохранён.")}
 	}
 	if err != nil || !pollStatuses[answer.Status] {
 		return mediaapi.PollResult{}, errPollFailed
@@ -1590,6 +1613,10 @@ func Watch(ctx context.Context, root string, directories []string, maxMinutes, i
 	for len(order) > 0 {
 		for _, directory := range append([]string(nil), order...) {
 			state, err := resume(ctx, directory, "", 0, 15, timeout)
+			var owner *ownerError
+			if len(directories) == 1 && errors.As(err, &owner) {
+				return results, owner
+			}
 			if errors.Is(err, errPollFailed) {
 				if failures[directory]++; failures[directory] < pollAttempts {
 					if failures[directory] == 1 {

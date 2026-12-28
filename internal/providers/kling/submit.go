@@ -159,6 +159,9 @@ func (a *Adapter) Submit(ctx context.Context, directory string, request, state *
 	if _, err := session.Initialize(ctx); err != nil {
 		return nil, notSubmitted(err)
 	}
+	if err := a.verifyOrder(ctx, session, state, true); err != nil {
+		return nil, &NotSubmittedError{"Не удалось подтвердить аккаунт отправки. Проверьте вход и заново подтвердите стоимость."}
+	}
 	uploaded := []slotURL{}
 	for _, item := range items {
 		values := item.(*toolrt.Dict)
@@ -259,6 +262,9 @@ func (a *Adapter) Poll(ctx context.Context, directory string, request, state *to
 	}
 	arguments := toolrt.NewDict()
 	arguments.Set("generationId", generationID)
+	if err := a.verifyOrder(ctx, session, state, false); err != nil {
+		return nil, err
+	}
 	value, err := session.Call(ctx, "query_tasks", arguments, 0, nil)
 	if err != nil {
 		return nil, err

@@ -35,6 +35,7 @@ type Session struct {
 	protocol string
 	nextID   int64
 	url      string
+	clientID any
 }
 
 // NewSession — Session(timeout, trace_id): пустой (ложный) traceID заменяется новым UUID v7;
@@ -46,10 +47,29 @@ func (c *Client) NewSession(timeout time.Duration, traceID any) *Session {
 	if !toolrt.Truthy(traceID) {
 		traceID = UUID7()
 	}
-	return &Session{client: c, timeout: timeout, TraceID: traceID, url: c.baseURL() + "/mcp"}
+	return &Session{client: c, timeout: timeout, TraceID: traceID}
 }
 
-// headers — заголовки MCP-запроса; mcp-protocol-version — после initialize.
+// bind не позволяет сменить вход между проверкой владельца, загрузкой и оплатой.
+// При обновлении токена регистрация клиента и ресурс сохраняются.
+func (s *Session) bind(record *toolrt.Dict) error {
+	resource, err := s.client.resource(record)
+	if err != nil {
+		return err
+	}
+	if s.url == "" {
+		s.url, s.clientID = resource, record.Value("client_id")
+	}
+	if resource != s.url || !toolrt.Equal(record.Value("client_id"), s.clientID) {
+		return &AuthRequiredError{"Вход в Kling изменился. Повторите проверку."}
+	}
+	return nil
+}
+
+// Resource — адрес, на котором открыт сеанс. До первого обращения пуст.
+func (s *Session) Resource() string { return s.url }
+
+// headers — заголовки MCP-запроса, mcp-protocol-version — после initialize.
 func (s *Session) headers(token string) []Field {
 	headers := []Field{
 		{"Authorization", "Bearer " + token},
@@ -88,6 +108,9 @@ func (s *Session) post(ctx context.Context, payload *toolrt.Dict, timeout time.D
 	if record == nil {
 		return "", nil, &AuthRequiredError{LoginRequired}
 	}
+	if err := s.bind(record); err != nil {
+		return "", nil, err
+	}
 	soon, err := s.client.expiring(record)
 	if err != nil {
 		return "", nil, beforeToolCall(err)
@@ -107,6 +130,9 @@ func (s *Session) post(ctx context.Context, payload *toolrt.Dict, timeout time.D
 	}
 	var answer response
 	for attempt := 0; attempt < 2; attempt++ {
+		if err := s.bind(record); err != nil {
+			return "", nil, err
+		}
 		token, err := bearer(record)
 		if err != nil {
 			return "", nil, beforeToolCall(err)

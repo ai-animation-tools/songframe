@@ -24,27 +24,32 @@ type Endpoints struct {
 	Scope     string
 }
 
-// Discover — метаданные сервера (RFC 9728 и RFC 8414) поверх умолчаний
-// `<base>/auth/*`; недоступные или неверные метаданные не мешают входу. Ошибка — только неверный
-// адрес сервера (ValueError).
+// Discover запрашивает метаданные нового входа по полному пути плагина.
+// Корневой документ описывает другой ресурс.
 func (c *Client) Discover(ctx context.Context) (Endpoints, error) {
+	return c.discover(ctx, c.baseURL()+pluginPath)
+}
+
+// discover использует адреса /auth по умолчанию при недоступности метаданных,
+// но отвергает явное несовпадение ресурса или сервера авторизации.
+func (c *Client) discover(ctx context.Context, target string) (Endpoints, error) {
 	base := c.baseURL()
 	endpoints := Endpoints{
 		Authorize: base + "/auth/authorize",
 		Token:     base + "/auth/token",
 		Register:  base + "/auth/register",
 		Revoke:    base + "/auth/revoke",
-		Resource:  base + "/mcp",
+		Resource:  target,
 		Scope:     DefaultScope,
 	}
 	issuer := base + "/auth"
-	resource, err := c.getJSON(ctx, base+"/.well-known/oauth-protected-resource", DiscoveryTimeout)
+	resource, err := c.getJSON(ctx, base+"/.well-known/oauth-protected-resource"+strings.TrimPrefix(target, base), DiscoveryTimeout)
 	if err != nil {
 		return Endpoints{}, err
 	}
 	if resource.Len() > 0 {
-		if value, ok := resource.Value("resource").(string); ok {
-			endpoints.Resource = value
+		if resource.Has("resource") && resource.Value("resource") != endpoints.Resource {
+			return Endpoints{}, &ProtocolError{textWrongResource}
 		}
 		if servers, ok := resource.Value("authorization_servers").([]any); ok && len(servers) > 0 {
 			if first, ok := servers[0].(string); ok {
@@ -57,6 +62,9 @@ func (c *Client) Discover(ctx context.Context) (Endpoints, error) {
 		return Endpoints{}, err
 	}
 	origin := parsed.Scheme + "://" + parsed.Netloc
+	if origin != base {
+		return Endpoints{}, &ProtocolError{textWrongResource}
+	}
 	metadata, err := c.getJSON(ctx, origin+"/.well-known/oauth-authorization-server"+parsed.Path, DiscoveryTimeout)
 	if err != nil {
 		return Endpoints{}, err
@@ -76,6 +84,9 @@ func (c *Client) Discover(ctx context.Context) (Endpoints, error) {
 		{&endpoints.Revoke, "revocation_endpoint"},
 	} {
 		if value, ok := metadata.Value(item.name).(string); ok {
+			if !c.ownsEndpoint(value) {
+				return Endpoints{}, &ProtocolError{textWrongResource}
+			}
 			*item.target = value
 		}
 	}
@@ -209,6 +220,10 @@ func (c *Client) Refresh(ctx context.Context, staleToken any) (*toolrt.Dict, err
 		if record == nil {
 			return &AuthRequiredError{LoginRequired}
 		}
+		target, err := c.resource(record)
+		if err != nil {
+			return err
+		}
 		soon, err := c.expiring(record)
 		if err != nil {
 			return err
@@ -230,11 +245,14 @@ func (c *Client) Refresh(ctx context.Context, staleToken any) (*toolrt.Dict, err
 		}
 		endpoint := record.Value("token_endpoint")
 		if !toolrt.Truthy(endpoint) {
-			endpoints, err := c.Discover(ctx)
+			endpoints, err := c.discover(ctx, target)
 			if err != nil {
 				return err
 			}
 			endpoint = endpoints.Token
+		}
+		if !c.ownsEndpoint(toolrt.Str(endpoint)) {
+			return &NotSentError{textWrongResource}
 		}
 		status, answer, err := c.oauthPost(ctx, toolrt.Str(endpoint), fields)
 		if transport, ok := err.(*TransportError); ok {
@@ -266,9 +284,13 @@ func (c *Client) revoke(ctx context.Context, record *toolrt.Dict) error {
 	if record == nil || !toolrt.Truthy(record.Value("refresh_token")) || !toolrt.Truthy(record.Value("client_id")) {
 		return nil
 	}
+	target, err := c.resource(record)
+	if err != nil {
+		return nil
+	}
 	url := record.Value("revocation_endpoint")
 	if !toolrt.Truthy(url) {
-		endpoints, err := c.Discover(ctx)
+		endpoints, err := c.discover(ctx, target)
 		if err != nil {
 			return ignoreRevokeError(err)
 		}
@@ -279,7 +301,10 @@ func (c *Client) revoke(ctx context.Context, record *toolrt.Dict) error {
 		{"token_type_hint", "refresh_token"},
 		{"client_id", toolrt.Str(record.Value("client_id"))},
 	}
-	_, _, err := c.oauthPost(ctx, toolrt.Str(url), fields)
+	if !c.ownsEndpoint(toolrt.Str(url)) {
+		return nil
+	}
+	_, _, err = c.oauthPost(ctx, toolrt.Str(url), fields)
 	return ignoreRevokeError(err)
 }
 
@@ -334,6 +359,12 @@ func textRefreshFailed(reason string) string {
 }
 
 const (
+	textWrongResource      = "Адрес авторизации не соответствует подключению Kling."
 	textTokenMissing       = Title + " не выдал токен доступа."
 	textRegistrationFailed = "Регистрация клиента в " + Title + " не удалась."
 )
+
+// ownsEndpoint исключает обмен кода, обновление и отзыв токена на чужом сервере.
+func (c *Client) ownsEndpoint(endpoint string) bool {
+	return strings.HasPrefix(endpoint, c.baseURL()+"/")
+}

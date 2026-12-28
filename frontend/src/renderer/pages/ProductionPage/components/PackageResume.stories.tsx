@@ -3,7 +3,7 @@ import { testProviderInfo } from '@shared/testing/media-provider';
 import { OFFLINE_MESSAGE } from '../../../network';
 import { withoutSubmission } from '../../../testing/productionPlay';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import { productionTexts } from '@shared/texts/production';
 import { RECEIVE_ERROR, receivingPackage, resultStoryOptions, ResumeStory } from '../../../testing/resultStories';
 
@@ -108,6 +108,23 @@ export const UnknownAttach: Story = {
   }
 };
 
+export const RegionalHistory: Story = {
+  name: 'Kling · история исходного подключения China Mainland без номера заказа',
+  tags: ['ci'],
+  parameters: { songframe: resultStoryOptions({ pkg: receivingPackage('submission_unknown', { unknown: true, provider: 'kling-cn' }) }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const open = spyOn(window.api.shell, 'openExternal').mockResolvedValue(undefined);
+    const history = canvas.getByRole('link', { name: /klingai\.com/ });
+    await expect(history).toHaveAttribute('href', 'https://klingai.com/');
+    history.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(open).toHaveBeenCalledWith('https://klingai.com/');
+    await expect(canvas.getByRole('button', { name: productionTexts.packageResume.upload })).toBeEnabled();
+    await expect(canvas.queryByRole('button', { name: productionTexts.packageRequest.send })).not.toBeInTheDocument();
+  }
+};
+
 export const CancelFilePicker: Story = {
   name: 'Ручной выбор отменён · попытка не меняется',
   parameters: { songframe: resultStoryOptions({ pkg: receivingPackage('submitting', { unknown: true }), cancelPicker: true }) },
@@ -174,6 +191,20 @@ export const PartialHistory: Story = {
     await userEvent.click(canvas.getByRole('button', { name: labels.upload }));
     await userEvent.click(await screen.findByRole('button', { name: labels.partialConfirm }));
     await waitFor(() => expect(canvas.getByTestId('delivery-state')).toHaveTextContent('Статус: downloaded'));
+  }
+};
+
+export const DownloadInterrupted: Story = {
+  args: { providerAvailable: false },
+  name: 'Без входа · скачанный заказ с номером ждёт приёмки',
+  parameters: { songframe: resultStoryOptions({ pkg: receivingPackage('downloaded') }, true) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const resume = canvas.getByRole('button', { name: productionTexts.packageResume.resume });
+    await expect(resume).toBeEnabled();
+    await userEvent.click(resume);
+    await canvas.findByText('Принять полученный результат?');
+    await expect(canvas.getByTestId('delivery-state')).toHaveTextContent('Статус: downloaded; ID: demo-video-01; ручной результат: false; оригиналов: 1');
   }
 };
 

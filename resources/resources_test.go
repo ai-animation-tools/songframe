@@ -50,9 +50,9 @@ func TestSkills(t *testing.T) {
 // самого раздела дополнительно сверяют эталоны промптов (internal/providers, TestGuidesGolden).
 func TestProviderDocs(t *testing.T) {
 	want := map[[2]string]string{
-		{"image", "kling"}:  "c482af3c4feeb6c5c2cfce24b3999506300f789bd94faca670df903bdd68e855",
+		{"image", "kling"}:  "be825a37b9f888ea2d444127b8b7aa54757f0f4e0f439a24eac2f9e1ccb23465",
 		{"image", "codex"}:  "137ab92cc4b6e3cc9bf1192fa724c1ad571d620167f3858b6c6ee7aaa7b7eed2",
-		{"video", "kling"}:  "3d2024cdc16569ffd700337f8084e0026058d9710f60478f5c5d0421bde7cfd7",
+		{"video", "kling"}:  "568ee709a5b125ed42f0ff023033e3196f118d921e29a2d7acb6b2bb80099b5d",
 		{"video", "manual"}: "6368a119640865dd1b9c09062bd5efd7f5fe7434650cf5d916e023fe6b05ab1f",
 	}
 	for key, digest := range want {

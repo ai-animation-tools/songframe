@@ -80,3 +80,23 @@ it('сброшенные поля прежнего провайдера поме
       .sort()
   ).toEqual(['aspect_ratio', 'model', 'options', 'outputs', 'resolution']);
 });
+
+it('при переходе между подключениями сохраняет модель и автоматический выбор, но не параметры другой учётной записи', () => {
+  const image = { provider: 'kling', model: 'gpt-image-2.5', options: { quality: 'high' }, watermark: false };
+  const cn = switchGenerationProvider('image', image, 'kling-cn');
+  expect(cn).toMatchObject({ provider: 'kling-cn', model: image.model, resolution: '2k', aspect_ratio: '16:9', outputs: 1 });
+  expect(cn.options).toBeUndefined();
+  expect(switchGenerationProvider('image', { ...cn, model: undefined }, 'kling').model).toBeUndefined();
+  // Первое подключение CN не навязывает отсутствующую модель Global.
+  expect(switchGenerationProvider('image', { ...image, provider: '' }, 'kling-cn').model).toBeUndefined();
+  expect(switchGenerationProvider('image', { ...image, provider: '' }, 'kling').model).toBe('gpt-image-2.5');
+  const video = {
+    provider: 'kling-cn',
+    model: 'kling-video-v4_0',
+    resolution: '1080p',
+    watermark: false,
+    aspect_ratio: '16:9',
+    duration_rule: 'exact_window' as const
+  };
+  expect(switchGenerationProvider('video', video, 'kling')).toMatchObject({ provider: 'kling', model: video.model, resolution: '1080p' });
+});

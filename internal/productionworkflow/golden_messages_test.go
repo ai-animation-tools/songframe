@@ -59,7 +59,7 @@ func workflowMessages(project string) map[string]string {
 		"framePlanInvalid":                      textFramePlanInvalid,
 		"frameStructureInvalid":                 textFrameStructureInvalid,
 		"framesAlreadyAccepted":                 textFramesAlreadyAccepted,
-		"imageProviderRequired":                 textImageProviderRequired(textProviderChoices("Kling", "Codex", "Тестовый сервис", "Тестовый агент изображений")),
+		"imageProviderRequired":                 textImageProviderRequired(textProviderChoices("Kling Global", "Kling China Mainland", "Codex", "Тестовый сервис", "Тестовый агент изображений")),
 		"imagesFileListMissing":                 textImagesFileListMissing("${provider}"),
 		"imagesFileListMissingWithReason":       agents.WithReason(textImagesFileListMissing("${provider}"), "${reason}"),
 		"imagesFrameEntryInvalid":               textImagesFrameEntryInvalid,
@@ -119,7 +119,7 @@ func workflowMessages(project string) map[string]string {
 		"undeclaredResolution":                  providers.TextCompatibleModelUnavailable("Тестовый сервис", "image_to_image", "test-image: "+providers.TextUndeclaredParameter("resolution", `"2k"`)),
 		"unknownFields":                         textUnknownFields,
 		"videoPromptRequired":                   textVideoPromptRequired,
-		"videoSettingsRequired":                 textVideoSettingsRequired(textProviderChoices("Kling", "Тестовый сервис")),
+		"videoSettingsRequired":                 textVideoSettingsRequired(textProviderChoices("Kling Global", "Kling China Mainland", "Тестовый сервис")),
 		"waitForJob":                            textWaitForJob,
 		"watermark":                             watermark,
 	}

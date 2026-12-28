@@ -447,3 +447,5 @@ func expectedResult(t *testing.T, want *toolrt.Dict) string {
 	}
 	return dumps(t, value)
 }
+
+func (*fakeSession) Resource() string { return "https://example.invalid/mcp" }

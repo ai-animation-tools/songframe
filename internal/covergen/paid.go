@@ -53,13 +53,14 @@ func PricingArgs() []string {
 // paidAttempt — состояние подготовленной платной попытки: зафиксированный запрос, цена подготовки
 // и признак единственного запуска.
 type paidAttempt struct {
-	options  PaidOptions
-	texts    texts
-	title    string
-	project  string
-	prepared providers.PreparedRequest
-	quote    Quote
-	used     bool
+	options    PaidOptions
+	texts      texts
+	title      string
+	project    string
+	prepared   providers.PreparedRequest
+	connection mediaapi.OrderConnection
+	quote      Quote
+	used       bool
 	// place — страница проекта для журнала отправок: обложка — «Проект», референс — «Кастинг».
 	place *promptlog.Place
 	// spendNote — подпись генерации референса в журнале расходов (начало описания); пусто у
@@ -254,6 +255,10 @@ func PreparePaid(ctx context.Context, input CandidateInput, options PaidOptions)
 		return nil, err
 	}
 	attempt.prepared = prepared
+	attempt.connection, err = mediarequest.Connection(ctx, paid.ID)
+	if err != nil {
+		return nil, err
+	}
 	quote, err := attempt.price(ctx)
 	if err != nil {
 		return nil, err
@@ -391,6 +396,13 @@ func (p *paidAttempt) generate(ctx context.Context, allowUnknownCost bool) (outp
 	if !priceAllowsGeneration(&p.quote, allowUnknownCost) {
 		return "", errors.New(t.priceUnconfirmed)
 	}
+	connection, err := mediarequest.Connection(ctx, p.prepared.Provider)
+	if err != nil {
+		return "", err
+	}
+	if connection != p.connection {
+		return "", mediaapi.ErrConnectionChanged
+	}
 	current, err := p.price(ctx)
 	if err != nil {
 		return "", err
@@ -441,7 +453,7 @@ func (p *paidAttempt) generate(ctx context.Context, allowUnknownCost bool) (outp
 				if p.spendNote != "" && p.quote.Credits != nil {
 					args = append(args, "--quoted-credits", dynvalue.NumberToString(*p.quote.Credits))
 				}
-				result, runErr = p.options.Run(ctx, p.project, "media_request", args)
+				result, runErr = p.options.Run(mediarequest.WithConnection(ctx, p.connection), p.project, "media_request", args)
 				// attempt.json уже содержит исход submit; расход должен пережить обрыв watch.
 				_ = p.recordSpend()
 				if runErr == nil && (result.Code == nil || *result.Code != 0) {

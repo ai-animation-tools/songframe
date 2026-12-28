@@ -29,7 +29,7 @@ var LoginBrowser func(url string) error
 // klingAdapter связывает таблицу с пакетом провайдера, не давая ему зависеть от таблицы, и
 // приводит его ответы (словари toolrt.Dict) к типам контракта mediaapi. Клиент создаётся на каждый вызов
 // по текущему StateDir: состояние входа живёт в файле, а не в памяти.
-type klingAdapter struct{}
+type klingAdapter struct{ id string }
 
 var (
 	_ mediaapi.SpecValidator        = klingAdapter{}
@@ -56,18 +56,20 @@ var (
 func (klingAdapter) RequestRules() mediaapi.RequestRules { return kling.RequestRules() }
 
 // Environment — строка страницы «Инструменты»; название — из реестра провайдеров медиа.
-func (klingAdapter) Environment() mediaapi.Environment {
-	info, _ := mediaproviders.Lookup(kling.ID)
-	return kling.Environment(info.Title)
+func (k klingAdapter) Environment() mediaapi.Environment {
+	info, _ := mediaproviders.Lookup(k.id)
+	return kling.Environment(k.id, info.Title)
 }
 
 // client — адаптер Kling для текущего каталога состояния.
-func (klingAdapter) client() (*kling.Adapter, error) {
+func (k klingAdapter) client() (*kling.Adapter, error) {
 	dir, err := StateDir()
 	if err != nil {
 		return nil, err
 	}
-	return kling.New(dir), nil
+	adapter := kling.New(dir)
+	adapter.Client.Mainland = k.id == mcp.ChinaID
+	return adapter, nil
 }
 
 // failure переводит ошибки «запрос не отправлен» Kling в типы контракта: по ним общий цикл
@@ -99,7 +101,13 @@ func (klingAdapter) TaskTraceID() bool { return (&kling.Adapter{}).TaskTraceID()
 // PromptWarningChars — предел длины промпта Kling: длиннее него shot_workflow не утверждает видеопромпт.
 func (klingAdapter) PromptWarningChars() int { return kling.PromptWarningChars }
 
-func (klingAdapter) PricingData() []byte { return (&kling.Adapter{}).PricingFile() }
+func (k klingAdapter) PricingData() []byte {
+	// У China Mainland пока известны только собственные фактические списания.
+	if k.id == mcp.ChinaID {
+		return []byte(`{"schema_version":1,"models":{}}`)
+	}
+	return (&kling.Adapter{}).PricingFile()
+}
 
 func (k klingAdapter) Submit(ctx context.Context, directory string, request, state *toolrt.Dict, timeout time.Duration) (mediaapi.SubmitResult, error) {
 	adapter, err := k.client()
@@ -150,6 +158,15 @@ func (k klingAdapter) Capabilities(ctx context.Context, kind string, timeout tim
 		return nil, err
 	}
 	return adapter.Capabilities(ctx, kind, timeout)
+}
+
+// Connection получает обезличенную привязку заказа без данных профиля.
+func (k klingAdapter) Connection(ctx context.Context, timeout time.Duration) (mediaapi.OrderConnection, error) {
+	adapter, err := k.client()
+	if err != nil {
+		return mediaapi.OrderConnection{}, err
+	}
+	return adapter.Connection(ctx, timeout)
 }
 
 func (k klingAdapter) Account(ctx context.Context, timeout time.Duration) (mediaapi.Account, error) {

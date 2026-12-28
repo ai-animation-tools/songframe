@@ -16,7 +16,7 @@ var providerKeyframes = regexp.MustCompile(`\n    maxKeyframes: (null|\d+),`)
 // providerManual — manual каждой записи реестра renderer по порядку.
 var providerManual = regexp.MustCompile(`\n    manual: (true|false),`)
 
-var providerBlock = regexp.MustCompile(`\n  (\w+): \{\n    title: '([^']*)',\n    kinds: \[([^\]]*)\],\n    executor: (null|'\w+'),\n    paid: (true|false),`)
+var providerBlock = regexp.MustCompile(`\n  '?([\w-]+)'?: \{\n    title: '([^']*)',\n    kinds: \[([^\]]*)\],\n    executor: (null|'\w+'),\n    paid: (true|false),`)
 
 // TestRegistryMatchesFrontend — поля реестра Go совпадают с MEDIA_PROVIDERS renderer, порядок тоже.
 func TestRegistryMatchesFrontend(t *testing.T) {

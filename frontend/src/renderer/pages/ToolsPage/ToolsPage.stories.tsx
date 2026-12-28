@@ -1,10 +1,12 @@
 /** Страница «Инструменты» целиком: остаток кредитов провайдера приходит отдельным асинхронным запросом локальной модели API. */
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import type { ProviderBalance } from '@shared/types';
 import { componentTexts } from '@shared/texts/component-manager';
 import { commonTexts } from '@shared/texts/common';
 import { toolsTexts } from '@shared/texts/tools';
+import { deferred } from '../../testing/hookHarness';
+import { MEDIA_PROVIDERS } from '@shared/media-providers';
 import { createComponentsModel } from '../../testing/componentsModel';
 import { environmentTexts } from '@shared/texts/environment';
 import {
@@ -82,6 +84,55 @@ function environmentPageOptions({
     }
   };
 }
+
+/** Активные подключения не делят состояние авторизации и остаток кредитов. */
+export const RegionalLogins: Story = {
+  name: 'Kling · вход в China Mainland при работающем Global',
+  tags: ['ci'],
+  parameters: {
+    songframe: {
+      shell: 'page',
+      route: '/tools',
+      createApi: () => {
+        const authenticated = new Set(['kling']);
+        return {
+          components: createComponentsModel().api,
+          environment: {
+            check: async () => ['kling', 'kling-cn'].map((id) => environmentProviderCheck({ id, label: MEDIA_PROVIDERS[id].title, loginProvider: id })),
+            activeLogins: async () => ({}),
+            providerAuth: async (id) => ({ status: authenticated.has(id) ? 'authenticated' : 'unauthenticated' }),
+            providerBalance: async (id) => (authenticated.has(id) ? { ...STORY_BALANCE, credits: id === 'kling' ? STORY_BALANCE.credits : 42 } : null),
+            loginProvider: async (id) => {
+              authenticated.add(id);
+              return { ok: true, message: environmentTexts.authenticated };
+            }
+          }
+        };
+      }
+    } satisfies StoryOptions
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const global = within((await canvas.findByText('Kling Global')).closest('li')!);
+    const mainland = within((await canvas.findByText('Kling China Mainland')).closest('li')!);
+    await expect(await global.findByText(STORY_BALANCE_TEXT)).toBeVisible();
+    await expect(await mainland.findByText(environmentTexts.unauthenticated)).toBeVisible();
+    const login = mainland.getByRole('button', { name: environmentTexts.login });
+    login.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await mainland.findByText(/Остаток: 42 /)).toBeVisible();
+    await expect(global.getByText(STORY_BALANCE_TEXT)).toBeVisible();
+    for (const row of [global, mainland]) await expect(row.getByRole('button', { name: environmentTexts.changeAccount })).toBeEnabled();
+    const pending = deferred<ProviderBalance>();
+    const balance = spyOn(window.api.environment, 'providerBalance').mockReturnValueOnce(pending.promise);
+    await userEvent.click(mainland.getByRole('button', { name: environmentTexts.changeAccount }));
+    await waitFor(() => expect(balance).toHaveBeenCalledWith('kling-cn'));
+    await expect(mainland.queryByText(/Остаток:/)).not.toBeInTheDocument();
+    await expect(global.getByText(STORY_BALANCE_TEXT)).toBeVisible();
+    pending.resolve({ ...STORY_BALANCE, credits: 75 });
+    await expect(await mainland.findByText(/Остаток: 75 /)).toBeVisible();
+  }
+};
 
 export const BalanceAfterOpen: Story = {
   name: 'Вход выполнен · остаток появляется после открытия',

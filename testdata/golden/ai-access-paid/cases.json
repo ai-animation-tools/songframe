@@ -27,13 +27,13 @@
         "provider": "kling",
         "selected": true,
         "available": true,
-        "message": "Вход в Kling подтверждён."
+        "message": "Вход в Kling Global подтверждён."
       },
       "video": {
         "provider": "kling",
         "selected": true,
         "available": true,
-        "message": "Вход в Kling подтверждён."
+        "message": "Вход в Kling Global подтверждён."
       }
     },
     "authCalls": [
@@ -108,7 +108,7 @@
         "provider": "kling",
         "selected": true,
         "available": false,
-        "message": "Выполните вход в Kling в настройках приложения."
+        "message": "Выполните вход в Kling Global в настройках приложения."
       }
     },
     "authCalls": [
@@ -406,7 +406,7 @@
         "provider": "kling",
         "selected": true,
         "available": true,
-        "message": "Вход в Kling подтверждён."
+        "message": "Вход в Kling Global подтверждён."
       },
       "video": {
         "provider": "kling",
@@ -452,7 +452,7 @@
       }
     },
     "require": "video",
-    "error": "Выполните вход в Kling в настройках приложения.",
+    "error": "Выполните вход в Kling Global в настройках приложения.",
     "authCalls": [
       "kling"
     ]

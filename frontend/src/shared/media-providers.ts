@@ -46,6 +46,10 @@ export interface MediaProviderInfo {
    * null — у провайдера нет платной отправки с неизвестным исходом.
    */
   generationHistory: string | null;
+  /** Сайт исходного подключения для поиска заказа без номера. */
+  generationHistoryUrl?: string;
+  /** У подключений одного сервиса совпадает смысл ID моделей, но доступный набор объявляет каждое подключение. */
+  modelFamily?: string;
   /** Разрешение, пропорции и число вариантов задаются в настройках проекта. */
   requestParameters: boolean;
   /** Выбираемые параметры модели опоры, известные даже без загруженного каталога. */
@@ -76,21 +80,79 @@ export interface MediaRequestDefaults {
   outputs?: number;
 }
 
+/** Общие правила запросов. Каталог, учётная запись и история принадлежат конкретному подключению. */
+const klingSettings = {
+  modelFamily: 'kling',
+  // Звуковой слот audio_1 режима omni_ref_video — референс звука: губы с ним не синхронизируются.
+  lipSync: null,
+  // По объявленным возможностям: v4_0 — до 30 с, v4_0_flash — до 20 с, семейство v3_0 — до 15 с, старые — до 10 с;
+  // приложение выбирает модель, сетка которой покрывает длительность плана.
+  maxVideoSeconds: 30,
+  learnsPriceFromCharges: true,
+  requestParameters: true,
+  imageModelOptions: ['quality'],
+  // eslint-disable-next-line no-restricted-syntax -- Особенность конкретного провайдера принадлежит его реестру, а не общему словарю интерфейса.
+  defaultModelLabel: 'Автоматически по задаче',
+  // eslint-disable-next-line no-restricted-syntax -- Особенность конкретного провайдера принадлежит его реестру, а не общему словарю интерфейса.
+  capabilitiesNote: 'Проверка не запускает генерацию и не тратит кредиты. Подойдёт ли модель для конкретного плана, приложение проверит перед запросом.',
+  settingsNotes: {},
+  modelOrder: {
+    image: [
+      'gpt-image-2.5',
+      'gpt-image-2',
+      'gpt-image2',
+      'gemini-3-pro-image',
+      'gemini-3.1-flash-image',
+      'kling-image-v4_0',
+      'kling-image-v3_0_omni',
+      'kling-image-o1',
+      'kling-image-v3_0',
+      'kling-image-v2_1'
+    ],
+    video: ['kling-video-v4_0', 'kling-video-v3_0_omni', 'kling-video-v3_0', 'kling-video-v3_0_turbo', 'kling-video-o1', 'kling-video-v2_6', 'kling-video-v2_5']
+  },
+  commandLabels: {
+    // eslint-disable-next-line no-restricted-syntax -- Особенность конкретного провайдера принадлежит его реестру, а не общему словарю интерфейса.
+    text_to_video: 'видео по тексту',
+    // eslint-disable-next-line no-restricted-syntax -- Особенность конкретного провайдера принадлежит его реестру, а не общему словарю интерфейса.
+    image_to_video: 'видео по опорным кадрам',
+    // eslint-disable-next-line no-restricted-syntax -- Особенность конкретного провайдера принадлежит его реестру, а не общему словарю интерфейса.
+    omni_ref_video: 'видео по референсам',
+    // eslint-disable-next-line no-restricted-syntax -- Особенность конкретного провайдера принадлежит его реестру, а не общему словарю интерфейса.
+    motion_control: 'видео по движению'
+  },
+  /* eslint-disable no-restricted-syntax -- Особенность конкретного провайдера: имена параметров его API. */
+  parameterLabels: {
+    duration: 'Длительность, с',
+    resolution: 'Разрешение',
+    img_resolution: 'Разрешение',
+    imgResolution: 'Разрешение',
+    aspect_ratio: 'Пропорции',
+    aspectRatio: 'Пропорции',
+    imageCount: 'Сколько вариантов получить',
+    image_count: 'Сколько вариантов получить',
+    enable_audio: 'Звук от сервиса',
+    keepOriginalSound: 'Звук исходного видео',
+    prefer_multi_shots: 'Несколько планов в одном видео',
+    quality: 'Качество'
+  },
+  /* eslint-enable no-restricted-syntax */
+  lookParameter: 'elements'
+} satisfies Partial<MediaProviderInfo>;
+
+const klingImageDefaults = { resolution: '2k', aspect_ratio: '16:9', outputs: 1 };
+
 /** Реестр изменяем только тестами через registerMediaProviderForTests. */
 export const MEDIA_PROVIDERS: Record<MediaProviderId, MediaProviderInfo> = {
   kling: {
-    title: 'Kling',
+    title: 'Kling Global',
     kinds: ['image', 'video'],
     executor: null,
     paid: true,
     manual: false,
-    // Звуковой слот audio_1 режима omni_ref_video — референс звука: губы с ним не синхронизируются.
-    lipSync: null,
     // Kling 4.0 Keyframes: первый, промежуточные и последний кадр — не больше 10 изображений.
     maxKeyframes: 10,
-    // По объявленным возможностям: v4_0 — до 30 с, v4_0_flash — до 20 с, семейство v3_0 — до 15 с, старые — до 10 с;
-    // приложение выбирает модель, сетка которой покрывает длительность плана.
-    maxVideoSeconds: 30,
+    ...klingSettings,
     // Режим Avatar есть только на сайте сервиса, не в его MCP: речевой план делается по пакету вручную.
     /* eslint-disable no-restricted-syntax -- Особенность конкретного провайдера: его сайт и режим генерации. */
     manualLipSync: {
@@ -106,67 +168,24 @@ export const MEDIA_PROVIDERS: Record<MediaProviderId, MediaProviderInfo> = {
       sourceExample: 'Kling Avatar на сайте'
     },
     /* eslint-enable no-restricted-syntax */
-    learnsPriceFromCharges: true,
-    // eslint-disable-next-line no-restricted-syntax -- Особенность конкретного провайдера принадлежит его реестру, а не общему словарю интерфейса.
-    generationHistory: 'галерею созданных работ на сайте kling.ai (раздел Creations, адрес kling.ai/app/creations)',
-    requestParameters: true,
-    imageModelOptions: ['quality'],
-    // eslint-disable-next-line no-restricted-syntax -- Особенность конкретного провайдера принадлежит его реестру, а не общему словарю интерфейса.
-    defaultModelLabel: 'Автоматически по задаче',
-    // eslint-disable-next-line no-restricted-syntax -- Особенность конкретного провайдера принадлежит его реестру, а не общему словарю интерфейса.
-    capabilitiesNote: 'Проверка не запускает генерацию и не тратит кредиты. Подойдёт ли модель для конкретного плана, приложение проверит перед запросом.',
-    settingsNotes: {},
-    defaults: { image: { model: 'gpt-image-2.5', resolution: '2k', aspect_ratio: '16:9', outputs: 1 } },
-    modelOrder: {
-      image: [
-        'gpt-image-2.5',
-        'gpt-image-2',
-        'gpt-image2',
-        'gemini-3-pro-image',
-        'gemini-3.1-flash-image',
-        'kling-image-v4_0',
-        'kling-image-v3_0_omni',
-        'kling-image-o1',
-        'kling-image-v3_0',
-        'kling-image-v2_1'
-      ],
-      video: [
-        'kling-video-v4_0',
-        'kling-video-v3_0_omni',
-        'kling-video-v3_0',
-        'kling-video-v3_0_turbo',
-        'kling-video-o1',
-        'kling-video-v2_6',
-        'kling-video-v2_5'
-      ]
-    },
-    commandLabels: {
-      // eslint-disable-next-line no-restricted-syntax -- Особенность конкретного провайдера принадлежит его реестру, а не общему словарю интерфейса.
-      text_to_video: 'видео по тексту',
-      // eslint-disable-next-line no-restricted-syntax -- Особенность конкретного провайдера принадлежит его реестру, а не общему словарю интерфейса.
-      image_to_video: 'видео по опорным кадрам',
-      // eslint-disable-next-line no-restricted-syntax -- Особенность конкретного провайдера принадлежит его реестру, а не общему словарю интерфейса.
-      omni_ref_video: 'видео по референсам',
-      // eslint-disable-next-line no-restricted-syntax -- Особенность конкретного провайдера принадлежит его реестру, а не общему словарю интерфейса.
-      motion_control: 'видео по движению'
-    },
-    /* eslint-disable no-restricted-syntax -- Особенность конкретного провайдера: имена параметров его API. */
-    parameterLabels: {
-      duration: 'Длительность, с',
-      resolution: 'Разрешение',
-      img_resolution: 'Разрешение',
-      imgResolution: 'Разрешение',
-      aspect_ratio: 'Пропорции',
-      aspectRatio: 'Пропорции',
-      imageCount: 'Сколько вариантов получить',
-      image_count: 'Сколько вариантов получить',
-      enable_audio: 'Звук от сервиса',
-      keepOriginalSound: 'Звук исходного видео',
-      prefer_multi_shots: 'Несколько планов в одном видео',
-      quality: 'Качество'
-    },
-    /* eslint-enable no-restricted-syntax */
-    lookParameter: 'elements'
+    // eslint-disable-next-line no-restricted-syntax -- Название раздела на сайте провайдера.
+    generationHistory: 'галерею созданных работ на сайте kling.ai (Creations)',
+    generationHistoryUrl: 'https://kling.ai/app/creations',
+    defaults: { image: { ...klingImageDefaults, model: 'gpt-image-2.5' } }
+  },
+  'kling-cn': {
+    title: 'Kling China Mainland',
+    kinds: ['image', 'video'],
+    executor: null,
+    paid: true,
+    manual: false,
+    maxKeyframes: 10,
+    ...klingSettings,
+    manualLipSync: null,
+    // eslint-disable-next-line no-restricted-syntax -- Адрес кабинета этого подключения.
+    generationHistory: 'историю своих работ на сайте klingai.com',
+    generationHistoryUrl: 'https://klingai.com/',
+    defaults: { image: { ...klingImageDefaults } }
   },
   codex: {
     title: 'Codex',

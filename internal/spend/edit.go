@@ -117,6 +117,7 @@ func SetAmount(root string, ref Ref, amount *float64, unit string) error {
 
 // Kit — принятый результат плана по его комплекту: что записать для плана без отправки в журнале.
 type Kit struct {
+	DraftID       string
 	Shot          string
 	Provider      string
 	RequestSHA256 string

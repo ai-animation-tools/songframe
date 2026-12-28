@@ -2,7 +2,7 @@ import { generationTexts } from '@shared/texts/generation';
 import { productionTexts } from '@shared/texts/production';
 /**
  * Сохранённые параметры запроса и переход к общему подтверждению отправки. Неотправленный запрос видео в разрешении
- * выше порога показывает совет о пробе до решения об отправке и после «Отложить».
+ * выше порога показывает совет о пробе до решения об отправке, когда ещё доступно изменение запроса.
  */
 import type { ReactElement } from 'react';
 import { Accordion, AccordionDetails, AccordionSummary, Alert, AlertTitle, Box, Stack, Table, TableBody, TableCell, TableRow, Typography } from '@mui/material';
@@ -13,7 +13,7 @@ import type { PackageView } from '@shared/types';
 import { ATTEMPT_LABELS, productionInputLabel } from '@shared/production-labels';
 import { MEDIA_PROVIDERS, mediaCommandLabel, normalizeMediaProvider } from '@shared/media-providers';
 import { probeAdvised } from '@shared/resolution';
-import { LinkedText } from '../../../components/LinkedText';
+import { DraftSource } from './DraftSource';
 import { RequestModelSelection } from './RequestModelSelection';
 import { RequestParameterRows } from '../../../components/RequestParameters';
 import { RequestPrompt } from './RequestPrompt';
@@ -48,8 +48,19 @@ export function PackageRequest({
       {pkg.request ? (
         <Box sx={{ minWidth: 0 }}>
           <Typography variant="subtitle2" gutterBottom>
-            {pkg.request.kind === 'image' ? productionTexts.packageRequest.image : productionTexts.packageRequest.video}
+            {pkg.request.finalSource
+              ? productionTexts.videoDraft.final
+              : pkg.request.kind === 'image'
+                ? productionTexts.packageRequest.image
+                : productionTexts.packageRequest.video}
           </Typography>
+          {pkg.request.finalSource ? (
+            <Stack spacing={1} sx={{ mb: 1 }}>
+              <Typography variant="body2">{productionTexts.videoDraft.finalHint}</Typography>
+              <DraftSource source={pkg.request.finalSource} path={pkg.request.draftPath} />
+            </Stack>
+          ) : null}
+          {pkg.request.draft && pkg.request.attemptStatus === 'prepared' ? <Alert severity="info">{productionTexts.videoDraft.draftHint}</Alert> : null}
           <RequestModelSelection selection={pkg.request.modelSelection} />
           {/* Одна таблица на весь запрос: колонки сведений и параметров совпадают. */}
           <Table
@@ -90,7 +101,7 @@ export function PackageRequest({
               <RequestParameterRows parameters={pkg.request.parameters} provider={providerId} looks={pkg.request.savedLooks} />
               <TableRow>
                 <TableCell component="th" scope="row">
-                  {productionTexts.packageRequest.inputs}
+                  {pkg.request.finalSource ? productionTexts.videoDraft.inputs : productionTexts.packageRequest.inputs}
                 </TableCell>
                 <TableCell>
                   {pkg.request.inputs.map((input) => (
@@ -145,16 +156,21 @@ export function PackageRequest({
               </Stack>
             </AccordionDetails>
           </Accordion>
-          {pkg.request.promptText ? <RequestPrompt text={pkg.request.promptText} looks={pkg.request.savedLooks} lostLooks={pkg.request.lostLooks} /> : null}
+          {pkg.request.promptText ? (
+            <RequestPrompt draft={!!pkg.request.finalSource} text={pkg.request.promptText} looks={pkg.request.savedLooks} lostLooks={pkg.request.lostLooks} />
+          ) : null}
           {
             // Правка идёт по готовому видео в параметрах режима правки: проба в меньшем разрешении к ней не относится.
+            !pkg.request.finalSource &&
+            pkg.pendingDecision?.stage === 'request_choice' &&
+            pkg.pendingDecision.options.includes('revise') &&
             pkg.generationMethod !== 'edit' &&
             pkg.request.attemptStatus === 'prepared' &&
             pkg.request.kind !== 'image' &&
             probeAdvised(pkg.request.parameters) ? (
               <Alert severity="warning" sx={{ mt: 1.5 }}>
                 <AlertTitle>{productionTexts.packageRequest.probeTitle}</AlertTitle>
-                <LinkedText text={productionTexts.packageRequest.probeAdvice} />
+                {productionTexts.packageRequest.probeAdvice}
               </Alert>
             ) : null
           }

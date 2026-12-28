@@ -272,6 +272,9 @@ func resolvePackage(packageDir, workDir, root string) (attemptData, error) {
 		return result, valueError("Попытка не в состоянии downloaded: принимать нечего.")
 	}
 	result.request = dict(request)
+	if result.request.Value("draft") == true {
+		return result, valueError("Черновик доступен для пробы стыков. Для приёмки закажите финал.")
+	}
 	if result.request == nil {
 		return result, valueError("request.json должен быть объектом.")
 	}
@@ -1285,6 +1288,10 @@ func buildKit(ctx context.Context, root, shot string, frames toolrt.Int, fps int
 	outputs, _ := toolrt.DictGet(request, "outputs", toolrt.NewInt(1))
 	snapshot.Set("parameters", parameters)
 	snapshot.Set("outputs", outputs)
+	if source, ok := request.Value("final_source").(*toolrt.Dict); ok {
+		// Привязка аккаунта нужна только при отправке, в принятый комплект не переносится.
+		snapshot.Set("final_source", toolcli.Record("generation_id", source.Value("generation_id"), "request_sha256", source.Value("request_sha256")))
+	}
 	// Образы сущностей запроса — только у запросов с ними: повтор из комплекта перечисляет те же образы.
 	if looks, ok := request.Get("saved_looks"); ok {
 		snapshot.Set("saved_looks", looks)

@@ -9,13 +9,23 @@ import { Alert, Box, Paper, Typography } from '@mui/material';
  * сохранёнными образами под текстом — какой образ аккаунта уходит у какого героя (часть того же SHA); если модель
  * запроса образы не принимает, а в видеопромпте были метки, — предупреждение, кто потеряет облик.
  */
-export function RequestPrompt({ text, looks, lostLooks }: { text: string; looks?: SavedLookUse[]; lostLooks?: string[] }): ReactElement {
+export function RequestPrompt({
+  text,
+  looks,
+  lostLooks,
+  draft
+}: {
+  text: string;
+  draft?: boolean;
+  looks?: SavedLookUse[];
+  lostLooks?: string[];
+}): ReactElement {
   const labelId = useId();
   const looksId = useId();
   return (
     <Paper component="section" variant="outlined" aria-labelledby={labelId} sx={{ p: 2, minWidth: 0, bgcolor: 'action.hover' }}>
       <Typography id={labelId} component="h3" variant="subtitle2" sx={{ mb: 1 }}>
-        {productionTexts.requestPrompt.heading}
+        {draft ? productionTexts.videoDraft.prompt : productionTexts.requestPrompt.heading}
       </Typography>
       <Box
         tabIndex={0}

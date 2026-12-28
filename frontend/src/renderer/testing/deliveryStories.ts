@@ -9,6 +9,30 @@ export const DELIVERY_PROJECT = '/mock/Клип у старых ворот';
 export const DELIVERY_DATE = '2026-10-30T09:00:00.000Z';
 export const DELIVERY_RESULT_TOKEN = 'c'.repeat(64);
 
+/** Финал по показанному черновику. Локальная копия и промпт относятся к исходному заданию. */
+export function finalPackage(draft: PackageView, phase: 'prepared' | 'downloaded' = 'prepared'): PackageView {
+  const pkg = deliveryPackage('video', phase, '02');
+  const source = draft.request!;
+  return {
+    ...pkg,
+    keyframes: [],
+    description: null,
+    prompt: null,
+    request: {
+      ...pkg.request!,
+      command: 'draft_to_final_video',
+      model: source.model,
+      sha256: 'f'.repeat(64),
+      generationId: phase === 'downloaded' ? 'final-02' : null,
+      parameters: { resolution: '1080p', duration: source.parameters.duration },
+      finalSource: source.generationId!,
+      draftPath: STORY_VIDEO_PATH,
+      inputs: source.inputs,
+      promptText: source.promptText
+    }
+  };
+}
+
 export function deliveryPackage(kind: 'video' | 'image' = 'video', phase: 'prepared' | 'submitted' | 'downloaded' = 'downloaded', attempt = '01'): PackageView {
   const source = kind === 'video' ? preparedPackage() : queuedPackage('image');
   const relative = `plan/batches/M02-${kind}-attempt-${attempt}`;

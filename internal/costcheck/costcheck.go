@@ -298,6 +298,10 @@ func requestSignature(request *toolrt.Dict) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// Опоры и ролик в запросе финала — локальная история, а не оплачиваемые входы.
+	if request.Has("final_source") {
+		list = nil
+	}
 	for _, element := range list {
 		entry := toolrt.NewDict()
 		for _, key := range []string{"flag", "slot"} {

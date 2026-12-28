@@ -1,4 +1,5 @@
 /** Целая страница «Производство»: настоящий опрос, выбор плана и попытки, путь плана, якоря и переходы ответов на локальной модели API. */
+import { finalPackage } from '../../testing/deliveryStories';
 import { deferred } from '../../testing/hookHarness';
 import { withoutSubmission } from '../../testing/productionPlay';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -1418,8 +1419,38 @@ export const RequestProbeAdvice: Story = {
     const step = within(planStep(context, 'request'));
     await expect(await step.findByText(texts.packageRequest.probeTitle, {}, POLL_TIMEOUT)).toBeVisible();
     await expect(step.getByText(texts.packageRequest.probeTitle).closest('[role="alert"]')).not.toHaveTextContent(/720p|дешевле/);
-    // Отсылка к блоку настроек проекта — ссылка с переходом.
-    await expect(step.getByRole('link', { name: `«${navigationTexts.blocks.projectVideoGeneration}»` })).toBeInTheDocument();
+    await expect(step.getByText(texts.packageRequest.probeAdvice)).toBeVisible();
+    await expect(step.getByRole('button', { name: texts.requestChangeDialog.open })).toBeEnabled();
+  }
+};
+
+export const ChooseDraft: Story = {
+  tags: ['ci'],
+  name: 'Черновик 480p · выбор модели для одной попытки и проверка цены',
+  parameters: { songframe: options({ shots: () => probeShots('1080p') }) },
+  play: async (context) => {
+    const screen = screenOf(context);
+    const change = texts.requestChangeDialog;
+    const draft = texts.videoDraft;
+    await userEvent.click(await screen.findByRole('button', { name: change.open }, POLL_TIMEOUT));
+    const form = within(await screen.findByRole('dialog', { name: change.title({ shot: 'M02' }) }));
+    await userEvent.click(await form.findByRole('combobox', { name: change.model }));
+    await userEvent.click(await screen.findByRole('option', { name: /test-video-draft/ }));
+    await expect(form.getByRole('radio', { name: draft.direct })).toBeChecked();
+    await userEvent.click(form.getByRole('radio', { name: draft.draft }));
+    await waitFor(() => expect(form.getByText(draft.draftHint)).toBeVisible());
+    await userEvent.click(form.getByRole('button', { name: change.confirm }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), POLL_TIMEOUT);
+    const request = within(planStep(context, 'request'));
+    await expect(await request.findByText('480p')).toBeVisible();
+    await expect(request.getByText('test-video-draft')).toBeVisible();
+    await userEvent.click(request.getByRole('button', { name: texts.verdictLabels.send }));
+    const payment = within(await screen.findByRole('dialog', { name: texts.sendRequestDialog.title }));
+    await waitFor(() => expect(payment.getByText(draft.draftHint)).toBeVisible());
+    await waitFor(() => expect(payment.getByRole('button', { name: texts.sendRequestDialog.confirm })).toBeEnabled());
+    await userEvent.click(payment.getByRole('button', { name: commonTexts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(request.getByText('480p')).toBeVisible();
   }
 };
 
@@ -2036,6 +2067,30 @@ export const AcceptedPlanProposal: Story = {
     const description = within(step);
     await expect(await description.findByRole('button', { name: texts.productionProposalDialog.open }, POLL_TIMEOUT)).toBeEnabled();
     await expect(screen.queryByText(texts.acceptedKit.heading)).not.toBeInTheDocument();
+  }
+};
+
+export const AcceptedFinal: Story = {
+  tags: ['ci'],
+  name: 'Принятый финал · просмотр сохранённого черновика и его промпта',
+  parameters: {
+    songframe: acceptedOptions({
+      acceptedKit: () => ({
+        provider: TEST_PROVIDER,
+        generationId: 'final-02',
+        finalSource: 'draft-01',
+        draftPath: STORY_VIDEO_PATH,
+        prompt: 'Лодка на закате.',
+        images: [],
+        speech: null
+      })
+    })
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await expect(await screen.findByLabelText(texts.videoDraft.source('draft-01'), {}, POLL_TIMEOUT)).toBeVisible();
+    await expect(screen.getByText(texts.videoDraft.prompt)).toBeVisible();
+    await expect(screen.getByText('Лодка на закате.')).toBeVisible();
   }
 };
 
@@ -3240,6 +3295,69 @@ export const ReferencesApproved: Story = {
  * Решение о полученном видео попытки по опорам: «Принять» отдельно, «Что не так?» — три варианта с последствием под
  * каждым; правка у провайдера без режима правки выключена с причиной, а «Собрать пробу стыков» стоит у видео, вне решения.
  */
+function draftResult() {
+  const pkg = receivedPackage('video', { question: true });
+  pkg.request!.draft = { expireTip: 'до 3 ноября' };
+  pkg.request!.parameters.resolution = '480p';
+  return pkg;
+}
+
+export const OrderFinal: Story = {
+  tags: ['ci'],
+  name: 'Черновик 480p · заказ финала, отмена оплаты и повторное открытие',
+  parameters: { songframe: options({ shots: () => baseShots({ stageLabel: 'Результат получен', packages: [draftResult()], attention: null }) }) },
+  play: async (context) => {
+    const screen = screenOf(context);
+    const draft = texts.videoDraft;
+    await shotHeading(context, 'M02');
+    const result = within(planStep(context, 'result'));
+    await expect(await result.findByText(draft.expires('до 3 ноября'))).toBeVisible();
+    await expect(result.queryByRole('button', { name: texts.verdictLabels.accept })).not.toBeInTheDocument();
+    await expect(result.queryByRole('button', { name: texts.resultDecision.edit })).not.toBeInTheDocument();
+    for (const name of [texts.resultDecision.retry, texts.resultDecision.revise, texts.verdictLabels.review]) {
+      await expect(result.getByRole('button', { name })).toBeEnabled();
+    }
+    await userEvent.click(result.getByRole('button', { name: draft.order }));
+    await expect(await screen.findByText(draft.final, {}, POLL_TIMEOUT)).toBeVisible();
+    const request = within(planStep(context, 'request'));
+    await expect(planStep(context, 'prompt')).toBeNull();
+    await expect(request.queryByRole('button', { name: texts.requestChangeDialog.open })).not.toBeInTheDocument();
+    await expect(request.queryByText(texts.packageRequest.probeTitle)).not.toBeInTheDocument();
+    await expect(request.getByLabelText(draft.source('demo-video-01'))).toBeVisible();
+    await userEvent.click(request.getByRole('button', { name: texts.verdictLabels.send }));
+    const payment = within(await screen.findByRole('dialog', { name: draft.confirm }));
+    await waitFor(() => expect(payment.getByText(draft.finalHint)).toBeVisible());
+    await waitFor(() => expect(payment.getByRole('button', { name: texts.sendRequestDialog.confirm })).toBeEnabled());
+    await userEvent.click(payment.getByRole('button', { name: commonTexts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await userEvent.click(attemptSelect(context));
+    await userEvent.click(await screen.findByRole('option', { name: /Результат получен/ }));
+    await userEvent.click(await screen.findByRole('button', { name: draft.order }));
+    await expect(await screen.findByText(draft.final)).toBeVisible();
+    await userEvent.click(attemptSelect(context));
+    await expect(await screen.findAllByRole('option', { name: /Запрос подготовлен/ })).toHaveLength(1);
+    await userEvent.keyboard('{Escape}');
+  }
+};
+
+export const FinalResult: Story = {
+  name: 'Финал 1080p · приёмка по решению автора без повтора перевода',
+  tags: ['ci'],
+  parameters: {
+    songframe: options({ shots: () => baseShots({ stageLabel: 'Результат получен', packages: [finalPackage(draftResult(), 'downloaded')], attention: null }) })
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await shotHeading(context, 'M02');
+    await expect(await within(planStep(context, 'result')).findByText(texts.videoDraft.final, {}, POLL_TIMEOUT)).toBeVisible();
+    const result = within(planStep(context, 'result'));
+    await expect(result.queryByRole('button', { name: texts.resultDecision.retry })).not.toBeInTheDocument();
+    await expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await userEvent.click(result.getByRole('button', { name: texts.verdictLabels.accept }));
+    await expect(await screen.findByRole('dialog', { name: texts.acceptResultDialog.title({ shot: 'M02' }) }, POLL_TIMEOUT)).toBeVisible();
+  }
+};
+
 export const ResultDecision: Story = {
   tags: ['ci'],
   name: 'Результат · «Принять» отдельно, «Что не так?» с последствиями, правка выключена с причиной',

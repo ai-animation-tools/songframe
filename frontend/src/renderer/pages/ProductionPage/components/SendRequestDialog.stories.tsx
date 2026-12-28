@@ -77,6 +77,25 @@ export const KnownPrice: Story = {
     await expect(screenOf(context).getByText(productionTexts.useProductionPage.requestStarted({ shot: 'M02' }))).toBeInTheDocument();
   }
 };
+export const FinalConsent: Story = {
+  tags: ['ci'],
+  name: 'Финал по черновику · отдельное согласие на неизвестную стоимость',
+  parameters: { songframe: sendRequestOptions({ final: true, quote: 'unknown' }) },
+  play: async (context) => {
+    const draft = productionTexts.videoDraft;
+    const dialog = within(await screenOf(context).findByRole('dialog', { name: draft.confirm }));
+    await waitFor(() => expect(dialog.getByLabelText(draft.source('demo-video-01'))).toBeVisible());
+    await expect(dialog.getByRole('region', { name: draft.prompt })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: labels.confirm })).toBeDisabled();
+    await userEvent.click(await dialog.findByRole('button', { name: labels.agree }));
+    await counts(context, 1, 0);
+    await expect(dialog.getByRole('button', { name: labels.confirm })).toBeEnabled();
+    await userEvent.click(dialog.getByRole('button', { name: labels.confirm }));
+    await closed(context);
+    await counts(context, 1, 1);
+  }
+};
+
 export const SavedLooks: Story = {
   name: 'Образы героев · итоговый текст и какой образ уходит у какого героя',
   parameters: { songframe: sendRequestOptions({ savedLooks: true }) },

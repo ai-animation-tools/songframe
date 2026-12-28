@@ -69,6 +69,8 @@ const OWN_VIDEO_EXCLUDED = ['retry', 'revise'];
  * предлагается (видеопромпт дорабатывается на его шаге, а другая правка — кнопкой «Исправить деталь»).
  */
 function withoutAgentOptions(question: NonNullable<PackageView['pendingDecision']>, pkg: PackageView): NonNullable<PackageView['pendingDecision']> {
+  // Запрос финала не редактируется и не повторяется, в том числе после закрытия сохранённого вопроса.
+  if (pkg.request?.finalSource) return { ...question, options: question.options.filter((option) => option !== 'retry' && option !== 'revise') };
   if (pkg.request?.ownVideo) return { ...question, options: question.options.filter((option) => !OWN_VIDEO_EXCLUDED.includes(option)) };
   if (editAttempt(pkg) && questionStep(question.stage) === 'result') return { ...question, options: question.options.filter((option) => option !== 'revise') };
   return question;
@@ -458,7 +460,7 @@ export function ProductionPath({
   const hasOriginal = !!pkg && pkg.request?.kind !== 'image' && !!pkg.request?.downloads.length;
   const editReason = blocked ? busyReason : (view?.reasons.edit ?? (view ? null : productionTexts.productionWorkflowPanel.loadingReason));
   const editOpen =
-    pkg && onEditVideo && view?.editAvailable && hasOriginal ? (
+    pkg && !pkg.request?.draft && onEditVideo && view?.editAvailable && hasOriginal ? (
       <ActionButton
         size="small"
         startIcon={<AutoFixHighIcon />}
@@ -481,7 +483,9 @@ export function ProductionPath({
     const resultStep = key === 'result' && withAgent.stage === 'downloaded';
     const shown = resultStep ? { ...withAgent, options: withAgent.options.filter((option) => option !== 'review') } : withAgent;
     // Подготовленный запрос видео собирает приложение: доработка на его вопросе меняет модель и параметры без агента.
-    const requestChange = shown.stage === 'request_choice' && !manual && pkg.request?.kind !== 'image';
+    const finalRequest = shown.stage === 'request_choice' && !!pkg.request?.finalSource;
+    const requestChange = shown.stage === 'request_choice' && !finalRequest && !manual && pkg.request?.kind !== 'image';
+    const token = pkg.resultToken;
     return (
       <PackageDecision
         aiKind={aiKind}
@@ -489,6 +493,7 @@ export function ProductionPath({
         suggestedNote={key === 'prompt' && overLimit ? productionTexts.promptLimit.reviseNote(overLimit) : undefined}
         sendingBlocked={['submitting', 'submission_unknown'].includes(pkg.request?.attemptStatus ?? '')}
         pending={shown}
+        finalRequest={finalRequest}
         lastFrame={!!shown.frame && pkg.keyframes.find((frame) => frame.id === shown.frame)?.role === 'last'}
         note={note}
         setNote={setNote}
@@ -502,7 +507,20 @@ export function ProductionPath({
           resultStep
             ? {
                 inputs: byReferences ? 'references' : byEdit ? 'edit' : 'frames',
-                onEdit: onEditVideo && hasOriginal ? () => onEditVideo(pkg.dir) : undefined,
+                draft: pkg.request?.draft
+                  ? {
+                      ...pkg.request.draft,
+                      disabledReason: pkg.request.manualResult
+                        ? productionTexts.videoDraft.manual
+                        : !token
+                          ? productionTexts.packageResult.resultUnconfirmed
+                          : undefined,
+                      onPrepare: () => {
+                        if (token) void workflow.prepareFinal(token);
+                      }
+                    }
+                  : undefined,
+                onEdit: !pkg.request?.draft && onEditVideo && hasOriginal ? () => onEditVideo(pkg.dir) : undefined,
                 editReason
               }
             : undefined

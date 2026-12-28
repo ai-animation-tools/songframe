@@ -97,6 +97,7 @@ export function unconfiguredStoryApi(): Api {
       applyAnswered: async () => unconfigured('productionWorkflow.applyAnswered'),
       discard: async () => unconfigured('productionWorkflow.discard'),
       fixScenario: async () => unconfigured('productionWorkflow.fixScenario'),
+      prepareFinal: async () => unconfigured('productionWorkflow.prepareFinal'),
       retryWithFrames: async () => unconfigured('productionWorkflow.retryWithFrames'),
       retryFirstFrame: async () => unconfigured('productionWorkflow.retryFirstFrame'),
       generateFrames: async () => unconfigured('productionWorkflow.generateFrames'),

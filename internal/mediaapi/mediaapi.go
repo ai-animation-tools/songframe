@@ -56,8 +56,14 @@ type SubmitResult struct {
 	CreditsConsumed any
 }
 
+// DraftSlot — локальная копия выбранного черновика в запросе финала и комплекте.
+// В сервис файл не загружается.
+const DraftSlot = "draft_original"
+
 // PollResult — ответ poll адаптера: {"status", "service_status"?, "outputs"?}.
 type PollResult struct {
+	// Draft содержит только открытые сведения о сроке и причине недоступности.
+	Draft *toolrt.Dict
 	// RefundedCredits — подтверждённая сервисом суммарная величина возврата по номеру заказа.
 	// Статус ошибки сам по себе такого подтверждения не даёт.
 	RefundedCredits float64
@@ -225,3 +231,8 @@ var ErrMembershipChanged = errors.New("Изменились сведения о 
 
 // ErrOrderOwner означает, что повторный опрос из текущего аккаунта не поможет.
 var ErrOrderOwner = errors.New("Заказ сделан в другом аккаунте.")
+
+// FinalChecker подтверждает возможность заказа по выбранной работе без списания.
+type FinalChecker interface {
+	CheckFinal(context.Context, *toolrt.Dict) error
+}

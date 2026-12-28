@@ -134,6 +134,7 @@ func (k klingAdapter) Poll(ctx context.Context, directory string, request, state
 	}
 	status, _ := answer.Value("status").(string)
 	result := mediaapi.PollResult{Status: status, ServiceStatus: answer.Value("service_status")}
+	result.Draft, _ = answer.Value("draft").(*toolrt.Dict)
 	if items, ok := answer.Value("outputs").([]any); ok {
 		for _, item := range items {
 			if url, ok := item.(string); ok {
@@ -291,4 +292,13 @@ func (klingAdapter) SnapshotWarnings(snapshot *toolrt.Dict) ([]Warning, error) {
 		result[index] = Warning{Where: item[0], Message: item[1]}
 	}
 	return result, nil
+}
+
+// CheckFinal проверяет выбранную работу без отправки платного запроса.
+func (k klingAdapter) CheckFinal(ctx context.Context, request *toolrt.Dict) error {
+	a, err := k.client()
+	if err != nil {
+		return err
+	}
+	return a.CheckFinal(ctx, request)
 }

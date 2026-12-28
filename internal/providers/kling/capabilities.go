@@ -77,7 +77,11 @@ type catalog struct {
 // все команды (параллельные who_am_i давали случайные частичные ошибки). Нет входа — ValueError
 // с текстом входа; прочие сбои клиента — ValueError без сырого ответа.
 func (a *Adapter) capabilityCatalog(ctx context.Context, timeout time.Duration, commands []string) (catalog, error) {
-	session := a.open(timeout, nil)
+	return catalogFor(ctx, a.open(timeout, nil), commands)
+}
+
+// catalogFor проверяет объявления именно в сеансе предстоящей отправки.
+func catalogFor(ctx context.Context, session session, commands []string) (catalog, error) {
 	wrap := func(err error) error {
 		if mcp.IsAuthRequired(err) {
 			return valueError(textCatalogUnavailable(err.Error()))

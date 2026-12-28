@@ -38,7 +38,7 @@ func acceptedResult(project, shot string) *spend.Accepted {
 	kit := kitOf(project, shot)
 	// Видео плана «Сборка из опор» собрало приложение: цену у него не спрашивают.
 	local := dynvalue.IsRecord(dynvalue.GetPath(manifest, "generation", "static"))
-	return &spend.Accepted{Seconds: dynvalue.ToNumber(frames) / dynvalue.ToNumber(fps), GenerationID: kit.GenerationID, RequestSHA256: kit.RequestSHA256,
+	return &spend.Accepted{DraftID: kit.DraftID, Provider: kit.Provider, Seconds: dynvalue.ToNumber(frames) / dynvalue.ToNumber(fps), GenerationID: kit.GenerationID, RequestSHA256: kit.RequestSHA256,
 		Local: local}
 }
 
@@ -52,6 +52,7 @@ func kitOf(project, shot string) spend.Kit {
 	kit := spend.Kit{Shot: shot}
 	if path, err := existingAssetFile(dir, dynvalue.GetPath(generation, "request", "path")); err == nil && path != nil {
 		request := readJSON(*path)
+		kit.DraftID, _ = dynvalue.GetPath(request, "final_source", "generation_id").(string)
 		if id, ok := dynvalue.Get(request, "generation_id").(string); ok && id != "" {
 			kit.GenerationID = &id
 		}

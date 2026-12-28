@@ -58,7 +58,11 @@ export function PackageResult({
       {downloaded.length ? (
         <Box sx={{ mb: 1 }}>
           <Typography variant="subtitle2" gutterBottom>
-            {productionTexts.packageResult.heading}
+            {pkg.request?.draft
+              ? productionTexts.videoDraft.draft
+              : pkg.request?.finalSource
+                ? productionTexts.videoDraft.final
+                : productionTexts.packageResult.heading}
           </Typography>
           <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
             {downloaded.map((path, index) =>

@@ -14,6 +14,7 @@ import { useApp } from '../../../state';
 import { useRequestQuote } from '../useRequestQuote';
 import { RequestModelSelection } from './RequestModelSelection';
 import { RequestParameters } from '../../../components/RequestParameters';
+import { DraftSource } from './DraftSource';
 import { RequestPrompt } from './RequestPrompt';
 import { RequestLookChecks } from './RequestLookChecks';
 import { savedLooksTexts } from '@shared/texts/saved-looks';
@@ -98,12 +99,55 @@ export function SendRequestDialog({
       if (mounted.current) setSending(false);
     }
   };
+  // Плеер черновика и длинный промпт не должны вытеснять цену за границу окна.
+  const draftOrder = pkg?.request?.draft || pkg?.request?.finalSource;
+  const payment = (
+    <>
+      <Alert severity="warning">{productionTexts.sendRequestDialog.paymentDescription({ providerTitle })}</Alert>
+      <Stack spacing={1}>
+        {loading ? <Alert severity="info">{productionTexts.sendRequestDialog.checking({ providerTitle })}</Alert> : null}
+        {error ? <Alert severity="error">{error}</Alert> : null}
+        {quote?.looks.length ? <RequestLookChecks checks={quote.looks} /> : null}
+        {quote && notice ? (
+          <Alert severity={notice.severity}>
+            {notice.text}
+            {/* Технические причины инструмента нужны, только когда цену не узнать обычным путём. */}
+            {quote.reasons.length && notice.severity !== 'info' ? ` ${quote.reasons.join(' ')}` : ''}
+            {canAgreeToUnknownCost(quote) ? (
+              <Stack spacing={1} sx={{ mt: 1 }}>
+                {agreedToUnknownCost ? <Typography variant="body2">{productionTexts.sendRequestDialog.agreed}</Typography> : null}
+                <ActionButton
+                  startIcon={<CheckIcon />}
+                  sx={{ alignSelf: 'start' }}
+                  disabled={!!aiProblem || loading || sending || busy || agreedToUnknownCost}
+                  disabledReason={commonReason ?? productionTexts.sendRequestDialog.consentGiven}
+                  onClick={() => setUnknownCostConsentToken(quote.token)}
+                >
+                  {productionTexts.sendRequestDialog.agree}
+                </ActionButton>
+              </Stack>
+            ) : null}
+          </Alert>
+        ) : null}
+        <ActionButton
+          startIcon={<RefreshIcon />}
+          sx={{ alignSelf: 'start' }}
+          disabled={!!aiProblem || loading || sending || busy}
+          disabledReason={commonReason}
+          onClick={refreshQuote}
+        >
+          {productionTexts.sendRequestDialog.refresh}
+        </ActionButton>
+      </Stack>
+      {sendError ? <Alert severity="error">{productionTexts.sendRequestDialog.sendError({ sendError })}</Alert> : null}
+    </>
+  );
   return (
     <ConfirmationDialog
       open={!!pkg}
       explicitCancelOnly
       onClose={onClose}
-      title={productionTexts.sendRequestDialog.title}
+      title={pkg?.request?.finalSource ? productionTexts.videoDraft.confirm : productionTexts.sendRequestDialog.title}
       cancelDisabled={sending}
       cancelDisabledReason={productionTexts.sendRequestDialog.sendPending}
       closeDisabled={sending}
@@ -124,7 +168,17 @@ export function SendRequestDialog({
     >
       {pkg?.request ? (
         <Stack spacing={2} sx={{ mt: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
-          <Typography variant="body2">{productionTexts.sendRequestDialog.description}</Typography>
+          <Typography variant="body2">
+            {pkg.request.finalSource ? productionTexts.videoDraft.confirmHint : productionTexts.sendRequestDialog.description}
+          </Typography>
+          {draftOrder ? payment : null}
+          {pkg.request.draft ? <Alert severity="info">{productionTexts.videoDraft.draftHint}</Alert> : null}
+          {pkg.request.finalSource ? (
+            <>
+              <DraftSource source={pkg.request.finalSource} path={pkg.request.draftPath} />
+              <Typography variant="body2">{productionTexts.videoDraft.finalHint}</Typography>
+            </>
+          ) : null}
           <RequestModelSelection selection={pkg.request.modelSelection} />
           <Typography variant="body2">
             {productionTexts.sendRequestDialog.requestSummary({
@@ -137,45 +191,11 @@ export function SendRequestDialog({
             })}
           </Typography>
           <RequestParameters parameters={pkg.request.parameters} provider={normalizeMediaProvider(pkg.request.provider)} looksShown />
-          {pkg.request.promptText ? <RequestPrompt text={pkg.request.promptText} looks={pkg.request.savedLooks} lostLooks={pkg.request.lostLooks} /> : null}
+          {pkg.request.promptText ? (
+            <RequestPrompt draft={!!pkg.request.finalSource} text={pkg.request.promptText} looks={pkg.request.savedLooks} lostLooks={pkg.request.lostLooks} />
+          ) : null}
           <RequestInputs key={pkg.decisionToken} request={pkg.request} edit={pkg.edit} />
-          <Alert severity="warning">{productionTexts.sendRequestDialog.paymentDescription({ providerTitle })}</Alert>
-          <Stack spacing={1}>
-            {loading ? <Alert severity="info">{productionTexts.sendRequestDialog.checking({ providerTitle })}</Alert> : null}
-            {error ? <Alert severity="error">{error}</Alert> : null}
-            {quote?.looks.length ? <RequestLookChecks checks={quote.looks} /> : null}
-            {quote && notice ? (
-              <Alert severity={notice.severity}>
-                {notice.text}
-                {/* Технические причины инструмента нужны, только когда цену не узнать обычным путём. */}
-                {quote.reasons.length && notice.severity !== 'info' ? ` ${quote.reasons.join(' ')}` : ''}
-                {canAgreeToUnknownCost(quote) ? (
-                  <Stack spacing={1} sx={{ mt: 1 }}>
-                    {agreedToUnknownCost ? <Typography variant="body2">{productionTexts.sendRequestDialog.agreed}</Typography> : null}
-                    <ActionButton
-                      startIcon={<CheckIcon />}
-                      sx={{ alignSelf: 'start' }}
-                      disabled={!!aiProblem || loading || sending || busy || agreedToUnknownCost}
-                      disabledReason={commonReason ?? productionTexts.sendRequestDialog.consentGiven}
-                      onClick={() => setUnknownCostConsentToken(quote.token)}
-                    >
-                      {productionTexts.sendRequestDialog.agree}
-                    </ActionButton>
-                  </Stack>
-                ) : null}
-              </Alert>
-            ) : null}
-            <ActionButton
-              startIcon={<RefreshIcon />}
-              sx={{ alignSelf: 'start' }}
-              disabled={!!aiProblem || loading || sending || busy}
-              disabledReason={commonReason}
-              onClick={refreshQuote}
-            >
-              {productionTexts.sendRequestDialog.refresh}
-            </ActionButton>
-          </Stack>
-          {sendError ? <Alert severity="error">{productionTexts.sendRequestDialog.sendError({ sendError })}</Alert> : null}
+          {!draftOrder ? payment : null}
           <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'monospace', overflowWrap: 'anywhere' }}>
             {productionTexts.sendRequestDialog.hash({ sha256: pkg.request.sha256 })}
           </Typography>

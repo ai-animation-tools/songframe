@@ -112,6 +112,9 @@ func notSubmittedCause(err error) bool {
 // (неизвестный исход), с отладочной записью в DebugFile. Результат — {"generation_id",
 // "credits_consumed"?}.
 func (a *Adapter) Submit(ctx context.Context, directory string, request, state *toolrt.Dict, timeout time.Duration) (*toolrt.Dict, error) {
+	if request.Has("final_source") || request.Value("command") == finalCommand {
+		return a.submitFinal(ctx, request, state, timeout)
+	}
 	inputs, err := toolrt.GetItem(request, "inputs")
 	if err != nil {
 		return nil, err
@@ -183,28 +186,35 @@ func (a *Adapter) Submit(ctx context.Context, directory string, request, state *
 		}
 		uploaded = append(uploaded, slotURL{toolrt.Str(slot), url})
 	}
-	unknown := func(err error) error {
-		var status *int
-		var text *string
-		var transport *mcp.TransportError
-		if errors.As(err, &transport) {
-			text = &transport.Text
-			if transport.Status != 0 {
-				status = &transport.Status
-			}
-		}
-		a.Client.Debug("submit", err, status, text)
-		return err
-	}
 	command, err := toolrt.GetItem(request, "command")
 	if err != nil {
-		return nil, unknown(err)
+		return nil, a.submitError(err)
 	}
 	commandName, _ := command.(string)
 	call, err := envelope(request, prompt, uploaded)
 	if err != nil {
-		return nil, unknown(err)
+		return nil, a.submitError(err)
 	}
+	return a.send(ctx, session, commandName, call)
+}
+
+// submitError сохраняет диагностику неизвестного исхода без изменения типа ошибки.
+func (a *Adapter) submitError(err error) error {
+	var status *int
+	var text *string
+	var transport *mcp.TransportError
+	if errors.As(err, &transport) {
+		text = &transport.Text
+		if transport.Status != 0 {
+			status = &transport.Status
+		}
+	}
+	a.Client.Debug("submit", err, status, text)
+	return err
+}
+
+// send выполняет единственный платный вызов. С этого места обрыв ответа может означать списание.
+func (a *Adapter) send(ctx context.Context, session session, commandName string, call *toolrt.Dict) (*toolrt.Dict, error) {
 	submitTimeout := a.SubmitTimeout
 	if submitTimeout <= 0 {
 		submitTimeout = mcp.SubmitTimeout
@@ -218,7 +228,7 @@ func (a *Adapter) Submit(ctx context.Context, directory string, request, state *
 		// isError — явный ответ сервера без созданного задания.
 		return nil, &RejectedRequestError{err.Error()}
 	default:
-		return nil, unknown(err)
+		return nil, a.submitError(err)
 	}
 	values, _ := body.(*toolrt.Dict)
 	var generation any
@@ -346,6 +356,9 @@ func pollAnswer(value any, request *toolrt.Dict, generationID any) (*toolrt.Dict
 	if len(works) == 0 || tooMany {
 		answer.Set("status", "failed")
 		return answer, nil
+	}
+	if request.Value("draft") == true && len(works) == 1 {
+		answer.Set("draft", draftInfo(works[0]))
 	}
 	urls := []any{}
 	complete := true

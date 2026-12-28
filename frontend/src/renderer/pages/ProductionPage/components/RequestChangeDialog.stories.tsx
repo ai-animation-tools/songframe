@@ -40,7 +40,7 @@ function RequestChangeStory({ rejectFirst = false, busy = false }: { rejectFirst
   return (
     <Stack spacing={2}>
       <Alert severity={saved ? 'success' : 'info'} role="status" data-testid="request-change-saved">
-        {saved ? `${saved.model} ${JSON.stringify(saved.parameters)}` : 'Запрос не изменён.'}
+        {saved ? `${saved.model} ${JSON.stringify(saved.parameters)} ${saved.resolution ?? ''}` : 'Запрос не изменён.'}
       </Alert>
       {rejected ? <Alert severity="error">{rejected}</Alert> : null}
       <div>
@@ -131,6 +131,33 @@ export const Change: Story = {
     await userEvent.click(view.getByRole('button', { name: texts.confirm }));
     await waitFor(() => expect(screenOf(context).queryByRole('dialog')).not.toBeInTheDocument());
     await expect(screenOf(context).getByTestId('request-change-saved')).toHaveTextContent('test-video-pro {"enable_audio":false,"quality":"high"}');
+  }
+};
+
+export const DraftChoice: Story = {
+  tags: ['ci'],
+  name: 'Черновик 480p · в другой модели доступен только прямой заказ',
+  parameters: {
+    songframe: options(async () => ({
+      ...OPTIONS,
+      resolution: '480p',
+      models: [
+        { id: OPTIONS.model, parameters: [], resolutions: ['1080p', '480p'] },
+        { id: 'test-direct', parameters: [], resolutions: ['1080p'] }
+      ]
+    }))
+  },
+  play: async (context) => {
+    const view = await dialog(context);
+    const draft = productionTexts.videoDraft;
+    await expect(await view.findByRole('radio', { name: draft.draft })).toBeChecked();
+    await expect(view.getByRole('button', { name: texts.confirm })).toBeDisabled();
+    await choose(context, view.getByRole('combobox', { name: texts.model }), 'test-direct');
+    await expect(view.queryByRole('radio', { name: draft.draft })).not.toBeInTheDocument();
+    await expect(view.getByRole('radio', { name: draft.direct })).toBeChecked();
+    await userEvent.click(view.getByRole('button', { name: texts.confirm }));
+    await waitFor(() => expect(screenOf(context).queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(screenOf(context).getByTestId('request-change-saved')).toHaveTextContent('test-direct {} 1080p');
   }
 };
 

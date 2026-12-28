@@ -127,7 +127,9 @@ const klingSettings = {
     // eslint-disable-next-line no-restricted-syntax -- Особенность конкретного провайдера принадлежит его реестру, а не общему словарю интерфейса.
     omni_ref_video: 'видео по референсам',
     // eslint-disable-next-line no-restricted-syntax -- Особенность конкретного провайдера принадлежит его реестру, а не общему словарю интерфейса.
-    motion_control: 'видео по движению'
+    motion_control: 'видео по движению',
+    // eslint-disable-next-line no-restricted-syntax -- Название команды провайдера.
+    draft_to_final_video: 'финал по черновику'
   },
   /* eslint-disable no-restricted-syntax -- Особенность конкретного провайдера: имена параметров его API. */
   parameterLabels: {

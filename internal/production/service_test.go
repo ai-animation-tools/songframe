@@ -134,6 +134,12 @@ func newEnvSpec(t *testing.T, model, extra string) *env {
 
 // prepareVideo создаёт отдельный замороженный запрос M03 в выбранной папке попытки.
 func (e *env) prepareVideo(model, extra, prompt string, frame []byte) {
+	e.t.Helper()
+	e.prepareVideoAt(model, extra, prompt, frame, "1080p")
+}
+
+// prepareVideoAt задаёт разрешение до заморозки запроса.
+func (e *env) prepareVideoAt(model, extra, prompt string, frame []byte, resolution string) {
 	t := e.t
 	t.Helper()
 	spec := t.TempDir()
@@ -144,7 +150,7 @@ func (e *env) prepareVideo(model, extra, prompt string, frame []byte) {
 		t.Fatal(err)
 	}
 	request := `{"schema_version": 1, "shot": "M03", "kind": "video", "provider": "test", "command": "image_to_video", "model": "` + model +
-		`", "parameters": {"duration": 5, "resolution": "1080p"}, "inputs": [{"flag": "input", "slot": "first_image", "path": "frame.png", "role": "first"}], "prompt_file": "prompt.txt", "outputs": 1` + extra + `}`
+		`", "parameters": {"duration": 5, "resolution": "` + resolution + `"}, "inputs": [{"flag": "input", "slot": "first_image", "path": "frame.png", "role": "first"}], "prompt_file": "prompt.txt", "outputs": 1` + extra + `}`
 	if err := os.WriteFile(filepath.Join(spec, "spec.json"), []byte(request), 0o644); err != nil {
 		t.Fatal(err)
 	}

@@ -31,6 +31,8 @@ const REVISION_EXAMPLES: Record<string, string> = productionTexts.revisionExampl
  * новую попытку; недоступная правка остаётся видимой с причиной.
  */
 export interface ResultDecisionProps {
+  /** Вместо приёмки черновика — переход к отдельному заказу по выбранной работе. */
+  draft?: { expireTip?: string; problem?: string; disabledReason?: string; onPrepare(): void };
   /** Способ попытки: от него зависят последствия повтора и доработки. */
   inputs: 'frames' | 'references' | 'edit';
   /** Открыть окно правки готового видео; без обработчика карточки нет (у результата нечего править). */
@@ -51,6 +53,7 @@ export function PackageDecision({
   pending,
   aiKind,
   sendingBlocked,
+  finalRequest,
   note,
   setNote,
   busy,
@@ -68,6 +71,8 @@ export function PackageDecision({
   pending: PackageView['pendingDecision'];
   aiKind: AiActionKind;
   sendingBlocked?: boolean;
+  /** На вопросе о финале можно отправить заказ или отложить его, без правки запроса. */
+  finalRequest?: boolean;
   note: string;
   setNote(value: string): void;
   busy: boolean;
@@ -170,7 +175,7 @@ export function PackageDecision({
         title={hints[verdict]}
         disabledReason={disabledReason}
         size="small"
-        variant={verdict === options[0] ? 'contained' : 'outlined'}
+        variant={!result?.draft && verdict === options[0] ? 'contained' : 'outlined'}
         color={VERDICT_LABELS[verdict]?.color ?? 'inherit'}
         disabled={
           !!reason || busy || noteBlocks || (sendingBlocked && ['send', 'retry'].includes(verdict)) || (verdict === 'revise' && revising && !note.trim())
@@ -201,6 +206,7 @@ export function PackageDecision({
     );
   };
   const texts = productionTexts.resultDecision;
+  const draftTexts = productionTexts.videoDraft;
   /** Поле замечания доработки: у решения о результате — под карточками, иначе над ответами. */
   const noteField =
     pending && options.includes('revise') && revising ? (
@@ -217,7 +223,9 @@ export function PackageDecision({
           frame
             ? productionTexts.packageDecision.frameNoteHint({ frame })
             : result
-              ? productionTexts.resultDecision.noteHint
+              ? result.draft
+                ? draftTexts.reviseHint
+                : productionTexts.resultDecision.noteHint
               : productionTexts.packageDecision.noteHint
         }
         value={note}
@@ -235,6 +243,8 @@ export function PackageDecision({
     </Paper>
   );
   const resultLayout = (decision: ResultDecisionProps): ReactNode => {
+    const draft = decision.draft;
+    const finalReason = draft?.disabledReason || (busy ? busyReason : noteFilled ? productionTexts.packageDecision.noteFilled : null);
     const wrong = [
       decision.onEdit
         ? consequence(
@@ -258,7 +268,31 @@ export function PackageDecision({
     ].filter(Boolean);
     return (
       <>
-        {options.includes('accept') ? <Box sx={{ mb: wrong.length ? 2 : 0 }}>{button('accept')}</Box> : null}
+        {draft ? (
+          <Box sx={{ mb: 2 }}>
+            <Typography variant="body2" sx={{ mb: 1, overflowWrap: 'anywhere' }}>
+              {draft.expireTip ? draftTexts.expires(draft.expireTip) : draftTexts.unknownExpiry}
+            </Typography>
+            {draft.disabledReason || draft.problem ? (
+              <Alert severity="warning" sx={{ mb: 1 }}>
+                {draft.disabledReason ?? draftTexts.recheck(draft.problem!)}
+              </Alert>
+            ) : null}
+            <ActionButton
+              size="small"
+              variant="contained"
+              startIcon={<MovieIcon />}
+              title={draftTexts.orderHint}
+              disabled={!!finalReason}
+              disabledReason={finalReason}
+              onClick={draft.onPrepare}
+            >
+              {draftTexts.order}
+            </ActionButton>
+          </Box>
+        ) : options.includes('accept') ? (
+          <Box sx={{ mb: wrong.length ? 2 : 0 }}>{button('accept')}</Box>
+        ) : null}
         {wrong.length ? (
           <>
             <Typography variant="subtitle2" gutterBottom>
@@ -290,7 +324,13 @@ export function PackageDecision({
             </Typography>
           ) : (
             <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
-              {result ? productionTexts.resultDecision.hint : productionTexts.packageDecision.workflowHint}
+              {result?.draft
+                ? draftTexts.resultHint
+                : result
+                  ? texts.hint
+                  : finalRequest
+                    ? draftTexts.requestHint
+                    : productionTexts.packageDecision.workflowHint}
             </Typography>
           )}
           {result ? null : noteField}

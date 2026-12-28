@@ -31,7 +31,7 @@ function entryLabel(entry: SpendEntry): string {
 /** Отметки записи: принято или отклонено, попытка удалена, сумму указал пользователь или она по оценке. */
 function entryMarks(entry: SpendEntry, accepted: boolean): string {
   return [
-    entry.kind === 'video' && accepted ? (entry.accepted ? texts.acceptedMark : texts.rejectedMark) : '',
+    entry.draftSource ? texts.draftSource : entry.kind === 'video' && accepted ? (entry.accepted ? texts.acceptedMark : texts.rejectedMark) : '',
     entry.removed ? texts.removed : '',
     entry.userAmount ? texts.userAmount : '',
     entry.estimated ? texts.estimated : ''

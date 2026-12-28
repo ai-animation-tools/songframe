@@ -103,6 +103,13 @@ export function ImportFrames(project: string, shot: string, packageDir: string, 
 }
 
 /**
+ * PrepareFinal открывает связанную попытку перевода без отправки и списания.
+ */
+export function PrepareFinal(project: string, shot: string, packageDir: string, resultToken: string): $CancellablePromise<productionworkflow$0.View> {
+    return $Call.ByID(1344168367, project, shot, packageDir, resultToken);
+}
+
+/**
  * PrepareRequest — productionWorkflow.prepareRequest: запрос видео попытки собирает приложение без
  * агента (change == nil — следующий шаг после утверждённого промпта, иначе «Изменить» на вопросе
  * «Отправить»). Доступ к провайдеру видео проверяется внутри перед чтением объявлений моделей.

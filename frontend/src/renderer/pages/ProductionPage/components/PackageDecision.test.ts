@@ -122,6 +122,23 @@ describe('Замечание при согласовании пакета', () =
     expect(html).not.toContain('Собрать пробу стыков');
   });
 
+  it('показывает последний отказ сервиса и неизвестный срок, разрешает открыть заказ, пока не введено замечание', () => {
+    const pending = { stage: 'downloaded', question: '?', options: ['retry', 'revise'] };
+    const draft = { problem: 'Истёк срок заказа.', onPrepare: vi.fn() };
+    const result = { inputs: 'frames' as const, draft };
+    const html = render({ pending, result });
+    expect(html).toContain(draft.problem);
+    expect(html).toContain('Сервис не указал срок заказа финала.');
+    expect(button(html, 'Заказать финал 1080p')).not.toContain('disabled=""');
+    const note = render({ pending, result, note: 'Изменить план' });
+    expect(button(note, 'Заказать финал 1080p')).toContain('disabled=""');
+    expect(note).not.toContain('Исправить деталь');
+    const unavailable = render({ pending, result: { ...result, draft: { ...draft, disabledReason: 'Нет номера заказа.' } } });
+    expect(button(unavailable, 'Заказать финал 1080p')).toContain('disabled=""');
+    expect(unavailable).toContain('Нет номера заказа.');
+    expect(button(unavailable, 'Сгенерировать заново')).not.toContain('disabled=""');
+  });
+
   it('недоступная правка в решении о результате выключена с причиной, а не скрыта', () => {
     const reason = 'Правка видео недоступна: провайдер видео проекта не правит готовые ролики.';
     const html = render({

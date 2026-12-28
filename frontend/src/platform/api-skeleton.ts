@@ -110,6 +110,7 @@ export function apiSkeleton(): Api {
       applyAnswered: stub('productionWorkflow.applyAnswered'),
       discard: stub('productionWorkflow.discard'),
       fixScenario: stub('productionWorkflow.fixScenario'),
+      prepareFinal: stub('productionWorkflow.prepareFinal'),
       retryWithFrames: stub('productionWorkflow.retryWithFrames'),
       retryFirstFrame: stub('productionWorkflow.retryFirstFrame'),
       generateFrames: stub('productionWorkflow.generateFrames'),

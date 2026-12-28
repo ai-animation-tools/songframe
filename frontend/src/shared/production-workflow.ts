@@ -101,6 +101,8 @@ export interface ProductionFrameCandidate {
  * (из ProductionRequestOptions). Go собирает запрос заново, длительность и входы остаются по плану.
  */
 export interface ProductionRequestChange {
+  /** Только для этой попытки. Без выбора действует разрешение проекта. */
+  resolution?: string;
   model: string;
   parameters: Record<string, unknown>;
 }
@@ -110,7 +112,10 @@ export interface ProductionRequestChange {
  * looks — что модель сделает с метками героев видеопромпта: кто потеряет облик или почему сборка остановится.
  */
 export interface ProductionRequestOptions {
-  models: { id: string; parameters: { name: string; values: unknown[] }[]; unavailable?: string; looks?: string }[];
+  /** resolutions — доступные варианты съёмки для этой попытки. */
+  models: { id: string; resolutions?: string[]; parameters: { name: string; values: unknown[] }[]; unavailable?: string; looks?: string }[];
+  /** Разрешение текущего запроса. */
+  resolution?: string;
   /** Модель и выбираемые параметры текущего запроса попытки. */
   model: string;
   parameters: Record<string, unknown>;

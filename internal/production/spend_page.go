@@ -141,7 +141,7 @@ func SpendPageFor(project string, list []purchases.Purchase) (SpendPage, error) 
 			index++
 			status := SpendWorking
 			switch {
-			case view.Accepted || view.Kit || (accepted != nil && acceptedAttempt != "" && entry.Attempt == acceptedAttempt):
+			case view.Accepted || view.DraftSource || view.Kit || (accepted != nil && acceptedAttempt != "" && entry.Attempt == acceptedAttempt):
 				status = SpendAccepted
 			case accepted != nil || view.Removed:
 				status = SpendLost

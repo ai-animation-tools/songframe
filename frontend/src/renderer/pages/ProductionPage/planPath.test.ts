@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { registerMediaProviderForTests } from '@shared/media-providers';
 import { TEST_PROVIDER, testProviderInfo } from '@shared/testing/media-provider';
 import { button, findButton } from '../../testing/productionButtons';
-import { deliveryPackage } from '../../testing/deliveryStories';
+import { deliveryPackage, finalPackage } from '../../testing/deliveryStories';
 import { workflowView } from '../../testing/productionWorkflowStories';
 import { FrameActions } from './components/FrameActions';
 import { PackageResume } from './components/PackageResume';
@@ -86,6 +86,17 @@ describe('путь плана', () => {
     const approved = pkg({ stage: 'prompt_review', keyframes: [frame('K01', true)], prompt: { path: 'p', approved: true, text: 'x' } });
     expect(planPath(shot({ lipsync: true }), approved, view()).current).toBe('speech');
     expect(planPath(shot(), approved, view()).current).toBe('request');
+  });
+
+  it('финал по черновику начинается с готового запроса, приёмка остаётся отдельным решением', () => {
+    const source = deliveryPackage();
+    source.request!.draft = {};
+    const prepared = planPath(shot(), finalPackage(source), view());
+    expect(prepared.steps.map((step) => step.key)).toEqual(['request', 'generation', 'result']);
+    expect(prepared.current).toBe('request');
+    const downloaded = planPath(shot(), finalPackage(source, 'downloaded'), view());
+    expect(downloaded.current).toBe('result');
+    expect(downloaded.finished).toBe(false);
   });
 
   it('план из опор идёт на сборку без видеопромпта и запроса', () => {

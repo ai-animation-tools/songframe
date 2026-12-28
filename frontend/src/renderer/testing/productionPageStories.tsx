@@ -34,7 +34,7 @@ import { productionTexts } from '@shared/texts/production';
 import { TEST_PROVIDER, testProviderInfo } from '@shared/testing/media-provider';
 import { ProductionPage } from '../pages/ProductionPage/ProductionPage';
 import { storyAccess } from './commonStories';
-import { assertDeliveryAcceptOptions, DELIVERY_PROJECT, deliveryJob, deliveryPackage, deliveryQuote } from './deliveryStories';
+import { assertDeliveryAcceptOptions, DELIVERY_PROJECT, deliveryJob, deliveryPackage, deliveryQuote, finalPackage } from './deliveryStories';
 import { createDerivedScenario, type DerivedScenarioOptions } from './derivedStories';
 import { fragmentModel } from './fragmentStories';
 import { keyframePackage, keyframeQuestion } from './keyframeStories';
@@ -182,6 +182,7 @@ export const OWN_VIDEO_FORMAT_ERROR = 'Нужно видео в формате M
 export const REQUEST_MODELS: ProductionRequestOptions['models'] = [
   { id: 'test-video-fast', parameters: [] },
   { id: 'test-video-pro', parameters: [{ name: 'enable_audio', values: [false, true] }] },
+  { id: 'test-video-draft', resolutions: ['1080p', '480p'], parameters: [] },
   { id: 'test-video-short', parameters: [], unavailable: 'Модель не даёт видео длиной 5 с: доступно 10 с.' }
 ];
 
@@ -859,7 +860,8 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
               failedAction = true;
               throw new Error(PAGE_ACTION_ERROR);
             }
-            if (pending.stage === 'downloaded' && verdict === 'retry') {
+            // Оба ответа закрывают вопрос. Окно приёмки или повтора открывает сама страница.
+            if (pending.stage === 'downloaded' && (verdict === 'retry' || verdict === 'accept')) {
               pkg.decision = { stage: pending.stage, verdict, note, at: DATE };
               ask(shot, pkg, null);
               publish();
@@ -1543,7 +1545,8 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
               command: 'image_to_video',
               sha256: String(number).repeat(64),
               model: chosen,
-              parameters: { duration: pkg.timing?.request_seconds ?? 5, ...parameters },
+              parameters: { duration: pkg.timing?.request_seconds ?? 5, ...parameters, ...(change?.resolution ? { resolution: change.resolution } : {}) },
+              ...(change?.resolution === '480p' ? { draft: {} } : {}),
               inputs:
                 pkg.generationMethod === 'edit'
                   ? [
@@ -1580,12 +1583,27 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             publish();
             return workflowSnapshot(project, shotId, dir);
           },
+          prepareFinal: async (project, shotId, dir, token) => {
+            const { shot, pkg } = find(project, dir);
+            const draft = pkg.request?.draft;
+            if (shotId !== shot.id || !draft || !token || token !== pkg.resultToken) throw new Error('Показанный черновик изменился.');
+            const previous = shot.packages.find((item) => item.request?.finalSource === pkg.request?.generationId);
+            if (previous) return workflowSnapshot(project, shotId, previous.dir);
+            if (pkg.request?.manualResult) throw new Error(productionTexts.videoDraft.manual);
+            const created = finalPackage(pkg);
+            shot.packages.push(created);
+            ask(shot, created, created.pendingDecision);
+            shot.stageLabel = created.stageLabel;
+            publish();
+            return workflowSnapshot(project, shotId, created.dir);
+          },
           requestOptions: async (project, _shot, dir) => {
             const { pkg } = find(project, dir);
             const current = REQUEST_MODELS.find((item) => item.id === pkg.request?.model);
             const selectable = new Set(current?.parameters.map((item) => item.name));
             return {
               models: structuredClone(REQUEST_MODELS),
+              resolution: String(pkg.request?.parameters.resolution ?? '1080p'),
               model: pkg.request?.model ?? '',
               parameters: Object.fromEntries(Object.entries(pkg.request?.parameters ?? {}).filter(([name]) => selectable.has(name))),
               marked: false

@@ -300,23 +300,26 @@ export function planPath(
   const own = ownVideoAttempt(pkg);
   const byReferences = referencesAttempt(pkg);
   const byEdit = editAttempt(pkg);
-  const keys: PlanStepKey[] = own
-    ? ['request', 'result']
-    : byEdit
-      ? ['edit', 'prompt', 'request', 'generation', 'result']
-      : byReferences
-        ? ['description', 'references', 'prompt', 'request', 'generation', 'result']
-        : shot.staticShot
-          ? ['description', 'frames', 'assemble', 'result']
-          : [
-              'description',
-              'frames',
-              'prompt',
-              ...(shot.lipsync ? (['speech'] as const) : []),
-              'request',
-              ...(manual ? [] : (['generation'] as const)),
-              'result'
-            ];
+  // Финал заказывают по готовой работе. У него нет шагов изменения исходной постановки и промпта.
+  const keys: PlanStepKey[] = pkg?.request?.finalSource
+    ? ['request', 'generation', 'result']
+    : own
+      ? ['request', 'result']
+      : byEdit
+        ? ['edit', 'prompt', 'request', 'generation', 'result']
+        : byReferences
+          ? ['description', 'references', 'prompt', 'request', 'generation', 'result']
+          : shot.staticShot
+            ? ['description', 'frames', 'assemble', 'result']
+            : [
+                'description',
+                'frames',
+                'prompt',
+                ...(shot.lipsync ? (['speech'] as const) : []),
+                'request',
+                ...(manual ? [] : (['generation'] as const)),
+                'result'
+              ];
   const current = currentStep(shot, pkg, workflow, newAttempt);
   const index = keys.indexOf(current);
   const finished = current === 'result' && (pkg ? pkg.stage === 'accepted' : !!shot.asset);

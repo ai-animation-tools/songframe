@@ -144,6 +144,31 @@ async function enterCost(dialog: ReturnType<typeof within>, amount: string, unit
   await userEvent.click(dialog.getByRole('button', { name: texts.save }));
 }
 
+const finalSpend: ShotSpend = {
+  ...emptySpend(),
+  attempts: 2,
+  videos: 2,
+  acceptedSeconds: 5,
+  entries: [
+    spendEntry('M02', { provider: TEST_PROVIDER, amount: 10, unit: 'credits', draftSource: true, removed: true }),
+    spendEntry('M02', { provider: TEST_PROVIDER, amount: 36, unit: 'credits', accepted: true, removed: true })
+  ]
+};
+
+export const AcceptedFinal: Story = {
+  name: 'Черновик принятого финала · оба списания в расходе',
+  tags: ['ci'],
+  args: { initial: initialBadge(finalSpend) },
+  parameters: { songframe: options(finalSpend) },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText(texts.amount({ amount: 46, unit: 'credits' }))).toBeInTheDocument();
+    const dialog = await openDialog(canvasElement);
+    await expect(await dialog.findByText(`${texts.draftSource} · ${texts.removed}`)).toBeVisible();
+    await expect(dialog.getByText(`${texts.acceptedMark} · ${texts.removed}`)).toBeVisible();
+    await expect(dialog.queryByText(texts.rejectedMark, { exact: false })).not.toBeInTheDocument();
+  }
+};
+
 export const Accepted: Story = {
   name: 'Принятый план · суммы бейджами, записи видео и опор, цена своей опоры',
   tags: ['ci'],

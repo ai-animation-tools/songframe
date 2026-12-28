@@ -15,10 +15,11 @@ import { SendRequestDialog } from '../pages/ProductionPage/components/SendReques
 import { sendConfirmedRequest } from '../pages/ProductionPage/decisions';
 import { deferred } from './hookHarness';
 import { storyAccess } from './commonStories';
-import { DELIVERY_PROJECT, deliveryJob, deliveryPackage, deliveryQuote } from './deliveryStories';
+import { DELIVERY_PROJECT, deliveryJob, deliveryPackage, deliveryQuote, finalPackage } from './deliveryStories';
 import { createStoryApi, type StoryOptions } from './storybook';
 
 export interface SendRequestOptions {
+  final?: boolean;
   provider?: string;
   video?: { model: string; resolution: string };
   quote?: 'known' | 'observed' | 'unknown' | 'unknownBalance' | 'insufficient' | 'mismatch';
@@ -81,6 +82,7 @@ export function sendRequestOptions(options: SendRequestOptions = {}): StoryOptio
         listeners.forEach((listener) => listener());
       };
       const initial = (attempt = '01'): PackageView => {
+        if (options.final) return finalPackage(deliveryPackage());
         const pkg = deliveryPackage(options.inputs === 'references' ? 'image' : 'video', 'prepared', attempt);
         const request = pkg.request!;
         if (options.provider) request.provider = options.provider;

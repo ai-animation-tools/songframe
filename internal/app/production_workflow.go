@@ -150,6 +150,11 @@ func (s *ProductionWorkflowService) CreateEdit(ctx context.Context, input produc
 	return wire.Done(s.workflow.CreateEdit(ctx, input))
 }
 
+// PrepareFinal открывает связанную попытку перевода без отправки и списания.
+func (s *ProductionWorkflowService) PrepareFinal(ctx context.Context, project, shot, packageDir, resultToken string) (productionworkflow.View, error) {
+	return wire.Done(s.workflow.PrepareFinal(ctx, project, shot, packageDir, resultToken))
+}
+
 // RetryWithFrames — productionWorkflow.retryWithFrames: новая попытка плана с описанием, опорами и
 // срезом речи выбранной попытки и неутверждённым промптом. Попытки лежат вне Git, поэтому точка
 // истории проекта не нужна.

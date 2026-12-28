@@ -153,49 +153,14 @@ func (w *Workflow) copyAttempt(ctx context.Context, c *Context, target string, f
 	if err := w.run(ctx, c.Project, "shot_workflow", "init", c.Shot, "--dir", target, "--mode", mode, "--retry-of", c.PackageDir); err != nil {
 		return err
 	}
-	// Видеопромпт переносится обоими вариантами (оригинал и перевод), запись без вариантов — файлом path.
-	previous := c.workflowValue("prompt")
-	prompts := promptVariantFiles(previous)
-	if len(prompts) == 0 {
-		prompts = []string{promptOriginalFile}
-	}
-	names := []string{"description.md", "keyframe-prompts.json"}
-	if !firstOnly {
-		names = append(names, prompts...)
-	}
-	for _, name := range append(names, "continuity", "audio") {
+	for _, name := range []string{"continuity", "audio"} {
 		if err := copyPackageEntry(c.PackageDir, target, name); err != nil {
 			return err
 		}
 	}
-	// Копии кадров уже находятся в target: план опор должен ссылаться на них же.
-	promptsPath := filepath.Join(target, "keyframe-prompts.json")
-	if dynvalue.Exists(promptsPath) {
-		raw, err := readJSON(promptsPath)
-		if err != nil {
-			return err
-		}
-		if moved, changed := shotworkflow.RelocateFramePrompts(c.Project, c.PackageDir, target, raw); changed {
-			if err := writeProjectJSON(promptsPath, moved); err != nil {
-				return err
-			}
-		}
-	}
-	workflow, err := packageDocument(target, textWorkflowNotCreated)
+	workflow, err := carryPreparation(c, target, firstOnly)
 	if err != nil {
 		return err
-	}
-	limit := 0
-	if firstOnly {
-		limit = 1
-	}
-	if err := carryApprovedFrames(c.PackageDir, target, c.Workflow, workflow, limit); err != nil {
-		return err
-	}
-	if firstOnly {
-		if err := keepFramePrompts(target, workflow); err != nil {
-			return err
-		}
 	}
 	workflow.Set("description_approved", true)
 	for _, field := range []string{"scene_sha256", "timing", "keyframe_count", "saved_looks"} {
@@ -207,17 +172,74 @@ func (w *Workflow) copyAttempt(ctx context.Context, c *Context, target string, f
 		// Запись prompt — от shot_workflow init: неутверждённый video-prompt.txt, которого ещё нет.
 		workflow.Set("keyframe_count", float64(1))
 	} else {
-		workflow.Set("prompt", unapprovedPrompt(previous))
+		workflow.Set("prompt", unapprovedPrompt(c.workflowValue("prompt")))
 	}
 	workflow.Set("approved_prompt_sha256", nil)
 	// Опоры уже утверждены: попытка начинается с промпта, если он перенесён, иначе с опор. Этап
 	// пишется сразу — set-stage переводит только на соседний этап вперёд.
+	prompts := promptFiles(c)
 	stage := "keyframes_review"
 	if !firstOnly && dynvalue.Exists(filepath.Join(target, prompts[0])) {
 		stage = "prompt_review"
 	}
 	workflow.Set("stage", stage)
 	return writeProjectJSON(filepath.Join(target, "workflow.json"), workflow)
+}
+
+// promptFiles учитывает попытки с двумя языковыми вариантами и с одним файлом.
+func promptFiles(c *Context) []string {
+	previous := c.workflowValue("prompt")
+	prompts := promptVariantFiles(previous)
+	if len(prompts) == 0 {
+		prompts = []string{promptOriginalFile}
+	}
+	return prompts
+}
+
+// carryPreparation переносит постановку в повтор или финал. Порядок утверждения
+// промпта и переход к вопросу об оплате определяет вызывающий.
+func carryPreparation(c *Context, target string, firstOnly bool) (*dynvalue.Object, error) {
+	// Видеопромпт переносится обоими вариантами (оригинал и перевод), запись без вариантов — файлом path.
+	prompts := promptFiles(c)
+	names := []string{"description.md", "keyframe-prompts.json"}
+	if !firstOnly {
+		names = append(names, prompts...)
+	}
+	for _, name := range names {
+		if err := copyPackageEntry(c.PackageDir, target, name); err != nil {
+			return nil, err
+		}
+	}
+	// Копии кадров уже находятся в target: план опор должен ссылаться на них же.
+	promptsPath := filepath.Join(target, "keyframe-prompts.json")
+	if dynvalue.Exists(promptsPath) {
+		raw, err := readJSON(promptsPath)
+		if err != nil {
+			return nil, err
+		}
+		if moved, changed := shotworkflow.RelocateFramePrompts(c.Project, c.PackageDir, target, raw); changed {
+			if err := writeProjectJSON(promptsPath, moved); err != nil {
+				return nil, err
+			}
+		}
+	}
+	workflow, err := packageDocument(target, textWorkflowNotCreated)
+	if err != nil {
+		return nil, err
+	}
+	limit := 0
+	if firstOnly {
+		limit = 1
+	}
+	if err := carryApprovedFrames(c.PackageDir, target, c.Workflow, workflow, limit); err != nil {
+		return nil, err
+	}
+	if firstOnly {
+		if err := keepFramePrompts(target, workflow); err != nil {
+			return nil, err
+		}
+	}
+	return workflow, nil
 }
 
 // carryApprovedFrames переносит утверждённые опоры workflow.json прежней попытки previous

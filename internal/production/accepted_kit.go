@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"songframe/internal/dynvalue"
+	"songframe/internal/mediaapi"
 	"songframe/internal/spend"
 )
 
@@ -17,6 +18,8 @@ import (
 // принятый план по комплекту: источник генерации, опоры, промпт и срез речи. Только чтение;
 // пути — к существующим файлам комплекта. Поле отсутствующего в комплекте сведения — null.
 type AcceptedKit struct {
+	FinalSource string `json:"finalSource,omitempty"`
+	DraftPath   string `json:"draftPath,omitempty"`
 	// Provider — id провайдера видео из снимка запроса (generation-request.json).
 	Provider *string `json:"provider"`
 	// GenerationID — номер генерации у сервиса; null у ручной генерации и ручной загрузки.
@@ -85,6 +88,7 @@ func AcceptedKitFor(project, shot string) (*AcceptedKit, error) {
 		return nil, err
 	} else if path != nil {
 		request := readJSON(*path)
+		kit.FinalSource, _ = dynvalue.GetPath(request, "final_source", "generation_id").(string)
 		if provider, ok := dynvalue.Get(request, "provider").(string); ok && provider != "" {
 			kit.Provider = &provider
 		}
@@ -114,6 +118,16 @@ func AcceptedKitFor(project, shot string) (*AcceptedKit, error) {
 		// опору отличают от звукового и других входов по типу файла, а не по слоту.
 		name, _ := dynvalue.Get(input, "path").(string)
 		if isVideoFile(name) {
+			if kit.FinalSource != "" && dynvalue.Get(input, "slot") == mediaapi.DraftSlot {
+				path, err := existingAssetFile(dir, name)
+				if err != nil {
+					return nil, err
+				}
+				if path != nil {
+					kit.DraftPath = *path
+				}
+				continue
+			}
 			if role, ok := dynvalue.Get(input, "role").(string); ok && role == roleEditSource && kit.EditSource == nil {
 				path, err := existingAssetFile(dir, name)
 				if err != nil {

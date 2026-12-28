@@ -70,6 +70,8 @@ const KitPrefix = "assets/shots/"
 
 // Entry — одна отправка запроса изображения или видео.
 type Entry struct {
+	// FinalSource связывает перевод с исходным заказом и после очистки рабочей папки.
+	FinalSource string `json:"final_source,omitempty"`
 	// Shot — план из request.json.
 	Shot string `json:"shot"`
 	// Attempt — папка попытки от корня проекта через «/» в момент последней записи.
@@ -405,6 +407,9 @@ func scanImageArchive(root, base, source string) ([]live, error) {
 // readRequest — отправка запроса в папке directory по request.json и attempt.json.
 func readRequest(directory, attempt string) (live, bool) {
 	var request struct {
+		FinalSource struct {
+			GenerationID string `json:"generation_id"`
+		} `json:"final_source"`
 		Shot     string `json:"shot"`
 		Kind     string `json:"kind"`
 		Provider string `json:"provider"`
@@ -434,7 +439,7 @@ func readRequest(directory, attempt string) (live, bool) {
 		return live{}, false
 	}
 	entry := Entry{
-		Shot: request.Shot, Attempt: attempt, Kind: request.Kind, Provider: request.Provider,
+		Shot: request.Shot, Attempt: attempt, Kind: request.Kind, Provider: request.Provider, FinalSource: request.FinalSource.GenerationID,
 		RequestSHA256: state.RequestSHA256, Amount: state.CreditsConsumed, Quoted: state.QuotedCredits, PriceInfo: state.PriceInfo, At: state.OrderedAt,
 	}
 	if state.GenerationID != nil && *state.GenerationID != "" {

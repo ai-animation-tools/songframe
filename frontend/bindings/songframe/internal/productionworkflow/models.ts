@@ -255,6 +255,7 @@ export interface Reasons {
  * параметров из её объявлений (RequestOptions).
  */
 export interface RequestChange {
+    "resolution"?: string;
     "model": string;
     "parameters": { [_ in string]: any };
 }
@@ -267,6 +268,7 @@ export interface RequestChange {
  * доступна.
  */
 export interface RequestModel {
+    "resolutions"?: string[];
     "id": string;
     "parameters": RequestParameter[];
     "unavailable"?: string;
@@ -278,6 +280,7 @@ export interface RequestModel {
  * пользователь выбирает сам, с текущими моделью и параметрами запроса попытки.
  */
 export interface RequestOptions {
+    "resolution"?: string;
     "models": RequestModel[];
 
     /**

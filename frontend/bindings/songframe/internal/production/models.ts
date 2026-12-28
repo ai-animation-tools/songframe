@@ -80,6 +80,9 @@ export interface AcceptedImage {
  * пути — к существующим файлам комплекта. Поле отсутствующего в комплекте сведения — null.
  */
 export interface AcceptedKit {
+    "finalSource"?: string;
+    "draftPath"?: string;
+
     /**
      * Provider — id провайдера видео из снимка запроса (generation-request.json).
      */
@@ -338,6 +341,14 @@ export interface CutPreviewLine {
     "text": string;
     "start": number;
     "end": number;
+}
+
+/**
+ * DraftInfo описывает последний опрос. Право перевода проверяется заново перед оплатой.
+ */
+export interface DraftInfo {
+    "expireTip"?: string;
+    "problem"?: string;
 }
 
 /**
@@ -609,6 +620,9 @@ export interface Reference {
  * Model, Command, ModelSelection и Parameters — значения request.json как есть.
  */
 export interface Request {
+    "draft"?: DraftInfo | null;
+    "finalSource"?: string;
+    "draftPath"?: string;
     "dir": string;
     "kind": string;
     "provider"?: string | null;

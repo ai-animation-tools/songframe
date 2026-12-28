@@ -669,6 +669,9 @@ export interface PromptVariants {
  * Пути — к существующим файлам комплекта; отсутствующее сведение — null.
  */
 export interface AcceptedKit {
+  /** Номер задания черновика и сохранённое видео, по которому заказан принятый финал. */
+  finalSource?: string;
+  draftPath?: string;
   /** id провайдера видео из снимка запроса. */
   provider: string | null;
   /** Номер генерации у сервиса; null у ручной генерации и ручной загрузки. */
@@ -812,6 +815,8 @@ export interface SpendEntry {
   unit: string | null;
   /** Опора своей опоры; пусто у видео и отправок изображений. */
   frame: string;
+  /** Расход на черновик, по которому получен принятый финал. */
+  draftSource?: boolean;
   /** Видео стало принятым результатом плана. */
   accepted: boolean;
   /** Цена принятого плана без отправки (указана по комплекту). */
@@ -1060,6 +1065,11 @@ export interface PackageView {
     kind?: 'image' | 'video';
     provider?: string;
     command?: string;
+    /** Проба 480p и сведения сервиса о возможности заказа финала по ней. */
+    draft?: { expireTip?: string; problem?: string } | null;
+    /** Финал по номеру исходного задания. draftPath ведёт к локальной копии черновика. */
+    finalSource?: string;
+    draftPath?: string;
     frameId?: string;
     sha256: string | null;
     model: string;

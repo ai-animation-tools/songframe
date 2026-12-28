@@ -45,7 +45,7 @@ func AcceptCleanupFor(project, shot, packageDir string) ([]CleanupAttempt, error
 	if err != nil {
 		return nil, err
 	}
-	return cleanupAttempts(project, folders)
+	return cleanupAttempts(project, packageDir, folders)
 }
 
 // checkedCleanup сверяет показанные расходы до регистрации задания под блокировкой сервиса.
@@ -56,7 +56,7 @@ func checkedCleanup(project, shot, directory string, expected []CleanupAttempt) 
 	if err != nil {
 		return nil, err
 	}
-	actual, err := cleanupAttempts(project, folders)
+	actual, err := cleanupAttempts(project, directory, folders)
 	if err != nil {
 		return nil, err
 	}
@@ -66,11 +66,17 @@ func checkedCleanup(project, shot, directory string, expected []CleanupAttempt) 
 	return folders, nil
 }
 
-func cleanupAttempts(project string, folders []string) ([]CleanupAttempt, error) {
+func cleanupAttempts(project, directory string, folders []string) ([]CleanupAttempt, error) {
 	if len(folders) == 0 {
 		return []CleanupAttempt{}, nil
 	}
 	entries, err := spend.Entries(project)
+	if err != nil {
+		return nil, err
+	}
+	// При приёмке финала его локальный вход сохранится в комплекте. Предупреждать
+	// об удалении нужно только для остальных оплаченных материалов этой попытки.
+	current, err := ReadPackage(project, directory)
 	if err != nil {
 		return nil, err
 	}
@@ -80,6 +86,9 @@ func cleanupAttempts(project string, folders []string) ([]CleanupAttempt, error)
 		paid := false
 		for _, entry := range entries {
 			if entry.Frame != "" || (entry.Attempt != relative && !strings.HasPrefix(entry.Attempt, relative+"/")) {
+				continue
+			}
+			if current != nil && current.Request != nil && current.Request.FinalSource != "" && current.Request.Provider != nil && *current.Request.Provider == entry.Provider && entry.Kind == "video" && entry.GenerationID != nil && *entry.GenerationID == current.Request.FinalSource {
 				continue
 			}
 			switch {

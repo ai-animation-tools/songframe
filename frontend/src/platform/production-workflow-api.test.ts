@@ -224,3 +224,30 @@ it('передаёт первоначальную оценку, основани
   expect((await api.production.spend('/клип', 'M01')).entries).toEqual([entry]);
   expect((await api.spend.page('/клип')).rows).toEqual([entry, row]);
 });
+
+it('передаёт выбор разрешения, проверенный результат, оба оригинала и связь оплаты с черновиком', async () => {
+  const options = { model: 'preview', resolution: '1080p', models: [{ id: 'preview', resolutions: ['1080p', '480p'], parameters: [] }] };
+  const draft = { draft: { expireTip: 'до 15 мая', problem: 'Истёк срок' } };
+  const final = { finalSource: 'draft-id', draftPath: '/клип/черновик.mp4' };
+  const prepare = vi.fn(async () => view({ packageDir: '/клип/проба' }));
+  const convert = vi.fn(async () => view({ packageDir: '/клип/финал' }));
+  const api = createApi(
+    bindings(
+      { RequestOptions: async () => options, PrepareRequest: prepare, PrepareFinal: convert },
+      {
+        View: async () => ({ shots: [{ packages: [{ request: draft }, { request: final }] }] }),
+        AcceptedKit: async () => final,
+        Spend: async () => ({ entries: [{ draftSource: true }] })
+      }
+    )
+  );
+  const change = { model: 'preview', parameters: {}, resolution: '480p' };
+  expect(await api.productionWorkflow.requestOptions('/клип', 'M01', 'проба')).toEqual(options);
+  await api.productionWorkflow.prepareRequest('/клип', 'M01', 'проба', change);
+  expect(prepare).toHaveBeenCalledExactlyOnceWith('/клип', 'M01', 'проба', change);
+  expect((await api.productionWorkflow.prepareFinal('/клип', 'M01', 'проба', 'выбор')).packageDir).toBe('/клип/финал');
+  expect(convert).toHaveBeenCalledExactlyOnceWith('/клип', 'M01', 'проба', 'выбор');
+  expect((await api.production.view('/клип')).shots[0].packages.map((pkg) => pkg.request)).toEqual([draft, final]);
+  expect(await api.production.acceptedKit('/клип', 'M01')).toEqual(final);
+  expect((await api.production.spend('/клип', 'M01')).entries[0].draftSource).toBe(true);
+});

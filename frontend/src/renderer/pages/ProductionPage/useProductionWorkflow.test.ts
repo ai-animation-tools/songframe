@@ -15,7 +15,11 @@ const fixture = vi.hoisted(() => ({
 }));
 vi.mock('../../state', () => ({ useApp: () => ({ notify: fixture.notify, describeError: fixture.describeError }) }));
 
-const api = { view: vi.fn<Api['productionWorkflow']['view']>(), start: vi.fn<Api['productionWorkflow']['start']>() };
+const api = {
+  prepareFinal: vi.fn<Api['productionWorkflow']['prepareFinal']>(),
+  view: vi.fn<Api['productionWorkflow']['view']>(),
+  start: vi.fn<Api['productionWorkflow']['start']>()
+};
 const onApplied = vi.fn(async () => undefined);
 const view: ProductionWorkflowView = {
   project: '/project',
@@ -68,6 +72,19 @@ async function pendingPoll() {
   expect(api.view).toHaveBeenLastCalledWith(view.project, view.shot, view.packageDir);
   return oldRead;
 }
+
+it('открывает полученную от Go попытку финала по показанному черновику, не дублирует начатую операцию', async () => {
+  const operation = deferred<ProductionWorkflowView>();
+  api.prepareFinal.mockReturnValueOnce(operation.promise);
+  const selected = draw();
+  const first = selected.prepareFinal('shown');
+  await expect(selected.prepareFinal('shown')).resolves.toBe(false);
+  expect(api.prepareFinal).toHaveBeenCalledExactlyOnceWith(view.project, view.shot, view.packageDir, 'shown');
+  const finalDir = '/project/plan/awaiting/M02';
+  operation.resolve({ ...view, packageDir: finalDir, stage: 'request_choice' });
+  await expect(first).resolves.toBe(true);
+  expect(onApplied).toHaveBeenCalledExactlyOnceWith(finalDir);
+});
 
 describe('актуальность ошибок опроса производства', () => {
   it('игнорирует позднюю ошибку чтения после успешной операции того же пакета', async () => {

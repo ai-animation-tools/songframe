@@ -155,6 +155,8 @@ export interface Api {
     discard(project: string, shot: string, packageDir: string | undefined, id: string): Promise<ProductionWorkflowView>;
     /** Исправления из отказа агента записываются в состояние плана в сценарии, отказ отклоняется; агент не запускается. */
     fixScenario(project: string, shot: string, packageDir: string | undefined, id: string): Promise<ProductionWorkflowView>;
+    /** Готовит или открывает финал по показанному черновику. Оплачивается только через отдельное подтверждение. */
+    prepareFinal(project: string, shot: string, packageDir: string, resultToken: string): Promise<ProductionWorkflowView>;
     /**
      * Новая попытка с теми же опорами: описание, утверждённые опоры и срез речи выбранной попытки
      * переносятся, видеопромпт — неутверждённым. Вид — новой попытки.

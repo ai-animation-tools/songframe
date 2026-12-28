@@ -459,6 +459,11 @@ func (s *Service) Quote(project, packageDir, expectedSha, decisionToken string) 
 	if err != nil {
 		return Quote{}, err
 	}
+	if view.Request.FinalSource != "" {
+		if err := mediarequest.CheckFinal(context.Background(), view.Request.Dir); err != nil {
+			return Quote{}, err
+		}
+	}
 	price := s.price(project, view.Request.Dir, connection)
 	current, err := s.ready(project, directory, expectedSha, decisionToken)
 	if err != nil {
@@ -1906,6 +1911,9 @@ func (s *Service) Accept(project, shot, packageDir string, options AcceptOptions
 	}
 	if view == nil || view.Shot != shot {
 		return jobs.Info{}, errors.New(textPackageShotMismatch)
+	}
+	if view.Request != nil && view.Request.Draft != nil {
+		return jobs.Info{}, errors.New("Для приёмки черновика сначала закажите финал.")
 	}
 	if view.ResultToken == "" || options.ExpectedResultToken == "" || options.ExpectedResultToken != view.ResultToken {
 		return jobs.Info{}, errors.New(textAcceptResultChanged)

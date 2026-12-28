@@ -2,6 +2,7 @@ package production
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -236,10 +237,15 @@ func retryProviderProblem(shot, selected, provider string) string {
 	return ""
 }
 
+const finalRetryProblem = "Для новой съёмки измените постановку или выберите черновик. Повторить перевод как обычную генерацию нельзя."
+
 // resultRetryProblem проверяет запрос результата независимо от более новых попыток.
 func resultRetryProblem(shot, selected string, request *Request) string {
 	if request == nil {
 		return textRetryRequestMissing(shot)
+	}
+	if request.FinalSource != "" {
+		return finalRetryProblem
 	}
 	if request.Mode == "manual" {
 		return textRetryManualAttempt(shot)
@@ -263,6 +269,7 @@ func regenerateProblem(project, shot string, packages []*PackageView, selected s
 		path     string
 		provider string
 		manual   bool
+		final    bool
 	}
 	var requests []candidate
 	for _, pkg := range packages {
@@ -279,7 +286,7 @@ func regenerateProblem(project, shot string, packages []*PackageView, selected s
 		}
 		request := readJSON(path)
 		provider, _ := dynvalue.Get(request, "provider").(string)
-		requests = append(requests, candidate{modified: info.ModTime().UnixNano(), path: path, provider: provider, manual: dynvalue.Get(request, "mode") == "manual"})
+		requests = append(requests, candidate{final: dynvalue.Truthy(dynvalue.Get(request, "final_source")), modified: info.ModTime().UnixNano(), path: path, provider: provider, manual: dynvalue.Get(request, "mode") == "manual"})
 	}
 	sort.SliceStable(requests, func(i, j int) bool {
 		if requests[i].modified != requests[j].modified {
@@ -289,6 +296,9 @@ func regenerateProblem(project, shot string, packages []*PackageView, selected s
 	})
 	// Видео ручной попытки создано вне приложения: сохранённый пакет сервису не отправляется.
 	if len(requests) > 0 {
+		if requests[len(requests)-1].final {
+			return finalRetryProblem
+		}
 		if requests[len(requests)-1].manual {
 			return textRetryManualAttempt(shot)
 		}
@@ -304,6 +314,9 @@ func regenerateProblem(project, shot string, packages []*PackageView, selected s
 	}
 	// Снимок приёмки хранит происхождение ручного видео в manual_generation,
 	// а mode остаётся только в запросе рабочей попытки.
+	if dynvalue.Truthy(dynvalue.Get(snapshot, "final_source")) {
+		return finalRetryProblem
+	}
 	if dynvalue.Get(snapshot, "mode") == "manual" || dynvalue.Truthy(dynvalue.Get(snapshot, "manual_generation")) {
 		return textRetryManualAttempt(shot)
 	}
@@ -580,4 +593,31 @@ func shotProduction(project string, scene any, id string, packages []*PackageVie
 		}
 	}
 	return shot, nil
+}
+
+// FinalAttempt ищет перевод среди рабочих попыток и очереди. Без номера у финала
+// всё равно известен исходный заказ, поэтому обрыв не разрешает второе списание.
+func FinalAttempt(project, shot, provider, id string) (string, error) {
+	packages, _, err := listPackages(project, func(string) string { return "" }, nil)
+	if err != nil {
+		return "", err
+	}
+	for _, pkg := range packages {
+		r := pkg.Request
+		if pkg.Shot == shot && r != nil && r.Provider != nil && *r.Provider == provider && r.FinalSource == id {
+			return pkg.Dir, nil
+		}
+	}
+	// Сохранённый монтаж может удержать черновик после приёмки или замены финала.
+	// При удалении рабочей папки связь с оплаченным переводом остаётся в расходах.
+	entries, err := spend.Entries(project)
+	if err != nil {
+		return "", err
+	}
+	for _, entry := range entries {
+		if entry.Shot == shot && entry.Provider == provider && entry.FinalSource == id {
+			return "", errors.New("Финал по этому черновику уже заказывали. Проверьте комплект плана и историю заказов в расходах.")
+		}
+	}
+	return "", nil
 }

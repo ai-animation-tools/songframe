@@ -29,6 +29,7 @@ import { ActionButton } from '../../../components/ActionButton';
 import { AudioPlayer } from '../../../components/AudioPlayer';
 import { ImageGallery } from '../../../components/ImageGallery';
 import { ImageThumbnail } from '../../../components/ImageThumbnail';
+import { DraftSource } from './DraftSource';
 import { VideoPlayer } from '../../../components/VideoPlayer';
 import { ShotPageButton } from '../../../components/ShotPageButton';
 import { AcceptedAsset } from './AcceptedAsset';
@@ -239,6 +240,7 @@ export function AcceptedKitPanel({
               ) : null}
               <KitSource kit={kit} />
             </Stack>
+            {kit.finalSource ? <DraftSource source={kit.finalSource} path={kit.draftPath} /> : null}
             {kit.editSource ? (
               <Stack spacing={1}>
                 {/* У своего видео исходное видео правки — скачанная генерация: бейдж, как у видео комплекта выше. */}
@@ -258,7 +260,7 @@ export function AcceptedKitPanel({
             ) : null}
             {kit.images.length ? (
               <Stack spacing={1}>
-                <Typography variant="subtitle2">{texts.images}</Typography>
+                <Typography variant="subtitle2">{kit.finalSource ? productionTexts.videoDraft.inputs : texts.images}</Typography>
                 {/* Как опоры в пакете попытки: миниатюра открывает общий просмотр изображений. */}
                 <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
                   {gallery.map((image, index) => (
@@ -283,7 +285,7 @@ export function AcceptedKitPanel({
               <PromptVariantsText
                 text={kit.prompt}
                 variants={variants}
-                title={() => texts.prompt}
+                title={() => (kit.finalSource ? productionTexts.videoDraft.prompt : texts.prompt)}
                 status={variants ? productionTexts.promptVariants.sent({ translation: variants.selected === 'translation' }) : undefined}
                 shown={promptShown}
                 onShownChange={(variant) => setShownPrompt({ shot: shot.id, variant })}

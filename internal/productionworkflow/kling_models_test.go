@@ -269,3 +269,49 @@ func TestKlingImageSelection(t *testing.T) {
 		})
 	}
 }
+
+// TestDraftSelection меняет только запрос. Сохранённое предпочтение проекта остаётся прежним.
+func TestDraftSelection(t *testing.T) {
+	for _, provider := range []string{"kling", "kling-cn"} {
+		run := ownRun(t)
+		path := filepath.Join(run.project, "plan/project.json")
+		project, err := readJSON(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		settings := dynvalue.GetPath(project, "generation", "video").(*dynvalue.Object)
+		settings.Set("provider", provider)
+		if err := writeProjectJSON(path, project); err != nil {
+			t.Fatal(err)
+		}
+		before := dynvalue.JSONText(project)
+		w := requestWorkflowWithCatalog(t, run, provider, klingVideoCatalog(provider))
+		dir := approvedVideoPlan(t, run, w, 1600, 2, "Река течёт.")
+		ctx := t.Context()
+		if _, err := w.PrepareRequest(ctx, run.project, "M01", dir, nil); err != nil {
+			t.Fatal(err)
+		}
+		for _, res := range []string{"480p", "1080p"} {
+			opts, err := w.RequestOptions(ctx, run.project, "M01", dir)
+			if err != nil || opts.Resolution == res || !slices.ContainsFunc(opts.Models, func(m RequestModel) bool {
+				return m.ID == previewVideo && slices.Equal(m.Resolutions, []string{"1080p", "480p"})
+			}) {
+				t.Fatal(opts, err)
+			}
+			if _, err := w.PrepareRequest(ctx, run.project, "M01", dir, &RequestChange{Model: previewVideo, Resolution: res}); err != nil {
+				t.Fatal(err)
+			}
+			pkg, err := production.ReadPackage(run.project, dir)
+			if err != nil || (pkg.Request.Draft != nil) != (res == "480p") || !strings.Contains(string(pkg.Request.Parameters), res) || len(pkg.Request.Inputs) != 2 {
+				t.Fatal(pkg.Request, err)
+			}
+		}
+		if _, err := w.PrepareRequest(ctx, run.project, "M01", dir, &RequestChange{Model: previewVideo, Resolution: "720p"}); err == nil {
+			t.Fatal("несуществующий вариант")
+		}
+		after, err := readJSON(path)
+		if err != nil || dynvalue.JSONText(after) != before {
+			t.Fatal("изменились настройки проекта", err)
+		}
+	}
+}

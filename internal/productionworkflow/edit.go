@@ -304,7 +304,7 @@ func editSourcePath(c *Context, kit bool, video string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if view == nil || view.Request == nil || len(view.Request.Downloads) == 0 {
+		if view == nil || view.Request == nil || view.Request.Draft != nil || len(view.Request.Downloads) == 0 {
 			return "", errors.New(textEditNoResult)
 		}
 		return view.Request.Downloads[0], nil

@@ -17,6 +17,7 @@ export type {
     CleanupAttempt,
     CutPreview,
     CutPreviewLine,
+    DraftInfo,
     Edit,
     EditLook,
     Keyframe,

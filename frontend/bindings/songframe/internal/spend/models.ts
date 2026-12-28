@@ -6,6 +6,7 @@
  * указать стоимость. Ref возвращается в SetAmount.
  */
 export interface EntryView {
+    "draftSource"?: boolean;
     "ref": Ref;
 
     /**

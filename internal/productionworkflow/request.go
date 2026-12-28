@@ -29,6 +29,7 @@ import (
 // RequestChange — изменение запроса пользователем на вопросе request_choice: модель и значения
 // параметров из её объявлений (RequestOptions).
 type RequestChange struct {
+	Resolution string         `json:"resolution,omitempty"`
 	Model      string         `json:"model"`
 	Parameters map[string]any `json:"parameters"`
 }
@@ -36,7 +37,8 @@ type RequestChange struct {
 // RequestOptions — productionWorkflow.requestOptions: модели команды видео и параметры, которые
 // пользователь выбирает сам, с текущими моделью и параметрами запроса попытки.
 type RequestOptions struct {
-	Models []RequestModel `json:"models"`
+	Resolution string         `json:"resolution,omitempty"`
+	Models     []RequestModel `json:"models"`
 	// Model и Parameters — текущий запрос попытки; Parameters — только выбираемые параметры.
 	Model      string         `json:"model"`
 	Parameters map[string]any `json:"parameters"`
@@ -51,6 +53,7 @@ type RequestOptions struct {
 // героев видеопромпта: какие герои потеряют облик или почему сборка остановится; модель при этом
 // доступна.
 type RequestModel struct {
+	Resolutions []string           `json:"resolutions,omitempty"`
 	ID          string             `json:"id"`
 	Parameters  []RequestParameter `json:"parameters"`
 	Unavailable string             `json:"unavailable,omitempty"`
@@ -179,6 +182,9 @@ func requestAllowed(c *Context, change *RequestChange) error {
 	}
 	pending := c.workflowValue("pending_decision")
 	if change != nil {
+		if name, ok := c.workflowValue("request_dir").(string); ok && dynvalue.Truthy(dynvalue.Get(readJSONOrNil(filepath.Join(c.PackageDir, name, "request.json")), "final_source")) {
+			return errors.New("Заказ финала использует исходную постановку. Для изменения запроса начните новую съёмку.")
+		}
 		if dynvalue.Get(pending, "stage") != "request_choice" {
 			return errors.New(textRequestChangeUnavailable)
 		}
@@ -237,6 +243,9 @@ func (w *Workflow) buildRequest(ctx context.Context, c *Context, change *Request
 	draft, err := requestDraft(c, media.Paid, settings, caps, change, looksSupported)
 	if err != nil {
 		return "", err
+	}
+	if draft.Model == rules.DraftModel && draft.Parameters.Value("resolution") == "480p" && len(savedlooks.Codes(draft.Prompt)) > looksLimit(modelAppearance(caps, draft.Command, draft.Model), looksSupported) {
+		return "", errors.New("Для черновика не хватает мест для образов героев. Выберите совместимую модель для прямой съёмки.")
 	}
 	if err := applySavedLooks(ctx, c, media, caps, &draft); err != nil {
 		return "", err
@@ -424,6 +433,13 @@ func requestSelection(c *Context, paid providers.Paid, settings *dynvalue.Object
 	}
 	if change != nil {
 		preferred = dynvalue.Trim(change.Model)
+		if change.Resolution != "" {
+			if preferred != rules.DraftModel || command != rules.Command || (change.Resolution != "480p" && change.Resolution != "1080p") {
+				return providers.PaidInput{}, caps, nil, errors.New("Такой вариант съёмки недоступен для этой модели.")
+			}
+			settings = dynvalue.DeepClone(settings).(*dynvalue.Object)
+			settings.Set("resolution", change.Resolution)
+		}
 	}
 	// Модели адаптера пробуются раньше остальных моделей каталога: порядок кандидатов селектора —
 	// предпочтение, затем модели в порядке переданного снимка.
@@ -571,6 +587,24 @@ func (w *Workflow) RequestOptions(ctx context.Context, project, shot, packageDir
 		if err := providers.PaidModelProblem(media.Paid, input, caps, item, candidate); err != nil {
 			model.Unavailable = modelProblem(err, input.Inputs)
 		}
+		if item.ID == rules.Video.DraftModel && item.Command == rules.Video.Command {
+			// Отдельно проверяем обе конфигурации, включая опоры и правило длительности.
+			// Разрешение проекта может отсутствовать у модели черновиков.
+			for _, resolution := range []string{"1080p", "480p"} {
+				if resolution == "480p" && len(savedlooks.Codes(input.Prompt)) > looksLimit(item.Appearance, looksSupported) {
+					continue
+				}
+				change := &RequestChange{Model: item.ID, Resolution: resolution}
+				variant, _, params, err := requestSelection(c, media.Paid, settings, caps, change)
+				if err != nil {
+					return RequestOptions{}, err
+				}
+				if providers.PaidModelProblem(media.Paid, variant, caps, item, params) == nil {
+					model.Resolutions = append(model.Resolutions, resolution)
+					model.Unavailable = ""
+				}
+			}
+		}
 		model.Looks = looksWarning(c, input.Prompt, item, looksSupported)
 		result.Models = append(result.Models, model)
 	}
@@ -580,6 +614,9 @@ func (w *Workflow) RequestOptions(ctx context.Context, project, shot, packageDir
 	}
 	result.Model, _ = dynvalue.Get(request, "model").(string)
 	if parameters, ok := dynvalue.Get(request, "parameters").(*dynvalue.Object); ok {
+		if slices.ContainsFunc(result.Models, func(m RequestModel) bool { return len(m.Resolutions) > 0 }) {
+			result.Resolution, _ = parameters.Value("resolution").(string)
+		}
 		for _, name := range parameters.Keys() {
 			if !providers.FixedParameter(rules, mediaproviders.Video, name) {
 				result.Parameters[name] = dynvalue.Raw(parameters.Value(name))

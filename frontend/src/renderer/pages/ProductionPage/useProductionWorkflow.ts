@@ -203,6 +203,9 @@ export function useProductionWorkflow(project: string, shot: string, packageDir:
       stage?: ProductionWorkflowStart['stage']
     ) => execute(() => window.api.productionWorkflow.start({ project, shot, packageDir, action, note, keyframes, looks, method, stage })),
     generateFrames: () => (packageDir ? execute(() => window.api.productionWorkflow.generateFrames(project, shot, packageDir)) : Promise.resolve(false)),
+    /** Возвращённая попытка может уже существовать. Открываем её через onApplied, если пользователь ещё смотрит этот черновик. */
+    prepareFinal: (resultToken: string) =>
+      packageDir ? execute(() => window.api.productionWorkflow.prepareFinal(project, shot, packageDir, resultToken), true) : Promise.resolve(false),
     /** Пакет ручной генерации собирается без агента: после записи попытка перечитывается, как после применения. */
     buildManual: () => (packageDir ? execute(() => window.api.productionWorkflow.buildManual(project, shot, packageDir), true) : Promise.resolve(false)),
     /**

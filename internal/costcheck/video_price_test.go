@@ -196,3 +196,30 @@ func TestImageChargeScope(t *testing.T) {
 		t.Fatal(e, err)
 	}
 }
+
+// У двух переводов могут быть разные опоры. В обоих случаях сервис получает
+// одну работу, а длительность нужна даже без одноимённого аргумента команды.
+func TestDraftConversionCost(t *testing.T) {
+	table := priceDict(t, `{"models":{"preview":{"per_second":{"1080p":10}}},"observed":[]}`)
+	req := priceDict(t, `{"model":"preview","kind":"video","command":"convert","outputs":1,"parameters":{"duration":6,"resolution":"1080p"},"final_source":{"generation_id":"draft-1"},"inputs":[{"flag":"input","slot":"first_image"},{"flag":"input","slot":"draft_original"}]}`)
+	check := func(want float64) {
+		t.Helper()
+		estimate, err := EstimateCost(table, req)
+		if err != nil || (want == 0 && estimate.Credits != nil) || (want != 0 && (estimate.Credits == nil || *estimate.Credits != want)) {
+			t.Fatal("неверная оценка", estimate, err)
+		}
+	}
+	check(0)
+	row := priceDict(t, `{"model":"preview","kind":"video","command":"convert","resolution":"1080p","duration":6,"outputs":1,"credits":45}`)
+	row.Set("video_signature", `{"command":"convert","inputs":[],"outputs":1,"parameters":{"duration":6,"resolution":"1080p"}}`)
+	table.Set("observed", []any{row})
+	check(45)
+	req.Set("inputs", []any{priceDict(t, `{"flag":"input","slot":"draft_original"}`)})
+	req.Set("final_source", priceDict(t, `{"generation_id":"draft-2"}`))
+	check(45)
+	req.Value("parameters").(*toolrt.Dict).Set("duration", toolrt.NewInt(7))
+	check(0)
+	req.Delete("final_source")
+	req.Set("command", "image_to_video")
+	check(70)
+}

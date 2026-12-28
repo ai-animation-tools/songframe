@@ -108,9 +108,18 @@ type RequestInput struct {
 	ImagePath string          `json:"imagePath"`
 }
 
+// DraftInfo описывает последний опрос. Право перевода проверяется заново перед оплатой.
+type DraftInfo struct {
+	ExpireTip string `json:"expireTip,omitempty"`
+	Problem   string `json:"problem,omitempty"`
+}
+
 // Request — активная попытка пакета: неизменяемый request.json и состояние attempt.json.
 // Model, Command, ModelSelection и Parameters — значения request.json как есть.
 type Request struct {
+	Draft          *DraftInfo      `json:"draft,omitempty"`
+	FinalSource    string          `json:"finalSource,omitempty"`
+	DraftPath      string          `json:"draftPath,omitempty"`
 	Dir            string          `json:"dir"`
 	Kind           string          `json:"kind"`
 	Provider       *string         `json:"provider,omitempty"`
@@ -738,6 +747,15 @@ func readRequest(dir string, workflow, active any, imageRequest bool, problems *
 	if outputs, ok := dynvalue.Get(frozen, "outputs").(float64); ok && imageRequest {
 		request.Outputs = int(outputs)
 	}
+	if dynvalue.Get(frozen, "draft") == true {
+		request.Draft = &DraftInfo{}
+		request.Draft.ExpireTip, _ = dynvalue.GetPath(attempt, "draft", "expire_tip").(string)
+		request.Draft.Problem, _ = dynvalue.GetPath(attempt, "draft", "problem").(string)
+		if request.ManualResult {
+			request.Draft.Problem = "Без номера исходного задания перевод недоступен."
+		}
+	}
+	request.FinalSource, _ = dynvalue.GetPath(frozen, "final_source", "generation_id").(string)
 	request.AttachPending = dynvalue.Truthy(dynvalue.Get(attempt, "pending_originals"))
 	request.OwnVideo = dynvalue.StrictEqual(dynvalue.Get(frozen, "own_video"), true)
 	if generation := dynvalue.Get(attempt, "manual_generation"); dynvalue.IsRecord(generation) {
@@ -777,6 +795,10 @@ func readRequest(dir string, workflow, active any, imageRequest bool, problems *
 		file, err := joinArg(requestDir, value)
 		if err != nil {
 			return nil, err
+		}
+		if request.FinalSource != "" && dynvalue.Get(input, "slot") == mediaapi.DraftSlot {
+			request.DraftPath = file
+			continue
 		}
 		request.Inputs = append(request.Inputs, RequestInput{
 			Slot: rawOptional(dynvalue.Get(input, "slot")), Role: rawOptional(dynvalue.Get(input, "role")),

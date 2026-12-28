@@ -28,7 +28,7 @@ func init() {
 
 // reserved — RESERVED: флаги входов и служебные имена, недопустимые среди parameters.
 var reserved = map[string]bool{
-	"input": true, "image": true, "tailImage": true, "audio": true, "video": true,
+	"source_work": true, "input": true, "image": true, "tailImage": true, "audio": true, "video": true,
 	"model": true, "prompt": true, "rationale": true, "taskTraceId": true, "poll": true,
 	"base-url": true, "credentials": true, "token": true,
 }

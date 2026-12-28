@@ -163,6 +163,9 @@ func checkedPrompt(path string, expected any, label string) (string, error) {
 
 // savedSpec — переносит в спецификацию prepare только явно перечисленные поля.
 func savedSpec(data *toolrt.Dict, shot string, kind any, inputs []any, promptFile string) (*toolrt.Dict, error) {
+	if data.Has("final_source") {
+		return nil, lookup("Чтобы заказать финал, выберите исходный черновик.")
+	}
 	spec := toolrt.NewDict()
 	for _, key := range []string{"provider", "command", "model", "parameters", "outputs"} {
 		value, err := toolrt.Item(data, key)
@@ -450,7 +453,7 @@ func checkSettings(spec, settings *toolrt.Dict, edit bool) ([]string, error) {
 	if casefold(toolrt.Str(spec.Value("provider"))) != casefold(toolrt.Str(provider)) {
 		problems = append(problems, "провайдер запроса "+toolrt.Str(spec.Value("provider"))+" отличается от провайдера проекта "+toolrt.Str(provider))
 	}
-	if value, ok := parameters.Get("resolution"); ok && settings.Has("resolution") && !toolrt.Equal(toolrt.Str(value), settings.Value("resolution")) {
+	if value, ok := parameters.Get("resolution"); ok && mediarequest.DraftRules(spec) == nil && settings.Has("resolution") && !toolrt.Equal(toolrt.Str(value), settings.Value("resolution")) {
 		problems = append(problems, "разрешение запроса "+toolrt.Str(value)+" отличается от настроек проекта "+toolrt.Str(settings.Value("resolution")))
 	}
 	if value, ok := parameters.Get("aspect_ratio"); ok && !(edit && value == "auto") && settings.Has("aspect_ratio") && !toolrt.Equal(toolrt.Str(value), settings.Value("aspect_ratio")) {
@@ -772,17 +775,7 @@ func Regenerate(ctx context.Context, root, shot string, options Options) (*toolr
 	if err := inheritSource(root, directory, packageDir, source, edit, frozen); err != nil {
 		return nil, err
 	}
-	// Опоры и промпт унаследованы от исходного запроса: этапы проходятся без согласований, по одному шагу.
-	for _, stage := range []string{"keyframes_review", "prompt_review"} {
-		if err := workflow(root, "set-stage", "--dir", directory, stage); err != nil {
-			return nil, err
-		}
-	}
-	if err := workflow(root, "set-stage", "--dir", directory, "request_choice", "--request-dir", "request"); err != nil {
-		return nil, err
-	}
-	// Вопрос продолжают кнопки приложения; сам вопрос согласия на отправку не означает.
-	if err := workflow(root, "ask", "--dir", directory, "--stage", "request_choice"); err != nil {
+	if err := askInherited(root, directory); err != nil {
 		return nil, err
 	}
 	// Приложение получает актуальную оценку отдельно при открытии подтверждения.

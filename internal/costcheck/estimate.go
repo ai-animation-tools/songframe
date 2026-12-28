@@ -19,7 +19,8 @@ type accountScope struct{ owner, membership string }
 // У таблиц без ограничений сохраняется формула провайдера.
 func applicable(model, request *toolrt.Dict, outputs int64) bool {
 	if !model.Has("conditions") {
-		return true
+		// У перевода собственный тариф. Ставка обычной съёмки той же моделью не подходит.
+		return !request.Has("final_source")
 	}
 	rules, _ := model.Value("conditions").(*toolrt.Dict)
 	commands, _ := rules.Value("commands").([]any)

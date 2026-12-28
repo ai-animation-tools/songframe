@@ -1132,6 +1132,12 @@ export function createApi(b: Bindings): Api {
     );
   api.productionWorkflow.discard = (project, shot, packageDir, id) =>
     call('productionWorkflow.discard', async () => productionWorkflow((await b.productionWorkflow()).Discard(project, shot, packageDir ?? '', id)));
+  api.productionWorkflow.prepareFinal = (project, shot, packageDir, resultToken) =>
+    call(
+      'productionWorkflow.prepareFinal',
+      async () => productionWorkflow((await b.productionWorkflow()).PrepareFinal(project, shot, packageDir, resultToken)),
+      false
+    );
   api.productionWorkflow.retryWithFrames = (project, shot, packageDir) =>
     call('productionWorkflow.retryWithFrames', async () => productionWorkflow((await b.productionWorkflow()).RetryWithFrames(project, shot, packageDir)));
   api.productionWorkflow.retryFirstFrame = (project, shot, packageDir) =>

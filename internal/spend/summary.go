@@ -13,6 +13,7 @@ type Total struct {
 
 // Accepted — принятый результат плана: какая отправка дала видео и сколько секунд материала.
 type Accepted struct {
+	DraftID, Provider string
 	// GenerationID — номер генерации принятого видео; nil у ручной генерации.
 	GenerationID *string
 	// RequestSHA256 — SHA-256 запроса принятой попытки.
@@ -27,7 +28,8 @@ type Accepted struct {
 // EntryView — запись расхода плана для окна «Расход Mxx»: что это, сколько стоило и можно ли
 // указать стоимость. Ref возвращается в SetAmount.
 type EntryView struct {
-	Ref Ref `json:"ref"`
+	DraftSource bool `json:"draftSource,omitempty"`
+	Ref         Ref  `json:"ref"`
 	// Kind — video или image.
 	Kind string `json:"kind"`
 	// Provider — id сервиса отправки; null у материала, созданного вне приложения.
@@ -103,7 +105,7 @@ func Summarize(entries []Entry, shot string, accepted *Accepted) Summary {
 	summary := Summary{Totals: []Total{}, PerSecond: []Total{}, Entries: []EntryView{}}
 	// attempts — попытка плана с отправкой или видео и есть ли у неё живая папка.
 	attempts := map[string]bool{}
-	acceptedFound := false
+	acceptedFound, draftFound := false, false
 	for _, entry := range entries {
 		if entry.Shot != shot {
 			continue
@@ -128,6 +130,9 @@ func Summarize(entries []Entry, shot string, accepted *Accepted) Summary {
 			summary.Images++
 		default:
 			summary.Videos++
+			if accepted != nil && !draftFound && accepted.DraftID != "" && entry.GenerationID != nil && accepted.DraftID == *entry.GenerationID && accepted.Provider == entry.Provider {
+				draftFound, view.DraftSource = true, true
+			}
 			if accepted != nil && !acceptedFound && isAccepted(entry, accepted) {
 				acceptedFound, view.Accepted = true, true
 			}
@@ -162,6 +167,9 @@ func Summarize(entries []Entry, shot string, accepted *Accepted) Summary {
 	}
 	if accepted != nil {
 		summary.Rejected = summary.Videos
+		if draftFound {
+			summary.Rejected--
+		}
 		summary.Local = accepted.Local
 		if acceptedFound {
 			summary.Rejected--
@@ -182,6 +190,9 @@ func Summarize(entries []Entry, shot string, accepted *Accepted) Summary {
 
 // isAccepted — отправка дала принятое видео: тот же номер генерации, а без номера — тот же запрос.
 func isAccepted(entry Entry, accepted *Accepted) bool {
+	if accepted.Provider != "" && accepted.Provider != entry.Provider {
+		return false
+	}
 	if entry.GenerationID != nil && accepted.GenerationID != nil {
 		return *entry.GenerationID == *accepted.GenerationID
 	}

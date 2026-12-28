@@ -367,6 +367,12 @@ func Prepare(root, request, directory string) (*toolrt.Dict, error) {
 	if fielder, ok := service.(mediaapi.FrozenFielder); ok {
 		frozen = fielder.FrozenFields()
 	}
+	if DraftRules(spec) != nil {
+		if frozen == nil {
+			frozen = toolrt.NewDict()
+		}
+		frozen.Set("draft", true)
+	}
 	prepared, err := requestsnapshot.Prepare(request, workDir, frozen)
 	if err != nil {
 		return nil, err
@@ -835,6 +841,13 @@ func receiveVideo(ctx context.Context, fetcher mediaapi.Fetcher, output, directo
 	result.Set("number", toolrt.NewInt(int64(number)))
 	result.Set("path", name)
 	result.Set("bytes", targetSize)
+	if state.Has("draft") {
+		digest, err := requestsnapshot.FileSHA(target)
+		if err != nil {
+			return nil, err
+		}
+		result.Set("sha256", digest)
+	}
 	return result, nil
 }
 
@@ -1015,6 +1028,9 @@ func resume(ctx context.Context, workDir, generationID string, waitSeconds, inte
 			}
 			// Не сохраняем сообщения сервиса: они могут включать подписанные URL.
 			state.Set("service_status", text)
+			if answer.Draft != nil {
+				state.Set("draft", answer.Draft)
+			}
 			// Повторный опрос сообщает итог по заказу. Возврат не вычитается из
 			// исходного списания в попытке и не участвует в обучении цены.
 			if refund := answer.RefundedCredits; refund > 0 && toolrt.IsNumber(state.Value("credits_consumed")) {

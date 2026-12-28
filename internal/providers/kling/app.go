@@ -60,6 +60,7 @@ func RequestRules() mediaapi.RequestRules {
 		// не передаётся.
 		FrameDefined: &mediaapi.FrameDefined{Slots: regexp.MustCompile(`^first_image$`), Parameters: []string{"aspect_ratio"}},
 		Video: &mediaapi.VideoRules{
+			DraftModel: previewModel, FinalCommand: finalCommand,
 			Command:    "image_to_video",
 			FrameSlots: frameSlots,
 			SpeechSlot: "audio_1",

@@ -49,10 +49,9 @@ func draftInfo(work *toolrt.Dict) *toolrt.Dict {
 	return result
 }
 
-// finalWork запрашивает исходный заказ заново. Приложение заказывает одну работу.
-// Нельзя угадывать нужную по позиции, готовности или единственному разрешению перевода.
-func finalWork(ctx context.Context, s session, source *toolrt.Dict, fetcher mediaapi.Fetcher, digest string) (string, error) {
-	id, _ := source.Value("generation_id").(string)
+// FinalWorkRef запрашивает свежую ссылку для перевода. Без загрузчика и отпечатка
+// выбранного оригинала допускается только заказ с единственной работой.
+func FinalWorkRef(ctx context.Context, s Caller, id string, fetcher mediaapi.Fetcher, digest string) (string, error) {
 	if id == "" {
 		return "", valueError(unconfirmedDraft)
 	}
@@ -86,7 +85,7 @@ func selectedWork(ctx context.Context, works []any, fetcher mediaapi.Fetcher, di
 		return work, nil
 	}
 	ambiguous := valueError("Не удалось однозначно определить выбранную работу в заказе. Оплата остановлена.")
-	if len(works) == 0 || digest == "" {
+	if len(works) == 0 || digest == "" || fetcher == nil {
 		return nil, ambiguous
 	}
 	tmp, err := os.MkdirTemp("", "draft-")
@@ -155,7 +154,8 @@ func (a *Adapter) resolveFinal(ctx context.Context, s session, request *toolrt.D
 			digest, _ = item.Value("sha256").(string)
 		}
 	}
-	return finalWork(ctx, s, source, a, digest)
+	id, _ := source.Value("generation_id").(string)
+	return FinalWorkRef(ctx, s, id, a, digest)
 }
 
 // CheckFinal выполняет только бесплатные проверки до запроса согласия.
@@ -190,11 +190,16 @@ func (a *Adapter) submitFinal(ctx context.Context, request, state *toolrt.Dict, 
 			return nil, &NotSubmittedError{"Недостаточно кредитов для перевода."}
 		}
 	}
+	return a.send(ctx, s, finalCommand, FinalEnvelope(ref))
+}
+
+// FinalEnvelope формирует запрос без промпта и входов. Их восстанавливает Kling.
+func FinalEnvelope(ref string) *toolrt.Dict {
 	arg := toolrt.NewDict()
 	arg.Set("name", "source_work")
 	arg.Set("value", ref)
 	call := toolrt.NewDict()
 	call.Set("model", previewModel)
 	call.Set("arguments", []any{arg})
-	return a.send(ctx, s, finalCommand, call)
+	return call
 }

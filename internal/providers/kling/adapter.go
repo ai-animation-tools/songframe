@@ -39,12 +39,17 @@ type Adapter struct {
 // New — адаптер с каталогом состояния приложения (там лежит providers/kling/credentials.json).
 func New(stateDir string) *Adapter { return &Adapter{Client: mcp.NewClient(stateDir)} }
 
+// Caller позволяет опрашивать заказ в текущем сеансе приложения или klingprobe.
+type Caller interface {
+	Call(ctx context.Context, name string, arguments *toolrt.Dict, timeout time.Duration, traceID any) (any, error)
+}
+
 // session — то, что адаптеру нужно от сеанса MCP (*mcp.Session).
 type session interface {
+	Caller
 	Resource() string
 	Initialize(ctx context.Context) (any, error)
 	Tools(ctx context.Context) ([]any, error)
-	Call(ctx context.Context, name string, arguments *toolrt.Dict, timeout time.Duration, traceID any) (any, error)
 	Upload(ctx context.Context, path string, traceID any) (string, error)
 }
 

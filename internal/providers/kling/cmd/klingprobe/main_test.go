@@ -16,7 +16,7 @@ import (
 // TestFreeCallRejectsPaid — call принимает только бесплатные команды: генерация и изменение
 // образов отклоняются до сети.
 func TestFreeCallRejectsPaid(t *testing.T) {
-	for _, name := range []string{"omni_ref_video", "image_to_video", "element_create", "element_delete", "file_upload"} {
+	for _, name := range []string{"omni_ref_video", "image_to_video", "draft_to_final_video", "element_create", "element_delete", "file_upload"} {
 		if _, err := freeCallArguments(name, ""); err == nil {
 			t.Fatalf("%s принят как бесплатный", name)
 		}
@@ -72,6 +72,12 @@ func TestProbeRejectsMistakes(t *testing.T) {
 		"prompt в arguments":   `{"tool": "t", "model": "m", "prompt_file": "prompt.txt", "arguments": {"prompt": "x"}}`,
 		"пустой промпт":        `{"tool": "t", "model": "m", "prompt_file": "empty.txt"}`,
 		"нет локального входа": `{"tool": "t", "model": "m", "prompt_file": "prompt.txt", "inputs": {"video_1": "missing.mp4"}}`,
+		"чужая команда":        `{"tool":"image_to_video","model":"m","prompt_file":"prompt.txt","draft_generation_id":"g"}`,
+		"другая модель":        `{"tool":"draft_to_final_video","model":"m","draft_generation_id":"g"}`,
+		"пустой номер":         `{"tool":"draft_to_final_video","model":"kling-video-v4_5_preview","draft_generation_id":" "}`,
+		"промпт финала":        `{"tool":"draft_to_final_video","model":"kling-video-v4_5_preview","draft_generation_id":"g","prompt_file":"prompt.txt"}`,
+		"прежняя ссылка":       `{"tool":"draft_to_final_video","model":"kling-video-v4_5_preview","draft_generation_id":"g","arguments":{"source_work":"old"}}`,
+		"вход финала":          `{"tool":"draft_to_final_video","model":"kling-video-v4_5_preview","draft_generation_id":"g","inputs":{"video_1":"source.mp4"}}`,
 	}
 	for name, text := range cases {
 		dir := probeDir(t, map[string]string{"probe.json": text, "empty.txt": " \n"})
@@ -239,6 +245,65 @@ func (s interruptedProbe) Call(_ context.Context, name string, _ *toolrt.Dict, _
 func (s interruptedProbe) Upload(context.Context, string, any) (string, error) {
 	s.t.Fatal("неожиданная загрузка")
 	return "", nil
+}
+
+// draftProbe имитирует смену ссылки при каждом опросе одного и того же заказа.
+type draftProbe struct {
+	interruptedProbe
+	works     string
+	paidCalls int
+}
+
+func (s *draftProbe) Call(ctx context.Context, name string, args *toolrt.Dict, timeout time.Duration, trace any) (any, error) {
+	switch name {
+	case "who_am_i":
+		return toolrt.LoadsJSON(`{"availableModels":{"draft_to_final_video":{"models":[{"model":"kling-video-v4_5_preview","arguments":[{"name":"source_work","required":true}]}]}}}`)
+	case "query_tasks":
+		if args.Value("generationId") != "draft" {
+			s.t.Fatal("опрошен другой заказ")
+		}
+		return toolrt.LoadsJSON(`{"generationId":"draft","status":"COMPLETED","works":[` + s.works + `]}`)
+	case "draft_to_final_video":
+		s.paidCalls++
+		want, _ := toolrt.LoadsJSON(`{"model":"kling-video-v4_5_preview","arguments":[{"name":"source_work","value":"fresh"}]}`)
+		if !toolrt.Equal(args, want) {
+			s.t.Fatal("неверный запрос финала", args)
+		}
+		return record("generationId", "final"), nil
+	default:
+		return s.interruptedProbe.Call(ctx, name, args, timeout, trace)
+	}
+}
+
+// TestDraftProbe проводит бесплатную проверку и отправку на подставном сеансе.
+// После проверки право перевода может исчезнуть, а ссылка меняется даже при успехе.
+func TestDraftProbe(t *testing.T) {
+	const work = `{"status":"COMPLETED","contentType":"video","workRef":"old","canUpscaleFinal":true,"sampleInfo":{"isExpired":false}}`
+	for name, works := range map[string]string{
+		"готово":          strings.Replace(work, "old", "fresh", 1),
+		"истёк срок":      strings.Replace(work, "false", "true", 1),
+		"несколько работ": work + "," + work,
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := probeDir(t, map[string]string{"probe.json": `{"tool":"draft_to_final_video","model":"kling-video-v4_5_preview","draft_generation_id":"draft"}`})
+			path := filepath.Join(dir, "probe.json")
+			s := &draftProbe{interruptedProbe: interruptedProbe{t: t}, works: work}
+			if err := submitWithSession(t.Context(), s, nil, path, false, true); err != nil || s.paidCalls != 0 {
+				t.Fatal("бесплатная проверка", err, s.paidCalls)
+			}
+			s.works = works
+			err := submitWithSession(t.Context(), s, nil, path, true, false)
+			if name != "готово" {
+				if err == nil || s.paidCalls != 0 {
+					t.Fatal("нельзя заказывать финал", err, s.paidCalls)
+				}
+				return
+			}
+			if err != nil || s.paidCalls != 1 || sendAllowed(dir) == nil {
+				t.Fatal("ожидалась ровно одна отправка", err, s.paidCalls)
+			}
+		})
+	}
 }
 
 // TestSubmitInterruptionInvalidatesPreviousOutcome проверяет весь путь отправки: старый

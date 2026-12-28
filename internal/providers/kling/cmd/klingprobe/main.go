@@ -1,6 +1,6 @@
 // Klingprobe — инструмент разработчика для проб сервиса генерации вне производства приложения:
 // объявления моделей, остаток кредитов, загрузка файлов, отправка одного запроса по файлу пробы
-// (видео или изображение), ожидание результата со скачиванием и лист сравнения картинок. Работает на встроенном клиенте MCP провайдера и том же входе,
+// (изображение, видео или перевод черновика в финал), ожидание результата со скачиванием и лист сравнения картинок. Работает на встроенном клиенте MCP провайдера и том же входе,
 // что приложение (providers/kling/credentials.json в профиле, SONGFRAME_LOCAL_DIR учитывается), поэтому
 // отдельной авторизации не требует. В поставку не входит; запуск из корня модуля:
 //
@@ -66,7 +66,7 @@ const lookTimeout = 3 * time.Minute
 
 // probeKeys — допустимые ключи файла пробы: опечатка в ключе иначе молча дала бы запрос с
 // умолчаниями сервера.
-var probeKeys = map[string]bool{"tool": true, "model": true, "prompt_file": true, "arguments": true, "inputs": true}
+var probeKeys = map[string]bool{"tool": true, "model": true, "prompt_file": true, "arguments": true, "inputs": true, "draft_generation_id": true}
 
 // usage — справка по командам.
 const usage = `klingprobe — пробы генерации вне приложения (вход — как у приложения)
@@ -101,6 +101,8 @@ const usage = `klingprobe — пробы генерации вне прилож�
    "arguments": {"resolution": "720p"}, "inputs": {"video_1": "source.mp4", "image_1": "ref.png"}}
   {"tool": "image_to_image", "model": "kling-image-v4_0", "prompt_file": "prompt.txt",
    "arguments": {"img_resolution": "2k", "imageCount": 1}, "inputs": {"image_1": "source.png"}}
+  {"tool": "draft_to_final_video", "model": "kling-video-v4_5_preview", "draft_generation_id": "номер задания 480p"}
+  Для перевода нужен заказ с одной работой. --check и --send каждый раз получают свежую ссылку.
 `
 
 func main() {
@@ -257,6 +259,7 @@ type probe struct {
 	tool      string
 	model     string
 	prompt    string
+	draftID   string
 	arguments [][2]string // имя и значение строкой
 	inputs    [][2]string // слот и локальный путь или https-адрес
 }
@@ -279,9 +282,8 @@ func argumentText(name string, value any) (string, error) {
 	return "", fmt.Errorf("аргумент %s: значение — строка, true/false или целое число", name)
 }
 
-// loadProbe читает и проверяет файл пробы: только известные ключи, объекты arguments и inputs,
-// непустой промпт из prompt_file (рядом всегда лежит отправленный текст), без prompt среди
-// аргументов, локальные входы существуют.
+// loadProbe проверяет файл пробы. Для перевода вместо промпта, аргументов и входов
+// нужен номер заказа. Сохранять в файле ссылку из прежнего опроса нельзя.
 func loadProbe(path string) (*probe, error) {
 	value, err := toolrt.LoadJSONFile(path)
 	if err != nil {
@@ -301,6 +303,18 @@ func loadProbe(path string) (*probe, error) {
 		return item
 	}
 	result := &probe{dir: filepath.Dir(path), tool: text("tool"), model: text("model")}
+	video := kling.RequestRules().Video
+	if result.tool == video.FinalCommand {
+		result.draftID = strings.TrimSpace(text("draft_generation_id"))
+		if result.model != video.DraftModel || result.draftID == "" || values.Has("prompt_file") || values.Has("arguments") || values.Has("inputs") {
+			return nil, fmt.Errorf("для перевода нужны только tool, model=%s и draft_generation_id", video.DraftModel)
+		}
+		result.arguments = [][2]string{{"source_work", "<свежий workRef из query_tasks>"}}
+		return result, nil
+	}
+	if values.Has("draft_generation_id") {
+		return nil, errors.New("draft_generation_id допустим только для перевода черновика")
+	}
 	if result.tool == "" || result.model == "" || text("prompt_file") == "" {
 		return nil, errors.New("в файле пробы нужны tool, model и prompt_file")
 	}
@@ -442,6 +456,9 @@ func checkDeclaration(p *probe, whoami any) error {
 // остальные по возрастанию имени строками, rationale и входы по URL. urls — адреса входов в
 // порядке p.inputs.
 func (p *probe) envelope(urls []string) *toolrt.Dict {
+	if p.draftID != "" {
+		return kling.FinalEnvelope(p.arguments[0][1])
+	}
 	first := toolrt.NewDict()
 	first.Set("name", "prompt")
 	first.Set("value", p.prompt)
@@ -530,8 +547,8 @@ func inputNotes(p *probe) ([]string, error) {
 // probeSession — операции сеанса пробы; подставной сеанс проверяет обрыв платного вызова
 // без сети и реального аккаунта. Рабочий путь использует обычный MCP-сеанс.
 type probeSession interface {
+	kling.Caller
 	Initialize(context.Context) (any, error)
-	Call(context.Context, string, *toolrt.Dict, time.Duration, any) (any, error)
 	Upload(context.Context, string, any) (string, error)
 }
 
@@ -577,6 +594,13 @@ func submitWithSession(ctx context.Context, session probeSession, traceID any, p
 	whoami, err := session.Call(ctx, "who_am_i", toolrt.NewDict(), 0, nil)
 	if err != nil {
 		return err
+	}
+	if p.draftID != "" {
+		ref, err := kling.FinalWorkRef(ctx, session, p.draftID, nil, "")
+		if err != nil {
+			return err
+		}
+		p.arguments[0][1] = ref
 	}
 	if err := checkDeclaration(p, whoami); err != nil {
 		return fmt.Errorf("%w (отправка не начиналась)", err)

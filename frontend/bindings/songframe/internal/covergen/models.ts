@@ -52,6 +52,11 @@ export interface Quote {
     "message"?: string;
 
     /**
+     * PriceInfo — источник и предупреждения, показанные при согласовании.
+     */
+    "priceInfo"?: string;
+
+    /**
      * FromObservedCharge объясняет источник оценки перед отправкой и не входит в квитанцию.
      */
     "fromObservedCharge"?: boolean;

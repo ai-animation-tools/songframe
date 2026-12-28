@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"songframe/internal/costcheck"
 	"songframe/internal/mediaadapters"
@@ -87,6 +88,8 @@ func checkOrder(t *testing.T, kind, outcome string) {
 		if body.Method == "tools/call" {
 			var value string
 			switch body.Params.Name {
+			case "query_membership_and_credits":
+				value = `{"balance":99,"membershipType":"NORMAL","availableRemainCredits":0}`
 			case "who_am_i":
 				if outcome == "legacy" {
 					t.Error("попытка без владельца не требует сверки аккаунта")
@@ -139,6 +142,10 @@ func checkOrder(t *testing.T, kind, outcome string) {
 	data := mediatest.BuiltinPNG
 	if kind == "video" {
 		data = []byte("\x00\x00\x00\x18ftypmp42original video bytes")
+	}
+	account, err := adapter.(mediaapi.AccountReader).Account(t.Context(), 3*time.Second)
+	if err != nil || account.Membership != "NORMAL" || account.Balance == nil || *account.Balance != 0 {
+		t.Fatal("не выделены подписка и доступный остаток", err)
 	}
 	original := adapter.(orderAdapter)
 	t.Cleanup(mediaadapters.Register("kling", &download{original, data, true}))
@@ -233,9 +240,22 @@ func checkOrder(t *testing.T, kind, outcome string) {
 	}
 }
 
+// Для проверки региональных ставок оставляем таблицу адаптера и подменяем только счёт.
+type priceAccount struct{ mediaapi.PricingDataer }
+
+func (priceAccount) Account(context.Context, time.Duration) (mediaapi.Account, error) {
+	balance := 100.
+	return mediaapi.Account{Balance: &balance, Membership: "test"}, nil
+}
+
 // Цена Global не становится тарифом CN. Каждое подключение учится только на своих списаниях.
 func TestRegionalPricing(t *testing.T) {
 	profile := t.TempDir()
+	ctx := mediarequest.WithConnection(t.Context(), mediaapi.OrderConnection{Owner: "same"})
+	for _, id := range []string{"kling", "kling-cn"} {
+		a, _ := mediaadapters.Get(id)
+		t.Cleanup(mediaadapters.Register(id, priceAccount{a.(mediaapi.PricingDataer)}))
+	}
 	value, err := toolrt.LoadsJSON(`{"kind":"video","model":"kling-video-v4_0","command":"image_to_video","parameters":{"duration":5,"resolution":"1080p"},"outputs":1}`)
 	if err != nil {
 		t.Fatal(err)
@@ -248,11 +268,14 @@ func TestRegionalPricing(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		estimate, err := costcheck.EstimateCost(table, request)
+		report, err := costcheck.Check(ctx, request, table, nil, true, 1)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return estimate.Credits
+		if n, ok := report.Value("estimate_credits").(float64); ok {
+			return &n
+		}
+		return nil
 	}
 	if price("kling") == nil || price("kling-cn") != nil {
 		t.Fatal("тариф Global попал в CN")
@@ -268,6 +291,8 @@ func TestRegionalPricing(t *testing.T) {
 			t.Fatal(err)
 		}
 		state := toolrt.NewDict()
+		state.Set("order_owner", "same")
+		state.Set("membership", "test")
 		state.Set("credits_consumed", toolrt.NewInt(int64(11+i)))
 		if err := toolrt.WriteJSONAtomic(filepath.Join(work, "attempt.json"), state); err != nil {
 			t.Fatal(err)
@@ -279,5 +304,40 @@ func TestRegionalPricing(t *testing.T) {
 	a, b := price("kling"), price("kling-cn")
 	if a == nil || b == nil || *a != 11 || *b != 12 {
 		t.Fatal("ошибка оценки по региону")
+	}
+}
+
+// У ставки есть границы применения даже при совпадении модели и разрешения.
+// Локальное чтение встроенной таблицы не обращается к сервису.
+func TestRateConditions(t *testing.T) {
+	for _, tc := range []struct {
+		model, command, size, slot string
+		audio                      bool
+		outputs, want              int
+	}{
+		{"v3_0", "image_to_video", "720p", "first_image", false, 1, 24},
+		{"v3_0", "image_to_video", "1080p", "first_image", false, 1, 32},
+		{"v3_0", "image_to_video", "1080p", "first_image", true, 1, 0},
+		{"v4_0", "image_to_video", "1080p", "first_image", false, 1, 60},
+		{"v4_0", "image_to_video", "1080p", "first_image", false, 2, 0},
+		{"v4_0", "omni_ref_video", "1080p", "image_1", false, 1, 60},
+		{"v4_0", "omni_ref_video", "1080p", "video_1", false, 1, 0},
+		{"v4_0", "motion_control", "1080p", "image_1", false, 1, 0},
+		{"v4_5_preview", "image_to_video", "480p", "first_image", false, 1, 0},
+		{"v4_5_preview", "image_to_video", "1080p", "first_image", false, 1, 0},
+	} {
+		r, err := toolrt.LoadsJSON(fmt.Sprintf(`{"provider":"kling","kind":"video","model":"kling-video-%s","command":%q,"parameters":{"duration":4,"resolution":%q,"enable_audio":%t},"inputs":[{"flag":"input","slot":%q}],"outputs":%d}`, tc.model, tc.command, tc.size, tc.audio, tc.slot, tc.outputs))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := r.(*toolrt.Dict)
+		table, err := costcheck.PricingFor(req, "", t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		e, err := costcheck.EstimateCost(table, req)
+		if err != nil || (tc.want == 0) != (e.Credits == nil) || e.Credits != nil && *e.Credits != float64(tc.want) {
+			t.Errorf("%+v: %+v %v", tc, e, err)
+		}
 	}
 }

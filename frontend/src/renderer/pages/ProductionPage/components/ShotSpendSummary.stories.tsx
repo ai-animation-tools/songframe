@@ -69,7 +69,19 @@ const ESTIMATED: ShotSpend = {
   attempts: 1,
   videos: 1,
   acceptedSeconds: 6,
-  entries: [spendEntry('M02', { provider: TEST_PROVIDER, amount: 48, unit: 'credits', accepted: true, removed: true, estimated: true, editable: true })]
+  entries: [
+    spendEntry('M02', {
+      provider: TEST_PROVIDER,
+      amount: 48,
+      quotedCredits: 48,
+      priceInfo: 'По таблице от 29.11.2026.',
+      unit: 'credits',
+      accepted: true,
+      removed: true,
+      estimated: true,
+      editable: true
+    })
+  ]
 };
 
 /** Бейдж в шапке перечитывается после правки, как вид страницы после load(). */
@@ -239,12 +251,15 @@ export const EstimatedCharge: Story = {
     const dialog = await openDialog(canvasElement);
     await expect(dialog.queryByText(texts.unknown({ count: 1 }))).not.toBeInTheDocument();
     await expect(dialog.getByText(new RegExp(texts.estimated))).toBeInTheDocument();
+    await waitFor(() => expect(dialog.getByText('По таблице от 29.11.2026.')).toBeVisible());
+    await expect(dialog.queryByText(/Списано 48/)).not.toBeInTheDocument();
     await userEvent.click(dialog.getByRole('button', { name: `${texts.edit}: ${texts.videoSent({ source: provider })}` }));
     await expect(dialog.queryByRole('button', { name: texts.clear })).not.toBeInTheDocument();
     await enterCost(dialog, '50', 'кредиты');
     await waitFor(() => expect(chips.getByText(texts.amount({ amount: 50, unit: 'credits' }))).toBeInTheDocument());
     await expect(dialog.getByText(new RegExp(texts.userAmount))).toBeInTheDocument();
     await expect(dialog.queryByText(new RegExp(texts.estimated))).not.toBeInTheDocument();
+    await expect(dialog.queryByText(/Списано 50/)).not.toBeInTheDocument();
   }
 };
 

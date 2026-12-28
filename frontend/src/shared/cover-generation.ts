@@ -1,3 +1,4 @@
+import type { GenerationPrice } from './generation-consent';
 import type { ReferenceImageGenerationInput } from './reference-image-generation';
 import type { PromptLogPlace, ReferenceView } from './types';
 import type { MediaProviderId } from './media-providers';
@@ -26,13 +27,7 @@ export interface CoverGenerationSession {
   requestSha: string | null;
   /** Новый токен для каждой подготовки: SHA одинакового промпта может совпасть в разных попытках. */
   approvalToken: string | null;
-  quote: {
-    credits: number | null;
-    balance: number | null;
-    verdict: 'ok' | 'insufficient_balance' | 'cost_or_balance_unknown';
-    fromObservedCharge?: boolean;
-    message?: string;
-  } | null;
+  quote: (GenerationPrice & { message?: string }) | null;
   /** Параметры подготовленного платного запроса в порядке request.json; нет поля — запрос не подготовлен или исполнитель не платный. */
   parameters?: Record<string, unknown>;
 }

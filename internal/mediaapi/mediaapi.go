@@ -58,6 +58,9 @@ type SubmitResult struct {
 
 // PollResult — ответ poll адаптера: {"status", "service_status"?, "outputs"?}.
 type PollResult struct {
+	// RefundedCredits — подтверждённая сервисом суммарная величина возврата по номеру заказа.
+	// Статус ошибки сам по себе такого подтверждения не даёт.
+	RefundedCredits float64
 	// Status — running, outputs_pending, watermark_free_pending, failed или completed; иное —
 	// ошибка опроса.
 	Status string
@@ -73,6 +76,8 @@ type PollResult struct {
 
 // Account — ответ account адаптера для cost_check: остаток и источник.
 type Account struct {
+	// Membership — тариф на момент чтения баланса, если сервис его сообщает.
+	Membership string
 	// Balance — остаток в кредитах; nil — неизвестен.
 	Balance *float64
 	// Source — имя поля ответа или причина, почему остаток неизвестен.
@@ -214,6 +219,9 @@ type ConnectionReader interface {
 
 // ErrConnectionChanged требует нового согласия даже при совпадении цены.
 var ErrConnectionChanged = errors.New("Подключение или аккаунт изменились. Проверьте стоимость и подтвердите отправку заново.")
+
+// ErrMembershipChanged требует повторной оценки даже при том же остатке.
+var ErrMembershipChanged = errors.New("Изменились сведения о подписке. Обновите оценку и подтвердите отправку заново. Запрос не отправлен.")
 
 // ErrOrderOwner означает, что повторный опрос из текущего аккаунта не поможет.
 var ErrOrderOwner = errors.New("Заказ сделан в другом аккаунте.")

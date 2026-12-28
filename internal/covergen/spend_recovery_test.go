@@ -25,7 +25,7 @@ import (
 // Журнал проверяется прямо на входе watch; отказ учёта сохраняет оригинал и повторяется
 // при приёмке, не оплачивая второй запрос. Вариант обрыва оставляет расход в архиве.
 func TestReferenceSpendBeforeWatch(t *testing.T) {
-	for _, mode := range []string{"успех", "без оценки", "списание сервиса", "повреждённый журнал", "каталог вместо журнала", "обрыв ожидания"} {
+	for _, mode := range []string{"успех", "без оценки", "оценка появилась", "списание сервиса", "повреждённый журнал", "каталог вместо журнала", "обрыв ожидания"} {
 		t.Run(mode, func(t *testing.T) {
 			root, service, state := t.TempDir(), t.TempDir(), t.TempDir()
 			mkdirs(t, filepath.Join(root, "plan"))
@@ -38,7 +38,7 @@ func TestReferenceSpendBeforeWatch(t *testing.T) {
 			}
 			originalJSON(t, filepath.Join(service, "service.json"), map[string]any{"balance": 100, "submit": submit})
 			models := map[string]any{}
-			if mode != "без оценки" {
+			if mode != "без оценки" && mode != "оценка появилась" {
 				models["test-image"] = map[string]any{"per_image": 3}
 			}
 			price := filepath.Join(service, "pricing.json")
@@ -132,12 +132,27 @@ func TestReferenceSpendBeforeWatch(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			// Оценка может появиться, когда другой заказ с такими же
+			// параметрами завершился, пока пользователь читал промпт.
+			if mode == "оценка появилась" {
+				if prepared.Quote == nil || prepared.Quote.Credits != nil {
+					t.Fatal("цена уже была известна")
+				}
+				models["test-image"] = map[string]any{"per_image": 3}
+				originalJSON(t, price, map[string]any{"schema_version": 1, "models": models, "observed": []any{}})
+			}
 			sha = *prepared.RequestSha
-			approval := &covergen.Approval{ApprovalToken: *prepared.ApprovalToken, PromptConfirmed: true, AllowUnknownCost: mode == "без оценки"}
+			approval := &covergen.Approval{ApprovalToken: *prepared.ApprovalToken, PromptConfirmed: true, AllowUnknownCost: mode == "без оценки" || mode == "оценка появилась"}
 			if _, err = generator.Generate(session.ID, sha, approval); err != nil {
 				t.Fatal(err)
 			}
 			session = awaitReference(t, generator, session.ID)
+			if mode == "оценка появилась" {
+				if session.Status != covergen.StatusFailed || session.Error == nil || !strings.Contains(*session.Error, "изменились") || submits.Load() != 0 || watches.Load() != 0 {
+					t.Fatalf("отправка без согласия на новую оценку: %+v", session)
+				}
+				return
+			}
 			archive := filepath.Join(root, "plan", "reference-images", session.ID)
 			receipt := originalReceipt(t, archive)
 			if session.ApprovalToken != nil || session.RequestSha != nil || receipt.Status != session.Status {

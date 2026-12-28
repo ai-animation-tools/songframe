@@ -55,12 +55,14 @@ async function counts(context: PlayContext, quotes: number, submits: number): Pr
 }
 
 export const KnownPrice: Story = {
+  tags: ['ci'],
   name: 'Цена по прошлому списанию · одна отправка запускает получение',
   parameters: { songframe: sendRequestOptions({ quote: 'observed' }) },
   play: async (context) => {
     const dialog = await ready(context);
     const pkg = deliveryPackage('video', 'prepared');
-    await expect(dialog.getByText(generationTexts.priceFromObservedCharge, { exact: false })).toBeVisible();
+    await expect(dialog.getByText('Оценка: 12 кредитов. Остаток: 100 кредитов. По списанию от 22.12.2026. По таблице — 10 кредитов.')).toBeVisible();
+    await expect(dialog.queryByText(generationTexts.priceFromObservedCharge, { exact: false })).not.toBeInTheDocument();
     const parameters = within(dialog.getByRole('region', { name: productionTexts.requestParameters.heading }));
     await expect(parameters.getByRole('rowheader', { name: mediaParameterLabel(TEST_PROVIDER, 'duration') })).toBeVisible();
     await expect(parameters.getByRole('cell', { name: '8' })).toBeVisible();
@@ -242,7 +244,7 @@ async function lateQuote(context: PlayContext, first: 'price' | 'error', afterCo
     // Даём React отобразить и результат, и завершение ожидания до отрицательных проверок.
     await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
     await expect(dialog.queryByText(failure)).not.toBeInTheDocument();
-    await expect(dialog.queryByText(generationTexts.priceConfirmed({ cost: 12, balance: 100 }))).not.toBeInTheDocument();
+    await expect(dialog.queryByText(generationTexts.estimate({ cost: 12, balance: 100 }))).not.toBeInTheDocument();
   };
   if (!afterConsent) await finishFirst();
   await expect(dialog.getByText(checking)).toBeVisible();

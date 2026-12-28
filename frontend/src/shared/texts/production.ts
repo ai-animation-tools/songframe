@@ -528,7 +528,7 @@ export const productionTexts = {
       `Принято: опор ${frames}${seconds ? `, запрос на ${seconds} с` : ''}`,
     promptSummary: ({ characters }: { characters: number }) => `Утверждён, символов: ${characters}`,
     speechSummary: ({ start, end, seconds }: { start: string; end: string; seconds: string }) => `Срез готов: ${start}–${end} (${seconds})`,
-    requestSummary: ({ credits }: { credits: number | null | undefined }) => `Заказ принят${credits ? `, списано кредитов: ${credits}` : ''}`,
+    requestSummary: ({ charge }: { charge: string }) => `Заказ принят · ${charge}`,
     generationSummary: 'Видео получено',
     manualSummary: 'Видео загружено',
     uploadOwnVideo: 'загрузите своё видео MP4',
@@ -987,8 +987,7 @@ export const productionTexts = {
     model: `Модель`,
     inputs: labels.inputs,
     attempt: `Попытка`,
-    charged: ({ status, generationId, credits }: { status: string; generationId: string | null; credits: number | null }) =>
-      `${status}${generationId ? ` · ID ${generationId}` : ''}${credits !== null ? ` · списано ${credits}` : ''}`,
+    attemptStatus: ({ status, generationId }: { status: string; generationId: string | null }) => `${status}${generationId ? ` · ID ${generationId}` : ''}`,
     hash: `Хеш запроса (SHA-256)`,
     send: labels.send
   },
@@ -1847,12 +1846,12 @@ export const productionTexts = {
     service: 'сервисе',
     sending: 'Запрос уже отправляется.',
     quotePending: 'Дождитесь проверки стоимости.',
-    quoteRequired: 'Стоимость не проверена: нажмите «Обновить стоимость».',
+    quoteRequired: 'Оценки нет. Нажмите «Обновить оценку».',
     insufficient: commonTexts.generation.insufficientCredits,
-    unknownBalance: 'Стоимость неизвестна: нажмите «Я согласен», чтобы разрешить один запрос.',
-    balanceUnconfirmed: 'Остаток кредитов не подтверждён: обновите стоимость.',
+    unknownBalance: 'Оценка недоступна. Нажмите «Я согласен», чтобы разрешить один запрос.',
+    balanceUnconfirmed: 'Остаток кредитов не подтверждён. Обновите оценку.',
     hashMissing: 'У запроса нет хеша: подготовьте запрос заново.',
-    quoteMismatch: 'Стоимость проверена для другой версии запроса: обновите стоимость.',
+    quoteMismatch: 'Оценка относится к другой версии запроса. Обновите оценку.',
     title: commonTexts.generation.confirmPrompt,
     sendPending: 'Дождитесь окончания отправки запроса.',
     confirm: 'Отправить и списать кредиты',
@@ -1873,13 +1872,13 @@ export const productionTexts = {
       model: string;
     }) => `План ${shot}${image ? `, опора ${frameId}` : ''}, провайдер ${provider ?? 'не указан'}${command ? `, команда ${command}` : ''}, модель ${model}.`,
     paymentDescription: ({ providerTitle }: { providerTitle: string }) =>
-      `Это платная операция: будут списаны кредиты аккаунта ${providerTitle}. Запрос отправляется ровно один раз, затем приложение ждёт результат и запишет его в попытку.`,
-    checking: ({ providerTitle }: { providerTitle: string }) => `Проверяем стоимость запроса и остаток кредитов в ${providerTitle}.`,
+      `Оплата кредитами аккаунта ${providerTitle}. Списание может отличаться от оценки. Приложение отправит один запрос и сохранит полученный результат в попытке.`,
+    checking: ({ providerTitle }: { providerTitle: string }) => `Оцениваем стоимость запроса и проверяем остаток кредитов в ${providerTitle}.`,
     agreed: `Вы согласились отправить этот запрос с неизвестной стоимостью.`,
     agree: `Я согласен`,
-    refresh: `Обновить стоимость`,
+    refresh: `Обновить оценку`,
     sendError: ({ sendError }: { sendError: string }) =>
-      `${sendError} Закройте диалог для проверки состояния попытки или обновите стоимость для нового подтверждения.`,
+      `${sendError} Закройте диалог для проверки состояния попытки или обновите оценку для нового подтверждения.`,
     hash: ({ sha256 }: { sha256: string | null }) => `Хеш запроса (SHA-256): ${sha256 ?? ''}`
   },
   input: {

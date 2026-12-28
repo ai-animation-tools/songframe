@@ -56,10 +56,11 @@ describe('тексты исходников', () => {
   it('получает название провайдера параметром и сохраняет стоимость одного запроса', () => {
     expect(sourcesTexts.executorModel({ provider: 'Тестовый <provider>', model: 'model & 2' })).toBe('Исполнитель: Тестовый <provider> · Модель: model & 2');
     expect(sourcesTexts.executorModel({ provider: undefined, model: null })).toBe('Исполнитель:  · Модель: ');
-    expect(sourcesTexts.generationCostLabel({ action: 'Ещё', credits: '5 кредитов' })).toBe('Ещё · 5 кредитов');
+    expect(sourcesTexts.generationCostLabel({ action: 'Ещё', credits: '5 кредитов' })).toBe('Ещё · Оценка: 5 кредитов');
     expect(sourcesTexts.requestSha({ sha: 'abc<&>' })).toBe('SHA запроса: abc<&>');
-    expect(sourcesTexts.confirmPaidRequest({ credits: '5 кредитов' })).toBe('Стоимость: 5 кредитов. Будет отправлен один запрос.');
-    expect(sourcesTexts.confirmPaidRequest({ credits: 'неизвестно' })).toBe('Стоимость: неизвестно. Будет отправлен один запрос.');
+    expect(sourcesTexts.confirmPaidRequest({ estimate: 'Оценка: 5 кредитов. Остаток: 20 кредитов.' })).toBe(
+      'Оценка: 5 кредитов. Остаток: 20 кредитов. Списание может отличаться от оценки. Будет отправлен один запрос.'
+    );
     expect(sourcesTexts.confirmAccountGeneration({ provider: 'Тестовый' })).toBe('Генерация через Тестовый по условиям вашего аккаунта.');
     expect(sourcesTexts.confirmAccountGeneration({ provider: undefined })).toBe('Генерация через undefined по условиям вашего аккаунта.');
   });

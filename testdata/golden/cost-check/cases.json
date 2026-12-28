@@ -1384,7 +1384,7 @@
       },
       {
         "code": 0,
-        "stdout": "{\n  \"model\": \"test-video\",\n  \"kind\": \"video\",\n  \"command\": \"image_to_video\",\n  \"parameters\": {\n    \"duration\": 7,\n    \"resolution\": \"1080p\"\n  },\n  \"outputs\": 1,\n  \"estimate_credits\": 51.0,\n  \"estimate_source\": \"таблица цен\",\n  \"balance_credits\": 1824.0,\n  \"balance_source\": \"тестовый сервис\",\n  \"verdict\": \"ok\",\n  \"verdict_label\": \"средств достаточно\",\n  \"reasons\": []\n}\n",
+        "stdout": "{\n  \"model\": \"test-video\",\n  \"kind\": \"video\",\n  \"command\": \"image_to_video\",\n  \"parameters\": {\n    \"duration\": 7,\n    \"resolution\": \"1080p\"\n  },\n  \"outputs\": 1,\n  \"estimate_credits\": 49.0,\n  \"estimate_source\": \"наблюдение за прежним запросом\",\n  \"balance_credits\": 1824.0,\n  \"balance_source\": \"тестовый сервис\",\n  \"verdict\": \"ok\",\n  \"verdict_label\": \"средств достаточно\",\n  \"reasons\": []\n}\n",
         "stderr": "",
         "unhandled": false,
         "interrupted": false,

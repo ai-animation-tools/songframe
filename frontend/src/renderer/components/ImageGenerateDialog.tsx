@@ -28,7 +28,7 @@ import RefreshIcon from '@mui/icons-material/Refresh';
 import { defaultReferenceOptions, type ReferenceImageContextDrafts, type ReferenceImageOption } from '@shared/reference-image-generation';
 import type { CoverGenerationSession } from '@shared/cover-generation';
 import { MEDIA_PROVIDERS, mediaProviderInfo } from '@shared/media-providers';
-import { canAgreeToUnknownCost, formatCredits, priceAllowsGeneration, priceNotice } from '@shared/generation-consent';
+import { canAgreeToUnknownCost, confirmedEstimate, formatCredits, priceAllowsGeneration, priceNotice } from '@shared/generation-consent';
 import { ConfirmationDialog } from './ConfirmationDialog';
 import { useApp } from '../state';
 import { aiActionProblem } from '@shared/ai-access';
@@ -701,7 +701,9 @@ export function ImageGenerateDialog({
             {confirmationInfo?.paid && confirmation.parameters && <RequestParameters parameters={confirmation.parameters} provider={confirmation.provider} />}
             <Alert severity={confirmationInfo?.paid ? 'warning' : 'info'}>
               {confirmationInfo?.paid
-                ? sourcesTexts.confirmPaidRequest({ credits: formatCredits(confirmation.quote?.credits) })
+                ? confirmation.quote
+                  ? sourcesTexts.confirmPaidRequest({ estimate: confirmedEstimate(confirmation.quote) })
+                  : sourcesTexts.costUnavailable
                 : sourcesTexts.confirmAccountGeneration({ provider: confirmationInfo?.title })}
             </Alert>
           </Stack>

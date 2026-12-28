@@ -176,7 +176,7 @@ export const sourcesTexts = {
   waitCoverGeneration: 'Дождитесь окончания генерации обложки.',
   agreeToShownCost: 'Сначала нажмите «Я согласен» для показанной оценки стоимости.',
   insufficientCredits: commonTexts.generation.insufficientCredits,
-  costUnconfirmed: 'Стоимость или остаток не подтверждены: обновите стоимость.',
+  costUnconfirmed: 'Оценка или остаток не подтверждены. Обновите оценку.',
   enterCoverPrompt: 'Введите промпт обложки.',
   waitPreparation: 'Дождитесь окончания подготовки.',
   generateCoverFirst: 'Сначала сгенерируйте обложку.',
@@ -201,7 +201,7 @@ export const sourcesTexts = {
   costAlreadyAgreed: 'Согласие для этой оценки уже получено.',
   costAgreed: 'Согласие получено',
   agree: 'Я согласен',
-  refreshCost: 'Обновить стоимость',
+  refreshCost: 'Обновить оценку',
   preparingCrop: 'Подготовка выбранной области…',
   generatingCover: 'Создаётся обложка…',
   preparingRequest: 'Подготовка запроса и сведений о модели…',
@@ -346,11 +346,11 @@ export const sourcesTexts = {
       }) as Record<string, string>
     )[status] ?? 'Состояние неизвестно',
   coverRefreshError: ({ reason }: { reason: string }) => `Не удалось обновить состояние: ${reason}. Проверка продолжится автоматически.`,
-  generationCostLabel: ({ action, credits }: { action: string; credits: string }) => `${action} · ${credits}`,
+  generationCostLabel: ({ action, credits }: { action: string; credits: string }) => `${action} · Оценка: ${credits}`,
   // В JSX отсутствующее название/модель выводилось пустым узлом; сохраняем этот результат.
   executorModel: ({ provider, model }: { provider: string | null | undefined; model: string | null | undefined }) =>
     `Исполнитель: ${provider ?? ''} · Модель: ${model ?? ''}`,
   requestSha: ({ sha }: { sha: string }) => `SHA запроса: ${sha}`,
-  confirmPaidRequest: ({ credits }: { credits: string }) => `Стоимость: ${credits}. Будет отправлен один запрос.`,
+  confirmPaidRequest: ({ estimate }: { estimate: string }) => `${estimate} Списание может отличаться от оценки. Будет отправлен один запрос.`,
   confirmAccountGeneration: ({ provider }: { provider: string | undefined }) => `Генерация через ${provider} по условиям вашего аккаунта.`
 } as const;

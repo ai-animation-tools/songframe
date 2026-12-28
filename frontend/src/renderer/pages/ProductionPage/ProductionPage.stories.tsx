@@ -1276,7 +1276,11 @@ export const GenerationStep: Story = {
   parameters: {
     songframe: options({
       receiving: true,
-      shots: () => baseShots({ stageLabel: 'Получение результата', attention: null, packages: [receivingPackage('running')] })
+      shots: () => {
+        const pkg = receivingPackage('running');
+        Object.assign(pkg.request!, { quotedCredits: 10, priceInfo: 'По таблице от 29.11.2026.' });
+        return baseShots({ stageLabel: 'Получение результата', attention: null, packages: [pkg] });
+      }
     })
   },
   play: async (context) => {
@@ -1288,9 +1292,12 @@ export const GenerationStep: Story = {
     await expect(generation.queryByRole('button', { name: texts.packageResume.resume })).not.toBeInTheDocument();
     // Запрос уже отправлен: шаг свёрнут в итог, а открытый только показывает материалы.
     const request = within(planStep(context, 'request'));
-    await expect(request.getByText(steps.requestSummary({ credits: 12 }))).toBeInTheDocument();
+    const charge = 'Оценка 10 кредитов · Списано 12 кредитов · На 2 кредита больше';
+    await expect(request.getByText(steps.requestSummary({ charge }))).toBeInTheDocument();
     await userEvent.click(request.getByRole('button', { name: new RegExp(steps.titles.request) }));
     await expect(await request.findByText('Камера плавно приближается к старым воротам.')).toBeInTheDocument();
+    await waitFor(() => expect(request.getByText(charge, { exact: false })).toBeVisible());
+    await waitFor(() => expect(request.getByText('По таблице от 29.11.2026.')).toBeVisible());
     await expect(within(planStep(context, 'result')).getByText(steps.after.result)).toBeInTheDocument();
     await expect(counts(context)).toHaveTextContent('Отправок генерации: 0.');
   }
@@ -1742,12 +1749,17 @@ export const GenerationInterrupted: Story = {
   name: 'Шаг генерации · после перезапуска ждать нечего, результат забирает кнопка',
   parameters: {
     songframe: options({
-      shots: () => baseShots({ stageLabel: 'Получение результата', attention: null, packages: [receivingPackage('running')] })
+      shots: () => {
+        const pkg = receivingPackage('running');
+        Object.assign(pkg.request!, { quotedCredits: 10, creditsConsumed: null });
+        return baseShots({ stageLabel: 'Получение результата', attention: null, packages: [pkg] });
+      }
     })
   },
   play: async (context) => {
     const screen = screenOf(context);
     await expect(await screen.findByText(steps.now({ text: steps.receiveResult }), {}, POLL_TIMEOUT)).toBeInTheDocument();
+    await expect(within(planStep(context, 'request')).getByText(/Оценка 10 кредитов · Списание неизвестно/)).toBeVisible();
     const generation = within(planStep(context, 'generation'));
     await expect(generation.queryByRole('progressbar')).not.toBeInTheDocument();
     await expect(generation.queryByText(steps.generationWait)).not.toBeInTheDocument();
@@ -3294,7 +3306,7 @@ async function paymentDialog(context: Context) {
   const request = within(planStep(context, 'request'));
   await userEvent.click(request.getByRole('button', { name: texts.verdictLabels.send }));
   const dialog = within(await screenOf(context).findByRole('dialog', { name: texts.sendRequestDialog.title }));
-  await expect(await dialog.findByText(generationTexts.priceConfirmed({ cost: 12, balance: 100 }))).toBeVisible();
+  await waitFor(() => expect(dialog.getByText(`${generationTexts.estimate({ cost: 12, balance: 100 })} По таблице от 29.11.2026.`)).toBeVisible());
   await expect(dialog.getByText(texts.sendRequestDialog.paymentDescription({ providerTitle: testProviderInfo.title }))).toBeVisible();
   await expect(dialog.getByRole('button', { name: texts.sendRequestDialog.confirm })).toBeEnabled();
   await expect(counts(context)).toHaveTextContent('Отправок генерации: 0.');

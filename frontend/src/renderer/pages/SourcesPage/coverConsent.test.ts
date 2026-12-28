@@ -139,7 +139,7 @@ describe('согласование изображения референса с 
       preparing: false,
       requestSha: 'sha-one',
       approvalToken: 'approval-one',
-      quote: { credits: 5, balance: 20, verdict: 'ok' }
+      quote: { credits: 5, balance: 20, verdict: 'ok', priceInfo: 'По таблице от 29.11.2026.' }
     };
   });
 
@@ -190,7 +190,7 @@ describe('согласование изображения референса с 
       const content = nodes(dialog.props.children as ReactNode);
       expect(content.find((node) => node.props.label === sourcesTexts.confirmedPrompt)?.props.value).toBe('Промпт <script> & «обложка»');
       expect(content.find((node) => node.props.severity === 'warning')?.props.children).toBe(
-        sourcesTexts.confirmPaidRequest({ credits: generationTexts.credits(5) })
+        sourcesTexts.confirmPaidRequest({ estimate: 'Оценка: 5 кредитов. Остаток: 20 кредитов. По таблице от 29.11.2026.' })
       );
       const executor = sourcesTexts.executorModel({ provider: title, model: fixture.session!.model });
       const phrase = content.map((node) => text(node.props.children as ReactNode)).find((value) => value === executor);
@@ -229,7 +229,9 @@ describe('согласование изображения референса с 
       tree = draw();
       const previous = confirmation(tree);
       expect(previous.props.open).toBe(true);
-      expect(text(previous.props.children as ReactNode)).toContain(sourcesTexts.confirmPaidRequest({ credits: generationTexts.credits(null) }));
+      expect(text(previous.props.children as ReactNode)).toContain(
+        sourcesTexts.confirmPaidRequest({ estimate: generationTexts.estimate({ cost: null, balance }) })
+      );
       expect(fixture.generate).not.toHaveBeenCalled();
       fixture.session = { ...fixture.session!, approvalToken: 'approval-two' };
       tree = draw();

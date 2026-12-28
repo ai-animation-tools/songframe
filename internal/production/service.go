@@ -81,6 +81,9 @@ type Quote struct {
 	Credits    *float64 `json:"credits"`
 	Balance    *float64 `json:"balance"`
 	Reasons    []string `json:"reasons"`
+	// PriceInfo — источник и предупреждения, показанные при согласовании.
+	PriceInfo  string `json:"priceInfo,omitempty"`
+	membership string
 	// FromObservedCharge отмечает оценку по прежнему списанию за такой же запрос.
 	FromObservedCharge bool `json:"fromObservedCharge,omitempty"`
 	// Looks — образы запроса, требующие внимания перед отправкой (savedlooks.Verify): missing
@@ -386,9 +389,10 @@ func finiteCredits(value any) *float64 {
 
 // price — оценка cost_check check. Недоступная оценка остаётся отдельным согласуемым состоянием;
 // сырой ответ инструмента может содержать секреты, поэтому он не показывается.
-func (s *Service) price(project, requestDir string) Quote {
+func (s *Service) price(project, requestDir string, connection mediaapi.OrderConnection) Quote {
 	unknown := Quote{Verdict: VerdictUnknown, Reasons: []string{textCostAndBalanceUnknown}}
-	result, err := s.run(project, "cost_check", append([]string{"check", "--work-dir", requestDir, "--json"}, s.pricingArgs()...)...)
+	ctx := mediarequest.WithConnection(context.Background(), connection)
+	result, err := s.options.Run(ctx, project, "cost_check", append([]string{"check", "--work-dir", requestDir, "--json"}, s.pricingArgs()...))
 	if err != nil {
 		return unknown
 	}
@@ -420,14 +424,16 @@ func (s *Service) price(project, requestDir string) Quote {
 			}
 		}
 	}
-	return Quote{Verdict: checked, Credits: credits, Balance: balance, Reasons: reasons,
+	info, _ := value.Value("price_info").(string)
+	membership, _ := value.Value("membership").(string)
+	return Quote{PriceInfo: info, membership: membership, Verdict: checked, Credits: credits, Balance: balance, Reasons: reasons,
 		FromObservedCharge: credits != nil && costcheck.IsObservedSource(dynvalue.ToString(value.Value("estimate_source")))}
 }
 
 // Quote — метод quote контракта window.api: актуальная стоимость показанного
 // запроса и одноразовый token согласия. У пакета действует одна оценка — последняя по порядку
 // запуска: новая оценка сжигает прежние вместе с согласием на их неизвестную цену («Обновить
-// стоимость» требует нового согласия), а запоздавший ответ более ранней оценки не сохраняется и
+// оценку» требует нового согласия), а запоздавший ответ более ранней оценки не сохраняется и
 // не вытесняет новую (окно такой ответ отбрасывает). Отправка всё равно заново сверяет цену и
 // остаток.
 func (s *Service) Quote(project, packageDir, expectedSha, decisionToken string) (Quote, error) {
@@ -453,7 +459,7 @@ func (s *Service) Quote(project, packageDir, expectedSha, decisionToken string) 
 	if err != nil {
 		return Quote{}, err
 	}
-	price := s.price(project, view.Request.Dir)
+	price := s.price(project, view.Request.Dir, connection)
 	current, err := s.ready(project, directory, expectedSha, decisionToken)
 	if err != nil {
 		return Quote{}, err
@@ -1047,10 +1053,13 @@ func orderFailure(action, requestDir string, result tools.Result, message string
 
 // paidStep — шаг платной отправки, записанный в журнал отправок проекта (internal/promptlog):
 // промпт, параметры и входы запроса до отправки, ответ сервиса или причина сбоя после.
-func paidStep(project, requestDir string, connection mediaapi.OrderConnection, place *promptlog.Place, step jobs.Step) jobs.Step {
+func paidStep(project, requestDir string, record *quoteRecord, place *promptlog.Place, step jobs.Step) jobs.Step {
 	run := step.Run
 	step.Run = func(ctx context.Context, stepContext *jobs.StepContext) error {
-		return promptlog.PaidSubmit(ctx, project, requestDir, place, stepContext.JobID(), func() error { return run(mediarequest.WithConnection(ctx, connection), stepContext) })
+		return promptlog.PaidSubmit(ctx, project, requestDir, place, stepContext.JobID(), func() error {
+			ctx := mediarequest.WithConnection(ctx, record.connection)
+			return run(mediarequest.WithPrice(ctx, record.quote.PriceInfo, record.quote.membership), stepContext)
+		})
 	}
 	return step
 }
@@ -1148,7 +1157,7 @@ func (s *Service) Submit(project, packageDir, expectedSha, decisionToken, quoteT
 	if connection != record.connection {
 		return jobs.Info{}, mediaapi.ErrConnectionChanged
 	}
-	price := s.price(project, view.Request.Dir)
+	price := s.price(project, view.Request.Dir, connection)
 	fresh, err := s.ready(project, directory, expectedSha, decisionToken)
 	if err != nil {
 		return jobs.Info{}, err
@@ -1158,6 +1167,9 @@ func (s *Service) Submit(project, packageDir, expectedSha, decisionToken, quoteT
 	// оценки, даже когда средств хватает.
 	sameCredits := (price.Credits == nil && record.quote.Credits == nil) ||
 		(price.Credits != nil && record.quote.Credits != nil && *price.Credits == *record.quote.Credits)
+	if price.membership != record.quote.membership {
+		return jobs.Info{}, mediaapi.ErrMembershipChanged
+	}
 	if !priceAllowsGeneration(price, agreed) || !sameCredits || (agreed && !canAgreeToUnknownCost(price)) || fresh.DecisionToken != record.decisionToken {
 		return jobs.Info{}, errors.New(textQuoteExpired)
 	}
@@ -1200,7 +1212,7 @@ func (s *Service) Submit(project, packageDir, expectedSha, decisionToken, quoteT
 		}
 		steps := []jobs.Step{
 			s.toolStep(project, "shot_workflow", []string{"check", "--dir", directory}, textVerifyMaterialsStep, false, nil),
-			paidStep(project, requestDir, connection, &promptlog.Place{Page: "production", Shot: fresh.Shot},
+			paidStep(project, requestDir, record, &promptlog.Place{Page: "production", Shot: fresh.Shot},
 				s.toolStep(project, "media_request", submitArgs, textSubmitStep, false, func(context.Context) error { return requireFrameOrigins(project, directory) })),
 			s.toolStep(project, "cost_check", append([]string{"learn", "--work-dir", requestDir}, s.pricingArgs()...), textRecordChargeStep, true, nil),
 			// Журнал расходов получает отправку сразу: сбой его записи не отменяет оплаченную отправку,

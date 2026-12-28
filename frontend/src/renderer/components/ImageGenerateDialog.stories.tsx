@@ -590,8 +590,9 @@ export const KnownPrice: Story = {
   parameters: { songframe: imageStoryOptions({ quote: 'observed' }) },
   play: async (context) => {
     await prepare(context);
-    await expect(await screenOf(context).findByText(generationTexts.priceFromObservedCharge, { exact: false })).toBeVisible();
     const confirmation = await screenOf(context).findByRole('dialog', { name: sourcesTexts.confirmPromptTitle });
+    await expect(confirmation).toHaveTextContent('Оценка: 18 кредитов. Остаток: 120 кредитов. По списанию от 22.12.2026. По таблице — 16 кредитов.');
+    await expect(confirmation).not.toHaveTextContent(generationTexts.priceFromObservedCharge);
     // Подтверждение повторяет модель и параметры запроса, за который будет списание.
     const shown = within(within(confirmation).getByRole('region', { name: productionTexts.requestParameters.heading }));
     await expect(shown.getByRole('cell', { name: '16:9' })).toBeInTheDocument();

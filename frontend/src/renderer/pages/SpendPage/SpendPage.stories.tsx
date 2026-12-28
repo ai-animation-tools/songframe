@@ -105,6 +105,55 @@ export const Regular: Story = {
   }
 };
 
+export const PriceComparison: Story = {
+  name: 'Оценка и списание · расхождения, неизвестная и ручная сумма',
+  tags: ['ci'],
+  parameters: {
+    songframe: options({
+      rows: [
+        spendRow({ amount: 56, refundedCredits: 4, quotedCredits: 40, priceInfo: 'По таблице от 29.11.2026.', usd: 2.8 }),
+        spendRow({ shot: 'M02', amount: 48, quotedCredits: 48, estimated: true, usd: 2.4 }),
+        spendRow({ shot: 'M03', amount: 50, quotedCredits: 48, userAmount: true, usd: 2.5 }),
+        spendRow({ shot: 'M04', amount: null, usd: null }),
+        spendRow({ shot: '', part: '', kind: 'image', source: 'casting', status: 'casting', note: 'Лодка на воде', amount: 10, quotedCredits: 12, usd: 0.5 })
+      ],
+      shots: {
+        M01: {
+          ...emptySpend(),
+          attempts: 1,
+          videos: 1,
+          entries: [
+            spendEntry('M01', {
+              provider: TEST_PROVIDER,
+              amount: 56,
+              refundedCredits: 4,
+              quotedCredits: 40,
+              priceInfo: 'По таблице от 29.11.2026.',
+              unit: 'credits',
+              accepted: true
+            })
+          ]
+        }
+      }
+    })
+  },
+  play: async ({ canvasElement }) => {
+    const screen = body(canvasElement);
+    const table = await screen.findByTestId('spend-table');
+    const charge = 'Оценка 40 кредитов · Списано 60 кредитов · На 20 кредитов больше · Возвращено 4 кредита · Итого 56 кредитов';
+    await expect(table).toHaveTextContent(charge);
+    await expect(table).toHaveTextContent('Оценка 12 кредитов · Списано 10 кредитов · На 2 кредита меньше');
+    await expect(table).toHaveTextContent('48 кредитов по оценке · Списание неизвестно');
+    await expect(table).not.toHaveTextContent(/Списано (48|50)/);
+    await expect(table).toHaveTextContent(texts.table.unknown({ count: 1 }));
+    await expect(screen.getByTestId('spend-total-usd')).toHaveTextContent(spendAmount({ amount: 8.2, unit: 'USD' }));
+    await userEvent.click(screen.getByRole('button', { name: texts.table.openSpend({ shot: 'M01' }) }));
+    const dialog = within(await screen.findByRole('dialog', { name: productionTexts.shotSpend.title({ shot: 'M01' }) }));
+    await waitFor(() => expect(dialog.getByText(charge)).toBeVisible());
+    await waitFor(() => expect(dialog.getByText('По таблице от 29.11.2026.')).toBeVisible());
+  }
+};
+
 export const RegionalCharges: Story = {
   name: 'Kling · опора и видео оплачены через разные подключения',
   tags: ['ci'],

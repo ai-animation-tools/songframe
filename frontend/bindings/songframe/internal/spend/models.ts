@@ -51,6 +51,17 @@ export interface EntryView {
     "userAmount": boolean;
 
     /**
+     * RefundedCredits — сумма возврата, подтверждённая для этого заказа.
+     */
+    "refundedCredits"?: number;
+
+    /**
+     * QuotedCredits и PriceInfo — одобренная оценка и её основание до отправки.
+     */
+    "quotedCredits"?: number | null;
+    "priceInfo"?: string;
+
+    /**
      * Estimated — сервис не сообщил списание: сумма — цена, одобренная перед отправкой.
      */
     "estimated": boolean;

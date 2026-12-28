@@ -1,3 +1,4 @@
+import type { GenerationPrice } from './generation-consent';
 import type { VocalModelId } from './vocals';
 /** Общие типы API и renderer: состояние приложения, проект, исходники, среда. */
 import type { MediaModelSelection } from './media-providers';
@@ -821,6 +822,11 @@ export interface SpendEntry {
   userAmount: boolean;
   /** Сервис не сообщил списание: сумма — цена, одобренная перед отправкой. */
   estimated: boolean;
+  /** Оценка в кредитах и её основание на момент отправки. */
+  quotedCredits?: number | null;
+  priceInfo?: string;
+  /** Подтверждённый возврат уже вычтен из amount. */
+  refundedCredits?: number;
   /** Стоимость можно указать или исправить: всё, что не сообщил сервис, включая оценку. */
   editable: boolean;
   /** Дата расхода (RFC 3339); пусто — неизвестна. */
@@ -881,8 +887,15 @@ export interface SpendRow {
   /** null — расход неизвестен. */
   amount: number | null;
   unit: string | null;
+  /** Запись с ручной ценой не подтверждает списание сервиса. */
+  userAmount?: boolean;
   /** Сумма — одобренная перед отправкой цена: сервис списание не сообщил. */
   estimated: boolean;
+  /** Оценка в кредитах и её основание на момент отправки. */
+  quotedCredits?: number | null;
+  priceInfo?: string;
+  /** Подтверждённый возврат уже вычтен из amount. */
+  refundedCredits?: number;
   /** Сумма в долларах по средней цене баланса покупок на дату записи; null — нет даты, суммы или покупок до неё. */
   usd: number | null;
   /** Трата превысила купленный баланс: превышение оценено по текущей средней цене. */
@@ -1069,6 +1082,11 @@ export interface PackageView {
     /** Оригинал загрузил пользователь из истории генераций сервиса после неизвестного исхода отправки; ID задания нет. */
     manualResult: boolean;
     creditsConsumed: number | null;
+    /** Оценка в кредитах и её основание на момент отправки. */
+    quotedCredits?: number | null;
+    priceInfo?: string;
+    /** Подтверждённый возврат отдельно от исходного списания creditsConsumed. */
+    refundedCredits?: number;
     /** manual — пакет ручной генерации: видео создаётся вне приложения, отправки сервису нет. */
     mode?: 'manual';
     /** Сведения о видео, загруженном в пакет ручной генерации. */
@@ -1207,15 +1225,11 @@ export interface ProductionView {
   tools: { providers: Record<string, boolean> };
 }
 
-/** Актуальная стоимость показанного запроса; token одноразовый и не переживает перезапуск. */
-export interface ProductionQuote {
+/** Оценка стоимости показанного запроса; token одноразовый и не переживает перезапуск. */
+export interface ProductionQuote extends GenerationPrice {
   token: string;
   requestSha: string;
-  verdict: 'ok' | 'insufficient_balance' | 'cost_or_balance_unknown';
-  credits: number | null;
-  balance: number | null;
   reasons: string[];
-  fromObservedCharge?: boolean;
   /** Образы запроса, требующие внимания: missing блокирует отправку, changed и stale — предупреждения. */
   looks: SavedLookCheck[];
 }

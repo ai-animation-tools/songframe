@@ -103,9 +103,9 @@ it('описывает отдельное подтверждение промп�
   expect(productionTexts.sendRequestDialog.description).toBe(
     'Проверьте промпт и материалы перед отправкой платного запроса. Подтверждение разрешает одну попытку генерации.'
   );
-  expect(productionTexts.sendRequestDialog.unknownBalance).toBe('Стоимость неизвестна: нажмите «Я согласен», чтобы разрешить один запрос.');
+  expect(productionTexts.sendRequestDialog.unknownBalance).toBe('Оценка недоступна. Нажмите «Я согласен», чтобы разрешить один запрос.');
   expect(productionTexts.sendRequestDialog.paymentDescription({ providerTitle: 'Сервис «A&B»' })).toBe(
-    'Это платная операция: будут списаны кредиты аккаунта Сервис «A&B». Запрос отправляется ровно один раз, затем приложение ждёт результат и запишет его в попытку.'
+    'Оплата кредитами аккаунта Сервис «A&B». Списание может отличаться от оценки. Приложение отправит один запрос и сохранит полученный результат в попытке.'
   );
   expect(
     productionTexts.sendRequestDialog.requestSummary({

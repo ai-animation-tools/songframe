@@ -1,6 +1,5 @@
-// Package costcheck оценивает стоимость запроса генерации и сверяет её с остатком кредитов до
-// таблицы согласования (check), а после отправки записывает фактический расход наблюдением
-// (learn); это инструмент cost_check.
+// Package costcheck выбирает оценку по применимой ставке и последнему точному списанию,
+// сверяет её с остатком до согласования и сохраняет наблюдения по заказам (cost_check).
 //
 // Генерацию пакет не отправляет; единственное обращение к сервису — информационный остаток через
 // Account адаптера провайдера запроса. Базовая таблица цен — PricingFile адаптера (в поставке,
@@ -18,6 +17,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 
 	"songframe/internal/mediaadapters"
 	"songframe/internal/mediaapi"
@@ -95,8 +95,8 @@ func LoadObservations(localDir string, provider any) ([]any, error) {
 }
 
 // LoadPricing — базовая таблица; с провайдером к её наблюдениям
-// добавляются наблюдения каталога состояния. Они идут после базовых, а оценка берёт последнее
-// подходящее, поэтому наблюдения состояния в приоритете.
+// добавляются наблюдения каталога состояния. Давность определяет время заказа,
+// порядок файла различает только строки с одинаковым или неизвестным временем.
 func LoadPricing(path, localDir string, provider any) (*toolrt.Dict, error) {
 	value, err := toolrt.LoadJSONFile(path)
 	if err != nil {
@@ -336,6 +336,7 @@ type Estimate struct {
 	Credits *float64
 	Source  any
 	Missing []string
+	Info    string
 }
 
 // field — поле key элемента списка наблюдений или fallback (AttributeError у не-словаря).
@@ -343,22 +344,8 @@ func field(entry any, key string, fallback any) (any, error) {
 	return toolrt.DictGet(entry, key, fallback)
 }
 
-// matches — все пары ключ/значение совпадают (toolrt.Equal) у словаря наблюдения.
-func matches(entry any, pairs ...any) (bool, error) {
-	for index := 0; index+1 < len(pairs); index += 2 {
-		value, err := field(entry, pairs[index].(string), nil)
-		if err != nil {
-			return false, err
-		}
-		if !toolrt.Equal(value, pairs[index+1]) {
-			return false, nil
-		}
-	}
-	return true, nil
-}
-
 // modelEntry — запись модели в pricing["models"] или nil; без раздела models — KeyError.
-func modelEntry(pricing *toolrt.Dict, model any) (any, error) {
+func modelEntry(pricing *toolrt.Dict, model any) (*toolrt.Dict, error) {
 	models, err := toolrt.Item(pricing, "models")
 	if err != nil {
 		return nil, err
@@ -370,43 +357,21 @@ func modelEntry(pricing *toolrt.Dict, model any) (any, error) {
 		}
 		return nil, nil
 	}
-	return toolrt.DictGet(models, text, nil)
+	value, err := toolrt.DictGet(models, text, nil)
+	if err != nil || value == nil {
+		return nil, err
+	}
+	entry, ok := value.(*toolrt.Dict)
+	if !ok {
+		return nil, valueError("Некорректная запись модели в таблице цен.")
+	}
+	return entry, nil
 }
 
-// estimateImage — наблюдение не переносится на другую команду, разрешение,
-// quality, число результатов или референсов; ручной per_image — явное решение владельца таблицы.
-func estimateImage(pricing, request *toolrt.Dict) (Estimate, error) {
+// imageRate вычисляет только явно установленную ставку за изображение.
+func imageRate(entry, request *toolrt.Dict) (Estimate, error) {
 	model := request.Value("model")
-	signature, err := ImageSignature(request)
-	if err != nil {
-		return Estimate{}, err
-	}
-	observed, err := toolrt.Iter(pricing.Value("observed"))
-	if err != nil {
-		return Estimate{}, err
-	}
-	var last any
-	for _, entry := range observed {
-		ok, err := matches(entry, "model", model, "kind", "image", "image_signature", signature)
-		if err != nil {
-			return Estimate{}, err
-		}
-		if ok {
-			credits, _ := field(entry, "credits", nil)
-			if number(credits) != nil {
-				last = entry
-			}
-		}
-	}
-	if last != nil {
-		credits, _ := field(last, "credits", nil)
-		return Estimate{Credits: number(credits), Source: sourceObservedImage, Missing: []string{}}, nil
-	}
-	entry, err := modelEntry(pricing, model)
-	if err != nil {
-		return Estimate{}, err
-	}
-	if !toolrt.Truthy(entry) {
+	if entry == nil {
 		entry = toolrt.NewDict()
 	}
 	perImageValue, err := field(entry, "per_image", nil)
@@ -424,13 +389,9 @@ func estimateImage(pricing, request *toolrt.Dict) (Estimate, error) {
 	return Estimate{Missing: []string{"цена изображения " + toolrt.Str(model) + " не задана и точная конфигурация запроса не наблюдалась"}}, nil
 }
 
-// EstimateCost — оценка в кредитах по таблице цен, при пробеле — по
-// точному наблюдению той же конфигурации запроса.
-func EstimateCost(pricing, request *toolrt.Dict) (Estimate, error) {
-	model, kind := request.Value("model"), request.Value("kind")
-	if toolrt.Equal(kind, "image") {
-		return estimateImage(pricing, request)
-	}
+// videoRate применяет формулу только в пределах условий, заданных адаптером.
+func videoRate(entry, request *toolrt.Dict) (Estimate, error) {
+	model := request.Value("model")
 	parameters := get(request, "parameters", toolrt.NewDict())
 	outputs, err := toInt(get(request, "outputs", toolrt.NewInt(1)))
 	if err != nil {
@@ -452,16 +413,9 @@ func EstimateCost(pricing, request *toolrt.Dict) (Estimate, error) {
 		return Estimate{}, err
 	}
 	duration := number(durationValue)
-	entry, err := modelEntry(pricing, model)
-	if err != nil {
-		return Estimate{}, err
-	}
 	noRate := entry == nil
 	if noRate {
 		entry = toolrt.NewDict()
-	}
-	if !toolrt.Equal(kind, "video") {
-		return Estimate{Missing: []string{"неизвестный вид результата"}}, nil
 	}
 	missing := []string{}
 	if resolution == nil {
@@ -484,7 +438,7 @@ func EstimateCost(pricing, request *toolrt.Dict) (Estimate, error) {
 	if err != nil {
 		return Estimate{}, err
 	}
-	if perSecond := number(perSecondValue); perSecond != nil {
+	if perSecond := number(perSecondValue); perSecond != nil && applicable(entry, request, outputs) {
 		baseValue, _ := field(entry, "base_credits", nil)
 		base := 0.0
 		if value := number(baseValue); value != nil {
@@ -492,28 +446,6 @@ func EstimateCost(pricing, request *toolrt.Dict) (Estimate, error) {
 		}
 		credits := (base + *perSecond**duration) * float64(outputs)
 		return Estimate{Credits: &credits, Source: "таблица цен", Missing: []string{}}, nil
-	}
-	signature, err := requestSignature(request)
-	if err != nil {
-		return Estimate{}, err
-	}
-	all, err := toolrt.Iter(pricing.Value("observed"))
-	if err != nil {
-		return Estimate{}, err
-	}
-	var exact any
-	for _, item := range all {
-		matched, err := matches(item, "model", model, "kind", "video", "video_signature", signature)
-		if err != nil {
-			return Estimate{}, err
-		}
-		credits, _ := field(item, "credits", nil)
-		if matched && number(credits) != nil {
-			exact = credits
-		}
-	}
-	if exact != nil {
-		return Estimate{Credits: number(exact), Source: sourceObservedVideo, Missing: []string{}}, nil
 	}
 	if noRate {
 		return Estimate{Missing: []string{"модель " + toolrt.Str(model) + " отсутствует в таблице цен"}}, nil
@@ -525,10 +457,8 @@ func EstimateCost(pricing, request *toolrt.Dict) (Estimate, error) {
 // insufficient_balance или cost_or_balance_unknown) с причинами. balance — остаток вручную (nil —
 // спросить адаптер провайдера, если useAccount); других обращений к сервису нет.
 func Check(ctx context.Context, request, pricing *toolrt.Dict, balance *float64, useAccount bool, timeout float64) (*toolrt.Dict, error) {
-	estimated, err := EstimateCost(pricing, request)
-	if err != nil {
-		return nil, err
-	}
+	owner, forApproval := mediarequest.QuoteOwner(ctx)
+	scope := accountScope{owner: owner}
 	var source string
 	switch {
 	case balance == nil && useAccount:
@@ -550,10 +480,15 @@ func Check(ctx context.Context, request, pricing *toolrt.Dict, balance *float64,
 			return nil, err
 		}
 		balance, source = account.Balance, account.Source
+		scope.membership = account.Membership
 	case balance != nil:
 		source = "указан вручную"
 	default:
 		source = "запрос к аккаунту отключён"
+	}
+	estimated, err := estimateFor(pricing, request, scope)
+	if err != nil {
+		return nil, err
 	}
 	verdict := "insufficient_balance"
 	switch {
@@ -577,6 +512,12 @@ func Check(ctx context.Context, request, pricing *toolrt.Dict, balance *float64,
 	report.Set("outputs", get(request, "outputs", toolrt.NewInt(1)))
 	report.Set("estimate_credits", floatOrNone(estimated.Credits))
 	report.Set("estimate_source", estimated.Source)
+	if estimated.Info != "" && forApproval {
+		report.Set("price_info", estimated.Info)
+	}
+	if scope.membership != "" {
+		report.Set("membership", scope.membership)
+	}
 	report.Set("balance_credits", floatOrNone(balance))
 	report.Set("balance_source", source)
 	report.Set("verdict", verdict)
@@ -592,9 +533,12 @@ func floatOrNone(value *float64) any {
 	return *value
 }
 
+// Запись наблюдений нескольких заказов в одном профиле — единое чтение с заменой файла.
+var observationsMu sync.Mutex
+
 // Learn — фактический credits_consumed отправленной попытки
-// наблюдением в каталоге состояния. Таблица поставки не меняется; совпадающее с таблицей или
-// состоянием наблюдение повторно не добавляется.
+// наблюдением в каталоге состояния. Таблица поставки не меняется; получение и приёмка одного заказа
+// повторно не добавляют его в историю.
 func Learn(root, workDir, pricing, localDir string) (*toolrt.Dict, error) {
 	directory, err := mediarequest.WorkPath(root, workDir)
 	if err != nil {
@@ -609,7 +553,7 @@ func Learn(root, workDir, pricing, localDir string) (*toolrt.Dict, error) {
 		return nil, err
 	}
 	credits := number(attempt.Value("credits_consumed"))
-	if credits == nil {
+	if credits == nil || *credits < 0 || math.IsNaN(*credits) || math.IsInf(*credits, 0) {
 		return nil, valueError("В attempt.json нет credits_consumed; наблюдение не записано.")
 	}
 	parameters := get(request, "parameters", toolrt.NewDict())
@@ -663,6 +607,19 @@ func Learn(root, workDir, pricing, localDir string) (*toolrt.Dict, error) {
 	}
 	observation.Set("outputs", get(request, "outputs", toolrt.NewInt(1)))
 	observation.Set("credits", *credits)
+	for _, key := range []string{"order_owner", "membership", "ordered_at"} {
+		if v, ok := attempt.Value(key).(string); ok && v != "" {
+			observation.Set(key, v)
+		}
+	}
+	if observation.Has("ordered_at") {
+		observation.Set("generation_id", attempt.Value("generation_id"))
+		if quoted := number(attempt.Value("quoted_credits")); quoted != nil {
+			observation.Set("quoted_credits", *quoted)
+		}
+	}
+	observationsMu.Lock()
+	defer observationsMu.Unlock()
 	table, err := PricingFor(request, pricing, localDir)
 	if err != nil {
 		return nil, err

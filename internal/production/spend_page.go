@@ -54,6 +54,12 @@ type SpendRow struct {
 	// Amount и Unit — сумма записи; Amount null — расход неизвестен.
 	Amount *float64 `json:"amount"`
 	Unit   *string  `json:"unit"`
+	// RefundedCredits — сумма возврата, подтверждённая для этого заказа.
+	RefundedCredits float64 `json:"refundedCredits,omitempty"`
+	// QuotedCredits и PriceInfo — одобренная оценка и её основание до отправки.
+	QuotedCredits *float64 `json:"quotedCredits,omitempty"`
+	PriceInfo     string   `json:"priceInfo,omitempty"`
+	UserAmount    bool     `json:"userAmount,omitempty"`
 	// Estimated — сумма — одобренная перед отправкой цена: сервис списание не сообщил.
 	Estimated bool `json:"estimated"`
 	// USD — сумма в долларах по средней цене баланса покупок на дату записи; null — нет даты,
@@ -223,7 +229,7 @@ func valueRows(rows []SpendRow, entries []spend.Entry, list []purchases.Purchase
 // rowOf — общие поля строки по записи.
 func rowOf(entry spend.Entry) SpendRow {
 	row := SpendRow{Shot: entry.Shot, Kind: entry.Kind, Own: entry.Frame != "", Amount: entry.Amount, Unit: entry.Unit, Estimated: entry.Estimated,
-		At: entry.At, Note: entry.Note}
+		RefundedCredits: entry.Refunded, QuotedCredits: entry.Quoted, PriceInfo: entry.PriceInfo, UserAmount: entry.UserAmount, At: entry.At, Note: entry.Note}
 	if entry.Provider != "" && (entry.Status != spend.StatusManual || entry.Source == spend.SourceOutside) {
 		provider := entry.Provider
 		row.Provider = &provider

@@ -5,6 +5,7 @@ import { IMAGE_STORY_PROJECT } from './imageStories';
 import { REFERENCE_PAGE_SHARED_DESCRIPTION, referencePageSnapshot, referencePageInspection } from './referencePageStories';
 
 export async function expectReferenceConfirmation(confirmation: HTMLElement): Promise<string> {
+  await expect(confirmation).toHaveTextContent('Оценка: 18 кредитов. Остаток: 120 кредитов. По таблице от 29.11.2026.');
   const prompt = within(confirmation).getByRole<HTMLTextAreaElement>('textbox', { name: sourcesTexts.confirmedPrompt }).value;
   await expect(referencePageInspection()).toMatchObject({
     creates: [{ project: IMAGE_STORY_PROJECT, prompt }],

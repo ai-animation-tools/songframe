@@ -26,3 +26,18 @@ type connectionKey struct{}
 func WithConnection(ctx context.Context, connection mediaapi.OrderConnection) context.Context {
 	return context.WithValue(ctx, connectionKey{}, connection)
 }
+
+// QuoteOwner возвращает привязку, уже проверенную перед вызовом cost_check.
+func QuoteOwner(ctx context.Context) (string, bool) {
+	connection, confirmed := ctx.Value(connectionKey{}).(mediaapi.OrderConnection)
+	return connection.Owner, confirmed
+}
+
+type priceKey struct{}
+type priceApproval struct{ info, membership string }
+
+// WithPrice связывает основание показанной оценки с отправкой. В аргументы
+// провайдера эти сведения не входят, даже если цена была неизвестна.
+func WithPrice(ctx context.Context, info, membership string) context.Context {
+	return context.WithValue(ctx, priceKey{}, priceApproval{info, membership})
+}

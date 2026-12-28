@@ -3,14 +3,15 @@
  * затем отдельные строки «Кастинг» и «Вне приложения». Колонки сортируются; строки плана ведут в окно «Расход Mxx»
  * и к плану на «Производстве». Итог в $ с тратами сверх купленного отмечен «по оценке». Таблице нужна ширина окна 1320×860: колонки сумм переносят единицы строками.
  */
-import type { ReactElement } from 'react';
+import { Fragment, type ReactElement } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Chip, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TableSortLabel, Typography } from '@mui/material';
+import { Box, Chip, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TableSortLabel, Typography } from '@mui/material';
 import BuildIcon from '@mui/icons-material/Build';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
+import { generationTexts } from '@shared/texts/generation';
 import { spendTexts } from '@shared/texts/spend';
 import { ActionIconButton } from '../../../components/ActionIconButton';
-import { spendAmount } from '../../../components/SpendChips';
+import { spendAmount, spendSource } from '../../../components/SpendChips';
 import { shotPageRoute } from '../../../components/shotRoutes';
 import type { SortColumn, SortState, SpendGroup } from '../spendTable';
 import { UnitSums } from './UnitSums';
@@ -68,47 +69,79 @@ export function SpendPlansTable({
           <TableBody>
             {groups.map((group) => {
               const plan = group.kind === 'plan';
+              // Итоги уже учитывают каждую запись один раз. Пояснения относятся к отдельным заказам этой группы.
+              const details = group.rows.flatMap((row) => {
+                const charge = generationTexts.spendCharge(row);
+                return charge ? [{ row, charge }] : [];
+              });
               return (
-                <TableRow key={group.id} hover data-testid="spend-group" data-group={group.id}>
-                  <TableCell sx={{ fontWeight: 600 }}>{plan ? group.shot : group.kind === 'casting' ? texts.casting : texts.outside}</TableCell>
-                  <TableCell>{plan && group.part ? partTitle(group.part) : texts.noPart}</TableCell>
-                  <TableCell>{plan ? <UnitSums bucket={group.accepted} /> : texts.noPart}</TableCell>
-                  <TableCell>{plan ? <UnitSums bucket={group.lost} /> : texts.noPart}</TableCell>
-                  <TableCell>{plan ? <UnitSums bucket={group.working} /> : texts.noPart}</TableCell>
-                  <TableCell sx={{ fontWeight: 600 }}>
-                    <UnitSums bucket={group.total} showUnknown />
-                  </TableCell>
-                  <TableCell>
-                    <Stack spacing={0.5} sx={{ alignItems: 'flex-start' }}>
-                      <span>{group.total.hasUsd ? spendAmount({ amount: group.total.usd, unit: 'USD' }) : texts.noUsd}</span>
-                      {group.total.noUsd ? <Chip size="small" variant="outlined" label={texts.noUsdChip({ count: group.total.noUsd })} /> : null}
-                      {group.total.usdEstimated ? (
-                        <Chip size="small" color="warning" label={texts.usdEstimatedChip({ count: group.total.usdEstimated })} title={texts.usdEstimatedHint} />
-                      ) : null}
-                    </Stack>
-                  </TableCell>
-                  <TableCell>
-                    {plan ? (
-                      <Stack direction="row" spacing={0.5}>
-                        <ActionIconButton
-                          size="small"
-                          aria-label={texts.openSpend({ shot: group.shot })}
-                          title={texts.openSpendHint({ shot: group.shot })}
-                          onClick={() => onOpenSpend(group.shot)}
-                        >
-                          <ReceiptLongIcon fontSize="small" />
-                        </ActionIconButton>
-                        <ActionIconButton
-                          size="small"
-                          aria-label={texts.openPlan({ shot: group.shot })}
-                          onClick={() => navigate(shotPageRoute('production', group.shot))}
-                        >
-                          <BuildIcon fontSize="small" />
-                        </ActionIconButton>
+                <Fragment key={group.id}>
+                  <TableRow hover data-testid="spend-group" data-group={group.id}>
+                    <TableCell sx={{ fontWeight: 600 }}>{plan ? group.shot : group.kind === 'casting' ? texts.casting : texts.outside}</TableCell>
+                    <TableCell>{plan && group.part ? partTitle(group.part) : texts.noPart}</TableCell>
+                    <TableCell>{plan ? <UnitSums bucket={group.accepted} /> : texts.noPart}</TableCell>
+                    <TableCell>{plan ? <UnitSums bucket={group.lost} /> : texts.noPart}</TableCell>
+                    <TableCell>{plan ? <UnitSums bucket={group.working} /> : texts.noPart}</TableCell>
+                    <TableCell sx={{ fontWeight: 600 }}>
+                      <UnitSums bucket={group.total} showUnknown />
+                    </TableCell>
+                    <TableCell>
+                      <Stack spacing={0.5} sx={{ alignItems: 'flex-start' }}>
+                        <span>{group.total.hasUsd ? spendAmount({ amount: group.total.usd, unit: 'USD' }) : texts.noUsd}</span>
+                        {group.total.noUsd ? <Chip size="small" variant="outlined" label={texts.noUsdChip({ count: group.total.noUsd })} /> : null}
+                        {group.total.usdEstimated ? (
+                          <Chip
+                            size="small"
+                            color="warning"
+                            label={texts.usdEstimatedChip({ count: group.total.usdEstimated })}
+                            title={texts.usdEstimatedHint}
+                          />
+                        ) : null}
                       </Stack>
-                    ) : null}
-                  </TableCell>
-                </TableRow>
+                    </TableCell>
+                    <TableCell>
+                      {plan ? (
+                        <Stack direction="row" spacing={0.5}>
+                          <ActionIconButton
+                            size="small"
+                            aria-label={texts.openSpend({ shot: group.shot })}
+                            title={texts.openSpendHint({ shot: group.shot })}
+                            onClick={() => onOpenSpend(group.shot)}
+                          >
+                            <ReceiptLongIcon fontSize="small" />
+                          </ActionIconButton>
+                          <ActionIconButton
+                            size="small"
+                            aria-label={texts.openPlan({ shot: group.shot })}
+                            onClick={() => navigate(shotPageRoute('production', group.shot))}
+                          >
+                            <BuildIcon fontSize="small" />
+                          </ActionIconButton>
+                        </Stack>
+                      ) : null}
+                    </TableCell>
+                  </TableRow>
+                  {details.length ? (
+                    <TableRow>
+                      <TableCell colSpan={COLUMNS.length + 1} sx={{ overflowWrap: 'anywhere' }}>
+                        {details.map(({ row, charge }) => (
+                          <Box key={row.id}>
+                            <Typography variant="body2">
+                              {[row.shot || row.note, spendTexts.filters.kinds[row.kind], spendSource(row.provider), row.ref.generationId, charge]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </Typography>
+                            {row.priceInfo ? (
+                              <Typography variant="caption" color="text.secondary">
+                                {row.priceInfo}
+                              </Typography>
+                            ) : null}
+                          </Box>
+                        ))}
+                      </TableCell>
+                    </TableRow>
+                  ) : null}
+                </Fragment>
               );
             })}
           </TableBody>

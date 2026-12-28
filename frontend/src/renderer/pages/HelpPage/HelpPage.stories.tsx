@@ -51,6 +51,10 @@ export const NeutralInstructions: Story = {
     await userEvent.clear(search);
     await userEvent.type(search, 'стоимость генерации');
     await expect(canvasElement.querySelector('#generation-cost')).toHaveTextContent('Нажмите на миниатюру');
+    await expect(canvasElement.querySelector('#generation-cost')).toHaveTextContent('Сервис может списать больше или меньше.');
+    await userEvent.clear(search);
+    await userEvent.type(search, 'расход плана и клипа');
+    await expect(canvasElement.querySelector('#spend')).toHaveTextContent('В итог входит списание за вычетом подтверждённого возврата.');
     await userEvent.clear(search);
     await userEvent.type(search, 'автоматически по задаче');
     const generation = canvasElement.querySelector('#project-generation-settings');

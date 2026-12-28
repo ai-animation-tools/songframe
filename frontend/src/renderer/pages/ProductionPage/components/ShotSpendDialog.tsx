@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
+import { generationTexts } from '@shared/texts/generation';
 import { productionTexts } from '@shared/texts/production';
 import { commonTexts } from '@shared/texts/common';
 import type { ManualCostUnit, ShotSpend, SpendEntry } from '@shared/types';
@@ -44,7 +45,7 @@ function EntryAmount({ entry }: { entry: SpendEntry }): ReactElement {
   if (entry.amount !== null)
     return (
       <Typography variant="body2" fontWeight={600}>
-        {spendAmount({ amount: entry.amount, unit: entry.unit })}
+        {(!entry.estimated ? generationTexts.spendCharge(entry) : null) ?? spendAmount({ amount: entry.amount, unit: entry.unit })}
       </Typography>
     );
   if (entry.frame)
@@ -287,6 +288,11 @@ export function ShotSpendDialog({
                             </ActionButton>
                           ) : null}
                         </Stack>
+                        {entry.priceInfo ? (
+                          <Typography variant="caption" color="text.secondary">
+                            {entry.priceInfo}
+                          </Typography>
+                        ) : null}
                         {editing === key ? (
                           <CostEditor
                             initial={entry}

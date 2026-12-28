@@ -283,15 +283,27 @@ describe('Генерация опор и результаты изображен
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  it('показывает списание с первоначальной оценкой и её основанием у номера заказа', () => {
+    const pkg = fixture('video');
+    Object.assign(pkg.request!, { generationId: 'generation-1', quotedCredits: 40, creditsConsumed: 60, priceInfo: 'По таблице от 29.11.2026.' });
+    const { html } = requestView(pkg);
+    expect(html).toContain('ID generation-1');
+    expect(html).toContain('Оценка 40 кредитов · Списано 60 кредитов · На 20 кредитов больше');
+    expect(html).toContain('По таблице от 29.11.2026.');
+  });
+
   it('объясняет неизвестный исход отправки и подписывает хеш и входной кадр', () => {
     const pkg = fixture('video');
     const request = pkg.request!;
     request.attemptStatus = 'submission_unknown';
     request.generationId = null;
     request.creditsConsumed = null;
+    request.quotedCredits = 17;
     request.inputs = [{ slot: 'image_1', role: 'first', path: 'inputs/01.png', imagePath: '/fixture/inputs/01.png' }];
     const view = requestView(pkg);
     expect(view.html).toContain(productionTexts.attemptLabels.submission_unknown);
+    expect(view.html).toContain('Оценка 17 кредитов · Списание неизвестно');
+    expect(view.html).not.toContain('Списано 17');
     expect(view.html).toContain(`${requestTexts.hash}: ${request.sha256}`);
     expect(view.html).toContain(`${productionTexts.inputRoles.first} (${productionTexts.inputSlots.image} 1): ${request.inputs[0].path}`);
     expect(view.html).not.toContain('submission_unknown');
@@ -471,10 +483,10 @@ describe('Подтверждение промпта и неизвестной ц
     checkActions(html, false, true);
   });
 
-  it('при подтверждённой цене оставляет обычное подтверждение отправки доступным', () => {
+  it('при известной оценке оставляет обычное подтверждение отправки доступным', () => {
     context.quote = { token: 'quote-1', requestSha: 'request-sha', credits: 10, balance: 100, verdict: 'ok', reasons: [], looks: [] };
     const html = dialog();
-    expect(html).toContain(generationTexts.priceConfirmed({ cost: 10, balance: 100 }));
+    expect(html).toContain(generationTexts.estimate({ cost: 10, balance: 100 }));
     checkActions(html, false, false);
   });
 });

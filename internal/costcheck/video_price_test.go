@@ -131,3 +131,68 @@ func TestVideoPriceLegacyAndDeclared(t *testing.T) {
 		})
 	}
 }
+
+// Уточняем только точный запрос. Дата заказа важнее порядка, в котором
+// оплаченные попытки дошли до приёмки. Новая ставка может быть старше последней оплаты.
+func TestDatedCharges(t *testing.T) {
+	request := priceDict(t, videoPriceRequest)
+	table := priceDict(t, `{"schema_version":1,"models":{"test-video":{"as_of":"2026-03-10","per_second":{"720p":3}}},"observed":[]}`)
+	model, _ := modelEntry(table, "test-video")
+	sig, err := requestSignature(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	add := func(at string, amount int64) {
+		row := priceDict(t, `{"model":"test-video","kind":"video","duration":5,"quoted_credits":30}`)
+		row.Set("video_signature", sig)
+		row.Set("ordered_at", at)
+		row.Set("credits", toolrt.NewInt(amount))
+		table.Set("observed", append(table.Value("observed").([]any), row))
+	}
+	check := func(want float64, text string, observed bool) {
+		t.Helper()
+		e, err := EstimateCost(table, request)
+		if err != nil || e.Credits == nil || *e.Credits != want || !strings.Contains(e.Info, text) || IsObservedSource(toolrt.Str(e.Source)) != observed {
+			t.Fatal(e, err)
+		}
+	}
+	add("2026-03-08T10:00:00Z", 53)
+	check(30, "53 кредита", false)
+	add("2026-03-12T10:00:00Z", 42)
+	add("2026-03-11T10:00:00Z", 67)
+	check(42, "10.03.2026", true)
+	model.Delete("as_of")
+	check(42, "30 кредит", true)
+	request.Value("parameters").(*toolrt.Dict).Set("duration", toolrt.NewInt(6))
+	check(36, "другой длительности", false)
+	request.Set("command", "other")
+	e, err := EstimateCost(table, request)
+	if err != nil || strings.Contains(e.Info, "длительности") {
+		t.Fatal("перенесено предупреждение другой команды")
+	}
+}
+
+// У одной и той же картинки полная конфигурация без подтверждения подписки
+// и владельца недостаточна. Старые наблюдения не переименовываются при чтении.
+func TestImageChargeScope(t *testing.T) {
+	request := priceDict(t, `{"model":"test-image","kind":"image","command":"image_to_image","parameters":{"img_resolution":"2k"}}`)
+	table := priceDict(t, `{"schema_version":1,"membership_required":true,"models":{},"observed":[{"model":"test-image","kind":"image","credits":7}]}`)
+	sig, err := ImageSignature(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := table.Value("observed").([]any)[0].(*toolrt.Dict)
+	row.Set("image_signature", sig)
+	for _, scope := range []accountScope{{}, {"one", ""}, {"one", "basic"}} {
+		e, err := estimateFor(table, request, scope)
+		if err != nil || e.Credits != nil {
+			t.Fatal("наблюдению приписан аккаунт")
+		}
+	}
+	row.Set("order_owner", "one")
+	row.Set("membership", "basic")
+	e, err := estimateFor(table, request, accountScope{"one", "basic"})
+	if err != nil || e.Credits == nil || *e.Credits != 7 {
+		t.Fatal(e, err)
+	}
+}

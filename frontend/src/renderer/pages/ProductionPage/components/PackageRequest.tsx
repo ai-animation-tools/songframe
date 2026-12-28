@@ -1,3 +1,4 @@
+import { generationTexts } from '@shared/texts/generation';
 import { productionTexts } from '@shared/texts/production';
 /**
  * Сохранённые параметры запроса и переход к общему подтверждению отправки. Неотправленный запрос видео в разрешении
@@ -16,6 +17,7 @@ import { LinkedText } from '../../../components/LinkedText';
 import { RequestModelSelection } from './RequestModelSelection';
 import { RequestParameterRows } from '../../../components/RequestParameters';
 import { RequestPrompt } from './RequestPrompt';
+import { isPaidAttempt } from '../decisions';
 import { BUSY_REASON } from '../constants';
 
 export function PackageRequest({
@@ -107,11 +109,18 @@ export function PackageRequest({
                   {productionTexts.packageRequest.attempt}
                 </TableCell>
                 <TableCell>
-                  {productionTexts.packageRequest.charged({
+                  {productionTexts.packageRequest.attemptStatus({
                     status: pkg.request.attemptStatus ? (ATTEMPT_LABELS[pkg.request.attemptStatus] ?? pkg.request.attemptStatus) : '—',
-                    generationId: pkg.request.generationId,
-                    credits: pkg.request.creditsConsumed
+                    generationId: pkg.request.generationId
                   })}
+                  {isPaidAttempt(pkg) || (pkg.request.manualResult && pkg.request.mode !== 'manual') || pkg.request.attemptStatus === 'submission_unknown' ? (
+                    <Typography variant="body2">{generationTexts.charge(pkg.request)}</Typography>
+                  ) : null}
+                  {pkg.request.priceInfo ? (
+                    <Typography variant="caption" color="text.secondary">
+                      {pkg.request.priceInfo}
+                    </Typography>
+                  ) : null}
                 </TableCell>
               </TableRow>
             </TableBody>

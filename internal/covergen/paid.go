@@ -308,7 +308,7 @@ func (p *paidAttempt) price(ctx context.Context) (Quote, error) {
 	}
 	quote, ok := func() (Quote, bool) {
 		args := append([]string{"check", "--work-dir", p.prepared.RequestDir, "--json"}, p.options.PricingArgs()...)
-		result, err := p.options.Run(ctx, p.project, "cost_check", args)
+		result, err := p.options.Run(mediarequest.WithConnection(ctx, p.connection), p.project, "cost_check", args)
 		if err != nil || ctx.Err() != nil {
 			return Quote{}, false
 		}
@@ -340,7 +340,9 @@ func (p *paidAttempt) price(ctx context.Context) (Quote, error) {
 				}
 			}
 		}
-		return Quote{Credits: credits, Balance: balance, Verdict: verdict, Message: strings.Join(reasons, " "),
+		info, _ := value.Value("price_info").(string)
+		membership, _ := value.Value("membership").(string)
+		return Quote{PriceInfo: info, membership: membership, Credits: credits, Balance: balance, Verdict: verdict, Message: strings.Join(reasons, " "),
 			FromObservedCharge: credits != nil && costcheck.IsObservedSource(dynvalue.ToString(value.Value("estimate_source")))}, true
 	}()
 	if err := p.stopped(ctx, false); err != nil {
@@ -407,13 +409,16 @@ func (p *paidAttempt) generate(ctx context.Context, allowUnknownCost bool) (outp
 	if err != nil {
 		return "", err
 	}
-	// Согласие на неизвестную цену допускает появление цены перед отправкой, но не нехватку средств.
+	// Появившуюся цену пользователь должен увидеть до списания, как и при отправке плана.
 	approvedUnknownCost := canAgreeToUnknownCost(&p.quote) && allowUnknownCost
 	var approved bool
 	if approvedUnknownCost {
-		approved = priceAllowsGeneration(&current, true)
+		approved = canAgreeToUnknownCost(&current)
 	} else {
 		approved = current.Verdict == VerdictOK && sameNumber(current.Credits, p.quote.Credits) && sameNumber(current.Balance, p.quote.Balance)
+	}
+	if current.membership != p.quote.membership {
+		return "", mediaapi.ErrMembershipChanged
 	}
 	if !approved {
 		return "", errors.New(t.priceChanged)
@@ -453,7 +458,8 @@ func (p *paidAttempt) generate(ctx context.Context, allowUnknownCost bool) (outp
 				if p.spendNote != "" && p.quote.Credits != nil {
 					args = append(args, "--quoted-credits", dynvalue.NumberToString(*p.quote.Credits))
 				}
-				result, runErr = p.options.Run(mediarequest.WithConnection(ctx, p.connection), p.project, "media_request", args)
+				approval := mediarequest.WithPrice(mediarequest.WithConnection(ctx, p.connection), p.quote.PriceInfo, p.quote.membership)
+				result, runErr = p.options.Run(approval, p.project, "media_request", args)
 				// attempt.json уже содержит исход submit; расход должен пережить обрыв watch.
 				_ = p.recordSpend()
 				if runErr == nil && (result.Code == nil || *result.Code != 0) {

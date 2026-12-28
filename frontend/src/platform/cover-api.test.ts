@@ -61,7 +61,7 @@ const session: CoverGenerationSession = {
   preparing: false,
   requestSha: 'b'.repeat(64),
   approvalToken: 'token-1',
-  quote: { credits: 3, balance: 100, verdict: 'ok', fromObservedCharge: true }
+  quote: { credits: 3, balance: 100, verdict: 'ok', fromObservedCharge: true, priceInfo: 'По списанию от 22.12.2026.' }
 };
 
 describe('window.api.referenceImages', () => {
@@ -114,7 +114,7 @@ describe('window.api.referenceImages', () => {
     await api.referenceImages.create('/клип', 'Без опор.');
     expect(service.Create).toHaveBeenLastCalledWith('/клип', 'Без опор.', null);
     await expect(api.referenceImages.prepare('session-1', { page: 'production', shot: 'M04' })).resolves.toMatchObject({
-      quote: { verdict: 'ok', fromObservedCharge: true }
+      quote: { verdict: 'ok', fromObservedCharge: true, priceInfo: 'По списанию от 22.12.2026.' }
     });
     expect(service.Prepare).toHaveBeenCalledExactlyOnceWith('session-1', { page: 'production', shot: 'M04' });
     const approval = { approvalToken: 'token-1', promptConfirmed: true as const, allowUnknownCost: true };

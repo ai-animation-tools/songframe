@@ -61,6 +61,17 @@ describe('monthBounds и monthsOf', () => {
 });
 
 describe('summarize', () => {
+  it('учитывает только сумму записи, даже когда перед отправкой одобрена другая оценка', () => {
+    const summary = summarize([
+      row({ amount: 60, quotedCredits: 40 }),
+      row({ amount: 48, quotedCredits: 48, estimated: true }),
+      row({ amount: 50, quotedCredits: 48, userAmount: true }),
+      row({ amount: null, quotedCredits: 17, usd: null })
+    ]);
+    expect(summary.total.sums.map((sum) => sum.amount)).toEqual([158]);
+    expect(summary.total.unknown).toBe(1);
+  });
+
   it('не складывает разные единицы и сервисы, а $ считает только по известным', () => {
     const summary = summarize([
       row({ amount: 10, usd: 0.5 }),

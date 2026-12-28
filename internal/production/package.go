@@ -130,8 +130,13 @@ type Request struct {
 	Outputs       int  `json:"outputs,omitempty"`
 	AttachPending bool `json:"attachPending,omitempty"`
 	// NotCreatedRecovery — решение уже записано, но возврат к новому вопросу ещё не завершён.
-	NotCreatedRecovery bool     `json:"notCreatedRecovery,omitempty"`
-	CreditsConsumed    *float64 `json:"creditsConsumed"`
+	NotCreatedRecovery bool `json:"notCreatedRecovery,omitempty"`
+	// RefundedCredits — сумма возврата, подтверждённая для этого заказа.
+	RefundedCredits float64 `json:"refundedCredits,omitempty"`
+	// QuotedCredits и PriceInfo — одобренная оценка и её основание до отправки.
+	QuotedCredits   *float64 `json:"quotedCredits,omitempty"`
+	PriceInfo       string   `json:"priceInfo,omitempty"`
+	CreditsConsumed *float64 `json:"creditsConsumed"`
 	// Mode — "manual" у пакета ручной генерации (видео создаётся вне приложения); поле опускается у
 	// обычного запроса. ManualGeneration — attempt.json manual_generation загруженного видео как есть.
 	Mode             string          `json:"mode,omitempty"`
@@ -778,8 +783,17 @@ func readRequest(dir string, workflow, active any, imageRequest bool, problems *
 			Path: value.(string), ImagePath: file,
 		})
 	}
+	// При доказанном отказе запрос снова подготовлен. Прежняя оценка
+	// уже недействительна и не относится к следующему заказу.
+	if request.AttemptStatus != nil && *request.AttemptStatus != "prepared" {
+		request.QuotedCredits = finiteCredits(dynvalue.Get(attempt, "quoted_credits"))
+		request.PriceInfo, _ = dynvalue.Get(attempt, "price_info").(string)
+	}
 	if credits, ok := dynvalue.Get(attempt, "credits_consumed").(float64); ok {
 		request.CreditsConsumed = &credits
+		if refund := finiteCredits(dynvalue.Get(attempt, "refunded_credits")); refund != nil && *refund <= credits {
+			request.RefundedCredits = *refund
+		}
 	}
 	return request, nil
 }

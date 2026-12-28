@@ -273,6 +273,7 @@ func treeJSON(t *testing.T, entries []map[string]any) string {
 
 var (
 	uuidPattern = regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`)
+	priceDate   = regexp.MustCompile(`По списанию от \d{2}\.\d{2}\.\d{4}\.`)
 	isoTime     = regexp.MustCompile(`\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})`)
 )
 
@@ -291,6 +292,7 @@ func normalize(text string, paths [][2]string, shas []string) string {
 		}
 		return ids[id]
 	})
+	text = priceDate.ReplaceAllString(text, "По списанию от <date>.")
 	return isoTime.ReplaceAllString(text, "<time>")
 }
 

@@ -75,6 +75,9 @@ type Quote struct {
 	Balance *float64 `json:"balance"`
 	Verdict string   `json:"verdict"`
 	Message string   `json:"message,omitempty"`
+	// PriceInfo — источник и предупреждения, показанные при согласовании.
+	PriceInfo  string `json:"priceInfo,omitempty"`
+	membership string
 	// FromObservedCharge объясняет источник оценки перед отправкой и не входит в квитанцию.
 	FromObservedCharge bool `json:"fromObservedCharge,omitempty"`
 }

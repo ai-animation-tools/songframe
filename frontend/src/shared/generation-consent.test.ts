@@ -29,7 +29,7 @@ describe('согласие на неизвестную стоимость', () =
     }
   });
 
-  it('обычная подтверждённая оценка не требует согласия на неизвестную цену', () => {
+  it('известная оценка не требует согласия на неизвестную цену', () => {
     expect(priceAllowsGeneration({ credits: 0, balance: 0, verdict: 'ok' })).toBe(true);
     expect(priceAllowsGeneration(null, true)).toBe(false);
     expect(priceAllowsGeneration(undefined, true)).toBe(false);
@@ -63,7 +63,7 @@ describe('сообщение о цене', () => {
   it('показывает стоимость и остаток в нужных ролях, нехватку нельзя отменить согласием', () => {
     const confirmed: GenerationPrice = { credits: 24, balance: 1167, verdict: 'ok' };
     const blocked: GenerationPrice = { credits: 30, balance: 10, verdict: 'insufficient_balance' };
-    expect(priceNotice(confirmed, learns)).toEqual({ severity: 'info', text: generationTexts.priceConfirmed({ cost: 24, balance: 1167 }) });
+    expect(priceNotice(confirmed, learns)).toEqual({ severity: 'info', text: generationTexts.estimate({ cost: 24, balance: 1167 }) });
     expect(priceNotice(blocked, learns)).toEqual({ severity: 'error', text: generationTexts.insufficientBalance({ cost: 30, balance: 10 }) });
     expect(priceAllowsGeneration(confirmed)).toBe(true);
     expect(priceAllowsGeneration(blocked, true)).toBe(false);
@@ -82,32 +82,32 @@ describe('дословные сообщения согласования цен�
     [21, '21 кредит'],
     [-21, '-21 кредит'],
     [2.5, '2.5 кредита']
-  ] as const)('сохраняет форму числа %s в полной подтверждённой цене', (credits, expected) => {
+  ] as const)('сохраняет форму числа %s в оценке', (credits, expected) => {
     expect(priceNotice({ credits, balance: 21, verdict: 'ok' }, null)).toEqual({
       severity: 'info',
-      text: `Стоимость: ${expected}. Остаток: 21 кредит.`
+      text: `Оценка: ${expected}. Остаток: 21 кредит.`
     });
   });
 
   it('сохраняет полные причины запрета при нехватке средств и неподтверждённом остатке', () => {
     expect(priceNotice({ credits: 5, balance: 2, verdict: 'insufficient_balance' }, null)).toEqual({
       severity: 'error',
-      text: 'Стоимость: 5 кредитов. Остаток: 2 кредита. Кредитов недостаточно.'
+      text: 'Оценка: 5 кредитов. Остаток: 2 кредита. Кредитов недостаточно.'
     });
     expect(priceNotice({ credits: 5, balance: null, verdict: 'cost_or_balance_unknown' }, null)).toEqual({
       severity: 'warning',
-      text: 'Стоимость: 5 кредитов. Остаток: неизвестно. Остаток кредитов не подтверждён, отправка недоступна.'
+      text: 'Оценка: 5 кредитов. Остаток: неизвестно. Остаток кредитов не подтверждён, отправка недоступна.'
     });
     expect(priceNotice({ credits: null, balance: null, verdict: 'cost_or_balance_unknown' }, null)).toEqual({
       severity: 'warning',
-      text: 'Стоимость и остаток неизвестны. Чтобы разрешить один запрос, нажмите «Я согласен», затем подтвердите отправку.'
+      text: 'Оценка и остаток неизвестны. Чтобы разрешить один запрос, нажмите «Я согласен», затем подтвердите отправку.'
     });
   });
 
   it('объясняет наблюдаемую цену с подтверждённым и неизвестным остатком', () => {
-    const phrase = 'Стоимость оценена по предыдущему списанию за запрос с теми же параметрами.';
+    const phrase = 'Оценка по предыдущему списанию за запрос с теми же параметрами.';
     expect(priceNotice({ credits: 5, balance: 21, verdict: 'ok', fromObservedCharge: true }, null)?.text).toBe(
-      `Стоимость: 5 кредитов. Остаток: 21 кредит. ${phrase}`
+      `Оценка: 5 кредитов. Остаток: 21 кредит. ${phrase}`
     );
     expect(priceNotice({ credits: 5, balance: null, verdict: 'cost_or_balance_unknown', fromObservedCharge: true }, null)?.text).toContain(phrase);
     expect(priceNotice({ credits: 5, balance: 21, verdict: 'ok' }, null)?.text).not.toContain(phrase);
@@ -117,12 +117,39 @@ describe('дословные сообщения согласования цен�
     const quote: GenerationPrice = { credits: null, balance: 0, verdict: 'cost_or_balance_unknown' };
     expect(priceNotice(quote, null)).toEqual({
       severity: 'warning',
-      text: 'Стоимость: неизвестно. Остаток: 0 кредитов. Чтобы разрешить один запрос с неизвестным списанием, нажмите «Я согласен».'
+      text: 'Оценка недоступна. Остаток: 0 кредитов. Чтобы разрешить один запрос с неизвестным списанием, нажмите «Я согласен».'
     });
     expect(priceNotice(quote, { title: '«Сервис» <test> & C:\\media\\{name}', learnsPriceFromCharges: true })).toEqual({
       severity: 'info',
-      text: 'Стоимость: станет известна после первого такого запроса. Остаток: 0 кредитов. «Сервис» <test> & C:\\media\\{name} не сообщает цену заранее; приложение запомнит фактическое списание и покажет цену для таких же запросов. Чтобы разрешить этот запрос, нажмите «Я согласен».'
+      text: 'Оценка недоступна. Остаток: 0 кредитов. «Сервис» <test> & C:\\media\\{name} не сообщает цену заранее. Если сервис сообщит списание, приложение сможет учесть его при следующей оценке. Чтобы разрешить этот запрос, нажмите «Я согласен».'
     });
     expect(priceNotice(null, null)).toBeNull();
   });
+});
+
+it('показывает пояснение сервиса один раз, включая предупреждение при неизвестной цене', () => {
+  const priceInfo = 'По списанию от 22.12.2026. По таблице — 40 кредитов.';
+  const quote: GenerationPrice = { credits: 60, balance: 100, verdict: 'ok', fromObservedCharge: true, priceInfo };
+  expect(priceNotice(quote, null)?.text).toBe(`Оценка: 60 кредитов. Остаток: 100 кредитов. ${priceInfo}`);
+  const warning = 'Для другой длительности списание отличалось от оценки.';
+  expect(priceNotice({ credits: null, balance: 100, verdict: 'cost_or_balance_unknown', priceInfo: warning }, null)?.text).toContain(warning);
+});
+
+it.each([
+  [40, 60, 'Оценка 40 кредитов · Списано 60 кредитов · На 20 кредитов больше'],
+  [60, 40, 'Оценка 60 кредитов · Списано 40 кредитов · На 20 кредитов меньше'],
+  [2.4, 2.1, 'Оценка 2.4 кредита · Списано 2.1 кредита · На 0.3 кредита меньше'],
+  [0, 0, 'Списано 0 кредитов'],
+  [null, 2, 'Списано 2 кредита'],
+  [40, null, 'Оценка 40 кредитов · Списание неизвестно'],
+  [null, null, 'Списание неизвестно']
+] as const)('различает оценку %s и списание %s', (quotedCredits, creditsConsumed, expected) => {
+  expect(generationTexts.charge({ quotedCredits, creditsConsumed })).toBe(expected);
+});
+
+it('сравнивает исходную оплату с оценкой и показывает возврат один раз в заказе и уже уменьшенном расходе', () => {
+  const values = { quotedCredits: 40, refundedCredits: 60 };
+  const expected = 'Оценка 40 кредитов · Списано 60 кредитов · На 20 кредитов больше · Возвращено 60 кредитов · Итого 0 кредитов';
+  expect(generationTexts.charge({ ...values, creditsConsumed: 60 })).toBe(expected);
+  expect(generationTexts.spendCharge({ ...values, amount: 0, unit: 'credits', estimated: false })).toBe(expected);
 });

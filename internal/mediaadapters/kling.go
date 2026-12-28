@@ -104,7 +104,7 @@ func (klingAdapter) PromptWarningChars() int { return kling.PromptWarningChars }
 func (k klingAdapter) PricingData() []byte {
 	// У China Mainland пока известны только собственные фактические списания.
 	if k.id == mcp.ChinaID {
-		return []byte(`{"schema_version":1,"models":{}}`)
+		return []byte(`{"schema_version":1,"membership_required":true,"metered_slots":"^(video|motion)(_|$)","models":{}}`)
 	}
 	return (&kling.Adapter{}).PricingFile()
 }
@@ -179,6 +179,7 @@ func (k klingAdapter) Account(ctx context.Context, timeout time.Duration) (media
 		return mediaapi.Account{}, err
 	}
 	result := mediaapi.Account{}
+	result.Membership, _ = answer.Value("membership").(string)
 	result.Source, _ = answer.Value("source").(string)
 	switch balance := answer.Value("balance").(type) {
 	case float64:

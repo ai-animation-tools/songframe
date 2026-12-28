@@ -90,6 +90,9 @@ func TestRejectedQuoteReplaced(t *testing.T) {
 	if e.view().Pending() == nil || *e.view().Request.AttemptStatus != "prepared" {
 		t.Fatal("нет нового вопроса")
 	}
+	if req := e.view().Request; req.PriceInfo != "" || req.QuotedCredits != nil {
+		t.Fatal("после отказа видна прежняя оценка")
+	}
 	// Открываем тот же проект в чистом профиле без наблюдений первой машины.
 	profile := t.TempDir()
 	tools.LocalDir = func() (string, error) { return profile, nil }

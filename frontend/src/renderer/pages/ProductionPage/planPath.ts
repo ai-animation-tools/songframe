@@ -1,3 +1,4 @@
+import { generationTexts } from '@shared/texts/generation';
 import { productionTexts } from '@shared/texts/production';
 /**
  * Путь плана: какие шаги есть, на каком шаге план и что сказать пользователю. Чистая функция над
@@ -206,7 +207,7 @@ function stepSummary(key: PlanStepKey, pkg: PackageView | null, manual: boolean)
     case 'request':
       if (manual) return texts.manualSummary;
       if (!pkg?.request?.generationId) return pkg?.request?.attemptStatus === 'submission_unknown' ? productionTexts.attemptLabels.submission_unknown : null;
-      return texts.requestSummary({ credits: pkg.request.creditsConsumed });
+      return texts.requestSummary({ charge: generationTexts.charge(pkg.request) });
     case 'generation':
       return texts.generationSummary;
     case 'assemble':

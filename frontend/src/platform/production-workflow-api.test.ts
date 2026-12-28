@@ -188,9 +188,39 @@ describe('window.api.productionWorkflow', () => {
 });
 
 it('передаёт источник оценки из Go вместе с ценой запроса', async () => {
-  const view = { token: 'quote', requestSha: 'request', verdict: 'ok', credits: 5, balance: 12, fromObservedCharge: true, reasons: [], looks: [] };
+  const view = {
+    token: 'quote',
+    requestSha: 'request',
+    verdict: 'ok',
+    credits: 5,
+    balance: 12,
+    fromObservedCharge: true,
+    priceInfo: 'По списанию от 22.12.2026.',
+    reasons: [],
+    looks: []
+  };
   const quote = vi.fn(async () => view);
   const api = createApi(bindings({}, { Quote: quote }));
   await expect(api.production.quote('/клип', 'plan/batches/M01-attempt-01', 'request', 'decision')).resolves.toEqual(view);
   expect(quote).toHaveBeenCalledExactlyOnceWith('/клип', 'plan/batches/M01-attempt-01', 'request', 'decision');
+});
+
+it('передаёт первоначальную оценку, основание и фактическую оплату в заказе и расходе', async () => {
+  const estimate = { quotedCredits: 40, priceInfo: 'По таблице от 29.11.2026.' };
+  const request = { ...estimate, creditsConsumed: 60, refundedCredits: 4 };
+  const entry = { ...estimate, amount: 56, refundedCredits: 4, estimated: false };
+  const row = { ...estimate, amount: 50, estimated: false, userAmount: true };
+  const api = createApi({
+    ...bindings(
+      {},
+      {
+        View: async () => ({ shots: [{ packages: [{ request }] }] }),
+        Spend: async () => ({ entries: [entry] })
+      }
+    ),
+    spend: async () => ({ Page: async () => ({ rows: [entry, row] }) }) as never
+  });
+  expect((await api.production.view('/клип')).shots[0].packages[0].request).toEqual(request);
+  expect((await api.production.spend('/клип', 'M01')).entries).toEqual([entry]);
+  expect((await api.spend.page('/клип')).rows).toEqual([entry, row]);
 });

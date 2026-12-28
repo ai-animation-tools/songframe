@@ -71,7 +71,7 @@ func accountResult(balance any, source string) *toolrt.Dict {
 	return result
 }
 
-// Account — остаток кредитов из query_membership_and_credits — только число и
+// Account — остаток кредитов из query_membership_and_credits — тип подписки, число и
 // имя поля (предпочтительно remain/available/balance/left). Нет входа, нет ответа или нет числа —
 // balance nil с пояснением в source. Ошибка — только непредвиденное исключение.
 func (a *Adapter) Account(ctx context.Context, timeout time.Duration) (*toolrt.Dict, error) {
@@ -85,7 +85,14 @@ func (a *Adapter) Account(ctx context.Context, timeout time.Duration) (*toolrt.D
 		}
 		return nil, err
 	}
-	return balanceOf(body)
+	result, err := balanceOf(body)
+	if err == nil {
+		values, _ := body.(*toolrt.Dict)
+		if membership, ok := values.Value("membershipType").(string); ok && membership != "" {
+			result.Set("membership", membership)
+		}
+	}
+	return result, err
 }
 
 // balanceOf — выбор поля остатка из ответа аккаунта.
@@ -96,6 +103,11 @@ func balanceOf(body any) (*toolrt.Dict, error) {
 	}
 	if len(found) == 0 {
 		return accountResult(nil, textBalanceMissing), nil
+	}
+	for _, field := range found {
+		if field.Name == "availableRemainCredits" {
+			return accountResult(field.Value, field.Name), nil
+		}
 	}
 	choice := found[0]
 	for _, field := range found {

@@ -826,7 +826,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
           quote: async (project, dir, sha, decisionToken) => {
             const { pkg } = find(project, dir);
             if (!pkg.request || pkg.request.sha256 !== sha || pkg.decisionToken !== decisionToken) throw new Error('Запрос изменился.');
-            return deliveryQuote(pkg);
+            return deliveryQuote(pkg, { priceInfo: 'По таблице от 29.11.2026.' });
           },
           submit: async () => {
             model.submissions++;

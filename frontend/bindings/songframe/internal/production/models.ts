@@ -571,6 +571,11 @@ export interface Quote {
     "reasons": string[];
 
     /**
+     * PriceInfo — источник и предупреждения, показанные при согласовании.
+     */
+    "priceInfo"?: string;
+
+    /**
      * FromObservedCharge отмечает оценку по прежнему списанию за такой же запрос.
      */
     "fromObservedCharge"?: boolean;
@@ -633,6 +638,17 @@ export interface Request {
      * NotCreatedRecovery — решение уже записано, но возврат к новому вопросу ещё не завершён.
      */
     "notCreatedRecovery"?: boolean;
+
+    /**
+     * RefundedCredits — сумма возврата, подтверждённая для этого заказа.
+     */
+    "refundedCredits"?: number;
+
+    /**
+     * QuotedCredits и PriceInfo — одобренная оценка и её основание до отправки.
+     */
+    "quotedCredits"?: number | null;
+    "priceInfo"?: string;
     "creditsConsumed": number | null;
 
     /**
@@ -843,6 +859,18 @@ export interface SpendRow {
      */
     "amount": number | null;
     "unit": string | null;
+
+    /**
+     * RefundedCredits — сумма возврата, подтверждённая для этого заказа.
+     */
+    "refundedCredits"?: number;
+
+    /**
+     * QuotedCredits и PriceInfo — одобренная оценка и её основание до отправки.
+     */
+    "quotedCredits"?: number | null;
+    "priceInfo"?: string;
+    "userAmount"?: boolean;
 
     /**
      * Estimated — сумма — одобренная перед отправкой цена: сервис списание не сообщил.

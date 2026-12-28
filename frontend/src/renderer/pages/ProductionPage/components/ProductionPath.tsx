@@ -891,7 +891,8 @@ export function ProductionPath({
                   <Typography variant="subtitle2" color={step.status === 'future' ? 'text.secondary' : undefined}>
                     {step.title}
                   </Typography>
-                  {step.summary ? (
+                  {/* В раскрытом запросе сумма показана у номера заказа. */}
+                  {step.summary && !(expanded && step.key === 'request' && pkg?.request?.generationId) ? (
                     <Typography variant="caption" color="text.secondary">
                       {step.summary}
                     </Typography>

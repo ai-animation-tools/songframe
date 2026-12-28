@@ -470,6 +470,19 @@ func Submit(ctx context.Context, root, directory, confirmation string, quoted *f
 			state.Set("order_owner", connection.Owner)
 		}
 		state.Set("status", "submitting")
+		// После доказанного отказа тот же запрос может уйти с другой оценкой.
+		for _, key := range []string{"ordered_at", "price_info", "membership"} {
+			state.Delete(key)
+		}
+		if price, ok := ctx.Value(priceKey{}).(priceApproval); ok {
+			state.Set("ordered_at", utcNow().Format(time.RFC3339Nano))
+			if price.info != "" {
+				state.Set("price_info", price.info)
+			}
+			if price.membership != "" {
+				state.Set("membership", price.membership)
+			}
+		}
 		if quoted != nil {
 			if math.IsNaN(*quoted) || math.IsInf(*quoted, 0) || *quoted < 0 {
 				return valueError(textQuotedCredits)
@@ -1002,6 +1015,13 @@ func resume(ctx context.Context, workDir, generationID string, waitSeconds, inte
 			}
 			// Не сохраняем сообщения сервиса: они могут включать подписанные URL.
 			state.Set("service_status", text)
+			// Повторный опрос сообщает итог по заказу. Возврат не вычитается из
+			// исходного списания в попытке и не участвует в обучении цены.
+			if refund := answer.RefundedCredits; refund > 0 && toolrt.IsNumber(state.Value("credits_consumed")) {
+				if paid, err := toolrt.Float(state.Value("credits_consumed")); err == nil && refund <= paid {
+					state.Set("refunded_credits", refund)
+				}
+			}
 			switch answer.Status {
 			case "failed":
 				state.Set("status", "failed")

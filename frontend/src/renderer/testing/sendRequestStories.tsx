@@ -190,7 +190,7 @@ export function sendRequestOptions(options: SendRequestOptions = {}): StoryOptio
               ...(options.quote === 'unknown' || (options.switchAttempt && model.quotes === 2)
                 ? { credits: null, balance: null, verdict: 'cost_or_balance_unknown' }
                 : {}),
-              ...(options.quote === 'observed' ? { fromObservedCharge: true } : {}),
+              ...(options.quote === 'observed' ? { fromObservedCharge: true, priceInfo: 'По списанию от 22.12.2026. По таблице — 10 кредитов.' } : {}),
               ...(options.quote === 'unknownBalance' ? { balance: null, verdict: 'cost_or_balance_unknown' } : {}),
               ...(options.quote === 'insufficient' ? { balance: 2, verdict: 'insufficient_balance' } : {}),
               ...(options.quote === 'mismatch' ? { requestSha: '0'.repeat(64) } : {}),

@@ -46,6 +46,11 @@ type EntryView struct {
 	Removed bool `json:"removed"`
 	// UserAmount — сумму отправки указал пользователь.
 	UserAmount bool `json:"userAmount"`
+	// RefundedCredits — сумма возврата, подтверждённая для этого заказа.
+	RefundedCredits float64 `json:"refundedCredits,omitempty"`
+	// QuotedCredits и PriceInfo — одобренная оценка и её основание до отправки.
+	QuotedCredits *float64 `json:"quotedCredits,omitempty"`
+	PriceInfo     string   `json:"priceInfo,omitempty"`
 	// Estimated — сервис не сообщил списание: сумма — цена, одобренная перед отправкой.
 	Estimated bool `json:"estimated"`
 	// Editable — стоимость можно указать или исправить: всё, что не сообщил сервис, включая оценку.
@@ -110,7 +115,7 @@ func Summarize(entries []Entry, shot string, accepted *Accepted) Summary {
 			Ref: Ref{Shot: entry.Shot, Attempt: entry.Attempt, Kind: entry.Kind, Provider: entry.Provider, RequestSHA256: entry.RequestSHA256, GenerationID: entry.GenerationID,
 				Frame: entry.Frame, FileSHA256: entry.FileSHA256},
 			Kind: entry.Kind, Status: entry.Status, Amount: entry.Amount, Unit: entry.Unit, Frame: entry.Frame, Kit: kit,
-			Removed: !entry.live && !kit, UserAmount: entry.UserAmount, Estimated: entry.Estimated, At: entry.At,
+			RefundedCredits: entry.Refunded, QuotedCredits: entry.Quoted, PriceInfo: entry.PriceInfo, Removed: !entry.live && !kit, UserAmount: entry.UserAmount, Estimated: entry.Estimated, At: entry.At,
 			Editable: manual || entry.Amount == nil || entry.UserAmount || entry.Estimated,
 		}
 		if !own && !kit {

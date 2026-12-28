@@ -177,9 +177,10 @@ export function createImageModel(options: ImageModelOptions = {}): {
     if (options.provider === TEST_AGENT_PROVIDER) return null;
     if (options.quote === 'unknown') return { credits: null, balance: 120, verdict: 'cost_or_balance_unknown' };
     if (options.quote === 'bothUnknown') return { credits: null, balance: null, verdict: 'cost_or_balance_unknown' };
-    if (options.quote === 'observed') return { credits: 18, balance: 120, verdict: 'ok', fromObservedCharge: true };
+    if (options.quote === 'observed')
+      return { credits: 18, balance: 120, verdict: 'ok', fromObservedCharge: true, priceInfo: 'По списанию от 22.12.2026. По таблице — 16 кредитов.' };
     if (options.quote === 'insufficient' && preparation === 1) return { credits: 18, balance: 3, verdict: 'insufficient_balance' };
-    return { credits: 18, balance: 120, verdict: 'ok' };
+    return { credits: 18, balance: 120, verdict: 'ok', priceInfo: 'По таблице от 29.11.2026.' };
   };
   const create: ImageGenerationApi['create'] = async (project, prompt, input) => {
     const inspected = await inspectInputs(input ?? { images: [] });

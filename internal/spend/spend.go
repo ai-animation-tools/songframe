@@ -96,6 +96,10 @@ type Entry struct {
 	// Quoted — стоимость, одобренная перед отправкой (quoted_credits попытки); nil — цена была
 	// неизвестна или отправка не через одобрение.
 	Quoted *float64 `json:"quoted,omitempty"`
+	// Refunded — подтверждённый возврат. Amount хранит итог, исходное списание равно Amount + Refunded.
+	Refunded float64 `json:"refunded_credits,omitempty"`
+	// PriceInfo сохраняет основание оценки после очистки принятой попытки.
+	PriceInfo string `json:"price_info,omitempty"`
 	// Estimated — Amount взят из Quoted: сервис не сообщил списание, а пользователь сумму не указал.
 	Estimated bool `json:"estimated,omitempty"`
 	// UserAmount — сумму указал или исправил пользователь после загрузки: у материала вне
@@ -103,7 +107,8 @@ type Entry struct {
 	// сервисом позже её заменяет). Попытка при этом не меняется: её файлы входят в токен результата.
 	UserAmount bool `json:"user_amount,omitempty"`
 	// At — когда расход возник, RFC 3339 UTC: у видео вне приложения — время загрузки
-	// (manual_generation.attached_at попытки), у прочих записей — время, когда журнал впервые узнал
+	// (manual_generation.attached_at попытки), у заказа с оценкой — время начала отправки,
+	// у прочих записей — время, когда журнал впервые узнал
 	// о записи (Sync идёт сразу после отправки). Ставится один раз: слияние его не стирает и не
 	// переписывает. Пусто — дата неизвестна (запись старше даты в журнале); пользователь может её
 	// указать (SetDate).
@@ -408,7 +413,10 @@ func readRequest(directory, attempt string) (live, bool) {
 		Status           string   `json:"status"`
 		RequestSHA256    string   `json:"request_sha256"`
 		GenerationID     *string  `json:"generation_id"`
+		Refunded         float64  `json:"refunded_credits"`
 		CreditsConsumed  *float64 `json:"credits_consumed"`
+		OrderedAt        string   `json:"ordered_at"`
+		PriceInfo        string   `json:"price_info"`
 		QuotedCredits    *float64 `json:"quoted_credits"`
 		ManualResult     bool     `json:"manual_result"`
 		ManualGeneration *struct {
@@ -427,7 +435,7 @@ func readRequest(directory, attempt string) (live, bool) {
 	}
 	entry := Entry{
 		Shot: request.Shot, Attempt: attempt, Kind: request.Kind, Provider: request.Provider,
-		RequestSHA256: state.RequestSHA256, Amount: state.CreditsConsumed, Quoted: state.QuotedCredits,
+		RequestSHA256: state.RequestSHA256, Amount: state.CreditsConsumed, Quoted: state.QuotedCredits, PriceInfo: state.PriceInfo, At: state.OrderedAt,
 	}
 	if state.GenerationID != nil && *state.GenerationID != "" {
 		entry.GenerationID = state.GenerationID
@@ -442,6 +450,10 @@ func readRequest(directory, attempt string) (live, bool) {
 		}
 	case entry.GenerationID != nil || state.ManualResult:
 		entry.Status = StatusSent
+		if entry.GenerationID != nil && entry.Amount != nil && state.Refunded > 0 && state.Refunded <= *entry.Amount {
+			net := *entry.Amount - state.Refunded
+			entry.Amount, entry.Refunded = &net, state.Refunded
+		}
 		// Сервис принял запрос, но списание не сообщил: расход — одобренная перед отправкой цена.
 		if entry.Amount == nil && entry.Quoted != nil {
 			quoted := *entry.Quoted

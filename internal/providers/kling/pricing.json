@@ -1,7 +1,9 @@
 {
   "schema_version": 1,
   "currency": "credits",
-  "note": "Цены по моделям заполняет владелец по кабинету Kling; null означает «неизвестно». v4_0 1080p — 15 за секунду по списаниям ноября (75 за 5 с, 90 за 6 с, 135 за 9 с, 150 за 10 с); октябрьские наблюдения v4_0 в observed ниже — прежний тариф; v3_0 без звука — по руководству Kling о стоимости 3.0 (8 за секунду в 1080p, 6 в 720p, 30 в 4K); 1080p подтверждена списанием 32 кредитов за 4 с с одной опорой. v3_0_turbo 1080p — 10 за секунду по credits_consumed 40 за 4 с. Файл входит в поставку и только читается; список observed здесь — наблюдения, перенесённые владельцем. Новые наблюдения learn из credits_consumed отправленных попыток записывает в каталог состояния (providers/kling/pricing-observations.json); оценка использует их при пробеле в таблице.",
+  "membership_required": true,
+  "metered_slots": "^(video|motion)(_|$)",
+  "note": "Цены по моделям заполняет владелец по кабинету Kling; null означает «неизвестно». v4_0 1080p — 15 за секунду по списаниям ноября (75 за 5 с, 90 за 6 с, 135 за 9 с, 150 за 10 с); октябрьские наблюдения v4_0 в observed ниже — прежний тариф; v3_0 без звука — по руководству Kling о стоимости 3.0 (8 за секунду в 1080p, 6 в 720p, 30 в 4K); 1080p подтверждена списанием 32 кредитов за 4 с с одной опорой. v3_0_turbo 1080p — 10 за секунду по credits_consumed 40 за 4 с. Файл входит в поставку и только читается; список observed здесь — наблюдения, перенесённые владельцем. Новые наблюдения learn из credits_consumed отправленных попыток записывает в каталог состояния (providers/kling/pricing-observations.json); более позднее точное списание того же аккаунта и подписки уточняет оценку. Старые наблюдения без этих признаков остаются только для справки.",
   "models": {
     "kling-video-v2_5": {
       "base_credits": 0,
@@ -33,6 +35,7 @@
       }
     },
     "kling-video-v3_0": {
+      "conditions": {"commands": ["image_to_video", "text_to_video"], "slots": "^(first_image|tail_image|element_[0-9]+)$", "outputs": 1, "disabled": ["enable_audio", "hdr", "enable_hdr", "keepOriginalSound"]},
       "base_credits": 0,
       "per_second": {
         "720p": 6,
@@ -41,6 +44,7 @@
       }
     },
     "kling-video-v3_0_turbo": {
+      "conditions": {"commands": ["image_to_video"], "slots": "^first_image$", "outputs": 1, "disabled": ["enable_audio", "hdr", "enable_hdr", "keepOriginalSound"]},
       "base_credits": 0,
       "per_second": {
         "720p": null,
@@ -48,6 +52,8 @@
       }
     },
     "kling-video-v4_0": {
+      "conditions": {"commands": ["image_to_video", "omni_ref_video"], "slots": "^(first_image|tail_image|keyframe_[0-9]+|image_[0-9]+|element_[0-9]+)$", "outputs": 1, "disabled": ["enable_audio", "hdr", "enable_hdr", "keepOriginalSound"]},
+      "as_of": "2026-11-29",
       "base_credits": 0,
       "per_second": {
         "720p": null,

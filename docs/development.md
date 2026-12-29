@@ -338,7 +338,7 @@ go test -count=1 -run '^Test(PathArg|Prop|ManifestTypeErrors)$' ./internal/dynva
 
 [CI](../.github/workflows/ci.yml) запускается для pull request и при push в `main`, если меняется хотя бы один путь вне исключений. Вручную весь набор запускается без фильтра путей через Actions → CI → Run workflow. Новый запуск для того же PR отменяет устаревший прогон.
 
-- Исключены корневые `*.md` и `LICENSE`, деревья `docs/`, `dev-skills/`, `.claude/`, `.agents/`, `www/`, `.github/ISSUE_TEMPLATE/` и файл `.github/pull_request_template.md`. Например, правка только этого руководства пропустит CI, а изменение [руководства поставок](../packaging/README.md) или встроенного Markdown в `resources/` запустит его.
+- Исключены корневые `*.md` и `LICENSE`, деревья `docs/`, `dev-skills/`, `.claude/`, `.agents/`, `.github/ISSUE_TEMPLATE/` и файл `.github/pull_request_template.md`. Например, правка только этого руководства пропустит CI, а изменение [руководства поставок](../packaging/README.md) или встроенного Markdown в `resources/` запустит его.
 - Отдельный [Docs](../.github/workflows/docs.yml) работает на тех же событиях без фильтра путей. Локально из корня выполните `wails3 task check:docs`. В Actions тот же пакет запускается напрямую через `go test ./internal/repodocs -count=1`, без GTK и Node.
 
 В Actions откройте упавший шаг. Ниже команды для Linux из [Taskfile.yml](../Taskfile.yml) и [frontend/package.json](../frontend/package.json). Для Go нужны [окружение разработчика](#окружение-разработчика), Wails CLI версии из `go.mod` и Node для [генерации bindings](../scripts/bindings.sh). В CI используется Node 24. Для обеих проверок интерфейса перейдите в `frontend/`, выполните `corepack enable` и `yarn install --immutable`.

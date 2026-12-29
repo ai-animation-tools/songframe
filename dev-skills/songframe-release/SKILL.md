@@ -7,7 +7,7 @@ description: "Планировать, подготовить и по отдел�
 
 Прочитай `AGENTS.md`, `packaging/README.md`, `packaging/windows/README.md` и фактические `Taskfile.yml`/`scripts/`. Сборку и smoke выполняй по соседнему [songframe-build](../songframe-build/SKILL.md). Собственного скрипта выпуска нет: механические шаги ниже выполняются `wails3 task`, `git` и `gh`.
 
-Канал выпуска один — публичный `ai-animation-tools/songframe`: выпуски, сайт `https://ai-animation-tools.github.io/songframe/` (`www/` и `.github/workflows/pages.yml`), issues и адрес обновлений из приложения. Поставки: Linux x86_64 AppImage и deb, Windows amd64 NSIS. Опубликованные выпуски и их теги не удаляют и не переносят.
+Канал выпуска один — публичный `ai-animation-tools/songframe`: выпуски, issues и адрес обновлений из приложения. Поставки: Linux x86_64 AppImage и deb, Windows amd64 NSIS. Опубликованные выпуски и их теги не удаляют и не переносят.
 
 ## Объём поручения
 
@@ -20,7 +20,7 @@ description: "Планировать, подготовить и по отдел�
 
 ## Постоянные условия выпуска
 
-1. **Имена файлов.** Скрипты выпускают `songframe-<VERSION>-linux-x86_64.AppImage`, `songframe-<VERSION>-linux-amd64.deb` и `songframe-<VERSION>-win-x64-setup.exe` — имена, которые ищут обновление из приложения и сайт.
+1. **Имена файлов.** Скрипты выпускают `songframe-<VERSION>-linux-x86_64.AppImage`, `songframe-<VERSION>-linux-amd64.deb` и `songframe-<VERSION>-win-x64-setup.exe` — имена, которые ищет приложение при обновлении.
 2. **Идентификаторы продукта:** имя «SongFrame», бинарник `songframe`, app ID `tools.songframe.desktop`, профиль `songframe-desktop`, папка Windows `%LOCALAPPDATA%\Programs\SongFrame Desktop`, ключ удаления `SongFrameDesktop`. Без решения пользователя не меняются.
 3. **Версия.** `packaging/VERSION` — единственный источник версии поставки; выпуск требует `X.Y.Z` без prerelease-суффикса, тег — `vX.Y.Z`. Числовая версия PE для Windows выводится из того же файла. `frontend/package.json` версией поставки не является.
 4. **Обновление из приложения** (`internal/updates`): последний выпуск, вложение своей поставки по точному имени из условия 1, digest SHA-256 и размер. Каждый выпуск обязан содержать все три пакета; пропущенный пакет пользователи этой поставки увидят как «В выпуске нет пакета для этой системы». Проверка — `wails3 task smoke:update APPIMAGE=/absolute/file.AppImage OUTPUT=/tmp/new-update-check` для AppImage (после `smoke:host` для этого пути, `packaging/README.md`) и сценарий Windows из packaging/windows/README.
@@ -71,10 +71,6 @@ description: "Планировать, подготовить и по отдел�
 5. Опубликуй: `gh release edit v<версия> --repo ai-animation-tools/songframe --draft=false --latest`. Затем повтори проверку вложений и убедись, что `releases/latest` указывает на этот выпуск.
 
 При сбое сначала выясни фактическое состояние релиза, тега и вложений, затем повтори только недостающий шаг. Релиз и тег не удаляй, `--clobber` не применяй и под опубликованным номером не пересобирай без прямого поручения переиздать.
-
-### 6. Сайт
-
-Push в `main` с изменениями `www/**` публикует лэндинг. Скрипт страницы выбирает пакеты выпуска по суффиксам `-linux-x86_64.AppImage`, `-win-x64-setup.exe` и `.deb`. Без ответа GitHub ссылки ведут на страницу последнего выпуска; отсутствующий deb скрывает свою ссылку. После публикации проверь, что страница показывает версию и прямые ссылки на пакеты. Утверждения сайта о составе поставки и требованиях обновляй вместе с изменением поставки.
 
 ## Что сообщить пользователю
 

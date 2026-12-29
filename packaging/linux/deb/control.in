@@ -6,7 +6,7 @@ Installed-Size: @SIZE@
 Depends: @DEPENDS@
 Section: video
 Priority: optional
-Homepage: https://ai-animation-tools.github.io/songframe/
+Homepage: https://alekseyyarkov.ru/posts/songframe/
 Description: производство музыкальных клипов с помощью ИИ
  SongFrame ведёт клип от песни до монтажа: разметка текста, сценарий,
  генерация опор и видео у выбранного провайдера, проверки и экспорт.

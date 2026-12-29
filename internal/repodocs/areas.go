@@ -292,7 +292,7 @@ var Areas = []Area{
 		},
 		Packages: []string{"scripts/packtool", "scripts/appimage-bootstrap", "internal/repodocs"},
 		Paths: []string{
-			"Taskfile.yml", ".github", "scripts", "packaging", "www",
+			"Taskfile.yml", ".github", "scripts", "packaging",
 			"component_smoke.go", "update_smoke.go", "resources/icon.png", "resources/icon.ico",
 		},
 	},

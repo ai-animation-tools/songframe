@@ -17,7 +17,6 @@ on:
       - '!dev-skills/**'
       - '!.claude/**'
       - '!.agents/**'
-      - '!www/**'
       - '!.github/ISSUE_TEMPLATE/**'
       - '!.github/pull_request_template.md'
   push:

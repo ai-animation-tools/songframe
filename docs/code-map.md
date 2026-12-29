@@ -321,4 +321,4 @@
 | [`scripts/appimage-bootstrap`](../scripts/appimage-bootstrap) | Стартовый помощник AppImage, который AppRun запускает до GTK/WebKit: проверяет, может ли bubblewrap песочницы WebKit создать user namespace, и при запрете с согласия пользователя ставит профиль AppArmor на путь этого AppImage (--setup-apparmor выполняет только настройку). |
 | [`internal/repodocs`](../internal/repodocs) | Проверяет, что документация репозитория не разошлась с кодом, и генерирует карту кода docs/code-map.md. |
 
-Ещё: [`Taskfile.yml`](../Taskfile.yml), [`.github`](../.github), [`scripts`](../scripts), [`packaging`](../packaging), [`www`](../www), [`component_smoke.go`](../component_smoke.go), [`update_smoke.go`](../update_smoke.go), [`resources/icon.png`](../resources/icon.png), [`resources/icon.ico`](../resources/icon.ico).
+Ещё: [`Taskfile.yml`](../Taskfile.yml), [`.github`](../.github), [`scripts`](../scripts), [`packaging`](../packaging), [`component_smoke.go`](../component_smoke.go), [`update_smoke.go`](../update_smoke.go), [`resources/icon.png`](../resources/icon.png), [`resources/icon.ico`](../resources/icon.ico).

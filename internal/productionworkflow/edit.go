@@ -833,13 +833,8 @@ func (c *Context) method() string {
 	return ""
 }
 
-// editFrameCount — сколько кадров исходника правки получает агент: первый, последний и
-// промежуточные через равные доли длины. Агент видео не смотрит; два кадра не показывают то, что
-// проходит через кадр в середине ролика.
-const editFrameCount = 4
-
 // editAttachments — вложения и ключи контекста этапа prompt попытки правки: картинки попытки
-// (attachedReferences, как у попытки по референсам), editFrameCount кадров исходника правки через
+// (attachedReferences, как у попытки по референсам), четыре кадра исходника правки через
 // равные доли длины JPEG до promptFrameSide и ключ editVideo {request, seconds, source, video,
 // path, frames, problem}. Ролик целиком агенту не передаётся: кадры показывают место, героев,
 // свет и что проходит через кадр, а ход действия между ними задаёт постановка плана. Сбой
@@ -855,25 +850,14 @@ func (w *Workflow) editAttachments(ctx context.Context, c *Context, shot string)
 	frames := &dynvalue.Array{Items: []any{}}
 	source, err := packageFile(c, dynvalue.Get(record, "path"))
 	seconds := dynvalue.ToNumber(dynvalue.Get(record, "seconds"))
-	for index := range editFrameCount {
-		// Кадр в доле index/(editFrameCount-1) длины: первый и последний — краями файла,
-		// промежуточные — по времени.
-		share := float64(index) / float64(editFrameCount-1)
-		at := math.Round(seconds*share*100) / 100
-		position, extract := "middle", dynvalue.ToFixed(at, 2)
-		switch index {
-		case 0:
-			position, extract = "first", "first"
-		case editFrameCount - 1:
-			position, extract = "last", "last"
-		}
+	for index, sample := range videoSamples(seconds) {
 		entry := dynvalue.NewObject()
-		entry.Set("position", position)
-		entry.Set("seconds", at)
+		entry.Set("position", sample.position)
+		entry.Set("seconds", sample.seconds)
 		ok := false
 		if err == nil && dirErr == nil {
 			target := filepath.Join(directory, "edit-"+strconv.Itoa(index+1)+".jpg")
-			if failure := w.options.ExtractFrame(ctx, source, extract, target, promptFrameSide); failure != nil {
+			if failure := w.options.ExtractFrame(ctx, source, sample.seek, target, promptFrameSide); failure != nil {
 				if problem == "" {
 					problem = textPromptFramesFailed(failure.Error())
 				}

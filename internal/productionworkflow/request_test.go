@@ -95,6 +95,7 @@ func requestWorkflowWithCatalog(t *testing.T, run *goldenRun, id, catalog string
 		IsScenarioApproved: func(string) bool { return true },
 		VideoMedia:         func(provider string) (*providers.PaidMedia, bool) { return video, provider == id },
 		ExtractFrame:       fakeExtractFrame,
+		ProbeVideo:         fakeShotProbe,
 	})
 }
 

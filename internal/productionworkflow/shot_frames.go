@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -21,7 +22,7 @@ import (
 
 // Кадры других планов для сверки непрерывности описания. Врезка непрерывности передаёт состояние
 // словами, а совпадение планировки, позы и света по словам не проверить: агенту описания нужны
-// сами кадры уже принятых планов, а провайдеру изображений — те же кадры референсами опор.
+// сами кадры уже принятых планов. Генератору можно передать только выбранные референсы опор.
 //
 // Нужен ли кадр, по реестру однозначно не определить: state_from — сюжетная связь, а не
 // визуальная (жёсткая склейка в другое место тоже имеет предшественника), а упоминание плана в
@@ -33,12 +34,8 @@ import (
 // JPEG-вложения из каталога состояния; в пакет попытки (<пакет>/continuity/<план>-<first|last>.png)
 // полноразмерный кадр извлекается только при применении описания, если его назвала опора.
 
-// shotFramesLimit — сколько кадров других планов получает одно задание описания.
+// shotFramesLimit — сколько кадров описание может использовать как референсы.
 const shotFramesLimit = 6
-
-// attachmentSide — наибольшая сторона вложения агенту в пикселях: кадр достаточно подробен для
-// сверки и остаётся в бюджете вложений любого агента (docs/agent-image-limits.md).
-const attachmentSide = 960
 
 // frameTimeout — предел одного запуска FFmpeg на кадр.
 const frameTimeout = 2 * time.Minute
@@ -62,19 +59,20 @@ func (f ShotFrame) path(project, target string) string {
 	return rel(project, filepath.Join(target, "continuity", f.Shot+"-"+f.Position+".png"))
 }
 
-// shotFrameSet — отбор кадров других планов для описания: Frames — кадры, которые получит агент,
+// shotFrameSet — отбор кадров других планов для описания: Frames — кандидаты для референсов,
 // Missing — связанные планы без принятого видео, Dropped — кадры принятых планов, не вошедшие в
-// предел shotFramesLimit (их агент не получит, а пользователь видит на шаге описания).
+// предел shotFramesLimit. Выборка движения не расширяет этот список разрешённых файлов.
 type shotFrameSet struct {
 	// Путь фиксируется при отборе. Пока готовятся вложения, монтаж может смениться.
-	videos  map[string]string
-	Frames  []ShotFrame
-	Missing []string
-	Dropped []ShotFrame
+	videos     map[string]string
+	motionShot string // Только принятый предшественник с фазой after.
+	Frames     []ShotFrame
+	Missing    []string
+	Dropped    []ShotFrame
 }
 
 // DroppedShotFrames — ProductionDroppedShotFrames вида плана: Frames — кадры принятых планов сверх
-// предела Limit, которые задание описания не передаст агенту.
+// предела Limit для референсов. Просмотр движения не даёт права ссылаться на кадр в опоре.
 type DroppedShotFrames struct {
 	Limit  int         `json:"limit"`
 	Frames []ShotFrame `json:"frames"`
@@ -129,12 +127,18 @@ func shotFrames(project, shot string) (shotFrameSet, error) {
 			}
 		}
 	}
+	after := func(source string) {
+		add(source, "state_from", "last")
+		if set.videos[source] != "" {
+			set.motionShot = source
+		}
+	}
 	from := dynvalue.Get(scene, "state_from")
 	switch {
 	case from == dynvalue.Undefined:
 		if index > 0 {
 			if previous, ok := dynvalue.Get(list[index-1], "id").(string); ok {
-				add(previous, "state_from", "last")
+				after(previous)
 			}
 		}
 	case dynvalue.IsRecord(from):
@@ -145,11 +149,11 @@ func shotFrames(project, shot string) (shotFrameSet, error) {
 		case "same":
 			add(source, "state_from", "first", "last")
 		default:
-			add(source, "state_from", "last")
+			after(source)
 		}
 	default:
 		if source, ok := from.(string); ok {
-			add(source, "state_from", "last")
+			after(source)
 		}
 	}
 	if text, ok := dynvalue.Get(scene, "continuity").(string); ok {
@@ -272,47 +276,108 @@ func (w *Workflow) referencePreview(project, shot, path string) string {
 	return ""
 }
 
-// shotFrameAttachments — вложения задания описания: уменьшенные JPEG кадров по порядку frames.
-// attached[i] — кадр i приложен. Сбой FFmpeg не останавливает задание: агент получает problem и
-// пишет описание по тексту, как без кадров.
-func (w *Workflow) shotFrameAttachments(ctx context.Context, project, shot string, set shotFrameSet) (images []string, attached []bool, problem string) {
-	frames := set.Frames
-	attached = make([]bool, len(frames))
-	if len(frames) == 0 {
-		return []string{}, attached, ""
-	}
-	directory, err := w.attachmentsDir(project, shot)
-	if err != nil {
-		return []string{}, attached, textShotFramesFailed(err.Error())
-	}
-	for index, frame := range frames {
-		target := filepath.Join(directory, frame.Shot+"-"+frame.Position+".jpg")
-		if err := w.options.ExtractFrame(ctx, set.videos[frame.Shot], frame.Position, target, attachmentSide); err != nil {
-			return images, attached, textShotFramesFailed(err.Error())
-		}
-		images = append(images, target)
-		attached[index] = true
-	}
-	return images, attached, ""
+// videoSample задаёт позицию для FFmpeg и время для агента. Последний кадр
+// извлекается с конца файла, поскольку сама граница длительности уже за ним.
+type videoSample struct {
+	position, seek string
+	seconds        float64
 }
 
-// shotFramesTree — ключ continuityFrames контекста задания: кадры с путями в пакете target,
-// признаком вложения, непринятые связанные планы, кадры сверх предела (ключ dropped — только когда
-// они есть) и проблема извлечения.
-func shotFramesTree(project, target string, set shotFrameSet, attached []bool, problem string) *dynvalue.Object {
-	frames := set.Frames
-	items := make([]any, len(frames))
-	for index, frame := range frames {
-		item := dynvalue.NewObject()
-		item.Set("shot", frame.Shot)
-		item.Set("position", frame.Position)
-		item.Set("reason", frame.Reason)
-		item.Set("path", frame.path(project, target))
-		item.Set("attached", attached[index])
-		items[index] = item
+const videoSampleCount = 4
+
+// videoSamples одинаково делит исходник правки и монтаж предшественника на три интервала.
+func videoSamples(seconds float64) [videoSampleCount]videoSample {
+	var samples [videoSampleCount]videoSample
+	for i := range samples {
+		share := float64(i) / float64(videoSampleCount-1)
+		at := math.Round(seconds*share*100) / 100
+		position, seek := "middle", dynvalue.ToFixed(at, 2)
+		switch i {
+		case 0:
+			position, seek = "first", "first"
+		case videoSampleCount - 1:
+			position, seek = "last", "last"
+		}
+		samples[i] = videoSample{position, seek, at}
 	}
+	return samples
+}
+
+// relatedAttachments готовит изображения и их подписи в одном порядке.
+// Для описания target задаёт пакет для путей референсов. Видеопромпту
+// нужны только кадры стыка, без путей для копирования в пакет.
+func (w *Workflow) relatedAttachments(ctx context.Context, directory string, dirErr error, project, target string, set shotFrameSet) ([]string, *dynvalue.Array, string) {
+	images := []string{}
+	entries := &dynvalue.Array{Items: []any{}}
+	var problem string
+	attach := func(shot string, sample videoSample, reason string) {
+		entry := dynvalue.NewObject()
+		entry.Set("shot", shot)
+		entry.Set("position", sample.position)
+		if sample.position == "middle" {
+			entry.Set("seconds", sample.seconds)
+		}
+		if target != "" {
+			entry.Set("reason", reason)
+			if reason != "motion" {
+				entry.Set("path", (ShotFrame{shot, sample.position, reason}).path(project, target))
+			}
+		}
+		file := filepath.Join(directory, shot+"-"+sample.seek+".jpg")
+		err := dirErr
+		if err == nil {
+			err = w.options.ExtractFrame(ctx, set.videos[shot], sample.seek, file, promptFrameSide)
+		}
+		if err == nil {
+			images = append(images, file)
+		} else if problem == "" {
+			problem = textShotFramesFailed(err.Error())
+		}
+		entry.Set("attached", err == nil)
+		entries.Items = append(entries.Items, entry)
+	}
+	motion := set.motionShot
+	if motion != "" {
+		var probe EditProbe
+		err := dirErr
+		if err == nil {
+			probe, err = w.probeVideo(ctx, set.videos[motion])
+		}
+		if err != nil {
+			// Длительность нужна только двум промежуточным фазам.
+			problem = textShotFramesFailed(err.Error())
+		}
+		for _, sample := range videoSamples(probe.Seconds) {
+			if err != nil && sample.position == "middle" {
+				continue
+			}
+			reason := "motion"
+			for _, frame := range set.Frames {
+				if frame.Shot == motion && frame.Position == sample.position {
+					reason = frame.Reason
+					break
+				}
+			}
+			attach(motion, sample, reason)
+		}
+	}
+	for _, frame := range set.Frames {
+		if frame.Shot == motion {
+			continue
+		}
+		if target == "" && (frame.Reason != "state_from" || frame.Position != "last") {
+			continue
+		}
+		attach(frame.Shot, videoSample{position: frame.Position, seek: frame.Position}, frame.Reason)
+	}
+	return images, entries, problem
+}
+
+// shotFramesTree сохраняет сведения об отсутствии монтажа и лимите референсов
+// независимо от того, удалось ли подготовить все вложения.
+func shotFramesTree(set shotFrameSet, frames *dynvalue.Array, problem string) *dynvalue.Object {
 	value := dynvalue.NewObject()
-	value.Set("frames", &dynvalue.Array{Items: items})
+	value.Set("frames", frames)
 	value.Set("missing", stringsArray(set.Missing))
 	if len(set.Dropped) > 0 {
 		dropped := make([]any, len(set.Dropped))

@@ -302,7 +302,7 @@ export interface ProductionWorkflowView {
   job: AgentJob | null;
   /** Снимок вида из камеры для опор; нет — у плана нет камеры на схеме локации, попытки или опоры создаёт не агент. */
   composition?: ProductionComposition;
-  /** Кадры принятых планов сверх предела, которые задание описания не передаст агенту; нет — всё входит. */
+  /** Кадры сверх лимита референсов для опор. Поля нет, если все кадры доступны. */
   droppedShotFrames?: ProductionDroppedShotFrames;
   /** Референсы следующей опоры, которые не войдут во вход генератора опор агента; нет — все входят или предела нет. */
   frameReferences?: ProductionFrameReferences | null;
@@ -315,7 +315,7 @@ export interface ProductionShotFrame {
   reason: 'state_from' | 'continuity';
 }
 
-/** Кадры других планов сверх предела задания описания: limit — сколько кадров агент получает. */
+/** Лимит референсов из других планов и кадры сверх него. Выборка движения учитывается отдельно. */
 export interface ProductionDroppedShotFrames {
   limit: number;
   frames: ProductionShotFrame[];

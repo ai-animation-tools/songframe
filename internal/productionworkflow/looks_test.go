@@ -53,6 +53,7 @@ func looksWorkflow(t *testing.T, run *goldenRun, caps string) (*Workflow, *media
 		IsScenarioApproved: func(string) bool { return true },
 		VideoMedia:         func(provider string) (*providers.PaidMedia, bool) { return video, provider == mediatest.ID },
 		ExtractFrame:       fakeExtractFrame,
+		ProbeVideo:         fakeShotProbe,
 	})
 	return workflow, service, savedlooks.Store{Dir: state}
 }

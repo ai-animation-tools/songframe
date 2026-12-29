@@ -220,6 +220,7 @@ func (r *applyRun) create() *Workflow {
 			return video, provider == mediatest.ID
 		},
 		ExtractFrame: fakeExtractFrame,
+		ProbeVideo:   fakeShotProbe,
 	})
 }
 

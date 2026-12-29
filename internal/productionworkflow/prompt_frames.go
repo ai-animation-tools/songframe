@@ -14,7 +14,7 @@ import (
 // Опоры и материалы для задания видеопромпта. Видеопромпт описывает движение от первой опоры к
 // последней, поэтому агент должен видеть сами опоры, а не их промпты: опора могла получиться иначе,
 // чем её описали (куртка уже расстёгнута, взгляд в другую сторону, пропал предмет). Утверждённые
-// опоры попытки и при стыке последний кадр сюжетного предшественника уходят уменьшенными
+// опоры попытки и при продолжении четыре кадра предшественника уходят уменьшенными
 // JPEG-вложениями; остальное (изображения сущностей, опоры и монтаж принятых связанных планов)
 // агент открывает сам по путям из materials — он работает в папке проекта только на чтение.
 
@@ -27,7 +27,7 @@ const (
 )
 
 // promptAttachments — вложения и ключи контекста этапа prompt: attachedFrames (утверждённые опоры
-// по порядку плана и последний кадр предшественника), materials и у попытки по референсам
+// по порядку плана и кадры предшественника), materials и у попытки по референсам
 // attachedReferences (иначе nil). Сбой подготовки вложения не
 // останавливает задание: в attachedFrames такой кадр отмечен attached=false, а агент получает
 // problem и смотрит файл по пути сам.
@@ -79,25 +79,11 @@ func (w *Workflow) promptAttachments(ctx context.Context, c *Context, shot strin
 		entry.Set("attached", ok)
 		attached.Items = append(attached.Items, entry)
 	}
-	frames := set.Frames
-	// Стык с предшественником: его последний кадр — то, после чего идёт склейка.
-	if index := slices.IndexFunc(frames, func(frame ShotFrame) bool { return frame.Reason == "state_from" && frame.Position == "last" }); index >= 0 {
-		frame := frames[index]
-		entry := dynvalue.NewObject()
-		entry.Set("shot", frame.Shot)
-		entry.Set("position", frame.Position)
-		ok := false
-		if dirErr == nil {
-			target := filepath.Join(directory, frame.Shot+"-"+frame.Position+".jpg")
-			if err := w.options.ExtractFrame(ctx, set.videos[frame.Shot], frame.Position, target, promptFrameSide); err != nil {
-				fail(err)
-			} else {
-				images = append(images, target)
-				ok = true
-			}
-		}
-		entry.Set("attached", ok)
-		attached.Items = append(attached.Items, entry)
+	frames, related, issue := w.relatedAttachments(ctx, directory, dirErr, c.Project, "", set)
+	images = append(images, frames...)
+	attached.Items = append(attached.Items, related.Items...)
+	if problem == "" {
+		problem = issue
 	}
 	materials = dynvalue.NewObject()
 	sourcesList := []any{}
@@ -109,7 +95,7 @@ func (w *Workflow) promptAttachments(ctx context.Context, c *Context, shot strin
 	materials.Set("sources", &dynvalue.Array{Items: sourcesList})
 	shots := []any{}
 	seen := map[string]bool{}
-	for _, frame := range frames {
+	for _, frame := range set.Frames {
 		if seen[frame.Shot] {
 			continue
 		}

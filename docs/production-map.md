@@ -313,7 +313,7 @@ flowchart LR
   end
   subgraph images["Изображения"]
     direction LR
-    frames["Первый и последний кадры<br/>принятых связанных планов<br/>до 6, JPEG 960 px;<br/>continuityFrames в контексте,<br/>лишние — списком dropped"]
+    frames["До 6 кадров для референсов<br/>и недостающие фазы движения<br/>предшественника при after<br/>JPEG 960 px, continuityFrames<br/>сверх лимита референсов — dropped"]
   end
   task --> agent(("Агент описания<br/>только чтение"))
   context --> agent
@@ -394,7 +394,7 @@ flowchart LR
     direction LR
     same["Те же scene, cast, brief, frame,<br/>settings, capabilities"]
     done["description и keyframes:<br/>принятое описание и план опор"]
-    attached["attachedFrames: какие опоры<br/>и кадр стыка приложены"]
+    attached["attachedFrames: какие опоры<br/>и кадры стыка приложены"]
     materials["materials: пути исходников<br/>и принятых связанных планов"]
     limit["promptMaxChars: предел провайдера;<br/>manualVideo, manualGeneration"]
     hints["note: указания или замечание"]
@@ -402,7 +402,7 @@ flowchart LR
   subgraph images["Изображения"]
     direction LR
     kf["Утверждённые опоры<br/>по порядку плана, JPEG 960 px"]
-    joint["Последний кадр<br/>сюжетного предшественника"]
+    joint["Принятый предшественник<br/>after — 4 кадра движения<br/>same — последний кадр"]
   end
   task --> agent(("Агент видеопромпта<br/>только чтение"))
   context --> agent

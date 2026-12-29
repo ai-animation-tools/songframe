@@ -264,7 +264,7 @@ type View struct {
 	// ApprovedFrameIDs — утверждённые опоры пакета.
 	ApprovedFrameIDs json.RawMessage `json:"approvedFrameIds"`
 	Problems         []string        `json:"problems"`
-	// DroppedShotFrames — кадры принятых планов, которые задание описания плана не передаст агенту
+	// DroppedShotFrames — кадры принятых планов, недоступные как референсы для опор
 	// из-за предела кадров других планов (shotFrames): интерфейс называет их на шаге описания, чтобы
 	// пользователь сузил «Непрерывность». nil — всё входит или план производный.
 	DroppedShotFrames *DroppedShotFrames `json:"droppedShotFrames,omitempty"`
@@ -1139,9 +1139,12 @@ func (w *Workflow) launch(ctx context.Context, input StartInput, prepared *prepa
 	}
 	var images []string
 	if set := prepared.shotFrames; stage == "description" && (len(set.Frames) > 0 || len(set.Missing) > 0) {
-		attachments, attached, problem := w.shotFrameAttachments(ctx, c.Project, input.Shot, set)
-		images = attachments
-		contextInput.shotFrames = shotFramesTree(c.Project, prepared.target, set, attached, problem)
+		frames, problem := &dynvalue.Array{Items: []any{}}, ""
+		if len(set.Frames) > 0 {
+			directory, dirErr := w.attachmentsDir(c.Project, input.Shot)
+			images, frames, problem = w.relatedAttachments(ctx, directory, dirErr, c.Project, prepared.target, set)
+		}
+		contextInput.shotFrames = shotFramesTree(set, frames, problem)
 	}
 	if stage == "prompt" && c.PackageDir != "" && c.EditMethod {
 		images, contextInput.editVideo, contextInput.attachedReferences = w.editAttachments(ctx, c, input.Shot)

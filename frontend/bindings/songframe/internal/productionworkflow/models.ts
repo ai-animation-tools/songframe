@@ -55,7 +55,7 @@ export interface CompositionView {
 
 /**
  * DroppedShotFrames — ProductionDroppedShotFrames вида плана: Frames — кадры принятых планов сверх
- * предела Limit, которые задание описания не передаст агенту.
+ * предела Limit для референсов. Просмотр движения не даёт права ссылаться на кадр в опоре.
  */
 export interface DroppedShotFrames {
     "limit": number;
@@ -477,7 +477,7 @@ export interface View {
     "problems": string[];
 
     /**
-     * DroppedShotFrames — кадры принятых планов, которые задание описания плана не передаст агенту
+     * DroppedShotFrames — кадры принятых планов, недоступные как референсы для опор
      * из-за предела кадров других планов (shotFrames): интерфейс называет их на шаге описания, чтобы
      * пользователь сузил «Непрерывность». nil — всё входит или план производный.
      */

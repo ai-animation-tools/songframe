@@ -644,7 +644,7 @@ func TestReferencesAfterApprove(t *testing.T) {
 	if len(attached) != 3 || dynvalue.Get(attached[0], "id") != "R01" || dynvalue.Get(attached[1], "name") != "Мира" || dynvalue.Get(attached[0], "attached") != true {
 		t.Fatalf("attachedReferences: %s", dynvalue.Stringify(dynvalue.Get(context, "attachedReferences")))
 	}
-	if len(task.Images) < 3 || !strings.HasSuffix(task.Images[0], "reference-R01.jpg") || !strings.HasSuffix(task.Images[2], "reference-R03.jpg") {
+	if len(task.Images) != 7 || !strings.HasSuffix(task.Images[0], "reference-R01.jpg") || !strings.HasSuffix(task.Images[2], "reference-R03.jpg") {
 		t.Fatalf("картинок задания: %v", task.Images)
 	}
 	// Все вложения на месте, включая кадр предшественника: подготовка картинок не стирает его.

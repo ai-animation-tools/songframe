@@ -359,7 +359,7 @@ func TestEditPromptTask(t *testing.T) {
 	}
 	// Промежуточные кадры извлекаются по времени, края — с начала и конца файла.
 	var positions []string
-	for _, image := range started.Images[len(started.Images)-editFrameCount:] {
+	for _, image := range started.Images[len(started.Images)-videoSampleCount:] {
 		data, err := os.ReadFile(image)
 		if err != nil {
 			t.Fatal(err)
@@ -371,7 +371,7 @@ func TestEditPromptTask(t *testing.T) {
 		t.Fatalf("извлечение кадров: %v", positions)
 	}
 	references, _ := dynvalue.AsArray(dynvalue.Get(context, "attachedReferences"))
-	if len(references) != 1 || dynvalue.Get(references[0], "name") != roleEditImage || len(started.Images) != 1+editFrameCount {
+	if len(references) != 1 || dynvalue.Get(references[0], "name") != roleEditImage || len(started.Images) != 1+videoSampleCount {
 		t.Fatalf("картинки: %s, вложений %d", dynvalue.Stringify(dynvalue.Get(context, "attachedReferences")), len(started.Images))
 	}
 	text := dynvalue.Stringify(dynvalue.Get(context, "capabilities"))

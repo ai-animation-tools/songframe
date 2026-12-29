@@ -2973,7 +2973,7 @@ export const ApprovedPromptPreparedRequest: Story = {
   }
 };
 
-/** Своё описание без агента: «Написать самому» создаёт попытку, сохранение сразу принимает описание. */
+/** Лимит относится к референсам опор. Кадры для просмотра движения учитываются отдельно. */
 export const ShotFramesLimit: Story = {
   name: 'Шаг описания · кадры из «Непрерывности» сверх предела названы до запуска агента',
   tags: ['ci'],
@@ -3001,12 +3001,14 @@ export const ShotFramesLimit: Story = {
     const alert = await description.findByTestId('shot-frames-limit', {}, POLL_TIMEOUT);
     await expect(alert).toHaveTextContent(texts.inputLimits.shotFramesTitle);
     await expect(alert).toHaveTextContent('M01 — оба кадра, M02 — последний кадр');
-    await expect(alert).toHaveTextContent('не больше 6 кадров');
+    await expect(alert).toHaveTextContent('не больше 6 кадров других планов');
+    await expect(alert).toHaveTextContent('Дополнительные кадры для просмотра движения в этот лимит не входят.');
     // Предупреждение не мешает подготовке: агент получит отобранные кадры, как и раньше.
     await expect(screen.getByRole('button', { name: texts.ownDescriptionDialog.writeOwn })).toBeEnabled();
   }
 };
 
+/** Своё описание без агента: «Написать самому» создаёт попытку, сохранение сразу принимает описание. */
 export const OwnDescription: Story = {
   name: 'Своё описание · сохранение создаёт попытку и принимает описание',
   tags: ['ci'],

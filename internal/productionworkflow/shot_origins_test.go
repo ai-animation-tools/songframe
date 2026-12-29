@@ -102,6 +102,12 @@ func TestRecutContinuityAttachments(t *testing.T) {
 	p := r.project
 	file := publishContinuityVideo(t, p, "revisions/recut/video.mp4")
 	var seen []string
+	r.workflow.options.ProbeVideo = func(_ context.Context, input string) (EditProbe, error) {
+		if input != file {
+			t.Fatalf("выбран другой монтаж %s", input)
+		}
+		return EditProbe{Seconds: 6}, nil
+	}
 	r.workflow.options.ExtractFrame = func(_ context.Context, input, _, out string, _ int) error {
 		seen = append(seen, input)
 		return os.WriteFile(out, mediatest.BuiltinPNG, 0600)
@@ -109,7 +115,8 @@ func TestRecutContinuityAttachments(t *testing.T) {
 	if _, err := r.workflow.Start(t.Context(), StartInput{Project: p, Shot: "M02", Action: "prepare"}); err != nil {
 		t.Fatal(err)
 	}
-	if len(seen) == 0 || slices.ContainsFunc(seen, func(path string) bool { return path != file }) {
+	want := []string{file, file, file, file}
+	if !slices.Equal(seen, want) {
 		t.Fatalf("кадры описания: %v", seen)
 	}
 	c, err := ReadContext(p, "M02", "")
@@ -123,7 +130,7 @@ func TestRecutContinuityAttachments(t *testing.T) {
 	seen = nil
 	_, _, materials, _ := r.workflow.promptAttachments(t.Context(), c, "M02", set)
 	shots, _ := dynvalue.AsArray(materials.Value("acceptedShots"))
-	if !slices.Equal(seen, []string{file}) || len(shots) != 1 || dynvalue.Get(shots[0], "video") != rel(p, file) {
+	if !slices.Equal(seen, want) || len(shots) != 1 || dynvalue.Get(shots[0], "video") != rel(p, file) {
 		t.Fatalf("кадр промпта: %v, %v", seen, shots)
 	}
 	stored := r.workflow.store.Read(p, "M02")

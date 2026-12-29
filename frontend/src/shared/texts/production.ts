@@ -787,14 +787,14 @@ export const productionTexts = {
     removeHint: 'Снять замечание: агент перестанет его получать'
   },
   inputLimits: {
-    shotFramesTitle: 'Не все кадры из «Непрерывности» дойдут до агента',
+    shotFramesTitle: 'Не все кадры из «Непрерывности» доступны как референсы',
     shotFrames: ({ frames, limit }: { frames: { shot: string; position: 'first' | 'last' }[]; limit: number }) => {
       const shots = [...new Set(frames.map((frame) => frame.shot))];
       const named = shots.map((shot) => {
         const positions = frames.filter((frame) => frame.shot === shot).map((frame) => frame.position);
         return positions.length > 1 ? `${shot} — оба кадра` : `${shot} — ${positions[0] === 'first' ? 'первый' : 'последний'} кадр`;
       });
-      return `Агент описания получает не больше ${countLabel(limit, 'кадра', 'кадров', 'кадров')} других планов, сверх предела не войдут: ${named.join(', ')}. Если они нужны для сверки, оставьте в «Непрерывности» плана только нужные планы.`;
+      return `Для опор агент может использовать не больше ${countLabel(limit, 'кадра', 'кадров', 'кадров')} других планов. Вне списка — ${named.join(', ')}. Чтобы включить их, уберите менее важные планы из «Непрерывности». Дополнительные кадры для просмотра движения в этот лимит не входят.`;
     },
     referencesTitle: ({ frame, kept, total }: { frame: string; kept: number; total: number }) =>
       `${frame}: войдут ${kept} из ${countLabel(total, 'референса', 'референсов', 'референсов')}`,

@@ -64,6 +64,7 @@ func refsWorkflow(t *testing.T, run *goldenRun) *Workflow {
 		IsScenarioApproved: func(string) bool { return true },
 		VideoMedia:         func(provider string) (*providers.PaidMedia, bool) { return video, provider == mediatest.ID },
 		ExtractFrame:       pngExtractFrame,
+		ProbeVideo:         fakeShotProbe,
 	})
 }
 

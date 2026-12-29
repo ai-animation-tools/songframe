@@ -2,6 +2,7 @@ package productionworkflow
 
 import (
 	"context"
+	"errors"
 	"math"
 	"os"
 	"path/filepath"
@@ -75,7 +76,7 @@ func TestShotFramesRules(t *testing.T) {
 	}
 }
 
-// TestShotFramesLimit — не больше shotFramesLimit кадров, предшественник первым; кадры сверх предела
+// TestShotFramesLimit — не больше shotFramesLimit референсов, предшественник первым; кадры сверх предела
 // не теряются молча: они в Dropped по порядку упоминания, без повторов, и в ключе dropped задания.
 func TestShotFramesLimit(t *testing.T) {
 	scenes := `{"id":"M01","start_frame":0},{"id":"M02","start_frame":10},{"id":"M03","start_frame":20},{"id":"M04","start_frame":30},` +
@@ -97,14 +98,30 @@ func TestShotFramesLimit(t *testing.T) {
 	if !reflect.DeepEqual(set.Dropped, dropped) {
 		t.Fatalf("сверх предела %v", set.Dropped)
 	}
-	tree := shotFramesTree(project, filepath.Join(project, "plan", "batches", "M05-attempt-01"), set, make([]bool, len(set.Frames)), "")
+	w := New(Options{ProbeVideo: fakeShotProbe, ExtractFrame: fakeExtractFrame})
+	images, entries, problem := w.relatedAttachments(t.Context(), t.TempDir(), nil, project, filepath.Join(project, "attempt"), set)
+	if len(images) != 9 || problem != "" {
+		t.Fatalf("четыре фазы и пять соседних кадров: %v %s", images, problem)
+	}
+	var paths []string
+	for _, item := range entries.Items {
+		if path, ok := dynvalue.Get(item, "path").(string); ok {
+			paths = append(paths, path)
+		}
+	}
+	for i, frame := range want {
+		if len(paths) != 6 || paths[i] != frame.path(project, filepath.Join(project, "attempt")) {
+			t.Fatalf("изменились разрешённые кадры %v", paths)
+		}
+	}
+	tree := shotFramesTree(set, entries, problem)
 	items, _ := dynvalue.AsArray(tree.Value("dropped"))
 	if len(items) != 2 || dynvalue.Get(items[0], "shot") != "M03" || dynvalue.Get(items[0], "position") != "last" || dynvalue.Get(items[1], "reason") != "continuity" {
 		t.Fatalf("dropped в задании: %s", dynvalue.Stringify(tree))
 	}
 	// Без лишних кадров ключа нет: задание описания не меняется.
 	set.Dropped = []ShotFrame{}
-	if tree := shotFramesTree(project, project, set, make([]bool, len(set.Frames)), ""); tree.Has("dropped") {
+	if tree := shotFramesTree(set, entries, problem); tree.Has("dropped") {
 		t.Fatalf("dropped без лишних кадров: %s", dynvalue.Stringify(tree))
 	}
 }
@@ -149,5 +166,95 @@ func TestShotFrameReference(t *testing.T) {
 	want := mediaapi.ReferenceEntity{ID: "M01", Name: "Последний кадр плана M01", Kind: shotFrameKind}
 	if got := entities[target+"/continuity/M01-last.png"]; got != want {
 		t.Fatalf("подпись %+v", got)
+	}
+}
+
+// TestMotionAttachments проверяет оба этапа. Просмотр начала и промежуточных
+// фаз не должен расширять список доступных для опор кадров.
+func TestMotionAttachments(t *testing.T) {
+	motion := []string{"first", "2.00", "4.00", "last"}
+	for _, tc := range []struct {
+		name, relation      string
+		description, prompt []string
+	}{
+		{"previous", "", motion, motion},
+		{"after", `,"state_from":{"scene":"M01","phase":"after"}`, motion, motion},
+		{"before", `,"state_from":{"scene":"M01","phase":"before"}`, []string{"first"}, nil},
+		{"same", `,"state_from":{"scene":"M01","phase":"same"}`, []string{"first", "last"}, []string{"last"}},
+		{"cut", `,"state_from":null,"continuity":"Как в M01."`, []string{"first", "last"}, nil},
+		{"missing", `,"state_from":"M03"`, nil, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			project := shotFramesProject(t, `{"id":"M01","start_frame":0},{"id":"M02","start_frame":100`+tc.relation+`},{"id":"M03","start_frame":200}`, "M01")
+			set, err := shotFrames(project, "M02")
+			if err != nil {
+				t.Fatal(err)
+			}
+			w := New(Options{ProbeVideo: func(context.Context, string) (EditProbe, error) {
+				if len(tc.description) != 4 {
+					t.Fatal("лишний запрос длительности")
+				}
+				return EditProbe{Seconds: 6}, nil
+			}, ExtractFrame: fakeExtractFrame})
+			for target, want := range map[string][]string{filepath.Join(project, "attempt"): tc.description, "": tc.prompt} {
+				images, entries, problem := w.relatedAttachments(t.Context(), t.TempDir(), nil, project, target, set)
+				if problem != "" || len(images) != len(want) || len(entries.Items) != len(want) {
+					t.Fatalf("кадры %v, ожидались %v, %s", images, want, problem)
+				}
+				for i, seek := range want {
+					data, err := os.ReadFile(images[i])
+					entry := entries.Items[i]
+					if err != nil || string(data) != "M01:"+seek+":960" || dynvalue.Get(entry, "attached") != true {
+						t.Fatalf("кадр %d: %s, %v", i, data, err)
+					}
+					if target != "" && len(want) == 4 {
+						if seek == "last" {
+							if dynvalue.Get(entry, "path") != "attempt/continuity/M01-last.png" {
+								t.Fatal("утрачен референс стыка")
+							}
+						} else if dynvalue.Get(entry, "reason") != "motion" || dynvalue.Get(entry, "path") != dynvalue.Undefined {
+							t.Fatal("лишний референс движения")
+						}
+					}
+				}
+			}
+		})
+	}
+}
+
+// TestMotionPartial проверяет доступность стыка при отказе чтения длительности
+// и при потере одной из фаз. Остальные подписи сохраняют порядок файлов.
+func TestMotionPartial(t *testing.T) {
+	project := shotFramesProject(t, `{"id":"M01","start_frame":0},{"id":"M02","start_frame":100}`, "M01")
+	set, err := shotFrames(project, "M02")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, broken := range []string{"probe", "2.00"} {
+		w := New(Options{ProbeVideo: func(context.Context, string) (EditProbe, error) {
+			if broken == "probe" {
+				return EditProbe{}, errors.New("нет длительности")
+			}
+			return EditProbe{Seconds: 6}, nil
+		}, ExtractFrame: func(ctx context.Context, video, seek, target string, side int) error {
+			if seek == broken {
+				return errors.New("нет кадра")
+			}
+			return fakeExtractFrame(ctx, video, seek, target, side)
+		}})
+		images, entries, problem := w.relatedAttachments(t.Context(), t.TempDir(), nil, project, "", set)
+		want := []string{"M01-first.jpg", "M01-last.jpg"}
+		if broken == "2.00" {
+			want = []string{"M01-first.jpg", "M01-4.00.jpg", "M01-last.jpg"}
+			if len(entries.Items) != 4 || dynvalue.Get(entries.Items[1], "attached") != false {
+				t.Fatal("нет отметки о пропуске")
+			}
+		}
+		for i := range images {
+			images[i] = filepath.Base(images[i])
+		}
+		if !reflect.DeepEqual(images, want) || problem == "" {
+			t.Fatalf("%s: %v, %s", broken, images, problem)
+		}
 	}
 }

@@ -290,7 +290,18 @@ func (r *goldenRun) create() *Workflow {
 		IsScenarioApproved: func(string) bool { return r.config.ScenarioApproved },
 		IsPackageBusy:      func(string, string) bool { return r.config.PackageBusy },
 		ExtractFrame:       fakeExtractFrame,
+		ProbeVideo:         fakeShotProbe,
 	})
+}
+
+// fakeShotProbe даёт длительность монтажей M01 и M02 образца (240 и 120 кадров при 30 кадрах/с).
+// В тестовых видео лежат текстовые заглушки, ffprobe для них не вызывается.
+func fakeShotProbe(_ context.Context, video string) (EditProbe, error) {
+	seconds := 8.0
+	if filepath.Base(filepath.Dir(video)) == "M02" {
+		seconds = 4
+	}
+	return EditProbe{Seconds: seconds}, nil
 }
 
 // fakeExtractFrame — кадр без FFmpeg: файл с подписью видео и позиции, чтобы эталон не зависел
@@ -357,10 +368,11 @@ func (r *goldenRun) compareAttachedFrames(t *testing.T, label string, start agen
 	t.Helper()
 	var context struct {
 		AttachedFrames []struct {
-			ID       string `json:"id"`
-			Shot     string `json:"shot"`
-			Position string `json:"position"`
-			Attached bool   `json:"attached"`
+			ID       string  `json:"id"`
+			Shot     string  `json:"shot"`
+			Position string  `json:"position"`
+			Seconds  float64 `json:"seconds"`
+			Attached bool    `json:"attached"`
 		} `json:"attachedFrames"`
 	}
 	if err := json.Unmarshal([]byte(start.Context), &context); err != nil || context.AttachedFrames == nil {
@@ -373,6 +385,8 @@ func (r *goldenRun) compareAttachedFrames(t *testing.T, label string, start agen
 		}
 		if frame.ID != "" {
 			names = append(names, "frame-"+frame.ID+".jpg")
+		} else if frame.Position == "middle" {
+			names = append(names, frame.Shot+"-"+strconv.FormatFloat(frame.Seconds, 'f', 2, 64)+".jpg")
 		} else {
 			names = append(names, frame.Shot+"-"+frame.Position+".jpg")
 		}

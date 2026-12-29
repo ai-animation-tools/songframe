@@ -37,7 +37,7 @@ func TestSkills(t *testing.T) {
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256([]byte(text))
-	if got := hex.EncodeToString(sum[:]); got != "0670c025b9a55bb9f2f33ad3b4a066cd95131bf4521c18b59f9eb7db2fac73a0" {
+	if got := hex.EncodeToString(sum[:]); got != "62dc169663718cd1f5c78e85c6917e8576d97e10f3c8c5a36b939b9554ee6626" {
 		t.Errorf("ai-clip-scenario/SKILL.md: SHA-256 %s", got)
 	}
 	if _, err := Skill("missing"); err == nil {
@@ -50,9 +50,9 @@ func TestSkills(t *testing.T) {
 // самого раздела дополнительно сверяют эталоны промптов (internal/providers, TestGuidesGolden).
 func TestProviderDocs(t *testing.T) {
 	want := map[[2]string]string{
-		{"image", "kling"}:  "be825a37b9f888ea2d444127b8b7aa54757f0f4e0f439a24eac2f9e1ccb23465",
+		{"image", "kling"}:  "054ac299475e5e6e3c6a45d8f838ee6daf146fa9fe5c641ebbc157bb44c958d5",
 		{"image", "codex"}:  "137ab92cc4b6e3cc9bf1192fa724c1ad571d620167f3858b6c6ee7aaa7b7eed2",
-		{"video", "kling"}:  "568ee709a5b125ed42f0ff023033e3196f118d921e29a2d7acb6b2bb80099b5d",
+		{"video", "kling"}:  "3bb37fc4aad6cef8eec89120df32217580ba3cec0e5b0b0013b54fadd95a08f2",
 		{"video", "manual"}: "6368a119640865dd1b9c09062bd5efd7f5fe7434650cf5d916e023fe6b05ab1f",
 	}
 	for key, digest := range want {

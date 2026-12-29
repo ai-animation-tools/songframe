@@ -2,7 +2,6 @@ package scenarioworkflow
 
 import (
 	"bytes"
-	"os"
 	"strings"
 	"testing"
 
@@ -37,16 +36,12 @@ func TestStoryTaskWithoutTiming(t *testing.T) {
 		data, err := dynvalue.Parse([]byte(task.Context))
 		get := func(keys ...string) any { return dynvalue.GetPath(data, keys...) }
 		if err != nil || get("idea") != "  Встреча на остановке\n" || get("lyrics") != "[Куплет]\nСлышен гул трамвая\n" ||
-			get("previousParts", "1", "cast", "entities", "0", "appearance") != "Пальто" || get("previousParts", "0", "castImages", "0", "attachment") != 1.0 ||
-			len(task.Images) != 4 || strings.Contains(task.Context, a) || strings.Contains(task.Context, b) ||
+			get("previousParts", "1", "cast", "entities", "0", "appearance") != "Пальто" || get("previousParts", "0", "castImages") != dynvalue.Undefined ||
+			len(task.Images) != 0 || strings.Contains(task.Context, a) || strings.Contains(task.Context, b) ||
 			task.Task != "ai-clip-scenario:story" || !strings.Contains(task.Prompt, "previousNotes") {
 			t.Fatal(err, get("idea"), get("lyrics"), len(task.Images), get("previousParts", "1", "title"))
 		}
-		for _, path := range task.Images {
-			if data, err := os.ReadFile(path); err != nil || !bytes.HasPrefix(data, []byte{255, 216}) {
-				t.Fatal("нет вложения", err)
-			}
-		}
+
 		if input.RevisionID == "" && get("previous") != dynvalue.Undefined {
 			t.Fatal("чужое предложение")
 		}

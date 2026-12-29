@@ -11,6 +11,7 @@ export const agentsTexts = {
   invalidInput: 'Неверные параметры задания.',
   inputRequired: 'Укажите проект, задачу и промпт.',
   invalidInputSize: 'Неверный путь или слишком большой текст задания.',
+  scenarioInputTooLarge: 'Текст сценарного задания с инструкциями проекта превышает 1 МиБ. Сократите материалы задания или инструкции проекта.',
   imageAttachmentsInvalid: 'Вложения должны быть существующими непустыми файлами PNG или JPEG с абсолютными путями.',
   imageAttachmentsTooLarge: 'Допускается до 64 изображений, до 5 МиБ каждое и до 20 МиБ суммарно.',
   claudeInputTooLarge:

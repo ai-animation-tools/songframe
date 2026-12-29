@@ -27,7 +27,7 @@ func (w *Workflow) readProposalBasis(root, pass string) (*proposalBasis, error) 
 }
 
 // proposalSnapshot разделяет чтение текущего проекта и предыдущих клипов.
-func (w *Workflow) proposalSnapshot(root, pass string, previews bool) (*proposalBasis, error) {
+func (w *Workflow) proposalSnapshot(root, pass string, verifyImages bool) (*proposalBasis, error) {
 	b := &proposalBasis{pass: pass}
 	var current *storyInputs
 	var err error
@@ -35,14 +35,11 @@ func (w *Workflow) proposalSnapshot(root, pass string, previews bool) (*proposal
 	case "story", "cast":
 		if pass == "cast" {
 			b.cast = &castInputs{}
-			if previews {
-				b.cast.originals = make(map[string][]byte)
-			}
 		}
 		current, err = w.readEarlyInputs(root, b.cast)
 	case "scenes", "revise", "bounds", "check":
 		b.plans = &scenesInputs{}
-		current, err = w.readScenesCurrent(root, b.plans, previews)
+		current, err = w.readScenesCurrent(root, b.plans, pass)
 		b.cast = b.plans.cast
 	default:
 		return nil, errors.New(textWorkflowInvalidStart)
@@ -51,7 +48,7 @@ func (w *Workflow) proposalSnapshot(root, pass string, previews bool) (*proposal
 		return nil, err
 	}
 	if current != nil {
-		b.story, err = current.withPrevious(previews)
+		b.story, err = current.withPrevious(verifyImages)
 		if err != nil {
 			return nil, err
 		}
@@ -154,10 +151,10 @@ func (w *Workflow) recordProposal(root string, basis *proposalBasis, jobID strin
 	return writePending(root, state)
 }
 
-// checkedBasis возвращает тот же снимок, который прошёл сверку. Для
-// повторного задания он уже содержит готовые вложения.
-func (w *Workflow) checkedBasis(root string, stored *dynvalue.Object, previews bool) (*proposalBasis, error) {
-	b, err := w.proposalSnapshot(root, optionalString(dynvalue.GetPath(stored, "proposal", "pass")), previews)
+// checkedBasis возвращает тот же снимок, который прошёл сверку.
+// Вложения выбираются отдельно для каждой отправки.
+func (w *Workflow) checkedBasis(root string, stored *dynvalue.Object, verifyImages bool) (*proposalBasis, error) {
+	b, err := w.proposalSnapshot(root, optionalString(dynvalue.GetPath(stored, "proposal", "pass")), verifyImages)
 	if err != nil {
 		return nil, err
 	}

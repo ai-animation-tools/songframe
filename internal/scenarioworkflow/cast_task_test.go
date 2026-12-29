@@ -1,7 +1,6 @@
 package scenarioworkflow
 
 import (
-	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -48,14 +47,10 @@ func TestCastTaskBeforeTiming(t *testing.T) {
 		task := agents.inputs[len(agents.inputs)-1]
 		data, err := dynvalue.Parse([]byte(task.Context))
 		get := func(keys ...string) any { return dynvalue.GetPath(data, keys...) }
-		if err != nil || task.Task != "ai-clip-scenario:cast" || !strings.Contains(task.Prompt, "previousNotes") || get("idea") != "  Встреча на остановке\n" || get("scenes", "story", "outline", "episodes", "0", "action") != "Друг выходит из вагона." || get("previousParts", "0", "cast", "entities", "0", "appearance") != "Пальто" || get("references", "0", "id") != "guest" || len(task.Images) != 5 || get("castImages", "0", "attachment") != 5.0 || get("cast", "entities", "1") != dynvalue.Undefined {
+		if err != nil || task.Task != "ai-clip-scenario:cast" || !strings.Contains(task.Prompt, "previousNotes") || get("idea") != "  Встреча на остановке\n" || get("scenes", "story", "outline", "episodes", "0", "action") != "Друг выходит из вагона." || get("previousParts", "0", "cast", "entities", "0", "appearance") != "Пальто" || get("references", "0", "id") != "guest" || len(task.Images) != 0 || get("castImages", "0", "attachment") != dynvalue.Undefined || get("cast", "entities", "1") != dynvalue.Undefined {
 			t.Fatal(err, len(task.Images), get("references", "0", "id"), get("castImages", "0", "attachment"))
 		}
-		for _, path := range task.Images {
-			if data, err := os.ReadFile(path); err != nil || !bytes.HasPrefix(data, []byte{255, 216}) {
-				t.Fatal(err)
-			}
-		}
+
 		return data
 	}
 	run("")

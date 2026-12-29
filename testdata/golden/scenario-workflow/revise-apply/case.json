@@ -1179,8 +1179,8 @@
           "task": "ai-clip-scenario:revise",
           "permissions": "read-only",
           "inputHashes": {
-            "prompt": "515c9a63c77404d790ddebd56d73cb2f6f3dbed7dcec8f2661facda953b88c9a",
-            "context": "577ec4ed7785b0c8941c755f50473ad6313c6512e03c3c4ff9c0618f13ced6b2"
+            "prompt": "2a649aaa48d0aba82ee56037e8f3b0b2750736708e85cf98a498e81bbe0dfc4d",
+            "context": "6e26458a279bad8708fa2cc6ee06b8e27d073523beabc28a64bcffd983c36abd"
           },
           "status": "running",
           "phase": "работает",
@@ -2353,8 +2353,8 @@
           "task": "ai-clip-scenario:revise",
           "permissions": "read-only",
           "inputHashes": {
-            "prompt": "515c9a63c77404d790ddebd56d73cb2f6f3dbed7dcec8f2661facda953b88c9a",
-            "context": "577ec4ed7785b0c8941c755f50473ad6313c6512e03c3c4ff9c0618f13ced6b2"
+            "prompt": "2a649aaa48d0aba82ee56037e8f3b0b2750736708e85cf98a498e81bbe0dfc4d",
+            "context": "6e26458a279bad8708fa2cc6ee06b8e27d073523beabc28a64bcffd983c36abd"
           },
           "status": "completed",
           "phase": "работает",
@@ -3514,8 +3514,8 @@
           "task": "ai-clip-scenario:revise",
           "permissions": "read-only",
           "inputHashes": {
-            "prompt": "515c9a63c77404d790ddebd56d73cb2f6f3dbed7dcec8f2661facda953b88c9a",
-            "context": "577ec4ed7785b0c8941c755f50473ad6313c6512e03c3c4ff9c0618f13ced6b2"
+            "prompt": "2a649aaa48d0aba82ee56037e8f3b0b2750736708e85cf98a498e81bbe0dfc4d",
+            "context": "6e26458a279bad8708fa2cc6ee06b8e27d073523beabc28a64bcffd983c36abd"
           },
           "status": "completed",
           "phase": "работает",
@@ -4675,8 +4675,8 @@
           "task": "ai-clip-scenario:revise",
           "permissions": "read-only",
           "inputHashes": {
-            "prompt": "515c9a63c77404d790ddebd56d73cb2f6f3dbed7dcec8f2661facda953b88c9a",
-            "context": "577ec4ed7785b0c8941c755f50473ad6313c6512e03c3c4ff9c0618f13ced6b2"
+            "prompt": "2a649aaa48d0aba82ee56037e8f3b0b2750736708e85cf98a498e81bbe0dfc4d",
+            "context": "6e26458a279bad8708fa2cc6ee06b8e27d073523beabc28a64bcffd983c36abd"
           },
           "status": "completed",
           "phase": "работает",

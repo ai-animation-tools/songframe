@@ -72,10 +72,9 @@ type InputEncoder interface {
 	Input(prompt string, images []Image) (string, error)
 }
 
-// OversizeHandler — адаптер, CLI которого печатает служебные события длиннее предела строки JSONL.
-// Oversize получает начало такой строки (до oversizePrefix байт): true — событие опознано и
-// пропускается целиком, а вместо разбора применяются возвращённые обновления; false — строка
-// остаётся ошибкой OUTPUT_LIMIT. Без обработчика длинная строка всегда ошибка.
+// OversizeHandler опознаёт длинные служебные события по первым oversizePrefix байтам.
+// При true строка пропускается целиком, вместо разбора применяются возвращённые обновления.
+// При false для неё действует предел строки JSONL выбранного задания.
 type OversizeHandler interface {
 	Oversize(prefix []byte) ([]Update, bool)
 }
@@ -256,21 +255,45 @@ func (a *claudeAdapter) Args(config Settings, version string, mode Mode, images 
 func (a *claudeAdapter) Input(prompt string, images []Image) (string, error) {
 	input := prompt
 	if len(images) > 0 {
-		content := &dynvalue.Array{Items: []any{object2("type", "text", "text", prompt)}}
-		for _, image := range images {
-			source := object2("type", "base64", "media_type", image.MediaType)
-			source.Set("data", base64.StdEncoding.EncodeToString(image.Data))
-			content.Items = append(content.Items, object2("type", "image", "source", source))
-		}
-		message := object2("role", "user", "content", content)
-		envelope := object2("type", "user", "message", message)
-		envelope.Set("parent_tool_use_id", nil)
-		input = dynvalue.Stringify(envelope) + "\n"
+		input = claudeEnvelope(prompt, images)
 	}
 	if len(input) > claudeInputLimit {
 		return "", agentError(CodeInvalidInput, textClaudeInputTooLarge)
 	}
 	return input, nil
+}
+
+// validateScenarioAttachments проверяет stdin до регистрации задания. В JSON символы
+// base64 не требуют экранирования, поэтому достаточно измерить оболочку с пустыми
+// данными и прибавить длины будущих строк. Сами вложения кодируются один раз в Input.
+func validateScenarioAttachments(provider, prompt string, images []Image) error {
+	if provider != Claude || len(images) == 0 {
+		return nil
+	}
+	headers := make([]Image, len(images))
+	size := 0
+	for i, image := range images {
+		headers[i].MediaType = image.MediaType
+		size += base64.StdEncoding.EncodedLen(len(image.Data))
+	}
+	if size+len(claudeEnvelope(prompt, headers)) > claudeInputLimit {
+		return agentError(CodeInvalidInput, textClaudeInputTooLarge)
+	}
+	return nil
+}
+
+// claudeEnvelope собирает одну строку stream-json вместе с завершающим LF.
+func claudeEnvelope(prompt string, images []Image) string {
+	content := &dynvalue.Array{Items: []any{object2("type", "text", "text", prompt)}}
+	for _, image := range images {
+		source := object2("type", "base64", "media_type", image.MediaType)
+		source.Set("data", base64.StdEncoding.EncodeToString(image.Data))
+		content.Items = append(content.Items, object2("type", "image", "source", source))
+	}
+	message := object2("role", "user", "content", content)
+	envelope := object2("type", "user", "message", message)
+	envelope.Set("parent_tool_use_id", nil)
+	return dynvalue.Stringify(envelope) + "\n"
 }
 
 // object2 — объект с двумя ключами в заданном порядке.

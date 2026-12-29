@@ -1215,8 +1215,8 @@
           "task": "ai-clip-scenario:revise",
           "permissions": "read-only",
           "inputHashes": {
-            "prompt": "515c9a63c77404d790ddebd56d73cb2f6f3dbed7dcec8f2661facda953b88c9a",
-            "context": "303a83baf5644ffa3f430b0a36eb78d59712332357a5b936011f0f9344112dda"
+            "prompt": "2a649aaa48d0aba82ee56037e8f3b0b2750736708e85cf98a498e81bbe0dfc4d",
+            "context": "793a2ac160878a47dd7a7e28c73b4659f50710bb28a6446f91dbf984fb86773a"
           },
           "status": "running",
           "phase": "работает",
@@ -2390,8 +2390,8 @@
           "task": "ai-clip-scenario:revise",
           "permissions": "read-only",
           "inputHashes": {
-            "prompt": "515c9a63c77404d790ddebd56d73cb2f6f3dbed7dcec8f2661facda953b88c9a",
-            "context": "303a83baf5644ffa3f430b0a36eb78d59712332357a5b936011f0f9344112dda"
+            "prompt": "2a649aaa48d0aba82ee56037e8f3b0b2750736708e85cf98a498e81bbe0dfc4d",
+            "context": "793a2ac160878a47dd7a7e28c73b4659f50710bb28a6446f91dbf984fb86773a"
           },
           "status": "completed",
           "phase": "работает",

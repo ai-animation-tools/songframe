@@ -40,6 +40,10 @@ func agentError(code, detail string) *Error { return &Error{Code: code, Detail: 
 // DefaultLineBytes — предел одной строки JSONL (256 КиБ).
 const DefaultLineBytes = 256 * 1024
 
+// ScenarioLineBytes вмещает ответ даже при шести байтах на символ ASCII (\uXXXX)
+// и оставляет 64 КиБ на оболочку события CLI.
+const ScenarioLineBytes = 6*ScenarioResultLimit + 64*1024
+
 // oversizePrefix — сколько начальных байтов слишком длинной строки получает Oversize для решения:
 // хватает на тип события и первый блок содержимого, а остаток строки не накапливается.
 const oversizePrefix = 1024
@@ -53,9 +57,8 @@ type JSONLines struct {
 	onValue   func(value *dynvalue.Object) error
 	lineBytes int
 	pending   []byte
-	// Oversize решает по началу строки длиннее предела, можно ли её пропустить: true — строка
-	// отбрасывается до перевода строки без накопления, false — ошибка OUTPUT_LIMIT. Без обработчика
-	// любая длинная строка — ошибка. Так CLI, повторяющий в выводе прочитанные файлы, не обрывает задание.
+	// Oversize опознаёт длинные служебные строки. Для них порог пропуска не растёт
+	// вместе с пределом ответа: повторно выведенные файлы не занимают общий бюджет.
 	Oversize func(prefix []byte) (bool, error)
 	// skipping — остаток пропускаемой строки ещё не дочитан до перевода строки.
 	skipping bool
@@ -79,56 +82,44 @@ func (p *JSONLines) Skipped() int { return p.skipped }
 func (p *JSONLines) Push(chunk []byte) error {
 	for len(chunk) > 0 {
 		end := bytes.IndexByte(chunk, '\n')
+		part := chunk
+		if end >= 0 {
+			part = chunk[:end]
+			chunk = chunk[end+1:]
+		}
+		line := part
+		if !p.skipping {
+			line = append(p.pending, part...)
+			threshold := min(p.lineBytes, DefaultLineBytes)
+			// Решение принимается один раз, в момент пересечения порога.
+			if len(p.pending) <= threshold && len(line) > threshold && p.Oversize != nil {
+				skip, err := p.Oversize(line[:min(len(line), oversizePrefix)])
+				if err != nil {
+					return err
+				}
+				p.skipping = skip
+			}
+		}
+		p.pending = nil
 		if p.skipping {
+			p.skipped += len(line)
 			if end < 0 {
-				p.skipped += len(chunk)
 				return nil
 			}
-			p.skipped += end + 1
+			p.skipped++
 			p.skipping = false
-			chunk = chunk[end+1:]
 			continue
+		}
+		if len(line) > p.lineBytes {
+			return agentError(CodeOutputLimit, textLineTooLarge)
 		}
 		if end < 0 {
-			p.pending = append(p.pending, chunk...)
-			if len(p.pending) <= p.lineBytes {
-				return nil
-			}
-			// Строка уже длиннее предела: решение принимается сразу, остаток не копится.
-			line := p.pending
-			p.skipped += len(line)
-			p.pending, p.skipping = nil, true
-			return p.oversize(line)
-		}
-		line := append(p.pending, chunk[:end]...)
-		p.pending = nil
-		chunk = chunk[end+1:]
-		if len(line) > p.lineBytes {
-			p.skipped += len(line) + 1
-			if err := p.oversize(line); err != nil {
-				return err
-			}
-			continue
+			p.pending = line
+			return nil
 		}
 		if err := p.parse(line); err != nil {
 			return err
 		}
-	}
-	return nil
-}
-
-// oversize применяет Oversize к началу строки длиннее предела; без обработчика или при отказе
-// пропустить — ошибка OUTPUT_LIMIT без текста строки.
-func (p *JSONLines) oversize(line []byte) error {
-	if p.Oversize == nil {
-		return agentError(CodeOutputLimit, textLineTooLarge)
-	}
-	skip, err := p.Oversize(line[:min(len(line), oversizePrefix)])
-	if err != nil {
-		return err
-	}
-	if !skip {
-		return agentError(CodeOutputLimit, textLineTooLarge)
 	}
 	return nil
 }

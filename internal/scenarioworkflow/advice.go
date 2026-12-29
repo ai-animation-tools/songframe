@@ -318,13 +318,14 @@ func (w *Workflow) StartAdvice(project string) (AdviceView, error) {
 	if err != nil {
 		return AdviceView{}, err
 	}
-	if len(context) > agents.TextLimit {
-		return AdviceView{}, errors.New(textAdviceTooLarge(len(context), agents.TextLimit))
+	prompt := advicePrompt(skill)
+	if size := agents.ScenarioInputSize(prompt, context); size > agents.ScenarioInputLimit {
+		return AdviceView{}, errors.New(textAdviceTooLarge(size, agents.ScenarioInputLimit))
 	}
 	task := AgentStartInput{
 		Project: input.project,
 		Task:    AdviceTask,
-		Prompt:  advicePrompt(skill),
+		Prompt:  prompt,
 		Context: context,
 		Images:  []string{},
 		Place:   &AgentPlace{Page: "cast"},
@@ -417,7 +418,7 @@ func adviceContext(input *inputs, looks AdviceLooks) (string, []string, error) {
 	context.Set("idea", idea)
 	context.Set("lyrics", lyrics)
 	context.Set("cast", nullable(castValue))
-	context.Set("scenes", nullable(scenes))
+	context.Set("scenes", adviceScenes(scenes))
 	context.Set("facts", &dynvalue.Array{Items: factList})
 	if looks.Limit > 0 {
 		value := dynvalue.NewObject()

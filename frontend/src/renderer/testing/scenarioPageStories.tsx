@@ -2,6 +2,7 @@
 import { useSyncExternalStore, type ReactElement } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { Link, Paper, Stack, Typography } from '@mui/material';
+import { agentsTexts } from '@shared/texts/agents';
 import { hasCastImage } from '../scenarioSteps';
 import type { SchemesFile } from '@shared/schemes';
 import type { ViewFrame } from '@shared/viewframe';
@@ -1242,7 +1243,7 @@ export function scenarioPageOptions({
             validate(project);
             if (!failedStart && (failStartOnce === true || (failStartOnce === 'revision' && revisionId))) {
               failedStart = true;
-              throw new Error('Не удалось запустить доработку. Повторите запуск.');
+              throw new Error(pass === 'scenes' && revisionId ? agentsTexts.scenarioInputTooLarge : 'Не удалось запустить доработку. Повторите запуск.');
             }
             const view = model.workflow;
             const history = revisionHistory();

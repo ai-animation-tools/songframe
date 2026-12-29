@@ -17,7 +17,6 @@ type castInputs struct {
 	references any
 	images     *dynvalue.Array
 	available  *dynvalue.Array
-	originals  map[string][]byte
 	seed       *dynvalue.Object
 }
 
@@ -26,7 +25,7 @@ type castInputs struct {
 func (c *castInputs) readImages(project string, manifest *dynvalue.Object) error {
 	c.references = manifest.Value("references")
 	var err error
-	c.images, err = readCastImages(project, c.cards, manifest, c.originals)
+	c.images, err = readCastImages(project, c.cards, manifest, nil)
 	return err
 }
 
@@ -122,7 +121,7 @@ func (c *castInputs) readMaterials(project string, manifest *dynvalue.Object) er
 	if err != nil {
 		return err
 	}
-	c.available, err = readCastImages(project, pool, manifest, c.originals)
+	c.available, err = readCastImages(project, pool, manifest, nil)
 	if err != nil {
 		return err
 	}
@@ -130,6 +129,6 @@ func (c *castInputs) readMaterials(project string, manifest *dynvalue.Object) er
 		c.images = c.available
 		return nil
 	}
-	c.images, err = readCastImages(project, c.cards, manifest, c.originals)
+	c.images, err = readCastImages(project, c.cards, manifest, nil)
 	return err
 }

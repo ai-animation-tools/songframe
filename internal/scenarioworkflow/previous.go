@@ -4,12 +4,12 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"image"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"songframe/internal/dynvalue"
-	"songframe/internal/mediafile"
 	"songframe/internal/projectfs"
 	"songframe/internal/scenario"
 	"songframe/internal/scenarioapply"
@@ -67,9 +67,6 @@ type previousSource struct {
 	Part      scenario.PreviousPart
 	Materials *dynvalue.Object
 	Digest    string
-	// Images — копии по пути внутри source этого клипа. Одинаковые пути в
-	// разных частях независимы, повторный выбор в одной части делит копию.
-	Images map[string][]byte
 }
 
 // readPreviousParts сохраняет порядок автора и область имён каждого клипа.
@@ -79,8 +76,8 @@ func readPreviousParts(project string, folders []PreviousFolder) ([]previousSour
 }
 
 // previousSnapshots при опросе сверяет байты тех же оригиналов без повторного
-// декодирования и сжатия JPEG. Вложения нужны только при сборе материалов.
-func previousSnapshots(project string, folders []PreviousFolder, previews bool) ([]previousSource, error) {
+// декодирования. При выборе и запуске проверяем читаемость оригиналов.
+func previousSnapshots(project string, folders []PreviousFolder, verifyImages bool) ([]previousSource, error) {
 	result := make([]previousSource, 0, len(folders))
 	if len(folders) == 0 {
 		return result, nil
@@ -91,7 +88,7 @@ func previousSnapshots(project string, folders []PreviousFolder, previews bool) 
 	}
 	seen := make([]os.FileInfo, 0, len(folders))
 	for i, folder := range folders {
-		source, info, err := readPreviousSource(folder, current, seen, previews)
+		source, info, err := readPreviousSource(folder, current, seen, verifyImages)
 		if err != nil {
 			label := folder.Part.Title
 			if label == "" {
@@ -107,7 +104,7 @@ func previousSnapshots(project string, folders []PreviousFolder, previews bool) 
 
 // readPreviousSource сверяет сами папки, включая ссылки и разное написание
 // одного пути. Обычное открытие проекта запустило бы восстановление журналов.
-func readPreviousSource(folder PreviousFolder, current os.FileInfo, seen []os.FileInfo, previews bool) (previousSource, os.FileInfo, error) {
+func readPreviousSource(folder PreviousFolder, current os.FileInfo, seen []os.FileInfo, verifyImages bool) (previousSource, os.FileInfo, error) {
 	if !filepath.IsAbs(folder.Path) {
 		return previousSource{}, nil, errors.New("Выберите папку этого клипа заново.")
 	}
@@ -127,35 +124,29 @@ func readPreviousSource(folder PreviousFolder, current os.FileInfo, seen []os.Fi
 	if err != nil {
 		return previousSource{}, nil, err
 	}
-	source, err := capturePreviousSource(root, folder, previews)
+	var originals map[string][]byte
+	if verifyImages {
+		originals = make(map[string][]byte)
+	}
+	source, err := capturePreviousSource(root, folder, originals)
 	if err != nil {
 		return previousSource{}, nil, err
 	}
-	// Оригиналы уже отделены от файлов проекта. Декодируем по одному за
-	// пределами блокировки и оставляем только уменьшенные копии.
-	if err := shrinkMaterials(source.Images); err != nil {
-		return previousSource{}, nil, err
+	// Снимку достаточно отпечатков. Проверяем оригиналы вне блокировки,
+	// не создавая вложений и не сохраняя пиксели в истории.
+	for path, data := range originals {
+		if _, _, err := image.Decode(bytes.NewReader(data)); err != nil {
+			return previousSource{}, nil, fmt.Errorf("source/%s: %w", path, err)
+		}
 	}
 	source.Digest = digestText(scenario.Encode(source.Materials))
 	return source, info, nil
 }
 
-// shrinkMaterials готовит одинаковые вложения текущего и предыдущих проектов.
-func shrinkMaterials(images map[string][]byte) error {
-	for path, data := range images {
-		preview, err := mediafile.ShrinkJPEGFrom(bytes.NewReader(data), checkImageSide, checkImageQuality)
-		if err != nil {
-			return fmt.Errorf("source/%s: %w", path, err)
-		}
-		images[path] = preview
-	}
-	return nil
-}
-
 // capturePreviousSource читает документы и оригиналы выбранных видов. Журналы
 // в профиле адресуются абсолютным путём, поэтому при выборе через ссылку
 // проверяем и выбранный путь, и фактическую папку под общей блокировкой.
-func capturePreviousSource(root string, folder PreviousFolder, previews bool) (previousSource, error) {
+func capturePreviousSource(root string, folder PreviousFolder, originals map[string][]byte) (previousSource, error) {
 	lock := projectfs.LockProject(root)
 	defer lock.Unlock()
 	paths := []string{root}
@@ -180,10 +171,7 @@ func capturePreviousSource(root string, folder PreviousFolder, previews bool) (p
 		part.Title = marker.Name
 	}
 	source := previousSource{Part: part, Materials: dynvalue.NewObject()}
-	if previews {
-		source.Images = make(map[string][]byte)
-	}
-	if err := source.readDocuments(root); err != nil {
+	if err := source.readDocuments(root, originals); err != nil {
 		return previousSource{}, err
 	}
 	return source, nil
@@ -209,7 +197,7 @@ func readStoryScenes(project string) (any, []byte, error) {
 // readDocuments берёт историю из сохранённых документов выбранной части.
 // Автор сам определяет готовность клипа. Утверждения и приёмка планов
 // не должны менять снимок, если материалы истории остались прежними.
-func (source *previousSource) readDocuments(root string) error {
+func (source *previousSource) readDocuments(root string, originals map[string][]byte) error {
 	materials := source.Materials
 	manifest, err := sources.DescriptionManifest(root)
 	if err != nil {
@@ -235,7 +223,7 @@ func (source *previousSource) readDocuments(root string) error {
 	if view, ok := schemes.AgentView(root); ok {
 		materials.Set("schemes", view)
 	}
-	images, err := readCastImages(root, cards, manifest, source.Images)
+	images, err := readCastImages(root, cards, manifest, originals)
 	if err != nil {
 		return err
 	}
@@ -260,7 +248,7 @@ func readStoryCast(root string, manifest any) (any, error) {
 // readCastImages берёт выбор из карточек. Описание уже перенесено в appearance.
 // Подпись чипа зависит даже от числа невыбранных вариантов в описи, поэтому
 // в снимок входят только собственные сведения выбранного изображения.
-// Оригиналы оставляем только для подготовки вложений предыдущей части.
+// Оригиналы оставляем только для проверки целостности предыдущей части.
 func readCastImages(root string, cards, manifest any, originals map[string][]byte) (*dynvalue.Array, error) {
 	images := castImageList(cards, manifest)
 	items := make([]any, 0, len(images))

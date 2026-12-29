@@ -121,7 +121,7 @@ func (w *Workflow) prepareCheckImages(project string, images []checkImage, budge
 			unreadable = append(unreadable, item.path)
 			continue
 		}
-		if len(payload) > checkImageFileMax || used+len(payload) > budget {
+		if !imageFits(count, len(payload), budget-used) {
 			skipped++
 			continue
 		}

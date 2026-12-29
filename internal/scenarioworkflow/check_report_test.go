@@ -65,13 +65,13 @@ func TestCheckTooLarge(t *testing.T) {
 	writeRevisionScenes(t, project, scenes)
 	w := runFixCheck(t, project)
 	agent := w.options.Agents.(*fakeAgents)
-	base := len(agent.inputs[0].Context) - len(short)
-	const limit = agents.TextLimit
+	base := agents.ScenarioInputSize(agent.inputs[0].Prompt, agent.inputs[0].Context) - len(short)
+	const limit = agents.ScenarioInputLimit
 	if base >= limit {
 		t.Fatalf("нет места для действия: %d байт", base)
 	}
 	exact := strings.Repeat("x", limit-base)
-	for _, action := range []string{strings.Repeat("Длинное действие. ", 20000), exact + "x"} {
+	for _, action := range []string{strings.Repeat("Длинное действие. ", 40000), exact + "x"} {
 		first.Set("action", action)
 		writeRevisionScenes(t, project, scenes)
 		want := checkTooLarge{base + len(action), limit}
@@ -84,7 +84,7 @@ func TestCheckTooLarge(t *testing.T) {
 			t.Fatalf("потерян прежний отчёт или повтор проверки: %v %+v", err, view)
 		}
 		for _, n := range []int{want.size, limit} {
-			if !strings.Contains(want.Error(), strconv.Itoa(n/1024)) {
+			if !strings.Contains(want.Error(), strconv.Itoa(n)) {
 				t.Fatalf("не показан размер или предел: %v", want)
 			}
 		}
@@ -92,7 +92,7 @@ func TestCheckTooLarge(t *testing.T) {
 	first.Set("action", exact)
 	writeRevisionScenes(t, project, scenes)
 	view, err := w.StartCheck(project)
-	if err != nil || view.Status != CheckRunning || view.CanStart || agent.starts != 2 || len(agent.inputs) != 2 || len(agent.inputs[1].Context) != limit {
+	if err != nil || view.Status != CheckRunning || view.CanStart || agent.starts != 2 || len(agent.inputs) != 2 || agents.ScenarioInputSize(agent.inputs[1].Prompt, agent.inputs[1].Context) != limit {
 		t.Fatalf("запуск на пределе: %v, статус %s, вызовов %d", err, view.Status, agent.starts)
 	}
 }

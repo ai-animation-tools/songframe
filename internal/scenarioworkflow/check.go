@@ -372,8 +372,7 @@ func reportTree(report CheckReport) *dynvalue.Object {
 	return tree
 }
 
-// checkTooLarge хранит точный размер контекста и предел в байтах.
-// Только сообщение округляет их до целых килобайт.
+// checkTooLarge хранит точный размер задания и предел в байтах.
 type checkTooLarge struct{ size, limit int }
 
 func (e checkTooLarge) Error() string { return textCheckTooLarge(e.size, e.limit) }
@@ -439,8 +438,12 @@ func (w *Workflow) startCheck(project string) (string, error) {
 	if !initial.hashes.matches(current.hashes) {
 		return "", errors.New(textInputsChanged)
 	}
-	if len(context) > agents.TextLimit {
-		return "", checkTooLarge{len(context), agents.TextLimit}
+	prompt := checkPrompt(skill)
+	if basis != nil {
+		prompt += storyConstraints
+	}
+	if size := agents.ScenarioInputSize(prompt, context); size > agents.ScenarioInputLimit {
+		return "", checkTooLarge{size, agents.ScenarioInputLimit}
 	}
 	attachments := []string{}
 	for _, image := range images {
@@ -451,7 +454,7 @@ func (w *Workflow) startCheck(project string) (string, error) {
 	task := AgentStartInput{
 		Project: initial.project,
 		Task:    checkTask,
-		Prompt:  checkPrompt(skill),
+		Prompt:  prompt,
 		Context: context,
 		Images:  attachments,
 		Place:   &AgentPlace{Page: "scenario"},
@@ -470,7 +473,6 @@ func (w *Workflow) startCheck(project string) (string, error) {
 	doc.Set("hashes", checkHashes(initial).object())
 	if basis != nil {
 		doc.Set("sources", basis.sourceHashes().object())
-		task.Prompt += storyConstraints
 	}
 	doc.Set("report", nil)
 	doc.Set("message", nil)
@@ -585,7 +587,9 @@ func checkContext(initial *inputs, images []checkImage, imagesProblem string, ac
 	context := dynvalue.NewObject()
 	context.Set("mode", "report")
 	if basis != nil {
-		basis.storyContext(context)
+		context.Set("previousParts", basis.historyParts())
+		addTaskSchemes(context, initial.project)
+		scenes = storyFields(scenes, "logline", "fps", "visual_direction", "sequences", "scenes", "references")
 	}
 	context.Set("idea", idea)
 	context.Set("lyrics", lyrics)

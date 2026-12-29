@@ -9,11 +9,11 @@ import (
 	"songframe/resources"
 )
 
-const storyConstraints = "\nУчитывай идею, сюжет, связи и последствия прошлых частей previousParts в порядке автора. Различай локальные ID разных частей. Не меняй сюжет и состав, соблюдай границы задания."
+const storyConstraints = "\nУчитывай previousParts в порядке автора. Коды и имена локальны, сходство не доказывает тождество. Сверяй события по действиям и изменениям состояния, различай знания зрителя и героев. ending показывает возможный стык и источники значений. При смене времени не переноси позу автоматически. Для воспоминания найди исходный эпизод и его линию state_from. Укажи существенные пробелы, соблюдай границы задания."
 
 // planTask использует те же правила постановки, что и обычный сценарий.
 // Для продолжения основа содержит окна вместо уже утверждённых частей.
-func (w *Workflow) planTask(b *proposalBasis, r *revisionInput) (AgentStartInput, error) {
+func (w *Workflow) planTask(b *proposalBasis, r *revisionInput, paths []string) (AgentStartInput, error) {
 	p := b.plans
 	base, err := p.planScaffold(b.story.current.lyrics)
 	if err != nil {
@@ -38,33 +38,35 @@ func (w *Workflow) planTask(b *proposalBasis, r *revisionInput) (AgentStartInput
 		return AgentStartInput{}, errors.New("Не найдены правила состояний планов.")
 	}
 	prompt += "\nСмена плана имеет причину:" + cuts + "## Состояние героев и мира" + states
-	parts, images, files, err := w.storyMaterials(b)
+	images, files, err := w.taskImages(b, paths)
 	if err != nil {
 		return AgentStartInput{}, err
 	}
-	ctx, err := proposalContext(p.inputs, "scenes", nil, "", base)
-	if err != nil {
-		return AgentStartInput{}, err
-	}
-	ctx.Delete("treatment")
-	prev := &dynvalue.Array{Items: []any{}}
-	for _, part := range parts {
-		prev.Items = append(prev.Items, part)
-	}
-	ctx.Set("previousParts", prev)
+	// Используем тексты именно того снимка, по которому построены окна.
+	ctx := dynvalue.NewObject()
+	ctx.Set("mode", "proposal")
+	ctx.Set("pass", b.pass)
+	ctx.Set("idea", b.story.current.idea)
+	ctx.Set("lyrics", b.story.current.lyrics)
+	ctx.Set("fps", float64(p.fps))
+	ctx.Set("timing", p.timing)
+	ctx.Set("cast", p.documents.Cast)
+	addTaskSchemes(ctx, p.project)
+	ctx.Set("scenes", storyFields(base, "logline", "visual_direction", "sequences", "scenes", "references", "fps", "audio", "schema_version"))
+	ctx.Set("previousParts", b.historyParts())
 	ctx.Set("castImages", images)
 	if r != nil {
 		ctx.Set("previous", r.Previous)
 		ctx.Set("previousNotes", stringArray(r.PreviousNotes))
 		ctx.Set("note", r.Note)
 	}
-	return AgentStartInput{Project: p.project, Task: "ai-clip-scenario:scenes", Prompt: prompt, Context: dynvalue.Stringify(ctx), Images: files, Place: &AgentPlace{Page: "scenario"}}, nil
+	return AgentStartInput{Project: p.project, Task: "ai-clip-scenario:scenes", Prompt: prompt + storyConstraints, Context: dynvalue.Stringify(ctx), Images: files, Place: &AgentPlace{Page: "scenario"}}, nil
 }
 
 // lateStory передаёт адресным заданиям сохранённые факты истории.
 // Изображения для проверки по-прежнему отбирает владелец проверки.
 func (w *Workflow) lateStory(input *inputs, pass string) (*proposalBasis, error) {
-	if dynvalue.GetPath(input.documents.Scenes, "story", "outline") == dynvalue.Undefined {
+	if !hasStoryMaterials(input.documents.Scenes, pass) {
 		return nil, nil
 	}
 	b, err := w.proposalSnapshot(input.project, pass, false)
@@ -75,19 +77,6 @@ func (w *Workflow) lateStory(input *inputs, pass string) (*proposalBasis, error)
 		return nil, errors.New(textInputsChanged)
 	}
 	return b, nil
-}
-
-// storyContext сохраняет принадлежность карточек к исходной части.
-func (b *proposalBasis) storyContext(ctx *dynvalue.Object) {
-	parts := &dynvalue.Array{Items: []any{}}
-	for _, source := range b.story.previous {
-		part := source.contextPart()
-		for _, image := range arrayItems(part.Value("castImages")) {
-			image.(*dynvalue.Object).Delete("digest")
-		}
-		parts.Items = append(parts.Items, part)
-	}
-	ctx.Set("previousParts", parts)
 }
 
 // PlanVersion хранит различия ветки отдельно от последствий для производства.

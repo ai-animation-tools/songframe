@@ -1172,7 +1172,7 @@
           "task": "ai-clip-scenario:scenes",
           "permissions": "read-only",
           "inputHashes": {
-            "prompt": "284d7296b670afffda39d4c8c1d12687851b3a398564294514664d5c71ae591f",
+            "prompt": "521da653bf4d507b18795d366cee80a78277747830e324d4e15237ba89ab2614",
             "context": "192c2a697d3d65a569d07d11cf66ce2e142cb9227dfa008d8de9b951021e48dd"
           },
           "status": "running",
@@ -2348,7 +2348,7 @@
           "task": "ai-clip-scenario:scenes",
           "permissions": "read-only",
           "inputHashes": {
-            "prompt": "284d7296b670afffda39d4c8c1d12687851b3a398564294514664d5c71ae591f",
+            "prompt": "521da653bf4d507b18795d366cee80a78277747830e324d4e15237ba89ab2614",
             "context": "192c2a697d3d65a569d07d11cf66ce2e142cb9227dfa008d8de9b951021e48dd"
           },
           "status": "completed",

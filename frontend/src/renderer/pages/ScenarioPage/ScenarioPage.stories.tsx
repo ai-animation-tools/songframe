@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { deferred } from '../../testing/hookHarness';
 import { expect, fireEvent, spyOn, userEvent, waitFor, within } from 'storybook/test';
 import { parseDraft } from '@shared/drafts';
+import { agentsTexts } from '@shared/texts/agents';
 import { sourcesTexts } from '@shared/texts/sources';
 import { componentsTexts } from '@shared/texts/components';
 import { commonTexts } from '@shared/texts/common';
@@ -2887,9 +2888,11 @@ function revisionRoute(pass: 'story' | 'cast' | 'scenes', stale = false): Story 
       await edit('Добавь деталей.\nСохрани финал.');
       if (stale) {
         await confirm(t.send);
-        await expect(await within(screen.getByRole('dialog')).findByText('Не удалось запустить доработку. Повторите запуск.')).toBeVisible();
+        const message = plans ? agentsTexts.scenarioInputTooLarge : 'Не удалось запустить доработку. Повторите запуск.';
+        await expect(await within(screen.getByRole('dialog')).findByText(message)).toBeVisible();
         await expect(screen.getByLabelText(t.note)).toHaveValue('Добавь деталей.\nСохрани финал.');
         await expect(saved()).toEqual(original);
+        if (plans) await fireEvent.change(screen.getByLabelText(t.note), { target: { value: 'Сохрани финал.' } });
       }
       await confirm(t.send);
       await open(2);

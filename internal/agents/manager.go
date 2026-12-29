@@ -25,8 +25,12 @@ import (
 
 // Пределы задания агента; значения входят в поведение, проверяемое эталонами.
 const (
-	// TextLimit — наибольший размер промпта, контекста и результата в байтах UTF-8.
+	// TextLimit — обычный предел промпта, контекста и результата по отдельности, в байтах UTF-8.
 	TextLimit = 256 * 1024
+	// ScenarioInputLimit — весь текст сценарного задания, включая постоянные инструкции проекта.
+	ScenarioInputLimit = 1024 * 1024
+	// ScenarioResultLimit — полный ответ по сценарию после разбора потока CLI.
+	ScenarioResultLimit = 512 * 1024
 	// logLimit — хвост журнала задания в кодовых единицах UTF-16.
 	logLimit = 12000
 	// stderrTail — хвост stderr для классификации сбоя, в кодовых единицах UTF-16.
@@ -146,6 +150,7 @@ type running struct {
 	flush       *time.Timer
 	ended       bool
 	completed   bool
+	previewFull bool // следующие приращения пропускаются до самостоятельного итога CLI
 	outputBytes int
 	// lastNotice — последнее нефатальное уведомление CLI: причина, если процесс завершится без результата.
 	lastNotice string
@@ -377,6 +382,15 @@ func (m *Manager) begin(input StartInput, workDir string, imageConfig *Settings)
 		}
 		instructions = settings.AgentInstructions
 	}
+	prompt := composePrompt(workDir != "", instructions, input.Prompt, input.Context)
+	if err := validatePrompt(input, prompt); err != nil {
+		return Job{}, err
+	}
+	if scenarioTask(input.Task) {
+		if err := validateScenarioAttachments(config.Provider, prompt, images); err != nil {
+			return Job{}, err
+		}
+	}
 	permissions := PermissionsReadOnly
 	if workDir != "" {
 		permissions = PermissionsWorkspaceWrite
@@ -413,7 +427,7 @@ func (m *Manager) begin(input StartInput, workDir string, imageConfig *Settings)
 	m.running[job.ID] = run
 	m.publish(run, EventStarted, nil, "")
 	m.wg.Add(1)
-	go m.launch(run, config, composePrompt(workDir != "", instructions, input.Prompt, input.Context), images, workDir)
+	go m.launch(run, config, prompt, images, workDir)
 	return *job, nil
 }
 
@@ -488,6 +502,10 @@ func (m *Manager) launch(run *running, config Settings, prompt string, images []
 	m.mu.Unlock()
 	m.deliver()
 
+	lineBytes := DefaultLineBytes
+	if scenarioTask(run.job.Task) {
+		lineBytes = ScenarioLineBytes
+	}
 	parser := NewJSONLines(func(value *dynvalue.Object) error {
 		updates, err := adapter.Parse(value)
 		if err != nil {
@@ -499,7 +517,7 @@ func (m *Manager) launch(run *running, config Settings, prompt string, images []
 			}
 		}
 		return nil
-	}, DefaultLineBytes)
+	}, lineBytes)
 	if handler, ok := adapter.(OversizeHandler); ok {
 		parser.Oversize = func(prefix []byte) (bool, error) {
 			updates, skip := handler.Oversize(prefix)
@@ -528,7 +546,13 @@ func (m *Manager) launch(run *running, config Settings, prompt string, images []
 			err = parser.Push(data)
 		}
 		run.outputBytes += len(data) - (parser.Skipped() - skipped)
-		if run.outputBytes > m.options.OutputBytes {
+		// В конце длинного задания даже первый фрагмент служебной строки может
+		// исчерпать остаток. До решения о пропуске не считаем её начало окончательно.
+		pending := 0
+		if lineBytes == ScenarioLineBytes && parser.Oversize != nil && len(parser.pending) <= DefaultLineBytes {
+			pending = len(parser.pending)
+		}
+		if run.outputBytes-pending > m.options.OutputBytes {
 			m.finish(run, StatusFailed, agentError(CodeOutputLimit, textJobOutputLimit))
 			return
 		}
@@ -558,6 +582,11 @@ func (m *Manager) launch(run *running, config Settings, prompt string, images []
 	if !(errors.As(runErr, &exitErr) && exitErr.Signal != "") && result.Code >= 0 {
 		code := result.Code
 		run.job.ExitCode = &code
+	}
+	// Последняя строка могла прийти без LF. Её непропущенные байты уже в outputBytes.
+	if run.outputBytes > m.options.OutputBytes {
+		m.finish(run, StatusFailed, agentError(CodeOutputLimit, textJobOutputLimit))
+		return
 	}
 	if err := parser.Finish(); err != nil {
 		m.fail(run, err)
@@ -653,12 +682,21 @@ func (m *Manager) update(run *running, update Update) error {
 	case UpdateSession:
 		run.job.SessionID = update.ID
 	case UpdateCompleted:
+		if run.previewFull && update.Result == nil {
+			return agentError(CodeOutputLimit, textResultTooLarge)
+		}
 		run.completed = true
 		if update.Result != nil {
 			run.job.Result = Redact(*update.Result)
 		}
 	case UpdateTextDelta:
 		text := Redact(update.Text)
+		// В потоке бывают отдельные комментарии перед итоговым сообщением. При заполнении
+		// предпросмотра дождёмся самостоятельного итога CLI, не вычитая из него комментарии.
+		if run.previewFull || (scenarioTask(run.job.Task) && len(run.job.Result)+len(text) > ScenarioResultLimit) {
+			run.previewFull = true
+			return nil
+		}
 		run.job.Result += text
 		run.job.Phase = phaseReceiving
 		if err := limitResult(run); err != nil {
@@ -695,10 +733,15 @@ func (m *Manager) update(run *running, update Update) error {
 	return nil
 }
 
-// limitResult обрезает слишком большой результат и сообщает OUTPUT_LIMIT: ошибочная запись
-// тоже не раздувает историю. Обрезка по байтам UTF-8; разрезанный символ становится U+FFFD,
-// как при декодировании UTF-8 с заменой.
+// limitResult проверяет собранный ответ отдельно от размера события JSONL. При превышении
+// предела обычного задания остаётся начало ответа. У сценария finish очистит результат.
 func limitResult(run *running) error {
+	if scenarioTask(run.job.Task) {
+		if len(run.job.Result) > ScenarioResultLimit {
+			return agentError(CodeOutputLimit, textResultTooLarge)
+		}
+		return nil
+	}
 	if len(run.job.Result) <= TextLimit {
 		return nil
 	}
@@ -794,6 +837,11 @@ func (m *Manager) finish(run *running, status string, err *Error) {
 	run.job.FinishedAt = &finished
 	run.job.Phase = statusPhase[status]
 	if err != nil {
+		// Превышение общего вывода возможно и после получения финального события.
+		// Частичный ответ или итог такого задания не должен выглядеть предложением.
+		if err.Code == CodeOutputLimit && scenarioTask(run.job.Task) {
+			run.job.Result = ""
+		}
 		run.job.Diagnostic = err.Code
 		run.job.Message = err.Detail
 		m.log(run, err.Error())
@@ -814,15 +862,36 @@ func (m *Manager) finish(run *running, status string, err *Error) {
 	}
 }
 
-// validate — проверка ввода: обязательные строки без \0, абсолютный проект, задача
-// до 120 кодовых единиц UTF-16, промпт и контекст до TextLimit байт.
+// scenarioTask объединяет проходы сценария, их проверку и рекомендацию по видам.
+func scenarioTask(task string) bool {
+	task = dynvalue.Trim(task)
+	return task == "ai-clip-scenario" || strings.HasPrefix(task, "ai-clip-scenario:") || task == "ai-clip-reference-advice"
+}
+
+// ScenarioInputSize — размер задания в байтах UTF-8 для предварительной проверки сборщиком.
+// Постоянные инструкции проекта добавляются и проверяются менеджером перед регистрацией.
+func ScenarioInputSize(prompt, context string) int {
+	return len(composePrompt(false, "", prompt, context))
+}
+
+// validatePrompt сверяет именно тот текст, который пойдёт в CLI, до BeforeStart и истории.
+func validatePrompt(input StartInput, prompt string) error {
+	if scenarioTask(input.Task) && len(prompt) > ScenarioInputLimit {
+		return agentError(CodeInvalidInput, textScenarioInputTooLarge)
+	}
+	return nil
+}
+
+// validate проверяет обязательные поля, путь, имя задания и обычные пределы отдельных полей.
+// Для сценария вместо раздельных пределов действует проверка собранного запроса.
 func validate(input StartInput) error {
 	for _, value := range []string{input.Project, input.Task, input.Prompt} {
 		if dynvalue.Trim(value) == "" || strings.ContainsRune(value, 0) {
 			return agentError(CodeInvalidInput, textInputRequired)
 		}
 	}
-	if !dynvalue.IsAbs(input.Project) || utf16Len(input.Task) > 120 || len(input.Prompt) > TextLimit || len(input.Context) > TextLimit {
+	if !dynvalue.IsAbs(input.Project) || utf16Len(input.Task) > 120 ||
+		(!scenarioTask(input.Task) && (len(input.Prompt) > TextLimit || len(input.Context) > TextLimit)) {
 		return agentError(CodeInvalidInput, textInvalidInputSize)
 	}
 	return nil

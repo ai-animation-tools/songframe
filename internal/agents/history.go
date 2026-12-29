@@ -70,8 +70,10 @@ var (
 	sha256Hex   = regexp.MustCompile(`^[a-f0-9]{64}$`)
 )
 
-// historyLimit — предельный размер записи; больший файл считается повреждённым.
+// historyLimit — предельный размер обычной записи. Сценарий дополнительно вмещает
+// полный ответ с экранированием JSON даже при шести байтах на символ.
 const historyLimit = 1024 * 1024
+const scenarioHistoryLimit = historyLimit + 6*ScenarioResultLimit
 
 // History хранит задания агента в <каталог состояния>/jobs отдельно от общего менеджера заданий.
 // Повреждённая запись сохраняется для разбора и не блокирует остальные задания.
@@ -108,7 +110,7 @@ func (h *History) Read() []Job {
 // декодирует её в Job.
 func readJob(path, name string) (Job, bool) {
 	info, err := os.Stat(path)
-	if err != nil || info.Size() > historyLimit {
+	if err != nil || info.Size() > scenarioHistoryLimit {
 		return Job{}, false
 	}
 	data, err := os.ReadFile(path)
@@ -140,7 +142,7 @@ func readJob(path, name string) (Job, bool) {
 		(permissions == PermissionsReadOnly || permissions == PermissionsWorkspaceWrite) &&
 		sha256Hex.MatchString(text(dynvalue.Get(hashes, "prompt"))) &&
 		sha256Hex.MatchString(text(dynvalue.Get(hashes, "context")))
-	if !valid {
+	if !valid || (info.Size() > historyLimit && !scenarioTask(text(record.Value("task")))) {
 		return Job{}, false
 	}
 	var job Job

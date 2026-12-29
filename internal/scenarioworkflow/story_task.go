@@ -3,9 +3,6 @@ package scenarioworkflow
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
-	"os"
-	"path/filepath"
 
 	"songframe/internal/dynvalue"
 	"songframe/resources"
@@ -13,9 +10,9 @@ import (
 
 // proposalTask использует один и тот же порядок материалов при первом
 // предложении и на каждой ветке доработки. Пути профиля остаются у менеджера.
-func (w *Workflow) proposalTask(b *proposalBasis, revision *revisionInput) (AgentStartInput, error) {
+func (w *Workflow) proposalTask(b *proposalBasis, revision *revisionInput, paths []string) (AgentStartInput, error) {
 	if b.pass == "scenes" {
-		return w.planTask(b, revision)
+		return w.planTask(b, revision, paths)
 	}
 	prompt, err := resources.SkillFile(resources.SkillScenario, b.pass+".md")
 	if err != nil {
@@ -27,111 +24,51 @@ func (w *Workflow) proposalTask(b *proposalBasis, revision *revisionInput) (Agen
 	if b.fromScenario {
 		goal = "Оформить сюжет по текущему сценарию"
 	}
-	parts, images, files, err := w.storyMaterials(b)
-	if err != nil {
-		return AgentStartInput{}, err
+	var scenes, cards, refs, images any
+	if current.scenes != nil {
+		scenes = storyFields(current.scenes, "logline")
+		if b.fromScenario {
+			scenes = historyScenes(current.scenes, "story")
+		}
 	}
-	var cards, refs any
 	if b.cast != nil {
 		goal = ""
-		cards, refs = b.cast.seed, b.cast.references
+		cards = b.cast.seed
+		refs = referenceDescriptions(b.cast.references)
+		images, task.Images, err = w.taskImages(b, paths)
+		if err != nil {
+			return AgentStartInput{}, err
+		}
 	}
 	context, err := json.Marshal(struct {
-		Pass          string             `json:"pass"`
-		Goal          string             `json:"goal,omitempty"`
-		Idea          string             `json:"idea"`
-		Lyrics        string             `json:"lyrics"`
-		Scenes        any                `json:"scenes"`
-		PreviousParts []*dynvalue.Object `json:"previousParts"`
-		Cast          any                `json:"cast,omitempty"`
-		References    any                `json:"references,omitempty"`
-		Images        any                `json:"castImages,omitempty"`
+		Pass          string          `json:"pass"`
+		Goal          string          `json:"goal,omitempty"`
+		Idea          string          `json:"idea"`
+		Lyrics        string          `json:"lyrics"`
+		Scenes        any             `json:"scenes"`
+		PreviousParts *dynvalue.Array `json:"previousParts"`
+		Cast          any             `json:"cast,omitempty"`
+		References    any             `json:"references,omitempty"`
+		Images        any             `json:"castImages,omitempty"`
 		*revisionInput
-	}{b.pass, goal, current.idea, current.lyrics, current.scenes, parts, cards, refs, images, revision})
-	task.Context, task.Images = string(context), files
+	}{b.pass, goal, current.idea, current.lyrics, scenes, b.historyParts(), cards, refs, images, revision})
+	task.Context = string(context)
 	return task, err
 }
 
-// contextPart сохраняет происхождение карточек и отделяет вложения
-// запроса от неизменяемого снимка предыдущего клипа.
-func (source previousSource) contextPart() *dynvalue.Object {
-	part := dynvalue.DeepClone(source.Materials).(*dynvalue.Object)
-	part.Set("id", source.Part.ID)
-	part.Set("title", source.Part.Title)
-	return part
-}
-
-// storyMaterials нумерует вложения по всему запросу, сначала прошлые
-// части, затем выбранные и доступные виды текущего клипа. Каталог живёт
-// до следующего задания того же прохода: CLI открывает файлы после Start.
-func (w *Workflow) storyMaterials(b *proposalBasis) ([]*dynvalue.Object, any, []string, error) {
-	var files []string
-	var directory string
-	budget := w.imageBudget()
-	attach := func(title string, images any, previews map[string][]byte) error {
-		attached := map[string]int{}
-		for _, image := range arrayItems(images) {
-			item, _ := dynvalue.AsObject(image)
-			item.Delete("digest")
-			path := optionalString(item.Value("path"))
-			if attached[path] == 0 {
-				data := previews[path]
-				if len(files) >= checkImagesMax || len(data) > budget || len(data) > checkImageFileMax {
-					hint := "Можно написать сюжет вручную."
-					if b.plans != nil {
-						hint = "Можно составить планы вручную."
-					} else if b.cast != nil {
-						hint = "Можно оформить кастинг вручную."
-					}
-					return fmt.Errorf("Не все изображения помещаются в запрос, начиная с клипа «%s». %s", title, hint)
-				}
-				if directory == "" {
-					var err error
-					directory, err = w.imageDirectory(b.story.current.project, "scenario-"+b.pass)
-					if err != nil {
-						return err
-					}
-				}
-				file := filepath.Join(directory, fmt.Sprintf("I%02d.jpg", len(files)+1))
-				if err := os.WriteFile(file, data, 0600); err != nil {
-					return err
-				}
-				budget -= len(data)
-				files = append(files, file)
-				attached[path] = len(files)
-			}
-			item.Set("attachment", float64(attached[path]))
-		}
-		return nil
+// referenceDescriptions отделяет кандидатов от описи файлов. Подписи и
+// номера действительно приложенных видов приходят один раз в castImages.
+func referenceDescriptions(refs any) *dynvalue.Array {
+	result := &dynvalue.Array{Items: []any{}}
+	for _, ref := range arrayItems(refs) {
+		result.Items = append(result.Items, taskFields(ref, "id", "kind", "name", "short_name", "description"))
 	}
-	parts := make([]*dynvalue.Object, 0, len(b.story.previous))
-	for _, source := range b.story.previous {
-		part := source.contextPart()
-		if err := attach(source.Part.Title, part.Value("castImages"), source.Images); err != nil {
-			return nil, nil, nil, err
-		}
-		parts = append(parts, part)
-	}
-	var current any
-	if c := b.cast; c != nil {
-		if err := shrinkMaterials(c.originals); err != nil {
-			return nil, nil, nil, err
-		}
-		if b.plans != nil {
-			current = dynvalue.DeepClone(c.images)
-		} else {
-			current = dynvalue.DeepClone(c.available)
-		}
-		if err := attach("Текущий клип", current, c.originals); err != nil {
-			return nil, nil, nil, err
-		}
-	}
-	return parts, current, files, nil
+	return result
 }
 
 // startWithStory запускает проход по снимку истории. Готовый ответ нельзя заменить
 // новым первым запросом, даже когда его основа уже устарела.
-func (w *Workflow) startWithStory(input StartInput) (View, error) {
+func (w *Workflow) startWithStory(input StartInput, paths []string) (View, error) {
 	root, err := dynvalue.Realpath(input.Project)
 	if err != nil {
 		return View{}, err
@@ -141,10 +78,10 @@ func (w *Workflow) startWithStory(input StartInput) (View, error) {
 			if r.basis == nil || r.Previous.Value("pass") != input.Pass {
 				return AgentStartInput{}, errProposalNotApplicable
 			}
-			return w.proposalTask(r.basis, &r)
+			return w.proposalTask(r.basis, &r, paths)
 		})
 	} else {
-		err = w.firstWithStory(root, input.Pass, input.FromScenario)
+		err = w.firstWithStory(root, input.Pass, input.FromScenario, paths)
 	}
 	if err != nil {
 		return View{}, err
@@ -152,9 +89,9 @@ func (w *Workflow) startWithStory(input StartInput) (View, error) {
 	return w.View(root)
 }
 
-// firstWithStory готовит JPEG без блокировки проекта и повторно сверяет
+// firstWithStory готовит выбранные вложения без блокировки проекта и повторно сверяет
 // источники при регистрации задания менеджером.
-func (w *Workflow) firstWithStory(root, pass string, fromScenario bool) error {
+func (w *Workflow) firstWithStory(root, pass string, fromScenario bool, paths []string) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.busy(root) {
@@ -174,7 +111,7 @@ func (w *Workflow) firstWithStory(root, pass string, fromScenario bool) error {
 		return errProposalNotApplicable
 	}
 	b.fromScenario = pass == "story" && fromScenario
-	task, err := w.proposalTask(b, nil)
+	task, err := w.proposalTask(b, nil, paths)
 	if err != nil {
 		return err
 	}

@@ -122,7 +122,7 @@ func path(project, id string) (string, error) {
 // Now — время записи в UTC с миллисекундами, как у истории заданий агента.
 func Now() string { return time.Now().UTC().Format("2006-01-02T15:04:05.000Z") }
 
-// clip — текст без секретов и не длиннее TextLimit байт (по границе символа).
+// clip — текст без секретов, до TextLimit байт по границе символа плюс пометка об обрезке.
 func clip(text string, truncated *bool) string {
 	text = agents.Redact(text)
 	if len(text) <= TextLimit {
@@ -143,9 +143,13 @@ func write(project string, record Record) error {
 		return err
 	}
 	record.SchemaVersion = 1
-	record.Title = agents.Redact(record.Title)
-	record.Prompt = clip(record.Prompt, &record.Truncated)
-	record.Context = clip(record.Context, &record.Truncated)
+	if record.Status == StatusRunning {
+		// Вход записывается один раз. При завершении он уже очищен и может содержать
+		// пометку за границей текста, которую нельзя повторно обрезать.
+		record.Title = agents.Redact(record.Title)
+		record.Prompt = clip(record.Prompt, &record.Truncated)
+		record.Context = clip(record.Context, &record.Truncated)
+	}
 	record.Response = clip(record.Response, &record.Truncated)
 	record.Error = clip(record.Error, &record.Truncated)
 	if record.Attachments == nil {

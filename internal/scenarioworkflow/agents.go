@@ -4,7 +4,7 @@ import "songframe/internal/agents"
 
 // AgentStartInput — задание агенту в режиме предложения (StartInput менеджера internal/agents).
 // Сценарный проход заполняет Project (реальный путь проекта), Task («ai-clip-scenario:<pass>»),
-// Prompt и Context. Для сюжета Images содержит выбранные виды из предыдущих клипов.
+// Prompt и Context. Images содержит только вложения текущего клипа. Сюжет всегда текстовый.
 type AgentStartInput = agents.StartInput
 
 // AgentPlace — место задания в проекте для журнала отправок.

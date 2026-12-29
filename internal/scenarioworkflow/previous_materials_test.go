@@ -1,8 +1,6 @@
 package scenarioworkflow
 
 import (
-	"bytes"
-	"image/jpeg"
 	"os"
 	"path/filepath"
 	"strings"
@@ -61,16 +59,16 @@ func TestStoryPreviousPartsImages(t *testing.T) {
 	}
 	initial := read()
 	first := dynvalue.GetPath(initial.Materials, "castImages", "0")
-	if len(initial.Images) != 4 || dynvalue.Get(first, "entity") != "mira" ||
+	if len(arrayItems(initial.Materials.Value("castImages"))) != 4 || dynvalue.Get(first, "entity") != "mira" ||
 		dynvalue.Get(first, "path") != selected || dynvalue.Get(first, "view") != "full" {
 		t.Fatal("потерян выбор карточки", dynvalue.Stringify(first))
 	}
-	if _, err := jpeg.Decode(bytes.NewReader(initial.Images[selected])); err != nil {
-		t.Fatal("снимок не содержит JPEG-копию", err)
+	if dynvalue.Get(first, "digest") == dynvalue.Undefined {
+		t.Fatal("в снимке нет отпечатка оригинала")
 	}
 
 	previousSpare(t, root, other)
-	if got := read(); got.Digest != initial.Digest || got.Images[previousSparePath] != nil {
+	if got := read(); got.Digest != initial.Digest || strings.Contains(dynvalue.Stringify(got.Materials), previousSparePath) {
 		t.Fatal("лишний вид из описи попал в снимок")
 	}
 	if err := os.Remove(path(previousSparePath)); err != nil {
@@ -90,8 +88,8 @@ func TestStoryPreviousPartsImages(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got[0].Digest == initial.Digest || got[1].Digest != initial.Digest ||
-		!bytes.Equal(got[0].Images[selected], initial.Images["heroes/lev.png"]) ||
-		!bytes.Equal(got[1].Images[selected], initial.Images[selected]) {
+		dynvalue.GetPath(got[0].Materials, "castImages", "0", "digest") != digestText(other) ||
+		dynvalue.GetPath(got[1].Materials, "castImages", "0", "digest") != dynvalue.Get(first, "digest") {
 		t.Fatal("замена по прежнему пути потеряна или затронула другую часть")
 	}
 	for _, data := range [][]byte{[]byte("повреждено"), nil} {
@@ -138,8 +136,8 @@ func TestStoryPreviousPartsSelection(t *testing.T) {
 	saveCastDraft(t, w, root, document)
 	selected := read()
 	after := selected.previous[0]
-	if before.matches(selected) || after.Digest == before.previous[0].Digest || len(after.Images) != 4 ||
-		after.Images[previousSparePath] == nil || after.Images["heroes/mira.png"] != nil ||
+	if before.matches(selected) || after.Digest == before.previous[0].Digest || len(arrayItems(after.Materials.Value("castImages"))) != 4 ||
+		dynvalue.GetPath(after.Materials, "castImages", "0", "path") != previousSparePath ||
 		dynvalue.GetPath(after.Materials, "castImages", "0", "note") != "Другой ракурс" {
 		t.Fatal("снимок не отражает выбор другого вида")
 	}

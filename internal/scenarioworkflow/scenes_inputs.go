@@ -63,9 +63,17 @@ func (result *scenesInputs) ready(state *dynvalue.Object) error {
 	return nil
 }
 
+// hasStoryMaterials учитывает ручную постановку, у которой выбраны папки,
+// но ещё нет разбивки на эпизоды. Решения по паре от этого не меняются.
+func hasStoryMaterials(scenes any, pass string) bool {
+	story := dynvalue.Get(scenes, "story")
+	return dynvalue.Get(story, "outline") != dynvalue.Undefined ||
+		(pass == "check" || pass == "revise") && len(arrayItems(dynvalue.Get(story, "previousParts"))) > 0
+}
+
 // readScenesCurrent собирает данные одной версии проекта. Папки других
 // клипов открывает вызывающий после освобождения блокировки.
-func (w *Workflow) readScenesCurrent(path string, result *scenesInputs, previews bool) (*storyInputs, error) {
+func (w *Workflow) readScenesCurrent(path string, result *scenesInputs, pass string) (*storyInputs, error) {
 	lock := projectfs.LockProject(path)
 	defer lock.Unlock()
 	if err := projectfs.CheckWrite(path); err != nil {
@@ -84,7 +92,7 @@ func (w *Workflow) readScenesCurrent(path string, result *scenesInputs, previews
 		return nil, err
 	}
 	scenes := result.documents.Scenes
-	if dynvalue.GetPath(scenes, "story", "outline") == dynvalue.Undefined {
+	if !hasStoryMaterials(scenes, pass) {
 		return nil, nil
 	}
 	current := &storyInputs{project: result.project, scenes: scenes}
@@ -97,8 +105,5 @@ func (w *Workflow) readScenesCurrent(path string, result *scenesInputs, previews
 		return nil, err
 	}
 	result.cast = &castInputs{cards: result.documents.Cast}
-	if previews {
-		result.cast.originals = make(map[string][]byte)
-	}
 	return current, result.cast.readImages(result.project, result.manifest)
 }

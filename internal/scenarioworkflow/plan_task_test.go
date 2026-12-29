@@ -54,8 +54,8 @@ func planAnswer(t *testing.T, task AgentStartInput, template *dynvalue.Object) *
 	if err != nil {
 		t.Fatal(err)
 	}
-	if dynvalue.GetPath(data, "scenes", "sequences", "2", "occurrence") != 2.0 || len(task.Images) != 8 || !strings.Contains(task.Prompt, "castRequired") {
-		t.Fatal("нет вхождения или изображений", len(task.Images), dynvalue.Stringify(dynvalue.GetPath(data, "scenes", "sequences")))
+	if dynvalue.GetPath(data, "scenes", "sequences", "2", "occurrence") != 2.0 || len(task.Images) != 0 || !strings.Contains(task.Prompt, "castRequired") {
+		t.Fatal("потерян повтор или приложены лишние изображения", len(task.Images), dynvalue.Stringify(dynvalue.GetPath(data, "scenes", "sequences")))
 	}
 	doc := dynvalue.Get(data, "scenes").(*dynvalue.Object)
 	doc.Delete("story")
@@ -168,7 +168,20 @@ func TestScenesProposalPreservesStory(t *testing.T) {
 	}
 	for _, task := range agents.inputs[3:] {
 		data, _ := dynvalue.Parse([]byte(task.Context))
-		if len(arrayItems(dynvalue.Get(data, "previousParts"))) != 1 || !strings.Contains(task.Prompt, storyConstraints) || !deepEqual(dynvalue.GetPath(data, "scenes", "story"), before.Value("story")) {
+		if task.Task == "ai-clip-scenario:bounds" {
+			for _, key := range []string{"previousParts", "manifest", "cast", "treatment", "schemes", "idea"} {
+				if dynvalue.Get(data, key) != dynvalue.Undefined {
+					t.Fatal("лишнее в границах", key)
+				}
+			}
+			if !deepEqual(dynvalue.GetPath(data, "scenes", "scenes", "0", "action"), "Гаснет фонарь.") {
+				t.Fatal("потеряно действие плана")
+			}
+			continue
+		}
+		if len(arrayItems(dynvalue.Get(data, "previousParts"))) != 1 || !strings.Contains(task.Prompt, storyConstraints) || !deepEqual(dynvalue.GetPath(data, "scenes", "story", "outline"), dynvalue.GetPath(before, "story", "outline")) ||
+			!deepEqual(dynvalue.GetPath(data, "scenes", "story", "bindings"), dynvalue.GetPath(before, "story", "bindings")) ||
+			dynvalue.GetPath(data, "scenes", "story", "previousParts") != dynvalue.Undefined {
 			t.Fatal(task.Task)
 		}
 	}

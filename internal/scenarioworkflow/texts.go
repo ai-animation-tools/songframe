@@ -262,7 +262,7 @@ func textCheckImagesProblem(unreadable []string, skipped int) string {
 // textCheckTooLarge — контекст проверки больше предела задания агента: сценарий слишком велик для
 // одной проверки.
 func textCheckTooLarge(size, limit int) string {
-	return "Сценарий слишком большой для одной проверки: " + strconv.Itoa(size/1024) + " КБ данных при пределе задания агента " + strconv.Itoa(limit/1024) + " КБ."
+	return "Сценарий слишком большой для одной проверки: " + strconv.Itoa(size) + " байт при пределе " + strconv.Itoa(limit) + " байт."
 }
 
 // Тексты структурных правок проверки (check_report.go, check_fixes.go).
@@ -340,7 +340,7 @@ const (
 )
 
 func textAdviceTooLarge(length, limit int) string {
-	return "Контекст рекомендаций занимает " + strconv.Itoa(length) + " знаков при пределе задания агента " + strconv.Itoa(limit) + "."
+	return "Задание для рекомендаций занимает " + strconv.Itoa(length) + " байт при пределе задания агента " + strconv.Itoa(limit) + "."
 }
 
 func textAdviceSummary(reason string) string {

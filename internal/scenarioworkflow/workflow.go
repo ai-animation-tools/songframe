@@ -1,7 +1,8 @@
 // Package scenarioworkflow проверяет готовность сюжета, кастинга и подробных планов
 // (story_inputs.go, cast_inputs.go, scenes_inputs.go),
 // читает документы и выбранные изображения предыдущих клипов без записи (previous.go),
-// сохраняет их список в текущем проекте (previous_save.go), сверяет основу
+// отбирает сведения для задания (task_history.go) и вложения текущего клипа (task_images.go),
+// сохраняет список прошлых частей в текущем проекте (previous_save.go), сверяет основу
 // предложения (proposal_basis.go), хранит редакции и попытки доработки
 // (revisions.go), публикует сюжет и кастинг отдельно от постановки
 // (story_editor.go, cast_proposal.go, cast_editor.go) и ведёт задания агента
@@ -567,6 +568,12 @@ func blocked(view View, fallback string) error {
 // Start — scenarioWorkflow.start: подготовка контекста и промпта, запуск задания агента и запись
 // ожидающего предложения. Проект не меняется.
 func (w *Workflow) Start(input StartInput) (View, error) {
+	return w.StartWithImages(input, nil)
+}
+
+// StartWithImages применяет выбор видов только к одной отправке, в том числе
+// к доработке выбранной редакции. В документы кастинга он не записывается.
+func (w *Workflow) StartWithImages(input StartInput, paths []string) (View, error) {
 	// Доступ к агенту проверяется до разбора параметров прохода: порядок отказов зафиксирован эталонами.
 	if w.options.RequireAgentAccess != nil {
 		if err := w.options.RequireAgentAccess(input.Project); err != nil {
@@ -574,12 +581,12 @@ func (w *Workflow) Start(input StartInput) (View, error) {
 		}
 	}
 	if input.Pass == "story" || input.Pass == "cast" || input.Pass == "scenes" && input.RevisionID != "" {
-		return w.startWithStory(input)
+		return w.startWithStory(input, paths)
 	}
 	if !slices.Contains(timedPasses, input.Pass) {
 		return View{}, errors.New(textWorkflowInvalidStart)
 	}
-	project, err := w.start(input)
+	project, err := w.start(input, paths)
 	if err != nil {
 		return View{}, err
 	}
@@ -587,7 +594,7 @@ func (w *Workflow) Start(input StartInput) (View, error) {
 }
 
 // start — запуск прохода до финального view; preparing снимается до возврата.
-func (w *Workflow) start(input StartInput) (string, error) {
+func (w *Workflow) start(input StartInput, paths []string) (string, error) {
 	w.mu.Lock()
 	// Доступность действия и данные для задания должны относиться к одному чтению.
 	view, initial, err := w.view(input.Project)
@@ -598,7 +605,7 @@ func (w *Workflow) start(input StartInput) (string, error) {
 	// Для оформленного сюжета готовность сверяется по снимку шага.
 	if input.Pass == "scenes" && dynvalue.GetPath(initial.documents.Scenes, "story", "outline") != dynvalue.Undefined {
 		w.mu.Unlock()
-		return initial.project, w.firstWithStory(initial.project, "scenes", false)
+		return initial.project, w.firstWithStory(initial.project, "scenes", false, paths)
 	}
 	allowed := map[string]bool{"treatment": view.CanStartTreatment, "scenes": view.CanStartScenes, "revise": view.CanRevise, "bounds": view.CanStartBounds}[input.Pass]
 	if !allowed {
@@ -673,9 +680,8 @@ func (w *Workflow) start(input StartInput) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if late != nil {
-			late.storyContext(context)
-
+		if late != nil && input.Pass == "revise" {
+			context.Set("previousParts", late.historyParts())
 			task.Prompt += storyConstraints
 		}
 	}
@@ -713,61 +719,65 @@ func proposalContext(initial *inputs, pass string, selected []string, note strin
 	if err != nil {
 		return nil, err
 	}
-	idea, err := readText(initial.project, "source", dynvalue.ToString(dynvalue.GetPath(initial.manifest, "idea", "path")))
-	if err != nil {
-		return nil, err
-	}
 	lyrics, err := readText(initial.project, "source/text.md")
 	if err != nil {
 		return nil, err
 	}
-	var seed any
-	if pass == "treatment" && initial.manifest != nil {
-		if seed, err = cast.FromSources(initial.manifest, initial.documents.Cast, cast.LoadDefaults()); err != nil {
-			return nil, err
-		}
-	}
-	// Обложка оформляет проект и не передаётся агенту как возможный референс сцены.
-	// Явный состав сохраняет только исходники сценария и зарегистрированные референсы.
-	manifest := dynvalue.NewObject()
-	for _, key := range []string{"schema_version", "kinds", "track", "lyrics", "idea", "references"} {
-		if value := initial.manifest.Value(key); value != dynvalue.Undefined {
-			manifest.Set(key, value)
-		}
-	}
 	context := dynvalue.NewObject()
 	context.Set("mode", "proposal")
 	context.Set("pass", pass)
+	if pass == "bounds" {
+		context.Set("lyrics", lyrics)
+		context.Set("fps", float64(fps))
+		context.Set("timing", initial.timing)
+		context.Set("scenes", boundaryContextScenes(initial.documents.Scenes))
+		return context, nil
+	}
+	idea, err := readText(initial.project, "source", dynvalue.ToString(dynvalue.GetPath(initial.manifest, "idea", "path")))
+	if err != nil {
+		return nil, err
+	}
 	context.Set("selectedIds", stringArray(selected))
 	context.Set("idea", idea)
 	context.Set("lyrics", lyrics)
-	context.Set("manifest", manifest)
+	if pass != "revise" {
+		context.Set("manifest", taskFields(initial.manifest, "schema_version", "kinds", "track", "lyrics", "idea", "references"))
+	}
 	context.Set("fps", float64(fps))
 	context.Set("timing", initial.timing)
 	if pass == "treatment" {
+		seed, err := cast.FromSources(initial.manifest, initial.documents.Cast, cast.LoadDefaults())
+		if err != nil {
+			return nil, err
+		}
 		context.Set("cast", seed)
 	} else {
 		context.Set("cast", initial.documents.Cast)
 	}
 	// Утверждённые части передаются явно: создание выбирает окна внутри них,
-	// предложение границ сохраняет их состав, первый проход редактирует саму основу.
-	if pass == "treatment" || pass == "scenes" || pass == "bounds" {
+	// первый проход редактирует саму основу.
+	if pass == "treatment" || pass == "scenes" {
 		context.Set("treatment", initial.documents.Treatment)
 	}
-	if pass == "revise" || pass == "bounds" {
-		context.Set("scenes", initial.documents.Scenes)
+	if pass == "revise" {
+		context.Set("scenes", revisionContextScenes(initial.documents.Scenes, selected))
 	} else {
 		context.Set("scenes", scaffold)
 	}
 	// Схемы локаций нужны постановке планов: стороны, расстояния и что где стоит. Проходу частей они не нужны;
 	// проект без схем ключа не получает, его контекст прежний.
 	if pass != "treatment" {
-		if view, ok := schemes.AgentView(initial.project); ok {
-			context.Set("schemes", view)
-		}
+		addTaskSchemes(context, initial.project)
 	}
 	context.Set("note", note)
 	return context, nil
+}
+
+// addTaskSchemes добавляет ориентиры без оформления редактора.
+func addTaskSchemes(context *dynvalue.Object, project string) {
+	if view, ok := schemes.AgentView(project); ok {
+		context.Set("schemes", view)
+	}
 }
 
 // readText — содержимое файла проекта как текст UTF-8.
@@ -780,7 +790,7 @@ func readText(project string, parts ...string) (string, error) {
 	return dynvalue.DecodeUTF8(data), nil
 }
 
-// agentPrompt — промпт задания: скилл ai-clip-scenario и правила режима предложения дословно.
+// agentPrompt оставляет границам только их правила, для постановки добавляет формат ответа.
 func agentPrompt(skill, pass string) string {
 	shape := `"patches":[{"id":"выбранный ID",...поля постановки}]`
 	switch pass {
@@ -789,7 +799,9 @@ func agentPrompt(skill, pass string) string {
 	case "scenes":
 		shape = `"scenes":{...},"explanation":"смысл смен планов"`
 	case "bounds":
-		shape = `"boundaries":[{"id":"M01","start_frame":0,"end_frame_exclusive":120,"original":"строка песни"}],"explanation":"почему предложены эти границы"`
+		_, section, _ := strings.Cut(skill, "## pass=bounds")
+		rules, _, _ := strings.Cut(section, "## pass=revise")
+		return "Работай только с переданными lyrics, timing, fps и scenes. Не вызывай инструменты и не записывай файлы. Верни один JSON без Markdown.\n## pass=bounds" + rules
 	}
 	return skill + "\n\nРежим приложения: output=proposal, pass=" + pass +
 		". Верни ровно один JSON без Markdown, без записи файлов и вызовов инструментов производства. " +

@@ -441,7 +441,7 @@ func (w *Workflow) view(project string) (View, *inputs, error) {
 		review, _ := state.Value("needsScenesReview").(bool)
 		scenes, hasScenes := dynvalue.AsObject(state.Value("scenesApproval"))
 		scenesNeedReview = review || (hasApproval && !treatmentApproved) ||
-			(hasScenes && !hashesFrom(scenes.Value("hashes")).matches(input.approval))
+			(hasScenes && !input.matchesApproval(scenes.Value("hashes")))
 		if scenesNeedReview {
 			// Причины, записанные при новом утверждении пары, плюс текущие отличия от обоих утверждений.
 			snapshots := []*hashes{}
@@ -1073,7 +1073,7 @@ func (w *Workflow) ApproveCurrent(project string) (View, error) {
 		return View{}, err
 	}
 	state := readState(view.Project)
-	if approval, ok := dynvalue.AsObject(state.Value("approval")); input.documents.Scenes != nil && ok && !hashesFrom(approval).matches(input.approval) {
+	if approval, ok := dynvalue.AsObject(state.Value("approval")); input.documents.Scenes != nil && ok && !input.matchesApproval(approval) {
 		markScenesReview(state, input.approval, hashesFrom(approval))
 	}
 	state.Set("approval", input.approval.object())

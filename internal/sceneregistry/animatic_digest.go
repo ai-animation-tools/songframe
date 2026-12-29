@@ -4,16 +4,19 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"os"
+	"path/filepath"
+	"slices"
 
 	"songframe/internal/toolrt"
 )
 
 // Отпечаток сценария для аниматика и карточек планов. Сборка аниматика и карточки читают из
-// plan/scenes.json частоту кадров, песню, словарь референсов, названия частей и поля планов;
+// plan/scenes.json частоту кадров, песню, словарь референсов, названия частей и поля планов.
+// Имена участников без выбранного вида берутся из кастинга. Остальные поля кастинга,
 // логлайн, общее визуальное направление, направление и прочие поля частей, а также состояние
 // планов (state_from, state_changes) в сборку не попадают. Отпечаток строится из
 // проекции без этих полей: их правка не делает аниматик и карточки устаревшими. Поля плана
-// остаются в проекции целиком, кроме состояния: новое поле плана по умолчанию считается входом
+// сохраняются, кроме состояния и отдельного главного объекта за кадром. Новое поле считается входом
 // сборки. Верхний уровень и части, наоборот, берутся по списку (animaticTopKeys,
 // animaticSequenceKeys): там много полей сценарного прохода, которых сборка не читает, — поле,
 // которое начнёт читать сборка или карточки, нужно добавить в список, иначе его правка не сделает
@@ -40,17 +43,26 @@ func AnimaticDigestFile(path string) (string, error) {
 	if err != nil {
 		return "", toolrt.OSErrorFrom(err, path)
 	}
-	return AnimaticDigest(data), nil
+	cast, err := CastFor(filepath.Dir(filepath.Dir(path)))
+	if err != nil {
+		return "", err
+	}
+	return animaticDigest(data, cast.Participants), nil
 }
 
-// AnimaticDigest — отпечаток содержимого plan/scenes.json для аниматика (см. AnimaticDigestFile).
+// AnimaticDigest — отпечаток самостоятельного реестра без кастинга.
 func AnimaticDigest(data []byte) string {
+	return animaticDigest(data, nil)
+}
+
+// animaticDigest разбирает реестр, оставляя проверку структуры сборщику.
+func animaticDigest(data []byte, participants *toolrt.Dict) string {
 	text, err := toolrt.DecodeUTF8(data)
 	if err == nil {
 		var value any
 		if value, err = toolrt.LoadsJSON(toolrt.TranslateNewlines(text)); err == nil {
 			if document, ok := value.(*toolrt.Dict); ok {
-				if digest, err := projectionDigest(animaticProjection(document)); err == nil {
+				if digest, err := projectionDigest(animaticProjection(document, participants)); err == nil {
 					return digest
 				}
 			}
@@ -61,7 +73,7 @@ func AnimaticDigest(data []byte) string {
 }
 
 // animaticProjection — часть сценария, от которой зависят аниматик и карточки.
-func animaticProjection(document *toolrt.Dict) *toolrt.Dict {
+func animaticProjection(document, participants *toolrt.Dict) *toolrt.Dict {
 	result := toolrt.NewDict()
 	for _, key := range animaticTopKeys {
 		if value, ok := document.Get(key); ok {
@@ -79,14 +91,36 @@ func animaticProjection(document *toolrt.Dict) *toolrt.Dict {
 			return kept
 		}))
 	}
+	references, _ := document.Value("references").(*toolrt.Dict)
+	names := toolrt.NewDict()
 	if value, ok := document.Get("scenes"); ok {
 		result.Set("scenes", projectItems(value, func(item *toolrt.Dict) *toolrt.Dict {
 			kept := item.Clone()
+			refs, _ := item.Value("references").([]any)
+			for _, ref := range refs {
+				id, ok := ref.(string)
+				if ok && id != "—" && !references.Has(id) {
+					if entity, ok := participants.Value(id).(*toolrt.Dict); ok {
+						names.Set(id, entity.Value("name"))
+					}
+				}
+			}
+			// Квитанция с отдельно назначенным объектом могла подтверждать
+			// картинку, которой нет в кадре. Выбор чистим только в проекции.
+			card, _ := item.Value("card").(*toolrt.Dict)
+			if id, ok := card.Value("primary_reference").(string); ok && id != "" && !slices.Contains(refs, any(id)) {
+				card = card.Clone()
+				card.Set("primary_reference", "")
+				kept.Set("card", card)
+			}
 			for _, key := range animaticSceneSkipped {
 				kept.Delete(key)
 			}
 			return kept
 		}))
+	}
+	if names.Len() > 0 {
+		result.Set("participant_names", names)
 	}
 	return result
 }

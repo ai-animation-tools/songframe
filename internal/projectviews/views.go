@@ -12,13 +12,13 @@ import (
 
 // Prepared — проверенный реестр, его планы с монтажным временем (Shots) и
 // манифесты технических комплектов assets/shots/<план>/manifest.json, которые есть в проекте
-// (код плана → разобранный JSON, в порядке планов). Initial — начальное состояние кастинга, с
+// (код плана → разобранный JSON, в порядке планов). Cast — состав и начальное состояние кастинга, с
 // которым проверялся реестр (sceneregistry.InitialStatesFor проекта).
 type Prepared struct {
 	Data     *toolrt.Dict
 	Items    []*toolrt.Dict
 	Packages *toolrt.Dict
-	Initial  *toolrt.Dict
+	Cast     sceneregistry.CastContext
 }
 
 // Prepare читает и проверяет реестр, его планы и манифесты комплектов. Результат зависит только
@@ -28,15 +28,15 @@ func Prepare(sources *Sources) (*Prepared, error) {
 	if err != nil {
 		return nil, err
 	}
-	initial, err := sceneregistry.InitialStatesFor(sources.Root)
+	castContext, err := sceneregistry.CastFor(sources.Root)
 	if err != nil {
 		return nil, err
 	}
-	data, err := sceneregistry.Validate(raw, initial)
+	data, err := sceneregistry.Validate(raw, castContext)
 	if err != nil {
 		return nil, err
 	}
-	shots, err := sceneregistry.Shots(data, initial)
+	shots, err := sceneregistry.Shots(data, castContext)
 	if err != nil {
 		return nil, err
 	}
@@ -52,7 +52,7 @@ func Prepare(sources *Sources) (*Prepared, error) {
 			packages.Set(sid, manifest)
 		}
 	}
-	return &Prepared{Data: data, Items: shots, Packages: packages, Initial: initial}, nil
+	return &Prepared{Data: data, Items: shots, Packages: packages, Cast: castContext}, nil
 }
 
 // ProjectInputs — значимые поля проекта для карточек (name) или сборки аниматика (name и

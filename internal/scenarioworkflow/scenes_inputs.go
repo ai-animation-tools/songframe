@@ -21,7 +21,7 @@ type scenesInputs struct {
 // pairApproved сверяет только зависимости пары. Список папок сам по себе
 // не меняет ни её утверждение, ни доступность подготовки планов.
 func (i *inputs) pairApproved(approval *dynvalue.Object) bool {
-	return i.pairValid && len(i.problems) == 0 && approval != nil && hashesFrom(approval).matches(i.approval)
+	return i.pairValid && len(i.problems) == 0 && approval != nil && i.matchesApproval(approval)
 }
 
 // readScenesInputs проверяет сохранённые материалы независимо от занятости

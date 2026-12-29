@@ -198,7 +198,10 @@ export function useScenario() {
 
   const cast = view?.cast ?? null;
   const entityOptions = useMemo(() => (cast?.entities ?? []).map((e) => ({ id: e.id, label: e.name, images: e.images.length > 0, kind: e.kind })), [cast]);
-  const referenceOptions = entityOptions.filter((e) => e.images);
+  // Без кастинга самостоятельный реестр знает только собственную карту.
+  const referenceOptions = cast
+    ? entityOptions.filter((e) => e.kind !== 'world')
+    : Object.entries(scenes?.references ?? {}).map(([id, ref]) => ({ id, label: ref.name }));
   const propertiesOf = (entityId: string): CastProperty[] => {
     const entity = cast?.entities.find((e) => e.id === entityId);
     return entity ? (cast?.properties[entity.kind] ?? []) : [];
@@ -211,7 +214,7 @@ export function useScenario() {
     ? scenarioTexts.prerequisites.timing
     : !cast
       ? scenarioTexts.prerequisites.cast
-      : !referenceOptions.length
+      : !entityOptions.some((e) => e.images)
         ? scenarioTexts.prerequisites.reference
         : null;
   // После публикации прохода черновик заменяется записанным сценарием: перед запуском правки сохранены или отменены.

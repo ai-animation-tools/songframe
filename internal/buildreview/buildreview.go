@@ -272,11 +272,11 @@ func Prepare(ctx context.Context, spec any, root string) (*toolrt.Dict, error) {
 		return nil, err
 	}
 	fps := sceneregistry.FPS(data.Value("fps"))
-	initial, err := sceneregistry.InitialStatesFor(root)
+	castContext, err := sceneregistry.CastFor(root)
 	if err != nil {
 		return nil, err
 	}
-	registry, err := sceneregistry.Shots(data, initial)
+	registry, err := sceneregistry.Shots(data, castContext)
 	if err != nil {
 		return nil, err
 	}

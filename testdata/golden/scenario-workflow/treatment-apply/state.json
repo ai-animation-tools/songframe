@@ -1,16 +1,12 @@
 {
   "schemaVersion": 1,
   "approval": {
-    "source/manifest.json": "296d39ec486ad51afe1e6dc569d753b5724bbe3298a2fc311d050dd8afa2664b",
+    "source/manifest.json": "5998336a522da140de0e8b4721ddff034c47c36730688b69edf675c7a6673570",
     "source/track.mp3": "d9a1e87ce1414c8e86e5b58a38cd7efaa8e5c68e3a34e14989d1e0b8f9167640",
     "source/text.md": "bc8939f30286d2e4b2c4154fa819f4c245e58563ba787f9fa345abb222ece0a0",
     "source/description.md": "73740c9758b5cd11ad19bacccc63760d4c63b532bedaff13ed2a2f55bd3d0037",
     "plan/audio/timing.json": "ab47662d81b27a6d6bd2f40d34a85b81a3f2454b3b586473a26ec72f9e492f7d",
-    "plan/cast.json": "869c23ce34869f6848c2418776d4561f26fae796bb6a83799f61d94ecac07b34",
-    "source/heroes/mira.png": "0b0835fb8ff731d9ba611e1c9a46bda1788a0f10d2b02bb5d09358039fc02818",
-    "source/heroes/lev.png": "04c771634b3f498bfa467560d1e8d22de453226051cf90325b21820399a014d6",
-    "source/vehicles/boat.png": "4c346189be0799d9a9c1ba5aac37eec8b8ea544e216412b0d5ff1242fe73bafe",
-    "source/locations/pier.png": "d226dce6924121c33e7c79a6a65da395c0d2398e0486033d46484a528c7f900e",
+    "plan/cast.json": "40f8ddf3757e1a13641556c524006aa09d7ae35918b5381c11f154f5037857bf",
     "plan/scenes.json#parts": "0ced4e56e421902a2fafd91079f9364424fd57dbefe8b76a3cd88551e2ffc403"
   },
   "needsScenesReview": true

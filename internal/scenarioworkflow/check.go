@@ -230,10 +230,7 @@ func (r *checkRecord) report() *CheckReport {
 // checkHashes — отпечатки входов проверки: исходники, разметка, кастинг с изображениями
 // и сценарий. Производные виды и статус производства в них не входят: их смена не меняет сценарий.
 func checkHashes(input *inputs) *hashes {
-	result := newHashes()
-	for _, key := range input.approval.keys {
-		result.set(key, input.approval.values[key])
-	}
+	result := input.materialHashes()
 	value, _ := input.hashes.get("plan/scenes.json")
 	result.set("plan/scenes.json", value)
 	return result

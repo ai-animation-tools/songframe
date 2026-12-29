@@ -45,7 +45,7 @@ export const scenarioTexts = {
     shotCameraMissing: ({ shot }: { shot: string }) => `${shot}: не заполнена камера.`,
     shotActionMissing: ({ shot }: { shot: string }) => `${shot}: не заполнено действие.`,
     shotUnknownReference: ({ shot, reference }: { shot: string; reference: string }) => `${shot}: неизвестный референс ${reference}.`,
-    shotPrimaryReferenceMissing: ({ shot }: { shot: string }) => `${shot}: главный референс карточки не объявлен.`,
+    shotPrimaryReferenceMissing: ({ shot }: { shot: string }) => `${shot}: неизвестный главный объект карточки.`,
     registryDurationMismatch: ({ end, duration }: { end: string; duration: string | undefined }) =>
       `Монтажный конец ${end} с расходится с концом песни ${duration}.`,
     derivedInvalidShape: ({ shot }: { shot: string }) => `${shot}: derived_from должен быть объектом {"shot": "Mxx"}.`,
@@ -201,7 +201,7 @@ export const scenarioTexts = {
     noChanges: 'Без изменений за план',
     onlyChanges: 'Только изменения за план',
     description:
-      'Складывается из начального состояния сущностей в кастинге и изменений «Первый кадр» и «Последний кадр» в блоке «Состояние героев и мира» этого и предыдущих планов. Агенту для опор и видеопромпта приложение само передаёт сущности этого плана: мир, «В кадре (референсы)» и тех, чьё состояние план меняет. Чтобы исправить или сократить значение, нажмите его источник.',
+      'Складывается из начального состояния сущностей в кастинге и изменений «Первый кадр» и «Последний кадр» в блоке «Состояние героев и мира» этого и предыдущих планов. Агенту для опор и видеопромпта приложение само передаёт сущности этого плана: мир, «В кадре» и тех, чьё состояние план меняет. Чтобы исправить или сократить значение, нажмите его источник.',
     stateMissing: 'Состояние не задано: в кастинге нет начального состояния, а в планах нет изменений.',
     outsidePlan: ({ count }: { count: number }) => `Вне плана: ${countLabel(count, 'сущность', 'сущности', 'сущностей')}`,
     outsidePlanHint: 'Их нет в кадре этого плана, и план их не меняет: во врезку для агента и в вопросы сверки они не входят.',
@@ -811,7 +811,7 @@ export const scenarioTexts = {
     edit: 'Редактирование',
     actions: 'Действия с планом',
     song: 'Время и песня',
-    frame: 'В кадре',
+    frame: 'Состав кадра',
     method: 'Способ съёмки',
     generation: 'Генерация видео',
     derived: ({ shot }: { shot: string }) => `Из плана ${shot}`,
@@ -826,8 +826,10 @@ export const scenarioTexts = {
     derivedStaticReason: 'Недоступно при сборке из опор: план собирается из своих опор-состояний.',
     sourceOption: ({ id, title, derived }: { id: string; title: string | undefined; derived: string | null }) =>
       `${id}${title ? ` · ${title}` : ''}${derived === null ? '' : ` (сам из ${derived})`}`,
-    references: 'В кадре (референсы)',
-    primaryReference: 'Референс карточки',
+    references: 'В кадре',
+    primaryReference: 'Главный объект',
+    noPrimary: 'Без главного объекта',
+    emptyFrame: 'Нет участников',
     split: 'Разделить план',
     splitTitle: ({ shot }: { shot: string }) => `Разделить ${shot}?`,
     splitByLine: ({ shot, at, id, first, second }: { shot: string; at: string; id: string; first: string; second: string }) =>

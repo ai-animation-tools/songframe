@@ -237,7 +237,7 @@ export function mergeShots(list: readonly SceneShot[], index: number, count: num
     camera: joinStaging(group.map((shot) => shot.camera)),
     action: joinStaging(group.map((shot) => shot.action)),
     continuity: joinStaging(group.map((shot) => shot.continuity)),
-    references: references.length ? references : ['—'],
+    references,
     lipsync: group.some((shot) => shot.lipsync),
     state_changes: { ...(first.state_changes.before ? { before: first.state_changes.before } : {}), ...(after ? { after } : {}) }
   };

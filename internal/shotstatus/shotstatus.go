@@ -416,11 +416,11 @@ func collect(root string) (*result, error) {
 	if err != nil {
 		return nil, err
 	}
-	initial, err := sceneregistry.InitialStatesFor(root)
+	castContext, err := sceneregistry.CastFor(root)
 	if err != nil {
 		return nil, err
 	}
-	items, err := sceneregistry.Shots(data, initial)
+	items, err := sceneregistry.Shots(data, castContext)
 	if err != nil {
 		return nil, err
 	}

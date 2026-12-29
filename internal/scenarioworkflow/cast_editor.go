@@ -79,14 +79,8 @@ func castStage(root string, state *dynvalue.Object, b *proposalBasis, err error)
 	}
 	stage.StoryApproved = true
 	stage.Current = dynvalue.Raw(c.seed)
-	if approval, err := c.approval(); err == nil {
-		previous := state.Value("castApproval")
-		stage.Approved = hashesFrom(previous).matches(approval)
-		if !stage.Approved {
-			stage.Review = approvalReason(previous, approval)
-		}
-	} else if state.Has("castApproval") {
-		stage.Review = err.Error()
+	if state.Has("castApproval") {
+		stage.Approved, stage.Review = c.compareApproval(state.Value("castApproval"))
 	}
 	for _, ref := range arrayItems(c.references) {
 		stage.References = append(stage.References, optionalString(dynvalue.Get(ref, "id")))

@@ -187,7 +187,7 @@ export const componentsTexts = {
       short_name: commonTexts.fields.shortName,
       path: 'Файл',
       end_seconds: 'Конец песни, с',
-      primary_reference: 'Главный референс',
+      primary_reference: 'Главный объект',
       scene: 'План',
       phase: 'Момент',
       before: commonTexts.shot.beforeState,

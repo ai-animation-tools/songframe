@@ -78,12 +78,12 @@ func leftPad(text string, width int) string {
 	return strings.Repeat("0", width-len(text)) + text
 }
 
-// Shots — shots(data, initial): планы реестра с монтажным временем для карточек, раскадровки и
+// Shots — shots(data, cast): планы реестра с монтажным временем для карточек, раскадровки и
 // сборки. Каждый план — копия полей реестра плюс title (свой или части), sequence_title, start/end
 // (секунды строкой; у последнего end — end_seconds реестра как есть), duration, interval
 // («ММ:СС.d–ММ:СС.d»), frames, state (continuity) и refs (references без заглушки «—»).
-func Shots(data any, initial *toolrt.Dict) ([]*toolrt.Dict, error) {
-	document, err := Validate(data, initial)
+func Shots(data any, cast CastContext) ([]*toolrt.Dict, error) {
+	document, err := Validate(data, cast)
 	if err != nil {
 		return nil, err
 	}

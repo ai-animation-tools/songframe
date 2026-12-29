@@ -503,6 +503,41 @@ export const ViewpointSittingPose: Story = {
   }
 };
 
+export const EarlyShots: Story = {
+  name: 'Планы без изображений · состав кадра и главный объект',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ variant: 'early', route: '/project/scenario?shot=M03' }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    await editorHeading(screen, 'M03');
+    const t = scenarioTexts.shot;
+    const primary = () => screen.getByRole('combobox', { name: t.primaryReference });
+    const participants = () => screen.getByRole('combobox', { name: t.references });
+    await expect(primary()).toHaveTextContent(t.noPrimary);
+    await userEvent.click(participants());
+    await expect(await screen.findByRole('option', { name: 'Старые ворота' })).toBeVisible();
+    await expect(screen.queryByRole('option', { name: 'Мир сцены' })).toBeNull();
+    await userEvent.click(screen.getByRole('option', { name: 'Дом за воротами' }));
+    await expect(primary()).toHaveTextContent(t.noPrimary);
+    await userEvent.click(primary());
+    await expect(await screen.findAllByRole('option')).toHaveLength(2);
+    await userEvent.click(screen.getByRole('option', { name: 'Дом за воротами' }));
+    await userEvent.click(saveButton(screen));
+    await waitFor(() => expect(scenarioStateInspection().saves).toHaveLength(1));
+    const saved = () => scenarioStateInspection().saved.scenes!;
+    await expect(saved().scenes[2]).toMatchObject({ references: ['house'], card: { primary_reference: 'house' } });
+    await userEvent.click(participants());
+    await userEvent.keyboard('{Backspace}{Escape}');
+    await expect(primary()).toHaveTextContent(t.noPrimary);
+    await userEvent.click(saveButton(screen));
+    await waitFor(() => expect(scenarioStateInspection().saves).toHaveLength(2));
+    await expect(saved().scenes[2]).toMatchObject({ references: [], card: { primary_reference: '' }, state_changes: { after: { hero: { mood: 'спокоен' } } } });
+    await expect(saved().references).toEqual({});
+    await selectByKeyboard(context, 'M02');
+    await expect(primary()).toHaveTextContent('Дом за воротами');
+  }
+};
+
 export const ViewpointReferenceRemoved: Story = {
   name: 'Точка съёмки · герой, убранный из референсов, уходит и с карты',
   tags: ['!autodocs', 'ci'],
@@ -521,11 +556,12 @@ export const ViewpointReferenceRemoved: Story = {
     await waitFor(() => expect(preview.querySelector('[data-subject="hero"]')).not.toBeNull());
     await userEvent.click(map.getByRole('button', { name: commonTexts.close }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    // Референс убирается крестиком на его чипе в «В кадре (референсы)».
+    // Референс убирается крестиком на его чипе в «В кадре».
     const references = screen.getByRole('combobox', { name: scenarioTexts.shot.references }).closest('.MuiAutocomplete-root') as HTMLElement;
     const chip = within(references).getByRole('button', { name: /Герой/ });
     await userEvent.click(chip.querySelector('.MuiChip-deleteIcon')!);
     await waitFor(() => expect(within(references).queryByRole('button', { name: /Герой/ })).toBeNull());
+    await expect(screen.getByRole('combobox', { name: scenarioTexts.shot.primaryReference })).toHaveTextContent(scenarioTexts.shot.noPrimary);
     // На карте нет ни точки героя, ни его строки; камера осталась на месте.
     await userEvent.click(screen.getByRole('button', { name: viewpointTexts.openMap }));
     map = within(await screen.findByRole('dialog', { name: viewpointTexts.fullscreenTitle({ shot: 'M03' }) }));

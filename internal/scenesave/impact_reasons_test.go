@@ -13,7 +13,6 @@ import (
 	"songframe/internal/golden"
 	"songframe/internal/scenario"
 	"songframe/internal/sceneregistry"
-	"songframe/internal/toolrt"
 )
 
 // Синтетический сценарий с явной ссылкой на состояние соседнего плана и двумя направлениями частей.
@@ -171,7 +170,7 @@ func TestSceneSaveImpactFingerprintParity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tool, err := sceneregistry.SceneFingerprints(golden.ParseValue(t, reasonScenes), toolrt.NewDict())
+	tool, err := sceneregistry.SceneFingerprints(golden.ParseValue(t, reasonScenes), sceneregistry.CastContext{})
 	if err != nil {
 		t.Fatal(err)
 	}

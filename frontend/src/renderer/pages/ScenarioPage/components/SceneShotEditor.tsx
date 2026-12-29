@@ -147,6 +147,11 @@ export function SceneShotEditor({
   // Почему сборка из опор недоступна: при липсинке и у производного плана; null — доступен.
   const staticShotReason = shot.lipsync ? scenarioTexts.shot.staticShotLipsyncReason : shot.derived_from ? scenarioTexts.shot.staticShotDerivedReason : null;
   const t = scenarioTexts.shot;
+  const visible = shot.references.filter((id) => id !== '—').map((id) => referenceOptions.find((o) => o.id === id) ?? { id, label: id });
+  const primary = shot.card.primary_reference === '—' ? '' : shot.card.primary_reference;
+  const separate = primary && !shot.references.includes(primary);
+  const label = (option: EntityOption) =>
+    referenceOptions.some((o) => o.id !== option.id && o.label === option.label) ? `${option.label} (${option.id})` : option.label;
   const mergeReason = last ? t.mergeLastReason : locked ? neighbourReason : nextLocked ? scenarioTexts.accepted.mergeReason({ shot: nextLocked }) : null;
   const method =
     [
@@ -250,7 +255,7 @@ export function SceneShotEditor({
             {shot.notes && <Typography color="text.secondary">{shot.notes}</Typography>}
             <Box>
               {heading(<GroupsOutlined />, t.frame)}
-              <Typography>{shot.references.map((id) => referenceOptions.find((o) => o.id === id)?.label || id).join(', ')}</Typography>
+              <Typography>{visible.map(label).join(', ') || t.emptyFrame}</Typography>
             </Box>
             {brief &&
               [brief.before, brief.after].map((frame, i) => (
@@ -424,18 +429,18 @@ export function SceneShotEditor({
                   size="small"
                   disabled={locked}
                   options={referenceOptions}
-                  getOptionLabel={(o) => o.label}
-                  value={referenceOptions.filter((o) => shot.references.includes(o.id))}
+                  getOptionKey={(o) => o.id}
+                  getOptionLabel={label}
+                  isOptionEqualToValue={(a, b) => a.id === b.id}
+                  value={visible}
                   onChange={(_e, value) => {
                     const ids = value.map((v) => v.id);
                     // Убранный из референсов герой уходит и с карты точки съёмки: иначе он остаётся точкой без строки.
                     const viewpoint = shot.viewpoint && withReferences(shot.viewpoint, ids);
                     updateShot({
-                      references: ids.length ? ids : ['—'],
+                      references: ids,
                       ...(viewpoint !== shot.viewpoint ? { viewpoint } : {}),
-                      card: {
-                        primary_reference: ids.includes(shot.card.primary_reference) ? shot.card.primary_reference : (ids[0] ?? shot.card.primary_reference)
-                      }
+                      ...(primary && !separate && !ids.includes(primary) ? { card: { ...shot.card, primary_reference: '' } } : {})
                     });
                   }}
                   renderInput={(params) => <TextField {...params} label={scenarioTexts.shot.references} />}
@@ -446,12 +451,19 @@ export function SceneShotEditor({
                   disabled={locked}
                   sx={{ minWidth: 0 }}
                   label={scenarioTexts.shot.primaryReference}
-                  value={shot.card.primary_reference}
-                  onChange={(e) => updateShot({ card: { primary_reference: e.target.value } })}
+                  slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
+                  value={primary}
+                  onChange={(e) => updateShot({ card: { ...shot.card, primary_reference: e.target.value } })}
                 >
-                  {referenceOptions.map((o) => (
+                  <MenuItem value="">{t.noPrimary}</MenuItem>
+                  {separate && (
+                    <MenuItem value={primary} disabled>
+                      {referenceOptions.find((o) => o.id === primary)?.label ?? primary}
+                    </MenuItem>
+                  )}
+                  {visible.map((o) => (
                     <MenuItem key={o.id} value={o.id}>
-                      {o.label}
+                      {label(o)}
                     </MenuItem>
                   ))}
                 </TextField>

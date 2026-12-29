@@ -187,6 +187,9 @@ func validateScenes(data, castValue any, fps float64, duration any, allowDraft b
 		groups.add(id)
 	}
 	references := dynvalue.Get(data, "references")
+	if !dynvalue.IsNullish(castValue) {
+		references = participants(castValue)
+	}
 	locations := castLocations(castValue)
 	vehicles := castVehicles(castValue)
 	seen := &valueSet{}
@@ -255,12 +258,15 @@ func validateScenes(data, castValue any, fps float64, duration any, allowDraft b
 				problems = append(problems, TextShotUnknownReference(sid, dynvalue.ToString(ref)))
 			}
 		}
-		known, err := referenceKnown(references, dynvalue.GetPath(scene, "card", "primary_reference"))
-		if err != nil {
-			return nil, err
-		}
-		if !known {
-			problems = append(problems, TextShotPrimaryReferenceMissing(sid))
+		primary := dynvalue.GetPath(scene, "card", "primary_reference")
+		if primary != "" && primary != "—" {
+			known, err := referenceKnown(references, primary)
+			if err != nil {
+				return nil, err
+			}
+			if !known {
+				problems = append(problems, TextShotPrimaryReferenceMissing(sid))
+			}
 		}
 		problems = append(problems, viewpointProblems(sid, dynvalue.Get(scene, "viewpoint"), locations, vehicles, shotReferences(scene))...)
 		problems = append(problems, staticShotProblems(sid, scene)...)

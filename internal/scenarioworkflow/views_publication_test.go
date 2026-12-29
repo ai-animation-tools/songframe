@@ -225,3 +225,48 @@ func TestScenarioReviewMatchesSavedInputSet(t *testing.T) {
 		})
 	}
 }
+
+// TestFullApprovalSnapshot открывает утверждение, привязанное ко всем
+// материалам. Без основания для пересмотра файлы не должны меняться.
+func TestFullApprovalSnapshot(t *testing.T) {
+	root := sampleProject(t)
+	w := New(Options{LocalDir: t.TempDir(), Agents: &fakeAgents{}})
+	saveOutline(t, w, root, "Праздник у воды", "Друг зажигает фонарь.")
+	bindFriend(t, w, root, "lev")
+	if err := w.approveStory(root); err != nil {
+		t.Fatal(err)
+	}
+	c, err := w.readCastInputs(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := readState(root)
+	full := c.story.approval()
+	full.set("cast", documentDigest(c.cards))
+	full.set("bindings", documentDigest(dynvalue.GetPath(c.story.current.scenes, "story", "bindings")))
+	full.set("castImages", documentDigest(c.images))
+	state.Set("castApproval", full.object())
+	in, err := readInputs(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := newHashes()
+	for _, key := range in.hashes.keys {
+		if strings.HasPrefix(key, "source/") || key == "plan/audio/timing.json" || key == "plan/cast.json" {
+			files.set(key, in.hashes.values[key])
+		}
+	}
+	files.set(partsKey, in.approval.values[partsKey])
+	state.Set("approval", files.object())
+	if err := writeState(root, state); err != nil {
+		t.Fatal(err)
+	}
+	before := treeDigest(t, root)
+	view, err := w.View(root)
+	if err != nil || !view.TreatmentApproved || view.ScenesNeedReview || view.CastStage == nil || !view.CastStage.Approved {
+		t.Fatal("не признано точное совпадение", err)
+	}
+	if review, err := animaticfresh.ScenarioNeedsReview(root); err != nil || review || treeDigest(t, root) != before {
+		t.Fatal("ошибка чтения полного снимка", review, err)
+	}
+}

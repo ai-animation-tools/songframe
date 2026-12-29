@@ -576,26 +576,6 @@
   ],
   "duration": 30,
   "trackPath": "<project>/source/track.mp3",
-  "problems": [
-    {
-      "key": "shotUnknownReference",
-      "shot": "M01",
-      "reference": "pier"
-    },
-    {
-      "key": "shotUnknownReference",
-      "shot": "M03",
-      "reference": "pier"
-    },
-    {
-      "key": "shotPrimaryReferenceMissing",
-      "shot": "M03"
-    },
-    {
-      "key": "shotUnknownReference",
-      "shot": "M04",
-      "reference": "pier"
-    }
-  ],
+  "problems": [],
   "referencesStale": true
 }

@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"songframe/internal/sceneregistry"
-	"songframe/internal/toolrt"
 )
 
 // localStatusProject создаёт только синтетические документы одного плана; аудио и видео не нужны.
@@ -31,7 +30,7 @@ func localStatusProject(t *testing.T) (string, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fingerprints, err := sceneregistry.SceneFingerprints(data, toolrt.NewDict())
+	fingerprints, err := sceneregistry.SceneFingerprints(data, sceneregistry.CastContext{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -296,7 +296,7 @@ func expectedCards(sources *projectviews.Sources, prepared *projectviews.Prepare
 		if !ok {
 			return nil, nil, toolrt.New(toolrt.TypeError, "индекс должен быть целым числом, получено: строка")
 		}
-		card, err := animaticcards.RenderCard(scene, project, references, root)
+		card, err := animaticcards.RenderCard(scene, project, references, root, prepared.Cast.Participants)
 		if err != nil {
 			return nil, nil, err
 		}

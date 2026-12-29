@@ -6,6 +6,7 @@ import (
 
 	"songframe/internal/cast"
 	"songframe/internal/dynvalue"
+	"songframe/internal/scenario"
 )
 
 // castInputs разделяет доступные референсы и сохранённый выбор автора.
@@ -68,16 +69,33 @@ func (c *castInputs) approval() (*hashes, error) {
 		}
 	}
 	result := c.story.approval()
-	result.set("cast", documentDigest(c.cards))
+	result.set("cast", documentDigest(scenario.CastComposition(c.cards)))
 	result.set("bindings", documentDigest(bindings))
-	result.set("castImages", documentDigest(c.images))
 	return result, nil
+}
+
+// compareApproval сохраняет силу утверждения с выбранными видами, пока
+// совпадает весь снимок. Новое решение относится только к составу.
+func (c *castInputs) compareApproval(saved any) (bool, string) {
+	current, err := c.approval()
+	if err != nil {
+		return false, err.Error()
+	}
+	previous := hashesFrom(saved)
+	if _, withImages := previous.get("castImages"); withImages {
+		current.set("cast", documentDigest(c.cards))
+		current.set("castImages", documentDigest(c.images))
+	}
+	if previous.matches(current) {
+		return true, ""
+	}
+	return false, approvalReason(saved, current)
 }
 
 // approved сверяет сохранённый состав с тем сюжетом, по которому его утвердили.
 func (c *castInputs) approved(state *dynvalue.Object) bool {
-	approval, err := c.approval()
-	return err == nil && hashesFrom(state.Value("castApproval")).matches(approval)
+	approved, _ := c.compareApproval(state.Value("castApproval"))
+	return approved
 }
 
 // castSeed добавляет мир и словари. Референс без карточки включаем в

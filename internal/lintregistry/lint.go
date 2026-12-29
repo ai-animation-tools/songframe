@@ -318,6 +318,10 @@ func lintScenes(root string, r *Report) (any, error) {
 		}
 	}
 	references, _ := document.Value("references").(*toolrt.Dict)
+	// Ошибки самого кастинга сообщает lintCast.
+	if cast, err := castregistry.Load(root); err == nil && cast != nil {
+		references = castregistry.Participants(cast)
+	}
 	scenes, _ := document.Value("scenes").([]any)
 	safeScenes := []any{}
 	for _, value := range scenes {
@@ -348,7 +352,7 @@ func lintScenes(root string, r *Report) (any, error) {
 			}
 		}
 		if card, ok := scene.Value("card").(*toolrt.Dict); ok && references != nil {
-			if primary, ok := card.Value("primary_reference").(string); ok && !references.Has(primary) {
+			if primary, ok := card.Value("primary_reference").(string); ok && primary != "" && primary != "—" && !references.Has(primary) {
 				r.error(sceneregistry.ScenesPath, sid+".card", textCardReference)
 			}
 		}

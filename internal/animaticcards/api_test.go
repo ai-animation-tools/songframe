@@ -57,16 +57,16 @@ func TestRenderCardAPI(t *testing.T) {
 	entry, root := goldenInput(t, "basic")
 	shot, project := entry.Value("shot").(*toolrt.Dict), entry.Value("project").(*toolrt.Dict)
 	references := entry.Value("references").(*toolrt.Dict)
-	data, err := RenderCard(shot, project, references, root)
+	data, err := RenderCard(shot, project, references, root, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	canvas, _, err := renderCard(shot, project, references, root, nil)
+	canvas, _, err := renderCard(shot, project, references, root, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	decodeCard(t, data, canvas.img)
-	if _, err := RenderCard(shot, toolrt.NewDict(), references, root); !toolrt.Is(err, toolrt.KeyError) {
+	if _, err := RenderCard(shot, toolrt.NewDict(), references, root, nil); !toolrt.Is(err, toolrt.KeyError) {
 		t.Fatalf("без name — KeyError, получено %v", err)
 	}
 }
@@ -179,5 +179,59 @@ func TestToUpper(t *testing.T) {
 		if got := toUpper(text); got != want {
 			t.Errorf("upper(%q) = %q, ожидалось %q", text, got, want)
 		}
+	}
+}
+
+// TestCardParticipants проверяет текст, основное изображение и миниатюры
+// при неполном наборе видов и отдельном назначении объекта вне кадра.
+func TestCardParticipants(t *testing.T) {
+	entry, root := goldenInput(t, "basic")
+	shot, project := entry.Value("shot").(*toolrt.Dict), entry.Value("project").(*toolrt.Dict)
+	files := entry.Value("references").(*toolrt.Dict)
+	cast := files.Clone()
+	person := toolrt.NewDict()
+	person.Set("name", "Лев")
+	cast.Set("lev", person)
+	for _, tc := range []struct {
+		name, primary string
+		refs          []any
+		label         string
+		main, thumb   int
+	}{
+		{"нет участников", "", []any{}, "Без участников", 0, 0},
+		{"главный объект вне кадра", "wide", []any{}, "Без участников", 0, 0},
+		{"главный объект без вида", "lev", []any{"lev", "wide"}, "Лев, Широкий", 0, 1},
+		{"нет главного объекта", "", []any{"wide", "lev"}, "Широкий, Лев", 0, 1},
+		{"второй участник без вида", "wide", []any{"wide", "lev", "tall"}, "Без изображения • Лев", 1, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			shot.Set("refs", tc.refs)
+			shot.Value("card").(*toolrt.Dict).Set("primary_reference", tc.primary)
+			var tr trace
+			_, result, err := renderCard(shot, project, files, root, cast, &tr)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var labels []string
+			for _, box := range tr.Texts {
+				labels = append(labels, box.Text)
+			}
+			for _, want := range []string{tc.label, shot.Value("action").(string), shot.Value("camera").(string), shot.Value("duration").(string) + " с"} {
+				if !strings.Contains(strings.Join(labels, "\n"), want) {
+					t.Fatalf("нет %q в %v", want, labels)
+				}
+			}
+			main, thumbs := 0, 0
+			for _, image := range tr.Pastes {
+				if image.Y >= 582 {
+					thumbs++
+				} else {
+					main++
+				}
+			}
+			if (result.PrimaryImage != nil) != (tc.main == 1) || main != tc.main || thumbs != tc.thumb {
+				t.Fatalf("основных %d, миниатюр %d", main, thumbs)
+			}
+		})
 	}
 }

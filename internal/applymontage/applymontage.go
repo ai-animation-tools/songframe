@@ -546,11 +546,11 @@ func prepareDraft(ctx context.Context, value any, root string) (*toolrt.Dict, pr
 		cursor.Add(cursor, planShots[index].(*toolrt.Dict).Value("frames").(toolrt.Int).Big())
 		scene.Set("end_frame_exclusive", toolrt.IntFromBig(cursor))
 	}
-	initial, err := sceneregistry.InitialStatesFor(root)
+	castContext, err := sceneregistry.CastFor(root)
 	if err != nil {
 		return nil, prepared{}, err
 	}
-	if _, err := sceneregistry.Validate(candidate, initial); err != nil {
+	if _, err := sceneregistry.Validate(candidate, castContext); err != nil {
 		return nil, prepared{}, err
 	}
 	result.candidate = candidate
@@ -792,7 +792,7 @@ func carriedAcceptance(root string, candidate *toolrt.Dict, shots []string, read
 	if err != nil {
 		return nil, err
 	}
-	initial, err := sceneregistry.InitialStatesFor(root)
+	castContext, err := sceneregistry.CastFor(root)
 	if err != nil {
 		return nil, err
 	}
@@ -800,11 +800,11 @@ func carriedAcceptance(root string, candidate *toolrt.Dict, shots []string, read
 	if err != nil {
 		return nil, err
 	}
-	before, err := sceneregistry.SceneFingerprints(current, initial)
+	before, err := sceneregistry.SceneFingerprints(current, castContext)
 	if err != nil {
 		return nil, err
 	}
-	after, err := sceneregistry.SceneFingerprints(candidate, initial)
+	after, err := sceneregistry.SceneFingerprints(candidate, castContext)
 	if err != nil {
 		return nil, err
 	}

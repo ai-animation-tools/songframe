@@ -213,12 +213,12 @@ func ResolveStates(data any, initial *toolrt.Dict) (*toolrt.Dict, error) {
 
 // SceneState — независимая копия сводки до/после плана без
 // записи в реестр; реестр предварительно проверяется Validate.
-func SceneState(data any, sid string, initial *toolrt.Dict) (*toolrt.Dict, error) {
-	document, err := Validate(data, initial)
+func SceneState(data any, sid string, cast CastContext) (*toolrt.Dict, error) {
+	document, err := Validate(data, cast)
 	if err != nil {
 		return nil, err
 	}
-	states, err := ResolveStates(document, initial)
+	states, err := ResolveStates(document, cast.Initial)
 	if err != nil {
 		return nil, err
 	}
@@ -261,8 +261,8 @@ func fingerprint(scene, direction, visual, state any) (string, error) {
 // SceneFingerprint — отпечаток постановки плана. Отложенный
 // запрос зависит и от унаследованных условий, не только от самого плана: в контекст входят план,
 // направление его части (первой с таким id), общее визуальное направление и вычисленное состояние.
-func SceneFingerprint(data any, sid string, initial *toolrt.Dict) (string, error) {
-	state, err := SceneState(data, sid, initial)
+func SceneFingerprint(data any, sid string, cast CastContext) (string, error) {
+	state, err := SceneState(data, sid, cast)
 	if err != nil {
 		return "", err
 	}
@@ -299,12 +299,12 @@ func SceneFingerprint(data any, sid string, initial *toolrt.Dict) (string, error
 // SceneFingerprints — отпечатки всех планов за одно вычисление
 // состояния, в порядке планов (код → hex). Значения совпадают с SceneFingerprint, кроме повтора id
 // части: здесь берётся направление последней такой части (запись словаря перезаписывается), там — первой.
-func SceneFingerprints(data any, initial *toolrt.Dict) (*toolrt.Dict, error) {
-	document, err := Validate(data, initial)
+func SceneFingerprints(data any, cast CastContext) (*toolrt.Dict, error) {
+	document, err := Validate(data, cast)
 	if err != nil {
 		return nil, err
 	}
-	states, err := ResolveStates(document, initial)
+	states, err := ResolveStates(document, cast.Initial)
 	if err != nil {
 		return nil, err
 	}

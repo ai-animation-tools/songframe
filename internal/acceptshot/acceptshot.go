@@ -721,11 +721,11 @@ func AcceptanceFingerprint(registry *toolrt.Dict, shot string, workflow *toolrt.
 }
 
 func acceptanceFingerprint(registry *toolrt.Dict, shot string, workflow *toolrt.Dict, root string) (string, string, error) {
-	initial, err := sceneregistry.InitialStatesFor(root)
+	castContext, err := sceneregistry.CastFor(root)
 	if err != nil {
 		return "", "", err
 	}
-	current, err := sceneregistry.SceneFingerprint(registry, shot, initial)
+	current, err := sceneregistry.SceneFingerprint(registry, shot, castContext)
 	if err != nil {
 		return "", "", err
 	}

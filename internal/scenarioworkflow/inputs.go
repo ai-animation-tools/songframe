@@ -471,8 +471,15 @@ func readInputs(path string) (*inputs, error) {
 			return nil, err
 		}
 		result.hashes.set(item, value)
-		if strings.HasPrefix(item, "source/") || item == "plan/audio/timing.json" || item == "plan/cast.json" {
+		// Решение автора относится к постановке. Ожидающее предложение
+		// по-прежнему сверяется с полным набором файлов в hashes.
+		switch item {
+		case "source/track.mp3", "source/text.md", "source/description.md", "plan/audio/timing.json":
 			result.approval.set(item, value)
+		case "source/manifest.json":
+			result.approval.set(item, documentDigest(scenario.StorySources(result.manifest)))
+		case "plan/cast.json":
+			result.approval.set(item, documentDigest(scenario.CastComposition(result.documents.Cast)))
 		}
 	}
 	parts, err := fileHash(project, partsKey)
@@ -481,6 +488,26 @@ func readInputs(path string) (*inputs, error) {
 	}
 	result.approval.set(partsKey, parts)
 	return result, nil
+}
+
+// materialHashes включает фактические файлы для проверок и для сверки
+// решений, в которых автор утвердил весь комплект вместе с постановкой.
+func (i *inputs) materialHashes() *hashes {
+	result := newHashes()
+	for _, key := range i.hashes.keys {
+		if strings.HasPrefix(key, "source/") || key == "plan/audio/timing.json" || key == "plan/cast.json" {
+			result.set(key, i.hashes.values[key])
+		}
+	}
+	result.set(partsKey, i.approval.values[partsKey])
+	return result
+}
+
+// matchesApproval принимает решение по полному комплекту только при точном
+// совпадении. Отделить смену вида от смены роли по одному хешу файла нельзя.
+func (i *inputs) matchesApproval(saved any) bool {
+	h := hashesFrom(saved)
+	return h.matches(i.approval) || h.matches(i.materialHashes())
 }
 
 // sourceChanged — ошибка несовпадения SHA-256 файла исходников: указатель Git LFS вместо

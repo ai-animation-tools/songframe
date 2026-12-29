@@ -249,12 +249,12 @@ type Snapshot func(shot string) (string, bool)
 
 // AcceptanceInput — аргументы shot_acceptance. Kits — прочитанные манифесты комплектов (ключ есть,
 // если manifest.json существует; значение nil — файл не разобран); Accepted — AcceptedFingerprints;
-// Initial — начальное состояние кастинга; SourceSnapshot — SHA выбранного видео источника;
+// Cast — состав и начальное состояние кастинга; SourceSnapshot — SHA выбранного видео источника;
 // SourceReviews — записи shots.Mxx.source_review; AcceptedSnapshot — SHA собственного ролика плана.
 type AcceptanceInput struct {
 	Kits             *toolrt.Dict
 	Accepted         *toolrt.Dict
-	Initial          *toolrt.Dict
+	Cast             CastContext
 	SourceSnapshot   Snapshot
 	SourceReviews    *toolrt.Dict
 	AcceptedSnapshot Snapshot
@@ -294,7 +294,7 @@ func validReview(value any) bool {
 // снимок выбранного ролика источника; действующая сверка source_review приоритетнее исторической
 // квитанции. Реестр проверяется Validate (ошибка — её исключение).
 func ShotAcceptance(data any, input AcceptanceInput) (Acceptance, error) {
-	current, err := SceneFingerprints(data, input.Initial)
+	current, err := SceneFingerprints(data, input.Cast)
 	if err != nil {
 		return Acceptance{}, err
 	}
@@ -443,14 +443,14 @@ func ProjectShotAcceptance(root string, data *toolrt.Dict) (Acceptance, error) {
 			}
 		}
 	}
-	initial, err := InitialStatesFor(root)
+	castContext, err := CastFor(root)
 	if err != nil {
 		return Acceptance{}, err
 	}
 	return ShotAcceptance(data, AcceptanceInput{
 		Kits:             kits,
 		Accepted:         accepted,
-		Initial:          initial,
+		Cast:             castContext,
 		SourceSnapshot:   func(shot string) (string, bool) { return SourceVideoSnapshot(root, shot, false) },
 		SourceReviews:    reviews,
 		AcceptedSnapshot: func(shot string) (string, bool) { return SourceVideoSnapshot(root, shot, true) },

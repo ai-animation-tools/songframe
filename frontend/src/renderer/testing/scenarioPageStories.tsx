@@ -51,7 +51,7 @@ export const scenarioPageActionProblem = (shot: string): string => `${shot}: о�
  * принятые материалы, у M03 устаревшая попытка, у M04 повреждённый пакет; proposal — готовое предложение прохода сценария; noShots — сценарий из одних частей;
  * noScenario — сценария ещё нет; loading и loadError — отложенное и ошибочное первое чтение.
  */
-export type ScenarioPageVariant = 'regular' | 'long' | 'produced' | 'plans' | 'proposal' | 'noShots' | 'noScenario' | 'loading' | 'loadError';
+export type ScenarioPageVariant = 'early' | 'regular' | 'long' | 'produced' | 'plans' | 'proposal' | 'noShots' | 'noScenario' | 'loading' | 'loadError';
 
 export interface ScenarioPageOptions {
   variant?: ScenarioPageVariant;
@@ -139,7 +139,7 @@ export const STORY_CHECK_REPORT: ScenarioCheckReport = {
       title: 'Сосед появляется раньше куплета',
       problem: 'Направление части «Куплет у калитки» вводит соседа Пашу, а в M04 «Действие» уже показывает его разговор с героем в части «Возвращение».',
       why: 'Разговор начнётся до строки песни о калитке, и сюжет части сдвинется.',
-      fix: 'Перенесите разговор в первый план части «Куплет у калитки» или уберите соседа из «В кадре (референсы)» у M04.',
+      fix: 'Перенесите разговор в первый план части «Куплет у калитки» или уберите соседа из «В кадре» у M04.',
       changes: [],
       fixed: false,
       resolved: false
@@ -455,13 +455,34 @@ function pageView(variant: ScenarioPageVariant, gapped: boolean): ScenarioView {
   const plain = pageTreatment(long);
   const sequences = gapped ? plain.sequences.map((part, index) => ({ ...part, ...(GAPPED_SECTIONS[index] ?? {}) })) : plain.sequences;
   const scenes: ScenesFile = { ...full, sequences };
+  const cast = pageCast(long);
+  if (variant === 'early') {
+    cast.entities.forEach((entity) => {
+      entity.images = [];
+    });
+    cast.entities.push({ id: 'world', kind: 'world', name: 'Мир сцены', short_name: 'Мир', appearance: '', role: 'Обстановка', images: [], initial_state: {} });
+    scenes.references = {};
+    const [, second, third] = scenes.scenes;
+    Object.assign(second, {
+      action: 'Дом за калиткой. В окне загорается свет.',
+      references: ['house'],
+      card: { primary_reference: 'house' },
+      state_changes: {}
+    });
+    Object.assign(third, {
+      action: 'Пустая улица. Из-за ворот слышен голос.',
+      references: [],
+      card: { primary_reference: '' },
+      state_changes: { after: { hero: { mood: 'спокоен' } } }
+    });
+  }
   // Сценарий из одних частей — как после первого прохода или ручного заполнения: без audio, references и планов.
   const partsOnly: ScenesFile = { schema_version: 1, fps: DEFAULT_FPS, logline: plain.logline, sequences, scenes: [] };
   const duration = full.scenes.at(-1)!.end_frame_exclusive / DEFAULT_FPS;
   return {
     previousFolders: [],
     scenes: variant === 'noScenario' ? null : variant === 'noShots' ? partsOnly : scenes,
-    cast: pageCast(long),
+    cast,
     timing: pageTiming(duration, variant === 'noShots' || variant === 'noScenario' ? null : full, { schema_version: 1, logline: plain.logline, sequences }),
     lyrics: scenes.scenes.map((shot, index) => ({ number: index + 1, text: shot.original, header: false })),
     duration,

@@ -322,11 +322,11 @@ func scopedState(state *toolrt.Dict, scope map[string]bool) *toolrt.Dict {
 
 // Brief — врезка плана sid реестра data на фазу before/after по сущностям этого кадра (planScope).
 // castData — кастинг castregistry.Load (nil — нет кастинга), initial — начальное состояние
-// сущностей (sceneregistry.InitialStatesFor проекта). Состояние вычисляется по всей цепочке
+// сущностей (castregistry.InitialStates). Состояние вычисляется по всей цепочке
 // планов, поэтому сущность, вернувшаяся в кадр, получает унаследованное значение. Результат —
 // словарь {shot, phase, state, paragraph, checklist, text} в порядке ключей вывода --json.
 func Brief(data *toolrt.Dict, castData *toolrt.Dict, sid, phase string, initial *toolrt.Dict) (*toolrt.Dict, error) {
-	states, err := sceneregistry.SceneState(data, sid, initial)
+	states, err := sceneregistry.SceneState(data, sid, sceneregistry.CastContext{Initial: initial, Participants: castregistry.Participants(castData)})
 	if err != nil {
 		return nil, err
 	}
@@ -444,10 +444,5 @@ func build(root, shot, phase string) (*toolrt.Dict, error) {
 	if !found {
 		return nil, toolrt.Raise(toolrt.ValueError, "%s: плана нет в сценарии.", shot)
 	}
-	// Начальное состояние сущностей берётся из кастинга проекта.
-	initial, err := sceneregistry.InitialStatesFor(root)
-	if err != nil {
-		return nil, err
-	}
-	return Brief(data, castData, shot, phase, initial)
+	return Brief(data, castData, shot, phase, castregistry.InitialStates(castData))
 }

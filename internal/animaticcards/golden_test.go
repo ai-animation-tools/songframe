@@ -125,7 +125,7 @@ func TestGoldenCards(t *testing.T) {
 		var last *rgbImage
 		if entry.Value("call") == "render_card" {
 			var result cardResult
-			first, result, renderErr = renderCard(shot, project, entry.Value("references").(*toolrt.Dict), root, tr)
+			first, result, renderErr = renderCard(shot, project, entry.Value("references").(*toolrt.Dict), root, nil, tr)
 			if want, ok := expected.Value("result").(*toolrt.Dict); ok && renderErr == nil {
 				if intOf(want.Value("action_font")) != result.ActionFont || intOf(want.Value("state_font")) != result.StateFont ||
 					!toolrt.Equal(want.Value("primary_reference"), result.PrimaryReference) || !toolrt.Equal(want.Value("primary_image"), result.PrimaryImage) {

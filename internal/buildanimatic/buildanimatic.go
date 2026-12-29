@@ -316,11 +316,11 @@ func selectPlan(root string) (*plan, error) {
 		return nil, err
 	}
 	fps := sceneregistry.FPS(registry.Value("fps"))
-	initial, err := sceneregistry.InitialStatesFor(root)
+	cast, err := sceneregistry.CastFor(root)
 	if err != nil {
 		return nil, err
 	}
-	shots, err := sceneregistry.Shots(registry, initial)
+	shots, err := sceneregistry.Shots(registry, cast)
 	if err != nil {
 		return nil, err
 	}
@@ -635,7 +635,7 @@ func setKey(dict *toolrt.Dict, key, value any) error {
 	return nil
 }
 
-// cardReferences — отсортированные уникальные refs плана вместе с card.primary_reference,
+// cardReferences — отсортированные уникальные refs видимых участников,
 // которые есть в registry["references"]: референсы, которые карточка действительно использует.
 func cardReferences(shot, registry *toolrt.Dict) ([]any, error) {
 	refs, err := get(shot, "refs", []any{})
@@ -646,20 +646,12 @@ func cardReferences(shot, registry *toolrt.Dict) ([]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	card, err := get(shot, "card", toolrt.NewDict())
-	if err != nil {
-		return nil, err
-	}
-	primary, err := get(card, "primary_reference", nil)
-	if err != nil {
-		return nil, err
-	}
 	references, err := item(registry, "references")
 	if err != nil {
 		return nil, err
 	}
 	unique := toolrt.NewSet()
-	for _, ref := range append(append([]any(nil), items...), primary) {
+	for _, ref := range items {
 		if err := unique.Add(ref); err != nil {
 			return nil, err
 		}

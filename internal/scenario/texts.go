@@ -58,14 +58,14 @@ func textShotActionMissing(shot string) string {
 	return shot + ": не заполнено действие."
 }
 
-// TextShotUnknownReference называет отсутствующий ключ карты для плана.
+// TextShotUnknownReference называет неизвестного участника плана.
 func TextShotUnknownReference(shot, reference string) string {
 	return shot + ": неизвестный референс " + reference + "."
 }
 
-// TextShotPrimaryReferenceMissing объясняет отсутствие главного референса карточки.
+// TextShotPrimaryReferenceMissing сообщает о неверном коде главного объекта.
 func TextShotPrimaryReferenceMissing(shot string) string {
-	return shot + ": главный референс карточки не объявлен."
+	return shot + ": неизвестный главный объект карточки."
 }
 
 // textRegistryRequiresScenes — сценарий другой схемы, частоты кадров или без списка планов.

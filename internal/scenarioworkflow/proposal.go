@@ -2,6 +2,7 @@ package scenarioworkflow
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"regexp"
 	"slices"
@@ -365,6 +366,26 @@ func checkScenesReadiness(scenes, castValue any, duration, fps float64, selected
 	return nil
 }
 
+// checkPrimarySelection не позволяет новому предложению назначить посторонний
+// объект. Сохранённое отдельное назначение может остаться у того же плана.
+func checkPrimarySelection(before, after any) error {
+	separate := map[string]string{}
+	for _, shot := range arrayItems(dynvalue.Get(before, "scenes")) {
+		key := optionalString(dynvalue.GetPath(shot, "card", "primary_reference"))
+		if key != "" && !slices.Contains(stringItems(dynvalue.Get(shot, "references")), key) {
+			separate[optionalString(dynvalue.Get(shot, "id"))] = key
+		}
+	}
+	for _, shot := range arrayItems(dynvalue.Get(after, "scenes")) {
+		key := optionalString(dynvalue.GetPath(shot, "card", "primary_reference"))
+		id := optionalString(dynvalue.Get(shot, "id"))
+		if key != "" && key != "—" && separate[id] != key && !slices.Contains(stringItems(dynvalue.Get(shot, "references")), key) {
+			return fmt.Errorf("%s: главный объект %s не входит в состав кадра.", id, key)
+		}
+	}
+	return nil
+}
+
 // proposalDocuments — разбор и проверка ответа агента для прохода
 // pass. treatment заменяет кастинг и части сценария; scenes собирает постановку на серверной основе; revise применяет патчи постановки выбранных планов. Результат — новые документы;
 // before не изменяется.
@@ -475,6 +496,9 @@ func proposalDocuments(raw, pass string, before Documents, scaffold any, selecte
 			return Documents{}, err
 		}
 		scenes = candidate
+	}
+	if err := checkPrimarySelection(before.Scenes, scenes); err != nil {
+		return Documents{}, err
 	}
 	var readinessScope []string
 	if pass == "revise" {

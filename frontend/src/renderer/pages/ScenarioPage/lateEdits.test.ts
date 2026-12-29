@@ -137,7 +137,7 @@ describe('объединение планов в черновике', () => {
   it('при допустимой ссылке меняет только черновик и оставляет выбранный код', () => {
     const { setScenes, setSelected, snapshot } = merge('S01');
     const [first, selected, last] = snapshot.scenes;
-    const merged = { ...selected, end_frame_exclusive: last.end_frame_exclusive, state_changes: last.state_changes, references: ['—'] };
+    const merged = { ...selected, end_frame_exclusive: last.end_frame_exclusive, state_changes: last.state_changes, references: [] };
     expect(setScenes.mock.calls).toEqual([[{ ...snapshot, scenes: [first, merged] }]]);
     expect(setSelected.mock.calls).toEqual([['S02']]);
     expect(app.notify).not.toHaveBeenCalled();

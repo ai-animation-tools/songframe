@@ -71,7 +71,7 @@ func TestViewMatchesGolden(t *testing.T) {
 }
 
 // TestRefreshReferencesOnSave меняет только путь в копии корректного сценария.
-// В отличие от пропущенного ключа, старый путь не мешает сохранить планы без правок.
+// Старый путь в вычисляемой карте не мешает сохранить планы без правок.
 func TestRefreshReferencesOnSave(t *testing.T) {
 	var project string
 	for _, item := range golden.Load(t, "scenario-view") {

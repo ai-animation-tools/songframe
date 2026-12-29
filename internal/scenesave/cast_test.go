@@ -558,3 +558,36 @@ func TestCastSaveRejectsNewViewpointProblems(t *testing.T) {
 		})
 	}
 }
+
+// TestCastViewChangeKeepsProduction проверяет смену первого вида для принятого
+// плана, у которого также есть незавершённая попытка. Перенос отпечатков не нужен.
+func TestCastViewChangeKeepsProduction(t *testing.T) {
+	project := castCase(t)
+	const other = "heroes/other.png"
+	versionPut(t, project, "source/"+other, "другой вид")
+	document := readCastDocument(t, project)
+	hero := document["entities"].([]any)[1].(map[string]any)
+	hero["images"] = []any{other, "heroes/mira.png"}
+	before := golden.TreeFiles(t, project)
+	if acceptedFingerprints(project)["M02"] != current(t, project, "M02") || packageFingerprint(t, project, "batches/M02-attempt-01") != current(t, project, "M02") {
+		t.Fatal("нужны актуальная попытка и приёмка M02")
+	}
+	saver := versionSaver(t)
+	input := castInput(t, document)
+	impact, err := saver.CastSaveImpact(project, input)
+	if err != nil || len(impact.Shots) != 0 {
+		t.Fatal(impact.Shots, err)
+	}
+	if _, err := saver.SaveCastKeeping(project, input, nil, impact.ProductionVersion); err != nil {
+		t.Fatal(err)
+	}
+	after := golden.TreeFiles(t, project)
+	for path := range golden.Changes(before, after) {
+		if path != "plan/scenes.json" && path != "plan/cast.json" {
+			t.Fatalf("изменён %s", path)
+		}
+	}
+	if acceptedFingerprints(project)["M02"] != current(t, project, "M02") || packageFingerprint(t, project, "batches/M02-attempt-01") != current(t, project, "M02") {
+		t.Fatal("замена вида изменила постановку")
+	}
+}

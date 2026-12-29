@@ -202,6 +202,26 @@ func Load(root string) (*toolrt.Dict, error) {
 	return projectSavedDescriptions(root, value.(*toolrt.Dict))
 }
 
+// Participants возвращает карточки видимых сущностей независимо от выбора видов
+// и заполненности состояния. nil отличает самостоятельный реестр от пустого состава.
+func Participants(cast *toolrt.Dict) *toolrt.Dict {
+	if cast == nil {
+		return nil
+	}
+	result := toolrt.NewDict()
+	entities, _ := cast.Value("entities").([]any)
+	for _, item := range entities {
+		entity, ok := item.(*toolrt.Dict)
+		if !ok || entity.Value("kind") == WorldID {
+			continue
+		}
+		if id, ok := entity.Value("id").(string); ok {
+			result.Set(id, entity)
+		}
+	}
+	return result
+}
+
 // InitialStates — {сущность: {свойство: значение}} для сущностей кастинга с непустым
 // initial_state; nil-кастинг — пустой словарь. Кастинг должен пройти Validate.
 func InitialStates(cast *toolrt.Dict) *toolrt.Dict {

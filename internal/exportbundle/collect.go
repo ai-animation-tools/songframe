@@ -415,11 +415,11 @@ func collect(root string) (*toolrt.Dict, error) {
 		return nil, err
 	}
 	fps := sceneregistry.FPS(registry.Value("fps"))
-	initial, err := sceneregistry.InitialStatesFor(root)
+	cast, err := sceneregistry.CastFor(root)
 	if err != nil {
 		return nil, err
 	}
-	scenes, err := sceneregistry.Shots(registry, initial)
+	scenes, err := sceneregistry.Shots(registry, cast)
 	if err != nil {
 		return nil, err
 	}

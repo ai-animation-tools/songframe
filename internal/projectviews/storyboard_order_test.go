@@ -58,7 +58,7 @@ func TestStoryboardFrameOrder(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			shots, err := sceneregistry.Shots(raw, toolrt.NewDict())
+			shots, err := sceneregistry.Shots(raw, sceneregistry.CastContext{})
 			if err != nil {
 				t.Fatal(err)
 			}

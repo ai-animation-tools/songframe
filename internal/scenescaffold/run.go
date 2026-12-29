@@ -82,10 +82,7 @@ func prepare(root string) (*toolrt.Dict, error) {
 	if cast == nil {
 		return nil, toolrt.Raise(toolrt.ValueError, "Нет plan/cast.json: создайте кастинг (cast_registry init или страница «Кастинг»).")
 	}
-	initial, err := sceneregistry.InitialStatesFor(root)
-	if err != nil {
-		return nil, err
-	}
+	initial := castregistry.InitialStates(cast)
 	fps, err := sceneregistry.ProjectFPS(root)
 	if err != nil {
 		return nil, err

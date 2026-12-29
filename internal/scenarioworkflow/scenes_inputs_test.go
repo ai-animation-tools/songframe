@@ -112,19 +112,14 @@ func TestScenesInputsBeforeParts(t *testing.T) {
 		card.(*dynvalue.Object).Set("images", stringArray(nil))
 	}
 	saveCastDraft(t, w, root, cards)
-	reopenScenes(t, w, root, "утвердите актуальный кастинг")
-	if err := w.approveCast(root); err != nil {
-		t.Fatal(err)
-	}
+	reopenCast(t, w, root, true)
 	reopenScenes(t, w, root, "добавьте изображение")
 	if view, err := w.View(root); err != nil || view.CastStage == nil || !view.CastStage.Approved || !view.CastStage.StoryApproved || view.CanStartScenes {
 		t.Fatal("утверждение состава и готовность материалов должны различаться", view, err)
 	}
 	castEntities(cards)["lev"].Set("images", stringArray([]string{"heroes/lev.png"}))
 	saveCastDraft(t, w, root, cards)
-	if err := w.approveCast(root); err != nil {
-		t.Fatal(err)
-	}
+	reopenCast(t, w, root, true)
 	if len(reopenScenes(t, w, root, "").cast.images.Items) != 1 {
 		t.Fatal("достаточно одного выбранного вида")
 	}

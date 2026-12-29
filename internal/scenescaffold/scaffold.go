@@ -415,6 +415,7 @@ func BuildScenes(document any, timing *toolrt.Dict, textLines []string, cast *to
 	if problems := scenario.PartFrameProblems(windows, duration, float64(fps)); len(problems) > 0 {
 		return nil, toolrt.New(toolrt.ValueError, strings.Join(problems, " "))
 	}
+	participants := castregistry.Participants(cast)
 	refs := toolrt.NewDict()
 	if cast.Len() > 0 {
 		if refs, err = castregistry.References(cast); err != nil {
@@ -475,7 +476,7 @@ func BuildScenes(document any, timing *toolrt.Dict, textLines []string, cast *to
 		}
 		entities := []any{}
 		for _, entity := range entityItems {
-			found, err := toolrt.Contains(refs, entity)
+			found, err := toolrt.Contains(participants, entity)
 			if err != nil {
 				return nil, err
 			}
@@ -516,17 +517,14 @@ func BuildScenes(document any, timing *toolrt.Dict, textLines []string, cast *to
 			if len(entities) > 0 {
 				scene.Set("references", append([]any(nil), entities...))
 			} else {
-				scene.Set("references", []any{"—"})
+				scene.Set("references", []any{})
 			}
 			lipsync, _ := toolrt.DictGet(part, "lipsync", false)
 			scene.Set("lipsync", toolrt.Truthy(lipsync) && len(covering) > 0)
 			card := toolrt.NewDict()
-			switch {
-			case len(entities) > 0:
+			if len(entities) > 0 {
 				card.Set("primary_reference", entities[0])
-			case refs.Len() > 0:
-				card.Set("primary_reference", refs.Keys()[0])
-			default:
+			} else {
 				card.Set("primary_reference", "")
 			}
 			scene.Set("card", card)
@@ -554,10 +552,7 @@ func BuildScenes(document any, timing *toolrt.Dict, textLines []string, cast *to
 	}
 	data.Set("sequences", sequences)
 	data.Set("scenes", scenes)
-	if refs.Len() == 0 {
-		return nil, toolrt.Raise(toolrt.ValueError, "В кастинге нет сущностей с изображениями: карточкам планов нужен хотя бы один референс.")
-	}
-	if _, err := sceneregistry.Validate(data, initial); err != nil {
+	if _, err := sceneregistry.Validate(data, sceneregistry.CastContext{Initial: initial, Participants: participants}); err != nil {
 		return nil, err
 	}
 	return data, nil

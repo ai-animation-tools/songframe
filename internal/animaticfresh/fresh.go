@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 
 	"songframe/internal/acceptance"
 	"songframe/internal/dynvalue"
@@ -14,6 +15,7 @@ import (
 	"songframe/internal/projectfile"
 	"songframe/internal/sceneregistry"
 	"songframe/internal/shoteffects"
+	"songframe/internal/toolrt"
 )
 
 var sha256Pattern = regexp.MustCompile(`^[a-f0-9]{64}$`)
@@ -181,6 +183,8 @@ func InputProblems(project string, manifest *dynvalue.Object) ([]string, error) 
 	}
 	receipt := readJSON(filepath.Join(project, "plan", "animatic", "cards", "manifest.json"))
 	registry := readJSON(filepath.Join(project, "plan", "scenes.json"))
+	// Список участников нужен только при отсутствии записи в карте файлов.
+	castForCards := sync.OnceValues(func() (sceneregistry.CastContext, error) { return sceneregistry.CastFor(project) })
 	// fps — частота проекта; неизвестная (повреждённый plan/project.json уже отмечен выше) не
 	// даёт ложных расхождений принятого монтажа.
 	fps := projectfile.FPS(project)
@@ -291,7 +295,18 @@ func InputProblems(project string, manifest *dynvalue.Object) ([]string, error) 
 				return nil, err
 			}
 			for _, id := range references {
-				name := dynvalue.Get(dynvalue.GetKey(dynvalue.Get(registry, "references"), id), "path")
+				reference := dynvalue.GetKey(dynvalue.Get(registry, "references"), id)
+				if reference == dynvalue.Undefined {
+					cast, err := castForCards()
+					if err != nil {
+						return nil, err
+					}
+					entity, _ := cast.Participants.Value(dynvalue.ToString(id)).(*toolrt.Dict)
+					if entity != nil && !toolrt.Truthy(entity.Value("images")) {
+						continue
+					}
+				}
+				name := dynvalue.Get(reference, "path")
 				if !dynvalue.Truthy(name) {
 					problems = append(problems, TextReferencePathMissing(shotID, id))
 					continue
@@ -328,14 +343,14 @@ func InputProblems(project string, manifest *dynvalue.Object) ([]string, error) 
 	return unique, nil
 }
 
-// shotReferences — уникальные референсы карточки: references (или refs) и primary_reference без «—».
+// shotReferences — участники кадра без повторов и «—». Отдельное назначение
+// главного объекта за пределами кадра не добавляет изображения на карточку.
 func shotReferences(shot any) ([]any, error) {
 	list := dynvalue.Coalesce(dynvalue.Coalesce(dynvalue.Get(shot, "references"), dynvalue.Get(shot, "refs")), &dynvalue.Array{})
 	items, err := dynvalue.Iterate(list)
 	if err != nil {
 		return nil, err
 	}
-	items = append(append([]any(nil), items...), dynvalue.GetPath(shot, "card", "primary_reference"))
 	seen := map[any]bool{}
 	var result []any
 	for _, id := range items {

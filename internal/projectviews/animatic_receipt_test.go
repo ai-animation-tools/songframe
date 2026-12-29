@@ -27,7 +27,7 @@ func roadmapReadyFixture(t *testing.T) (string, *Prepared, *toolrt.Dict) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fingerprints, err := sceneregistry.SceneFingerprints(prepared.Data, prepared.Initial)
+	fingerprints, err := sceneregistry.SceneFingerprints(prepared.Data, prepared.Cast)
 	if err != nil {
 		t.Fatal(err)
 	}

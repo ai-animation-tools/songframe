@@ -207,7 +207,7 @@ func Render(sources *Sources, prepared *Prepared) (string, error) {
 	acceptance, err := sceneregistry.ShotAcceptance(prepared.Data, sceneregistry.AcceptanceInput{
 		Kits:             prepared.Packages,
 		Accepted:         accepted,
-		Initial:          prepared.Initial,
+		Cast:             prepared.Cast,
 		SourceSnapshot:   func(shot string) (string, bool) { return sceneregistry.SourceVideoSnapshot(root, shot, false) },
 		SourceReviews:    reviews,
 		AcceptedSnapshot: func(shot string) (string, bool) { return sceneregistry.SourceVideoSnapshot(root, shot, true) },

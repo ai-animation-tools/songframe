@@ -112,27 +112,19 @@ func TestStoryCastPassWithoutDuration(t *testing.T) {
 	path := dynvalue.GetPath(selected.images, "0", "path").(string)
 	ref.Files[0] = sourceedit.FileInput{ExistingPath: &path, Note: "Пальто застёгнуто"}
 	saveReference()
-	if v, err := w.View(root); err != nil || v.CastStage == nil || !v.CastStage.StoryApproved || v.CastStage.Approved || !strings.Contains(v.CastStage.Review, "изображений") {
-		t.Fatal("ожидалась сверка выбранных видов", v.CastStage, err)
+	if v, err := w.View(root); err != nil || v.CastStage == nil || !v.CastStage.StoryApproved || !v.CastStage.Approved || v.CastStage.Review != "" {
+		t.Fatal("подпись вида изменила решение о составе", v.CastStage, err)
 	}
-	if !dynvalue.DeepStrictEqual(selected.cards, reopenCast(t, w, root, false).cards) {
+	if !dynvalue.DeepStrictEqual(selected.cards, reopenCast(t, w, root, true).cards) {
 		t.Fatal("правка заметки изменила сами карточки")
 	}
-	if err := w.approveCast(root); err != nil {
-		t.Fatal(err)
-	}
-	reopenCast(t, w, root, true)
 	doc := cast.Read(root).Value
 	card := dynvalue.GetPath(doc, "entities", "1").(*dynvalue.Object)
 	card.Set("images", stringArray(nil))
 	saveCastDraft(t, w, root, doc)
-	if len(reopenCast(t, w, root, false).images.Items) != 0 {
+	if len(reopenCast(t, w, root, true).images.Items) != 0 {
 		t.Fatal("вид без выбора вернулся из описи")
 	}
-	if err := w.approveCast(root); err != nil {
-		t.Fatal(err)
-	}
-	reopenCast(t, w, root, true)
 	ref.Files[0].Note = "Запасной вид"
 	saveReference()
 	reopenCast(t, w, root, true)

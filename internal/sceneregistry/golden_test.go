@@ -130,9 +130,9 @@ func checkOutcomes(t *testing.T, expected *toolrt.Dict, outcomes map[string]func
 func checkRegistry(t *testing.T, args, expected *toolrt.Dict) {
 	t.Helper()
 	data := func() any { return golden.ParseValue(t, golden.ValueString(t, args, "data")) }
-	var initial *toolrt.Dict
+	var initial sceneregistry.CastContext
 	if text, ok := args.Value("initial").(string); ok {
-		initial = golden.ParseDict(t, text)
+		initial.Initial = golden.ParseDict(t, text)
 	}
 	outcomes := map[string]func() (any, error){
 		"validate": func() (any, error) {
@@ -140,7 +140,7 @@ func checkRegistry(t *testing.T, args, expected *toolrt.Dict) {
 			return "ok", err
 		},
 		"fingerprints": func() (any, error) { return sceneregistry.SceneFingerprints(data(), initial) },
-		"states":       func() (any, error) { return sceneregistry.ResolveStates(data(), initial) },
+		"states":       func() (any, error) { return sceneregistry.ResolveStates(data(), initial.Initial) },
 		"derived": func() (any, error) {
 			scenes, err := toolrt.Item(data(), "scenes")
 			if err != nil {
@@ -156,7 +156,7 @@ func checkRegistry(t *testing.T, args, expected *toolrt.Dict) {
 	}
 	if expected.Has("shots") {
 		outcomes["shots"] = func() (any, error) {
-			shots, err := sceneregistry.Shots(data(), nil)
+			shots, err := sceneregistry.Shots(data(), sceneregistry.CastContext{})
 			result := []any{}
 			for _, shot := range shots {
 				result = append(result, shot)
@@ -219,7 +219,7 @@ func checkAcceptance(t *testing.T, name string, args, expected *toolrt.Dict) {
 	input := sceneregistry.AcceptanceInput{
 		Kits:             golden.ParseDict(t, arg("kits")),
 		Accepted:         golden.ParseDict(t, arg("accepted")),
-		Initial:          golden.ParseDict(t, arg("initial")),
+		Cast:             sceneregistry.CastContext{Initial: golden.ParseDict(t, arg("initial"))},
 		SourceSnapshot:   snapshots(t, arg("sourceSnapshots")),
 		SourceReviews:    golden.ParseDict(t, arg("reviews")),
 		AcceptedSnapshot: snapshots(t, arg("acceptedSnapshots")),
@@ -266,8 +266,8 @@ func TestRegistryProjectsGolden(t *testing.T) {
 			}
 			cast, err := castregistry.Load(root)
 			check("load_cast", cast, err)
-			initial, err := sceneregistry.InitialStatesFor(root)
-			check("initial_states_for", initial, err)
+			initial, err := sceneregistry.CastFor(root)
+			check("initial_states_for", initial.Initial, err)
 			settings, err := sceneregistry.LoadProject(root, false)
 			check("load_project", settings, err)
 			settings, err = sceneregistry.LoadProject(root, true)

@@ -262,12 +262,18 @@ func TestSourcePreparationFailurePreservesLiveTree(t *testing.T) {
 	project := item.CopyProject(t)
 	input, _ := readInput(t, item)
 	before := digest(t, project)
+	saver := testSourceSaver(t)
 	saveCast = func(string, any) error { return errors.New("сбой записи кастинга") }
 	t.Cleanup(func() { saveCast = saveCastDefault })
-	if _, err := testSourceSaver(t).SaveSources(context.Background(), project, input, ""); err == nil {
+	if _, err := saver.SaveSources(context.Background(), project, input, ""); err == nil {
 		t.Fatal("ожидался отказ")
 	}
 	golden.AssertValue(t, mustJSON(t, before), digest(t, project), "")
+	// После восстановления доступа автор повторяет сохранение той же формы.
+	saveCast = saveCastDefault
+	if _, err := saver.SaveSources(t.Context(), project, input, ""); err != nil || saver.Journal.Pending(project) {
+		t.Fatal("повтор сохранения", err)
+	}
 }
 
 // testSourceSaver изолирует постоянный журнал от временной папки подготовки.

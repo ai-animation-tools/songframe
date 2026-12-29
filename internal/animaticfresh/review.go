@@ -15,8 +15,8 @@ import (
 	"songframe/internal/sourceinputs"
 )
 
-// approvalInputs — постоянная часть снимка сценарного утверждения. Дополнительные исходники
-// обнаруживаются содержательным отпечатком описи и кастинга, где записаны их пути.
+// approvalInputs — постоянная часть снимка сценарного утверждения. Виды проверяем по описи
+// отдельно от решения о составе.
 var approvalInputs = []string{
 	"source/manifest.json", "source/track.mp3", "source/text.md", "source/description.md",
 	"plan/audio/timing.json", "plan/cast.json", "plan/scenes.json#parts",
@@ -122,19 +122,41 @@ func validHashes(value any) bool {
 	return true
 }
 
-// approvalMatches сверяет сохранённые пути и обязательную часть текущего снимка. Изменение
-// состава референсов меняет опись/кастинг, поэтому новые пути не теряются при этой сверке.
+// approvalMatches сверяет постановку и проверяет целостность текущих материалов.
 func approvalMatches(root string, saved *dynvalue.Object) (bool, error) {
-	current := approvalPaths(root)
-	if len(current) != saved.Len() {
+	// Для полного снимка, включающего виды, проверяем все файлы.
+	// Путь берём из текущей описи, а не из проверяемой записи решения.
+	manifest, ok := dynvalue.AsObject(readJSON(filepath.Join(root, sourceinputs.ManifestPath)))
+	if !ok || manifest.Value("schema_version") != 1.0 {
 		return false, nil
 	}
-	for name := range current {
+	normalized, err := cast.Normalize(readJSON(filepath.Join(root, "plan/cast.json")), cast.LoadDefaults())
+	if err != nil {
+		return false, nil
+	}
+	cards, err := cast.ProjectDescriptions(normalized, manifest)
+	if err != nil {
+		return false, nil
+	}
+	// В описи без видов количество путей у двух снимков совпадает.
+	full := saved.Value(sourceinputs.ManifestPath) != digestBytes([]byte(scenario.CanonicalJSON(scenario.StorySources(manifest))))
+	count, valid := validSources(root, manifest, cards, saved, full)
+	if !valid || saved.Len() != len(approvalInputs)+count {
+		return false, nil
+	}
+	for _, name := range approvalInputs {
 		if !saved.Has(name) {
 			return false, nil
 		}
-	}
-	for _, name := range saved.Keys() {
+		if !full && name == "plan/cast.json" {
+			if saved.Value(name) != digestBytes([]byte(scenario.CanonicalJSON(scenario.CastComposition(cards)))) {
+				return false, nil
+			}
+			continue
+		}
+		if !full && name == sourceinputs.ManifestPath {
+			continue
+		}
 		path := name
 		if name == "plan/scenes.json#parts" {
 			path = "plan/scenes.json"
@@ -150,7 +172,7 @@ func approvalMatches(root string, saved *dynvalue.Object) (bool, error) {
 			if err == nil && dynvalue.IsRecord(value) {
 				digest = digestBytes(scenario.Encode(scenario.TreatmentOf(value)))
 			}
-		} else if name == "source/manifest.json" {
+		} else if name == sourceinputs.ManifestPath {
 			digest = sourceinputs.DigestBytes(data)
 		} else {
 			digest = digestBytes(data)
@@ -168,87 +190,53 @@ func digestBytes(data []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// approvalPaths собирает состав содержательного снимка, включая пути из текущей описи и
-// нормализованного кастинга. Останавливается на том же первом непригодном source-входе,
-// что сценарный проход; лишний сохранённый путь также делает утверждение несовпадающим.
-func approvalPaths(root string) map[string]bool {
-	result := map[string]bool{}
+// validSources отличает штатную замену видов вместе с описью от утраты или подмены файла.
+func validSources(root string, manifest *dynvalue.Object, cards any, saved *dynvalue.Object, full bool) (int, bool) {
+	records := []any{manifest.Value("track"), manifest.Value("lyrics"), manifest.Value("idea")}
+	refs, ok := dynvalue.AsArray(manifest.Value("references"))
+	if !ok {
+		return 0, false
+	}
+	for _, ref := range refs {
+		files, ok := dynvalue.AsArray(dynvalue.Get(ref, "files"))
+		if !ok {
+			return 0, false
+		}
+		records = append(records, files...)
+	}
+	paths := map[string]bool{}
+	for _, record := range records {
+		name, ok := dynvalue.Get(record, "path").(string)
+		if !ok || !filepath.IsLocal(name) {
+			return 0, false
+		}
+		expected, ok := dynvalue.Get(record, "sha256").(string)
+		if !ok || !dynvalue.StrictEqual(digestOf(filepath.Join(root, "source", name)), expected) {
+			return 0, false
+		}
+		paths["source/"+name] = true
+	}
+	entities, _ := dynvalue.AsArray(dynvalue.Get(cards, "entities"))
+	for _, entity := range entities {
+		images, _ := dynvalue.AsArray(dynvalue.Get(entity, "images"))
+		for _, image := range images {
+			name := image.(string)
+			if !filepath.IsLocal(name) || !dynvalue.Exists(filepath.Join(root, "source", name)) {
+				return 0, false
+			}
+			paths["source/"+name] = true
+		}
+	}
+	if !full {
+		return 0, true
+	}
 	for _, name := range approvalInputs {
-		result[name] = true
+		delete(paths, name)
 	}
-	sourcePath := func(value any) (string, bool) {
-		name, ok := value.(string)
-		if !ok || name == "" || dynvalue.IsAbs(name) {
-			return "", false
-		}
-		base := filepath.Join(root, "source")
-		local := dynvalue.Relative(base, dynvalue.Resolve(base, name))
-		if strings.HasPrefix(local, "..") || dynvalue.IsAbs(local) {
-			return "", false
-		}
-		return "source/" + strings.ReplaceAll(local, "\\", "/"), true
-	}
-	manifest, valid := dynvalue.AsObject(readJSON(filepath.Join(root, "source", "manifest.json")))
-	if valid && dynvalue.Exists(filepath.Join(root, "plan", "project.json")) && dynvalue.StrictEqual(manifest.Value("schema_version"), 1.0) && dynvalue.IsArray(manifest.Value("references")) {
-		accept := func(value any) bool {
-			record, ok := dynvalue.AsObject(value)
-			if !ok {
-				return false
-			}
-			expected, ok := record.Value("sha256").(string)
-			if !ok {
-				return false
-			}
-			name, ok := sourcePath(record.Value("path"))
-			if !ok {
-				return false
-			}
-			result[name] = true
-			return dynvalue.StrictEqual(digestOf(filepath.Join(root, filepath.FromSlash(name))), expected)
-		}
-		complete := true
-		for _, name := range []string{"track", "lyrics", "idea"} {
-			if !accept(manifest.Value(name)) {
-				complete = false
-				break
-			}
-		}
-		if complete {
-			references, _ := dynvalue.AsArray(manifest.Value("references"))
-			for _, value := range references {
-				record, ok := dynvalue.AsObject(value)
-				valid := ok && dynvalue.IsArray(record.Value("files"))
-				for _, key := range []string{"id", "kind", "name", "short_name", "description"} {
-					_, text := dynvalue.Get(value, key).(string)
-					valid = valid && text
-				}
-				if !valid {
-					break
-				}
-				files, _ := dynvalue.AsArray(record.Value("files"))
-				for _, file := range files {
-					if !accept(file) {
-						complete = false
-						break
-					}
-				}
-				if !complete {
-					break
-				}
-			}
+	for name := range paths {
+		if !dynvalue.StrictEqual(saved.Value(name), digestOf(filepath.Join(root, name))) {
+			return 0, false
 		}
 	}
-	normalized, err := cast.Normalize(readJSON(filepath.Join(root, "plan", "cast.json")), cast.LoadDefaults())
-	if err == nil {
-		entities, _ := dynvalue.AsArray(normalized.Value("entities"))
-		for _, entity := range entities {
-			images, _ := dynvalue.AsArray(dynvalue.Get(entity, "images"))
-			for _, image := range images {
-				if name, ok := sourcePath(image); ok {
-					result[name] = true
-				}
-			}
-		}
-	}
-	return result
+	return len(paths), true
 }

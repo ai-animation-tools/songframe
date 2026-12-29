@@ -17,7 +17,11 @@
 // карточки с эталоном не сравнивается.
 package animaticcards
 
-import "songframe/internal/toolrt"
+import (
+	"strings"
+
+	"songframe/internal/toolrt"
+)
 
 // Макет карточки; значения зафиксированы эталоном.
 const (
@@ -63,18 +67,19 @@ type cardResult struct {
 	PrimaryImage     any
 }
 
-// RenderCard рисует PNG текстовой карточки плана в target.
-// shot — элемент sceneregistry.Shots(data, nil) (*toolrt.Dict: id, title, interval, duration, camera,
+// RenderCard рисует PNG текстовой карточки плана.
+// shot — элемент sceneregistry.Shots(data, cast) (*toolrt.Dict: id, title, interval, duration, camera,
 // action, state, refs, card.primary_reference, derived_from, lipsync); project — результат
 // sceneregistry.ValidateProject(..., false); references — data["references"] реестра (*toolrt.Dict);
-// root — корень проекта, пути изображений относительно него.
+// root — корень проекта, пути изображений относительно него. participants — карточки кастинга
+// по коду, включая участников без вида, или nil для самостоятельного реестра.
 //
 // Ошибки — исключения toolrt с типом и текстом, зафиксированными эталоном: KeyError
 // отсутствующего поля, TypeError/AttributeError неверного типа, FileNotFoundError и
 // нераспознанный формат референса (unidentifiedImage). Длина текстов к ошибкам не приводит:
 // не поместившееся сокращается многоточием (layoutTextBox).
-func RenderCard(shot, project, references *toolrt.Dict, root string) ([]byte, error) {
-	c, _, err := renderCard(shot, project, references, root, nil)
+func RenderCard(shot, project, references *toolrt.Dict, root string, participants *toolrt.Dict) ([]byte, error) {
+	c, _, err := renderCard(shot, project, references, root, participants, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -202,7 +207,7 @@ func fitCanvas(path string, c *card) (rgbImage, error) {
 
 // renderCard — тело RenderCard с необязательной трассировкой; порядок вычислений и рисования
 // зафиксирован эталоном, поэтому при неверных данных первой возникает одна и та же ошибка.
-func renderCard(shot, project, references *toolrt.Dict, root string, tr *trace) (*card, cardResult, error) {
+func renderCard(shot, project, references *toolrt.Dict, root string, participants *toolrt.Dict, tr *trace) (*card, cardResult, error) {
 	c := &card{img: newRGB(cardWidth, cardHeight, hexColor(background)), trace: tr}
 	c.img.fillRect(0, 0, 1280, 7, hexColor(accent))
 	fail := func(err error) (*card, cardResult, error) { return nil, cardResult{}, err }
@@ -258,7 +263,19 @@ func renderCard(shot, project, references *toolrt.Dict, root string, tr *trace) 
 	if _, err := c.textBox(heading, 32, 63, 1216, 51, 32, foreground, true); err != nil {
 		return fail(err)
 	}
-	if _, err := c.textBox("РЕФЕРЕНСЫ • УСЛОВНЫЙ КАДР, НЕ ГОТОВАЯ СЦЕНА", 32, 128, 660, 26, 17, muted, false); err != nil {
+	if participants == nil {
+		participants = references
+	}
+	layout, err := participantsLayout(shot, references, participants)
+	if err != nil {
+		return fail(err)
+	}
+	textOnly := layout.primary == nil && len(layout.thumbs) == 0
+	caption := "РЕФЕРЕНСЫ • УСЛОВНЫЙ КАДР, НЕ ГОТОВАЯ СЦЕНА"
+	if textOnly {
+		caption = "ТЕКСТОВАЯ КАРТОЧКА"
+	}
+	if _, err := c.textBox(caption, 32, 128, 660, 26, 17, muted, false); err != nil {
 		return fail(err)
 	}
 	camera, err := item(shot, "camera")
@@ -269,34 +286,13 @@ func renderCard(shot, project, references *toolrt.Dict, root string, tr *trace) 
 		return fail(err)
 	}
 	c.img.fillRoundedRect9(32, 166, 692, 540, hexColor("#101519"))
-	cardField, err := item(shot, "card")
+	if layout.key != "" && layout.key != "—" {
+		if _, err := item(participants, layout.key); err != nil {
+			return fail(err)
+		}
+	}
+	sourcePath, err := c.drawParticipants(layout, root)
 	if err != nil {
-		return fail(err)
-	}
-	key, err := item(cardField, "primary_reference")
-	if err != nil {
-		return fail(err)
-	}
-	primary, err := item(references, key)
-	if err != nil {
-		return fail(err)
-	}
-	sourcePath, err := item(primary, "path")
-	if err != nil {
-		return fail(err)
-	}
-	if err := c.placeReference(sourcePath, 32, 166, 660, 374, root); err != nil {
-		return fail(err)
-	}
-	primaryName, err := item(primary, "name")
-	if err != nil {
-		return fail(err)
-	}
-	label, err := concat(primaryName, literal(" • исходный референс"))
-	if err != nil {
-		return fail(err)
-	}
-	if _, err := c.textBox(label, 42, 545, 640, 25, 16, muted, false); err != nil {
 		return fail(err)
 	}
 	if _, err := c.textBox("ДЕЙСТВИЕ", 720, 218, 528, 27, 17, accent, true); err != nil {
@@ -321,22 +317,8 @@ func renderCard(shot, project, references *toolrt.Dict, root string, tr *trace) 
 	if err != nil {
 		return fail(err)
 	}
-	refsValue, err := item(shot, "refs")
-	if err != nil {
-		return fail(err)
-	}
-	refs, err := toolrt.Iter(refsValue)
-	if err != nil {
-		return fail(err)
-	}
-	others := []any{}
-	for _, ref := range refs {
-		if !toolrt.Equal(ref, key) {
-			others = append(others, ref)
-		}
-	}
-	cellWidth := min(106, 660/max(1, len(others)))
-	for index, ref := range others {
+	cellWidth := min(106, 660/max(1, len(layout.thumbs)))
+	for index, ref := range layout.thumbs {
 		x := 32 + index*cellWidth
 		reference, err := item(references, ref)
 		if err != nil {
@@ -349,13 +331,8 @@ func renderCard(shot, project, references *toolrt.Dict, root string, tr *trace) 
 		if err := c.placeReference(path, x, 582, cellWidth-6, 62, root); err != nil {
 			return fail(err)
 		}
-		// Подпись — short_name референса, иначе его name. Тип референса проверяется до запасного
-		// имени, а запасное name обязательно даже при заданном short_name: порядок ошибок
-		// зафиксирован эталоном.
-		reference, err = item(references, ref)
-		if err != nil {
-			return fail(err)
-		}
+		// Подпись — short_name референса, иначе его name. Полное имя
+		// обязательно даже при заданном коротком.
 		if _, ok := reference.(*toolrt.Dict); !ok {
 			return fail(toolrt.Raise(toolrt.AttributeError, "ожидается объект, получено: %s", toolrt.TypeName(reference)))
 		}
@@ -370,13 +347,118 @@ func renderCard(shot, project, references *toolrt.Dict, root string, tr *trace) 
 	}
 	c.img.fillRect(0, 679, 1280, 720, hexColor("#0D1216"))
 	notice, color := "Референсы не показывают текущую позу, ракурс и состояние", muted
+	if textOnly {
+		notice = ""
+	}
 	if toolrt.Truthy(shot.Value("lipsync")) {
 		notice, color = "РЕЧЕВОЙ ПЛАН • губы не анимированы, границы слов не проверены", accent
 	}
 	if _, err := c.textBox(notice, 32, 689, 974, 26, 17, color, false); err != nil {
 		return fail(err)
 	}
-	return c, cardResult{ActionFont: actionFont, StateFont: stateFont, PrimaryReference: key, PrimaryImage: sourcePath}, nil
+	return c, cardResult{ActionFont: actionFont, StateFont: stateFont, PrimaryReference: layout.key, PrimaryImage: sourcePath}, nil
+}
+
+// participantLayout отделяет выбранный код от доступного основного вида.
+// names содержит имена без вида, а без основного изображения — весь состав.
+type participantLayout struct {
+	key, primary any
+	thumbs       []any
+	names        []string
+}
+
+// participantsLayout берёт изображения только из состава плана. Отдельно
+// назначенный главный объект за кадром не занимает место на карточке.
+func participantsLayout(shot, references, cast *toolrt.Dict) (participantLayout, error) {
+	var layout participantLayout
+	cardField, err := item(shot, "card")
+	if err != nil {
+		return layout, err
+	}
+	layout.key, err = item(cardField, "primary_reference")
+	if err != nil {
+		return layout, err
+	}
+	refsValue, err := item(shot, "refs")
+	if err != nil {
+		return layout, err
+	}
+	refs, err := toolrt.Iter(refsValue)
+	if err != nil {
+		return layout, err
+	}
+	var missing []any
+	for _, ref := range refs {
+		id, _ := ref.(string)
+		if !references.Has(id) {
+			missing = append(missing, ref)
+		} else if toolrt.Equal(ref, layout.key) {
+			layout.primary = references.Value(id)
+		} else {
+			layout.thumbs = append(layout.thumbs, ref)
+		}
+	}
+	if layout.primary == nil {
+		missing = refs
+	}
+	for _, ref := range missing {
+		// Подписи выбранных видов уже входят в карту файлов реестра.
+		// Из кастинга отдельно читаем только имена отсутствующих там участников.
+		source := cast
+		if id, ok := ref.(string); ok && references.Has(id) {
+			source = references
+		}
+		entity, err := item(source, ref)
+		if err != nil {
+			return layout, err
+		}
+		name, err := item(entity, "name")
+		if err != nil {
+			return layout, err
+		}
+		layout.names = append(layout.names, toolrt.Str(name))
+	}
+	return layout, nil
+}
+
+// drawParticipants размещает на основной панели список участников или
+// выбранное изображение с подписями. Возвращает путь вставленного вида.
+func (c *card) drawParticipants(layout participantLayout, root string) (any, error) {
+	names := strings.Join(layout.names, ", ")
+	if layout.primary == nil {
+		if names == "" {
+			names = "Без участников"
+		}
+		if _, err := c.textBox("В КАДРЕ", 62, 208, 600, 32, 20, accent, true); err != nil {
+			return nil, err
+		}
+		_, err := c.textBox(names, 62, 254, 600, 280, 34, foreground, true)
+		return nil, err
+	}
+	path, err := item(layout.primary, "path")
+	if err != nil {
+		return nil, err
+	}
+	height := 374
+	if len(names) > 0 {
+		height -= 60
+		if _, err := c.textBox("Без изображения • "+names, 42, 516, 640, 54, 18, foreground, false); err != nil {
+			return nil, err
+		}
+	}
+	if err := c.placeReference(path, 32, 166, 660, height, root); err != nil {
+		return nil, err
+	}
+	name, err := item(layout.primary, "name")
+	if err != nil {
+		return nil, err
+	}
+	label, err := concat(name, literal(" • исходный референс"))
+	if err != nil {
+		return nil, err
+	}
+	_, err = c.textBox(label, 42, 171+height, 640, 25, 16, muted, false)
+	return path, err
 }
 
 // keyframePath — путь опоры keyframe["path"] относительно root.

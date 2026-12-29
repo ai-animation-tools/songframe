@@ -253,11 +253,11 @@ func (t *workflowTool) sceneOf(shot any) (*toolrt.Dict, *toolrt.Dict, error) {
 
 // fingerprint — отпечаток постановки плана с начальным состоянием кастинга проекта.
 func (t *workflowTool) fingerprint(registry *toolrt.Dict, shot string) (string, error) {
-	initial, err := sceneregistry.InitialStatesFor(t.root)
+	castContext, err := sceneregistry.CastFor(t.root)
 	if err != nil {
 		return "", err
 	}
-	return sceneregistry.SceneFingerprint(registry, shot, initial)
+	return sceneregistry.SceneFingerprint(registry, shot, castContext)
 }
 
 var batchName = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,40}$`)

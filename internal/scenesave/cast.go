@@ -125,7 +125,7 @@ func castShots(registry, previousCast, nextCast any) ([]affected, *dynvalue.Obje
 	if problems := scenario.NewCastViewpointProblems(registry, previousCast, nextCast); len(problems) > 0 {
 		return nil, nil, nil, &castViewpointError{problems: problems}
 	}
-	if err := scenario.CheckCastReferences(registry, nextCast); err != nil {
+	if err := scenario.CheckCastReferences(registry, previousCast, nextCast); err != nil {
 		return nil, nil, nil, err
 	}
 	previousInitial, previousErr := cast.InitialStates(previousCast)

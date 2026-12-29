@@ -747,7 +747,7 @@ function ProjectWithHistory() {
   );
 }
 
-function preparationOptions(pending = false): StoryOptions {
+function preparationOptions(step: 'cast' | 'pending' | 'materials' = 'cast'): StoryOptions {
   const base = draftDialogOptions(true);
   const status = base.app!.status!;
   return {
@@ -768,7 +768,13 @@ function preparationOptions(pending = false): StoryOptions {
         message: '',
         current: scenarioDocuments().cast
       };
-      if (pending) view.proposal = scenarioProposal('story');
+      if (step === 'pending') view.proposal = scenarioProposal('story');
+      if (step === 'materials') {
+        view.castStage.approved = true;
+        view.castStage.current!.entities.forEach((card) => {
+          card.images = [];
+        });
+      }
       return {
         ...base.createApi!(),
         scenarioWorkflow: { view: async () => structuredClone(view) },
@@ -804,10 +810,23 @@ export const RestoreScenarioStep: Story = {
   }
 };
 
+export const ApprovedCastStep: Story = {
+  name: 'Следующий шаг · первый вид после утверждения состава',
+  tags: ['ci'],
+  parameters: { songframe: preparationOptions('materials') },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const t = projectTexts.nextStep;
+    await expect(await page.findByText(t.materialsText)).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: t.toCast }));
+    await waitFor(() => expect(page.getByTestId('story-route')).toHaveTextContent('/project/cast'));
+  }
+};
+
 export const PendingScenarioStep: Story = {
   name: 'Следующий шаг · предложение сюжета до разметки',
   tags: ['ci'],
-  parameters: { songframe: preparationOptions(true) },
+  parameters: { songframe: preparationOptions('pending') },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     await expect(await page.findByText(projectTexts.nextStep.responseTitle)).toBeVisible();

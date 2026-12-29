@@ -460,11 +460,11 @@ func snapshot(shot any, root string) (*sourceContext, error) {
 	if err != nil {
 		return nil, err
 	}
-	initial, err := sceneregistry.InitialStatesFor(root)
+	castContext, err := sceneregistry.CastFor(root)
 	if err != nil {
 		return nil, err
 	}
-	fingerprints, err := sceneregistry.SceneFingerprints(registry, initial)
+	fingerprints, err := sceneregistry.SceneFingerprints(registry, castContext)
 	if err != nil {
 		return nil, err
 	}

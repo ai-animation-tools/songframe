@@ -370,8 +370,10 @@ export interface SceneShot {
   action: string;
   continuity: string;
   notes?: string;
+  /** Видимые участники по кодам кастинга. Пустой кадр — пустой список. */
   references: string[];
   lipsync: boolean;
+  /** Код главного объекта или пустая строка, если он не назначен. */
   card: { primary_reference: string };
   state_from: StateFrom;
   state_changes: { before?: StateDelta; after?: StateDelta };
@@ -417,6 +419,7 @@ export interface ScenesFile {
   schema_version: 1;
   fps: FrameRate;
   audio?: { path: string; end_seconds: string };
+  /** Первые выбранные виды. Не определяют состав кадра. */
   references?: Record<string, SceneReference>;
   visual_direction?: string;
   story?: ScenarioStory;
@@ -471,7 +474,7 @@ export interface BriefResult {
   /** Состояние до правок этого блока плана: для первого кадра — унаследованное, для итога — первый кадр. */
   inherited: EntityState;
   /**
-   * Сущности плана в порядке врезки: мир, «В кадре (референсы)» и те, чьё состояние план меняет. state содержит
+   * Сущности плана в порядке врезки: мир, «В кадре» и те, чьё состояние план меняет. state содержит
    * все сущности с состоянием; paragraph, checklist и text построены только по scope.
    */
   scope: string[];

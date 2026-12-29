@@ -61,3 +61,14 @@ func TestAnimaticDigest(t *testing.T) {
 		t.Error("неразбираемый сценарий должен давать устойчивый отдельный отпечаток")
 	}
 }
+
+// TestAnimaticDigestOffscreenPrimary проверяет, что смена назначения за
+// кадром не обновляет карточку, а появление участника в кадре замечается.
+func TestAnimaticDigestOffscreenPrimary(t *testing.T) {
+	const empty = `{"references":{"pier":{"path":"source/pier.png"}},"scenes":[{"references":["—"],"card":{"primary_reference":""}}]}`
+	outside := strings.Replace(empty, `"primary_reference":""`, `"primary_reference":"pier"`, 1)
+	visible := strings.Replace(outside, `["—"]`, `["pier"]`, 1)
+	if AnimaticDigest([]byte(empty)) != AnimaticDigest([]byte(outside)) || AnimaticDigest([]byte(outside)) == AnimaticDigest([]byte(visible)) {
+		t.Fatal("выбор за кадром и видимый участник учтены неверно")
+	}
+}

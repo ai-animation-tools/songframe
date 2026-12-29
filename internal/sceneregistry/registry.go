@@ -60,18 +60,25 @@ func (k *keyed) get(key any) (any, bool, error) {
 	return k.values[position], true, nil
 }
 
-// InitialStatesFor — начальное состояние сущностей из plan/cast.json
+// CastContext разделяет состав кадра и стартовые значения для расчёта состояний.
+// Нулевое значение проверяет самостоятельный реестр по его карте изображений.
+type CastContext struct {
+	Initial      *toolrt.Dict
+	Participants *toolrt.Dict
+}
+
+// CastFor читает состав и состояние сущностей из plan/cast.json
 // проекта; без кастинга или при ValueError чтения кастинга — пустое. Прочие исключения чтения
 // (TypeError на данных неожиданной формы) передаются вызывающему.
-func InitialStatesFor(root string) (*toolrt.Dict, error) {
+func CastFor(root string) (CastContext, error) {
 	cast, err := castregistry.Load(root)
 	if err != nil {
 		if toolrt.Is(err, toolrt.ValueError) {
-			return toolrt.NewDict(), nil
+			return CastContext{Initial: toolrt.NewDict()}, nil
 		}
-		return nil, err
+		return CastContext{}, err
 	}
-	return castregistry.InitialStates(cast), nil
+	return CastContext{Initial: castregistry.InitialStates(cast), Participants: castregistry.Participants(cast)}, nil
 }
 
 // DerivedFormat — текст неверной формы derived_from.
@@ -132,9 +139,9 @@ func DerivedFromProblems(scenes any) ([]DerivedProblem, error) {
 // Validate — проверка реестра: кадровые границы планов проверяются до чтения медиа (схема 1,
 // допустимая частота кадров, непрерывная шкала без повторов кодов, известные части и референсы, монтажный конец
 // равен концу песни с точностью до кадра), затем derived_from и сюжетные состояния (ResolveStates).
-// initial — начальное состояние сущностей (InitialStatesFor проекта; nil — пустое). Возвращает тот
+// cast — карточки и начальное состояние сущностей. Возвращает тот
 // же документ; первая найденная проблема — ValueError.
-func Validate(data any, initial *toolrt.Dict) (*toolrt.Dict, error) {
+func Validate(data any, cast CastContext) (*toolrt.Dict, error) {
 	schema, err := toolrt.DictGet(data, "schema_version", nil)
 	if err != nil {
 		return nil, err
@@ -167,7 +174,7 @@ func Validate(data any, initial *toolrt.Dict) (*toolrt.Dict, error) {
 		return nil, err
 	}
 	for _, scene := range scenes {
-		if err := validateWindow(document, scene, seen, groups, &end); err != nil {
+		if err := validateWindow(document, cast.Participants, scene, seen, groups, &end); err != nil {
 			return nil, err
 		}
 	}
@@ -181,7 +188,7 @@ func Validate(data any, initial *toolrt.Dict) (*toolrt.Dict, error) {
 	if len(problems) > 0 {
 		return nil, valueError("%s: %s", toolrt.Str(problems[0].Shot), problems[0].Message)
 	}
-	if _, err := ResolveStates(document, initial); err != nil {
+	if _, err := ResolveStates(document, cast.Initial); err != nil {
 		return nil, err
 	}
 	return document, nil
@@ -189,7 +196,7 @@ func Validate(data any, initial *toolrt.Dict) (*toolrt.Dict, error) {
 
 // validateWindow — проверка одного плана для Validate. Порядок условий зафиксирован эталонами:
 // короткое замыкание условий определяет, какое исключение возникнет на неполных данных.
-func validateWindow(document *toolrt.Dict, scene any, seen, groups map[string]bool, end *toolrt.Int) error {
+func validateWindow(document, participants *toolrt.Dict, scene any, seen, groups map[string]bool, end *toolrt.Int) error {
 	sid, err := toolrt.GetItem(scene, "id")
 	if err != nil {
 		return err
@@ -240,13 +247,23 @@ func validateWindow(document *toolrt.Dict, scene any, seen, groups map[string]bo
 	if err != nil {
 		return err
 	}
+	// Главный объект может храниться отдельно от участников.
+	// Проверяем его код, не добавляя его в состав кадра.
+	if card, ok := scene.(*toolrt.Dict).Value("card").(*toolrt.Dict); ok {
+		if primary, ok := card.Value("primary_reference").(string); ok && primary != "" {
+			references = append(references, primary)
+		}
+	}
 	for _, reference := range references {
 		if toolrt.Equal(reference, "—") {
 			continue
 		}
-		known, err := toolrt.GetItem(document, "references")
-		if err != nil {
-			return err
+		var known any = participants
+		if participants == nil {
+			known, err = toolrt.GetItem(document, "references")
+			if err != nil {
+				return err
+			}
 		}
 		found, err := toolrt.Contains(known, reference)
 		if err != nil {
@@ -314,11 +331,11 @@ func Load(root string) (*toolrt.Dict, error) {
 	if err != nil {
 		return nil, err
 	}
-	initial, err := InitialStatesFor(root)
+	cast, err := CastFor(root)
 	if err != nil {
 		return nil, err
 	}
-	return Validate(value, initial)
+	return Validate(value, cast)
 }
 
 // RegistryFPS — fps реестра или монтажа равен одной из частот проекта по правилам сравнения toolrt (30.0 и 30

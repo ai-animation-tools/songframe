@@ -33,7 +33,7 @@ func TestFingerprintsMatchScenario(t *testing.T) {
 			}
 			pageInitial = value.(*dynvalue.Object)
 		}
-		tools, err := sceneregistry.SceneFingerprints(golden.ParseValue(t, text), toolInitial)
+		tools, err := sceneregistry.SceneFingerprints(golden.ParseValue(t, text), sceneregistry.CastContext{Initial: toolInitial})
 		if err != nil {
 			continue
 		}
@@ -75,7 +75,7 @@ func TestFingerprintIgnoresNumberSpelling(t *testing.T) {
 	digests := map[string]bool{}
 	for _, value := range []string{"3", "3.0", "3e0"} {
 		text := registry(value)
-		tool, err := sceneregistry.SceneFingerprint(golden.ParseValue(t, text), "M01", nil)
+		tool, err := sceneregistry.SceneFingerprint(golden.ParseValue(t, text), "M01", sceneregistry.CastContext{})
 		if err != nil {
 			t.Fatalf("%s: %v", value, err)
 		}

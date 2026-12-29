@@ -3,6 +3,8 @@ package scenarioworkflow
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"slices"
 
 	"songframe/internal/cast"
 	"songframe/internal/dynvalue"
@@ -19,6 +21,7 @@ type CastEdit struct {
 	ID                string          `json:"id"`
 	Cast              json.RawMessage `json:"cast"`
 	Bindings          json.RawMessage `json:"bindings"`
+	Rejected          []string        `json:"rejected,omitempty"`
 	Keep              []string        `json:"keep"`
 	ProductionVersion string          `json:"productionVersion"`
 }
@@ -142,6 +145,32 @@ func manualCards(base, raw, refs any) (*dynvalue.Object, error) {
 	return cast.Normalize(result, cast.LoadDefaults())
 }
 
+// decideNewCards исключает из копии только явно отклонённые предложения.
+// Отсутствие карточки в присланном редактором документе не считается отказом.
+func decideNewCards(saved any, proposed *dynvalue.Object, scenes any, rejected []string) error {
+	existing := castEntities(saved)
+	used := castLinks(scenes)
+	remove := map[string]bool{}
+	for _, id := range rejected {
+		remove[id] = true
+	}
+	list := proposed.Value("entities").(*dynvalue.Array)
+	for _, item := range list.Items {
+		id := optionalString(dynvalue.Get(item, "id"))
+		if existing[id] != nil || dynvalue.Get(item, "kind") == cast.WorldID || used[id] {
+			if remove[id] {
+				return errProposalNotApplicable
+			}
+			continue
+		}
+		if !remove[id] {
+			return fmt.Errorf("Свяжите новую карточку «%s» с требованием эпизода или откажитесь от неё.", id)
+		}
+	}
+	list.Items = slices.DeleteFunc(list.Items, func(item any) bool { return remove[optionalString(dynvalue.Get(item, "id"))] })
+	return nil
+}
+
 // publishCast использует одну публикацию с переносом по планам. Сверка
 // прошлых частей завершается до заключительной блокировки текущего проекта.
 func (w *Workflow) publishCast(root string, state, row *dynvalue.Object, b *proposalBasis, after Documents, edit *CastEdit) error {
@@ -156,10 +185,6 @@ func (w *Workflow) publishCast(root string, state, row *dynvalue.Object, b *prop
 			return err
 		}
 		input = raw
-		cards, err = manualCards(cards, raw, b.cast.references)
-		if err != nil {
-			return err
-		}
 		links, err := dynvalue.Parse(edit.Bindings)
 		if err != nil {
 			return err
@@ -169,6 +194,22 @@ func (w *Workflow) publishCast(root string, state, row *dynvalue.Object, b *prop
 			return err
 		}
 		keep, version = edit.Keep, edit.ProductionVersion
+	}
+	if row != nil {
+		var rejected []string
+		if edit != nil {
+			rejected = edit.Rejected
+		}
+		if err := decideNewCards(b.cast.cards, cards, after.Scenes, rejected); err != nil {
+			return err
+		}
+	}
+	if edit != nil {
+		var err error
+		cards, err = manualCards(cards, input, b.cast.references)
+		if err != nil {
+			return err
+		}
 	} else {
 		impact, err := saver.CastSaveImpact(root, cards)
 		if err != nil {
@@ -180,11 +221,6 @@ func (w *Workflow) publishCast(root string, state, row *dynvalue.Object, b *prop
 			}
 		}
 		version = impact.ProductionVersion
-	}
-	after.Cast = cards
-	_, err := castLinks(after.Scenes)
-	if err != nil {
-		return err
 	}
 	// Сравниваем с входами запроса до подготовки рабочей копии.
 	expected := b.sourceHashes()
@@ -214,7 +250,8 @@ func (w *Workflow) publishCast(root string, state, row *dynvalue.Object, b *prop
 		state.Set("castApproval", approval.object())
 		changes := []scenarioapply.Change{approvalChange(state)}
 		if row != nil {
-			row.Set("after", after.object())
+			// Исходная редакция остаётся доступной вместе с объяснением агента.
+			// Результат ручных правок уже входит в документы проекта.
 			row.Set("status", "applied")
 			row.Set("stale", false)
 			changes = append(changes, pendingChange(state))

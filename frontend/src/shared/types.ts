@@ -405,12 +405,14 @@ export interface StoryOutline {
   questions: string[];
 }
 
+/** Эпизод → точная строка требования → равноправные коды карточек. */
+export type StoryBindings = Record<string, Record<string, string[]>>;
+
 /** Предыдущие части можно выбрать до написания сюжета и подбора состава. */
 export interface ScenarioStory {
   previousParts?: PreviousPart[];
   outline?: StoryOutline;
-  /** Требование эпизода → код сущности текущего кастинга. */
-  bindings?: Record<string, string>;
+  bindings?: StoryBindings;
 }
 
 /** plan/scenes.json: сценарий одним документом — логлайн, части песни и планы с кадровой сеткой и постановкой.

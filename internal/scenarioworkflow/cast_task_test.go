@@ -15,7 +15,7 @@ import (
 	"songframe/internal/sourceedit"
 )
 
-const castAnswer = `{"schemaVersion":1,"pass":"cast","cards":[{"id":"guest","role":"Встречающий","initial_state":{"position":"У вагона"}}],"bindings":{"друг":"guest"},"problems":[],"explanation":"Гость из первой части"}`
+const castAnswer = `{"schemaVersion":1,"pass":"cast","cards":[{"id":"guest","role":"Встречающий","initial_state":{"position":"У вагона"}}],"bindings":{"A":{"друг":["guest"]}},"problems":[],"explanation":"Гость из первой части"}`
 
 // TestCastTaskBeforeTiming проверяет выбранную ветку, оригиналы и появление
 // первой карточки из описи только при утверждении.
@@ -45,6 +45,9 @@ func TestCastTaskBeforeTiming(t *testing.T) {
 			t.Fatal(err, v.Job)
 		}
 		task := agents.inputs[len(agents.inputs)-1]
+		if !strings.Contains(task.Prompt, "оставь пустой список") || !strings.Contains(task.Prompt, "Порядок кодов не задаёт приоритет") {
+			t.Fatal("в задании отсутствуют правила неполного выбора")
+		}
 		data, err := dynvalue.Parse([]byte(task.Context))
 		get := func(keys ...string) any { return dynvalue.GetPath(data, keys...) }
 		if err != nil || task.Task != "ai-clip-scenario:cast" || !strings.Contains(task.Prompt, "previousNotes") || get("idea") != "  Встреча на остановке\n" || get("scenes", "story", "outline", "episodes", "0", "action") != "Друг выходит из вагона." || get("previousParts", "0", "cast", "entities", "0", "appearance") != "Пальто" || get("references", "0", "id") != "guest" || len(task.Images) != 0 || get("castImages", "0", "attachment") != dynvalue.Undefined || get("cast", "entities", "1") != dynvalue.Undefined {
@@ -134,7 +137,7 @@ func TestCastManualPreservesCards(t *testing.T) {
 	if _, err := w.Start(StartInput{Project: root, Pass: "cast"}); err != nil {
 		t.Fatal(err)
 	}
-	answer := `{"schemaVersion":1,"pass":"cast","cards":[{"id":"visitor","name":"Посетитель","kind":"character","role":"Друг"}],"bindings":{"друг":"visitor"},"problems":["В M01 остался исключённый герой."],"explanation":"Новый участник"}`
+	answer := `{"schemaVersion":1,"pass":"cast","cards":[{"id":"visitor","name":"Посетитель","kind":"character","role":"Друг"}],"bindings":{"A":{"друг":["visitor"]}},"problems":["В M01 остался исключённый герой."],"explanation":"Новый участник"}`
 	one := completeProposal(t, w, root, answer)
 	if len(one.Warnings) != 1 || one.Explanation != "Новый участник" {
 		t.Fatal(one.Warnings, one.Explanation)
@@ -142,7 +145,7 @@ func TestCastManualPreservesCards(t *testing.T) {
 	after, _ := dynvalue.Parse(one.After)
 	cards := dynvalue.Get(after, "cast")
 	saver := scenesave.Saver{Journal: scenarioapply.NewStore(w.options.LocalDir)}
-	edit := CastEdit{Project: root, ID: one.ID, Bindings: dynvalue.Raw(agentCutObject("друг", "visitor"))}
+	edit := CastEdit{Project: root, ID: one.ID, Bindings: dynvalue.Raw(friendBindings("visitor"))}
 	approve := func() error {
 		impact, err := saver.CastSaveImpact(root, cards)
 		if err != nil {
@@ -173,7 +176,7 @@ func TestCastManualPreservesCards(t *testing.T) {
 			t.Fatal("подмена", id)
 		}
 	}
-	expected, err := scenario.WithBindings(scenes, agentCutObject("друг", "visitor"))
+	expected, err := scenario.WithBindings(scenes, friendBindings("visitor"))
 	if err != nil || !deepEqual(expected, revisionScenes(t, root)) {
 		t.Fatal("изменена постановка")
 	}
@@ -199,7 +202,7 @@ func TestCastAgentScope(t *testing.T) {
 		agents.update(func(job *AgentJob) {
 			job.Status = "completed"
 			job.ExitCode = new(int)
-			job.Result = `{"schemaVersion":1,"pass":"cast","cards":[{"id":"lev",` + patch + `}],"bindings":{"друг":"lev"},"problems":[],"explanation":""}`
+			job.Result = `{"schemaVersion":1,"pass":"cast","cards":[{"id":"lev",` + patch + `}],"bindings":{"A":{"друг":["lev"]}},"problems":[],"explanation":""}`
 		})
 		if got := pollProposal(t, w, root, "invalid"); got.Message == "" {
 			t.Fatal(patch)
@@ -223,7 +226,7 @@ func TestCastAgentScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.ApproveCast(CastEdit{Project: root, Cast: raw, Bindings: dynvalue.Raw(agentCutObject("друг", "lev")), ProductionVersion: impact.ProductionVersion}); err != nil {
+	if _, err := w.ApproveCast(CastEdit{Project: root, Cast: raw, Bindings: dynvalue.Raw(friendBindings("lev")), ProductionVersion: impact.ProductionVersion}); err != nil {
 		t.Fatal(err)
 	}
 	reopenCast(t, w, root, true)

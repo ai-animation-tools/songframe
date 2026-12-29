@@ -40,6 +40,9 @@ func TestContractStory(t *testing.T) {
 	if err != nil || story == nil {
 		t.Fatalf("сюжет: %v", err)
 	}
+	if got := dynvalue.Stringify(dynvalue.GetPath(story, "bindings", "Э-01", "оборудование")); got != `["antenna","receiver"]` {
+		t.Fatal("не сохранился состав", got)
+	}
 	reordered, err := WithPreviousParts(doc, []PreviousPart{{"a", "夜行列車", ""}, {"z", "Станция № 2", "снимок-1"}}, 25)
 	if err != nil {
 		t.Fatal(err)
@@ -93,19 +96,19 @@ func TestStoryDraft(t *testing.T) {
 	doc.Set("sequences", parts)
 	doc.Set("custom", nil)
 	before := dynvalue.Stringify(doc)
-	outline := frameObject("summary", "История", "episodes", &dynvalue.Array{}, "questions", &dynvalue.Array{})
+	outline, _ := dynvalue.Parse([]byte(`{"summary":"История","episodes":[{"id":"A","action":"Встреча","music":"Припев","needs":["смотритель"]}],"questions":[]}`))
 	next, err := WithOutline(doc, "  Туман  ", outline, 25)
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := WithBindings(next, frameObject("смотритель", "ID_02"))
+	result, err := WithBindings(next, frameObject("A", frameObject("смотритель", &dynvalue.Array{Items: []any{"ID_02"}})))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if dynvalue.Stringify(doc) != before || dynvalue.GetPath(next, "story", "bindings") != dynvalue.Undefined {
 		t.Fatal("изменена предыдущая версия")
 	}
-	want := `{"schema_version":1,"fps":25,"logline":"  Туман  ","sequences":[{"id":"V01","start":0,"end":2.123456,"direction":"  Свет  ","extra":null}],"scenes":[],"story":{"previousParts":[],"outline":{"summary":"История","episodes":[],"questions":[]},"bindings":{"смотритель":"ID_02"}},"custom":null}`
+	want := `{"schema_version":1,"fps":25,"logline":"  Туман  ","sequences":[{"id":"V01","start":0,"end":2.123456,"direction":"  Свет  ","extra":null}],"scenes":[],"story":{"previousParts":[],"outline":{"summary":"История","episodes":[{"id":"A","action":"Встреча","music":"Припев","needs":["смотритель"]}],"questions":[]},"bindings":{"A":{"смотритель":["ID_02"]}}},"custom":null}`
 	if got := dynvalue.Stringify(result); got != want {
 		t.Fatal(got)
 	}
@@ -133,5 +136,46 @@ func TestStoryShape(t *testing.T) {
 		if _, err := WithPreviousParts(doc, nil, 30); err == nil {
 			t.Errorf("затёрто повреждение %s", raw)
 		}
+	}
+}
+
+// TestStoryNeedsEdit сверяет адреса после перестановки, переноса, разделения
+// и удаления эпизода. Названия участников повторяются намеренно.
+func TestStoryNeedsEdit(t *testing.T) {
+	parse := func(text string) any {
+		t.Helper()
+		value, err := dynvalue.Parse([]byte(text))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return value
+	}
+	base := parse(`{"logline":"Зал","story":{"outline":{"summary":"Репетиция","questions":[],"episodes":[
+		{"id":"a","music":"I","action":"Вход","needs":["пара","место","пара","свет"]},
+		{"id":"b","music":"II","action":"Выход","needs":["место"]}]},
+		"bindings":{"a":{"пара":["x","y"],"место":["hall"],"свет":["lamp"]},"b":{"место":["yard"]}}}}`)
+	original := dynvalue.Stringify(base)
+	reordered := parse(`{"summary":"Репетиция","questions":[],"episodes":[
+		{"id":"b","music":"I","action":"Меняют свет","needs":["место","свет"]},
+		{"id":"a","music":"II","action":"Танцуют","needs":["пара","место"]}]}`)
+	got, err := WithOutline(base, "Зал", reordered, 25)
+	if err != nil || dynvalue.Stringify(dynvalue.GetPath(got, "story", "bindings")) != `{"a":{"пара":["x","y"],"место":["hall"]},"b":{"место":["yard"]}}` {
+		t.Fatal(err, got)
+	}
+	next := parse(`{"summary":"Финал","questions":[],"episodes":[{"id":"a","music":"III","action":"Расходятся","needs":["место","первый","второй"]}]}`)
+	got, err = WithOutline(got, "Финал", next, 25)
+	if err != nil || dynvalue.Stringify(dynvalue.GetPath(got, "story", "bindings")) != `{"a":{"место":["hall"]}}` {
+		t.Fatal(err, got)
+	}
+	for _, choices := range [][]NeedRename{
+		{{"b", "место", "первый"}}, {{"a", "пара", "место"}}, {{"a", "пара", "другой"}},
+		{{"a", "пара", "первый"}, {"a", "пара", "второй"}},
+	} {
+		if _, err := WithOutline(base, "Финал", next, 25, choices...); err == nil {
+			t.Fatal("неверный перенос", choices)
+		}
+	}
+	if dynvalue.Stringify(base) != original {
+		t.Fatal("изменён исходный сюжет")
 	}
 }

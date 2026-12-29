@@ -57,13 +57,26 @@ func (c *castInputs) approval() (*hashes, error) {
 		return nil, errors.New("Для утверждения сохраните кастинг.")
 	}
 	story := dynvalue.Get(c.story.current.scenes, "story")
-	bindings := dynvalue.Get(story, "bindings")
+	bindings := dynvalue.NewObject()
+	if dynvalue.Get(story, "bindings") != dynvalue.Undefined {
+		var err error
+		bindings, err = scenario.BindingSets(story)
+		if err != nil {
+			return nil, err
+		}
+	}
 	entities := castEntities(c.cards)
 	for _, episode := range arrayItems(dynvalue.GetPath(story, "outline", "episodes")) {
+		ep := optionalString(dynvalue.Get(episode, "id"))
 		for _, need := range stringItems(dynvalue.Get(episode, "needs")) {
-			id := optionalString(dynvalue.Get(bindings, need))
-			if entities[id] == nil {
-				return nil, fmt.Errorf("Эпизод %s. Выберите карточку кастинга для требования «%s».", dynvalue.Get(episode, "id"), need)
+			ids := stringItems(dynvalue.GetPath(bindings, ep, need))
+			if len(ids) == 0 {
+				return nil, fmt.Errorf("Эпизод %s. Выберите карточку кастинга для требования «%s».", ep, need)
+			}
+			for _, id := range ids {
+				if entities[id] == nil {
+					return nil, fmt.Errorf("Эпизод %s. Для требования «%s» не найдена карточка «%s».", ep, need, id)
+				}
 			}
 		}
 	}
@@ -97,8 +110,7 @@ func (c *castInputs) approved(state *dynvalue.Object) bool {
 	return approved
 }
 
-// castSeed добавляет мир и словари. Референс без карточки включаем в
-// предложение только при явной связи с требованием эпизода.
+// castSeed добавляет мир, словари и только переданные вызывающим кодом референсы.
 func castSeed(cards, refs any) (*dynvalue.Object, error) {
 	manifest := dynvalue.NewObject()
 	manifest.Set("references", refs)

@@ -5,6 +5,7 @@ import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutline';
 import type { StoryText } from '@shared/scenario-workflow';
+import type { StoryDraft } from '../episodeBindings';
 import type { StoryOutline } from '@shared/types';
 import { scenarioTexts } from '@shared/texts/scenario';
 import { ActionIconButton } from '../../../components/ActionIconButton';
@@ -29,7 +30,7 @@ export function storyText(logline = '', outline?: StoryOutline): StoryText {
 }
 
 /** Эпизоды следуют за песней без временных границ и кодов постановки. */
-export function StoryEditor({ value, onChange }: { value: StoryText; onChange(text: StoryText): void }): ReactElement {
+export function StoryEditor({ value, onChange }: { value: StoryDraft; onChange(text: StoryDraft): void }): ReactElement {
   const { outline } = value;
   const { episodes } = outline;
   const patch = (change: Partial<StoryOutline>) => onChange({ ...value, outline: { ...outline, ...change } });

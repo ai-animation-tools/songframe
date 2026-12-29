@@ -1,6 +1,6 @@
 /** Предложения сценария строятся по сохранённым документам проекта; запись выполняется отдельным подтверждением. */
 import type { AgentJob } from './agents';
-import type { CastFile, ScenesFile, StoryOutline, TreatmentFile } from './types';
+import type { CastFile, ScenesFile, StoryBindings, StoryOutline, TreatmentFile } from './types';
 import type { SavedLookStatus } from './saved-looks';
 import type { ViewpointSide } from './viewpoint';
 
@@ -9,6 +9,7 @@ export interface StoryText {
   outline: StoryOutline;
 }
 export interface StoryEdit extends StoryText {
+  renames?: { episodeId: string; from: string; to: string }[];
   project: string;
   id: string;
 }
@@ -25,9 +26,10 @@ export interface StoryHistory {
 
 export interface CastText {
   cast: CastFile;
-  bindings: Record<string, string>;
+  bindings: StoryBindings;
 }
 export interface CastEdit extends CastText {
+  rejected?: string[];
   project: string;
   id: string;
   keep: string[];

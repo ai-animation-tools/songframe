@@ -18,12 +18,20 @@ import type {
   ScenesFile,
   ScenesSaveMode,
   ShotProductionState,
+  StoryBindings,
   StateDelta,
   StateSource,
   TimingFile,
   TreatmentFile
 } from '@shared/types';
-import type { ScenarioIssueSource, ScenarioCheckFixPreview, ScenarioCheckReport, ScenarioCheckView, ScenarioWorkflowView } from '@shared/scenario-workflow';
+import type {
+  StoryEdit,
+  ScenarioIssueSource,
+  ScenarioCheckFixPreview,
+  ScenarioCheckReport,
+  ScenarioCheckView,
+  ScenarioWorkflowView
+} from '@shared/scenario-workflow';
 import { DEFAULT_FPS } from '@shared/video';
 import { registerMediaProviderForTests } from '@shared/media-providers';
 import { TEST_PROVIDER, testProviderInfo } from '@shared/testing/media-provider';
@@ -62,7 +70,7 @@ export interface ScenarioPageOptions {
   holdBranchOnce?: boolean;
   /** Первый опрос после отмены. Готовое предложение и задание доработки имеют разные ID. */
   stoppedPlans?: boolean;
-  casting?: 'agent' | 'manual' | 'review' | 'materials' | 'unverified';
+  casting?: 'agent' | 'manual' | 'review' | 'materials' | 'unverified' | 'ensemble';
   /** Первый запрос схем для точки съёмки завершается разовым отказом. */
   failSchemesOnce?: boolean;
   /** Схема выбранной локации читается, но у фигуры отсутствует размер. */
@@ -743,7 +751,19 @@ export function scenarioPageOptions({
         };
         workflow.castStage = castStage(false);
         workflow.canStartScenes = false;
-        if (casting === 'review') {
+        if (casting === 'ensemble') {
+          for (const entity of saved.cast.entities.slice(0, 2)) {
+            entity.name = 'Смотритель';
+            entity.images = [];
+          }
+          saved.scenes.story.outline!.episodes = [
+            { id: 'pier', music: 'Куплет', action: 'Смена собирается у воды.', needs: ['Дежурные', 'Ворота', 'Дежурные'] },
+            { id: 'return', music: 'Припев', action: 'Смена возвращается.', needs: ['Дежурные'] }
+          ];
+          saved.scenes.story.bindings = { pier: { Дежурные: ['hero', 'neighbor'], Ворота: ['gate'] }, return: { Дежурные: ['hero', 'neighbor'] } };
+          workflow.castStage.approved = true;
+          workflow.canStartScenes = true;
+        } else if (casting === 'review') {
           workflow.castStage.storyApproved = false;
           workflow.castStage.problem = 'Изменилась идея клипа.';
           workflow.castStage.current = null;
@@ -757,7 +777,7 @@ export function scenarioPageOptions({
           saved.cast.entities.forEach((entity) => {
             entity.images = [];
           });
-          saved.scenes.story.bindings = { Смотритель: 'hero', Причал: 'gate' };
+          saved.scenes.story.bindings = { pier: { Смотритель: ['hero'], Причал: ['gate'] } };
           workflow.castStage.approved = true;
         }
       }
@@ -765,7 +785,7 @@ export function scenarioPageOptions({
         saved.scenes.story = {
           ...saved.scenes.story,
           outline: { summary: 'Возвращение', episodes: [{ id: 'home', music: 'Припев', action: 'Зажигается свет в окне.', needs: ['Герой'] }], questions: [] },
-          bindings: { Герой: 'hero' }
+          bindings: { home: { Герой: ['hero'] } }
         };
         workflow.castStage = castStage(true);
         workflow.treatmentApproved = false;
@@ -887,6 +907,27 @@ export function scenarioPageOptions({
         if (project !== SCENARIO_PAGE_PROJECT) throw new Error('Неизвестный демонстрационный проект.');
       };
       const snapshot = (): ScenarioWorkflowView => structuredClone(model.workflow);
+      // Модель применяет выбранную версию и ручной текст одинаково, не меняя основу редакций агента.
+      const saveStory = ({ logline, outline, renames = [] }: Omit<StoryEdit, 'project' | 'id'>) => {
+        const base = model.saved.scenes ?? { schema_version: 1, fps: DEFAULT_FPS, logline: '', sequences: [], scenes: [] };
+        const story = { ...base.story, outline };
+        if (base.story?.bindings) {
+          const bindings: StoryBindings = {};
+          for (const ep of outline.episodes) {
+            if (!Object.hasOwn(base.story.bindings, ep.id)) continue;
+            const old = base.story.bindings[ep.id];
+            bindings[ep.id] = Object.fromEntries(
+              ep.needs.flatMap((need) => {
+                const from = renames.find((item) => item.episodeId === ep.id && item.to === need)?.from ?? need;
+                return Object.hasOwn(old, from) ? [[need, [...old[from]]]] : [];
+              })
+            );
+          }
+          story.bindings = bindings;
+        }
+        model.saved.scenes = { ...base, logline, story };
+        model.workflow.castStage = castStage(false);
+      };
       const capabilities = (): void => {
         const view = model.workflow;
         Object.assign(model.check, { canStart: !view.busy, reason: view.busy ? 'Дождитесь окончания задания агента в этом проекте.' : null });
@@ -1242,7 +1283,7 @@ export function scenarioPageOptions({
             scenes.story = { ...scenes.story, outline: v.outline };
             return snapshot();
           },
-          approveStory: async ({ project, id, logline, outline }) => {
+          approveStory: async ({ project, id, logline, outline, renames = [] }) => {
             validate(project);
             const p = model.workflow.proposal;
             if (failStoryOnce) {
@@ -1250,9 +1291,7 @@ export function scenarioPageOptions({
               throw new Error('Не удалось записать сюжет.');
             }
             if (id && (p?.id !== id || p.stale || model.workflow.busy)) throw new Error(scenarioTexts.main.proposalNotApplicable);
-            const base = model.saved.scenes ?? { schema_version: 1, fps: DEFAULT_FPS, logline: '', sequences: [], scenes: [] };
-            model.saved.scenes = { ...base, logline, story: { ...base.story, outline } };
-            model.workflow.castStage = castStage(false);
+            saveStory({ logline, outline, renames });
             capabilities();
             if (p) p.status = 'applied';
             model.applies++;
@@ -1306,7 +1345,23 @@ export function scenarioPageOptions({
                 appearance: '',
                 images: []
               });
-              const bindings = { Смотритель: 'hero', Причал: 'pier' };
+              let bindings: StoryBindings = { pier: { Смотритель: [revisionId ? 'neighbor' : 'hero'], Причал: ['pier'] } };
+              if (casting === 'ensemble') {
+                cast.entities.push(
+                  {
+                    id: 'relief',
+                    name: 'Смотритель',
+                    kind: 'character',
+                    short_name: 'Смена',
+                    role: 'Подменяет коллегу',
+                    initial_state: {},
+                    appearance: '',
+                    images: []
+                  },
+                  { id: 'lamp', name: 'Лампа', kind: 'prop', short_name: 'Лампа', role: 'Освещает тропу', initial_state: {}, appearance: '', images: [] }
+                );
+                bindings = { pier: { Дежурные: ['hero', 'relief'], Ворота: [] }, return: { Дежурные: ['neighbor', 'hero'] } };
+              }
               const version = { id: 'cast-' + ++model.starts, parentId: revisionId ?? '', note: stage.draft, cast, bindings };
               stage.versions.push(version);
               stage.draft = '';
@@ -1331,6 +1386,10 @@ export function scenarioPageOptions({
                 episodes: [{ id: 'home', music: 'Куплет', action: 'Зажигается фонарь.', needs: ['Фонарь'] }],
                 questions: ['Кто встречает поезд?']
               };
+              if (casting === 'ensemble') {
+                outline.episodes = structuredClone(model.saved.scenes!.story!.outline!.episodes);
+                outline.episodes[0].needs = ['Ворота', 'Смена'];
+              }
               const version = { id: 'story-' + ++model.starts, parentId: parent?.id ?? '', note: parent?.history?.draft ?? '', logline, outline };
               const base = model.saved.scenes ?? { schema_version: 1, fps: DEFAULT_FPS, logline: '', sequences: [], scenes: [] };
               view.proposal = scenarioProposal(pass, {
@@ -1415,6 +1474,9 @@ export function scenarioPageOptions({
               const base = model.saved.scenes ?? { schema_version: 1, fps: DEFAULT_FPS, logline: '', sequences: [], scenes: [] };
               model.saved.cast = structuredClone(proposal.after.cast);
               model.saved.scenes = { ...structuredClone(base), logline: parts.logline, sequences: structuredClone(parts.sequences) };
+            } else if (proposal.pass === 'story') {
+              const scenes = proposal.after.scenes!;
+              saveStory({ logline: scenes.logline, outline: scenes.story!.outline! });
             } else model.saved.scenes = structuredClone(proposal.after.scenes);
             // Как в Go: доработка из проблемы отчёта отмечает её исправленной, если отчёт тот же.
             const linked =

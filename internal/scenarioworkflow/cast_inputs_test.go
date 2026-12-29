@@ -14,11 +14,15 @@ import (
 	"songframe/internal/sourceedit"
 )
 
-// bindFriend использует требование эпизода из saveOutline. Пока редактор
-// связей не подключён, меняем его через владельца документа.
+// friendBindings назначает карточки единственному требованию эпизода из saveOutline.
+func friendBindings(ids ...string) *dynvalue.Object {
+	return agentCutObject("A", agentCutObject("друг", stringArray(ids)))
+}
+
+// bindFriend сохраняет выбор без утверждения состава.
 func bindFriend(t *testing.T, w *Workflow, root, id string) {
 	t.Helper()
-	doc, err := scenario.WithBindings(revisionScenes(t, root), agentCutObject("друг", id))
+	doc, err := scenario.WithBindings(revisionScenes(t, root), friendBindings(id))
 	if err != nil {
 		t.Fatal(err)
 	}

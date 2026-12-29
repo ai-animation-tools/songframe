@@ -314,7 +314,7 @@ func TestStoryPublicationFaults(t *testing.T) {
 			answer := nightStory
 			switch pass {
 			case "cast":
-				answer = `{"schemaVersion":1,"pass":"cast","cards":[],"bindings":{"друг":"mira"},"problems":[],"explanation":"Встреча"}`
+				answer = `{"schemaVersion":1,"pass":"cast","cards":[],"bindings":{"A":{"друг":["mira"]}},"problems":[],"explanation":"Встреча"}`
 			case "scenes":
 				answer = dynvalue.Stringify(planAnswer(t, w.options.Agents.(*fakeAgents).inputs[0], template))
 			}

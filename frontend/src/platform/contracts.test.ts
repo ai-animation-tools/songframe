@@ -32,6 +32,6 @@ describe('Общие контракты Go ↔ TS', () => {
     const episode = view.scenes?.story?.outline?.episodes[0];
     if (!episode) throw new Error('В предложении отсутствует эпизод');
     expect(episode.action).toBe('  Настраивает приёмник.  ');
-    expect(view.scenes?.story?.bindings?.[episode.needs[0]]).toBe('radio_07');
+    expect(view.scenes?.story?.bindings?.[episode.id]).toEqual({ дежурная: ['radio_07'], оборудование: ['antenna', 'receiver'] });
   });
 });

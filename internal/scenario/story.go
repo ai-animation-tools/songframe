@@ -40,14 +40,8 @@ func StoryOf(scenes any) (*dynvalue.Object, error) {
 		}
 	}
 	if story.Has("bindings") {
-		bindings, ok := dynvalue.AsObject(story.Value("bindings"))
-		if !ok {
-			return nil, errors.New("story.bindings: ожидается соответствие требований и кодов кастинга")
-		}
-		for _, need := range bindings.Keys() {
-			if id, ok := bindings.Value(need).(string); !ok || dynvalue.Trim(id) == "" || dynvalue.Trim(need) == "" {
-				return nil, fmt.Errorf("story.bindings[%q]: нужны непустые требование и код", need)
-			}
+		if _, err := BindingSets(story); err != nil {
+			return nil, err
 		}
 	}
 	return story, nil
@@ -124,9 +118,9 @@ type PreviousPart struct {
 	Snapshot string `json:"snapshot,omitempty"`
 }
 
-// WithOutline меняет только сюжет и единственный логлайн. Старый кастинг
-// и связи остаются для сверки при следующем утверждении состава.
-func WithOutline(scenes any, logline string, outline any, fps float64) (*dynvalue.Object, error) {
+// WithOutline обновляет логлайн и сюжет. Назначения переносятся только
+// внутри прежнего эпизода и только за совпавшей или явно переименованной строкой.
+func WithOutline(scenes any, logline string, outline any, fps float64, renames ...NeedRename) (*dynvalue.Object, error) {
 	result, err := withStoryField(scenes, "outline", outline, fps)
 	if err != nil {
 		return nil, err
@@ -146,6 +140,9 @@ func WithOutline(scenes any, logline string, outline any, fps float64) (*dynvalu
 		}
 		merged.Set("episodes", items)
 		result.Value("story").(*dynvalue.Object).Set("outline", merged)
+	}
+	if err := carryBindings(dynvalue.Get(scenes, "story"), result.Value("story").(*dynvalue.Object), renames); err != nil {
+		return nil, err
 	}
 	return result, nil
 }
@@ -193,7 +190,18 @@ func withStoryField(scenes any, key string, value any, fps float64) (*dynvalue.O
 	next.Set(key, value)
 	result := dynvalue.Spread(scenes)
 	result.Set("story", next)
-	if _, err := StoryOf(result); err != nil {
+	// Новый перечень требований сначала проверяем отдельно от прежних
+	// назначений. Их переносит WithOutline после слияния полей эпизодов.
+	if key == "outline" {
+		next.Delete("bindings")
+	}
+	if key == "bindings" {
+		sets, err := BindingSets(next)
+		if err != nil {
+			return nil, err
+		}
+		next.Set(key, sets)
+	} else if _, err := StoryOf(result); err != nil {
 		return nil, err
 	}
 	return result, nil

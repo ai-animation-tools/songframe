@@ -58,12 +58,12 @@ func TestProposalEditionBranch(t *testing.T) {
 // прохода. Исходники и сохранённые документы идут в основных входах задания.
 func TestProposalEditionScope(t *testing.T) {
 	_, docs := agentCutDocuments(t, 30)
-	outline := agentCutObject("summary", "Рассвет", "episodes", stringArray(nil), "questions", stringArray(nil))
+	outline := agentCutObject("summary", "Рассвет", "episodes", &dynvalue.Array{Items: []any{agentCutObject("id", "A", "action", "Ждёт", "music", "Куплет", "needs", stringArray([]string{"друг"}))}}, "questions", stringArray(nil))
 	doc, err := scenario.WithOutline(docs.Scenes, "Утро", outline, 30)
 	if err != nil {
 		t.Fatal(err)
 	}
-	docs.Scenes, err = scenario.WithBindings(doc, agentCutObject("роль", "code"))
+	docs.Scenes, err = scenario.WithBindings(doc, friendBindings("code"))
 	if err != nil {
 		t.Fatal(err)
 	}

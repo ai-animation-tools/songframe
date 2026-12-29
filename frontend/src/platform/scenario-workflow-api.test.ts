@@ -239,7 +239,13 @@ describe('window.api.scenarioWorkflow', () => {
 });
 
 it('передаёт выбор сюжета, историю, замечание и ручной текст через сервис сценария', async () => {
-  const edit = { project: '/клип', id: 'v2', logline: 'Путь', outline: { summary: 'Утро', episodes: [], questions: [] } };
+  const edit = {
+    project: '/клип',
+    id: 'v2',
+    logline: 'Путь',
+    renames: [{ episodeId: 'A', from: 'Рейс', to: 'Путь' }],
+    outline: { summary: 'Утро', episodes: [], questions: [] }
+  };
   const history = { draft: 'Снова\nдождь', message: 'Остановка', versions: [{ ...edit, parentId: 'v1', note: 'Утро' }] };
   const methods = {
     SaveRevisionDraft: vi.fn(async () => view({ pass: 'story', history })),
@@ -258,7 +264,15 @@ it('передаёт выбор сюжета, историю, замечание
 
 it('передаёт карточки, связи, редакции и выбор по планам без потерь', async () => {
   const cast = { schema_version: 1 as const, properties: {}, entities: [] };
-  const edit = { project: '/клип', id: 'v2', cast, bindings: { порт: 'pier' }, keep: ['M01'], productionVersion: 'current' };
+  const edit = {
+    project: '/клип',
+    id: 'v2',
+    cast,
+    rejected: ['lamp'],
+    bindings: { A: { порт: ['pier', 'boat'] } },
+    keep: ['M01'],
+    productionVersion: 'current'
+  };
   const castStage = {
     storyApproved: true,
     review: 'Изменился выбор изображений.',

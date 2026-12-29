@@ -10,7 +10,8 @@ import type { ScenesFile } from '@shared/types';
 import { CastEditor, CastMaterials } from './CastEditor';
 import { ScenesSaveDialog, type ShotsSaveRequest } from '../../../components/ScenesSaveDialog';
 import { castTexts } from '@shared/texts/cast';
-import type { CastText, StoryText } from '@shared/scenario-workflow';
+import { castReview, validRenames, type CastDraft, type StoryDraft } from '../episodeBindings';
+import { StoryBindingChanges } from './StoryBindingChanges';
 import { ActionButton } from '../../../components/ActionButton';
 import { AgentButton } from '../../../components/AgentButton';
 import { AgentJobCard } from '../../../components/AgentJobCard';
@@ -79,7 +80,7 @@ export function StoryPanel({ casting = false, project, saved, workflow, disabled
             ? stage?.approved
               ? t.approved
               : saved?.story?.outline?.episodes
-                  .map((ep) => ep.needs.join(', '))
+                  .map((ep) => [...new Set(ep.needs)].join(', '))
                   .filter(Boolean)
                   .join(' · ')
             : saved?.story?.outline
@@ -182,23 +183,18 @@ function StoryDialog({
   const versions = history?.versions ?? [];
   const selected = versions.find((v) => v.id === p?.id);
   const base = p ? p.before.scenes : saved;
-  const current = casting
+  const current: CastDraft | StoryDraft = casting
     ? {
         cast: (p ? p.before.cast : stage?.current) ?? { schema_version: 1 as const, entities: [], properties: {} },
-        bindings: Object.fromEntries(
-          [...new Set(base?.story?.outline?.episodes.flatMap((ep) => ep.needs))].flatMap((need) => {
-            const id = base?.story?.bindings?.[need];
-            return typeof id === 'string' ? [[need, id]] : [];
-          })
-        )
+        bindings: base?.story?.bindings ?? {}
       }
     : storyText(base?.logline, base?.story?.outline);
-  const initial = selected
+  const initial: CastDraft | StoryDraft = selected
     ? 'cast' in selected
       ? { cast: selected.cast, bindings: selected.bindings }
       : storyText(selected.logline, selected.outline)
     : current;
-  const [manual, setManual] = useState<StoryText | CastText | null>(null);
+  const [manual, setManual] = useState<StoryDraft | CastDraft | null>(null);
   const [editing, setEditing] = useState(!p);
   const [comparison, setComparison] = useState(selected?.parentId || 'current');
   const { note, setNote, saveNote, saving } = useProposalNote(project, p?.id, history?.draft, busy, workflow.saveRevision);
@@ -206,7 +202,11 @@ function StoryDialog({
   const [revise, setRevise] = useState(!!note);
   const [confirm, setConfirm] = useState(false);
   const text = manual ?? initial;
-  const backup = useDraftBackup<CastText | StoryText>({
+  const changeStory = (value: StoryDraft) => {
+    const renames = validRenames(base?.story, value);
+    setManual({ ...value, renames: renames.length ? renames : undefined });
+  };
+  const backup = useDraftBackup<CastDraft | StoryDraft>({
     project,
     kind: casting ? 'cast' : 'story',
     ready: true,
@@ -214,16 +214,18 @@ function StoryDialog({
     draft: text,
     dirty: !!manual,
     onRestore: (value) => {
-      setManual(value);
+      if ('cast' in value) setManual(value);
+      else changeStory(value);
       setEditing(true);
     },
     onError: (msg) => notify(msg, 'warning')
   });
   const versionName = (id: string) => (id && id !== 'current' ? t.version(versions.findIndex((v) => v.id === id) + 1) : t.current);
   const before = versions.find((v) => v.id === comparison) ?? current;
+  const review = 'cast' in text && 'cast' in current && base?.story?.outline ? castReview(text, base.story.outline, current.cast) : null;
   const incomplete =
     'cast' in text
-      ? base?.story?.outline?.episodes.some((ep) => ep.needs.some((need) => !text.cast.entities.some((e) => e.id === text.bindings[need])))
+      ? !review || review.incomplete
       : !text.logline.trim() ||
         !text.outline.summary.trim() ||
         !text.outline.episodes.length ||
@@ -235,16 +237,17 @@ function StoryDialog({
   const apply = async (keep: string[] = []) => {
     let ok = false;
     if ('cast' in text) {
+      if (!review) return;
       setImpactError('');
       setEvaluating(true);
       try {
-        const result = impact ?? (await window.api.cast.saveImpact(project, text.cast));
+        const result = impact ?? (await window.api.cast.saveImpact(project, review.cast));
         if (!impact && result.shots.some((s) => s.produced && !s.nothingToKeep)) {
           setImpact({ ...result, mode: 'production' });
           return;
         }
         setImpact(null);
-        ok = await workflow.approveCast({ id: p?.id ?? '', ...text, keep, productionVersion: result.productionVersion });
+        ok = await workflow.approveCast({ id: p?.id ?? '', ...text, cast: review.cast, keep, productionVersion: result.productionVersion });
       } catch (reason) {
         setImpactError(describeError(reason));
       } finally {
@@ -294,11 +297,13 @@ function StoryDialog({
           )}
           {'cast' in text ? (
             stage &&
+            review &&
             base?.story?.outline &&
             'cast' in before && (
               <CastEditor
                 key={comparison}
                 stage={stage}
+                review={review}
                 outline={base.story.outline}
                 editing={editing}
                 value={text}
@@ -309,7 +314,7 @@ function StoryDialog({
               />
             )
           ) : editing ? (
-            <StoryEditor value={text} onChange={setManual} />
+            <StoryEditor value={text} onChange={changeStory} />
           ) : (
             <StoryComparison
               key={comparison}
@@ -318,6 +323,9 @@ function StoryDialog({
               left={versionName(comparison)}
               right={manual ? t.manualText : versionName(p?.id ?? '')}
             />
+          )}
+          {'outline' in text && base?.story?.outline && (
+            <StoryBindingChanges saved={base.story} value={text} cast={view?.castStage?.current ?? p?.before.cast} onChange={changeStory} />
           )}
           <Stack direction="row" spacing={1}>
             <Button startIcon={editing ? <CompareArrowsIcon /> : <EditIcon />} onClick={() => setEditing(!editing)}>

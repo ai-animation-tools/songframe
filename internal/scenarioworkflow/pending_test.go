@@ -45,7 +45,7 @@ func TestCastPending(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	doc, err := scenario.WithBindings(input.story.current.scenes, agentCutObject("друг", "guest"))
+	doc, err := scenario.WithBindings(input.story.current.scenes, friendBindings("guest"))
 	if err != nil {
 		t.Fatal(err)
 	}

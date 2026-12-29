@@ -153,7 +153,7 @@ func TestCastRevisionBeforeTiming(t *testing.T) {
 	}
 	card := agentCutObject("id", "guest", "role", "Друг")
 	answer := func() string {
-		return dynvalue.Stringify(agentCutObject("schemaVersion", 1.0, "pass", "cast", "cards", &dynvalue.Array{Items: []any{card}}, "bindings", agentCutObject("друг", "guest"), "problems", stringArray(nil), "explanation", "Из описи"))
+		return dynvalue.Stringify(agentCutObject("schemaVersion", 1.0, "pass", "cast", "cards", &dynvalue.Array{Items: []any{card}}, "bindings", friendBindings("guest"), "problems", stringArray(nil), "explanation", "Из описи"))
 	}
 	files := workflowFiles(t, root)
 	registerAttempt(t, w, root, "cast")

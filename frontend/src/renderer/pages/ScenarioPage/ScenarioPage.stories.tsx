@@ -2663,7 +2663,7 @@ export const CastRevisions: Story = {
     await confirm(t.start);
     await button(t.review);
     await expect(await screen.findByText('Проверьте участие смотрителя в плане M01.')).toBeVisible();
-    await expect(screen.getByText('Причал · изображение, схема локации')).toBeVisible();
+    await expect(screen.getByText('Причал (pier) · изображение, схема локации')).toBeVisible();
     await button(t.revise);
     const note = 'Уточни роль.\nСохрани место.';
     await fireEvent.change(screen.getByLabelText(storyLabels.note), { target: { value: note } });
@@ -2673,6 +2673,8 @@ export const CastRevisions: Story = {
     await confirm(storyLabels.send);
     await button(t.review);
     await expect(await screen.findByText('Смотритель маяка')).toBeVisible();
+    await expect(screen.getByText(t.added('Сосед Паша (neighbor)'))).toBeVisible();
+    await expect(screen.getByText(t.removed('Герой у ворот (hero)'))).toBeVisible();
     await userEvent.click(screen.getByRole('combobox', { name: storyLabels.choice }));
     await userEvent.click(await screen.findByRole('option', { name: storyLabels.version(1) }));
     await waitFor(() => expect(screen.getByRole('combobox', { name: storyLabels.choice })).toHaveTextContent(storyLabels.version(1)));
@@ -2687,7 +2689,7 @@ export const CastRevisions: Story = {
     await waitFor(() => expect(scenarioStateInspection().saved.cast?.entities[0].role).toBe('Охраняет маяк'));
     await expect(scenarioStateInspection().saved.scenes).toEqual({
       ...original.scenes,
-      story: { ...original.scenes?.story, bindings: { Смотритель: 'hero', Причал: 'pier' } }
+      story: { ...original.scenes?.story, bindings: { pier: { Смотритель: ['hero'], Причал: ['pier'] } } }
     });
   }
 };
@@ -2711,12 +2713,155 @@ export const ManualCast: Story = {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await button(t.manual);
     await button(commonTexts.draft.restore);
-    await expect(await screen.findByRole('combobox', { name: 'Смотритель' })).toHaveTextContent('Сосед Паша');
+    await expect(await screen.findByText('Сосед Паша (neighbor)', { selector: '.MuiChip-label' })).toBeVisible();
     await choose('Ворота', 'gate');
     await button(t.apply);
-    await waitFor(() => expect(scenarioStateInspection().saved.scenes?.story?.bindings).toEqual({ Смотритель: 'neighbor', Ворота: 'gate' }));
+    await waitFor(() => expect(scenarioStateInspection().saved.scenes?.story?.bindings).toEqual({ pier: { Смотритель: ['neighbor'], Ворота: ['gate'] } }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await expect(await screen.findByText('Старые ворота · изображение, схема локации')).toBeVisible();
+    await expect(await screen.findByText('Старые ворота (gate) · изображение, схема локации')).toBeVisible();
+  }
+};
+
+/** Сохранённая пара для ручной проверки выбора и переименования без автоматических действий. */
+export const EpisodeAssignments: Story = {
+  name: 'Кастинг по сюжету · одинаковые требования в двух эпизодах',
+  parameters: { songframe: scenarioPageOptions({ casting: 'ensemble' }) }
+};
+
+/** В первом эпизоде заменён один из двух одноимённых героев. Во втором изменён только порядок. */
+export const EpisodeCast: Story = {
+  name: 'Кастинг по сюжету · неполная редакция, несколько карточек и отказ',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ casting: 'ensemble' }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    const t = scenarioTexts.casting;
+    const click = async (name: string) => userEvent.click(await screen.findByRole('button', { name }));
+    const original = structuredClone(scenarioStateInspection().saved);
+    await click(t.start);
+    await userEvent.click(within(await screen.findByRole('dialog', { name: t.start })).getByRole('button', { name: t.start }));
+    await click(t.review);
+    const episode = (n: number) => within(screen.getByRole('group', { name: storyLabels.episode(n) }));
+    await waitFor(() => expect(screen.getByText(t.missing(1, 'Ворота'))).toBeVisible());
+    await expect(screen.getByText(t.unassigned('Причал (pier)'))).toBeVisible();
+    await expect(screen.getByText(t.unassigned('Лампа (lamp)'))).toBeVisible();
+    await expect(screen.getByRole('button', { name: t.apply })).toBeDisabled();
+    await expect(episode(1).getByText(t.kept('Смотритель (hero)'))).toBeVisible();
+    await expect(episode(1).getByText(t.added('Смотритель (relief)'))).toBeVisible();
+    await expect(episode(1).getByText(t.removed('Смотритель (neighbor)'))).toBeVisible();
+    await expect(episode(2).getByText(t.kept('Смотритель (hero), Смотритель (neighbor)'))).toBeVisible();
+    await expect(within(screen.getByRole('dialog')).getByText('Смотритель (hero) · изображение')).toBeVisible();
+    await expect(within(screen.getByRole('dialog')).getByText('Смотритель (relief) · изображение')).toBeVisible();
+    await click(t.edit);
+    const add = async (need: string, name: string) => {
+      await userEvent.click(episode(1).getByRole('combobox', { name: need }));
+      await userEvent.click(await screen.findByRole('option', { name }));
+    };
+    await add('Ворота', 'Причал (pier)');
+    const chip = episode(1).getByRole('button', { name: 'Смотритель (relief)' });
+    await userEvent.click(chip.querySelector('.MuiChip-deleteIcon')!);
+    await expect(screen.getByText(t.unassigned('Смотритель (relief)'))).toBeVisible();
+    await expect(episode(1).getByRole('button', { name: 'Смотритель (hero)' })).toBeVisible();
+    await click(t.reject('Лампа (lamp)'));
+    await waitFor(() => expect(screen.getByText(t.rejectEffect)).toBeVisible());
+    await click(t.rejectConfirm);
+    await waitFor(() => expect(screen.getByText(t.rejected('Лампа (lamp)'))).toBeVisible());
+    await click(commonTexts.close);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await expect(scenarioStateInspection().saved).toEqual(original);
+    await click(t.review);
+    await waitFor(() => expect(screen.getByText(t.unassigned('Лампа (lamp)'))).toBeVisible());
+    await click(commonTexts.draft.restore);
+    await waitFor(() => expect(screen.getByText(t.rejected('Лампа (lamp)'))).toBeVisible());
+    await expect(screen.getByRole('button', { name: t.apply })).toBeDisabled();
+    await add('Дежурные', 'Смотритель (relief)');
+    await expect(screen.getByRole('button', { name: t.apply })).toBeEnabled();
+    const impact = spyOn(window.api.cast, 'saveImpact');
+    const approve = spyOn(window.api.scenarioWorkflow, 'approveCast');
+    try {
+      await click(t.apply);
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      const saved = scenarioStateInspection().saved;
+      await expect(saved.scenes?.story?.bindings).toEqual({
+        pier: { Дежурные: ['hero', 'relief'], Ворота: ['pier'] },
+        return: { Дежурные: ['neighbor', 'hero'] }
+      });
+      await expect(saved.cast?.entities.map((e) => e.id)).toEqual([...original.cast!.entities.map((e) => e.id), 'pier', 'relief']);
+      await expect(impact.mock.calls[0][1]).toEqual(saved.cast);
+      await expect(approve.mock.calls[0][0].rejected).toEqual(['lamp']);
+      await expect(saved.scenes?.story?.outline).toEqual(original.scenes?.story?.outline);
+    } finally {
+      impact.mockRestore();
+      approve.mockRestore();
+    }
+  }
+};
+
+/** При повторе исходной строки связь снимается только после удаления последней копии. */
+export const RenameRequirement: Story = {
+  name: 'Сюжет · переименование с переносом пары карточек и повторное утверждение',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ casting: 'ensemble' }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    const t = scenarioTexts.casting;
+    const click = async (name: string) => userEvent.click(await screen.findByRole('button', { name }));
+    const original = structuredClone(scenarioStateInspection().saved);
+    await click(storyLabels.edit);
+    const field = (await screen.findAllByLabelText(storyLabels.needs))[0];
+    const change = async (value: string) => fireEvent.change(field, { target: { value } });
+    const pair = 'Смотритель (hero), Смотритель (neighbor)';
+    await change('Ворота\nДежурные');
+    await expect(screen.queryByText(storyLabels.castChanges)).toBeNull();
+    await change('Ворота\nСмена');
+    await expect(screen.getByText(storyLabels.dropped('Дежурные', pair))).toBeVisible();
+    const assignment = storyLabels.assignment('Смена');
+    await userEvent.click(screen.getByRole('combobox', { name: assignment }));
+    await userEvent.click(await screen.findByRole('option', { name: storyLabels.transfer('Дежурные', pair) }));
+    await click(storyLabels.compare);
+    await expect(screen.getByRole('combobox', { name: assignment })).toHaveTextContent(storyLabels.transfer('Дежурные', pair));
+    await click(commonTexts.close);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await expect(scenarioStateInspection().saved).toEqual(original);
+    await click(storyLabels.edit);
+    await click(commonTexts.draft.restore);
+    await expect(await screen.findByRole('combobox', { name: assignment })).toHaveTextContent(storyLabels.transfer('Дежурные', pair));
+    await click(storyLabels.apply);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await expect(scenarioStateInspection().saved.scenes?.story?.bindings).toEqual({
+      pier: { Смена: ['hero', 'neighbor'], Ворота: ['gate'] },
+      return: { Дежурные: ['hero', 'neighbor'] }
+    });
+    await click(t.manual);
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Смена' })).toBeVisible());
+    await click(t.apply);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(screen.getByText(scenarioTexts.steps.castApproved)).toBeVisible());
+    await expect(scenarioStateInspection().saved.cast).toEqual(original.cast);
+  }
+};
+
+/** Сравнение редакции с проектом показывает последствия до принятия текста без ручной правки. */
+export const StoryFreshAssignment: Story = {
+  name: 'Сюжет · выбор заново при принятии редакции',
+  tags: ['!autodocs', 'ci'],
+  parameters: { songframe: scenarioPageOptions({ casting: 'ensemble' }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    const click = async (name: string) => userEvent.click(await screen.findByRole('button', { name }));
+    const original = structuredClone(scenarioStateInspection().saved);
+    await click(storyLabels.replace);
+    await userEvent.click(within(await screen.findByRole('dialog', { name: storyLabels.replace })).getByRole('button', { name: storyLabels.replace }));
+    await click(storyLabels.review);
+    await expect(await screen.findByRole('combobox', { name: storyLabels.assignment('Смена') })).toHaveTextContent(storyLabels.chooseAgain);
+    await expect(screen.getByText(storyLabels.dropped('Дежурные', 'Смотритель (hero), Смотритель (neighbor)'))).toBeVisible();
+    await click(storyLabels.apply);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await expect(scenarioStateInspection().saved.scenes?.story?.bindings).toEqual({ pier: { Ворота: ['gate'] }, return: { Дежурные: ['hero', 'neighbor'] } });
+    await expect(scenarioStateInspection().saved.cast).toEqual(original.cast);
+    await click(scenarioTexts.casting.manual);
+    await waitFor(() => expect(screen.getByText(scenarioTexts.casting.missing(1, 'Смена'))).toBeVisible());
+    await expect(screen.getByRole('button', { name: scenarioTexts.casting.apply })).toBeDisabled();
   }
 };
 
@@ -2835,7 +2980,7 @@ export const PlansWithoutImages: Story = {
     const p = scenarioTexts.proposal;
     const start = screen.getByRole('button', { name: w.createScenes });
     await expect(start).toBeEnabled();
-    await expect(screen.getByText('Старые ворота · изображение, схема локации')).toBeVisible();
+    await expect(screen.getByText('Старые ворота (gate) · изображение, схема локации')).toBeVisible();
     await expect(screen.getAllByRole('link', { name: '«Кастинг»' })[0]).toHaveAttribute('href', '/project/cast');
     await userEvent.click(start);
     const dialog = within(await screen.findByRole('dialog', { name: w.confirmTitle.scenes }));

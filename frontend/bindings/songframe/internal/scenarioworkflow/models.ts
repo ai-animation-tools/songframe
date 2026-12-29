@@ -66,6 +66,7 @@ export interface CastEdit {
     "id": string;
     "cast": json$0.RawMessage;
     "bindings": json$0.RawMessage;
+    "rejected"?: string[];
     "keep": string[];
     "productionVersion": string;
 }
@@ -361,6 +362,7 @@ export interface StoryEdit {
     "id": string;
     "logline": string;
     "outline": json$0.RawMessage;
+    "renames"?: scenario$0.NeedRename[];
 }
 
 /**

@@ -82,6 +82,10 @@ func planAnswer(t *testing.T, task AgentStartInput, template *dynvalue.Object) *
 // адресную правку, границы и проверку с неизменной предысторией.
 func TestScenesProposalPreservesStory(t *testing.T) {
 	w, root, part, template := planProject(t)
+	// В обеих частях есть A, друг и обе карточки. В первой части встречает Мира.
+	saveOutline(t, w, part, "Первые огни", "Друг встречает лодку.")
+	bindFriend(t, w, part, "mira")
+	bindEpisodePair(t, w, root)
 	agents := w.options.Agents.(*fakeAgents)
 	before := revisionScenes(t, root)
 	past := treeDigest(t, part)
@@ -89,7 +93,7 @@ func TestScenesProposalPreservesStory(t *testing.T) {
 	if err != nil || view.Proposal == nil || len(view.Problems) != 0 {
 		t.Fatal(err, view.Problems)
 	}
-	reply := planAnswer(t, agents.inputs[0], template)
+	reply := pairPlanAnswer(t, agents.inputs[0], template)
 	partial := dynvalue.DeepClone(reply).(*dynvalue.Object)
 	partial.Set("castRequired", "Нужен смотритель для финала.")
 	parts := dynvalue.GetPath(partial, "scenes", "sequences").(*dynvalue.Array)
@@ -137,6 +141,7 @@ func TestScenesProposalPreservesStory(t *testing.T) {
 		t.Fatal(err, view.Problems)
 	}
 	after := revisionScenes(t, root)
+	checkPairShots(t, w, root)
 	if !view.CanStartScenes || !view.TreatmentApproved || view.CastStage == nil || !view.CastStage.Approved {
 		t.Fatal("утверждения потеряны")
 	}
@@ -163,11 +168,17 @@ func TestScenesProposalPreservesStory(t *testing.T) {
 	if !deepEqual(final.Value("story"), before.Value("story")) || !deepEqual(neighbor, revisionShot(final, "M04")) || treeDigest(t, part) != past {
 		t.Fatal("повреждены сосед или история")
 	}
+	windows := arrayItems(final.Value("sequences"))
+	for i, id := range []string{"A", "B", "A"} {
+		if len(windows) != 3 || !deepEqual(dynvalue.Get(windows[i], "episodeIds"), stringArray([]string{id})) {
+			t.Fatal("потеряно распределение эпизодов", id)
+		}
+	}
 	if _, err = w.StartCheck(root); err != nil {
 		t.Fatal(err)
 	}
-	for _, task := range agents.inputs[3:] {
-		data, _ := dynvalue.Parse([]byte(task.Context))
+	for _, task := range agents.inputs {
+		data := taskData(t, task)
 		if task.Task == "ai-clip-scenario:bounds" {
 			for _, key := range []string{"previousParts", "manifest", "cast", "treatment", "schemes", "idea"} {
 				if dynvalue.Get(data, key) != dynvalue.Undefined {
@@ -179,8 +190,13 @@ func TestScenesProposalPreservesStory(t *testing.T) {
 			}
 			continue
 		}
+		if task.Task == "ai-clip-scenario:scenes" && (!strings.Contains(task.Prompt, "Участие в эпизоде не требует появления в каждом плане.") ||
+			!strings.Contains(task.Prompt, "Голос и закадровая смена состояния сами по себе не означают появления в кадре")) {
+			t.Fatal("отсутствуют правила видимости")
+		}
 		if len(arrayItems(dynvalue.Get(data, "previousParts"))) != 1 || !strings.Contains(task.Prompt, storyConstraints) || !deepEqual(dynvalue.GetPath(data, "scenes", "story", "outline"), dynvalue.GetPath(before, "story", "outline")) ||
-			!deepEqual(dynvalue.GetPath(data, "scenes", "story", "bindings"), dynvalue.GetPath(before, "story", "bindings")) ||
+			!deepEqual(dynvalue.GetPath(data, "scenes", "story", "bindings"), pairBindings("lev")) ||
+			!deepEqual(dynvalue.GetPath(data, "previousParts", "0", "scenes", "story", "bindings"), friendBindings("mira")) ||
 			dynvalue.GetPath(data, "scenes", "story", "previousParts") != dynvalue.Undefined {
 			t.Fatal(task.Task)
 		}
@@ -189,7 +205,7 @@ func TestScenesProposalPreservesStory(t *testing.T) {
 		job.Status, job.ExitCode, job.Result = "completed", new(int), `{"schemaVersion":1,"summary":"Итог.","issues":[]}`
 	})
 	check, err := w.CheckView(root)
-	if err != nil || check.Status != CheckReady || check.Stale {
+	if err != nil || check.Status != CheckReady || check.Stale || treeDigest(t, part) != past {
 		t.Fatal(check, err)
 	}
 	changePreviousShot(t, w, part)
@@ -202,11 +218,12 @@ func TestScenesProposalPreservesStory(t *testing.T) {
 // генерации не должны менять ни сохранённую основу, ни область прав агента.
 func TestPlanAnswers(t *testing.T) {
 	w, root, _, template := planProject(t)
+	bindEpisodePair(t, w, root)
 	if _, err := w.Start(StartInput{Project: root, Pass: "scenes"}); err != nil {
 		t.Fatal(err)
 	}
 	task := w.options.Agents.(*fakeAgents).inputs[0]
-	reply := planAnswer(t, task, template)
+	reply := pairPlanAnswer(t, task, template)
 	stored, row := pendingProposal(readState(root))
 	before := documentsFrom(row.Value("before"))
 	initial := dynvalue.Stringify(stored)
@@ -215,7 +232,8 @@ func TestPlanAnswers(t *testing.T) {
 		bad             any
 	}{
 		{"подмена сюжета", "", "story", nil}, {"чужое поле", "", "extra", true}, {"логлайн", "", "logline", "Подмена"},
-		{"припев", "sequences.2", "occurrence", 1.0}, {"нет эпизода", "sequences.1", "episodeIds", stringArray([]string{"B"})},
+		{"припев", "sequences.2", "occurrence", 1.0}, {"нет эпизода", "sequences.1", "episodeIds", stringArray([]string{"B", "C"})},
+		{"не распределён B", "sequences.1", "episodeIds", stringArray([]string{"A"})},
 		{"новый участник", "sequences.1", "entities", stringArray([]string{"guest"})},
 		{"кадр", "scenes.0", "start_frame", 1.0}, {"часть", "scenes.1", "sequence", "part_01"},
 		{"референс", "scenes.1", "references", stringArray([]string{"guest"})},

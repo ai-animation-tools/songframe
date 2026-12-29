@@ -38,7 +38,8 @@ func TestStoryTaskWithoutTiming(t *testing.T) {
 		if err != nil || get("idea") != "  Встреча на остановке\n" || get("lyrics") != "[Куплет]\nСлышен гул трамвая\n" ||
 			get("previousParts", "1", "cast", "entities", "0", "appearance") != "Пальто" || get("previousParts", "0", "castImages") != dynvalue.Undefined ||
 			len(task.Images) != 0 || strings.Contains(task.Context, a) || strings.Contains(task.Context, b) ||
-			task.Task != "ai-clip-scenario:story" || !strings.Contains(task.Prompt, "previousNotes") {
+			task.Task != "ai-clip-scenario:story" || !strings.Contains(task.Prompt, "previousNotes") ||
+			!strings.Contains(task.Prompt, "Сохраняй группу одной строкой") {
 			t.Fatal(err, get("idea"), get("lyrics"), len(task.Images), get("previousParts", "1", "title"))
 		}
 

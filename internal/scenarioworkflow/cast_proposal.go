@@ -20,25 +20,19 @@ func proposalScaffold(stored *dynvalue.Object, pass string) any {
 }
 
 // castLinks отличает участвующие в сюжете сущности от всего архива карточек.
-func castLinks(scenes any) (map[string]bool, error) {
-	links, ok := dynvalue.AsObject(dynvalue.GetPath(scenes, "story", "bindings"))
-	if !ok {
-		return nil, errors.New("Укажите соответствия требований сюжета и карточек.")
-	}
-	needs := map[string]bool{}
-	for _, ep := range arrayItems(dynvalue.GetPath(scenes, "story", "outline", "episodes")) {
-		for _, need := range stringItems(dynvalue.Get(ep, "needs")) {
-			needs[need] = true
-		}
-	}
+func castLinks(scenes any) map[string]bool {
+	story := dynvalue.Get(scenes, "story")
+	links := dynvalue.Get(story, "bindings")
 	ids := map[string]bool{}
-	for _, need := range links.Keys() {
-		if !needs[need] {
-			return nil, fmt.Errorf("В сюжете нет требования «%s».", need)
+	for _, ep := range arrayItems(dynvalue.GetPath(story, "outline", "episodes")) {
+		rows := dynvalue.Get(links, optionalString(dynvalue.Get(ep, "id")))
+		for _, need := range stringItems(dynvalue.Get(ep, "needs")) {
+			for _, id := range stringItems(dynvalue.Get(rows, need)) {
+				ids[id] = true
+			}
 		}
-		ids[optionalString(links.Value(need))] = true
 	}
-	return ids, nil
+	return ids
 }
 
 // castProposal не принимает документ целиком. Включение референса по ID
@@ -58,16 +52,23 @@ func castProposal(reply *dynvalue.Object, before Documents, refs any) (Documents
 	if err != nil {
 		return Documents{}, err
 	}
-	used, err := castLinks(scenes)
-	if err != nil {
-		return Documents{}, err
+	used := castLinks(scenes)
+	// Предложенная карточка без назначения тоже должна сохранить имя,
+	// облик и изображения своего референса до решения режиссёра.
+	proposed := map[string]bool{}
+	for _, item := range arrayItems(reply.Value("cards")) {
+		id := optionalString(dynvalue.Get(item, "id"))
+		if id == "" || proposed[id] || id != dynvalue.Trim(id) {
+			return Documents{}, invalid
+		}
+		proposed[id] = true
 	}
 	selected := &dynvalue.Array{}
 	linked := map[string]bool{}
 	for _, ref := range arrayItems(refs) {
 		id := optionalString(dynvalue.Get(ref, "id"))
 		linked[id] = true
-		if used[id] {
+		if used[id] || proposed[id] {
 			selected.Items = append(selected.Items, ref)
 		}
 	}
@@ -77,18 +78,10 @@ func castProposal(reply *dynvalue.Object, before Documents, refs any) (Documents
 	}
 	entities := castEntities(cards)
 	list := cards.Value("entities").(*dynvalue.Array)
-	seen := map[string]bool{}
 	for _, item := range arrayItems(reply.Value("cards")) {
-		patch, ok := dynvalue.AsObject(item)
-		id := optionalString(dynvalue.Get(item, "id"))
-		if !ok || id == "" || seen[id] || id != dynvalue.Trim(id) {
-			return Documents{}, invalid
-		}
-		seen[id] = true
+		patch := item.(*dynvalue.Object)
+		id := patch.Value("id").(string)
 		card := entities[id]
-		if !used[id] && (card == nil || card.Value("kind") != cast.WorldID) {
-			return Documents{}, fmt.Errorf("Карточка «%s» не связана с эпизодом.", id)
-		}
 		if card == nil {
 			card = dynvalue.NewObject()
 			card.Set("id", id)

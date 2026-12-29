@@ -15,10 +15,11 @@ import (
 // StoryEdit содержит только редактируемые поля. ID связывает ручную правку
 // с просмотренным ответом. Без ID автор пишет сюжет самостоятельно.
 type StoryEdit struct {
-	Project string          `json:"project"`
-	ID      string          `json:"id"`
-	Logline string          `json:"logline"`
-	Outline json.RawMessage `json:"outline"`
+	Project string                `json:"project"`
+	ID      string                `json:"id"`
+	Logline string                `json:"logline"`
+	Outline json.RawMessage       `json:"outline"`
+	Renames []scenario.NeedRename `json:"renames,omitempty"`
 }
 
 // StoryVersion даёт редактору сюжет без копий постановки и кастинга.
@@ -148,7 +149,10 @@ func (w *Workflow) publishStory(root string, state, row *dynvalue.Object, scenes
 		if err := checkStoryEdit(edit.Logline, outline); err != nil {
 			return err
 		}
-		scenes, err = scenario.WithOutline(scenes, edit.Logline, outline, scenario.ExpectedFPS(root, scenes))
+		// В предложении уже могут отсутствовать удалённые строки. Для
+		// переноса по выбору режиссёра берём сохранённые назначения.
+		base := snapshot.current.scenes
+		scenes, err = scenario.WithOutline(base, edit.Logline, outline, scenario.ExpectedFPS(root, base), edit.Renames...)
 		if err != nil {
 			return err
 		}

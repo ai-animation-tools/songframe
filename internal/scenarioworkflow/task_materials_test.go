@@ -116,7 +116,7 @@ func TestTaskSelection(t *testing.T) {
 					dynvalue.GetPath(data, "scenes", "story", "previousParts") != dynvalue.Undefined {
 					t.Fatal("лишние вложения или служебные поля")
 				}
-				if pass == "scenes" && (dynvalue.GetPath(data, "scenes", "story", "bindings", "друг") != "lev" || dynvalue.GetPath(data, "scenes", "sequences", "2", "occurrence") != 2.0) {
+				if pass == "scenes" && (!deepEqual(dynvalue.GetPath(data, "scenes", "story", "bindings"), friendBindings("lev")) || dynvalue.GetPath(data, "scenes", "sequences", "2", "occurrence") != 2.0) {
 					t.Fatal("потеряны связи или повтор")
 				}
 				for j, path := range paths {

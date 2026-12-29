@@ -272,3 +272,26 @@ func TestRevisionDependencies(t *testing.T) {
 		}
 	}
 }
+
+// TestImagesWithApprovedParts проверяет создание планов по вручную
+// утверждённым частям, для которых нет эпизодов и редактора сюжета.
+func TestImagesWithApprovedParts(t *testing.T) {
+	root := sampleProject(t)
+	f := &fakeAgents{}
+	w := New(Options{LocalDir: t.TempDir(), Agents: f})
+	if _, err := w.ApproveCurrent(root); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.StartWithImages(StartInput{Project: root, Pass: "scenes"}, []string{"heroes/lev.png"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.inputs) != 1 || len(f.inputs[0].Images) != 1 {
+		t.Fatal("не отправлен выбранный вид")
+	}
+	for _, row := range arrayItems(dynvalue.Get(taskData(t, f.inputs[0]), "castImages")) {
+		if dynvalue.Get(row, "path") == "heroes/lev.png" && dynvalue.Get(row, "attachment") == 1.0 {
+			return
+		}
+	}
+	t.Fatal("не передан номер вложения")
+}

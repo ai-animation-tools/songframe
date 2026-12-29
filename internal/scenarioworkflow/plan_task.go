@@ -38,7 +38,7 @@ func (w *Workflow) planTask(b *proposalBasis, r *revisionInput, paths []string) 
 		return AgentStartInput{}, errors.New("Не найдены правила состояний планов.")
 	}
 	prompt += "\nСмена плана имеет причину:" + cuts + "## Состояние героев и мира" + states
-	images, files, err := w.taskImages(b, paths)
+	images, files, err := w.taskImages(b.story.current.project, b.pass, b.cast, paths)
 	if err != nil {
 		return AgentStartInput{}, err
 	}

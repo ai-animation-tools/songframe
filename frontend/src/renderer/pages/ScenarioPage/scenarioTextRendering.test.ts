@@ -291,8 +291,7 @@ describe('Текст сценария сохраняет маршруты ссы
   it.each([
     [scenarioTexts.prerequisites.timing, 'На странице «Тайминги» разметьте строки песни и сохраните результат.', '/project/timing'],
     [scenarioTexts.prerequisites.duration, 'На странице «Тайминги» заново разметьте трек, чтобы определить его длительность.', '/project/timing'],
-    [scenarioTexts.prerequisites.cast, 'На странице «Кастинг» создайте героев и другие объекты клипа.', '/project/cast'],
-    [scenarioTexts.prerequisites.reference, 'На странице «Кастинг» добавьте изображение хотя бы одному герою или объекту.', '/project/cast']
+    [scenarioTexts.prerequisites.cast, 'На странице «Кастинг» создайте героев и другие объекты клипа.', '/project/cast']
   ])('сохраняет всю фразу и цель %s', (actual, expected, route) => {
     const segments = linkSegments(actual, '/project/scenario');
     expect(segments.map((segment) => segment.text).join('')).toBe(expected);

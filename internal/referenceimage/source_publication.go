@@ -20,7 +20,11 @@ import (
 // SourceSaver владеет публикацией формы исходников в журнале приложения.
 // Общая граница удерживает снимок и финальную публикацию; подготовка медиа выполняется
 // между ними на отдельном дереве и одинаково безопасна с кастингом и без него.
-type SourceSaver struct{ Journal scenarioapply.Store }
+type SourceSaver struct {
+	Journal scenarioapply.Store
+	// ViewApprovals добавляет к той же записи решения, проверенные до смены видов.
+	ViewApprovals func(project, stage string) []scenarioapply.Change
+}
 
 // beforeSourcePublish — точка позднего отказа после подготовки, до первой замены проекта.
 var beforeSourcePublish = func(string) error { return nil }
@@ -125,6 +129,9 @@ func (s SourceSaver) SaveSources(ctx context.Context, project string, input sour
 		return nil, err
 	}
 	if len(files)+len(directories) > 0 {
+		if s.ViewApprovals != nil {
+			files = append(files, s.ViewApprovals(project, stage)...)
+		}
 		defer lock.Changed()
 	}
 	if err := s.Journal.PublishTreeLocked(project, files, directories); err != nil {

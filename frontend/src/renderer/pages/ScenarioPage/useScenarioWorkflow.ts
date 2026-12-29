@@ -101,8 +101,10 @@ export function useScenarioWorkflow(project: string, onApplied: (pass: ScenarioP
       execute(() => window.api.scenarioWorkflow.start({ project, pass, note, selectedIds, ...source })),
     startStory: (fromScenario = false, revisionId?: string) =>
       execute(() => window.api.scenarioWorkflow.start({ project, pass: 'story', fromScenario, revisionId })),
-    revisePlans: (revisionId: string) => execute(() => window.api.scenarioWorkflow.start({ project, pass: 'scenes', revisionId })),
-    startCast: (revisionId?: string) => execute(() => window.api.scenarioWorkflow.start({ project, pass: 'cast', revisionId })),
+    startPlans: (imagePaths: string[], revisionId?: string) =>
+      execute(() => window.api.scenarioWorkflow.start({ project, pass: 'scenes', revisionId, imagePaths })),
+    startCast: (imagePaths: string[], revisionId?: string) =>
+      execute(() => window.api.scenarioWorkflow.start({ project, pass: 'cast', revisionId, imagePaths })),
     approveCast: (edit: Omit<CastEdit, 'project'>) =>
       execute(() => window.api.scenarioWorkflow.approveCast({ project, ...edit }), 'cast', scenarioTexts.casting.approved),
     saveRevision: (id: string, selected: string, note: string) => execute(() => window.api.scenarioWorkflow.saveRevisionDraft(project, id, selected, note)),

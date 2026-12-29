@@ -4,7 +4,7 @@ import type { ReactElement } from 'react';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import { DestructiveButton } from '../../../components/DestructiveButton';
 import { Avatar, Box, Chip, MenuItem, TextField, Typography } from '@mui/material';
-import type { CastImageOption } from '../types';
+import type { CastImageOption } from '../../../castImages';
 
 interface CastEntityImagesProps {
   images: string[];
@@ -65,7 +65,7 @@ export function CastEntityImages({ images, imagePaths, imageOptions, onChange }:
         </TextField>
       </Box>
       {!images.length ? (
-        <Typography variant="caption" color="warning.main">
+        <Typography variant="caption" color="text.secondary">
           {castTexts.imageMissing}
         </Typography>
       ) : null}

@@ -75,7 +75,7 @@ describe('Действия страницы после ответа агента
     // Отправка из окна сначала записывает текст, затем запускает задание.
     // Эффект опроса после записи срабатывает до ответа на второй вызов Wails.
     await workflow.saveRevision('v2', 'v2', 'Добавь свет.');
-    const started = workflow.revisePlans('v2');
+    const started = workflow.startPlans([], 'v2');
     const current = switchProject ? '/other' : project;
     render(current);
     pending.resolve({ project, busy: true });

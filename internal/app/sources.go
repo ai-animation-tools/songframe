@@ -6,6 +6,7 @@ import (
 
 	"songframe/internal/referenceimage"
 	"songframe/internal/scenarioapply"
+	"songframe/internal/scenarioworkflow"
 	"songframe/internal/sourceedit"
 	"songframe/internal/wire"
 )
@@ -22,7 +23,7 @@ type SourcesService struct {
 
 // NewSourcesService принимает поиск ffprobe и каталог общего журнала; nil-поиск оставляет длительность трека null.
 func NewSourcesService(ffprobe func() string, localDir string) *SourcesService {
-	return &SourcesService{ffprobe: ffprobe, saver: referenceimage.SourceSaver{Journal: scenarioapply.NewStore(localDir)}}
+	return &SourcesService{ffprobe: ffprobe, saver: referenceimage.SourceSaver{Journal: scenarioapply.NewStore(localDir), ViewApprovals: scenarioworkflow.ViewApprovalChanges}}
 }
 
 // View — sources.view: опись, тексты и пути предпросмотра без записи в проект. Закрепление

@@ -118,7 +118,7 @@ describe('window.api.scenarioWorkflow', () => {
     await api.scenarioWorkflow.apply('/клип', 'p');
     await api.scenarioWorkflow.approveCurrent('/клип');
     await api.scenarioWorkflow.approveScenes('/клип');
-    expect(methods.Start).toHaveBeenCalledWith(input);
+    expect(methods.Start).toHaveBeenCalledWith(input, []);
     expect(methods.Apply).toHaveBeenCalledWith('/клип', 'p');
     expect(methods.ApproveCurrent).toHaveBeenCalledWith('/клип');
     expect(methods.ApproveScenes).toHaveBeenCalledWith('/клип');
@@ -145,7 +145,7 @@ describe('window.api.scenarioWorkflow', () => {
     expect(result.proposal).toMatchObject({ pass: 'bounds', explanation: proposal.explanation, before: proposal.before, after: proposal.after });
     const input: ScenarioWorkflowStart = { project: '/клип', pass: 'bounds' };
     await api.scenarioWorkflow.start(input);
-    expect(Start).toHaveBeenCalledWith(input);
+    expect(Start).toHaveBeenCalledWith(input, []);
   });
 
   it('показывает отказ Go-сервиса его текстом', async () => {
@@ -251,7 +251,7 @@ it('передаёт выбор сюжета, историю, замечание
   expect(methods.SaveRevisionDraft).toHaveBeenCalledWith(edit.project, 'v1', edit.id, history.draft);
   const start = { project: edit.project, pass: 'story', revisionId: edit.id } as const;
   await api.start(start);
-  expect(methods.Start).toHaveBeenCalledWith(start);
+  expect(methods.Start).toHaveBeenCalledWith(start, []);
   await api.approveStory(edit);
   expect(methods.ApproveStory).toHaveBeenCalledWith(edit);
 });
@@ -299,7 +299,8 @@ it('сохраняет выбор планов и многострочное з�
   await api.saveRevisionDraft(project, 'v3', 'v2', plans.draft);
   expect(methods.SaveRevisionDraft).toHaveBeenCalledWith(project, 'v3', 'v2', plans.draft);
   expect(await api.view(project)).toEqual(stopped);
-  await api.start({ project, pass: 'scenes', revisionId: 'v2' });
-  expect(methods.Start).toHaveBeenCalledWith({ project, pass: 'scenes', revisionId: 'v2' });
+  const imagePaths = ['props/bag.png', 'heroes/coat.png'];
+  await api.start({ project, pass: 'scenes', revisionId: 'v2', imagePaths });
+  expect(methods.Start).toHaveBeenCalledWith({ project, pass: 'scenes', revisionId: 'v2' }, imagePaths);
   expect(methods.Apply).not.toHaveBeenCalled();
 });

@@ -3,7 +3,7 @@ import { projectTexts } from '@shared/texts/project';
 
 import type { ScenarioWorkflowView } from '@shared/scenario-workflow';
 import { ANCHORS, ANCHOR_PARAM } from '../../components/linkTargets';
-import { hasCastImage, pendingStep, type ScenarioStep } from '../../scenarioSteps';
+import { pendingStep, type ScenarioStep } from '../../scenarioSteps';
 import type { ProjectState, ProjectStatus } from '@shared/types';
 
 interface NextStep {
@@ -27,7 +27,6 @@ function preparation(status: ProjectStatus, view?: ScenarioWorkflowView): NextSt
   if (stage) {
     if (!stage.storyApproved) return scenario(t.reviewStory, stage.problem || t.storyText, 'story');
     if (!stage.approved) return scenario(t.castingTitle, stage.review || t.castingText, 'cast');
-    if (!hasCastImage(stage)) return { title: t.materialsTitle, text: t.materialsText, action: { label: t.toCast, to: '/project/cast' } };
   } else if (!status.checks.treatment) return scenario(t.storyTitle, t.storyText);
   if (!status.checks.timing || view?.timingProblem)
     return { title: t.timingTitle, text: view?.timingProblem || t.timingText, action: { label: t.toTiming, to: '/project/timing' } };

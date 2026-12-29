@@ -18,6 +18,8 @@ import (
 // Функции пакета без Saver предназначены для подготовки результата в отдельной копии.
 type Saver struct {
 	Journal scenarioapply.Store
+	// ViewApprovals добавляет к той же записи решения, проверенные до смены видов.
+	ViewApprovals func(project, stage string) []scenarioapply.Change
 	// PreviousDraft связывает выбор по планам с порядком и путями черновика.
 	// Эти данные участвуют только в версии, в документ проекта не попадают.
 	PreviousDraft string
@@ -93,6 +95,9 @@ func (s Saver) publish(project string, input any, kind, expectedVersion string, 
 	defer lock.Unlock()
 	if err := snapshot.Verify(project); err != nil {
 		return nil, err
+	}
+	if kind == "cast" && s.castDecision == nil && s.ViewApprovals != nil {
+		candidates = append(candidates, s.ViewApprovals(project, stage)...)
 	}
 	changes, err := s.Journal.Changes(project, candidates)
 	if err != nil {

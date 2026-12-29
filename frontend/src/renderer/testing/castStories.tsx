@@ -11,7 +11,7 @@ import { ActionButton } from '../components/ActionButton';
 import { CastEntityCard } from '../pages/CastPage/components/CastEntityCard';
 import { CastPropertiesEditor } from '../pages/CastPage/components/CastPropertiesEditor';
 import { cleanProperties, dictionaryProblem } from '../pages/CastPage/properties';
-import type { CastImageOption } from '../pages/CastPage/types';
+import type { CastImageOption } from '../castImages';
 import { useCastNumberValidity } from '../pages/CastPage/useCastNumberValidity';
 import { storyAccess } from './commonStories';
 import { createStoryApi, STORY_IMAGE_PATH, type StoryOptions } from './storybook';

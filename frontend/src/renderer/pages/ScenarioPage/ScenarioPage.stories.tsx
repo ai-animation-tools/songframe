@@ -2812,17 +2812,41 @@ export const StoryNeedsReview: Story = {
     await expect(screen.getByRole('button', { name: scenarioTexts.story.edit })).toBeEnabled();
   }
 };
-export const CastNeedsImages: Story = {
+export const UnverifiedTiming: Story = {
+  name: 'Шаги сценария · неподтверждённая разметка',
+  tags: ['ci', '!autodocs'],
+  parameters: { songframe: scenarioPageOptions({ casting: 'unverified', variant: 'noShots' }) },
+  play: async (context) => {
+    const screen = await ready(context);
+    await expect(await screen.findByText(scenarioTexts.steps.timing)).toBeVisible();
+    await expect(screen.getByRole('button', { name: scenarioTexts.workflow.createScenes })).toBeDisabled();
+  }
+};
+
+export const PlansWithoutImages: Story = {
   name: 'Шаги сценария · состав утверждён без изображений',
   tags: ['ci', '!autodocs'],
   parameters: { songframe: scenarioPageOptions({ casting: 'materials', variant: 'noShots' }) },
   play: async (context) => {
     const screen = await ready(context);
     await expect(await screen.findByText(scenarioTexts.steps.castApproved)).toBeVisible();
-    await expect(screen.getByText(scenarioTexts.steps.materials)).toBeVisible();
-    await expect(screen.getByRole('button', { name: scenarioTexts.workflow.createScenes })).toBeDisabled();
+    await expect(screen.getByText(scenarioTexts.steps.plansReady)).toBeVisible();
+    const w = scenarioTexts.workflow;
+    const p = scenarioTexts.proposal;
+    const start = screen.getByRole('button', { name: w.createScenes });
+    await expect(start).toBeEnabled();
     await expect(screen.getByText('Старые ворота · изображение, схема локации')).toBeVisible();
     await expect(screen.getAllByRole('link', { name: '«Кастинг»' })[0]).toHaveAttribute('href', '/project/cast');
+    await userEvent.click(start);
+    const dialog = within(await screen.findByRole('dialog', { name: w.confirmTitle.scenes }));
+    await userEvent.click(dialog.getByRole('button', { name: w.createScenes }));
+    await userEvent.click(await screen.findByRole('button', { name: w.reviewProposal }));
+    await userEvent.click(await screen.findByRole('button', { name: p.applyPlans }));
+    const apply = within(await screen.findByRole('dialog', { name: p.applyPlans + '?' }));
+    await userEvent.click(apply.getByRole('button', { name: commonTexts.apply }));
+    await waitFor(() => expect(scenarioStateInspection().saved.scenes?.scenes[2].references).toEqual([]));
+    await expect(scenarioStateInspection().attachments).toEqual([]);
+    await editorHeading(screen, 'M01');
   }
 };
 
@@ -2859,9 +2883,25 @@ function revisionRoute(pass: 'story' | 'cast' | 'scenes', stale = false): Story 
       const saved = () => scenarioStateInspection().saved;
       const original = saved();
       const click = async (label: string) => userEvent.click(await screen.findByRole('button', { name: label }));
-      const confirm = async (label: string, title = label, action = label) => {
+      const confirm = async (label: string, title = label, action = label, chooseImages = false) => {
         await click(label);
         const dialog = within(await screen.findByRole('dialog', { name: title }));
+        const attach = dialog.queryByRole('button', { name: scenarioTexts.attachments.title });
+        if ((cast || plans) && label !== apply) await expect(attach).toHaveAttribute('aria-expanded', 'false');
+        else await expect(attach).toBeNull();
+        if (chooseImages && attach) {
+          await userEvent.click(attach);
+          const gate = await dialog.findByRole('checkbox', { name: 'Старые ворота' });
+          const hero = dialog.getByRole('checkbox', { name: 'Герой у ворот' });
+          await expect(gate).not.toBeChecked();
+          await expect(hero).not.toBeChecked();
+          await userEvent.click(gate);
+          await userEvent.click(hero);
+          await userEvent.click(hero);
+          if (label === start) await userEvent.click(hero);
+          await userEvent.click(attach);
+          await expect(attach).toHaveTextContent(scenarioTexts.attachments.selected(label === start ? 2 : 1));
+        }
         await userEvent.click(dialog.getByRole('button', { name: action }));
         await waitFor(() => expect(screen.queryByRole('dialog', { name: title })).toBeNull());
       };
@@ -2883,8 +2923,11 @@ function revisionRoute(pass: 'story' | 'cast' | 'scenes', stale = false): Story 
         await click(plans ? p.close : commonTexts.close);
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       };
-      await confirm(start, plans ? w.confirmTitle.scenes : start);
+      await confirm(start, plans ? w.confirmTitle.scenes : start, start, !stale);
       await open(1);
+      const withImages = (plans || cast) && !stale;
+      await expect(scenarioStateInspection().attachments).toEqual(withImages ? ['locations/gate.png', 'heroes/story-image.png'] : []);
+      await expect(saved().cast).toEqual(original.cast);
       await edit('Добавь деталей.\nСохрани финал.');
       if (stale) {
         await confirm(t.send);
@@ -2894,8 +2937,9 @@ function revisionRoute(pass: 'story' | 'cast' | 'scenes', stale = false): Story 
         await expect(saved()).toEqual(original);
         if (plans) await fireEvent.change(screen.getByLabelText(t.note), { target: { value: 'Сохрани финал.' } });
       }
-      await confirm(t.send);
+      await confirm(t.send, t.send, t.send, withImages);
       await open(2);
+      await expect(scenarioStateInspection().attachments).toEqual(withImages ? ['locations/gate.png'] : []);
       await expect(await screen.findByText(second)).toBeVisible();
       if (stale) {
         await close();

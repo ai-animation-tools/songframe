@@ -220,14 +220,7 @@ func TestMontageViewScenarioReview(t *testing.T) {
 		t.Fatalf("утверждённый сценарий не блокирует применение: %v %v", approved.BlockedReason, approved.Problems)
 	}
 
-	cast := filepath.Join(project, "plan", "cast.json")
-	data, err := os.ReadFile(cast)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(cast, append(data, '\n'), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	changeCastWeather(t, project)
 	changed, err := service.View(project)
 	if err != nil {
 		t.Fatal(err)

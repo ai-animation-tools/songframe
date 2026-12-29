@@ -74,6 +74,8 @@ export const Preparation: Story = {
     // Отказ от подтверждения ничего не запускает.
     await userEvent.click(screen.getByRole('button', { name: scenarioTexts.workflow.createScenes }));
     const confirmation = within(await screen.findByRole('dialog', { name: scenarioTexts.workflow.confirmTitle.scenes }));
+    await userEvent.click(confirmation.getByRole('button', { name: scenarioTexts.attachments.title }));
+    await userEvent.click(await confirmation.findByRole('checkbox', { name: 'Старые ворота' }));
     await userEvent.click(confirmation.getByRole('button', { name: commonTexts.cancel }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await expect(screen.getByTestId('scenario-counts')).toHaveTextContent('Запусков: 0.');
@@ -290,6 +292,8 @@ export const AcceptedShots: Story = {
     await userEvent.click(screen.getByRole('button', { name: scenarioTexts.workflow.createScenes }));
     let confirmation = within(await screen.findByRole('dialog', { name: scenarioTexts.workflow.confirmTitle.scenes }));
     await expect(confirmation.getByRole('alert')).toHaveTextContent(`${scenarioTexts.accepted.scenes({ shots: ['M01'] })} ${scenarioTexts.accepted.kept}`);
+    await userEvent.click(confirmation.getByRole('button', { name: scenarioTexts.attachments.title }));
+    await userEvent.click(await confirmation.findByRole('checkbox', { name: 'Старые ворота' }));
     await userEvent.click(confirmation.getByRole('button', { name: commonTexts.cancel }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await expect(screen.getByTestId('scenario-counts')).toHaveTextContent('Запусков: 0.');
@@ -303,6 +307,8 @@ export const AcceptedShots: Story = {
     await userEvent.click(screen.getByRole('button', { name: scenarioTexts.workflow.createScenes }));
     confirmation = within(await screen.findByRole('dialog', { name: scenarioTexts.workflow.confirmTitle.scenes }));
     await expect(confirmation.getByRole('alert')).toHaveTextContent(scenarioTexts.accepted.scenes({ shots: ['M01'] }));
+    await userEvent.click(confirmation.getByRole('button', { name: scenarioTexts.attachments.title }));
+    await expect(await confirmation.findByRole('checkbox', { name: 'Старые ворота' })).not.toBeChecked();
     await userEvent.click(confirmation.getByRole('button', { name: scenarioTexts.workflow.createScenes }));
     await waitFor(() => expect(screen.getByTestId('scenario-counts')).toHaveTextContent('Запусков: 1.'));
   }

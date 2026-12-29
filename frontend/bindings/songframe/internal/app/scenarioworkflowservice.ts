@@ -120,8 +120,8 @@ export function SaveRevisionDraft(project: string, id: string, selected: string,
 /**
  * Start — scenarioWorkflow.start: запуск прохода агентом в режиме предложения.
  */
-export function Start(input: scenarioworkflow$0.StartInput): $CancellablePromise<scenarioworkflow$0.View> {
-    return $Call.ByID(722864869, input);
+export function Start(input: scenarioworkflow$0.StartInput, imagePaths: string[]): $CancellablePromise<scenarioworkflow$0.View> {
+    return $Call.ByID(722864869, input, imagePaths);
 }
 
 /**

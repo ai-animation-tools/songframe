@@ -2,7 +2,7 @@ import { ProposalVersions } from './ProposalVersions';
 import { useProposalNote } from '../useProposalNote';
 import type { useScenarioWorkflow } from '../useScenarioWorkflow';
 import { AgentButton } from '../../../components/AgentButton';
-import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
+import { ScenarioConfirmation } from './ScenarioConfirmation';
 import { scenarioTexts } from '@shared/texts/scenario';
 import { commonTexts } from '@shared/texts/common';
 import { navigationTexts } from '@shared/texts/navigation';
@@ -46,7 +46,7 @@ export function ScenarioProposalDialog({
 }: {
   project: string;
   workflow: ReturnType<typeof useScenarioWorkflow>;
-  onRevise(): void;
+  onRevise(paths: string[]): void;
   proposal: ScenarioProposal;
   provider: AgentSettings['provider'] | null;
   /** Принятые планы из текущего вида: предупреждение выделяет затронутые предложением границы. */
@@ -138,16 +138,16 @@ export function ScenarioProposalDialog({
                   >
                     {labels.send}
                   </AgentButton>
-                  <ConfirmationDialog
+                  <ScenarioConfirmation
+                    project={project}
                     open={confirm}
                     title={labels.send}
                     description={t.planRevision}
-                    confirmAgent={{}}
                     confirmLabel={labels.send}
                     onClose={() => setConfirm(false)}
-                    onConfirm={async () => {
+                    onConfirm={async (paths) => {
                       setConfirm(false);
-                      if (await saveNote()) onRevise();
+                      if (await saveNote()) onRevise(paths);
                     }}
                   />
                 </Stack>

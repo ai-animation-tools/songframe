@@ -59,6 +59,7 @@ export const RequiredCastImage: Story = {
     for (const line of REFERENCE_PAGE_REQUIRED_IMAGE_ERROR.split('\n')) await expect(notice).toHaveTextContent(line);
     await expect(referencePageSnapshot()).toEqual(before);
     await expect(canvas.queryByRole('button', { name: remove })).not.toBeInTheDocument();
+    await expect(canvas.getByText(castTexts.imageMissing)).toBeVisible();
     await expect(save()).toBeEnabled();
 
     await userEvent.click(canvas.getByRole('combobox', { name: castTexts.addImage }));

@@ -50,8 +50,8 @@ func (s *ScenarioWorkflowService) View(project string) (scenarioworkflow.View, e
 }
 
 // Start — scenarioWorkflow.start: запуск прохода агентом в режиме предложения.
-func (s *ScenarioWorkflowService) Start(input scenarioworkflow.StartInput) (scenarioworkflow.View, error) {
-	return wire.Done(s.workflow.Start(input))
+func (s *ScenarioWorkflowService) Start(input scenarioworkflow.StartInput, imagePaths []string) (scenarioworkflow.View, error) {
+	return wire.Done(s.workflow.StartWithImages(input, imagePaths))
 }
 
 // Apply — scenarioWorkflow.apply: проверка и публикация готового предложения.

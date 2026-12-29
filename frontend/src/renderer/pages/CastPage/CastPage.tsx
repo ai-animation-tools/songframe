@@ -18,7 +18,7 @@ import { ReferenceTargetChangedError } from '../../hooks/useImageGeneration';
 import { referenceImageOption } from '../../hooks/referenceImageOptions';
 import { CastEmptyState, CastEntityCard, CastPropertiesEditor, CastToolbar, EntityShotsPanel } from './components';
 import { WORLD } from './constants';
-import { castImageOptions } from './helpers';
+import { castImageOptions } from '../../castImages';
 import { cleanProperties, dictionaryProblem } from './properties';
 import { LinkedText } from '../../components/LinkedText';
 import { ReferenceAdvicePanel } from '../../components/ReferenceAdvicePanel';

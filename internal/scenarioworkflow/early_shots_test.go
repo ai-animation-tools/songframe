@@ -131,15 +131,20 @@ func TestEarlyShots(t *testing.T) {
 		t.Fatal("не принят прочерк", err)
 	}
 	third.Set("references", stringArray(nil))
-	after, err := parse()
-	if err != nil {
+	// Подготовка и применение ответа проходят через те же входы, что на странице.
+	if view, err := w.View(root); err != nil || !view.CanStartScenes {
+		t.Fatal("недоступно создание без изображений", err, view.Problems)
+	}
+	if _, err := w.Start(StartInput{Project: root, Pass: "scenes"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.options.Publish(Publication{Project: root, Pass: "scenes", Before: basis.plans.documents, After: after, ExpectedHashes: basis.plans.hashes}); err != nil {
-		t.Fatal(err)
+	agents := w.options.Agents.(*fakeAgents)
+	if agents.starts != 1 || len(agents.inputs[0].Images) != 0 {
+		t.Fatal("ожидался один текстовый запрос")
 	}
-	if _, err := w.ApproveCurrent(root); err != nil {
-		t.Fatal(err)
+	ready := completeProposal(t, w, root, dynvalue.Stringify(reply))
+	if view, err := New(w.options).Apply(root, ready.ID); err != nil || !view.TreatmentApproved || view.ScenesNeedReview {
+		t.Fatal("применение после открытия", err, view.Problems)
 	}
 	draft := revisionScenes(t, root)
 	// Изменение части требует явной сверки. Дальше проверяем оба решения.
@@ -394,5 +399,48 @@ func TestFirstPortraitByID(t *testing.T) {
 	current = castEntities(reopenCast(t, w, root, false).cards)
 	if !deepEqual(current["lev"], lev) || current["guest"].Value("appearance") != *ref.Description || !deepEqual(current["guest"].Value("initial_state"), second.Value("initial_state")) {
 		t.Fatal("дополнение затёрло правки")
+	}
+}
+
+// TestFullApprovalFirstImage добавляет первый файл из формы исходников.
+// Если одновременно поменялось описание, утверждение уже не относится к карточке.
+func TestFullApprovalFirstImage(t *testing.T) {
+	for _, description := range []*string{nil, new("Чёрный чемодан")} {
+		w, root := earlyShotsProject(t)
+		basis, err := w.readProposalBasis(root, "scenes")
+		if err != nil {
+			t.Fatal(err)
+		}
+		base, err := basis.plans.planScaffold(basis.story.current.lyrics)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = w.Start(StartInput{Project: root, Pass: "scenes"}); err != nil {
+			t.Fatal(err)
+		}
+		ready := completeProposal(t, w, root, dynvalue.Stringify(earlyShotsReply(base)))
+		if _, err = w.Apply(root, ready.ID); err != nil {
+			t.Fatal(err)
+		}
+		in, err := readInputs(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		state := readApprovals(root)
+		state.Set("approval", in.materialHashes().object())
+		state.Value("scenesApproval").(*dynvalue.Object).Set("hashes", in.materialHashes().object())
+		if err := writeState(root, state); err != nil {
+			t.Fatal(err)
+		}
+		form := sourceedit.Input{Kinds: &sourceedit.DefaultKinds, References: []sourceedit.ReferenceInput{{ID: "bag", Kind: "prop", Name: "Чемодан", Description: description, Files: []sourceedit.FileInput{{SourcePath: new(filepath.Join(sampleProject(t), "source/heroes/mira.png"))}}}}}
+		saver := referenceimage.SourceSaver{Journal: scenarioapply.NewStore(w.options.LocalDir), ViewApprovals: ViewApprovalChanges}
+		if _, err := saver.SaveSources(t.Context(), root, form, ""); err != nil {
+			t.Fatal(err)
+		}
+		v, err := New(w.options).View(root)
+		review := description != nil
+		if err != nil || v.TreatmentApproved == review || v.ScenesNeedReview != review || v.CastStage == nil || v.CastStage.Approved == review {
+			t.Fatal("добавление первого вида", review, err, v.Problems)
+		}
 	}
 }

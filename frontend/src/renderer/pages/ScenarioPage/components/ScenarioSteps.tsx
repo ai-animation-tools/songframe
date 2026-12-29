@@ -10,7 +10,7 @@ import { navigationTexts } from '@shared/texts/navigation';
 import { commonTexts } from '@shared/texts/common';
 import { ActionButton } from '../../../components/ActionButton';
 import { ANCHORS, linkLocation } from '../../../components/linkTargets';
-import { hasCastImage, pendingStep, type ScenarioStep } from '../../../scenarioSteps';
+import { pendingStep, type ScenarioStep } from '../../../scenarioSteps';
 import { unsavedDraftsReason } from '../shotNavigation';
 
 const t = scenarioTexts.steps;
@@ -39,7 +39,6 @@ export function ScenarioSteps({
     plans: t.blocked
   };
   if (saved?.scenes.length) statuses.plans = workflow?.scenesNeedReview || (stage && !stage.approved) ? t.review : t.saved;
-  else if (stage?.approved && !hasCastImage(stage)) statuses.plans = t.materials;
   else if ((stage?.approved || legacy) && workflow?.timingProblem) statuses.plans = t.timing;
   else if (workflow?.canStartScenes && !inputProblem) statuses.plans = t.plansReady;
   if (pending) statuses[pending] = workflow?.proposal?.status === 'running' ? t.running : t.proposal;

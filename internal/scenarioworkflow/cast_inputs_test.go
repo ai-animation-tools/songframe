@@ -28,7 +28,7 @@ func bindFriend(t *testing.T, w *Workflow, root, id string) {
 // saveCastDraft повторяет оценку и сохранение со страницы кастинга.
 func saveCastDraft(t *testing.T, w *Workflow, root string, document any) {
 	t.Helper()
-	saver := scenesave.Saver{Journal: scenarioapply.NewStore(w.options.LocalDir)}
+	saver := scenesave.Saver{Journal: scenarioapply.NewStore(w.options.LocalDir), ViewApprovals: ViewApprovalChanges}
 	impact, err := saver.CastSaveImpact(root, document)
 	if err != nil {
 		t.Fatal(err)

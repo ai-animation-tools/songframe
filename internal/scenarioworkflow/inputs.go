@@ -355,7 +355,6 @@ type inputs struct {
 	problems, documentProblems []string
 	pairValid, scenesValid     bool
 	timingProblem              string
-	hasCastImage               bool
 	// scenesRevisable — общие входы пригодны; пометки выбранных планов исправляет агент.
 	scenesRevisable bool
 	scenesReady     bool
@@ -421,7 +420,6 @@ func readInputs(path string) (*inputs, error) {
 	if result.documents.Cast != nil {
 		for _, entity := range arrayItems(dynvalue.Get(result.documents.Cast, "entities")) {
 			for _, image := range arrayItems(dynvalue.Get(entity, "images")) {
-				result.hasCastImage = true
 				relative, err := sourcePath(project, image)
 				if err == nil {
 					paths.add(relative)

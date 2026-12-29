@@ -4,13 +4,34 @@ import { useCallback, useState, useSyncExternalStore } from 'react';
 import { Alert, Button, Stack, Typography } from '@mui/material';
 import type { Api } from '@shared/api';
 import type { AgentJob } from '@shared/agents';
-import type { BriefResult, EntityState, ScenesFile } from '@shared/types';
+import type { CastView, BriefResult, EntityState, ScenesFile } from '@shared/types';
 import type { ScenarioDocuments, ScenarioPass, ScenarioProposal, ScenarioWorkflowView } from '@shared/scenario-workflow';
 import { ScenarioWorkflowPanel } from '../pages/ScenarioPage/components/ScenarioWorkflowPanel';
 import { ScenarioProposalDialog } from '../pages/ScenarioPage/components/ScenarioProposalDialog';
 import { useScenarioWorkflow } from '../pages/ScenarioPage/useScenarioWorkflow';
-import { createStoryApi, type StoryOptions } from './storybook';
+import { createStoryApi, STORY_IMAGE_PATH, type StoryOptions } from './storybook';
 import { storyAccess } from './commonStories';
+
+/** Два файла из описи одного проекта. Второй не назначен карточке. */
+export function scenarioCastView(cast: CastView['cast'], empty = false): CastView {
+  const references = empty
+    ? []
+    : ['Герой у ворот', 'Старые ворота'].map((name, i) => ({
+        id: i ? 'gate' : 'hero',
+        name,
+        kind: i ? 'location' : 'character',
+        short_name: name,
+        description: '',
+        prompt: null,
+        files: [{ path: i ? 'locations/gate.png' : 'heroes/story-image.png', view: 'front' as const, note: '', bytes: 100, sha256: 'a'.repeat(64) }]
+      }));
+  return {
+    cast: structuredClone(cast),
+    manifest: { schema_version: 1, track: null, lyrics: null, idea: null, cover: null, updated_at: '', references },
+    imagePaths: Object.fromEntries(references.map(({ files }, i) => [files[0].path, i ? '/mock/story-frame-b.png' : STORY_IMAGE_PATH])),
+    problems: []
+  };
+}
 
 export const SCENARIO_STORY_PROJECT = '/mock/Сценарий у старых ворот';
 export const SCENARIO_APPLY_FAILURE = 'Не удалось записать сценарий. Исходные документы и предложение сохранены; повторите применение.';
@@ -332,6 +353,12 @@ export function scenarioWorkflowOptions(mode: ScenarioStoryMode = 'prepare'): St
         });
       };
       const session = createStoryApi({
+        cast: {
+          view: async (project) => {
+            validate(project);
+            return scenarioCastView(model.documents.cast);
+          }
+        },
         scenarioWorkflow: {
           view: async (project) => {
             validate(project);
@@ -351,7 +378,7 @@ export function scenarioWorkflowOptions(mode: ScenarioStoryMode = 'prepare'): St
             }
             return snapshot();
           },
-          start: async ({ project, pass, note, selectedIds }) => {
+          start: async ({ project, pass, note, selectedIds, imagePaths }) => {
             validate(project);
             if (
               model.view.busy ||
@@ -377,7 +404,7 @@ export function scenarioWorkflowOptions(mode: ScenarioStoryMode = 'prepare'): St
               before: structuredClone(model.documents),
               after: { cast: null, treatment: null, scenes: null },
               warnings: [],
-              message: 'Агент готовит предложение.'
+              message: imagePaths?.length ? `Вложено изображений: ${imagePaths.length}.` : 'Агент готовит предложение.'
             });
             model.view.job = scenarioJob('running');
             model.view.busy = true;
@@ -534,7 +561,7 @@ function ScenarioPanelContent({ model, hasShots }: { model: ScenarioModel; hasSh
       shots={SCENARIO_STORY_SHOTS}
       scenesDirty={model.dirty}
       editorBusy={false}
-      scenesInputProblem={model.inputsReady ? null : 'Согласуйте разметку и добавьте изображения кастинга.'}
+      scenesInputProblem={model.inputsReady ? null : 'Подтвердите разметку всех строк песни.'}
       onResolveDrafts={async (action) => {
         model.savedDraft = action === 'save' ? 'Черновики сохранены' : 'Черновики сброшены';
         model.dirty = false;
@@ -647,7 +674,7 @@ export function ScenarioComparisonStory() {
         <ScenarioProposalDialog
           project={SCENARIO_STORY_PROJECT}
           workflow={workflow}
-          onRevise={() => void workflow.revisePlans(workflow.view!.proposal!.id)}
+          onRevise={(paths) => void workflow.startPlans(paths, workflow.view!.proposal!.id)}
           proposal={workflow.view.proposal}
           provider="codex"
           open={open}

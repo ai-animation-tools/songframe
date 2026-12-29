@@ -15,12 +15,11 @@ import { ActionButton } from '../../../components/ActionButton';
 import { AgentButton } from '../../../components/AgentButton';
 import { AgentJobCard } from '../../../components/AgentJobCard';
 import { DestructiveButton } from '../../../components/DestructiveButton';
-import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
+import { ScenarioConfirmation } from './ScenarioConfirmation';
 import { DraftRestoreAlert } from '../../../components/DraftRestoreAlert';
 import { useDraftBackup } from '../../../hooks/useDraftBackup';
 import { useProposalNote } from '../useProposalNote';
 import { ProposalVersions } from './ProposalVersions';
-import { hasCastImage } from '../../../scenarioSteps';
 import { ANCHORS } from '../../../components/linkTargets';
 import { LinkedText } from '../../../components/LinkedText';
 import { useApp } from '../../../state';
@@ -90,11 +89,6 @@ export function StoryPanel({ casting = false, project, saved, workflow, disabled
         {stage?.approved && stage.current && !ready && (
           <CastMaterials stage={stage} value={{ cast: stage.current, bindings: saved?.story?.bindings ?? {} }} leaveReason={leaveReason} />
         )}
-        {casting && stage?.approved && stage.current && (
-          <Typography variant="body2">
-            <LinkedText disabledReason={leaveReason} text={hasCastImage(stage) ? scenarioTexts.steps.materialsReady : scenarioTexts.steps.materialsHelp} />
-          </Typography>
-        )}
         {stage?.review && (
           <Alert severity="warning">
             {stage.review} {scenarioTexts.steps.castReview}
@@ -146,16 +140,16 @@ export function StoryPanel({ casting = false, project, saved, workflow, disabled
             />
           )}
         </Stack>
-        <ConfirmationDialog
+        <ScenarioConfirmation
+          project={casting ? project : undefined}
           open={!!confirm}
           title={label}
           description={t.why}
-          confirmAgent={{}}
           confirmLabel={label}
           onClose={() => setConfirm(null)}
-          onConfirm={() => {
+          onConfirm={(paths) => {
             setConfirm(null);
-            guard(() => (casting ? workflow.startCast() : workflow.startStory(confirm === 'extract')));
+            guard(() => (casting ? workflow.startCast(paths) : workflow.startStory(confirm === 'extract')));
           }}
         />
         {open && (
@@ -357,16 +351,16 @@ function StoryDialog({
               >
                 {t.send}
               </AgentButton>
-              <ConfirmationDialog
+              <ScenarioConfirmation
+                project={casting ? project : undefined}
                 open={confirm}
                 title={t.send}
                 description={t.revisionWhy}
-                confirmAgent={{}}
                 confirmLabel={t.send}
                 onClose={() => setConfirm(false)}
-                onConfirm={async () => {
+                onConfirm={async (paths) => {
                   setConfirm(false);
-                  if ((await saveNote()) && (await (casting ? workflow.startCast(p.id) : workflow.startStory(false, p.id)))) close();
+                  if ((await saveNote()) && (await (casting ? workflow.startCast(paths, p.id) : workflow.startStory(false, p.id)))) close();
                 }}
               />
             </Stack>

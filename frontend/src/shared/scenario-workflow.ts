@@ -67,6 +67,8 @@ export interface ScenarioWorkflowStart extends Partial<ScenarioIssueSource> {
   revisionId?: string;
   fromScenario?: boolean;
   selectedIds?: string[];
+  /** Виды из source текущего клипа только для этой отправки. */
+  imagePaths?: string[];
 }
 
 export interface ScenarioProposal {

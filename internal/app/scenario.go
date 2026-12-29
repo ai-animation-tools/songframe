@@ -40,7 +40,7 @@ type CastService struct{ saver scenesave.Saver }
 
 // NewCastService подключает кастинг к журналу каталога состояния приложения.
 func NewCastService(localDir string) *CastService {
-	return &CastService{saver: scenesave.Saver{Journal: scenarioapply.NewStore(localDir)}}
+	return &CastService{saver: scenesave.Saver{Journal: scenarioapply.NewStore(localDir), ViewApprovals: scenarioworkflow.ViewApprovalChanges}}
 }
 
 // View — cast.view: кастинг, опись исходников, пути изображений и проблемы без записи.

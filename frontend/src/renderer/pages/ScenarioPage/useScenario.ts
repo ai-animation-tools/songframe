@@ -197,7 +197,7 @@ export function useScenario() {
   }, [scenes, selected, project, documentChanged, changedFolders, describeError]);
 
   const cast = view?.cast ?? null;
-  const entityOptions = useMemo(() => (cast?.entities ?? []).map((e) => ({ id: e.id, label: e.name, images: e.images.length > 0, kind: e.kind })), [cast]);
+  const entityOptions = useMemo(() => (cast?.entities ?? []).map((e) => ({ id: e.id, label: e.name, kind: e.kind })), [cast]);
   // Без кастинга самостоятельный реестр знает только собственную карту.
   const referenceOptions = cast
     ? entityOptions.filter((e) => e.kind !== 'world')
@@ -209,14 +209,8 @@ export function useScenario() {
   const duration = view?.duration ?? 0;
   // Есть ли у сценария планы: без них проблемы частей не мешают сохранению черновика.
   const hasShots = !!scenes?.scenes.length;
-  // Каркас планов нужен агенту для подробного сценария: без разметки и кастинга с изображениями его не создать.
-  const scenesInputProblem = !view?.timing?.lines?.length
-    ? scenarioTexts.prerequisites.timing
-    : !cast
-      ? scenarioTexts.prerequisites.cast
-      : !entityOptions.some((e) => e.images)
-        ? scenarioTexts.prerequisites.reference
-        : null;
+  // Каркас планов нужен агенту для подробного сценария: без разметки и кастинга его не создать.
+  const scenesInputProblem = !view?.timing?.lines?.length ? scenarioTexts.prerequisites.timing : !cast ? scenarioTexts.prerequisites.cast : null;
   // После публикации прохода черновик заменяется записанным сценарием: перед запуском правки сохранены или отменены.
   const acceptWorkflowUpdate = async (_pass: ScenarioPass): Promise<void> => {
     const next = await window.api.scenario.view(project);

@@ -15,13 +15,12 @@ import (
 
 // taskImages формирует подписи независимо от отправки файлов. Автор выбирает
 // пути внутри source текущего проекта, не номера строк или коды прошлых частей.
-func (w *Workflow) taskImages(b *proposalBasis, paths []string) (*dynvalue.Array, []string, error) {
-	c := b.cast
+func (w *Workflow) taskImages(root, pass string, c *castInputs, paths []string) (*dynvalue.Array, []string, error) {
 	manifest := dynvalue.NewObject()
 	manifest.Set("references", c.references)
 	labels := sources.ManifestFiles(manifest)
 	images := c.images
-	if b.pass == "cast" {
+	if pass == "cast" {
 		images = c.available
 	}
 	views := &dynvalue.Array{Items: []any{}}
@@ -58,8 +57,7 @@ func (w *Workflow) taskImages(b *proposalBasis, paths []string) (*dynvalue.Array
 	if len(paths) == 0 {
 		return views, nil, nil
 	}
-	root := b.story.current.project
-	dir, err := w.imageDirectory(root, "scenario-"+b.pass)
+	dir, err := w.imageDirectory(root, "scenario-"+pass)
 	if err != nil {
 		return nil, nil, err
 	}

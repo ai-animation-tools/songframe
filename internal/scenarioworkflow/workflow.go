@@ -1,5 +1,6 @@
 // Package scenarioworkflow проверяет готовность сюжета, кастинга и подробных планов
-// (story_inputs.go, cast_inputs.go, scenes_inputs.go),
+// (story_inputs.go, cast_inputs.go, scenes_inputs.go), сохраняет действующие решения
+// при смене видов (view_approvals.go),
 // читает документы и выбранные изображения предыдущих клипов без записи (previous.go),
 // отбирает сведения для задания (task_history.go) и вложения текущего клипа (task_images.go),
 // сохраняет список прошлых частей в текущем проекте (previous_save.go), сверяет основу
@@ -485,7 +486,7 @@ func (w *Workflow) view(project string) (View, *inputs, error) {
 	if showCast {
 		view.CastStage = castStage(input.project, state, basis, basisErr)
 		if dynvalue.GetPath(input.documents.Scenes, "story", "outline") != dynvalue.Undefined {
-			view.CanStartScenes = !busy && noProblems && input.hasCastImage && view.CastStage.Approved
+			view.CanStartScenes = !busy && noProblems && view.CastStage.Approved
 			// До первого запуска сверяем те же кадровые окна, что и при подготовке задания.
 			if view.CanStartScenes {
 				fps, err := projectfile.FrameRate(input.project)
@@ -673,6 +674,20 @@ func (w *Workflow) start(input StartInput, paths []string) (string, error) {
 		Prompt:  agentPrompt(skill, input.Pass),
 
 		Place: &AgentPlace{Page: "scenario"},
+	}
+	// При постановке по утверждённым частям без эпизодов материалы
+	// принадлежат этому же снимку, история других клипов здесь не нужна.
+	if input.Pass == "scenes" && len(paths) > 0 {
+		c := &castInputs{cards: initial.documents.Cast}
+		if err := c.readImages(initial.project, initial.manifest); err != nil {
+			return "", err
+		}
+		views, files, err := w.taskImages(initial.project, input.Pass, c, paths)
+		if err != nil {
+			return "", err
+		}
+		context.Set("castImages", views)
+		task.Images = files
 	}
 	var late *proposalBasis
 	if input.Pass == "revise" || input.Pass == "bounds" {

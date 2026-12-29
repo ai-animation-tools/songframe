@@ -35,7 +35,7 @@ func (w *Workflow) proposalTask(b *proposalBasis, revision *revisionInput, paths
 		goal = ""
 		cards = b.cast.seed
 		refs = referenceDescriptions(b.cast.references)
-		images, task.Images, err = w.taskImages(b, paths)
+		images, task.Images, err = w.taskImages(b.story.current.project, b.pass, b.cast, paths)
 		if err != nil {
 			return AgentStartInput{}, err
 		}

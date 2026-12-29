@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { noteLabel, referenceFileLabels } from './helpers';
+import { noteLabel, referenceFileLabels } from './castImages';
 
 // Те же случаи, что TestFileLabels и TestNoteLabel в internal/sources: карточка кастинга и отчёт
 // проверки сценария называют изображение одинаково.

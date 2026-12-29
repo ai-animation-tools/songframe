@@ -1,5 +1,10 @@
 import { REFERENCE_VIEW_LABELS, type SourceManifest } from '@shared/types';
-import type { CastImageOption } from './types';
+
+/** Подпись исходника отделена от пути, который остаётся ключом привязки в cast.json. */
+export interface CastImageOption {
+  path: string;
+  label: string;
+}
 
 /** Наибольшая длина начала заметки в подписи изображения, в символах. */
 const NOTE_LABEL_MAX = 40;

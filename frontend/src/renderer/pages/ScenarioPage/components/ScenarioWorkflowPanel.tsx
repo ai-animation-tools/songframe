@@ -19,7 +19,7 @@ import { ScenarioDraftConflictDialog } from './ScenarioDraftConflictDialog';
 import { ScenarioReviseDialog, type ReviseShotOption } from './ScenarioReviseDialog';
 import { ScenarioProposalDialog } from './ScenarioProposalDialog';
 import { LinkedText } from '../../../components/LinkedText';
-import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
+import { ScenarioConfirmation } from './ScenarioConfirmation';
 
 /** Доменные действия создают новое предложение; повтор всегда заново собирает контекст. */
 export function ScenarioWorkflowPanel({
@@ -46,7 +46,7 @@ export function ScenarioWorkflowPanel({
   editorBusy: boolean;
   /** Видимый незавершённый ввод нельзя записать перед действием; остаются возврат и явный сброс. */
   draftSaveProblem?: string;
-  /** Чего не хватает для подробного сценария: разметки или кастинга с изображениями. */
+  /** Чего не хватает для подробного сценария: разметки или кастинга. */
   scenesInputProblem?: string | null;
   /** Доработка из отчёта хранит планы, замечание и ссылку на исходную проблему. seq различает повторные запросы. */
   reviseRequest?: { ids: string[]; note: string; issue: ScenarioIssueSource; seq: number } | null;
@@ -306,7 +306,8 @@ export function ScenarioWorkflowPanel({
           onResolve={(action) => void resolve(action)}
           onClose={() => setPendingAction(null)}
         />
-        <ConfirmationDialog
+        <ScenarioConfirmation
+          project={confirmPass === 'scenes' ? project : undefined}
           open={!!confirmPass}
           title={confirmPass ? scenarioTexts.workflow.confirmTitle[confirmPass] : ''}
           description={
@@ -323,14 +324,13 @@ export function ScenarioWorkflowPanel({
                 ? scenarioTexts.workflow.createScenes
                 : scenarioTexts.workflow.createTreatment
           }
-          confirmAgent={{}}
           confirmColor={acceptedShots.length ? 'warning' : 'primary'}
           cancelAutoFocus
           onClose={() => setConfirmPass(null)}
-          onConfirm={() => {
+          onConfirm={(paths) => {
             const pass = confirmPass;
             setConfirmPass(null);
-            if (pass) guard(() => workflow.start(pass));
+            if (pass) guard(() => (pass === 'scenes' ? workflow.startPlans(paths) : workflow.start(pass)));
           }}
         >
           {confirmPass && acceptedShots.length ? (
@@ -338,7 +338,7 @@ export function ScenarioWorkflowPanel({
               {scenarioTexts.accepted[confirmPass]({ shots: acceptedShots })} {scenarioTexts.accepted.kept}
             </Alert>
           ) : null}
-        </ConfirmationDialog>
+        </ScenarioConfirmation>
         <ScenarioReviseDialog
           open={revise}
           shots={shots}
@@ -370,9 +370,9 @@ export function ScenarioWorkflowPanel({
             project={project}
             key={proposal.id}
             workflow={workflow}
-            onRevise={() =>
+            onRevise={(paths) =>
               guard(async () => {
-                if (await workflow.revisePlans(proposal.id)) setPreview(false);
+                if (await workflow.startPlans(paths, proposal.id)) setPreview(false);
               }, true)
             }
             proposal={proposal}

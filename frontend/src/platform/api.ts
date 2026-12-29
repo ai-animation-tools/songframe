@@ -845,7 +845,8 @@ export function createApi(b: Bindings): Api {
   const workflow = async (view: Promise<scenarioworkflow.View>): Promise<ScenarioWorkflowView> => toWorkflowView(await view);
   api.scenarioWorkflow = {
     view: (project) => call('scenarioWorkflow.view', async () => workflow((await b.scenarioWorkflow()).View(project))),
-    start: (input) => call('scenarioWorkflow.start', async () => workflow((await b.scenarioWorkflow()).Start(input)), false),
+    start: ({ imagePaths = [], ...input }) =>
+      call('scenarioWorkflow.start', async () => workflow((await b.scenarioWorkflow()).Start(input, imagePaths)), false),
     apply: (project, id) => call('scenarioWorkflow.apply', async () => workflow((await b.scenarioWorkflow()).Apply(project, id)), false),
     saveRevisionDraft: (project, id, selected, note) =>
       call('scenarioWorkflow.saveRevisionDraft', async () => workflow((await b.scenarioWorkflow()).SaveRevisionDraft(project, id, selected, note)), false),

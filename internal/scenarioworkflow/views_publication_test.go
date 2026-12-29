@@ -12,6 +12,7 @@ import (
 	"songframe/internal/cast"
 	"songframe/internal/dynvalue"
 	"songframe/internal/golden"
+	"songframe/internal/projectfs"
 	"songframe/internal/scenarioapply"
 	"songframe/internal/scenesave"
 	"songframe/internal/sceneviews"
@@ -258,6 +259,10 @@ func TestFullApprovalSnapshot(t *testing.T) {
 	}
 	files.set(partsKey, in.approval.values[partsKey])
 	state.Set("approval", files.object())
+	plans := scenesApproval(in)
+	plans.Set("hashes", files.object())
+	plans.Set("extra", "пометка автора")
+	state.Set("scenesApproval", plans)
 	if err := writeState(root, state); err != nil {
 		t.Fatal(err)
 	}
@@ -268,5 +273,35 @@ func TestFullApprovalSnapshot(t *testing.T) {
 	}
 	if review, err := animaticfresh.ScenarioNeedsReview(root); err != nil || review || treeDigest(t, root) != before {
 		t.Fatal("ошибка чтения полного снимка", review, err)
+	}
+
+	// Внешняя правка состояния до первого сохранения вида не даёт
+	// основания приписывать этому состоянию прежнее решение автора.
+	original := cast.Read(root).Value
+	for _, stale := range []bool{false, true} {
+		copy := filepath.Join(t.TempDir(), "Новая папка")
+		if err := os.CopyFS(copy, os.DirFS(root)); err != nil {
+			t.Fatal(err)
+		}
+		cards := dynvalue.DeepClone(original)
+		if stale {
+			castEntities(cards)["lev"].Value("initial_state").(*dynvalue.Object).Set("position", "у выхода")
+			if err := projectfs.WriteJSON(cast.Path(copy), cards); err != nil {
+				t.Fatal(err)
+			}
+		}
+		castEntities(cards)["lev"].Set("images", stringArray([]string{"heroes/mira.png"}))
+		saveCastDraft(t, w, copy, cards)
+		current, err := New(w.options).View(copy)
+		if err != nil || current.TreatmentApproved == stale || current.ScenesNeedReview != stale || current.CastStage == nil || current.CastStage.Approved == stale {
+			t.Fatal("неверный перенос решения", stale, err, current.Problems)
+		}
+		saved := readApprovals(copy)
+		if dynvalue.GetPath(saved, "scenesApproval", "extra") != "пометка автора" || dynvalue.GetPath(saved, "scenesApproval", "sceneHash") != plans.Value("sceneHash") || stale && !deepEqual(state, saved) {
+			t.Fatal("изменились данные решения", stale)
+		}
+		if review, err := animaticfresh.ScenarioNeedsReview(copy); err != nil || review != stale {
+			t.Fatal("пересмотр", review, err)
+		}
 	}
 }

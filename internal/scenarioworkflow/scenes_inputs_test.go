@@ -113,9 +113,9 @@ func TestScenesInputsBeforeParts(t *testing.T) {
 	}
 	saveCastDraft(t, w, root, cards)
 	reopenCast(t, w, root, true)
-	reopenScenes(t, w, root, "добавьте изображение")
-	if view, err := w.View(root); err != nil || view.CastStage == nil || !view.CastStage.Approved || !view.CastStage.StoryApproved || view.CanStartScenes {
-		t.Fatal("утверждение состава и готовность материалов должны различаться", view, err)
+	reopenScenes(t, w, root, "")
+	if view, err := w.View(root); err != nil || view.CastStage == nil || !view.CastStage.Approved || !view.CastStage.StoryApproved || !view.CanStartScenes {
+		t.Fatal("подтверждённая разметка и утверждённый состав достаточны без изображений", view, err)
 	}
 	castEntities(cards)["lev"].Set("images", stringArray([]string{"heroes/lev.png"}))
 	saveCastDraft(t, w, root, cards)

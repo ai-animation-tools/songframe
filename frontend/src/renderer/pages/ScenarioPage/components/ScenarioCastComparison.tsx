@@ -38,7 +38,9 @@ export function ScenarioCastComparison({
         const next = after?.entities.find((entity) => entity.id === id);
         return (
           <Stack spacing={1} key={id}>
-            {!right && next && !next.images.length && <Alert severity="warning">{scenarioTexts.comparison.imagesMissing({ name: next.name || id })}</Alert>}
+            {!right && next && next.kind !== 'world' && !next.images.length && (
+              <Alert severity="info">{scenarioTexts.comparison.imagesMissing({ name: next.name || id })}</Alert>
+            )}
             <ScenarioComparison
               left={left}
               right={right}

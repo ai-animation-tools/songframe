@@ -752,7 +752,10 @@ function preparationOptions(step: 'cast' | 'pending' | 'materials' = 'cast'): St
   const status = base.app!.status!;
   return {
     ...base,
-    app: { ...base.app, status: { ...status, state: 'sourced', checks: { ...status.checks, sources: true } } },
+    app: {
+      ...base.app,
+      status: { ...status, state: step === 'materials' ? 'timed' : 'sourced', checks: { ...status.checks, sources: true, timing: step === 'materials' } }
+    },
     createApi: () => {
       const view = scenarioWorkflowView(status.path);
       view.canApproveCurrent = false;
@@ -770,6 +773,7 @@ function preparationOptions(step: 'cast' | 'pending' | 'materials' = 'cast'): St
       };
       if (step === 'pending') view.proposal = scenarioProposal('story');
       if (step === 'materials') {
+        view.canStartScenes = true;
         view.castStage.approved = true;
         view.castStage.current!.entities.forEach((card) => {
           card.images = [];
@@ -811,15 +815,15 @@ export const RestoreScenarioStep: Story = {
 };
 
 export const ApprovedCastStep: Story = {
-  name: 'Следующий шаг · первый вид после утверждения состава',
+  name: 'Следующий шаг · создание планов без изображений',
   tags: ['ci'],
   parameters: { songframe: preparationOptions('materials') },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     const t = projectTexts.nextStep;
-    await expect(await page.findByText(t.materialsText)).toBeVisible();
-    await userEvent.click(page.getByRole('button', { name: t.toCast }));
-    await waitFor(() => expect(page.getByTestId('story-route')).toHaveTextContent('/project/cast'));
+    await expect(await page.findByText(t.plansText)).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: t.toScenario }));
+    await waitFor(() => expect(page.getByTestId('story-route')).toHaveTextContent('/project/scenario?anchor=scenario-plans'));
   }
 };
 

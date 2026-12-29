@@ -76,7 +76,7 @@ describe('Параметры, ветвления и полные фразы сц
     expect(scenarioTexts.brief.openShotState({ shot: id, block: '«Последний кадр»' })).toBe(
       'Открыть план M<&>"/C:\\клип и его блок «Состояние героев и мира»: значение задано в «Последний кадр»'
     );
-    expect(scenarioTexts.comparison.imagesMissing({ name: id })).toBe('M<&>"/C:\\клип: изображения отсутствуют. Референс ещё нужно подготовить.');
+    expect(scenarioTexts.comparison.imagesMissing({ name: id })).toBe('M<&>"/C:\\клип: изображение можно добавить позднее.');
     expect(scenarioTexts.comparison.changedField({ label: id })).toBe('изменено: M<&>"/C:\\клип');
     expect(scenarioTexts.comparison.stateBefore({ shot: id })).toBe('Состояние перед M<&>"/C:\\клип');
     expect(scenarioTexts.comparison.shotTitle({ id, changed: false })).toBe('План M<&>"/C:\\клип');

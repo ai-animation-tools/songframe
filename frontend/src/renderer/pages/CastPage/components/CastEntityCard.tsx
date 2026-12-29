@@ -11,7 +11,7 @@ import { ImageGenerateButton } from '../../../components/ImageGenerateButton';
 import { AiProblemAlert } from '../../../components/AiProblemAlert';
 import { StateEditor } from '../../../components';
 import { VEHICLE, WORLD, hasHeight } from '../constants';
-import type { CastImageOption } from '../types';
+import type { CastImageOption } from '../../../castImages';
 import { CastEntityIdentityFields } from './CastEntityIdentityFields';
 import { CastEntityImages } from './CastEntityImages';
 import { LinkedText } from '../../../components/LinkedText';

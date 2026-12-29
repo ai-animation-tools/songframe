@@ -7,7 +7,10 @@ import (
 	"slices"
 	"testing"
 
+	"songframe/internal/cast"
+	"songframe/internal/dynvalue"
 	"songframe/internal/golden"
+	"songframe/internal/projectfs"
 	"songframe/internal/scenarioworkflow"
 	"songframe/internal/status"
 )
@@ -24,6 +27,18 @@ func (noAgents) Get(string) (scenarioworkflow.AgentJob, bool) {
 }
 
 func (noAgents) List(string) []scenarioworkflow.AgentJob { return []scenarioworkflow.AgentJob{} }
+
+// Изменение погоды в начальном состоянии мира затрагивает постановку.
+// Форматирование JSON само по себе не меняет состав.
+func changeCastWeather(t *testing.T, project string) {
+	t.Helper()
+	cards := cast.Read(project).Value
+	state := dynvalue.GetPath(cards, "entities", "0", "initial_state").(*dynvalue.Object)
+	state.Set("weather", "дождь")
+	if err := projectfs.WriteJSON(cast.Path(project), cards); err != nil {
+		t.Fatal(err)
+	}
+}
 
 // TestStatusScenarioReview — projects.status добавляет проблему «проверьте сценарий», когда после
 // утверждения частей изменился кастинг (reviewProblem), и сохраняет самостоятельный допуск проекта.
@@ -52,6 +67,13 @@ func TestStatusScenarioReview(t *testing.T) {
 	if _, err := workflow.ApproveCurrent(project); err != nil {
 		t.Fatal(err)
 	}
+	data, err := os.ReadFile(cast.Path(project))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cast.Path(project), append(data, '\n'), 0644); err != nil {
+		t.Fatal(err)
+	}
 	approved, err := service.Status(project)
 	if err != nil {
 		t.Fatal(err)
@@ -60,19 +82,12 @@ func TestStatusScenarioReview(t *testing.T) {
 		t.Fatalf("утверждённый сценарий не требует проверки: %v", approved.Problems)
 	}
 
-	cast := filepath.Join(project, "plan", "cast.json")
-	data, err := os.ReadFile(cast)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(cast, append(data, '\n'), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	changeCastWeather(t, project)
 	changed, err := service.Status(project)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if changed.Problems[len(changed.Problems)-1] != textScenarioReviewRequired || changed.State == status.StateComplete {
+	if len(changed.Problems) == 0 || changed.Problems[len(changed.Problems)-1] != textScenarioReviewRequired || changed.State == status.StateComplete {
 		t.Fatalf("после правки кастинга: %+v", changed)
 	}
 	base, err := status.Compute(project)

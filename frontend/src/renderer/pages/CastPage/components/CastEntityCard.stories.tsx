@@ -20,7 +20,15 @@ type Story = StoryObj<typeof meta>;
 
 export const Entity: Story = { name: 'Персонаж · изображения · начальное состояние' };
 export const Collapsed: Story = { name: 'Свёрнутые карточки разных сущностей', args: { collapsed: true } };
-export const NoImages: Story = { name: 'Нет изображений · можно привязать общий референс', args: { variant: 'no-images' } };
+export const NoImages: Story = {
+  name: 'Нет изображений · можно привязать общий референс',
+  args: { variant: 'no-images' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(castTexts.imageMissing)).toBeVisible();
+    await expect(canvas.getByRole('combobox', { name: castTexts.addImage })).toBeEnabled();
+  }
+};
 export const BrokenImage: Story = { name: 'Утраченный файл · путь привязки сохранён', args: { variant: 'broken-image' } };
 export const LongNames: Story = {
   name: 'Длинные имя, код, роль и описание',

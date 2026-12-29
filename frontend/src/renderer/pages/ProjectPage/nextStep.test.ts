@@ -43,7 +43,7 @@ describe('Следующий шаг проекта', () => {
     expect(nextStep(status('timed', { treatment: true })).action?.to).toBe('/project/cast');
   });
 
-  it('переходит от сюжета к составу, изображениям, разметке и планам по фактической готовности', () => {
+  it('переходит от сюжета к составу, разметке и планам по фактической готовности', () => {
     const project = status('timed', { cast: true });
     const view = scenarioWorkflowView(project.path);
     const current = scenarioDocuments().cast!;
@@ -67,13 +67,14 @@ describe('Следующий шаг проекта', () => {
     stage.approved = true;
     const images = current.entities[0].images;
     current.entities[0].images = [];
-    expect(nextStep(project, view)).toMatchObject({ title: texts.materialsTitle, action: { to: '/project/cast' } });
-    current.entities[0].images = images;
+    expect(nextStep(project, view).action?.to).toBe('/project/scenario?anchor=scenario-plans');
     view.timingProblem = 'Не все строки проверены на слух.';
     expect(nextStep(project, view)).toMatchObject({ title: texts.timingTitle, text: view.timingProblem, action: { to: '/project/timing' } });
     delete view.timingProblem;
     view.canStartScenes = true;
     expect(nextStep(project, view)).toMatchObject({ title: texts.plansTitle, action: { to: '/project/scenario?anchor=scenario-plans' } });
+    current.entities[0].images = images;
+    expect(nextStep(project, view).title).toBe(texts.plansTitle);
     view.proposal = scenarioProposal('cast');
     expect(nextStep(project, view).action?.to).toBe('/project/scenario?anchor=scenario-cast');
   });

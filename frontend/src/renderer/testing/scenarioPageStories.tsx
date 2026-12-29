@@ -3,7 +3,6 @@ import { useSyncExternalStore, type ReactElement } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { Link, Paper, Stack, Typography } from '@mui/material';
 import { agentsTexts } from '@shared/texts/agents';
-import { hasCastImage } from '../scenarioSteps';
 import type { SchemesFile } from '@shared/schemes';
 import type { ViewFrame } from '@shared/viewframe';
 import { cameraHeight, distance, inFrame, pathPoint, subjectPose, viewpointFov, type SceneViewpoint } from '@shared/viewpoint';
@@ -34,9 +33,9 @@ import { ScenarioWorkflowPanel } from '../pages/ScenarioPage/components/Scenario
 import { ScenarioPage } from '../pages/ScenarioPage/ScenarioPage';
 import { shotPageRoute } from '../components/shotRoutes';
 import { draftEnvelope } from '@shared/drafts';
-import { createStoryApi, STORY_IMAGE_PATH, STORY_TRACK_PATH, type StoryApiSession, type StoryOptions } from './storybook';
+import { createStoryApi, STORY_TRACK_PATH, type StoryApiSession, type StoryOptions } from './storybook';
 import { storyAccess } from './commonStories';
-import { scenarioDocuments, scenarioJob, scenarioProposal, SCENARIO_STORY_PROJECT } from './scenarioWorkflowStories';
+import { scenarioCastView, scenarioDocuments, scenarioJob, scenarioProposal, SCENARIO_STORY_PROJECT } from './scenarioWorkflowStories';
 import { productionShot } from './productionQueueStories';
 
 const SCENARIO_REVISION_CANCELLED = 'Доработка остановлена. Выбранная редакция и замечание сохранены. Повторить отправку можно в окне сравнения.';
@@ -63,7 +62,7 @@ export interface ScenarioPageOptions {
   holdBranchOnce?: boolean;
   /** Первый опрос после отмены. Готовое предложение и задание доработки имеют разные ID. */
   stoppedPlans?: boolean;
-  casting?: 'agent' | 'manual' | 'review' | 'materials';
+  casting?: 'agent' | 'manual' | 'review' | 'materials' | 'unverified';
   /** Первый запрос схем для точки съёмки завершается разовым отказом. */
   failSchemesOnce?: boolean;
   /** Схема выбранной локации читается, но у фигуры отсутствует размер. */
@@ -594,6 +593,7 @@ interface PageModel {
   /** Аргументы scene_scaffold при «Пересчитать границы». */
   scaffolds: string[][];
   starts: number;
+  attachments: string[];
   applies: number;
   cancels: number;
   /** Отдельное окно вида из камеры: открытая сессия и состояния, присланные картой. */
@@ -732,6 +732,7 @@ export function scenarioPageOptions({
       if (casting && saved.scenes && saved.cast) {
         saved.cast.entities[0].role = '';
         saved.scenes.story = {
+          ...saved.scenes.story,
           outline: {
             summary: 'У причала',
             questions: [],
@@ -746,7 +747,13 @@ export function scenarioPageOptions({
           workflow.castStage.storyApproved = false;
           workflow.castStage.problem = 'Изменилась идея клипа.';
           workflow.castStage.current = null;
-        } else if (casting === 'materials') {
+        } else if (casting === 'materials' || casting === 'unverified') {
+          workflow.canStartScenes = casting === 'materials';
+          if (casting === 'unverified') {
+            saved.timing!.lines[0].verified = false;
+            workflow.timingProblem = 'Подтвердите разметку всех строк песни.';
+            workflow.problems = [workflow.timingProblem];
+          }
           saved.cast.entities.forEach((entity) => {
             entity.images = [];
           });
@@ -756,6 +763,7 @@ export function scenarioPageOptions({
       }
       if (variant === 'plans' && saved.scenes) {
         saved.scenes.story = {
+          ...saved.scenes.story,
           outline: { summary: 'Возвращение', episodes: [{ id: 'home', music: 'Припев', action: 'Зажигается свет в окне.', needs: ['Герой'] }], questions: [] },
           bindings: { Герой: 'hero' }
         };
@@ -794,6 +802,7 @@ export function scenarioPageOptions({
         kept: [],
         scaffolds: [],
         starts: 0,
+        attachments: [],
         applies: 0,
         cancels: 0,
         cameraWindow: { session: null, states: [], fromWindow: () => undefined },
@@ -883,8 +892,7 @@ export function scenarioPageOptions({
         Object.assign(model.check, { canStart: !view.busy, reason: view.busy ? 'Дождитесь окончания задания агента в этом проекте.' : null });
         Object.assign(view, {
           canStartTreatment: !view.busy,
-          canStartScenes:
-            !view.busy && (view.castStage ? view.castStage.approved && hasCastImage(view.castStage) && !view.timingProblem : view.treatmentApproved),
+          canStartScenes: !view.busy && (view.castStage ? view.castStage.approved && !view.timingProblem : view.treatmentApproved),
           canStartBounds: !view.busy && view.treatmentApproved,
           canRevise: !view.busy && view.treatmentApproved && !!model.saved.scenes?.scenes.length
         });
@@ -934,7 +942,13 @@ export function scenarioPageOptions({
         const parent = revisionId ? view.proposal : null;
         const index = parent?.plans?.versions.length ?? 0;
         const scenes = structuredClone(model.saved.scenes!);
-        scenes.sequences.forEach((s, i) => Object.assign(s, { occurrence: i + 1, title: 'Припев', episodeIds: ['home'] }));
+        if (!scenes.scenes.length) {
+          const early = pageView('early', false).scenes!;
+          scenes.scenes = early.scenes;
+          scenes.audio = early.audio;
+          scenes.references = {};
+        }
+        scenes.sequences.forEach((s, i) => Object.assign(s, { occurrence: i + 1, title: 'Припев', episodeIds: [scenes.story!.outline!.episodes[0].id] }));
         scenes.scenes[0].action = ['Первый снег.', 'Лёгкий снег.', 'Метель у ворот.', 'Снег на ветках.'][index] ?? 'Снег тает.';
         const v = { id: 'plans-' + ++model.starts, parentId: revisionId ?? '', scenes, note: parent?.plans?.draft ?? '' };
         view.proposal = scenarioProposal('scenes', {
@@ -1155,7 +1169,13 @@ export function scenarioPageOptions({
             };
           }
         },
-        cast: { saveImpact: async () => ({ shots: [], productionVersion: 'current' }) },
+        cast: {
+          view: async (project) => {
+            validate(project);
+            return scenarioCastView(model.saved.cast, casting === 'materials');
+          },
+          saveImpact: async () => ({ shots: [], productionVersion: 'current' })
+        },
         scenarioWorkflow: {
           approveCast: async ({ id, cast, bindings, project }) => {
             validate(project);
@@ -1239,8 +1259,11 @@ export function scenarioPageOptions({
             model.publish();
             return snapshot();
           },
-          start: async ({ project, pass, note, selectedIds, checkIssue, checkReportId, revisionId }) => {
+          start: async ({ project, pass, note, selectedIds, checkIssue, checkReportId, revisionId, imagePaths = [] }) => {
             validate(project);
+            if (pass === 'scenes' && !model.workflow.canStartScenes) throw new Error(model.workflow.timingProblem || 'Планы недоступны.');
+            if (imagePaths.length && !['cast', 'scenes'].includes(pass)) throw new Error('Вложения недоступны.');
+            model.attachments = [...imagePaths];
             if (!failedStart && (failStartOnce === true || (failStartOnce === 'revision' && revisionId))) {
               failedStart = true;
               throw new Error(pass === 'scenes' && revisionId ? agentsTexts.scenarioInputTooLarge : 'Не удалось запустить доработку. Повторите запуск.');
@@ -1264,7 +1287,7 @@ export function scenarioPageOptions({
               }
               history.message = '';
             } else if (history && view.proposal?.status === 'ready') throw new Error(scenarioTexts.main.proposalNotApplicable);
-            if (pass === 'scenes' && variant === 'plans') {
+            if (pass === 'scenes' && (variant === 'plans' || casting === 'materials')) {
               proposePlans(revisionId);
               model.publish();
               return snapshot();
@@ -1516,10 +1539,6 @@ export function scenarioPageOptions({
             model.publish();
             return structuredClone(view.job);
           }
-        },
-        shell: {
-          // Пути изображений кастинга внутри source ведут к опубликованному изображению витрины.
-          fileUrl: () => STORY_IMAGE_PATH
         }
       });
       // Сообщение от имени открытого окна вида из камеры (зум объектива) — как его доставил бы Go.
@@ -1590,10 +1609,10 @@ export function scenarioCameraWindowMessage(message: CameraWindowMessage): void 
 }
 
 /** Снимок сохранённых документов позволяет проверить, что выбор пустого поля ничего не записал. */
-export function scenarioStateInspection(): { saved: ScenarioView; saves: ScenesSaveMode[]; draft: string | null } {
+export function scenarioStateInspection(): { attachments: string[]; saved: ScenarioView; saves: ScenesSaveMode[]; draft: string | null } {
   const model = models.get(window.api);
   if (!model) throw new Error('Модель сценария не открыта.');
-  return structuredClone({ saved: model.saved, saves: model.scenesSaves, draft: model.draft });
+  return structuredClone({ attachments: model.attachments, saved: model.saved, saves: model.scenesSaves, draft: model.draft });
 }
 
 /** Имитирует новую попытку или приёмку после показа подтверждения, сохраняя документы и черновик. */

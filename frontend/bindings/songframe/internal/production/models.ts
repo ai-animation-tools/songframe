@@ -766,6 +766,18 @@ export interface ShotProduction {
     "id": string;
     "title": json$0.RawMessage;
     "original"?: json$0.RawMessage;
+
+    /**
+     * FrameCount считается по границам реестра до перевода в секунды.
+     */
+    "frameCount": number;
+    "primarySubject"?: string;
+    "otherParticipants": string[];
+
+    /**
+     * AttentionDir связывает причину ожидания с конкретной попыткой. У предложения агента её может не быть.
+     */
+    "attentionDir"?: string;
     "start": number;
     "end": number;
     "lipsync"?: json$0.RawMessage;

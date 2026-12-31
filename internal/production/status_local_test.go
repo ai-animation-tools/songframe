@@ -103,7 +103,11 @@ func TestLocalStatusProductionAgreement(t *testing.T) {
 			if found == nil || found.State != want || short["M03"].State != want || common["M03"].State != want {
 				t.Fatalf("разные статусы: %+v %+v %+v", found, short["M03"], common["M03"])
 			}
-			if kind == "вопрос старой попытки" && (len(found.Packages) != 2 || found.Packages[0].Dir != e.pkg) {
+			// M03 занимает кадры [360, 480). Причал уже указан главным объектом.
+			if found.FrameCount != 120 || found.PrimarySubject != "Причал" || len(found.OtherParticipants) != 1 || found.OtherParticipants[0] != "Лодка" {
+				t.Fatalf("неверная шапка плана: %+v", found)
+			}
+			if kind == "вопрос старой попытки" && (found.AttentionDir != e.pkg || len(found.Packages) != 2 || found.Packages[0].Dir != e.pkg) {
 				t.Fatal("потерян вопрос старой попытки")
 			}
 			if (want == "unknown" || kind == "папка без плана") && len(view.Broken) == 0 {

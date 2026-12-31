@@ -119,9 +119,11 @@ export function manualGeneration(pkg: PackageView | null, workflow: ProductionWo
 
 /** Текущий шаг: незавершённая работа агента важнее этапа попытки, открытый вопрос — важнее фактов. */
 function currentStep(shot: ShotProduction, pkg: PackageView | null, workflow: ProductionWorkflowView | null, newAttempt: boolean): PlanStepKey {
+  // У принятого комплекта своя шапка, даже если агент уже начал описание новой попытки.
+  if (!pkg && shot.asset && !newAttempt) return 'result';
   const proposal = workflow?.proposal;
   if (proposal && proposal.status !== 'applied') return PROPOSAL_STEPS[proposal.stage];
-  if (!pkg) return shot.asset && !newAttempt ? 'result' : 'description';
+  if (!pkg) return 'description';
   if (pkg.request?.notCreatedRecovery) return pkg.request.kind === 'image' ? 'frames' : 'request';
   const asked = pkg.pendingDecision ? questionStep(pkg.pendingDecision.stage) : null;
   // У правки нет шагов описания и опор: их вопросы относятся к видеопромпту.
@@ -360,6 +362,9 @@ export function planPath(
     ? { steps, current, finished, now: texts.finished, tone: 'done' }
     : { steps, current, finished, ...nowState(current, pkg, workflow, receiving, manual) };
 }
+
+// Значение в списке попыток. Пустая строка уже обозначает потерянный путь после переноса в очередь.
+export const ACCEPTED_KIT = '__accepted__';
 
 /** Какая попытка открывается сама: с открытым вопросом, иначе последняя. */
 export function defaultAttempt(packages: PackageView[]): PackageView | null {

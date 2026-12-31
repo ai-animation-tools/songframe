@@ -23,7 +23,7 @@ import { keyframePackage } from '../../testing/keyframeStories';
 import { PANEL_ORIGIN_PROBLEM } from '../../testing/workflowPanelStories';
 import { workflowAgentJob, workflowProposal } from '../../testing/productionWorkflowStories';
 import { STORY_IMAGE_PATH, STORY_TRACK_PATH, STORY_VIDEO_PATH } from '../../testing/storybook';
-import { preparedPackage, queuedPackage } from '../../testing/productionQueueStories';
+import { preparedPackage, productionShot, queuedPackage } from '../../testing/productionQueueStories';
 import { receivingPackage, receivedPackage } from '../../testing/resultStories';
 import {
   editPackage,
@@ -1849,6 +1849,67 @@ const manualKit = (): AcceptedKit => ({
   speech: { path: STORY_TRACK_PATH, start: 23.267, end: 27.267 }
 });
 
+export const AcceptedWithAttempts: Story = {
+  tags: ['ci'],
+  name: 'Принятый план · комплект и незавершённые попытки в двух фильтрах',
+  parameters: {
+    songframe: options(
+      {
+        acceptedKit: manualKit,
+        shots: () => {
+          const waiting = keyframePackage();
+          const other = keyframePackage({ dir: waiting.dir.replace('01', '02'), relative: 'plan/batches/M02-attempt-02', pendingDecision: null });
+          return baseShots({
+            state: 'completed',
+            asset: productionShot().asset,
+            attentionDir: waiting.dir,
+            packages: [waiting, other],
+            original: 'Под вечер мы вернулись к воротам',
+            frameCount: 150,
+            primarySubject: 'Фёдор',
+            otherParticipants: ['Игорь', 'Старые ворота']
+          });
+        }
+      },
+      '/project/production?shot=M02'
+    )
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await shotHeading(context, 'M02');
+    const filter = async (label: string) => {
+      await userEvent.click(screen.getByRole('combobox', { name: new RegExp(texts.productionToolbar.show) }));
+      await userEvent.click(await screen.findByRole('option', { name: new RegExp(label) }));
+    };
+    await filter(texts.filterLabels.completed);
+    await expect(attemptSelect(context)).toHaveTextContent(texts.acceptedKit.heading);
+    await expect(screen.getByText(/150 кадров/)).toBeVisible();
+    await expect(screen.getByText('Главный объект — Фёдор · Также в кадре — Игорь, Старые ворота')).toBeVisible();
+    await expect(screen.getByText(texts.productionShotCard.acceptedVideo)).toBeVisible();
+    await expect(await screen.findByText(texts.productionShotCard.originalVideo)).toBeVisible();
+    await expect(await screen.findByText(manualKit().prompt!, {}, POLL_TIMEOUT)).toBeVisible();
+    await userEvent.click(attemptSelect(context));
+    await userEvent.click(await screen.findByRole('option', { name: /Попытка 2/ }));
+    await expect(attemptSelect(context)).toHaveTextContent('Попытка 2');
+    await expect(screen.queryByRole('heading', { name: texts.acceptedKit.heading })).not.toBeInTheDocument();
+    await filter(texts.filterLabels.attention);
+    await expect(attemptSelect(context)).toHaveTextContent('Попытка 1 ·');
+    await expect(await screen.findByText('Утвердить опору K02?')).toBeVisible();
+    await userEvent.click(attemptSelect(context));
+    await userEvent.click(await screen.findByRole('option', { name: texts.acceptedKit.heading }));
+    const reads = readCount(context);
+    await waitFor(() => expect(readCount(context)).toBeGreaterThan(reads), POLL_TIMEOUT);
+    await expect(attemptSelect(context)).toHaveTextContent(texts.acceptedKit.heading);
+    await expect(await screen.findByText(texts.productionShotCard.originalVideo)).toBeVisible();
+    await filter(texts.filterLabels.completed);
+    await userEvent.click(screen.getByRole('button', { name: /M01/ }));
+    await shotHeading(context, 'M01');
+    await userEvent.click(screen.getByRole('button', { name: /M02/ }));
+    await shotHeading(context, 'M02');
+    await expect(attemptSelect(context)).toHaveTextContent(texts.acceptedKit.heading);
+  }
+};
+
 export const AcceptedPlan: Story = {
   tags: ['ci'],
   name: 'Принятый план · комплект вместо пустых шагов и новая попытка из меню',
@@ -1888,6 +1949,9 @@ export const AcceptedPlan: Story = {
     // Новый заход начинается с описания: принятый комплект не показывается как результат этой попытки.
     await expect(await within(planStep(context, 'description')).findByRole('button', { name: texts.productionWorkflowPanel.prepare })).toBeEnabled();
     await expect(screen.queryByText(kit.heading)).not.toBeInTheDocument();
+    await userEvent.click(attemptSelect(context));
+    await userEvent.click(await screen.findByRole('option', { name: kit.heading }));
+    await expect(await screen.findByText(texts.productionShotCard.originalVideo)).toBeVisible();
   }
 };
 
@@ -4137,6 +4201,7 @@ export const ReplaceSheet: Story = {
 };
 
 export const SheetComposition: Story = {
+  tags: ['ci'],
   name: 'По листу · открыть общую композицию, отменить и применить с назначением панелей',
   parameters: {
     songframe: options(
@@ -4150,6 +4215,19 @@ export const SheetComposition: Story = {
     const step = within(planStep(context, 'description'));
     await userEvent.click(await step.findByRole('radio', { name: new RegExp(texts.sheet.method) }, POLL_TIMEOUT));
     await userEvent.click(step.getByRole('button', { name: sheetTexts.edit }));
+    // Обновление состояния заданий не должно даже на один кадр блокировать готовую композицию.
+    const choose = await screen.findByRole('button', { name: sheetTexts.chooseComposition }, POLL_TIMEOUT);
+    await waitFor(() => expect(choose).toBeEnabled(), POLL_TIMEOUT);
+    const reads = readCount(context);
+    const changes: MutationRecord[] = [];
+    const observer = new MutationObserver((records) => changes.push(...records));
+    observer.observe(choose, { attributes: true, attributeFilter: ['disabled'] });
+    try {
+      await waitFor(() => expect(readCount(context)).toBeGreaterThan(reads), POLL_TIMEOUT);
+      await expect(changes).toHaveLength(0);
+    } finally {
+      observer.disconnect();
+    }
     await userEvent.click(await screen.findByRole('button', { name: sheetTexts.sources }, POLL_TIMEOUT));
     const library = within(await screen.findByRole('dialog', { name: sheetTexts.selectSources }));
     await userEvent.click(await library.findByRole('checkbox', { name: /В плане · source\/heroes/ }));
@@ -4163,7 +4241,7 @@ export const SheetComposition: Story = {
     await waitFor(() => expect(frameDialog).not.toBeInTheDocument(), POLL_TIMEOUT);
     await expect(counts(context)).toHaveTextContent('Взятых кадров: M01:101.');
     await expect(screen.getByText(sheetTexts.draft)).toBeVisible();
-    const exportButton = await screen.findByRole('button', { name: sheetTexts.export }, POLL_TIMEOUT);
+    const exportButton = await screen.findByRole('button', { name: sheetTexts.chooseComposition }, POLL_TIMEOUT);
     await waitFor(() => expect(exportButton).toBeEnabled(), POLL_TIMEOUT);
     await userEvent.click(exportButton);
     const preview = await screen.findByRole('dialog', { name: sheetTexts.preview }, POLL_TIMEOUT);

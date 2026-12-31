@@ -1365,6 +1365,8 @@ export const productionTexts = {
     deleteConfirm: labels.deleteFolder
   },
   productionShotCard: {
+    primary: (name: string) => `Главный объект — ${name}`,
+    participants: (names: string[], hasPrimary: boolean) => `${hasPrimary ? 'Также в кадре' : 'В кадре'} — ${names.join(', ')}`,
     /** Подпись под видео принятого участка: что взято из оригинала и какой длины получилось. */
     recipe: {
       still: ({ time }: { time: string }) => `стоп-кадр оригинала на ${time} с`,
@@ -1385,8 +1387,21 @@ export const productionTexts = {
     openPackage: 'Открыть попытку',
     retryHint: 'Создать новую попытку по сохранённому запросу без отправки и оплаты',
     submissionUnknown: 'Исход отправки попытки этого плана ещё не известен: сначала выясните его на шаге плана.',
-    title: ({ title, start, end, seconds, lipsync }: { title: string; start: string; end: string; seconds: string; lipsync: boolean }) =>
-      `${title} · ${start}–${end} · ${seconds} с${lipsync ? ' · липсинк' : ''}`,
+    title: ({
+      title,
+      start,
+      end,
+      seconds,
+      frames,
+      lipsync
+    }: {
+      title: string;
+      start: string;
+      end: string;
+      seconds: string;
+      frames?: number;
+      lipsync: boolean;
+    }) => `${title} · ${start}–${end} · ${seconds} с${frames ? ' · ' + countLabel(frames, 'кадр', 'кадра', 'кадров') : ''}${lipsync ? ' · липсинк' : ''}`,
     stale:
       'Постановка плана изменилась после приёмки: комплект в assets принят по прежней постановке. Начните новую попытку в меню плана и примите новый результат.',
     keepAccepted: 'Оставить видео для текущей постановки',

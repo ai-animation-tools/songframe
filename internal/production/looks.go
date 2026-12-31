@@ -97,6 +97,22 @@ func looksBlocked(checks []savedlooks.UseCheck) error {
 	return &MissingLooksError{Entities: entities}
 }
 
+// castNames индексирует имена один раз для всех планов, в том числе для карточек без картинки.
+func castNames(project string) map[string]string {
+	names := map[string]string{}
+	cast := readJSON(filepath.Join(project, "plan", "cast.json"))
+	if entities, ok := dynvalue.AsArray(dynvalue.Get(cast, "entities")); ok {
+		for _, entity := range entities {
+			id, _ := dynvalue.Get(entity, "id").(string)
+			name, _ := dynvalue.Get(entity, "name").(string)
+			if name = dynvalue.Trim(name); id != "" && name != "" {
+				names[id] = name
+			}
+		}
+	}
+	return names
+}
+
 // lostLooks — сущности с меткой [@код] в видеопромпте попытки prompt, чьих образов нет в
 // замороженном запросе: выбранная модель образы не принимает, и при сборке метки убраны. Имена —
 // из кастинга проекта, без имени — код. Пустой список — облик никто не теряет.
@@ -106,16 +122,7 @@ func lostLooks(project, prompt string, uses []mediaapi.SavedLookUse) []string {
 	if len(codes) == 0 {
 		return lost
 	}
-	names := map[string]string{}
-	cast := readJSON(filepath.Join(project, "plan", "cast.json"))
-	if entities, ok := dynvalue.AsArray(dynvalue.Get(cast, "entities")); ok {
-		for _, entity := range entities {
-			id, _ := dynvalue.Get(entity, "id").(string)
-			if name := dynvalue.Trim(dynvalue.ToString(dynvalue.Get(entity, "name"))); id != "" && name != "" {
-				names[id] = name
-			}
-		}
-	}
+	names := castNames(project)
 	for _, code := range codes {
 		if slices.ContainsFunc(uses, func(use mediaapi.SavedLookUse) bool { return use.Code == code }) {
 			continue

@@ -241,6 +241,12 @@ it('передаёт первоначальную оценку, основани
   expect((await api.spend.page('/клип')).rows).toEqual([entry, row]);
 });
 
+it('передаёт окно плана, участников и попытку, от которой ждут решения', async () => {
+  const shot = { frameCount: 117, primarySubject: 'Пилот', otherParticipants: ['Самолёт'], attentionDir: '/клип/попытка', packages: [] };
+  const api = createApi(bindings({}, { View: async () => ({ shots: [shot] }) }));
+  expect((await api.production.view('/клип')).shots[0]).toMatchObject(shot);
+});
+
 it('передаёт выбор разрешения, проверенный результат, оба оригинала и связь оплаты с черновиком', async () => {
   const options = { model: 'preview', resolution: '1080p', models: [{ id: 'preview', resolutions: ['1080p', '480p'], parameters: [] }] };
   const draft = { draft: { expireTip: 'до 15 мая', problem: 'Истёк срок' } };

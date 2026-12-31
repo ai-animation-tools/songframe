@@ -910,7 +910,7 @@ export function ProductionPath({
           onNewAttempt={onNewAttempt}
         />
       ) : null}
-      {/* Приёмка удалила пакет попытки: шаги считались бы по пустоте, поэтому показывается принятый комплект. */}
+      {/* Комплект открывается отдельно от шагов любой рабочей попытки. */}
       {!pkg && shot.asset && !newAttempt ? (
         <AcceptedKitPanel
           project={project}

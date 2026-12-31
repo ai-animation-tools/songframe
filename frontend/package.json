@@ -22,7 +22,7 @@
     "@emotion/cache": "^11.14.0",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.0",
-    "@frameduet/editor": "0.2.0",
+    "@frameduet/editor": "patch:@frameduet/editor@npm%3A0.2.0#./.yarn/patches/frameduet-workspace.patch",
     "@mui/icons-material": "^7.3.0",
     "@mui/material": "^7.3.0",
     "@wailsio/runtime": "3.0.0",

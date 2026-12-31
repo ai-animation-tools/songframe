@@ -1,5 +1,5 @@
 /** Редактор открывается поверх рабочей формы. Страница остаётся смонтированной и сохраняет свои поля. */
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import {
   Alert,
   Box,
@@ -94,6 +94,17 @@ export function SheetWorkspace({ project, sources, destination, extraImport, onC
   const [revision, setRevision] = useState(0);
   const sequence = useRef(0);
   const editor = session?.editor;
+  // FrameDuet строит список загрузки по ссылке на imageSource. Опрос заданий
+  // не меняет библиотеку, а импорт добавляет оригиналы в карту открытого сеанса.
+  const images = session?.images;
+  const imageSource = useCallback(
+    (id: string) => {
+      const item = images?.get(id);
+      // Декодирование через fetch и локальный Blob сохраняет возможность экспорта с медиасервера.
+      return item ? { ...item, orientation: 'none' as const } : undefined;
+    },
+    [images]
+  );
   const dirty = !!(editor?.dirty || session?.recovered);
   const failure = (reason: unknown) => setError(describeError(reason));
   function loaded(data: SheetSession, mode: string) {
@@ -288,6 +299,11 @@ export function SheetWorkspace({ project, sources, destination, extraImport, onC
               document={editor.document}
               active={!overlay && !busy}
               language="ru"
+              outputTexts={
+                onApply
+                  ? { export: t.chooseComposition, helpAssemblyExport: t.chooseHelp, helpExportSheetHost: t.chooseHelp }
+                  : { export: t.addToSources, helpAssemblyExport: t.addHelp, helpExportSheetHost: t.addHelp, helpSliceExportHost: t.sliceHelp }
+              }
               theme={{
                 bg: palette.background.default,
                 paper: palette.background.paper,
@@ -301,11 +317,7 @@ export function SheetWorkspace({ project, sources, destination, extraImport, onC
                 busy,
                 onPick: () => (markup ? notify(t.markHint, 'info') : void pick()),
                 onImageError: (name) => setError(t.loadFailed(name)),
-                imageSource: (id) => {
-                  const item = session.images.get(id);
-                  // Декодирование через fetch и локальный Blob сохраняет возможность экспорта с медиасервера.
-                  return item ? { ...item, orientation: 'none' } : undefined;
-                }
+                imageSource
               }}
               editing={{
                 apply: (change) => changed(editor.apply(change)),

@@ -829,6 +829,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@frameduet/editor@patch:@frameduet/editor@npm%3A0.2.0#./.yarn/patches/frameduet-workspace.patch::locator=songframe-frontend%40workspace%3A.":
+  version: 0.2.0
+  resolution: "@frameduet/editor@patch:@frameduet/editor@npm%3A0.2.0#./.yarn/patches/frameduet-workspace.patch::version=0.2.0&hash=b0b2e2&locator=songframe-frontend%40workspace%3A."
+  peerDependencies:
+    react: ^19.0.0
+  checksum: 10c0/2938b740f80abea78d85d3ffe9a25f432991e61ff2b47cad3a1e53c35b2f1a156f7cd3c571a4e73aaf12737f50fd571052ea7a0024afe5f88ebc3b767029ffc3
+  languageName: node
+  linkType: hard
+
 "@humanfs/core@npm:^0.19.2":
   version: 0.19.2
   resolution: "@humanfs/core@npm:0.19.2"
@@ -4284,7 +4293,7 @@ __metadata:
     "@emotion/react": "npm:^11.14.0"
     "@emotion/styled": "npm:^11.14.0"
     "@eslint/js": "npm:^10.0.1"
-    "@frameduet/editor": "npm:0.2.0"
+    "@frameduet/editor": "patch:@frameduet/editor@npm%3A0.2.0#./.yarn/patches/frameduet-workspace.patch"
     "@mui/icons-material": "npm:^7.3.0"
     "@mui/material": "npm:^7.3.0"
     "@playwright/test": "npm:1.63.0"

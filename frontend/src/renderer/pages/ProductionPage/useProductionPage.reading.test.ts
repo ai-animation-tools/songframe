@@ -410,6 +410,27 @@ describe('Чтение производства и защита автопере
     await old;
     expect(fixture.notify).not.toHaveBeenCalled();
   });
+  it('фильтры открывают комплект и ожидающую попытку без вопроса, опрос сохраняет ручной выбор', async () => {
+    const waiting = keyframePackage({ dir, shot: 'M01', stage: 'image_downloaded', pendingDecision: null });
+    const other = keyframePackage({ dir: '/other', shot: 'M01', pendingDecision: null });
+    Object.assign(snapshot.shots[0], {
+      state: 'completed',
+      asset: { dir: '/kit', video: '/cut', original: '/original' },
+      packages: [waiting, other],
+      attention: 'Выберите изображение',
+      attentionDir: dir
+    });
+    const page = await init();
+    page.setFilter('completed');
+    expect((await draw()).selectedPackage).toBeNull();
+    render().selectPackage(other.dir);
+    expect((await poll()).selectedPackage?.dir).toBe(other.dir);
+    render().setFilter('attention');
+    expect((await draw()).selectedPackage?.dir).toBe(dir);
+    render().setFilter('completed');
+    expect((await draw()).newAttempt).toBe(false);
+    expect(render().selectedPackage).toBeNull();
+  });
   it('повтор открывает новую попытку, когда пользователь остался на месте', async () => {
     const page = await init();
     jobs = [job('running')];

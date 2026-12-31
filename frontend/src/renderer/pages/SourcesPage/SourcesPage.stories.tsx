@@ -975,9 +975,16 @@ export const SheetWorkspaceExport: Story = {
       const open = canvas.getByRole('button', { name: sheetTexts.title });
       open.focus();
       await userEvent.keyboard('{Enter}');
-      const exportButton = await screen.findByRole('button', { name: sheetTexts.export }, { timeout: 6000 });
+      const exportButton = await screen.findByRole('button', { name: sheetTexts.addToSources }, { timeout: 6000 });
       await waitFor(() => expect(exportButton).toBeEnabled());
       await userEvent.click(exportButton);
+      if (i === 1) {
+        const preview = await screen.findByRole('dialog', { name: sheetTexts.output });
+        await userEvent.click(within(preview).getByRole('button', { name: sheetTexts.cancel }));
+        await waitFor(() => expect(preview).not.toBeInTheDocument());
+        await expect(canvas.queryByText(sourcesTexts.newFile)).not.toBeInTheDocument();
+        await userEvent.click(exportButton);
+      }
       const dialog = within(await screen.findByRole('dialog', { name: sheetTexts.output }, { timeout: 6000 }));
       await userEvent.click(dialog.getByRole('combobox', { name: sourcesTexts.sheetTarget }));
       await userEvent.click(await screen.findByRole('option', { name: /Механик · hero/ }));

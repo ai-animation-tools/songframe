@@ -1182,6 +1182,12 @@ export interface AssetEdit {
 }
 
 export interface ShotProduction {
+  /** Длина окна на сетке сценария и имена участников без повтора главного объекта. */
+  frameCount?: number;
+  primarySubject?: string;
+  otherParticipants?: string[];
+  /** Путь попытки, вызвавшей attention. У предложения без попытки отсутствует. */
+  attentionDir?: string;
   id: string;
   title: string;
   original: string;

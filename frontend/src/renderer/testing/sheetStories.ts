@@ -21,7 +21,11 @@ export function sheetStoryApi(): SheetsApi {
   });
   let draft = '';
   let count = 0;
-  const original = (id: string) => ({ id, url: storyFileUrl('/mock/story-frame-a.png'), fingerprint: 'marks' });
+  const original = (id: string) => ({
+    id,
+    url: storyFileUrl(id === source.id ? '/mock/story-frame-a.png' : '/mock/story-frame-b.png'),
+    fingerprint: id === source.id ? 'marks' : 'import'
+  });
   const images = [original(source.id)];
   return {
     open: async (_, mode) => {

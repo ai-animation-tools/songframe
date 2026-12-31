@@ -1,0 +1,65 @@
+diff --git a/dist/HelpDialog.js b/dist/HelpDialog.js
+--- a/dist/HelpDialog.js
++++ b/dist/HelpDialog.js
+@@ -140,3 +140,3 @@
+     const topic = topics.find(({ id }) => id === selected) ?? topics[0];
+-    const t = messages[language];
++    const t = { ...messages[language], ...props.outputTexts };
+     const open = useCallback((target = context) => {
+diff --git a/dist/Workspace.d.ts b/dist/Workspace.d.ts
+--- a/dist/Workspace.d.ts
++++ b/dist/Workspace.d.ts
+@@ -28,2 +28,4 @@
+ export interface WorkspaceProps {
++    /** Подпись действия оболочки и соответствующие разделы встроенной справки. */
++    outputTexts?: Partial<Pick<typeof messages.ru, "export" | "helpAssemblyExport" | "helpExportSheetHost" | "helpSliceExportHost">>;
+     /** Оболочка может добавить меню приложения рядом с общими командами. */
+diff --git a/dist/Workspace.js b/dist/Workspace.js
+--- a/dist/Workspace.js
++++ b/dist/Workspace.js
+@@ -42,3 +42,3 @@
+ /** Общая компоновка редактора. Режим и открытые панели не входят в документ. */
+-export function Workspace({ document, language, theme, library, editing, openProject, desktopHelp, showHints = true, active = true, menuBar: MenuBar, }) {
++export function Workspace({ outputTexts, document, language, theme, library, editing, openProject, desktopHelp, showHints = true, active = true, menuBar: MenuBar, }) {
+     const [mode, setMode] = useState("assemble");
+@@ -123,3 +123,3 @@
+     const inspectorId = useId();
+-    const t = (key) => messages[language][key];
++    const t = (key) => outputTexts?.[key] ?? messages[language][key];
+     const line = `1px solid ${theme.line}`;
+@@ -659,2 +659,3 @@
+                                     display: "grid",
++                                    position: "relative",
+                                     gridTemplateRows: showInspector || !crop ? "auto minmax(0, 1fr) auto" : "auto auto minmax(0, 1fr) auto",
+@@ -710,3 +711,3 @@
+                                                     ? current
+-                                                    : { ...current, canvas: { ...current.canvas, background } })) }, sheet.id)] }, selectedFrame ? "frame" : "canvas")), (document.originals.length > 0 || document.fragments.length > 0) && (_jsx(AutoLayoutControls, { document: document, active: active, newSheet: !!sheet?.frames.length, button: buttonStyle, t: t, apply: arrangeMaterials })), editing.layouts && (_jsxs("details", { children: [_jsx("summary", { children: t("layoutTemplate") }), _jsx(TemplateControls, { active: active, sheet: sheet, library: editing.layouts, button: buttonStyle, t: t, newSheet: !!sheet?.frames.length, apply: applyTemplate })] }))] })), mode === "assemble" && !crop && repeatCaption && (_jsx("button", { type: "button", style: { ...buttonStyle, width: "100%", marginTop: 10 }, disabled: !!draft, onClick: () => repeatAction.current?.(), children: repeatCaption })), mode === "slice" && sliceOriginal && slice ? (_jsxs("div", { style: { marginTop: 16 }, children: [_jsx("p", { style: { margin: 0 }, children: sliceOriginal.name }), area?.fragment && editing?.sliceOutput && (_jsx("button", { type: "button", style: { ...buttonStyle, width: "100%", marginTop: 6 }, disabled: fragmentExport.disabled, onClick: fragmentExport.run, children: fragmentExport.label })), editing && (_jsxs("div", { style: { marginTop: 16 }, children: [editing.layouts && (_jsxs("details", { children: [_jsx("summary", { children: t("layoutTemplate") }), _jsx(TemplateControls, { active: active, sheet: slice.sheet, library: editing.layouts, button: buttonStyle, t: t, newSheet: false, apply: applyTemplate })] })), _jsx(SliceControls, { active: active, markup: slice, apply: editing.apply, button: buttonStyle, t: t })] }, sliceOriginal.id))] })) : selected && area && !selectedFrame ? (_jsxs("div", { style: { display: "grid", gap: 8, marginTop: 16 }, children: [selectedImage && library && (_jsx(MaterialImage, { original: area.original, source: selectedImage, preview: true, onError: library.onImageError }, selected.id)), _jsx("p", { style: { margin: 0 }, children: selected.name }), _jsxs("p", { style: { margin: 0, color: theme.muted }, title: t("imageDimensions"), children: [area.rect.width, " \u00D7 ", area.rect.height] })] })) : (!selectedFrame && _jsx("p", { style: { margin: "16px 0 0", color: theme.muted }, children: t("noSelection") }))] })] }), exportMenu && (_jsx(CommandMenu, { label: t("export"), anchor: exportMenu, commands: sliceExports, button: buttonStyle, onClose: () => setExportMenu(undefined) })), _jsx(HelpDialog, { action: helpAction, active: active && !library?.busy, scope: root, context: helpTopic, language: language, palette: theme, editing: !!editing, importing: !!library, project: desktopHelp, openProject: !!openProject, templates: !!editing?.layouts, sheetOutput: !!editing?.output, sliceOutput: !!editing?.sliceOutput, settings: desktopHelp }), editing && sheetMenu && (_jsx(CommandMenu, { label: t("compositionActions"), anchor: sheetMenu, button: buttonStyle, onClose: () => setSheetMenu(undefined), commands: [
++                                                    : { ...current, canvas: { ...current.canvas, background } })) }, sheet.id)] }, selectedFrame ? "frame" : "canvas")), (document.originals.length > 0 || document.fragments.length > 0) && (_jsx(AutoLayoutControls, { document: document, active: active, newSheet: !!sheet?.frames.length, button: buttonStyle, t: t, apply: arrangeMaterials })), editing.layouts && (_jsxs("details", { children: [_jsx("summary", { children: t("layoutTemplate") }), _jsx(TemplateControls, { active: active, sheet: sheet, library: editing.layouts, button: buttonStyle, t: t, newSheet: !!sheet?.frames.length, apply: applyTemplate })] }))] })), mode === "assemble" && !crop && repeatCaption && (_jsx("button", { type: "button", style: { ...buttonStyle, width: "100%", marginTop: 10 }, disabled: !!draft, onClick: () => repeatAction.current?.(), children: repeatCaption })), mode === "slice" && sliceOriginal && slice ? (_jsxs("div", { style: { marginTop: 16 }, children: [_jsx("p", { style: { margin: 0 }, children: sliceOriginal.name }), area?.fragment && editing?.sliceOutput && (_jsx("button", { type: "button", style: { ...buttonStyle, width: "100%", marginTop: 6 }, disabled: fragmentExport.disabled, onClick: fragmentExport.run, children: fragmentExport.label })), editing && (_jsxs("div", { style: { marginTop: 16 }, children: [editing.layouts && (_jsxs("details", { children: [_jsx("summary", { children: t("layoutTemplate") }), _jsx(TemplateControls, { active: active, sheet: slice.sheet, library: editing.layouts, button: buttonStyle, t: t, newSheet: false, apply: applyTemplate })] })), _jsx(SliceControls, { active: active, markup: slice, apply: editing.apply, button: buttonStyle, t: t })] }, sliceOriginal.id))] })) : selected && area && !selectedFrame ? (_jsxs("div", { style: { display: "grid", gap: 8, marginTop: 16 }, children: [selectedImage && library && (_jsx(MaterialImage, { original: area.original, source: selectedImage, preview: true, onError: library.onImageError }, selected.id)), _jsx("p", { style: { margin: 0 }, children: selected.name }), _jsxs("p", { style: { margin: 0, color: theme.muted }, title: t("imageDimensions"), children: [area.rect.width, " \u00D7 ", area.rect.height] })] })) : (!selectedFrame && _jsx("p", { style: { margin: "16px 0 0", color: theme.muted }, children: t("noSelection") }))] })] }), exportMenu && (_jsx(CommandMenu, { label: t("export"), anchor: exportMenu, commands: sliceExports, button: buttonStyle, onClose: () => setExportMenu(undefined) })), _jsx(HelpDialog, { outputTexts, action: helpAction, active: active && !library?.busy, scope: root, context: helpTopic, language: language, palette: theme, editing: !!editing, importing: !!library, project: desktopHelp, openProject: !!openProject, templates: !!editing?.layouts, sheetOutput: !!editing?.output, sliceOutput: !!editing?.sliceOutput, settings: desktopHelp }), editing && sheetMenu && (_jsx(CommandMenu, { label: t("compositionActions"), anchor: sheetMenu, button: buttonStyle, onClose: () => setSheetMenu(undefined), commands: [
+                     { label: t("newSheet"), run: () => editSheet() },
+diff --git a/dist/SheetSurface.js b/dist/SheetSurface.js
+--- a/dist/SheetSurface.js
++++ b/dist/SheetSurface.js
+@@ -107,3 +107,5 @@
+                                 canvas.current?.focus();
+-                            } }), _jsx("span", { "aria-label": t("canvasDimensions"), children: size })] }) }), _jsx(SheetCanvas, { active: active, elementRef: canvas, sheet: shownSheet, layers: shownLayers, images: images, palette: palette, label: t("canvas"), dividerLabel: [t("verticalDivider"), t("horizontalDivider")], instructions: t(canvasEditing ? "sheetNavigation" : "sheetReadNavigation"), tools: { grid, toggleGrid, fitRequest, selectedId, select, editing: canvasEditing } }), (warning || problem) && (_jsx("div", { role: loading ? "status" : "alert", style: { padding: 8 }, children: warning ?? (problem && t(problem)) })), _jsx("dialog", { ref: dialog, "aria-label": t("preview"), onClose: () => setPreviewOpen(false), style: {
++                            } }), _jsx("span", { "aria-label": t("canvasDimensions"), children: size })] }) }), _jsx(SheetCanvas, { active: active, elementRef: canvas, sheet: shownSheet, layers: shownLayers, images: images, palette: palette, label: t("canvas"), dividerLabel: [t("verticalDivider"), t("horizontalDivider")], instructions: t(canvasEditing ? "sheetNavigation" : "sheetReadNavigation"), tools: { grid, toggleGrid, fitRequest, selectedId, select, editing: canvasEditing } }), (warning || problem) && (_jsx("div", { role: loading ? "status" : "alert",
++                                // Индикатор загрузки не меняет доступную высоту и масштаб полотна.
++                                style: loading ? { position: "absolute", bottom: 8, left: 8, pointerEvents: "none", background: palette.paper, padding: 8 } : { padding: 8 }, children: warning ?? (problem && t(problem)) })), _jsx("dialog", { ref: dialog, "aria-label": t("preview"), onClose: () => setPreviewOpen(false), style: {
+                     width: "min(900px, calc(100% - 32px))",
+diff --git a/dist/sheetImages.js b/dist/sheetImages.js
+--- a/dist/sheetImages.js
++++ b/dist/sheetImages.js
+@@ -120,7 +120,12 @@
+     return {
+         images: results?.images ?? noImages,
+         failures: results?.failures ?? [],
+-        loading: results?.requests !== requests,
++        // Перемещение рамки меняет геометрию, но не ключи кэша декодированных изображений.
++        loading: results?.requests !== requests && (results?.requests.length !== requests.length ||
++            requests.some(({ original, source }, index) => {
++                const previous = results.requests[index];
++                return previous.original.id !== original.id || previous.source.url !== source.url;
++            })),
+     };
+ }
+ const noImages = new Map();

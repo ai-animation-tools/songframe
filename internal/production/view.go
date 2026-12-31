@@ -46,9 +46,15 @@ type ShotProduction struct {
 	ID       string          `json:"id"`
 	Title    json.RawMessage `json:"title"`
 	Original json.RawMessage `json:"original,omitempty"`
-	Start    float64         `json:"start"`
-	End      float64         `json:"end"`
-	Lipsync  json.RawMessage `json:"lipsync,omitempty"`
+	// FrameCount считается по границам реестра до перевода в секунды.
+	FrameCount        int      `json:"frameCount"`
+	PrimarySubject    string   `json:"primarySubject,omitempty"`
+	OtherParticipants []string `json:"otherParticipants"`
+	// AttentionDir связывает причину ожидания с конкретной попыткой. У предложения агента её может не быть.
+	AttentionDir string          `json:"attentionDir,omitempty"`
+	Start        float64         `json:"start"`
+	End          float64         `json:"end"`
+	Lipsync      json.RawMessage `json:"lipsync,omitempty"`
 	// State — planned, progress, completed, stale или unknown.
 	State       string  `json:"state"`
 	StageLabel  string  `json:"stageLabel"`
@@ -348,6 +354,35 @@ func selectedVideoProvider(project string) (string, error) {
 	return dynvalue.Trim(provider), nil
 }
 
+// shotParticipants отделяет главный объект по коду, а не по имени. В реестре
+// могут быть одноимённые карточки или главный объект вне списка участников.
+func shotParticipants(scene any, names map[string]string, references any) (string, []string) {
+	label := func(id string) string {
+		if id == "" || id == "—" {
+			return ""
+		}
+		if name := names[id]; name != "" {
+			return name
+		}
+		if name, _ := dynvalue.GetPath(references, id, "name").(string); name != "" {
+			return name
+		}
+		return id
+	}
+	primary, _ := dynvalue.GetPath(scene, "card", "primary_reference").(string)
+	others := []string{}
+	ids, _ := dynvalue.AsArray(dynvalue.Get(scene, "references"))
+	for _, value := range ids {
+		id, _ := value.(string)
+		if id != primary {
+			if name := label(id); name != "" {
+				others = append(others, name)
+			}
+		}
+	}
+	return label(primary), others
+}
+
 // ViewProduction — состояние планов по файлам проекта. Без реестра —
 // пустой вид с просьбой создать сценарий. Ошибка отклоняет весь вызов (повреждённый
 // workflow.json, нечитаемый plan/project.json при непустом реестре). Ничего не пишет.
@@ -411,6 +446,7 @@ func ViewProduction(project string) (View, error) {
 	if accepted.Problem != nil {
 		view.Problems = append(view.Problems, *accepted.Problem)
 	}
+	names := castNames(project)
 	known := map[string]bool{}
 	for _, scene := range list {
 		rawID, err := dynvalue.Prop(scene, "id")
@@ -426,6 +462,7 @@ func ViewProduction(project string) (View, error) {
 		if err != nil {
 			return View{}, err
 		}
+		shot.PrimarySubject, shot.OtherParticipants = shotParticipants(scene, names, dynvalue.Get(scenes, "references"))
 		view.Shots = append(view.Shots, shot)
 	}
 	var orphans []string
@@ -531,9 +568,11 @@ func shotProduction(project string, scene any, id string, packages []*PackageVie
 	}
 
 	var attentionText *string
+	var attentionDir string
 	for _, pkg := range mine {
 		if text := attention(pkg); text != "" {
 			attentionText = &text
+			attentionDir = pkg.Dir
 			break
 		}
 	}
@@ -545,11 +584,13 @@ func shotProduction(project string, scene any, id string, packages []*PackageVie
 			title = sequence
 		}
 	}
+	start := dynvalue.ToNumber(dynvalue.Get(scene, "start_frame"))
+	end := dynvalue.ToNumber(dynvalue.Get(scene, "end_frame_exclusive"))
 	shot := &ShotProduction{
 		ID: id, Title: rawOrNull(title), Original: rawOptional(dynvalue.Get(scene, "original")),
-		Start: dynvalue.ToNumber(dynvalue.Get(scene, "start_frame")) / fps, End: dynvalue.ToNumber(dynvalue.Get(scene, "end_frame_exclusive")) / fps,
+		Start: start / fps, End: end / fps, FrameCount: int(end - start),
 		Lipsync: rawOptional(dynvalue.Get(scene, "lipsync")), State: state, StageLabel: stageLabel, StaleReason: staleReason, StaleCode: staleCodeField,
-		Attention: attentionText, Packages: mine,
+		Attention: attentionText, AttentionDir: attentionDir, Packages: mine,
 	}
 	// Производный план собирается из чужого материала: повтор генерации для него не нужен.
 	if source := derivedshot.Source(scene); source != "" {

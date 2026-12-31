@@ -147,6 +147,13 @@ describe('путь плана', () => {
     expect(downloaded.steps[0]).toMatchObject({ key: 'request', status: 'done', summary: texts.manualSummary });
   });
 
+  it('различает принятый комплект и новую подготовку без папки с предложением', () => {
+    const accepted = shot({ asset: { dir: '/kit', video: '/cut', original: '/original' } });
+    const next = view({ proposal: proposal('description', 'running') });
+    expect(planPath(accepted, null, next, false)).toMatchObject({ current: 'result', finished: true });
+    expect(planPath(accepted, null, next, true)).toMatchObject({ current: 'description', tone: 'wait' });
+  });
+
   it('идущий агент — ожидание, готовое предложение — ход пользователя', () => {
     expect(planPath(shot(), null, view({ proposal: proposal('description', 'running') }))).toMatchObject({ current: 'description', tone: 'wait' });
     expect(planPath(shot(), pkg(), view({ proposal: proposal('prompt', 'ready') }))).toMatchObject({ current: 'prompt', tone: 'action' });

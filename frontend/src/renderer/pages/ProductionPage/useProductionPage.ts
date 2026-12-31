@@ -7,7 +7,7 @@ import type { AcceptOptions, BrokenPackage, JobInfo, KeyframeNoteScope, PackageV
 import { useApp } from '../../state';
 import { useJobResultOwner } from '../../hooks/backgroundJobs';
 import { VERDICT_LABELS, type ProductionFilter } from './constants';
-import { defaultAttempt, initialAttempt } from './planPath';
+import { ACCEPTED_KIT, initialAttempt } from './planPath';
 import {
   decisionNoteKey,
   isQueuedPackage,
@@ -54,6 +54,14 @@ interface AcceptanceForm {
 // Завершённый ответ запуска не заменяется более старым снимком незавершённого опроса.
 function operationJob(operation: OperationResult, jobs: JobInfo[]): JobInfo | undefined {
   return operation.job && operation.job.status !== 'running' ? operation.job : (jobs.find((job) => job.id === operation.job?.id) ?? operation.job);
+}
+
+// Тот же набор определяет список и первый открываемый план при смене фильтра.
+function filteredShots(view: ProductionView | null, filter: ProductionFilter): ShotProduction[] {
+  return (view?.shots ?? []).filter(
+    (item) =>
+      filter === 'all' || (filter === 'queued' ? item.packages.some(isQueuedPackage) : filter === 'attention' ? !!item.attention : item.state === filter)
+  );
 }
 
 export function useProductionPage() {
@@ -335,14 +343,18 @@ export function useProductionPage() {
   const shot = view?.shots.find((item) => item.id === selected) ?? null;
   // После выбора пакет закреплён: появление новой попытки не переключает текущий просмотр.
   const rememberedPackage = selectedPackages[selectionKey];
-  // Непринятое предложение агента открывается сразу: выбирается его пакет или «Новая подготовка».
-  const proposalSelection = shot?.proposal ? (shot.proposal.packageDir ?? '__new__') : undefined;
+  const initial = shot && initialAttempt(shot);
   // Запомненный пакет мог исчезнуть (приёмка очищает рабочие пакеты): для выбора он считается отсутствующим.
   // Сырое значение остаётся у эффекта автовыбора: попытка повтора, ещё не попавшая в снимок, не перезаписывается.
   const currentPackage =
-    rememberedPackage === '' || rememberedPackage === '__new__' || shot?.packages.some((pkg) => pkg.dir === rememberedPackage) ? rememberedPackage : undefined;
+    rememberedPackage === '' ||
+    rememberedPackage === '__new__' ||
+    (rememberedPackage === ACCEPTED_KIT && shot?.asset) ||
+    shot?.packages.some((pkg) => pkg.dir === rememberedPackage)
+      ? rememberedPackage
+      : undefined;
   // Без выбора попытка открывается сама: с открытым вопросом, иначе последняя.
-  const packageSelection = currentPackage ?? proposalSelection ?? defaultAttempt(shot?.packages ?? [])?.dir ?? '__new__';
+  const packageSelection = currentPackage ?? initial ?? (shot?.asset ? ACCEPTED_KIT : '__new__');
   const selectedPackage = shot?.packages.find((pkg) => pkg.dir === packageSelection) ?? null;
   navigationScope.update(`${project}\0${selected ?? ''}\0${rememberedPackage ?? packageSelection}\0${filter}`);
   // Загрузка своего видео или видео ручной генерации — намерение поставить его в план: после задания
@@ -393,27 +405,33 @@ export function useProductionPage() {
   // Автовыбор закрепляется как выбор пользователя, в том числе попытка предложения: иначе после его отклонения
   // просмотр ушёл бы на попытку с открытым вопросом.
   useEffect(() => {
-    const attempt = shot && rememberedPackage === undefined ? initialAttempt(shot) : null;
-    if (attempt) selectPackage(attempt);
-  }, [rememberedPackage, shot, selectPackage]);
+    if (rememberedPackage === undefined && initial) selectPackage(initial);
+  }, [rememberedPackage, initial, selectPackage]);
   const queued = useMemo(() => (view?.shots ?? []).flatMap((item) => item.packages.filter(isQueuedPackage)), [view]);
-  const visible = useMemo(
-    () =>
-      (view?.shots ?? []).filter(
-        (item) =>
-          filter === 'all' || (filter === 'queued' ? item.packages.some(isQueuedPackage) : filter === 'attention' ? !!item.attention : item.state === filter)
-      ),
-    [view, filter]
-  );
+  const visible = useMemo(() => filteredShots(view, filter), [view, filter]);
+  // Контекст фильтра применяется только при входе и выборе карточки.
+  // Фоновое чтение не должно возвращать пользователя с явно открытой попытки на комплект.
+  const openShot = (id: string, context = filter): void => {
+    setSelected(id);
+    const target = view?.shots.find((item) => item.id === id);
+    if (!target || target.derivedFrom) return;
+    const dir = context === 'completed' && target.asset ? ACCEPTED_KIT : context === 'attention' ? (target.attentionDir ?? initialAttempt(target)) : null;
+    if (dir) {
+      navigationScope.invalidate();
+      setSelectedPackages((current) => ({ ...current, [`${project}\0${id}`]: dir }));
+    }
+  };
   const changeFilter = (value: ProductionFilter): void => {
     if (value === 'queued' && queued.length) {
       const pkg = queued.find((item) => item.shot === selected && item.dir === packageSelection) ?? queued[0];
       openQueuedPackage(pkg);
       return;
     }
-    // Как и очередь, фильтр «Ждут вашего действия» сразу открывает первый такой план, если выбранный не ждёт.
-    const waiting = value === 'attention' ? (view?.shots ?? []).filter((item) => item.attention) : [];
-    if (waiting.length && !waiting.some((item) => item.id === selected)) setSelected(waiting[0].id);
+    if (value === 'attention' || value === 'completed') {
+      const matches = filteredShots(view, value);
+      const target = matches.find((item) => item.id === selected) ?? matches[0];
+      if (target) openShot(target.id, value);
+    }
     setFilter(value);
   };
 
@@ -702,7 +720,7 @@ export function useProductionPage() {
     reload,
     view,
     selected,
-    setSelected,
+    setSelected: openShot,
     jobs,
     noteFor,
     setNoteFor,
@@ -755,7 +773,7 @@ export function useProductionPage() {
     selectedPackage,
     // Новая подготовка открыта пользователем или выбрана сама ради ожидающего предложения новой попытки
     // (например, после перезапуска): у принятого плана её путь показывается вместо принятого комплекта.
-    newAttempt: rememberedPackage === '__new__' || (currentPackage === undefined && proposalSelection === '__new__'),
+    newAttempt: packageSelection === '__new__',
     selectPackage,
     retryWithFrames,
     retryFirstFrame,

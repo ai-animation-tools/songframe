@@ -8,6 +8,7 @@ import LooksOneOutlinedIcon from '@mui/icons-material/LooksOneOutlined';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import ReplayIcon from '@mui/icons-material/Replay';
 import FolderOpenIcon from '@mui/icons-material/FolderOpen';
+import MusicNoteIcon from '@mui/icons-material/MusicNote';
 import MusicVideoIcon from '@mui/icons-material/MusicVideo';
 import VideoFileOutlinedIcon from '@mui/icons-material/VideoFileOutlined';
 import type { BrokenPackage, JobInfo, PackageView, ShotProduction } from '@shared/types';
@@ -20,7 +21,7 @@ import { formatClock } from '../../../format';
 import { JobStatus } from '../../../components/JobStatus';
 import { BUSY_REASON } from '../constants';
 import { isPaidAttempt, isQueuedPackage } from '../decisions';
-import { attemptLabel, canRetryFirstFrame, canRetryWithFrames, REQUEST_IN_FLIGHT, type PlanTone } from '../planPath';
+import { ACCEPTED_KIT, attemptLabel, canRetryFirstFrame, canRetryWithFrames, REQUEST_IN_FLIGHT, type PlanTone } from '../planPath';
 import { AcceptedAsset } from './AcceptedAsset';
 import { DerivedShotNotice } from './DerivedShotNotice';
 import { ShotSpendSummary } from './ShotSpendSummary';
@@ -85,6 +86,9 @@ export function ProductionShotCard({
   // Вернуть принятие можно только при изменении постановки самого плана: у причин производного плана своя сверка.
   const keepable = shot.state === 'stale' && shot.staleCode === 'scene_changed' && !!onKeepAccepted;
   const attempts = shot.derivedFrom ? [] : shot.packages;
+  const showKit = !!shot.asset && !shot.derivedFrom;
+  const showNew = selectedPackage === '__new__' || (shot.proposal && !shot.proposal.packageDir);
+  const showSelector = attempts.length > 0 || (showKit && showNew);
   const attempt = attempts.find((pkg) => pkg.dir === selectedPackage) ?? null;
   const canDiscard = !!onDiscardAttempt && !!attempt && attempt.stage !== 'accepted' && !REQUEST_IN_FLIGHT.includes(attempt.request?.attemptStatus ?? '');
   const retryFrom = onRetryWithFrames && attempt && canRetryWithFrames(attempt) ? attempt : null;
@@ -110,6 +114,7 @@ export function ProductionShotCard({
             start: formatClock(shot.start),
             end: formatClock(shot.end),
             seconds: (shot.end - shot.start).toFixed(2),
+            frames: shot.frameCount,
             lipsync: shot.lipsync
           })}
         </Typography>
@@ -259,9 +264,25 @@ export function ProductionShotCard({
           }}
         />
       ) : null}
-      {attempts.length || now ? (
+      {shot.original ? (
+        <Typography variant="body2" color="primary.main" sx={{ mt: 1, display: 'flex', alignItems: 'center', gap: 0.75, fontWeight: 600 }}>
+          <MusicNoteIcon fontSize="small" />
+          {shot.original}
+        </Typography>
+      ) : null}
+      {shot.primarySubject || shot.otherParticipants?.length ? (
+        <Typography variant="body2" sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>
+          {[
+            shot.primarySubject && productionTexts.productionShotCard.primary(shot.primarySubject),
+            shot.otherParticipants?.length ? productionTexts.productionShotCard.participants(shot.otherParticipants, !!shot.primarySubject) : null
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </Typography>
+      ) : null}
+      {showSelector || now ? (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', mt: 1.5 }}>
-          {attempts.length ? (
+          {showSelector ? (
             <TextField
               select
               size="small"
@@ -270,7 +291,8 @@ export function ProductionShotCard({
               onChange={(event) => onOpenPackage?.(event.target.value)}
               sx={{ minWidth: 240, maxWidth: '100%' }}
             >
-              {selectedPackage === '__new__' ? <MenuItem value="__new__">{productionTexts.productionPage.newPreparation}</MenuItem> : null}
+              {showKit ? <MenuItem value={ACCEPTED_KIT}>{productionTexts.acceptedKit.heading}</MenuItem> : null}
+              {showNew ? <MenuItem value="__new__">{productionTexts.productionPage.newPreparation}</MenuItem> : null}
               {attempts.map((pkg) => (
                 <MenuItem key={pkg.dir} value={pkg.dir}>
                   {productionTexts.productionPage.queuedPrefix({ queued: isQueuedPackage(pkg), relative: attemptLabel(pkg), stage: pkg.stageLabel })}
@@ -285,9 +307,6 @@ export function ProductionShotCard({
           ) : null}
         </Box>
       ) : null}
-      <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>
-        {shot.original}
-      </Typography>
       {project && !shot.derivedFrom ? <ShotSpendSummary project={project} shot={shot} onChanged={() => onSpendChanged?.()} /> : null}
       {shot.derivedFrom ? (
         <Box sx={{ mt: 1.5 }}>

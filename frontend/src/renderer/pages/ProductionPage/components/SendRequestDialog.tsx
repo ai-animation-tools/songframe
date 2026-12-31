@@ -18,6 +18,8 @@ import { DraftSource } from './DraftSource';
 import { RequestPrompt } from './RequestPrompt';
 import { RequestLookChecks } from './RequestLookChecks';
 import { savedLooksTexts } from '@shared/texts/saved-looks';
+import { SheetPreview } from './SheetPreview';
+import { SheetNotes } from './ReferenceSheet';
 import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
 import { ActionButton } from '../../../components/ActionButton';
 import { BUSY_REASON } from '../constants';
@@ -142,6 +144,9 @@ export function SendRequestDialog({
       {sendError ? <Alert severity="error">{productionTexts.sendRequestDialog.sendError({ sendError })}</Alert> : null}
     </>
   );
+  // Сравниваем с длительностью подготовленного заказа, даже если описание меняли после подбора параметров.
+  const seconds = pkg?.request?.parameters.duration;
+  const windowSeconds = pkg?.timing?.window_seconds;
   return (
     <ConfirmationDialog
       open={!!pkg}
@@ -194,7 +199,22 @@ export function SendRequestDialog({
           {pkg.request.promptText ? (
             <RequestPrompt draft={!!pkg.request.finalSource} text={pkg.request.promptText} looks={pkg.request.savedLooks} lostLooks={pkg.request.lostLooks} />
           ) : null}
-          <RequestInputs key={pkg.decisionToken} request={pkg.request} edit={pkg.edit} />
+          {pkg.request.sheet ? (
+            <>
+              <Alert severity="warning">
+                {productionTexts.sheet.risk} {typeof seconds === 'number' && windowSeconds ? productionTexts.sheet.duration(seconds, windowSeconds) : null}
+              </Alert>
+              <SheetNotes sheet={pkg.request.sheet} />
+            </>
+          ) : null}
+          {pkg.request.sheet?.panels?.length && pkg.request.inputs[0]?.imagePath ? (
+            <SheetPreview
+              key={pkg.decisionToken}
+              sheet={{ ...pkg.request.sheet, path: pkg.request.inputs[0].imagePath, version: pkg.request.sha256 ?? undefined }}
+            />
+          ) : (
+            <RequestInputs key={pkg.decisionToken} request={pkg.request} edit={pkg.edit} />
+          )}
           {!draftOrder ? payment : null}
           <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'monospace', overflowWrap: 'anywhere' }}>
             {productionTexts.sendRequestDialog.hash({ sha256: pkg.request.sha256 })}

@@ -5,6 +5,7 @@ import { referenceImageTexts } from '@shared/texts/reference-images';
 import { sourcesTexts } from '@shared/texts/sources';
 import { deferred } from '../../testing/hookHarness';
 import { ReferenceTargetChangedError } from '../../hooks/useImageGeneration';
+import { sheetSources } from './helpers';
 import { useSourcesForm } from './useSourcesForm';
 
 const fixture = vi.hoisted(() => ({
@@ -513,5 +514,52 @@ describe('импорт текста в форме исходников', () => {
     file.resolve('Не применять');
     await pending;
     expect(RenderHook().ideaProps.idea).toBe(sourceView.ideaText);
+  });
+});
+
+describe('лист и вырезы в форме исходников', () => {
+  it('передаёт в редактор сохранённые и новые файлы разных карточек, добавляет только выбранные результаты', async () => {
+    let form = await loaded();
+    const key = form.referencesProps.refs[0].key;
+    form.referencesProps.onUpdate(key, { files: [{ key: 4, existingPath: 'characters/hero.png', view: 'front', note: 'В плаще', prompt: 'Старый текст' }] });
+    form.ideaProps.onChange('Идея в работе');
+    form.referencesProps.onAdd();
+    form = RenderHook();
+    const newKey = form.referencesProps.refs[1].key;
+    form.referencesProps.onDropFiles(newKey, ['/внешние/hero.png']);
+    form = RenderHook();
+    expect(sheetSources(form.referencesProps.refs).map((file) => file.path)).toEqual(['source/characters/hero.png', '/внешние/hero.png']);
+    const [existing, added] = form.referencesProps.refs;
+    expect(sheetSources([existing, added, { ...added, key: added.key + 1, name: 'Вторая карточка' }])).toHaveLength(2);
+    const crops = ['/экспорт/1/вид.png', '/экспорт/3/вид.png'];
+    form.addSheetImages(key, ['/экспорт/лист.png'], 'sheet');
+    form.addSheetImages(key, crops, 'crops');
+    form = RenderHook();
+    expect(api.save).not.toHaveBeenCalled();
+    expect(form.ideaProps.idea).toBe('Идея в работе');
+    expect(form.referencesProps.refs[1].files).toHaveLength(1);
+    expect(form.referencesProps.refs[0].files).toMatchObject([
+      { existingPath: 'characters/hero.png', view: 'front', note: 'В плаще', prompt: 'Старый текст' },
+      { sourcePath: '/экспорт/лист.png', view: 'sheet' },
+      { sourcePath: crops[0], view: 'other' },
+      { sourcePath: crops[1], view: 'other' }
+    ]);
+    await form.save();
+    const saved: SourcesInput = api.save.mock.calls[0][1];
+    expect(saved.references[0].id).toBe('hero');
+    expect(saved.references[0].files.map((file) => file.existingPath ?? file.sourcePath)).toEqual(['characters/hero.png', '/экспорт/лист.png', ...crops]);
+  });
+  it('первая карточка создаётся только при добавлении, принимает тип и внешность по коду кастинга', async () => {
+    api.view.mockResolvedValue({ ...sourceView, manifest: null });
+    let form = await loaded();
+    form.addSheetImages(null, [], 'sheet');
+    expect(RenderHook().referencesProps.refs).toHaveLength(0);
+    form.addSheetImages(null, ['/экспорт/лист.png'], 'sheet');
+    form = RenderHook();
+    form.referencesProps.onUpdate(form.referencesProps.refs[0].key, { id: 'orphan' });
+    expect(RenderHook().referencesProps.refs).toMatchObject([
+      { id: 'orphan', kind: 'prop', description: 'Высокий синий указатель', files: [{ view: 'sheet' }] }
+    ]);
+    expect(api.save).not.toHaveBeenCalled();
   });
 });

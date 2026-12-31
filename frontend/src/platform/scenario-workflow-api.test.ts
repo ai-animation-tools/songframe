@@ -19,6 +19,7 @@ function bindings(scenarioWorkflow: Record<string, unknown>): Bindings {
     jobs: missing,
     projects: missing,
     timing: missing,
+    sheets: missing,
     sources: missing,
     savedLooks: missing,
     cast: missing,

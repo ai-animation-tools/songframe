@@ -122,8 +122,9 @@ func (c *Context) referencesApproved() (bool, error) {
 	return true, nil
 }
 
-// referenceRules — режим по референсам провайдера видео проекта; nil — режима нет.
-func (w *Workflow) referenceRules(c *Context) *mediaapi.ReferenceRules {
+// attemptMedia использует настройки, уже прочитанные для открытого плана.
+// Сеть и повторное чтение проекта при выборе способа не нужны.
+func (w *Workflow) attemptMedia(c *Context) *providers.PaidMedia {
 	provider, _ := c.Settings.Value("provider").(string)
 	if !mediaproviders.Supports(provider, mediaproviders.Video) || w.options.VideoMedia == nil {
 		return nil
@@ -132,7 +133,15 @@ func (w *Workflow) referenceRules(c *Context) *mediaapi.ReferenceRules {
 	if !ok || media == nil || media.Paid.Rules.Video == nil {
 		return nil
 	}
-	return media.Paid.Rules.Video.References
+	return media
+}
+
+// referenceRules — режим по референсам провайдера видео проекта.
+func (w *Workflow) referenceRules(c *Context) *mediaapi.ReferenceRules {
+	if media := w.attemptMedia(c); media != nil {
+		return media.Paid.Rules.Video.References
+	}
+	return nil
 }
 
 // referencesReason — почему плану c нельзя выбрать способ «По референсам»; "" — можно.
@@ -149,22 +158,30 @@ func (w *Workflow) referencesReason(c *Context) string {
 // methodChoice — способ попытки, которую готовит запуск: новая попытка с описания берёт выбор
 // запуска (method), остальные — способ своей попытки; явный другой выбор у них — ошибка.
 // Повтор оплаченной попытки (новая папка по revise) наследует её способ.
-func (w *Workflow) methodChoice(c *Context, input StartInput) (bool, error) {
-	if input.Method != "" && input.Method != methodReferences && input.Method != "keyframes" {
-		return false, errors.New(textReferencesMethodInvalid)
+func (w *Workflow) methodChoice(c *Context, input StartInput) error {
+	switch input.Method {
+	case "", "keyframes", methodReferences, methodSheet:
+	default:
+		return errors.New(textReferencesMethodInvalid)
 	}
-	current := c.ReferencesMethod
 	if input.Action == "prepare" {
-		current = input.Method == methodReferences
-	} else if input.Method != "" && (input.Method == methodReferences) != current {
-		return false, errors.New(textReferencesMethodFixed)
-	}
-	if current {
-		if reason := w.referencesReason(c); reason != "" {
-			return false, errors.New(reason)
+		c.ReferencesMethod = input.Method == methodReferences
+		c.SheetMethod = input.Method == methodSheet
+	} else if input.Method != "" {
+		current := c.method()
+		if current == "" {
+			current = "keyframes"
+		}
+		if current != input.Method {
+			return errors.New(textReferencesMethodFixed)
 		}
 	}
-	return current, nil
+	if c.ReferencesMethod {
+		if reason := w.referencesReason(c); reason != "" {
+			return errors.New(reason)
+		}
+	}
+	return nil
 }
 
 // referenceLimit — сколько картинок принимает первая модель режима по её слотам в объявлениях

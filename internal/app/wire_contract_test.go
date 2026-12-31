@@ -15,7 +15,7 @@ import (
 // Состав сверяется с main.go, включая условную регистрацию нативной проверки.
 var boundServices = []any{
 	&AppService{}, &ShellService{}, &ProjectService{}, &UpdatesService{}, &NativeService{}, &ComponentsService{},
-	&JobsService{}, &TimingService{}, &SourcesService{}, &SavedLooksService{}, &CastService{}, &SchemesService{},
+	&JobsService{}, &TimingService{}, &SourcesService{}, &SheetsService{}, &SavedLooksService{}, &CastService{}, &SchemesService{},
 	&ScenarioService{}, &ToolsService{}, &ChecksService{},
 	&AgentsService{}, &AIService{}, &VideoReviewService{}, &SpendService{},
 	&ScenarioWorkflowService{}, &EnvironmentService{}, &MediaService{}, &ReferenceImagesService{},

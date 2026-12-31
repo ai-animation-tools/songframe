@@ -361,11 +361,12 @@ const capabilitiesSnapshotKey = "plan/project.json#capabilities"
 // изменённого пакета. Обе границы сравнивают одну модель, а исходный контекст Apply не меняется.
 func proposalInputContext(original *Context, stored *Stored) *Context {
 	c := *original
+	c.SheetMethod = stored.Rules().Sheet != nil
 	c.ReferencesMethod = stored.Rules().References
 	if stored.Stage() == "description" {
 		c.EditMethod = false
 	}
-	if c.ReferencesMethod || c.EditMethod {
+	if c.SheetMethod || c.ReferencesMethod || c.EditMethod {
 		c.Manual = false
 	}
 	return &c

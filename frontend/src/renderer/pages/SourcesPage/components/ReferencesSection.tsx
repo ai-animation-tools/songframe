@@ -1,7 +1,9 @@
+import { sheetTexts } from '@shared/texts/sheets';
 import { sourcesTexts } from '@shared/texts/sources';
 /** Список референсов объединяет редакторы сущностей и настройку типов. */
 import type { ReactElement, ReactNode } from 'react';
 import { Box, Button, Paper, Stack, Typography } from '@mui/material';
+import GridViewIcon from '@mui/icons-material/GridView';
 import AddIcon from '@mui/icons-material/Add';
 import type { SourceKind } from '@shared/types';
 import type { FileForm, ReferenceForm } from '../types';
@@ -18,6 +20,8 @@ interface Props {
   removalPending: number[];
   fileUrl: (path: string, absolute?: boolean) => string;
   onAdd: () => void;
+  onOpenSheets(): void;
+  sheetAddition?: { key: number };
   onUpdate: (key: number, patch: Partial<ReferenceForm>) => void;
   onRetryFilePrompt: (refKey: number, fileKey: number) => Promise<void>;
   onRemove: (key: number) => void;
@@ -42,6 +46,8 @@ export function ReferencesSection({
   removalProblems,
   removalPending,
   onAdd,
+  onOpenSheets,
+  sheetAddition,
   onUpdate,
   onRetryFilePrompt,
   onRemove,
@@ -69,6 +75,9 @@ export function ReferencesSection({
             {sourcesTexts.referencesHint}
           </Typography>
         </Box>
+        <Button startIcon={<GridViewIcon />} variant="outlined" sx={{ ml: 2, flexShrink: 0 }} onClick={onOpenSheets}>
+          {sheetTexts.title}
+        </Button>
       </Box>
       {savedLooksBanner ? <Box sx={{ mb: 1.5 }}>{savedLooksBanner}</Box> : null}
       <ReferenceKinds kinds={kinds} onRemove={onRemoveKind} onAdd={onAddKind} />
@@ -82,6 +91,7 @@ export function ReferencesSection({
           <ReferenceEditor
             key={reference.key}
             reference={reference}
+            sheetAddition={sheetAddition?.key === reference.key ? sheetAddition : undefined}
             kinds={kinds}
             pinnedShots={pinnedReferences[reference.id]}
             duplicateId={(idCounts.get(reference.id) ?? 0) > 1}

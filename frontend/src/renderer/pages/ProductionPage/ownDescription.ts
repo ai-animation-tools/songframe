@@ -7,7 +7,7 @@
  * запроса — окно, округлённое вверх (запроса видео нет, правило длительности не действует). Окончательную
  * проверку выполняет Go теми же правилами, что ответ агента; здесь — только то, что объясняет недоступность «Сохранить и принять».
  */
-import type { ProductionFramePrompt, ProductionOwnText } from '@shared/production-workflow';
+import type { ProductionFramePrompt, ProductionOwnText, ProductionSheet } from '@shared/production-workflow';
 import { productionTexts } from '@shared/texts/production';
 
 const texts = productionTexts.ownDescriptionDialog;
@@ -28,6 +28,7 @@ export interface OwnDescriptionDraft {
   windowSeconds?: number;
   /** Попытка по референсам: пути картинок от проекта по порядку; план опор (frames) тогда не используется. */
   references?: string[];
+  sheet?: ProductionSheet;
 }
 
 /** ID опоры по позиции: K01, K02… */
@@ -58,10 +59,16 @@ export function initialDraft(input: {
   staticShot?: boolean;
   /** Попытка по референсам: текущие картинки попытки (их исходные пути) или пустой список новой попытки. */
   references?: string[] | null;
+  sheet?: ProductionSheet;
 }): OwnDescriptionDraft {
-  if (input.references) {
+  if (input.sheet || input.references) {
     const seconds = input.requestSeconds ?? defaultRequestSeconds(input.window);
-    return { description: input.description ?? '', requestSeconds: String(seconds), frames: [], references: [...input.references] };
+    return {
+      description: input.description ?? '',
+      requestSeconds: String(seconds),
+      frames: [],
+      ...(input.sheet ? { sheet: input.sheet } : { references: [...(input.references ?? [])] })
+    };
   }
   const staticShot = !!input.staticShot;
   const seconds = input.requestSeconds ?? (staticShot ? Math.ceil(input.window) : defaultRequestSeconds(input.window));
@@ -103,6 +110,7 @@ export function draftProblem(draft: OwnDescriptionDraft, limit: number): string 
   if (!draft.description.trim()) return texts.descriptionRequired;
   const seconds = Number(draft.requestSeconds);
   if (!Number.isInteger(seconds) || seconds <= 0) return texts.secondsInvalid;
+  if (draft.sheet) return draft.sheet.path ? null : productionTexts.sheet.required;
   if (draft.references) return draft.references.length ? null : texts.referencesRequired;
   if (draft.frames.length < 1 || draft.frames.length > limit) return texts.limit({ limit });
   for (let index = 0; index < draft.frames.length; index++) {
@@ -120,12 +128,11 @@ export function draftProblem(draft: OwnDescriptionDraft, limit: number): string 
 
 /** Свой текст для Go: ID и роли по порядку, время начала и конца — границы запроса; у попытки по референсам — картинки. */
 export function ownText(draft: OwnDescriptionDraft): Extract<ProductionOwnText, { stage: 'description' }> {
-  if (draft.references)
-    return { stage: 'description', description: draft.description.trim(), requestSeconds: Number(draft.requestSeconds), references: draft.references };
+  const text = { stage: 'description' as const, description: draft.description.trim(), requestSeconds: Number(draft.requestSeconds) };
+  if (draft.sheet) return { ...text, sheet: draft.sheet };
+  if (draft.references) return { ...text, references: draft.references };
   return {
-    stage: 'description',
-    description: draft.description.trim(),
-    requestSeconds: Number(draft.requestSeconds),
+    ...text,
     keyframes: draft.frames.map((frame, index) => ({
       id: frameId(index),
       role: frameRole(index, draft.frames.length, draft.staticShot),

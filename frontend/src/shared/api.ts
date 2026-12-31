@@ -271,6 +271,7 @@ export interface Api {
     /** Удаляет черновик после сохранения или отказа от правок; отсутствующий — не ошибка. */
     removeDraft(project: string, kind: DraftKind): Promise<void>;
   };
+  sheets: import('./sheets').SheetsApi;
   sources: {
     view(project: string): Promise<SourcesView>;
     validate(project: string, input: SourcesInput): Promise<string[]>;

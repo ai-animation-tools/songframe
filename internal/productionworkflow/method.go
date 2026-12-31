@@ -75,6 +75,8 @@ func methodReason(c *Context, view View, method string) (string, error) {
 		return textMethodSingleFrame, nil
 	case c.EditMethod:
 		return textEditManualNotAllow, nil
+	case c.SheetMethod:
+		return "Для листа используется модель провайдера. Для другого способа начните новую попытку.", nil
 	case c.ReferencesMethod:
 		// Попытка по референсам без опор: ручного пакета по опорам у неё нет, а способ выбран до
 		// описания и дальше не меняется.

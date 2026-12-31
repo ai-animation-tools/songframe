@@ -292,6 +292,7 @@ func run() error {
 		application.NewService(native), application.NewService(componentService), application.NewService(shell.NewJobsService(jobManager)),
 		application.NewService(shell.NewTimingService(jobManager, componentManager, componentService, profilePath)),
 		application.NewService(shell.NewSourcesService(ffprobePath(componentManager), profilePath)),
+		application.NewService(shell.NewSheetsService(mediaServer, profilePath)),
 		application.NewService(shell.NewSavedLooksService(productionWorkflow)),
 		application.NewService(shell.NewCastService(profilePath)), application.NewService(shell.NewSchemesService()),
 		application.NewService(shell.NewScenarioService(profilePath, scenarioWorkflow)),

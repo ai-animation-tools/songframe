@@ -9,7 +9,8 @@ import { useEffect, useRef, useState, type ReactElement, type ReactNode } from '
 import { Alert, Box, Chip, LinearProgress, Paper, Stack, Step, StepButton, StepContent, StepLabel, Stepper, Typography } from '@mui/material';
 import { DEFAULT_KEYFRAME_LIMIT, keyframeLimit, mediaProviderInfo, normalizeMediaProvider } from '@shared/media-providers';
 import type { KeyframeNoteScope, ManualVideo, PackageView, ShotProduction } from '@shared/types';
-import type { ProductionPass, ProductionWorkflowView } from '@shared/production-workflow';
+import { ReferenceSheet } from './ReferenceSheet';
+import type { ProductionPass, ProductionWorkflowView, ProductionSheet } from '@shared/production-workflow';
 import { BUSY_REASON } from '../constants';
 import { editAttempt, manualGeneration, planPath, questionStep, referencesAttempt, REQUEST_IN_FLIGHT, type PlanPath, type PlanStepKey } from '../planPath';
 import { useProductionWorkflow, type ProductionWorkflow } from '../useProductionWorkflow';
@@ -195,7 +196,8 @@ export function ProductionPath({
   const { notify, describeError } = useApp();
   // Получение переживает уход со страницы. До отправки общая занятость может относиться к другой операции.
   const receiving = orderRunning || (pkg?.request?.attemptStatus !== 'prepared' && !!view?.busy);
-  const path = planPath(shot, pkg, view, newAttempt, receiving);
+  const [sheetSelected, setSheetSelected] = useState(false);
+  const path = planPath(shot, pkg, view, newAttempt, receiving, sheetSelected);
   const manual = manualGeneration(pkg, view);
   // Утверждение перенесённого видеопромпта: идёт запись ответа; после неё — вид панели, прочитанный до записи:
   // пока панель не перечитала попытку, её следующий этап ещё «видеопромпт», и действия не показываются.
@@ -255,13 +257,14 @@ export function ProductionPath({
    * Редактор своего описания: текущее описание и план опор (или картинки запроса) попытки либо пустой черновик новой
    * попытки выбранного способа.
    */
-  const openOwnDescription = (method?: AttemptMethod): void => {
+  const openOwnDescription = (method?: AttemptMethod, sheet?: ProductionSheet): void => {
     setOwnError(null);
     const references = pkg ? byReferences : method === 'references';
     setOwnMethod(pkg ? undefined : method);
     setOwnDescription(
       initialDraft({
         description: pkg?.description,
+        sheet: pkg?.sheet ?? sheet,
         requestSeconds: pkg?.timing?.request_seconds,
         framePrompts: pkg ? (view?.framePrompts ?? []) : [],
         references: references ? (pkg?.references ?? []).flatMap((reference) => (reference.source ? [reference.source] : [])) : null,
@@ -336,7 +339,8 @@ export function ProductionPath({
   // Утверждённый перенесённый промпт: панель ещё показывает вид до записи ответа, его действия устарели.
   const carriedSettling = carriedBefore !== undefined && carriedBefore === workflow.view;
   // У показанного промпта своё окно открывает «Изменить» под текстом: вторая кнопка с тем же окном не нужна.
-  const promptEditable = !!pkg?.prompt && !!view && !view.paid && PROMPT_CHANGE_STAGES.includes(pkg.stage);
+  // После замены листа остаётся прежний текст без утверждения. Открываем его для повторной сверки сразу после описания.
+  const promptEditable = !!pkg?.prompt && !!view && !view.paid && (PROMPT_CHANGE_STAGES.includes(pkg.stage) || (!!pkg.sheet && view.nextStage === 'prompt'));
   // У утверждённого промпта доработку с агентом открывает кнопка рядом с «Изменить», одинаково до и после сборки запроса;
   // поле замечания остаётся в панели агента. Go разрешает её и при вопросе об отправке неотправленного запроса.
   const promptRevisable = promptEditable && !!pkg?.prompt?.approved;
@@ -346,8 +350,9 @@ export function ProductionPath({
   // У способа видео проекта без сервиса все попытки ручные: выбирать нечего.
   const projectManual = !!mediaProviderInfo(view?.videoProvider, 'video')?.manual;
   const byReferences = referencesAttempt(pkg);
+  const bySheet = pkg?.generationMethod === 'sheet';
   const byEdit = editAttempt(pkg);
-  const methodShown = !!pkg && !!view && !view.singleFrame && !projectManual && !view.paid && !pkg.request && !byReferences && !byEdit;
+  const methodShown = !!pkg && !!view && !view.singleFrame && !projectManual && !view.paid && !pkg.request && !byReferences && !bySheet && !byEdit;
   // Имена сущностей кастинга для подписей референсов; пока кастинг не прочитан или без сущности — её код.
   const [entityNames, setEntityNames] = useState<Record<string, string>>({});
   const hasReferences = !!pkg?.references?.length;
@@ -418,6 +423,7 @@ export function ProductionPath({
     <ProductionWorkflowPanel
       key={`${project}:${shot.id}:${packageSelection}`}
       workflow={workflow}
+      shotFrames={shotFrames}
       shownProblem={framesReason}
       packageDir={packageDir}
       decisionToken={pkg?.decisionToken}
@@ -431,7 +437,8 @@ export function ProductionPath({
       onReviseProposal={reviseProposal}
       onWriteOwn={
         !pkg
-          ? (method) => beforeDescription(() => openOwnDescription(method), false, method === 'references')
+          ? (method, sheet) =>
+              method === 'sheet' ? openOwnDescription(method, sheet) : beforeDescription(() => openOwnDescription(method), false, method === 'references')
           : view?.nextStage === 'prompt' && !promptEditable
             ? openOwnPrompt
             : undefined
@@ -445,6 +452,7 @@ export function ProductionPath({
           : undefined
       }
       defaultMethod={defaultMethod}
+      onMethodChange={(method) => setSheetSelected(method === 'sheet')}
       onBeforePrepare={(proceed, references) => beforeDescription(proceed, true, references)}
       descriptionReason={looksCheck.checking ? savedLooksTexts.beforeChecking : null}
       onOwnVideo={!pkg ? onOwnVideo : undefined}
@@ -500,13 +508,19 @@ export function ProductionPath({
         busy={blocked}
         busyReason={busyReason}
         revisionByAgent={!shown.frame && shown.stage !== 'image_request_choice'}
-        approveLabel={byReferences && shown.stage === 'description_review' ? productionTexts.packageDecision.approveDescription : undefined}
-        approveHint={byReferences && shown.stage === 'description_review' ? productionTexts.packageDecision.approveDescriptionHint : undefined}
+        approveLabel={(byReferences || bySheet) && shown.stage === 'description_review' ? productionTexts.packageDecision.approveDescription : undefined}
+        approveHint={
+          bySheet && shown.stage === 'description_review'
+            ? productionTexts.sheet.approveHint
+            : byReferences && shown.stage === 'description_review'
+              ? productionTexts.packageDecision.approveDescriptionHint
+              : undefined
+        }
         onChangeRequest={requestChange ? () => setChangingRequest(true) : undefined}
         result={
           resultStep
             ? {
-                inputs: byReferences ? 'references' : byEdit ? 'edit' : 'frames',
+                inputs: bySheet ? 'sheet' : byReferences ? 'references' : byEdit ? 'edit' : 'frames',
                 draft: pkg.request?.draft
                   ? {
                       ...pkg.request.draft,
@@ -531,7 +545,7 @@ export function ProductionPath({
           if (!pending && verdict === 'retry') return onRegenerate();
           const agentRevision = verdict === 'revise' && !shown.frame && shown.stage !== 'image_request_choice';
           const text = note.trim();
-          onDecide(verdict, scope, agentRevision ? () => workflow.start('revise', text).then(() => undefined) : undefined);
+          onDecide(verdict, scope, agentRevision ? () => workflow.start({ action: 'revise', note: text }).then(() => undefined) : undefined);
         }}
       />
     );
@@ -579,12 +593,19 @@ export function ProductionPath({
         return (
           <>
             {pkg?.description ? <PackageTextSection title={productionTexts.packageCard.description} text={pkg.description} maxHeight={260} /> : null}
-            {pkg?.description && view ? (
+            {pkg?.sheet ? <ReferenceSheet sheet={pkg.sheet} /> : null}
+            {pkg?.description && view && !(bySheet && pkg.request) ? (
               <ActionButton
                 size="small"
                 startIcon={<EditNoteIcon />}
                 sx={{ alignSelf: 'flex-start' }}
-                title={byReferences ? productionTexts.ownDescriptionDialog.editReferencesHint : productionTexts.ownDescriptionDialog.editHint}
+                title={
+                  bySheet
+                    ? productionTexts.sheet.editHint
+                    : byReferences
+                      ? productionTexts.ownDescriptionDialog.editReferencesHint
+                      : productionTexts.ownDescriptionDialog.editHint
+                }
                 disabled={!!ownReason}
                 disabledReason={ownReason}
                 onClick={() => openOwnDescription()}
@@ -684,6 +705,7 @@ export function ProductionPath({
       case 'prompt':
         return (
           <>
+            {current && pkg?.sheet ? <ReferenceSheet sheet={pkg.sheet} /> : null}
             {current && methodShown && !pkg?.prompt?.approved ? methodChoice : null}
             {view?.generationMethod === 'manual' && !(methodShown && current) ? (
               <Chip color="info" label={productionTexts.generationMethod.chosenManual} sx={{ alignSelf: 'flex-start' }} />
@@ -840,6 +862,7 @@ export function ProductionPath({
           shot={shot.id}
           windowSeconds={pkg?.timing?.window_seconds ?? shot.end - shot.start}
           initial={ownDescription}
+          shotFrames={shotFrames}
           limit={view?.staticShot ? DEFAULT_KEYFRAME_LIMIT : keyframeLimit(view?.videoProvider)}
           manual={!!view?.singleFrame}
           busy={workflow.busy}
@@ -866,6 +889,7 @@ export function ProductionPath({
           initial={ownPrompt}
           limit={view?.promptMaxChars}
           inputMarks={inputMarks}
+          sheet={pkg?.sheet}
           looksMethod={byEdit ? 'edit' : undefined}
           busy={workflow.busy}
           error={ownError}

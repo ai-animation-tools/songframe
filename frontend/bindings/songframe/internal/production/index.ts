@@ -34,6 +34,8 @@ export type {
     Request,
     RequestInput,
     ResultMedia,
+    Sheet,
+    SheetPanel,
     ShotProduction,
     ShotSpendBadge,
     SpendPage,

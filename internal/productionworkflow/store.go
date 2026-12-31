@@ -376,6 +376,9 @@ func (s Store) prune(project, shot string, stored *Stored) {
 	}
 	keep := map[string]bool{}
 	if stored != nil && stored.Status() != "applied" {
+		if sheet := stored.Rules().Sheet; sheet != nil {
+			keep[filepath.Join(project, sheet.Path)] = true
+		}
 		for _, image := range stored.images() {
 			if path, ok := dynvalue.Get(image, "path").(string); ok {
 				keep[filepath.Clean(path)] = true

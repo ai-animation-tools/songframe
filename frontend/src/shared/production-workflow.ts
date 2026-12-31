@@ -4,6 +4,17 @@ import type { AgentJob } from './agents';
 import type { Scheme, SchemePoint } from './schemes';
 import type { SceneViewpoint, ViewpointPhase } from './viewpoint';
 
+/** Готовый PNG занимает первый кадр. Путь абсолютный в текущем сеансе, координаты панелей — доли ширины и высоты листа. */
+export interface ProductionSheet {
+  path: string;
+  version?: string;
+  notes: string;
+  panels?: { originalId?: string; source: string; role: string; entity?: string; x: number; y: number; width: number; height: number; crop?: string }[];
+}
+
+/** Способ съёмки задаётся при создании попытки. */
+export type ProductionAttemptMethod = 'keyframes' | 'references' | 'sheet';
+
 export type ProductionPass = 'description' | 'frames' | 'prompt' | 'request';
 export interface ProductionFramePrompt {
   id: string;
@@ -25,7 +36,7 @@ export function copyShotFrame(copyOf: string): { shot: string; position: 'first'
 /** Ответ на вопрос о применённом описании или видеопромпте, который Go пишет той же операцией (productionWorkflow.applyAnswered). */
 export type ProductionApplyAnswer = { verdict: 'approve' | 'revise'; note: string };
 /**
- * Свой текст этапа без агента: описание с планом опор, описание с картинками попытки по референсам или видеопромпт. Go проверяет
+ * Свой текст этапа без агента: описание с планом опор, описание с листом или отдельными картинками либо видеопромпт. Go проверяет
  * его теми же правилами, что ответ агента, и применяет к попытке; packageDir не задан — новая попытка с описанием, её способ —
  * method (как у запуска агента).
  */
@@ -33,7 +44,7 @@ export type ProductionOwnInput = {
   project: string;
   shot: string;
   packageDir?: string;
-  method?: 'keyframes' | 'references';
+  method?: ProductionAttemptMethod;
   /** Принять текст той же операцией Go: автор своего текста — сам пользователь, отдельного вопроса он не ждёт. */
   approve?: boolean;
 } & ProductionOwnText;
@@ -44,6 +55,7 @@ export type ProductionOwnInput = {
 export type ProductionOwnText =
   | { stage: 'description'; description: string; requestSeconds: number; keyframes: ProductionFramePrompt[] }
   | { stage: 'description'; description: string; requestSeconds: number; references: string[] }
+  | { stage: 'description'; description: string; requestSeconds: number; sheet: ProductionSheet }
   | { stage: 'prompt'; prompt: string };
 /** Исходник правки: original — оригинал генерации плана, accepted — принятый ролик комплекта. */
 export type ProductionEditVideo = 'original' | 'accepted';
@@ -198,10 +210,11 @@ export interface ProductionWorkflowStart {
    */
   looks?: string[];
   /**
-   * Способ новой попытки с описания (только для 'prepare'): 'references' — по референсам без опор; без поля или
+   * Способ новой попытки с описания (только для 'prepare'): 'references' — по референсам, 'sheet' — по готовому листу; без поля или
    * 'keyframes' — по опорам. Остальные действия идут способом самой попытки.
    */
-  method?: 'references' | 'keyframes';
+  method?: ProductionAttemptMethod;
+  sheet?: ProductionSheet;
 }
 /** Исходные параметры последнего текстового запуска: повтор использует текущий контекст панели. */
 export type ProductionWorkflowRetry = Omit<ProductionWorkflowStart, 'project' | 'shot' | 'packageDir'>;
@@ -273,7 +286,12 @@ export interface ProductionWorkflowView {
    * Способ генерации, выбранный для попытки: вручную вне приложения, по референсам (без опор) или правка готового видео;
    * нет — по опорам провайдером проекта.
    */
-  generationMethod?: 'manual' | 'references' | 'edit';
+  generationMethod?: 'manual' | 'references' | 'edit' | 'sheet';
+  /** Лист попытки или текущего предложения описания. Отсутствие модели не мешает сохранить постановку. */
+  sheet?: ProductionSheet;
+  sheetAvailable?: boolean;
+  sheetModel?: string;
+  sheetReason?: string;
   /** У плана есть правка готового видео («Исправить деталь»); почему сейчас нельзя — reasons.edit. */
   editAvailable?: boolean;
   /** Новую попытку плана можно сделать по референсам. */

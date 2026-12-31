@@ -7,7 +7,7 @@ import type {
   ProductionApplyAnswer,
   ProductionOwnText,
   ProductionRequestChange,
-  ProductionWorkflowStart,
+  ProductionWorkflowRetry,
   ProductionWorkflowView
 } from '@shared/production-workflow';
 import { useApp } from '../../state';
@@ -194,14 +194,8 @@ export function useProductionWorkflow(project: string, shot: string, packageDir:
     view,
     error,
     busy: pending || !!view?.busy,
-    start: (
-      action: ProductionWorkflowStart['action'],
-      note?: string,
-      keyframes?: number,
-      looks?: string[],
-      method?: ProductionWorkflowStart['method'],
-      stage?: ProductionWorkflowStart['stage']
-    ) => execute(() => window.api.productionWorkflow.start({ project, shot, packageDir, action, note, keyframes, looks, method, stage })),
+    // Первичный запуск и повтор используют одни параметры. Контекст берём только у выбранной попытки.
+    start: (input: ProductionWorkflowRetry) => execute(() => window.api.productionWorkflow.start({ ...input, project, shot, packageDir })),
     generateFrames: () => (packageDir ? execute(() => window.api.productionWorkflow.generateFrames(project, shot, packageDir)) : Promise.resolve(false)),
     /** Возвращённая попытка может уже существовать. Открываем её через onApplied, если пользователь ещё смотрит этот черновик. */
     prepareFinal: (resultToken: string) =>
@@ -261,7 +255,7 @@ export function useProductionWorkflow(project: string, shot: string, packageDir:
      * Свой текст без агента применяется как предложение; approve — Go принимает его той же операцией: автор своего текста — сам
      * пользователь. method — способ новой попытки, которую создаёт своё описание.
      */
-    saveOwn: (text: ProductionOwnText & { method?: 'keyframes' | 'references'; approve?: boolean }): Promise<boolean> =>
+    saveOwn: (text: ProductionOwnText & { method?: ProductionWorkflowRetry['method']; approve?: boolean }): Promise<boolean> =>
       execute(() => window.api.productionWorkflow.saveOwn({ project, shot, packageDir, ...text }), true, productionTexts.useProductionWorkflow.ownSaved),
     /** Исправления из отказа агента записываются в сценарий; новое описание запускает панель. */
     fixScenario: () =>

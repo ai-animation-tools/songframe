@@ -124,27 +124,27 @@ func selectedWork(ctx context.Context, works []any, fetcher mediaapi.Fetcher, di
 
 // resolveFinal сверяет подключение и объявление команды в сеансе вызова.
 // В оценке ссылка отбрасывается, перед отправкой всегда запрашивается новая.
-func (a *Adapter) resolveFinal(ctx context.Context, s session, request *toolrt.Dict) (string, error) {
+func (a *Adapter) resolveFinal(ctx context.Context, s session, request *toolrt.Dict) (*toolrt.Dict, error) {
 	source, _ := request.Value("final_source").(*toolrt.Dict)
 	if request.Value("command") != finalCommand || request.Value("model") != previewModel || request.Value("kind") != "video" || !toolrt.Equal(request.Value("outputs"), toolrt.NewInt(1)) || !toolrt.Truthy(source.Value("order_owner")) {
-		return "", valueError(unconfirmedDraft)
+		return nil, valueError(unconfirmedDraft)
 	}
 	if err := a.verifyOrder(ctx, s, source, false); err != nil {
-		return "", err
+		return nil, err
 	}
 	snapshot, err := catalogFor(ctx, s, []string{finalCommand})
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	report, err := commandCapabilities(finalCommand, previewModel, snapshot)
 	if err != nil {
-		return "", valueError("Для этого подключения недоступен перевод черновика в 1080p.")
+		return nil, valueError("Для этого подключения недоступен перевод черновика в 1080p.")
 	}
 	models, _ := report.Value("models").(*toolrt.Dict)
 	model, _ := models.Value(previewModel).(*toolrt.Dict)
 	args, _ := model.Value("arguments").(*toolrt.Dict)
 	if !args.Has("source_work") {
-		return "", valueError(unconfirmedDraft)
+		return nil, valueError(unconfirmedDraft)
 	}
 	inputs, _ := request.Value("inputs").([]any)
 	digest := ""
@@ -155,7 +155,15 @@ func (a *Adapter) resolveFinal(ctx context.Context, s session, request *toolrt.D
 		}
 	}
 	id, _ := source.Value("generation_id").(string)
-	return FinalWorkRef(ctx, s, id, a, digest)
+	ref, err := FinalWorkRef(ctx, s, id, a, digest)
+	if err != nil {
+		return nil, err
+	}
+	call := FinalEnvelope(ref)
+	if request.Has("sheet") && snapshot.finalWorkflow {
+		call.Set("workflowSource", sheetWorkflow)
+	}
+	return call, nil
 }
 
 // CheckFinal выполняет только бесплатные проверки до запроса согласия.
@@ -171,7 +179,7 @@ func (a *Adapter) submitFinal(ctx context.Context, request, state *toolrt.Dict, 
 	if err := a.verifyOrder(ctx, s, state, true); err != nil {
 		return nil, &NotSubmittedError{err.Error()}
 	}
-	ref, err := a.resolveFinal(ctx, s, request)
+	call, err := a.resolveFinal(ctx, s, request)
 	if err != nil {
 		return nil, &NotSubmittedError{err.Error()}
 	}
@@ -190,7 +198,7 @@ func (a *Adapter) submitFinal(ctx context.Context, request, state *toolrt.Dict, 
 			return nil, &NotSubmittedError{"Недостаточно кредитов для перевода."}
 		}
 	}
-	return a.send(ctx, s, finalCommand, FinalEnvelope(ref))
+	return a.send(ctx, s, finalCommand, call)
 }
 
 // FinalEnvelope формирует запрос без промпта и входов. Их восстанавливает Kling.

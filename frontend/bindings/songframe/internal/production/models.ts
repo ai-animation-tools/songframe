@@ -444,6 +444,8 @@ export interface OwnVideoInput {
  * схемы (timing, pendingDecision, decision, keyframeNotes) передаются как есть.
  */
 export interface PackageView {
+    "sheet"?: Sheet | null;
+
     /**
      * RetryProblem — причина недоступности повтора именно этого результата в обзоре плана.
      */
@@ -620,6 +622,7 @@ export interface Reference {
  * Model, Command, ModelSelection и Parameters — значения request.json как есть.
  */
 export interface Request {
+    "sheet"?: Sheet | null;
     "draft"?: DraftInfo | null;
     "finalSource"?: string;
     "draftPath"?: string;
@@ -726,6 +729,33 @@ export interface ResultMedia {
      * FrameRate — r_frame_rate видеопотока как есть («30/1», «30000/1001»).
      */
     "frameRate": string;
+}
+
+/**
+ * Sheet — отдельный вход попытки. Путь внутри записи отсчитывается от её
+ * каталога, интерфейс получает абсолютный адрес для просмотра.
+ */
+export interface Sheet {
+    "path": string;
+    "notes": string;
+    "panels"?: SheetPanel[];
+    "version"?: string;
+}
+
+/**
+ * SheetPanel описывает видимую часть материала в долях ширины и высоты PNG.
+ * Роль и код кастинга определяет режиссёр, вырез относится к оригиналу.
+ */
+export interface SheetPanel {
+    "originalId"?: string;
+    "source": string;
+    "role": string;
+    "entity"?: string;
+    "x": number;
+    "y": number;
+    "width": number;
+    "height": number;
+    "crop"?: string;
 }
 
 /**

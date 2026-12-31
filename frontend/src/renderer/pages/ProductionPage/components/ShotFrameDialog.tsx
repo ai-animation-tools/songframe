@@ -44,12 +44,11 @@ export function ShotFrameButton({
   source,
   disabled,
   disabledReason,
-  forEdit = false,
+  purpose,
   onPicked
 }: {
   frame: string;
-  /** Кадр нужен окну «Исправить деталь»: тексты говорят о картинке правки, а не о кандидате опоры. */
-  forEdit?: boolean;
+  purpose?: 'edit' | 'sheet';
   source: ShotFrameSource;
   disabled: boolean;
   disabledReason: string | null;
@@ -57,20 +56,26 @@ export function ShotFrameButton({
 }): ReactElement {
   const [open, setOpen] = useState(false);
   const empty = source.shots.length === 0;
+  const labels =
+    purpose === 'sheet'
+      ? { hint: texts.openHintSheet, title: texts.titleSheet, intro: texts.introSheet }
+      : purpose === 'edit'
+        ? { hint: texts.openHintEdit, title: texts.titleEdit, intro: texts.introEdit }
+        : { hint: texts.openHint({ id: frame }), title: texts.title({ id: frame }), intro: texts.intro({ id: frame }) };
   return (
     <>
       <ActionButton
         size="small"
         startIcon={<PhotoCameraIcon />}
         sx={{ mt: 0.5 }}
-        title={forEdit ? texts.openHintEdit : texts.openHint({ id: frame })}
+        title={labels.hint}
         disabled={disabled || empty}
         disabledReason={disabled ? disabledReason : texts.noShots}
         onClick={() => setOpen(true)}
       >
         {texts.open}
       </ActionButton>
-      {open ? <ShotFrameDialog frame={frame} source={source} forEdit={forEdit} onPicked={onPicked} onClose={() => setOpen(false)} /> : null}
+      {open ? <ShotFrameDialog frame={frame} source={source} labels={labels} onPicked={onPicked} onClose={() => setOpen(false)} /> : null}
     </>
   );
 }
@@ -78,12 +83,12 @@ export function ShotFrameButton({
 export function ShotFrameDialog({
   frame,
   source,
-  forEdit = false,
+  labels,
   onPicked,
   onClose
 }: {
   frame: string;
-  forEdit?: boolean;
+  labels: { title: string; intro: string };
   source: ShotFrameSource;
   onPicked(path: string): Promise<boolean | void>;
   onClose(): void;
@@ -142,11 +147,11 @@ export function ShotFrameDialog({
   // Выбор плана и кадра — черновик: Escape и клик по фону окно не закрывают, только «Отмена».
   return (
     <Dialog open fullWidth maxWidth="md" aria-labelledby={titleId}>
-      <DialogTitle id={titleId}>{forEdit ? texts.titleEdit : texts.title({ id: frame })}</DialogTitle>
+      <DialogTitle id={titleId}>{labels.title}</DialogTitle>
       <DialogContent>
         <Stack spacing={2}>
           <Typography variant="body2" color="text.secondary">
-            {forEdit ? texts.introEdit : texts.intro({ id: frame })}
+            {labels.intro}
           </Typography>
           <TextField select label={texts.shot} value={shotId} disabled={saving} onChange={(event) => chooseShot(event.target.value)} sx={{ maxWidth: 420 }}>
             {source.shots.map((item) => (

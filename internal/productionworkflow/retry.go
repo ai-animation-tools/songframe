@@ -6,18 +6,20 @@ import (
 	"slices"
 
 	"songframe/internal/dynvalue"
+	"songframe/internal/production"
 )
 
 // RetryInput хранит исходный выбор последнего текстового запуска рядом с предложением.
 // Контекст проекта, плана и пакета берётся из открытой панели; отсутствие параметра сохраняет
 // обычные правила Start. Указатель Looks различает отсутствие выбора и явно пустой список.
 type RetryInput struct {
-	Action    string    `json:"action"`
-	Note      *string   `json:"note,omitempty"`
-	Stage     *string   `json:"stage,omitempty"`
-	Keyframes *int      `json:"keyframes,omitempty"`
-	Looks     *[]string `json:"looks,omitempty"`
-	Method    string    `json:"method,omitempty"`
+	Sheet     *production.Sheet `json:"sheet,omitempty"`
+	Action    string            `json:"action"`
+	Note      *string           `json:"note,omitempty"`
+	Stage     *string           `json:"stage,omitempty"`
+	Keyframes *int              `json:"keyframes,omitempty"`
+	Looks     *[]string         `json:"looks,omitempty"`
+	Method    string            `json:"method,omitempty"`
 }
 
 // cloneStartInput отделяет параметры запуска от указателей и списка вызывающей стороны до
@@ -101,7 +103,7 @@ func (s *Stored) Retry() (*RetryInput, error) {
 			}
 		}
 	}
-	if method := value.Value("method"); method != dynvalue.Undefined && method != "keyframes" && method != "references" {
+	if method := value.Value("method"); method != dynvalue.Undefined && method != "keyframes" && method != "references" && method != methodSheet {
 		return nil, errors.New(textRetryParametersInvalid)
 	}
 	var retry RetryInput

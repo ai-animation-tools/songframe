@@ -8,6 +8,7 @@ import (
 
 	"songframe/internal/dynvalue"
 	"songframe/internal/mediaproviders"
+	"songframe/internal/production"
 	"songframe/internal/toolrt"
 )
 
@@ -30,14 +31,15 @@ type OwnKeyframe struct {
 // попытки по опорам или References у попытки по референсам) или prompt (Prompt). PackageDir —
 // выбранная попытка; пусто — новая попытка с описанием, её способ — Method (как у запуска агента).
 type OwnInput struct {
-	Project        string        `json:"project"`
-	Shot           string        `json:"shot"`
-	PackageDir     string        `json:"packageDir,omitempty"`
-	Method         string        `json:"method,omitempty"`
-	Stage          string        `json:"stage"`
-	Description    string        `json:"description,omitempty"`
-	RequestSeconds float64       `json:"requestSeconds,omitempty"`
-	Keyframes      []OwnKeyframe `json:"keyframes,omitempty"`
+	Sheet          *production.Sheet `json:"sheet,omitempty"`
+	Project        string            `json:"project"`
+	Shot           string            `json:"shot"`
+	PackageDir     string            `json:"packageDir,omitempty"`
+	Method         string            `json:"method,omitempty"`
+	Stage          string            `json:"stage"`
+	Description    string            `json:"description,omitempty"`
+	RequestSeconds float64           `json:"requestSeconds,omitempty"`
+	Keyframes      []OwnKeyframe     `json:"keyframes,omitempty"`
 	// References — пути картинок попытки по референсам от проекта (из разрешённых входов плана) в
 	// порядке R01, R02…; роль и сущность каждой выводит ownReferences.
 	References []string `json:"references,omitempty"`
@@ -59,6 +61,9 @@ func ownDocument(input OwnInput, references []any) string {
 	}
 	document.Set("description", input.Description)
 	document.Set("requestSeconds", input.RequestSeconds)
+	if input.Sheet != nil {
+		return dynvalue.Stringify(document)
+	}
 	if references != nil {
 		document.Set("references", &dynvalue.Array{Items: references})
 		return dynvalue.Stringify(document)
@@ -139,7 +144,7 @@ func (w *Workflow) SaveOwn(ctx context.Context, input OwnInput) (View, error) {
 // и запись готового предложения без задания агента. Возвращает номер предложения и пакет, к
 // которому его применит Apply.
 func (w *Workflow) prepareOwn(input OwnInput) (string, string, error) {
-	start := StartInput{Project: input.Project, Shot: input.Shot, PackageDir: input.PackageDir, Method: input.Method, Action: "revise", Stage: &input.Stage, own: true}
+	start := StartInput{Project: input.Project, Shot: input.Shot, PackageDir: input.PackageDir, Method: input.Method, Sheet: input.Sheet, Action: "revise", Stage: &input.Stage, own: true}
 	if input.PackageDir == "" {
 		start.Action, start.Stage = "prepare", nil
 	}
@@ -160,7 +165,7 @@ func (w *Workflow) prepareOwn(input OwnInput) (string, string, error) {
 	if input.Stage == "description" && c.ReferencesMethod {
 		// Описание по референсам — текст, длительность и картинки; плана опор у него нет.
 		references = ownReferences(c, input.References)
-	} else if input.Stage == "description" {
+	} else if input.Stage == "description" && !c.SheetMethod {
 		// Число опор своего плана выбрал сам пользователь: применение соблюдает его точно, а одна
 		// опора допустима и вне ручного режима.
 		count := len(input.Keyframes)
@@ -184,6 +189,9 @@ func (w *Workflow) prepareOwn(input OwnInput) (string, string, error) {
 		if chars := toolrt.Len(input.Prompt); chars > limit {
 			return "", "", errors.New(textOwnPromptOverLimit(chars, limit))
 		}
+	}
+	if c.SheetMethod {
+		input.Sheet = c.Sheet
 	}
 	after, err := ParseProposal(ownDocument(input, references), rules)
 	if err != nil {

@@ -30,7 +30,7 @@ export interface SendRequestOptions {
   failSubmitOnce?: boolean;
   submitPending?: boolean;
   missingSha?: boolean;
-  inputs?: 'frames' | 'references';
+  inputs?: 'frames' | 'references' | 'sheet';
   offline?: boolean;
   /** Запрос с сохранёнными образами: разметка провайдера в тексте и список «герой → образ». */
   savedLooks?: boolean;
@@ -101,6 +101,12 @@ export function sendRequestOptions(options: SendRequestOptions = {}): StoryOptio
           }));
         } else {
           request.inputs = [{ slot: 'first_image', role: 'first', path: 'inputs/story-frame-a.png', imagePath: `${request.dir}/inputs/story-frame-a.png` }];
+          if (options.inputs === 'sheet') {
+            pkg.generationMethod = 'sheet';
+            pkg.keyframes = [];
+            pkg.sheet = { path: pkg.dir + '/story-frame-b.png', notes: 'Черновик описания в попытке' };
+            request.sheet = { path: request.inputs[0].path, notes: 'Панно слева задаёт фон.' };
+          }
           if (options.inputs === 'frames')
             request.inputs.push({
               slot: 'tail_image',

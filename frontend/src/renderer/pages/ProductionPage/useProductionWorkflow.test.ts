@@ -89,7 +89,7 @@ it('открывает полученную от Go попытку финала 
 describe('актуальность ошибок опроса производства', () => {
   it('игнорирует позднюю ошибку чтения после успешной операции того же пакета', async () => {
     const oldRead = await pendingPoll();
-    await expect(draw().start('continue')).resolves.toBe(true);
+    await expect(draw().start({ action: 'continue' })).resolves.toBe(true);
     oldRead.reject(new Error('Ошибка старого опроса.'));
     await settle();
     expect(draw().error).toBeNull();
@@ -102,7 +102,7 @@ describe('актуальность ошибок опроса производс�
     const oldRead = await pendingPoll();
     const mutation = deferred<ProductionWorkflowView>();
     api.start.mockReturnValueOnce(mutation.promise);
-    const operation = draw().start('continue');
+    const operation = draw().start({ action: 'continue' });
     oldRead.reject(new Error('Ошибка старого опроса.'));
     await settle();
     expect(draw().error).toBeNull();
@@ -139,7 +139,9 @@ describe('актуальность ошибок опроса производс�
 describe('Производство: передача сохранённого повтора', () => {
   it('передаёт все параметры без подстановки текущего этапа', async () => {
     await settle();
-    await expect(draw().start('revise', '  Исходное замечание  ', 0, [], 'keyframes', 'description')).resolves.toBe(true);
+    await expect(
+      draw().start({ action: 'revise', note: '  Исходное замечание  ', keyframes: 0, looks: [], method: 'keyframes', stage: 'description' })
+    ).resolves.toBe(true);
     expect(api.start).toHaveBeenCalledExactlyOnceWith({
       project: '/project',
       shot: 'M02',

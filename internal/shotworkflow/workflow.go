@@ -745,6 +745,21 @@ func (t *workflowTool) approvePromptData(directory string, data *toolrt.Dict, fi
 		if len(items) > 0 {
 			return nil, valueError("У правки видео нет опор.")
 		}
+	} else if is(data.Value("generation_method"), "sheet") {
+		sheet, ok := data.Value("sheet").(*toolrt.Dict)
+		if !ok {
+			return nil, valueError("Лист не найден.")
+		}
+		path, err := pathPart(directory, sheet.Value("path"))
+		if err != nil {
+			return nil, err
+		}
+		if same, err := sameDigest(path, sheet.Value("sha256")); err != nil || !same {
+			return nil, valueError("Лист изменён или удалён. Выберите его заново.")
+		}
+		if file != nil && *file == "video-prompt.ru.txt" {
+			return nil, valueError("Для листа отправляется оригинал видеопромпта.")
+		}
 	} else if toolrt.Equal(data.Value("generation_method"), "references") {
 		waiting, present := pendingReferences(data)
 		if !present {

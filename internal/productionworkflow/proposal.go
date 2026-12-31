@@ -12,6 +12,7 @@ import (
 	"songframe/internal/agents"
 	"songframe/internal/dynvalue"
 	"songframe/internal/mediaproviders"
+	"songframe/internal/production"
 )
 
 // Rules — что проверяется в ответе агента. Значения из документов
@@ -19,6 +20,7 @@ import (
 // идёт строгим равенством dynvalue (тип и значение). Записываются в запись предложения при
 // подготовке и читаются из неё при обновлении статуса и Apply.
 type Rules struct {
+	Sheet *production.Sheet
 	// Project — реальный путь проекта. В файл записи не пишется: Store подставляет его при чтении
 	// по месту записи, поэтому запись не зависит от того, где лежит папка проекта.
 	Project string
@@ -97,6 +99,9 @@ func (r Rules) Tree() *dynvalue.Object {
 		tree.Set("savedLooks", stringsArray(r.Looks))
 	}
 	// Способ по референсам пишется только у такой попытки: записи остальных не меняются.
+	if r.Sheet != nil {
+		tree.Set("sheet", r.Sheet.Tree())
+	}
 	if r.References {
 		tree.Set("referencesMethod", true)
 		tree.Set("maxReferences", float64(r.MaxReferences))
@@ -115,6 +120,7 @@ func RulesFromTree(value any) Rules {
 	rules.Project, _ = dynvalue.Get(value, "project").(string)
 	rules.Manual = dynvalue.Get(value, "manualGeneration") == true
 	rules.Static = dynvalue.Get(value, "staticShot") == true
+	rules.Sheet = production.ReadSheet("", dynvalue.Get(value, "sheet"))
 	rules.References = dynvalue.Get(value, "referencesMethod") == true
 	rules.MaxReferences = int(dynvalue.ToNumber(dynvalue.Get(value, "maxReferences")))
 	if codes, ok := dynvalue.AsArray(dynvalue.Get(value, "referenceEntities")); ok {
@@ -320,6 +326,16 @@ func ParseProposal(raw string, rules Rules) (*dynvalue.Object, error) {
 	}
 	switch rules.Stage {
 	case "description":
+		if rules.Sheet != nil {
+			if err := keys(value, "schemaVersion", "stage", "description", "requestSeconds"); err != nil {
+				return nil, err
+			}
+			seconds, ok := value.Value("requestSeconds").(float64)
+			if !ok || !isText(value.Value("description")) {
+				return nil, errors.New(textDescriptionInvalid)
+			}
+			return value, CheckDuration(seconds, rules.WindowSeconds, rules.DurationRule)
+		}
 		if rules.References {
 			return value, parseReferences(value, rules)
 		}

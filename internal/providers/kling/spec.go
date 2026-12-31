@@ -225,6 +225,9 @@ func (a *Adapter) ValidateSpec(spec *toolrt.Dict) error {
 			}
 		}
 	}
+	if spec.Has("sheet") && (name != "image_to_video" || model != previewModel || len(items) != 1 || !slots["first_image"]) {
+		return valueError("Для съёмки по листу нужна Kling 4.5 Preview и один лист в первом кадре.")
+	}
 	return nil
 }
 

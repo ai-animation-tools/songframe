@@ -1,7 +1,7 @@
 import { commonTexts } from '@shared/texts/common';
 import { sourcesTexts } from '@shared/texts/sources';
 /** Сворачиваемая сущность объединяет общие правила и отдельные строки её изображений. */
-import { useState, type ReactElement } from 'react';
+import { useState, useRef, useEffect, type ReactElement } from 'react';
 import { Accordion, AccordionDetails, AccordionSummary, Alert, Box, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
@@ -33,6 +33,7 @@ export interface ReferenceSavedLook {
 
 interface Props {
   reference: ReferenceForm;
+  sheetAddition?: { key: number };
   kinds: SourceKind[];
   /** Планы с готовыми материалами, которые используют референс; undefined — не закреплён. */
   pinnedShots?: string[];
@@ -54,6 +55,7 @@ interface Props {
 
 export function ReferenceEditor({
   reference,
+  sheetAddition,
   kinds,
   pinnedShots,
   duplicateId,
@@ -74,6 +76,12 @@ export function ReferenceEditor({
   const [previewKey, setPreviewKey] = useState<number | null>(null);
   const previewIndex = reference.files.findIndex((file) => file.key === previewKey);
   const [expanded, setExpanded] = useState(!reference.files.length);
+  const card = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!sheetAddition) return;
+    setExpanded(true);
+    card.current?.scrollIntoView({ block: 'center' });
+  }, [sheetAddition]);
   const kind = kinds.find((item) => item.id === reference.kind)?.label ?? reference.kind;
   // Те же правила, что у проверки сохранения: ошибка видна у поля, а не только в общем списке в начале страницы.
   const nameError = reference.name.trim() ? null : sourcesTexts.nameRequired;
@@ -85,6 +93,7 @@ export function ReferenceEditor({
   const kindNotice = kindError ? null : kindChangeNotice(reference, kinds, pinnedShots);
   return (
     <Accordion
+      ref={card}
       variant="outlined"
       disableGutters
       expanded={expanded}

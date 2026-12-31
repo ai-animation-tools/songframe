@@ -5,11 +5,13 @@ go 1.26.0
 require github.com/wailsapp/wails/v3 v3.0.0
 
 require (
+	github.com/ai-animation-tools/frameduet v0.1.0
 	github.com/ulikunitz/xz v0.5.17
 	golang.org/x/image v0.45.0
 )
 
 require (
+	github.com/yarkovaleksei/go-desktop-kit v0.1.2 // indirect
 	golang.org/x/text v0.42.0 // indirect
 	gonum.org/v1/gonum v0.17.0 // indirect
 )
@@ -22,5 +24,5 @@ require (
 	github.com/mattn/go-colorable v0.1.14 // indirect
 	github.com/mattn/go-isatty v0.0.20 // indirect
 	github.com/microsoft/onnxruntime/go v0.0.0-20261103072813-19bcbb974285
-	golang.org/x/sys v0.48.0 // indirect
+	golang.org/x/sys v0.50.0 // indirect
 )

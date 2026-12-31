@@ -63,6 +63,7 @@ func RequestRules() mediaapi.RequestRules {
 			DraftModel: previewModel, FinalCommand: finalCommand,
 			Command:    "image_to_video",
 			FrameSlots: frameSlots,
+			Sheet:      &mediaapi.SheetRules{Models: []string{previewModel}, ValidatePNG: validateSheetPNG},
 			SpeechSlot: "audio_1",
 			// v3_0 по таблице цен дешевле v4_0, но не объявляет промежуточных кадров: план с
 			// тремя и больше опорами её отвергнет и получит v4_0.

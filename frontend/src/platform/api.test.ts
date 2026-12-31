@@ -22,6 +22,7 @@ function bindings(
     on?: (name: string, listener: (event: { data: unknown }) => void) => () => void;
     native?: Record<string, unknown>;
     projects?: Record<string, unknown>;
+    sheets?: Record<string, unknown>;
     sources?: Record<string, unknown>;
     timing?: Record<string, unknown>;
     savedLooks?: Record<string, unknown>;
@@ -46,6 +47,7 @@ function bindings(
     jobs: missing,
     projects: overrides.projects ? service(overrides.projects) : missing,
     timing: overrides.timing ? service(overrides.timing) : missing,
+    sheets: overrides.sheets ? service(overrides.sheets) : missing,
     sources: overrides.sources ? service(overrides.sources) : missing,
     savedLooks: overrides.savedLooks ? service(overrides.savedLooks) : missing,
     cast: missing,
@@ -604,4 +606,18 @@ it('передаёт поиск по промпту, совпадение и н�
   expect(Get).not.toHaveBeenCalled();
   await expect(api.promptLog.get('/клип', summary.id)).resolves.toEqual(record);
   expect(Get).toHaveBeenCalledWith('/клип', summary.id);
+});
+
+it('передаёт сеанс редактора, версию правки и экспорт без преобразования документа', async () => {
+  const image = { id: 'a', url: 'blob:example', fingerprint: 'v1', name: 'a.png', path: 'originals/a.png', width: 10, height: 20 };
+  const session = { document: '{}', generation: 3, hasDraft: true, originals: [image] };
+  const Save = vi.fn(async () => undefined);
+  const Export = vi.fn(async () => '/tmp/01.png');
+  const api = createApi(bindings({ sheets: { Open: async () => session, Import: async () => [image], Save, Export } }));
+  expect(await api.sheets.open('clip', 'open')).toEqual(session);
+  expect(await api.sheets.import('clip', 3, ['a.png'])).toEqual([image]);
+  await api.sheets.save('clip', 3, 2, '{}', true);
+  expect(Save).toHaveBeenCalledWith('clip', 3, 2, '{}', true);
+  expect(await api.sheets.export('clip', 'sheet.png', 'data', true)).toBe('/tmp/01.png');
+  expect(Export).toHaveBeenCalledWith('clip', 'sheet.png', 'data', true);
 });

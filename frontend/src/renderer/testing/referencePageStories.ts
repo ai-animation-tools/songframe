@@ -1,6 +1,7 @@
 /** Минимальные модели настоящих страниц: исходники и состав читаются локально, генерация использует общий цикл imageStories. */
 import type { AppState, CastFile, CastView, ScenarioImpactShot, SourceManifest, SourcesView } from '@shared/types';
 import type { EntityShotsView } from '@shared/scenario-workflow';
+import { sheetStoryApi } from './sheetStories';
 import { createSavedLooksModel, type SavedLooksStoryOptions } from './savedLooksStories';
 import { registerMediaProviderForTests } from '@shared/media-providers';
 import { TEST_PROVIDER, testProviderInfo } from '@shared/testing/media-provider';
@@ -277,6 +278,7 @@ export function referencePageOptions(page: 'sources' | 'cast', options: Referenc
       });
       const session = createStoryApi({
         ...images.api,
+        sheets: sheetStoryApi(),
         ...(options.savedLooks ? { savedLooks: createSavedLooksModel(options.savedLooks, () => savedManifest.references.map((ref) => ref.id)) } : {}),
         sources: {
           view: async (): Promise<SourcesView> => ({
@@ -317,11 +319,16 @@ export function referencePageOptions(page: 'sources' | 'cast', options: Referenc
                 prompt: null
               }))
             }));
-            // Картинки и их порядок остаются выбором кастинга; новое описание обновляет его проекцию.
+            // Как в withNewImages, добавляем в кастинг только новые файлы совпавшей по коду карточки.
             const nextCast = structuredClone(savedCast);
             for (const entity of nextCast.entities) {
               const ref = next.references.find((ref) => ref.id === entity.id);
-              if (ref) entity.appearance = ref.description;
+              if (!ref) continue;
+              entity.appearance = ref.description;
+              const incoming = input.references.find((item) => item.id === entity.id);
+              ref.files.forEach((file, index) => {
+                if (incoming?.files[index]?.sourcePath && !entity.images.includes(file.path)) entity.images.push(file.path);
+              });
             }
             savedManifest = next;
             savedCast = nextCast;

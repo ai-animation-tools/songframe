@@ -9,6 +9,8 @@ import AddIcon from '@mui/icons-material/Add';
 import CheckIcon from '@mui/icons-material/Check';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import { productionTexts } from '@shared/texts/production';
+import type { ShotFrameSource } from './ShotFrameDialog';
+import { SheetEditor } from './ReferenceSheet';
 import { ActionButton } from '../../../components/ActionButton';
 import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
 import { ImageGallery } from '../../../components/ImageGallery';
@@ -26,11 +28,13 @@ export function OwnDescriptionDialog({
   initial,
   limit,
   manual,
+  shotFrames,
   busy,
   error,
   onClose,
   onSave
 }: {
+  shotFrames?: ShotFrameSource;
   project: string;
   shot: string;
   /** Окно плана, секунды: подсказка к длительности запроса. */
@@ -50,6 +54,7 @@ export function OwnDescriptionDialog({
   const [images, setImages] = useState<string[]>([]);
   const [gallery, setGallery] = useState<{ paths: string[]; index: number } | null>(null);
   useEffect(() => {
+    if (initial.sheet) return;
     let cancelled = false;
     // Список референсов — удобство выбора; без него поле принимает уже указанные пути, а проверку выполнит Go.
     window.api.productionWorkflow
@@ -59,7 +64,7 @@ export function OwnDescriptionDialog({
     return () => {
       cancelled = true;
     };
-  }, [project, shot]);
+  }, [project, shot, initial.sheet]);
   const problem = draftProblem(draft, manual ? 1 : limit);
   const setFrame = (index: number, patch: Partial<OwnDescriptionDraft['frames'][number]>): void =>
     setDraft({ ...draft, frames: draft.frames.map((frame, at) => (at === index ? { ...frame, ...patch } : frame)) });
@@ -81,7 +86,7 @@ export function OwnDescriptionDialog({
     >
       <Stack spacing={2} sx={{ pt: 1 }}>
         <Typography variant="body2" color="text.secondary">
-          {texts.saveHint}
+          {draft.sheet ? productionTexts.sheet.saveHint : texts.saveHint}
         </Typography>
         {error ? (
           <Alert severity="error">
@@ -107,6 +112,17 @@ export function OwnDescriptionDialog({
             helperText={texts.requestSecondsHint({ window: windowSeconds.toFixed(2).replace('.', ',') })}
             value={draft.requestSeconds}
             onChange={(event) => setDraft({ ...draft, requestSeconds: event.target.value })}
+          />
+        ) : null}
+        {draft.sheet ? (
+          <SheetEditor
+            project={project}
+            shot={shot}
+            shotFrames={shotFrames}
+            original={initial.sheet}
+            sheet={draft.sheet}
+            busy={busy}
+            onChange={(sheet) => setDraft({ ...draft, sheet })}
           />
         ) : null}
         {draft.references ? (
@@ -135,7 +151,7 @@ export function OwnDescriptionDialog({
           </Stack>
         ) : null}
         {/* У попытки по референсам плана опор нет: frames пуст, заголовок опор не показывается. */}
-        {draft.references ? null : (
+        {draft.references || draft.sheet ? null : (
           <Box>
             <Typography variant="subtitle2">{texts.frames}</Typography>
             <Typography variant="body2" color="text.secondary">

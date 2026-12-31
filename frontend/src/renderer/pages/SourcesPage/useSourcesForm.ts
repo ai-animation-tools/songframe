@@ -28,6 +28,8 @@ export function useSourcesForm() {
   projectScope.current.update(project);
   const projectCurrent = projectScope.current.capture(project);
   const [refs, setRefs] = useState<ReferenceForm[]>([]);
+  // Экспорт можно направить в свёрнутую карточку. Повторный экспорт в неё тоже открывает результат.
+  const [sheetAddition, setSheetAddition] = useState<{ key: number }>();
   const latestRefs = useRef(refs);
   latestRefs.current = refs;
   const removing = useRef(new Set<number>());
@@ -254,11 +256,11 @@ export function useSourcesForm() {
       );
     }
   };
-  const addReference = (): void =>
-    setRefs((current) => [
-      ...current,
-      { key: nextKey(), id: '', kind: kinds[0]?.id ?? 'character', name: '', short_name: '', description: '', prompt: '', files: [] }
-    ]);
+  const addReference = (): number => {
+    const key = nextKey();
+    setRefs((current) => [...current, { key, id: '', kind: kinds[0]?.id ?? 'character', name: '', short_name: '', description: '', prompt: '', files: [] }]);
+    return key;
+  };
   const kindLabel = (id: ReferenceKind): string => kinds.find((k) => k.id === id)?.label ?? id;
   const removeKind = (id: string): void => {
     if (refs.some((r) => r.kind === id)) {
@@ -282,7 +284,7 @@ export function useSourcesForm() {
     setKinds((current) => [...current, { id, label: kindDialog.label.trim(), dir }]);
     setKindDialog(null);
   };
-  const appendFiles = (key: number, paths: string[]): void => {
+  const appendFiles = (key: number, paths: string[], view?: ReferenceView): void => {
     if (!paths.length) return;
     setRefs((current) =>
       current.map((r) =>
@@ -296,7 +298,7 @@ export function useSourcesForm() {
                   .map((p, index) => ({
                     key: nextKey(),
                     sourcePath: p,
-                    view: (r.files.length || index ? 'other' : 'full') as ReferenceView,
+                    view: view ?? ((r.files.length || index ? 'other' : 'full') as ReferenceView),
                     note: '',
                     prompt: ''
                   }))
@@ -305,6 +307,13 @@ export function useSourcesForm() {
           : r
       )
     );
+  };
+  // Выбор карточки не меняет форму до возврата экспортированных файлов. Вид «Лист» относится только к целому PNG.
+  const addSheetImages = (target: number | null, paths: string[], kind: 'sheet' | 'crops'): void => {
+    if (!paths.length || !projectCurrent()) return;
+    const key = target ?? addReference();
+    appendFiles(key, paths, kind === 'sheet' ? 'sheet' : undefined);
+    setSheetAddition({ key });
   };
   const addFiles = async (key: number): Promise<void> => {
     appendFiles(key, await window.api.dialog.pickFiles({ title: sourcesTexts.pickReferenceImagesTitle, filters: IMAGE_FILTER, multiple: true }));
@@ -488,7 +497,9 @@ export function useSourcesForm() {
       idea,
       ...textActions('idea', setIdea, sourcesTexts.pickIdeaTitle)
     },
+    addSheetImages,
     referencesProps: {
+      sheetAddition,
       refs,
       kinds,
       pinnedReferences: view?.pinnedReferences ?? {},

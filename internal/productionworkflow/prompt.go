@@ -81,6 +81,11 @@ func skillText(stage string, videoProvider, imageProvider any, method string) st
 // agentPrompt — промпт задания этапа stage: скилл и режим приложения output=proposal; у попытки
 // по референсам и попытки правки (method) — с их частью скилла и контракта.
 func agentPrompt(stage string, videoProvider, imageProvider any, method string) string {
+	if method == methodSheet {
+		instructions, _ := resources.SkillFile(resources.SkillScene, "references/sheet-video.md")
+		guide, _ := providers.SheetGuide(videoProvider)
+		return instructions + "\n\n" + guide + "\n\nРежим приложения: output=proposal, stage=" + stage + "."
+	}
 	text := skillText(stage, videoProvider, imageProvider, method) + "\n\nРежим приложения: output=proposal, stage=" + stage +
 		". Верни ровно один JSON без Markdown. Файлы не записывай; материалы клипа по путям из контекста можно открывать и смотреть. " + promptContract
 	switch method {
@@ -176,7 +181,13 @@ func agentContext(c *Context, input contextInput) string {
 	}
 	value.Set("description", input.description)
 	value.Set("prompt", input.prompt)
-	value.Set("keyframes", c.FramePrompts)
+	if c.SheetMethod && c.Sheet != nil {
+		sheet := c.Sheet.Tree()
+		sheet.Delete("sha256")
+		value.Set("sheet", sheet)
+	} else {
+		value.Set("keyframes", c.FramePrompts)
+	}
 	value.Set("speech", c.Speech.tree())
 	if input.lipSync == nil {
 		value.Set("lipSync", nil)

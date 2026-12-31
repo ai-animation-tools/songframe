@@ -461,7 +461,7 @@ export function EditVideoDialog({
               {shotFrames ? (
                 <ShotFrameButton
                   frame=""
-                  forEdit
+                  purpose="edit"
                   source={shotFrames}
                   disabled={busy || full}
                   disabledReason={busy ? texts.busyReason : texts.inputs.limit({ max })}

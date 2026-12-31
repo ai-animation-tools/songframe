@@ -1,3 +1,4 @@
+import { sheetStoryApi } from './sheetStories';
 /**
  * Локальная модель целой страницы «Производство»: снимок производства, задания и переходы ответов существуют только в памяти.
  * Выбор image original, утверждение опоры и приёмка комплекта остаются отдельными методами API, как в Go.
@@ -646,6 +647,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
                 : null;
         const manual = !!options.manual || chosen;
         // Как Go: после утверждённых опор и промпта следующий шаг — запрос, его собирает приложение без агента.
+        const bySheet = pkg?.generationMethod === 'sheet';
         const byReferences = pkg?.generationMethod === 'references';
         const byEdit = pkg?.generationMethod === 'edit';
         const refsApproved = !!pkg?.references?.length && pkg.references.every((reference) => reference.approved);
@@ -655,13 +657,14 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
           !pkg.request &&
           !pkg.pendingDecision &&
           !!pkg.prompt?.approved &&
-          (byEdit ? true : byReferences ? refsApproved : pkg.keyframes.length > 0 && pkg.keyframes.every((frame) => frame.approved));
+          (byEdit || bySheet ? true : byReferences ? refsApproved : pkg.keyframes.length > 0 && pkg.keyframes.every((frame) => frame.approved));
         // Как Go: референсы меняются после утверждения описания и до видеопромпта.
         const referencesEditable = byReferences && !pkg?.pendingDecision && !pkg?.prompt?.approved && !pkg?.request;
         const framesApproved = !!pkg?.keyframes.length && pkg.keyframes.every((frame) => frame.approved);
         // Как Go (StageFor): после утверждённых опор, референсов или у правки без вопроса следующий этап — видеопромпт;
         // у новой попытки с теми же опорами так ждёт утверждения перенесённый текст.
-        const promptNext = (byReferences ? refsApproved : byEdit || framesApproved) && !pkg?.pendingDecision && !pkg?.prompt?.approved && !pkg?.request;
+        const promptNext =
+          (byReferences ? refsApproved : byEdit || bySheet || framesApproved) && !pkg?.pendingDecision && !pkg?.prompt?.approved && !pkg?.request;
         // Как Go: утверждённый видеопромпт дорабатывается агентом, пока запрос не отправлен, — и при вопросе об отправке
         // подготовленного запроса; до принятия предложения промпт и запрос остаются.
         const promptRevision =
@@ -673,6 +676,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
         return workflowView({
           ...(options.references ? { referencesAvailable: true } : {}),
           ...(promptNext ? { nextStage: 'prompt' as const, canContinue: true } : {}),
+          ...(bySheet ? { generationMethod: 'sheet' as const, sheet: pkg.sheet } : {}),
           ...(byReferences ? { generationMethod: 'references' as const, canEditReferences: referencesEditable } : {}),
           ...(byEdit ? { generationMethod: 'edit' as const, canRevise: !!pkg?.prompt && !pkg.request } : {}),
           ...(options.edit ? { editAvailable: true } : {}),
@@ -738,6 +742,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             unknown: item.request?.creditsConsumed == null
           }));
       const session = createStoryApi({
+        sheets: sheetStoryApi(),
         animatic: fragment.overrides.animatic,
         // Имена сущностей на карточках референсов берутся из кастинга проекта.
         ...(options.references || options.edit
@@ -887,7 +892,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             }
             if (pending.stage === 'description_review' && verdict === 'approve') {
               pkg.decision = { stage: pending.stage, verdict, note, at: DATE };
-              pkg.stage = 'keyframes_review';
+              pkg.stage = pkg.sheet ? 'description_review' : 'keyframes_review';
               ask(shot, pkg, null);
               pkg.stageLabel = 'Описание утверждено';
               shot.stageLabel = pkg.stageLabel;
@@ -1331,8 +1336,8 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
           // Запуск агента здесь не моделируется: фиксируется только действие и способ новой попытки, как их принял бы Go.
           start: async (input) => {
             model.attemptStarts = [...model.attemptStarts, `${input.action}:${input.method ?? 'по умолчанию'}`];
-            const { action, note, stage, keyframes, looks, method } = input;
-            model.lastStartParameters = JSON.stringify({ action, note, stage, keyframes, looks, method });
+            const { action, note, stage, keyframes, looks, method, sheet } = input;
+            model.lastStartParameters = JSON.stringify({ action, note, stage, keyframes, looks, method, sheet });
             publish();
             return workflowSnapshot(input.project, input.shot, input.packageDir);
           },
@@ -1547,8 +1552,10 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
               model: chosen,
               parameters: { duration: pkg.timing?.request_seconds ?? 5, ...parameters, ...(change?.resolution ? { resolution: change.resolution } : {}) },
               ...(change?.resolution === '480p' ? { draft: {} } : {}),
-              inputs:
-                pkg.generationMethod === 'edit'
+              ...(pkg.sheet ? { sheet: { ...pkg.sheet, path: 'inputs/story-image.png' } } : {}),
+              inputs: pkg.sheet
+                ? [{ slot: 'first_image', role: 'first', path: 'inputs/story-image.png', imagePath: requestDir + '/inputs/story-image.png' }]
+                : pkg.generationMethod === 'edit'
                   ? [
                       { slot: 'video_1', role: 'Исходное видео правки', path: 'inputs/01.mp4', imagePath: STORY_VIDEO_PATH },
                       ...(pkg.references ?? []).map((reference, index) => ({
@@ -1722,7 +1729,8 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
               await approveOwn(pkg.dir);
               return workflowSnapshot(input.project, input.shot, pkg.dir);
             }
-            if (input.keyframes.at(-1)?.timeSeconds !== input.requestSeconds) throw new Error('Последняя опора должна стоять в конце запроса.');
+            const frames = 'keyframes' in input ? input.keyframes : [];
+            if ('keyframes' in input && frames.at(-1)?.timeSeconds !== input.requestSeconds) throw new Error('Последняя опора должна стоять в конце запроса.');
             const existing = input.packageDir ? shot.packages.find((item) => item.dir === input.packageDir) : undefined;
             const relative = `plan/batches/${shot.id}-attempt-0${shot.packages.length + 1}`;
             const pkg =
@@ -1738,19 +1746,25 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             pkg.stageLabel = 'Описание на согласовании';
             pkg.description = input.description;
             pkg.timing = pkg.timing ? { ...pkg.timing, request_seconds: input.requestSeconds } : pkg.timing;
-            pkg.keyframes = input.keyframes.map((frame) => ({
+            if ('sheet' in input) {
+              if ((!existing && input.method !== 'sheet') || !input.sheet.path || pkg.request) throw new Error('Проверьте лист перед сохранением.');
+              pkg.generationMethod = 'sheet';
+              pkg.sheet = { ...input.sheet, path: pkg.dir + '/story-image.png' };
+              if (pkg.prompt) pkg.prompt.approved = false;
+            }
+            pkg.keyframes = frames.map((frame) => ({
               id: frame.id,
               role: frame.role,
               time_seconds: frame.timeSeconds,
               imagePath: null,
               approved: false
             }));
-            ownFramePrompts.set(pkg.dir, input.keyframes);
+            ownFramePrompts.set(pkg.dir, frames);
             if (!existing) shot.packages = [...shot.packages, pkg];
             shot.state = 'progress';
             ask(shot, pkg, { stage: 'description_review', question: 'Утвердить описание?', options: ['approve', 'revise'], asked_at: DATE });
             shot.stageLabel = pkg.stageLabel;
-            model.ownSaves = [...model.ownSaves, `${input.description} (${input.keyframes.length})`];
+            model.ownSaves = [...model.ownSaves, `${input.description} (${'sheet' in input ? 'sheet' : frames.length})`];
             publish();
             await approveOwn(pkg.dir);
             return workflowSnapshot(input.project, input.shot, pkg.dir);

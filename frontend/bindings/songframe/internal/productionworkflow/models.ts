@@ -9,6 +9,9 @@ import * as json$0 from "../../../encoding/json/models.js";
 import * as agents$0 from "../agents/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as production$0 from "../production/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as viewframe$0 from "../viewframe/models.js";
 
 /**
@@ -183,6 +186,7 @@ export interface FrameReferences {
  * выбранная попытка; пусто — новая попытка с описанием, её способ — Method (как у запуска агента).
  */
 export interface OwnInput {
+    "sheet"?: production$0.Sheet | null;
     "project": string;
     "shot": string;
     "packageDir"?: string;
@@ -310,6 +314,7 @@ export interface RequestParameter {
  * обычные правила Start. Указатель Looks различает отсутствие выбора и явно пустой список.
  */
 export interface RetryInput {
+    "sheet"?: production$0.Sheet | null;
     "action": string;
     "note"?: string | null;
     "stage"?: string | null;
@@ -333,6 +338,7 @@ export interface ShotFrame {
  * замечанием) или continue (следующий этап пакета); Stage — явный этап, nil — по пакету.
  */
 export interface StartInput {
+    "sheet"?: production$0.Sheet | null;
     "project": string;
     "shot": string;
     "packageDir"?: string;
@@ -367,6 +373,10 @@ export interface StartInput {
  * подготовки. Документы проекта (план опор, ID опор, предложение) отдаются JSON как есть.
  */
 export interface View {
+    "sheetAvailable"?: boolean;
+    "sheetReason"?: string;
+    "sheetModel"?: string;
+    "sheet"?: production$0.Sheet | null;
     "project": string;
     "shot": string;
 

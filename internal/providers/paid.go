@@ -284,6 +284,8 @@ type PaidInput struct {
 	FrameID        string
 	// SavedLooks — образы сущностей запроса после подстановки меток промпта; пусто — без образов.
 	SavedLooks []mediaapi.SavedLookUse
+	// Sheet — снимок назначения панелей и применённого файла попытки.
+	Sheet *dynvalue.Object
 }
 
 // model — объявление модели, разобранное для проверки запроса.
@@ -446,8 +448,6 @@ func normalizeInputs(rules mediaapi.RequestRules, input PaidInput, item model) (
 	return result, nil
 }
 
-var projectRatio = regexp.MustCompile(`^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$`)
-
 // frameMatchesProject — пропорции начального кадра должны совпадать с настройкой проекта «W:H»,
 // иначе ролик выйдет другого формата. Настройка не в виде «W:H» не проверяется.
 func frameMatchesProject(path, name string, expected any) error {
@@ -455,18 +455,15 @@ func frameMatchesProject(path, name string, expected any) error {
 	if !ok {
 		return nil
 	}
-	ratio := projectRatio.FindStringSubmatch(dynvalue.Trim(text))
-	if ratio == nil {
+	ratio, ok := mediaapi.ParseFrameRatio(text)
+	if !ok {
 		return nil
 	}
 	width, height, ok := mediafile.Dimensions(path)
 	if !ok {
 		return errors.New(textUnreadableInitialFrame(path))
 	}
-	left, _ := strconv.ParseFloat(ratio[1], 64)
-	right, _ := strconv.ParseFloat(ratio[2], 64)
-	wanted := left / right
-	if math.Abs(float64(width)/float64(height)-wanted)/wanted > 0.01 {
+	if !ratio.Matches(width, height) {
 		return errors.New(textInitialFrameRatioMismatch(width, height, text, name))
 	}
 	return nil
@@ -1112,6 +1109,9 @@ func (p *PaidMedia) Prepare(ctx context.Context, input PaidInput, caps mediaapi.
 	spec.Set("outputs", float64(input.Outputs))
 	spec.Set("inputs", &dynvalue.Array{Items: inputs})
 	spec.Set("prompt_file", "prompt.txt")
+	if input.Sheet != nil {
+		spec.Set("sheet", input.Sheet)
+	}
 	if len(input.SavedLooks) > 0 {
 		looks := make([]any, len(input.SavedLooks))
 		for index, use := range input.SavedLooks {

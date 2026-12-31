@@ -141,6 +141,10 @@ function currentStep(shot: ShotProduction, pkg: PackageView | null, workflow: Pr
   const descriptionAccepted = pkg.decision?.stage === 'description_review' && pkg.decision.verdict === 'approve';
   // Правка начинается с видеопромпта: «Правка» — окно, из которого попытка создана, и на шаге только просмотр.
   if (editAttempt(pkg)) return pkg.prompt?.approved ? 'request' : 'prompt';
+  if (pkg.generationMethod === 'sheet') {
+    if (stage === 'description_review' && !descriptionAccepted) return 'description';
+    return pkg.prompt?.approved ? 'request' : 'prompt';
+  }
   if (referencesAttempt(pkg)) {
     const references = pkg.references ?? [];
     if ((stage === 'description_review' && !descriptionAccepted) || !references.length) return 'description';
@@ -184,6 +188,7 @@ function stepSummary(key: PlanStepKey, pkg: PackageView | null, manual: boolean)
     case 'edit':
       return editSummary(pkg);
     case 'description':
+      if (pkg?.generationMethod === 'sheet') return texts.descriptionSheetSummary(pkg.timing?.request_seconds);
       return referencesAttempt(pkg)
         ? texts.descriptionReferencesSummary({ references: pkg?.references?.length ?? 0, seconds: pkg?.timing?.request_seconds })
         : texts.descriptionSummary({ frames, seconds: pkg?.timing?.request_seconds });
@@ -294,11 +299,13 @@ export function planPath(
   pkg: PackageView | null,
   workflow: ProductionWorkflowView | null,
   newAttempt = false,
-  receiving = false
+  receiving = false,
+  sheetSelected = false
 ): PlanPath {
   const manual = manualGeneration(pkg, workflow);
   const own = ownVideoAttempt(pkg);
   const byReferences = referencesAttempt(pkg);
+  const bySheet = pkg ? pkg.generationMethod === 'sheet' : sheetSelected || !!workflow?.sheet;
   const byEdit = editAttempt(pkg);
   // Финал заказывают по готовой работе. У него нет шагов изменения исходной постановки и промпта.
   const keys: PlanStepKey[] = pkg?.request?.finalSource
@@ -307,19 +314,21 @@ export function planPath(
       ? ['request', 'result']
       : byEdit
         ? ['edit', 'prompt', 'request', 'generation', 'result']
-        : byReferences
-          ? ['description', 'references', 'prompt', 'request', 'generation', 'result']
-          : shot.staticShot
-            ? ['description', 'frames', 'assemble', 'result']
-            : [
-                'description',
-                'frames',
-                'prompt',
-                ...(shot.lipsync ? (['speech'] as const) : []),
-                'request',
-                ...(manual ? [] : (['generation'] as const)),
-                'result'
-              ];
+        : bySheet
+          ? ['description', 'prompt', 'request', 'generation', 'result']
+          : byReferences
+            ? ['description', 'references', 'prompt', 'request', 'generation', 'result']
+            : shot.staticShot
+              ? ['description', 'frames', 'assemble', 'result']
+              : [
+                  'description',
+                  'frames',
+                  'prompt',
+                  ...(shot.lipsync ? (['speech'] as const) : []),
+                  'request',
+                  ...(manual ? [] : (['generation'] as const)),
+                  'result'
+                ];
   const current = currentStep(shot, pkg, workflow, newAttempt);
   const index = keys.indexOf(current);
   const finished = current === 'result' && (pkg ? pkg.stage === 'accepted' : !!shot.asset);
@@ -335,11 +344,13 @@ export function planPath(
             ? texts.after.manual
             : shot.staticShot && key === 'result'
               ? texts.after.staticResult
-              : byReferences && key === 'prompt'
-                ? texts.after.promptByReferences
-                : byEdit && key === 'prompt'
-                  ? texts.after.promptByEdit
-                  : texts.after[key]
+              : bySheet && key === 'prompt'
+                ? texts.after.references
+                : byReferences && key === 'prompt'
+                  ? texts.after.promptByReferences
+                  : byEdit && key === 'prompt'
+                    ? texts.after.promptByEdit
+                    : texts.after[key]
           : status === 'done' || (key === 'frames' && !!pkg?.keyframes.length) || (key === 'references' && !!pkg?.references?.length)
             ? stepSummary(key, pkg, manual)
             : null

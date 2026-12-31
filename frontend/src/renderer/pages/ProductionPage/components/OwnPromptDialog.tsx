@@ -13,6 +13,8 @@ import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
 import { LinkedText } from '../../../components/LinkedText';
 import { insertPromptMark, insertSavedLookMark } from '@shared/saved-looks';
 import { promptOverLimit } from '../promptLimit';
+import type { ProductionSheet } from '@shared/production-workflow';
+import { ReferenceSheet } from './ReferenceSheet';
 import { SavedLookMarks } from './SavedLookMarks';
 
 const texts = productionTexts.ownPromptDialog;
@@ -31,6 +33,7 @@ export function OwnPromptDialog({
   limit,
   inputMarks,
   looksMethod,
+  sheet,
   busy,
   error,
   onClose,
@@ -46,6 +49,7 @@ export function OwnPromptDialog({
   inputMarks?: { mark: string; label: string; hint: string }[];
   busy: boolean;
   /** Способ попытки для статусов образов героев: у правки — 'edit'; без него — по опорам. */
+  sheet?: ProductionSheet;
   looksMethod?: 'references' | 'edit';
   /** Отказ Go последней попытки сохранения: окно остаётся открытым для исправления. */
   error: string | null;
@@ -92,7 +96,7 @@ export function OwnPromptDialog({
     >
       <Stack spacing={2} sx={{ pt: 1 }}>
         <Typography variant="body2" color="text.secondary">
-          {texts.saveHint}
+          {sheet ? productionTexts.sheet.promptHint : texts.saveHint}
         </Typography>
         {error ? (
           <Alert severity="error">
@@ -114,7 +118,7 @@ export function OwnPromptDialog({
             </Box>
           </Stack>
         ) : null}
-        <SavedLookMarks project={project} shot={shot} onInsert={insertMark} method={looksMethod} />
+        {sheet ? <ReferenceSheet sheet={sheet} /> : <SavedLookMarks project={project} shot={shot} onInsert={insertMark} method={looksMethod} />}
         <TextField
           inputRef={field}
           label={texts.prompt}

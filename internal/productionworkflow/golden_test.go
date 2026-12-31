@@ -168,10 +168,11 @@ var (
 )
 
 // goldenFields убирает поля вида, которых нет в эталоне и которые служат только интерфейсу
-// (NextStage, ReplaceFrame): остальной вид сверяется с эталоном как есть.
+// (NextStage, ReplaceFrame и доступность листа, проверенная в TestSheetAttempt): остальной вид сверяется с эталоном как есть.
 func goldenFields(value any) any {
 	if view, ok := value.(View); ok {
 		view.NextStage, view.ReplaceFrame = nil, nil
+		view.SheetAvailable, view.SheetModel, view.SheetReason = false, "", ""
 		return view
 	}
 	return value

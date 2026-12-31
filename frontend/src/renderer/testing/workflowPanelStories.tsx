@@ -85,6 +85,7 @@ export type WorkflowPanelMode =
   | 'readFailure'
   | 'ready'
   | 'readyPrompt'
+  | 'sheetPrompt'
   | 'applyFailure'
   | 'invalid'
   | 'stale'
@@ -185,7 +186,7 @@ export function workflowPanelOptions(mode: WorkflowPanelMode = 'empty', generate
       const snapshot = () => structuredClone(model.view);
       const initial = (): ProductionWorkflowView => {
         const ready = ['ready', 'applyFailure', 'invalid', 'stale', 'refused', 'conflicts'].includes(mode);
-        const hasPackage = ['revision', 'paid', 'frames', 'next', 'originChanged', 'readyPrompt'].includes(mode);
+        const hasPackage = ['revision', 'paid', 'frames', 'next', 'originChanged', 'readyPrompt', 'sheetPrompt'].includes(mode);
         const view = workflowView({ packageDir: hasPackage ? WORKFLOW_STORY_PACKAGE : null, imageProvider: TEST_AGENT_PROVIDER });
         if (ready) {
           view.canPrepare = mode === 'invalid' || mode === 'refused' || mode === 'conflicts';
@@ -201,10 +202,16 @@ export function workflowPanelOptions(mode: WorkflowPanelMode = 'empty', generate
           );
           view.job = workflowAgentJob({ status: 'completed', exitCode: 0 });
         }
-        if (mode === 'readyPrompt') {
+        if (mode === 'readyPrompt' || mode === 'sheetPrompt') {
           view.canPrepare = false;
           view.stage = 'keyframes_review';
           view.proposal = workflowProposal('prompt');
+          if (mode === 'sheetPrompt') {
+            view.generationMethod = 'sheet';
+            view.sheet = { path: STORY_IMAGE_PATH, notes: 'Слева — место.' };
+            view.stage = 'description_review';
+            view.proposal.after = { stage: 'prompt', schemaVersion: 1, prompt: 'A man at the gate.', translation: 'Мужчина у ворот.' };
+          }
           view.job = workflowAgentJob({ id: view.proposal.jobId, status: 'completed', exitCode: 0 });
         }
         if (mode === 'manual') Object.assign(view, { manual: true, singleFrame: true });

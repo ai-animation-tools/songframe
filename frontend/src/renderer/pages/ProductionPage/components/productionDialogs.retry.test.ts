@@ -92,7 +92,21 @@ describe('Производство: точный повтор задания', (
     harness.unmount();
     harness = new HookHarness();
     propsOf(draw(), AgentJobCard).onRetry!(view.job!);
-    expect(start).toHaveBeenCalledExactlyOnceWith(action, 'Сохранённое указание', 3, ['pilot'], 'keyframes', 'description');
+    expect(start).toHaveBeenCalledExactlyOnceWith({
+      action,
+      note: 'Сохранённое указание',
+      keyframes: 3,
+      looks: ['pilot'],
+      method: 'keyframes',
+      stage: 'description'
+    });
+    expect(beforePrepare).not.toHaveBeenCalled();
+  });
+  it('повтор подготовки по листу использует сохранённый PNG без повторного выбора образов', () => {
+    const sheet = { path: '/mock/лист.png', notes: 'Фон справа.' };
+    view.retry = { action: 'prepare', method: 'sheet', sheet };
+    propsOf(draw(), AgentJobCard).onRetry!(view.job!);
+    expect(start).toHaveBeenCalledExactlyOnceWith({ action: 'prepare', method: 'sheet', sheet });
     expect(beforePrepare).not.toHaveBeenCalled();
   });
   it('прежнее предложение снова спрашивает образы до запуска описания', () => {
@@ -101,7 +115,7 @@ describe('Производство: точный повтор задания', (
     expect(start).not.toHaveBeenCalled();
     expect(beforePrepare).toHaveBeenCalledOnce();
     beforePrepare.mock.calls[0][0](['pilot']);
-    expect(start).toHaveBeenCalledWith('prepare', undefined, 0, ['pilot'], undefined);
+    expect(start).toHaveBeenCalledWith({ action: 'prepare', note: undefined, keyframes: 0, looks: ['pilot'], method: undefined, sheet: undefined });
   });
   it('повтор опоры ждёт обычного подтверждения и допускает отмену', () => {
     view.imageProvider = TEST_AGENT_PROVIDER;
@@ -268,7 +282,14 @@ describe('Возврат замечания к предложению', () => {
     expect(launch).not.toHaveBeenCalled();
     propsOf(panel(), AgentButton, (props) => props.children === productionTexts.productionWorkflowPanel.revise).onClick!({} as never);
     await settle();
-    expect(launch).toHaveBeenCalledExactlyOnceWith('revise', note.trim(), undefined, undefined, undefined);
+    expect(launch).toHaveBeenCalledExactlyOnceWith({
+      action: 'revise',
+      note: note.trim(),
+      keyframes: undefined,
+      looks: undefined,
+      method: undefined,
+      sheet: undefined
+    });
     expect(field().value).toBe(note);
     expect(field('second').value).toBe('Новое замечание');
   });

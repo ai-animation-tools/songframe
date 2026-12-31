@@ -21,6 +21,14 @@ describe('своё описание плана', () => {
     expect(initialDraft({ description: '', requestSeconds: 7, framePrompts: [], window: 5.5, manual: true }).frames).toHaveLength(1);
   });
 
+  it('по листу передаёт PNG, назначение панелей и длительность без фиктивной опоры', () => {
+    const sheet = { path: '/mock/лист.png', notes: 'Справа — герой.' };
+    const input = initialDraft({ description: 'Герой уходит.', requestSeconds: null, window: 5.5, manual: false, framePrompts: [], sheet });
+    expect(input.frames).toEqual([]);
+    expect(draftProblem(input, 0)).toBeNull();
+    expect(ownText(input)).toEqual({ stage: 'description', description: input.description, requestSeconds: 6, sheet });
+  });
+
   it('выводит ID, роли и границы опор из порядка', () => {
     expect(ownText(draft(['', '2.5', '']))).toEqual({
       stage: 'description',

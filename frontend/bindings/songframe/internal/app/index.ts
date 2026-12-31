@@ -28,6 +28,7 @@ import * as SavedLooksService from "./savedlooksservice.js";
 import * as ScenarioService from "./scenarioservice.js";
 import * as ScenarioWorkflowService from "./scenarioworkflowservice.js";
 import * as SchemesService from "./schemesservice.js";
+import * as SheetsService from "./sheetsservice.js";
 import * as ShellService from "./shellservice.js";
 import * as SourcesService from "./sourcesservice.js";
 import * as SpendService from "./spendservice.js";
@@ -63,6 +64,7 @@ export {
     ScenarioService,
     ScenarioWorkflowService,
     SchemesService,
+    SheetsService,
     ShellService,
     SourcesService,
     SpendService,
@@ -93,6 +95,9 @@ export type {
     SavedLookInput,
     SavedLooksView,
     ScenarioView,
+    SheetImport,
+    SheetOriginal,
+    SheetWorkspace,
     ShotLook,
     ShotLooksView
 } from "./models.js";

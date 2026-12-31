@@ -82,7 +82,9 @@ function OwnDescriptionStory({ manual = false, limit = 4, rejectFirst = false, i
               `${text.description} | ${text.requestSeconds} с | ${
                 'keyframes' in text
                   ? text.keyframes.map((frame) => `${frame.id}/${frame.role}/${frame.timeSeconds}/${frame.referencePaths.length}`).join(', ')
-                  : text.references.join(', ')
+                  : 'sheet' in text
+                    ? text.sheet.notes
+                    : text.references.join(', ')
               }`
             );
             setOpen(false);
@@ -96,7 +98,9 @@ function OwnDescriptionStory({ manual = false, limit = 4, rejectFirst = false, i
   );
 }
 
-const options = (): StoryOptions => ({ createApi: () => createStoryApi({ productionWorkflow: { referenceImages: async () => [...REFERENCES] } }) });
+const options = (): StoryOptions => ({
+  createApi: () => createStoryApi({ dialog: { pickFiles: async () => [] }, productionWorkflow: { referenceImages: async () => [...REFERENCES] } })
+});
 
 const meta = {
   title: 'Производство/Описание/Своё описание',
@@ -261,5 +265,21 @@ export const References: Story = {
     await waitFor(() => expect(save(context)).toBeEnabled());
     await userEvent.click(save(context));
     await waitFor(() => expect(screen.getByTestId('own-saved')).toHaveTextContent(`Герой подходит к воротам. | 6 с | ${REFERENCES[1]}, ${REFERENCES[0]}`));
+  }
+};
+
+export const SheetCancel: Story = {
+  name: 'По листу · отмена замены PNG сохраняет описание и назначение',
+  args: {
+    initial: { description: 'Герой проходит под аркой.', requestSeconds: '6', frames: [], sheet: { path: '/mock/story-frame-a.png', notes: 'Слева — арка.' } }
+  },
+  play: async (context) => {
+    const body = within(await dialog(context));
+    await userEvent.click(body.getByRole('button', { name: productionTexts.sheet.replace }));
+    await expect(body.getByAltText(productionTexts.sheet.label)).toHaveAttribute('src', expect.stringContaining('story-frame-a.png'));
+    await expect(body.getByLabelText(productionTexts.sheet.notes)).toHaveValue('Слева — арка.');
+    await expect(body.queryByText(texts.frames)).not.toBeInTheDocument();
+    await userEvent.click(save(context));
+    await waitFor(() => expect(screenOf(context).getByTestId('own-saved')).toHaveTextContent('Герой проходит под аркой. | 6 с | Слева — арка.'));
   }
 };

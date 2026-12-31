@@ -324,6 +324,39 @@ export interface ScenarioView {
 }
 
 /**
+ * SheetImport дополняет данные просмотра записью для документа редактора.
+ */
+export interface SheetImport {
+    "id": string;
+    "url": string;
+    "fingerprint": string;
+    "name": string;
+    "path": string;
+    "width": number;
+    "height": number;
+}
+
+/**
+ * SheetOriginal связывает идентификатор оригинала с копией в рабочей библиотеке.
+ */
+export interface SheetOriginal {
+    "id": string;
+    "url": string;
+    "fingerprint": string;
+}
+
+/**
+ * SheetWorkspace передаёт документ FrameDuet без преобразования в формат клипа.
+ * Адреса рабочих копий живут только до открытия следующего документа.
+ */
+export interface SheetWorkspace {
+    "document": string;
+    "originals": SheetOriginal[];
+    "hasDraft": boolean;
+    "generation": number;
+}
+
+/**
  * ShotLook — герой «В кадре» плана и его образ: по ним окно своего видеопромпта предлагает
  * метки героев с образами.
  */

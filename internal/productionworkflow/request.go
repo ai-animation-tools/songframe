@@ -238,6 +238,15 @@ func (w *Workflow) buildRequest(ctx context.Context, c *Context, change *Request
 	if rules == nil {
 		return "", errors.New(textChooseVideoProvider())
 	}
+	if c.SheetMethod && rules.Sheet != nil && rules.Sheet.ValidatePNG != nil {
+		data, err := os.ReadFile(filepath.Join(c.Project, c.Sheet.Path))
+		if err != nil {
+			return "", errors.New(textSheetMissing)
+		}
+		if err := rules.Sheet.ValidatePNG(data, dynvalue.ToString(settings.Value("aspect_ratio"))); err != nil {
+			return "", err
+		}
+	}
 	caps := media.Capabilities(ctx, c.Project)
 	_, looksSupported := media.SavedLooks()
 	draft, err := requestDraft(c, media.Paid, settings, caps, change, looksSupported)
@@ -314,6 +323,15 @@ func (w *Workflow) videoMedia(c *Context) (*providers.PaidMedia, *dynvalue.Objec
 // requestInputs — входы запроса: утверждённые опоры по порядку плана в слотах кадров адаптера и,
 // у речевого плана, точный WAV пакета в звуковом слоте. Пути — от проекта.
 func requestInputs(c *Context, rules *mediaapi.VideoRules, lipSync bool) ([]providers.PaidInputItem, error) {
+	if c.SheetMethod {
+		if rules.Sheet == nil || lipSync {
+			return nil, errors.New("Для этого плана недоступна съёмка по листу.")
+		}
+		if c.Sheet == nil {
+			return nil, errors.New(textSheetMissing)
+		}
+		return []providers.PaidInputItem{{Flag: "input", Slot: rules.FrameSlots(1)[0], Path: c.Sheet.Path, Role: "Лист"}}, nil
+	}
 	if c.ReferencesMethod {
 		return referenceInputs(c, rules.References)
 	}
@@ -413,6 +431,12 @@ func requestSelection(c *Context, paid providers.Paid, settings *dynvalue.Object
 	if model, isString := settings.Value("model").(string); isString {
 		preferred = dynvalue.Trim(model)
 	}
+	if c.SheetMethod {
+		models, preferred = rules.Sheet.Models, ""
+		if _, reason := sheetCatalogModel(rules, caps); reason != "" {
+			return providers.PaidInput{}, caps, nil, errors.New(reason)
+		}
+	}
 	if c.ReferencesMethod {
 		// Модель проекта выбрана для запроса по опорам; по референсам автоматическая сборка берёт
 		// только модели режима, остальные модели команды — выбор пользователя в «Изменить».
@@ -446,11 +470,14 @@ func requestSelection(c *Context, paid providers.Paid, settings *dynvalue.Object
 	ordered := caps
 	ordered.Models = []mediaapi.Model{}
 	for _, item := range caps.Models {
-		// У правки и в «Изменить» только модели режима: другая модель берёт видео лишь образцом.
-		inMode := slices.Contains(models, item.ID)
-		if change == nil && (!c.ReferencesMethod && !c.EditMethod || inMode) || change != nil && item.ID == preferred && (!c.EditMethod || inMode) {
-			ordered.Models = append(ordered.Models, item)
+		// У листа и правки даже ручной выбор ограничен моделями режима.
+		if change != nil && item.ID != preferred {
+			continue
 		}
+		if (c.SheetMethod || c.EditMethod || (c.ReferencesMethod && change == nil)) && !slices.Contains(models, item.ID) {
+			continue
+		}
+		ordered.Models = append(ordered.Models, item)
 	}
 	slices.SortStableFunc(ordered.Models, func(a, b mediaapi.Model) int { return modelRank(models, a.ID) - modelRank(models, b.ID) })
 	constraint := &providers.DurationConstraint{WindowSeconds: c.Window, Rule: dynvalue.ToString(c.DurationRule)}
@@ -474,6 +501,9 @@ func requestSelection(c *Context, paid providers.Paid, settings *dynvalue.Object
 		Project: c.Project, Shot: c.Shot, Kind: mediaproviders.Video, Command: command, PreferredModel: &preferred,
 		DurationConstraint: constraint, RequiredParameters: required, ProjectOptions: options, Inputs: inputs, Outputs: 1, Prompt: prompt,
 	}
+	if c.SheetMethod {
+		input.Sheet, _ = c.workflowValue("sheet").(*dynvalue.Object)
+	}
 	return input, ordered, func(item mediaapi.Model) *dynvalue.Object {
 		defaults := rules.Defaults
 		if c.ReferencesMethod {
@@ -482,7 +512,7 @@ func requestSelection(c *Context, paid providers.Paid, settings *dynvalue.Object
 		if c.EditMethod {
 			defaults = rules.Edit.Defaults
 		}
-		parameters := videoParameters(paid.Rules, defaults, item, settings, requestSeconds, inputs)
+		parameters := videoParameters(paid.Rules, defaults, item, settings, requestSeconds, input)
 		if change != nil {
 			for name, value := range change.Parameters {
 				parameters.Set(name, fromJSON(value))
@@ -504,11 +534,12 @@ func modelRank(models []string, id string) int {
 // пропорции проекта, если модель их объявляет (пропорции, которые задаёт начальный кадр, не
 // передаются: с настройкой сверяется сам кадр), и значения единого плана адаптера (defaults —
 // режима по опорам или по референсам).
-func videoParameters(rules mediaapi.RequestRules, defaults []mediaapi.ParameterDefault, item mediaapi.Model, settings *dynvalue.Object, requestSeconds any, inputs []providers.PaidInputItem) *dynvalue.Object {
+func videoParameters(rules mediaapi.RequestRules, defaults []mediaapi.ParameterDefault, item mediaapi.Model, settings *dynvalue.Object, requestSeconds any, input providers.PaidInput) *dynvalue.Object {
 	arguments := modelArguments(item)
 	parameters := dynvalue.NewObject()
 	parameters.Set("duration", requestSeconds)
-	frame := rules.FrameDefined != nil && slices.ContainsFunc(inputs, func(entry providers.PaidInputItem) bool { return rules.FrameDefined.Slots.MatchString(entry.Slot) })
+	// Для листа инструкция требует явно задать пропорции полотна.
+	frame := input.Sheet == nil && rules.FrameDefined != nil && slices.ContainsFunc(input.Inputs, func(entry providers.PaidInputItem) bool { return rules.FrameDefined.Slots.MatchString(entry.Slot) })
 	for _, setting := range []string{"resolution", "aspect_ratio"} {
 		name := providers.ArgumentName(arguments, setting)
 		value := settings.Value(setting)
@@ -568,15 +599,19 @@ func (w *Workflow) RequestOptions(ctx context.Context, project, shot, packageDir
 	}
 	result := RequestOptions{Models: []RequestModel{}, Parameters: map[string]any{}}
 	caps := media.Capabilities(ctx, canonical)
-	input, _, candidate, err := requestSelection(c, media.Paid, settings, caps, nil)
+	input, ordered, candidate, err := requestSelection(c, media.Paid, settings, caps, nil)
 	if err != nil {
 		return RequestOptions{}, err
 	}
 	_, looksSupported := media.SavedLooks()
 	result.Marked = len(savedlooks.Codes(input.Prompt)) > 0
+	// Для отдельных референсов ручной выбор шире автоматического. У листа
+	// и правки пользователь видит только модели, поддерживающие способ съёмки.
+	if c.SheetMethod || c.EditMethod {
+		caps = ordered
+	}
 	for _, item := range caps.Models {
-		// Правку делают только модели режима правки: остальные модели команды в выбор не входят.
-		if item.Command != input.Command || c.EditMethod && rules.Video.Edit != nil && !slices.Contains(rules.Video.Edit.Models, item.ID) {
+		if item.Command != input.Command {
 			continue
 		}
 		model := RequestModel{ID: item.ID, Parameters: []RequestParameter{}}

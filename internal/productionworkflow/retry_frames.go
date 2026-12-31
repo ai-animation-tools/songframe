@@ -110,7 +110,7 @@ func retryFramesAllowed(c *Context, firstOnly bool) error {
 	}
 	// Утверждение референсов занимает место утверждения опор в общем проходе,
 	// но перенос опор не копирует способ и входы попытки по референсам.
-	if c.ReferencesMethod {
+	if c.ReferencesMethod || c.SheetMethod {
 		return errors.New(unavailableText(firstOnly))
 	}
 	if firstOnly && (c.SingleFrame || len(keyframes(c.Workflow)) < 2) {

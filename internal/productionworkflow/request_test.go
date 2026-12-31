@@ -33,7 +33,9 @@ func (requestRules) RequestRules() mediaapi.RequestRules {
 		OutputCount: []string{"count"},
 		Enforced:    []mediaapi.Enforced{{Name: "watermark", Value: false, Rejected: []any{true}, Message: "без логотипа"}},
 		Video: &mediaapi.VideoRules{
-			Command: "image_to_video",
+			Command:    "image_to_video",
+			Sheet:      &mediaapi.SheetRules{Models: []string{"test-keyframes"}},
+			DraftModel: "test-keyframes",
 			FrameSlots: func(count int) []string {
 				slots := []string{"first_image"}
 				for index := 1; index < count-1; index++ {

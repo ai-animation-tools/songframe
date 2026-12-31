@@ -20,6 +20,7 @@ function bindings(productionWorkflow: Record<string, unknown>, production: Recor
     jobs: missing,
     projects: missing,
     timing: missing,
+    sheets: missing,
     sources: missing,
     savedLooks: missing,
     cast: missing,
@@ -82,6 +83,21 @@ describe('window.api.productionWorkflow', () => {
     expect(result.retry).toStrictEqual(retry);
     const legacy = createApi(bindings({ View: async () => view() }));
     expect(await legacy.productionWorkflow.view('/клип', 'M01')).not.toHaveProperty('retry');
+  });
+
+  it('передаёт способ, доступность модели и лист вместе с описанием и в ответе Go', async () => {
+    const sheet = { path: '/клип/лист.png', notes: 'Справа — герой.' };
+    const fields = { sheet, generationMethod: 'sheet', sheetAvailable: true, sheetModel: 'test-video', sheetReason: 'Проверьте длительность.' };
+    const Start = vi.fn(async () => view(fields));
+    const SaveOwn = vi.fn(async () => view(fields));
+    const api = createApi(bindings({ Start, SaveOwn }));
+    const input = { project: '/клип', shot: 'M01', method: 'sheet' as const, sheet };
+    const start = { ...input, action: 'prepare' as const };
+    expect(await api.productionWorkflow.start(start)).toMatchObject(fields);
+    expect(Start).toHaveBeenCalledWith(start);
+    const own = { ...input, stage: 'description' as const, description: 'Герой уходит.', requestSeconds: 5, approve: true };
+    expect(await api.productionWorkflow.saveOwn(own)).toMatchObject(fields);
+    expect(SaveOwn).toHaveBeenCalledWith(own);
   });
 
   it('передаёт документы как есть, а провайдеров — только при наличии', async () => {

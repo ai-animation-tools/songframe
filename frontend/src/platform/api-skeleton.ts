@@ -180,6 +180,7 @@ export function apiSkeleton(): Api {
       writeDraft: stub('projects.writeDraft'),
       removeDraft: stub('projects.removeDraft')
     },
+    sheets: { open: stub('sheets.open'), import: stub('sheets.import'), save: stub('sheets.save'), export: stub('sheets.export') },
     sources: {
       view: stub('sources.view'),
       validate: stub('sources.validate'),

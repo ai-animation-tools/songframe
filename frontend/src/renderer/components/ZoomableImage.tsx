@@ -7,7 +7,7 @@
  * закрытии. Необязательный слой сравнения лежит поверх в той же рамке без растягивания.
  */
 import { componentsTexts } from '@shared/texts/components';
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactElement } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactElement, type ReactNode } from 'react';
 import { Alert, Box, Slider, Stack, Typography } from '@mui/material';
 
 const texts = componentsTexts.imageZoom;
@@ -48,6 +48,7 @@ export function ZoomableImage({
   zoom,
   onZoomChange,
   overlay,
+  children,
   onError
 }: {
   src: string;
@@ -56,6 +57,8 @@ export function ZoomableImage({
   zoom: number | null;
   onZoomChange(zoom: number | null): void;
   overlay?: ZoomOverlay | null;
+  /** Разметка поверх картинки в её координатах. Масштабируется и прокручивается вместе с изображением. */
+  children?: ReactNode;
   /** Файл не загрузился: владелец показывает ошибку. */
   onError?(): void;
 }): ReactElement {
@@ -223,6 +226,7 @@ export function ZoomableImage({
                   }}
                 />
               ) : null}
+              {display ? children : null}
             </Box>
           </Box>
         </Box>

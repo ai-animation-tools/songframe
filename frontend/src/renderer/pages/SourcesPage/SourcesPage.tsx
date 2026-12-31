@@ -4,7 +4,7 @@ import { sourcesTexts } from '@shared/texts/sources';
 /** Исходники проекта: трек, текст песни, идея, обложка и референсы. */
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { usePageLoading } from '../../components/PageLoader';
-import { Alert, Box, Button, Chip, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, Chip, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import SaveIcon from '@mui/icons-material/Save';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { ActionButton } from '../../components/ActionButton';
@@ -22,7 +22,8 @@ import {
 import { useSavedLooks } from '../../hooks/useSavedLooks';
 import { savedLookState } from '@shared/saved-looks';
 import { savedLooksTexts } from '@shared/texts/saved-looks';
-import { savedLookReference } from './helpers';
+import { SheetWorkspace } from '../../components/SheetWorkspace';
+import { savedLookReference, sheetSources } from './helpers';
 import { useSourcesForm } from './useSourcesForm';
 import { ImageGenerateDialog } from '../../components/ImageGenerateDialog';
 import { LinkedText } from '../../components/LinkedText';
@@ -33,6 +34,8 @@ export function SourcesPage(): ReactElement {
   const problemsRef = useRef<HTMLDivElement>(null);
   // Статусы образов зависят от сохранённых снимков: после сохранения исходников они пересчитываются сами.
   const looks = useSavedLooks(form.project ?? null, form.view?.manifest?.updated_at);
+  // Источники фиксируем при открытии. Смена назначения экспорта не должна переоткрывать проект редактора.
+  const [sheets, setSheets] = useState<{ project: string; sources: ReturnType<typeof sheetSources>; target: number | null } | null>(null);
   const [lookReference, setLookReference] = useState<string | null>(null);
   useEffect(() => {
     // Файл, брошенный мимо области загрузки, не должен открыться вместо приложения.
@@ -163,6 +166,7 @@ export function SourcesPage(): ReactElement {
         <Stack spacing={2} sx={{ minWidth: 0 }}>
           <ReferencesSection
             {...form.referencesProps}
+            onOpenSheets={() => setSheets({ project: form.project, sources: sheetSources(form.referencesProps.refs), target: null })}
             savedLooksBanner={<SavedLooksBanner view={looks.view} loading={looks.loading} loadError={looks.loadError} onRefresh={looks.refresh} />}
             savedLookFor={(reference) => {
               const state = savedLookState(looks.view, reference.id);
@@ -175,6 +179,31 @@ export function SourcesPage(): ReactElement {
           {form.project ? <ReferenceAdvicePanel project={form.project} /> : null}
         </Stack>
       </Box>
+      {sheets?.project === form.project ? (
+        <SheetWorkspace
+          project={form.project}
+          sources={sheets.sources}
+          onClose={() => setSheets(null)}
+          onAdd={(paths, kind) => form.addSheetImages(sheets.target, paths, kind)}
+          destination={
+            <TextField
+              select
+              fullWidth
+              label={sourcesTexts.sheetTarget}
+              value={sheets.target ?? 'new'}
+              onChange={(event) => setSheets({ ...sheets, target: event.target.value === 'new' ? null : Number(event.target.value) })}
+              helperText={sourcesTexts.sheetTargetHint}
+            >
+              <MenuItem value="new">{sourcesTexts.newReference}</MenuItem>
+              {form.referencesProps.refs.map((reference, index) => (
+                <MenuItem key={reference.key} value={reference.key}>
+                  {reference.name || sourcesTexts.main.unnamedReference} · {reference.id || index + 1}
+                </MenuItem>
+              ))}
+            </TextField>
+          }
+        />
+      ) : null}
       <ReferenceKindDialog {...form.kindDialogProps} />
       {(() => {
         // Окно образа работает с сохранённым референсом описи; его статус и образы аккаунта — из общего состояния.

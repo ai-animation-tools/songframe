@@ -183,6 +183,12 @@ export function unconfiguredStoryApi(): Api {
         drafts.delete(draftKey(project, kind));
       }
     },
+    sheets: {
+      open: async () => unconfigured('sheets.open'),
+      import: async () => unconfigured('sheets.import'),
+      save: async () => unconfigured('sheets.save'),
+      export: async () => unconfigured('sheets.export')
+    },
     sources: {
       view: async () => unconfigured('sources.view'),
       validate: async () => unconfigured('sources.validate'),

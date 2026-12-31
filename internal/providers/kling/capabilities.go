@@ -69,8 +69,9 @@ func capabilityFields(values any) (*toolrt.Dict, error) {
 
 // catalog — снимок tools/list + who_am_i одного сеанса.
 type catalog struct {
-	tools map[string]bool
-	body  *toolrt.Dict
+	tools         map[string]bool
+	body          *toolrt.Dict
+	finalWorkflow bool
 }
 
 // capabilityCatalog — один снимок аккаунта обслуживает
@@ -122,7 +123,7 @@ func catalogFor(ctx context.Context, session session, commands []string) (catalo
 			names[name] = true
 		}
 	}
-	return catalog{tools: names, body: values}, nil
+	return catalog{tools: names, body: values, finalWorkflow: sheetWorkflowSupported(tools, finalCommand)}, nil
 }
 
 // commandCapabilities — объявление одной

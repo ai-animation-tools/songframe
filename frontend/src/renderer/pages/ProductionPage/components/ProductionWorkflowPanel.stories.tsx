@@ -473,3 +473,19 @@ export const ChangedContinuitySource: Story = {
     await expect(screen.getByRole('button', { name: labels.revise })).toBeEnabled();
   }
 };
+
+export const SheetPrompt: Story = {
+  name: 'По листу · сверка с PNG и переводом перед утверждением оригинала',
+  parameters: { songframe: workflowPanelOptions('sheetPrompt') },
+  play: async (context) => {
+    const dialog = await openProposal(context, productionTexts.passLabels.prompt);
+    await expect(dialog.getByText('Слева — место.')).toBeVisible();
+    await expect(dialog.getByText('A man at the gate.')).toBeVisible();
+    await userEvent.click(dialog.getByRole('button', { name: productionTexts.promptVariants.translation }));
+    await expect(dialog.getByText('Мужчина у ворот.')).toBeVisible();
+    await userEvent.click(dialog.getByRole('button', { name: proposalLabels.apply }));
+    await closed(context);
+    await expect(screenOf(context).getByTestId('workflow-saved')).toHaveTextContent('A man at the gate.');
+    await expect(screenOf(context).getByTestId('workflow-saved')).toHaveTextContent('Видеопромпт утверждён.');
+  }
+};

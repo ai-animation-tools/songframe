@@ -100,6 +100,9 @@ type Context struct {
 	// ReferencesMethod — попытка по референсам (workflow generation_method references, а для новой
 	// попытки — выбор запуска): опор нет, запрос получает картинки и образы (references.go).
 	ReferencesMethod bool
+	// Sheet — снимок для текущего задания, путь от корня проекта.
+	SheetMethod bool
+	Sheet       *production.Sheet
 	// EditMethod — попытка правки готового видео (workflow generation_method edit): описания и опор
 	// нет, их место занимают исходник правки и картинки (edit.go).
 	EditMethod bool
@@ -204,6 +207,13 @@ func ReadContext(path, shot, requested string) (*Context, error) {
 		// Способ «Вручную вне приложения», выбранный для попытки, действует до её конца.
 		if workflow.Value("generation_method") == "manual" {
 			context.Manual = true
+		}
+		context.SheetMethod = workflow.Value("generation_method") == methodSheet
+		if context.SheetMethod {
+			context.Sheet = production.ReadSheet(context.PackageDir, workflow.Value("sheet"))
+			if context.Sheet != nil {
+				context.Sheet.Path = rel(context.Project, context.Sheet.Path)
+			}
 		}
 		context.ReferencesMethod = workflow.Value("generation_method") == methodReferences
 		context.EditMethod = workflow.Value("generation_method") == methodEdit
@@ -504,6 +514,9 @@ func (c *Context) FramesApproved() (bool, error) {
 	if c.framesApproved != nil {
 		return *c.framesApproved, nil
 	}
+	if c.SheetMethod {
+		return c.Sheet != nil && matchesDigest(filepath.Join(c.Project, c.Sheet.Path), c.Sheet.Version), nil
+	}
 	// У попытки по референсам опор нет: их место в пути занимают утверждённые референсы.
 	if c.ReferencesMethod {
 		result, err := c.referencesApproved()
@@ -733,6 +746,9 @@ func (c *Context) RulesFor(stage string) Rules {
 		RequestSeconds: orNull(dynvalue.Get(c.workflowValue("timing"), "request_seconds")), AllowedPaths: c.AllowedPaths,
 		FramePrompts: c.FramePrompts,
 	}
+	if c.SheetMethod {
+		rules.Sheet = c.Sheet
+	}
 	rules.Manual = c.SingleFrame
 	rules.Static = c.StaticShot
 	if c.ReferencesMethod {
@@ -754,6 +770,8 @@ func generationMethod(c *Context) string {
 	switch c.workflowValue("generation_method") {
 	case "manual":
 		return "manual"
+	case methodSheet:
+		return methodSheet
 	case methodReferences:
 		return methodReferences
 	case methodEdit:

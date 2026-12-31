@@ -827,6 +827,8 @@ func (c *Context) method() string {
 	switch {
 	case c.EditMethod:
 		return methodEdit
+	case c.SheetMethod:
+		return methodSheet
 	case c.ReferencesMethod:
 		return methodReferences
 	}

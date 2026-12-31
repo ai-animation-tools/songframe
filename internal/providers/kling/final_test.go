@@ -15,20 +15,27 @@ import (
 )
 
 // finalSession меняет ссылку между бесплатной оценкой и отправкой, как два опроса одной работы.
-type finalSession struct{ *lookSession }
+type finalSession struct {
+	*lookSession
+	workflow bool
+}
 
-func (*finalSession) Tools(context.Context) ([]any, error) {
+func (s *finalSession) Tools(context.Context) ([]any, error) {
 	tool := toolrt.NewDict()
 	tool.Set("name", finalCommand)
+	if s.workflow {
+		schema, _ := toolrt.LoadsJSON(`{"properties":{"workflowSource":{"type":"string"}}}`)
+		tool.Set("inputSchema", schema)
+	}
 	return []any{tool}, nil
 }
 
 const sampleWork = `{"contentType":"video","status":"COMPLETED","sampleInfo":{"isExpired":false,"expireTip":"До 5 мая"},"canUpscaleFinal":true,"workRef":"new","urlWithoutWatermark":"https://example.invalid/a"}`
 
 func TestFinalOrder(t *testing.T) {
-	for _, scenario := range []string{"ok", "expired", "not_allowed", "incomplete", "ambiguous", "refused", "different_owner", "changed_membership", "balance", "unknown", "wrong_task", "no_ref", "no_command", "not_sample"} {
+	for _, scenario := range []string{"ok", "sheet", "sheet-unsupported", "expired", "not_allowed", "incomplete", "ambiguous", "refused", "different_owner", "changed_membership", "balance", "unknown", "wrong_task", "no_ref", "no_command", "not_sample"} {
 		t.Run(scenario, func(t *testing.T) {
-			s := &finalSession{&lookSession{log: &[]string{}, calls: map[string]*toolrt.Dict{}, errors: map[string]error{}, answers: map[string]string{
+			s := &finalSession{workflow: scenario != "sheet-unsupported", lookSession: &lookSession{log: &[]string{}, calls: map[string]*toolrt.Dict{}, errors: map[string]error{}, answers: map[string]string{
 				"who_am_i":                     `{"user":{"userId":1},"availableModels":{"draft_to_final_video":{"models":[{"model":"kling-video-v4_5_preview","arguments":[{"name":"source_work","required":true}]}]}}}`,
 				"query_membership_and_credits": `{"availableRemainCredits":100,"membershipType":"VIP"}`,
 				finalCommand:                   `{"generationId":"final","creditsConsumed":45}`,
@@ -54,6 +61,9 @@ func TestFinalOrder(t *testing.T) {
 			req.Set("command", finalCommand)
 			req.Set("outputs", toolrt.NewInt(1))
 			req.Set("final_source", source)
+			if strings.HasPrefix(scenario, "sheet") {
+				req.Set("sheet", toolrt.NewDict())
+			}
 			task := `{"generationId":"draft","status":"COMPLETED","works":[` + sampleWork + `]}`
 			s.answers["query_tasks"] = strings.Replace(task, "new", "old", 1)
 			if err := a.CheckFinal(ctx, req); err != nil || s.calls[finalCommand] != nil {
@@ -91,7 +101,7 @@ func TestFinalOrder(t *testing.T) {
 			result, err := a.Submit(ctx, "", req, state, 3*time.Second)
 			paid := s.calls[finalCommand]
 			switch scenario {
-			case "ok":
+			case "ok", "sheet", "sheet-unsupported":
 				if err != nil || result.Value("generation_id") != "final" || toolrt.Str(result.Value("credits_consumed")) != "45" {
 					t.Fatal(result, err)
 				}
@@ -113,6 +123,9 @@ func TestFinalOrder(t *testing.T) {
 				return
 			}
 			expected, _ := toolrt.LoadsJSON(`{"model":"kling-video-v4_5_preview","arguments":[{"name":"source_work","value":"new"}]}`)
+			if scenario == "sheet" {
+				expected.(*toolrt.Dict).Set("workflowSource", "kling-45-preview-multi-image-ref-video-m-kling")
+			}
 			if !toolrt.Equal(paid, expected) || s.calls["query_tasks"].Value("generationId") != "draft" || strings.Count(strings.Join(*s.log, ","), "call "+finalCommand) != 1 || strings.Contains(strings.Join(*s.log, ","), "upload") {
 				t.Fatal("неверный вызов", paid, *s.log)
 			}

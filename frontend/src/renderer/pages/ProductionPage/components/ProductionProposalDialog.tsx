@@ -4,7 +4,7 @@ import CancelOutlinedIcon from '@mui/icons-material/CancelOutlined';
 import { useId, useState, type ReactElement } from 'react';
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, LinearProgress, TextField } from '@mui/material';
 import type { AgentSettings } from '@shared/agents';
-import type { ProductionProposal } from '@shared/production-workflow';
+import type { ProductionProposal, ProductionSheet } from '@shared/production-workflow';
 import CompareArrowsIcon from '@mui/icons-material/CompareArrows';
 import { PRODUCTION_PASS_LABELS } from '../constants';
 import { ProductionProposalPreview, ProposalActions } from './ProductionProposalPreview';
@@ -13,6 +13,7 @@ import { promptOverLimit } from '../promptLimit';
 
 export function ProductionProposalDialog({
   proposal,
+  sheet,
   provider,
   videoProvider = null,
   busy,
@@ -25,6 +26,7 @@ export function ProductionProposalDialog({
   fixRestarts = false
 }: {
   proposal: ProductionProposal;
+  sheet?: ProductionSheet;
   provider: AgentSettings['provider'] | null;
   videoProvider?: string | null;
   busy: boolean;
@@ -85,7 +87,16 @@ export function ProductionProposalDialog({
               <PromptLimitAlert over={overLimit} videoProvider={videoProvider} />
             </Box>
           ) : null}
-          <ProductionProposalPreview proposal={proposal} provider={provider} busy={busy} onApply={apply} onDiscard={discard} actions={false} fill />
+          <ProductionProposalPreview
+            proposal={proposal}
+            sheet={sheet}
+            provider={provider}
+            busy={busy}
+            onApply={apply}
+            onDiscard={discard}
+            actions={false}
+            fill
+          />
         </DialogContent>
         {reviseNote !== null ? (
           <Box sx={{ px: 3, pb: 1 }}>

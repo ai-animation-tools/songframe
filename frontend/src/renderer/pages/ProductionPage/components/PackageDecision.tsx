@@ -34,7 +34,7 @@ export interface ResultDecisionProps {
   /** Вместо приёмки черновика — переход к отдельному заказу по выбранной работе. */
   draft?: { expireTip?: string; problem?: string; disabledReason?: string; onPrepare(): void };
   /** Способ попытки: от него зависят последствия повтора и доработки. */
-  inputs: 'frames' | 'references' | 'edit';
+  inputs: 'frames' | 'references' | 'edit' | 'sheet';
   /** Открыть окно правки готового видео; без обработчика карточки нет (у результата нечего править). */
   onEdit?(): void;
   /** Почему правка сейчас недоступна; null — доступна. */
@@ -264,7 +264,13 @@ export function PackageDecision({
           )
         : null,
       options.includes('retry') ? consequence('retry', button('retry'), texts.retryEffect({ inputs: decision.inputs })) : null,
-      options.includes('revise') ? consequence('revise', button('revise'), texts.reviseEffect({ references: decision.inputs === 'references' })) : null
+      options.includes('revise')
+        ? consequence(
+            'revise',
+            button('revise'),
+            decision.inputs === 'sheet' ? texts.reviseSheetEffect : texts.reviseEffect({ references: decision.inputs === 'references' })
+          )
+        : null
     ].filter(Boolean);
     return (
       <>

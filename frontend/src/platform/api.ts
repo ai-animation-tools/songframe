@@ -176,6 +176,7 @@ export interface Bindings {
   jobs: () => Promise<typeof import('../../bindings/songframe/internal/app/jobsservice')>;
   projects: () => Promise<typeof import('../../bindings/songframe/internal/app/projectservice')>;
   timing: () => Promise<typeof import('../../bindings/songframe/internal/app/timingservice')>;
+  sheets: () => Promise<typeof import('../../bindings/songframe/internal/app/sheetsservice')>;
   sources: () => Promise<typeof import('../../bindings/songframe/internal/app/sourcesservice')>;
   savedLooks: () => Promise<typeof import('../../bindings/songframe/internal/app/savedlooksservice')>;
   cast: () => Promise<typeof import('../../bindings/songframe/internal/app/castservice')>;
@@ -213,6 +214,7 @@ export const nativeBindings: Bindings = {
   jobs: () => import('../../bindings/songframe/internal/app/jobsservice'),
   projects: () => import('../../bindings/songframe/internal/app/projectservice'),
   timing: () => import('../../bindings/songframe/internal/app/timingservice'),
+  sheets: () => import('../../bindings/songframe/internal/app/sheetsservice'),
   sources: () => import('../../bindings/songframe/internal/app/sourcesservice'),
   savedLooks: () => import('../../bindings/songframe/internal/app/savedlooksservice'),
   cast: () => import('../../bindings/songframe/internal/app/castservice'),
@@ -323,6 +325,7 @@ function toProductionWorkflowView({
   nextStage,
   reviseStage,
   generationMethod,
+  sheet,
   framePrompts,
   nextFrame,
   approvedFrameIds,
@@ -337,6 +340,7 @@ function toProductionWorkflowView({
     ...view,
     // Наборы действий и способов проверены Go при чтении параметров сохранённого повтора.
     ...(retry ? { retry: retry as ProductionWorkflowRetry } : {}),
+    ...(sheet ? { sheet } : {}),
     // Позиция и причина кадра — закрытые наборы shotFrames в Go, там они строки.
     ...(droppedShotFrames
       ? {
@@ -366,7 +370,9 @@ function toProductionWorkflowView({
       : {}),
     ...(nextStage ? { nextStage: nextStage as ProductionPass } : {}),
     ...(reviseStage ? { reviseStage: reviseStage as NonNullable<ProductionWorkflowView['reviseStage']> } : {}),
-    ...(generationMethod === 'manual' || generationMethod === 'references' || generationMethod === 'edit' ? { generationMethod } : {}),
+    ...(generationMethod === 'manual' || generationMethod === 'references' || generationMethod === 'sheet' || generationMethod === 'edit'
+      ? { generationMethod }
+      : {}),
     ...(imageProvider === undefined ? {} : { imageProvider: imageProvider as string }),
     ...(videoProvider === undefined ? {} : { videoProvider: videoProvider as string }),
     framePrompts: framePrompts as ProductionFramePrompt[],
@@ -663,6 +669,12 @@ export function createApi(b: Bindings): Api {
       toSettings(await (await b.projects()).SaveSettings(project, { ...settings, unset: undefinedPaths(settings.generation) }))
     );
 
+  api.sheets = {
+    open: (...args) => call('sheets.open', async () => (await b.sheets()).Open(...args), false),
+    import: (...args) => call('sheets.import', async () => (await b.sheets()).Import(...args), false),
+    save: (...args) => call('sheets.save', async () => (await b.sheets()).Save(...args), false),
+    export: (...args) => call('sheets.export', async () => (await b.sheets()).Export(...args), false)
+  };
   api.sources.view = (project) =>
     call('sources.view', async () => {
       const view = await (await b.sources()).View(project);

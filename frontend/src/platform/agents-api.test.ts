@@ -19,6 +19,7 @@ function bindings(services: { agents?: Record<string, unknown>; ai?: Record<stri
     jobs: missing,
     projects: missing,
     timing: missing,
+    sheets: missing,
     sources: missing,
     savedLooks: missing,
     cast: missing,

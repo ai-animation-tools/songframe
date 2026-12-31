@@ -5,6 +5,7 @@ import { referenceImageTexts } from '@shared/texts/reference-images';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { deferred } from '../../testing/hookHarness';
 import { expect, spyOn, userEvent, waitFor, within } from 'storybook/test';
+import { sheetTexts } from '@shared/texts/sheets';
 import { sourcesTexts } from '@shared/texts/sources';
 import { castTexts } from '@shared/texts/cast';
 import { expectDescriptionSaved, expectReferenceConfirmation } from '../../testing/referencePagePlay';
@@ -955,5 +956,49 @@ export const LateIdeaImport: Story = {
       choose.mockRestore();
       read.mockRestore();
     }
+  }
+};
+
+/** Реальный редактор возвращает только выбранные результаты. Запись описи остаётся явным действием страницы. */
+export const SheetWorkspaceExport: Story = {
+  tags: ['ci'],
+  name: 'Редактор листов · два одноимённых PNG, черновик формы и связь с кастингом',
+  parameters: { songframe: referencePageOptions('sources', { multipleImages: true }) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const screen = within(canvasElement.ownerDocument.body);
+    const idea = await canvas.findByRole('textbox', { name: sourcesTexts.idea });
+    await userEvent.clear(idea);
+    await userEvent.type(idea, REFERENCE_PAGE_DRAFT_IDEA);
+    const before = referencePageSnapshot();
+    for (let i = 1; i <= 2; i++) {
+      const open = canvas.getByRole('button', { name: sheetTexts.title });
+      open.focus();
+      await userEvent.keyboard('{Enter}');
+      const exportButton = await screen.findByRole('button', { name: sheetTexts.export }, { timeout: 6000 });
+      await waitFor(() => expect(exportButton).toBeEnabled());
+      await userEvent.click(exportButton);
+      const dialog = within(await screen.findByRole('dialog', { name: sheetTexts.output }, { timeout: 6000 }));
+      await userEvent.click(dialog.getByRole('combobox', { name: sourcesTexts.sheetTarget }));
+      await userEvent.click(await screen.findByRole('option', { name: /Механик · hero/ }));
+      await userEvent.click(dialog.getByRole('button', { name: sheetTexts.addToSources }));
+      await waitFor(() => expect(canvas.getAllByText(sourcesTexts.newFile)).toHaveLength(i), { timeout: 6000 });
+      await expect(canvas.getAllByText(sourcesTexts.imageNoteSheetHint)).toHaveLength(i);
+      await expect(idea).toHaveValue(REFERENCE_PAGE_DRAFT_IDEA);
+      await expect(referencePageSnapshot()).toEqual(before);
+    }
+    await userEvent.click(canvas.getByRole('button', { name: commonTexts.save }));
+    await waitFor(() => expect(referencePageSnapshot().sourceSaves).toBe(1));
+    await waitFor(() => expect(canvas.getByRole('button', { name: commonTexts.save })).toBeDisabled());
+    const saved = referencePageSnapshot();
+    const files = saved.manifest.references[0].files;
+    await expect(files).toHaveLength(5);
+    await expect(new Set(files.map((item) => item.path)).size).toBe(5);
+    await expect(saved.cast.entities[0].images).toEqual([...before.cast.entities[0].images, files[3].path, files[4].path]);
+    await expect(saved.cast.entities[1]).toEqual(before.cast.entities[1]);
+    // Go записывает явный null, если у файла нет промпта. Остальные поля соседней карточки остаются прежними.
+    const other = before.manifest.references[1];
+    await expect(saved.manifest.references[1]).toEqual({ ...other, files: other.files.map((file) => ({ ...file, prompt: null })) });
+    await expect(canvas.getByRole('textbox', { name: sourcesTexts.idea })).toHaveValue(REFERENCE_PAGE_DRAFT_IDEA);
   }
 };

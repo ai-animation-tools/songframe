@@ -161,6 +161,10 @@ func checkedPrompt(path string, expected any, label string) (string, error) {
 	return toolrt.ResolvePath(path), nil
 }
 
+// В повторе комплект и старая попытка могут исчезнуть. Рабочая копия
+// листа всегда принадлежит новой попытке, как и при первом заказе.
+const inheritedSheet = "references/sheet.png"
+
 // savedSpec — переносит в спецификацию prepare только явно перечисленные поля.
 func savedSpec(data *toolrt.Dict, shot string, kind any, inputs []any, promptFile string) (*toolrt.Dict, error) {
 	if data.Has("final_source") {
@@ -181,6 +185,11 @@ func savedSpec(data *toolrt.Dict, shot string, kind any, inputs []any, promptFil
 	spec.Set("prompt_file", promptFile)
 	if value, ok := data.Get("model_selection"); ok {
 		spec.Set("model_selection", value)
+	}
+	if sheet := dict(data.Value("sheet")); sheet != nil {
+		copy := sheet.Clone()
+		copy.Set("path", inheritedSheet)
+		spec.Set("sheet", copy)
 	}
 	// Образы сущностей уходят и в повторе: промпт и параметры уже содержат их разметку и ID.
 	if value, ok := data.Get("saved_looks"); ok {
@@ -627,6 +636,17 @@ func inheritSource(root, directory, previous string, source, edit, frozen *toolr
 		return lookup("Не удалось прочитать workflow.json новой попытки.")
 	}
 	document.Set("scene_sha256", source.Value("scene_sha256"))
+	if sheet := dict(frozen.Value("sheet")); sheet != nil {
+		// Только что зафиксированная копия принадлежит заказу. Проект
+		// редактора и внешние изображения могли измениться после отправки.
+		first := dict(frozen.Value("inputs").([]any)[0])
+		file := filepath.Join(directory, "request", toolrt.Str(first.Value("path")))
+		if err := projectfs.CopyVerifiedFile(file, filepath.Join(directory, inheritedSheet), toolrt.Str(sheet.Value("sha256"))); err != nil {
+			return err
+		}
+		document.Set("generation_method", "sheet")
+		document.Set("sheet", sheet)
+	}
 	if edit != nil {
 		inputs, _ := frozen.Value("inputs").([]any)
 		if len(inputs) == 0 || dict(inputs[0]) == nil || !nonEmpty(edit.Value("sha256")) || dict(inputs[0]).Value("sha256") != edit.Value("sha256") {

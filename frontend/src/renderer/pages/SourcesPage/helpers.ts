@@ -1,6 +1,6 @@
 /** Преобразования локальной формы: коды, ключи и сравнение сохранённых значений. */
 import { sourcesTexts } from '@shared/texts/sources';
-import type { ReferenceKind, SourceKind, SourceManifest, SourceReference } from '@shared/types';
+import { REFERENCE_VIEW_LABELS, type ReferenceKind, type SourceKind, type SourceManifest, type SourceReference } from '@shared/types';
 import type { ReferenceForm } from './types';
 
 let keyCounter = 1;
@@ -108,4 +108,20 @@ export function savedLookReference(reference: ReferenceForm, manifest: SourceMan
   if (formPaths.some((path) => path === null)) return null;
   const savedPaths = saved.files.map((file) => file.path);
   return formPaths.length === savedPaths.length && formPaths.every((path) => savedPaths.includes(path!)) ? saved : null;
+}
+
+/** Редактор может взять изображения всех объектов, включая ещё не записанные файлы формы. */
+export function sheetSources(refs: ReferenceForm[]): { path: string; name: string }[] {
+  // Один загруженный файл может быть у нескольких карточек. В библиотеке выбор идёт по пути.
+  const names = new Map<string, string>();
+  for (const reference of refs) {
+    for (const file of reference.files) {
+      const path = file.sourcePath ?? `source/${file.existingPath}`;
+      const name = [reference.name || reference.id || sourcesTexts.main.unnamedReference, REFERENCE_VIEW_LABELS[file.view], file.note]
+        .filter(Boolean)
+        .join(' · ');
+      names.set(path, names.has(path) ? `${names.get(path)} / ${name}` : name);
+    }
+  }
+  return Array.from(names, ([path, name]) => ({ path, name }));
 }

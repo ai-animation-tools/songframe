@@ -1,3 +1,5 @@
+import type { ProductionSheet } from '@shared/production-workflow';
+import { ReferenceSheet } from './ReferenceSheet';
 import { productionTexts } from '@shared/texts/production';
 /** Предложение показывается отдельно от сохранённых материалов: завершение задания не означает согласование. */
 import { useId, useState, type ReactElement, type ReactNode } from 'react';
@@ -294,7 +296,7 @@ function ScenarioProblem({ problem }: { problem: ProductionScenarioProblem }): R
  * Предложенный текст этапа. Видеопромпт с переводом показывается переключателем «Оригинал / Перевод» только для
  * чтения: принимается и уходит в запрос оригинал.
  */
-function Proposed({ proposal }: { proposal: ProductionProposal }): ReactElement {
+function Proposed({ proposal, sheet }: { proposal: ProductionProposal; sheet?: ProductionSheet }): ReactElement {
   const after = proposal.after;
   if (!after && proposal.refused && proposal.problems?.length)
     // Отказ со списком противоречий: итог агента и по каждому противоречию — было, почему и что станет.
@@ -359,7 +361,9 @@ function Proposed({ proposal }: { proposal: ProductionProposal }): ReactElement 
           <Section title={productionTexts.productionProposalPreview.duration}>
             <Typography variant="body2">{productionTexts.productionProposalPreview.seconds({ requestSeconds: after.requestSeconds })}</Typography>
           </Section>
-          {after.references ? (
+          {sheet ? (
+            <ReferenceSheet sheet={sheet} />
+          ) : after.references ? (
             <Section title={productionTexts.productionProposalPreview.referencesTitle({ count: after.references.length })}>
               <ReferenceThumbnails references={after.references} />
             </Section>
@@ -509,6 +513,7 @@ export function ProposalActions({
 
 export function ProductionProposalPreview({
   proposal,
+  sheet,
   provider = null,
   busy,
   onApply,
@@ -517,6 +522,7 @@ export function ProductionProposalPreview({
   fill = false
 }: {
   proposal: ProductionProposal;
+  sheet?: ProductionSheet;
   provider?: AgentSettings['provider'] | null;
   busy: boolean;
   onApply(): void;
@@ -558,7 +564,8 @@ export function ProductionProposalPreview({
             <Current proposal={proposal} />
           </Column>
           <Column title={productionTexts.productionProposalPreview.proposed} hint={productionTexts.productionProposalPreview.proposedHint}>
-            <Proposed proposal={proposal} />
+            {sheet && after?.stage === 'prompt' ? <ReferenceSheet sheet={sheet} /> : null}
+            <Proposed proposal={proposal} sheet={sheet} />
           </Column>
         </Box>
       )}

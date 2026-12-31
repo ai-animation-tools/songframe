@@ -148,7 +148,7 @@ func pick(candidates []ShotEntity, codes []string) []ShotEntity {
 // без записи (описание написано самим пользователем) — всех героев с образами, а предел агент
 // соблюдает сам.
 func (w *Workflow) lookHeroes(ctx context.Context, c *Context, stage string, chosen []string, inherit bool) (*agentLooks, error) {
-	if (stage != "description" && stage != "prompt") || c.StaticShot || c.Manual {
+	if (stage != "description" && stage != "prompt") || c.StaticShot || c.SheetMethod || c.Manual {
 		return nil, nil
 	}
 	// Сначала локальные привязки: без них ни объявления моделей, ни список аккаунта не нужны.
@@ -247,7 +247,7 @@ func lookInputsHash(c *Context, model LookModel, report savedlooks.Report) strin
 // localLookHash читает текущее состояние для сверки предложения. Проверка не обновляет
 // каталог и библиотеку; новый первый образ обнаруживается даже у прежде пустого контекста.
 func (w *Workflow) localLookHash(c *Context, stage string) (any, error) {
-	if (stage != "description" && stage != "prompt") || c.StaticShot || c.Manual || w.options.VideoMedia == nil {
+	if (stage != "description" && stage != "prompt") || c.StaticShot || c.SheetMethod || c.Manual || w.options.VideoMedia == nil {
 		return nil, nil
 	}
 	provider, _ := c.Settings.Value("provider").(string)

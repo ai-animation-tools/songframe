@@ -14,7 +14,7 @@ import EditIcon from '@mui/icons-material/Edit';
 import EditNoteIcon from '@mui/icons-material/EditNote';
 import ReceiptLongOutlinedIcon from '@mui/icons-material/ReceiptLongOutlined';
 import VideoFileOutlinedIcon from '@mui/icons-material/VideoFileOutlined';
-import type { ProductionPass, ProductionWorkflowStart } from '@shared/production-workflow';
+import type { ProductionPass, ProductionWorkflowStart, ProductionSheet } from '@shared/production-workflow';
 import type { PackageView } from '@shared/types';
 import { DEFAULT_KEYFRAME_LIMIT, keyframeLimit, mediaProviderInfo } from '@shared/media-providers';
 import { AgentButton } from '../../../components';
@@ -24,6 +24,8 @@ import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
 import type { ProductionWorkflow } from '../useProductionWorkflow';
 import { ProductionProposalDialog } from './ProductionProposalDialog';
 import { ProductionFrameGenerationConfirm } from './ProductionFrameGenerationButton';
+import type { ShotFrameSource } from './ShotFrameDialog';
+import { SheetEditor } from './ReferenceSheet';
 import { ReferencesMethodChoice, type AttemptMethod } from './ReferencesMethodChoice';
 import { LinkedText } from '../../../components/LinkedText';
 import { BUSY_REASON } from '../constants';
@@ -59,6 +61,7 @@ const ALL_PARTS: WorkflowPanelParts = { current: true, job: true, revise: true, 
 
 export function ProductionWorkflowPanel({
   workflow,
+  shotFrames,
   shownProblem,
   packageDir,
   decisionToken,
@@ -75,10 +78,12 @@ export function ProductionWorkflowPanel({
   onBeforePrepare,
   descriptionReason,
   defaultMethod,
+  onMethodChange,
   parts = ALL_PARTS,
   carriedPrompt,
   onLaunch
 }: {
+  shotFrames?: ShotFrameSource;
   workflow: ProductionWorkflow;
   /** Эту причину уже показывает текущий шаг над опорами. */
   shownProblem?: string | null;
@@ -99,7 +104,7 @@ export function ProductionWorkflowPanel({
    * Свой текст без агента: описание для плана без попытки (рядом с «Подготовить описание»; method — выбранный способ новой
    * попытки) или видеопромпт, когда следующий этап попытки — промпт (рядом с его подготовкой агентом).
    */
-  onWriteOwn?(method?: AttemptMethod): void;
+  onWriteOwn?(method?: AttemptMethod, sheet?: ProductionSheet): void;
   /** Своё готовое видео плана без описания, опор и промпта: рядом с подготовкой описания у плана без попытки. */
   onOwnVideo?(): void;
   /**
@@ -111,6 +116,7 @@ export function ProductionWorkflowPanel({
   descriptionReason?: string | null;
   /** Способ последней попытки плана: с него начинается выбор способа новой попытки; нет — по опорам. */
   defaultMethod?: AttemptMethod;
+  onMethodChange?(method: AttemptMethod): void;
   parts?: WorkflowPanelParts;
   /** Перенесённый неутверждённый видеопромпт, когда следующий этап — промпт; без него — обычная подготовка агентом. */
   carriedPrompt?: CarriedPrompt;
@@ -139,9 +145,18 @@ export function ProductionWorkflowPanel({
   const carried = promptNext ? carriedPrompt : undefined;
   // Число опор выбирается перед подготовкой описания; 0 — «авто». Речевой план ручной генерации — всегда одна опора.
   const [keyframes, setKeyframes] = useState(0);
-  // Способ новой попытки: по референсам без опор или по опорам; выбирается только до описания и только там, где Go его разрешает.
+  // Способ новой попытки выбирается до описания среди доступных для плана вариантов.
   const [methodChoice, setMethodChoice] = useState<AttemptMethod | null>(null);
-  const method: AttemptMethod = view?.referencesAvailable ? (methodChoice ?? defaultMethod ?? 'keyframes') : 'keyframes';
+  const selected = methodChoice ?? defaultMethod;
+  const method: AttemptMethod =
+    selected === 'sheet' && view?.sheetAvailable ? 'sheet' : selected === 'references' && view?.referencesAvailable ? 'references' : 'keyframes';
+  const [sheetDraft, setSheetDraft] = useState<ProductionSheet>({ path: '', notes: '' });
+  const sheet = method === 'sheet' ? sheetDraft : undefined;
+  const prepareReason = descriptionReason ?? (sheet && !sheet.path ? productionTexts.sheet.required : null);
+  const chooseMethod = (method: AttemptMethod): void => {
+    setMethodChoice(method);
+    onMethodChange?.(method);
+  };
   const byReferences = method === 'references';
   // Плану из опор видео не генерируется: предел провайдера видео к нему не относится. Одна опора — неподвижный
   // кадр с наездом сборки, больше — смены состояний.
@@ -164,13 +179,14 @@ export function ProductionWorkflowPanel({
     setValidation(null);
     onLaunch?.();
     const instructionText = action === 'continue' && promptNext ? instruction.trim() : '';
-    await workflow.start(
+    await workflow.start({
       action,
-      action === 'revise' ? note.trim() : instructionText || undefined,
-      action === 'prepare' && !view?.singleFrame && !byReferences ? Math.min(keyframes, limit) : undefined,
+      note: action === 'revise' ? note.trim() : instructionText || undefined,
+      keyframes: action === 'prepare' && !view?.singleFrame && method === 'keyframes' ? Math.min(keyframes, limit) : undefined,
       looks,
-      action === 'prepare' && view?.referencesAvailable ? method : undefined
-    );
+      method: action === 'prepare' && (view?.referencesAvailable || sheet) ? method : undefined,
+      sheet: action === 'prepare' ? sheet : undefined
+    });
   };
   const proposal = view?.proposal;
   const reviseStage = view?.reviseStage ?? undefined;
@@ -211,9 +227,8 @@ export function ProductionWorkflowPanel({
             }
             // Снимок запуска принадлежит предложению Go: шаги панели и перемонтирование его не меняют.
             if (view.retry) {
-              const { action, note, keyframes, looks, method, stage } = view.retry;
               onLaunch?.();
-              void workflow.start(action, note, keyframes, looks, method, stage);
+              void workflow.start(view.retry);
             } else if (!packageDir && (view.proposal?.stage === 'description' || view.canPrepare)) {
               // У прежнего предложения нет снимка: сначала обычный выбор образов, затем новый запуск.
               if (onBeforePrepare) onBeforePrepare((looks) => void start('prepare', looks), byReferences);
@@ -237,6 +252,7 @@ export function ProductionWorkflowPanel({
         <ProductionProposalDialog
           key={proposal.id}
           proposal={proposal}
+          sheet={view?.sheet}
           error={workflow.error}
           provider={view?.job?.provider ?? null}
           videoProvider={view?.videoProvider ?? null}
@@ -279,7 +295,7 @@ export function ProductionWorkflowPanel({
                   startIcon={<ReceiptLongOutlinedIcon />}
                   disabled={primaryDisabled}
                   disabledReason={reason ?? productionTexts.productionWorkflowPanel.loadingReason}
-                  title={productionTexts.productionWorkflowPanel.prepareRequestHint}
+                  title={view?.sheet ? productionTexts.sheet.requestHint : productionTexts.productionWorkflowPanel.prepareRequestHint}
                   onClick={() => {
                     if (busy) return;
                     onLaunch?.();
@@ -350,9 +366,14 @@ export function ProductionWorkflowPanel({
             </Stack>
           ) : (
             <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
-              {view?.referencesAvailable ? <ReferencesMethodChoice method={method} disabled={busy} onChange={setMethodChoice} /> : null}
+              {view?.referencesAvailable || view?.sheetAvailable || view?.sheetReason ? (
+                <ReferencesMethodChoice view={view} method={method} disabled={busy} onChange={chooseMethod} />
+              ) : null}
+              {sheet && view ? (
+                <SheetEditor project={view.project} shot={view.shot} shotFrames={shotFrames} sheet={sheet} busy={busy} onChange={setSheetDraft} />
+              ) : null}
               <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'flex-start', flexWrap: 'wrap' }}>
-                {byReferences ? null : (
+                {method !== 'keyframes' ? null : (
                   <TextField
                     select
                     size="small"
@@ -378,10 +399,10 @@ export function ProductionWorkflowPanel({
                 )}
                 <AgentButton
                   variant="contained"
-                  disabled={primaryDisabled || !!descriptionReason}
-                  disabledReason={descriptionReason ?? reason ?? productionTexts.productionWorkflowPanel.loadingReason}
-                  title={productionTexts.productionWorkflowPanel.prepareHint}
-                  onClick={() => (onBeforePrepare ? onBeforePrepare((looks) => void start('prepare', looks), byReferences) : void start('prepare'))}
+                  disabled={primaryDisabled || !!prepareReason}
+                  disabledReason={prepareReason ?? reason ?? productionTexts.productionWorkflowPanel.loadingReason}
+                  title={sheet ? productionTexts.sheet.prepareHint : productionTexts.productionWorkflowPanel.prepareHint}
+                  onClick={() => (onBeforePrepare && !sheet ? onBeforePrepare((looks) => void start('prepare', looks), byReferences) : void start('prepare'))}
                 >
                   {productionTexts.productionWorkflowPanel.prepare}
                 </AgentButton>
@@ -389,10 +410,16 @@ export function ProductionWorkflowPanel({
                   // Своё описание не требует агента: доступно при той же готовности плана, что и подготовка.
                   <ActionButton
                     startIcon={<EditNoteIcon />}
-                    title={byReferences ? productionTexts.ownDescriptionDialog.writeOwnReferencesHint : productionTexts.ownDescriptionDialog.writeOwnHint}
-                    disabled={busy || !view?.canPrepare || !!descriptionReason}
-                    disabledReason={busy ? BUSY_REASON : (descriptionReason ?? view?.reasons.prepare ?? productionTexts.productionWorkflowPanel.loadingReason)}
-                    onClick={() => onWriteOwn(method)}
+                    title={
+                      sheet
+                        ? productionTexts.sheet.writeHint
+                        : byReferences
+                          ? productionTexts.ownDescriptionDialog.writeOwnReferencesHint
+                          : productionTexts.ownDescriptionDialog.writeOwnHint
+                    }
+                    disabled={busy || !view?.canPrepare || !!prepareReason}
+                    disabledReason={busy ? BUSY_REASON : (prepareReason ?? view?.reasons.prepare ?? productionTexts.productionWorkflowPanel.loadingReason)}
+                    onClick={() => onWriteOwn(method, sheet)}
                   >
                     {productionTexts.ownDescriptionDialog.writeOwn}
                   </ActionButton>
@@ -434,9 +461,11 @@ export function ProductionWorkflowPanel({
                 savedNote
                   ? productionTexts.productionWorkflowPanel.savedNote
                   : reviseStage
-                    ? reviseStage === 'description' && view?.generationMethod === 'references'
-                      ? productionTexts.productionWorkflowPanel.noteForReferences
-                      : productionTexts.productionWorkflowPanel.noteFor[reviseStage]
+                    ? reviseStage === 'description' && view?.sheet
+                      ? productionTexts.sheet.note
+                      : reviseStage === 'description' && view?.generationMethod === 'references'
+                        ? productionTexts.productionWorkflowPanel.noteForReferences
+                        : productionTexts.productionWorkflowPanel.noteFor[reviseStage]
                     : productionTexts.productionWorkflowPanel.note
               }
               multiline

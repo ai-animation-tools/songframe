@@ -19,6 +19,7 @@ function bindings(scenario: Record<string, unknown>, cast: Record<string, unknow
     jobs: missing,
     projects: missing,
     timing: missing,
+    sheets: missing,
     sources: missing,
     savedLooks: missing,
     cast: async () => cast as never,

@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"strings"
 
+	"songframe/internal/mediaapi"
 	"songframe/internal/projectfs"
 	"songframe/internal/toolrt"
 )
@@ -48,7 +49,7 @@ var (
 	specFields = map[string]bool{
 		"schema_version": true, "shot": true, "provider": true, "kind": true, "command": true, "model": true,
 		"model_selection": true, "parameters": true, "outputs": true, "inputs": true, "prompt_file": true,
-		"saved_looks": true,
+		"saved_looks": true, "sheet": true,
 	}
 	// lookFields — поля образа сущности в saved_looks (mediaapi.SavedLookUse).
 	lookFields      = []string{"code", "entity", "look", "name"}
@@ -127,6 +128,10 @@ func requiredInputField(field string) string {
 // провайдера. spec — любое разобранное значение JSON; нарушение — ValueError, сообщение даёт первая
 // нарушенная проверка, поэтому порядок проверок зафиксирован эталоном.
 func ValidateSpec(value any) error {
+	return validateSpec(value, false)
+}
+
+func validateSpec(value any, final bool) error {
 	spec, ok := value.(*toolrt.Dict)
 	if !ok || !toolrt.Equal(spec.Value("schema_version"), toolrt.NewInt(1)) {
 		return toolrt.New(toolrt.ValueError, textUnknownSchema)
@@ -189,6 +194,18 @@ func ValidateSpec(value any) error {
 			if !ok || !sha256Pattern.MatchString(text) {
 				return toolrt.New(toolrt.ValueError, textInputSHA)
 			}
+		}
+	}
+	if value, has := spec.Get("sheet"); has {
+		sheet, _ := value.(*toolrt.Dict)
+		// У перевода финала второй файл — сохранённый локально черновик.
+		// Новый заказ по листу принимает только один PNG.
+		validInputs := len(list) == 1
+		if final {
+			validInputs = len(list) == 2 && list[1].(*toolrt.Dict).Value("slot") == mediaapi.DraftSlot
+		}
+		if spec.Value("kind") != "video" || !validInputs || !nonEmptyString(sheet.Value("path")) || !nonEmptyString(sheet.Value("sha256")) {
+			return toolrt.New(toolrt.ValueError, "Для съёмки по листу нужен один вход с сохранённым листом.")
 		}
 	}
 	if value, has := spec.Get("model_selection"); has {
@@ -258,7 +275,7 @@ func Prepare(request, directory string, extraFields *toolrt.Dict) (*toolrt.Dict,
 	if err != nil {
 		return nil, err
 	}
-	if err := ValidateSpec(value); err != nil {
+	if err := validateSpec(value, extraFields.Has("final_source")); err != nil {
 		return nil, err
 	}
 	spec := value.(*toolrt.Dict)
@@ -385,6 +402,14 @@ func freeze(spec *toolrt.Dict, base, staging string, promptBytes []byte, extraFi
 	// запросов с образами и входит в SHA, поэтому подтверждение «Отправить» относится и к нему.
 	if looks, has := spec.Get("saved_looks"); has {
 		frozen.Set("saved_looks", looks)
+	}
+	// Вход скопирован по его фактическому содержимому. Подтверждение относится к тому же
+	// листу, который режиссёр видел при утверждении текста и назначения панелей.
+	if sheet, ok := spec.Value("sheet").(*toolrt.Dict); ok {
+		if inputs[0].(*toolrt.Dict).Value("sha256") != sheet.Value("sha256") {
+			return nil, "", toolrt.New(toolrt.ValueError, textInputHashChanged)
+		}
+		frozen.Set("sheet", sheet)
 	}
 	digest, err := Digest(frozen)
 	if err != nil {

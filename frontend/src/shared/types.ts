@@ -1,3 +1,4 @@
+import type { ProductionSheet } from './production-workflow';
 import type { GenerationPrice } from './generation-consent';
 import type { VocalModelId } from './vocals';
 /** Общие типы API и renderer: состояние приложения, проект, исходники, среда. */
@@ -1056,7 +1057,9 @@ export interface PackageView {
    * Попытка по референсам (опор нет, видео строится по картинкам места и героев) или правка готового видео (описания и опор
    * нет, видео строится по исходному ролику и картинкам); у попытки по опорам поля нет.
    */
-  generationMethod?: 'references' | 'edit';
+  generationMethod?: 'references' | 'edit' | 'sheet';
+  /** Копия листа в попытке. */
+  sheet?: ProductionSheet;
   /** Картинки попытки: референсы или, у правки, картинки того, что добавляется (role entity, всегда утверждены). */
   references?: PackageReference[];
   /** Исходник попытки правки; у остальных попыток нет. */
@@ -1081,6 +1084,8 @@ export interface PackageView {
     modelSelection?: MediaModelSelection;
     parameters: Record<string, unknown>;
     inputs: { slot?: string; role?: string; path: string; imagePath: string }[];
+    /** Назначение панелей при подготовке запроса. Для показа используем копию из inputs. */
+    sheet?: ProductionSheet;
     attemptStatus: string | null;
     /** Решение об отсутствии генерации записано; нужно завершить возврат к новому подтверждению. */
     notCreatedRecovery?: boolean;

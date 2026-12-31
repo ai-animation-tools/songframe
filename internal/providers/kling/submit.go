@@ -165,6 +165,14 @@ func (a *Adapter) Submit(ctx context.Context, directory string, request, state *
 	if err := a.verifyOrder(ctx, session, state, true); err != nil {
 		return nil, &NotSubmittedError{"Не удалось подтвердить аккаунт отправки. Проверьте вход и заново подтвердите стоимость."}
 	}
+	useSheetWorkflow := false
+	if request.Has("sheet") && request.Value("command") == "image_to_video" && request.Value("model") == previewModel {
+		tools, err := session.Tools(ctx)
+		if err != nil {
+			return nil, &NotSubmittedError{"Не удалось проверить команду Kling для съёмки по листу. Повторите проверку позже."}
+		}
+		useSheetWorkflow = sheetWorkflowSupported(tools, "image_to_video")
+	}
 	uploaded := []slotURL{}
 	for _, item := range items {
 		values := item.(*toolrt.Dict)
@@ -194,6 +202,9 @@ func (a *Adapter) Submit(ctx context.Context, directory string, request, state *
 	call, err := envelope(request, prompt, uploaded)
 	if err != nil {
 		return nil, a.submitError(err)
+	}
+	if useSheetWorkflow {
+		call.Set("workflowSource", sheetWorkflow)
 	}
 	return a.send(ctx, session, commandName, call)
 }

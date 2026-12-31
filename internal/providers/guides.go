@@ -20,6 +20,15 @@ var nextSection = regexp.MustCompile(`\n## `)
 // поддерживает вид медиа или у его документа нет раздела. Документы встроены в бинарник
 // (resources.ProviderDoc).
 func Guide(kind string, provider any) (string, bool) {
+	return guideSection(kind, provider, GuideHeading)
+}
+
+// SheetGuide исключает инструкции о последовательности опор и отдельных входах.
+func SheetGuide(provider any) (string, bool) {
+	return guideSection(mediaproviders.Video, provider, "## Указания агенту по листу")
+}
+
+func guideSection(kind string, provider any, heading string) (string, bool) {
 	id, ok := mediaproviders.Normalize(provider)
 	if !ok || !mediaproviders.Supports(id, kind) {
 		return "", false
@@ -33,11 +42,11 @@ func Guide(kind string, provider any) (string, bool) {
 		return "", false
 	}
 	document := strings.ReplaceAll(string(data), "\r\n", "\n")
-	start := strings.Index(document, "\n"+GuideHeading+"\n")
+	start := strings.Index(document, "\n"+heading+"\n")
 	if start < 0 {
 		return "", false
 	}
-	body := document[start+len(GuideHeading)+2:]
+	body := document[start+len(heading)+2:]
 	if end := nextSection.FindStringIndex(body); end != nil {
 		body = body[:end[0]]
 	}

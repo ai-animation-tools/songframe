@@ -137,6 +137,7 @@ export function createStoryApi(overrides: ApiOverrides = {}): StoryApiSession {
     agents: { ...defaults.agents, onEvent: agent.subscribe, ...overrides.agents },
     app: { ...defaults.app, ...overrides.app },
     projects: { ...defaults.projects, ...overrides.projects },
+    sheets: { ...defaults.sheets, ...overrides.sheets },
     sources: { ...defaults.sources, ...overrides.sources },
     savedLooks: { ...defaults.savedLooks, ...overrides.savedLooks },
     timing: { ...defaults.timing, ...overrides.timing },
@@ -302,6 +303,12 @@ export function createStoryApi(overrides: ApiOverrides = {}): StoryApiSession {
       readDraft: guardedAsync(merged.projects.readDraft),
       writeDraft: guardedAsync(merged.projects.writeDraft),
       removeDraft: guardedAsync(merged.projects.removeDraft)
+    },
+    sheets: {
+      open: guardedAsync(merged.sheets.open),
+      import: guardedAsync(merged.sheets.import),
+      save: guardedAsync(merged.sheets.save),
+      export: guardedAsync(merged.sheets.export)
     },
     sources: {
       view: guardedAsync(merged.sources.view),

@@ -1,4 +1,5 @@
 /** Целая страница «Производство»: настоящий опрос, выбор плана и попытки, путь плана, якоря и переходы ответов на локальной модели API. */
+import { sheetTexts } from '@shared/texts/sheets';
 import { finalPackage } from '../../testing/deliveryStories';
 import { deferred } from '../../testing/hookHarness';
 import { withoutSubmission } from '../../testing/productionPlay';
@@ -4003,5 +4004,213 @@ export const InterruptedRequestReset: Story = {
     await expect(await screen.findByRole('button', { name: texts.packageResume.finishReset }, POLL_TIMEOUT)).toBeEnabled();
     await expect(screen.queryByRole('button', { name: texts.packageResume.upload })).not.toBeInTheDocument();
     await expect(counts(context)).toHaveTextContent('Отправок генерации: 0.');
+  }
+};
+
+/** Проверяем весь путь до согласия. Платная отправка в модели страницы запрещена. */
+export const SheetOrder: Story = {
+  tags: ['ci'],
+  name: 'По листу · готовый PNG, своё описание и промпт, отмена и повторная сверка заказа',
+  parameters: {
+    songframe: options({ references: true, workflowView: () => ({ sheetAvailable: true, sheetModel: 'test-video-fast' }) }, '/project/production?shot=M04')
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    const own = texts.ownDescriptionDialog;
+    const sheet = texts.sheet;
+    const notes = 'Справа — герой.';
+    const prompt = 'The man turns around.';
+    await shotHeading(context, 'M04');
+    const first = within(planStep(context, 'description'));
+    await userEvent.click(await first.findByRole('radio', { name: new RegExp(sheet.method) }, POLL_TIMEOUT));
+    await expect(first.getByText(sheet.model('test-video-fast'), { exact: false })).toBeVisible();
+    await expect(first.getByRole('button', { name: own.writeOwn })).toBeDisabled();
+    await expect(planStep(context, 'frames')).toBeNull();
+    await userEvent.click(first.getByRole('button', { name: sheet.pick }));
+    await userEvent.type(await first.findByLabelText(sheet.notes), notes);
+    await userEvent.click(first.getByRole('button', { name: componentsTexts.gallery.openLarge({ label: sheet.label }) }));
+    const gallery = within(await screen.findByRole('dialog'));
+    await expect(gallery.getByRole('img')).toBeVisible();
+    await userEvent.click(gallery.getByRole('button', { name: commonTexts.close }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await userEvent.click(first.getByRole('button', { name: own.writeOwn }));
+    const description = within(await screen.findByRole('dialog', { name: own.title({ shot: 'M04' }) }));
+    await expect(description.queryByText(own.frames)).not.toBeInTheDocument();
+    await expect(description.getByLabelText(sheet.notes)).toHaveValue(notes);
+    await userEvent.type(description.getByLabelText(own.description), 'Герой оборачивается.');
+    await userEvent.click(description.getByRole('button', { name: own.save }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), POLL_TIMEOUT);
+    await expect(planStep(context, 'frames')).toBeNull();
+    const step = within(planStep(context, 'prompt'));
+    await expect(await step.findByText(notes, {}, POLL_TIMEOUT)).toBeVisible();
+    await userEvent.click(await step.findByRole('button', { name: own.writeOwn }, POLL_TIMEOUT));
+    const video = within(await screen.findByRole('dialog', { name: texts.ownPromptDialog.title({ shot: 'M04' }) }));
+    await expect(video.getByText(notes)).toBeVisible();
+    await expect(video.getByText(sheet.promptHint)).toBeVisible();
+    await userEvent.type(video.getByRole('textbox', { name: texts.ownPromptDialog.prompt }), prompt);
+    await userEvent.click(video.getByRole('button', { name: own.save }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), POLL_TIMEOUT);
+    const request = within(planStep(context, 'request'));
+    await userEvent.click(await request.findByRole('button', { name: texts.productionWorkflowPanel.prepareRequest }, POLL_TIMEOUT));
+    await request.findByRole('button', { name: texts.verdictLabels.send }, POLL_TIMEOUT);
+    for (let i = 0; i < 2; i++) {
+      const payment = await paymentDialog(context);
+      await expect(payment.getByText(notes)).toBeVisible();
+      await expect(payment.getByText(prompt)).toBeVisible();
+      await expect(payment.getByText(/test-video-fast/)).toBeVisible();
+      await expect(payment.getByText(sheet.risk, { exact: false })).toHaveTextContent(sheet.duration(6, 5));
+      await expect(payment.getByRole('img')).toHaveAttribute('src', expect.stringContaining('story-image.png'));
+      await userEvent.click(payment.getByRole('button', { name: commonTexts.cancel }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    }
+    await expect(counts(context)).toHaveTextContent('Отправок генерации: 0.');
+    await expect(counts(context)).toHaveTextContent('Запусков агента: нет.');
+  }
+};
+
+export const SheetAgent: Story = {
+  name: 'По листу · отсутствие модели не мешает передать лист и комментарий агенту',
+  parameters: {
+    songframe: options({ workflowView: () => ({ sheetAvailable: true, sheetReason: 'В каталоге нет подходящей модели.' }) }, '/project/production?shot=M04')
+  },
+  play: async (context) => {
+    await shotHeading(context, 'M04');
+    const step = within(planStep(context, 'description'));
+    await userEvent.click(await step.findByRole('radio', { name: new RegExp(texts.sheet.method) }, POLL_TIMEOUT));
+    await expect(step.getByText(/В каталоге нет подходящей модели/)).toBeVisible();
+    await userEvent.click(step.getByRole('button', { name: texts.sheet.pick }));
+    await userEvent.type(await step.findByLabelText(texts.sheet.notes), 'Фон слева.');
+    await userEvent.click(step.getByRole('button', { name: texts.productionWorkflowPanel.prepare }));
+    await waitFor(() => expect(counts(context)).toHaveTextContent('Запусков агента: prepare:sheet.'), POLL_TIMEOUT);
+    const input = JSON.parse(screenOf(context).getByTestId('production-last-start').textContent!);
+    await expect(input.sheet).toMatchObject({ path: STORY_IMAGE_PATH, notes: 'Фон слева.' });
+    await expect(input).not.toHaveProperty('keyframes');
+  }
+};
+
+/** Обновляем назначение вместе с PNG. Прежний текст доступен для исправления, но пока не годится для заказа. */
+export const ReplaceSheet: Story = {
+  name: 'По листу · смена рисунка сохраняет видеопромпт для повторной сверки',
+  parameters: {
+    songframe: options({
+      shots: () =>
+        baseShots({
+          attention: null,
+          packages: [
+            keyframePackage({
+              stage: 'prompt_review',
+              generationMethod: 'sheet',
+              sheet: { path: '/mock/story-frame-a.png', notes: 'Герой справа.' },
+              keyframes: [],
+              keyframeNotes: [],
+              description: 'Герой уходит.',
+              prompt: { path: 'video-prompt.txt', approved: true, text: 'The man on the right walks away.' },
+              pendingDecision: null
+            })
+          ]
+        })
+    })
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    const own = texts.ownDescriptionDialog;
+    await shotHeading(context, 'M02');
+    const description = within(planStep(context, 'description'));
+    await userEvent.click(await description.findByRole('button', { name: new RegExp(steps.titles.description) }, POLL_TIMEOUT));
+    await userEvent.click(await description.findByRole('button', { name: own.edit }));
+    const edit = within(await screen.findByRole('dialog', { name: own.title({ shot: 'M02' }) }));
+    await userEvent.click(edit.getByRole('button', { name: texts.sheet.replace }));
+    await waitFor(() => expect(edit.getByAltText(texts.sheet.label)).toHaveAttribute('src', expect.stringContaining('story-image.png')));
+    await expect(edit.getByLabelText(own.description)).toHaveValue('Герой уходит.');
+    const field = edit.getByLabelText(texts.sheet.notes);
+    await userEvent.clear(field);
+    await userEvent.type(field, 'Герой слева.');
+    await userEvent.click(edit.getByRole('button', { name: own.save }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), POLL_TIMEOUT);
+    const prompt = within(planStep(context, 'prompt'));
+    await expect(await prompt.findByText('Герой слева.', {}, POLL_TIMEOUT)).toBeVisible();
+    await expect(screen.queryByRole('button', { name: texts.productionWorkflowPanel.prepareRequest })).not.toBeInTheDocument();
+    await userEvent.click(await prompt.findByRole('button', { name: own.edit }));
+    const video = within(await screen.findByRole('dialog', { name: texts.ownPromptDialog.title({ shot: 'M02' }) }));
+    await expect(video.getByLabelText(texts.ownPromptDialog.prompt)).toHaveValue('The man on the right walks away.');
+  }
+};
+
+export const SheetComposition: Story = {
+  name: 'По листу · открыть общую композицию, отменить и применить с назначением панелей',
+  parameters: {
+    songframe: options(
+      { shots: shotFrameShots, references: true, workflowView: () => ({ sheetAvailable: true, sheetModel: 'test-video-fast' }) },
+      '/project/production?shot=M04'
+    )
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await shotHeading(context, 'M04');
+    const step = within(planStep(context, 'description'));
+    await userEvent.click(await step.findByRole('radio', { name: new RegExp(texts.sheet.method) }, POLL_TIMEOUT));
+    await userEvent.click(step.getByRole('button', { name: sheetTexts.edit }));
+    await userEvent.click(await screen.findByRole('button', { name: sheetTexts.sources }, POLL_TIMEOUT));
+    const library = within(await screen.findByRole('dialog', { name: sheetTexts.selectSources }));
+    await userEvent.click(await library.findByRole('checkbox', { name: /В плане · source\/heroes/ }));
+    await userEvent.click(library.getByRole('button', { name: sheetTexts.add }));
+    const take = await screen.findByRole('button', { name: texts.shotFrame.open }, POLL_TIMEOUT);
+    await waitFor(() => expect(take).toBeEnabled(), POLL_TIMEOUT);
+    await userEvent.click(take);
+    const frameDialog = await screen.findByRole('dialog', { name: texts.shotFrame.titleSheet });
+    await expect(within(frameDialog).getByRole('spinbutton', { name: texts.shotFrame.frame })).toHaveValue(101);
+    await userEvent.click(within(frameDialog).getByRole('button', { name: commonTexts.save }));
+    await waitFor(() => expect(frameDialog).not.toBeInTheDocument(), POLL_TIMEOUT);
+    await expect(counts(context)).toHaveTextContent('Взятых кадров: M01:101.');
+    await expect(screen.getByText(sheetTexts.draft)).toBeVisible();
+    const exportButton = await screen.findByRole('button', { name: sheetTexts.export }, POLL_TIMEOUT);
+    await waitFor(() => expect(exportButton).toBeEnabled(), POLL_TIMEOUT);
+    await userEvent.click(exportButton);
+    const preview = await screen.findByRole('dialog', { name: sheetTexts.preview }, POLL_TIMEOUT);
+    await userEvent.click(within(preview).getByRole('button', { name: sheetTexts.cancel }));
+    // Диалог ещё виден во время закрытия. Повторный экспорт должен создать другой просмотр.
+    await waitFor(() => expect(preview).not.toBeInTheDocument(), POLL_TIMEOUT);
+    await expect(exportButton).toBeEnabled();
+    await userEvent.click(exportButton);
+    await userEvent.click(await screen.findByRole('button', { name: sheetTexts.apply }, POLL_TIMEOUT));
+    const role = await step.findByRole('textbox', { name: sheetTexts.panelRole(0) }, POLL_TIMEOUT);
+    await userEvent.type(role, 'Обстановка');
+    await userEvent.click(step.getByRole('combobox', { name: sheetTexts.cast }));
+    await userEvent.click(await screen.findByRole('option', { name: /Ворота|ворота/ }));
+    await userEvent.click(step.getByRole('button', { name: texts.productionWorkflowPanel.prepare }));
+    await waitFor(() => expect(counts(context)).toHaveTextContent('Запусков агента: prepare:sheet.'), POLL_TIMEOUT);
+    const input = JSON.parse(screen.getByTestId('production-last-start').textContent!);
+    await expect(input.sheet.panels).toEqual([
+      expect.objectContaining({ source: 'marks.png', role: 'Обстановка', entity: 'gate', x: 0, y: 0, width: 1, height: 1 })
+    ]);
+  }
+};
+
+/** Закрытие диалога имён FrameDuet оставляет редактор открытым до применения областей. */
+export const SheetWorkspaceReady: Story = {
+  name: 'По листу · разметить четыре области внешнего PNG без нарезки',
+  parameters: {
+    songframe: options({ references: true, workflowView: () => ({ sheetAvailable: true, sheetModel: 'test-video-fast' }) }, '/project/production?shot=M04')
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await shotHeading(context, 'M04');
+    const step = within(planStep(context, 'description'));
+    await userEvent.click(await step.findByRole('radio', { name: new RegExp(texts.sheet.method) }, POLL_TIMEOUT));
+    await userEvent.click(step.getByRole('button', { name: texts.sheet.pick }));
+    await userEvent.click(await step.findByRole('button', { name: sheetTexts.mark }, POLL_TIMEOUT));
+    const click = async (name: string) => userEvent.click(await screen.findByRole('button', { name }, POLL_TIMEOUT));
+    await click('Разделить');
+    for (const name of ['Столбцы', 'Строки']) {
+      const field = await screen.findByRole('spinbutton', { name }, POLL_TIMEOUT);
+      await userEvent.clear(field);
+      await userEvent.type(field, '2');
+    }
+    await click('Разметить сеткой');
+    await click('Сохранить все в библиотеку');
+    await click('Добавить в библиотеку');
+    await click(sheetTexts.useRegions);
+    await expect(await step.findByRole('textbox', { name: sheetTexts.panelRole(3) }, POLL_TIMEOUT)).toBeVisible();
+    await expect(counts(context)).toHaveTextContent('Запусков агента: нет.');
   }
 };

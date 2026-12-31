@@ -20,6 +20,7 @@ function bindings(services: { environment?: Record<string, unknown>; media?: Rec
     jobs: missing,
     projects: missing,
     timing: missing,
+    sheets: missing,
     sources: missing,
     savedLooks: missing,
     cast: missing,

@@ -1,5 +1,5 @@
 // Package productionworkflow ведёт попытку плана до запроса генерации: способ попытки (по опорам,
-// по референсам, правка готового видео, своё видео, ручная генерация), предложения агента для
+// по листу, по референсам, правка готового видео, своё видео, ручная генерация), предложения агента для
 // описания, опор, видеопромпта и запроса, свои тексты и опоры пользователя, снимок композиции и
 // сохранённые образы героев. Ответ агента проект не меняет: предложение применяет отдельный Apply.
 //
@@ -38,6 +38,7 @@ import (
 	"songframe/internal/jobs"
 	"songframe/internal/mediafile"
 	"songframe/internal/mediaproviders"
+	"songframe/internal/production"
 	"songframe/internal/projectfile"
 	"songframe/internal/projectfs"
 	"songframe/internal/providers"
@@ -204,8 +205,12 @@ type Reasons struct {
 // View — ProductionWorkflowView: состояние прохода плана и доступность действий панели
 // подготовки. Документы проекта (план опор, ID опор, предложение) отдаются JSON как есть.
 type View struct {
-	Project string `json:"project"`
-	Shot    string `json:"shot"`
+	SheetAvailable bool              `json:"sheetAvailable,omitempty"`
+	SheetReason    string            `json:"sheetReason,omitempty"`
+	SheetModel     string            `json:"sheetModel,omitempty"`
+	Sheet          *production.Sheet `json:"sheet,omitempty"`
+	Project        string            `json:"project"`
+	Shot           string            `json:"shot"`
 	// PackageDir — абсолютный путь выбранного пакета; nil — новая подготовка.
 	PackageDir *string `json:"packageDir"`
 	Busy       bool    `json:"busy"`
@@ -409,6 +414,15 @@ func (w *Workflow) view(project, shot, packageDir string) (View, error) {
 		view.Problems = append(slices.Clone(c.Problems), c.OriginProblems...)
 	}
 	view.ReferencesAvailable = w.referencesReason(c) == ""
+	if media, reason := w.sheetMedia(c); media != nil {
+		view.SheetAvailable = true
+		view.SheetModel, view.SheetReason = sheetAvailability(media, c.Project)
+	} else {
+		view.SheetReason = reason
+	}
+	if c.SheetMethod {
+		view.Sheet = absoluteSheet(c.Project, c.Sheet)
+	}
 	// Без режима правки причина тоже отдаётся: в решении о результате «Исправить деталь» выключена с ней, а не скрыта.
 	if reason := w.editReason(c); reason != "" {
 		view.Reasons.Edit = &reason
@@ -472,6 +486,12 @@ func (w *Workflow) view(project, shot, packageDir string) (View, error) {
 	}
 	if relevant != nil {
 		view.Proposal = dynvalue.Raw(w.withReferencePreviews(canonical, shot, relevant.Proposal()))
+		if sheet := relevant.Rules().Sheet; relevant.Status() != "applied" && sheet != nil {
+			view.Sheet = absoluteSheet(c.Project, sheet)
+			if retry != nil && relevant.Stage() == "description" {
+				retry.Sheet = view.Sheet
+			}
+		}
 		view.Retry = retry
 	}
 	return view, nil
@@ -523,6 +543,9 @@ func continueReason(c *Context, derived, common string, imagePhase bool, nextSta
 		}
 		if framesApproved {
 			return textFramesAcceptedPromptNext
+		}
+		if c.SheetMethod && descriptionApproved {
+			return textSheetMissing
 		}
 		if descriptionApproved && c.ReferencesMethod {
 			return textApproveReferencesFirst
@@ -717,12 +740,13 @@ func (w *Workflow) accept(c *Context, stored *Stored, job agents.Job) error {
 // StartInput — ProductionWorkflowStart: действие prepare (новый пакет), revise (доработка с
 // замечанием) или continue (следующий этап пакета); Stage — явный этап, nil — по пакету.
 type StartInput struct {
-	Project    string  `json:"project"`
-	Shot       string  `json:"shot"`
-	PackageDir string  `json:"packageDir,omitempty"`
-	Action     string  `json:"action"`
-	Note       *string `json:"note,omitempty"`
-	Stage      *string `json:"stage,omitempty"`
+	Sheet      *production.Sheet `json:"sheet,omitempty"`
+	Project    string            `json:"project"`
+	Shot       string            `json:"shot"`
+	PackageDir string            `json:"packageDir,omitempty"`
+	Action     string            `json:"action"`
+	Note       *string           `json:"note,omitempty"`
+	Stage      *string           `json:"stage,omitempty"`
 	// Keyframes — число опор, выбранное пользователем для этапа description (1…KeyframeLimit), 0 —
 	// «авто»; nil при доработке описания — прежний выбор попытки (workflow keyframe_count), при
 	// новой попытке — «авто».
@@ -842,13 +866,23 @@ func (w *Workflow) prepare(input StartInput) (*preparedStart, error) {
 	if c.EditMethod && (prepared.newPackage || prepared.stage == "description") {
 		return nil, errors.New(textEditNoDescription)
 	}
-	if c.ReferencesMethod, err = w.methodChoice(c, input); err != nil {
+	if err = w.methodChoice(c, input); err != nil {
 		return nil, err
 	}
 	if c.EditMethod {
 		c.Manual = false
 		if input.Keyframes != nil && *input.Keyframes != 0 {
 			return nil, errors.New(textEditKeyframes)
+		}
+	} else if c.SheetMethod {
+		c.Manual = false
+		if prepared.stage == "description" {
+			if !prepared.newPackage && dynvalue.Truthy(c.workflowValue("request_dir")) {
+				return nil, errors.New("Для замены листа после подготовки запроса начните новую попытку.")
+			}
+			if err = w.prepareSheet(c, input.Sheet); err != nil {
+				return nil, err
+			}
 		}
 	} else if c.ReferencesMethod {
 		// Попытку по референсам делает провайдер проекта: ручного способа прежней попытки у неё
@@ -888,6 +922,9 @@ func (w *Workflow) prepare(input StartInput) (*preparedStart, error) {
 	}
 	if prepared.hashes, err = snapshotLocked(c.Project, c.PackageDir, prepared.target, c.AllowedPaths, schemeKey); err != nil {
 		return nil, err
+	}
+	if c.SheetMethod && prepared.stage == "description" {
+		prepared.hashes.Set(c.Sheet.Path, c.Sheet.Version)
 	}
 	if err := snapshotShotFrames(c.Project, prepared.hashes, prepared.shotFrames); err != nil {
 		return nil, err
@@ -1151,6 +1188,25 @@ func (w *Workflow) launch(ctx context.Context, input StartInput, prepared *prepa
 	} else if stage == "prompt" && c.PackageDir != "" {
 		images, contextInput.attachedFrames, contextInput.materials, contextInput.attachedReferences = w.promptAttachments(ctx, c, input.Shot, prepared.shotFrames)
 	}
+	if c.SheetMethod {
+		if c.Sheet == nil {
+			return errors.New(textSheetMissing)
+		}
+		// Лист идёт первым в обоих заданиях. Полную версию можно открыть по относительному пути в контексте.
+		data, err := mediafile.ShrinkJPEG(filepath.Join(c.Project, c.Sheet.Path), promptFrameSide, promptFrameQuality)
+		if err != nil {
+			return err
+		}
+		folder := w.attachmentsPath(c.Project, c.Shot)
+		if err := os.MkdirAll(folder, 0700); err != nil {
+			return err
+		}
+		path := filepath.Join(folder, "sheet.jpg")
+		if err := os.WriteFile(path, data, 0600); err != nil {
+			return err
+		}
+		images = append([]string{path}, images...)
+	}
 	task := agents.StartInput{
 		Project: c.Project, Task: "ai-clip-scene:" + input.Shot + ":" + stage, Prompt: prompt, Context: agentContext(c, contextInput),
 		Images: images, Place: &agents.Place{Page: "production", Shot: input.Shot},
@@ -1246,6 +1302,10 @@ func (w *Workflow) capabilitiesView(ctx context.Context, c *Context, local bool)
 	// Попытке по референсам нужен только режим по референсам и только его модели: запрос соберётся
 	// моделью режима, и другие модели команды не должны попадать в совет агента о модели.
 	var modeModels []string
+	if c.SheetMethod && adapter.Rules.Video != nil && adapter.Rules.Video.Sheet != nil {
+		modeModels = adapter.Rules.Video.Sheet.Models
+		draft = []string{adapter.Rules.Video.Command}
+	}
 	if c.ReferencesMethod && adapter.Rules.Video != nil && adapter.Rules.Video.References != nil {
 		modeModels = adapter.Rules.Video.References.Models
 		draft = []string{adapter.Rules.Video.References.Command}

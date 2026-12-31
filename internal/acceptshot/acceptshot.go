@@ -1298,6 +1298,12 @@ func buildKit(ctx context.Context, root, shot string, frames toolrt.Int, fps int
 	}
 	snapshot.Set("request_sha256", attempt.Value("request_sha256"))
 	snapshot.Set("inputs", snapshotInputs)
+	if sheet := dict(request.Value("sheet")); sheet != nil && len(snapshotInputs) > 0 {
+		// После очистки попытки исходником повтора станет копия из комплекта.
+		copy := sheet.Clone()
+		copy.Set("path", dict(snapshotInputs[0]).Value("path"))
+		snapshot.Set("sheet", copy)
+	}
 	// Участок входа правки отличается от монтажа полученного результата в accepted_edit.
 	if workflow != nil && workflow.Value("generation_method") == "edit" && len(snapshotInputs) > 0 {
 		input := dict(snapshotInputs[0])

@@ -96,7 +96,7 @@ var Areas = []Area{
 		Docs: []string{
 			"dev-skills/songframe-project-contract/SKILL.md", "resources/templates/project/README.md",
 			"resources/templates/project/plan/README.md", "resources/templates/project/source/README.md",
-			"docs/scenario-workflow.md#сохранение-и-пересчёт-границ",
+			"docs/scenario-workflow.md#сохранение-и-пересчёт-границ", "docs/development.md#редактор-листов-frameduet",
 		},
 		Packages: []string{
 			"internal/project", "internal/projectfile", "internal/newproject", "internal/projectgit", "internal/status",
@@ -106,6 +106,7 @@ var Areas = []Area{
 		Pages: []string{"ProjectsPage", "NewProjectPage", "ProjectPage", "SourcesPage", "CastPage"},
 		Paths: []string{
 			"internal/app/project.go", "internal/app/project_edit.go", "internal/app/project_history.go",
+			"internal/app/sheets.go", "frontend/src/shared/sheets.ts", "frontend/src/renderer/pages/ProductionPage/sheetPanels.ts", "frontend/src/renderer/components/SheetWorkspace.tsx",
 			"internal/app/sources.go", "internal/app/scenario.go", "internal/app/cover.go",
 			"internal/app/reference_images.go",
 			"frontend/src/shared/video.ts", "frontend/src/shared/cover-generation.ts",

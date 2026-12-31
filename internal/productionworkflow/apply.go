@@ -345,7 +345,7 @@ func (w *Workflow) applyStage(ctx context.Context, plan *applyPlan) error {
 		// У попытки по референсам утверждение референсов этап не двигает (опор, принятие которых
 		// переводит description_review в keyframes_review, нет): переход к prompt_review идёт
 		// через следующий этап, set-stage не пропускает этапов.
-		if plan.context.ReferencesMethod && plan.context.workflowValue("stage") == "description_review" {
+		if (plan.context.ReferencesMethod || plan.context.SheetMethod) && plan.context.workflowValue("stage") == "description_review" {
 			if err := w.run(ctx, project, "shot_workflow", "set-stage", "--dir", target, "keyframes_review"); err != nil {
 				return err
 			}
@@ -388,7 +388,7 @@ func (w *Workflow) applyDescription(ctx context.Context, plan *applyPlan) error 
 			}
 		}
 	}
-	if plan.stored.Rules().References {
+	if rules := plan.stored.Rules(); rules.References || rules.Sheet != nil {
 		return w.applyReferences(ctx, plan, target)
 	}
 	keyframes, _ := dynvalue.AsArray(after.Value("keyframes"))
@@ -530,6 +530,24 @@ func (w *Workflow) applyReferences(ctx context.Context, plan *applyPlan, target 
 	if err != nil {
 		return err
 	}
+	workflow.Delete("keyframe_count")
+	if sheet := plan.stored.Rules().Sheet; sheet != nil {
+		file, err := ProductionPath(c.Project, sheet.Path)
+		if err != nil {
+			return err
+		}
+		path, version, err := placeReference(target, "sheet", file)
+		if err != nil {
+			return err
+		}
+		if version != sheet.Version {
+			return errors.New(textSheetMissing)
+		}
+		sheet.Path = path
+		workflow.Set("generation_method", methodSheet)
+		workflow.Set("sheet", sheet.Tree())
+		return w.finishDescription(ctx, plan, target, workflow)
+	}
 	previous := []any{}
 	if target == c.PackageDir {
 		previous = referenceItems(c.Workflow)
@@ -540,7 +558,6 @@ func (w *Workflow) applyReferences(ctx context.Context, plan *applyPlan, target 
 	}
 	workflow.Set("generation_method", methodReferences)
 	workflow.Set("references", references)
-	workflow.Delete("keyframe_count")
 	return w.finishDescription(ctx, plan, target, workflow)
 }
 

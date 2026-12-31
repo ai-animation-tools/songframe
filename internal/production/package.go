@@ -117,6 +117,7 @@ type DraftInfo struct {
 // Request — активная попытка пакета: неизменяемый request.json и состояние attempt.json.
 // Model, Command, ModelSelection и Parameters — значения request.json как есть.
 type Request struct {
+	Sheet          *Sheet          `json:"sheet,omitempty"`
 	Draft          *DraftInfo      `json:"draft,omitempty"`
 	FinalSource    string          `json:"finalSource,omitempty"`
 	DraftPath      string          `json:"draftPath,omitempty"`
@@ -167,6 +168,7 @@ type Request struct {
 // PackageView — вид рабочего пакета плана. Документы workflow.json без
 // схемы (timing, pendingDecision, decision, keyframeNotes) передаются как есть.
 type PackageView struct {
+	Sheet *Sheet `json:"sheet,omitempty"`
 	// RetryProblem — причина недоступности повтора именно этого результата в обзоре плана.
 	RetryProblem string `json:"retryProblem,omitempty"`
 	// ResultToken — хеш показанных оригиналов: не меняется от записи ответа пользователя.
@@ -368,7 +370,7 @@ func projectFingerprint(project string) fingerprintFunc {
 // правки видео, иначе "".
 func generationMethod(parsed any) string {
 	switch method := dynvalue.Get(parsed, "generation_method"); method {
-	case "references", "edit":
+	case "references", "edit", "sheet":
 		return method.(string)
 	}
 	return ""
@@ -589,7 +591,7 @@ func readPackage(project, dir string, fingerprint fingerprintFunc) (*PackageView
 		WaitReason: rawOrNull(dynvalue.Get(parsed, "wait_reason")), Mode: rawOrNull(dynvalue.Get(parsed, "mode")),
 		RetryOf: rawOrNull(dynvalue.Get(parsed, "retry_of")), Batch: rawOrNull(dynvalue.Get(parsed, "batch")),
 		Timing: rawOrNull(dynvalue.Get(parsed, "timing")), Keyframes: keyframes, Description: description, References: references,
-		GenerationMethod: generationMethod(parsed), Edit: edit,
+		Sheet: ReadSheet(dir, dynvalue.Get(parsed, "sheet")), GenerationMethod: generationMethod(parsed), Edit: edit,
 		Prompt: prompt, Request: request, Speech: speech.ReadPackage(dir),
 		PendingDecision: rawOrNull(dynvalue.Get(parsed, "pending_decision")),
 		Decision:        rawOrNull(dynvalue.Get(parsed, "decision")),
@@ -732,7 +734,8 @@ func readRequest(dir string, workflow, active any, imageRequest bool, problems *
 		seen[file] = true
 	}
 	request := &Request{
-		Dir: requestDir, Kind: "video", Command: rawOptional(dynvalue.Get(frozen, "command")),
+		Sheet: ReadSheet(dir, dynvalue.Get(frozen, "sheet")),
+		Dir:   requestDir, Kind: "video", Command: rawOptional(dynvalue.Get(frozen, "command")),
 		SHA256: optionalString(dynvalue.Get(attempt, "request_sha256")), Model: rawOptional(dynvalue.Get(frozen, "model")),
 		Parameters:    dynvalue.Raw(dynvalue.Coalesce(dynvalue.Get(frozen, "parameters"), dynvalue.NewObject())),
 		AttemptStatus: optionalString(dynvalue.Get(attempt, "status")), GenerationID: optionalString(dynvalue.Get(attempt, "generation_id")),

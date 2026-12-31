@@ -504,3 +504,21 @@ export const ChangedRequest: Story = {
     await expect(window.api.production.submit).toHaveBeenCalledWith(...current, 'send-story-quote-2', 'send-story-quote-2');
   }
 };
+
+export const SheetRequest: Story = {
+  name: 'По листу · при неизвестной цене показываем копию запроса и его назначение панелей',
+  parameters: { songframe: sendRequestOptions({ inputs: 'sheet', quote: 'unknown' }) },
+  play: async (context) => {
+    const dialog = await ready(context);
+    await expect(dialog.getByText('Панно слева задаёт фон.')).toBeVisible();
+    await expect(dialog.queryByText('Черновик описания в попытке')).not.toBeInTheDocument();
+    await expect(dialog.getByRole('img')).toHaveAttribute('src', expect.stringContaining('story-frame-a.png'));
+    await expect(dialog.getByText(productionTexts.sheet.duration(8, 5), { exact: false })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: labels.confirm })).toBeDisabled();
+    await userEvent.click(dialog.getByRole('button', { name: labels.agree }));
+    await expect(dialog.getByRole('button', { name: labels.confirm })).toBeEnabled();
+    await userEvent.click(dialog.getByRole('button', { name: labels.refresh }));
+    await counts(context, 2, 0);
+    await expect(dialog.getByRole('button', { name: labels.confirm })).toBeDisabled();
+  }
+};

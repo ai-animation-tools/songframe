@@ -820,12 +820,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@frameduet/editor@file:vendor/frameduet-editor.tgz::locator=songframe-frontend%40workspace%3A.":
-  version: 0.1.0
-  resolution: "@frameduet/editor@file:vendor/frameduet-editor.tgz#vendor/frameduet-editor.tgz::hash=996d9b&locator=songframe-frontend%40workspace%3A."
+"@frameduet/editor@npm:0.2.0":
+  version: 0.2.0
+  resolution: "@frameduet/editor@npm:0.2.0"
   peerDependencies:
     react: ^19.0.0
-  checksum: 10c0/d003ce0f1e5afab5a2ac8060fe104a4b72e9aaa0fa4eea4f3501866a237a26db8ef5b30af6aac0f17f6f652b76ef850a4463b597a3bc8eee82541ac6b0c97c57
+  checksum: 10c0/d688d2fdbb444b80605d0969e8dced0c825f82b6688af3438054b82dca024e63941462177ceafd8afae678fab555c27ce68d621d46b0fb82b850e4f74f516826
   languageName: node
   linkType: hard
 
@@ -4284,7 +4284,7 @@ __metadata:
     "@emotion/react": "npm:^11.14.0"
     "@emotion/styled": "npm:^11.14.0"
     "@eslint/js": "npm:^10.0.1"
-    "@frameduet/editor": "file:vendor/frameduet-editor.tgz"
+    "@frameduet/editor": "npm:0.2.0"
     "@mui/icons-material": "npm:^7.3.0"
     "@mui/material": "npm:^7.3.0"
     "@playwright/test": "npm:1.63.0"

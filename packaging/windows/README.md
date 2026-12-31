@@ -16,6 +16,8 @@ wails3 task package:windows
 
 Результат — `build/release/songframe-<VERSION>-win-x64-setup.exe`, рядом `.sha256` и `.build.json`. Подкоманда `check-windows` инструмента [packtool](../../scripts/packtool/windows.go) сверяет AMD64/GUI/resources/asInvoker, Go build info CGO/ORT, вшитую версию `packaging/VERSION`, системные PE imports и хеш извлечённого из NSIS app exe; проверяет bootstrapper, DLL Visual C++ рядом с exe, лицензии, uninstaller и отсутствие встроенных ORT/ONNX. Windows-код не запускается, receipt содержит `nativeWindowsTested: false`.
 
+Перед вызовом NSIS packtool заново готовит дерево `licenses` из текущих Go- и frontend-зависимостей. Затем рецепт добавляет лицензию из того же архива Visual C++, откуда извлечены DLL. Команда `go test ./scripts/packtool -run TestNoticesReplaceWindowsDependencyVersions` запускает [проверку повторной подготовки](../../scripts/packtool/notices_test.go).
+
 ## Установка и prerequisites
 
 [installer.nsi](installer.nsi) ставит SongFrame текущему пользователю в `%LOCALAPPDATA%\Programs\SongFrame Desktop`, создаёт ярлыки «SongFrame» и запись удаления HKCU `SongFrameDesktop`. Профиль приложения — `%APPDATA%\songframe-desktop`. Само приложение и его установщик не требуют повышения прав. Запущенный exe не завершается принудительно: установщик просит закрыть его. Удаление сохраняет профиль, проекты и внешние компоненты.

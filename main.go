@@ -27,7 +27,6 @@ import (
 	"songframe/internal/mediafile"
 	"songframe/internal/production"
 	"songframe/internal/productionworkflow"
-	"songframe/internal/project"
 	"songframe/internal/promptlog"
 	"songframe/internal/providers"
 	"songframe/internal/providers/agentexec"
@@ -331,14 +330,9 @@ func run() error {
 	var nativeCheck *shell.NativeCheckService
 	windowURL := "/"
 	if *checkDir != "" {
-		// Никаких поисков настоящих клипов: набор явных тестовых файлов задаётся флагом.
-		config := shell.NativeCheckConfig{Files: []project.MediaFile{}, Project: *checkProject}
-		for _, name := range []string{"Тон с пробелом.wav", "Тон с пробелом.mp3", "Цвета и тон.mp4", "Цвета и тон.webm"} {
-			file, err := projects.Media(filepath.Join(*checkDir, name))
-			if err != nil {
-				return err
-			}
-			config.Files = append(config.Files, file)
+		config, err := shell.PrepareNativeCheck(projects, *checkDir, *checkProject)
+		if err != nil {
+			return err
 		}
 		nativeCheck = shell.NewNativeCheckService(config, *checkReport, func() { time.AfterFunc(150*time.Millisecond, desktop.Quit) })
 		services = append(services, application.NewService(nativeCheck))

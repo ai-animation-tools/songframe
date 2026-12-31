@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 
+	"songframe/internal/assetpackage"
 	"songframe/internal/project"
 	"songframe/internal/wire"
 )
@@ -15,8 +16,33 @@ import (
 // NativeCheckConfig задаётся только явными CLI-флагами разработчика. Медиа уже
 // зарегистрированы сервером; WebView не получает произвольный доступ к каталогу.
 type NativeCheckConfig struct {
-	Files   []project.MediaFile `json:"files"`
-	Project string              `json:"project"`
+	Files   []NativeCheckFile `json:"files"`
+	Project string            `json:"project"`
+}
+
+// NativeCheckFile добавляет версию только к синтетическим медиа проверки.
+// Обычный просмотр файлов через ProjectService.Media не требует чтения всего файла.
+type NativeCheckFile struct {
+	project.MediaFile
+	SHA256 string `json:"sha256"`
+}
+
+// PrepareNativeCheck регистрирует только заданные файлы стенда. Для плеера монтажа
+// версия должна описывать именно те байты, которые создал FFmpeg на этой машине.
+func PrepareNativeCheck(projects *ProjectService, dir, checkProject string) (NativeCheckConfig, error) {
+	config := NativeCheckConfig{Project: checkProject}
+	for _, name := range []string{"Тон с пробелом.wav", "Тон с пробелом.mp3", "Цвета и тон.mp4", "Цвета и тон.webm"} {
+		file, err := projects.Media(filepath.Join(dir, name))
+		if err != nil {
+			return NativeCheckConfig{}, err
+		}
+		version, err := assetpackage.FileSHA256(file.Path)
+		if err != nil {
+			return NativeCheckConfig{}, err
+		}
+		config.Files = append(config.Files, NativeCheckFile{MediaFile: file, SHA256: version})
+	}
+	return config, nil
 }
 
 // NativeCheckResult содержит наблюдения реального WebView. Физический звук

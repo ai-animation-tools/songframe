@@ -83,6 +83,7 @@ export type {
     ExportBundleOptions,
     FileBaseInfo,
     NativeCheckConfig,
+    NativeCheckFile,
     NativeCheckItem,
     NativeCheckResult,
     NotificationTarget,

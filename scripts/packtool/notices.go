@@ -1,7 +1,7 @@
 package main
 
 // Лицензионные материалы поставки: LICENSE проекта, MIT-уведомление Forktopus для bootstrap
-// AppImage, copyright исходных Debian-пакетов вложенных библиотек, лицензии Go-модулей из
+// AppImage, copyright исходных Debian-пакетов вложенных ELF, лицензии Go-модулей из
 // module cache и runtime-зависимостей frontend. Состав каталога — часть поставки, поэтому
 // обход и размещение файлов детерминированы: порядок зависимостей frontend берётся из
 // package.json, как при разрешении модулей Node.
@@ -30,9 +30,32 @@ func noticesCommand(arguments []string) error {
 	if len(arguments) == 2 {
 		platform = arguments[1]
 	}
-	notices := filepath.Join(appdir, "usr/share/doc/songframe")
+	target := filepath.Join(appdir, "usr/share/doc/songframe")
+	var packages []string
+	if platform == "linux" {
+		var err error
+		packages, err = systemPackages(filepath.Join(appdir, "usr/lib"))
+		if err != nil {
+			return err
+		}
+	}
 	if platform == "windows" {
-		notices = filepath.Join(appdir, "licenses")
+		target = filepath.Join(appdir, "licenses")
+	}
+	// Результат packtool входит в NSIS целиком, включая каталоги исчезнувших версий.
+	// Профиль Windows дополняет чистое дерево лицензией MSVC после вызова notices.
+	notices := target
+	if platform == "windows" || platform == "linux" {
+		parent := filepath.Dir(target)
+		if err := os.MkdirAll(parent, 0o777); err != nil {
+			return err
+		}
+		staging, err := os.MkdirTemp(parent, ".notices-")
+		if err != nil {
+			return err
+		}
+		defer os.RemoveAll(staging)
+		notices = filepath.Join(staging, filepath.Base(target))
 	}
 	if err := os.MkdirAll(notices, 0o777); err != nil {
 		return err
@@ -52,21 +75,15 @@ func noticesCommand(arguments []string) error {
 			return err
 		}
 	}
-	packages, err := systemPackages(filepath.Join(appdir, "usr/lib"))
-	if err != nil {
-		return err
-	}
 	for _, name := range packages {
 		name, _, _ = strings.Cut(name, ":")
 		copyright := filepath.Join("/usr/share/doc", name, "copyright")
-		if isFile(copyright) {
-			target := filepath.Join(notices, "system", name)
-			if err := os.MkdirAll(target, 0o777); err != nil {
-				return err
-			}
-			if err := copyFile(copyright, filepath.Join(target, "copyright")); err != nil {
-				return err
-			}
+		target := filepath.Join(notices, "system", name)
+		if err := os.MkdirAll(target, 0o777); err != nil {
+			return err
+		}
+		if err := copyFile(copyright, filepath.Join(target, "copyright")); err != nil {
+			return fmt.Errorf("лицензия системного пакета %s: %w", name, err)
 		}
 	}
 	// В deb системные библиотеки не вкладываются, а ставятся зависимостями пакета.
@@ -79,33 +96,21 @@ func noticesCommand(arguments []string) error {
 	if err := goNotices(notices); err != nil {
 		return err
 	}
-	return frontendNotices(notices)
-}
-
-// systemPackages по именам вложенных .so находит владельцев исходных Debian-библиотек:
-// relocation Wails не меняет их лицензию. Результат отсортирован; каталога может не быть.
-func systemPackages(libraries string) ([]string, error) {
-	found := map[string]bool{}
-	files, err := walkPaths(libraries)
-	if err != nil {
-		return nil, err
+	if err := frontendNotices(notices); err != nil {
+		return err
 	}
-	for _, path := range files {
-		name := filepath.Base(path)
-		if !strings.Contains(name, ".so") || !isFile(path) {
-			continue
-		}
-		// Код выхода не важен: dpkg-query сообщает об отсутствии владельца в stderr.
-		output, _ := exec.Command("dpkg-query", "-S", "*/"+name).Output()
-		for _, line := range strings.Split(string(output), "\n") {
-			if owners, _, ok := strings.Cut(line, ": /"); ok {
-				for _, owner := range strings.Split(owners, ", ") {
-					found[owner] = true
-				}
-			}
+	if platform == "linux" {
+		if err := pruneLinuxdeployNotices(appdir, packages); err != nil {
+			return err
 		}
 	}
-	return sortedKeys(found), nil
+	if notices != target {
+		if err := os.RemoveAll(target); err != nil {
+			return err
+		}
+		return os.Rename(notices, target)
+	}
+	return nil
 }
 
 // walkPaths перечисляет все пути под каталогом, не заходя в symlink на каталоги.

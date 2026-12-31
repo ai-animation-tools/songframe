@@ -1,10 +1,39 @@
 package app
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
 )
+
+// У каждого источника своя версия, в том числе после повторного создания по тому же пути.
+func TestNativeCheckFileVersions(t *testing.T) {
+	dir := t.TempDir()
+	projects := NewProjectService(&registrySpy{}, t.TempDir())
+	names := []string{"Тон с пробелом.wav", "Тон с пробелом.mp3", "Цвета и тон.mp4", "Цвета и тон.webm"}
+	for _, prefix := range []string{"первый", "второй"} {
+		for _, name := range names {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(prefix+name), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		config, err := PrepareNativeCheck(projects, dir, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(config.Files) != len(names) {
+			t.Fatalf("получено файлов: %d", len(config.Files))
+		}
+		for _, file := range config.Files {
+			want := sha256.Sum256([]byte(prefix + filepath.Base(file.Path)))
+			if file.SHA256 != fmt.Sprintf("%x", want) {
+				t.Errorf("неверная версия %s", file.Path)
+			}
+		}
+	}
+}
 
 // Проверка не принимает частичный либо повторённый отчёт за успешный прогон.
 func TestNativeCheckRequiresCompleteEvidence(t *testing.T) {

@@ -15,9 +15,6 @@ import * as jobs$0 from "../jobs/models.js";
 import * as mediaapi$0 from "../mediaapi/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as project$0 from "../project/models.js";
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
 import * as savedlooks$0 from "../savedlooks/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -123,8 +120,19 @@ export interface FileBaseInfo {
  * зарегистрированы сервером; WebView не получает произвольный доступ к каталогу.
  */
 export interface NativeCheckConfig {
-    "files": project$0.MediaFile[];
+    "files": NativeCheckFile[];
     "project": string;
+}
+
+/**
+ * NativeCheckFile добавляет версию только к синтетическим медиа проверки.
+ * Обычный просмотр файлов через ProjectService.Media не требует чтения всего файла.
+ */
+export interface NativeCheckFile {
+    "path": string;
+    "url": string;
+    "kind": string;
+    "sha256": string;
 }
 
 /**

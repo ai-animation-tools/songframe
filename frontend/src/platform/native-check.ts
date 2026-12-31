@@ -7,7 +7,7 @@
 import { Events } from '@wailsio/runtime';
 import * as checkService from '../../bindings/songframe/internal/app/nativecheckservice';
 import * as native from '../../bindings/songframe/internal/app/nativeservice';
-import type { PreviewInput } from '../../bindings/songframe/internal/app/models';
+import type { NativeCheckFile as MediaInput, PreviewInput } from '../../bindings/songframe/internal/app/models';
 import * as montageWindow from '../../bindings/songframe/internal/app/montagewindowservice';
 import type { MontageWindowMessage, MontageWindowState } from '@shared/montage-window';
 import * as projects from '../../bindings/songframe/internal/app/projectservice';
@@ -31,11 +31,6 @@ export interface NativeObservation {
   name: string;
   passed: boolean;
   details: string;
-}
-interface MediaInput {
-  path: string;
-  url: string;
-  kind: string;
 }
 const delay = (milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
 const describe = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -207,6 +202,29 @@ function eventWait(name: string, session: string): { promise: Promise<void>; can
   return { promise, cancel: () => cancel() };
 }
 
+/** Собирает трёхсекундную пробу из зарегистрированных файлов, как при выборе источников в монтаже. */
+export function nativeMontageDraft(track: MediaInput, video: MediaInput, clipPath: string): MontageWindowState['draft'] {
+  return {
+    schema_version: 1,
+    name: 'native-check',
+    audio: { path: track.path, source_sha256: track.sha256, start_frame: 0, end_frame_exclusive: 90 },
+    clips: [
+      {
+        id: 'clip-1',
+        scene: 'S01',
+        path: clipPath,
+        source_sha256: video.sha256,
+        kind: 'video',
+        source_start_frame: 0,
+        source_end_frame_exclusive: 90,
+        source_frames: null
+      }
+    ],
+    base_scenes_sha256: '',
+    base_manifest_sha256: {}
+  };
+}
+
 /**
  * Настоящее окно плеера монтажа (#/montage-player, window.api.montageWindow): эта страница —
  * владелец. Плеер сообщает ready, получает монтаж с WAV-дорожкой и MP4-планом (адрес плана строит
@@ -241,14 +259,7 @@ async function montagePlayer(track: MediaInput, video: MediaInput): Promise<stri
     // Этот синтетический стенд задаёт участок 90 кадров на три секунды.
     fps: 30,
     project: video.path.slice(0, separator),
-    draft: {
-      schema_version: 1,
-      name: 'native-check',
-      audio: { path: track.path, start_frame: 0, end_frame_exclusive: 90 },
-      clips: [{ id: 'clip-1', scene: 'S01', path: clipPath, kind: 'video', source_start_frame: 0, source_end_frame_exclusive: 90, source_frames: null }],
-      base_scenes_sha256: '',
-      base_manifest_sha256: {}
-    },
+    draft: nativeMontageDraft(track, video, clipPath),
     trackUrl: track.url,
     frame: 0,
     seekVersion: 1,

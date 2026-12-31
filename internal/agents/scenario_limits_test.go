@@ -161,6 +161,11 @@ func TestScenarioLimits(t *testing.T) {
 					s := base()
 					s.wantResult = sample + strings.Repeat("\x01", ScenarioResultLimit+change-len(sample))
 					s.rule.Lines = scenarioLines(provider, s.wantResult)
+					if provider == Codex {
+						// CLI может прислать turn.completed отдельным чтением, пока
+						// менеджер ещё разбирает предыдущие три МиБ JSON.
+						s.rule.LineDelayMs = 30
+					}
 					if change > 0 {
 						s.wantMessage, s.wantResult = textResultTooLarge, ""
 					}

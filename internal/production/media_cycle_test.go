@@ -130,7 +130,9 @@ func TestPaidCycleWithRealRender(t *testing.T) {
 	// Результат сервиса — 5 с видео 1920×1080 25 к/с с тоном: частота и длина отличаются от шкалы
 	// монтажа, поэтому рендер обязан пересчитать кадры, а не скопировать файл.
 	original := filepath.Join(t.TempDir(), "video.mp4")
-	command := exec.Command(ffmpeg, "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=25:duration=5", "-f", "lavfi", "-i", "sine=frequency=440:duration=5",
+	// Движущаяся шкала testsrc различает кадры и быстро кодируется при повторном
+	// монтаже, когда параллельно с FFmpeg работают остальные проверки.
+	command := exec.Command(ffmpeg, "-v", "error", "-f", "lavfi", "-i", "testsrc=size=1920x1080:rate=25:duration=5", "-f", "lavfi", "-i", "sine=frequency=440:duration=5",
 		"-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", "-fflags", "+bitexact", original)
 	if output, err := command.CombinedOutput(); err != nil {
 		t.Fatalf("видео сервиса: %v %s", err, output)
@@ -383,6 +385,15 @@ func TestPaidCycleWithRealRender(t *testing.T) {
 	sourceFrames := digestsOf("fps=30,trim=start_frame=30:end_frame=120," + tail)
 	if len(partsFrames) != 120 || len(sourceFrames) != 90 {
 		t.Fatalf("кадров результата %d, оригинала %d", len(partsFrames), len(sourceFrames))
+	}
+	// После перехода с 25 на 30 к/с в трёх секундах должны остаться
+	// все 75 разных исходных кадров. На статичной картинке сдвиг был бы незаметен.
+	distinct := make(map[string]bool)
+	for _, frame := range sourceFrames {
+		distinct[frame] = true
+	}
+	if len(distinct) != 75 {
+		t.Fatalf("в исходном участке %d разных кадров, ожидалось 75", len(distinct))
 	}
 	for k := 0; k < 30; k++ {
 		if partsFrames[2*k] != sourceFrames[k] || partsFrames[2*k+1] != sourceFrames[k] {

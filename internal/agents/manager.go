@@ -565,7 +565,7 @@ func (m *Manager) launch(run *running, config Settings, prompt string, images []
 		}
 	}
 	command.Stdin = strings.NewReader(stdin)
-	result, runErr := process.Run(run.ctx, command)
+	result, runErr := runAgentCLI(run.ctx, command)
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -606,6 +606,33 @@ func (m *Manager) launch(run *running, config Settings, prompt string, images []
 	default:
 		m.finish(run, StatusCompleted, nil)
 	}
+}
+
+// runAgentCLI читает вывод независимо от разбора событий. Пока менеджер разбирает
+// большой ответ, CLI уже может записать подтверждение и выйти. Если задержать
+// чтение до конца разбора, os/exec закроет канал по WaitDelay вместе с подтверждением.
+func runAgentCLI(ctx context.Context, command process.Command) (process.Result, error) {
+	type chunk struct {
+		data   []byte
+		stderr bool
+	}
+	handle := command.OnOutput
+	// Ограниченная очередь сохраняет порядок обоих потоков. После возврата
+	// из OnOutput буфер чтения используется повторно.
+	output := make(chan chunk, 8)
+	command.OnOutput = func(data []byte, stderr bool) {
+		output <- chunk{bytes.Clone(data), stderr}
+	}
+	var result process.Result
+	var err error
+	go func() {
+		result, err = process.Run(ctx, command)
+		close(output)
+	}()
+	for part := range output {
+		handle(part.data, part.stderr)
+	}
+	return result, err
 }
 
 // prepare (под mu) проверяет итог диагностики и готовит команду: аргументы адаптера, stdin

@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"songframe/internal/agents"
@@ -653,10 +654,14 @@ func TestCapabilitiesRefusalNamesCatalogError(t *testing.T) {
 	if got := TextCapabilitiesUnavailableWith("S", nil); got != textCapabilitiesUnavailable("S") {
 		t.Fatal(got)
 	}
-	cancelled, cancel := context.WithCancel(context.Background())
-	cancel()
 	calls = 0
-	NewPaidMedia(paid, "image", PaidOptions{Run: catalogRun(100, &calls)}).Capabilities(cancelled, "/клип")
+	// Отмена завершает ожидание, но общий запрос каталога может ещё выполняться.
+	// synctest.Test возвращается после завершения всех его горутин.
+	synctest.Test(t, func(t *testing.T) {
+		cancelled, cancel := context.WithCancel(t.Context())
+		cancel()
+		NewPaidMedia(paid, "image", PaidOptions{Run: catalogRun(100, &calls)}).Capabilities(cancelled, "/клип")
+	})
 	if calls > 1 {
 		t.Fatalf("при отменённом ctx повтора быть не должно: %d", calls)
 	}

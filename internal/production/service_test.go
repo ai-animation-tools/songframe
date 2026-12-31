@@ -113,10 +113,8 @@ func newEnvSpec(t *testing.T, model, extra string) *env {
 	}
 	configure(t, service, `{"balance": 1000, "results": {"video": "video.mp4"}}`)
 	t.Cleanup(service.Register())
-	state := filepath.Join(root, "state")
-	saved := tools.LocalDir
-	tools.LocalDir = func() (string, error) { return state, nil }
-	t.Cleanup(func() { tools.LocalDir = saved })
+	// Инструменты и журнал приёмки должны использовать один временный профиль.
+	t.Setenv("SONGFRAME_LOCAL_DIR", filepath.Join(root, "state"))
 	if err := os.WriteFile(filepath.Join(root, "pricing.json"), []byte(pricing), 0o644); err != nil {
 		t.Fatal(err)
 	}

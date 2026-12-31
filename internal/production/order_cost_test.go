@@ -94,8 +94,7 @@ func TestRejectedQuoteReplaced(t *testing.T) {
 		t.Fatal("после отказа видна прежняя оценка")
 	}
 	// Открываем тот же проект в чистом профиле без наблюдений первой машины.
-	profile := t.TempDir()
-	tools.LocalDir = func() (string, error) { return profile, nil }
+	t.Setenv("SONGFRAME_LOCAL_DIR", t.TempDir())
 	e.prod = production.New(production.Options{Jobs: e.jobs, PricingFile: e.pricing})
 	configure(t, e.service, `{"submit":{"generation_id":"accepted"}}`)
 	q = e.quote()

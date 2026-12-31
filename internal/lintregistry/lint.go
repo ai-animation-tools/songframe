@@ -97,13 +97,9 @@ var snapshotAliases = [][]string{
 	{"provider", "service"},
 }
 
-// awaitingStages — допустимые этапы пакета в plan/awaiting.
-var awaitingStages = []any{"ready", "needs_revision", "edit_review", "submitted", "downloaded", "image_request_choice", "image_submitted", "image_downloaded"}
-
 // Тексты проверок; дословно сверяются эталоном testdata/golden/lint-registry.
 const (
 	textFileMissing       = "файл отсутствует"
-	textAwaitingStage     = "пакет в очереди должен быть на этапе ready, needs_revision, edit_review, submitted, downloaded или image_request_choice/image_submitted/image_downloaded"
 	textSnapshotService   = "служебное поле времени, состояния или баланса не хранится в assets"
 	textSnapshotModel     = "снимок должен называть модель и промпт"
 	textSnapshotProvider  = "снимок должен называть провайдера генерации"
@@ -807,12 +803,6 @@ func lintPackages(root string, r *Report) error {
 			if data != nil {
 				for _, message := range validateSchema(data, "workflow") {
 					r.schemaError(name, message)
-				}
-				if document, ok := data.(*toolrt.Dict); ok && toolrt.PathName(filepath.Dir(folder)) == "awaiting" {
-					found, _ := toolrt.Contains(awaitingStages, document.Value("stage"))
-					if !found {
-						r.error(name, "stage", textAwaitingStage)
-					}
 				}
 			}
 		}

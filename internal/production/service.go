@@ -365,7 +365,7 @@ func (s *Service) ready(project, directory, expectedSha, decisionToken string) (
 	if view.Request.NotCreatedRecovery {
 		return nil, errors.New(textAttemptNotPrepared)
 	}
-	if !slices.Contains([]string{"request_choice", "ready", "image_request_choice"}, view.Stage) || view.attemptStatus() != "prepared" {
+	if !slices.Contains([]string{"request_choice", "image_request_choice"}, view.Stage) || view.attemptStatus() != "prepared" {
 		return nil, errors.New(textAttemptNotPrepared)
 	}
 	// Универсальная подготовка не разрешает отправить запрос через адаптер другого провайдера.
@@ -901,23 +901,6 @@ func (s *Service) ReopenQuestion(project, packageDir string) error {
 	return nil
 }
 
-// Park — отложить пакет в очередь (shot_workflow park).
-func (s *Service) Park(project, packageDir string) error {
-	directory, release, err := s.claim(project, packageDir)
-	if err != nil {
-		return err
-	}
-	defer release()
-	result, err := s.run(project, "shot_workflow", "park", "--dir", directory)
-	if err != nil {
-		return err
-	}
-	if !ok(result) {
-		return failure(result, textParkFailed(result.Code))
-	}
-	return nil
-}
-
 // Bounds — границы среза речи в секундах.
 type Bounds struct {
 	Start float64 `json:"start"`
@@ -1178,25 +1161,14 @@ func (s *Service) Submit(project, packageDir, expectedSha, decisionToken, quoteT
 	if !priceAllowsGeneration(price, agreed) || !sameCredits || (agreed && !canAgreeToUnknownCost(price)) || fresh.DecisionToken != record.decisionToken {
 		return jobs.Info{}, errors.New(textQuoteExpired)
 	}
-	if fresh.Stage == "ready" {
-		// Новая оценка и нажатие подтверждения разрешают прежний frozen request; запись вопроса не
-		// создаёт новую попытку.
-		if result, err := s.run(project, "shot_workflow", "set-stage", "--dir", directory, "request_choice"); err != nil || !ok(result) {
-			return jobs.Info{}, errors.New(textUnparkFailed)
-		}
-		if result, err := s.run(project, "shot_workflow", "ask", "--dir", directory, "--stage", "request_choice"); err != nil || !ok(result) {
-			return jobs.Info{}, errors.New(textQueuedQuestionFailed)
-		}
-	}
 	image := fresh.Request.Kind == "image"
 	if image && fresh.Pending() == nil {
-		// Отложенный image-запрос снова подтверждается для того же SHA, а прежний park не
-		// выдаётся за send.
+		// После обрыва восстанавливаем вопрос перед записью нового согласия.
 		if result, err := s.run(project, "shot_workflow", "ask", "--dir", directory, "--stage", "image_request_choice"); err != nil || !ok(result) {
 			return jobs.Info{}, errors.New(textImageConfirmationFailed)
 		}
 	}
-	if fresh.Pending() != nil || fresh.Stage == "ready" || image {
+	if fresh.Pending() != nil || image {
 		if result, err := s.run(project, "shot_workflow", "decide", "--dir", directory, "--verdict", "send"); err != nil || !ok(result) {
 			return jobs.Info{}, errors.New(textSubmitConfirmationFailed)
 		}
@@ -1423,7 +1395,7 @@ func (s *Service) Resume(project, packageDir string) (jobs.Info, error) {
 // restoreSubmission — этап мог остаться на подтверждении, если процесс оборвался между ответом
 // сервиса и записью workflow.json.
 func (s *Service) restoreSubmission(project, directory, stage string, image bool) []jobs.Step {
-	if stage != "request_choice" && stage != "ready" && stage != "image_request_choice" {
+	if stage != "request_choice" && stage != "image_request_choice" {
 		return nil
 	}
 	submitted := "submitted"

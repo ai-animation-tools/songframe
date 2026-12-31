@@ -47,10 +47,9 @@
   "current_keyframe": "K01",
   "pending_decision": {
     "stage": "request_choice",
-    "question": "Отправить запрос или сохранить пакет в очередь?",
+    "question": "Отправить запрос?",
     "options": [
       "send",
-      "park",
       "revise"
     ],
     "asked_at": "2026-11-04T12:00:00+00:00"

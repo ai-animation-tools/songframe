@@ -80,7 +80,7 @@ type ShotProduction struct {
 }
 
 // Broken — BrokenPackage: папка пакета без читаемого workflow.json; приложение её не ведёт, но
-// она мешает очереди и удаляется кнопкой.
+// её можно удалить отдельно после подтверждения.
 type Broken struct {
 	Dir      string  `json:"dir"`
 	Relative string  `json:"relative"`
@@ -162,7 +162,7 @@ func listPackages(project string, fingerprint fingerprintFunc, damaged map[strin
 				continue
 			}
 			match := shotFolder.FindStringSubmatch(entry.Name())
-			// Очередь состоит только из пакетов; в batches недописанной считается лишь папка
+			// В awaiting лежат только пакеты; в batches недописанной считается лишь папка
 			// попытки плана без workflow.json (не проба стыков и не монтаж).
 			packageLike := base == "plan/awaiting" ||
 				(match != nil && !dynvalue.Exists(filepath.Join(dir, "montage.json")) && !dynvalue.Exists(filepath.Join(dir, "review.json")))
@@ -203,7 +203,7 @@ func attention(pkg *PackageView) string {
 	}
 	status := pkg.attemptStatus()
 	switch {
-	case (pkg.Stage == "request_choice" || pkg.Stage == "image_request_choice" || pkg.Stage == "ready") && status == "prepared":
+	case (pkg.Stage == "request_choice" || pkg.Stage == "image_request_choice") && status == "prepared":
 		return textAttentionPrepared(name)
 	case status == "submission_unknown" || status == "submitting":
 		return textAttentionUnknownSubmission(name)
@@ -474,9 +474,6 @@ func ViewProduction(project string) (View, error) {
 	if len(orphans) > 0 {
 		view.Problems = append(view.Problems, textOrphanPackages(strings.Join(orphans, ", ")))
 	}
-	for _, item := range broken {
-		view.Problems = append(view.Problems, TextBrokenPackageBlocksQueue(item.Relative, item.Reason))
-	}
 	// Расход планов для бейджей списка; повреждённый журнал — проблема страницы, а не отказ вида.
 	if entries, err := spend.Entries(project); err != nil {
 		view.Problems = append(view.Problems, err.Error())
@@ -636,7 +633,7 @@ func shotProduction(project string, scene any, id string, packages []*PackageVie
 	return shot, nil
 }
 
-// FinalAttempt ищет перевод среди рабочих попыток и очереди. Без номера у финала
+// FinalAttempt ищет перевод среди рабочих попыток. Без номера у финала
 // всё равно известен исходный заказ, поэтому обрыв не разрешает второе списание.
 func FinalAttempt(project, shot, provider, id string) (string, error) {
 	packages, _, err := listPackages(project, func(string) string { return "" }, nil)

@@ -302,11 +302,11 @@ describe('выбор попытки', () => {
     expect(initialAttempt(shot({ packages: [], proposal: null }))).toBeNull();
   });
 
-  it('называет попытку по номеру папки, папку очереди — её путём', () => {
+  it('называет попытку по номеру папки, папку без номера — её именем', () => {
     const label = attemptLabel(pkg());
     expect(label).toBe(productionTexts.planPath.attempt({ number: '2' }));
     expect(label).toContain('2');
-    expect(attemptLabel(pkg({ relative: 'plan/awaiting/M07' }))).toBe('plan/awaiting/M07');
+    expect(attemptLabel(pkg({ relative: 'plan/awaiting/M07' }))).toBe(productionTexts.planPath.attempt({ number: 'M07' }));
   });
 });
 

@@ -1,10 +1,9 @@
-/** Родители карточки, устаревшего пакета и очереди меняют только данные витрины; платной отправки здесь нет. */
+/** Родители карточки и устаревшего пакета меняют только данные витрины; платной отправки здесь нет. */
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Paper, Stack, TextField, Typography } from '@mui/material';
 import type { BrokenPackage, JobInfo, PackageView, ShotProduction } from '@shared/types';
 import { ProductionShotCard } from '../pages/ProductionPage/components/ProductionShotCard';
 import { PackageSceneChanged } from '../pages/ProductionPage/components/PackageSceneChanged';
-import { ProductionQueue } from '../pages/ProductionPage/components/ProductionQueue';
 import { RegenerateDialog } from '../pages/ProductionPage/components/RegenerateDialog';
 import { BUSY_REASON } from '../pages/ProductionPage/constants';
 import { keyframePackage } from './keyframeStories';
@@ -13,26 +12,24 @@ import { STORY_IMAGE_PATH, STORY_VIDEO_PATH } from './storybook';
 const DATE = '2026-10-30T09:00:00.000Z';
 const PROJECT = '/mock/Клип у старых ворот';
 export const RETRY_ERROR = 'Не удалось проверить сохранённый запрос. Исходный комплект и пакеты сохранены; повторите подготовку.';
-export const DELETE_ERROR = 'Не удалось удалить повреждённую папку. Она осталась в очереди; повторите удаление.';
 
-/** Очередь хранит уже замороженные запросы, но ни один из них ещё не отправлялся. */
-export function queuedPackage(kind: 'image' | 'video' = 'video', suffix = '01'): PackageView {
-  const relative = `plan/awaiting/M02-${kind}-${suffix}`;
+/** Видео и платная опора ждут решения в попытке. Папка не меняет ни этап, ни доступные действия. */
+export function preparedPackage(suffix = '01', kind: 'image' | 'video' = 'video', relative = `plan/batches/M02-attempt-${suffix}`): PackageView {
   const image = kind === 'image';
+  const stage = image ? 'image_request_choice' : 'request_choice';
   const base = keyframePackage();
   return {
     ...base,
     dir: `${PROJECT}/${relative}`,
     relative,
-    stage: image ? 'image_request_choice' : 'ready',
-    stageLabel: image ? 'Запрос изображения отложен' : 'В очереди',
-    waitReason: 'user_saved',
+    stage,
+    stageLabel: 'Запрос подготовлен',
     keyframes: image
       ? base.keyframes.map((frame) => ({ ...frame, imagePath: frame.id === 'K01' ? frame.imagePath : null, approved: frame.id === 'K01' }))
       : base.keyframes.map((frame) => ({ ...frame, imagePath: `${STORY_IMAGE_PATH}?frame=${frame.id}`, approved: true })),
     keyframeNotes: [],
-    pendingDecision: null,
-    decision: { stage: image ? 'image_request_choice' : 'request_choice', verdict: 'park', at: DATE },
+    pendingDecision: { stage, question: image ? 'Отправить запрос изображения?' : 'Отправить запрос?', options: ['send', 'revise'], asked_at: DATE },
+    decision: null,
     prompt: image ? null : { path: `${PROJECT}/${relative}/video-prompt.txt`, text: 'Камера плавно приближается к старым воротам.', approved: true },
     request: {
       dir: `${PROJECT}/${relative}/requests/${kind}-01`,
@@ -51,25 +48,6 @@ export function queuedPackage(kind: 'image' | 'video' = 'video', suffix = '01'):
       creditsConsumed: null,
       downloads: []
     }
-  };
-}
-
-/** Подготовленная попытка в batches ещё ждёт решения; её запрос и опоры согласованы между собой. */
-export function preparedPackage(suffix = '01'): PackageView {
-  const source = queuedPackage();
-  const relative = `plan/batches/M02-attempt-${suffix}`;
-  const dir = `${PROJECT}/${relative}`;
-  return {
-    ...source,
-    dir,
-    relative,
-    stage: 'request_choice',
-    stageLabel: 'Запрос подготовлен',
-    waitReason: null,
-    prompt: source.prompt ? { ...source.prompt, path: `${dir}/video-prompt.txt` } : null,
-    request: { ...source.request!, dir: `${dir}/requests/video-01` },
-    pendingDecision: { stage: 'request_choice', question: 'Что сделать с подготовленным запросом?', options: ['send', 'park', 'revise'], asked_at: DATE },
-    decision: null
   };
 }
 
@@ -266,8 +244,21 @@ export interface SceneChangedStoryProps {
   failFirst?: boolean;
 }
 
+/** Описание уже можно доработать после утверждения промпта, пока новый вопрос ещё не открыт. */
+function changedScenePackage(): PackageView {
+  return {
+    ...preparedPackage(),
+    sceneChanged: true,
+    stage: 'prompt_review',
+    stageLabel: 'Видеопромпт утверждён',
+    request: null,
+    pendingDecision: null,
+    decision: { stage: 'prompt_review', verdict: 'approve' }
+  };
+}
+
 export function SceneChangedStory({ initialPackage, busy = false, failFirst = false }: SceneChangedStoryProps) {
-  const [pkg, setPackage] = useState(() => structuredClone(initialPackage ?? { ...queuedPackage(), sceneChanged: true }));
+  const [pkg, setPackage] = useState(() => structuredClone(initialPackage ?? changedScenePackage()));
   const [notice, setNotice] = useState<{ error: boolean; text: string } | null>(null);
   const [revision, setRevision] = useState(false);
   const [draft, setDraft] = useState('');
@@ -294,7 +285,7 @@ export function SceneChangedStory({ initialPackage, busy = false, failFirst = fa
                 return;
               }
               setPackage((current) => ({ ...current, sceneChanged: false }));
-              setNotice({ error: false, text: 'Пакет оставлен для текущей постановки. Материалы и подготовленный запрос сохранены.' });
+              setNotice({ error: false, text: 'Пакет оставлен для текущей постановки. Материалы сохранены.' });
             }, failFirst);
           }}
           onOpenRevision={() => {
@@ -325,84 +316,10 @@ export function SceneChangedStory({ initialPackage, busy = false, failFirst = fa
       <Button
         onClick={() => {
           operation.reset();
-          setPackage(structuredClone(initialPackage ?? { ...queuedPackage(), sceneChanged: true }));
+          setPackage(structuredClone(initialPackage ?? changedScenePackage()));
           setNotice(null);
           setRevision(false);
           setDraft('');
-          setEpoch((value) => value + 1);
-        }}
-        sx={{ alignSelf: 'start' }}
-      >
-        Сбросить модель
-      </Button>
-    </Stack>
-  );
-}
-
-export interface ProductionQueueStoryProps {
-  initialPackages?: PackageView[];
-  initialBroken?: BrokenPackage[];
-  initialSelected?: string;
-  busy?: boolean;
-  failFirst?: boolean;
-}
-
-export function ProductionQueueStory({
-  initialPackages,
-  initialBroken = [],
-  initialSelected = '',
-  busy = false,
-  failFirst = false
-}: ProductionQueueStoryProps) {
-  const [packages] = useState(() => structuredClone(initialPackages ?? [queuedPackage('image'), queuedPackage('video')]));
-  const [broken, setBroken] = useState(() => structuredClone(initialBroken));
-  const [selected, setSelected] = useState(initialSelected);
-  const [filter, setFilter] = useState<'queued' | 'all'>('queued');
-  const [notice, setNotice] = useState<{ error: boolean; text: string } | null>(null);
-  const [epoch, setEpoch] = useState(0);
-  const operation = useLocalOperation();
-  const current = packages.find((pkg) => pkg.dir === selected);
-  return (
-    <Stack spacing={2}>
-      <ProductionQueue
-        key={epoch}
-        packages={packages}
-        broken={broken}
-        selected={selected}
-        busy={busy || operation.running}
-        onOpen={(pkg) => {
-          setSelected(pkg.dir);
-          setFilter('queued');
-        }}
-        onResetFilter={() => setFilter('all')}
-        onDiscardBroken={(item) => {
-          setNotice(null);
-          operation.run((fail) => {
-            if (fail) {
-              setNotice({ error: true, text: DELETE_ERROR });
-              return;
-            }
-            setBroken((items) => items.filter((other) => other.dir !== item.dir));
-            setNotice({ error: false, text: `Удалена повреждённая папка: ${item.relative}. Выбор сохранён.` });
-          }, failFirst);
-        }}
-      />
-      <Typography variant="body2">Фильтр: {filter === 'queued' ? 'Очередь' : 'Все планы'}.</Typography>
-      {current && (
-        <Alert severity="info">
-          Открыт запрос {current.shot}
-          {current.request?.frameId ? ` · опора ${current.request.frameId}` : ''}: {current.relative}. SHA256: {current.request?.sha256}.
-        </Alert>
-      )}
-      {operation.running && <Alert severity="info">Удаляем повреждённую папку…</Alert>}
-      {notice && <Alert severity={notice.error ? 'error' : 'success'}>{notice.text}</Alert>}
-      <Button
-        onClick={() => {
-          operation.reset();
-          setBroken(structuredClone(initialBroken));
-          setSelected(initialSelected);
-          setFilter('queued');
-          setNotice(null);
           setEpoch((value) => value + 1);
         }}
         sx={{ alignSelf: 'start' }}

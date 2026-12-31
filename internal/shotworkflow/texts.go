@@ -35,7 +35,6 @@ const (
 	sameFrameFile
 	frameNotApproved
 	variantChanged
-	shotAlreadyQueued
 	promptNoteRequired
 	promptStageLocked
 	promptNotApproved
@@ -74,12 +73,10 @@ func refuse(reason refusalReason, subjects ...string) error {
 		message = subject + ": опора не утверждена; свой файл ставится кнопкой «Свой файл» её карточки."
 	case variantChanged:
 		message = subject + ": файл прежнего варианта изменён после сохранения."
-	case shotAlreadyQueued:
-		message = "Пакет " + subject + " уже есть в очереди; сначала прочитайте и решите его судьбу."
 	case promptNoteRequired:
 		message = "Для возврата видеопромпта на доработку нужно замечание."
 	case promptStageLocked:
-		message = "На этапе " + subject + " видеопромпт вернуть нельзя: запрос уже отправлен или пакет в очереди; исправленный промпт делается в новой попытке."
+		message = "На этапе " + subject + " видеопромпт вернуть нельзя. Исправьте его в новой попытке."
 	case promptNotApproved:
 		message = "Видеопромпт не утверждён: доработка задаётся ответом revise на его вопрос."
 	case requestNotLonger:

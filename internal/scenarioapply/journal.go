@@ -1,8 +1,7 @@
 // Package scenarioapply — хранилище многофайловой публикации семейства «сценарий» (кастинг,
 // сценарий, исходники, производные виды, полный аниматик, принятые комплекты и ручные результаты попыток) с журналом и
 // восстановлением после сбоя. Медиа копируются потоком, каталогам сохраняются наличие и права.
-// Перенос рабочего пакета в очередь публикует его workflow, переименование папки и расход
-// тем же журналом: оригиналы остаются внутри пакета, его точный состав проверяется при откате.
+// Для незавершённых переносов прежних попыток сохранено восстановление папки и расхода.
 // Предложения агента проверяет в копии и применяет штатными
 // инструментами internal/scenarioworkflow, затем публикует через Store.Publish.
 //
@@ -321,12 +320,6 @@ func (s Store) begin(project string, changes []Change) (string, journal, error) 
 // beginTree дополняет прежний файловый журнал потоковыми резервами и состоянием папок.
 // В проекте по-прежнему ничего не меняется до успешной записи pending.json.
 func (s Store) beginTree(project string, changes []Change, directories []DirectoryChange) (string, journal, error) {
-	return s.beginMove(project, changes, directories, nil)
-}
-
-// beginMove сохраняет перенос рабочего пакета в том же журнале, что документы и расход.
-// До pending.json исходная папка и все файлы проекта остаются нетронутыми.
-func (s Store) beginMove(project string, changes []Change, directories []DirectoryChange, move *DirectoryMove) (string, journal, error) {
 	directory := s.directory(project)
 	pendingPath := filepath.Join(directory, "pending.json")
 	if _, err := os.Lstat(pendingPath); err == nil {
@@ -338,15 +331,7 @@ func (s Store) beginMove(project string, changes []Change, directories []Directo
 	}
 	record := journal{SchemaVersion: 1, Project: project, Files: []entry{}}
 	var err error
-	parentFiles := changes
-	if move != nil {
-		record.Move, err = prepareMove(project, *move, changes)
-		if err != nil {
-			return "", journal{}, err
-		}
-		parentFiles = append(slices.Clone(changes), Change{Path: move.To, Next: []byte{}})
-	}
-	record.Directories, err = prepareDirectories(project, parentFiles, directories)
+	record.Directories, err = prepareDirectories(project, changes, directories)
 	if err != nil {
 		return "", journal{}, err
 	}
@@ -449,13 +434,7 @@ func (s Store) PublishLocked(project string, changes []Change) error {
 // PublishTreeLocked использует удерживаемую вызывающим границу проекта и тот же журнал,
 // что PublishLocked. Временная копия остаётся доступной до конца публикации или отката.
 func (s Store) PublishTreeLocked(project string, changes []Change, directories []DirectoryChange) error {
-	return s.publishMoveLocked(project, changes, directories, nil)
-}
-
-// publishMoveLocked — общий путь публикации: прежние замены и перенос пакета пользуются
-// одинаковыми резервами, блокировкой записи, откатом и восстановлением при открытии.
-func (s Store) publishMoveLocked(project string, changes []Change, directories []DirectoryChange, move *DirectoryMove) error {
-	if len(changes) == 0 && len(directories) == 0 && move == nil {
+	if len(changes) == 0 && len(directories) == 0 {
 		return nil
 	}
 	project, err := absolute(project)
@@ -468,7 +447,7 @@ func (s Store) publishMoveLocked(project string, changes []Change, directories [
 	if err := projectfs.CheckWrite(project); err != nil {
 		return err
 	}
-	directory, record, err := s.beginMove(project, changes, directories, move)
+	directory, record, err := s.beginTree(project, changes, directories)
 	if err != nil {
 		return err
 	}

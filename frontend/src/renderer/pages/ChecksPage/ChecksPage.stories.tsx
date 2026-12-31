@@ -91,7 +91,7 @@ export const SingleCheckFailure: Story = {
     const canvas = within(canvasElement);
     await canvas.findByText(checksTexts.statusLabel);
     const status = row(canvasElement, checksTexts.statusLabel);
-    await userEvent.click(within(status).getByRole('checkbox', { name: checksTexts.nextShotAndQueue }));
+    await userEvent.click(within(status).getByRole('checkbox', { name: checksTexts.nextShot }));
     await userEvent.click(within(status).getByRole('button', { name: commonTexts.run }));
     await expect(checksPageInspection().runs).toEqual([{ id: 'status', options: { next: true } }]);
     const screen = within(canvasElement.ownerDocument.body);

@@ -1047,7 +1047,6 @@ export interface PackageView {
   shot: string;
   stage: string;
   stageLabel: string;
-  waitReason: string | null;
   mode: string | null;
   retryOf: string | null;
   batch: string | null;
@@ -1234,7 +1233,7 @@ export interface ShotProduction {
   spend?: ShotSpendBadge | null;
 }
 
-/** Папка в plan/awaiting или plan/batches без читаемого workflow.json: приложение её не ведёт, но она мешает очереди. */
+/** Папка в plan/awaiting или plan/batches без читаемого workflow.json. Удаляется только по подтверждению. */
 export interface BrokenPackage {
   dir: string;
   relative: string;
@@ -1336,7 +1335,7 @@ export interface CheckInfo {
 export interface CheckOptions {
   /** lint_registry: предупреждения тоже считать ошибками. */
   strict?: boolean;
-  /** shot_status: только кандидат next и очередь. */
+  /** shot_status: только кандидат next. */
   next?: boolean;
 }
 

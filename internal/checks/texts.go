@@ -15,7 +15,7 @@ const (
 	textWorkspaceLabel       = "Порядок в папке проекта"
 	textWorkspaceDescription = "Найти лишние рабочие пакеты, карточки и пустые папки, оставшиеся после приёмки планов."
 	textStatusLabel          = "Статусы планов"
-	textStatusDescription    = "Показать готовые планы, текущие попытки и очередь согласования. Помогает выбрать следующий план для работы."
+	textStatusDescription    = "Показать готовые планы и текущие попытки. Помогает выбрать следующий план для работы."
 	textAllChecksJobTitle    = "Все проверки"
 	textUpdateViewsJobTitle  = "Обновление карточек и списков"
 	textReviewTitlePrefix    = "Проба "

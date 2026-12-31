@@ -27,7 +27,6 @@ export const navigationTexts = {
     productionFrames: 'Опоры',
     productionSpeech: 'Речь',
     productionLipSync: 'Речь (липсинк)',
-    productionQueue: 'Очередь',
     checksProject: 'Проверки проекта',
     checksReview: 'Проба стыков',
     projectVideoGeneration: 'Генерация видео',

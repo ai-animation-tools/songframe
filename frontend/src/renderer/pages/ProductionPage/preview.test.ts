@@ -10,7 +10,6 @@ function pkg(overrides: Partial<PackageView>): PackageView {
     shot: 'M45',
     stage: 'downloaded',
     stageLabel: '',
-    waitReason: null,
     mode: null,
     retryOf: null,
     batch: null,

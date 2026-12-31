@@ -21,7 +21,6 @@ const labels = {
   inputs: 'Входные материалы',
   notCreated: 'Задание не создано',
   showAllShots: 'Показать все планы',
-  deleteFolder: 'Удалить папку',
   prepareRetry: 'Подготовить повтор',
   // Кнопка окна предложения агента; уведомления о готовом предложении и об отказе называют её же.
   reviewProposal: 'Посмотреть и решить'
@@ -54,7 +53,6 @@ export const productionTexts = {
       imageRequestChoice: 'запрос изображения на подтверждении',
       imageSubmitted: 'изображение отправлено, ждём результат',
       imageDownloaded: 'изображение получено, выберите вариант опоры',
-      queued: 'отложено в очередь',
       needsRevision: 'требует исправления',
       submitted: 'отправлено, ждём результат',
       downloaded: 'результат получен, ждёт просмотра',
@@ -70,7 +68,7 @@ export const productionTexts = {
       packageFolderRequired: 'Выберите обычную папку рабочего пакета в plan/batches или plan/awaiting.',
       attentionQuestion: ({ name, question }: { name: string; question: string }) => `${name}: ${question || 'вопрос ждёт ответа'}`,
       attentionRevision: ({ name }: { name: string }) => `${name}: замечание записано, доработка с агентом не запущена`,
-      attentionPrepared: ({ name }: { name: string }) => `${name}: запрос подготовлен, ждёт отправки, очереди или отказа`,
+      attentionPrepared: ({ name }: { name: string }) => `${name}: запрос подготовлен, ждёт подтверждения отправки`,
       attentionUnknownSubmission: ({ name }: { name: string }) => `${name}: исход отправки неизвестен: проверьте историю генераций сервиса`,
       attentionResult: ({ name }: { name: string }) => `${name}: результат получен, ждёт просмотра`,
       attentionImage: ({ name }: { name: string }) => `${name}: изображение получено, выберите опору`,
@@ -88,8 +86,6 @@ export const productionTexts = {
       acceptedDecisionPending: ({ question }: { question: string }) => `принят; новая попытка ждёт решения: ${question}`,
       decisionPending: ({ question }: { question: string }) => `ждёт вашего решения: ${question}`,
       orphanPackages: ({ packages }: { packages: string }) => `Пакеты планов, которых нет в сценарии: ${packages}.`,
-      brokenPackageBlocksQueue: ({ path, reason }: { path: string; reason: string }) =>
-        `${path}: ${reason}. Папка мешает сохранению в очередь; удалите её в очереди или у плана.`,
       adapterMissing: ({ provider }: { provider: string | null | undefined }) => `Для провайдера ${provider ?? 'не указан'} не подключён исполнитель.`,
       packageBusy: 'Для этого пакета уже выполняется операция. Дождитесь её завершения.',
       sceneChangedBeforeSubmit: ({ reason }: { reason: string }) => `${reason} Оставьте пакет для текущей постановки или подготовьте новый.`,
@@ -121,7 +117,6 @@ export const productionTexts = {
       questionAlreadyAsked: 'Вопрос уже задан.',
       resultQuestionOnly: 'Вернуть можно только вопрос о полученном результате.',
       askFailed: ({ code }: { code: number | null }) => `shot_workflow ask завершился с кодом ${code}`,
-      parkFailed: ({ code }: { code: number | null }) => `shot_workflow park завершился с кодом ${code}`,
       packageMissing: 'Пакет не найден.',
       submittedSpeechImmutable: 'Запрос этой попытки уже отправлен: её WAV менять нельзя. Подготовьте новую попытку.',
       speechBoundsInvalid: 'Конец среза должен быть позже начала, границы — неотрицательные секунды.',
@@ -130,8 +125,6 @@ export const productionTexts = {
       quoteRequired: 'Сначала откройте запрос и подтвердите актуальную стоимость.',
       quoteMaterialsChanged: 'Показанные материалы изменились: требуется новое подтверждение.',
       quoteExpired: 'Стоимость, остаток или материалы изменились. Откройте подтверждение заново; отправка не выполнялась.',
-      unparkFailed: 'Не удалось возобновить отложенный пакет. Отправка не выполнялась.',
-      queuedQuestionFailed: 'Не удалось записать вопрос отложенного запроса. Отправка не выполнялась.',
       imageConfirmationFailed: 'Не удалось записать новое подтверждение изображения. Отправка не выполнялась.',
       submitConfirmationFailed: 'Не удалось записать подтверждение отправки.',
       submitJob: ({ shot }: { shot: string }) => `Отправка ${shot}`,
@@ -381,7 +374,6 @@ export const productionTexts = {
     approve: labels.accept,
     revise: 'Доработать',
     send: labels.send,
-    park: 'Сохранить в очередь',
     accept: labels.accept,
     retry: 'Сгенерировать заново',
     review: 'Собрать пробу стыков'
@@ -390,7 +382,6 @@ export const productionTexts = {
     approve: 'Подтверждает показанные материалы и открывает следующий этап.',
     revise: 'Открывает поле замечания: агент доработает материал по нему.',
     send: 'Открывает проверку стоимости и отдельное подтверждение платной отправки.',
-    park: 'Сохраняет подготовленный запрос в очередь без отправки; вернуться к нему можно через «Очередь».',
     accept: 'Переносит результат в assets как принятый комплект плана.',
     retry: 'Готовит новую попытку по тому же запросу; оплата подтверждается отдельно.',
     review: 'Открывает «Монтаж пробы» с соседними планами: выберите в материалах результат этой попытки. Вопрос остаётся открытым.'
@@ -401,8 +392,7 @@ export const productionTexts = {
     progress: 'В работе',
     planned: 'Не начатые',
     completed: 'Принятые',
-    stale: 'Постановка изменена',
-    queued: navigationTexts.blocks.productionQueue
+    stale: 'Постановка изменена'
   },
   filterEmptyHints: {
     all: 'Сценарий пуст. Создайте его на странице «Сценарий».',
@@ -411,8 +401,7 @@ export const productionTexts = {
     progress: 'Нет планов в работе. Они появятся после подготовки описания или повтора по сохранённому запросу.',
     planned: 'Нет не начатых планов: у каждого есть попытка или принятый комплект.',
     completed: 'Принятых планов ещё нет. Они появятся после приёмки результата в assets.',
-    stale: 'Нет планов, принятых по прежней постановке. Они появятся, если сохранить правку постановки принятого плана на странице «Сценарий».',
-    queued: 'Очередь пуста. Здесь появятся запросы после нажатия «Сохранить в очередь».'
+    stale: 'Нет планов, принятых по прежней постановке. Они появятся, если сохранить правку постановки принятого плана на странице «Сценарий».'
   },
   passLabels: { description: 'Описание', frames: 'Опорные кадры', prompt: 'Видеопромпт', request: 'Запрос' },
   proposalLabels: {
@@ -580,11 +569,14 @@ export const productionTexts = {
     attempt: ({ number }: { number: string }) => `Попытка ${number}`
   },
   productionPage: {
+    deleteFolder: 'Удалить папку',
+    deleteFolderDescription: ({ relative }: { relative: string }) =>
+      `Папка ${relative} будет удалена безвозвратно вместе со всем содержимым. Принятый комплект плана и исходники не затрагиваются.`,
+    brokenHint: ({ relative, reason }: { relative: string; reason: string }) => `Повреждённая папка ${relative}. Причина — ${reason}.`,
     paidProviderMissing: `Программа платного провайдера генерации не найдена: отправка и получение результатов недоступны, подготовка и согласования работают.`,
     packageLabel: 'Попытка',
     newPreparation: `Новая попытка`,
-    queuedPrefix: ({ queued, relative, stage }: { queued: boolean; relative: string; stage: string }) =>
-      `${queued ? 'В очереди · ' : ''}${relative} · ${stage}`,
+    attemptStage: ({ relative, stage }: { relative: string; stage: string }) => `${relative} · ${stage}`,
     summaryStarted: 'Сводка запущена',
     resumeStarted: 'Получение результата запущено',
     importStarted: 'Загрузка результата запущена',
@@ -608,13 +600,11 @@ export const productionTexts = {
     launchingAction: 'Запуск действия…',
     revisionNoteRequired: 'Для возврата напишите замечание: что исправить.',
     submissionUnknown: 'Исход отправки ещё неизвестен. Продолжите получение по существующему ID.',
-    parked: 'Попытка сохранена в очередь: он в списке «Очередь», генерация не запускалась.',
     frameNoteSaved: ({ frame }: { frame: string }) => `Замечание к ${frame} сохранено. Создайте опору заново кнопкой «Создать ${frame}» на шаге «Опоры».`,
     revisionSaved: 'Замечание сохранено. Нажмите «Запустить доработку с агентом» на текущем шаге.',
     revisionStarted: 'Замечание сохранено, агент начал доработку.',
     frameApproved: ({ frame }: { frame: string }) => `Опора ${frame} утверждена.`,
     answerSaved: ({ label }: { label: string }) => `Ответ записан: ${label}`,
-    relocated: 'Попытка перенесена. Откройте её в очереди на странице «Производство».',
     frameRestored: ({ frame }: { frame: string }) => `Прежний вариант ${frame} возвращён кандидатом: утвердите его или отправьте на доработку.`,
     frameReplaced: ({ frame }: { frame: string }) =>
       `Свой файл поставлен кандидатом ${frame}, прежний — в прежних вариантах: утвердите его или отправьте на доработку.`,
@@ -751,9 +741,9 @@ export const productionTexts = {
     cutResultLength: (length: { frames: number; seconds: string }) => `В плане: ${cutFramesTime(length)}.`,
     cutResultInvalid:
       'Длину результата не посчитать: конец участка должен быть позже начала, концы частей — по возрастанию и раньше конца участка, скорость — положительная дробь, например 1 или 0,8.',
-    consequences: `Оригинал, принятый монтаж, кадры, промпт и сведения о приёмке будут сохранены в комплекте плана. Остальные попытки плана будут удалены, карточки и списки — обновлены.`,
+    consequences: `Оригинал, принятый монтаж, кадры, промпт и сведения о приёмке будут сохранены в комплекте плана. Попытки с подготовленными неотправленными запросами сохранятся. Приложение удалит остальные доступные для очистки попытки и обновит карточки и списки.`,
     /** Перечень удаляемых попыток, за которые заплачено (production.acceptCleanup): называется до нажатия «Принять». */
-    cleanupHeading: 'Вместе с остальными попытками плана удалятся оплаченные',
+    cleanupHeading: 'При приёмке удалятся эти оплаченные попытки',
     cleanupItem: ({ label, parts, price }: { label: string; parts: string; price: string }) => `${label}: ${parts} — ${price}`,
     cleanupParts: ({ video, uploaded, images }: { video: boolean; uploaded: boolean; images: number }) =>
       [
@@ -876,7 +866,6 @@ export const productionTexts = {
   packageCard: {
     retry: ({ attempt }: { attempt: string | undefined }) => `повтор ${attempt}`,
     lastAnswer: ({ label, note }: { label: string | null | undefined; note?: string }) => `последний ответ: ${label ?? ''}${note ? ` («${note}»)` : ''}`,
-    queued: `Запрос сохранён в очереди, генерация не запущена. Нажмите «Отправить» ниже: приложение заново проверит стоимость и покажет подтверждение перед списанием кредитов.`,
     description: labels.description,
     promptTitle: ({ approved, characters }: { approved: boolean; characters: number }) =>
       `Видеопромпт ${approved ? '· принят' : '· не принят'} · ${countLabel(characters, 'символ', 'символа', 'символов')}`,
@@ -903,7 +892,7 @@ export const productionTexts = {
     frame: ({ frame }: { frame: string }) => `Опора ${frame}`,
     candidateHint: ({ frame }: { frame: string }) =>
       `Кандидат ${frame} показан на карточке опоры выше (щелчок открывает его крупно). Опоры утверждаются по одной: «Утвердить ${frame}» утверждает только её, «Доработать ${frame}» снимает кандидата, а обязательное замечание получит агент при повторном создании опоры кнопкой «Создать ${frame}» на шаге «Опоры».`,
-    workflowHint: `Эту попытку ведёт приложение: нажатие кнопки сразу записывает ответ и выполняет действие. «Отправить» открывает подтверждение стоимости перед списанием, «Сохранить в очередь» переносит попытку в очередь, «Принять» открывает приёмку. «Доработать» открывает поле замечания: агент получит его и доработает материал. Текст запроса здесь не редактируется.`,
+    workflowHint: `Эту попытку ведёт приложение: нажатие кнопки сразу записывает ответ и выполняет действие. «Отправить» открывает подтверждение стоимости перед списанием, «Принять» открывает приёмку. «Доработать» открывает поле замечания: агент получит его и доработает материал. Текст запроса здесь не редактируется.`,
     frameNote: ({ frame }: { frame: string }) => `Что исправить в опоре ${frame}`,
     note: 'Что нужно исправить',
     frameExample: 'Например: сохранить одежду героя из предыдущего плана, камера ниже, свет тёплый вечерний.',
@@ -1145,7 +1134,7 @@ export const productionTexts = {
     fresh: 'Собран по текущим опорам и параметрам',
     stale: 'Устарел: опоры или параметры изменились',
     accept: 'Принять',
-    acceptHint: 'Предпросмотр становится принятым видео плана; попытки плана удаляются.',
+    acceptHint: 'Предпросмотр станет принятым видео плана. При очистке попыток сохранятся подготовленные неотправленные запросы.',
     accepted: 'План из опор принят',
     saved: 'Параметры сборки сохранены',
     dirty: 'Есть несохранённые правки',
@@ -1347,23 +1336,6 @@ export const productionTexts = {
     proposed: 'Предложение агента',
     proposedHint: 'Станет материалами попытки после «Принять»'
   },
-  productionQueue: {
-    heading: ({ count }: { count: number }) => `Очередь (${count})`,
-    description: `Сохранённые запросы ждут продолжения, генерация автоматически не запускается. «Открыть запрос» показывает его материалы: кнопка «Отправить» заново проверит стоимость и запросит подтверждение, «Отказаться от попытки» удалит запрос из очереди.`,
-    showAll: labels.showAllShots,
-    frame: ({ shot, frameId }: { shot: string; frameId?: string }) => `${shot}${frameId ? ` · опора ${frameId}` : ''}`,
-    queued: 'В очереди',
-    sendHint: `Кнопка «Отправить» откроет проверку стоимости и отдельное подтверждение.`,
-    open: `Открыть запрос`,
-    noShot: 'Без плана',
-    broken: 'Повреждённая папка',
-    brokenHint: ({ reason, shot }: { reason: string; shot: string }) =>
-      `${reason}. Запроса в ней нет, открыть её нельзя; пока папка есть, план ${shot} не сохранить в очередь.`,
-    delete: labels.deleteFolder,
-    deleteDescription: ({ relative }: { relative: string }) =>
-      `Папка ${relative} будет удалена безвозвратно вместе со всем содержимым. Принятый комплект плана и исходники не затрагиваются.`,
-    deleteConfirm: labels.deleteFolder
-  },
   productionShotCard: {
     primary: (name: string) => `Главный объект — ${name}`,
     participants: (names: string[], hasPrimary: boolean) => `${hasPrimary ? 'Также в кадре' : 'В кадре'} — ${names.join(', ')}`,
@@ -1381,9 +1353,6 @@ export const productionTexts = {
       media: ({ width, height, fps, frames, duration }: { width: number | null; height: number | null; fps: number; frames: number; duration: string }) =>
         `${width ?? '?'}×${height ?? '?'}, ${fps}/1 FPS, кадров: ${frames}, ${duration} с`
     },
-    deleteFolder: labels.deleteFolder,
-    deleteFolderDescription: ({ relative }: { relative: string }) =>
-      `Папка ${relative} будет удалена безвозвратно вместе со всем содержимым. Принятый комплект плана и исходники не затрагиваются.`,
     openPackage: 'Открыть попытку',
     retryHint: 'Создать новую попытку по сохранённому запросу без отправки и оплаты',
     submissionUnknown: 'Исход отправки попытки этого плана ещё не известен: сначала выясните его на шаге плана.',
@@ -1409,9 +1378,7 @@ export const productionTexts = {
     keepAcceptedDescription:
       'Принятое видео, опоры и промпт останутся как есть, а план снова будет считаться принятым — по текущему сценарию. Выбирайте это, если видео уже показывает то, что теперь написано в постановке: например, формулировки уточнены под снятый ролик. Если изменились действие, положение героев или их состояние в кадре, план нужно снять заново. Вернуть решение можно в «Истории проекта» на странице «Проект».',
     keepAcceptedConfirm: 'Оставить видео',
-    brokenHint: ({ relative, reason }: { relative: string; reason: string }) =>
-      `Папка ${relative}: ${reason}. Пока она есть, «Сохранить в очередь» для этого плана не сработает.`,
-    pending: ({ relative, question }: { relative: string; question: string }) => `Попытка ${relative} ждёт вашего решения: ${question}`,
+    pending: ({ attempt, question }: { attempt: string; question: string }) => `${attempt} ждёт вашего решения: ${question}`,
     accepted: `Принятые материалы`,
     acceptedVideo: `Принятый участок`,
     originalVideo: `Оригинал генерации`,
@@ -1549,7 +1516,7 @@ export const productionTexts = {
     replaceIntro: 'Загруженное видео будет заменено выбранным. Описание, опоры и промпт попытки останутся. После загрузки сразу откроется приёмка.',
     /** Непринятый результат другой попытки: приёмка этого видео очищает рабочие попытки плана вместе с ним. */
     unaccepted: ({ attempts }: { attempts: string }) =>
-      `Непринятый результат есть и в другой попытке плана: ${attempts}. После приёмки этого видео остальные попытки плана удаляются вместе с ним; если тот результат нужен, сначала посмотрите его.`,
+      `Непринятый результат есть и в другой попытке плана: ${attempts}. При приёмке этого видео вы можете потерять тот результат. Если он нужен, сначала посмотрите и сохраните его.`,
     unacceptedAttempt: ({ label, paid }: { label: string; paid: boolean }) => (paid ? `${label} (оплаченная генерация)` : label),
     replaceStarted: 'Замена видео запущена',
     /** Необязательный раздел окна: входы генерации и промпт, по которым видео сделано вне приложения. */
@@ -1583,8 +1550,7 @@ export const productionTexts = {
         label: 'Исходное видео правки',
         hint: 'Если видео получено правкой другого видео — в сервисе или в видеоредакторе, — выберите то видео, которое правили: MP4, один файл',
         /** Под кнопками оригиналов попыток плана: зачем выбирать оригинал, из которого собрано видео. */
-        originalsHint:
-          'Видео собрано из оригинала попытки этого плана? Выберите его: приёмка удалит попытки плана, а выбранный оригинал сохранится в комплекте.',
+        originalsHint: 'Видео собрано из оригинала попытки этого плана? Выберите его, чтобы сохранить в комплекте при очистке попыток.',
         original: ({ label, paid }: { label: string; paid: boolean }) => `Оригинал: ${label}${paid ? ' (оплаченная генерация)' : ''}`,
         originalHint: ({ label }: { label: string }) => `Взять исходником скачанный оригинал видео: ${label}`,
         add: 'Выбрать видео',

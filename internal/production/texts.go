@@ -29,7 +29,6 @@ var stageLabels = map[string]string{
 	"image_request_choice": "запрос изображения на подтверждении",
 	"image_submitted":      "изображение отправлено, ждём результат",
 	"image_downloaded":     "изображение получено, выберите вариант опоры",
-	"ready":                "отложено в очередь",
 	"needs_revision":       "требует исправления",
 	"submitted":            "отправлено, ждём результат",
 	"downloaded":           "результат получен, ждёт просмотра",
@@ -121,8 +120,6 @@ const (
 	textQuoteRequired                = "Сначала откройте запрос и подтвердите актуальную стоимость."
 	textQuoteMaterialsChanged        = "Показанные материалы изменились: требуется новое подтверждение."
 	textQuoteExpired                 = "Стоимость, остаток или материалы изменились. Откройте подтверждение заново; отправка не выполнялась."
-	textUnparkFailed                 = "Не удалось возобновить отложенный пакет. Отправка не выполнялась."
-	textQueuedQuestionFailed         = "Не удалось записать вопрос отложенного запроса. Отправка не выполнялась."
 	textImageConfirmationFailed      = "Не удалось записать новое подтверждение изображения. Отправка не выполнялась."
 	textSubmitConfirmationFailed     = "Не удалось записать подтверждение отправки."
 	textVerifyMaterialsStep          = "проверка материалов"
@@ -220,7 +217,7 @@ func textAttentionRevision(name string) string {
 	return name + ": замечание записано, доработка с агентом не запущена"
 }
 func textAttentionPrepared(name string) string {
-	return name + ": запрос подготовлен, ждёт отправки, очереди или отказа"
+	return name + ": запрос подготовлен, ждёт подтверждения отправки"
 }
 func textAttentionUnknownSubmission(name string) string {
 	return name + ": исход отправки неизвестен: проверьте историю генераций сервиса"
@@ -269,11 +266,6 @@ func textOrphanPackages(packages string) string {
 	return "Пакеты планов, которых нет в сценарии: " + packages + "."
 }
 
-// TextBrokenPackageBlocksQueue — диагностика папки в производстве и сводке.
-func TextBrokenPackageBlocksQueue(path, reason string) string {
-	return path + ": " + reason + ". Папка мешает сохранению в очередь; удалите её в очереди или у плана."
-}
-
 // providerText — имя провайдера или «не указан».
 func providerText(provider *string) string {
 	if provider == nil {
@@ -310,9 +302,6 @@ func textDecideFailed(code *int) string {
 }
 func textAskFailed(code *int) string {
 	return "shot_workflow ask завершился с кодом " + codeText(code)
-}
-func textParkFailed(code *int) string {
-	return "shot_workflow park завершился с кодом " + codeText(code)
 }
 func textCutSpeechFailed(code *int) string {
 	return "cut_speech завершился с кодом " + codeText(code)

@@ -57,7 +57,7 @@ func TestPlanKeyframesNoFrames(t *testing.T) {
 			return err
 		}, root)
 		args := append([]string{"plan-keyframes", "--dir", directory, "--request-seconds", seconds.String(), "--no-frames"}, tc.extra...)
-		checkCommand(t, root, "", message, args...)
+		checkCommand(t, root, message, args...)
 	}
 	if out := Run(root, []string{"plan-keyframes", "--dir", directory, "--request-seconds", "9", "--no-frames"}); out.Code != 0 {
 		t.Fatalf("план без опор: %+v", out)
@@ -140,7 +140,7 @@ func TestApprovePromptWaitsForReferences(t *testing.T) {
 			}
 			return err
 		}, root)
-		checkCommand(t, root, "", message, args...)
+		checkCommand(t, root, message, args...)
 		if probe.calls != 0 {
 			t.Fatal("до принятия референсов запрошен предел промпта")
 		}

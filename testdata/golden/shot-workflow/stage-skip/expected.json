@@ -1,7 +1,7 @@
 {
   "code": 1,
   "stdout": "",
-  "stderr": "Переход keyframes_review → ready не предусмотрен: вперёд только на следующий этап, назад — на любой.\n",
+  "stderr": "Переход keyframes_review → request_choice не предусмотрен: вперёд только на следующий этап, назад — на любой.\n",
   "unhandled": false,
   "files": {},
   "dirs": {},

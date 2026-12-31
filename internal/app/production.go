@@ -384,14 +384,6 @@ func (s *ProductionService) ContactSheet(project, packageDir string) (jobs.Info,
 	return wire.Done(s.production.ContactSheet(project, packageDir))
 }
 
-// Park — отложить пакет в очередь.
-func (s *ProductionService) Park(project, packageDir string) error {
-	if err := s.idle(project, packageDir); err != nil {
-		return err
-	}
-	return s.production.Park(project, packageDir)
-}
-
 // speechLimits — длительность запроса пакета и lipSync провайдера видео проекта из реестра.
 func speechLimits(project, packageDir string) (speech.Limits, error) {
 	seconds, lipSync, err := production.SpeechLimits(project, packageDir)

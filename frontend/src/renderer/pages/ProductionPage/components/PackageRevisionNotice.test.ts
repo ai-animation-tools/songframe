@@ -20,7 +20,6 @@ const fixture = (overrides: Partial<PackageView> = {}): PackageView => ({
   shot: 'M44',
   stage: 'prompt_review',
   stageLabel: 'Промпт возвращён',
-  waitReason: null,
   mode: null,
   retryOf: null,
   batch: null,

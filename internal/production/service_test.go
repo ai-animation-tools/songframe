@@ -716,18 +716,11 @@ func TestRestartLosesQuotes(t *testing.T) {
 	}
 }
 
-// TestDiscardAndPark — отложенный пакет и удаление попытки до отправки.
-func TestDiscardAndPark(t *testing.T) {
+// Сохранённая ранее попытка после удаления остаётся в журнале расходов.
+func TestDiscardSavedRequest(t *testing.T) {
 	e := newEnv(t, "test-video")
-	if err := e.prod.Park(e.project, e.pkg); err != nil {
-		t.Fatal(err)
-	}
-	// Отложенный пакет переезжает в очередь plan/awaiting.
-	e.pkg = filepath.Join(e.project, "plan", "awaiting", "M03")
-	if e.view().Stage != "ready" {
-		t.Fatalf("этап после park: %s", e.view().Stage)
-	}
-	// Отложенный запрос отправляется заново только по новой оценке и подтверждению.
+	e.savedRequest(false)
+	// Сохранение не заменяет оценку и согласие на отправку.
 	info, err := e.submit(e.quote(), "")
 	if err != nil {
 		t.Fatal(err)
@@ -743,6 +736,24 @@ func TestDiscardAndPark(t *testing.T) {
 	}
 	if record, _ := promptlog.Get(e.project, logged[0].ID); record == nil || record.Prompt == "" || record.Paid == nil || record.Paid.GenerationID == nil {
 		t.Fatalf("запись отправки %+v", record)
+	}
+	// Монтаж ссылается на скачанный оригинал по прежнему пути. До удаления
+	// черновика отказ от попытки не должен оборвать эту ссылку.
+	draft := filepath.Join(e.project, "plan/montage/cut.json")
+	original := e.view().Request.Downloads[0]
+	relative, err := filepath.Rel(e.project, original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeJSONFile(t, draft, map[string]any{"name": "Тестовый монтаж", "clips": []any{map[string]any{"path": filepath.ToSlash(relative)}}})
+	if err := e.prod.DiscardAttempt(e.project, e.pkg); err == nil || !strings.Contains(err.Error(), "Тестовый монтаж") {
+		t.Fatal("не учтена ссылка монтажа", err)
+	}
+	if _, err := os.Stat(original); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(draft); err != nil {
+		t.Fatal(err)
 	}
 	if err := e.prod.DiscardAttempt(e.project, e.pkg); err != nil {
 		t.Fatal(err)

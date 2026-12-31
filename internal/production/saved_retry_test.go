@@ -172,10 +172,7 @@ func TestRetrySource(t *testing.T) {
 			e := newEnv(t, "test-video")
 			batches := filepath.Dir(e.pkg)
 			if tc.queued {
-				if err := e.prod.Park(e.project, e.pkg); err != nil {
-					t.Fatal(err)
-				}
-				e.pkg = filepath.Join(e.project, "plan", "awaiting", "M03")
+				e.savedRequest(false)
 			}
 			old := e.quote()
 			submitted(t, e, old)

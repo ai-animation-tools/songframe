@@ -156,13 +156,6 @@ func TestSheetCycle(t *testing.T) {
 				}
 			}
 			req := read(dir)
-			if err := s.Decide(root, dir, "park", "", req.DecisionToken, ""); err != nil {
-				t.Fatal(err)
-			}
-			if err := s.Park(root, dir); err != nil {
-				t.Fatal(err)
-			}
-			dir = filepath.Join(root, "plan", "awaiting", "M02")
 			// Повторный экспорт другой композиции по тому же внешнему пути.
 			next, err := os.ReadFile(testSheet(t, 80).Path)
 			if err != nil {
@@ -172,9 +165,9 @@ func TestSheetCycle(t *testing.T) {
 				t.Fatal(err)
 			}
 			s = production.New(opt)
-			parked := read(dir)
-			if *parked.Request.SHA256 != *req.Request.SHA256 {
-				t.Fatal("Очередь изменила запрос")
+			reopened := read(dir)
+			if *reopened.Request.SHA256 != *req.Request.SHA256 {
+				t.Fatal("При повторном открытии изменился запрос")
 			}
 			send := func(pkg *production.PackageView, token string) (jobs.Info, error) {
 				return s.Submit(root, pkg.Dir, *pkg.Request.SHA256, pkg.DecisionToken, token, token)
@@ -187,39 +180,42 @@ func TestSheetCycle(t *testing.T) {
 				}
 				return q
 			}
-			q := quote(parked)
+			q := quote(reopened)
 			var video []byte
 			if name != "unknown" {
 				if err := fake.Configure(toolcli.Record("results", toolcli.Record("video", "video.mp4"))); err != nil {
 					t.Fatal(err)
 				}
-				video = sheetVideo(t, fake.Dir, parked.Request.Inputs[0].ImagePath, 5)
+				video = sheetVideo(t, fake.Dir, reopened.Request.Inputs[0].ImagePath, 5)
 			}
 			if name == "direct" {
 				if q.Credits == nil || *q.Credits != 27 {
 					t.Fatalf("Старая цена %+v", q)
 				}
 				setRate(4)
-				if _, err := send(parked, q.Token); err == nil || len(fake.Calls("submit")) != 0 {
+				if _, err := send(reopened, q.Token); err == nil || len(fake.Calls("submit")) != 0 {
 					t.Fatal("Отправка по прежней цене")
 				}
-				parked = read(dir)
-				q = quote(parked)
+				reopened = read(dir)
+				q = quote(reopened)
 				if q.Credits == nil || *q.Credits != 36 {
 					t.Fatalf("Новая цена %+v", q)
 				}
 			}
-			wait(send(parked, q.Token))
+			wait(send(reopened, q.Token))
 			received := read(dir)
 			if name == "direct" {
 				wait(s.Regenerate(root, "M02", dir))
-				repeat := read(filepath.Join(root, "plan/batches/M02-attempt-01"))
+				repeat := read(filepath.Join(root, "plan/batches/M02-attempt-02"))
 				if !bytes.Equal(repeat.Request.Parameters, received.Request.Parameters) || len(fake.Calls("submit")) != 1 {
 					t.Fatal("Повтор изменил заказ или отправился сам")
 				}
 				acceptSheetVideo(t, root, s, m, received, video, nil, 5)
+				if kept := read(repeat.Dir); kept.DecisionToken != repeat.DecisionToken || kept.Pending() == nil || len(fake.Calls("submit")) != 1 {
+					t.Fatal("Приёмка затронула подготовленный повтор")
+				}
 				wait(s.Regenerate(root, "M02", ""))
-				read(filepath.Join(root, "plan/batches/M02-attempt-01"))
+				read(filepath.Join(root, "plan/batches/M02-attempt-03"))
 				return
 			}
 			final, err := w.PrepareFinal(ctx, root, "M02", dir, received.ResultToken)

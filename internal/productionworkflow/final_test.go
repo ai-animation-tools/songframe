@@ -37,7 +37,7 @@ func (p previewAccount) Poll(ctx context.Context, dir string, req, state *toolrt
 	return result, err
 }
 
-// Заказ из очереди, настоящий план опор, обрыв платного перевода до ответа.
+// Сохранённый заказ, настоящий план опор, обрыв платного перевода до ответа.
 // Открытие того же черновика после перезапуска не должно создавать вторую попытку.
 func TestDraftQueue(t *testing.T) {
 	run := ownRun(t)
@@ -63,13 +63,7 @@ func TestDraftQueue(t *testing.T) {
 		}
 		return v
 	}
-	if err := s.Decide(run.project, dir, "park", "", read(dir).DecisionToken, ""); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Park(run.project, dir); err != nil {
-		t.Fatal(err)
-	}
-	dir = filepath.Join(run.project, "plan/awaiting/M01")
+	dir = mediatest.SavedRequest(t, run.project, dir, false)
 	send := func(dir string, want jobs.Status) {
 		t.Helper()
 		v := read(dir)

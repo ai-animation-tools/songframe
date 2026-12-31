@@ -116,7 +116,6 @@
           "shot": "M03",
           "stage": "keyframes_review",
           "stageLabel": {"key": "keyframesReview"},
-          "waitReason": null,
           "mode": "shot",
           "retryOf": null,
           "batch": null,
@@ -229,7 +228,5 @@
       "reason": {"key": "workflowNotObject"}
     }
   ],
-  "problems": [
-    {"key": "brokenWorkflow", "path": "plan/batches/M04-bad"}
-  ]
+  "problems": []
 }

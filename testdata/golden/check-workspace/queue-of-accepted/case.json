@@ -1,10 +1,10 @@
 {
-  "description": "Пакет очереди принятого плана на этапе accepted.",
+  "description": "Сохранённая попытка принятого плана на этапе accepted.",
   "call": "check_workspace",
   "project": "project",
   "base": "checks-base",
   "covers": [
-    "queue_of_accepted"
+    "package_of_accepted"
   ],
   "stubbedMedia": [],
   "args": [],

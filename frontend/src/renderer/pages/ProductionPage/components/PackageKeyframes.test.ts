@@ -19,7 +19,6 @@ const fixture = (overrides: Partial<PackageView> = {}): PackageView => ({
   shot: 'M44',
   stage: 'keyframes_review',
   stageLabel: 'опоры на согласовании',
-  waitReason: null,
   mode: null,
   retryOf: null,
   batch: null,

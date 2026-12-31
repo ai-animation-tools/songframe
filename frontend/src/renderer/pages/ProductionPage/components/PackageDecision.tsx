@@ -7,7 +7,6 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import EditIcon from '@mui/icons-material/Edit';
 import SendIcon from '@mui/icons-material/Send';
-import SaveIcon from '@mui/icons-material/Save';
 import MovieIcon from '@mui/icons-material/Movie';
 import ReplayIcon from '@mui/icons-material/Replay';
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
@@ -71,7 +70,7 @@ export function PackageDecision({
   pending: PackageView['pendingDecision'];
   aiKind: AiActionKind;
   sendingBlocked?: boolean;
-  /** На вопросе о финале можно отправить заказ или отложить его, без правки запроса. */
+  /** У запроса финала параметры уже заданы, остаётся подтвердить заказ. */
   finalRequest?: boolean;
   note: string;
   setNote(value: string): void;
@@ -188,8 +187,6 @@ export function PackageDecision({
         startIcon={
           verdict === 'send' ? (
             <SendIcon />
-          ) : verdict === 'park' ? (
-            <SaveIcon />
           ) : verdict === 'review' ? (
             <MovieIcon />
           ) : verdict === 'retry' ? (

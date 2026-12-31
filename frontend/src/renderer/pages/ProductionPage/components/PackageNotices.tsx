@@ -1,12 +1,11 @@
 import { productionTexts } from '@shared/texts/production';
-/** Что мешает всему пути попытки: возврат с замечанием, очередь, смена постановки и проблемы материалов. */
+/** Что мешает всему пути попытки: возврат с замечанием, смена постановки и проблемы материалов. */
 import type { ReactElement } from 'react';
 import { Alert, Box, Chip } from '@mui/material';
 import { SCENE_CHANGED } from '@shared/production-labels';
 import type { PackageView } from '@shared/types';
 import { LinkedText } from '../../../components/LinkedText';
 import { BUSY_REASON, VERDICT_LABELS } from '../constants';
-import { isQueuedPackage } from '../decisions';
 import { PackageRevisionNotice } from './PackageRevisionNotice';
 import { PackageSceneChanged } from './PackageSceneChanged';
 
@@ -42,17 +41,15 @@ export function PackageNotices({
   const lastAnswer = pkg.decision && !returned ? (VERDICT_LABELS[pkg.decision.verdict ?? '']?.label ?? pkg.decision.verdict) : null;
   return (
     <>
-      {pkg.retryOf || pkg.waitReason || lastAnswer ? (
+      {pkg.retryOf || lastAnswer ? (
         <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
           {pkg.retryOf ? <Chip size="small" variant="outlined" label={productionTexts.packageCard.retry({ attempt: pkg.retryOf.split('/').pop() })} /> : null}
-          {pkg.waitReason ? <Chip size="small" variant="outlined" color="warning" label={pkg.waitReason} /> : null}
           {lastAnswer ? (
             <Chip size="small" variant="outlined" label={productionTexts.packageCard.lastAnswer({ label: lastAnswer, note: pkg.decision?.note })} />
           ) : null}
         </Box>
       ) : null}
       <PackageRevisionNotice pkg={pkg} frameRunning={frameRunning} onOpenRevision={canOpenRevision ? onOpenRevision : undefined} />
-      {isQueuedPackage(pkg) ? <Alert severity="info">{productionTexts.packageCard.queued}</Alert> : null}
       {pkg.sceneChanged ? (
         <PackageSceneChanged
           pkg={pkg}

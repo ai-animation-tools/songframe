@@ -3,7 +3,7 @@ import { commonTexts } from '@shared/texts/common';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { productionTexts } from '@shared/texts/production';
-import { SceneChangedStory, queuedPackage } from '../../../testing/productionQueueStories';
+import { SceneChangedStory, preparedPackage } from '../../../testing/productionShotStories';
 
 const texts = productionTexts.packageSceneChanged;
 
@@ -19,7 +19,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const BeforeSend: Story = { name: 'До отправки · оставить попытку или доработать' };
-const sent = queuedPackage();
+const sent = preparedPackage();
 export const AfterSend: Story = {
   name: 'После отправки · оставить для новой постановки нельзя',
   args: {
@@ -27,7 +27,7 @@ export const AfterSend: Story = {
       ...sent,
       sceneChanged: true,
       stage: 'submitted',
-      waitReason: null,
+      pendingDecision: null,
       decision: { stage: 'request_choice', verdict: 'send' },
       request: { ...sent.request!, attemptStatus: 'submitted', generationId: 'demo-video-01' }
     }
@@ -66,7 +66,7 @@ export const Revision: Story = {
     await userEvent.click(canvas.getByRole('button', { name: texts.revise }));
     const input = await canvas.findByRole('textbox', { name: 'Что изменить в описании этого пакета' });
     await expect(input).toHaveFocus();
-    await expect(canvas.getByText('Доработка пакета: plan/awaiting/M02-video-01')).toBeInTheDocument();
+    await expect(canvas.getByText('Доработка пакета: plan/batches/M02-attempt-01')).toBeInTheDocument();
     await userEvent.type(input, 'Сохранить ворота и изменить положение героя.');
     await expect(input).toHaveValue('Сохранить ворота и изменить положение героя.');
     await expect(canvas.getByRole('button', { name: texts.retain })).toBeEnabled();

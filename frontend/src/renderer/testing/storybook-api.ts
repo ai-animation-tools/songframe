@@ -272,7 +272,6 @@ export function unconfiguredStoryApi(): Api {
       buildStatic: async () => unconfigured('production.buildStatic'),
       acceptStatic: async () => unconfigured('production.acceptStatic'),
       contactSheet: async () => unconfigured('production.contactSheet'),
-      park: async () => unconfigured('production.park'),
       speechPlan: async () => unconfigured('production.speechPlan'),
       // Комплект без сведений генерации: принятые планы историй показывают только видео, пока модель не задана.
       acceptedKit: async () => null,

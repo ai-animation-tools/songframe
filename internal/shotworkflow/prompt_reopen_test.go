@@ -87,7 +87,7 @@ func TestReopenPromptKeepsFramesAndDropsRequest(t *testing.T) {
 	}, directory)
 }
 
-// Для возврата нужно замечание и утверждённый промпт. Очередь и отправка закрывают возврат.
+// Для возврата нужно замечание и утверждённый промпт. Отправка закрывает возврат.
 func TestReopenPromptRefusals(t *testing.T) {
 	for _, tc := range []struct {
 		stage, note string
@@ -96,7 +96,6 @@ func TestReopenPromptRefusals(t *testing.T) {
 	}{
 		{"request_choice", "   ", promptNoteRequired, nil},
 		{"submitted", "текст", promptStageLocked, []string{"submitted"}},
-		{"ready", "текст", promptStageLocked, []string{"ready"}},
 		{"keyframes_review", "текст", promptNotApproved, nil},
 	} {
 		t.Run(tc.stage, func(t *testing.T) {
@@ -113,7 +112,7 @@ func TestReopenPromptRefusals(t *testing.T) {
 				}
 				return err
 			}, directory)
-			checkCommand(t, directory, "", message, "reopen-prompt", "--dir", directory, "--note", tc.note)
+			checkCommand(t, directory, message, "reopen-prompt", "--dir", directory, "--note", tc.note)
 		})
 	}
 }

@@ -25,7 +25,7 @@ export function ProductionShotList({
   filter?: ProductionFilter;
   onResetFilter?(): void;
 }): ReactElement {
-  // Пустой фильтр оформлен как пустая очередь: заголовок с числом, пояснение и путь назад к полному списку.
+  // Если по фильтру нет планов, показываем заголовок с числом, пояснение и путь назад к полному списку.
   if (!shots.length)
     return (
       <Paper variant="outlined" sx={{ p: 2, minWidth: 0 }}>

@@ -9,9 +9,7 @@ import {
   attemptOriginals,
   cleanupLines,
   decisionNoteKey,
-  isQueuedPackage,
   regeneratedPackage,
-  relocatedPackage,
   reviewMontageRoute,
   reviewShots,
   recutOptionsFor,
@@ -165,40 +163,6 @@ describe('показанный результат', () => {
     const target: AcceptTarget = { shot: 'S01', dir: '/fixture/package', fps: 30 };
     const options: AcceptOptions = expectedResultToken ? { mode: 'full', expectedResultToken } : { mode: 'full' };
     await expectRefusal('resultUnconfirmed', { target, options }, (api) => acceptShownResult(api, '/fixture/project', target, options));
-  });
-});
-
-describe('выбор пакета после сохранения в очередь', () => {
-  it('находит сохранённый запрос после переименования папки попытки в ID плана', () => {
-    const original = fixture({ dir: '/fixture/batches/attempt-01' });
-    const parked = { ...original, dir: '/fixture/plan/awaiting/S01', relative: 'plan/awaiting/S01' };
-    const latest = fixture({ dir: '/fixture/batches/attempt-02' });
-    const view = { shots: [{ id: original.shot, packages: [latest, parked] }] } as ProductionView;
-    expect(relocatedPackage(original, view)).toBe(parked);
-  });
-  it('не угадывает пакет при неоднозначном переносе или замене запроса', () => {
-    const original = fixture({ dir: '/fixture/batches/attempt-01' });
-    const first = { ...original, dir: '/fixture/awaiting/S01', relative: 'plan/awaiting/S01' };
-    const second = { ...original, dir: '/fixture/awaiting/duplicate', relative: 'plan/awaiting/duplicate' };
-    expect(relocatedPackage(original, { shots: [{ id: original.shot, packages: [first, second] }] } as ProductionView)).toBeNull();
-    expect(
-      relocatedPackage(original, {
-        shots: [{ id: original.shot, packages: [{ ...first, request: { ...first.request!, sha256: 'different' } }] }]
-      } as ProductionView)
-    ).toBeNull();
-  });
-  it('не выбирает похожую рабочую попытку вместо очереди и не сопоставляет отсутствующий SHA', () => {
-    const original = fixture();
-    expect(relocatedPackage(original, { shots: [{ id: original.shot, packages: [original] }] } as ProductionView)).toBeNull();
-    const missing = fixture({ request: { ...original.request!, sha256: null } });
-    expect(relocatedPackage(missing, { shots: [{ id: original.shot, packages: [missing] }] } as ProductionView)).toBeNull();
-  });
-  it('показывает неотправленную очередь на обеих ОС и убирает уже отправленный запрос', () => {
-    const queued = fixture({ relative: 'plan/awaiting/S01' });
-    expect(isQueuedPackage(queued)).toBe(true);
-    expect(isQueuedPackage({ ...queued, relative: 'plan\\awaiting\\S01' })).toBe(true);
-    expect(isQueuedPackage({ ...queued, request: { ...queued.request!, attemptStatus: 'submitted' } })).toBe(false);
-    expect(isQueuedPackage(fixture())).toBe(false);
   });
 });
 
@@ -375,7 +339,7 @@ describe('оплаченные попытки, которые удалит пр�
     const expected = [
       { label: firstLabel, parts: 'оригинал генерации, 1 оплаченная опора', price: '45,5 кредита' },
       { label: secondLabel, parts: 'загруженное видео', price: 'сумма неизвестна' },
-      { label: 'plan/awaiting/S01', parts: 'оригинал генерации, загруженное видео', price: 'не меньше 20 кредитов + 300 ₽' }
+      { label: 'Попытка S01', parts: 'оригинал генерации, загруженное видео', price: 'не меньше 20 кредитов + 300 ₽' }
     ];
     const lines = cleanupLines(attempts);
     expect(lines).toEqual(expected.map(productionTexts.acceptResultDialog.cleanupItem));

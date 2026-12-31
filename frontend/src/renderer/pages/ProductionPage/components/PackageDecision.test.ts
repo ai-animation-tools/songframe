@@ -19,7 +19,7 @@ vi.mock('../../../state', () => ({
 function render(overrides: Partial<Parameters<typeof PackageDecision>[0]> = {}): string {
   return renderToStaticMarkup(
     createElement(PackageDecision, {
-      pending: { stage: 'request_choice', question: 'Что сделать с запросом?', options: ['send', 'park', 'revise'] },
+      pending: { stage: 'request_choice', question: 'Что сделать с запросом?', options: ['send', 'revise'] },
       aiKind: 'video',
       note: '',
       setNote: vi.fn(),
@@ -62,7 +62,7 @@ describe('Замечание при согласовании пакета', () =
 
   it('во время операции блокирует все ответы, сохраняя замечание', () => {
     const html = render({ busy: true, note: 'Сохранить одежду героя.' });
-    for (const label of [labels.send, labels.park, labels.revise]) {
+    for (const label of [labels.send, labels.revise]) {
       expect(button(html, label)).toContain('disabled=""');
     }
     expect(html).toContain('Сохранить одежду героя.');

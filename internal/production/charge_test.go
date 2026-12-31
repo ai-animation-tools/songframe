@@ -113,10 +113,7 @@ func TestMembershipChangeBeforePayment(t *testing.T) {
 		for _, model := range []string{"test-video", "test-video-fast"} {
 			e, a := billingEnv(t, model)
 			if queued {
-				if err := e.prod.Park(e.project, e.pkg); err != nil {
-					t.Fatal(err)
-				}
-				e.pkg = filepath.Join(e.project, "plan", "awaiting", "M03")
+				e.savedRequest(false)
 			}
 			q := e.quote()
 			a.membership = "plus"

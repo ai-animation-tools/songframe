@@ -9,13 +9,6 @@ import (
 	"strings"
 )
 
-// DirectoryMove переносит один рабочий пакет внутри проекта без копирования медиа.
-// Внешние временные пакеты сюда не входят: журнал восстановления владеет только проектом.
-type DirectoryMove struct {
-	From string
-	To   string
-}
-
 // moveNode — точный состав перемещаемого дерева до публикации. Отпечатки файлов
 // позволяют отказать при внешней правке, а наличие и права папок сохраняются rename.
 type moveNode struct {
@@ -32,8 +25,7 @@ type directoryMoveEntry struct {
 	Nodes []moveNode `json:"nodes"`
 }
 
-// renameDirectory — точка отказа переименования; между файловыми системами операция
-// отказывает до расхода. Копирование большого пакета под общей блокировкой не выполняется.
+// renameDirectory позволяет проверить повтор восстановления после ошибки обратного переноса.
 var renameDirectory = renamePackageDirectory
 
 // renamePackageDirectory фиксирует rename перед удалением pending.json. Как у атомарной
@@ -70,61 +62,6 @@ func movedFilePath(record journal, name string, moved bool) string {
 // Внутри пакета меняются только документы со ссылками на собственные кадры.
 func moveDocument(from, name string) bool {
 	return name == from+"/workflow.json" || name == from+"/keyframe-prompts.json" || name == "plan/spend.json"
-}
-
-// prepareMove фиксирует состав обычного дерева, не копируя оригиналы. Хеши читаются
-// потоком под границей снимка; сама публикация выполняет только rename и запись документов.
-func prepareMove(project string, move DirectoryMove, changes []Change) (*directoryMoveEntry, error) {
-	if !packageDirectory(move.From) || !packageDirectory(move.To) || move.From == move.To {
-		return nil, errors.New("Неверные папки переноса рабочего пакета.")
-	}
-	for _, change := range changes {
-		if !moveDocument(move.From, change.Path) || change.SourcePath != "" || change.Next == nil ||
-			change.Path == "plan/spend.json" && change.NextMode != nil {
-			return nil, errors.New(textUnsupportedFile(change.Path))
-		}
-	}
-	source, err := checkedPathKind(project, move.From, true)
-	if err != nil {
-		return nil, err
-	}
-	target, err := checkedPathKind(project, move.To, true)
-	if err != nil {
-		return nil, err
-	}
-	if info, err := lstat(target); err != nil || info != nil {
-		if err != nil {
-			return nil, err
-		}
-		return nil, errors.New("Папка назначения рабочего пакета уже существует.")
-	}
-	record := &directoryMoveEntry{From: move.From, To: move.To, Nodes: []moveNode{}}
-	err = filepath.WalkDir(source, func(name string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		info, err := entry.Info()
-		if err != nil {
-			return err
-		}
-		if !info.IsDir() && !info.Mode().IsRegular() {
-			return errors.New(textOrdinaryPathRequired(move.From, info.IsDir()))
-		}
-		relative, err := filepath.Rel(source, name)
-		if err != nil {
-			return err
-		}
-		node := moveNode{Path: filepath.ToSlash(relative), Directory: info.IsDir(), Mode: uint32(info.Mode().Perm())}
-		if !node.Directory {
-			node.Digest, err = fileDigest(name)
-			if err != nil {
-				return err
-			}
-		}
-		record.Nodes = append(record.Nodes, node)
-		return nil
-	})
-	return record, err
 }
 
 // validMoveRecord проверяет адресную область переноса и полный состав дерева до
@@ -256,10 +193,4 @@ func validateMove(project, directory string, record journal) (bool, error) {
 		err = errors.New(textRecoveryConflict(move.From, directory))
 	}
 	return moved, err
-}
-
-// PublishMoveLocked публикует workflow, переименование пакета и расход одним журналом.
-// Вызывающий удерживает LockProject от проверки пакета до завершения публикации или отката.
-func (s Store) PublishMoveLocked(project string, move DirectoryMove, changes []Change) error {
-	return s.publishMoveLocked(project, changes, nil, &move)
 }

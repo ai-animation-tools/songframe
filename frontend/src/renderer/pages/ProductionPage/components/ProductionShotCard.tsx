@@ -11,16 +11,15 @@ import FolderOpenIcon from '@mui/icons-material/FolderOpen';
 import MusicNoteIcon from '@mui/icons-material/MusicNote';
 import MusicVideoIcon from '@mui/icons-material/MusicVideo';
 import VideoFileOutlinedIcon from '@mui/icons-material/VideoFileOutlined';
-import type { BrokenPackage, JobInfo, PackageView, ShotProduction } from '@shared/types';
+import type { JobInfo, PackageView, ShotProduction } from '@shared/types';
 import DeleteForeverIcon from '@mui/icons-material/DeleteForever';
 import TaskAltIcon from '@mui/icons-material/TaskAlt';
 import { ActionButton } from '../../../components/ActionButton';
 import { ConfirmationDialog } from '../../../components/ConfirmationDialog';
-import { DestructiveButton } from '../../../components/DestructiveButton';
 import { formatClock } from '../../../format';
 import { JobStatus } from '../../../components/JobStatus';
 import { BUSY_REASON } from '../constants';
-import { isPaidAttempt, isQueuedPackage } from '../decisions';
+import { isPaidAttempt } from '../decisions';
 import { ACCEPTED_KIT, attemptLabel, canRetryFirstFrame, canRetryWithFrames, REQUEST_IN_FLIGHT, type PlanTone } from '../planPath';
 import { AcceptedAsset } from './AcceptedAsset';
 import { DerivedShotNotice } from './DerivedShotNotice';
@@ -37,8 +36,6 @@ export function ProductionShotCard({
   onRegenerate,
   selectedPackage,
   onOpenPackage,
-  broken = [],
-  onDiscardBroken,
   now,
   onNewAttempt,
   onOwnVideo,
@@ -57,9 +54,6 @@ export function ProductionShotCard({
   /** Текущий выбор пакета: вопросы уже открытого пакета повторно не предлагаются. */
   selectedPackage?: string;
   onOpenPackage?(dir: string): void;
-  /** Повреждённые папки этого плана в очереди или batches: без workflow.json они блокируют «Сохранить в очередь». */
-  broken?: BrokenPackage[];
-  onDiscardBroken?(item: BrokenPackage): void;
   /** Фраза пути плана: что происходит и чей ход. */
   now?: { text: string; tone: PlanTone } | null;
   onNewAttempt?(): void;
@@ -295,7 +289,7 @@ export function ProductionShotCard({
               {showNew ? <MenuItem value="__new__">{productionTexts.productionPage.newPreparation}</MenuItem> : null}
               {attempts.map((pkg) => (
                 <MenuItem key={pkg.dir} value={pkg.dir}>
-                  {productionTexts.productionPage.queuedPrefix({ queued: isQueuedPackage(pkg), relative: attemptLabel(pkg), stage: pkg.stageLabel })}
+                  {productionTexts.productionPage.attemptStage({ relative: attemptLabel(pkg), stage: pkg.stageLabel })}
                 </MenuItem>
               ))}
             </TextField>
@@ -333,28 +327,6 @@ export function ProductionShotCard({
           ) : null}
         </Alert>
       ) : null}
-      {broken.map((item) => (
-        <Alert
-          key={item.dir}
-          severity="error"
-          sx={{ mt: 1.5 }}
-          action={
-            onDiscardBroken ? (
-              <DestructiveButton
-                label={productionTexts.productionShotCard.deleteFolder}
-                description={productionTexts.productionShotCard.deleteFolderDescription({ relative: item.relative })}
-                confirmLabel={productionTexts.productionShotCard.deleteFolder}
-                startIcon={<DeleteForeverIcon />}
-                disabled={busy}
-                disabledReason={BUSY_REASON}
-                onConfirm={() => onDiscardBroken(item)}
-              />
-            ) : undefined
-          }
-        >
-          {productionTexts.productionShotCard.brokenHint({ relative: item.relative, reason: item.reason })}
-        </Alert>
-      ))}
       {waiting.map((pkg) => (
         <Alert
           key={pkg.dir}
@@ -368,7 +340,7 @@ export function ProductionShotCard({
             ) : undefined
           }
         >
-          {productionTexts.productionShotCard.pending({ relative: pkg.relative, question: pkg.pendingDecision!.question })}
+          {productionTexts.productionShotCard.pending({ attempt: attemptLabel(pkg), question: pkg.pendingDecision!.question })}
         </Alert>
       ))}
       {/* У производного плана нет пути: принятый результат показывается здесь, у обычного — в шаге «Результат». */}

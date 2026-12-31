@@ -1092,7 +1092,6 @@ export function createApi(b: Bindings): Api {
       async () => (await (await production()).PrepareSpeech(project, packageDir, bounds ?? null)) as unknown as PackageView,
       false
     );
-  api.production.park = (project, packageDir) => call('production.park', async () => (await production()).Park(project, packageDir));
   api.production.spend = (project, shot) => call('production.spend', async () => (await (await production()).Spend(project, shot)) as ShotSpend);
   api.production.projectSpend = (project) => call('production.projectSpend', async () => (await (await production()).ProjectSpend(project)) as ProjectSpend);
   api.production.setSpendAmount = (project, ref, amount, unit) =>

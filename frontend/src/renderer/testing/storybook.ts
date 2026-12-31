@@ -384,7 +384,6 @@ export function createStoryApi(overrides: ApiOverrides = {}): StoryApiSession {
       buildStatic: guardedAsync(merged.production.buildStatic),
       acceptStatic: guardedAsync(merged.production.acceptStatic),
       contactSheet: guardedAsync(merged.production.contactSheet),
-      park: guardedAsync(merged.production.park),
       speechPlan: guardedAsync(merged.production.speechPlan),
       acceptedKit: guardedAsync(merged.production.acceptedKit),
       spend: guardedAsync(merged.production.spend),

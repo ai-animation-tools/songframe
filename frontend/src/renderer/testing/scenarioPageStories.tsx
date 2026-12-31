@@ -44,7 +44,7 @@ import { draftEnvelope } from '@shared/drafts';
 import { createStoryApi, STORY_TRACK_PATH, type StoryApiSession, type StoryOptions } from './storybook';
 import { storyAccess } from './commonStories';
 import { scenarioCastView, scenarioDocuments, scenarioJob, scenarioProposal, SCENARIO_STORY_PROJECT } from './scenarioWorkflowStories';
-import { productionShot } from './productionQueueStories';
+import { productionShot } from './productionShotStories';
 
 const SCENARIO_REVISION_CANCELLED = 'Доработка остановлена. Выбранная редакция и замечание сохранены. Повторить отправку можно в окне сравнения.';
 export const SCENARIO_PAGE_PROJECT = SCENARIO_STORY_PROJECT;

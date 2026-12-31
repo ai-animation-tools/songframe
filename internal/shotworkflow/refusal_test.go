@@ -59,27 +59,12 @@ func requireRefusal(t *testing.T, reason refusalReason, subjects []string, actio
 }
 
 // checkCommand проверяет передачу причины через настоящий разбор аргументов.
-// Локальный журнал нужен только команде park и запрашивается ровно один раз.
-func checkCommand(t *testing.T, root, local, message string, args ...string) {
+func checkCommand(t *testing.T, root, message string, args ...string) {
 	t.Helper()
-	calls := 0
-	roots := []string{root}
-	if local != "" {
-		roots = append(roots, local)
-	}
 	unchanged(t, func() {
-		out := RunWithLocalDir(root, args, func() (string, error) {
-			calls++
-			if local == "" {
-				t.Fatal("команда запросила профиль")
-			}
-			return local, nil
-		})
+		out := Run(root, args)
 		if out.Code != 1 || out.Stdout != "" || out.Stderr != toolrt.TextMode(message+"\n") {
 			t.Fatalf("%v: нарушена передача отказа: %+v", args, out)
 		}
-	}, roots...)
-	if local != "" && calls != 1 {
-		t.Fatalf("обращений к профилю: %d", calls)
-	}
+	}, root)
 }

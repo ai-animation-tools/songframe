@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"songframe/internal/dynvalue"
+	"songframe/internal/mediatest"
 )
 
 // withTranslation — утверждённый к отправке перевод в попытке dir: video-prompt.ru.txt, ключи
@@ -87,12 +88,21 @@ func TestRetryWithFramesTranslation(t *testing.T) {
 // об отправке: подготовленная папка запроса остаётся неотправленной, вопрос переходит к новому
 // промпту, а следующий запрос собирается по нему.
 func TestSaveOwnPromptPreparedRequest(t *testing.T) {
+	t.Run("текущий", func(t *testing.T) { saveOwnPromptPreparedRequest(t, false) })
+	t.Run("сохранённый", func(t *testing.T) { saveOwnPromptPreparedRequest(t, true) })
+}
+
+// Свой текст меняется на месте независимо от расположения попытки.
+func saveOwnPromptPreparedRequest(t *testing.T, saved bool) {
 	run := ownRun(t)
 	workflow := requestWorkflow(t, run)
 	dir := promptReady(t, run, 2)
 	withTranslation(t, dir, "Лодка подходит к пристани, перевод.\n")
 	if _, err := workflow.PrepareRequest(context.Background(), run.project, "M01", dir, nil); err != nil {
 		t.Fatal(err)
+	}
+	if saved {
+		dir = mediatest.SavedRequest(t, run.project, dir, false)
 	}
 	own := "The boat glides to the pier."
 	if _, err := workflow.SaveOwn(context.Background(), OwnInput{Project: run.project, Shot: "M01", PackageDir: dir, Stage: "prompt", Prompt: own}); err != nil {
@@ -176,8 +186,8 @@ func TestRevisePromptPreparedRequest(t *testing.T) {
 	}
 }
 
-// Пока доработка видеопромпта при вопросе об отправке не применена, ответ на этот вопрос (здесь —
-// пакет в очередь) делает её предложение устаревшим: применить его нельзя.
+// Пока доработка видеопромпта при вопросе об отправке не применена, ответ на этот вопрос
+// делает её предложение устаревшим: применить его нельзя.
 func TestRevisePromptPreparedRequestSentMeanwhile(t *testing.T) {
 	run := ownRun(t)
 	workflow := requestWorkflow(t, run)
@@ -193,11 +203,11 @@ func TestRevisePromptPreparedRequestSentMeanwhile(t *testing.T) {
 	job.Result, job.Status = `{"schemaVersion":1,"stage":"prompt","prompt":"The boat stops."}`, "completed"
 	code := 0
 	job.ExitCode = &code
-	runTool(t, run.project, "shot_workflow", "decide", "--dir", dir, "--verdict", "park")
+	runTool(t, run.project, "shot_workflow", "decide", "--dir", dir, "--verdict", "send")
 	if _, err := workflow.View(run.project, "M01", dir); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := workflow.Apply(context.Background(), run.project, "M01", dir, workflow.store.Read(run.project, "M01").ID()); err == nil {
-		t.Fatal("предложение применилось к попытке, сохранённой в очередь")
+		t.Fatal("предложение применилось к попытке с подтверждённой отправкой")
 	}
 }

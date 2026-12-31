@@ -416,7 +416,7 @@ func section(manifest *dynvalue.Object, key string) *dynvalue.Object {
 	return dynvalue.NewObject()
 }
 
-// attemptSources — видео одной папки рабочего пакета или очереди: скачанные MP4 из attempt.json и
+// attemptSources — видео одной папки попытки: скачанные MP4 из attempt.json и
 // файлы original(-N).mp4 папки запроса. Пакет изображения пропускается. Ошибка чтения workflow,
 // запроса или попытки возвращается и становится проблемой с именем папки.
 func attemptSources(project string, view *View, name, dir string, addSource func(string, string, string, string, any, *float64, bool, bool)) error {

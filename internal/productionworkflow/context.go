@@ -203,6 +203,7 @@ func ReadContext(path, shot, requested string) (*Context, error) {
 		if _, stage := workflow.Value("stage").(string); !stage {
 			return nil, errors.New(textPackageMissingOrWrongShot)
 		}
+		shotworkflow.RequestChoice(workflow)
 		context.Workflow = workflow
 		// Способ «Вручную вне приложения», выбранный для попытки, действует до её конца.
 		if workflow.Value("generation_method") == "manual" {

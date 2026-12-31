@@ -132,10 +132,10 @@ function currentStep(shot: ShotProduction, pkg: PackageView | null, workflow: Pr
   if (stage.startsWith('image_')) return 'frames';
   if (stage === 'downloaded' || stage === 'edit_review' || stage === 'accepted') return 'result';
   // Видео ручной генерации загружается заданием приложения: шага ожидания сервиса у такого плана нет.
-  if (manualGeneration(pkg, workflow) && (stage === 'submitted' || stage === 'request_choice' || stage === 'ready')) return 'request';
+  if (manualGeneration(pkg, workflow) && (stage === 'submitted' || stage === 'request_choice')) return 'request';
   if (stage === 'submitted') return 'generation';
   if (request && request.kind !== 'image' && REQUEST_IN_FLIGHT.includes(request.attemptStatus ?? '')) return 'generation';
-  if (stage === 'request_choice' || stage === 'ready') return 'request';
+  if (stage === 'request_choice') return 'request';
   // Возврат с замечанием остаётся на шаге, с которого вернули.
   const returned = stage === 'needs_revision' && pkg.decision ? questionStep(pkg.decision.stage) : null;
   if (returned) return returned;
@@ -363,7 +363,7 @@ export function planPath(
     : { steps, current, finished, ...nowState(current, pkg, workflow, receiving, manual) };
 }
 
-// Значение в списке попыток. Пустая строка уже обозначает потерянный путь после переноса в очередь.
+// Значение в списке попыток. Выбор комплекта хранится отдельно от путей рабочих папок.
 export const ACCEPTED_KIT = '__accepted__';
 
 /** Какая попытка открывается сама: с открытым вопросом, иначе последняя. */
@@ -381,13 +381,14 @@ export function initialAttempt(shot: Pick<ShotProduction, 'packages' | 'proposal
   return defaultAttempt(shot.packages)?.dir ?? null;
 }
 
-/** Подпись попытки: номер из имени папки, очередь называется очередью. */
+/** Подпись рабочей попытки в списке и подтверждении удаления. */
 export function attemptLabel(pkg: PackageView): string {
   return attemptLabelOf(pkg.relative);
 }
 
-/** Подпись попытки по её папке от корня проекта: «Попытка N» по номеру в имени, иначе сама папка. */
+/** Подпись попытки по её папке от корня проекта: «Попытка N» по номеру в имени, иначе по имени без служебного пути. */
 export function attemptLabelOf(relative: string): string {
-  const number = /attempt-(\d+)$/.exec(relative.replaceAll('\\', '/'))?.[1];
-  return number ? texts.attempt({ number: String(Number(number)) }) : relative;
+  const name = relative.replaceAll('\\', '/').split('/').at(-1) ?? relative;
+  const number = /attempt-(\d+)$/.exec(name)?.[1];
+  return texts.attempt({ number: number ? String(Number(number)) : name });
 }

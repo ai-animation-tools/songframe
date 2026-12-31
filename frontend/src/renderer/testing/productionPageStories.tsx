@@ -39,7 +39,7 @@ import { assertDeliveryAcceptOptions, DELIVERY_PROJECT, deliveryJob, deliveryPac
 import { createDerivedScenario, type DerivedScenarioOptions } from './derivedStories';
 import { fragmentModel } from './fragmentStories';
 import { keyframePackage, keyframeQuestion } from './keyframeStories';
-import { productionShot } from './productionQueueStories';
+import { productionShot } from './productionShotStories';
 import { workflowAgentJob, workflowProposal, workflowView } from './productionWorkflowStories';
 import { reviewView } from './videoReviewStories';
 import { createStoryApi, STORY_IMAGE_PATH, STORY_VIDEO_PATH, type StoryOptions } from './storybook';
@@ -727,10 +727,29 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
       const derived = createDerivedScenario({ ...options.derived, view: { project: PAGE_PROJECT, ...options.derived?.view } });
       // Фрагмент под музыку: задание tool и видео витрины; список заданий страницы остаётся своим.
       const fragment = fragmentModel();
+      // После приёмки видео или сборки из опор подготовленные запросы по-прежнему ждут решения.
+      const publishKit = (shot: ShotProduction, video: string): void => {
+        const packages = shot.packages.filter((item) => item.request?.attemptStatus === 'prepared');
+        const waiting = packages.find((item) => item.pendingDecision);
+        Object.assign(shot, {
+          state: 'completed',
+          stageLabel: 'Принят',
+          attention: waiting?.pendingDecision?.question ?? null,
+          attentionDir: waiting?.dir,
+          packages,
+          asset: { dir: `${PAGE_PROJECT}/assets/shots/${shot.id}`, video, original: STORY_VIDEO_PATH }
+        } satisfies Partial<ShotProduction>);
+        publish();
+      };
       // Как Go: другие попытки плана с оплаченной генерацией или загруженным видео, сумма — списание попытки.
       const cleanupFor = (shot: string, dir: string) =>
         (model.view.shots.find((item) => item.id === shot)?.packages ?? [])
-          .filter((item) => item.dir !== dir && (item.request?.generationId || item.request?.creditsConsumed != null || item.request?.manualGeneration))
+          .filter(
+            (item) =>
+              item.dir !== dir &&
+              item.request?.attemptStatus !== 'prepared' &&
+              (item.request?.generationId || item.request?.creditsConsumed != null || item.request?.manualGeneration)
+          )
           .map((item) => ({
             dir: item.dir,
             relative: item.relative,
@@ -984,14 +1003,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             publish();
             later(PAGE_ACCEPT_MS, () => {
               model.jobs = model.jobs.map((item) => (item.id === job.id ? { ...item, status: 'done', code: 0, finishedAt: DATE } : item));
-              Object.assign(shot, {
-                state: 'completed',
-                stageLabel: 'Принят',
-                attention: null,
-                packages: [],
-                asset: { dir: `${PAGE_PROJECT}/assets/shots/${shot.id}`, video: STORY_VIDEO_PATH, original: STORY_VIDEO_PATH }
-              } satisfies Partial<ShotProduction>);
-              publish();
+              publishKit(shot, STORY_VIDEO_PATH);
             });
             return structuredClone(job);
           },
@@ -1020,15 +1032,7 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
                 return;
               }
               model.jobs = model.jobs.map((item) => (item.id === job.id ? { ...item, status: 'done', code: 0, finishedAt: DATE } : item));
-              // Комплект меняется только после done; рабочие пакеты плана очищаются, как после accept_shot.
-              Object.assign(shot, {
-                state: 'completed',
-                stageLabel: 'Принят',
-                attention: null,
-                packages: [],
-                asset: { dir: `${PAGE_PROJECT}/assets/shots/${shot.id}`, video: '/mock/story-derived-source-150.mp4', original: STORY_VIDEO_PATH }
-              } satisfies Partial<ShotProduction>);
-              publish();
+              publishKit(shot, '/mock/story-derived-source-150.mp4');
             });
             return structuredClone(job);
           },
@@ -1270,8 +1274,8 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
               shot.packages.unshift(pkg);
               ask(shot, pkg, {
                 stage: 'request_choice',
-                question: 'Что сделать с подготовленным запросом?',
-                options: ['send', 'park', 'revise'],
+                question: 'Отправить запрос?',
+                options: ['send', 'revise'],
                 asked_at: DATE
               });
               Object.assign(job, { status: 'done', code: 0, finishedAt: DATE, log: JSON.stringify({ package: dir }) });
@@ -1281,6 +1285,13 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             return structuredClone(job);
           },
           discardAttempt: async (project, dir) => {
+            checked(project);
+            const broken = model.view.broken.findIndex((item) => item.dir === dir);
+            if (broken !== -1) {
+              model.view.broken.splice(broken, 1);
+              publish();
+              return;
+            }
             const { shot, pkg } = find(project, dir);
             shot.packages = shot.packages.filter((item) => item !== pkg);
             shot.attention = shot.packages.find((item) => item.pendingDecision)?.pendingDecision?.question ?? null;
@@ -1580,8 +1591,8 @@ export function productionPageOptions(options: ProductionPageModelOptions, route
             };
             ask(shot, pkg, {
               stage: 'request_choice',
-              question: 'Что сделать с подготовленным запросом?',
-              options: ['send', 'park', 'revise'],
+              question: 'Отправить запрос?',
+              options: ['send', 'revise'],
               asked_at: DATE
             });
             shot.stageLabel = pkg.stageLabel;

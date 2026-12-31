@@ -10,9 +10,7 @@ import { VERDICT_LABELS, type ProductionFilter } from './constants';
 import { ACCEPTED_KIT, initialAttempt } from './planPath';
 import {
   decisionNoteKey,
-  isQueuedPackage,
   regeneratedPackage,
-  relocatedPackage,
   reviewMontageRoute,
   sendConfirmedRequest,
   acceptShownResult,
@@ -58,10 +56,7 @@ function operationJob(operation: OperationResult, jobs: JobInfo[]): JobInfo | un
 
 // Тот же набор определяет список и первый открываемый план при смене фильтра.
 function filteredShots(view: ProductionView | null, filter: ProductionFilter): ShotProduction[] {
-  return (view?.shots ?? []).filter(
-    (item) =>
-      filter === 'all' || (filter === 'queued' ? item.packages.some(isQueuedPackage) : filter === 'attention' ? !!item.attention : item.state === filter)
-  );
+  return (view?.shots ?? []).filter((item) => filter === 'all' || (filter === 'attention' ? !!item.attention : item.state === filter));
 }
 
 export function useProductionPage() {
@@ -227,11 +222,6 @@ export function useProductionPage() {
     },
     [selectionKey, navigationScope]
   );
-  const openQueuedPackage = (pkg: PackageView): void => {
-    setSelected(pkg.shot);
-    setSelectedPackages((current) => ({ ...current, [`${project}\0${pkg.shot}`]: pkg.dir }));
-    setFilter('queued');
-  };
 
   const load = useCallback(async () => {
     const version = ++loadVersion.current;
@@ -323,10 +313,7 @@ export function useProductionPage() {
           const key = `${project}\0${shotId}`;
           return mayNavigate || (selected !== shotId && current[key] === operation.initialPackage) ? { ...current, [key]: created } : current;
         });
-        if (mayNavigate) {
-          setSelected(shotId);
-          setFilter((current) => (current === 'queued' ? 'all' : current));
-        }
+        if (mayNavigate) setSelected(shotId);
       }
       if (announcedJobs.current.has(job.id)) continue;
       announcedJobs.current.add(job.id);
@@ -347,10 +334,7 @@ export function useProductionPage() {
   // Запомненный пакет мог исчезнуть (приёмка очищает рабочие пакеты): для выбора он считается отсутствующим.
   // Сырое значение остаётся у эффекта автовыбора: попытка повтора, ещё не попавшая в снимок, не перезаписывается.
   const currentPackage =
-    rememberedPackage === '' ||
-    rememberedPackage === '__new__' ||
-    (rememberedPackage === ACCEPTED_KIT && shot?.asset) ||
-    shot?.packages.some((pkg) => pkg.dir === rememberedPackage)
+    rememberedPackage === '__new__' || (rememberedPackage === ACCEPTED_KIT && shot?.asset) || shot?.packages.some((pkg) => pkg.dir === rememberedPackage)
       ? rememberedPackage
       : undefined;
   // Без выбора попытка открывается сама: с открытым вопросом, иначе последняя.
@@ -407,7 +391,6 @@ export function useProductionPage() {
   useEffect(() => {
     if (rememberedPackage === undefined && initial) selectPackage(initial);
   }, [rememberedPackage, initial, selectPackage]);
-  const queued = useMemo(() => (view?.shots ?? []).flatMap((item) => item.packages.filter(isQueuedPackage)), [view]);
   const visible = useMemo(() => filteredShots(view, filter), [view, filter]);
   // Контекст фильтра применяется только при входе и выборе карточки.
   // Фоновое чтение не должно возвращать пользователя с явно открытой попытки на комплект.
@@ -422,11 +405,6 @@ export function useProductionPage() {
     }
   };
   const changeFilter = (value: ProductionFilter): void => {
-    if (value === 'queued' && queued.length) {
-      const pkg = queued.find((item) => item.shot === selected && item.dir === packageSelection) ?? queued[0];
-      openQueuedPackage(pkg);
-      return;
-    }
     if (value === 'attention' || value === 'completed') {
       const matches = filteredShots(view, value);
       const target = matches.find((item) => item.id === selected) ?? matches[0];
@@ -529,19 +507,16 @@ export function useProductionPage() {
       return;
     }
     const current = projectScope.capture(project);
-    const currentNavigation = navigationScope.capture();
     void act(
-      verdict === 'park'
-        ? productionTexts.useProductionPage.parked
-        : verdict === 'revise' && frame
-          ? productionTexts.useProductionPage.frameNoteSaved({ frame })
-          : verdict === 'revise'
-            ? after
-              ? productionTexts.useProductionPage.revisionStarted
-              : productionTexts.useProductionPage.revisionSaved
-            : verdict === 'approve' && frame
-              ? productionTexts.useProductionPage.frameApproved({ frame })
-              : productionTexts.useProductionPage.answerSaved({ label: VERDICT_LABELS[verdict]?.label ?? verdict }),
+      verdict === 'revise' && frame
+        ? productionTexts.useProductionPage.frameNoteSaved({ frame })
+        : verdict === 'revise'
+          ? after
+            ? productionTexts.useProductionPage.revisionStarted
+            : productionTexts.useProductionPage.revisionSaved
+          : verdict === 'approve' && frame
+            ? productionTexts.useProductionPage.frameApproved({ frame })
+            : productionTexts.useProductionPage.answerSaved({ label: VERDICT_LABELS[verdict]?.label ?? verdict }),
       async () => {
         // Ответ на результат уже записан, а решение передумали: вопрос восстанавливается сам.
         if (!pkg.pendingDecision) await window.api.production.reopenQuestion(project, pkg.dir);
@@ -549,27 +524,6 @@ export function useProductionPage() {
           ? pkg.decisionToken
           : (await window.api.production.view(project)).shots.flatMap((item) => item.packages).find((item) => item.dir === pkg.dir)?.decisionToken;
         await window.api.production.decide(project, pkg.dir, verdict, note, token, frame && verdict === 'revise' ? noteScope : undefined);
-        if (verdict === 'park') {
-          await window.api.production.park(project, pkg.dir);
-          if (!current()) return;
-          const next = await window.api.production.view(project);
-          if (!current()) return;
-          const parked = relocatedPackage(pkg, next);
-          ++loadVersion.current;
-          setView(next);
-          if (parked) {
-            const key = `${project}\0${pkg.shot}`;
-            // Запоминаем новый путь и после ухода с плана, сохраняя последующий ручной выбор другого пакета.
-            setSelectedPackages((current) => (current[key] === undefined || current[key] === pkg.dir ? { ...current, [key]: parked.dir } : current));
-          }
-          // Завершение переноса не возвращает пользователя к пакету, с которого он уже ушёл.
-          if (parked && currentNavigation()) openQueuedPackage(parked);
-          else if (!parked && currentNavigation()) {
-            setFilter('queued');
-            selectPackage('');
-            notify(productionTexts.useProductionPage.relocated, 'info');
-          }
-        }
         if (!current()) return;
         setNoteFor(pkg, '');
         await after?.();
@@ -728,8 +682,6 @@ export function useProductionPage() {
     operationFor,
     filter,
     setFilter: changeFilter,
-    queued,
-    openQueuedPackage,
     acceptance,
     acceptBusy,
     closeAccept: () => {

@@ -186,7 +186,7 @@ func completedOutput(folder string) bool {
 	return false
 }
 
-// RetainWork удерживает оплачиваемую отправку и готовый экспорт при проверке и очистке.
+// RetainWork удерживает подготовленный запрос, оплачиваемую отправку и готовый экспорт при проверке и очистке.
 // Готовая обычная проба временная: проверка не считает её остатком, но очистка вправе удалить.
 // Повреждённые сведения отправки удерживают папку: отсутствие номера не доказывает отсутствие оплаты.
 func RetainWork(folder string, keepReviews bool) bool {
@@ -199,9 +199,20 @@ func RetainWork(folder string, keepReviews bool) bool {
 			return true
 		}
 	}
+	var active string
 	retained := false
 	if workflow, ok := first(readJSON(toolrt.JoinPath(folder, "workflow.json"))).(*toolrt.Dict); ok {
-		switch toolrt.Str(workflow.Value("stage")) {
+		// После доработки в истории остаются прежние prepared. Только текущий
+		// запрос ждёт решения и должен пережить приёмку другой попытки.
+		stage := toolrt.Str(workflow.Value("stage"))
+		key := "request_dir"
+		if strings.HasPrefix(stage, "image_") {
+			key = "image_request_dir"
+		}
+		if dir, ok := workflow.Value(key).(string); ok && dir != "" {
+			active = filepath.Join(folder, dir, "attempt.json")
+		}
+		switch stage {
 		case "submitting", "submitted", "image_submitted", "submission_unknown", "running":
 			retained = true
 		}
@@ -221,7 +232,11 @@ func RetainWork(folder string, keepReviews bool) bool {
 		}
 		status, ok := attempt.Value("status").(string)
 		switch status {
-		case "prepared", "manual_pending", "downloaded", "failed", "download_failed", "download_partial":
+		case "prepared":
+			if path == active {
+				retained = true
+			}
+		case "manual_pending", "downloaded", "failed", "download_failed", "download_partial":
 		default:
 			retained = true
 		}
@@ -459,8 +474,11 @@ func Collect(root string) (Result, error) {
 
 	batches := toolrt.JoinPath(root, "plan", "batches")
 	retained := retainedMontageFolders(root)
-	if toolrt.IsDir(batches) {
-		folders, err := toolrt.IterDir(batches)
+	for _, base := range []string{batches, toolrt.JoinPath(root, "plan", "awaiting")} {
+		if !toolrt.IsDir(base) {
+			continue
+		}
+		folders, err := toolrt.IterDir(base)
 		if err != nil {
 			return Result{}, err
 		}
@@ -498,17 +516,6 @@ func Collect(root string) (Result, error) {
 		}
 	}
 
-	awaiting := toolrt.JoinPath(root, "plan", "awaiting")
-	if toolrt.IsDir(awaiting) {
-		folders := toolrt.Glob(awaiting, "M*")
-		toolrt.SortPaths(folders)
-		for _, folder := range folders {
-			name := toolrt.PathName(folder)
-			if toolrt.IsDir(folder) && accepted.Contains(name) && !retained[toolrt.ResolvePath(folder)] && !RetainWork(folder, true) && !newAttempt(folder, root) {
-				add("queue_of_accepted", relative(folder), "пакет очереди принятого плана "+name+"; приёмка без --clean")
-			}
-		}
-	}
 	result := Result{Accepted: []string{}, Stale: []string{}, Problems: problems}
 	for _, sid := range acceptedOrder {
 		state, found := acceptance.States.Get(sid)

@@ -1,20 +1,11 @@
 package shotworkflow
 
 import (
-	"errors"
-	"io/fs"
 	"math"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
 
-	"songframe/internal/dynvalue"
-	"songframe/internal/mediaadapters"
-	"songframe/internal/scenarioapply"
 	"songframe/internal/shotstatus"
-	"songframe/internal/spend"
 	"songframe/internal/toolrt"
 )
 
@@ -26,8 +17,7 @@ var hints = map[string]string{
 	"description_review":   "согласуйте описание, затем plan-keyframes и approve",
 	"keyframes_review":     "примите опоры: approve ID ПУТЬ; затем approve-prompt",
 	"prompt_review":        "после принятия промпта подготовьте запрос: media_request prepare, затем set-stage request_choice --request-dir",
-	"request_choice":       "покажите таблицу запроса и cost_check; «отправить» — submit, «сохранить» — park",
-	"ready":                "пакет ждёт в очереди; продолжение — кнопками на странице «Производство»",
+	"request_choice":       "покажите запрос и стоимость, дождитесь подтверждения отправки",
 	revision:               "исправьте затронутые опоры или промпт",
 	"submitted":            "ожидайте результат: media_request resume",
 	"downloaded":           "покажите результат; решение пользователя",
@@ -228,218 +218,6 @@ func stringsToValues(items []string) []any {
 		result[index] = text
 	}
 	return result
-}
-
-// park — самодостаточный пакет без проблем переносится в
-// plan/awaiting/<план>; исторический расход этого пути требует нового имени <план>-attempt-NN.
-// Видео-пакет — с подготовленным запросом (этап ready), image-пакет — с prepared-попыткой
-// изображения (этап сохраняется). Проектная папка, workflow и расход меняются одним журналом.
-func (t *workflowTool) park(dirArg, waitReason, localDir string) (string, error) {
-	directory, err := t.packageDir(dirArg, true)
-	if err != nil {
-		return "", err
-	}
-	data, err := load(directory)
-	if err != nil {
-		return "", err
-	}
-	if !contains(shotstatus.WaitReasons, waitReason) {
-		return "", valueError("Неизвестная причина ожидания: " + waitReason)
-	}
-	issues, err := t.problems(directory, data)
-	if err != nil {
-		return "", err
-	}
-	if len(issues) > 0 {
-		return "", valueError("Пакет не готов к переносу: " + strings.Join(issues, "; "))
-	}
-	stage := toolrt.Str(data.Value("stage"))
-	imageOnly := stage == "image_request_choice" && toolrt.Truthy(data.Value("image_request_dir"))
-	if imageOnly {
-		_, _, attempt, err := imageAttempt(directory, data, nil)
-		if err != nil {
-			return "", err
-		}
-		if !is(attempt.Value("status"), "prepared") || toolrt.Truthy(attempt.Value("generation_id")) {
-			return "", valueError("Отправленную image-попытку продолжайте через resume.")
-		}
-	} else if !toolrt.Truthy(data.Value("request_dir")) {
-		return "", valueError("В очередь переносится пакет с подготовленным запросом: укажите request_dir через set-stage.")
-	}
-	shot := toolrt.Str(data.Value("shot"))
-	root := toolrt.ResolvePath(t.root)
-	to := "plan/awaiting/" + shot
-	target := toolrt.JoinPath(root, to)
-	if _, err := os.Lstat(target); err == nil {
-		return "", refuse(shotAlreadyQueued, shot)
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return "", toolrt.OSErrorFrom(err, target)
-	}
-	queued, err := t.queuedShot(shot)
-	if err != nil {
-		return "", err
-	}
-	if queued {
-		return "", refuse(shotAlreadyQueued, shot)
-	}
-	used, err := spend.UsedAttempts(root)
-	if err != nil {
-		return "", err
-	}
-	if used[to] {
-		// Удалённая папка всё ещё обозначает прежнюю оплату или свою опору в расходе.
-		// Новая попытка получает собственное имя, не меняя базовую очередь живого плана.
-		for index := 1; ; index++ {
-			candidate := "plan/awaiting/" + shot + "-attempt-" + twoDigits(index)
-			name := toolrt.JoinPath(root, candidate)
-			_, err := os.Lstat(name)
-			if errors.Is(err, os.ErrNotExist) && !used[candidate] {
-				to, target = candidate, name
-				break
-			}
-			if err != nil && !errors.Is(err, os.ErrNotExist) {
-				return "", toolrt.OSErrorFrom(err, name)
-			}
-		}
-	}
-	if !imageOnly && stage != "ready" && stage != revision {
-		data.Set("stage", "ready")
-	}
-	data.Set("wait_reason", waitReason)
-	relative, err := filepath.Rel(root, directory)
-	if err == nil && relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator)) && !filepath.IsAbs(relative) {
-		// Общая граница уже удерживается Run: workflow, папка и деньги публикуются
-		// одним журналом. Оригиналы не копируются и остаются в перемещённом пакете.
-		if localDir == "" {
-			localDir, err = mediaadapters.StateDir()
-			if err != nil {
-				return "", err
-			}
-		}
-		from := filepath.ToSlash(relative)
-		spendData, err := spend.RelocatedJournal(root, from, to)
-		if err != nil {
-			return "", err
-		}
-		pending, err := pendingIDs(data)
-		if err != nil {
-			return "", err
-		}
-		var current any
-		if len(pending) > 0 {
-			current = pending[0]
-		}
-		data.Set("current_keyframe", current)
-		// Ссылки на собственные кадры переезжают в том же журнале, что и папка попытки.
-		refs, _ := data.Value("references").([]any)
-		for _, raw := range refs {
-			if ref, ok := raw.(*toolrt.Dict); ok {
-				path, _ := ref.Value("source").(string)
-				if name, own := strings.CutPrefix(path, from+"/continuity/"); own && FrameName.MatchString(name) {
-					ref.Set("source", to+"/continuity/"+name)
-				}
-			}
-		}
-		workflow, err := toolrt.EncodeIndented(data)
-		if err != nil {
-			return "", err
-		}
-		mode := uint32(0o600)
-		changes := []scenarioapply.Change{{Path: from + "/workflow.json", Next: []byte(toolrt.TextMode(string(workflow))), NextMode: &mode}}
-		if prompts, ok := dynvalue.ReadJSONFile(filepath.Join(directory, "keyframe-prompts.json")); ok {
-			if next, changed := RelocateFramePrompts(root, directory, target, prompts); changed {
-				changes = append(changes, scenarioapply.Change{Path: from + "/keyframe-prompts.json", Next: []byte(dynvalue.StringifyIndent(next, "  ") + "\n")})
-			}
-		}
-		if spendData != nil {
-			changes = append(changes, scenarioapply.Change{Path: spend.File, Next: spendData})
-		}
-		if err := scenarioapply.NewStore(localDir).PublishMoveLocked(root, scenarioapply.DirectoryMove{From: from, To: to}, changes); err != nil {
-			return "", err
-		}
-		return target, nil
-	}
-	// Внешняя временная папка не принадлежит проектному журналу и не имеет
-	// сохранённых строк расхода: для неё остаётся прежний перенос с EXDEV-копией.
-	if _, err := save(directory, data); err != nil {
-		return "", err
-	}
-	if err := os.MkdirAll(filepath.Dir(target), 0o777); err != nil {
-		return "", toolrt.OSErrorFrom(err, filepath.Dir(target))
-	}
-	if err := move(directory, target); err != nil {
-		return "", err
-	}
-	return target, nil
-}
-
-// queuedShot сохраняет одно живое место плана в очереди после появления уникальных
-// имён: владельцем кода плана остаётся workflow.json, как у пакетов производства.
-// Недописанная папка нашего имени также занята и требует решения пользователя.
-func (t *workflowTool) queuedShot(shot string) (bool, error) {
-	base := toolrt.JoinPath(toolrt.ResolvePath(t.root), "plan/awaiting")
-	entries, err := os.ReadDir(base)
-	if errors.Is(err, os.ErrNotExist) {
-		return false, nil
-	}
-	if err != nil {
-		return false, toolrt.OSErrorFrom(err, base)
-	}
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			continue
-		}
-		if entry.Name() == shot || strings.HasPrefix(entry.Name(), shot+"-attempt-") {
-			return true, nil
-		}
-		data, err := load(filepath.Join(base, entry.Name()))
-		if err == nil && toolrt.Equal(data.Value("shot"), shot) {
-			return true, nil
-		}
-	}
-	return false, nil
-}
-
-// move — перемещение каталога: переименование, а между файловыми системами — копия с правами и
-// удаление источника.
-func move(source, target string) error {
-	err := os.Rename(source, target)
-	if err == nil {
-		return nil
-	}
-	var linkErr *os.LinkError
-	if !errors.As(err, &linkErr) || !errors.Is(linkErr.Err, syscall.EXDEV) {
-		return toolrt.OSErrorFrom(err, source)
-	}
-	err = filepath.WalkDir(source, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		relative, _ := filepath.Rel(source, path)
-		destination := filepath.Join(target, relative)
-		info, err := entry.Info()
-		if err != nil {
-			return err
-		}
-		if entry.IsDir() {
-			return os.MkdirAll(destination, info.Mode().Perm())
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		if err := os.WriteFile(destination, data, info.Mode().Perm()); err != nil {
-			return err
-		}
-		return os.Chtimes(destination, info.ModTime(), info.ModTime())
-	})
-	if err != nil {
-		return toolrt.OSErrorFrom(err, source)
-	}
-	if err := os.RemoveAll(source); err != nil {
-		return toolrt.OSErrorFrom(err, source)
-	}
-	return nil
 }
 
 // formatG — запись числа в формате «g» (6 значащих цифр, без хвостовых нулей; целые и bool

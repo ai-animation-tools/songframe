@@ -42,7 +42,7 @@ const noData = 3
 // lookupError — класс исключения «нет данных или они в чужом формате»; Run завершает его кодом noData.
 const lookupError = "LookupError"
 
-// packageRoots — папки рабочих пакетов и очереди.
+// packageRoots — папки рабочих попыток.
 var packageRoots = []string{"plan/batches", "plan/awaiting"}
 
 // Parser — аргументы инструмента regenerate_shot (toolrt.ArgParser).
@@ -91,7 +91,7 @@ func nonEmpty(value any) bool {
 	return ok && toolrt.Strip(text) != ""
 }
 
-// findPackageRequest ищет среди рабочих пакетов и очереди. У результата важна
+// findPackageRequest ищет среди рабочих попыток. У результата важна
 // конкретная попытка, у команды плана — время подготовки запроса.
 func findPackageRequest(root, shot, selected string) (string, string) {
 	type candidate struct {

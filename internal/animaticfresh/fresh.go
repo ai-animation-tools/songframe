@@ -396,7 +396,7 @@ func normalizeFrames(frames any) (any, error) {
 }
 
 // selectFrames выбирает опоры плана так же, как approved_keyframes в update_scene_views: первая
-// подходящая очередь plan/awaiting/<план>, затем рабочие пакеты plan/batches в порядке имён.
+// подходящая папка plan/awaiting/<план>, затем рабочие пакеты plan/batches в порядке имён.
 // Подходит workflow текущей постановки этого плана, не принятый, со всеми утверждёнными
 // и существующими опорами; неизвестный текущий отпечаток не создаёт дополнительного отказа.
 func selectFrames(project, shot string) (any, error) {

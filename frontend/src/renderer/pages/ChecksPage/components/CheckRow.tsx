@@ -59,7 +59,7 @@ export function CheckRow({ check, result, disabled, disabledReason, strict, next
         <FormControlLabel
           sx={{ m: 0 }}
           control={<Checkbox size="small" checked={next} onChange={(e) => setNext(e.target.checked)} />}
-          label={<Typography variant="caption">{checksTexts.nextShotAndQueue}</Typography>}
+          label={<Typography variant="caption">{checksTexts.nextShot}</Typography>}
         />
       ) : null}
       {check.id === 'views' ? (

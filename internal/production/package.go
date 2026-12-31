@@ -165,8 +165,8 @@ type Request struct {
 	Downloads []string `json:"downloads"`
 }
 
-// PackageView — вид рабочего пакета плана. Документы workflow.json без
-// схемы (timing, pendingDecision, decision, keyframeNotes) передаются как есть.
+// PackageView — вид рабочего пакета плана. Сохранённые вопросы об отправке показаны
+// с текущим набором действий. Исходный workflow.json при чтении не меняется.
 type PackageView struct {
 	Sheet *Sheet `json:"sheet,omitempty"`
 	// RetryProblem — причина недоступности повтора именно этого результата в обзоре плана.
@@ -180,7 +180,6 @@ type PackageView struct {
 	Shot          string          `json:"shot"`
 	Stage         string          `json:"stage"`
 	StageLabel    string          `json:"stageLabel"`
-	WaitReason    json.RawMessage `json:"waitReason"`
 	Mode          json.RawMessage `json:"mode"`
 	RetryOf       json.RawMessage `json:"retryOf"`
 	Batch         json.RawMessage `json:"batch"`
@@ -461,6 +460,7 @@ func readPackage(project, dir string, fingerprint fingerprintFunc) (*PackageView
 		return nil, nil
 	}
 	workflow, _ := dynvalue.AsObject(parsed)
+	shotworkflow.RequestChoice(workflow)
 	problems := []string{}
 	list, ok := dynvalue.AsArray(dynvalue.Coalesce(dynvalue.Get(parsed, "keyframes"), &dynvalue.Array{}))
 	if !ok {
@@ -588,7 +588,7 @@ func readPackage(project, dir string, fingerprint fingerprintFunc) (*PackageView
 	}
 	view := &PackageView{
 		Dir: dir, Relative: dynvalue.Relative(project, dir), Shot: shot, Stage: stage, StageLabel: stageLabel,
-		WaitReason: rawOrNull(dynvalue.Get(parsed, "wait_reason")), Mode: rawOrNull(dynvalue.Get(parsed, "mode")),
+		Mode:    rawOrNull(dynvalue.Get(parsed, "mode")),
 		RetryOf: rawOrNull(dynvalue.Get(parsed, "retry_of")), Batch: rawOrNull(dynvalue.Get(parsed, "batch")),
 		Timing: rawOrNull(dynvalue.Get(parsed, "timing")), Keyframes: keyframes, Description: description, References: references,
 		Sheet: ReadSheet(dir, dynvalue.Get(parsed, "sheet")), GenerationMethod: generationMethod(parsed), Edit: edit,

@@ -100,7 +100,7 @@ func TestLocalNotCreatedRecovery(t *testing.T) {
 			if string(workflowBefore) != string(workflowAfter) {
 				t.Fatal("повтор изменил новый вопрос")
 			}
-			e.tool("shot_workflow", "decide", "--dir", e.pkg, "--verdict", "park")
+			e.tool("shot_workflow", "decide", "--dir", e.pkg, "--verdict", "revise")
 			if e.view().Request.NotCreatedRecovery {
 				t.Fatal("новое решение принято за незавершённый возврат")
 			}

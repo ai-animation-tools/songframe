@@ -11,9 +11,7 @@
     "set-stage",
     "--dir",
     "plan/batches/M03-attempt-01",
-    "ready",
-    "--wait-reason",
-    "user_saved"
+    "request_choice"
   ],
   "remove": [],
   "mkdir": []

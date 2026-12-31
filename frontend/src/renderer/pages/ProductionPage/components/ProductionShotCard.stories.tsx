@@ -2,7 +2,7 @@
 import { withoutSubmission } from '../../../testing/productionPlay';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { ProductionShotStory, productionShot, preparedPackage, queuedPackage, RETRY_ERROR } from '../../../testing/productionQueueStories';
+import { ProductionShotStory, productionShot, preparedPackage, RETRY_ERROR } from '../../../testing/productionShotStories';
 import { STORY_VIDEO_PATH } from '../../../testing/storybook';
 import { BUSY_REASON } from '../constants';
 import { attemptLabel } from '../planPath';
@@ -297,11 +297,11 @@ export const DeleteUploadedVideo: Story = {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   }
 };
-const unknown = queuedPackage();
+const unknown = preparedPackage();
 const unknownAttempt = {
   ...unknown,
   stage: 'submitted',
-  waitReason: null,
+  pendingDecision: null,
   decision: { stage: 'request_choice', verdict: 'send' },
   request: { ...unknown.request!, attemptStatus: 'submission_unknown' }
 };

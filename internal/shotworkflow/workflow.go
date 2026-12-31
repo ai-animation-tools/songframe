@@ -108,6 +108,13 @@ func load(directory string) (*toolrt.Dict, error) {
 		return nil, valueError("Неизвестная схема workflow.json.")
 	}
 	stage := data.Value("stage")
+	// Сохранённое видео продолжает обычное согласование. Файл изменится только
+	// при явном действии, например при ответе или возврате промпта на доработку.
+	if stage == "ready" {
+		stage = "request_choice"
+		data.Set("stage", stage)
+		data.Set("wait_reason", nil)
+	}
 	if !containsValue(stages, stage) && !containsValue(imageStages, stage) && !is(stage, revision) {
 		return nil, valueError("Неизвестный этап: " + toolrt.Str(stage))
 	}
@@ -1025,7 +1032,7 @@ func (t *workflowTool) askData(directory string, data *toolrt.Dict, stage string
 // принимает кандидатов (или одну опору вопроса), revise снимает их и сохраняет замечание; на
 // prompt_review approve принимает промпт: variant (original или translation) выбирает вариант
 // видеопромпта к отправке, пусто — выбранный в записи prompt. Остальные ответы только
-// записываются: отправку, очередь, приёмку и повтор выполняет приложение.
+// записываются: отправку, приёмку и повтор выполняет приложение.
 func (t *workflowTool) decide(dirArg, verdict, note, scope, variant string) (*toolrt.Dict, error) {
 	directory, err := t.packageDir(dirArg, true)
 	if err != nil {
@@ -1212,6 +1219,9 @@ func (t *workflowTool) decide(dirArg, verdict, note, scope, variant string) (*to
 		}
 	}
 	data.Set("decision", record("stage", stageValue, "verdict", verdict, "note", note, "at", Now()))
+	if stageValue == "image_request_choice" {
+		data.Set("wait_reason", nil)
+	}
 	data.Set("pending_decision", nil)
 	return save(directory, data)
 }
@@ -1315,7 +1325,7 @@ func reopenFrame(directory, frame, note, scope string, noteRequired bool) (*tool
 
 // reopenPromptStages — утверждённый видеопромпт можно вернуть, пока запрос видео не отправлен:
 // запрос ещё не готовили или он подготовлен и ждёт ответа «Отправить» (в том числе пакет ручной
-// генерации без загруженного видео). Пакет в очереди (ready) возвращают после выбора его судьбы.
+// генерации без загруженного видео).
 var reopenPromptStages = []string{"prompt_review", "request_choice"}
 
 // reopenPrompt — утверждённый видеопромпт возвращается на доработку с обязательным замечанием.
@@ -1434,15 +1444,14 @@ func (t *workflowTool) setNote(dirArg string, id toolrt.Int, active bool) (*tool
 	return nil, valueError("Замечания " + id.String() + " нет в пакете.")
 }
 
-// allowedTransition — вперёд только на следующий этап (и request_choice →
-// submitted, downloaded → accepted), назад — на любой; needs_revision — с любого, кроме accepted;
+// allowedTransition — вперёд только на следующий этап (и downloaded → accepted), назад — на любой; needs_revision — с любого, кроме accepted;
 // image-ветка — по своему словарю переходов.
 func allowedTransition(current, target string) bool {
 	if target == revision {
 		return current != "accepted"
 	}
 	if current == revision {
-		return contains(stages[:4], target) || target == "ready" || target == "image_request_choice"
+		return contains(stages[:4], target) || target == "image_request_choice"
 	}
 	if contains(imageStages, target) || contains(imageStages, current) {
 		switch current + ">" + target {
@@ -1455,7 +1464,7 @@ func allowedTransition(current, target string) bool {
 		return false
 	}
 	here, there := index(stages, current), index(stages, target)
-	return there < here || there == here+1 || (current == "request_choice" && target == "submitted") || (current == "downloaded" && target == "accepted")
+	return there < here || there == here+1 || (current == "downloaded" && target == "accepted")
 }
 
 func index(items []string, value string) int {
@@ -1535,9 +1544,9 @@ func (t *workflowTool) setStage(dirArg, stage string, waitReason, requestDir *st
 	if stage != current && !allowedTransition(current, stage) {
 		return nil, valueError("Переход " + current + " → " + stage + " не предусмотрен: вперёд только на следующий этап, назад — на любой.")
 	}
-	if stage == "ready" || stage == revision {
+	if stage == revision {
 		if waitReason == nil && data.Value("wait_reason") == nil {
-			return nil, valueError("Для этапа очереди укажите причину ожидания: " + strings.Join(shotstatus.WaitReasons, ", "))
+			return nil, valueError("Для доработки укажите причину ожидания: " + strings.Join(shotstatus.WaitReasons, ", "))
 		}
 		if waitReason != nil && !contains(shotstatus.WaitReasons, *waitReason) {
 			return nil, valueError("Неизвестная причина ожидания: " + *waitReason)
@@ -1555,7 +1564,7 @@ func (t *workflowTool) setStage(dirArg, stage string, waitReason, requestDir *st
 		}
 		data.Set("request_dir", *requestDir)
 	}
-	if (stage == "request_choice" || stage == "ready" || stage == "submitted") && !toolrt.Truthy(data.Value("request_dir")) {
+	if (stage == "request_choice" || stage == "submitted") && !toolrt.Truthy(data.Value("request_dir")) {
 		return nil, valueError("Для этого этапа нужен подготовленный запрос: укажите --request-dir.")
 	}
 	data.Set("stage", stage)

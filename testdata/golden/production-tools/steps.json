@@ -202,13 +202,15 @@
     "tool": "regenerate_shot",
     "args": [
       "M03",
+      "--source",
+      "asset",
       "--json",
       "--pricing",
       "<spec>/pricing.json"
     ],
     "files": [
-      "plan/batches/M03-attempt-01/workflow.json",
-      "plan/batches/M03-attempt-01/request/request.json"
+      "plan/batches/M03-attempt-04/workflow.json",
+      "plan/batches/M03-attempt-04/request/request.json"
     ]
   }
 ]

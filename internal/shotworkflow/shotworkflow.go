@@ -1,7 +1,6 @@
 // Package shotworkflow ведёт workflow.json рабочего пакета одного плана (инструмент
 // shot_workflow): создание, план опор, кандидаты и принятие
-// опор, промпт, вопросы и ответы приложения, этапы, image-ветка платных опор, перенос в очередь
-// plan/awaiting и проверка целостности.
+// опор, промпт, вопросы и ответы приложения, этапы, image-ветка платных опор и проверка целостности.
 //
 // Пакет вызывает менеджер производства через tools.Run("shot_workflow", …): аргументы, тексты
 // stdout/stderr, коды завершения и байты записанных файлов зафиксированы эталонами
@@ -15,11 +14,12 @@ package shotworkflow
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
 
-	"songframe/internal/mediaadapters"
+	"songframe/internal/dynvalue"
 	"songframe/internal/projectfs"
 	"songframe/internal/shotstatus"
 	"songframe/internal/toolcli"
@@ -28,11 +28,11 @@ import (
 
 // Этапы пакета: единый порядок подготовки видео, image-ветка и возврат на исправление.
 var (
-	stages      = []string{"description_review", "keyframes_review", "prompt_review", "request_choice", "ready", "submitted", "downloaded", "edit_review", "accepted"}
+	stages      = []string{"description_review", "keyframes_review", "prompt_review", "request_choice", "submitted", "downloaded", "edit_review", "accepted"}
 	imageStages = []string{"image_request_choice", "image_submitted", "image_downloaded"}
 	// decisionStages — этапы, на которых приложение задаёт вопрос (ask).
 	decisionStages = []string{"description_review", "keyframes_review", "prompt_review", "request_choice", "downloaded", "edit_review", "image_request_choice"}
-	verdicts       = []string{"approve", "revise", "send", "park", "accept", "retry", "review"}
+	verdicts       = []string{"approve", "revise", "send", "accept", "retry", "review"}
 	modes          = []string{"shot", "frame"}
 	// noteScopes — замечание только к опоре или к ней и следующим генерациям опор пакета.
 	noteScopes = []string{"frame", "following"}
@@ -51,8 +51,8 @@ var defaultQuestions = map[string]struct {
 	"description_review":   {"Сгенерировать опоры по этому плану?", []string{"approve", "revise"}},
 	"keyframes_review":     {"Утвердить опоры?", []string{"approve", "revise"}},
 	"prompt_review":        {"Утвердить видеопромпт?", []string{"approve", "revise"}},
-	"request_choice":       {"Отправить запрос или сохранить пакет в очередь?", []string{"send", "park", "revise"}},
-	"image_request_choice": {"Отправить запрос изображения или сохранить его на потом?", []string{"send", "park", "revise"}},
+	"request_choice":       {shotstatus.RequestQuestion("request_choice"), []string{"send", "revise"}},
+	"image_request_choice": {shotstatus.RequestQuestion("image_request_choice"), []string{"send", "revise"}},
 	"downloaded":           {"Что делаем с результатом?", []string{"accept", "retry", "review", "revise"}},
 	"edit_review":          {"Принять этот монтажный участок?", []string{"accept", "revise"}},
 }
@@ -95,7 +95,7 @@ func Parser() *toolrt.Command {
 	}
 	return &toolrt.Command{
 		Prog:        "shot_workflow",
-		Description: "Ведение workflow.json рабочего пакета плана: этапы, опоры, промпт, очередь; @link README.md",
+		Description: "Ведение workflow.json рабочего пакета плана: этапы, опоры, промпт; @link README.md",
 		Dest:        "action",
 		Subcommands: append([]*toolrt.Command{
 			sub("init", toolrt.Action{Name: "shot"}, dir,
@@ -117,7 +117,6 @@ func Parser() *toolrt.Command {
 				toolrt.Action{Name: "--frame", Required: true},
 				toolrt.Action{Name: "--request-dir", Required: true}),
 			sub("select-image", dir, toolrt.Action{Name: "--file", Required: true}),
-			sub("park", dir, toolrt.Action{Name: "--wait-reason", Choices: waitChoices, Default: "user_saved"}),
 			sub("propose", dir, toolrt.Action{Name: "keyframe"}, toolrt.Action{Name: "path"}),
 			sub("ask", dir,
 				toolrt.Action{Name: "--stage", Required: true, Choices: decisionStages},
@@ -152,12 +151,6 @@ func optional(args toolrt.Namespace, key string) *string {
 
 // Run — инструмент shot_workflow на корне проекта root (уже выбранном tools.Run).
 func Run(root string, argv []string) toolcli.Output {
-	return RunWithLocalDir(root, argv, mediaadapters.StateDir)
-}
-
-// RunWithLocalDir получает каталог журнала лениво, только для park после штатного разбора
-// аргументов. Остальные команды не зависят от доступности профиля приложения.
-func RunWithLocalDir(root string, argv []string, resolveLocalDir func() (string, error)) toolcli.Output {
 	args, exit := Parser().ParseArgs(argv)
 	if exit != nil {
 		return toolcli.Output{Code: exit.Code, Stdout: toolrt.TextMode(exit.Stdout), Stderr: toolrt.TextMode(exit.Stderr)}
@@ -235,16 +228,6 @@ func RunWithLocalDir(root string, argv []string, resolveLocalDir func() (string,
 				return err
 			}
 			return out.Print(toolrt.Str(data.Value("image_frame_id")) + ": кандидат выбран; художественное принятие отдельно.")
-		case "park":
-			localDir, err := resolveLocalDir()
-			if err != nil {
-				return err
-			}
-			target, err := tool.park(dir, args["wait_reason"].(string), localDir)
-			if err != nil {
-				return err
-			}
-			return out.Print("Пакет перенесён: " + target)
 		case "propose":
 			if _, err := tool.approve(dir, args["keyframe"].(string), args["path"].(string), true); err != nil {
 				return err
@@ -375,4 +358,37 @@ func printTable(out *toolcli.Printer, tool *workflowTool, dir string) error {
 		return err
 	}
 	return out.Print(text)
+}
+
+// RequestChoice показывает сохранённый запрос как обычный вопрос об отправке.
+// Меняет только представление в памяти. Токен подтверждения по-прежнему связан
+// с исходными байтами workflow.json, а ответ записывается только по действию человека.
+func RequestChoice(workflow *dynvalue.Object) {
+	stage, _ := workflow.Value("stage").(string)
+	saved := stage == "ready" || dynvalue.Get(workflow.Value("decision"), "verdict") == "park"
+	if stage == "ready" {
+		stage = "request_choice"
+		workflow.Set("stage", stage)
+	}
+	if stage != "request_choice" && stage != "image_request_choice" {
+		return
+	}
+	question := defaultQuestions[stage]
+	pending, _ := dynvalue.AsObject(workflow.Value("pending_decision"))
+	if pending != nil {
+		options, _ := dynvalue.AsArray(pending.Value("options"))
+		if !slices.Contains(options, any("park")) {
+			return
+		}
+		pending.Set("options", &dynvalue.Array{Items: slices.DeleteFunc(options, func(v any) bool { return v == "park" })})
+	} else if saved {
+		pending = dynvalue.NewObject()
+		pending.Set("stage", stage)
+		pending.Set("options", &dynvalue.Array{Items: stringsToValues(question.options)})
+		workflow.Set("pending_decision", pending)
+		workflow.Set("decision", nil)
+	} else {
+		return
+	}
+	pending.Set("question", question.question)
 }

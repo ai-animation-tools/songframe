@@ -2,7 +2,7 @@
 import type { AcceptOptions, JobInfo, PackageView, ProductionQuote } from '@shared/types';
 import { cutFrameOf, DEFAULT_FPS } from '@shared/video';
 import { productionTexts } from '@shared/texts/production';
-import { preparedPackage, queuedPackage } from './productionQueueStories';
+import { preparedPackage } from './productionShotStories';
 import { STORY_IMAGE_PATH, STORY_VIDEO_PATH } from './storybook';
 
 export const DELIVERY_PROJECT = '/mock/Клип у старых ворот';
@@ -34,7 +34,7 @@ export function finalPackage(draft: PackageView, phase: 'prepared' | 'downloaded
 }
 
 export function deliveryPackage(kind: 'video' | 'image' = 'video', phase: 'prepared' | 'submitted' | 'downloaded' = 'downloaded', attempt = '01'): PackageView {
-  const source = kind === 'video' ? preparedPackage() : queuedPackage('image');
+  const source = preparedPackage('01', kind);
   const relative = `plan/batches/M02-${kind}-attempt-${attempt}`;
   const dir = `${DELIVERY_PROJECT}/${relative}`;
   const requestDir = `${dir}/requests/${kind}-01`;
@@ -56,7 +56,6 @@ export function deliveryPackage(kind: 'video' | 'image' = 'video', phase: 'prepa
     relative,
     stage,
     stageLabel: phase === 'prepared' ? 'Запрос подготовлен' : phase === 'submitted' ? 'Получение результата' : 'Результат получен',
-    waitReason: null,
     // Окно плана — 5 секунд, исходный видеорезультат — 8 секунд; приёмка требует выбора участка.
     timing: { frames: 150, window_seconds: 5, request_seconds: kind === 'video' ? 8 : 5 },
     keyframes: source.keyframes.map((frame) => (frame.role === 'last' ? { ...frame, time_seconds: kind === 'video' ? 8 : 5 } : frame)),
@@ -74,7 +73,7 @@ export function deliveryPackage(kind: 'video' | 'image' = 'video', phase: 'prepa
     resultToken: phase === 'downloaded' ? DELIVERY_RESULT_TOKEN : undefined,
     pendingDecision:
       phase === 'prepared'
-        ? { stage, question: 'Отправить подготовленный запрос?', options: ['send', 'park', 'revise'], asked_at: DELIVERY_DATE }
+        ? { stage, question: source.pendingDecision!.question, options: ['send', 'revise'], asked_at: DELIVERY_DATE }
         : phase === 'downloaded' && kind === 'video'
           ? { stage, question: 'Принять полученный результат?', options: ['accept', 'retry', 'review', 'revise'], asked_at: DELIVERY_DATE }
           : null,

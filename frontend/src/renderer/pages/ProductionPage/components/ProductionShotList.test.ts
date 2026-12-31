@@ -1,4 +1,4 @@
-/** Пустой фильтр оформлен как пустая очередь: заголовок с числом, пояснение и возврат к полному списку. */
+/** Если по фильтру нет планов, показываем заголовок с числом, пояснение и возврат к полному списку. */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -47,7 +47,6 @@ describe('сетка карточек планов', () => {
           shot: 'M45',
           stage: 'downloaded',
           stageLabel: '',
-          waitReason: null,
           mode: null,
           retryOf: null,
           batch: null,

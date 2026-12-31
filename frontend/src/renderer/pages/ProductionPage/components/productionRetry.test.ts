@@ -39,7 +39,6 @@ const fixturePackage = (provider: string, attemptStatus = 'downloaded'): Package
   shot: 'M44',
   stage: 'downloaded',
   stageLabel: 'Получен результат',
-  waitReason: null,
   mode: null,
   retryOf: null,
   batch: null,

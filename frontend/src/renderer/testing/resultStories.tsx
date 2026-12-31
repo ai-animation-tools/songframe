@@ -18,7 +18,7 @@ import { JobStatus } from '../components/JobStatus';
 import { acceptShownResult, acceptTargetFor, defaultAcceptOptions, reviewMontageRoute, type AcceptTarget } from '../pages/ProductionPage/decisions';
 import { createStoryApi, type StoryApiSession, type StoryOptions } from './storybook';
 import { assertDeliveryAcceptOptions, deliveryJob, deliveryPackage, DELIVERY_DATE, DELIVERY_PROJECT, DELIVERY_RESULT_TOKEN } from './deliveryStories';
-import { productionShot } from './productionQueueStories';
+import { productionShot } from './productionShotStories';
 import { storyAccess } from './commonStories';
 import { DEFAULT_FPS } from '@shared/video';
 

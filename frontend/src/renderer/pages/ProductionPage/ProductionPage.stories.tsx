@@ -23,7 +23,7 @@ import { keyframePackage } from '../../testing/keyframeStories';
 import { PANEL_ORIGIN_PROBLEM } from '../../testing/workflowPanelStories';
 import { workflowAgentJob, workflowProposal } from '../../testing/productionWorkflowStories';
 import { STORY_IMAGE_PATH, STORY_TRACK_PATH, STORY_VIDEO_PATH } from '../../testing/storybook';
-import { preparedPackage, productionShot, queuedPackage } from '../../testing/productionQueueStories';
+import { brokenPackage, preparedPackage, productionShot } from '../../testing/productionShotStories';
 import { receivingPackage, receivedPackage } from '../../testing/resultStories';
 import {
   editPackage,
@@ -106,7 +106,7 @@ const pageReady = (context: Context) => screenOf(context).findByRole('heading', 
 const readCount = (context: Context) => Number(/Чтений: (\d+)/.exec(counts(context).textContent ?? '')?.[1]);
 const selectedCard = (context: Context) => context.canvasElement.ownerDocument.querySelector<HTMLElement>('[aria-current="true"]');
 const attemptSelect = (context: Context) => screenOf(context).getByRole('combobox', { name: new RegExp(texts.productionPage.packageLabel) });
-const attemptName = (relative: string, stage: string) => texts.productionPage.queuedPrefix({ queued: false, relative, stage });
+const attemptName = (relative: string, stage: string) => texts.productionPage.attemptStage({ relative, stage });
 /** Шаг пути: разметка Stepper не задаёт ему роль, поэтому шаг ищется по служебному признаку. */
 const planStep = (context: Context, key: string) => context.canvasElement.ownerDocument.querySelector<HTMLElement>(`[data-plan-step="${key}"]`)!;
 /** Меню редких действий плана; пункты появляются в отдельном слое поверх страницы. */
@@ -293,10 +293,10 @@ export const KeepAcceptedForScene: Story = {
 
 export const Anchors: Story = {
   tags: ['ci'],
-  name: 'Якоря ?anchor= · подготовка плана и фильтр очереди',
+  name: 'Якоря ?anchor= · подготовка плана и возврат по ссылке',
   parameters: {
     songframe: options(
-      { problems: ['Сохранённые запросы ждут решения в блоке «Очередь».', `Кандидаты M02 готовятся в блоке «${navigationTexts.blocks.productionFrames}».`] },
+      { problems: [`Кандидаты M02 готовятся в блоке «${navigationTexts.blocks.productionFrames}».`] },
       `/project/production?shot=M02&anchor=${ANCHORS.productionWorkflow}`
     )
   },
@@ -313,12 +313,7 @@ export const Anchors: Story = {
       expect(rect.top).toBeGreaterThanOrEqual(bar().getBoundingClientRect().bottom - 1);
       expect(rect.top).toBeLessThan(window.innerHeight);
     });
-    // Ссылка из сообщения на текущей странице сохраняет ?shot= и подсвечивает фильтр «Показать».
-    const problems = within(screen.getByText(/Сохранённые запросы ждут решения/).closest<HTMLElement>('[role="alert"]')!);
-    await userEvent.click(problems.getByRole('link', { name: `«${navigationTexts.blocks.productionQueue}»` }));
-    const filter = document.querySelector<HTMLElement>(`[data-anchor="${ANCHORS.productionFilter}"]`)!;
-    await waitFor(() => expect(filter).toHaveAttribute('data-anchor-highlight'));
-    await waitFor(() => expect(route(context)).toHaveTextContent(/^\/project\/production\?shot=M02$/));
+    const problems = within(screen.getByText(/Кандидаты M02 готовятся/).closest<HTMLElement>('[role="alert"]')!);
     // Повторный переход к тому же блоку снова переводит фокус.
     await userEvent.click(problems.getByRole('link', { name: `«${navigationTexts.blocks.productionFrames}»` }));
     await waitFor(() => expect(document.activeElement).toBe(workflow()));
@@ -516,6 +511,43 @@ export const AcceptResult: Story = {
   }
 };
 
+export const KeepPreparedRequest: Story = {
+  tags: ['ci'],
+  name: 'Приёмка видео · подготовленный запрос соседней попытки остаётся доступен',
+  parameters: {
+    songframe: options({
+      shots: () => {
+        const waiting = preparedPackage('02');
+        return baseShots({
+          asset: pageShot('M02').asset,
+          attention: waiting.pendingDecision!.question,
+          attentionDir: waiting.dir,
+          packages: [receivedPackage('video'), waiting]
+        });
+      }
+    })
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await shotHeading(context, 'M02');
+    await userEvent.click(attemptSelect(context));
+    await userEvent.click(await screen.findByRole('option', { name: /Попытка 1/ }));
+    await userEvent.click(await screen.findByRole('button', { name: texts.verdictLabels.accept }, POLL_TIMEOUT));
+    const form = within(await screen.findByRole('dialog', { name: texts.acceptResultDialog.title({ shot: 'M02' }) }));
+    await expect(form.getByText(texts.acceptResultDialog.consequences)).toBeVisible();
+    await userEvent.click(form.getByRole('checkbox', { name: texts.acceptResultDialog.replaceCheckbox }));
+    await waitFor(() => expect(form.getByRole('button', { name: texts.acceptResultDialog.replace })).toBeEnabled());
+    await userEvent.click(form.getByRole('button', { name: texts.acceptResultDialog.replace }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), POLL_TIMEOUT);
+    await waitFor(() => expect(attemptSelect(context)).toHaveTextContent('Попытка 2'), POLL_TIMEOUT);
+    await expect(await screen.findByRole('button', { name: texts.verdictLabels.send })).toBeEnabled();
+    await userEvent.click(attemptSelect(context));
+    await userEvent.click(await screen.findByRole('option', { name: texts.acceptedKit.heading }));
+    await expect(await screen.findByText(texts.productionShotCard.acceptedVideo)).toBeVisible();
+    await expect(counts(context)).toHaveTextContent('Приёмок комплекта: 1. Отправок генерации: 0.');
+  }
+};
+
 export const RetryAcceptanceAfterPublicationError: Story = {
   tags: ['ci'],
   name: 'Приёмка видео · отказ сохраняет согласие, успешный повтор закрывает окно',
@@ -536,7 +568,7 @@ export const RetryAcceptanceAfterPublicationError: Story = {
 
 const multipleShots = () =>
   baseShots({
-    packages: [keyframePackage({ keyframeNotes: [] }), preparedPackage('02'), queuedPackage('video')]
+    packages: [keyframePackage({ keyframeNotes: [] }), preparedPackage('02'), preparedPackage('01', 'image', 'plan/awaiting/M02')]
   });
 export const MultiplePackages: Story = {
   name: 'Несколько попыток · переход из карточки плана и выбор с клавиатуры',
@@ -545,7 +577,7 @@ export const MultiplePackages: Story = {
     const screen = screenOf(context);
     // Попытка открывается сама: первая с открытым вопросом.
     const open = await screen.findAllByRole('button', { name: texts.productionShotCard.openPackage }, POLL_TIMEOUT);
-    await expect(open).toHaveLength(1);
+    await expect(open).toHaveLength(2);
     await expect(await screen.findByText('Утвердить опору K02?')).toBeInTheDocument();
     const combobox = attemptSelect(context);
     await expect(combobox).toHaveTextContent(attemptName(steps.attempt({ number: '1' }), 'Опоры на согласовании'));
@@ -554,9 +586,42 @@ export const MultiplePackages: Story = {
     await screen.findByRole('listbox');
     await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}');
     await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
-    await expect(combobox).toHaveTextContent('plan/awaiting/M02-video-01');
-    await expect(await screen.findByText(texts.packageCard.queued)).toBeInTheDocument();
+    await expect(combobox).toHaveTextContent(attemptName(steps.attempt({ number: 'M02' }), 'Запрос подготовлен'));
+    await expect(await within(planStep(context, 'frames')).findByText('Отправить запрос изображения?')).toBeVisible();
+    await expect(screen.getByRole('button', { name: texts.verdictLabels.send })).toBeEnabled();
     await waitFor(() => expect(screen.getAllByRole('button', { name: texts.productionShotCard.openPackage })).toHaveLength(2));
+  }
+};
+
+export const BrokenFolder: Story = {
+  tags: ['ci'],
+  name: 'Повреждённая папка без плана · отмена, отказ и повтор удаления',
+  parameters: { songframe: options({ broken: () => [brokenPackage({ shot: null, relative: 'plan/awaiting/unknown' })] }) },
+  play: async (context) => {
+    const screen = screenOf(context);
+    const label = texts.productionPage.deleteFolder;
+    const discard = spyOn(window.api.production, 'discardAttempt');
+    const ask = async () => {
+      await userEvent.click(await screen.findByRole('button', { name: label }, POLL_TIMEOUT));
+      const dialog = within(await screen.findByRole('dialog', { name: label + '?' }));
+      await expect(dialog.getByText(texts.productionPage.deleteFolderDescription({ relative: 'plan/awaiting/unknown' }))).toBeVisible();
+      return dialog;
+    };
+    await expect(await screen.findByText(/Повреждённая папка plan\/awaiting\/unknown/, {}, POLL_TIMEOUT)).toHaveTextContent('workflow.json');
+    await userEvent.click((await ask()).getByRole('button', { name: commonTexts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(discard).not.toHaveBeenCalled();
+    const error = 'Не удалось удалить повреждённую папку.';
+    discard.mockRejectedValueOnce(new Error(error));
+    await userEvent.click((await ask()).getByRole('button', { name: label }));
+    await screen.findByText(error);
+    // У кнопок в предупреждении и подтверждении одна подпись. Перед повтором ждём закрытия старого диалога.
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await userEvent.click((await ask()).getByRole('button', { name: label }));
+    await waitFor(() => expect(screen.queryByText(/Повреждённая папка plan\/awaiting\/unknown/)).not.toBeInTheDocument(), POLL_TIMEOUT);
+    await expect(discard).toHaveBeenCalledTimes(2);
+    await expect(attemptSelect(context)).toHaveTextContent(steps.attempt({ number: '1' }));
+    await expect(counts(context)).toHaveTextContent('Удалений попыток: 0.');
   }
 };
 
@@ -1340,6 +1405,32 @@ export const VideoModelRefusal: Story = {
     await expect((await screen.findAllByText(videoModelError))[0]).toBeVisible();
     await expect(prepare).toBeEnabled();
     await expect(counts(context)).toHaveTextContent('Утверждено опор: M02:K01, M02:K02, M02:K03, M02:K04.');
+    await expect(counts(context)).toHaveTextContent('Отправок генерации: 0.');
+  }
+};
+
+export const ResumePreparedRequest: Story = {
+  tags: ['ci'],
+  name: 'Запрос видео · уход с плана, возврат через «Ждут вашего действия» и отмена оплаты',
+  parameters: { songframe: options({ shots: requestReadyShots }) },
+  play: async (context) => {
+    const screen = screenOf(context);
+    await userEvent.click(await screen.findByRole('button', { name: texts.productionWorkflowPanel.prepareRequest }, POLL_TIMEOUT));
+    await screen.findByRole('button', { name: texts.verdictLabels.send }, POLL_TIMEOUT);
+    await userEvent.click(screen.getByRole('button', { name: /M04/ }));
+    await shotHeading(context, 'M04');
+    await userEvent.click(screen.getByRole('combobox', { name: new RegExp(texts.productionToolbar.show) }));
+    await userEvent.click(await screen.findByRole('option', { name: new RegExp(texts.filterLabels.attention) }));
+    await shotHeading(context, 'M02');
+    const request = within(planStep(context, 'request'));
+    await expect(await request.findByText('test-video-fast')).toBeVisible();
+    await userEvent.click(request.getByRole('button', { name: texts.verdictLabels.send }));
+    const payment = within(await screen.findByRole('dialog', { name: texts.sendRequestDialog.title }));
+    await waitFor(() => expect(payment.getByRole('button', { name: texts.sendRequestDialog.confirm })).toBeEnabled());
+    await userEvent.click(payment.getByRole('button', { name: commonTexts.cancel }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await expect(request.getByRole('button', { name: texts.requestChangeDialog.open })).toBeEnabled();
+    await expect(counts(context)).toHaveTextContent('Запросов приложения: test-video-fast.');
     await expect(counts(context)).toHaveTextContent('Отправок генерации: 0.');
   }
 };

@@ -1,6 +1,7 @@
 package scenarioapply
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -11,10 +12,10 @@ import (
 
 // movePublication — синтетический пакет и журнал расхода: внутри есть медиа и пустая
 // папка с отдельными правами. Публикация меняет только workflow, план опор и путь расхода.
-func movePublication(t *testing.T) (string, Store, DirectoryMove, []Change) {
+func movePublication(t *testing.T) (string, Store, directoryMoveEntry, []Change) {
 	t.Helper()
 	project, store := newProject(t), newStore(t)
-	move := DirectoryMove{From: "plan/batches/M01-one", To: "plan/awaiting/M01"}
+	move := directoryMoveEntry{From: "plan/batches/M01-one", To: "plan/awaiting/M01"}
 	files := map[string]string{
 		move.From + "/keyframe-prompts.json": "прежняя опора\n",
 		move.From + "/workflow.json":         "прежний workflow\n",
@@ -42,109 +43,56 @@ func movePublication(t *testing.T) (string, Store, DirectoryMove, []Change) {
 	return project, store, move, changes
 }
 
-// publishPackageMove соблюдает ту же границу, что shot_workflow park.
-func publishPackageMove(project string, store Store, move DirectoryMove, changes []Change) error {
-	lock := projectfs.LockProject(project)
-	defer lock.Unlock()
-	defer lock.Changed()
-	return store.PublishMoveLocked(project, move, changes)
-}
-
-// TestPackageMovePublishesTogether подтверждает единый итог: путь, новые документы,
-// неизменённые байты медиа и точные права каталогов, без pending.json после успеха.
-func TestPackageMovePublishesTogether(t *testing.T) {
-	project, store, move, changes := movePublication(t)
-	if err := publishPackageMove(project, store, move, changes); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(filepath.Join(project, filepath.FromSlash(move.From))); !os.IsNotExist(err) {
-		t.Fatalf("прежняя папка осталась: %v", err)
-	}
-	for relative, want := range map[string]string{
-		move.To + "/keyframe-prompts.json": string(changes[2].Next),
-		move.To + "/workflow.json":         string(changes[0].Next),
-		move.To + "/frames/original.png":   "неизменяемые синтетические байты оригинала",
-		"plan/spend.json":                  string(changes[1].Next),
-	} {
-		got, err := os.ReadFile(filepath.Join(project, filepath.FromSlash(relative)))
-		if err != nil || string(got) != want {
-			t.Fatalf("итог %s: %v", relative, err)
-		}
-	}
-	for relative, mode := range map[string]os.FileMode{move.To + "/empty": 0o710, move.To + "/workflow.json": 0o600} {
-		info, err := os.Stat(filepath.Join(project, filepath.FromSlash(relative)))
-		if err != nil || info.Mode().Perm() != mode {
-			t.Fatalf("права %s: %v", relative, err)
-		}
-	}
-	if store.Pending(project) {
-		t.Fatal("после успеха остался журнал")
-	}
-}
-
-// TestPackageMoveFailuresRollback проверяет отказы резерва до публикации, самого rename,
-// записи расхода после rename и удаления pending.json. Все возвращают точное прежнее дерево.
-func TestPackageMoveFailuresRollback(t *testing.T) {
-	for _, point := range []string{"backup", "move", "spend", "commit"} {
-		t.Run(point, func(t *testing.T) {
-			project, store, move, changes := movePublication(t)
-			before := tree(t, project)
-			backup, rename, replace, remove := writeBackup, renameDirectory, replaceFile, removeJournal
-			t.Cleanup(func() { writeBackup, renameDirectory, replaceFile, removeJournal = backup, rename, replace, remove })
-			failed := false
-			fail := func() bool {
-				if failed {
-					return false
-				}
-				failed = true
-				return true
-			}
-			switch point {
-			case "backup":
-				writeBackup = func(string, []byte) error { return errors.New("отказ резерва до публикации") }
-			case "move":
-				renameDirectory = func(from, to string) error {
-					if fail() {
-						return errors.New("отказ переноса")
-					}
-					return rename(from, to)
-				}
-			case "spend":
-				replaceFile = func(name string, data []byte, mode os.FileMode) error {
-					if filepath.Base(name) == "spend.json" && fail() {
-						return errors.New("отказ расхода после переноса")
-					}
-					return replace(name, data, mode)
-				}
-			case "commit":
-				removeJournal = func(name string) error {
-					if fail() {
-						return errors.New("отказ завершения публикации")
-					}
-					return remove(name)
-				}
-			}
-			if err := publishPackageMove(project, store, move, changes); err == nil {
-				t.Fatal("отказ не получен")
-			}
-			assertTree(t, before, tree(t, project))
-			if store.Pending(project) {
-				t.Fatal("после полного отката остался журнал")
-			}
-			if _, err := os.Stat(filepath.Join(project, "plan", "awaiting")); !os.IsNotExist(err) {
-				t.Fatalf("откат оставил новую родительскую папку: %v", err)
-			}
-		})
-	}
-}
-
 // interruptedPackageMove оставляет настоящий pending.json на выбранном месте обрыва.
 // Процесс не убивается: синтетическое состояние равно точке между штатными операциями.
-func interruptedPackageMove(t *testing.T, point string) (string, Store, DirectoryMove, map[string]string) {
+func interruptedPackageMove(t *testing.T, point string) (string, Store, directoryMoveEntry, map[string]string) {
 	t.Helper()
 	project, store, move, changes := movePublication(t)
 	before := tree(t, project)
-	_, record, err := store.beginMove(project, changes, nil, &move)
+	// Воспроизводим старый журнал на диске без команды переноса. Первые две
+	// записи совпадают с обычной публикацией, третья допустима только при переносе.
+	directory, record, err := store.begin(project, changes[:2])
+	if err != nil {
+		t.Fatal(err)
+	}
+	record.Directories, err = prepareDirectories(project, append(changes, Change{Path: move.To, Next: []byte{}}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(project, move.From)
+	err = filepath.Walk(root, func(name string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		relative, err := filepath.Rel(root, name)
+		if err != nil {
+			return err
+		}
+		node := moveNode{Path: filepath.ToSlash(relative), Directory: info.IsDir(), Mode: uint32(info.Mode().Perm())}
+		if !node.Directory {
+			node.Digest, err = fileDigest(name)
+		}
+		move.Nodes = append(move.Nodes, node)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	record.Move = &move
+	previous, err := os.ReadFile(filepath.Join(project, changes[2].Path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	backup, mode := "2.bak", uint32(0640)
+	if err := writeBackup(filepath.Join(directory, backup), previous); err != nil {
+		t.Fatal(err)
+	}
+	record.Files = append(record.Files, entry{Path: changes[2].Path, Backup: &backup, Mode: &mode, Before: digest(previous), Next: digest(changes[2].Next)})
+	data, err := json.Marshal(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = os.WriteFile(filepath.Join(directory, "pending.json"), data, 0600)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,26 +186,14 @@ func TestPackageMoveConflictsHoldJournal(t *testing.T) {
 // TestPackageMoveRollbackRetry сохраняет журнал при повторном отказе диска на обратном
 // rename; следующее открытие завершает откат без повторной публикации или оплаты.
 func TestPackageMoveRollbackRetry(t *testing.T) {
-	project, store, move, changes := movePublication(t)
-	before := tree(t, project)
-	rename, replace := renameDirectory, replaceFile
-	t.Cleanup(func() { renameDirectory, replaceFile = rename, replace })
-	renameDirectory = func(from, to string) error {
-		if filepath.ToSlash(to) == filepath.ToSlash(filepath.Join(project, filepath.FromSlash(move.From))) {
-			return errors.New("повторный отказ при откате")
-		}
-		return rename(from, to)
-	}
-	replaceFile = func(name string, data []byte, mode os.FileMode) error {
-		if filepath.Base(name) == "spend.json" {
-			return errors.New("отказ расхода")
-		}
-		return replace(name, data, mode)
-	}
-	if err := publishPackageMove(project, store, move, changes); err == nil || !store.Pending(project) {
+	project, store, _, before := interruptedPackageMove(t, "spend")
+	rename := renameDirectory
+	t.Cleanup(func() { renameDirectory = rename })
+	renameDirectory = func(string, string) error { return errors.New("повторный отказ при откате") }
+	if err := store.Recover(project); err == nil || !store.Pending(project) {
 		t.Fatalf("повторный отказ потерял журнал: %v", err)
 	}
-	renameDirectory, replaceFile = rename, replace
+	renameDirectory = rename
 	if err := store.Recover(project); err != nil {
 		t.Fatal(err)
 	}

@@ -3,7 +3,6 @@ package production_test
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -135,14 +134,11 @@ func TestAccountChangeBurnsQuote(t *testing.T) {
 			adapter := &testConnection{e.service, mediaapi.OrderConnection{Route: "route", Owner: "one"}}
 			t.Cleanup(mediaadapters.Register("test", adapter))
 			if stage == "ready" {
-				if err := e.prod.Park(e.project, e.pkg); err != nil {
-					t.Fatal(err)
-				}
-				e.pkg = filepath.Join(e.project, "plan", "awaiting", "M03")
+				e.savedRequest(false)
 			}
 			quote := e.quote()
 			adapter.current.Owner = "two"
-			if _, err := e.submit(quote, ""); !errors.Is(err, mediaapi.ErrConnectionChanged) || e.paid() != 0 || e.view().Stage != stage || e.sha() != quote.RequestSha {
+			if _, err := e.submit(quote, ""); !errors.Is(err, mediaapi.ErrConnectionChanged) || e.paid() != 0 || e.view().Stage != "request_choice" || e.sha() != quote.RequestSha {
 				t.Fatal("смена аккаунта не сохранила подготовленный запрос", err)
 			}
 			adapter.current.Owner = "one"

@@ -189,21 +189,6 @@ export function regeneratedPackage(log: string): string | null {
   return null;
 }
 
-/** В очереди остаются сохранённые неотправленные запросы, включая опоры изображений. */
-export function isQueuedPackage(pkg: PackageView): boolean {
-  return pkg.relative.replaceAll('\\', '/').startsWith('plan/awaiting/') && pkg.request?.attemptStatus === 'prepared';
-}
-
-/** park переименовывает папку попытки в ID плана: перенос узнаём по плану и неизменному SHA запроса. */
-export function relocatedPackage(pkg: PackageView, view: ProductionView): PackageView | null {
-  if (!pkg.request?.sha256) return null;
-  const candidates = view.shots
-    .filter((shot) => shot.id === pkg.shot)
-    .flatMap((shot) => shot.packages)
-    .filter((candidate) => isQueuedPackage(candidate) && candidate.request?.sha256 === pkg.request?.sha256);
-  return candidates.length === 1 ? candidates[0] : null;
-}
-
 /** Попытка с оплаченной генерацией: у сервиса есть номер задания или списание. Её удаление кредиты не возвращает. */
 export function isPaidAttempt(pkg: PackageView): boolean {
   return !!pkg.request?.generationId || (pkg.request?.creditsConsumed ?? null) !== null;

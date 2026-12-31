@@ -181,13 +181,6 @@ export function MarkNotCreated(project: string, packageDir: string): $Cancellabl
 }
 
 /**
- * Park — отложить пакет в очередь.
- */
-export function Park(project: string, packageDir: string): $CancellablePromise<void> {
-    return $Call.ByID(627920795, project, packageDir);
-}
-
-/**
  * PrepareSpeech — точный срез WAV липсинка инструментом cut_speech; прежний срез пакета заменяется.
  */
 export function PrepareSpeech(project: string, packageDir: string, bounds: production$0.Bounds | null): $CancellablePromise<production$0.PackageView | null> {

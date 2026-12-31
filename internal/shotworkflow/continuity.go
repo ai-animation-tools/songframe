@@ -42,7 +42,7 @@ func UsedFrameOrigins(project, directory string, workflow any) []string {
 		}
 		name, own := strings.CutPrefix(text, prefix)
 		// В уже отложенном пакете путь мог остаться адресом попытки до переноса.
-		// Читается только локальная копия в очереди, даже если старое имя занято снова.
+		// Читается только локальная копия в этой папке, даже если старое имя занято снова.
 		if !own && queued {
 			batch, rest, found := strings.Cut(text, "/continuity/")
 			number, sameShot := strings.CutPrefix(batch, "plan/batches/"+shot+"-attempt-")

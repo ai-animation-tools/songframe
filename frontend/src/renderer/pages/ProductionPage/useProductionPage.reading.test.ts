@@ -28,7 +28,6 @@ const api = {
   accept: vi.fn(),
   reopen: vi.fn(),
   decide: vi.fn(),
-  park: vi.fn(),
   submit: vi.fn()
 };
 let harness: HookHarness;
@@ -113,7 +112,6 @@ beforeEach(() => {
         accept: api.accept,
         reopenQuestion: api.reopen,
         decide: api.decide,
-        park: api.park,
         submit: api.submit
       },
       jobs: { list: api.jobs }
@@ -273,24 +271,18 @@ describe('Сохранность формы приёмки', () => {
     expect((await draw()).acceptance).toBeNull();
   });
 
-  it('записывает решение об очереди после восстановления вопроса и чтения нового токена', async () => {
+  it('перед повтором по результату восстанавливает вопрос и читает новый токен', async () => {
     const pkg = received();
-    pkg.request = { ...pkg.request!, sha256: 'same-request', attemptStatus: 'prepared' };
-    const parked = { ...pkg, dir: '/synthetic/production/plan/awaiting/M01/test', relative: 'plan/awaiting/M01/test' };
     api.reopen.mockImplementation(async () => {
       snapshot.shots[0].packages = [{ ...pkg, decisionToken: 'fresh-question' }];
     });
-    api.park.mockImplementation(async () => {
-      snapshot.shots[0].packages = [parked];
-    });
     const page = await init();
-    page.decide(pkg, 'park');
+    page.decide(pkg, 'retry');
     await draw();
     expect(api.reopen).toHaveBeenCalledExactlyOnceWith(fixture.project, dir);
-    expect(api.decide).toHaveBeenCalledExactlyOnceWith(fixture.project, dir, 'park', '', 'fresh-question', undefined);
+    expect(api.decide).toHaveBeenCalledExactlyOnceWith(fixture.project, dir, 'retry', '', 'fresh-question', undefined);
     expect(api.decide.mock.invocationCallOrder[0]).toBeGreaterThan(api.reopen.mock.invocationCallOrder[0]);
-    expect(api.park.mock.invocationCallOrder[0]).toBeGreaterThan(api.decide.mock.invocationCallOrder[0]);
-    expect(render().packageSelection).toBe(parked.dir);
+    expect(render().confirmRegenerate).toEqual({ shot: pkg.shot, source: pkg });
   });
 
   it('отправку запускает только подтверждение показанного запроса, с его токенами', async () => {

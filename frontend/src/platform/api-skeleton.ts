@@ -255,7 +255,6 @@ export function apiSkeleton(): Api {
       buildStatic: stub('production.buildStatic'),
       acceptStatic: stub('production.acceptStatic'),
       contactSheet: stub('production.contactSheet'),
-      park: stub('production.park'),
       speechPlan: stub('production.speechPlan'),
       acceptedKit: stub('production.acceptedKit'),
       spend: stub('production.spend'),

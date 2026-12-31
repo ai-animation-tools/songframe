@@ -63,7 +63,6 @@ const fixture = (kind?: 'image' | 'video'): PackageView => ({
   shot: 'shot-01',
   stage: kind === 'image' ? 'image_downloaded' : 'downloaded',
   stageLabel: 'Получен результат',
-  waitReason: null,
   mode: null,
   retryOf: null,
   batch: null,
@@ -274,7 +273,7 @@ describe('Генерация опор и результаты изображен
 
   it.each(['pending', 'recovery', 'stage', 'sent'])('не предлагает отправку вне свободного подготовленного запроса — %s', (condition) => {
     const pkg = preparedImage();
-    if (condition === 'pending') pkg.pendingDecision = { stage: pkg.stage, question: '?', options: ['send', 'park'] };
+    if (condition === 'pending') pkg.pendingDecision = { stage: pkg.stage, question: '?', options: ['send', 'revise'] };
     if (condition === 'recovery') pkg.request!.notCreatedRecovery = true;
     if (condition === 'stage') pkg.stage = 'image_submitted';
     if (condition === 'sent') pkg.request!.attemptStatus = 'submitted';

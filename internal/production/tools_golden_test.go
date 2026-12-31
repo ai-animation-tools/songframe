@@ -13,6 +13,7 @@ import (
 	"songframe/internal/golden"
 	"songframe/internal/mediacmd"
 	"songframe/internal/mediaproviders"
+	"songframe/internal/mediarequest"
 	"songframe/internal/mediatest"
 	"songframe/internal/toolrt"
 	"songframe/internal/tools"
@@ -159,6 +160,13 @@ func TestToolsGolden(t *testing.T) {
 			t.Fatalf("%s: отказ изменил проект", step.Label)
 		}
 		if step.Label == "accept" || step.Label == "regenerate-asset" {
+			// Оба повтора подготовлены до приёмки. Новая попытка по комплекту
+			// должна получить отдельную папку, не меняя ни один из этих запросов.
+			for _, name := range []string{"M03-attempt-02", "M03-attempt-03"} {
+				if _, _, err := mediarequest.LoadAttempt(filepath.Join(project, "plan", "batches", name, "request"), true); err != nil {
+					t.Fatalf("%s: потерян %s: %v", step.Label, name, err)
+				}
+			}
 			for _, name := range []string{"original.mp4", "video.mp4"} {
 				data, err := os.ReadFile(filepath.Join(project, "assets/shots/M03", name))
 				if err != nil || string(data) != original {

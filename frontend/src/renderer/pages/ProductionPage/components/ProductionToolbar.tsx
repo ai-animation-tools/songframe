@@ -6,8 +6,6 @@ import RefreshIcon from '@mui/icons-material/Refresh';
 import type { ProductionView } from '@shared/types';
 import type { ProductionFilter } from '../constants';
 import { FILTER_LABELS } from '../constants';
-import { isQueuedPackage } from '../decisions';
-import { ANCHORS } from '../../../components/linkTargets';
 
 export function ProductionToolbar({
   view,
@@ -20,15 +18,13 @@ export function ProductionToolbar({
   onFilter(value: ProductionFilter): void;
   onRefresh(): void;
 }): ReactElement {
-  // Счётчики стоят в пунктах списка «Показать»: отдельные чипы и кнопка очереди дублировали бы этот же фильтр.
   const counts: Record<ProductionFilter, number> = {
     all: view.shots.length,
     attention: view.shots.filter((s) => s.attention).length,
     progress: view.shots.filter((s) => s.state === 'progress').length,
     planned: view.shots.filter((s) => s.state === 'planned').length,
     completed: view.shots.filter((s) => s.state === 'completed').length,
-    stale: view.shots.filter((s) => s.state === 'stale').length,
-    queued: view.shots.flatMap((shot) => shot.packages.filter(isQueuedPackage)).length + view.broken.length
+    stale: view.shots.filter((s) => s.state === 'stale').length
   };
 
   return (
@@ -70,7 +66,6 @@ export function ProductionToolbar({
         select
         size="small"
         label={productionTexts.productionToolbar.show}
-        data-anchor={ANCHORS.productionFilter}
         value={filter}
         onChange={(e) => onFilter(e.target.value as ProductionFilter)}
         sx={{ minWidth: 160 }}

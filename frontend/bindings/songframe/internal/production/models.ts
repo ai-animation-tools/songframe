@@ -237,7 +237,7 @@ export interface Bounds {
 
 /**
  * Broken — BrokenPackage: папка пакета без читаемого workflow.json; приложение её не ведёт, но
- * она мешает очереди и удаляется кнопкой.
+ * её можно удалить отдельно после подтверждения.
  */
 export interface Broken {
     "dir": string;
@@ -440,8 +440,8 @@ export interface OwnVideoInput {
 }
 
 /**
- * PackageView — вид рабочего пакета плана. Документы workflow.json без
- * схемы (timing, pendingDecision, decision, keyframeNotes) передаются как есть.
+ * PackageView — вид рабочего пакета плана. Сохранённые вопросы об отправке показаны
+ * с текущим набором действий. Исходный workflow.json при чтении не меняется.
  */
 export interface PackageView {
     "sheet"?: Sheet | null;
@@ -465,7 +465,6 @@ export interface PackageView {
     "shot": string;
     "stage": string;
     "stageLabel": string;
-    "waitReason": json$0.RawMessage;
     "mode": json$0.RawMessage;
     "retryOf": json$0.RawMessage;
     "batch": json$0.RawMessage;

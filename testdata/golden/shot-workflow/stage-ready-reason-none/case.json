@@ -1,10 +1,10 @@
 {
-  "description": "ready без причины.",
+  "description": "Новый переход в ready недоступен.",
   "call": "shot_workflow",
   "project": "project",
   "base": "checks-base",
   "covers": [
-    "wait required"
+    "removed stage"
   ],
   "stubbedMedia": [],
   "args": [

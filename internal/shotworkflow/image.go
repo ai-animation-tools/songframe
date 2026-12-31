@@ -256,7 +256,7 @@ func frameCode(value string) bool {
 }
 
 // setImageRequest назначает prepared-попытку kind=image
-// непринятой опоре, дополняет историю и выставляет вопрос send/park/revise. Неизвестная или
+// непринятой опоре, дополняет историю и выставляет вопрос send/revise. Неизвестная или
 // невыбранная прежняя отправка блокирует переключение: продолжение — resume той же попытки.
 func (t *workflowTool) setImageRequest(dirArg, frameID, requestDir string) (*toolrt.Dict, error) {
 	directory, err := t.packageDir(dirArg, true)

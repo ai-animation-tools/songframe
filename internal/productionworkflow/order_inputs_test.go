@@ -118,20 +118,15 @@ func TestOrderOriginAfterMoveOrRepeat(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if err = s.Decide(run.project, dir, "park", "", read().DecisionToken, ""); err != nil {
-					t.Fatal(err)
-				}
-				if err = s.Park(run.project, dir); err != nil {
-					t.Fatal(err)
-				}
-				dir = filepath.Join(run.project, "plan/awaiting/M02")
-				plan := filepath.Join(dir, "keyframe-prompts.json")
-				current, err := os.ReadFile(plan)
-				if err != nil || !bytes.Contains(current, []byte("plan/awaiting/M02/continuity/M01-last.png")) {
-					t.Fatal("не перенесён путь кадра", err)
-				}
-				if route == "old-queue" {
-					if err := os.WriteFile(plan, legacy, 0600); err != nil {
+				previous := filepath.Base(dir)
+				dir = mediatest.SavedRequest(t, run.project, dir, false)
+				if route != "old-queue" {
+					// Новые сохранённые пакеты уже содержали исправленный путь к своему кадру.
+					data := bytes.ReplaceAll(legacy, []byte("plan/batches/"+previous+"/continuity/"), []byte("plan/awaiting/M02/continuity/"))
+					if bytes.Equal(data, legacy) {
+						t.Fatal("нет пути кадра")
+					}
+					if err := os.WriteFile(filepath.Join(dir, "keyframe-prompts.json"), data, 0600); err != nil {
 						t.Fatal(err)
 					}
 				}

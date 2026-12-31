@@ -1,6 +1,6 @@
 {
   "code": 0,
-  "stdout": "{\n  \"next\": \"M03\",\n  \"queue\": []\n}\n",
+  "stdout": "{\n  \"next\": \"M03\"\n}\n",
   "stderr": "",
   "unhandled": false
 }

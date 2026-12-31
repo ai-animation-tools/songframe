@@ -1,9 +1,0 @@
-{
-  "code": 0,
-  "stdout": "использование: shot_workflow park [-h] --dir DIR\n                                  [--wait-reason {cost_or_balance_unknown,insufficient_balance,user_saved}]\n\nпараметры:\n  -h, --help            показать справку и выйти\n  --dir DIR\n  --wait-reason {cost_or_balance_unknown,insufficient_balance,user_saved}\n",
-  "stderr": "",
-  "unhandled": false,
-  "files": {},
-  "dirs": {},
-  "modes": {}
-}

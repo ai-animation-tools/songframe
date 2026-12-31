@@ -27,7 +27,8 @@ import { useProductionPage } from './useProductionPage';
 import { attemptOriginals, unacceptedResults } from './decisions';
 import { attemptLabel, type PlanPath } from './planPath';
 import { PageActionBar } from '../../components/PageActionBar';
-import { ProductionQueue } from './components/ProductionQueue';
+import DeleteForeverIcon from '@mui/icons-material/DeleteForever';
+import { DestructiveButton } from '../../components/DestructiveButton';
 import { useStickyTop } from '../../hooks/useStickyTop';
 import { ANCHORS } from '../../components/linkTargets';
 import { LinkedText } from '../../components/LinkedText';
@@ -62,8 +63,6 @@ export function ProductionPage(): ReactElement {
     selectPackage,
     filter,
     setFilter,
-    queued,
-    openQueuedPackage,
     acceptance,
     acceptBusy,
     closeAccept,
@@ -192,6 +191,27 @@ export function ProductionPage(): ReactElement {
           <LinkedText text={view.problems.join(' ')} />
         </Alert>
       ) : null}
+      {/* Папку без читаемого описания не всегда удаётся сопоставить с планом. */}
+      {view.broken.map((item) => (
+        <Alert
+          key={item.dir}
+          severity="error"
+          sx={{ overflowWrap: 'anywhere' }}
+          action={
+            <DestructiveButton
+              label={productionTexts.productionPage.deleteFolder}
+              description={productionTexts.productionPage.deleteFolderDescription({ relative: item.relative })}
+              confirmLabel={productionTexts.productionPage.deleteFolder}
+              startIcon={<DeleteForeverIcon />}
+              disabled={busyFor(item.dir)}
+              disabledReason={BUSY_REASON}
+              onConfirm={() => discardBroken(item)}
+            />
+          }
+        >
+          {productionTexts.productionPage.brokenHint({ relative: item.relative, reason: item.reason })}
+        </Alert>
+      ))}
       {shot?.derivedFrom || shot?.staticShot ? null : !Object.values(view.tools.providers).every(Boolean) ? (
         <Alert severity="info">{productionTexts.productionPage.paidProviderMissing}</Alert>
       ) : null}
@@ -204,21 +224,7 @@ export function ProductionPage(): ReactElement {
             storageKey="songframe.production.list-width"
             defaultWidth={280}
             stickyTop={stickyTop}
-            list={
-              filter === 'queued' ? (
-                <ProductionQueue
-                  packages={queued}
-                  broken={view.broken}
-                  selected={packageSelection}
-                  busy={busyFor('')}
-                  onOpen={openQueuedPackage}
-                  onDiscardBroken={discardBroken}
-                  onResetFilter={() => setFilter('all')}
-                />
-              ) : (
-                <ProductionShotList shots={visible} selected={selected} onSelect={setSelected} filter={filter} onResetFilter={() => setFilter('all')} />
-              )
-            }
+            list={<ProductionShotList shots={visible} selected={selected} onSelect={setSelected} filter={filter} onResetFilter={() => setFilter('all')} />}
             detail={
               shot ? (
                 <Stack spacing={2}>
@@ -230,8 +236,6 @@ export function ProductionPage(): ReactElement {
                     onRegenerate={(id) => setConfirmRegenerate({ shot: id })}
                     selectedPackage={packageSelection}
                     onOpenPackage={selectPackage}
-                    broken={view.broken.filter((item) => item.shot === shot.id)}
-                    onDiscardBroken={discardBroken}
                     now={shot.derivedFrom || path?.key !== pathKey ? null : { text: path.value.now, tone: path.value.tone }}
                     onNewAttempt={shot.derivedFrom || (!shot.packages.length && !shot.asset) ? undefined : () => selectPackage('__new__')}
                     onOwnVideo={shot.derivedFrom || shot.staticShot ? undefined : () => setOwnVideo({ shot: shot.id, busy: false, error: null })}

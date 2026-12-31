@@ -27,7 +27,6 @@ export const ANCHORS = {
   plans: 'scenario-plans',
   productionWorkflow: 'production-workflow',
   productionSpeech: 'production-speech',
-  productionFilter: 'production-filter',
   checksProject: 'checks-project',
   checksReview: 'checks-review',
   projectVideoGeneration: 'project-video-generation',
@@ -53,8 +52,6 @@ export const BLOCK_TARGETS: Readonly<Record<string, LinkTarget>> = {
   [navigationTexts.blocks.productionFrames]: { path: PRODUCTION, anchor: ANCHORS.productionWorkflow },
   [navigationTexts.blocks.productionSpeech]: { path: PRODUCTION, anchor: ANCHORS.productionSpeech },
   [navigationTexts.blocks.productionLipSync]: { path: PRODUCTION, anchor: ANCHORS.productionSpeech },
-  // Очередь открывается фильтром «Показать» панели производства.
-  [navigationTexts.blocks.productionQueue]: { path: PRODUCTION, anchor: ANCHORS.productionFilter },
   [navigationTexts.blocks.checksProject]: { path: CHECKS, anchor: ANCHORS.checksProject },
   [navigationTexts.blocks.checksReview]: { path: CHECKS, anchor: ANCHORS.checksReview },
   [navigationTexts.blocks.projectVideoGeneration]: { path: PROJECT, anchor: ANCHORS.projectVideoGeneration },

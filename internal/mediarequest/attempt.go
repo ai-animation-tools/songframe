@@ -159,7 +159,7 @@ func isSymlink(path string) bool {
 func tempDir() string { return os.TempDir() }
 
 // WorkPath — проверенная рабочая папка попытки. Попытка — внутри
-// plan/batches, plan/awaiting (отложенная попытка запускается прямо из очереди),
+// plan/batches, plan/awaiting,
 // plan/reference-images и plan/cover-images (архивы изображений) или временной папки ОС; сами
 // корни этих папок проекта, исходники и аниматик попыткой быть не могут.
 func WorkPath(root, value string) (string, error) {
@@ -1265,7 +1265,7 @@ func NotCreated(root, directory string, packageDirs ...string) (*toolrt.Dict, er
 }
 
 // CompleteNotCreated завершает уже подтверждённый возврат после записи нового вопроса.
-// Отметка меняет ту же запись решения, поэтому последующие park/send не выглядят как обрыв.
+// Отметка меняет ту же запись решения, поэтому последующие ответы не выглядят как обрыв.
 func CompleteNotCreated(root, packageDir, directory string) (*toolrt.Dict, error) {
 	work, err := WorkPath(root, directory)
 	if err != nil {

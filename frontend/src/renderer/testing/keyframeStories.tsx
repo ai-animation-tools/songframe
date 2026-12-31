@@ -29,7 +29,6 @@ export function keyframePackage(overrides: Partial<PackageView> = {}): PackageVi
     shot: 'M02',
     stage: 'keyframes_review',
     stageLabel: 'Опоры на согласовании',
-    waitReason: null,
     mode: null,
     retryOf: null,
     batch: null,

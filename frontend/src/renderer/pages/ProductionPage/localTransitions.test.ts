@@ -31,7 +31,7 @@ const recoveryPackage = (kind: 'image' | 'video', stage: string): PackageView =>
       parameters: {},
       downloads: []
     },
-    pendingDecision: { stage: kind === 'image' ? 'image_request_choice' : 'request_choice', question: 'Отправить?', options: ['send', 'park'] }
+    pendingDecision: { stage: kind === 'image' ? 'image_request_choice' : 'request_choice', question: 'Отправить?', options: ['send', 'revise'] }
   }) as unknown as PackageView;
 
 afterEach(() => vi.restoreAllMocks());

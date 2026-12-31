@@ -1,5 +1,5 @@
 // Package shotstatus считает статусы планов (инструмент shot_status) по сценарию,
-// выбранным комплектам assets, очереди plan/awaiting и рабочим попыткам
+// выбранным комплектам assets, рабочим попыткам plan/awaiting и
 // plan/batches; кандидат next, таблица для человека, JSON для приложения и проверка независимости
 // партии планов (--independent).
 //
@@ -11,6 +11,7 @@ package shotstatus
 
 import (
 	"os"
+	"slices"
 	"sort"
 	"strings"
 
@@ -25,11 +26,11 @@ import (
 // Parser — аргументы инструмента shot_status (toolrt.ArgParser).
 var Parser = toolrt.ArgParser{
 	Prog:        "shot_status",
-	Description: "Статусы планов по сценарию, assets, очереди и рабочим попыткам; @link README.md",
+	Description: "Статусы планов по сценарию, assets и рабочим попыткам; @link README.md",
 	Flags: []toolrt.Flag{
 		{Name: "--filter", Value: true, Choices: []string{"all", "planned", "progress", "completed", "stale", "outdated", "unknown"}},
 		{Name: "--json", Help: "Машиночитаемый вывод для приложения."},
-		{Name: "--next", Help: "Только кандидат next и очередь."},
+		{Name: "--next", Help: "Только кандидат next."},
 		{Name: "--independent", Plus: true, Metavar: "Mxx", Help: "Проверить независимость партии планов."},
 	},
 }
@@ -56,8 +57,8 @@ var stageLabels = map[string]string{
 	"keyframes_review":     "опоры на согласовании",
 	"prompt_review":        "видеопромпт на согласовании",
 	"request_choice":       "запрос на подтверждении",
-	"ready":                "отложено в plan/awaiting",
-	"awaiting":             "отложено в plan/awaiting",
+	"ready":                "запрос на подтверждении",
+	"awaiting":             "запрос на подтверждении",
 	"needs_revision":       "требует исправления",
 	"edit_review":          "генерация принята, монтажный участок не выбран",
 	"accepted":             "принята, перенос в assets не завершён",
@@ -151,7 +152,7 @@ func shotOf(directory string, documents ...*toolrt.Dict) any {
 // TextWorkflowNotObject — документ попытки не удалось прочитать как объект.
 const TextWorkflowNotObject = "workflow.json повреждён: ожидается объект"
 
-// packageState — этап одного пакета очереди или попытки; nil — в папке
+// packageState — этап одной попытки; nil — в папке
 // нет workflow.json. Отсутствие документа в распознанной папке учитывает workPackages.
 func packageState(directory string, fingerprints map[string]string) (*pkg, error) {
 	workflow := readJSON(toolrt.JoinPath(directory, "workflow.json"))
@@ -193,6 +194,11 @@ func packageState(directory string, fingerprints map[string]string) (*pkg, error
 		text, ok := question.Value("question").(string)
 		if !ok {
 			return broken("workflow.json повреждён: question должен быть строкой")
+		}
+		if options, ok := question.Value("options").([]any); ok && slices.Contains(options, any("park")) {
+			if label := RequestQuestion(raw); label != "" {
+				text = label
+			}
 		}
 		result.pending, result.hasPending = text, true
 	}
@@ -238,7 +244,7 @@ func packageState(directory string, fingerprints map[string]string) (*pkg, error
 	if raw == "keyframes_review" && toolrt.Truthy(workflowDoc.Value("current_keyframe")) {
 		stage = "кадр " + toolrt.Str(workflowDoc.Value("current_keyframe")) + " на согласовании"
 	}
-	if wait, ok := workflowDoc.Value("wait_reason").(string); ok && waitLabels[wait] != "" {
+	if wait, ok := workflowDoc.Value("wait_reason").(string); raw == "needs_revision" && ok && waitLabels[wait] != "" {
 		stage += "; " + waitLabels[wait]
 	}
 	result.stage = stage
@@ -279,7 +285,7 @@ func packageKey(state *pkg, folder string) string {
 	return toolrt.PathName(folder)
 }
 
-// workPackages — пакеты очереди и рабочих папок по планам и пробы
+// workPackages — рабочие пакеты по планам и пробы
 // review_pending (ключ — HashKey кода плана из рецепта).
 func workPackages(root string, fingerprints map[string]string) (*packages, map[string][]string, error) {
 	result := &packages{items: map[string][]*pkg{}}
@@ -299,7 +305,7 @@ func workPackages(root string, fingerprints map[string]string) (*packages, map[s
 			return nil, nil, err
 		}
 		if state == nil {
-			state = &pkg{shot: shotOf(folder), stage: "пакет очереди без workflow.json", unknown: true, broken: "пакет очереди без workflow.json"}
+			state = &pkg{shot: shotOf(folder), stage: "папка попытки без workflow.json", unknown: true, broken: "папка попытки без workflow.json"}
 		}
 		state.kind, state.path = "awaiting", relative(folder)
 		state.modified = workflowTime(folder)
@@ -375,10 +381,9 @@ type row struct {
 	notes                  []string
 }
 
-// result — итог collect: строки планов, очередь, кандидат next и пакеты вне реестра.
+// result — итог collect: строки планов, кандидат next и пакеты вне реестра.
 type result struct {
 	rows       []row
-	queue      []string
 	next       any
 	unassigned *toolrt.Dict
 	states     map[string]ShotState
@@ -409,7 +414,7 @@ func get(value any, key string) (any, error) {
 	return document.Value(key), nil
 }
 
-// collect собирает статусы всех планов реестра проекта root: комплекты, очередь и рабочие пакеты.
+// collect собирает статусы всех планов реестра проекта root: комплекты и рабочие пакеты.
 func collect(root string) (*result, error) {
 	root = toolrt.ResolvePath(root)
 	data, err := sceneregistry.Load(root)
@@ -442,7 +447,7 @@ func collect(root string) (*result, error) {
 	if err != nil {
 		return nil, err
 	}
-	output := &result{queue: []string{}, unassigned: toolrt.NewDict(), states: map[string]ShotState{}, broken: []BrokenPackage{}}
+	output := &result{unassigned: toolrt.NewDict(), states: map[string]ShotState{}, broken: []BrokenPackage{}}
 	for _, key := range work.order {
 		for _, attempt := range work.items[key] {
 			if attempt.broken != "" {
@@ -493,12 +498,6 @@ func collect(root string) (*result, error) {
 	}
 	for _, line := range output.rows {
 		sid := line.id.(string)
-		for _, state := range work.items[sid] {
-			if state.kind == "awaiting" {
-				output.queue = append(output.queue, sid)
-				break
-			}
-		}
 		if output.next == nil && line.status != "completed" {
 			output.next = sid
 		}
@@ -531,10 +530,10 @@ func (r *result) document() *toolrt.Dict {
 			"status", line.status, "label", statusLabels[line.status], "stage", line.stage, "notes", toolcli.Strings(line.notes),
 		)
 	}
-	return toolcli.Record("shots", shots, "queue", toolcli.Strings(r.queue), "next", r.next, "unassigned_packages", r.unassigned)
+	return toolcli.Record("shots", shots, "next", r.next, "unassigned_packages", r.unassigned)
 }
 
-// table — таблица Markdown с фильтром статуса, сводка, очередь и кандидат next.
+// table — таблица Markdown с фильтром статуса, сводка и кандидат next.
 func (r *result) table(filter string) string {
 	lines := []string{"| План | Окно | Статус | Этап | Примечания |", "| --- | --- | --- | --- | --- |"}
 	for _, line := range r.rows {
@@ -561,9 +560,6 @@ func (r *result) table(filter string) string {
 		}
 	}
 	lines = append(lines, "", "Всего "+toolrt.NewInt(int64(len(r.rows))).String()+"; "+strings.Join(summary, ", ")+".")
-	if len(r.queue) > 0 {
-		lines = append(lines, "Очередь plan/awaiting: "+strings.Join(r.queue, ", ")+".")
-	}
 	next := "нет, все планы готовы"
 	if text, ok := r.next.(string); ok && text != "" {
 		next = text
@@ -836,7 +832,7 @@ func Run(root string, args []string) toolcli.Output {
 	}
 	switch {
 	case asJSON && next:
-		err = printJSON(printer, toolcli.Record("next", output.next, "queue", toolcli.Strings(output.queue)))
+		err = printJSON(printer, toolcli.Record("next", output.next))
 	case asJSON:
 		err = printJSON(printer, output.document())
 	case next:
@@ -845,9 +841,6 @@ func Run(root string, args []string) toolcli.Output {
 			candidate = text
 		}
 		err = printer.Print("Кандидат next: " + candidate + ".")
-		if err == nil && len(output.queue) > 0 {
-			err = printer.Print("Очередь plan/awaiting: " + strings.Join(output.queue, ", ") + ".")
-		}
 	default:
 		filter := "all"
 		if values := parsed.Values["--filter"]; len(values) > 0 {

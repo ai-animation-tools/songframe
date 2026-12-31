@@ -1,5 +1,5 @@
 {
-  "description": "Из needs_revision в ready.",
+  "description": "Из needs_revision в request_choice.",
   "call": "shot_workflow",
   "project": "project",
   "base": "checks-base",
@@ -11,7 +11,7 @@
     "set-stage",
     "--dir",
     "plan/batches/M03-attempt-01",
-    "ready"
+    "request_choice"
   ],
   "remove": [],
   "mkdir": []

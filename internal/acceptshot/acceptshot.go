@@ -89,7 +89,7 @@ var Parser = toolrt.ArgParser{
 		{Name: "--hold-last", Value: true},
 		{Name: "--audio", Value: true, Help: "speech.wav для речевого плана"},
 		{Name: "--audio-recipe", Value: true, Help: "audio-recipe.json к WAV"},
-		{Name: "--clean", Help: "После проверки удалить все пакеты плана в plan/batches, переданный пакет очереди, пробу и пустые папки проб"},
+		{Name: "--clean", Help: "После проверки удалить завершённые попытки плана, пробу и пустые папки проб"},
 		{Name: "--no-views", Help: "Не обновлять представления"},
 		{Name: "--replace", Help: "Заменить уже принятый комплект: прежний переезжает в assets/replaced/Mxx/<время>"},
 	},
@@ -136,9 +136,8 @@ const help = usage + `
   --preparation [PREPARATION ...]
                         Дополнительные файлы подготовки: промпты кадров,
                         промежуточные изображения
-  --clean               После проверки удалить все пакеты плана в
-                        plan/batches, переданный пакет очереди, пробу и пустые
-                        папки проб
+  --clean               После проверки удалить завершённые попытки
+                        плана, пробу и пустые папки проб
   --no-views            Не обновлять представления
   --replace             Заменить уже принятый комплект: прежний переезжает в
                         assets/replaced/Mxx/<время>
@@ -765,7 +764,7 @@ func retireKit(root, shot string) (string, error) {
 }
 
 // removableWork — очистка вправе удалить папку: она внутри plan/batches или plan/awaiting (но не они
-// сами), существует и не удерживается отправкой, готовым экспортом или ручным монтажом.
+// сами), существует и не удерживается подготовленным запросом, отправкой, готовым экспортом или ручным монтажом.
 func removableWork(folder string, retained map[string]bool, batches, awaiting string) bool {
 	for item := range retained {
 		if folder == item || toolrt.IsRelativeTo(folder, item) || toolrt.IsRelativeTo(item, folder) {
@@ -850,8 +849,8 @@ func CleanWork(root, shot, packageDir string, allowed []string) ([]any, error) {
 	return cleanWork(root, shot, packageDir, packageDir, nil, allowed)
 }
 
-// cleanWork — после проверки комплекта удаляет переданный пакет, все пакеты плана в plan/batches и
-// опустевшие папки проб; assets, очередь других планов и чужие пакеты не трогает.
+// cleanWork — после проверки комплекта удаляет переданный пакет, доступные для очистки пакеты плана в plan/batches и
+// опустевшие папки проб; assets и чужие пакеты не трогает.
 func cleanWork(root, shot, packageDir, workDir string, review *string, allowed []string) ([]any, error) {
 	root = toolrt.ResolvePath(root)
 	retained := checkworkspace.RetainedMontageFolders(root)

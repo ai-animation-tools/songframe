@@ -1,7 +1,7 @@
 {
   "code": 1,
   "stdout": "",
-  "stderr": "Варианты ответа: approve, revise, send, park, accept, retry, review\n",
+  "stderr": "Варианты ответа: approve, revise, send, accept, retry, review\n",
   "unhandled": false,
   "files": {},
   "dirs": {},

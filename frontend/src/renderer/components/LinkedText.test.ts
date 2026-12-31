@@ -69,7 +69,6 @@ describe('LinkedText', () => {
     ['Опоры', '/project/production?anchor=production-workflow'],
     ['Речь', '/project/production?anchor=production-speech'],
     ['Речь (липсинк)', '/project/production?anchor=production-speech'],
-    ['Очередь', '/project/production?anchor=production-filter'],
     ['Проверки проекта', '/project/checks?anchor=checks-project'],
     ['Проба стыков', '/project/checks?anchor=checks-review'],
     ['Генерация видео', '/project?anchor=project-video-generation'],

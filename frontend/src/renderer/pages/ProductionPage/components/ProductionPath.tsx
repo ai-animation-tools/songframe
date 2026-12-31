@@ -77,7 +77,7 @@ function withoutAgentOptions(question: NonNullable<PackageView['pendingDecision'
   return question;
 }
 
-/** Этапы, на которых видеопромпт меняется своим текстом или доработкой агента: запрос ещё не отправлен и не в очереди. */
+/** Этапы, на которых видеопромпт меняется своим текстом или доработкой агента: запрос ещё не отправлен. */
 const PROMPT_CHANGE_STAGES = ['prompt_review', 'request_choice'];
 
 /**

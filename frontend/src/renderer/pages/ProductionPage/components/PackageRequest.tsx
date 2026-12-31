@@ -36,10 +36,7 @@ export function PackageRequest({
 }): ReactElement {
   const pending = pkg.pendingDecision;
   const canSubmit =
-    !pkg.request?.notCreatedRecovery &&
-    !pending &&
-    ['request_choice', 'image_request_choice', 'ready'].includes(pkg.stage) &&
-    pkg.request?.attemptStatus === 'prepared';
+    !pkg.request?.notCreatedRecovery && !pending && ['request_choice', 'image_request_choice'].includes(pkg.stage) && pkg.request?.attemptStatus === 'prepared';
   // Название исполнителя берётся из реестра провайдеров, а не из текста интерфейса.
   const providerId = normalizeMediaProvider(pkg.request?.provider);
   const providerTitle = providerId ? MEDIA_PROVIDERS[providerId].title : productionTexts.packageRequest.provider;

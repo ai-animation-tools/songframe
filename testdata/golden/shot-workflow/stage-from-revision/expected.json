@@ -1,6 +1,6 @@
 {
   "code": 0,
-  "stdout": "Этап: ready.\n",
+  "stdout": "Этап: request_choice.\n",
   "stderr": "",
   "unhandled": false,
   "files": {

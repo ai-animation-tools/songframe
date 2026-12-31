@@ -193,11 +193,6 @@ func applyTree(project string, record journal, changes []Change) error {
 		return err
 	}
 	for index, change := range changes {
-		// Расход получает новую папку только после её переноса. При отказе любой из
-		// двух операций общий pending.json возвращает весь пакет и прежние деньги.
-		if record.Move != nil && change.Path == "plan/spend.json" {
-			continue
-		}
 		item := record.Files[index]
 		if !item.Stream {
 			if err := apply(project, []Change{change}); err != nil {
@@ -228,18 +223,6 @@ func applyTree(project string, record journal, changes []Change) error {
 		}
 		if err != nil {
 			return err
-		}
-	}
-	if record.Move != nil {
-		if err := renameDirectory(filepath.Join(project, filepath.FromSlash(record.Move.From)), filepath.Join(project, filepath.FromSlash(record.Move.To))); err != nil {
-			return err
-		}
-		for _, change := range changes {
-			if change.Path == "plan/spend.json" {
-				if err := apply(project, []Change{change}); err != nil {
-					return err
-				}
-			}
 		}
 	}
 	return finishDirectories(project, record.Directories, true)

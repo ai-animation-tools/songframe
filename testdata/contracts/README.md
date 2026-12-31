@@ -17,6 +17,6 @@ Recovery здесь означает только распознавание: н
 wails3 task check:contracts
 ```
 
-Для отдельного прогона одной стороны: `go test ./internal/app ./internal/project ./internal/store -run Contract` из корня или `yarn vitest run src/platform/contracts.test.ts` из `frontend`.
+Чтобы проверить все контракты Go, выполните из корня `go test ./internal/... -run Contract -count=1`. Команда запускает и [TestContractStory](../../internal/scenario/story_test.go). Для проверки контрактов TypeScript выполните из `frontend` команду `yarn test src/platform/contracts.test.ts`.
 
 При изменении общей фикстуры по [правилам изменения эталонов](../../AGENTS.md#изменение-эталонов) сверь контракт с потребителями, обнови затронутые реализации и тесты вместе, проверь обе стороны. Вывод одной реализации нельзя брать за ожидаемый JSON для обеих сторон. В сообщении коммита укажи причину изменения.

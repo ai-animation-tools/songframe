@@ -7,7 +7,7 @@
 | [golden/](golden/README.md) | Эталоны поведения: входы и ожидаемые выходы функций по доменам | Go-тесты через `internal/golden` |
 | [golden/checks-base/project](golden/checks-base/project/README.md) | Проект-образец «Пробный клип» | Go-тесты эталонов, производства, монтажа и экспорта |
 | [contracts/](contracts/README.md) | Общие JSON-fixtures границы Go и TypeScript | `wails3 task check:contracts` |
-| [components/](components/README.md) | Маленькие медиафайлы для проверки возможностей WebView | Проверки компонентов и медиа |
+| [components/](components/README.md) | Синтетические FLAC и WebM для проверки чтения через FFmpeg и ffprobe | [Проверка медиавозможностей](../scripts/packtool/media.go) |
 
 ## Проект-образец
 

@@ -45,7 +45,7 @@
 
 ### Промпты
 
-Тексты промптов режима предложения встроены в бинарник из [resources/skills](../resources/skills/README.md) (`resources.Skill`, `resources.SkillFile`): `ai-clip-scenario` — сценарный проход, `ai-clip-scene` с `references/` — производство, `ai-clip-video-review` — проверка видео. В промпт производства добавляется раздел «Указания агенту» документов провайдеров, выбранных в проекте (`providers.Guide`, документы в [resources/providers](../resources/providers/README.md)). Правка этих файлов меняет промпт агента; байты промптов сверяют эталоны в [testdata/golden](../testdata/golden/README.md).
+Тексты промптов режима предложения встроены в бинарник из [resources/skills](../resources/skills/README.md) (`resources.Skill`, `resources.SkillFile`): `ai-clip-scenario` — сценарный проход, `ai-clip-scene` с `references/` — производство, `ai-clip-video-review` — проверка видео. Для описания и видеопромпта [состав инструкций](../internal/productionworkflow/prompt.go) зависит от способа съёмки. «По листу» использует [sheet-video.md](../resources/skills/ai-clip-scene/references/sheet-video.md) и «Указания агенту по листу» провайдера видео (`providers.SheetGuide`). Для остальных способов к общим инструкциям добавляются «Указания агенту» выбранных [провайдеров](../resources/providers/README.md) видео и изображений (`providers.Guide`). Правка этих инструкций меняет промпт агента. Тексты промптов сверяются с эталонами в [testdata/golden](../testdata/golden/README.md).
 
 ### Постоянные инструкции проекта
 

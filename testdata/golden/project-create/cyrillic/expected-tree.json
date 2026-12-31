@@ -20,7 +20,7 @@
   "files": {
     ".gitattributes": "995f7832b99611947ccdd4a276ec07d311d5c7e64c18346d929a22b58b2c065b",
     ".gitignore": "805aa93e60391268fb0615ae6f0b9d6bef51a4f4d98c7e3b30cdaf7fd02cf145",
-    "README.md": "af84b27712a02dbbaf12d48f9045dc633c492a8a6110cdc1f7c5093b3c0380ed",
+    "README.md": "a29809f56e3876ef44f784fdecdf043351f45ec3023c2f4911c4682e79d051b1",
     "assets/README.md": "6d1d47bf7bf7d2972ddaa373201d6a7ae2b298d73723c744eafa3c308b17ac0d",
     "assets/shots/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "plan/README.md": "8545152d060016a097f14aae84b9e65add6b1f95013db0524701410d2737a388",
@@ -29,7 +29,7 @@
     "plan/animatic/latest/README.md": "8617b02aa0a19fa7c4f670c7ee93095a049b9318821d66c1c00f72c541b31aaf",
     "plan/audio/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "plan/awaiting/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "plan/awaiting/README.md": "1da52e0395522b7d7d784283c642b24bdbbb19f24211660afbf6b4f71905caf6",
+    "plan/awaiting/README.md": "cec9150b313e7165ac7a5af9e013f491589a6dfbb15c683f42007bc16ace3651",
     "plan/batches/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "plan/context/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "plan/production-status.json": "82530f1efc380de6bdb02fdabbae8bb8cb7e3fd802f9ad7eefaee9c88299de78",

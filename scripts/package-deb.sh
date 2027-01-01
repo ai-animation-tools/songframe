@@ -38,6 +38,14 @@ runtime='bubblewrap, xdg-dbus-proxy, ca-certificates, libgstreamer-gl1.0-0, gstr
 size=$(du -sk --exclude=DEBIAN "$tree" | cut -f1)
 sed -e "s|@VERSION@|$debian_version|" -e "s|@SIZE@|$size|" -e "s|@DEPENDS@|$shlibs, $runtime|" \
   packaging/linux/deb/control.in > "$tree/DEBIAN/control"
+# Без Description-md5 APT может показать текст уже установленной версии.
+# Как в apt-ftparchive, учитываем отступы продолжений и завершающий перевод строки.
+description_md5=$(awk '
+  /^Description: / { sub(/^Description: /, ""); print; description = 1; next }
+  description && !/^[ \t]/ { exit }
+  description { print }
+' "$tree/DEBIAN/control" | md5sum)
+printf 'Description-md5: %s\n' "${description_md5%% *}" >> "$tree/DEBIAN/control"
 install -m 644 packaging/linux/deb/conffiles "$tree/DEBIAN/conffiles"
 install -m 755 packaging/linux/deb/postinst packaging/linux/deb/prerm "$tree/DEBIAN/"
 package="$out/songframe-$version-linux-amd64.deb"

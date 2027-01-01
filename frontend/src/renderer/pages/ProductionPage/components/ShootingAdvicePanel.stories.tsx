@@ -17,7 +17,7 @@ const meta = {
     project: '/mock/project',
     shot: 'M04',
     busy: false,
-    options: [{ id: 'keyframes:pro', method: 'keyframes', model: 'test-video-pro', condition: 'Нужны две опоры.', unavailable: '' }],
+    options: [{ id: 'keyframes:pro', method: 'keyframes', model: 'test-video-pro', keyframeCounts: [2], condition: 'Нужны две опоры.', unavailable: '' }],
     onReloadChoices: fn(),
     onApply: fn()
   }
@@ -52,7 +52,7 @@ export const NeedMoreMaterial: Story = {
       status: 'ready',
       jobId: 'advice',
       message: '',
-      report: { optionId: null, reason: 'Для точного стыка нужен первый кадр.', warning: null, alternative: null }
+      report: { optionId: null, keyframes: null, reason: 'Для точного стыка нужен первый кадр.', warning: null, alternative: null }
     }))
   },
   play: async ({ canvasElement, args }) => {
@@ -79,5 +79,24 @@ export const CatalogReadFails: Story = {
     await expect(await screen.findByText('Не удалось прочитать каталог моделей.', {}, { timeout: 5000 })).toBeVisible();
     await expect(screen.queryByRole('button', { name: texts.stop })).not.toBeInTheDocument();
     await expect(screen.getByRole('button', { name: texts.ask })).toBeEnabled();
+  }
+};
+
+export const UnavailableCount: Story = {
+  tags: ['ci'],
+  name: 'Число опор больше недоступно · совет нельзя применить',
+  parameters: {
+    songframe: storyAdvice(async () => ({
+      status: 'ready',
+      jobId: 'advice',
+      message: '',
+      report: { optionId: 'keyframes:pro', keyframes: 3, reason: 'Нужна промежуточная поза.', warning: null, alternative: null }
+    }))
+  },
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement.ownerDocument.body);
+    await ask(screen);
+    await expect(await screen.findByText(texts.outdated, {}, { timeout: 5000 })).toBeVisible();
+    await expect(screen.queryByRole('button', { name: texts.apply })).not.toBeInTheDocument();
   }
 };

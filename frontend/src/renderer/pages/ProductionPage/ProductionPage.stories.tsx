@@ -3352,6 +3352,67 @@ export const VideoGuideMotion: Story = {
   }
 };
 
+export const ShootingAdviceKeyframes: Story = {
+  tags: ['ci'],
+  name: 'Совет о съёмке · три опоры, ручная смена и подготовка описания',
+  parameters: {
+    songframe: options(
+      {
+        references: true,
+        shooting: {
+          options: [
+            { id: 'keyframes:pro', method: 'keyframes', model: 'test-video-pro', keyframeCounts: [1, 2, 3], condition: 'До трёх опор.', unavailable: '' }
+          ],
+          report: {
+            optionId: 'keyframes:pro',
+            keyframes: 3,
+            reason: 'Промежуточная опора задаёт перевод внимания в глубину.',
+            warning: null,
+            alternative: null
+          }
+        }
+      },
+      '/project/production?shot=M04'
+    )
+  },
+  play: async (context) => {
+    const screen = screenOf(context);
+    const choice = texts.shootingChoice;
+    await shotHeading(context, 'M04');
+    const step = within(planStep(context, 'description'));
+    const count = () => step.getByRole('combobox', { name: texts.productionWorkflowPanel.keyframes });
+    const ask = async () => {
+      await userEvent.click(await step.findByRole('button', { name: choice.ask }, POLL_TIMEOUT));
+      const confirm = within(await screen.findByRole('dialog', { name: choice.confirmTitle }));
+      await userEvent.click(confirm.getByRole('button', { name: choice.ask }));
+      await expect(
+        await step.findByText(
+          choice.withKeyframes(choice.namedOption({ method: texts.referencesMethod.keyframes, model: 'test-video-pro' }), 3),
+          {},
+          POLL_TIMEOUT
+        )
+      ).toBeVisible();
+    };
+    await ask();
+    await expect(count()).toHaveTextContent(texts.productionWorkflowPanel.keyframesAuto);
+    await userEvent.click(step.getByRole('button', { name: choice.apply }));
+    await expect(count()).toHaveTextContent('3');
+    await expect(step.getByRole('combobox', { name: choice.model })).toHaveTextContent('test-video-pro');
+    await userEvent.click(count());
+    await userEvent.click(await screen.findByRole('option', { name: '2' }));
+    await expect(count()).toHaveTextContent('2');
+    await expect(step.queryByText(choice.applied)).not.toBeInTheDocument();
+    await ask();
+    await userEvent.click(step.getByRole('button', { name: choice.dismiss }));
+    await expect(count()).toHaveTextContent('2');
+    await ask();
+    await userEvent.click(step.getByRole('button', { name: choice.apply }));
+    await userEvent.click(step.getByRole('button', { name: texts.productionWorkflowPanel.prepare }));
+    await waitFor(() => expect(screen.getByTestId('production-last-start')).toHaveTextContent('"keyframes":3'), POLL_TIMEOUT);
+    await expect(screen.getByTestId('production-last-start')).toHaveTextContent('"shootingModel":"test-video-pro"');
+  }
+};
+
 export const ShootingAdvice: Story = {
   tags: ['ci'],
   name: 'Способ и модель · отмена, отклонение и применение совета, ручная смена модели',
@@ -3369,6 +3430,7 @@ export const ShootingAdvice: Story = {
           ],
           report: {
             optionId: 'references:pro',
+            keyframes: null,
             reason: 'При свободной камере проще показать объём комнаты по нескольким ракурсам.',
             warning: 'Точный стык с предыдущим планом может потребовать ручной подгонки.',
             alternative: { optionId: 'keyframes:fast', reason: 'Подойдёт, если важнее точно повторить первый кадр.' }

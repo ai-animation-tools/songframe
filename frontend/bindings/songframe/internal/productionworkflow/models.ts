@@ -386,6 +386,7 @@ export interface ShootingOption {
     "id": string;
     "method": string;
     "model": string;
+    "keyframeCounts"?: number[];
     "condition": string;
     "unavailable": string;
 }
@@ -396,6 +397,7 @@ export interface ShootingOption {
  */
 export interface ShootingReport {
     "optionId": string | null;
+    "keyframes": number | null;
     "reason": string;
     "warning": string | null;
     "alternative": ShootingAlternative | null;

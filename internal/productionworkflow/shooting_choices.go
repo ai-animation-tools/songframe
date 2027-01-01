@@ -29,11 +29,12 @@ type ShootingChoices struct {
 
 // ShootingOption — совместимость способа и модели до выбора файлов и утверждения промпта.
 type ShootingOption struct {
-	ID          string `json:"id"`
-	Method      string `json:"method"`
-	Model       string `json:"model"`
-	Condition   string `json:"condition"`
-	Unavailable string `json:"unavailable"`
+	ID             string `json:"id"`
+	Method         string `json:"method"`
+	Model          string `json:"model"`
+	KeyframeCounts []int  `json:"keyframeCounts,omitempty"`
+	Condition      string `json:"condition"`
+	Unavailable    string `json:"unavailable"`
 }
 
 // ShootingChoices читает постановку и объявления моделей. Материалы, попытка и агент здесь
@@ -183,12 +184,12 @@ func (f shootingForecast) option(method string, item mediaapi.Model) ShootingOpt
 		result.Condition, result.Unavailable = f.motion(item, input)
 	default:
 		required.Set("aspect_ratio", f.context.Settings.Value("aspect_ratio"))
-		result.Condition, result.Unavailable = f.timed(method, item, input)
+		result.Condition, result.Unavailable, result.KeyframeCounts = f.timed(method, item, input)
 	}
 	return result
 }
 
-func (f shootingForecast) timed(method string, item mediaapi.Model, input providers.PaidInput) (string, string) {
+func (f shootingForecast) timed(method string, item mediaapi.Model, input providers.PaidInput) (string, string, []int) {
 	c, rules := f.context, f.paid.Rules.Video
 	constraint := videoDurationConstraint(c)
 	withSpeech := c.Scene.Value("lipsync") == true
@@ -207,7 +208,7 @@ func (f shootingForecast) timed(method string, item mediaapi.Model, input provid
 	}
 	seconds, ok := providers.VideoDuration(item, *constraint)
 	if !ok {
-		return "", fmt.Sprintf("Для окна %s с модель не объявляет длительность по правилу проекта.", dynvalue.NumberToString(c.Window))
+		return "", fmt.Sprintf("Для окна %s с модель не объявляет длительность по правилу проекта.", dynvalue.NumberToString(c.Window)), nil
 	}
 	input.DurationConstraint = constraint
 	var allowed []int
@@ -216,7 +217,7 @@ func (f shootingForecast) timed(method string, item mediaapi.Model, input provid
 		input.Inputs = plannedVisualInputs(rules, method, count)
 		if withSpeech {
 			if rules.SpeechSlot == "" {
-				return "", textSpeechInputRequired
+				return "", textSpeechInputRequired, nil
 			}
 			input.Inputs = append(input.Inputs, plannedInput(rules.SpeechSlot, roleSpeech))
 		}
@@ -230,10 +231,13 @@ func (f shootingForecast) timed(method string, item mediaapi.Model, input provid
 		if failure == "" {
 			failure = "Модель не объявляет нужные входы."
 		}
-		return "", failure
+		return "", failure, nil
 	}
+	var counts []int
 	material := "Число опор " + shootingCounts(allowed) + "."
 	switch method {
+	case shootingKeyframes:
+		counts = allowed
 	case methodSheet:
 		material = "Один лист в первом кадре."
 	case methodReferences:
@@ -241,12 +245,12 @@ func (f shootingForecast) timed(method string, item mediaapi.Model, input provid
 	}
 	condition := material + " Заказ на " + dynvalue.NumberToString(seconds) + " с."
 	if withSpeech {
-		return condition + " Нужен WAV с речью.", ""
+		return condition + " Нужен WAV с речью.", "", counts
 	}
 	if frame := f.paid.Rules.FrameDefined; method == shootingKeyframes && frame != nil && slices.Contains(frame.Parameters, "aspect_ratio") {
 		condition += " Пропорции первого кадра должны совпадать с проектом."
 	}
-	return condition + f.looksCondition(item), ""
+	return condition + f.looksCondition(item), "", counts
 }
 
 func videoDurationConstraint(c *Context) *providers.DurationConstraint {

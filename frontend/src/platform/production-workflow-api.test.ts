@@ -106,13 +106,13 @@ describe('window.api.productionWorkflow', () => {
   });
 
   it('передаёт прогноз и результат консультации, а выбранную модель — при создании попытки', async () => {
-    const option = { id: 'keyframes:pro', method: 'keyframes', model: 'pro', condition: 'Нужны две опоры.', unavailable: '' };
+    const option = { id: 'keyframes:pro', method: 'keyframes', model: 'pro', keyframeCounts: [1, 2, 3], condition: 'До трёх опор.', unavailable: '' };
     const choices = { options: [option], reason: '' };
     const running = { jobId: 'advice', status: 'running', message: '', report: null };
     const ready = {
       ...running,
       status: 'ready',
-      report: { optionId: option.id, reason: 'Нужен точный стык.', warning: 'Проверьте первый кадр.', alternative: null }
+      report: { optionId: option.id, keyframes: 3, reason: 'Нужен точный стык.', warning: 'Проверьте первый кадр.', alternative: null }
     };
     const ShootingChoices = vi.fn(async () => choices);
     const StartShootingAdvice = vi.fn(async () => running);
@@ -129,9 +129,9 @@ describe('window.api.productionWorkflow', () => {
     expect(StartShootingAdvice).toHaveBeenCalledWith(project, shot);
     expect(ShootingAdvice).toHaveBeenCalledWith(project, shot, running.jobId);
     const selection = { project, shot, method: 'keyframes' as const, shootingModel: 'pro' };
-    await api.productionWorkflow.start({ ...selection, action: 'prepare' });
+    await api.productionWorkflow.start({ ...selection, action: 'prepare', keyframes: 3 });
     await api.productionWorkflow.saveOwn({ ...selection, stage: 'description', description: 'Герой уходит.', requestSeconds: 5, keyframes: [] });
-    expect(Start).toHaveBeenCalledWith({ ...selection, action: 'prepare' });
+    expect(Start).toHaveBeenCalledWith({ ...selection, action: 'prepare', keyframes: 3 });
     expect(SaveOwn).toHaveBeenCalledWith(expect.objectContaining(selection));
   });
 

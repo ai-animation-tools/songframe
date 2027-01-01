@@ -37,7 +37,7 @@ export function ShootingAdvicePanel({
   busy: boolean;
   applied?: boolean;
   onReloadChoices(): void;
-  onApply(option: ProductionShootingOption): void;
+  onApply(option: ProductionShootingOption, keyframes: number | null): void;
 }): ReactElement {
   const { describeError } = useApp();
   const [confirm, setConfirm] = useState(false);
@@ -101,7 +101,8 @@ export function ShootingAdvicePanel({
 
   const usable = options.filter((option) => !!option.model && !option.unavailable);
   const report = advice?.status === 'ready' ? advice.report : null;
-  const recommended = report && usable.find((option) => option.id === report.optionId);
+  const recommended =
+    report && usable.find((option) => option.id === report.optionId && (report.keyframes === null || option.keyframeCounts?.includes(report.keyframes)));
   const alternative = report?.alternative && usable.find((option) => option.id === report.alternative?.optionId);
   const askReason = busy || pending ? BUSY_REASON : usable.length ? null : texts.noOptions;
   const failed = advice && (advice.status === 'failed' || advice.status === 'invalid' || advice.status === 'interrupted');
@@ -139,7 +140,7 @@ export function ShootingAdvicePanel({
             <Typography variant="subtitle2">{texts.recommendation}</Typography>
             {recommended ? (
               <Typography variant="body2" fontWeight={600}>
-                {optionLabel(recommended)}
+                {report.keyframes === null ? optionLabel(recommended) : texts.withKeyframes(optionLabel(recommended), report.keyframes)}
               </Typography>
             ) : null}
             {report.optionId && !recommended ? <Alert severity="warning">{texts.outdated}</Alert> : null}
@@ -173,7 +174,7 @@ export function ShootingAdvicePanel({
                   disabled={busy}
                   disabledReason={BUSY_REASON}
                   onClick={() => {
-                    onApply(recommended);
+                    onApply(recommended, report.keyframes);
                     setAdvice(null);
                   }}
                 >

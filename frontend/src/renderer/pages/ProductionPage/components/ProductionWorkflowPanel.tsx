@@ -204,9 +204,10 @@ export function ProductionWorkflowPanel({
     setAppliedAdvice(false);
     onMethodChange?.(method);
   };
-  const applyShootingAdvice = ({ method, model }: ProductionShootingOption): void => {
+  const applyShootingAdvice = ({ method, model }: ProductionShootingOption, count: number | null): void => {
     chooseMethod(method === 'replace' || method === 'motion' ? 'videoGuide' : method);
     setChosenModel({ method, model });
+    if (count !== null) setKeyframes(count);
     setAppliedAdvice(true);
   };
   const byReferences = method === 'references';
@@ -479,7 +480,10 @@ export function ProductionWorkflowPanel({
                         ? productionTexts.productionWorkflowPanel.keyframesManual
                         : productionTexts.productionWorkflowPanel.keyframesHint({ limit })
                     }
-                    onChange={(event) => setKeyframes(Number(event.target.value))}
+                    onChange={(event) => {
+                      setKeyframes(Number(event.target.value));
+                      setAppliedAdvice(false);
+                    }}
                   >
                     {view?.singleFrame ? null : <MenuItem value={0}>{productionTexts.productionWorkflowPanel.keyframesAuto}</MenuItem>}
                     {Array.from({ length: limit }, (_, index) => index + 1).map((count) => (

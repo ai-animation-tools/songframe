@@ -1680,10 +1680,11 @@ export const productionTexts = {
     failed: 'Совет агента недоступен. Можно продолжить вручную.',
     outdated: 'Предложенный вариант больше недоступен. Можно выбрать способ вручную или запросить новый совет.',
     recommendation: 'Совет агента',
+    withKeyframes: (option: string, count: number) => `${option} · Опор: ${count}`,
     namedOption: ({ method, model }: { method: string; model: string }) => `${method} · ${model}`,
     alternative: ({ option }: { option: string }) => `Другой вариант — ${option}`,
     apply: 'Применить совет',
-    applied: 'Совет применён к выбору новой попытки. Способ и модель можно поменять вручную.',
+    applied: 'Совет применён к выбору новой попытки. Выбор можно изменить вручную.',
     dismiss: 'Отклонить совет'
   },
   videoGuide: {

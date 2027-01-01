@@ -20,6 +20,7 @@ export type ProductionShootingMethod = ProductionAttemptMethod | 'replace' | 'mo
 export interface ProductionShootingOption {
   id: string;
   method: ProductionShootingMethod;
+  keyframeCounts?: number[];
   model: string;
   condition: string;
   unavailable: string;
@@ -36,6 +37,7 @@ export interface ProductionShootingAdvice {
   message: string;
   report: {
     optionId: string | null;
+    keyframes: number | null;
     reason: string;
     warning: string | null;
     alternative: { optionId: string; reason: string } | null;
